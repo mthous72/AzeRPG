@@ -12,15 +12,15 @@ import 'package:material_ui/material_ui.dart';
 import 'support/memory_database.dart';
 
 Map<String, dynamic> _character(String id, String name, String role) => {
-      'id': id,
-      'name': name,
-      'role': role,
-      'description': 'Someone called $name.',
-      'aliases': <String>[],
-      'goals': ['Find the lost bell'],
-      'personality': ['Curious'],
-      'extensions': <String, dynamic>{},
-    };
+  'id': id,
+  'name': name,
+  'role': role,
+  'description': 'Someone called $name.',
+  'aliases': <String>[],
+  'goals': ['Find the lost bell'],
+  'personality': ['Curious'],
+  'extensions': <String, dynamic>{},
+};
 
 void main() {
   late MemoryDatabase database;
@@ -33,40 +33,48 @@ void main() {
     library = CharacterLibraryService(database, favorites: favorites);
   });
 
-  Future<void> seed(WidgetTester tester, {List<String> starred = const []}) =>
-      tester.runAsync(() async {
-        await database.put(
-            'characters', 'aria', _character('aria', 'Aria', 'user'));
-        await database.put(
-            'characters', 'bea', _character('bea', 'Bea', 'user'));
-        await database.put(
-            'characters', 'brann', _character('brann', 'Brann', 'npc'));
-        await database.put(
-            'characters', 'cora', _character('cora', 'Cora', 'npc'));
-        // Saved earlier, as after a restart: the store reads them on demand.
-        if (starred.isNotEmpty) {
-          await database.putSetting(FavoriteCharactersStore.key, starred);
-        }
-      });
+  Future<void> seed(
+    WidgetTester tester, {
+    List<String> starred = const [],
+  }) => tester.runAsync(() async {
+    await database.put(
+      'characters',
+      'aria',
+      _character('aria', 'Aria', 'user'),
+    );
+    await database.put('characters', 'bea', _character('bea', 'Bea', 'user'));
+    await database.put(
+      'characters',
+      'brann',
+      _character('brann', 'Brann', 'npc'),
+    );
+    await database.put('characters', 'cora', _character('cora', 'Cora', 'npc'));
+    // Saved earlier, as after a restart: the store reads them on demand.
+    if (starred.isNotEmpty) {
+      await database.putSetting(FavoriteCharactersStore.key, starred);
+    }
+  });
 
   Future<void> openCreation(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1400, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      home: CampaignCreationPage(
-        campaignStore: LocalCampaignStore(
-          campaigns: LocalCampaignRepository(database),
-          characters: LocalCharacterRepository(database),
-          snapshots: LocalSnapshotRepository(database),
-          settings: LocalSettingsRepository(database),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CampaignCreationPage(
+          campaignStore: LocalCampaignStore(
+            campaigns: LocalCampaignRepository(database),
+            characters: LocalCharacterRepository(database),
+            snapshots: LocalSnapshotRepository(database),
+            settings: LocalSettingsRepository(database),
+          ),
+          onCreated: (_) {},
+          advancedFeatures: false,
+          library: library,
+          pickFile: () async => null,
         ),
-        onCreated: (_) {},
-        advancedFeatures: false,
-        library: library,
-        pickFile: () async => null,
       ),
-    ));
+    );
     await tester.pumpAndSettle();
   }
 
@@ -82,17 +90,22 @@ void main() {
       tester.getTopLeft(find.byKey(Key(key))).dy;
 
   group('character picker', () {
-    testWidgets('lists favorites first under a Favorites heading',
-        (tester) async {
+    testWidgets('lists favorites first under a Favorites heading', (
+      tester,
+    ) async {
       await seed(tester, starred: ['bea']);
       await openCreation(tester);
       await openPicker(tester, 'simple-character');
 
       expect(find.byKey(const Key('picker-heading-Favorites')), findsOneWidget);
-      expect(find.byKey(const Key('picker-heading-All characters')),
-          findsOneWidget);
-      expect(top(tester, 'saved-character-bea'),
-          lessThan(top(tester, 'saved-character-aria')));
+      expect(
+        find.byKey(const Key('picker-heading-All characters')),
+        findsOneWidget,
+      );
+      expect(
+        top(tester, 'saved-character-bea'),
+        lessThan(top(tester, 'saved-character-aria')),
+      );
     });
 
     testWidgets('has no heading when nothing is starred', (tester) async {
@@ -103,11 +116,14 @@ void main() {
       expect(find.byKey(const Key('saved-character-aria')), findsOneWidget);
       expect(find.byKey(const Key('picker-heading-Favorites')), findsNothing);
       expect(
-          find.byKey(const Key('picker-heading-All characters')), findsNothing);
+        find.byKey(const Key('picker-heading-All characters')),
+        findsNothing,
+      );
     });
 
-    testWidgets('the star adds a favorite without choosing the character',
-        (tester) async {
+    testWidgets('the star adds a favorite without choosing the character', (
+      tester,
+    ) async {
       await seed(tester);
       await openCreation(tester);
       await openPicker(tester, 'simple-character');
@@ -118,8 +134,10 @@ void main() {
       expect(favorites.isFavorite('bea'), isTrue);
       expect(find.byKey(const Key('saved-character-aria')), findsOneWidget);
       expect(find.byKey(const Key('picker-heading-Favorites')), findsOneWidget);
-      expect(top(tester, 'saved-character-bea'),
-          lessThan(top(tester, 'saved-character-aria')));
+      expect(
+        top(tester, 'saved-character-bea'),
+        lessThan(top(tester, 'saved-character-aria')),
+      );
 
       await tester.tap(find.byKey(const Key('favorite-bea')));
       await tester.pumpAndSettle();
@@ -138,15 +156,18 @@ void main() {
       expect(find.byKey(const Key('saved-character-bea')), findsOneWidget);
     });
 
-    testWidgets('the NPC picker has stars and its own headings',
-        (tester) async {
+    testWidgets('the NPC picker has stars and its own headings', (
+      tester,
+    ) async {
       await seed(tester, starred: ['cora']);
       await openCreation(tester);
       await openPicker(tester, 'simple-add-npc');
 
       expect(find.byKey(const Key('picker-heading-All NPCs')), findsOneWidget);
-      expect(top(tester, 'saved-character-cora'),
-          lessThan(top(tester, 'saved-character-brann')));
+      expect(
+        top(tester, 'saved-character-cora'),
+        lessThan(top(tester, 'saved-character-brann')),
+      );
       expect(find.byKey(const Key('favorite-brann')), findsOneWidget);
     });
   });
@@ -157,9 +178,14 @@ void main() {
         ..physicalSize = const Size(1200, 1600)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           home: CharacterLibraryPage(
-              library: library, saveFile: (name, bytes) async => true)));
+            library: library,
+            saveFile: (name, bytes) async => true,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
     }
 

@@ -19,7 +19,8 @@ import 'schema.dart';
 const moveProposal = 'move';
 
 /// Added to the engine's instructions after `locationContract`.
-const moveContract = 'When the scene moves to another place, add a proposal: '
+const moveContract =
+    'When the scene moves to another place, add a proposal: '
     '{"type": "move", "updates": {"name": "<the place\'s name>"}, "reason": "<why>"}\n'
     'Name a known place, or one this turn proposes. Propose at most one move a turn: '
     'the place the turn ends at.';
@@ -123,8 +124,9 @@ MoveChanges applyMoveProposals(
   String? currentId,
   EngineEnv env = const EngineEnv(),
 }) {
-  final previousId =
-      currentId != null && map?[currentId] != null ? currentId : null;
+  final previousId = currentId != null && map?[currentId] != null
+      ? currentId
+      : null;
   final proposals = [
     for (final proposal in turn.proposedUpdates)
       if (proposal.type == moveProposal) proposal,
@@ -157,17 +159,20 @@ MoveChanges applyMoveProposals(
     final found = map?.find(name) ?? _findPending(pending, name);
     if (found == null) {
       rejected.add(
-          RejectedLocationProposal(proposal, 'no known place has that name'));
+        RejectedLocationProposal(proposal, 'no known place has that name'),
+      );
       continue;
     }
     if (found.suggestion == LocationSuggestion.skipped) {
       rejected.add(
-          RejectedLocationProposal(proposal, 'the player skipped that place'));
+        RejectedLocationProposal(proposal, 'the player skipped that place'),
+      );
       continue;
     }
     if (chosen != null) {
-      rejected
-          .add(RejectedLocationProposal(chosen, 'a later move replaced it'));
+      rejected.add(
+        RejectedLocationProposal(chosen, 'a later move replaced it'),
+      );
     }
     chosen = proposal;
     target = found;
@@ -184,8 +189,9 @@ MoveChanges applyMoveProposals(
   var added = const <Location>[];
   if (!target.onMap) {
     try {
-      final result =
-          addSuggested(map?.locations ?? const [], pending, [target.id]);
+      final result = addSuggested(map?.locations ?? const [], pending, [
+        target.id,
+      ]);
       map = result.map;
       added = result.rows;
       target = result.map[target.id]!;

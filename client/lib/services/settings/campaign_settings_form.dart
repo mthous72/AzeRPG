@@ -56,11 +56,8 @@ class CampaignSettingsForm extends ChangeNotifier {
   ({String storyTone, String worldRules})? _beforeRandomize;
 
   /// The three fill fields from before the last fill, for Undo (#719).
-  ({
-    String storyTone,
-    String worldRules,
-    String customInstructions
-  })? _beforeFill;
+  ({String storyTone, String worldRules, String customInstructions})?
+  _beforeFill;
 
   /// The label of the temperature field, with its range.
   static final temperatureLabel =
@@ -77,34 +74,37 @@ class CampaignSettingsForm extends ChangeNotifier {
 
   /// Every field's value, as typed.
   List<Object?> get _values => [
-        for (final controller in _controllers) controller.text,
-        for (final notifier in _notifiers) notifier.value,
-      ];
+    for (final controller in _controllers) controller.text,
+    for (final notifier in _notifiers) notifier.value,
+  ];
 
   List<TextEditingController> get _controllers => [
-        storyTone,
-        worldRules,
-        customInstructions,
-        contentBoundaries,
-        model,
-        temperature,
-        maxOutputTokens,
-        ...taskModels.values,
-        backupModel,
-        nsfwFallbackModel,
-      ];
+    storyTone,
+    worldRules,
+    customInstructions,
+    contentBoundaries,
+    model,
+    temperature,
+    maxOutputTokens,
+    ...taskModels.values,
+    backupModel,
+    nsfwFallbackModel,
+  ];
 
   List<ValueNotifier<Object?>> get _notifiers => [
-        provider,
-        ...taskProviders.values,
-        backupProvider,
-        nsfwFallbackProvider,
-        reasoning,
-      ];
+    provider,
+    ...taskProviders.values,
+    backupProvider,
+    nsfwFallbackProvider,
+    reasoning,
+  ];
 
   /// Notifies on every edit to any field (#537).
-  late final Listenable edits =
-      Listenable.merge([this, ..._controllers, ..._notifiers]);
+  late final Listenable edits = Listenable.merge([
+    this,
+    ..._controllers,
+    ..._notifiers,
+  ]);
 
   /// Whether the fields differ from what was last loaded or saved (#537),
   /// randomized values not yet saved included.
@@ -147,37 +147,40 @@ class CampaignSettingsForm extends ChangeNotifier {
   /// The settings in the fields. Check [validate] first: a field that does
   /// not parse is read as "use the default".
   CampaignPromptSettings get settings => CampaignPromptSettings(
-        storyTone: storyTone.text.trim(),
-        worldRules: worldRules.text.trim(),
-        customInstructions: customInstructions.text.trim(),
-        contentBoundaries: contentBoundaries.text.trim(),
-        modelSettings: CampaignModelSettings(
-          model: _blankToNull(model.text),
-          temperature: double.tryParse(temperature.text.trim()),
-          maxOutputTokens: int.tryParse(maxOutputTokens.text.trim()),
-          provider: provider.value ?? openRouterProviderId,
-          tasks: {
-            for (final task in ModelTask.separate)
-              if (taskProviders[task]!.value case final taskProvider?)
-                task: ModelChoice(
-                  provider: taskProvider,
-                  model: _blankToNull(taskModels[task]!.text),
-                ),
-          },
-          backup: switch (backupProvider.value) {
-            final backup? => ModelChoice(
-                provider: backup, model: _blankToNull(backupModel.text)),
-            null => null,
-          },
-          nsfwFallback: switch (nsfwFallbackProvider.value) {
-            final fallback? => ModelChoice(
-                provider: fallback,
-                model: _blankToNull(nsfwFallbackModel.text)),
-            null => null,
-          },
-          reasoning: reasoning.value,
+    storyTone: storyTone.text.trim(),
+    worldRules: worldRules.text.trim(),
+    customInstructions: customInstructions.text.trim(),
+    contentBoundaries: contentBoundaries.text.trim(),
+    modelSettings: CampaignModelSettings(
+      model: _blankToNull(model.text),
+      temperature: double.tryParse(temperature.text.trim()),
+      maxOutputTokens: int.tryParse(maxOutputTokens.text.trim()),
+      provider: provider.value ?? openRouterProviderId,
+      tasks: {
+        for (final task in ModelTask.separate)
+          if (taskProviders[task]!.value case final taskProvider?)
+            task: ModelChoice(
+              provider: taskProvider,
+              model: _blankToNull(taskModels[task]!.text),
+            ),
+      },
+      backup: switch (backupProvider.value) {
+        final backup? => ModelChoice(
+          provider: backup,
+          model: _blankToNull(backupModel.text),
         ),
-      );
+        null => null,
+      },
+      nsfwFallback: switch (nsfwFallbackProvider.value) {
+        final fallback? => ModelChoice(
+          provider: fallback,
+          model: _blankToNull(nsfwFallbackModel.text),
+        ),
+        null => null,
+      },
+      reasoning: reasoning.value,
+    ),
+  );
 
   /// Returns an error message, or null when the model settings are valid.
   /// A blank field is valid: it uses the default.
@@ -238,10 +241,7 @@ class CampaignSettingsForm extends ChangeNotifier {
   /// Puts [result] in the story and world fields, keeping what was there
   /// for [undoRandomize].
   void applyRandomized(RandomizedSettings result) {
-    _beforeRandomize = (
-      storyTone: storyTone.text,
-      worldRules: worldRules.text,
-    );
+    _beforeRandomize = (storyTone: storyTone.text, worldRules: worldRules.text);
     _beforeFill = null;
     storyTone.text = result.storyTone;
     worldRules.text = result.worldRules;
@@ -262,7 +262,8 @@ class CampaignSettingsForm extends ChangeNotifier {
   /// preview shows it.
   String get preview {
     final current = settings;
-    final layer = 'Story: ${current.storyTone}\n'
+    final layer =
+        'Story: ${current.storyTone}\n'
         'World: ${current.worldRules}\n'
         'Instructions: ${current.customInstructions}\n'
         'Boundaries: ${current.contentBoundaries}';

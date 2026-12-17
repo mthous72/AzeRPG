@@ -125,17 +125,17 @@ void main() {
 
   for (final (name, openDatabase)
       in <(String, Future<LocalDatabaseApi> Function())>[
-    ('memory database', () async => MemoryDatabase()),
-    (
-      'local database',
-      () async {
-        expect(storage.dir.existsSync(), isTrue);
-        final database = await LocalDatabase.open();
-        addTearDown(database.close);
-        return database;
-      },
-    ),
-  ]) {
+        ('memory database', () async => MemoryDatabase()),
+        (
+          'local database',
+          () async {
+            expect(storage.dir.existsSync(), isTrue);
+            final database = await LocalDatabase.open();
+            addTearDown(database.close);
+            return database;
+          },
+        ),
+      ]) {
     group('on the $name', () {
       late LocalDatabaseApi database;
 
@@ -200,8 +200,7 @@ void main() {
         },
       );
 
-      test(
-          'a Merge keeps the pending turn; reopening drops it when the file '
+      test('a Merge keeps the pending turn; reopening drops it when the file '
           'brings its ID', () async {
         await _seed(database, 1);
         await _leavePending(database, turnId: 't2');

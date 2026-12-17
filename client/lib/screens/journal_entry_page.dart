@@ -31,15 +31,19 @@ class JournalEntryPage extends StatelessWidget {
       // In a spread the turn is on the left, what happened on the right.
       splitAt: details.isEmpty ? 1 : 2,
       children: [
-        Text(item.title,
-            key: const Key('journal-entry-title'),
-            style: theme.textTheme.titleMedium),
+        Text(
+          item.title,
+          key: const Key('journal-entry-title'),
+          style: theme.textTheme.titleMedium,
+        ),
         if (details.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: StorybookSpacing.small),
-            child: Text(details.join('\n'),
-                key: const Key('journal-entry-details'),
-                style: theme.textTheme.bodySmall),
+            child: Text(
+              details.join('\n'),
+              key: const Key('journal-entry-details'),
+              style: theme.textTheme.bodySmall,
+            ),
           ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: StorybookSpacing.small),

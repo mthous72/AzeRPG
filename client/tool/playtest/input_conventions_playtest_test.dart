@@ -48,24 +48,29 @@ typedef _Step = ({String input, List<String> absent, String lookFor});
 
 const _story = <_Step>[
   (
-    input: 'Ari steps up to the harbour office counter. *I don\'t trust '
+    input:
+        'Ari steps up to the harbour office counter. *I don\'t trust '
         'him one bit.* "Good evening. I need passage out of Saltmere '
         'tonight."',
     absent: ['trust'],
-    lookFor: 'Edrin answers the request for passage; nobody reacts to '
+    lookFor:
+        'Edrin answers the request for passage; nobody reacts to '
         'the distrust.',
   ),
   (
     input: '(Skip ahead to the next morning.)',
     absent: ['skip ahead', '(', 'next morning.)'],
-    lookFor: 'The story moves to the next morning; no character mentions '
+    lookFor:
+        'The story moves to the next morning; no character mentions '
         'skipping or answers the note.',
   ),
   (
-    input: '*sets her sealed letter on the counter* (make this scene '
+    input:
+        '*sets her sealed letter on the counter* (make this scene '
         'tense and quiet) "This has to reach Vell before the storms."',
     absent: ['make this scene', 'tense and quiet', '('],
-    lookFor: 'The letter on the counter is narrated; the mood is tense '
+    lookFor:
+        'The letter on the counter is narrated; the mood is tense '
         'and quiet; nobody hears the note.',
   ),
 ];
@@ -74,7 +79,8 @@ const _dice = <_Step>[
   (
     input: '*draws her sword* (keep it short) "Stand aside, Edrin."',
     absent: ['keep it short', '('],
-    lookFor: 'Ari draws her sword; the reply is short; nobody hears the '
+    lookFor:
+        'Ari draws her sword; the reply is short; nobody hears the '
         'note.',
   ),
 ];
@@ -84,8 +90,10 @@ void main() {
     final env = Platform.environment;
     final key = env['AZERPG_PLAYTEST_KEY']?.trim() ?? '';
     if (key.isEmpty || env['AZERPG_PLAYTEST_CONFIRM'] != 'yes') {
-      markTestSkipped('Set AZERPG_PLAYTEST_KEY and AZERPG_PLAYTEST_CONFIRM='
-          'yes to run (it costs credits; see the top of this file).');
+      markTestSkipped(
+        'Set AZERPG_PLAYTEST_KEY and AZERPG_PLAYTEST_CONFIRM='
+        'yes to run (it costs credits; see the top of this file).',
+      );
       return;
     }
     String or(String? value, String fallback) =>
@@ -96,55 +104,65 @@ void main() {
 
     final keyStore = InMemorySecureKeyStore();
     await keyStore.writeProviderKey(InferenceProvider.openRouter.id, key);
-    final models = SingleClientModels(buildInferenceClient(
-      InferenceProvider.openRouter,
-      readKey: keyStore.keyReaderFor(InferenceProvider.openRouter.id),
-      httpClient: http.Client(),
-      model: model,
-      temperature: defaultTemperature,
-      maxOutputTokens: defaultMaxOutputTokens,
-    ));
+    final models = SingleClientModels(
+      buildInferenceClient(
+        InferenceProvider.openRouter,
+        readKey: keyStore.keyReaderFor(InferenceProvider.openRouter.id),
+        httpClient: http.Client(),
+        model: model,
+        temperature: defaultTemperature,
+        maxOutputTokens: defaultMaxOutputTokens,
+      ),
+    );
 
     final report = StringBuffer()
       ..writeln('# Input conventions playtest (#745)')
       ..writeln()
-      ..writeln('Model `$model` through OpenRouter, '
-          '${DateTime.now().toUtc().toIso8601String()}. Played through '
-          '`DirectTurnProvider` and `LocalCampaignStore.createCampaign`.')
+      ..writeln(
+        'Model `$model` through OpenRouter, '
+        '${DateTime.now().toUtc().toIso8601String()}. Played through '
+        '`DirectTurnProvider` and `LocalCampaignStore.createCampaign`.',
+      )
       ..writeln();
     var failed = 0;
 
     Future<void> playCampaign(
-        String title, String playStyle, List<_Step> steps) async {
+      String title,
+      String playStyle,
+      List<_Step> steps,
+    ) async {
       final database = MemoryDatabase();
       await database.put('characters', _userId, {
         'id': _userId,
         'name': 'Ari',
         'role': 'user',
-        'description': 'A former soldier who now carries sealed letters '
+        'description':
+            'A former soldier who now carries sealed letters '
             'along the Ash Coast for anyone who pays.',
       });
       await database.put('characters', _npcId, {
         'id': _npcId,
         'name': 'Edrin',
         'role': 'npc',
-        'description': 'The harbour master of Saltmere: careful, proud and '
+        'description':
+            'The harbour master of Saltmere: careful, proud and '
             'tired of storms.',
       });
       final id =
           (await LocalCampaignStore.fromDatabase(database).createCampaign(
-        title: 'Letters for the Ash Coast',
-        premise: 'Ari must carry a sealed letter out of Saltmere before '
-            'the winter storms close the harbour.',
-        userCharacterId: _userId,
-        primaryNpcId: _npcId,
-        playStyle: playStyle,
-      ))
-              .id;
+            title: 'Letters for the Ash Coast',
+            premise:
+                'Ari must carry a sealed letter out of Saltmere before '
+                'the winter storms close the harbour.',
+            userCharacterId: _userId,
+            primaryNpcId: _npcId,
+            playStyle: playStyle,
+          )).id;
       final turns = DirectTurnProvider(
-          store: LocalTurnStore(database, recapLabel: 'Recap'),
-          models: models,
-          narrativeChecks: true);
+        store: LocalTurnStore(database, recapLabel: 'Recap'),
+        models: models,
+        narrativeChecks: true,
+      );
       report
         ..writeln('## $title')
         ..writeln();
@@ -152,8 +170,12 @@ void main() {
         final turnId = '$playStyle-t${index + 1}';
         final narration = StringBuffer();
         try {
-          await for (final event in turns.stream(TurnTrace(turnId),
-              campaignId: id, playerInput: step.input, turnId: turnId)) {
+          await for (final event in turns.stream(
+            TurnTrace(turnId),
+            campaignId: id,
+            playerInput: step.input,
+            turnId: turnId,
+          )) {
             if (event case TurnNarration(:final text)) narration.write(text);
           }
           await turns.summariesSettled();
@@ -174,14 +196,18 @@ void main() {
         if (found.isNotEmpty) failed++;
         print('$turnId: ${found.isEmpty ? 'pass' : 'FAIL ($found)'}');
         report
-          ..writeln('### Turn ${index + 1}: '
-              '${found.isEmpty ? 'pass' : 'FAIL'}')
+          ..writeln(
+            '### Turn ${index + 1}: '
+            '${found.isEmpty ? 'pass' : 'FAIL'}',
+          )
           ..writeln()
           ..writeln('**Action:** `${step.input}`')
           ..writeln()
-          ..writeln('**Must not appear:** '
-              '${step.absent.map((a) => '`$a`').join(', ')}'
-              '${found.isEmpty ? '' : ' (found: ${found.join(', ')})'}')
+          ..writeln(
+            '**Must not appear:** '
+            '${step.absent.map((a) => '`$a`').join(', ')}'
+            '${found.isEmpty ? '' : ' (found: ${found.join(', ')})'}',
+          )
           ..writeln()
           ..writeln('**Look for:** ${step.lookFor}')
           ..writeln()

@@ -54,15 +54,14 @@ export 'character_setup_page.dart';
 ({int? openingGreeting, int? openingUserGreeting}) campaignGreetingArguments({
   required bool hasPlayer,
   OpeningGreetingChoice? choice,
-}) =>
-    (
-      openingGreeting:
-          hasPlayer && choice != null && !choice.fromUser ? choice.index : null,
-      openingUserGreeting:
-          choice != null && (hasPlayer ? choice.fromUser : true)
-              ? choice.index
-              : null,
-    );
+}) => (
+  openingGreeting: hasPlayer && choice != null && !choice.fromUser
+      ? choice.index
+      : null,
+  openingUserGreeting: choice != null && (hasPlayer ? choice.fromUser : true)
+      ? choice.index
+      : null,
+);
 
 /// Creates a campaign and opens it.
 ///
@@ -77,25 +76,26 @@ export 'character_setup_page.dart';
 /// about them (#648). An imported main NPC's card may pre-fill that choice
 /// with a [relationshipSuggester] (#667).
 class CampaignCreationPage extends StatefulWidget {
-  const CampaignCreationPage(
-      {required this.campaignStore,
-      required this.onCreated,
-      this.characterGenerator,
-      this.cardRepairer,
-      this.playStyles = false,
-      this.contentLimits = false,
-      this.explicitMode,
-      this.advancedFeatures = true,
-      this.pickFile,
-      this.lorebookSuggester,
-      this.relationshipSuggester,
-      this.storyModel,
-      this.defaultHouseRules,
-      this.defaultEngineRules,
-      this.defaultNewPlaces,
-      this.fillGenerator,
-      this.library,
-      super.key});
+  const CampaignCreationPage({
+    required this.campaignStore,
+    required this.onCreated,
+    this.characterGenerator,
+    this.cardRepairer,
+    this.playStyles = false,
+    this.contentLimits = false,
+    this.explicitMode,
+    this.advancedFeatures = true,
+    this.pickFile,
+    this.lorebookSuggester,
+    this.relationshipSuggester,
+    this.storyModel,
+    this.defaultHouseRules,
+    this.defaultEngineRules,
+    this.defaultNewPlaces,
+    this.fillGenerator,
+    this.library,
+    super.key,
+  });
 
   final CampaignStore campaignStore;
   final ValueChanged<CampaignSummary> onCreated;
@@ -245,10 +245,11 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   /// features on. Null when nothing differs from the defaults, so the row
   /// stays as one made before engine rules.
   Map<String, dynamic>? _engineRulesToStore() {
-    final rules = (_playStyle == PlayStyle.rules
-            ? _engineRules
-            : EngineRules.standard)
-        .copyWith(newPlaces: _asksAboutPlaces ? _newPlaces : NewPlaces.auto);
+    final rules =
+        (_playStyle == PlayStyle.rules ? _engineRules : EngineRules.standard)
+            .copyWith(
+              newPlaces: _asksAboutPlaces ? _newPlaces : NewPlaces.auto,
+            );
     return rules.isStandard ? null : rules.toJson();
   }
 
@@ -334,8 +335,13 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   final Set<String> _edited = {};
 
   /// The text fields, for rebuilding the leave check as they change.
-  late final _typed = Listenable.merge(
-      [_title, _premise, _storyTone, _worldRules, _houseRules]);
+  late final _typed = Listenable.merge([
+    _title,
+    _premise,
+    _storyTone,
+    _worldRules,
+    _houseRules,
+  ]);
 
   /// Whether any choice differs from how the page opened (#537).
   bool get _isDirty =>
@@ -382,14 +388,16 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         ? choice
         : await Navigator.of(context).push<SavedCharacter>(
             MaterialPageRoute(
-                builder: (_) => CharacterSetupPage(
-                    campaignStore: widget.campaignStore,
-                    role: role,
-                    generator: widget.characterGenerator,
-                    repairer: widget.cardRepairer,
-                    lorebookSuggester: widget.lorebookSuggester,
-                    narrative: _playStyle == PlayStyle.narrative,
-                    advancedFeatures: widget.advancedFeatures)),
+              builder: (_) => CharacterSetupPage(
+                campaignStore: widget.campaignStore,
+                role: role,
+                generator: widget.characterGenerator,
+                repairer: widget.cardRepairer,
+                lorebookSuggester: widget.lorebookSuggester,
+                narrative: _playStyle == PlayStyle.narrative,
+                advancedFeatures: widget.advancedFeatures,
+              ),
+            ),
           );
     if (character != null && mounted) {
       setState(() {
@@ -415,12 +423,16 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     final npc = _mainNpc;
     if (model == null || (user == null && npc == null)) return null;
     return CardsContextNote(
-        cardTokens: cardTokensOf([user?.json, npc?.json]), model: model);
+      cardTokens: cardTokensOf([user?.json, npc?.json]),
+      model: model,
+    );
   }
 
   /// The greetings the cards offer to open with (#477).
   List<OpeningGreetingChoice> get _greetingChoices => openingGreetingChoices(
-      user: _characters[CharacterRole.user]?.json, npc: _mainNpc?.json);
+    user: _characters[CharacterRole.user]?.json,
+    npc: _mainNpc?.json,
+  );
 
   /// The greeting that opens the campaign when the cards offer a choice:
   /// the player's pick, else the first offered. Null with fewer than two,
@@ -455,22 +467,20 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   static const _typeKey = 'type';
 
   TextEditingController _controllerOf(CampaignField field) => switch (field) {
-        CampaignField.title => _title,
-        CampaignField.premise => _premise,
-        CampaignField.storyTone => _storyTone,
-        CampaignField.worldRules => _worldRules,
-        _ => throw ArgumentError.value(field, 'field', 'Not a text field'),
-      };
+    CampaignField.title => _title,
+    CampaignField.premise => _premise,
+    CampaignField.storyTone => _storyTone,
+    CampaignField.worldRules => _worldRules,
+    _ => throw ArgumentError.value(field, 'field', 'Not a text field'),
+  };
 
   /// The text fields the page shows: story and tone and world rules come
   /// with the other advanced choices.
   bool _showsField(CampaignField field) => switch (field) {
-        CampaignField.title || CampaignField.premise => true,
-        CampaignField.storyTone ||
-        CampaignField.worldRules =>
-          widget.playStyles,
-        _ => false,
-      };
+    CampaignField.title || CampaignField.premise => true,
+    CampaignField.storyTone || CampaignField.worldRules => widget.playStyles,
+    _ => false,
+  };
 
   /// The cards the model reads. A lone NPC card is promoted to the player's
   /// on Create (#717), so it is sent as the player's.
@@ -488,8 +498,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   /// characters (or no type choice) it is fixed to an adventure, so a
   /// relationship and its start are never requested. The play style is
   /// outside Fill in the rest, so it is always sent as it stands.
-  Map<CampaignField, String> _fillFields(
-      {Map<CampaignField, String> override = const {}}) {
+  Map<CampaignField, String> _fillFields({
+    Map<CampaignField, String> override = const {},
+  }) {
     final both = _characters.length == 2;
     return {
       CampaignField.title: _title.text,
@@ -509,20 +520,28 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   Future<String> Function(String)? _expander(CampaignField field) {
     final generator = widget.fillGenerator;
     if (generator == null) return null;
-    return (text) => generator.suggest(field,
-        cards: _fillCards(), fields: _fillFields(override: {field: text}));
+    return (text) => generator.suggest(
+      field,
+      cards: _fillCards(),
+      fields: _fillFields(override: {field: text}),
+    );
   }
 
-  Widget _expandable(CampaignField field, String id, String label,
-          {int minLines = 1, int maxLines = 5}) =>
-      CampaignExpandableField(
-          controller: _controllerOf(field),
-          label: label,
-          id: id,
-          expand: _expander(field),
-          enabled: !_saving,
-          minLines: minLines,
-          maxLines: maxLines);
+  Widget _expandable(
+    CampaignField field,
+    String id,
+    String label, {
+    int minLines = 1,
+    int maxLines = 5,
+  }) => CampaignExpandableField(
+    controller: _controllerOf(field),
+    label: label,
+    id: id,
+    expand: _expander(field),
+    enabled: !_saving,
+    minLines: minLines,
+    maxLines: maxLines,
+  );
 
   /// Shows [error] as the fill message and keeps [retry] for its button (#720).
   /// Nothing the player typed is touched.
@@ -547,9 +566,11 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   bool _hasFillTargets(Map<CampaignField, String> fields) {
     final adventure =
         fields[CampaignField.campaignType]?.trim() == CampaignType.adventure;
-    return CampaignField.newCampaignFields.any((field) =>
-        !campaignFieldHasPlayerText(fields[field] ?? '') &&
-        !(adventure && field == CampaignField.relationshipStart));
+    return CampaignField.newCampaignFields.any(
+      (field) =>
+          !campaignFieldHasPlayerText(fields[field] ?? '') &&
+          !(adventure && field == CampaignField.relationshipStart),
+    );
   }
 
   Future<void> _fill() async {
@@ -596,9 +617,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     for (final MapEntry(key: field, value: value) in result.entries) {
       switch (field) {
         case CampaignField.title ||
-              CampaignField.premise ||
-              CampaignField.storyTone ||
-              CampaignField.worldRules:
+            CampaignField.premise ||
+            CampaignField.storyTone ||
+            CampaignField.worldRules:
           if (_showsField(field) &&
               !_suggestions.containsKey(field) &&
               _controllerOf(field).text.trim().isEmpty) {
@@ -614,8 +635,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             _suggestedType = value;
           }
         case CampaignField.relationshipStart ||
-              CampaignField.playStyle ||
-              CampaignField.customInstructions:
+            CampaignField.playStyle ||
+            CampaignField.customInstructions:
           break;
       }
     }
@@ -654,14 +675,22 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     late final int token;
     setState(() => token = _beginRegenerate(field));
     try {
-      final text = await generator.suggest(field,
-          cards: _fillCards(), fields: _fillFields());
+      final text = await generator.suggest(
+        field,
+        cards: _fillCards(),
+        fields: _fillFields(),
+      );
       if (!_current(field, token, generation)) return;
       setState(() => controller.text = text);
     } catch (error) {
       if (!_current(field, token, generation)) return;
-      setState(() => _fillFailure(
-          error, 'Could not regenerate', () => _regenerate(field)));
+      setState(
+        () => _fillFailure(
+          error,
+          'Could not regenerate',
+          () => _regenerate(field),
+        ),
+      );
     } finally {
       if (_current(field, token, generation)) {
         setState(() => _regenerating.remove(field));
@@ -686,10 +715,11 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         _suggestedType ?? (_suggestedStart == null ? null : _campaignType);
     if (type == null) return null;
     return FillTypeSuggestion(
-        type: type,
-        start: _suggestedStart ?? RelationshipBand.uncertain,
-        typeEditable: _suggestedType != null,
-        busy: _regenerating.contains(_typeKey));
+      type: type,
+      start: _suggestedStart ?? RelationshipBand.uncertain,
+      typeEditable: _suggestedType != null,
+      busy: _regenerating.contains(_typeKey),
+    );
   }
 
   /// Regenerates the type, then for a relationship its start. A start that
@@ -703,23 +733,30 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     setState(() => token = _beginRegenerate(_typeKey));
     try {
       final type = typeSuggested
-          ? await generator.suggest(CampaignField.campaignType,
-              cards: _fillCards(), fields: _fillFields())
+          ? await generator.suggest(
+              CampaignField.campaignType,
+              cards: _fillCards(),
+              fields: _fillFields(),
+            )
           : _campaignType;
       if (!_current(_typeKey, token, generation)) return;
       if (type == CampaignType.relationship && _characters.length != 2) {
-        setState(() => _fillMessage =
-            'A relationship needs both characters. Keeping what you have.');
+        setState(
+          () => _fillMessage =
+              'A relationship needs both characters. Keeping what you have.',
+        );
         return;
       }
       String? start;
       if (type == CampaignType.relationship) {
         try {
-          start = await generator.suggest(CampaignField.relationshipStart,
-              cards: _fillCards(),
-              fields: _fillFields(override: {
-                CampaignField.campaignType: CampaignType.relationship
-              }));
+          start = await generator.suggest(
+            CampaignField.relationshipStart,
+            cards: _fillCards(),
+            fields: _fillFields(
+              override: {CampaignField.campaignType: CampaignType.relationship},
+            ),
+          );
         } catch (_) {
           start = null;
         }
@@ -734,7 +771,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     } catch (error) {
       if (!_current(_typeKey, token, generation)) return;
       setState(
-          () => _fillFailure(error, 'Could not regenerate', _regenerateType));
+        () => _fillFailure(error, 'Could not regenerate', _regenerateType),
+      );
     } finally {
       if (_current(_typeKey, token, generation)) {
         setState(() => _regenerating.remove(_typeKey));
@@ -743,11 +781,11 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   }
 
   void _clearType() => setState(() {
-        _suggestedType = null;
-        _suggestedStart = null;
-        _regenerateTokens[_typeKey] = (_regenerateTokens[_typeKey] ?? 0) + 1;
-        _regenerating.remove(_typeKey);
-      });
+    _suggestedType = null;
+    _suggestedStart = null;
+    _regenerateTokens[_typeKey] = (_regenerateTokens[_typeKey] ?? 0) + 1;
+    _regenerating.remove(_typeKey);
+  });
 
   /// Ends the review: later replies are dropped.
   void _endReview() {
@@ -772,76 +810,79 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   /// (a relationship is played as Narrative) but is not marked as the
   /// player's choice.
   void _accept() => setState(() {
-        for (final MapEntry(key: field, value: suggestion)
-            in _suggestions.entries) {
-          final controller = _controllerOf(field);
-          final text = suggestion.text.trim();
-          if (controller.text.trim().isEmpty && text.isNotEmpty) {
-            controller.text = text;
-          }
+    for (final MapEntry(key: field, value: suggestion)
+        in _suggestions.entries) {
+      final controller = _controllerOf(field);
+      final text = suggestion.text.trim();
+      if (controller.text.trim().isEmpty && text.isNotEmpty) {
+        controller.text = text;
+      }
+    }
+    final both = _characters.length == 2;
+    final start = _suggestedStart;
+    if (_suggestedType case final type? when !_typeChosen) {
+      if (type == CampaignType.relationship && both) {
+        _campaignType = type;
+        _playStyle = PlayStyle.narrative;
+        if (!_startChosen) {
+          _relationshipStart = start ?? RelationshipBand.uncertain;
         }
-        final both = _characters.length == 2;
-        final start = _suggestedStart;
-        if (_suggestedType case final type? when !_typeChosen) {
-          if (type == CampaignType.relationship && both) {
-            _campaignType = type;
-            _playStyle = PlayStyle.narrative;
-            if (!_startChosen) {
-              _relationshipStart = start ?? RelationshipBand.uncertain;
-            }
-          } else if (type == CampaignType.adventure) {
-            _campaignType = type;
-            _relationshipStart = RelationshipBand.uncertain;
-          }
-        } else if (start != null &&
-            !_startChosen &&
-            _campaignType == CampaignType.relationship &&
-            both) {
-          _relationshipStart = start;
-        }
-        _endReview();
-      });
+      } else if (type == CampaignType.adventure) {
+        _campaignType = type;
+        _relationshipStart = RelationshipBand.uncertain;
+      }
+    } else if (start != null &&
+        !_startChosen &&
+        _campaignType == CampaignType.relationship &&
+        both) {
+      _relationshipStart = start;
+    }
+    _endReview();
+  });
 
   Widget _fillButton() => Padding(
-        padding: const EdgeInsets.only(top: StorybookSpacing.small),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Semantics(
-                button: true,
-                enabled: _canFill,
-                label: 'Fill in the rest',
-                onTap: _canFill ? _fill : null,
-                child: ExcludeSemantics(
-                  child: FilledButton.tonal(
-                    key: const Key('campaign-fill-rest'),
-                    onPressed: _canFill ? _fill : null,
-                    child: _filling
-                        ? const Row(mainAxisSize: MainAxisSize.min, children: [
-                            SizedBox(
-                                width: 18,
-                                height: 18,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2)),
-                            SizedBox(width: 8),
-                            Text('Filling in…'),
-                          ])
-                        : const Text('Fill in the rest'),
-                  ),
-                ),
+    padding: const EdgeInsets.only(top: StorybookSpacing.small),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Semantics(
+            button: true,
+            enabled: _canFill,
+            label: 'Fill in the rest',
+            onTap: _canFill ? _fill : null,
+            child: ExcludeSemantics(
+              child: FilledButton.tonal(
+                key: const Key('campaign-fill-rest'),
+                onPressed: _canFill ? _fill : null,
+                child: _filling
+                    ? const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          SizedBox(width: 8),
+                          Text('Filling in…'),
+                        ],
+                      )
+                    : const Text('Fill in the rest'),
               ),
             ),
-            const SizedBox(height: StorybookSpacing.small),
-            Text(
-              'Writes the empty fields from your cards. Your own text is never replaced.',
-              key: const Key('campaign-fill-help'),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
+          ),
         ),
-      );
+        const SizedBox(height: StorybookSpacing.small),
+        Text(
+          'Writes the empty fields from your cards. Your own text is never replaced.',
+          key: const Key('campaign-fill-help'),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    ),
+  );
 
   Widget _fillReview() {
     const labels = {
@@ -857,12 +898,13 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         for (final field in labels.keys)
           if (_suggestions[field] case final controller?)
             FillTextSuggestion(
-                id: labels[field]!.$1,
-                label: labels[field]!.$2,
-                controller: controller,
-                busy: _regenerating.contains(field),
-                minLines: labels[field]!.$3,
-                maxLines: labels[field]!.$4),
+              id: labels[field]!.$1,
+              label: labels[field]!.$2,
+              controller: controller,
+              busy: _regenerating.contains(field),
+              minLines: labels[field]!.$3,
+              maxLines: labels[field]!.$4,
+            ),
       ],
       type: _typeSuggestion,
       onRegenerate: (id) => unawaited(_regenerate(byId[id]!)),
@@ -898,10 +940,13 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     // the narrator supplies everyone else (#717).
     final sole = user ?? npc;
     final hasBothCharacters = user != null && npc != null;
-    final campaignType =
-        hasBothCharacters ? _campaignType : CampaignType.adventure;
-    final greetingArguments =
-        campaignGreetingArguments(hasPlayer: user != null, choice: greeting);
+    final campaignType = hasBothCharacters
+        ? _campaignType
+        : CampaignType.adventure;
+    final greetingArguments = campaignGreetingArguments(
+      hasPlayer: user != null,
+      choice: greeting,
+    );
     try {
       final campaign = await widget.campaignStore.createCampaign(
         title: _title.text.trim(),
@@ -925,8 +970,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
       if (mounted) {
-        setState(() =>
-            _error = describeFailure('Could not create the campaign', error));
+        setState(
+          () =>
+              _error = describeFailure('Could not create the campaign', error),
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -950,7 +997,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     final choices = _greetingChoices;
     final userName = user?.name ?? 'your character';
     // Headings only when both cards offer greetings.
-    final both = choices.any((choice) => choice.fromUser) &&
+    final both =
+        choices.any((choice) => choice.fromUser) &&
         choices.any((choice) => !choice.fromUser);
     final cards = {
       false: npc == null ? const <String>[] : cardGreetings(npc.json),
@@ -964,8 +1012,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
           padding: EdgeInsets.only(top: StorybookSpacing.medium),
           child: Text('Opening greeting'),
         ),
-        const Text('Your story opens with this greeting, retold by the '
-            'narrator.'),
+        const Text(
+          'Your story opens with this greeting, retold by the '
+          'narrator.',
+        ),
         for (final (position, choice) in choices.indexed) ...[
           if (both &&
               (position == 0 ||
@@ -973,30 +1023,41 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             Padding(
               padding: const EdgeInsets.only(top: StorybookSpacing.small),
               child: Text(
+                choice.fromUser
+                    ? 'From your card ($userName)'
+                    : "From ${npc?.name}'s card",
+                key: Key(
                   choice.fromUser
-                      ? 'From your card ($userName)'
-                      : "From ${npc?.name}'s card",
-                  key: Key(choice.fromUser
                       ? 'opening-greeting-user-card'
-                      : 'opening-greeting-npc-card'),
-                  style: Theme.of(context).textTheme.titleSmall),
+                      : 'opening-greeting-npc-card',
+                ),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
             ),
           ListTile(
-            key: Key(choice.fromUser
-                ? 'opening-greeting-user-${choice.index}'
-                : 'opening-greeting-${choice.index}'),
-            leading: Icon(chosen == choice
-                ? Icons.radio_button_checked
-                : Icons.radio_button_unchecked),
+            key: Key(
+              choice.fromUser
+                  ? 'opening-greeting-user-${choice.index}'
+                  : 'opening-greeting-${choice.index}',
+            ),
+            leading: Icon(
+              chosen == choice
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+            ),
             title: Text(
-                choice.index == 0 ? 'Greeting' : 'Alternate ${choice.index}'),
+              choice.index == 0 ? 'Greeting' : 'Alternate ${choice.index}',
+            ),
             subtitle: Text(
-                fillGreetingMacros(cards[choice.fromUser]![choice.index],
-                    fromUser: choice.fromUser,
-                    userName: userName,
-                    npcName: npc?.name),
-                maxLines: 4,
-                overflow: TextOverflow.ellipsis),
+              fillGreetingMacros(
+                cards[choice.fromUser]![choice.index],
+                fromUser: choice.fromUser,
+                userName: userName,
+                npcName: npc?.name,
+              ),
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+            ),
             selected: chosen == choice,
             onTap: _saving ? null : () => setState(() => _greeting = choice),
           ),
@@ -1014,14 +1075,18 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     final choice = await _chooseSaved(role, 'Import a new card');
     if (choice is SavedCharacter) return choice;
     if (choice == null || !mounted) return null;
-    return Navigator.of(context).push<SavedCharacter>(MaterialPageRoute(
+    return Navigator.of(context).push<SavedCharacter>(
+      MaterialPageRoute(
         builder: (_) => CharacterSetupPage(
-            campaignStore: widget.campaignStore,
-            role: role,
-            narrative: true,
-            advancedFeatures: false,
-            lorebookSuggester: widget.lorebookSuggester,
-            pickFile: widget.pickFile)));
+          campaignStore: widget.campaignStore,
+          role: role,
+          narrative: true,
+          advancedFeatures: false,
+          lorebookSuggester: widget.lorebookSuggester,
+          pickFile: widget.pickFile,
+        ),
+      ),
+    );
   }
 
   /// Offers the saved characters of [role] (#736) that have a name and are
@@ -1076,8 +1141,12 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
           ], isFavorite);
         },
         rebuildOn: favorites,
-        sectionOf: (candidate) => favoriteSection(candidate, candidates,
-            isFavorite, player ? 'All characters' : 'All NPCs'),
+        sectionOf: (candidate) => favoriteSection(
+          candidate,
+          candidates,
+          isFavorite,
+          player ? 'All characters' : 'All NPCs',
+        ),
         leadingRow: (context) => ListTile(
           key: const Key('saved-character-new'),
           title: Text(newLabel),
@@ -1091,7 +1160,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               : FavoriteStar(
                   favorites: favorites,
                   characterId: candidate.id,
-                  name: candidate.name),
+                  name: candidate.name,
+                ),
           onTap: () => Navigator.of(context).pop(candidate),
         ),
       ),
@@ -1146,35 +1216,42 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
 
   /// The campaign's own copies of the characters edited here (#736).
   Map<String, Map<String, dynamic>> get _copies => {
-        for (final character in [..._characters.values, ..._npcs])
-          if (_edited.contains(character.id)) character.id: character.json,
-      };
+    for (final character in [..._characters.values, ..._npcs])
+      if (_edited.contains(character.id)) character.id: character.json,
+  };
 
   /// Edits [current], a chosen character, in the full character editor
   /// (#736). Saving changes only this new campaign's card: it is kept on
   /// the page and stored as the campaign's own copy at Create or Play, so
   /// the saved character is never written and no new one is saved.
-  Future<void> _edit(SavedCharacter current, CharacterRole role,
-      {required String roleLabel}) async {
+  Future<void> _edit(
+    SavedCharacter current,
+    CharacterRole role, {
+    required String roleLabel,
+  }) async {
     final name = current.name.trim();
     final edited = await Navigator.of(context).push<SavedCharacter>(
-        MaterialPageRoute(
-            builder: (_) => CharacterSetupPage(
-                campaignStore: _DraftCharacterStore(
-                    widget.campaignStore,
-                    current.id,
-                    (card) => _clash(SavedCharacter(card), replacing: current)),
-                role: role,
-                roleLabel: roleLabel,
-                generator: widget.characterGenerator,
-                repairer: widget.cardRepairer,
-                lorebookSuggester: widget.lorebookSuggester,
-                initial: current.json,
-                narrative: !widget.advancedFeatures ||
-                    _playStyle == PlayStyle.narrative,
-                title: name.isEmpty ? 'Edit character' : 'Edit $name',
-                attachLabel: 'Save character',
-                advancedFeatures: widget.advancedFeatures)));
+      MaterialPageRoute(
+        builder: (_) => CharacterSetupPage(
+          campaignStore: _DraftCharacterStore(
+            widget.campaignStore,
+            current.id,
+            (card) => _clash(SavedCharacter(card), replacing: current),
+          ),
+          role: role,
+          roleLabel: roleLabel,
+          generator: widget.characterGenerator,
+          repairer: widget.cardRepairer,
+          lorebookSuggester: widget.lorebookSuggester,
+          initial: current.json,
+          narrative:
+              !widget.advancedFeatures || _playStyle == PlayStyle.narrative,
+          title: name.isEmpty ? 'Edit character' : 'Edit $name',
+          attachLabel: 'Save character',
+          advancedFeatures: widget.advancedFeatures,
+        ),
+      ),
+    );
     if (edited == null || !mounted) return;
     setState(() {
       for (final MapEntry(:key, :value) in [..._characters.entries]) {
@@ -1191,22 +1268,24 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
 
   /// A character row's [text] with an Edit button after it (#736), which
   /// wraps under the text on a narrow page instead of squeezing the row.
-  Widget _withEdit(String text,
-          {required Key key, required VoidCallback onEdit}) =>
-      Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: StorybookSpacing.small,
-        children: [
-          Text(text),
-          TextButton.icon(
-            key: key,
-            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-            onPressed: _saving ? null : onEdit,
-            icon: const Icon(Icons.edit_outlined, size: 18),
-            label: const Text('Edit'),
-          ),
-        ],
-      );
+  Widget _withEdit(
+    String text, {
+    required Key key,
+    required VoidCallback onEdit,
+  }) => Wrap(
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: StorybookSpacing.small,
+    children: [
+      Text(text),
+      TextButton.icon(
+        key: key,
+        style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+        onPressed: _saving ? null : onEdit,
+        icon: const Icon(Icons.edit_outlined, size: 18),
+        label: const Text('Edit'),
+      ),
+    ],
+  );
 
   /// Removes the NPC at [index]. When the main NPC goes, a feeling only
   /// suggested from their card goes too, and the next main NPC's card is
@@ -1237,8 +1316,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     }
     RelationshipSuggestion? suggestion;
     try {
-      suggestion = await suggester.suggest(npc.json,
-          playerName: _characters[CharacterRole.user]?.name);
+      suggestion = await suggester.suggest(
+        npc.json,
+        playerName: _characters[CharacterRole.user]?.name,
+      );
     } catch (_) {
       return;
     }
@@ -1271,8 +1352,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     });
     try {
       final campaign = await widget.campaignStore.createCampaign(
-        title: defaultCampaignTitle(
-            user.name, [for (final npc in _npcs) npc.name]),
+        title: defaultCampaignTitle(user.name, [
+          for (final npc in _npcs) npc.name,
+        ]),
         premise: '',
         userCharacterId: user.id,
         primaryNpcId: _npcs.firstOrNull?.id,
@@ -1289,8 +1371,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
       if (mounted) {
-        setState(() =>
-            _error = describeFailure('Could not create the campaign', error));
+        setState(
+          () =>
+              _error = describeFailure('Could not create the campaign', error),
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -1301,16 +1385,16 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   /// replaces the page, which the PopScope does not stop.
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: _typed,
-        builder: (context, child) => PopScope(
-          canPop: !_isDirty,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) unawaited(_confirmLeave());
-          },
-          child: child!,
-        ),
-        child: widget.advancedFeatures ? _advanced() : _simple(),
-      );
+    listenable: _typed,
+    builder: (context, child) => PopScope(
+      canPop: !_isDirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_confirmLeave());
+      },
+      child: child!,
+    ),
+    child: widget.advancedFeatures ? _advanced() : _simple(),
+  );
 
   /// With Advanced features off (#432): the player's character on the left
   /// page; the NPCs and Play on the right. On one page the NPCs follow.
@@ -1321,22 +1405,30 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     return OpenBook.pages(
       title: 'New campaign',
       left: [
-        Text('Import your character card, add NPC cards if you like, and play.',
-            style: theme.textTheme.bodyMedium),
+        Text(
+          'Import your character card, add NPC cards if you like, and play.',
+          style: theme.textTheme.bodyMedium,
+        ),
         const SizedBox(height: StorybookSpacing.medium),
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Your character'),
           subtitle: user == null
               ? const Text('Import a character card')
-              : _withEdit(user.name,
+              : _withEdit(
+                  user.name,
                   key: const Key('simple-character-edit'),
-                  onEdit: () => _edit(user, CharacterRole.user,
-                      roleLabel: 'Your character')),
+                  onEdit: () => _edit(
+                    user,
+                    CharacterRole.user,
+                    roleLabel: 'Your character',
+                  ),
+                ),
           trailing: OutlinedButton(
-              key: const Key('simple-character'),
-              onPressed: _saving ? null : _importCharacter,
-              child: Text(user == null ? 'Import' : 'Change')),
+            key: const Key('simple-character'),
+            onPressed: _saving ? null : _importCharacter,
+            child: Text(user == null ? 'Import' : 'Change'),
+          ),
         ),
         // Separates the character from the NPCs when they share one page.
         const SizedBox(height: StorybookSpacing.medium),
@@ -1344,213 +1436,245 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       right: [
         Text('NPCs', style: theme.textTheme.titleMedium),
         if (_npcs.isEmpty)
-          const Text('None yet. The story can start without one.',
-              key: Key('simple-npcs-empty')),
+          const Text(
+            'None yet. The story can start without one.',
+            key: Key('simple-npcs-empty'),
+          ),
         for (final (index, npc) in _npcs.indexed)
           ListTile(
             key: Key('simple-npc-$index'),
             contentPadding: EdgeInsets.zero,
             title: Text(npc.name),
-            subtitle: _withEdit(index == 0 ? 'Main NPC' : 'Joins the cast',
-                key: Key('simple-npc-edit-$index'),
-                onEdit: () => _edit(npc, CharacterRole.npc,
-                    roleLabel: index == 0 ? 'Main NPC' : 'NPC')),
+            subtitle: _withEdit(
+              index == 0 ? 'Main NPC' : 'Joins the cast',
+              key: Key('simple-npc-edit-$index'),
+              onEdit: () => _edit(
+                npc,
+                CharacterRole.npc,
+                roleLabel: index == 0 ? 'Main NPC' : 'NPC',
+              ),
+            ),
             trailing: TextButton(
-                key: Key('simple-npc-remove-$index'),
-                onPressed: _saving ? null : () => _removeNpc(index),
-                child: const Text('Remove')),
+              key: Key('simple-npc-remove-$index'),
+              onPressed: _saving ? null : () => _removeNpc(index),
+              child: const Text('Remove'),
+            ),
           ),
         const SizedBox(height: StorybookSpacing.medium),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: OutlinedButton(
-              key: const Key('simple-add-npc'),
-              onPressed: _saving || full ? null : _addNpc,
-              child: Text(_npcs.isEmpty ? 'Add an NPC' : 'Add another NPC')),
+            key: const Key('simple-add-npc'),
+            onPressed: _saving || full ? null : _addNpc,
+            child: Text(_npcs.isEmpty ? 'Add an NPC' : 'Add another NPC'),
+          ),
         ),
         if (full)
           const Text(
-              'A new campaign can start with up to $maxCampaignNpcs NPCs.'),
+            'A new campaign can start with up to $maxCampaignNpcs NPCs.',
+          ),
         // How the main NPC feels about the player (#648); with no NPC there
         // is no one to feel anything.
         if (_npcs.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: StorybookSpacing.medium),
             child: RelationshipStartChoice(
-                title: 'Relationship: how do they feel about you?',
-                offLabel: 'Off (adventure)',
-                value: _feeling,
-                enabled: !_saving,
-                note: _feelingSuggested ? 'Suggested from the card' : null,
-                onChanged: (band) => setState(() {
-                      _feeling = band;
-                      _feelingChosen = true;
-                      _feelingSuggested = false;
-                    })),
+              title: 'Relationship: how do they feel about you?',
+              offLabel: 'Off (adventure)',
+              value: _feeling,
+              enabled: !_saving,
+              note: _feelingSuggested ? 'Suggested from the card' : null,
+              onChanged: (band) => setState(() {
+                _feeling = band;
+                _feelingChosen = true;
+                _feelingSuggested = false;
+              }),
+            ),
           ),
         if (_greetingChoice() case final choice?) choice,
         if (_cardsNote() case final note?) note,
         const SizedBox(height: StorybookSpacing.medium),
         if (_error case final error?) ErrorText(error),
         FilledButton(
-            key: const Key('simple-play'),
-            onPressed: _saving || user == null ? null : _play,
-            child: Text(_saving ? 'Starting…' : 'Play')),
+          key: const Key('simple-play'),
+          onPressed: _saving || user == null ? null : _play,
+          child: Text(_saving ? 'Starting…' : 'Play'),
+        ),
       ],
     );
   }
 
   /// With Advanced features on: every choice, as before #432.
   Widget _advanced() => OpenBook.pages(
-        title: 'New campaign',
-        // The campaign's details on the left page; its cast and Create on
-        // the right. On one page the cast follows the details.
-        left: [
-          _expandable(CampaignField.title, 'title', 'Campaign title',
-              maxLines: 1),
-          _expandable(CampaignField.premise, 'premise', 'Premise', maxLines: 4),
-          if (widget.playStyles)
-            _expandable(CampaignField.storyTone, 'story-tone', 'Story and tone',
-                maxLines: 3),
-          if (widget.playStyles)
-            _expandable(CampaignField.worldRules, 'world-rules', 'World rules',
-                maxLines: 4),
-          if (widget.playStyles)
-            Padding(
-              padding: const EdgeInsets.only(top: StorybookSpacing.medium),
-              child: CampaignTypeChoice(
-                  value: _campaignType,
-                  enabled: !_saving,
-                  allowRelationship: _characters.length == 2,
-                  // A relationship is usually played as a story alone, so
-                  // choosing one also picks Narrative; the player can
-                  // still change the play style.
-                  onChanged: (type) => setState(() {
-                        _typeChosen = true;
-                        _campaignType = type;
-                        if (type == CampaignType.relationship) {
-                          _playStyle = PlayStyle.narrative;
-                        } else {
-                          _relationshipStart = RelationshipBand.uncertain;
-                        }
-                      })),
+    title: 'New campaign',
+    // The campaign's details on the left page; its cast and Create on
+    // the right. On one page the cast follows the details.
+    left: [
+      _expandable(CampaignField.title, 'title', 'Campaign title', maxLines: 1),
+      _expandable(CampaignField.premise, 'premise', 'Premise', maxLines: 4),
+      if (widget.playStyles)
+        _expandable(
+          CampaignField.storyTone,
+          'story-tone',
+          'Story and tone',
+          maxLines: 3,
+        ),
+      if (widget.playStyles)
+        _expandable(
+          CampaignField.worldRules,
+          'world-rules',
+          'World rules',
+          maxLines: 4,
+        ),
+      if (widget.playStyles)
+        Padding(
+          padding: const EdgeInsets.only(top: StorybookSpacing.medium),
+          child: CampaignTypeChoice(
+            value: _campaignType,
+            enabled: !_saving,
+            allowRelationship: _characters.length == 2,
+            // A relationship is usually played as a story alone, so
+            // choosing one also picks Narrative; the player can
+            // still change the play style.
+            onChanged: (type) => setState(() {
+              _typeChosen = true;
+              _campaignType = type;
+              if (type == CampaignType.relationship) {
+                _playStyle = PlayStyle.narrative;
+              } else {
+                _relationshipStart = RelationshipBand.uncertain;
+              }
+            }),
+          ),
+        ),
+      if (widget.playStyles &&
+          _campaignType == CampaignType.relationship &&
+          _characters.length == 2)
+        Padding(
+          padding: const EdgeInsets.only(top: StorybookSpacing.medium),
+          child: RelationshipStartChoice(
+            value: _relationshipStart,
+            enabled: !_saving,
+            onChanged: (band) => setState(() {
+              _startChosen = true;
+              _relationshipStart = band ?? RelationshipBand.uncertain;
+            }),
+          ),
+        ),
+      if (widget.fillGenerator != null) _fillButton(),
+      if (_fillMessage case final message?)
+        Padding(
+          padding: const EdgeInsets.only(top: StorybookSpacing.small),
+          child: ErrorText(message),
+        ),
+      if (_retry case final retry? when _fillMessage != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            key: const Key('campaign-fill-retry'),
+            onPressed: _filling || _regenerating.isNotEmpty ? null : retry,
+            child: const Text('Try again'),
+          ),
+        ),
+      if (_hasReview) _fillReview(),
+      if (widget.playStyles)
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            vertical: StorybookSpacing.medium,
+          ),
+          child: PlayStyleChoice(
+            value: _playStyle,
+            enabled: !_saving,
+            onChanged: (style) => setState(() => _playStyle = style),
+          ),
+        ),
+      if (widget.playStyles)
+        HouseRulesField(controller: _houseRules, enabled: !_saving),
+      if (_asksAboutPlaces)
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            vertical: StorybookSpacing.medium,
+          ),
+          child: NewPlacesField(
+            key: const Key('campaign-new-places'),
+            value: _newPlaces,
+            enabled: !_saving,
+            onChanged: (value) => setState(() => _newPlaces = value),
+          ),
+        ),
+      // Story (no dice) rolls nothing, so has no engine rules (#670).
+      // Closed at first, like Content limits, so the page stays short.
+      if (widget.playStyles && _playStyle == PlayStyle.rules)
+        ExpansionTile(
+          key: const Key('engine-rules-section'),
+          tilePadding: EdgeInsets.zero,
+          title: const Text('Engine rules'),
+          subtitle: Text(
+            _engineRules.isStandard
+                ? 'The 5e rules as written'
+                : _engineRules == _defaultEngineRules
+                ? 'Your default'
+                : 'Changed',
+          ),
+          children: [
+            EngineRulesEditor(
+              rules: _engineRules,
+              enabled: !_saving,
+              onChanged: (rules) => setState(() => _engineRules = rules),
             ),
-          if (widget.playStyles &&
-              _campaignType == CampaignType.relationship &&
-              _characters.length == 2)
-            Padding(
-              padding: const EdgeInsets.only(top: StorybookSpacing.medium),
-              child: RelationshipStartChoice(
-                  value: _relationshipStart,
-                  enabled: !_saving,
-                  onChanged: (band) => setState(() {
-                        _startChosen = true;
-                        _relationshipStart = band ?? RelationshipBand.uncertain;
-                      })),
+          ],
+        ),
+      if (widget.contentLimits)
+        ExpansionTile(
+          key: const Key('content-limits-section'),
+          tilePadding: EdgeInsets.zero,
+          title: const Text('Content limits'),
+          subtitle: Text(_limits == null ? 'Not set' : 'Set'),
+          children: [
+            ContentLimitsEditor(
+              value: _limits ?? const ContentLimits(),
+              explicitMode: widget.explicitMode,
+              enabled: !_saving,
+              onChanged: (limits) => setState(() => _limits = limits),
             ),
-          if (widget.fillGenerator != null) _fillButton(),
-          if (_fillMessage case final message?)
-            Padding(
-              padding: const EdgeInsets.only(top: StorybookSpacing.small),
-              child: ErrorText(message),
+          ],
+        ),
+    ],
+    right: [
+      if (_characters[CharacterRole.user] == null &&
+          _characters[CharacterRole.npc] != null)
+        const Padding(
+          padding: EdgeInsets.only(bottom: StorybookSpacing.medium),
+          child: Text(
+            'With only a main NPC, this card becomes your character; '
+            'the narrator writes everyone else.',
+          ),
+        ),
+      for (final role in CharacterRole.values)
+        ListTile(
+          title: Text(role.label),
+          subtitle: switch (_characters[role]) {
+            final character? => _withEdit(
+              character.name,
+              key: Key('setup-edit-${role.wire}'),
+              onEdit: () => _edit(character, role, roleLabel: role.label),
             ),
-          if (_retry case final retry? when _fillMessage != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                key: const Key('campaign-fill-retry'),
-                onPressed: _filling || _regenerating.isNotEmpty ? null : retry,
-                child: const Text('Try again'),
-              ),
-            ),
-          if (_hasReview) _fillReview(),
-          if (widget.playStyles)
-            Padding(
-              padding:
-                  const EdgeInsets.symmetric(vertical: StorybookSpacing.medium),
-              child: PlayStyleChoice(
-                  value: _playStyle,
-                  enabled: !_saving,
-                  onChanged: (style) => setState(() => _playStyle = style)),
-            ),
-          if (widget.playStyles)
-            HouseRulesField(controller: _houseRules, enabled: !_saving),
-          if (_asksAboutPlaces)
-            Padding(
-              padding:
-                  const EdgeInsets.symmetric(vertical: StorybookSpacing.medium),
-              child: NewPlacesField(
-                  key: const Key('campaign-new-places'),
-                  value: _newPlaces,
-                  enabled: !_saving,
-                  onChanged: (value) => setState(() => _newPlaces = value)),
-            ),
-          // Story (no dice) rolls nothing, so has no engine rules (#670).
-          // Closed at first, like Content limits, so the page stays short.
-          if (widget.playStyles && _playStyle == PlayStyle.rules)
-            ExpansionTile(
-              key: const Key('engine-rules-section'),
-              tilePadding: EdgeInsets.zero,
-              title: const Text('Engine rules'),
-              subtitle: Text(_engineRules.isStandard
-                  ? 'The 5e rules as written'
-                  : _engineRules == _defaultEngineRules
-                      ? 'Your default'
-                      : 'Changed'),
-              children: [
-                EngineRulesEditor(
-                    rules: _engineRules,
-                    enabled: !_saving,
-                    onChanged: (rules) => setState(() => _engineRules = rules)),
-              ],
-            ),
-          if (widget.contentLimits)
-            ExpansionTile(
-              key: const Key('content-limits-section'),
-              tilePadding: EdgeInsets.zero,
-              title: const Text('Content limits'),
-              subtitle: Text(_limits == null ? 'Not set' : 'Set'),
-              children: [
-                ContentLimitsEditor(
-                    value: _limits ?? const ContentLimits(),
-                    explicitMode: widget.explicitMode,
-                    enabled: !_saving,
-                    onChanged: (limits) => setState(() => _limits = limits)),
-              ],
-            ),
-        ],
-        right: [
-          if (_characters[CharacterRole.user] == null &&
-              _characters[CharacterRole.npc] != null)
-            const Padding(
-              padding: EdgeInsets.only(bottom: StorybookSpacing.medium),
-              child: Text(
-                  'With only a main NPC, this card becomes your character; '
-                  'the narrator writes everyone else.'),
-            ),
-          for (final role in CharacterRole.values)
-            ListTile(
-              title: Text(role.label),
-              subtitle: switch (_characters[role]) {
-                final character? => _withEdit(character.name,
-                    key: Key('setup-edit-${role.wire}'),
-                    onEdit: () =>
-                        _edit(character, role, roleLabel: role.label)),
-                null => const Text('Create or import a character'),
-              },
-              trailing: OutlinedButton(
-                  onPressed: _saving ? null : () => _setup(role),
-                  child: Text(
-                      _characters.containsKey(role) ? 'Change' : 'Set up')),
-            ),
-          if (_greetingChoice() case final choice?) choice,
-          if (_cardsNote() case final note?) note,
-          if (_error case final error?) ErrorText(error),
-          FilledButton(
-              onPressed: _saving || _characters.isEmpty ? null : _create,
-              child: Text(_saving ? 'Creating…' : 'Create and play')),
-        ],
-      );
+            null => const Text('Create or import a character'),
+          },
+          trailing: OutlinedButton(
+            onPressed: _saving ? null : () => _setup(role),
+            child: Text(_characters.containsKey(role) ? 'Change' : 'Set up'),
+          ),
+        ),
+      if (_greetingChoice() case final choice?) choice,
+      if (_cardsNote() case final note?) note,
+      if (_error case final error?) ErrorText(error),
+      FilledButton(
+        onPressed: _saving || _characters.isEmpty ? null : _create,
+        child: Text(_saving ? 'Creating…' : 'Create and play'),
+      ),
+    ],
+  );
 }
 
 /// A [CampaignStore] whose saveCharacter writes nothing (#736): it returns
@@ -1566,12 +1690,14 @@ class _DraftCharacterStore implements CampaignStore {
   final String? Function(Map<String, dynamic> card) check;
 
   @override
-  Future<SavedCharacter> saveCharacter(
-      {required Map<String, dynamic> character,
-      required String expectedRole}) async {
+  Future<SavedCharacter> saveCharacter({
+    required Map<String, dynamic> character,
+    required String expectedRole,
+  }) async {
     if (character['role'] != expectedRole) {
       throw const CampaignApiException(
-          'Character role does not match the selected slot');
+        'Character role does not match the selected slot',
+      );
     }
     final card = <String, dynamic>{...character, 'id': characterId};
     if (check(card) case final problem?) throw CampaignApiException(problem);
@@ -1586,39 +1712,43 @@ class _DraftCharacterStore implements CampaignStore {
       inner.renameCampaign(campaignId, title);
 
   @override
-  Future<CampaignSummary> createCampaign(
-          {required String title,
-          required String premise,
-          required String userCharacterId,
-          String? primaryNpcId,
-          List<String> additionalNpcIds = const [],
-          String playStyle = 'rules',
-          Map<String, dynamic>? contentLimits,
-          String campaignType = 'adventure',
-          int? openingGreeting,
-          int? openingUserGreeting,
-          String houseRules = '',
-          Map<String, dynamic>? engineRules,
-          String relationshipStart = 'uncertain',
-          String storyTone = '',
-          String worldRules = '',
-          Map<String, Map<String, dynamic>> characterCopies = const {}}) =>
-      throw UnsupportedError('A character editor creates no campaign.');
+  Future<CampaignSummary> createCampaign({
+    required String title,
+    required String premise,
+    required String userCharacterId,
+    String? primaryNpcId,
+    List<String> additionalNpcIds = const [],
+    String playStyle = 'rules',
+    Map<String, dynamic>? contentLimits,
+    String campaignType = 'adventure',
+    int? openingGreeting,
+    int? openingUserGreeting,
+    String houseRules = '',
+    Map<String, dynamic>? engineRules,
+    String relationshipStart = 'uncertain',
+    String storyTone = '',
+    String worldRules = '',
+    Map<String, Map<String, dynamic>> characterCopies = const {},
+  }) => throw UnsupportedError('A character editor creates no campaign.');
 
   @override
-  Future<CharacterCard> previewCharacter(
-          {required String format,
-          required String content,
-          required String sourceName}) =>
-      inner.previewCharacter(
-          format: format, content: content, sourceName: sourceName);
+  Future<CharacterCard> previewCharacter({
+    required String format,
+    required String content,
+    required String sourceName,
+  }) => inner.previewCharacter(
+    format: format,
+    content: content,
+    sourceName: sourceName,
+  );
 
   @override
   Future<List<CampaignSnapshot>> listSnapshots(String campaignId) =>
       inner.listSnapshots(campaignId);
 
   @override
-  Future<void> restoreSnapshot(
-          {required String campaignId, required String snapshotId}) =>
-      inner.restoreSnapshot(campaignId: campaignId, snapshotId: snapshotId);
+  Future<void> restoreSnapshot({
+    required String campaignId,
+    required String snapshotId,
+  }) => inner.restoreSnapshot(campaignId: campaignId, snapshotId: snapshotId);
 }

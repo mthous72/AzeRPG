@@ -19,8 +19,10 @@ class ErrorText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        liveRegion: true,
-        child: Text(message,
-            style: TextStyle(color: Theme.of(context).colorScheme.error)),
-      );
+    liveRegion: true,
+    child: Text(
+      message,
+      style: TextStyle(color: Theme.of(context).colorScheme.error),
+    ),
+  );
 }

@@ -11,24 +11,25 @@ export 'rate_limits.dart' show LimitKind, ProviderLimits, plainWording;
 /// server, and the local store's name the device. Anything else (a
 /// database, network or programming error) has no message for the player.
 String? playerMessage(Object error) => switch (error) {
-      CampaignApiException(:final message) ||
-      TurnStreamException(:final message) ||
-      InferenceException(:final message) =>
-        message,
-      _ => null,
-    };
+  CampaignApiException(:final message) ||
+  TurnStreamException(:final message) ||
+  InferenceException(:final message) => message,
+  _ => null,
+};
 
 /// Says that [action] failed, with the reason from [error] when it has one
 /// the player can read, and otherwise [hint].
 ///
 /// For example `Could not save this character: Unable to reach the campaign
 /// server`, or `Could not save this character. Try again.`
-String describeFailure(String action, Object error,
-        {String hint = 'Try again.'}) =>
-    switch (playerMessage(error)) {
-      final message? => '$action: $message',
-      null => '$action. $hint',
-    };
+String describeFailure(
+  String action,
+  Object error, {
+  String hint = 'Try again.',
+}) => switch (playerMessage(error)) {
+  final message? => '$action: $message',
+  null => '$action. $hint',
+};
 
 /// What the player is told when [provider] (a name) reports a free limit
 /// (#448): that a free limit was reached, when to try again if the
@@ -47,36 +48,35 @@ String rateLimitMessage({
   Duration? retryAfter,
   ProviderLimits limits = ProviderLimits.none,
   bool paid = false,
-}) =>
-    [
-      switch ((kind, paid)) {
-        (LimitKind.rate, false) =>
-          "$provider's free limit was reached: too many requests for now.",
-        (LimitKind.quota, false) =>
-          "$provider's free quota is used up for now.",
-        (LimitKind.rate, true) =>
-          "$provider's rate limit was reached: too many requests for now.",
-        (LimitKind.quota, true) =>
-          'Your $provider quota or spending limit is used up. Add credit or '
-              "raise the limit on $provider's site, or choose another "
-              'provider.',
-      },
-      switch ((retryAfter, kind)) {
-        (final wait?, _) => 'Try again in ${waitWording(wait)}.',
-        (null, LimitKind.rate) => 'Wait a minute, then try again.',
-        // The paid wording already says what to do.
-        (null, LimitKind.quota) when paid => null,
-        (null, LimitKind.quota) =>
-          'Try again after it resets, or choose another provider.',
-      },
-      if (!limits.isEmpty) "$provider's free limits: ${limits.plain}.",
-    ].whereType<String>().join(' ');
+}) => [
+  switch ((kind, paid)) {
+    (LimitKind.rate, false) =>
+      "$provider's free limit was reached: too many requests for now.",
+    (LimitKind.quota, false) => "$provider's free quota is used up for now.",
+    (LimitKind.rate, true) =>
+      "$provider's rate limit was reached: too many requests for now.",
+    (LimitKind.quota, true) =>
+      'Your $provider quota or spending limit is used up. Add credit or '
+          "raise the limit on $provider's site, or choose another "
+          'provider.',
+  },
+  switch ((retryAfter, kind)) {
+    (final wait?, _) => 'Try again in ${waitWording(wait)}.',
+    (null, LimitKind.rate) => 'Wait a minute, then try again.',
+    // The paid wording already says what to do.
+    (null, LimitKind.quota) when paid => null,
+    (null, LimitKind.quota) =>
+      'Try again after it resets, or choose another provider.',
+  },
+  if (!limits.isEmpty) "$provider's free limits: ${limits.plain}.",
+].whereType<String>().join(' ');
 
 /// [wait] as the player reads it: "30 seconds", "2 minutes", "about 3
 /// hours". Rounded up, so the player never tries too early.
 String waitWording(Duration wait) {
-  final seconds =
-      wait.inMilliseconds <= 0 ? 0 : (wait.inMilliseconds + 999) ~/ 1000;
+  final seconds = wait.inMilliseconds <= 0
+      ? 0
+      : (wait.inMilliseconds + 999) ~/ 1000;
   if (seconds <= 1) return 'a second';
   if (seconds < 60) return '$seconds seconds';
   final minutes = (seconds + 59) ~/ 60;

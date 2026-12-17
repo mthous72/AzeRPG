@@ -44,7 +44,8 @@ class ClosedBooksGeometry {
   /// the oxblood book's right edge. Narrow (a phone in portrait): one book
   /// filling the screen, the card on the lower part of its cover.
   factory ClosedBooksGeometry.of(Rect available) {
-    final wide = available.width >= BookGeometry.spreadWidth &&
+    final wide =
+        available.width >= BookGeometry.spreadWidth &&
         available.width >= available.height;
     const margin = StorybookSpacing.large;
     final area = available.deflate(wide ? margin : StorybookSpacing.small);
@@ -53,8 +54,12 @@ class ClosedBooksGeometry {
     if (!wide) {
       final height = math.min(h, w / ClosedBookArt.aspect);
       final width = height * ClosedBookArt.aspect;
-      final book = Rect.fromLTWH(area.left + (w - width) / 2,
-          area.top + (h - height) / 2, width, height);
+      final book = Rect.fromLTWH(
+        area.left + (w - width) / 2,
+        area.top + (h - height) / 2,
+        width,
+        height,
+      );
       // On a tall phone the campaign books lie under the top one, showing
       // above and below it, so the books fill the screen.
       final spare = (h - height) / 2;
@@ -71,15 +76,22 @@ class ClosedBooksGeometry {
     }
 
     final height = math.min(h * 0.94, w * 0.45 / ClosedBookArt.aspect);
-    final book = Rect.fromLTWH(area.left + w * 0.04,
-        area.top + (h - height) / 2, height * ClosedBookArt.aspect, height);
+    final book = Rect.fromLTWH(
+      area.left + w * 0.04,
+      area.top + (h - height) / 2,
+      height * ClosedBookArt.aspect,
+      height,
+    );
     final cardLeft = book.left + book.width * 0.82;
     final card = Rect.fromLTRB(
+      cardLeft,
+      area.top + h * 0.38,
+      math.max(
         cardLeft,
-        area.top + h * 0.38,
-        math.max(
-            cardLeft, math.min(area.right - w * 0.03, cardLeft + maxCardWidth)),
-        area.bottom - h * 0.02);
+        math.min(area.right - w * 0.03, cardLeft + maxCardWidth),
+      ),
+      area.bottom - h * 0.02,
+    );
     Rect behind(double left, double top, double scale) =>
         Rect.fromLTWH(left, top, h * scale * ClosedBookArt.aspect, h * scale);
     return ClosedBooksGeometry._(
@@ -113,13 +125,17 @@ class ClosedBooksGeometry {
 
   /// A part of [rect] given as fractions of its width and height.
   static Rect _part(
-          Rect rect, double left, double top, double right, double bottom) =>
-      Rect.fromLTRB(
-        rect.left + rect.width * left,
-        rect.top + rect.height * top,
-        rect.left + rect.width * right,
-        rect.top + rect.height * bottom,
-      );
+    Rect rect,
+    double left,
+    double top,
+    double right,
+    double bottom,
+  ) => Rect.fromLTRB(
+    rect.left + rect.width * left,
+    rect.top + rect.height * top,
+    rect.left + rect.width * right,
+    rect.top + rect.height * bottom,
+  );
 }
 
 /// The main menu's scene (#337): closed books on the desk with [title] on
@@ -145,58 +161,67 @@ class ClosedBooks extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: _deskFallback,
-      body: LayoutBuilder(builder: (context, constraints) {
-        final size = Size(constraints.maxWidth, constraints.maxHeight);
-        final available =
-            MediaQuery.paddingOf(context).deflateRect(Offset.zero & size);
-        final geometry = ClosedBooksGeometry.of(Rect.fromLTWH(
-            available.left,
-            available.top,
-            math.max(0, available.width),
-            math.max(0, available.height)));
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final size = Size(constraints.maxWidth, constraints.maxHeight);
+          final available = MediaQuery.paddingOf(context)
+              .deflateRect(Offset.zero & size);
+          final geometry = ClosedBooksGeometry.of(
+            Rect.fromLTWH(
+              available.left,
+              available.top,
+              math.max(0, available.width),
+              math.max(0, available.height),
+            ),
+          );
 
-        Widget scene = Stack(children: [
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                image: DecorationImage(
-                  image: AssetImage(BookArt.desk),
-                  repeat: ImageRepeat.repeat,
-                  fit: BoxFit.none,
-                  alignment: Alignment.topLeft,
+          Widget scene = Stack(
+            children: [
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    image: DecorationImage(
+                      image: AssetImage(BookArt.desk),
+                      repeat: ImageRepeat.repeat,
+                      fit: BoxFit.none,
+                      alignment: Alignment.topLeft,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          if (geometry.green case final rect?)
-            _book(ClosedBookArt.green, rect, geometry.wide ? -0.035 : 0.04),
-          if (geometry.brown case final rect?)
-            _book(ClosedBookArt.brown, rect, geometry.wide ? 0.05 : -0.03),
-          _book(ClosedBookArt.oxblood, geometry.oxblood, 0),
-        ]);
-        if (deskTint.a > 0) {
-          scene = ColorFiltered(
-            colorFilter: ColorFilter.mode(deskTint, BlendMode.srcATop),
-            child: scene,
+              if (geometry.green case final rect?)
+                _book(ClosedBookArt.green, rect, geometry.wide ? -0.035 : 0.04),
+              if (geometry.brown case final rect?)
+                _book(ClosedBookArt.brown, rect, geometry.wide ? 0.05 : -0.03),
+              _book(ClosedBookArt.oxblood, geometry.oxblood, 0),
+            ],
           );
-        }
+          if (deskTint.a > 0) {
+            scene = ColorFiltered(
+              colorFilter: ColorFilter.mode(deskTint, BlendMode.srcATop),
+              child: scene,
+            );
+          }
 
-        return Stack(children: [
-          Positioned.fill(
-            child: RepaintBoundary(child: ExcludeSemantics(child: scene)),
-          ),
-          Positioned.fromRect(
-            rect: geometry.title,
-            child: _CoverTitle(title: title),
-          ),
-          Positioned.fromRect(
-            rect: geometry.card,
-            child: Center(
-              child: _Card(pageTint: pageTint, child: menu),
-            ),
-          ),
-        ]);
-      }),
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: RepaintBoundary(child: ExcludeSemantics(child: scene)),
+              ),
+              Positioned.fromRect(
+                rect: geometry.title,
+                child: _CoverTitle(title: title),
+              ),
+              Positioned.fromRect(
+                rect: geometry.card,
+                child: Center(
+                  child: _Card(pageTint: pageTint, child: menu),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -275,7 +300,10 @@ class _Card extends StatelessWidget {
         border: Border.all(color: colors.outlineVariant),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x80000000), blurRadius: 12, offset: Offset(2, 6)),
+            color: Color(0x80000000),
+            blurRadius: 12,
+            offset: Offset(2, 6),
+          ),
         ],
       ),
       child: ClipRRect(

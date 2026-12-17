@@ -42,31 +42,33 @@ const badSource = {
   'message': 'The file is not JSON',
 };
 
-Map<String, dynamic> cardJson(
-        {Object? mechanics = mechanical,
-        Map<String, dynamic>? extensions,
-        List<Map<String, dynamic>> diagnostics = const []}) =>
-    {
-      'character': {
-        'name': 'Mara',
-        'role': 'npc',
-        'description': 'A cartographer.',
-        'aliases': <String>[],
-        'goals': ['Chart the reef'],
-        'personality': ['curious'],
-        if (mechanics != null) 'mechanical': mechanics,
-        'extensions': extensions ?? {'depth_prompt': 'Speaks softly.'},
-        'provenance': {'source_format': 'json', 'repair_status': 'original'},
-      },
-      'diagnostics': diagnostics,
-    };
+Map<String, dynamic> cardJson({
+  Object? mechanics = mechanical,
+  Map<String, dynamic>? extensions,
+  List<Map<String, dynamic>> diagnostics = const [],
+}) => {
+  'character': {
+    'name': 'Mara',
+    'role': 'npc',
+    'description': 'A cartographer.',
+    'aliases': <String>[],
+    'goals': ['Chart the reef'],
+    'personality': ['curious'],
+    if (mechanics != null) 'mechanical': mechanics,
+    'extensions': extensions ?? {'depth_prompt': 'Speaks softly.'},
+    'provenance': {'source_format': 'json', 'repair_status': 'original'},
+  },
+  'diagnostics': diagnostics,
+};
 
-CharacterCardEditor editorFor(Map<String, dynamic> json,
-        {bool narrative = true}) =>
-    CharacterCardEditor(
-        card: CharacterCard.fromJson(json),
-        slot: CharacterRole.npc,
-        narrative: narrative);
+CharacterCardEditor editorFor(
+  Map<String, dynamic> json, {
+  bool narrative = true,
+}) => CharacterCardEditor(
+  card: CharacterCard.fromJson(json),
+  slot: CharacterRole.npc,
+  narrative: narrative,
+);
 
 void main() {
   group('the fields', () {
@@ -77,10 +79,14 @@ void main() {
       expect(narrative, containsAll(CardField.storyExtras));
       expect(narrative.where((field) => field.isMechanical), isEmpty);
       expect(
-          rules, containsAll([...CardField.mechanics, ...CardField.abilities]));
+        rules,
+        containsAll([...CardField.mechanics, ...CardField.abilities]),
+      );
       expect(rules, isNot(contains(CardField.background)));
       expect(
-          CardField.background.path, 'character.extensions.story.background');
+        CardField.background.path,
+        'character.extensions.story.background',
+      );
       expect(CardField.speechStyle.isMechanical, isFalse);
     });
   });
@@ -96,7 +102,9 @@ void main() {
       expect(editor.save(), isTrue);
       expect(editor.card.character['mechanical'], mechanical);
       expect(
-          editor.card.character['description'], 'A cartographer of the reef.');
+        editor.card.character['description'],
+        'A cartographer of the reef.',
+      );
     });
 
     test('keeps background and speech style in the card extensions', () {
@@ -113,16 +121,19 @@ void main() {
           'speech_style': 'Clipped, nautical.',
         },
       });
-      final reopened =
-          editorFor({'character': editor.card.character, 'diagnostics': []});
+      final reopened = editorFor({
+        'character': editor.card.character,
+        'diagnostics': [],
+      });
       expect(reopened.text(CardField.background), 'Raised on a lighthouse.');
       expect(reopened.text(CardField.speechStyle), 'Clipped, nautical.');
 
       reopened.setText(CardField.background, '');
       reopened.setText(CardField.speechStyle, ' ');
       expect(reopened.save(), isTrue);
-      expect(reopened.card.character['extensions'],
-          {'depth_prompt': 'Speaks softly.'});
+      expect(reopened.card.character['extensions'], {
+        'depth_prompt': 'Speaks softly.',
+      });
     });
 
     test('adds no extensions to a card that had none', () {
@@ -165,17 +176,19 @@ void main() {
         ..setText(CardField.background, 'Raised on a lighthouse.');
       expect(narrative.save(), isTrue);
 
-      final rules = editorFor(
-          {'character': narrative.card.character, 'diagnostics': []},
-          narrative: false);
+      final rules = editorFor({
+        'character': narrative.card.character,
+        'diagnostics': [],
+      }, narrative: false);
 
       expect(rules.text(CardField.level), '3');
       expect(rules.text(CardField.hitPointsMaximum), '12');
       rules.setText(CardField.level, '4');
       expect(rules.save(), isTrue);
       expect((rules.card.character['mechanical'] as Map)['level'], 4);
-      expect((rules.card.character['extensions'] as Map)['story'],
-          {'background': 'Raised on a lighthouse.'});
+      expect((rules.card.character['extensions'] as Map)['story'], {
+        'background': 'Raised on a lighthouse.',
+      });
     });
   });
 
@@ -185,41 +198,51 @@ void main() {
 
     test('an error in the mechanics blocks only a rules campaign', () {
       expect(
-          CharacterImportService.checkAttach(
-              card: card([invalidStat]), role: CharacterRole.npc),
-          isA<AttachBlocked>());
+        CharacterImportService.checkAttach(
+          card: card([invalidStat]),
+          role: CharacterRole.npc,
+        ),
+        isA<AttachBlocked>(),
+      );
       expect(
-          CharacterImportService.checkAttach(
-              card: card([invalidStat]),
-              role: CharacterRole.npc,
-              narrative: true),
-          isA<AttachReady>());
+        CharacterImportService.checkAttach(
+          card: card([invalidStat]),
+          role: CharacterRole.npc,
+          narrative: true,
+        ),
+        isA<AttachReady>(),
+      );
     });
 
     test('any other error still blocks a narrative campaign', () {
       expect(
-          CharacterImportService.checkAttach(
-              card: card([badSource]),
-              role: CharacterRole.npc,
-              narrative: true),
-          isA<AttachBlocked>());
+        CharacterImportService.checkAttach(
+          card: card([badSource]),
+          role: CharacterRole.npc,
+          narrative: true,
+        ),
+        isA<AttachBlocked>(),
+      );
       expect(const CardDiagnostic(missingName).isMechanical, isFalse);
       expect(const CardDiagnostic(badSource).isMechanical, isFalse);
       expect(
-          const CardDiagnostic({'field_path': 'character.mechanical'})
-              .isMechanical,
-          isTrue);
+        const CardDiagnostic({'field_path': 'character.mechanical'})
+            .isMechanical,
+        isTrue,
+      );
       expect(
-          const CardDiagnostic({'field_path': 'character.mechanicalish'})
-              .isMechanical,
-          isFalse);
+        const CardDiagnostic({'field_path': 'character.mechanicalish'})
+            .isMechanical,
+        isFalse,
+      );
     });
   });
 
   group('card repair', () {
     test('asks for and keeps only story fixes in narrative play', () {
-      final instructions =
-          cardRepairInstructionsFor(CardField.editable(narrative: true));
+      final instructions = cardRepairInstructionsFor(
+        CardField.editable(narrative: true),
+      );
       expect(instructions, contains('- background: '));
       expect(instructions, contains('- speech_style: '));
       expect(instructions, isNot(contains('- level: ')));
@@ -231,22 +254,26 @@ void main() {
         ],
       });
       expect(
-          parseCardRepair(reply, const {}, narrative: true).map((s) => s.field),
-          [CardField.background]);
-      expect(parseCardRepair(reply, const {}).map((s) => s.field),
-          [CardField.level]);
+        parseCardRepair(reply, const {}, narrative: true).map((s) => s.field),
+        [CardField.background],
+      );
+      expect(parseCardRepair(reply, const {}).map((s) => s.field), [
+        CardField.level,
+      ]);
     });
 
     test('sends no statistics and no problem with them', () {
       final editor = editorFor(cardJson(diagnostics: [invalidStat, badSource]));
 
-      final message = jsonDecode(cardRepairMessage(
-        fields: editor.fields,
-        diagnostics: editor.card.diagnostics,
-        warnings: editor.warnings,
-        slot: CharacterRole.npc,
-        narrative: true,
-      )) as Map<String, dynamic>;
+      final message = jsonDecode(
+        cardRepairMessage(
+          fields: editor.fields,
+          diagnostics: editor.card.diagnostics,
+          warnings: editor.warnings,
+          slot: CharacterRole.npc,
+          narrative: true,
+        ),
+      ) as Map<String, dynamic>;
 
       expect((message['fields'] as Map).containsKey('level'), isFalse);
       expect((message['fields'] as Map).containsKey('background'), isTrue);
@@ -259,31 +286,37 @@ void main() {
   group('the character page', () {
     late FakeCharacterStore store;
 
-    Future<void> open(WidgetTester tester,
-        {required bool narrative,
-        List<Map<String, dynamic>> diagnostics = const []}) async {
+    Future<void> open(
+      WidgetTester tester, {
+      required bool narrative,
+      List<Map<String, dynamic>> diagnostics = const [],
+    }) async {
       tester.view
         ..physicalSize = const Size(800, 3200)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       store = FakeCharacterStore(card: cardJson(diagnostics: diagnostics));
-      await tester.pumpWidget(MaterialApp(
-        home: CharacterSetupPage(
-          campaignStore: store,
-          role: CharacterRole.npc,
-          narrative: narrative,
-          pickFile: () async => PlatformFile(
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterSetupPage(
+            campaignStore: store,
+            role: CharacterRole.npc,
+            narrative: narrative,
+            pickFile: () async => PlatformFile(
               name: 'mara.json',
               size: 2,
-              bytes: Uint8List.fromList(utf8.encode('{}'))),
+              bytes: Uint8List.fromList(utf8.encode('{}')),
+            ),
+          ),
         ),
-      ));
+      );
       await tester.tap(find.text('Import character card'));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('a narrative campaign shows no game statistics',
-        (tester) async {
+    testWidgets('a narrative campaign shows no game statistics', (
+      tester,
+    ) async {
       await open(tester, narrative: true, diagnostics: [invalidStat]);
 
       expect(find.text('Mechanics'), findsNothing);
@@ -293,10 +326,14 @@ void main() {
       expect(find.text('No problems found.'), findsOneWidget);
       expect(find.text('mechanical.skills'), findsNothing);
 
-      await tester.enterText(find.widgetWithText(TextField, 'Background'),
-          'Raised on a lighthouse.');
       await tester.enterText(
-          find.widgetWithText(TextField, 'Speech style'), 'Clipped.');
+        find.widgetWithText(TextField, 'Background'),
+        'Raised on a lighthouse.',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Speech style'),
+        'Clipped.',
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Attach character'));
       await tester.pumpAndSettle();
@@ -305,12 +342,13 @@ void main() {
       expect(saved['mechanical'], mechanical);
       expect((saved['extensions'] as Map)['story'], {
         'background': 'Raised on a lighthouse.',
-        'speech_style': 'Clipped.'
+        'speech_style': 'Clipped.',
       });
     });
 
-    testWidgets('a rules campaign shows the statistics as before',
-        (tester) async {
+    testWidgets('a rules campaign shows the statistics as before', (
+      tester,
+    ) async {
       await open(tester, narrative: false, diagnostics: [invalidStat]);
 
       expect(find.text('Mechanics'), findsOneWidget);

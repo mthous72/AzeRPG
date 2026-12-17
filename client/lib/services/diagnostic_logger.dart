@@ -94,20 +94,25 @@ class DiagnosticLogger {
 
   static final _patterns = <RegExp>[
     // Authorization headers keep their scheme: "Authorization: Bearer [REDACTED]".
-    RegExp(r'''(authorization\s*[:=]\s*(?:bearer|basic|token)?\s*)[^\s,;"']+''',
-        caseSensitive: false),
+    RegExp(
+      r'''(authorization\s*[:=]\s*(?:bearer|basic|token)?\s*)[^\s,;"']+''',
+      caseSensitive: false,
+    ),
     RegExp(r'''(bearer\s+)[^\s,;"']+''', caseSensitive: false),
     // Named credentials: api_key=..., "x-openrouter-key": "...", password: ...
     RegExp(
-        r'''((?:api[_-]?key|x-openrouter-key|openrouter[_-]?key|access[_-]?token|'''
-        r'''refresh[_-]?token|secret|password)["']?\s*[:=]\s*["']?)[^\s,;"']+''',
-        caseSensitive: false),
+      r'''((?:api[_-]?key|x-openrouter-key|openrouter[_-]?key|access[_-]?token|'''
+      r'''refresh[_-]?token|secret|password)["']?\s*[:=]\s*["']?)[^\s,;"']+''',
+      caseSensitive: false,
+    ),
     // Provider keys by prefix: OpenAI, OpenRouter and Anthropic "sk-", Groq
     // "gsk_", Hugging Face "hf_", xAI "xai-", Cerebras "csk-", GitHub "ghp_"
     // and "github_pat_", Google AI Studio "AIza".
     RegExp(r'()\bsk-[A-Za-z0-9_-]{8,}'),
-    RegExp(r'()(?<![\w-])(?:gsk_|hf_|xai-|csk-|ghp_|github_pat_)'
-        r'[A-Za-z0-9_-]{20,}'),
+    RegExp(
+      r'()(?<![\w-])(?:gsk_|hf_|xai-|csk-|ghp_|github_pat_)'
+      r'[A-Za-z0-9_-]{20,}',
+    ),
     RegExp(r'()(?<![\w-])AIza[A-Za-z0-9_-]{30,}'),
     // Long runs of letters and digits look like keys.
     RegExp(r'()\b[A-Za-z0-9]{32,}\b'),
@@ -117,17 +122,19 @@ class DiagnosticLogger {
   /// `"token": "..."`. Not `max_tokens`, `keys`, `key == x`, or an unquoted
   /// `key:`, which story text uses.
   static final _bareName = RegExp(
-      r'''((?<![\w-])(?:(?:key|token)\s*=(?!=)|(["'])(?:key|token)\2\s*:)'''
-      r'''\s*["']?)([^\s,;"'&]+)''',
-      caseSensitive: false);
+    r'''((?<![\w-])(?:(?:key|token)\s*=(?!=)|(["'])(?:key|token)\2\s*:)'''
+    r'''\s*["']?)([^\s,;"'&]+)''',
+    caseSensitive: false,
+  );
 
   /// A run of 32 or more key characters, which [_keyLike] checks.
   static final _longRun = RegExp(r'(?<![\w-])[\w-]{32,}(?![\w-])');
 
   /// A UUID, such as a turn ID, which is never redacted.
-  static final _uuid =
-      RegExp(r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-'
-          r'[0-9a-fA-F]{12}');
+  static final _uuid = RegExp(
+    r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-'
+    r'[0-9a-fA-F]{12}',
+  );
 
   static final _letterByDigit = RegExp('[A-Za-z][0-9]|[0-9][A-Za-z]');
 
@@ -153,8 +160,8 @@ class DiagnosticLogger {
         final kind = unit >= 0x30 && unit <= 0x39
             ? 1
             : (unit | 0x20) >= 0x61 && (unit | 0x20) <= 0x7a
-                ? 2
-                : 0;
+            ? 2
+            : 0;
         if (kind != 0 && previous != 0 && kind != previous) switches++;
         previous = kind;
       }
@@ -167,14 +174,18 @@ class DiagnosticLogger {
     var text = value;
     for (final pattern in _patterns) {
       text = text.replaceAllMapped(
-          pattern, (match) => '${match.group(1)}[REDACTED]');
+        pattern,
+        (match) => '${match.group(1)}[REDACTED]',
+      );
     }
     text = text.replaceAllMapped(
-        _bareName,
-        (match) =>
-            _secretValue(match[3]!) ? '${match[1]}[REDACTED]' : match[0]!);
+      _bareName,
+      (match) => _secretValue(match[3]!) ? '${match[1]}[REDACTED]' : match[0]!,
+    );
     text = text.replaceAllMapped(
-        _longRun, (match) => _keyLike(match[0]!) ? '[REDACTED]' : match[0]!);
+      _longRun,
+      (match) => _keyLike(match[0]!) ? '[REDACTED]' : match[0]!,
+    );
     return text;
   }
 }

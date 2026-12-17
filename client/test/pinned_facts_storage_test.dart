@@ -24,20 +24,20 @@ const _m2 = '00000000-0000-4000-8000-000000000002';
 const _w1 = '00000000-0000-4000-8000-000000000003';
 
 Map<String, dynamic> _memory(String id, double importance) => {
-      'id': '$_campaignId:$id',
-      'campaign_id': _campaignId,
-      'kind': 'memory',
-      'owner_id': _npcId,
-      'record': {
-        'id': id,
-        'content': 'Memory ${id.substring(id.length - 1)}.',
-        'visibility': 'player',
-        'importance': importance,
-        'confidence': 1.0,
-        'source_turn_id': null,
-        'created_at': '2026-01-0${importance > 0.9 ? 1 : 2}T00:00:00Z',
-      },
-    };
+  'id': '$_campaignId:$id',
+  'campaign_id': _campaignId,
+  'kind': 'memory',
+  'owner_id': _npcId,
+  'record': {
+    'id': id,
+    'content': 'Memory ${id.substring(id.length - 1)}.',
+    'visibility': 'player',
+    'importance': importance,
+    'confidence': 1.0,
+    'source_turn_id': null,
+    'created_at': '2026-01-0${importance > 0.9 ? 1 : 2}T00:00:00Z',
+  },
+};
 
 final _worldFact = {
   'id': '$_campaignId:$_w1',
@@ -73,14 +73,20 @@ void main() {
         'updated_at': '2026-01-04T00:00:00Z',
       });
     }
-    final kept = await raw.query('snapshots',
-        where: "json_extract(payload, '\$.sequence') = 2");
+    final kept = await raw.query(
+      'snapshots',
+      where: "json_extract(payload, '\$.sequence') = 2",
+    );
     final snapshot =
         jsonDecode(kept.single['payload']! as String) as Map<String, dynamic>;
     final state = snapshot['state'] as Map<String, dynamic>;
     state['campaign_facts'] = [high, _worldFact];
-    await raw.update('snapshots', {'payload': jsonEncode(snapshot)},
-        where: 'id = ?', whereArgs: [kept.single['id']]);
+    await raw.update(
+      'snapshots',
+      {'payload': jsonEncode(snapshot)},
+      where: 'id = ?',
+      whereArgs: [kept.single['id']],
+    );
     final statesBefore = await snapshotStates(raw);
     await raw.close();
 
@@ -89,13 +95,16 @@ void main() {
     final check = database.database;
     expect(await check.getVersion(), LocalDatabase.schemaVersion);
     Future<Map<String, Map<String, dynamic>>> rows() async => {
-          for (final row in await check.query(EngineTables.campaignFacts))
-            row['id']! as String:
-                jsonDecode(row['payload']! as String) as Map<String, dynamic>,
-        };
+      for (final row in await check.query(EngineTables.campaignFacts))
+        row['id']! as String:
+            jsonDecode(row['payload']! as String) as Map<String, dynamic>,
+    };
     final upgraded = await rows();
-    expect(upgraded[high['id']],
-        {...high, 'pinned': true, 'pinned_at': '2026-01-01T00:00:00Z'});
+    expect(upgraded[high['id']], {
+      ...high,
+      'pinned': true,
+      'pinned_at': '2026-01-01T00:00:00Z',
+    });
     expect(upgraded[low['id']], low);
     expect(upgraded[_worldFact['id']], _worldFact);
     // Rebuilt from changes where v10 keeps them (#564).
@@ -110,22 +119,24 @@ void main() {
 
     final store = EngineStateStore(database);
     final facts = await store.campaignFacts(_campaignId);
-    expect([
-      for (final fact in facts)
-        if (fact.pinned) fact.id
-    ], [
-      _m1
-    ]);
+    expect(
+      [
+        for (final fact in facts)
+          if (fact.pinned) fact.id,
+      ],
+      [_m1],
+    );
 
     // The player unpins it; a restore to the snapshot keeps the unpin
     // (#554).
     final m1 = facts.singleWhere((fact) => fact.id == _m1);
     await store.saveCampaignFact(m1.unpinnedByPlayer());
     expect(
-        (await store.campaignFacts(_campaignId))
-            .singleWhere((fact) => fact.id == _m1)
-            .playerUnpinned,
-        isTrue);
+      (await store.campaignFacts(_campaignId))
+          .singleWhere((fact) => fact.id == _m1)
+          .playerUnpinned,
+      isTrue,
+    );
     await database.restoreCampaignTo(_campaignId, 2);
     final restored = await store.campaignFacts(_campaignId);
     expect([for (final fact in restored) fact.id]..sort(), [_m1, _w1]..sort());
@@ -134,77 +145,85 @@ void main() {
     expect(unpinned.playerUnpinned, isTrue);
   });
 
-  test('a restore keeps lore and player pins, and rolls back the rest (#554)',
-      () async {
-    final database = await LocalDatabase.open();
-    addTearDown(database.close);
-    final store = EngineStateStore(database);
-    const lore = '00000000-0000-4000-8000-000000000004';
-    const later = '00000000-0000-4000-8000-000000000005';
-    final loreFact = {
-      ..._worldFact,
-      'id': '$_campaignId:$lore',
-      'record': {
-        ..._worldFact['record'] as Map<String, dynamic>,
-        'id': lore,
-        'statement': 'The Tidewardens: They guard the channel.',
-      },
-      'lore': {
-        'source': 'lorebook',
-        'entry': 'The Tidewardens',
-        'keys': <String>[],
-        'character_id': null,
-      },
-    };
-    final laterFact = {
-      ..._memory(later, 0.5),
-      'pinned': true,
-      'pinned_at': '2026-01-06T00:00:00Z',
-    };
-    // The snapshot of turn 1 holds three facts with no pin.
-    final kept = [_memory(_m1, 0.5), _memory(_m2, 0.5), _worldFact];
-    await database.put('snapshots', 'snapshot-t1', {
-      'id': 'snapshot-t1',
-      'campaign_id': _campaignId,
-      'sequence': 1,
-      'state': {'campaign_facts': kept},
-    });
-    // Since then a proposal pinned m1, the player unpinned m2 and pinned
-    // w1, a lorebook added lore, and play made a new pinned memory.
-    for (final row in [
-      {...kept[0], 'pinned': true, 'pinned_at': '2026-01-05T00:00:00Z'},
-      {...kept[1], 'player_unpinned': true},
-      {
+  test(
+    'a restore keeps lore and player pins, and rolls back the rest (#554)',
+    () async {
+      final database = await LocalDatabase.open();
+      addTearDown(database.close);
+      final store = EngineStateStore(database);
+      const lore = '00000000-0000-4000-8000-000000000004';
+      const later = '00000000-0000-4000-8000-000000000005';
+      final loreFact = {
+        ..._worldFact,
+        'id': '$_campaignId:$lore',
+        'record': {
+          ..._worldFact['record'] as Map<String, dynamic>,
+          'id': lore,
+          'statement': 'The Tidewardens: They guard the channel.',
+        },
+        'lore': {
+          'source': 'lorebook',
+          'entry': 'The Tidewardens',
+          'keys': <String>[],
+          'character_id': null,
+        },
+      };
+      final laterFact = {
+        ..._memory(later, 0.5),
+        'pinned': true,
+        'pinned_at': '2026-01-06T00:00:00Z',
+      };
+      // The snapshot of turn 1 holds three facts with no pin.
+      final kept = [_memory(_m1, 0.5), _memory(_m2, 0.5), _worldFact];
+      await database.put('snapshots', 'snapshot-t1', {
+        'id': 'snapshot-t1',
+        'campaign_id': _campaignId,
+        'sequence': 1,
+        'state': {'campaign_facts': kept},
+      });
+      // Since then a proposal pinned m1, the player unpinned m2 and pinned
+      // w1, a lorebook added lore, and play made a new pinned memory.
+      for (final row in [
+        {...kept[0], 'pinned': true, 'pinned_at': '2026-01-05T00:00:00Z'},
+        {...kept[1], 'player_unpinned': true},
+        {
+          ..._worldFact,
+          'pinned': true,
+          'pinned_at': '2026-01-05T00:00:00Z',
+          'player_pinned': true,
+        },
+        loreFact,
+        laterFact,
+      ]) {
+        await database.put(
+          EngineTables.campaignFacts,
+          row['id']! as String,
+          row,
+        );
+      }
+
+      await database.restoreCampaignTo(_campaignId, 1);
+
+      final restored = {
+        for (final row in await database.listCampaignItems(
+          EngineTables.campaignFacts,
+          _campaignId,
+        ))
+          (row['record'] as Map)['id']: row,
+      };
+      expect(restored.keys.toSet(), {_m1, _m2, _w1, lore});
+      expect(await store.campaignFacts(_campaignId), hasLength(4));
+      expect(restored[_m1], kept[0], reason: "the model's pin rolls back");
+      expect(restored[_m2], {...kept[1], 'player_unpinned': true});
+      expect(restored[_w1], {
         ..._worldFact,
         'pinned': true,
         'pinned_at': '2026-01-05T00:00:00Z',
         'player_pinned': true,
-      },
-      loreFact,
-      laterFact,
-    ]) {
-      await database.put(EngineTables.campaignFacts, row['id']! as String, row);
-    }
-
-    await database.restoreCampaignTo(_campaignId, 1);
-
-    final restored = {
-      for (final row in await database.listCampaignItems(
-          EngineTables.campaignFacts, _campaignId))
-        (row['record'] as Map)['id']: row,
-    };
-    expect(restored.keys.toSet(), {_m1, _m2, _w1, lore});
-    expect(await store.campaignFacts(_campaignId), hasLength(4));
-    expect(restored[_m1], kept[0], reason: "the model's pin rolls back");
-    expect(restored[_m2], {...kept[1], 'player_unpinned': true});
-    expect(restored[_w1], {
-      ..._worldFact,
-      'pinned': true,
-      'pinned_at': '2026-01-05T00:00:00Z',
-      'player_pinned': true,
-    });
-    expect(restored[lore], loreFact);
-  });
+      });
+      expect(restored[lore], loreFact);
+    },
+  );
 
   test('pinned and player-unpinned facts are saved and read back', () async {
     final database = await LocalDatabase.open();

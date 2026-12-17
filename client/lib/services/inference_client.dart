@@ -18,12 +18,14 @@ export 'rate_limits.dart' show LimitKind, ProviderLimits;
 
 /// A failed request to an inference provider.
 class InferenceException implements Exception {
-  const InferenceException(this.message,
-      {this.code = 'provider_error',
-      this.httpStatus,
-      this.limit,
-      this.retryAfter,
-      this.providerName});
+  const InferenceException(
+    this.message, {
+    this.code = 'provider_error',
+    this.httpStatus,
+    this.limit,
+    this.retryAfter,
+    this.providerName,
+  });
 
   /// The error for a free limit of [kind] reached at [provider] (a name),
   /// worded by `rateLimitMessage` (#448).
@@ -34,20 +36,20 @@ class InferenceException implements Exception {
     Duration? retryAfter,
     ProviderLimits limits = ProviderLimits.none,
     bool paid = false,
-  }) =>
-      InferenceException(
-        rateLimitMessage(
-            provider: provider,
-            kind: kind,
-            retryAfter: retryAfter,
-            limits: limits,
-            paid: paid),
-        code: kind.code,
-        httpStatus: httpStatus,
-        limit: kind,
-        retryAfter: retryAfter,
-        providerName: provider,
-      );
+  }) => InferenceException(
+    rateLimitMessage(
+      provider: provider,
+      kind: kind,
+      retryAfter: retryAfter,
+      limits: limits,
+      paid: paid,
+    ),
+    code: kind.code,
+    httpStatus: httpStatus,
+    limit: kind,
+    retryAfter: retryAfter,
+    providerName: provider,
+  );
 
   /// Safe to show the player: fixed text, never an upstream body.
   final String message;
@@ -92,8 +94,13 @@ class InferenceException implements Exception {
   InferenceException withLimits(ProviderLimits limits) =>
       switch ((limit, providerName)) {
         (final kind?, final provider?) when !limits.isEmpty =>
-          InferenceException.limitReached(provider, kind,
-              httpStatus: httpStatus, retryAfter: retryAfter, limits: limits),
+          InferenceException.limitReached(
+            provider,
+            kind,
+            httpStatus: httpStatus,
+            retryAfter: retryAfter,
+            limits: limits,
+          ),
         _ => this,
       };
 
@@ -120,18 +127,22 @@ class InferenceException implements Exception {
   /// The error for a prompt too long for [model] (#531), naming the
   /// model's [contextLength] in tokens when it is known. Without [model],
   /// as when only the provider's reply is known, it says "the model".
-  factory InferenceException.contextTooLong(
-      {String? model, int? contextLength, int? httpStatus}) {
+  factory InferenceException.contextTooLong({
+    String? model,
+    int? contextLength,
+    int? httpStatus,
+  }) {
     final size = contextLength == null
         ? ''
         : ' (${formatTokens(contextLength)} tokens '
-            'of context)';
+              'of context)';
     return InferenceException(
-        "This campaign's prompt is too long for ${model ?? 'the model'}"
-        '$size. Choose a model with a larger context, or shorten the '
-        'character cards.',
-        code: contextExceeded,
-        httpStatus: httpStatus);
+      "This campaign's prompt is too long for ${model ?? 'the model'}"
+      '$size. Choose a model with a larger context, or shorten the '
+      'character cards.',
+      code: contextExceeded,
+      httpStatus: httpStatus,
+    );
   }
 
   /// Whether this error says the prompt did not fit the model's context
@@ -145,11 +156,21 @@ class InferenceException implements Exception {
   /// is the wait the provider asked for. With [paid], the key is the
   /// player's own paid account (#508), and a limit or missing credit is
   /// worded as that account's.
-  static InferenceException forStatus(int status, String provider,
-      {String body = '', Duration? retryAfter, bool paid = false}) {
+  static InferenceException forStatus(
+    int status,
+    String provider, {
+    String body = '',
+    Duration? retryAfter,
+    bool paid = false,
+  }) {
     if (limitKindOf(status, body) case final kind?) {
-      return InferenceException.limitReached(provider, kind,
-          httpStatus: status, retryAfter: retryAfter, paid: paid);
+      return InferenceException.limitReached(
+        provider,
+        kind,
+        httpStatus: status,
+        retryAfter: retryAfter,
+        paid: paid,
+      );
     }
     if (status == 402 && paid) return outOfCredit(provider);
     if ((status == 400 || status == 413) && isContextOverflowBody(body)) {
@@ -157,33 +178,38 @@ class InferenceException implements Exception {
     }
     final (message, code) = switch (status) {
       401 || 403 => (
-          '$provider rejected the key. Check it on the Providers page.',
-          'provider_auth'
-        ),
+        '$provider rejected the key. Check it on the Providers page.',
+        'provider_auth',
+      ),
       402 => (
-          'Your $provider account is out of credit.',
-          'provider_payment_required'
-        ),
+        'Your $provider account is out of credit.',
+        'provider_payment_required',
+      ),
       408 => ('$provider request timed out', 'provider_timeout'),
       >= 500 => (
-          '$provider is unavailable. Try again shortly.',
-          'provider_unavailable'
-        ),
+        '$provider is unavailable. Try again shortly.',
+        'provider_unavailable',
+      ),
       _ => ('$provider request failed', 'provider_rejected'),
     };
     // The wait is kept for a resend after a 5xx or 408 (#530).
-    return InferenceException(message,
-        code: code, httpStatus: status, retryAfter: retryAfter);
+    return InferenceException(
+      message,
+      code: code,
+      httpStatus: status,
+      retryAfter: retryAfter,
+    );
   }
 
   /// The error when [provider] (a name) says the player's paid account has
   /// no credit left (#508).
   static InferenceException outOfCredit(String provider, {int? httpStatus}) =>
       InferenceException(
-          'Your $provider account is out of credit. Add credit on '
-          "$provider's site, or choose another provider.",
-          code: 'provider_payment_required',
-          httpStatus: httpStatus ?? 402);
+        'Your $provider account is out of credit. Add credit on '
+        "$provider's site, or choose another provider.",
+        code: 'provider_payment_required',
+        httpStatus: httpStatus ?? 402,
+      );
 
   @override
   String toString() => 'InferenceException: $message';
@@ -251,9 +277,9 @@ class InferenceUsage {
     if (prompt is! int && completion is! int && cost is! num) return null;
     final details = json['prompt_tokens_details'];
     int detail(String key) => switch (details is Map ? details[key] : null) {
-          final int tokens when tokens > 0 => tokens,
-          _ => 0,
-        };
+      final int tokens when tokens > 0 => tokens,
+      _ => 0,
+    };
     return InferenceUsage(
       promptTokens: prompt is int ? prompt : 0,
       completionTokens: completion is int ? completion : 0,
@@ -264,7 +290,8 @@ class InferenceUsage {
   }
 
   @override
-  String toString() => 'InferenceUsage($promptTokens in, $cachedTokens cached, '
+  String toString() =>
+      'InferenceUsage($promptTokens in, $cachedTokens cached, '
       '$cacheWriteTokens written, $completionTokens out, \$$cost)';
 }
 
@@ -301,8 +328,10 @@ class InferenceClient extends ChatClient {
     final key = await readKey();
     if (provider.keyCheck == KeyCheck.modelListOrTinyRequest) {
       final listed = await sendChecked(
-        () => httpClient.get(Uri.parse('$baseUrl/models'),
-            headers: _headers(key)),
+        () => httpClient.get(
+          Uri.parse('$baseUrl/models'),
+          headers: _headers(key),
+        ),
         timeout: timeout,
         onFailure: errorForFailure,
         accept: (_) => true,
@@ -315,13 +344,16 @@ class InferenceClient extends ChatClient {
     }
     final response = await sendChecked(
       () => switch (provider.keyCheck) {
-        KeyCheck.keyEndpoint =>
-          httpClient.get(Uri.parse('$baseUrl/key'), headers: _headers(key)),
-        KeyCheck.modelList =>
-          httpClient.get(Uri.parse('$baseUrl/models'), headers: _headers(key)),
+        KeyCheck.keyEndpoint => httpClient.get(
+          Uri.parse('$baseUrl/key'),
+          headers: _headers(key),
+        ),
+        KeyCheck.modelList => httpClient.get(
+          Uri.parse('$baseUrl/models'),
+          headers: _headers(key),
+        ),
         KeyCheck.tinyRequest ||
-        KeyCheck.modelListOrTinyRequest =>
-          _tinyRequest(key),
+        KeyCheck.modelListOrTinyRequest => _tinyRequest(key),
       },
       timeout: timeout,
       onFailure: errorForFailure,
@@ -344,16 +376,16 @@ class InferenceClient extends ChatClient {
 
   /// A one-token chat request with this client's [model].
   Future<http.Response> _tinyRequest(String? key) => httpClient.post(
-        Uri.parse('$baseUrl/chat/completions'),
-        headers: _headers(key),
-        body: jsonEncode({
-          'model': model,
-          'messages': [
-            {'role': 'user', 'content': 'Hi'},
-          ],
-          'max_tokens': 1,
-        }),
-      );
+    Uri.parse('$baseUrl/chat/completions'),
+    headers: _headers(key),
+    body: jsonEncode({
+      'model': model,
+      'messages': [
+        {'role': 'user', 'content': 'Hi'},
+      ],
+      'max_tokens': 1,
+    }),
+  );
 
   static bool _rejectsKey(int status) => status == 401 || status == 403;
 
@@ -366,8 +398,10 @@ class InferenceClient extends ChatClient {
   @override
   Future<List<OpenRouterModel>> listModels() async {
     if (!provider.listsModels) {
-      throw InferenceException('$name does not list its models',
-          code: InferenceException.unsupported);
+      throw InferenceException(
+        '$name does not list its models',
+        code: InferenceException.unsupported,
+      );
     }
     final key = await readKey();
     final models = await requestJson(
@@ -403,24 +437,26 @@ class InferenceClient extends ChatClient {
       () => httpClient.post(
         Uri.parse('$baseUrl/chat/completions'),
         headers: _headers(key),
-        body: jsonEncode(_chatBody(
-          model: model ?? this.model,
-          messages: [
-            {'role': 'system', 'content': systemPrompt},
-            {'role': 'user', 'content': userMessage},
-          ],
-          temperature: temperature,
-          maxOutputTokens: maxOutputTokens ?? this.maxOutputTokens,
-        )),
+        body: jsonEncode(
+          _chatBody(
+            model: model ?? this.model,
+            messages: [
+              {'role': 'system', 'content': systemPrompt},
+              {'role': 'user', 'content': userMessage},
+            ],
+            temperature: temperature,
+            maxOutputTokens: maxOutputTokens ?? this.maxOutputTokens,
+          ),
+        ),
       ),
       timeout: timeout,
       onFailure: errorForFailure,
       anyError: true,
       read: (json) => switch (json) {
         {'choices': [{'message': {'content': final String content}}, ...]} => (
-            content,
-            _finishOf(json)
-          ),
+          content,
+          _finishOf(json),
+        ),
         {'choices': [{'message': {'refusal': final String refusal}}, ...]}
             when provider.reportsRefusals && refusal.isNotEmpty =>
           throw providerRequests.refused(),
@@ -436,9 +472,9 @@ class InferenceClient extends ChatClient {
 
   /// The first choice's `finish_reason` in [json], or null.
   static Object? _finishOf(Object? json) => switch (json) {
-        {'choices': [{'finish_reason': final Object? finish}, ...]} => finish,
-        _ => null,
-      };
+    {'choices': [{'finish_reason': final Object? finish}, ...]} => finish,
+    _ => null,
+  };
 
   /// Streams the reply to [messages], as [ChatClient.streamChat].
   ///
@@ -466,8 +502,10 @@ class InferenceClient extends ChatClient {
           lightReasoning: lightReasoning,
           send: (reasoning) => httpClient.send(
             http.AbortableRequest(
-                'POST', Uri.parse('$baseUrl/chat/completions'),
-                abortTrigger: abortTrigger)
+                'POST',
+                Uri.parse('$baseUrl/chat/completions'),
+                abortTrigger: abortTrigger,
+              )
               ..headers.addAll(_headers(key))
               ..body = jsonEncode({
                 ..._chatBody(
@@ -494,14 +532,19 @@ class InferenceClient extends ChatClient {
         // A model that must reason: asked again for the lowest effort (#705).
         response = await request();
       } else {
-        throw providerRequests.statusError(response.statusCode,
-            body: body, headers: response.headers);
+        throw providerRequests.statusError(
+          response.statusCode,
+          body: body,
+          headers: response.headers,
+        );
       }
     }
     if (failed()) {
-      throw providerRequests.statusError(response.statusCode,
-          body: await providerRequests.errorBody(response),
-          headers: response.headers);
+      throw providerRequests.statusError(
+        response.statusCode,
+        body: await providerRequests.errorBody(response),
+        headers: response.headers,
+      );
     }
 
     final malformed = malformedStream;
@@ -517,8 +560,10 @@ class InferenceClient extends ChatClient {
 
     void readUsage(Map<String, dynamic> chunk) {
       if (onUsage == null) return;
-      final usage = InferenceUsage.fromJson(chunk['usage'],
-          readCost: provider.reportsCost);
+      final usage = InferenceUsage.fromJson(
+        chunk['usage'],
+        readCost: provider.reportsCost,
+      );
       if (usage == null) return;
       if (provider.cumulativeUsage) {
         runningUsage = usage;
@@ -551,8 +596,9 @@ class InferenceClient extends ChatClient {
       if (!bytes.isClosed) bytes.close().ignore();
     }
 
-    final events = StreamIterator(bytes.stream
-        .transform(SseParser(onComment: (_) => onActivity?.call())));
+    final events = StreamIterator(
+      bytes.stream.transform(SseParser(onComment: (_) => onActivity?.call())),
+    );
     // How the reply ended, decided once the loop stops (#523, #524).
     var sawDone = false;
     var sawFinish = false;
@@ -604,8 +650,9 @@ class InferenceClient extends ChatClient {
         // The final chunk can carry only usage, with no choices.
         if (choices == null || (choices as List).isEmpty) continue;
         final firstChoice = choices.first;
-        final delta =
-            firstChoice is Map<String, dynamic> ? firstChoice['delta'] : null;
+        final delta = firstChoice is Map<String, dynamic>
+            ? firstChoice['delta']
+            : null;
         final content = delta is Map<String, dynamic> ? delta['content'] : null;
         if (content != null && content is! String) throw malformed;
         // The last text can come in the chunk that says the reply was cut
@@ -680,16 +727,15 @@ class InferenceClient extends ChatClient {
     required List<Map<String, String>> messages,
     required double temperature,
     required int maxOutputTokens,
-  }) =>
-      {
-        'model': model,
-        'messages': wireMessages(provider, model, messages),
-        if (provider.sendsTemperature) 'temperature': temperature,
-        switch (provider.outputTokenField) {
-          OutputTokenField.maxTokens => 'max_tokens',
-          OutputTokenField.maxCompletionTokens => 'max_completion_tokens',
-        }: maxOutputTokens,
-      };
+  }) => {
+    'model': model,
+    'messages': wireMessages(provider, model, messages),
+    if (provider.sendsTemperature) 'temperature': temperature,
+    switch (provider.outputTokenField) {
+      OutputTokenField.maxTokens => 'max_tokens',
+      OutputTokenField.maxCompletionTokens => 'max_completion_tokens',
+    }: maxOutputTokens,
+  };
 
   /// [messages] as [provider] is sent them for [model] (#532): each its
   /// `role` and `content`, with the app's own cache key
@@ -699,9 +745,13 @@ class InferenceClient extends ChatClient {
   /// system message with a cached prefix is sent as text parts: the prefix
   /// with `cache_control: {type: ephemeral}`, then the rest, if any, with
   /// no marker. Every other message, model and provider gets plain text.
-  static List<Map<String, Object>> wireMessages(InferenceProvider provider,
-      String model, List<Map<String, String>> messages) {
-    final marks = provider.promptCaching == PromptCaching.anthropicModelParts &&
+  static List<Map<String, Object>> wireMessages(
+    InferenceProvider provider,
+    String model,
+    List<Map<String, String>> messages,
+  ) {
+    final marks =
+        provider.promptCaching == PromptCaching.anthropicModelParts &&
         model.startsWith('anthropic/');
     return [
       for (final message in messages)
@@ -728,20 +778,20 @@ class InferenceClient extends ChatClient {
   /// Only OpenRouter is sent its own `usage` field: some providers reject
   /// fields they do not know.
   Map<String, Object> get _usageRequest => switch (provider.streamUsage) {
-        StreamUsageRequest.openRouter => {
-            'usage': {'include': true},
-          },
-        StreamUsageRequest.streamOptions => {
-            'stream_options': {'include_usage': true},
-          },
-        StreamUsageRequest.none => const {},
-      };
+    StreamUsageRequest.openRouter => {
+      'usage': {'include': true},
+    },
+    StreamUsageRequest.streamOptions => {
+      'stream_options': {'include_usage': true},
+    },
+    StreamUsageRequest.none => const {},
+  };
 
   /// No `Authorization` header without a key: a provider saved without
   /// one (#447) is sent none, never an empty one.
   Map<String, String> _headers(String? key) => {
-        if (key != null && key.isNotEmpty) 'Authorization': 'Bearer $key',
-        'Content-Type': 'application/json',
-        ...provider.extraHeaders,
-      };
+    if (key != null && key.isNotEmpty) 'Authorization': 'Bearer $key',
+    'Content-Type': 'application/json',
+    ...provider.extraHeaders,
+  };
 }

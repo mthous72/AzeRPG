@@ -69,7 +69,8 @@ final _entries = readLorebook({
   ],
 }).reviewable;
 
-const _reply = '{"entries": [{"index": 0, "choice": "place"}, '
+const _reply =
+    '{"entries": [{"index": 0, "choice": "place"}, '
     '{"index": 1, "choice": "lore"}, {"index": 2, "choice": "place"}]}';
 
 void main() {
@@ -78,9 +79,10 @@ void main() {
     final models = _Models(client);
     final logs = <DiagnosticRecord>[];
 
-    final choices = await ModelLorebookSuggester.routed(models,
-            logger: DiagnosticLogger(sink: logs.add))
-        .suggest(_entries, characterName: 'Wren');
+    final choices = await ModelLorebookSuggester.routed(
+      models,
+      logger: DiagnosticLogger(sink: logs.add),
+    ).suggest(_entries, characterName: 'Wren');
 
     expect(models.asked, ['defaults:characters']);
     expect(client.requests.single.model, 'test/default');
@@ -97,8 +99,15 @@ void main() {
     expect(event['lore'], 1);
     expect(event['failed'], false);
     // Counts and a flag only: no entry text.
-    expect(event.keys.toSet(),
-        {'level', 'logger', 'event', 'entries', 'places', 'lore', 'failed'});
+    expect(event.keys.toSet(), {
+      'level',
+      'logger',
+      'event',
+      'entries',
+      'places',
+      'lore',
+      'failed',
+    });
   });
 
   test('the instructions name all three choices', () {
@@ -109,18 +118,23 @@ void main() {
 
   test("asks the campaign's character model with a campaign", () async {
     final models = _Models(_ReplyClient(_reply));
-    await ModelLorebookSuggester.routed(models, campaignId: 'c1')
-        .suggest(_entries, characterName: 'Wren');
+    await ModelLorebookSuggester.routed(
+      models,
+      campaignId: 'c1',
+    ).suggest(_entries, characterName: 'Wren');
     expect(models.asked, ['campaign:c1:characters']);
   });
 
   test('an unreadable reply throws and is logged as failed', () async {
     final logs = <DiagnosticRecord>[];
     final suggester = ModelLorebookSuggester.routed(
-        _Models(_ReplyClient('No JSON here.')),
-        logger: DiagnosticLogger(sink: logs.add));
-    await expectLater(suggester.suggest(_entries, characterName: 'Wren'),
-        throwsFormatException);
+      _Models(_ReplyClient('No JSON here.')),
+      logger: DiagnosticLogger(sink: logs.add),
+    );
+    await expectLater(
+      suggester.suggest(_entries, characterName: 'Wren'),
+      throwsFormatException,
+    );
     expect(logs.single.fields['failed'], true);
     expect(logs.single.fields['places'], 0);
     expect(logs.single.fields['lore'], 0);
@@ -130,10 +144,14 @@ void main() {
     final message = lorebookSuggestMessage(_entries, 'Wren\nHalloway');
     final lines = message.split('\n');
     expect(lines[0], 'Character: Wren Halloway');
-    expect(lines[2],
-        '0. Ashford Market (keywords: market, Ashford Square): Stalls under awnings.');
-    expect(lines[3],
-        '1. Captain Ilsa Brand: ${'x' * (maxSuggestContentLength - 3)}...');
+    expect(
+      lines[2],
+      '0. Ashford Market (keywords: market, Ashford Square): Stalls under awnings.',
+    );
+    expect(
+      lines[3],
+      '1. Captain Ilsa Brand: ${'x' * (maxSuggestContentLength - 3)}...',
+    );
     expect(lines[4], '2. The Drowned Chapel: Half sunk.');
     expect(lines, hasLength(5));
   });
@@ -143,35 +161,44 @@ void main() {
 
     test('reads a fenced reply with text around it', () {
       expect(
-          parseLorebookSuggestions(
-              'Here you go:\n```json\n$_reply\n```\nDone.', indexes),
-          {
-            0: LorebookChoice.place,
-            1: LorebookChoice.lore,
-            2: LorebookChoice.place,
-          });
+        parseLorebookSuggestions(
+          'Here you go:\n```json\n$_reply\n```\nDone.',
+          indexes,
+        ),
+        {
+          0: LorebookChoice.place,
+          1: LorebookChoice.lore,
+          2: LorebookChoice.place,
+        },
+      );
     });
 
     test('ignores unknown indexes; missing and unknown choices are lore', () {
       expect(
-          parseLorebookSuggestions(
-              '{"entries": [{"index": 9, "choice": "place"}, '
-              '{"index": "1", "choice": "skip"}, '
-              '{"index": 2, "choice": "note"}, "junk", '
-              '{"choice": "place"}]}',
-              indexes),
-          {
-            0: LorebookChoice.lore,
-            1: LorebookChoice.skip,
-            2: LorebookChoice.lore,
-          });
+        parseLorebookSuggestions(
+          '{"entries": [{"index": 9, "choice": "place"}, '
+          '{"index": "1", "choice": "skip"}, '
+          '{"index": 2, "choice": "note"}, "junk", '
+          '{"choice": "place"}]}',
+          indexes,
+        ),
+        {
+          0: LorebookChoice.lore,
+          1: LorebookChoice.skip,
+          2: LorebookChoice.lore,
+        },
+      );
     });
 
     test('a reply without an object throws', () {
-      expect(() => parseLorebookSuggestions('[1, 2]', indexes),
-          throwsFormatException);
-      expect(() => parseLorebookSuggestions('nothing', indexes),
-          throwsFormatException);
+      expect(
+        () => parseLorebookSuggestions('[1, 2]', indexes),
+        throwsFormatException,
+      );
+      expect(
+        () => parseLorebookSuggestions('nothing', indexes),
+        throwsFormatException,
+      );
     });
   });
 }

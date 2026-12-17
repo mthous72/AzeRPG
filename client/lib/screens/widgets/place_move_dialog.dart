@@ -11,10 +11,7 @@ const placeMoveStep = 2.0;
 /// south in map units, or [unpin] to return it to the automatic layout.
 class PlaceMoveResult {
   const PlaceMoveResult.by(this.dx, this.dy) : unpin = false;
-  const PlaceMoveResult.unpin()
-      : dx = 0,
-        dy = 0,
-        unpin = true;
+  const PlaceMoveResult.unpin() : dx = 0, dy = 0, unpin = true;
 
   final double dx;
   final double dy;
@@ -45,8 +42,10 @@ class PlaceMoveDialog extends StatelessWidget {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('Each press moves the place one step on the map. '
-              'The map keeps it there.'),
+          const Text(
+            'Each press moves the place one step on the map. '
+            'The map keeps it there.',
+          ),
           const SizedBox(height: 16),
           arrow('north', Icons.arrow_upward, 0, -1),
           Row(

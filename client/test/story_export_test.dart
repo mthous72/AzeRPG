@@ -35,19 +35,20 @@ const _proposal = 'Oren secretly distrusts Mara.';
 final _exported = DateTime(2026, 12, 12, 9);
 
 /// A rolled Persuasion check, as the engine stores it.
-RuleCheckResult _check() =>
-    const NarrativeCheckEngine().resolve(NarrativeCheckRequest.validate({
-      'check_kind': 'skill',
-      'ability': 'charisma',
-      'skill_or_save': 'persuasion',
-      'ability_score': 14,
-      'dc': 12,
-      'seed': 3,
-      'advantage': 'normal',
-      'proficient': false,
-      'proficiency_bonus': 0,
-      'other_modifier': 0,
-    }));
+RuleCheckResult _check() => const NarrativeCheckEngine().resolve(
+  NarrativeCheckRequest.validate({
+    'check_kind': 'skill',
+    'ability': 'charisma',
+    'skill_or_save': 'persuasion',
+    'ability_score': 14,
+    'dc': 12,
+    'seed': 3,
+    'advantage': 'normal',
+    'proficient': false,
+    'proficiency_bonus': 0,
+    'other_modifier': 0,
+  }),
+);
 
 /// Campaign [id] as [seedCampaign] and [seedEngineState] save it (an
 /// outline, NPC state, facts and a journal), with an opening turn first,
@@ -126,13 +127,14 @@ void main() {
       await _seedStory(db, 'c1');
     });
 
-    test('holds every turn in order, the action labelled with the name',
-        () async {
-      final story = await _exporter(db).export('c1');
+    test(
+      'holds every turn in order, the action labelled with the name',
+      () async {
+        final story = await _exporter(db).export('c1');
 
-      expect(story.title, 'Marsh Lights');
-      final check = describeCheck(_check());
-      expect(
+        expect(story.title, 'Marsh Lights');
+        final check = describeCheck(_check());
+        expect(
           story.markdown,
           '# Marsh Lights\n\n'
           '*Exported 12 December 2026*\n\n'
@@ -141,8 +143,10 @@ void main() {
           '*$check*\n\n'
           'story 2\n\n'
           '**Mara:** act 3\n\n'
-          'story 3\n');
-    });
+          'story 3\n',
+        );
+      },
+    );
 
     test('the opening scene has no action line', () async {
       final markdown = (await _exporter(db).export('c1')).markdown;
@@ -153,13 +157,14 @@ void main() {
       expect('**Mara:**'.allMatches(markdown), hasLength(2));
     });
 
-    test(
-        'leaves out director-only facts, hidden lore, the outline, NPC state, '
+    test('leaves out director-only facts, hidden lore, the outline, NPC state, '
         'warnings, proposals and prompts (ADR-006)', () async {
       // The rows are there to leave out.
       final facts = await db.list(EngineTables.campaignFacts);
-      expect(facts.map((f) => (f['record'] as Map)['statement']),
-          containsAll([_director, _lore]));
+      expect(
+        facts.map((f) => (f['record'] as Map)['statement']),
+        containsAll([_director, _lore]),
+      );
       expect(await db.list(EngineTables.outlines), isNotEmpty);
       expect(await db.list(EngineTables.npcStates), isNotEmpty);
 
@@ -201,59 +206,74 @@ void main() {
 
     test('names the player "Player" when the card is gone', () {
       final markdown = storyMarkdown(
-          title: 'T',
-          player: '',
-          exported: _exported,
-          turns: const [TurnRecord(id: 't', playerInput: 'wave')]);
+        title: 'T',
+        player: '',
+        exported: _exported,
+        turns: const [TurnRecord(id: 't', playerInput: 'wave')],
+      );
 
       expect(markdown, contains('**Player:** wave'));
     });
 
-    test('notes to the narrator are left out; asterisks stay italics (#745)',
-        () {
-      final markdown = storyMarkdown(
+    test(
+      'notes to the narrator are left out; asterisks stay italics (#745)',
+      () {
+        final markdown = storyMarkdown(
           title: 'T',
           player: 'Mara',
           exported: _exported,
           turns: const [
             TurnRecord(
-                id: 't1',
-                playerInput: '*draws her sword* (make it tense) Stand back!',
-                narration: 'The guard *flinches*.'),
+              id: 't1',
+              playerInput: '*draws her sword* (make it tense) Stand back!',
+              narration: 'The guard *flinches*.',
+            ),
             TurnRecord(
-                id: 't2',
-                playerInput: '(skip to morning)',
-                narration: 'Dawn comes.'),
-          ]);
+              id: 't2',
+              playerInput: '(skip to morning)',
+              narration: 'Dawn comes.',
+            ),
+          ],
+        );
 
-      expect(markdown, isNot(contains('make it tense')));
-      expect(markdown, isNot(contains('skip to morning')));
-      expect(markdown,
-          contains('**Mara:** *draws her sword* Stand back!\n\nThe guard'));
-      expect(markdown, contains('*flinches*'));
-      // The notes-only turn has no action line, only its narration.
-      expect(markdown, contains('The guard *flinches*.\n\nDawn comes.'));
-    });
+        expect(markdown, isNot(contains('make it tense')));
+        expect(markdown, isNot(contains('skip to morning')));
+        expect(
+          markdown,
+          contains('**Mara:** *draws her sword* Stand back!\n\nThe guard'),
+        );
+        expect(markdown, contains('*flinches*'));
+        // The notes-only turn has no action line, only its narration.
+        expect(markdown, contains('The guard *flinches*.\n\nDawn comes.'));
+      },
+    );
   });
 
   group('file names', () {
     test('a story is named from the title, with .md', () {
       expect(
-          fileNameFor('Marsh Lights', extension: StoryExporter.fileExtension),
-          'marsh-lights.md');
+        fileNameFor('Marsh Lights', extension: StoryExporter.fileExtension),
+        'marsh-lights.md',
+      );
       expect(fileNameFor('!!', extension: '.md'), 'campaign.md');
     });
 
     test('the fallback names a file with no usable title (#561)', () {
-      expect(fileNameFor('!!', extension: '.json', fallback: 'character'),
-          'character.json');
-      expect(fileNameFor('Mara', extension: '.png', fallback: 'character'),
-          'mara.png');
+      expect(
+        fileNameFor('!!', extension: '.json', fallback: 'character'),
+        'character.json',
+      );
+      expect(
+        fileNameFor('Mara', extension: '.png', fallback: 'character'),
+        'mara.png',
+      );
     });
 
     test('a campaign export keeps its name', () {
-      expect(fileNameFor('Marsh Lights'),
-          'marsh-lights${CampaignBundle.fileExtension}');
+      expect(
+        fileNameFor('Marsh Lights'),
+        'marsh-lights${CampaignBundle.fileExtension}',
+      );
     });
   });
 
@@ -273,7 +293,8 @@ void main() {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           theme: storybookTheme(),
           home: ResumeCampaignPage(
             campaignStore: LocalCampaignStore.fromDatabase(db),
@@ -287,7 +308,9 @@ void main() {
               saved.add((name, bytes));
               return accept;
             },
-          )));
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -304,7 +327,9 @@ void main() {
         expect(name, 'marsh-lights.md');
         expect(utf8.decode(bytes), (await _exporter(db).export('c1')).markdown);
         expect(
-            find.text('Exported the story of "Marsh Lights".'), findsOneWidget);
+          find.text('Exported the story of "Marsh Lights".'),
+          findsOneWidget,
+        );
       });
     }
 
@@ -323,14 +348,17 @@ void main() {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           home: ResumeCampaignPage(
-        campaignStore: LocalCampaignStore.fromDatabase(db),
-        play: PlayServices(
-          streamClient: RecoveryProvider(offline: true).client,
-          cache: SecureStorageCacheStore(MemoryStorage()),
+            campaignStore: LocalCampaignStore.fromDatabase(db),
+            play: PlayServices(
+              streamClient: RecoveryProvider(offline: true).client,
+              cache: SecureStorageCacheStore(MemoryStorage()),
+            ),
+          ),
         ),
-      )));
+      );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('export-story-c1')), findsNothing);
@@ -346,16 +374,26 @@ void main() {
       saved.clear();
     });
 
-    Future<HangingProvider> open(WidgetTester tester,
-        {required bool advanced, required Size size}) async {
+    Future<HangingProvider> open(
+      WidgetTester tester, {
+      required bool advanced,
+      required Size size,
+    }) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.runAsync(() => _seedStory(db, 'c1'));
-      final provider = HangingProvider(turns: [
-        const TurnRecord(id: 't2', playerInput: 'act 2', narration: 'story 2'),
-      ]);
-      await tester.pumpWidget(MaterialApp(
+      final provider = HangingProvider(
+        turns: [
+          const TurnRecord(
+            id: 't2',
+            playerInput: 'act 2',
+            narration: 'story 2',
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
           theme: storybookTheme(),
           home: ConversationPage(
             campaignId: 'c1',
@@ -367,7 +405,9 @@ void main() {
               return true;
             },
             advancedFeatures: advanced,
-          )));
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       return provider;
     }
@@ -393,7 +433,8 @@ void main() {
       (true, const Size(412, 915)),
       (true, const Size(1280, 800)),
     ]) {
-      final name = '${advanced ? 'Advanced' : 'simple'} mode, '
+      final name =
+          '${advanced ? 'Advanced' : 'simple'} mode, '
           '${size.width.toInt()} wide';
 
       testWidgets('exports the story in $name', (tester) async {
@@ -401,15 +442,20 @@ void main() {
         if (!advanced || size.width < 720) {
           await tester.tap(find.byKey(const Key('play-more')));
           await tester.pumpAndSettle();
-          expect(find.widgetWithText(MenuItemButton, 'Export story'),
-              findsOneWidget);
+          expect(
+            find.widgetWithText(MenuItemButton, 'Export story'),
+            findsOneWidget,
+          );
           await tester.tap(find.byKey(const Key('export-story')));
         } else {
           await tester.tap(find.byTooltip('Export story'));
         }
         // The export reads the database outside the fake clock.
-        await waitFor(tester, () => saved.isNotEmpty,
-            reason: 'the export to be saved');
+        await waitFor(
+          tester,
+          () => saved.isNotEmpty,
+          reason: 'the export to be saved',
+        );
         await tester.pumpAndSettle();
 
         final (file, bytes) = saved.single;
@@ -419,11 +465,14 @@ void main() {
         expect(markdown, contains('**Mara:** act 2'));
         expect(markdown, isNot(contains(_director)));
         expect(
-            find.text('Exported the story of "Marsh Lights".'), findsOneWidget);
+          find.text('Exported the story of "Marsh Lights".'),
+          findsOneWidget,
+        );
       });
 
-      testWidgets('disables Export story while a turn plays in $name',
-          (tester) async {
+      testWidgets('disables Export story while a turn plays in $name', (
+        tester,
+      ) async {
         await open(tester, advanced: advanced, size: size);
         expect(await exportEnabled(tester), isTrue);
         await tester.tapAt(Offset.zero);

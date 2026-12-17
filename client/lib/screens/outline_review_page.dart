@@ -21,8 +21,11 @@ import 'widgets/confirm_dialog.dart';
 /// are shown only while the campaign's director mode is on, each marked as
 /// director-only. The player turns it on and off here.
 class OutlineReviewPage extends StatefulWidget {
-  const OutlineReviewPage(
-      {required this.campaignId, required this.outlines, super.key});
+  const OutlineReviewPage({
+    required this.campaignId,
+    required this.outlines,
+    super.key,
+  });
 
   final String campaignId;
   final OutlineService outlines;
@@ -43,9 +46,11 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
 
   static const _modeHelp = {
     OutlineMode.guided: 'Follows your brief and the sizes below closely.',
-    OutlineMode.freeform: 'Takes your brief as the main idea and fills in '
+    OutlineMode.freeform:
+        'Takes your brief as the main idea and fills in '
         'the rest.',
-    OutlineMode.surpriseMe: 'Adds twists you did not ask for that still fit '
+    OutlineMode.surpriseMe:
+        'Adds twists you did not ask for that still fit '
         'the campaign.',
   };
 
@@ -88,10 +93,12 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
     setState(() => _loading = true);
     try {
       final data = await widget.outlines.load(widget.campaignId);
-      final director =
-          await widget.outlines.directorMode.isOn(widget.campaignId);
-      final providerName =
-          await widget.outlines.providerName(widget.campaignId);
+      final director = await widget.outlines.directorMode.isOn(
+        widget.campaignId,
+      );
+      final providerName = await widget.outlines.providerName(
+        widget.campaignId,
+      );
       if (!mounted) return;
       setState(() {
         _data = data;
@@ -132,13 +139,15 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
 
   /// The page's data with [latest] as the newest outline. The approved
   /// version and the places are kept unless given.
-  CampaignOutlines _withLatest(OutlineDraft latest,
-          {int? approvedVersion, List<Location>? places}) =>
-      CampaignOutlines(
-        latest: latest,
-        approvedVersion: approvedVersion ?? _data?.approvedVersion,
-        places: places ?? _data?.places ?? const [],
-      );
+  CampaignOutlines _withLatest(
+    OutlineDraft latest, {
+    int? approvedVersion,
+    List<Location>? places,
+  }) => CampaignOutlines(
+    latest: latest,
+    approvedVersion: approvedVersion ?? _data?.approvedVersion,
+    places: places ?? _data?.places ?? const [],
+  );
 
   Future<void> _setDirector(bool on) async {
     try {
@@ -152,14 +161,16 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
   /// [notes] marked as director-only, or nothing when director mode is
   /// off or there are none.
   List<Widget> _directorNotes(String notes, List<PossibleOutcome> outcomes) => [
-        if (_director) ...[
-          if (notes.trim().isNotEmpty) DirectorOnly(notes.trim()),
-          for (final outcome in outcomes)
-            if (outcome.directorNotes.trim().isNotEmpty)
-              DirectorOnly('if "${outcome.label}": '
-                  '${outcome.directorNotes.trim()}'),
-        ],
-      ];
+    if (_director) ...[
+      if (notes.trim().isNotEmpty) DirectorOnly(notes.trim()),
+      for (final outcome in outcomes)
+        if (outcome.directorNotes.trim().isNotEmpty)
+          DirectorOnly(
+            'if "${outcome.label}": '
+            '${outcome.directorNotes.trim()}',
+          ),
+    ],
+  ];
 
   Future<void> _generate() async {
     if (_brief.text.trim().isEmpty) {
@@ -167,15 +178,19 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
       return;
     }
     await _run('Generating…', () async {
-      final draft = await widget.outlines.generate(widget.campaignId, {
-        'mode': _mode,
-        'brief': _brief.text.trim(),
-        'act_count': _acts,
-        'scenes_per_act': _scenes,
-        'beats_per_scene': _beats,
-      }, onProgress: (act, total) {
-        if (mounted) setState(() => _working = 'Writing act $act of $total…');
-      });
+      final draft = await widget.outlines.generate(
+        widget.campaignId,
+        {
+          'mode': _mode,
+          'brief': _brief.text.trim(),
+          'act_count': _acts,
+          'scenes_per_act': _scenes,
+          'beats_per_scene': _beats,
+        },
+        onProgress: (act, total) {
+          if (mounted) setState(() => _working = 'Writing act $act of $total…');
+        },
+      );
       // Generating can add places, so they are read again.
       final places = (await widget.outlines.load(widget.campaignId)).places;
       if (!mounted) return;
@@ -183,8 +198,10 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
         _data = _withLatest(draft, places: places);
         _formOpen = false;
       });
-      context.showMessage('Outline version ${draft.version} is ready to '
-          'review.');
+      context.showMessage(
+        'Outline version ${draft.version} is ready to '
+        'review.',
+      );
     });
   }
 
@@ -212,7 +229,8 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
       final confirmed = await confirm(
         context,
         title: 'Replace the outline in play?',
-        message: 'The campaign is being played by version $inPlay. '
+        message:
+            'The campaign is being played by version $inPlay. '
             'Approving version ${outline.version} replaces it, and play '
             'continues from the first beat of the new outline.',
         confirmLabel: 'Approve',
@@ -222,15 +240,21 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
     }
     await _run('Approving…', () async {
       final approved = await widget.outlines.review(
-          widget.campaignId, outline.version,
-          accept: true, reason: OutlineReviewPage.approvedReason);
+        widget.campaignId,
+        outline.version,
+        accept: true,
+        reason: OutlineReviewPage.approvedReason,
+      );
       if (!mounted) return;
-      setState(() =>
-          _data = _withLatest(approved, approvedVersion: approved.version));
+      setState(
+        () => _data = _withLatest(approved, approvedVersion: approved.version),
+      );
       final start = outlinePosition(approved);
-      context.showMessage(start == null
-          ? 'Outline approved.'
-          : 'Outline approved. Play starts at "${start.beat.title}".');
+      context.showMessage(
+        start == null
+            ? 'Outline approved.'
+            : 'Outline approved. Play starts at "${start.beat.title}".',
+      );
     });
   }
 
@@ -242,8 +266,12 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
     if (edit == null || !mounted) return;
     await _run('Saving…', () async {
       final edited = await widget.outlines.editBeat(
-          widget.campaignId, outline.version, beat.id,
-          title: edit.title, playerSummary: edit.summary);
+        widget.campaignId,
+        outline.version,
+        beat.id,
+        title: edit.title,
+        playerSummary: edit.summary,
+      );
       if (!mounted) return;
       setState(() => _data = _withLatest(edited));
     });
@@ -263,7 +291,11 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
     if (choice == null || !mounted) return;
     await _run('Saving…', () async {
       final changed = await widget.outlines.setScenePlace(
-          widget.campaignId, outline.version, scene.id, choice.placeId);
+        widget.campaignId,
+        outline.version,
+        scene.id,
+        choice.placeId,
+      );
       if (!mounted) return;
       setState(() => _data = _withLatest(changed));
     });
@@ -279,10 +311,10 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
     final Widget line = place == null
         ? const Text('Place: none')
         : place.playerVisible
-            ? Text('Place: ${place.name}')
-            : _director
-                ? DirectorOnly('Place: ${place.name}')
-                : const Text('Place: not found yet');
+        ? Text('Place: ${place.name}')
+        : _director
+        ? DirectorOnly('Place: ${place.name}')
+        : const Text('Place: not found yet');
     return Row(
       key: Key('scene-place-${scene.id}'),
       children: [
@@ -300,12 +332,18 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
   /// Shows [changed], a new version made from [from], and says so. A
   /// version made from the outline in play is the outline in play.
   void _showReshaped(OutlineDraft from, OutlineDraft changed, String what) {
-    setState(() => _data = _withLatest(changed,
+    setState(
+      () => _data = _withLatest(
+        changed,
         approvedVersion: changed.reviewStatus == OutlineReviewStatus.accepted
             ? changed.version
-            : null));
-    context.showMessage('$what Saved as version ${changed.version}; '
-        'version ${from.version} is kept.');
+            : null,
+      ),
+    );
+    context.showMessage(
+      '$what Saved as version ${changed.version}; '
+      'version ${from.version} is kept.',
+    );
   }
 
   Future<void> _split(OutlineDraft outline, Beat beat) async {
@@ -313,17 +351,21 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
       context: context,
       builder: (_) => _NewBeatDialog(
         heading: 'Split beat',
-        note: '"${beat.title}" stays as it is. The new beat follows it in '
+        note:
+            '"${beat.title}" stays as it is. The new beat follows it in '
             'the scene.',
       ),
     );
     if (added == null || !mounted) return;
     await _run('Saving…', () async {
       final changed = await widget.outlines.splitBeat(
-          widget.campaignId, outline.version, beat.id,
-          title: added.title,
-          objective: added.objective,
-          playerSummary: added.summary);
+        widget.campaignId,
+        outline.version,
+        beat.id,
+        title: added.title,
+        objective: added.objective,
+        playerSummary: added.summary,
+      );
       if (!mounted) return;
       _showReshaped(outline, changed, 'Beat split.');
     });
@@ -336,28 +378,37 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
         heading: 'Replace beat',
         note: beat.status == BeatStatus.active
             ? '"${beat.title}" is the current beat. The new beat takes its '
-                'place, and play continues with it.'
+                  'place, and play continues with it.'
             : 'The new beat takes the place of "${beat.title}".',
       ),
     );
     if (added == null || !mounted) return;
     await _run('Saving…', () async {
       final changed = await widget.outlines.replaceBeat(
-          widget.campaignId, outline.version, beat.id,
-          title: added.title,
-          objective: added.objective,
-          playerSummary: added.summary);
+        widget.campaignId,
+        outline.version,
+        beat.id,
+        title: added.title,
+        objective: added.objective,
+        playerSummary: added.summary,
+      );
       if (!mounted) return;
       _showReshaped(outline, changed, 'Beat replaced.');
     });
   }
 
-  Future<void> _move(OutlineDraft outline, Beat beat,
-      {required bool earlier}) async {
+  Future<void> _move(
+    OutlineDraft outline,
+    Beat beat, {
+    required bool earlier,
+  }) async {
     await _run('Saving…', () async {
       final changed = await widget.outlines.moveBeat(
-          widget.campaignId, outline.version, beat.id,
-          earlier: earlier);
+        widget.campaignId,
+        outline.version,
+        beat.id,
+        earlier: earlier,
+      );
       if (!mounted) return;
       _showReshaped(outline, changed, 'Beat moved.');
     });
@@ -398,42 +449,56 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
             right: const <Widget>[],
           )
         : _data == null
-            ? (
-                left: [
-                  Column(mainAxisSize: MainAxisSize.min, children: [
-                    ErrorText(_error ?? 'The outline could not be loaded.'),
-                    const SizedBox(height: StorybookSpacing.medium),
-                    FilledButton(
-                        onPressed: _load, child: const Text('Try again')),
-                  ]),
+        ? (
+            left: [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ErrorText(_error ?? 'The outline could not be loaded.'),
+                  const SizedBox(height: StorybookSpacing.medium),
+                  FilledButton(
+                    onPressed: _load,
+                    child: const Text('Try again'),
+                  ),
                 ],
-                right: const <Widget>[],
-              )
-            : latest == null || _formOpen
-                ? _form(latest)
-                : _outline(latest);
+              ),
+            ],
+            right: const <Widget>[],
+          )
+        : latest == null || _formOpen
+        ? _form(latest)
+        : _outline(latest);
     return OpenBook.pages(
-        title: 'Campaign outline', left: pages.left, right: pages.right);
+      title: 'Campaign outline',
+      left: pages.left,
+      right: pages.right,
+    );
   }
 
-  Widget _sizeField(String label, String key, int value, int max,
-          ValueChanged<int> onChanged) =>
-      Row(children: [
-        Expanded(child: Text(label)),
-        DropdownButton<int>(
-          key: Key(key),
-          value: value,
-          items: [
-            for (var n = 1; n <= max; n++)
-              DropdownMenuItem(value: n, child: Text('$n')),
-          ],
-          onChanged: _working != null
-              ? null
-              : (chosen) {
-                  if (chosen != null) setState(() => onChanged(chosen));
-                },
-        ),
-      ]);
+  Widget _sizeField(
+    String label,
+    String key,
+    int value,
+    int max,
+    ValueChanged<int> onChanged,
+  ) => Row(
+    children: [
+      Expanded(child: Text(label)),
+      DropdownButton<int>(
+        key: Key(key),
+        value: value,
+        items: [
+          for (var n = 1; n <= max; n++)
+            DropdownMenuItem(value: n, child: Text('$n')),
+        ],
+        onChanged: _working != null
+            ? null
+            : (chosen) {
+                if (chosen != null) setState(() => onChanged(chosen));
+              },
+      ),
+    ],
+  );
 
   /// The generation form: the brief and the mode on the left page, the
   /// sizes and Generate on the right.
@@ -443,13 +508,14 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
     return (
       left: [
         Text(
-            existing == null
-                ? 'This campaign has no outline yet. An outline plans its '
+          existing == null
+              ? 'This campaign has no outline yet. An outline plans its '
                     'acts, scenes and beats, and guides each turn once you '
                     'approve it.'
-                : 'A new outline is saved as the next version for you to '
+              : 'A new outline is saved as the next version for you to '
                     'review. Version ${existing.version} is kept.',
-            key: const Key('outline-form-intro')),
+          key: const Key('outline-form-intro'),
+        ),
         const SizedBox(height: StorybookSpacing.medium),
         TextField(
           key: const Key('outline-brief'),
@@ -458,8 +524,9 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
           maxLines: 4,
           maxLength: 10000,
           decoration: const InputDecoration(
-              labelText: 'Brief',
-              helperText: 'What should this campaign be about?'),
+            labelText: 'Brief',
+            helperText: 'What should this campaign be about?',
+          ),
         ),
         const SizedBox(height: StorybookSpacing.medium),
         SegmentedButton<String>(
@@ -469,8 +536,9 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
               ButtonSegment(value: mode, label: Text(_modeLabels[mode]!)),
           ],
           selected: {_mode},
-          onSelectionChanged:
-              busy ? null : (chosen) => setState(() => _mode = chosen.single),
+          onSelectionChanged: busy
+              ? null
+              : (chosen) => setState(() => _mode = chosen.single),
         ),
         const SizedBox(height: 4),
         Text(_modeHelp[_mode]!, style: theme.textTheme.bodySmall),
@@ -479,43 +547,62 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
       ],
       right: [
         _sizeField(
-            'Acts', 'outline-acts', _acts, maxOutlineActs, (n) => _acts = n),
-        _sizeField('Scenes in each act', 'outline-scenes', _scenes, 8,
-            (n) => _scenes = n),
-        _sizeField('Beats in each scene', 'outline-beats', _beats, 12,
-            (n) => _beats = n),
+          'Acts',
+          'outline-acts',
+          _acts,
+          maxOutlineActs,
+          (n) => _acts = n,
+        ),
+        _sizeField(
+          'Scenes in each act',
+          'outline-scenes',
+          _scenes,
+          8,
+          (n) => _scenes = n,
+        ),
+        _sizeField(
+          'Beats in each scene',
+          'outline-beats',
+          _beats,
+          12,
+          (n) => _beats = n,
+        ),
         const SizedBox(height: StorybookSpacing.medium),
         Text(
-            _direct
-                ? 'A model writes the outline one act at a time with your '
+          _direct
+              ? 'A model writes the outline one act at a time with your '
                     '${_providerName ?? 'provider\'s'} key. A large outline '
                     'can take a minute or more.'
-                : 'Offline mode makes a template outline with no network. Its '
+              : 'Offline mode makes a template outline with no network. Its '
                     'text does not reflect your brief; edit the beats to make '
                     'it yours.',
-            key: const Key('outline-mode-note'),
-            style: theme.textTheme.bodySmall),
+          key: const Key('outline-mode-note'),
+          style: theme.textTheme.bodySmall,
+        ),
         const SizedBox(height: StorybookSpacing.medium),
         if (_error case final error?) ErrorText(error),
         // Wraps, so Cancel moves under Generate on a narrow page.
         Wrap(
-            spacing: StorybookSpacing.medium,
-            runSpacing: StorybookSpacing.small,
-            children: [
-              FilledButton(
-                  onPressed: busy ? null : _generate,
-                  child: Text(_working ?? 'Generate outline')),
-              if (existing != null) ...[
-                TextButton(
-                    onPressed: busy
-                        ? null
-                        : () => setState(() {
-                              _formOpen = false;
-                              _error = null;
-                            }),
-                    child: const Text('Cancel')),
-              ],
-            ]),
+          spacing: StorybookSpacing.medium,
+          runSpacing: StorybookSpacing.small,
+          children: [
+            FilledButton(
+              onPressed: busy ? null : _generate,
+              child: Text(_working ?? 'Generate outline'),
+            ),
+            if (existing != null) ...[
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : () => setState(() {
+                        _formOpen = false;
+                        _error = null;
+                      }),
+                child: const Text('Cancel'),
+              ),
+            ],
+          ],
+        ),
       ],
     );
   }
@@ -539,13 +626,13 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
   }
 
   static String? _beatStatus(Beat beat) => switch (beat.status) {
-        BeatStatus.planned => null,
-        BeatStatus.active => 'Current beat',
-        BeatStatus.completed => 'Completed',
-        BeatStatus.skipped => 'Skipped',
-        BeatStatus.invalidated => 'No longer applies',
-        _ => 'Replaced',
-      };
+    BeatStatus.planned => null,
+    BeatStatus.active => 'Current beat',
+    BeatStatus.completed => 'Completed',
+    BeatStatus.skipped => 'Skipped',
+    BeatStatus.invalidated => 'No longer applies',
+    _ => 'Replaced',
+  };
 
   /// The outline as a table of contents: the overview leads the left page,
   /// then the acts continue onto the right page, split between acts (the
@@ -563,9 +650,11 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
     final split = (blocks.length + 1) ~/ 2;
     return (
       left: [
-        Text(_statusLine(outline),
-            key: const Key('outline-status'),
-            style: theme.textTheme.titleMedium),
+        Text(
+          _statusLine(outline),
+          key: const Key('outline-status'),
+          style: theme.textTheme.titleMedium,
+        ),
         if (_playNote(outline) case final note?)
           Text(note, key: const Key('outline-play-note')),
         const SizedBox(height: StorybookSpacing.small),
@@ -582,18 +671,22 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
         const SizedBox(height: StorybookSpacing.medium),
         if (_error case final error?) ErrorText(error),
         Wrap(
-            spacing: StorybookSpacing.medium,
-            runSpacing: StorybookSpacing.small,
-            children: [
-              if (!accepted)
-                FilledButton(
-                    onPressed: busy ? null : () => _approve(outline),
-                    child: Text(
-                        _working == 'Approving…' ? 'Approving…' : 'Approve')),
-              OutlinedButton(
-                  onPressed: busy ? null : () => _regenerate(outline),
-                  child: const Text('Regenerate')),
-            ]),
+          spacing: StorybookSpacing.medium,
+          runSpacing: StorybookSpacing.small,
+          children: [
+            if (!accepted)
+              FilledButton(
+                onPressed: busy ? null : () => _approve(outline),
+                child: Text(
+                  _working == 'Approving…' ? 'Approving…' : 'Approve',
+                ),
+              ),
+            OutlinedButton(
+              onPressed: busy ? null : () => _regenerate(outline),
+              child: const Text('Regenerate'),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -601,19 +694,25 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
   /// One act as a chapter of the contents: its heading over a rule, its
   /// purpose, then its scenes and their beats set in beneath it. A scene
   /// never leaves its act, nor a beat its scene.
-  List<Widget> _actBlock(OutlineDraft outline, Act act,
-      Map<String, Scene> scenes, Map<String, Beat> beats) {
+  List<Widget> _actBlock(
+    OutlineDraft outline,
+    Act act,
+    Map<String, Scene> scenes,
+    Map<String, Beat> beats,
+  ) {
     final theme = Theme.of(context);
     final busy = _working != null;
     return [
       const SizedBox(height: StorybookSpacing.page),
       Semantics(
-          header: true,
-          child: Text(act.title, style: theme.textTheme.titleLarge)),
+        header: true,
+        child: Text(act.title, style: theme.textTheme.titleLarge),
+      ),
       // A contents rule under each chapter.
       Divider(
-          height: StorybookSpacing.small,
-          color: theme.colorScheme.outlineVariant),
+        height: StorybookSpacing.small,
+        color: theme.colorScheme.outlineVariant,
+      ),
       if (act.purpose.trim().isNotEmpty) Text(act.purpose),
       for (final scene in [
         for (final id in act.sceneIds)
@@ -629,8 +728,9 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
             children: [
               const SizedBox(height: StorybookSpacing.medium),
               Semantics(
-                  header: true,
-                  child: Text(scene.title, style: theme.textTheme.titleMedium)),
+                header: true,
+                child: Text(scene.title, style: theme.textTheme.titleMedium),
+              ),
               if (scene.objective.trim().isNotEmpty)
                 Text('Objective: ${scene.objective}'),
               _scenePlace(outline, scene, busy),
@@ -644,26 +744,34 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
                   contentPadding: EdgeInsets.zero,
                   title: Text(beat.title),
                   subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text([
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        [
                           if (_beatStatus(beat) case final status?) status,
                           if (beat.playerSummary.trim().isNotEmpty)
                             beat.playerSummary,
                           'Objective: ${beat.objective}',
-                        ].join('\n')),
-                        ..._directorNotes(
-                            beat.directorNotes, beat.possibleOutcomes),
-                      ]),
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    IconButton(
-                      tooltip: 'Edit ${beat.title}',
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: busy ? null : () => _edit(outline, beat),
-                    ),
-                    if (_beatMenu(outline, beat, busy) case final menu?) menu,
-                  ]),
+                        ].join('\n'),
+                      ),
+                      ..._directorNotes(
+                        beat.directorNotes,
+                        beat.possibleOutcomes,
+                      ),
+                    ],
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Edit ${beat.title}',
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: busy ? null : () => _edit(outline, beat),
+                      ),
+                      if (_beatMenu(outline, beat, busy) case final menu?) menu,
+                    ],
+                  ),
                 ),
             ],
           ),
@@ -679,8 +787,11 @@ typedef _PlaceChoice = ({String? placeId});
 /// or, in [director] mode, a place the player has not found yet. Pops the
 /// choice, or null when cancelled.
 class _ScenePlaceDialog extends StatefulWidget {
-  const _ScenePlaceDialog(
-      {required this.scene, required this.places, required this.director});
+  const _ScenePlaceDialog({
+    required this.scene,
+    required this.places,
+    required this.director,
+  });
 
   final Scene scene;
   final List<Location> places;
@@ -694,9 +805,9 @@ class _ScenePlaceDialogState extends State<_ScenePlaceDialog> {
   late String? _chosen = widget.scene.locationId;
 
   List<Location> _sorted(bool visible) => [
-        for (final place in widget.places)
-          if (place.playerVisible == visible) place,
-      ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    for (final place in widget.places)
+      if (place.playerVisible == visible) place,
+  ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
   Widget _choice(String? id, String name, {bool hidden = false}) {
     final selected = _chosen == id;
@@ -704,7 +815,8 @@ class _ScenePlaceDialogState extends State<_ScenePlaceDialog> {
       key: Key('scene-place-choice-${id ?? 'none'}'),
       selected: selected,
       leading: Icon(
-          selected ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+        selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+      ),
       title: Text(name),
       subtitle: hidden ? const Text('Director only') : null,
       onTap: () => setState(() => _chosen = id),
@@ -713,29 +825,34 @@ class _ScenePlaceDialogState extends State<_ScenePlaceDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text('Place of ${widget.scene.title}'),
-        content: SizedBox(
-          width: 480,
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              _choice(null, 'No place'),
-              for (final place in _sorted(true)) _choice(place.id, place.name),
-              if (widget.director)
-                for (final place in _sorted(false))
-                  _choice(place.id, place.name, hidden: true),
-            ]),
-          ),
+    title: Text('Place of ${widget.scene.title}'),
+    content: SizedBox(
+      width: 480,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _choice(null, 'No place'),
+            for (final place in _sorted(true)) _choice(place.id, place.name),
+            if (widget.director)
+              for (final place in _sorted(false))
+                _choice(place.id, place.name, hidden: true),
+          ],
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel')),
-          FilledButton(
-              key: const Key('scene-place-save'),
-              onPressed: () => Navigator.of(context).pop((placeId: _chosen)),
-              child: const Text('Save')),
-        ],
-      );
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: const Key('scene-place-save'),
+        onPressed: () => Navigator.of(context).pop((placeId: _chosen)),
+        child: const Text('Save'),
+      ),
+    ],
+  );
 }
 
 /// The text of a beat to add.
@@ -773,57 +890,67 @@ class _NewBeatDialogState extends State<_NewBeatDialog> {
     if (title.isEmpty || objective.isEmpty) {
       setState(() {
         _titleError = title.isEmpty ? 'Give the beat a title.' : null;
-        _objectiveError =
-            objective.isEmpty ? 'Say what the beat is for.' : null;
+        _objectiveError = objective.isEmpty
+            ? 'Say what the beat is for.'
+            : null;
       });
       return;
     }
-    Navigator.of(context).pop(
-        (title: title, objective: objective, summary: _summary.text.trim()));
+    Navigator.of(
+      context,
+    ).pop((title: title, objective: objective, summary: _summary.text.trim()));
   }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.heading),
-        content: SizedBox(
-          width: 480,
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(widget.note, key: const Key('new-beat-note')),
-              TextField(
-                key: const Key('new-beat-title'),
-                controller: _title,
-                maxLength: 200,
-                decoration: InputDecoration(
-                    labelText: 'Title of the new beat', errorText: _titleError),
+    title: Text(widget.heading),
+    content: SizedBox(
+      width: 480,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(widget.note, key: const Key('new-beat-note')),
+            TextField(
+              key: const Key('new-beat-title'),
+              controller: _title,
+              maxLength: 200,
+              decoration: InputDecoration(
+                labelText: 'Title of the new beat',
+                errorText: _titleError,
               ),
-              TextField(
-                key: const Key('new-beat-objective'),
-                controller: _objective,
-                maxLines: 2,
-                decoration: InputDecoration(
-                    labelText: 'Objective',
-                    helperText: 'What the beat is for.',
-                    errorText: _objectiveError),
+            ),
+            TextField(
+              key: const Key('new-beat-objective'),
+              controller: _objective,
+              maxLines: 2,
+              decoration: InputDecoration(
+                labelText: 'Objective',
+                helperText: 'What the beat is for.',
+                errorText: _objectiveError,
               ),
-              TextField(
-                key: const Key('new-beat-summary'),
-                controller: _summary,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                    labelText: 'Summary (optional)',
-                    helperText: 'What you may be told about this beat.'),
+            ),
+            TextField(
+              key: const Key('new-beat-summary'),
+              controller: _summary,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Summary (optional)',
+                helperText: 'What you may be told about this beat.',
               ),
-            ]),
-          ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel')),
-          FilledButton(onPressed: _save, child: const Text('Save')),
-        ],
-      );
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(onPressed: _save, child: const Text('Save')),
+    ],
+  );
 }
 
 /// Edits a beat's title and what the player may be told of it. Pops the
@@ -860,32 +987,36 @@ class _BeatEditDialogState extends State<_BeatEditDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Edit beat'),
-        content: SizedBox(
-          width: 480,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(
-              key: const Key('beat-title'),
-              controller: _title,
-              maxLength: 200,
-              decoration:
-                  InputDecoration(labelText: 'Title', errorText: _error),
+    title: const Text('Edit beat'),
+    content: SizedBox(
+      width: 480,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            key: const Key('beat-title'),
+            controller: _title,
+            maxLength: 200,
+            decoration: InputDecoration(labelText: 'Title', errorText: _error),
+          ),
+          TextField(
+            key: const Key('beat-summary'),
+            controller: _summary,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              labelText: 'Summary',
+              helperText: 'What you may be told about this beat.',
             ),
-            TextField(
-              key: const Key('beat-summary'),
-              controller: _summary,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                  labelText: 'Summary',
-                  helperText: 'What you may be told about this beat.'),
-            ),
-          ]),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel')),
-          FilledButton(onPressed: _save, child: const Text('Save')),
+          ),
         ],
-      );
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(onPressed: _save, child: const Text('Save')),
+    ],
+  );
 }

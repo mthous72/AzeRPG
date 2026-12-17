@@ -66,22 +66,29 @@ void main() {
 
     test('keeps a few short frames', () {
       final report = CrashReport.of(
-          Exception('x'),
-          stackOf([
-            for (var i = 0; i < maxCrashFrames + 5; i++) '#$i ${'f. ' * 150}',
-          ]),
-          kind: CrashKind.platform,
-          time: time);
+        Exception('x'),
+        stackOf([
+          for (var i = 0; i < maxCrashFrames + 5; i++) '#$i ${'f. ' * 150}',
+        ]),
+        kind: CrashKind.platform,
+        time: time,
+      );
 
       expect(report.frames, hasLength(maxCrashFrames));
       expect(report.frames.first.length, maxFrameLength + 3);
-      expect(CrashReport.of('x', null, kind: 'platform', time: time).frames,
-          isEmpty);
+      expect(
+        CrashReport.of('x', null, kind: 'platform', time: time).frames,
+        isEmpty,
+      );
     });
 
     test('is read back, and one that cannot be read is skipped', () {
-      final report = CrashReport.of(StateError('x'), stackOf(['#0 a']),
-          kind: CrashKind.platform, time: time);
+      final report = CrashReport.of(
+        StateError('x'),
+        stackOf(['#0 a']),
+        kind: CrashKind.platform,
+        time: time,
+      );
 
       final read = CrashReport.fromJson(report.toJson())!;
 
@@ -97,9 +104,10 @@ void main() {
     late MemoryStorage storage;
 
     CrashReport report(int i) => CrashReport(
-        time: '2026-12-09T10:00:${'$i'.padLeft(2, '0')}.000Z',
-        kind: CrashKind.platform,
-        errorType: 'Error$i');
+      time: '2026-12-09T10:00:${'$i'.padLeft(2, '0')}.000Z',
+      kind: CrashKind.platform,
+      errorType: 'Error$i',
+    );
 
     setUp(() {
       storage = MemoryStorage();
@@ -129,19 +137,18 @@ void main() {
       expect(await store.load(), isEmpty);
 
       await storage.write(
-          key: CrashReportStore.key,
-          value: jsonEncode([
-            report(1).toJson(),
-            'damaged',
-          ]));
+        key: CrashReportStore.key,
+        value: jsonEncode([report(1).toJson(), 'damaged']),
+      );
       expect([for (final r in await store.load()) r.errorType], ['Error1']);
     });
 
     test('is kept in the app cache', () {
       final services = AppServices(
-          mode: ProviderMode.offline,
-          database: MemoryDatabase(),
-          keyStore: InMemorySecureKeyStore());
+        mode: ProviderMode.offline,
+        database: MemoryDatabase(),
+        keyStore: InMemorySecureKeyStore(),
+      );
       expect(services.crashReports, same(services.crashReports));
     });
   });
@@ -154,13 +161,18 @@ void main() {
     setUp(() {
       store = CrashReportStore(SecureStorageCacheStore(MemoryStorage()));
       logged = [];
-      reporter = CrashReporter(store,
-          logger: DiagnosticLogger(sink: logged.add), clock: () => time);
+      reporter = CrashReporter(
+        store,
+        logger: DiagnosticLogger(sink: logged.add),
+        clock: () => time,
+      );
     });
 
     test('records a platform error and keeps the app running', () async {
-      final handled =
-          reporter.handlePlatformError(StateError(narration), stackOf(['#0']));
+      final handled = reporter.handlePlatformError(
+        StateError(narration),
+        stackOf(['#0']),
+      );
 
       expect(handled, isTrue);
       await pumpEventQueue();
@@ -178,10 +190,13 @@ void main() {
       FlutterError.presentError = presented.add;
       addTearDown(() => FlutterError.presentError = previous);
 
-      reporter.handleFlutterError(FlutterErrorDetails(
+      reporter.handleFlutterError(
+        FlutterErrorDetails(
           exception: FlutterError(narration),
           stack: stackOf(['#0']),
-          library: 'rendering library'));
+          library: 'rendering library',
+        ),
+      );
 
       expect(presented, hasLength(1));
       await pumpEventQueue();
@@ -220,17 +235,24 @@ void main() {
     Future<void> open(WidgetTester tester) async {
       // Made in the test's zone, so its queued writes run as the test pumps.
       store = CrashReportStore(SecureStorageCacheStore(storage));
-      tester.binding.defaultBinaryMessenger
-          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied.add((call.arguments as Map)['text'] as String);
-        }
-        return null;
-      });
-      addTearDown(() => tester.binding.defaultBinaryMessenger
-          .setMockMethodCallHandler(SystemChannels.platform, null));
-      await tester
-          .pumpWidget(MaterialApp(home: CrashReportsPage(store: store)));
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: CrashReportsPage(store: store)),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -239,17 +261,21 @@ void main() {
 
       expect(find.byKey(const Key('crash-reports-none')), findsOneWidget);
       expect(
-          tester
-              .widget<IconButton>(find.byKey(const Key('crash-reports-clear')))
-              .onPressed,
-          isNull);
+        tester
+            .widget<IconButton>(find.byKey(const Key('crash-reports-clear')))
+            .onPressed,
+        isNull,
+      );
     });
 
     testWidgets('shows, copies and clears the reports', (tester) async {
       storage.values[CrashReportStore.key] = jsonEncode([
-        CrashReport.of(StateError('x'), stackOf(['#0 main (main.dart:1:1)']),
-                kind: CrashKind.flutter, time: time)
-            .toJson(),
+        CrashReport.of(
+          StateError('x'),
+          stackOf(['#0 main (main.dart:1:1)']),
+          kind: CrashKind.flutter,
+          time: time,
+        ).toJson(),
       ]);
       await open(tester);
 
@@ -272,30 +298,39 @@ void main() {
       expect(find.byKey(const Key('crash-reports-none')), findsOneWidget);
     });
 
-    testWidgets('sets the report text in the monospace face (#340)',
-        (tester) async {
+    testWidgets('sets the report text in the monospace face (#340)', (
+      tester,
+    ) async {
       storage.values[CrashReportStore.key] = jsonEncode([
-        CrashReport.of(StateError('x'), stackOf(['#0 main (main.dart:1:1)']),
-                kind: CrashKind.flutter, time: time)
-            .toJson(),
+        CrashReport.of(
+          StateError('x'),
+          stackOf(['#0 main (main.dart:1:1)']),
+          kind: CrashKind.flutter,
+          time: time,
+        ).toJson(),
       ]);
       await open(tester);
 
       await tester.tap(find.byKey(const Key('crash-report-0')));
       await tester.pumpAndSettle();
-      final text = tester.widget<SelectableText>(find.descendant(
+      final text = tester.widget<SelectableText>(
+        find.descendant(
           of: find.byKey(const Key('crash-report-0')),
-          matching: find.byType(SelectableText)));
+          matching: find.byType(SelectableText),
+        ),
+      );
       expect(text.style!.fontFamily, StorybookFonts.mono);
     });
 
     testWidgets('opens from the home screen', (tester) async {
       final services = AppServices(
-          mode: ProviderMode.offline,
-          database: withAdvancedFeatures(),
-          keyStore: InMemorySecureKeyStore());
-      await tester
-          .pumpWidget(MaterialApp(home: CampaignsPage(services: services)));
+        mode: ProviderMode.offline,
+        database: withAdvancedFeatures(),
+        keyStore: InMemorySecureKeyStore(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: CampaignsPage(services: services)),
+      );
 
       // The support screens are under Tools (#337).
       await tester.tap(find.text('Tools'));

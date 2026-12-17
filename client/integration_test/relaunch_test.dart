@@ -21,21 +21,30 @@ void main() {
     // never rewritten (#391). The last test deletes the folder with it.
     useSmokeDirectory();
     const storage = FlutterSecureStorage();
-    expect(await storage.read(key: secureProbeKey), secureProbeValue,
-        reason: 'Run first_launch_test.dart first');
+    expect(
+      await storage.read(key: secureProbeKey),
+      secureProbeValue,
+      reason: 'Run first_launch_test.dart first',
+    );
     await storage.delete(key: secureProbeKey);
     expect(await storage.read(key: secureProbeKey), isNull);
   });
 
-  testWidgets('resumes, recovers the interrupted turn and restores',
-      (tester) async {
-    expect(await smokeDirectory.exists(), isTrue,
-        reason: 'Run first_launch_test.dart first');
+  testWidgets('resumes, recovers the interrupted turn and restores', (
+    tester,
+  ) async {
+    expect(
+      await smokeDirectory.exists(),
+      isTrue,
+      reason: 'Run first_launch_test.dart first',
+    );
     useSmokeDirectory();
     final database = await LocalDatabase.open();
     final api = LocalCampaignStore.fromDatabase(database);
-    final turns =
-        TurnStreamClient(mode: ProviderMode.offline, localDatabase: database);
+    final turns = TurnStreamClient(
+      mode: ProviderMode.offline,
+      localDatabase: database,
+    );
 
     // 5. Continue the campaign saved by the first launch, from the simple
     // home (#435).
@@ -46,8 +55,9 @@ void main() {
     expect(find.text(smokeCampaignTitle), findsOneWidget);
     expect(find.byTooltip('Delete $smokeCampaignTitle'), findsOneWidget);
 
-    final campaign = (await api.listCampaigns())
-        .singleWhere((item) => item.title == smokeCampaignTitle);
+    final campaign = (await api.listCampaigns()).singleWhere(
+      (item) => item.title == smokeCampaignTitle,
+    );
     expect(await database.list('characters'), hasLength(2));
 
     // 7. The interrupted turn was saved; retrying its ID replays it.
@@ -56,9 +66,10 @@ void main() {
     expect(saved.last.id, interruptedTurnId);
     final retried = await turns
         .streamTurn(
-            campaignId: campaign.id,
-            playerInput: 'open the gate',
-            turnId: interruptedTurnId)
+          campaignId: campaign.id,
+          playerInput: 'open the gate',
+          turnId: interruptedTurnId,
+        )
         .join();
     expect(retried, saved.last.narration);
     expect(await turns.loadTurns(campaign.id), hasLength(2));
@@ -66,11 +77,14 @@ void main() {
     // 6. Recap, snapshots and restore are available.
     expect(await turns.loadRecap(campaign.id), contains('2 turns'));
     final snapshots = await api.listSnapshots(campaign.id);
-    expect(snapshots.map((snapshot) => snapshot.sequence),
-        unorderedEquals([1, 2]));
+    expect(
+      snapshots.map((snapshot) => snapshot.sequence),
+      unorderedEquals([1, 2]),
+    );
     await api.restoreSnapshot(
-        campaignId: campaign.id,
-        snapshotId: snapshots.singleWhere((s) => s.sequence == 1).id);
+      campaignId: campaign.id,
+      snapshotId: snapshots.singleWhere((s) => s.sequence == 1).id,
+    );
     expect(await turns.loadTurns(campaign.id), hasLength(1));
     expect(await turns.loadRecap(campaign.id), contains('1 turn'));
 

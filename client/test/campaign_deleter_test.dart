@@ -13,8 +13,8 @@ import 'support/memory_database.dart';
 const _campaignTables = ['turns', 'snapshots', 'recaps', ...EngineTables.all];
 
 List<String> _settingKeys(String id) => [
-      for (final key in CampaignSettingKeys.all) key.of(id),
-    ];
+  for (final key in CampaignSettingKeys.all) key.of(id),
+];
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -42,12 +42,18 @@ void main() {
       Future<void> expectIntact(String id) async {
         expect(await database.get('campaigns', id), isNotNull);
         for (final table in _campaignTables) {
-          expect(await database.listCampaignItems(table, id), isNotEmpty,
-              reason: '$table of $id');
+          expect(
+            await database.listCampaignItems(table, id),
+            isNotEmpty,
+            reason: '$table of $id',
+          );
         }
         for (final key in _settingKeys(id)) {
-          expect(await database.getSetting<Object>(key), isNotNull,
-              reason: key);
+          expect(
+            await database.getSetting<Object>(key),
+            isNotNull,
+            reason: key,
+          );
         }
       }
 
@@ -66,8 +72,11 @@ void main() {
 
         expect(await database.get('campaigns', 'c1'), isNull);
         for (final table in _campaignTables) {
-          expect(await database.listCampaignItems(table, 'c1'), isEmpty,
-              reason: table);
+          expect(
+            await database.listCampaignItems(table, 'c1'),
+            isEmpty,
+            reason: table,
+          );
         }
         for (final key in _settingKeys('c1')) {
           expect(await database.getSetting<Object>(key), isNull, reason: key);
@@ -92,14 +101,16 @@ void main() {
         test('a failed delete changes nothing', () async {
           final changes = CampaignDeleter.changesFor('c1');
           await expectLater(
-            database.applyChanges(LocalChanges(
-              clearedCampaigns: changes.clearedCampaigns,
-              deletedRows: changes.deletedRows,
-              deletedSettings: changes.deletedSettings,
-              rows: [
-                (table: 'no_such_table', id: 'x', payload: const {'id': 'x'}),
-              ],
-            )),
+            database.applyChanges(
+              LocalChanges(
+                clearedCampaigns: changes.clearedCampaigns,
+                deletedRows: changes.deletedRows,
+                deletedSettings: changes.deletedSettings,
+                rows: [
+                  (table: 'no_such_table', id: 'x', payload: const {'id': 'x'}),
+                ],
+              ),
+            ),
             throwsA(anything),
           );
 
@@ -109,11 +120,13 @@ void main() {
 
       test('deleted settings are removed before settings are saved', () async {
         await database.applyChanges(
-            const LocalChanges(deletedSettings: {'k'}, settings: {'k': 'v'}));
+          const LocalChanges(deletedSettings: {'k'}, settings: {'k': 'v'}),
+        );
         expect(await database.getSetting<String>('k'), 'v');
 
-        await database
-            .applyChanges(const LocalChanges(deletedSettings: {'missing'}));
+        await database.applyChanges(
+          const LocalChanges(deletedSettings: {'missing'}),
+        );
         expect(await database.getSetting<Object>('missing'), isNull);
       });
     });

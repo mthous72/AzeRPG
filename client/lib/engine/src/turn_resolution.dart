@@ -111,8 +111,9 @@ Map<String, dynamic>? _storable(Map<String, dynamic> proposal, EngineEnv env) {
         'id': proposal.id,
         'updates': proposal.payload,
         'source': proposal.source,
-        'reason':
-            proposal.reason.isEmpty ? 'accepted turn outcome' : proposal.reason,
+        'reason': proposal.reason.isEmpty
+            ? 'accepted turn outcome'
+            : proposal.reason,
         'status': NpcProposalStatus.approved,
       }, env);
       next = NpcStateEngine(env: env).apply(next, npcProposal);
@@ -175,9 +176,10 @@ AppliedTurn applyTurn(
       // Validated, so each outcome gets its ID once.
       'outcomes': [
         for (final result in results)
-          TurnOutcome.schema.validate(
-              {'kind': ruleCheckOutcomeKind, 'payload': _copy(result.json)},
-              env),
+          TurnOutcome.schema.validate({
+            'kind': ruleCheckOutcomeKind,
+            'payload': _copy(result.json),
+          }, env),
       ],
     }),
     state == null
@@ -191,9 +193,9 @@ const ruleCheckOutcomeKind = 'rule_check';
 
 /// A copy of JSON that shares no list or map with [value].
 Object? _copy(Object? value) => switch (value) {
-      final Map<String, dynamic> map => <String, dynamic>{
-          for (final entry in map.entries) entry.key: _copy(entry.value),
-        },
-      final List<dynamic> list => [for (final item in list) _copy(item)],
-      _ => value,
-    };
+  final Map<String, dynamic> map => <String, dynamic>{
+    for (final entry in map.entries) entry.key: _copy(entry.value),
+  },
+  final List<dynamic> list => [for (final item in list) _copy(item)],
+  _ => value,
+};

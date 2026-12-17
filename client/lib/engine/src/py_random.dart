@@ -48,9 +48,11 @@ class PyRandom {
     final source = Random.secure();
     var seed = BigInt.zero;
     for (var i = 0; i < 4; i++) {
-      seed = (seed << 32) |
+      seed =
+          (seed << 32) |
           BigInt.from(
-              source.nextInt(0x10000) * 0x10000 + source.nextInt(0x10000));
+            source.nextInt(0x10000) * 0x10000 + source.nextInt(0x10000),
+          );
     }
     return seed;
   }

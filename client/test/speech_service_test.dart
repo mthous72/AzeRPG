@@ -21,11 +21,12 @@ void main() {
   }) {
     engine = with_ ?? FakeSpeechEngine();
     return SpeechService(
-        engine: engine,
-        settings: settings,
-        supported: supported,
-        timeoutFor: (_, __) => timeout,
-        staleDone: Duration.zero);
+      engine: engine,
+      settings: settings,
+      supported: supported,
+      timeoutFor: (_, __) => timeout,
+      staleDone: Duration.zero,
+    );
   }
 
   setUp(() {
@@ -119,9 +120,10 @@ void main() {
     test('an end reported straight after a piece starts is ignored', () async {
       engine = FakeSpeechEngine();
       final speech = SpeechService(
-          engine: engine,
-          settings: settings,
-          staleDone: const Duration(hours: 1));
+        engine: engine,
+        settings: settings,
+        staleDone: const Duration(hours: 1),
+      );
       await speech.play('a', 'Hello.');
       engine.finish();
       await pumpEventQueue();
@@ -163,13 +165,15 @@ void main() {
       expect(engine.speedsSet.last, 1.25);
     });
 
-    test('a saved voice the engine no longer offers uses the default',
-        () async {
-      final speech = service();
-      await settings.setVoice((name: 'Gone', locale: 'en-GB'));
-      await speech.play('a', 'Hello.');
-      expect(engine.voicesSet.last, isNull);
-    });
+    test(
+      'a saved voice the engine no longer offers uses the default',
+      () async {
+        final speech = service();
+        await settings.setVoice((name: 'Gone', locale: 'en-GB'));
+        await speech.play('a', 'Hello.');
+        expect(engine.voicesSet.last, isNull);
+      },
+    );
 
     test('turning Read new replies aloud off stops reading', () async {
       final speech = service();
@@ -205,10 +209,14 @@ void main() {
   group('safety timeout', () {
     test('twice the time at 150 words a minute, plus five seconds', () {
       final words = List.filled(150, 'word').join(' ');
-      expect(SpeechService.safetyTimeout(words, 1.0),
-          const Duration(seconds: 125));
       expect(
-          SpeechService.safetyTimeout(words, 1.5), const Duration(seconds: 85));
+        SpeechService.safetyTimeout(words, 1.0),
+        const Duration(seconds: 125),
+      );
+      expect(
+        SpeechService.safetyTimeout(words, 1.5),
+        const Duration(seconds: 85),
+      );
     });
   });
 

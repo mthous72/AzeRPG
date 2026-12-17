@@ -50,10 +50,12 @@ class PlaceEditDialog extends StatefulWidget {
 
 class _PlaceEditDialogState extends State<PlaceEditDialog> {
   late final _name = TextEditingController(text: widget.place?.name);
-  late final _aliases =
-      TextEditingController(text: widget.place?.aliases.join('\n'));
-  late final _description =
-      TextEditingController(text: widget.place?.description);
+  late final _aliases = TextEditingController(
+    text: widget.place?.aliases.join('\n'),
+  );
+  late final _description = TextEditingController(
+    text: widget.place?.description,
+  );
   late String _kind = widget.place?.kind ?? LocationKind.other;
   late String? _buildingType = widget.place?.buildingType;
   late String? _parentId = widget.place?.parentId;
@@ -79,9 +81,11 @@ class _PlaceEditDialogState extends State<PlaceEditDialog> {
     final byId = {for (final place in widget.places) place.id: place};
     bool inside(Location place) {
       final seen = <String>{};
-      for (String? next = place.id;
-          next != null && seen.add(next);
-          next = byId[next]?.parentId) {
+      for (
+        String? next = place.id;
+        next != null && seen.add(next);
+        next = byId[next]?.parentId
+      ) {
         if (next == self) return true;
       }
       return false;
@@ -115,7 +119,10 @@ class _PlaceEditDialogState extends State<PlaceEditDialog> {
       route: routeTo == null
           ? null
           : PlaceRouteFields(
-              toId: routeTo, direction: _direction, distance: _distance),
+              toId: routeTo,
+              direction: _direction,
+              distance: _distance,
+            ),
     ));
   }
 
@@ -127,118 +134,145 @@ class _PlaceEditDialogState extends State<PlaceEditDialog> {
       content: SizedBox(
         width: 480,
         child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(
-              key: const Key('place-name'),
-              controller: _name,
-              maxLength: 200,
-              decoration: InputDecoration(labelText: 'Name', errorText: _error),
-            ),
-            TextField(
-              key: const Key('place-aliases'),
-              controller: _aliases,
-              minLines: 1,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                  labelText: 'Other names', helperText: 'One per line.'),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              key: const Key('place-kind'),
-              initialValue: _kind,
-              decoration: const InputDecoration(labelText: 'Kind'),
-              items: [
-                for (final kind in LocationKind.values)
-                  DropdownMenuItem(
-                      value: kind, child: Text(placeKindLabel(kind, null))),
-              ],
-              onChanged: (kind) {
-                if (kind != null) setState(() => _kind = kind);
-              },
-            ),
-            if (_kind == LocationKind.building) ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String?>(
-                key: const Key('place-building-type'),
-                initialValue: _buildingType,
-                decoration: const InputDecoration(labelText: 'Building type'),
-                items: [
-                  const DropdownMenuItem(
-                      value: null, child: Text('No particular type')),
-                  for (final type in BuildingType.values)
-                    DropdownMenuItem(
-                        value: type,
-                        child:
-                            Text(placeKindLabel(LocationKind.building, type))),
-                ],
-                onChanged: (type) => setState(() => _buildingType = type),
-              ),
-            ],
-            const SizedBox(height: 12),
-            TextField(
-              key: const Key('place-description-field'),
-              controller: _description,
-              minLines: 2,
-              maxLines: 6,
-              maxLength: 2000,
-              decoration: const InputDecoration(labelText: 'Description'),
-            ),
-            DropdownButtonFormField<String?>(
-              key: const Key('place-parent'),
-              initialValue: _parentId,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Inside'),
-              items: [
-                const DropdownMenuItem(value: null, child: Text('Nowhere')),
-                // A parent the player may not see is kept, unnamed.
-                if (_parentId case final id?
-                    when !parents.any((place) => place.id == id))
-                  DropdownMenuItem(
-                      value: id, child: const Text('Where it is now')),
-                for (final place in parents)
-                  DropdownMenuItem(
-                      value: place.id,
-                      child: Text(place.name, overflow: TextOverflow.ellipsis)),
-              ],
-              onChanged: (id) => setState(() => _parentId = id),
-            ),
-            if (_adding) ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String?>(
-                key: const Key('place-route-to'),
-                initialValue: _routeTo,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                    labelText: 'Route to', helperText: 'Optional.'),
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('No route')),
-                  for (final place in widget.places)
-                    DropdownMenuItem(
-                        value: place.id,
-                        child:
-                            Text(place.name, overflow: TextOverflow.ellipsis)),
-                ],
-                onChanged: (id) => setState(() => _routeTo = id),
-              ),
-              if (_routeTo != null)
-                _RouteFields(
-                  direction: _direction,
-                  distance: _distance,
-                  onDirection: (value) => setState(() => _direction = value),
-                  onDistance: (value) => setState(() => _distance = value),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                key: const Key('place-name'),
+                controller: _name,
+                maxLength: 200,
+                decoration: InputDecoration(
+                  labelText: 'Name',
+                  errorText: _error,
                 ),
+              ),
+              TextField(
+                key: const Key('place-aliases'),
+                controller: _aliases,
+                minLines: 1,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  labelText: 'Other names',
+                  helperText: 'One per line.',
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                key: const Key('place-kind'),
+                initialValue: _kind,
+                decoration: const InputDecoration(labelText: 'Kind'),
+                items: [
+                  for (final kind in LocationKind.values)
+                    DropdownMenuItem(
+                      value: kind,
+                      child: Text(placeKindLabel(kind, null)),
+                    ),
+                ],
+                onChanged: (kind) {
+                  if (kind != null) setState(() => _kind = kind);
+                },
+              ),
+              if (_kind == LocationKind.building) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String?>(
+                  key: const Key('place-building-type'),
+                  initialValue: _buildingType,
+                  decoration: const InputDecoration(labelText: 'Building type'),
+                  items: [
+                    const DropdownMenuItem(
+                      value: null,
+                      child: Text('No particular type'),
+                    ),
+                    for (final type in BuildingType.values)
+                      DropdownMenuItem(
+                        value: type,
+                        child: Text(
+                          placeKindLabel(LocationKind.building, type),
+                        ),
+                      ),
+                  ],
+                  onChanged: (type) => setState(() => _buildingType = type),
+                ),
+              ],
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('place-description-field'),
+                controller: _description,
+                minLines: 2,
+                maxLines: 6,
+                maxLength: 2000,
+                decoration: const InputDecoration(labelText: 'Description'),
+              ),
+              DropdownButtonFormField<String?>(
+                key: const Key('place-parent'),
+                initialValue: _parentId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Inside'),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('Nowhere')),
+                  // A parent the player may not see is kept, unnamed.
+                  if (_parentId case final id?
+                      when !parents.any((place) => place.id == id))
+                    DropdownMenuItem(
+                      value: id,
+                      child: const Text('Where it is now'),
+                    ),
+                  for (final place in parents)
+                    DropdownMenuItem(
+                      value: place.id,
+                      child: Text(place.name, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (id) => setState(() => _parentId = id),
+              ),
+              if (_adding) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String?>(
+                  key: const Key('place-route-to'),
+                  initialValue: _routeTo,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Route to',
+                    helperText: 'Optional.',
+                  ),
+                  items: [
+                    const DropdownMenuItem(
+                      value: null,
+                      child: Text('No route'),
+                    ),
+                    for (final place in widget.places)
+                      DropdownMenuItem(
+                        value: place.id,
+                        child: Text(
+                          place.name,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (id) => setState(() => _routeTo = id),
+                ),
+                if (_routeTo != null)
+                  _RouteFields(
+                    direction: _direction,
+                    distance: _distance,
+                    onDirection: (value) => setState(() => _direction = value),
+                    onDistance: (value) => setState(() => _distance = value),
+                  ),
+              ],
             ],
-          ]),
+          ),
         ),
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel')),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
         FilledButton(
-            key: const Key('place-save'),
-            onPressed: _save,
-            child: const Text('Save')),
+          key: const Key('place-save'),
+          onPressed: _save,
+          child: const Text('Save'),
+        ),
       ],
     );
   }
@@ -259,36 +293,38 @@ class _RouteFields extends StatelessWidget {
   final ValueChanged<String?> onDistance;
 
   @override
-  Widget build(BuildContext context) =>
-      Column(mainAxisSize: MainAxisSize.min, children: [
-        const SizedBox(height: 12),
-        DropdownButtonFormField<String?>(
-          key: const Key('route-direction'),
-          initialValue: direction,
-          decoration: const InputDecoration(
-              labelText: 'Direction',
-              helperText: 'The way to the other place from this one.'),
-          items: [
-            const DropdownMenuItem(value: null, child: Text('Not known')),
-            for (final value in CompassDirection.values)
-              DropdownMenuItem(
-                  value: value, child: Text(_directionWord(value))),
-          ],
-          onChanged: onDirection,
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const SizedBox(height: 12),
+      DropdownButtonFormField<String?>(
+        key: const Key('route-direction'),
+        initialValue: direction,
+        decoration: const InputDecoration(
+          labelText: 'Direction',
+          helperText: 'The way to the other place from this one.',
         ),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<String?>(
-          key: const Key('route-distance'),
-          initialValue: distance,
-          decoration: const InputDecoration(labelText: 'Distance'),
-          items: [
-            const DropdownMenuItem(value: null, child: Text('Not known')),
-            for (final value in LinkDistance.values)
-              DropdownMenuItem(value: value, child: Text(_distanceWord(value))),
-          ],
-          onChanged: onDistance,
-        ),
-      ]);
+        items: [
+          const DropdownMenuItem(value: null, child: Text('Not known')),
+          for (final value in CompassDirection.values)
+            DropdownMenuItem(value: value, child: Text(_directionWord(value))),
+        ],
+        onChanged: onDirection,
+      ),
+      const SizedBox(height: 12),
+      DropdownButtonFormField<String?>(
+        key: const Key('route-distance'),
+        initialValue: distance,
+        decoration: const InputDecoration(labelText: 'Distance'),
+        items: [
+          const DropdownMenuItem(value: null, child: Text('Not known')),
+          for (final value in LinkDistance.values)
+            DropdownMenuItem(value: value, child: Text(_distanceWord(value))),
+        ],
+        onChanged: onDistance,
+      ),
+    ],
+  );
 }
 
 /// Adds a route from [from] to a place of [places], or, with [to] given,
@@ -342,49 +378,62 @@ class _RouteDialogState extends State<RouteDialog> {
       content: SizedBox(
         width: 480,
         child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (to != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text('From ${widget.from.name} to ${to.name}',
-                    key: const Key('route-places')),
-              )
-            else
-              DropdownButtonFormField<String>(
-                key: const Key('route-to'),
-                initialValue: _to,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: 'To', errorText: _error),
-                items: [
-                  for (final place in widget.places)
-                    if (place.id != widget.from.id)
-                      DropdownMenuItem(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (to != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'From ${widget.from.name} to ${to.name}',
+                    key: const Key('route-places'),
+                  ),
+                )
+              else
+                DropdownButtonFormField<String>(
+                  key: const Key('route-to'),
+                  initialValue: _to,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: 'To',
+                    errorText: _error,
+                  ),
+                  items: [
+                    for (final place in widget.places)
+                      if (place.id != widget.from.id)
+                        DropdownMenuItem(
                           value: place.id,
-                          child: Text(place.name,
-                              overflow: TextOverflow.ellipsis)),
-                ],
-                onChanged: (id) => setState(() {
-                  _to = id;
-                  _error = null;
-                }),
+                          child: Text(
+                            place.name,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                  ],
+                  onChanged: (id) => setState(() {
+                    _to = id;
+                    _error = null;
+                  }),
+                ),
+              _RouteFields(
+                direction: _direction,
+                distance: _distance,
+                onDirection: (value) => setState(() => _direction = value),
+                onDistance: (value) => setState(() => _distance = value),
               ),
-            _RouteFields(
-              direction: _direction,
-              distance: _distance,
-              onDirection: (value) => setState(() => _direction = value),
-              onDistance: (value) => setState(() => _distance = value),
-            ),
-          ]),
+            ],
+          ),
         ),
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel')),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
         FilledButton(
-            key: const Key('route-save'),
-            onPressed: _save,
-            child: const Text('Save')),
+          key: const Key('route-save'),
+          onPressed: _save,
+          child: const Text('Save'),
+        ),
       ],
     );
   }
@@ -392,8 +441,11 @@ class _RouteDialogState extends State<RouteDialog> {
 
 /// Picks the place to merge into [into], from [places], then asks to
 /// confirm. Returns the place picked, or null.
-Future<Location?> pickPlaceToMerge(BuildContext context,
-    {required Location into, required List<Location> places}) async {
+Future<Location?> pickPlaceToMerge(
+  BuildContext context, {
+  required Location into,
+  required List<Location> places,
+}) async {
   final choices = [
     for (final place in places)
       if (place.id != into.id) place,
@@ -421,7 +473,8 @@ Future<Location?> pickPlaceToMerge(BuildContext context,
   final confirmed = await confirm(
     context,
     title: 'Merge ${picked.name} into ${into.name}?',
-    message: "${picked.name}'s turns and routes move to ${into.name}, "
+    message:
+        "${picked.name}'s turns and routes move to ${into.name}, "
         'and ${picked.name} becomes another name for it.',
     confirmLabel: 'Merge',
     confirmKey: const Key('merge-confirm'),

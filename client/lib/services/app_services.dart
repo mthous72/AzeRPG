@@ -74,21 +74,19 @@ class AppServices {
     this.timeouts = NetworkTimeouts.standard,
     this.explicitModeAvailable = explicitModeBuild,
     UpdateChecker? updateChecker,
-  })  : _updateChecker = updateChecker,
-        keyStore = keyStore ?? FlutterSecureKeyStore(),
-        _ownsHttpClient = httpClient == null,
-        httpClient = httpClient ?? http.Client();
+  }) : _updateChecker = updateChecker,
+       keyStore = keyStore ?? FlutterSecureKeyStore(),
+       _ownsHttpClient = httpClient == null,
+       httpClient = httpClient ?? http.Client();
 
   /// The services for the mode this build resolves to (see
   /// [ProviderMode.resolve]). Keys live in the platform's secure storage
   /// unless a [keyStore] is given; tests pass one (#595).
-  factory AppServices.configured(
-          {required LocalDatabaseApi database, SecureKeyStore? keyStore}) =>
-      AppServices(
-        mode: configuredMode,
-        database: database,
-        keyStore: keyStore,
-      );
+  factory AppServices.configured({
+    required LocalDatabaseApi database,
+    SecureKeyStore? keyStore,
+  }) =>
+      AppServices(mode: configuredMode, database: database, keyStore: keyStore);
 
   final ProviderMode mode;
 
@@ -122,20 +120,24 @@ class AppServices {
       _updateChecker ?? UpdateChecker(client: httpClient);
 
   /// The daily update check and the update the home banner offers (#776).
-  late final AutomaticUpdateCheck automaticUpdateCheck =
-      AutomaticUpdateCheck(database, updateChecker);
+  late final AutomaticUpdateCheck automaticUpdateCheck = AutomaticUpdateCheck(
+    database,
+    updateChecker,
+  );
 
   /// The app's settings, such as the default campaign settings.
-  late final SettingsRepository settingsRepository =
-      LocalSettingsRepository(database);
+  late final SettingsRepository settingsRepository = LocalSettingsRepository(
+    database,
+  );
 
   /// The default settings new campaigns copy.
   late final DefaultPromptSettingsStore defaultPromptSettings =
       DefaultPromptSettingsStore(settingsRepository);
 
   /// The default house rules new campaigns start with (#670).
-  late final DefaultHouseRulesStore defaultHouseRules =
-      DefaultHouseRulesStore(settingsRepository);
+  late final DefaultHouseRulesStore defaultHouseRules = DefaultHouseRulesStore(
+    settingsRepository,
+  );
 
   /// The default engine rules new D&D 5e campaigns start with (#683).
   late final DefaultEngineRulesStore defaultEngineRules =
@@ -143,15 +145,17 @@ class AppServices {
 
   /// What new campaigns do with a turn's new places (#806): ask first, by
   /// default, or add them to the map.
-  late final DefaultNewPlacesStore defaultNewPlaces =
-      DefaultNewPlacesStore(settingsRepository);
+  late final DefaultNewPlacesStore defaultNewPlaces = DefaultNewPlacesStore(
+    settingsRepository,
+  );
 
   /// The play screen's story text size, one setting of this device (#418).
   late final StoryTextSizeStore storyTextSize = StoryTextSizeStore(database);
 
   /// How narration is read aloud, one setting of this device (#769).
-  late final ReadAloudSettingsStore readAloud =
-      ReadAloudSettingsStore(database);
+  late final ReadAloudSettingsStore readAloud = ReadAloudSettingsStore(
+    database,
+  );
 
   /// Reads narration aloud in a device voice (#769). Null where the
   /// platform has no speech support (Linux). Made on first use.
@@ -174,8 +178,9 @@ class AppServices {
 
   /// Whether the advanced features are shown, one setting of this device
   /// (#430). The home listens to it.
-  late final AdvancedFeaturesStore advancedFeatures =
-      AdvancedFeaturesStore(database);
+  late final AdvancedFeaturesStore advancedFeatures = AdvancedFeaturesStore(
+    database,
+  );
 
   /// Which mode the app opens in, one setting of this device (#789).
   late final StartupModeStore startupMode = StartupModeStore(database);
@@ -186,8 +191,9 @@ class AppServices {
 
   /// The campaign list, conversation history and pending turns kept for
   /// offline use, in the database.
-  late final LocalCacheStore cache =
-      LocalCacheStore.forDevice(database: database);
+  late final LocalCacheStore cache = LocalCacheStore.forDevice(
+    database: database,
+  );
 
   /// The crash reports kept on the device, in [cache]. They are never sent.
   late final CrashReportStore crashReports = CrashReportStore(cache);
@@ -228,17 +234,18 @@ class AppServices {
   /// drops them all.
   ChatClient clientFor(InferenceProvider provider, {String? model}) =>
       provider.id == InferenceProvider.openRouter.id
-          ? openRouterClient
-          : _clients.putIfAbsent(
-              '${provider.clientKey}|$model',
-              () => buildInferenceClient(
-                    provider,
-                    readKey: keyStore.keyReaderFor(provider.id),
-                    httpClient: httpClient,
-                    model: model,
-                    timeout: timeouts.openRouter,
-                    lightReasoningRejections: lightReasoningRejections,
-                  ));
+      ? openRouterClient
+      : _clients.putIfAbsent(
+          '${provider.clientKey}|$model',
+          () => buildInferenceClient(
+            provider,
+            readKey: keyStore.keyReaderFor(provider.id),
+            httpClient: httpClient,
+            model: model,
+            timeout: timeouts.openRouter,
+            lightReasoningRejections: lightReasoningRejections,
+          ),
+        );
 
   /// Forgets the clients [clientFor] kept, so the next request builds new
   /// ones: for a change of setup the clients cannot see (#576).
@@ -258,35 +265,42 @@ class AppServices {
   /// to its key, such as Cloudflare's account ID. Throws an [ArgumentError]
   /// when one is missing.
   Future<ChatClient> clientForCatalog(CatalogProvider provider) async =>
-      clientFor(provider.toInferenceProvider(
+      clientFor(
+        provider.toInferenceProvider(
           setup: provider.setupFields.isEmpty
               ? const {}
-              : await keyStore.readProviderSetup(provider.id)));
+              : await keyStore.readProviderSetup(provider.id),
+        ),
+      );
 
   /// The player's custom providers (#447), in [database]; exported with
   /// campaigns. Their keys are in [keyStore].
-  late final CustomProviderStore customProviders =
-      CustomProviderStore(settingsRepository);
+  late final CustomProviderStore customProviders = CustomProviderStore(
+    settingsRepository,
+  );
 
   /// [clientFor] the custom [provider], whose default model is its first
   /// saved one (used by the one-token key test).
-  ChatClient clientForCustom(CustomProvider provider) =>
-      clientForDescription(provider.toInferenceProvider(),
-          model: provider.defaultModelId);
+  ChatClient clientForCustom(CustomProvider provider) => clientForDescription(
+    provider.toInferenceProvider(),
+    model: provider.defaultModelId,
+  );
 
   /// A client for [provider], an unsaved custom provider being set up, with
   /// [readKey] for the key typed so far (#447): its model list is read
   /// before it is saved.
-  ChatClient clientForDescription(InferenceProvider provider,
-          {ProviderKeyReader? readKey, String? model}) =>
-      InferenceClient(
-        provider: provider,
-        readKey: readKey ?? keyStore.keyReaderFor(provider.id),
-        httpClient: httpClient,
-        model: model ?? defaultModel,
-        timeout: timeouts.openRouter,
-        lightReasoningRejections: lightReasoningRejections,
-      );
+  ChatClient clientForDescription(
+    InferenceProvider provider, {
+    ProviderKeyReader? readKey,
+    String? model,
+  }) => InferenceClient(
+    provider: provider,
+    readKey: readKey ?? keyStore.keyReaderFor(provider.id),
+    httpClient: httpClient,
+    model: model ?? defaultModel,
+    timeout: timeouts.openRouter,
+    lightReasoningRejections: lightReasoningRejections,
+  );
 
   /// Picks each campaign's and task's provider and model, and lists what
   /// the model picker offers (#446). Every model request goes through a
@@ -301,7 +315,7 @@ class AppServices {
       return row == null
           ? null
           : CampaignPromptSettings.fromJson(jsonMap(row['prompt_settings']))
-              .modelSettings;
+                .modelSettings;
     },
     defaultSettings: () async =>
         (await defaultPromptSettings.load())?.modelSettings,
@@ -334,9 +348,10 @@ class AppServices {
 
   /// The campaigns, characters and snapshots on this device.
   late final CampaignStore campaignStore = LocalCampaignStore.fromDatabase(
-      database,
-      settings: settingsRepository,
-      logger: DiagnosticLogger(sink: turnEvents.sink));
+    database,
+    settings: settingsRepository,
+    logger: DiagnosticLogger(sink: turnEvents.sink),
+  );
 
   /// Generates and edits campaign outlines.
   late final OutlineService outlineService = OutlineService(
@@ -355,8 +370,9 @@ class AppServices {
 
   /// Each campaign's structured content limits.
   late final ContentLimitsService contentLimitsService = ContentLimitsService(
-      database,
-      explicitModeAllowed: explicitModeAvailable);
+    database,
+    explicitModeAllowed: explicitModeAvailable,
+  );
 
   /// Each campaign's house rules (#670).
   late final HouseRulesService houseRulesService = HouseRulesService(database);
@@ -365,44 +381,51 @@ class AppServices {
   /// no model, which hides the play screen's Model button.
   late final CampaignModelSettingsService? campaignModelSettingsService =
       mode == ProviderMode.offline
-          ? null
-          : CampaignModelSettingsService(database,
-              logger: DiagnosticLogger(sink: turnEvents.sink));
+      ? null
+      : CampaignModelSettingsService(
+          database,
+          logger: DiagnosticLogger(sink: turnEvents.sink),
+        );
 
   /// The default models and the play screen's notice when a campaign's
   /// differ from them (#510). Null in offline mode, which asks no model.
   late final DefaultModelsService? defaultModels =
       campaignModelSettingsService == null || directModels == null
-          ? null
-          : DefaultModelsService(
-              defaults: defaultPromptSettings,
-              campaigns: campaignModelSettingsService!,
-              router: modelRouter,
-              database: database,
-              openRouterModels: modelCatalog,
-            );
+      ? null
+      : DefaultModelsService(
+          defaults: defaultPromptSettings,
+          campaigns: campaignModelSettingsService!,
+          router: modelRouter,
+          database: database,
+          openRouterModels: modelCatalog,
+        );
 
   /// Reads and changes each campaign's other NPCs.
   late final CampaignCastService campaignCastService = CampaignCastService(
-      database,
-      characters: campaignStore,
-      favorites: favoriteCharacters,
-      generator: characterGenerator,
-      repairer: cardRepairer,
-      campaignGenerator: (campaignId) => mode == ProviderMode.offline
-          ? null
-          : OpenRouterCharacterGenerator.routed(modelRouter,
-              campaignId: campaignId),
-      campaignRepairer: (campaignId) => mode == ProviderMode.offline
-          ? null
-          : OpenRouterCardRepairer.routed(modelRouter, campaignId: campaignId),
-      lorebookSuggester: lorebookSuggester,
-      campaignLorebookSuggester: (campaignId) => mode == ProviderMode.direct
-          ? ModelLorebookSuggester.routed(modelRouter,
-              campaignId: campaignId,
-              logger: DiagnosticLogger(sink: turnEvents.sink))
-          : null,
-      logger: DiagnosticLogger(sink: turnEvents.sink));
+    database,
+    characters: campaignStore,
+    favorites: favoriteCharacters,
+    generator: characterGenerator,
+    repairer: cardRepairer,
+    campaignGenerator: (campaignId) => mode == ProviderMode.offline
+        ? null
+        : OpenRouterCharacterGenerator.routed(
+            modelRouter,
+            campaignId: campaignId,
+          ),
+    campaignRepairer: (campaignId) => mode == ProviderMode.offline
+        ? null
+        : OpenRouterCardRepairer.routed(modelRouter, campaignId: campaignId),
+    lorebookSuggester: lorebookSuggester,
+    campaignLorebookSuggester: (campaignId) => mode == ProviderMode.direct
+        ? ModelLorebookSuggester.routed(
+            modelRouter,
+            campaignId: campaignId,
+            logger: DiagnosticLogger(sink: turnEvents.sink),
+          )
+        : null,
+    logger: DiagnosticLogger(sink: turnEvents.sink),
+  );
 
   /// Reads each campaign's characters for the play screen's Characters
   /// view (#514): read-only, from local rows and the bundled rules, so it
@@ -412,35 +435,45 @@ class AppServices {
 
   /// Offers the player's character a level for each act the story finishes
   /// (#572).
-  late final LevelUpService levelUpService =
-      LevelUpService(database, outlineService, campaignCharactersService);
+  late final LevelUpService levelUpService = LevelUpService(
+    database,
+    outlineService,
+    campaignCharactersService,
+  );
 
   /// Reads each campaign's journal.
   late final JournalService journalService = JournalService(database);
 
   /// Reads each campaign's places. In direct mode it can also build a map
   /// from the story so far.
-  late final PlacesService placesService = PlacesService(database,
-      storyMap: mode == ProviderMode.direct
-          ? StoryMapBuilder(
-              database: database,
-              models: modelRouter,
-              logger: DiagnosticLogger(sink: turnEvents.sink),
-              explicitModeAllowed: explicitModeAvailable)
-          : null,
-      lorebookSuggester: (campaignId) => mode == ProviderMode.direct
-          ? ModelLorebookSuggester.routed(modelRouter,
-              campaignId: campaignId,
-              logger: DiagnosticLogger(sink: turnEvents.sink))
-          : null,
-      logger: DiagnosticLogger(sink: turnEvents.sink));
+  late final PlacesService placesService = PlacesService(
+    database,
+    storyMap: mode == ProviderMode.direct
+        ? StoryMapBuilder(
+            database: database,
+            models: modelRouter,
+            logger: DiagnosticLogger(sink: turnEvents.sink),
+            explicitModeAllowed: explicitModeAvailable,
+          )
+        : null,
+    lorebookSuggester: (campaignId) => mode == ProviderMode.direct
+        ? ModelLorebookSuggester.routed(
+            modelRouter,
+            campaignId: campaignId,
+            logger: DiagnosticLogger(sink: turnEvents.sink),
+          )
+        : null,
+    logger: DiagnosticLogger(sink: turnEvents.sink),
+  );
 
   /// Exports and imports campaigns.
   late final CampaignPorter campaignPorter = CampaignPorter(database);
 
   /// The characters saved on this device: list, delete, export (#561).
-  late final CharacterLibraryService characterLibrary =
-      CharacterLibraryService(database, favorites: favoriteCharacters);
+  late final CharacterLibraryService characterLibrary = CharacterLibraryService(
+    database,
+    favorites: favoriteCharacters,
+  );
 
   /// The saved characters the player starred, listed first in the pickers
   /// (#787).
@@ -453,15 +486,21 @@ class AppServices {
   /// Deletes campaigns from this device.
   /// Safety copies kept before a delete, a snapshot restore or a Replace
   /// import (#562), on this device only.
-  late final SafetyCopies safetyCopies =
-      SafetyCopies(database, porter: campaignPorter);
+  late final SafetyCopies safetyCopies = SafetyCopies(
+    database,
+    porter: campaignPorter,
+  );
 
-  late final CampaignDeleter campaignDeleter =
-      CampaignDeleter(database, safetyCopies: safetyCopies);
+  late final CampaignDeleter campaignDeleter = CampaignDeleter(
+    database,
+    safetyCopies: safetyCopies,
+  );
 
   /// Duplicates campaigns and branches them from a snapshot (#563).
-  late final CampaignDuplicator campaignDuplicator =
-      CampaignDuplicator(database, porter: campaignPorter);
+  late final CampaignDuplicator campaignDuplicator = CampaignDuplicator(
+    database,
+    porter: campaignPorter,
+  );
 
   late final TurnStreamClient turnStream = TurnStreamClient(
     narrativeChecks: true,
@@ -479,8 +518,8 @@ class AppServices {
   /// makes no network requests; the offline randomizer is used instead.
   late final CharacterGenerator? characterGenerator =
       mode == ProviderMode.offline
-          ? null
-          : OpenRouterCharacterGenerator.routed(modelRouter);
+      ? null
+      : OpenRouterCharacterGenerator.routed(modelRouter);
 
   /// Card repair with a language model, like [characterGenerator]: null in
   /// offline mode, and asked directly with the stored key in direct mode.
@@ -491,8 +530,10 @@ class AppServices {
   /// Pre-ticks the places in an imported card's lorebook (#356) with the
   /// model chosen for character cards: direct mode only.
   late final LorebookSuggester? lorebookSuggester = mode == ProviderMode.direct
-      ? ModelLorebookSuggester.routed(modelRouter,
-          logger: DiagnosticLogger(sink: turnEvents.sink))
+      ? ModelLorebookSuggester.routed(
+          modelRouter,
+          logger: DiagnosticLogger(sink: turnEvents.sink),
+        )
       : null;
 
   /// Suggests the campaign type and where a relationship starts from an
@@ -501,9 +542,11 @@ class AppServices {
   /// [lorebookSuggester].
   late final RelationshipSuggester? relationshipSuggester =
       mode == ProviderMode.direct
-          ? ModelRelationshipSuggester.routed(modelRouter,
-              logger: DiagnosticLogger(sink: turnEvents.sink))
-          : null;
+      ? ModelRelationshipSuggester.routed(
+          modelRouter,
+          logger: DiagnosticLogger(sink: turnEvents.sink),
+        )
+      : null;
 
   /// Closes the HTTP client when these services created it, and releases
   /// [advancedFeatures] and [themeChoice], whose only listeners are the home

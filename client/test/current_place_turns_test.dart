@@ -46,10 +46,10 @@ const millPlace = {
 };
 
 Map<String, dynamic> move(String name) => {
-      'type': 'move',
-      'updates': {'name': name},
-      'reason': 'Ari goes there.',
-    };
+  'type': 'move',
+  'updates': {'name': name},
+  'reason': 'Ari goes there.',
+};
 
 String reply(String narration, [List<Object?> proposals = const []]) =>
     jsonEncode({'narration': narration, 'proposals': proposals});
@@ -82,8 +82,10 @@ void main() {
       openRouter: OpenRouterClient(
         keyStore: FakeKeyStore(key: 'sk-test'),
         httpClient: MockClient.streaming((request, body) async {
-          requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-              as Map<String, dynamic>);
+          requests.add(
+            jsonDecode(await utf8.decoder.bind(body).join())
+                as Map<String, dynamic>,
+          );
           return sseResponse([
             openRouterDelta(replies[next++]),
             openRouterDone,
@@ -95,8 +97,11 @@ void main() {
 
   Future<Played> play(TurnProvider provider, String input) async {
     final played = Played();
-    await for (final event in provider.stream(played.trace,
-        campaignId: campaignId, playerInput: input)) {
+    await for (final event in provider.stream(
+      played.trace,
+      campaignId: campaignId,
+      playerInput: input,
+    )) {
       if (event case TurnStateOutcome(:final summary)) {
         played.outcomes.add(summary);
       }
@@ -108,19 +113,20 @@ void main() {
       (database.tables['turns'] ?? const {}).values.toList()[index];
 
   List<String> messages() => [
-        for (final item in requests.last['messages'] as List) messageText(item),
-      ];
+    for (final item in requests.last['messages'] as List) messageText(item),
+  ];
 
   Future<Map<String, Location>> places() async => {
-        for (final place in await state.locations(campaignId))
-          place.name: place,
-      };
+    for (final place in await state.locations(campaignId)) place.name: place,
+  };
 
   group('a move', () {
     test('to a place the turn creates makes it current and visited', () async {
       final provider = direct([
-        reply('Ari steps into the tavern.',
-            [anchorPlace, move('The Rusty Anchor')]),
+        reply('Ari steps into the tavern.', [
+          anchorPlace,
+          move('The Rusty Anchor'),
+        ]),
       ]);
 
       final played = await play(provider, 'go inside');
@@ -128,8 +134,10 @@ void main() {
       final anchor = (await places())['The Rusty Anchor']!;
       expect(anchor.discovery, LocationDiscovery.visited);
       expect(savedTurn(0)[placeKey], anchor.id);
-      expect(played.outcomes,
-          ['New place: The Rusty Anchor', 'Now at: The Rusty Anchor']);
+      expect(played.outcomes, [
+        'New place: The Rusty Anchor',
+        'Now at: The Rusty Anchor',
+      ]);
       expect(played.trace.moved, isTrue);
       expect(played.trace.moveProposalsRejected, 0);
       expect(savedTurn(0)['applied_update_ids'], hasLength(2));
@@ -138,18 +146,20 @@ void main() {
 
     test('to a hidden stored place reveals it and marks it visited', () async {
       await state.saveLocation(
-          campaignId,
-          Location.validate({
-            'name': 'Vault of Ashes',
-            'source': LocationSource.card,
-            'visibility': 'director',
-          }));
+        campaignId,
+        Location.validate({
+          'name': 'Vault of Ashes',
+          'source': LocationSource.card,
+          'visibility': 'director',
+        }),
+      );
 
       final played = await play(
-          direct([
-            reply('Ari climbs down.', [move('vault of ashes')]),
-          ]),
-          'climb down');
+        direct([
+          reply('Ari climbs down.', [move('vault of ashes')]),
+        ]),
+        'climb down',
+      );
 
       final vault = (await places())['Vault of Ashes']!;
       expect(vault.playerVisible, isTrue);
@@ -160,8 +170,10 @@ void main() {
 
     test('to an unknown place is refused and the place stays', () async {
       final provider = direct([
-        reply('Ari steps into the tavern.',
-            [anchorPlace, move('The Rusty Anchor')]),
+        reply('Ari steps into the tavern.', [
+          anchorPlace,
+          move('The Rusty Anchor'),
+        ]),
         reply('Ari dreams of elsewhere.', [move('Nowhere Keep')]),
       ]);
       await play(provider, 'go inside');
@@ -180,8 +192,10 @@ void main() {
   group('the current place', () {
     test('is carried by a direct turn that does not move', () async {
       final provider = direct([
-        reply('Ari steps into the tavern.',
-            [anchorPlace, move('The Rusty Anchor')]),
+        reply('Ari steps into the tavern.', [
+          anchorPlace,
+          move('The Rusty Anchor'),
+        ]),
         reply('Ari orders a drink.'),
       ]);
       await play(provider, 'go inside');
@@ -195,11 +209,14 @@ void main() {
 
     test('is carried by an offline turn', () async {
       await play(
-          direct([
-            reply('Ari steps into the tavern.',
-                [anchorPlace, move('The Rusty Anchor')]),
+        direct([
+          reply('Ari steps into the tavern.', [
+            anchorPlace,
+            move('The Rusty Anchor'),
           ]),
-          'go inside');
+        ]),
+        'go inside',
+      );
 
       final offline = OfflineTurnProvider(store: store);
       await play(offline, 'wait');
@@ -210,10 +227,11 @@ void main() {
 
     test('is not set when the campaign has none', () async {
       await play(
-          direct([
-            reply('Ari waits.', [anchorPlace])
-          ]),
-          'wait');
+        direct([
+          reply('Ari waits.', [anchorPlace]),
+        ]),
+        'wait',
+      );
 
       expect(savedTurn(0).containsKey(placeKey), isFalse);
       expect(await direct(const []).loadPlace(campaignId), isNull);
@@ -221,14 +239,18 @@ void main() {
 
     test('is not shown when the player may not know it', () async {
       final provider = direct([
-        reply('Ari steps into the tavern.',
-            [anchorPlace, move('The Rusty Anchor')]),
+        reply('Ari steps into the tavern.', [
+          anchorPlace,
+          move('The Rusty Anchor'),
+        ]),
         reply('Ari orders a drink.'),
       ]);
       await play(provider, 'go inside');
       final anchor = (await places())['The Rusty Anchor']!;
       await state.saveLocation(
-          campaignId, anchor.copyWith({'visibility': Visibility.director}));
+        campaignId,
+        anchor.copyWith({'visibility': Visibility.director}),
+      );
 
       expect(await provider.loadPlace(campaignId), isNull);
       await play(provider, 'order a drink');
@@ -240,8 +262,11 @@ void main() {
 
   test('the prompt names the current place and lists it first', () async {
     final provider = direct([
-      reply('Ari sees the mill and steps into the tavern.',
-          [millPlace, anchorPlace, move('The Rusty Anchor')]),
+      reply('Ari sees the mill and steps into the tavern.', [
+        millPlace,
+        anchorPlace,
+        move('The Rusty Anchor'),
+      ]),
       reply('Ari orders a drink.'),
     ]);
     await play(provider, 'go inside');
@@ -252,16 +277,21 @@ void main() {
     final all = messages();
     expect(all[0], contains(moveContract));
     expect(
-        all[1],
-        contains('Current place: The Rusty Anchor\n'
-            'Known places:\n'
-            '- The Rusty Anchor'));
+      all[1],
+      contains(
+        'Current place: The Rusty Anchor\n'
+        'Known places:\n'
+        '- The Rusty Anchor',
+      ),
+    );
   });
 
   test('a restore puts back the place the kept turn ended at', () async {
     final provider = direct([
-      reply('Ari steps into the tavern.',
-          [anchorPlace, move('The Rusty Anchor')]),
+      reply('Ari steps into the tavern.', [
+        anchorPlace,
+        move('The Rusty Anchor'),
+      ]),
       reply('Ari walks to the mill.', [millPlace, move('The Mill')]),
     ]);
     await play(provider, 'go inside');
@@ -279,38 +309,45 @@ void main() {
     test('reads only the latest turn', () {
       expect(latestPlaceId(const []), isNull);
       expect(
-          latestPlaceId([
-            {placeKey: 'a'},
-            {'narration': 'x'},
-          ]),
-          isNull);
+        latestPlaceId([
+          {placeKey: 'a'},
+          {'narration': 'x'},
+        ]),
+        isNull,
+      );
       expect(
-          latestPlaceId([
-            {placeKey: 'a'},
-            {placeKey: 'b'},
-          ]),
-          'b');
+        latestPlaceId([
+          {placeKey: 'a'},
+          {placeKey: 'b'},
+        ]),
+        'b',
+      );
       expect(
-          latestPlaceId([
-            {placeKey: 7},
-          ]),
-          isNull);
+        latestPlaceId([
+          {placeKey: 7},
+        ]),
+        isNull,
+      );
       expect(
-          latestPlaceId([
-            {placeKey: ''},
-          ]),
-          isNull);
+        latestPlaceId([
+          {placeKey: ''},
+        ]),
+        isNull,
+      );
     });
   });
 
   group('the trace (#407)', () {
     test('records what a clean reply held, with no repairs', () async {
       final played = await play(
-          direct([
-            reply('Ari steps into the tavern.',
-                [anchorPlace, move('The Rusty Anchor')]),
+        direct([
+          reply('Ari steps into the tavern.', [
+            anchorPlace,
+            move('The Rusty Anchor'),
           ]),
-          'go inside');
+        ]),
+        'go inside',
+      );
 
       final trace = played.trace;
       expect(trace.replyFormat, TurnReplyFormat.structured);
@@ -328,8 +365,10 @@ void main() {
     });
 
     test('records a plain reply, and the turn is saved', () async {
-      final played =
-          await play(direct(['Ari looks around the quiet harbour.']), 'look');
+      final played = await play(
+        direct(['Ari looks around the quiet harbour.']),
+        'look',
+      );
 
       expect(played.trace.replyFormat, TurnReplyFormat.plain);
       expect(played.trace.proposalsRead, 0);
@@ -338,15 +377,16 @@ void main() {
 
     test('records a proposal type it does not know', () async {
       final played = await play(
-          direct([
-            reply('Ari reads the notice.', [
-              {
-                'type': 'lore_note',
-                'updates': {'text': 'x'},
-              },
-            ]),
+        direct([
+          reply('Ari reads the notice.', [
+            {
+              'type': 'lore_note',
+              'updates': {'text': 'x'},
+            },
           ]),
-          'read');
+        ]),
+        'read',
+      );
 
       expect(played.trace.proposalsRead, 1);
       expect(played.trace.locationProposalsRead, 0);
@@ -355,10 +395,11 @@ void main() {
 
     test('records why a move was refused', () async {
       final played = await play(
-          direct([
-            reply('Ari dreams of elsewhere.', [move('Nowhere Keep')]),
-          ]),
-          'dream');
+        direct([
+          reply('Ari dreams of elsewhere.', [move('Nowhere Keep')]),
+        ]),
+        'dream',
+      );
 
       expect(played.trace.moveRejectionReasons, 'no known place has that name');
     });
@@ -369,9 +410,15 @@ void main() {
           .stream(played.trace, campaignId: campaignId, playerInput: 'look');
 
       await expectLater(
-          stream.drain<void>(),
-          throwsA(isA<TurnStreamException>()
-              .having((error) => error.code, 'code', invalidOutput)));
+        stream.drain<void>(),
+        throwsA(
+          isA<TurnStreamException>().having(
+            (error) => error.code,
+            'code',
+            invalidOutput,
+          ),
+        ),
+      );
       expect(played.trace.replyProblem, TurnReplyProblem.cutOff);
       expect(played.trace.replyFormat, TurnReplyFormat.structured);
     });

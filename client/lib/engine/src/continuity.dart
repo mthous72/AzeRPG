@@ -35,7 +35,8 @@ class ContinuityGenerator {
       for (final turn in bounded)
         turnJournalEntry(turn, beatId: activeBeat?.id, env: env),
     ];
-    final unfinished = activeBeat != null &&
+    final unfinished =
+        activeBeat != null &&
         (activeBeat.status == BeatStatus.planned ||
             activeBeat.status == BeatStatus.active);
     return SessionRecap.validate({

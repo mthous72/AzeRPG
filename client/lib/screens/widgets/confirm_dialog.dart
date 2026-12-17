@@ -46,7 +46,6 @@ Widget _button({
   required bool filled,
   required VoidCallback onPressed,
   required String label,
-}) =>
-    filled
-        ? FilledButton(key: key, onPressed: onPressed, child: Text(label))
-        : TextButton(key: key, onPressed: onPressed, child: Text(label));
+}) => filled
+    ? FilledButton(key: key, onPressed: onPressed, child: Text(label))
+    : TextButton(key: key, onPressed: onPressed, child: Text(label));

@@ -23,40 +23,44 @@ void main() {
   late LorebookReview? result;
   late bool closed;
 
-  Future<void> open(WidgetTester tester,
-      {Map<int, LorebookChoice> initial = const {},
-      bool showAll = false,
-      bool compact = false,
-      String? note}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    Map<int, LorebookChoice> initial = const {},
+    bool showAll = false,
+    bool compact = false,
+    String? note,
+  }) async {
     closed = false;
     result = null;
     tester.view
       ..physicalSize = const Size(1000, 2000)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: TextButton(
-            onPressed: () async {
-              result = await showDialog<LorebookReview>(
-                context: context,
-                builder: (_) => LorebookReviewDialog(
-                  characterName: 'Wren',
-                  entries: _entries,
-                  initial: initial,
-                  showAll: showAll,
-                  compact: compact,
-                  note: note,
-                ),
-              );
-              closed = true;
-            },
-            child: const Text('Open'),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                result = await showDialog<LorebookReview>(
+                  context: context,
+                  builder: (_) => LorebookReviewDialog(
+                    characterName: 'Wren',
+                    entries: _entries,
+                    initial: initial,
+                    showAll: showAll,
+                    compact: compact,
+                    note: note,
+                  ),
+                );
+                closed = true;
+              },
+              child: const Text('Open'),
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
   }
@@ -65,14 +69,20 @@ void main() {
       tester.widget<CheckboxListTile>(find.byKey(Key(key))).value ?? false;
 
   LorebookChoice choiceOf(WidgetTester tester, int index) => tester
-      .widget<SegmentedButton<LorebookChoice>>(find.descendant(
+      .widget<SegmentedButton<LorebookChoice>>(
+        find.descendant(
           of: find.byKey(Key('lorebook-entry-$index')),
-          matching: find.byType(SegmentedButton<LorebookChoice>)))
+          matching: find.byType(SegmentedButton<LorebookChoice>),
+        ),
+      )
       .selected
       .single;
 
   Future<void> choose(
-      WidgetTester tester, int index, LorebookChoice choice) async {
+    WidgetTester tester,
+    int index,
+    LorebookChoice choice,
+  ) async {
     await tester.tap(find.byKey(Key('lorebook-entry-$index-${choice.wire}')));
     await tester.pump();
   }
@@ -81,12 +91,16 @@ void main() {
     await open(tester);
 
     expect(find.text("Wren's lorebook"), findsOneWidget);
-    expect(find.textContaining('Lore is what the character knows'),
-        findsOneWidget);
+    expect(
+      find.textContaining('Lore is what the character knows'),
+      findsOneWidget,
+    );
     for (final entry in _entries) {
       for (final choice in LorebookChoice.values) {
-        expect(find.byKey(Key('lorebook-entry-${entry.index}-${choice.wire}')),
-            findsOneWidget);
+        expect(
+          find.byKey(Key('lorebook-entry-${entry.index}-${choice.wire}')),
+          findsOneWidget,
+        );
       }
     }
     expect(find.text('Place'), findsNWidgets(_entries.length));
@@ -94,10 +108,13 @@ void main() {
     expect(find.text('Skip'), findsNWidgets(_entries.length + 1));
   });
 
-  testWidgets('starts from the initial choices, missing ones as lore',
-      (tester) async {
-    await open(tester,
-        initial: {2: LorebookChoice.place, 1: LorebookChoice.skip});
+  testWidgets('starts from the initial choices, missing ones as lore', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      initial: {2: LorebookChoice.place, 1: LorebookChoice.skip},
+    );
 
     expect(choiceOf(tester, 0), LorebookChoice.lore);
     expect(choiceOf(tester, 1), LorebookChoice.skip);
@@ -150,17 +167,20 @@ void main() {
     expect(result, isNull);
   });
 
-  testWidgets('compact lists names only: places, then lore, then skipped',
-      (tester) async {
-    await open(tester,
-        compact: true,
-        initial: {
-          0: LorebookChoice.skip,
-          1: LorebookChoice.lore,
-          2: LorebookChoice.place,
-          3: LorebookChoice.lore,
-        },
-        note: 'Could not sort the entries. Choose them yourself.');
+  testWidgets('compact lists names only: places, then lore, then skipped', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      compact: true,
+      initial: {
+        0: LorebookChoice.skip,
+        1: LorebookChoice.lore,
+        2: LorebookChoice.place,
+        3: LorebookChoice.lore,
+      },
+      note: 'Could not sort the entries. Choose them yourself.',
+    );
 
     final rows = [
       for (final entry in _entries)
@@ -171,22 +191,27 @@ void main() {
           entry.name,
         ),
     ]..sort((a, b) => a.$1.compareTo(b.$1));
-    expect([
-      for (final (_, name) in rows) name
-    ], [
-      'The Drowned Chapel',
-      'Captain Ilsa Brand',
-      'The Great Flood',
-      'Ashford Market',
-    ]);
+    expect(
+      [for (final (_, name) in rows) name],
+      [
+        'The Drowned Chapel',
+        'Captain Ilsa Brand',
+        'The Great Flood',
+        'Ashford Market',
+      ],
+    );
     expect(find.text('Keywords: market, Ashford Square'), findsNothing);
     expect(find.text('Stalls under striped awnings.'), findsNothing);
-    expect(find.text('Could not sort the entries. Choose them yourself.'),
-        findsOneWidget);
+    expect(
+      find.text('Could not sort the entries. Choose them yourself.'),
+      findsOneWidget,
+    );
 
     // A change does not move a row.
     await choose(tester, 0, LorebookChoice.place);
-    expect(tester.getTopLeft(find.byKey(const Key('lorebook-entry-0'))).dy,
-        rows.last.$1);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('lorebook-entry-0'))).dy,
+      rows.last.$1,
+    );
   });
 }

@@ -40,18 +40,25 @@ void main() {
       for (final entry in read.reviewable)
         entry.index:
             const {'Ashford Market', 'The Drowned Chapel'}.contains(entry.name)
-                ? LorebookChoice.place
-                : LorebookChoice.skip,
+            ? LorebookChoice.place
+            : LorebookChoice.skip,
     };
-    editor.applyLorebookReview(StoredLorebookReview.from(
-        read, LorebookReview(choices: chosen, showAll: showAll),
-        now: '2026-12-12T10:00:00Z'));
+    editor.applyLorebookReview(
+      StoredLorebookReview.from(
+        read,
+        LorebookReview(choices: chosen, showAll: showAll),
+        now: '2026-12-12T10:00:00Z',
+      ),
+    );
     expect(editor.save(), isTrue);
     final npc = await store.saveCharacter(
-        character: editor.card.character, expectedRole: 'npc');
+      character: editor.card.character,
+      expectedRole: 'npc',
+    );
     final user = await store.saveCharacter(
-        character: {'name': 'Ari', 'role': 'user', 'description': 'A courier.'},
-        expectedRole: 'user');
+      character: {'name': 'Ari', 'role': 'user', 'description': 'A courier.'},
+      expectedRole: 'user',
+    );
 
     final campaign = await store.createCampaign(
       title: 'Saltgate',
@@ -62,43 +69,51 @@ void main() {
     return campaign.id;
   }
 
-  Future<List<String>> listed(String campaignId,
-          {required bool director}) async =>
-      [
-        for (final item in (await PlacesService(database)
-                .load(campaignId, director: director))
-            .places)
-          item.place.name,
-      ];
+  Future<List<String>> listed(
+    String campaignId, {
+    required bool director,
+  }) async => [
+    for (final item in (await PlacesService(
+      database,
+    ).load(campaignId, director: director)).places)
+      item.place.name,
+  ];
 
-  test('the chosen places are hidden card places of the new campaign',
-      () async {
-    final id = await startCampaign(showAll: false);
+  test(
+    'the chosen places are hidden card places of the new campaign',
+    () async {
+      final id = await startCampaign(showAll: false);
 
-    // Places copied in one write share a creation time, so their order
-    // follows their random IDs: compare as a set.
-    expect(await listed(id, director: true),
-        unorderedEquals(['Ashford Market', 'The Drowned Chapel']));
-    expect(await listed(id, director: false), isEmpty);
-    final view = await PlacesService(database).load(id, director: true);
-    for (final item in view.places) {
-      expect(item.place.source, LocationSource.card);
-      expect(item.place.playerVisible, isFalse);
-      expect(item.place.discovery, LocationDiscovery.heardOf);
-    }
-    expect(
+      // Places copied in one write share a creation time, so their order
+      // follows their random IDs: compare as a set.
+      expect(
+        await listed(id, director: true),
+        unorderedEquals(['Ashford Market', 'The Drowned Chapel']),
+      );
+      expect(await listed(id, director: false), isEmpty);
+      final view = await PlacesService(database).load(id, director: true);
+      for (final item in view.places) {
+        expect(item.place.source, LocationSource.card);
+        expect(item.place.playerVisible, isFalse);
+        expect(item.place.discovery, LocationDiscovery.heardOf);
+      }
+      expect(
         view.places
             .singleWhere((item) => item.place.name == 'Ashford Market')
             .place
             .aliases,
-        ['market', 'Ashford Square']);
-  });
+        ['market', 'Ashford Square'],
+      );
+    },
+  );
 
   test('with Show all from the start, the player sees them', () async {
     final id = await startCampaign(showAll: true);
 
-    expect(await listed(id, director: false),
-        unorderedEquals(['Ashford Market', 'The Drowned Chapel']));
+    expect(
+      await listed(id, director: false),
+      unorderedEquals(['Ashford Market', 'The Drowned Chapel']),
+    );
   });
 
   test('a store without a database creates campaigns as before', () async {
@@ -106,7 +121,10 @@ void main() {
     final plain = LocalCampaignStore(campaigns: campaigns);
 
     final campaign = await plain.createCampaign(
-        title: 'Plain', premise: 'Nothing.', userCharacterId: 'u');
+      title: 'Plain',
+      premise: 'Nothing.',
+      userCharacterId: 'u',
+    );
 
     expect(campaign.title, 'Plain');
     expect(await campaigns.list(), hasLength(1));

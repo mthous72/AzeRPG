@@ -63,34 +63,33 @@ class CustomProvider {
   /// with `GET /models`, falling back to a one-token request; usage is asked
   /// for with `stream_options`; no cost is read.
   InferenceProvider toInferenceProvider() => InferenceProvider(
-        id: id,
-        name: name,
-        baseUrl: baseUrl,
-        keyCheck: KeyCheck.modelListOrTinyRequest,
-        needsKey: needsKey,
-      );
+    id: id,
+    name: name,
+    baseUrl: baseUrl,
+    keyCheck: KeyCheck.modelListOrTinyRequest,
+    needsKey: needsKey,
+  );
 
   CustomProvider copyWith({
     String? name,
     String? baseUrl,
     bool? needsKey,
     List<String>? models,
-  }) =>
-      CustomProvider(
-        id: id,
-        name: name ?? this.name,
-        baseUrl: baseUrl ?? this.baseUrl,
-        needsKey: needsKey ?? this.needsKey,
-        models: models ?? this.models,
-      );
+  }) => CustomProvider(
+    id: id,
+    name: name ?? this.name,
+    baseUrl: baseUrl ?? this.baseUrl,
+    needsKey: needsKey ?? this.needsKey,
+    models: models ?? this.models,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'base_url': baseUrl,
-        'needs_key': needsKey,
-        'models': models,
-      };
+    'id': id,
+    'name': name,
+    'base_url': baseUrl,
+    'needs_key': needsKey,
+    'models': models,
+  };
 
   /// The provider in [json], or null when any part of it is not valid: a
   /// damaged or hand-edited entry is dropped, never trusted.
@@ -158,7 +157,7 @@ class CustomProvider {
     }
     final base = '$idPrefix$slug';
     if (!used.contains(base)) return base;
-    for (var n = 2;; n++) {
+    for (var n = 2; ; n++) {
       final id = '$base-$n';
       if (!used.contains(id)) return id;
     }
@@ -197,17 +196,22 @@ class CustomProviderUrl {
         (uri.scheme != 'http' && uri.scheme != 'https') ||
         uri.host.isEmpty) {
       return const CustomProviderUrl._(
-          error: 'Enter an http:// or https:// address, such as '
-              'http://localhost:11434/v1');
+        error:
+            'Enter an http:// or https:// address, such as '
+            'http://localhost:11434/v1',
+      );
     }
     if (uri.userInfo.isNotEmpty) {
       return const CustomProviderUrl._(
-          error: 'Leave the user name and password out of the address. Put '
-              'a key in the key field.');
+        error:
+            'Leave the user name and password out of the address. Put '
+            'a key in the key field.',
+      );
     }
     if (uri.hasQuery || uri.hasFragment) {
       return const CustomProviderUrl._(
-          error: 'Leave ? and # parts out of the address');
+        error: 'Leave ? and # parts out of the address',
+      );
     }
     final url = trimmed.replaceAll(RegExp(r'/+$'), '');
     return CustomProviderUrl._(
@@ -261,8 +265,8 @@ class CustomProviderStore {
 
   /// [providers] as stored.
   static Map<String, dynamic> encode(List<CustomProvider> providers) => {
-        'providers': [for (final provider in providers) provider.toJson()],
-      };
+    'providers': [for (final provider in providers) provider.toJson()],
+  };
 
   /// Saves [provider], replacing the one with its ID.
   Future<void> save(CustomProvider provider) async {
@@ -281,10 +285,11 @@ class CustomProviderStore {
   Future<void> remove(String id) async {
     final providers = await load();
     await _settings.save(
-        key,
-        encode([
-          for (final p in providers)
-            if (p.id != id) p
-        ]));
+      key,
+      encode([
+        for (final p in providers)
+          if (p.id != id) p,
+      ]),
+    );
   }
 }

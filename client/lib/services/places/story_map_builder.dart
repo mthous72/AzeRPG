@@ -124,12 +124,12 @@ class StoryMapBuilder {
     DiagnosticLogger logger = const DiagnosticLogger(),
     this.env = const EngineEnv(),
     this.explicitModeAllowed = explicitModeBuild,
-  })  : assert(openRouter != null || models != null),
-        _database = database,
-        _models = models ?? SingleClientModels(openRouter!),
-        _logger = logger,
-        _state = EngineStateStore(database),
-        _journal = JournalService(database);
+  }) : assert(openRouter != null || models != null),
+       _database = database,
+       _models = models ?? SingleClientModels(openRouter!),
+       _logger = logger,
+       _state = EngineStateStore(database),
+       _journal = JournalService(database);
 
   final LocalDatabaseApi _database;
 
@@ -159,18 +159,29 @@ class StoryMapBuilder {
       _logProposed(fields, watch, outcome: 'ok');
       return draft;
     } on StoryMapException catch (error) {
-      _logProposed(fields, watch,
-          outcome: 'error', category: error.code, httpStatus: error.httpStatus);
+      _logProposed(
+        fields,
+        watch,
+        outcome: 'error',
+        category: error.code,
+        httpStatus: error.httpStatus,
+      );
       rethrow;
     } catch (error) {
-      _logProposed(fields, watch,
-          outcome: 'error', category: 'client_unexpected');
+      _logProposed(
+        fields,
+        watch,
+        outcome: 'error',
+        category: 'client_unexpected',
+      );
       rethrow;
     }
   }
 
   Future<StoryMapDraft> _propose(
-      String campaignId, Map<String, Object?> fields) async {
+    String campaignId,
+    Map<String, Object?> fields,
+  ) async {
     final campaign = await _campaign(campaignId);
     final List<JournalItem> journal;
     try {
@@ -180,8 +191,9 @@ class StoryMapBuilder {
     }
     if (journal.isEmpty) {
       throw const StoryMapException(
-          'Play a turn first. There is no story to read yet.',
-          code: StoryMapException.noTurns);
+        'Play a turn first. There is no story to read yet.',
+        code: StoryMapException.noTurns,
+      );
     }
     final places = await _places(campaignId);
     LocationMap? map;
@@ -194,7 +206,10 @@ class StoryMapBuilder {
     final message = storyMapUserMessage([
       for (final item in journal)
         StoryTurn(
-            sequence: item.sequence, title: item.title, summary: item.summary),
+          sequence: item.sequence,
+          title: item.title,
+          summary: item.summary,
+        ),
     ], map: map);
     fields['turns_read'] = message.sent;
     fields['turns_left_out'] = message.leftOut;
@@ -203,8 +218,11 @@ class StoryMapBuilder {
     try {
       task = await _models.forCampaign(campaignId, ModelTask.turns);
     } on InferenceException catch (error) {
-      throw StoryMapException(error.message,
-          code: error.code, httpStatus: error.httpStatus);
+      throw StoryMapException(
+        error.message,
+        code: error.code,
+        httpStatus: error.httpStatus,
+      );
     }
     final client = task.client;
     final settings = effectiveModelSettings(
@@ -225,9 +243,15 @@ class StoryMapBuilder {
         messages: [
           {
             'role': 'system',
-            'content': storyMapSystemPrompt(campaign,
-                contentLimits: contentLimitsText(campaignContentLimits(row,
-                    explicitModeAllowed: explicitModeAllowed))),
+            'content': storyMapSystemPrompt(
+              campaign,
+              contentLimits: contentLimitsText(
+                campaignContentLimits(
+                  row,
+                  explicitModeAllowed: explicitModeAllowed,
+                ),
+              ),
+            ),
           },
           {'role': 'user', 'content': message.text},
         ],
@@ -245,31 +269,39 @@ class StoryMapBuilder {
       throw StoryMapException(error.message, code: error.code);
     } on InferenceException catch (error) {
       // A free limit's message names the provider's limits (#448).
-      throw StoryMapException((await task.explain(error)).message,
-          code: error.code, httpStatus: error.httpStatus);
+      throw StoryMapException(
+        (await task.explain(error)).message,
+        code: error.code,
+        httpStatus: error.httpStatus,
+      );
     }
     fields['places_proposed'] = reply.places.length;
     fields['items_skipped'] = reply.skipped;
 
     // A dry run: the player is shown only what the engine would apply.
-    final dry = applyStoryPlaces(reply.places,
-        existing: places, turns: await _turnRefs(campaignId), env: env);
+    final dry = applyStoryPlaces(
+      reply.places,
+      existing: places,
+      turns: await _turnRefs(campaignId),
+      env: env,
+    );
     final items = _items(dry);
     fields['hidden_matches'] = _count(dry, StoryPlaceOutcome.hidden);
     fields['proposals_rejected'] = _count(dry, StoryPlaceOutcome.rejected);
     fields['items_shown'] = items.length;
     if (items.isEmpty) {
       throw const StoryMapException(
-          'The model found no new places in the story.',
-          code: StoryMapException.noPlaces);
+        'The model found no new places in the story.',
+        code: StoryMapException.noPlaces,
+      );
     }
     return StoryMapDraft(proposals: reply.places, items: items);
   }
 
   static int _count(StoryMapChanges changes, String outcome) => [
-        for (final item in changes.outcomes)
-          if (item.outcome == outcome) item,
-      ].length;
+    for (final item in changes.outcomes)
+      if (item.outcome == outcome) item,
+  ].length;
 
   /// The applied proposals of [dry], as the review shows them.
   static List<StoryMapItem> _items(StoryMapChanges dry) {
@@ -306,7 +338,10 @@ class StoryMapBuilder {
   /// is counted. Nothing is written when nothing changes. Throws a
   /// [StoryMapException] when the campaign cannot be read.
   Future<StoryMapResult> keep(
-      String campaignId, StoryMapDraft draft, Set<int> kept) async {
+    String campaignId,
+    StoryMapDraft draft,
+    Set<int> kept,
+  ) async {
     if (await _database.get('campaigns', campaignId) == null) {
       throw _notFound;
     }
@@ -322,16 +357,18 @@ class StoryMapBuilder {
       turns: [for (final row in turnRows) _turnRef(row)],
       env: env,
     );
-    final local = LocalChanges(rows: [
-      for (final place in changes.rows) LocationRows.of(campaignId, place),
-      for (final row in turnRows)
-        if (changes.turnPlaces[row['id']] case final placeId?)
-          (
-            table: 'turns',
-            id: row['id'] as String,
-            payload: {...row, placeKey: placeId},
-          ),
-    ]);
+    final local = LocalChanges(
+      rows: [
+        for (final place in changes.rows) LocationRows.of(campaignId, place),
+        for (final row in turnRows)
+          if (changes.turnPlaces[row['id']] case final placeId?)
+            (
+              table: 'turns',
+              id: row['id'] as String,
+              payload: {...row, placeKey: placeId},
+            ),
+      ],
+    );
     if (!local.isEmpty) await _database.applyChanges(local);
     _logger.event(storyMapKeptEvent, {
       'places_kept': indexes.length,
@@ -356,24 +393,20 @@ class StoryMapBuilder {
     String? category,
     int? httpStatus,
   }) {
-    _logger.event(
-      storyMapProposedEvent,
-      {
-        'outcome': outcome,
-        'category': category,
-        'http_status': httpStatus,
-        'model': fields['model'],
-        'turns_read': fields['turns_read'],
-        'turns_left_out': fields['turns_left_out'],
-        'places_proposed': fields['places_proposed'],
-        'items_skipped': fields['items_skipped'],
-        'hidden_matches': fields['hidden_matches'],
-        'proposals_rejected': fields['proposals_rejected'],
-        'items_shown': fields['items_shown'],
-        'duration_ms': watch.elapsedMilliseconds,
-      },
-      level: outcome == 'ok' ? 'info' : 'warning',
-    );
+    _logger.event(storyMapProposedEvent, {
+      'outcome': outcome,
+      'category': category,
+      'http_status': httpStatus,
+      'model': fields['model'],
+      'turns_read': fields['turns_read'],
+      'turns_left_out': fields['turns_left_out'],
+      'places_proposed': fields['places_proposed'],
+      'items_skipped': fields['items_skipped'],
+      'hidden_matches': fields['hidden_matches'],
+      'proposals_rejected': fields['proposals_rejected'],
+      'items_shown': fields['items_shown'],
+      'duration_ms': watch.elapsedMilliseconds,
+    }, level: outcome == 'ok' ? 'info' : 'warning');
   }
 
   Future<Campaign> _campaign(String campaignId) async {
@@ -401,28 +434,30 @@ class StoryMapBuilder {
 
   /// The campaign's turn rows, oldest first.
   Future<List<Map<String, dynamic>>> _turnRows(String campaignId) async => [
-        for (final turn
-            in await _database.listCampaignItems('turns', campaignId))
-          if (turn['id'] is String && turn['sequence'] is int) turn,
-      ]..sort((a, b) => (a['sequence'] as int).compareTo(b['sequence'] as int));
+    for (final turn in await _database.listCampaignItems('turns', campaignId))
+      if (turn['id'] is String && turn['sequence'] is int) turn,
+  ]..sort((a, b) => (a['sequence'] as int).compareTo(b['sequence'] as int));
 
-  Future<List<StoryTurnRef>> _turnRefs(String campaignId) async =>
-      [for (final row in await _turnRows(campaignId)) _turnRef(row)];
+  Future<List<StoryTurnRef>> _turnRefs(String campaignId) async => [
+    for (final row in await _turnRows(campaignId)) _turnRef(row),
+  ];
 
   static StoryTurnRef _turnRef(Map<String, dynamic> row) => (
-        id: row['id'] as String,
-        sequence: row['sequence'] as int,
-        placeId: switch (row[placeKey]) {
-          final String id => id,
-          _ => null,
-        },
-      );
+    id: row['id'] as String,
+    sequence: row['sequence'] as int,
+    placeId: switch (row[placeKey]) {
+      final String id => id,
+      _ => null,
+    },
+  );
 
   static const _notFound = StoryMapException(
-      'This campaign is not on this device.',
-      code: StoryMapException.campaignNotFound);
+    'This campaign is not on this device.',
+    code: StoryMapException.campaignNotFound,
+  );
 
   static const _unreadable = StoryMapException(
-      "This campaign's saved data could not be read.",
-      code: StoryMapException.campaignInvalid);
+    "This campaign's saved data could not be read.",
+    code: StoryMapException.campaignInvalid,
+  );
 }

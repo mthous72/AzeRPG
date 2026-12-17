@@ -18,17 +18,17 @@ const bundledLicenses = <BundledLicense>[
   (packages: [appLicensePackage], asset: 'assets/license/LICENSE.txt'),
   (
     packages: ['IM Fell English'],
-    asset: 'assets/fonts/im_fell_english/OFL.txt'
+    asset: 'assets/fonts/im_fell_english/OFL.txt',
   ),
   (packages: ['Spectral'], asset: 'assets/fonts/spectral/OFL.txt'),
   (packages: ['AzeRPG artwork'], asset: 'assets/credits/art.txt'),
   (
     packages: ['System Reference Document 5.2.1'],
-    asset: 'assets/srd/LICENSE.txt'
+    asset: 'assets/srd/LICENSE.txt',
   ),
   (
     packages: [providerCatalogAttribution],
-    asset: 'assets/providers/LICENSE.txt'
+    asset: 'assets/providers/LICENSE.txt',
   ),
 ];
 
@@ -50,7 +50,9 @@ void registerBundledLicenses({AssetBundle? bundle}) {
     final assets = bundle ?? rootBundle;
     for (final license in bundledLicenses) {
       yield LicenseEntryWithLineBreaks(
-          license.packages, await assets.loadString(license.asset));
+        license.packages,
+        await assets.loadString(license.asset),
+      );
     }
   });
 }

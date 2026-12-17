@@ -28,23 +28,26 @@ class _DeviceCampaigns extends FakeCampaignStore {
 
   @override
   Future<List<CampaignSummary>> listCampaigns() async => [
-        for (final row in await database.list('campaigns'))
-          CampaignSummary.fromJson(row),
-      ];
+    for (final row in await database.list('campaigns'))
+      CampaignSummary.fromJson(row),
+  ];
 
   @override
   Future<List<CampaignSnapshot>> listSnapshots(String campaignId) async => [
-        CampaignSnapshot(
-            id: 'snapshot-1',
-            sequence: 1,
-            createdAt: DateTime.utc(2026, 12, 13),
-            playerInput: 'Action 1',
-            narration: 'Narration 1.'),
-      ];
+    CampaignSnapshot(
+      id: 'snapshot-1',
+      sequence: 1,
+      createdAt: DateTime.utc(2026, 12, 13),
+      playerInput: 'Action 1',
+      narration: 'Narration 1.',
+    ),
+  ];
 
   @override
-  Future<void> restoreSnapshot(
-      {required String campaignId, required String snapshotId}) async {
+  Future<void> restoreSnapshot({
+    required String campaignId,
+    required String snapshotId,
+  }) async {
     restored.add(snapshotId);
     await database.restoreCampaignTo(campaignId, 1);
   }
@@ -60,9 +63,9 @@ void main() {
   });
 
   Future<void> seed(WidgetTester tester) => tester.runAsync(() async {
-        await seedCampaign(device, 'c1', title: 'Marsh Lights');
-        await seedCampaign(device, 'c2', title: 'Ash Road');
-      });
+    await seedCampaign(device, 'c1', title: 'Marsh Lights');
+    await seedCampaign(device, 'c2', title: 'Ash Road');
+  });
 
   /// A file from another device whose "Marsh Lights" has 3 turns.
   Future<PlatformFile> otherDevicesFile(WidgetTester tester) async {
@@ -72,7 +75,10 @@ void main() {
       return CampaignPorter(other).export(['c1']);
     }))!;
     return PlatformFile(
-        name: 'marsh.azerpg.json', size: bytes.length, bytes: bytes);
+      name: 'marsh.azerpg.json',
+      size: bytes.length,
+      bytes: bytes,
+    );
   }
 
   Future<void> replace(WidgetTester tester) async {
@@ -83,9 +89,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> open(WidgetTester tester,
-      {bool safety = true, PlatformFile? picked}) async {
-    await tester.pumpWidget(MaterialApp(
+  Future<void> open(
+    WidgetTester tester, {
+    bool safety = true,
+    PlatformFile? picked,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
         theme: storybookTheme(),
         home: ResumeCampaignPage(
           pickBundle: () async => picked,
@@ -95,10 +105,14 @@ void main() {
           ),
           campaignStore: _DeviceCampaigns(device),
           porter: CampaignPorter(device),
-          deleter:
-              CampaignDeleter(device, safetyCopies: safety ? copies : null),
+          deleter: CampaignDeleter(
+            device,
+            safetyCopies: safety ? copies : null,
+          ),
           safetyCopies: safety ? copies : null,
-        )));
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -118,15 +132,18 @@ void main() {
     expect(find.byKey(const Key('safety-copies')), findsOneWidget);
   });
 
-  testWidgets('a deleted campaign is brought back from Safety copies',
-      (tester) async {
+  testWidgets('a deleted campaign is brought back from Safety copies', (
+    tester,
+  ) async {
     await seed(tester);
     await open(tester);
 
     await tester.tap(find.byTooltip('Delete Marsh Lights'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('A safety copy is kept for 7 days'),
-        findsOneWidget);
+    expect(
+      find.textContaining('A safety copy is kept for 7 days'),
+      findsOneWidget,
+    );
     expect(find.textContaining('It cannot be undone.'), findsNothing);
     await tester.tap(find.byKey(const Key('delete-confirm')));
     await tester.pumpAndSettle();
@@ -148,21 +165,23 @@ void main() {
     expect(find.text('No safety copies are kept.'), findsOneWidget);
     expect(device.tables['campaigns']!.containsKey('c1'), isTrue);
     expect(
-        device.tables['turns']!.values
-            .where((row) => row['campaign_id'] == 'c1'),
-        hasLength(2));
+      device.tables['turns']!.values.where((row) => row['campaign_id'] == 'c1'),
+      hasLength(2),
+    );
 
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Marsh Lights'), findsOneWidget);
   });
 
-  testWidgets(
-      'a campaign that cannot be copied asks before it is deleted '
+  testWidgets('a campaign that cannot be copied asks before it is deleted '
       'without one', (tester) async {
     await seed(tester);
-    await tester.runAsync(() => device.applyChanges(const LocalChanges(
-        deletedRows: [(table: 'characters', id: 'c1-npc')])));
+    await tester.runAsync(
+      () => device.applyChanges(
+        const LocalChanges(deletedRows: [(table: 'characters', id: 'c1-npc')]),
+      ),
+    );
     await open(tester);
 
     await delete(tester);
@@ -183,10 +202,16 @@ void main() {
   testWidgets('a snapshot restore keeps a copy first', (tester) async {
     await seed(tester);
     final store = _DeviceCampaigns(device);
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(
+      MaterialApp(
         theme: storybookTheme(),
         home: SnapshotRestorePage(
-            campaignId: 'c1', campaignStore: store, safetyCopies: copies)));
+          campaignId: 'c1',
+          campaignStore: store,
+          safetyCopies: copies,
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
@@ -202,8 +227,9 @@ void main() {
     expect(copy.turns, 2);
   });
 
-  testWidgets('an import that replaces a campaign keeps a copy of it',
-      (tester) async {
+  testWidgets('an import that replaces a campaign keeps a copy of it', (
+    tester,
+  ) async {
     await seed(tester);
     await open(tester, picked: await otherDevicesFile(tester));
 
@@ -221,18 +247,28 @@ void main() {
     expect(device.tables['turns']!.keys, containsAll(['c1-t1', 'c1-t2']));
   });
 
-  testWidgets('a restore from backup that replaces a campaign keeps a copy',
-      (tester) async {
+  testWidgets('a restore from backup that replaces a campaign keeps a copy', (
+    tester,
+  ) async {
     await seed(tester);
     final file = await otherDevicesFile(tester);
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(
+      MaterialApp(
         home: Scaffold(
-            body: Builder(
-                builder: (context) => TextButton(
-                    onPressed: () => restoreFromBackup(
-                        context, CampaignPorter(device),
-                        pick: () async => file, safetyCopies: copies),
-                    child: const Text('Restore'))))));
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => restoreFromBackup(
+                context,
+                CampaignPorter(device),
+                pick: () async => file,
+                safetyCopies: copies,
+              ),
+              child: const Text('Restore'),
+            ),
+          ),
+        ),
+      ),
+    );
 
     await tester.tap(find.text('Restore'));
     await tester.pumpAndSettle();

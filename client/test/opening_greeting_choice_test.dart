@@ -20,12 +20,11 @@ class _GreetingStore extends FakeCharacterStore {
   Future<SavedCharacter> saveCharacter({
     required Map<String, dynamic> character,
     required String expectedRole,
-  }) async =>
-      SavedCharacter({
-        ...character,
-        'id': expectedRole == 'user' ? 'player-id' : 'npc-id',
-        'extensions': expectedRole == 'npc' ? npcExtensions : userExtensions,
-      });
+  }) async => SavedCharacter({
+    ...character,
+    'id': expectedRole == 'user' ? 'player-id' : 'npc-id',
+    'extensions': expectedRole == 'npc' ? npcExtensions : userExtensions,
+  });
 
   @override
   Future<CampaignSummary> createCampaign({
@@ -65,18 +64,27 @@ void main() {
     tester.view.physicalSize = const Size(1400, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-        home: CampaignCreationPage(campaignStore: store, onCreated: (_) {})));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CampaignCreationPage(campaignStore: store, onCreated: (_) {}),
+      ),
+    );
     await tester.enterText(
-        find.widgetWithText(TextField, 'Campaign title'), 'Ash Coast');
+      find.widgetWithText(TextField, 'Campaign title'),
+      'Ash Coast',
+    );
   }
 
   /// Sets up the character in the first slot still to set up, or, with
   /// [change], the primary NPC again.
-  Future<void> attach(WidgetTester tester, String name,
-      {bool change = false}) async {
-    final button =
-        change ? find.text('Change').last : find.text('Set up').first;
+  Future<void> attach(
+    WidgetTester tester,
+    String name, {
+    bool change = false,
+  }) async {
+    final button = change
+        ? find.text('Change').last
+        : find.text('Set up').first;
     await tester.ensureVisible(button);
     await tester.tap(button);
     await tester.pumpAndSettle();
@@ -92,8 +100,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('offers each greeting, macros filled, and saves the choice',
-      (tester) async {
+  testWidgets('offers each greeting, macros filled, and saves the choice', (
+    tester,
+  ) async {
     store.npcExtensions = {
       'first_mes': '{{char}} looks up at {{user}}.',
       'alternate_greetings': ['<BOT> waves to <USER>.', '   '],
@@ -110,27 +119,30 @@ void main() {
     expect(find.text('Edrin looks up at Ari.'), findsOneWidget);
     expect(find.text('Edrin waves to Ari.'), findsOneWidget);
     expect(
-        tester
-            .widget<ListTile>(find.byKey(const Key('opening-greeting-0')))
-            .selected,
-        isTrue);
+      tester
+          .widget<ListTile>(find.byKey(const Key('opening-greeting-0')))
+          .selected,
+      isTrue,
+    );
 
     await tester.ensureVisible(find.text('Alternate 1'));
     await tester.tap(find.text('Alternate 1'));
     await tester.pump();
     expect(
-        tester
-            .widget<ListTile>(find.byKey(const Key('opening-greeting-1')))
-            .selected,
-        isTrue);
+      tester
+          .widget<ListTile>(find.byKey(const Key('opening-greeting-1')))
+          .selected,
+      isTrue,
+    );
     await create(tester);
 
     expect(store.created, isTrue);
     expect(store.openingGreeting, 1);
   });
 
-  testWidgets('both cards offer their greetings; the player picks theirs',
-      (tester) async {
+  testWidgets('both cards offer their greetings; the player picks theirs', (
+    tester,
+  ) async {
     store.npcExtensions = {'first_mes': '{{char}} waves.'};
     store.userExtensions = {
       'first_mes': '{{char}} looks for {{user}}.',
@@ -148,10 +160,11 @@ void main() {
     expect(find.text('Ari looks for Edrin.'), findsOneWidget);
     expect(find.byKey(const Key('opening-greeting-user-1')), findsNothing);
     expect(
-        tester
-            .widget<ListTile>(find.byKey(const Key('opening-greeting-0')))
-            .selected,
-        isTrue);
+      tester
+          .widget<ListTile>(find.byKey(const Key('opening-greeting-0')))
+          .selected,
+      isTrue,
+    );
 
     final mine = find.byKey(const Key('opening-greeting-user-0'));
     await tester.ensureVisible(mine);
@@ -164,8 +177,9 @@ void main() {
     expect(store.openingGreeting, isNull);
   });
 
-  testWidgets('only the player card greets: no choice, no headings',
-      (tester) async {
+  testWidgets('only the player card greets: no choice, no headings', (
+    tester,
+  ) async {
     store.userExtensions = {
       'first_mes': 'One.',
       'alternate_greetings': ['Two.'],
@@ -215,15 +229,17 @@ void main() {
 
     expect(find.text('Other.'), findsOneWidget);
     expect(
-        tester
-            .widget<ListTile>(find.byKey(const Key('opening-greeting-1')))
-            .selected,
-        isTrue);
+      tester
+          .widget<ListTile>(find.byKey(const Key('opening-greeting-1')))
+          .selected,
+      isTrue,
+    );
     expect(
-        tester
-            .widget<ListTile>(find.byKey(const Key('opening-greeting-2')))
-            .selected,
-        isFalse);
+      tester
+          .widget<ListTile>(find.byKey(const Key('opening-greeting-2')))
+          .selected,
+      isFalse,
+    );
 
     store.npcExtensions = {'first_mes': 'Only one.'};
     await attach(tester, 'Lio', change: true);

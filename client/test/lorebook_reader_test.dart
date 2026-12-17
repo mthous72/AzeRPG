@@ -86,10 +86,10 @@ void main() {
 
       expect(worldInfo.shape, LorebookShape.worldInfo);
       String describe(LorebookRead read) => [
-            for (final entry in read.entries)
-              '${entry.index}|${entry.name}|${entry.keys}|${entry.content}|'
-                  '${entry.enabled}',
-          ].join('\n');
+        for (final entry in read.entries)
+          '${entry.index}|${entry.name}|${entry.keys}|${entry.content}|'
+              '${entry.enabled}',
+      ].join('\n');
       expect(describe(worldInfo), describe(embedded));
     });
 
@@ -264,8 +264,7 @@ void main() {
       expect(
         lorebookOf({
           'extensions': {'character_book': _fixtureBook()},
-        })!
-            .entries,
+        })!.entries,
         hasLength(7),
       );
       expect(
@@ -273,15 +272,13 @@ void main() {
           'extensions': {
             'unmapped_fields': {'character_book': _fixtureBook()},
           },
-        })!
-            .entries,
+        })!.entries,
         hasLength(7),
       );
       expect(
         lorebookOf({
           'extensions': {'markdown_locations': '- Market: Stalls.'},
-        })!
-            .shape,
+        })!.shape,
         LorebookShape.markdown,
       );
       expect(lorebookOf({'extensions': <String, dynamic>{}}), isNull);

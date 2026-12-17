@@ -44,28 +44,37 @@ class _Provider extends FakeTurnProvider {
 
 const _opening = TurnRecord(id: 't0', playerInput: '', narration: 'A quay.');
 const _directed = TurnRecord(
-    id: 't1', playerInput: 'Brann sails at dawn.', narration: 'He sails.');
+  id: 't1',
+  playerInput: 'Brann sails at dawn.',
+  narration: 'He sails.',
+);
 const _continued = TurnRecord(
-    id: 't2',
-    playerInput: gameMasterContinueDirection,
-    narration: 'The tide turns.');
+  id: 't2',
+  playerInput: gameMasterContinueDirection,
+  narration: 'The tide turns.',
+);
 
 final _undo = find.byKey(const Key('undo-turn'));
 final _regenerate = find.byKey(const Key('regenerate-turn'));
 final _continue = find.byKey(const Key('continue-story'));
 
-Future<void> _pump(WidgetTester tester, FakeTurnProvider provider,
-    {bool gameMaster = true}) async {
-  await tester.pumpWidget(MaterialApp(
-    theme: storybookTheme(),
-    home: ConversationPage(
-      campaignId: 'c',
-      cache: SecureStorageCacheStore(MemoryStorage()),
-      streamClient: provider.client,
-      advancedFeatures: false,
-      gameMaster: gameMaster,
+Future<void> _pump(
+  WidgetTester tester,
+  FakeTurnProvider provider, {
+  bool gameMaster = true,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: storybookTheme(),
+      home: ConversationPage(
+        campaignId: 'c',
+        cache: SecureStorageCacheStore(MemoryStorage()),
+        streamClient: provider.client,
+        advancedFeatures: false,
+        gameMaster: gameMaster,
+      ),
     ),
-  ));
+  );
   await _settle(tester);
 }
 
@@ -84,18 +93,22 @@ String _field(WidgetTester tester) =>
 
 void main() {
   group('the composer', () {
-    testWidgets('invites a direction, or nothing, with a Continue button',
-        (tester) async {
+    testWidgets('invites a direction, or nothing, with a Continue button', (
+      tester,
+    ) async {
       await _pump(tester, _Provider([_opening]));
-      expect(find.text('Direct the story, or leave empty to continue'),
-          findsOneWidget);
+      expect(
+        find.text('Direct the story, or leave empty to continue'),
+        findsOneWidget,
+      );
       expect(find.text('Continue'), findsOneWidget);
       expect(find.byTooltip('Send'), findsNothing);
       expect(tester.widget<ButtonStyleButton>(_continue).onPressed, isNotNull);
     });
 
-    testWidgets('an empty Continue plays a turn and the story goes on',
-        (tester) async {
+    testWidgets('an empty Continue plays a turn and the story goes on', (
+      tester,
+    ) async {
       final provider = _Provider([_opening]);
       await _pump(tester, provider);
 
@@ -109,8 +122,9 @@ void main() {
       expect(find.text(gameMasterContinueDirection), findsNothing);
     });
 
-    testWidgets('a typed direction is followed and shown as a note',
-        (tester) async {
+    testWidgets('a typed direction is followed and shown as a note', (
+      tester,
+    ) async {
       final provider = _Provider([_opening]);
       await _pump(tester, provider);
 
@@ -126,8 +140,9 @@ void main() {
       expect(find.text('A bell rings.'), findsNothing);
     });
 
-    testWidgets('a saved direction shows as a note, an empty turn as none',
-        (tester) async {
+    testWidgets('a saved direction shows as a note, an empty turn as none', (
+      tester,
+    ) async {
       await _pump(tester, _Provider([_opening, _directed, _continued]));
       expect(find.text('Direction: Brann sails at dawn.'), findsOneWidget);
       expect(find.text('He sails.'), findsOneWidget);
@@ -137,15 +152,18 @@ void main() {
   });
 
   group('Undo and Regenerate', () {
-    testWidgets('Undo of a directed turn puts the direction back',
-        (tester) async {
+    testWidgets('Undo of a directed turn puts the direction back', (
+      tester,
+    ) async {
       final provider = _Provider([_opening, _directed]);
       await _pump(tester, provider);
 
       await tester.tap(_undo);
       await tester.pumpAndSettle();
-      expect(find.textContaining('your direction goes back in the box'),
-          findsOneWidget);
+      expect(
+        find.textContaining('your direction goes back in the box'),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(const Key('confirm-undo')));
       await _settle(tester);
 
@@ -213,27 +231,37 @@ void main() {
   });
 
   group('a new directed story', () {
-    test('shows the hidden layer by default, and is found as directed',
-        () async {
-      final db = MemoryDatabase();
-      for (final id in ['a', 'b']) {
-        await db.put('characters', id,
-            {'id': id, 'name': 'Npc $id', 'role': 'npc', 'description': 'x'});
-      }
-      final store = LocalCampaignStore(
-        campaigns: LocalCampaignRepository(db),
-        characters: LocalCharacterRepository(db),
-        snapshots: LocalSnapshotRepository(db),
-        settings: LocalSettingsRepository(db),
-        database: db,
-      );
-      final story = await store.createGameMasterStory(
-          title: 'T', premise: '', primaryNpcId: 'a', additionalNpcIds: ['b']);
+    test(
+      'shows the hidden layer by default, and is found as directed',
+      () async {
+        final db = MemoryDatabase();
+        for (final id in ['a', 'b']) {
+          await db.put('characters', id, {
+            'id': id,
+            'name': 'Npc $id',
+            'role': 'npc',
+            'description': 'x',
+          });
+        }
+        final store = LocalCampaignStore(
+          campaigns: LocalCampaignRepository(db),
+          characters: LocalCharacterRepository(db),
+          snapshots: LocalSnapshotRepository(db),
+          settings: LocalSettingsRepository(db),
+          database: db,
+        );
+        final story = await store.createGameMasterStory(
+          title: 'T',
+          premise: '',
+          primaryNpcId: 'a',
+          additionalNpcIds: ['b'],
+        );
 
-      expect(await DirectorModeStore(db).isOn(story.id), isTrue);
-      expect(await PlayStyleService(db).isGameMaster(story.id), isTrue);
-      expect(await PlayStyleService(db).isGameMaster('missing'), isFalse);
-    });
+        expect(await DirectorModeStore(db).isOn(story.id), isTrue);
+        expect(await PlayStyleService(db).isGameMaster(story.id), isTrue);
+        expect(await PlayStyleService(db).isGameMaster('missing'), isFalse);
+      },
+    );
   });
 
   group('a player campaign', () {
@@ -254,13 +282,17 @@ void main() {
 
     testWidgets('shows its action as the player\'s own words', (tester) async {
       await _pump(
-          tester,
-          _Provider([
-            _opening,
-            const TurnRecord(
-                id: 'p1', playerInput: 'Look around', narration: 'A hall.')
-          ]),
-          gameMaster: false);
+        tester,
+        _Provider([
+          _opening,
+          const TurnRecord(
+            id: 'p1',
+            playerInput: 'Look around',
+            narration: 'A hall.',
+          ),
+        ]),
+        gameMaster: false,
+      );
       expect(find.text('Look around'), findsOneWidget);
       expect(find.textContaining('Direction'), findsNothing);
     });

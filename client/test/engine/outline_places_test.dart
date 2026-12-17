@@ -15,23 +15,23 @@ Location place(
   bool visible = true,
   List<String> aliases = const [],
   String description = '',
-}) =>
-    Location.validate({
-      'id': id(n),
-      'name': name,
-      'aliases': aliases,
-      'source': source,
-      'visibility': visible ? Visibility.player : Visibility.director,
-      'kind': LocationKind.other,
-      'description': description,
-      'position': {'x': n * 10.0, 'y': 0.0},
-      'created_at': '2000-01-01T00:00:00Z',
-      'updated_at': '2000-01-01T00:00:00Z',
-    });
+}) => Location.validate({
+  'id': id(n),
+  'name': name,
+  'aliases': aliases,
+  'source': source,
+  'visibility': visible ? Visibility.player : Visibility.director,
+  'kind': LocationKind.other,
+  'description': description,
+  'position': {'x': n * 10.0, 'y': 0.0},
+  'created_at': '2000-01-01T00:00:00Z',
+  'updated_at': '2000-01-01T00:00:00Z',
+});
 
-OutlinePlaces apply(List<Map<String, dynamic>?> proposals,
-        {List<Location> existing = const []}) =>
-    applyOutlinePlaces(proposals, existing: existing, env: TestEnv());
+OutlinePlaces apply(
+  List<Map<String, dynamic>?> proposals, {
+  List<Location> existing = const [],
+}) => applyOutlinePlaces(proposals, existing: existing, env: TestEnv());
 
 void main() {
   group('applyOutlinePlaces', () {
@@ -59,17 +59,20 @@ void main() {
       final tavern = placed.created.first;
       expect(tavern.buildingType, 'tavern');
       expect(tavern.description, 'A smoky tavern.');
-      expect(placed.rows.map((p) => p.id),
-          unorderedEquals(placed.created.map((p) => p.id)));
+      expect(
+        placed.rows.map((p) => p.id),
+        unorderedEquals(placed.created.map((p) => p.id)),
+      );
     });
 
     test('a name that matches a visible place reuses it unchanged', () {
       final known = place(1, 'Saltmarsh', description: 'A fishing town.');
-      final placed = apply([
-        {'name': 'saltmarsh', 'kind': 'region', 'description': 'Changed.'},
-      ], existing: [
-        known,
-      ]);
+      final placed = apply(
+        [
+          {'name': 'saltmarsh', 'kind': 'region', 'description': 'Changed.'},
+        ],
+        existing: [known],
+      );
 
       expect(placed.placeIds, [known.id]);
       expect(placed.created, isEmpty);
@@ -77,14 +80,19 @@ void main() {
     });
 
     test('a name or alias that matches a hidden place reuses it', () {
-      final hidden =
-          place(1, 'The Sunken Vault', visible: false, aliases: ['the Vault']);
-      final placed = apply([
-        {'name': 'The Sunken Vault'},
-        {'name': 'THE VAULT'},
-      ], existing: [
-        hidden,
-      ]);
+      final hidden = place(
+        1,
+        'The Sunken Vault',
+        visible: false,
+        aliases: ['the Vault'],
+      );
+      final placed = apply(
+        [
+          {'name': 'The Sunken Vault'},
+          {'name': 'THE VAULT'},
+        ],
+        existing: [hidden],
+      );
 
       expect(placed.placeIds, [hidden.id, hidden.id]);
       expect(placed.rows, isEmpty);
@@ -116,20 +124,21 @@ void main() {
     });
 
     test('other keys are ignored: a place is always hidden', () {
-      final placed = apply([
-        {
-          'name': 'The Rusty Anchor',
-          'visibility': 'player',
-          'discovery': 'visited',
-          'parent': 'Saltmarsh',
-          'aliases': ['the Anchor'],
-          'links': [
-            {'to': 'Saltmarsh'},
-          ],
-        },
-      ], existing: [
-        place(1, 'Saltmarsh'),
-      ]);
+      final placed = apply(
+        [
+          {
+            'name': 'The Rusty Anchor',
+            'visibility': 'player',
+            'discovery': 'visited',
+            'parent': 'Saltmarsh',
+            'aliases': ['the Anchor'],
+            'links': [
+              {'to': 'Saltmarsh'},
+            ],
+          },
+        ],
+        existing: [place(1, 'Saltmarsh')],
+      );
 
       final created = placed.created.single;
       expect(created.visibility, Visibility.director);
@@ -142,7 +151,7 @@ void main() {
       final placed = apply([
         null,
         {'name': 'Somewhere'},
-        null
+        null,
       ]);
 
       expect(placed.placeIds[0], isNull);
@@ -151,13 +160,13 @@ void main() {
     });
 
     test('stored places that do not fit together give no places', () {
-      final placed = apply([
-        {'name': 'A'},
-        {'name': 'B'},
-      ], existing: [
-        place(1, 'Saltmarsh'),
-        place(2, 'saltmarsh'),
-      ]);
+      final placed = apply(
+        [
+          {'name': 'A'},
+          {'name': 'B'},
+        ],
+        existing: [place(1, 'Saltmarsh'), place(2, 'saltmarsh')],
+      );
 
       expect(placed.placeIds, [null, null]);
       expect(placed.rows, isEmpty);
@@ -177,9 +186,12 @@ void main() {
       final text = scenePlaceText(LocationMap([vault]), vault.id);
 
       expect(
-          text,
-          startsWith('The outline plans this scene at '
-              'The Sunken Vault. '));
+        text,
+        startsWith(
+          'The outline plans this scene at '
+          'The Sunken Vault. ',
+        ),
+      );
       expect(text, contains('reveal it only as the location contract says'));
     });
 
@@ -223,8 +235,10 @@ void main() {
         for (var n = 1; n <= 30; n++) place(n, 'Place $n'),
       ]);
 
-      expect(outlinePlacesText(map).split('\n'),
-          hasLength(maxPlacesInOutlinePrompt + 1));
+      expect(
+        outlinePlacesText(map).split('\n'),
+        hasLength(maxPlacesInOutlinePrompt + 1),
+      );
     });
 
     test('a long name is cut and kept on one line', () {

@@ -50,10 +50,11 @@ class PickerDialogFrame extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 640, maxHeight: 680),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-              StorybookSpacing.page,
-              StorybookSpacing.page,
-              StorybookSpacing.page,
-              StorybookSpacing.small),
+            StorybookSpacing.page,
+            StorybookSpacing.page,
+            StorybookSpacing.page,
+            StorybookSpacing.small,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -65,8 +66,10 @@ class PickerDialogFrame extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(title,
-                              style: Theme.of(context).textTheme.titleLarge),
+                          Text(
+                            title,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
                           const SizedBox(height: StorybookSpacing.medium),
                           TextField(
                             key: searchKey,
@@ -168,7 +171,9 @@ class _SearchablePickerDialogState<T> extends State<SearchablePickerDialog<T>> {
     return rebuildOn == null
         ? _frame(context)
         : ListenableBuilder(
-            listenable: rebuildOn, builder: (context, _) => _frame(context));
+            listenable: rebuildOn,
+            builder: (context, _) => _frame(context),
+          );
   }
 
   Widget _frame(BuildContext context) {
@@ -198,14 +203,16 @@ class _SearchablePickerDialogState<T> extends State<SearchablePickerDialog<T>> {
         if (leading != null && index == 0) return leading(context);
         return switch (rows[index - offset]) {
           final _Heading heading => Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Semantics(
-                header: true,
-                child: Text(heading.text,
-                    key: Key('picker-heading-${heading.text}'),
-                    style: Theme.of(context).textTheme.titleSmall),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Semantics(
+              header: true,
+              child: Text(
+                heading.text,
+                key: Key('picker-heading-${heading.text}'),
+                style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
+          ),
           final Object? item => widget.tileBuilder(context, item as T),
         };
       },

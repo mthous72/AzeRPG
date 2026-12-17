@@ -31,7 +31,8 @@ import 'widgets/messages.dart';
 export '../services/campaign_prompt_settings.dart';
 export '../services/settings/default_prompt_settings_store.dart';
 
-const _notStoredMessage = 'This build has no local storage, so campaign '
+const _notStoredMessage =
+    'This build has no local storage, so campaign '
     'settings cannot be saved. New campaigns use the engine defaults.';
 
 /// Edits the default prompt settings that new campaigns copy when created.
@@ -99,7 +100,8 @@ class CampaignSettingsPage extends StatefulWidget {
 
 class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
   final _form = CampaignSettingsForm();
-  late bool _loading = widget.defaults != null ||
+  late bool _loading =
+      widget.defaults != null ||
       widget.houseRules != null ||
       widget.engineRules != null ||
       widget.newPlaces != null;
@@ -195,33 +197,38 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
   }
 
   TextEditingController _controllerOf(CampaignField field) => switch (field) {
-        CampaignField.storyTone => _form.storyTone,
-        CampaignField.worldRules => _form.worldRules,
-        _ => _form.customInstructions,
-      };
+    CampaignField.storyTone => _form.storyTone,
+    CampaignField.worldRules => _form.worldRules,
+    _ => _form.customInstructions,
+  };
 
   /// Only the three fields this page writes are sent; content boundaries
   /// never are.
-  Map<CampaignField, String> _fields(
-          {Map<CampaignField, String> override = const {}}) =>
-      {
-        for (final field in CampaignField.settingsFields)
-          field: _controllerOf(field).text,
-        ...override,
-      };
+  Map<CampaignField, String> _fields({
+    Map<CampaignField, String> override = const {},
+  }) => {
+    for (final field in CampaignField.settingsFields)
+      field: _controllerOf(field).text,
+    ...override,
+  };
 
   Future<String> Function(String)? _expander(CampaignField field) {
     final generator = widget.fillGenerator;
     if (generator == null) return null;
-    return (text) => generator.suggest(field,
-        cards: _cards, fields: _fields(override: {field: text}));
+    return (text) => generator.suggest(
+      field,
+      cards: _cards,
+      fields: _fields(override: {field: text}),
+    );
   }
 
   /// Shows [error] as the fill message and keeps [retry] for its button
   /// (#720). Nothing the player typed is touched.
   void _fillFailure(Object error, VoidCallback retry) {
-    _fillMessage = campaignFillFailureMessage(error,
-        action: 'Could not regenerate from cards');
+    _fillMessage = campaignFillFailureMessage(
+      error,
+      action: 'Could not regenerate from cards',
+    );
     _retry = campaignFillFailureRetryable(error) ? retry : null;
   }
 
@@ -263,9 +270,10 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
     final generation = _fillGeneration;
     try {
       final result = await generator.regenerate(
-          targets: CampaignField.settingsFields,
-          cards: cards,
-          fields: _fields());
+        targets: CampaignField.settingsFields,
+        cards: cards,
+        fields: _fields(),
+      );
       if (!mounted || generation != _fillGeneration) return;
       setState(() {
         for (final MapEntry(key: field, value: text) in result.entries) {
@@ -304,8 +312,11 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       _retry = null;
     });
     try {
-      final text = await generator.suggest(field,
-          cards: _cards, fields: _fields()..remove(field));
+      final text = await generator.suggest(
+        field,
+        cards: _cards,
+        fields: _fields()..remove(field),
+      );
       if (!_current(field, token, generation)) return;
       setState(() => controller.text = text);
     } catch (error) {
@@ -354,24 +365,26 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
         'custom-instructions',
         'Custom system instructions',
         1,
-        5
+        5,
       ),
     };
     final byId = {for (final field in labels.keys) labels[field]!.$1: field};
     return CampaignFillReview(
-      intro: 'Nothing is applied until you press Accept. Accepting replaces '
+      intro:
+          'Nothing is applied until you press Accept. Accepting replaces '
           'the text in these fields. Clear a suggestion to keep what you '
           'have.',
       texts: [
         for (final field in labels.keys)
           if (_suggestions[field] case final controller?)
             FillTextSuggestion(
-                id: labels[field]!.$1,
-                label: labels[field]!.$2,
-                controller: controller,
-                busy: _regenerating.contains(field),
-                minLines: labels[field]!.$3,
-                maxLines: labels[field]!.$4),
+              id: labels[field]!.$1,
+              label: labels[field]!.$2,
+              controller: controller,
+              busy: _regenerating.contains(field),
+              minLines: labels[field]!.$3,
+              maxLines: labels[field]!.$4,
+            ),
       ],
       onRegenerate: (id) => unawaited(_regenerateSuggestion(byId[id]!)),
       onClear: (id) => _clearSuggestion(byId[id]!),
@@ -410,7 +423,8 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
           contentBoundaries: settings.contentBoundaries,
           promptVersion: settings.promptVersion,
           modelSettings: settings.modelSettings.withModelsOf(
-              stored?.modelSettings ?? const CampaignModelSettings()),
+            stored?.modelSettings ?? const CampaignModelSettings(),
+          ),
         );
       }
       await widget.defaults?.save(settings);
@@ -510,10 +524,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
         ),
         if (!_canStore) ...[
           const SizedBox(height: StorybookSpacing.small),
-          const ErrorText(
-            _notStoredMessage,
-            key: Key('settings-not-stored'),
-          ),
+          const ErrorText(_notStoredMessage, key: Key('settings-not-stored')),
         ],
         const SizedBox(height: StorybookSpacing.small),
         ListenableBuilder(
@@ -531,14 +542,18 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
                   key: const Key('settings-regenerate'),
                   onPressed: _filling ? null : _regenerateFromCards,
                   child: _filling
-                      ? const Row(mainAxisSize: MainAxisSize.min, children: [
-                          SizedBox(
+                      ? const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
                               width: 18,
                               height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2)),
-                          SizedBox(width: 8),
-                          Text('Regenerating…'),
-                        ])
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            SizedBox(width: 8),
+                            Text('Regenerating…'),
+                          ],
+                        )
                       : const Text('Regenerate from cards'),
                 ),
               if (_form.canUndoRandomize)
@@ -618,21 +633,25 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
             key: const Key('default-engine-rules-section'),
             tilePadding: EdgeInsets.zero,
             title: const Text('Engine rules'),
-            subtitle: Text(_engineRules.isStandard
-                ? 'The 5e rules as written. For new D&D 5e campaigns.'
-                : 'Changed. For new D&D 5e campaigns.'),
+            subtitle: Text(
+              _engineRules.isStandard
+                  ? 'The 5e rules as written. For new D&D 5e campaigns.'
+                  : 'Changed. For new D&D 5e campaigns.',
+            ),
             children: [
               EngineRulesEditor(
-                  rules: _engineRules,
-                  onChanged: (rules) => setState(() => _engineRules = rules)),
+                rules: _engineRules,
+                onChanged: (rules) => setState(() => _engineRules = rules),
+              ),
             ],
           ),
         if (widget.newPlaces != null) ...[
           const SizedBox(height: StorybookSpacing.medium),
           NewPlacesField(
-              key: const Key('default-new-places'),
-              value: _newPlaces,
-              onChanged: (value) => setState(() => _newPlaces = value)),
+            key: const Key('default-new-places'),
+            value: _newPlaces,
+            onChanged: (value) => setState(() => _newPlaces = value),
+          ),
         ],
         // Separates the prompts from the model when they share one page.
         const SizedBox(height: StorybookSpacing.medium),
@@ -648,11 +667,12 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
           const SizedBox(height: StorybookSpacing.medium),
         ],
         CampaignModelFields(
-            form: _form,
-            catalog: widget.models,
-            router: widget.providers,
-            // Set on the Providers page (#510).
-            showTaskPickers: false),
+          form: _form,
+          catalog: widget.models,
+          router: widget.providers,
+          // Set on the Providers page (#510).
+          showTaskPickers: false,
+        ),
         const SizedBox(height: StorybookSpacing.large),
         FilledButton.icon(
           onPressed: _save,

@@ -123,9 +123,16 @@ class LocalSnapshotRepository implements SnapshotRepository {
   @override
   Future<List<Map<String, dynamic>>> listEntries(String campaignId) async {
     final snapshots = await database.listCampaignFields(
-        'snapshots', campaignId, const ['id', 'sequence', 'created_at']);
-    final turns = await database.listCampaignFields('turns', campaignId,
-        const ['id', 'sequence', 'player_input', 'narration']);
+      'snapshots',
+      campaignId,
+      const ['id', 'sequence', 'created_at'],
+    );
+    final turns = await database.listCampaignFields('turns', campaignId, const [
+      'id',
+      'sequence',
+      'player_input',
+      'narration',
+    ]);
     final byId = {for (final turn in turns) turn['id']: turn};
     final bySequence = {for (final turn in turns) turn['sequence']: turn};
     return [
@@ -142,13 +149,14 @@ class LocalSnapshotRepository implements SnapshotRepository {
   }
 
   /// The turn [snapshot]'s `snapshot-<turnId>` ID names, if any.
-  static Map<String, dynamic>? _turnOf(Map<String, dynamic> snapshot,
-          Map<Object?, Map<String, dynamic>> byId) =>
-      switch (snapshot['id']) {
-        final String id when id.startsWith('snapshot-') =>
-          byId[id.substring('snapshot-'.length)],
-        _ => null,
-      };
+  static Map<String, dynamic>? _turnOf(
+    Map<String, dynamic> snapshot,
+    Map<Object?, Map<String, dynamic>> byId,
+  ) => switch (snapshot['id']) {
+    final String id when id.startsWith('snapshot-') =>
+      byId[id.substring('snapshot-'.length)],
+    _ => null,
+  };
 
   static String _text(Object? value) => value is String ? value : '';
 
@@ -168,10 +176,10 @@ class LocalRecapRepository implements RecapRepository {
 
   /// The stored row of [recap].
   static Map<String, dynamic> payload(String campaignId, StoredRecap recap) => {
-        'campaign_id': campaignId,
-        'summary': recap.summary,
-        'through_sequence': recap.throughSequence,
-      };
+    'campaign_id': campaignId,
+    'summary': recap.summary,
+    'through_sequence': recap.throughSequence,
+  };
 
   @override
   Future<StoredRecap?> read(String campaignId) async {

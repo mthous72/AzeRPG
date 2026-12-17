@@ -43,7 +43,9 @@ class PlayStyleService {
     if (campaign == null) {
       throw const PlayStyleException('This campaign is not on this device.');
     }
-    await _database
-        .put('campaigns', campaignId, {...campaign, playStyleKey: style});
+    await _database.put('campaigns', campaignId, {
+      ...campaign,
+      playStyleKey: style,
+    });
   }
 }

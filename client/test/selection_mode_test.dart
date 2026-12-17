@@ -12,15 +12,15 @@ import 'package:material_ui/material_ui.dart';
 import 'support/memory_database.dart';
 
 Map<String, dynamic> _npc(String id, String name) => {
-      'id': id,
-      'name': name,
-      'role': 'npc',
-      'description': 'A fisher called $name.',
-      'aliases': <String>[],
-      'goals': ['Mend nets'],
-      'personality': ['Gruff'],
-      'extensions': <String, dynamic>{},
-    };
+  'id': id,
+  'name': name,
+  'role': 'npc',
+  'description': 'A fisher called $name.',
+  'aliases': <String>[],
+  'goals': ['Mend nets'],
+  'personality': ['Gruff'],
+  'extensions': <String, dynamic>{},
+};
 
 void main() {
   group('SelectionController', () {
@@ -59,8 +59,10 @@ void main() {
     expect(namesSummary(['Ana']), 'Ana');
     expect(namesSummary(['Ana', 'Bram']), 'Ana and Bram');
     expect(namesSummary(['Ana', 'Bram', 'Cole']), 'Ana, Bram and Cole');
-    expect(namesSummary(['Ana', 'Bram', 'Cole', 'Dee', 'Eve']),
-        'Ana, Bram, Cole and 2 more');
+    expect(
+      namesSummary(['Ana', 'Bram', 'Cole', 'Dee', 'Eve']),
+      'Ana, Bram, Cole and 2 more',
+    );
   });
 
   group('service', () {
@@ -93,13 +95,18 @@ void main() {
 
     test('deleteAll refuses all when one is in use, deleting none', () async {
       await seed();
-      await database.put('campaigns', 'x',
-          {'id': 'x', 'title': 'The Lamp', 'primary_npc_id': 'b'});
+      await database.put('campaigns', 'x', {
+        'id': 'x',
+        'title': 'The Lamp',
+        'primary_npc_id': 'b',
+      });
 
       await expectLater(
-          library.deleteAll(['a', 'b']),
-          throwsA(isA<CharacterInUse>()
-              .having((e) => e.titles, 'titles', ['The Lamp'])));
+        library.deleteAll(['a', 'b']),
+        throwsA(
+          isA<CharacterInUse>().having((e) => e.titles, 'titles', ['The Lamp']),
+        ),
+      );
 
       expect(await database.list('characters'), hasLength(3));
     });
@@ -135,13 +142,20 @@ void main() {
         ]) {
           await database.put('characters', id, _npc(id, name));
         }
-        await database.put('campaigns', 'x',
-            {'id': 'x', 'title': 'The Lamp', 'primary_npc_id': 'd'});
+        await database.put('campaigns', 'x', {
+          'id': 'x',
+          'title': 'The Lamp',
+          'primary_npc_id': 'd',
+        });
       });
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           home: CharacterLibraryPage(
-              library: CharacterLibraryService(database, favorites: favorites),
-              saveFile: (name, bytes) async => true)));
+            library: CharacterLibraryService(database, favorites: favorites),
+            saveFile: (name, bytes) async => true,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -151,23 +165,26 @@ void main() {
     }
 
     Future<List<String>> ids(WidgetTester tester) async => [
-          for (final r
-              in (await tester.runAsync(() => database.list('characters')))!)
-            r['id'] as String
-        ]..sort();
+      for (final r in (await tester.runAsync(
+        () => database.list('characters'),
+      ))!)
+        r['id'] as String,
+    ]..sort();
 
-    testWidgets('Select shows checkboxes; in-use is disabled with a reason',
-        (tester) async {
+    testWidgets('Select shows checkboxes; in-use is disabled with a reason', (
+      tester,
+    ) async {
       await open(tester);
       expect(find.byKey(const Key('selection-count')), findsNothing);
 
       await tapKey(tester, 'library-select');
       expect(find.text('0 selected'), findsOneWidget);
       expect(
-          tester
-              .widget<Checkbox>(find.byKey(const Key('library-select-d')))
-              .onChanged,
-          isNull);
+        tester
+            .widget<Checkbox>(find.byKey(const Key('library-select-d')))
+            .onChanged,
+        isNull,
+      );
       expect(find.byKey(const Key('library-in-use-d')), findsOneWidget);
       expect(find.bySemanticsLabel('Select Ana'), findsOneWidget);
     });
@@ -178,10 +195,11 @@ void main() {
       await tapKey(tester, 'selection-all');
       expect(find.text('3 selected'), findsOneWidget);
       expect(
-          tester
-              .widget<Checkbox>(find.byKey(const Key('library-select-d')))
-              .value,
-          isFalse);
+        tester
+            .widget<Checkbox>(find.byKey(const Key('library-select-d')))
+            .value,
+        isFalse,
+      );
     });
 
     testWidgets('deletes the selected with one confirmation', (tester) async {
@@ -216,8 +234,9 @@ void main() {
       expect(find.text('1 selected'), findsOneWidget);
     });
 
-    testWidgets('Cancel, the last unselect and Esc leave selection mode',
-        (tester) async {
+    testWidgets('Cancel, the last unselect and Esc leave selection mode', (
+      tester,
+    ) async {
       await open(tester);
       await tapKey(tester, 'library-select');
       await tapKey(tester, 'selection-cancel');
@@ -235,8 +254,9 @@ void main() {
       expect(find.byType(CharacterLibraryPage), findsOneWidget);
     });
 
-    testWidgets('a long press starts selecting with that character',
-        (tester) async {
+    testWidgets('a long press starts selecting with that character', (
+      tester,
+    ) async {
       await open(tester);
       await tester.longPress(find.byKey(const Key('library-a')));
       await tester.pumpAndSettle();
@@ -245,8 +265,10 @@ void main() {
 
     testWidgets('a right click starts selecting', (tester) async {
       await open(tester);
-      await tester.tap(find.byKey(const Key('library-b')),
-          buttons: kSecondaryButton);
+      await tester.tap(
+        find.byKey(const Key('library-b')),
+        buttons: kSecondaryButton,
+      );
       await tester.pumpAndSettle();
       expect(find.text('1 selected'), findsOneWidget);
     });

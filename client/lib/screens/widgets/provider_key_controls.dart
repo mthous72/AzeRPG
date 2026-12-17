@@ -59,9 +59,11 @@ class _ProviderKeyControlsState extends State<ProviderKeyControls> {
     final wasUsed = _controller.isStoryProvider(_id);
     if (await widget.onSave(_keyField.text)) {
       _keyField.clear();
-      _show(!wasUsed && _controller.isStoryProvider(_id)
-          ? '$_name key saved. New campaigns tell their story with $_name.'
-          : '$_name key saved securely on this device');
+      _show(
+        !wasUsed && _controller.isStoryProvider(_id)
+            ? '$_name key saved. New campaigns tell their story with $_name.'
+            : '$_name key saved securely on this device',
+      );
     }
   }
 
@@ -73,7 +75,8 @@ class _ProviderKeyControlsState extends State<ProviderKeyControls> {
     final remove = await confirm(
       context,
       title: 'Remove the $_name key?',
-      message: 'The key is deleted from this device. You can '
+      message:
+          'The key is deleted from this device. You can '
           'paste it again later.',
       confirmLabel: 'Remove',
       cancelLabel: 'Keep',
@@ -118,8 +121,9 @@ class _ProviderKeyControlsState extends State<ProviderKeyControls> {
               valueListenable: _keyField,
               builder: (context, value, _) => FilledButton(
                 key: Key('provider-save-$_id'),
-                onPressed:
-                    value.text.trim().isEmpty || testing ? null : _saveKey,
+                onPressed: value.text.trim().isEmpty || testing
+                    ? null
+                    : _saveKey,
                 child: Text(hasKey ? 'Replace key' : 'Save key'),
               ),
             ),
@@ -148,7 +152,10 @@ class _ProviderKeyControlsState extends State<ProviderKeyControls> {
           ),
         const SizedBox(height: StorybookSpacing.small),
         UseForStoriesButton(
-            controller: _controller, providerId: _id, providerName: _name),
+          controller: _controller,
+          providerId: _id,
+          providerName: _name,
+        ),
       ],
     );
   }
@@ -163,20 +170,29 @@ class ProviderFact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Text.rich(TextSpan(children: [
+    padding: const EdgeInsets.only(top: 4),
+    child: Text.rich(
+      TextSpan(
+        children: [
           TextSpan(
-              text: '$label: ',
-              style: const TextStyle(fontWeight: FontWeight.w500)),
+            text: '$label: ',
+            style: const TextStyle(fontWeight: FontWeight.w500),
+          ),
           TextSpan(text: plainWording(value)),
-        ])),
-      );
+        ],
+      ),
+    ),
+  );
 }
 
 /// A small outlined label on a provider's card.
 class ProviderBadge extends StatelessWidget {
-  const ProviderBadge(this.label,
-      {super.key, this.icon, this.emphasis = false});
+  const ProviderBadge(
+    this.label, {
+    super.key,
+    this.icon,
+    this.emphasis = false,
+  });
 
   final String label;
   final IconData? icon;
@@ -202,11 +218,11 @@ class ProviderBadge extends StatelessWidget {
               const SizedBox(width: 4),
             ],
             Flexible(
-              child: Text(label,
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelSmall
-                      ?.copyWith(color: foreground)),
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: foreground),
+              ),
             ),
           ],
         ),
@@ -217,8 +233,11 @@ class ProviderBadge extends StatelessWidget {
 
 /// Where a provider's key stands, as a badge.
 class KeyStatusBadge extends StatelessWidget {
-  const KeyStatusBadge(
-      {super.key, required this.status, required this.providerId});
+  const KeyStatusBadge({
+    super.key,
+    required this.status,
+    required this.providerId,
+  });
 
   final ProviderKeyStatus status;
   final String providerId;
@@ -235,10 +254,13 @@ class KeyStatusBadge extends StatelessWidget {
     };
     return KeyedSubtree(
       key: Key('provider-status-$providerId'),
-      child: ProviderBadge(label,
-          icon: icon,
-          emphasis: status == ProviderKeyStatus.ready ||
-              status == ProviderKeyStatus.saved),
+      child: ProviderBadge(
+        label,
+        icon: icon,
+        emphasis:
+            status == ProviderKeyStatus.ready ||
+            status == ProviderKeyStatus.saved,
+      ),
     );
   }
 }

@@ -51,7 +51,9 @@ void main() {
       final store = FlutterSecureKeyStore();
       for (final blank in ['', '   ']) {
         await expectLater(
-            store.writeOpenRouterKey(blank), throwsA(isA<ArgumentError>()));
+          store.writeOpenRouterKey(blank),
+          throwsA(isA<ArgumentError>()),
+        );
       }
       expect(await store.readOpenRouterKey(), isNull);
     });
@@ -99,85 +101,96 @@ void main() {
       return latin1.decode(bytes);
     }
 
-    test('sends the key only as the Authorization header and stores it nowhere',
-        () async {
-      final id = await campaign();
-      final requests = <http.BaseRequest>[];
-      final bodies = <String>[];
-      final records = <DiagnosticRecord>[];
-      final client = TurnStreamClient(
-        mode: ProviderMode.direct,
-        localDatabase: database,
-        logger: DiagnosticLogger(sink: records.add),
-        openRouterClient: OpenRouterClient(
+    test(
+      'sends the key only as the Authorization header and stores it nowhere',
+      () async {
+        final id = await campaign();
+        final requests = <http.BaseRequest>[];
+        final bodies = <String>[];
+        final records = <DiagnosticRecord>[];
+        final client = TurnStreamClient(
+          mode: ProviderMode.direct,
+          localDatabase: database,
+          logger: DiagnosticLogger(sink: records.add),
+          openRouterClient: OpenRouterClient(
+            keyStore: await _storedKey(),
+            httpClient: MockClient.streaming((request, body) async {
+              requests.add(request);
+              bodies.add(await utf8.decoder.bind(body).join());
+              return sseResponse([
+                openRouterDelta(storyReply('Calm.')),
+                openRouterDone,
+              ]);
+            }),
+          ),
+        );
+
+        final narration = await client
+            .streamTurn(campaignId: id, playerInput: 'look', turnId: 'd91-$id')
+            .join();
+
+        expect(narration, 'Calm.');
+        expect(requests.single.url.scheme, 'https');
+        expect(requests.single.headers['Authorization'], 'Bearer $_key');
+        expect(bodies.single, isNot(contains(_key)));
+        expect(await everythingStored(), isNot(contains(_key)));
+        expect(records.map((r) => r.toJson()).join(), isNot(contains(_key)));
+      },
+    );
+
+    test(
+      'a failure that quotes the key shows and logs a safe message',
+      () async {
+        final id = await campaign();
+        final records = <DiagnosticRecord>[];
+        final client = TurnStreamClient(
+          mode: ProviderMode.direct,
+          localDatabase: database,
+          logger: DiagnosticLogger(sink: records.add),
+          openRouterClient: OpenRouterClient(
+            keyStore: await _storedKey(),
+            httpClient: MockClient.streaming(
+              (_, __) async => http.StreamedResponse(
+                Stream.value(utf8.encode('{"error": "bad key $_key"}')),
+                401,
+              ),
+            ),
+          ),
+        );
+
+        final error = await client
+            .streamTurn(campaignId: id, playerInput: 'look', turnId: 'f91-$id')
+            .drain<void>()
+            .then<Object?>((_) => null, onError: (Object e) => e);
+
+        expect(error, isA<TurnStreamException>());
+        expect((error! as TurnStreamException).message, contains('rejected'));
+        expect(error.toString(), isNot(contains(_key)));
+        expect(records.map((r) => r.toJson()).join(), isNot(contains(_key)));
+        expect(await everythingStored(), isNot(contains(_key)));
+      },
+    );
+
+    test(
+      'a transport error that quotes the key shows a safe message',
+      () async {
+        final client = OpenRouterClient(
           keyStore: await _storedKey(),
-          httpClient: MockClient.streaming((request, body) async {
-            requests.add(request);
-            bodies.add(await utf8.decoder.bind(body).join());
-            return sseResponse(
-                [openRouterDelta(storyReply('Calm.')), openRouterDone]);
-          }),
-        ),
-      );
+          httpClient: MockClient.streaming(
+            (_, __) async => throw http.ClientException('refused for $_key'),
+          ),
+        );
 
-      final narration = await client
-          .streamTurn(campaignId: id, playerInput: 'look', turnId: 'd91-$id')
-          .join();
+        final error = await client
+            .streamGenerate(systemPrompt: 's', userMessage: 'u')
+            .drain<void>()
+            .then<Object?>((_) => null, onError: (Object e) => e);
 
-      expect(narration, 'Calm.');
-      expect(requests.single.url.scheme, 'https');
-      expect(requests.single.headers['Authorization'], 'Bearer $_key');
-      expect(bodies.single, isNot(contains(_key)));
-      expect(await everythingStored(), isNot(contains(_key)));
-      expect(records.map((r) => r.toJson()).join(), isNot(contains(_key)));
-    });
-
-    test('a failure that quotes the key shows and logs a safe message',
-        () async {
-      final id = await campaign();
-      final records = <DiagnosticRecord>[];
-      final client = TurnStreamClient(
-        mode: ProviderMode.direct,
-        localDatabase: database,
-        logger: DiagnosticLogger(sink: records.add),
-        openRouterClient: OpenRouterClient(
-          keyStore: await _storedKey(),
-          httpClient: MockClient.streaming((_, __) async =>
-              http.StreamedResponse(
-                  Stream.value(utf8.encode('{"error": "bad key $_key"}')),
-                  401)),
-        ),
-      );
-
-      final error = await client
-          .streamTurn(campaignId: id, playerInput: 'look', turnId: 'f91-$id')
-          .drain<void>()
-          .then<Object?>((_) => null, onError: (Object e) => e);
-
-      expect(error, isA<TurnStreamException>());
-      expect((error! as TurnStreamException).message, contains('rejected'));
-      expect(error.toString(), isNot(contains(_key)));
-      expect(records.map((r) => r.toJson()).join(), isNot(contains(_key)));
-      expect(await everythingStored(), isNot(contains(_key)));
-    });
-
-    test('a transport error that quotes the key shows a safe message',
-        () async {
-      final client = OpenRouterClient(
-        keyStore: await _storedKey(),
-        httpClient: MockClient.streaming(
-            (_, __) async => throw http.ClientException('refused for $_key')),
-      );
-
-      final error = await client
-          .streamGenerate(systemPrompt: 's', userMessage: 'u')
-          .drain<void>()
-          .then<Object?>((_) => null, onError: (Object e) => e);
-
-      expect(error, isA<OpenRouterException>());
-      expect(error.toString(), isNot(contains(_key)));
-      expect((error! as OpenRouterException).code, 'provider_network');
-    });
+        expect(error, isA<OpenRouterException>());
+        expect(error.toString(), isNot(contains(_key)));
+        expect((error! as OpenRouterException).code, 'provider_network');
+      },
+    );
 
     test('with no stored key the turn fails before any request', () async {
       final id = await campaign();
@@ -198,9 +211,11 @@ void main() {
         client
             .streamTurn(campaignId: id, playerInput: 'look', turnId: 'n91-$id')
             .drain<void>(),
-        throwsA(isA<TurnStreamException>()
-            .having((e) => e.code, 'code', 'provider_key_missing')
-            .having((e) => e.message, 'message', contains('not configured'))),
+        throwsA(
+          isA<TurnStreamException>()
+              .having((e) => e.code, 'code', 'provider_key_missing')
+              .having((e) => e.message, 'message', contains('not configured')),
+        ),
       );
       expect(requests, 0);
     });
@@ -243,11 +258,17 @@ void main() {
       addTearDown(services.close);
 
       for (final id in hosts.keys) {
-        final task = await services.modelRouter
-            .resolve(CampaignModelSettings(provider: id), ModelTask.turns);
-        final text = await task.client.streamChat(messages: [
-          {'role': 'user', 'content': 'look'}
-        ]).join();
+        final task = await services.modelRouter.resolve(
+          CampaignModelSettings(provider: id),
+          ModelTask.turns,
+        );
+        final text = await task.client
+            .streamChat(
+              messages: [
+                {'role': 'user', 'content': 'look'},
+              ],
+            )
+            .join();
         expect(text, 'Calm.', reason: id);
       }
 
@@ -259,15 +280,20 @@ void main() {
         final headers = request.headers.toString() + request.url.toString();
         for (final other in keys.entries) {
           if (other.key != id) {
-            expect(headers, isNot(contains(other.value)),
-                reason: '${other.key} key sent to $id');
+            expect(
+              headers,
+              isNot(contains(other.value)),
+              reason: '${other.key} key sent to $id',
+            );
           }
         }
         expect(bodies[index], isNot(contains(keys[id]!)));
         if (id == 'anthropic') {
           expect(request.headers['x-api-key'], keys[id]);
-          expect(request.headers.keys.map((h) => h.toLowerCase()),
-              isNot(contains('authorization')));
+          expect(
+            request.headers.keys.map((h) => h.toLowerCase()),
+            isNot(contains('authorization')),
+          );
         } else {
           expect(request.headers['Authorization'], 'Bearer ${keys[id]}');
           expect(request.headers.containsKey('x-api-key'), isFalse);

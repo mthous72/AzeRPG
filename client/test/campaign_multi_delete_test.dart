@@ -21,9 +21,9 @@ class _DeviceCampaigns extends FakeCampaignStore {
 
   @override
   Future<List<CampaignSummary>> listCampaigns() async => [
-        for (final row in await database.list('campaigns'))
-          CampaignSummary.fromJson(row),
-      ];
+    for (final row in await database.list('campaigns'))
+      CampaignSummary.fromJson(row),
+  ];
 }
 
 void main() {
@@ -41,9 +41,9 @@ void main() {
     await seedCampaign(device, 'c3', title: 'Bell Tower');
   }
 
-  Future<List<String>> campaignIds() async => [
-        for (final row in await device.list('campaigns')) row['id'] as String,
-      ]..sort();
+  Future<List<String>> campaignIds() async =>
+      [for (final row in await device.list('campaigns')) row['id'] as String]
+        ..sort();
 
   group('CampaignDeleter.deleteAll', () {
     test('deletes them all, and keeps the others', () async {
@@ -61,8 +61,10 @@ void main() {
       await seedThree();
       final turns1 = await device.listCampaignItems('turns', 'c1');
 
-      await CampaignDeleter(device, safetyCopies: copies)
-          .deleteAll(['c1', 'c2']);
+      await CampaignDeleter(
+        device,
+        safetyCopies: copies,
+      ).deleteAll(['c1', 'c2']);
 
       final [copy] = await copies.list();
       expect(copy.reason, SafetyCopyReason.delete);
@@ -79,8 +81,9 @@ void main() {
       device.failNextChanges = true;
 
       await expectLater(
-          CampaignDeleter(device, safetyCopies: copies).deleteAll(['c1', 'c2']),
-          throwsA(anything));
+        CampaignDeleter(device, safetyCopies: copies).deleteAll(['c1', 'c2']),
+        throwsA(anything),
+      );
 
       expect(await campaignIds(), ['c1', 'c2', 'c3']);
       expect(await copies.list(), isEmpty);
@@ -88,8 +91,10 @@ void main() {
 
     test('without a copy, none is kept', () async {
       await seedThree();
-      await CampaignDeleter(device, safetyCopies: copies)
-          .deleteAll(['c1'], withoutCopy: true);
+      await CampaignDeleter(
+        device,
+        safetyCopies: copies,
+      ).deleteAll(['c1'], withoutCopy: true);
       expect(await campaignIds(), ['c2', 'c3']);
       expect(await copies.list(), isEmpty);
     });
@@ -110,7 +115,8 @@ void main() {
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.runAsync(seedThree);
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           theme: storybookTheme(),
           home: ResumeCampaignPage(
             campaignStore: _DeviceCampaigns(device),
@@ -119,10 +125,13 @@ void main() {
               cache: SecureStorageCacheStore(MemoryStorage()),
             ),
             porter: CampaignPorter(device),
-            deleter:
-                deleter ? CampaignDeleter(device, safetyCopies: copies) : null,
+            deleter: deleter
+                ? CampaignDeleter(device, safetyCopies: copies)
+                : null,
             safetyCopies: copies,
-          )));
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -136,8 +145,7 @@ void main() {
       expect(find.byKey(const Key('campaigns-select')), findsNothing);
     });
 
-    testWidgets(
-        'deletes the selected with one confirmation and says where '
+    testWidgets('deletes the selected with one confirmation and says where '
         'the copies are', (tester) async {
       await open(tester);
       await tapKey(tester, 'campaigns-select');
@@ -149,17 +157,22 @@ void main() {
       await tapKey(tester, 'campaign-select-c2');
       await tapKey(tester, 'selection-delete');
       expect(find.text('Delete 2 campaigns?'), findsOneWidget);
-      expect(find.textContaining('A safety copy is kept for 7 days'),
-          findsOneWidget);
+      expect(
+        find.textContaining('A safety copy is kept for 7 days'),
+        findsOneWidget,
+      );
       await tapKey(tester, 'selection-confirm');
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
 
       expect(await tester.runAsync(campaignIds), ['c3']);
       expect(
-          find.text('2 campaigns deleted. Safety copies were kept for 7 '
-              'days.'),
-          findsOneWidget);
+        find.text(
+          '2 campaigns deleted. Safety copies were kept for 7 '
+          'days.',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Safety copies'), findsOneWidget);
       expect(find.byKey(const Key('selection-count')), findsNothing);
       expect(find.text('Marsh Lights'), findsNothing);
@@ -190,14 +203,18 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-          find.text('Could not delete the campaigns. Nothing was changed. '
-              'Try again.'),
-          findsOneWidget);
+        find.text(
+          'Could not delete the campaigns. Nothing was changed. '
+          'Try again.',
+        ),
+        findsOneWidget,
+      );
       expect(await tester.runAsync(campaignIds), ['c1', 'c2', 'c3']);
     });
 
-    testWidgets('a long press starts selecting, and Cancel leaves',
-        (tester) async {
+    testWidgets('a long press starts selecting, and Cancel leaves', (
+      tester,
+    ) async {
       await open(tester);
       await tester.longPress(find.text('Ash Road'));
       await tester.pumpAndSettle();

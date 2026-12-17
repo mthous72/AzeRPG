@@ -9,12 +9,13 @@ const fontBudgetBytes = 1536 * 1024;
 
 /// The font files under assets/fonts, as pubspec.yaml names them.
 Map<String, int> _bundledFonts() => {
-      for (final file in Directory('assets/fonts')
+  for (final file
+      in Directory('assets/fonts')
           .listSync(recursive: true)
           .whereType<File>()
           .where((file) => file.path.toLowerCase().endsWith('.ttf')))
-        file.path.replaceAll(r'\', '/'): file.lengthSync(),
-    };
+    file.path.replaceAll(r'\', '/'): file.lengthSync(),
+};
 
 /// The folders under assets/fonts, one per font family.
 List<Directory> _fontFolders() =>
@@ -25,8 +26,10 @@ void main() {
 
   /// The font files pubspec.yaml declares.
   final declared = [
-    for (final match in RegExp(r'^\s*- asset:\s*(\S+)\s*$', multiLine: true)
-        .allMatches(pubspec))
+    for (final match in RegExp(
+      r'^\s*- asset:\s*(\S+)\s*$',
+      multiLine: true,
+    ).allMatches(pubspec))
       match.group(1)!,
   ];
 
@@ -49,9 +52,13 @@ void main() {
     final sizes = [
       for (final font in fonts.entries) '${font.key}: ${font.value} bytes',
     ].join('\n');
-    expect(total, lessThanOrEqualTo(fontBudgetBytes),
-        reason: 'The fonts total $total bytes; the budget is '
-            '$fontBudgetBytes.\n$sizes');
+    expect(
+      total,
+      lessThanOrEqualTo(fontBudgetBytes),
+      reason:
+          'The fonts total $total bytes; the budget is '
+          '$fontBudgetBytes.\n$sizes',
+    );
   });
 
   test('each font ships with its license', () {
@@ -61,14 +68,16 @@ void main() {
       final path = '${folder.path.replaceAll(r'\', '/')}/OFL.txt';
       final license = File(path);
       expect(license.existsSync(), isTrue, reason: '$path is missing');
-      expect(license.readAsStringSync(),
-          contains('SIL Open Font License, Version 1.1'),
-          reason: path);
       expect(
-          pubspec,
-          matches(
-              RegExp('^\\s*- ${RegExp.escape(path)}\\s*\$', multiLine: true)),
-          reason: '$path is not listed under assets: in pubspec.yaml');
+        license.readAsStringSync(),
+        contains('SIL Open Font License, Version 1.1'),
+        reason: path,
+      );
+      expect(
+        pubspec,
+        matches(RegExp('^\\s*- ${RegExp.escape(path)}\\s*\$', multiLine: true)),
+        reason: '$path is not listed under assets: in pubspec.yaml',
+      );
     }
   });
 

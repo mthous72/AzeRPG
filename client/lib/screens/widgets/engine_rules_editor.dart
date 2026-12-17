@@ -8,11 +8,12 @@ import '../../engine/engine.dart'
 /// starts as the 5e rules have it. A check made under a changed rule says
 /// so. Shown only for the D&D 5e play style: Story (no dice) rolls nothing.
 class EngineRulesEditor extends StatelessWidget {
-  const EngineRulesEditor(
-      {required this.rules,
-      required this.onChanged,
-      this.enabled = true,
-      super.key});
+  const EngineRulesEditor({
+    required this.rules,
+    required this.onChanged,
+    this.enabled = true,
+    super.key,
+  });
 
   final EngineRules rules;
   final ValueChanged<EngineRules> onChanged;
@@ -20,25 +21,25 @@ class EngineRulesEditor extends StatelessWidget {
 
   /// How the difficulty choice shows [adjustment].
   static String dcLabel(int adjustment) => switch (adjustment) {
-        0 => 'As written',
-        < 0 => '$adjustment (easier)',
-        _ => '+$adjustment (harder)',
-      };
+    0 => 'As written',
+    < 0 => '$adjustment (easier)',
+    _ => '+$adjustment (harder)',
+  };
 
-  Widget _switch(
-          {required String key,
-          required String title,
-          required String subtitle,
-          required bool value,
-          required EngineRules Function(bool on) change}) =>
-      SwitchListTile(
-        key: Key(key),
-        contentPadding: EdgeInsets.zero,
-        title: Text(title),
-        subtitle: Text(subtitle),
-        value: value,
-        onChanged: enabled ? (on) => onChanged(change(on)) : null,
-      );
+  Widget _switch({
+    required String key,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required EngineRules Function(bool on) change,
+  }) => SwitchListTile(
+    key: Key(key),
+    contentPadding: EdgeInsets.zero,
+    title: Text(title),
+    subtitle: Text(subtitle),
+    value: value,
+    onChanged: enabled ? (on) => onChanged(change(on)) : null,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +69,8 @@ class EngineRulesEditor extends StatelessWidget {
           _switch(
             key: 'engine-rule-armor',
             title: 'Armor hinders Stealth',
-            subtitle: 'Armor such as chain mail or plate: disadvantage on '
+            subtitle:
+                'Armor such as chain mail or plate: disadvantage on '
                 'Stealth checks.',
             value: rules.armorStealthDisadvantage,
             change: (on) => rules.copyWith(armorStealthDisadvantage: on),
@@ -83,23 +85,28 @@ class EngineRulesEditor extends StatelessWidget {
           _switch(
             key: 'engine-rule-situation',
             title: 'Advantage from the situation',
-            subtitle: 'The storyteller may give a check advantage or '
+            subtitle:
+                'The storyteller may give a check advantage or '
                 'disadvantage.',
             value: rules.situationalAdvantage,
             change: (on) => rules.copyWith(situationalAdvantage: on),
           ),
           // One under the other, so it fits a phone at large text (#424).
           const Text('Check difficulty'),
-          Text('Added to the target number of every check.',
-              style: theme.bodySmall),
+          Text(
+            'Added to the target number of every check.',
+            style: theme.bodySmall,
+          ),
           DropdownButton<int>(
             key: const Key('engine-rule-dc'),
             value: rules.dcAdjustment,
             isExpanded: true,
             items: [
-              for (var value = minDcAdjustment;
-                  value <= maxDcAdjustment;
-                  value++)
+              for (
+                var value = minDcAdjustment;
+                value <= maxDcAdjustment;
+                value++
+              )
                 DropdownMenuItem(value: value, child: Text(dcLabel(value))),
             ],
             onChanged: enabled
@@ -109,21 +116,25 @@ class EngineRulesEditor extends StatelessWidget {
           const SizedBox(height: 8),
           const Text('Level up by'),
           Text(
-              'Milestones: a level for each act the story finishes. '
-              'Experience points: the story awards XP and each threshold is '
-              'a level. Changing it keeps the XP earned and the acts already '
-              'rewarded.',
-              style: theme.bodySmall),
+            'Milestones: a level for each act the story finishes. '
+            'Experience points: the story awards XP and each threshold is '
+            'a level. Changing it keeps the XP earned and the acts already '
+            'rewarded.',
+            style: theme.bodySmall,
+          ),
           DropdownButton<String>(
             key: const Key('engine-rule-level-up'),
             value: rules.levelUpBy,
             isExpanded: true,
             items: const [
               DropdownMenuItem(
-                  value: LevelUpBy.milestones, child: Text('Milestones')),
+                value: LevelUpBy.milestones,
+                child: Text('Milestones'),
+              ),
               DropdownMenuItem(
-                  value: LevelUpBy.experience,
-                  child: Text('Experience points')),
+                value: LevelUpBy.experience,
+                child: Text('Experience points'),
+              ),
             ],
             onChanged: enabled
                 ? (value) => onChanged(rules.copyWith(levelUpBy: value))
@@ -134,8 +145,9 @@ class EngineRulesEditor extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
                 key: const Key('engine-rules-reset'),
-                onPressed:
-                    enabled ? () => onChanged(EngineRules.standard) : null,
+                onPressed: enabled
+                    ? () => onChanged(EngineRules.standard)
+                    : null,
                 child: const Text('Use the 5e rules'),
               ),
             ),

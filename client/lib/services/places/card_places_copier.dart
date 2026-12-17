@@ -28,11 +28,12 @@ const cardLoreCopiedEvent = 'card_lore_copied';
 /// Copies the places (#356) and lore (#474) kept with characters' lorebook
 /// reviews into a campaign.
 class CardPlacesCopier {
-  CardPlacesCopier(this._database,
-      {DiagnosticLogger logger = const DiagnosticLogger(),
-      EngineEnv env = const EngineEnv()})
-      : _logger = logger,
-        _env = env;
+  CardPlacesCopier(
+    this._database, {
+    DiagnosticLogger logger = const DiagnosticLogger(),
+    EngineEnv env = const EngineEnv(),
+  }) : _logger = logger,
+       _env = env;
 
   final LocalDatabaseApi _database;
   final DiagnosticLogger _logger;
@@ -49,10 +50,13 @@ class CardPlacesCopier {
   /// only. Characters with no stored review add nothing; nothing is logged
   /// for places, or lore, that no character has. [newCampaignRow] is a new
   /// campaign's row, not written yet, whose own copies (#736) are read.
-  Future<List<LocalRow>> rowsFor(String campaignId, List<String> characterIds,
-      {required String userName,
-      bool newCampaign = false,
-      Map<String, dynamic>? newCampaignRow}) async {
+  Future<List<LocalRow>> rowsFor(
+    String campaignId,
+    List<String> characterIds, {
+    required String userName,
+    bool newCampaign = false,
+    Map<String, dynamic>? newCampaignRow,
+  }) async {
     final places = <ImportedPlace>[];
     final lore = <ImportedLore>[];
     var characters = 0;
@@ -63,7 +67,8 @@ class CardPlacesCopier {
         ? newCampaignRow
         : await _database.get('campaigns', campaignId);
     for (final id in characterIds) {
-      final row = campaignCardCopy(campaign, id) ??
+      final row =
+          campaignCardCopy(campaign, id) ??
           await _database.get('characters', id);
       if (row == null) continue;
       final review = StoredLorebookReview.of(row);
@@ -81,7 +86,7 @@ class CardPlacesCopier {
           name: fill(place.name, maxLorebookNameLength),
           aliases: [
             for (final alias in place.aliases)
-              fill(alias, maxLorebookNameLength)
+              fill(alias, maxLorebookNameLength),
           ],
           description: fill(place.description, maxLorebookContentLength),
           visible: review.showAll,
@@ -91,7 +96,7 @@ class CardPlacesCopier {
         lore.add((
           entry: fill(entry.name, maxLorebookNameLength),
           keys: [
-            for (final key in entry.keys) fill(key, maxLorebookNameLength)
+            for (final key in entry.keys) fill(key, maxLorebookNameLength),
           ],
           content: fill(entry.content, maxLorebookContentLength),
           constant: entry.constant,
@@ -105,8 +110,12 @@ class CardPlacesCopier {
     ];
   }
 
-  Future<List<LocalRow>> _placeRows(String campaignId,
-      List<ImportedPlace> places, int characters, bool newCampaign) async {
+  Future<List<LocalRow>> _placeRows(
+    String campaignId,
+    List<ImportedPlace> places,
+    int characters,
+    bool newCampaign,
+  ) async {
     if (places.isEmpty) return const [];
     List<Location> existing = const [];
     if (!newCampaign) {
@@ -130,12 +139,17 @@ class CardPlacesCopier {
       'aliases_dropped': changes.aliasesDropped,
     });
     return [
-      for (final location in changes.rows) LocationRows.of(campaignId, location)
+      for (final location in changes.rows)
+        LocationRows.of(campaignId, location),
     ];
   }
 
-  Future<List<LocalRow>> _loreRows(String campaignId, List<ImportedLore> lore,
-      int characters, bool newCampaign) async {
+  Future<List<LocalRow>> _loreRows(
+    String campaignId,
+    List<ImportedLore> lore,
+    int characters,
+    bool newCampaign,
+  ) async {
     if (lore.isEmpty) return const [];
     List<CampaignFact> existing = const [];
     if (!newCampaign) {
@@ -149,8 +163,12 @@ class CardPlacesCopier {
         return const [];
       }
     }
-    final changes =
-        applyImportedLore(campaignId, lore, existing: existing, env: _env);
+    final changes = applyImportedLore(
+      campaignId,
+      lore,
+      existing: existing,
+      env: _env,
+    );
     _logger.event(cardLoreCopiedEvent, {
       'characters': characters,
       'entries': lore.length,
@@ -162,7 +180,7 @@ class CardPlacesCopier {
       'pinned': changes.facts.where((fact) => fact.pinned).length,
     });
     return [
-      for (final fact in changes.facts) EngineStateStore.campaignFactRow(fact)
+      for (final fact in changes.facts) EngineStateStore.campaignFactRow(fact),
     ];
   }
 }

@@ -33,16 +33,24 @@ class PlacesViewSwitch extends StatelessWidget {
 
   void _show(BuildContext context, PlacesViewKind kind) {
     if (kind == selected) return;
-    Navigator.of(context).pushReplacement(PageRouteBuilder<void>(
-      transitionDuration: Duration.zero,
-      reverseTransitionDuration: Duration.zero,
-      pageBuilder: (_, __, ___) => switch (kind) {
-        PlacesViewKind.map =>
-          MapPage(campaignId: campaignId, places: places, onTravel: onTravel),
-        PlacesViewKind.places => PlacesPage(
-            campaignId: campaignId, places: places, onTravel: onTravel),
-      },
-    ));
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder<void>(
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (_, __, ___) => switch (kind) {
+          PlacesViewKind.map => MapPage(
+            campaignId: campaignId,
+            places: places,
+            onTravel: onTravel,
+          ),
+          PlacesViewKind.places => PlacesPage(
+            campaignId: campaignId,
+            places: places,
+            onTravel: onTravel,
+          ),
+        },
+      ),
+    );
   }
 
   @override
@@ -52,18 +60,21 @@ class PlacesViewSwitch extends StatelessWidget {
     return Align(
       alignment: Alignment.centerLeft,
       child: ConstrainedBox(
-        constraints:
-            BoxConstraints(maxWidth: spread ? maxSpreadWidth : double.infinity),
+        constraints: BoxConstraints(
+          maxWidth: spread ? maxSpreadWidth : double.infinity,
+        ),
         child: SegmentedButton<PlacesViewKind>(
           segments: const [
             ButtonSegment(
-                value: PlacesViewKind.map,
-                label: Text('Map'),
-                icon: Icon(Icons.map_outlined)),
+              value: PlacesViewKind.map,
+              label: Text('Map'),
+              icon: Icon(Icons.map_outlined),
+            ),
             ButtonSegment(
-                value: PlacesViewKind.places,
-                label: Text('Places'),
-                icon: Icon(Icons.signpost_outlined)),
+              value: PlacesViewKind.places,
+              label: Text('Places'),
+              icon: Icon(Icons.signpost_outlined),
+            ),
           ],
           selected: {selected},
           showSelectedIcon: false,

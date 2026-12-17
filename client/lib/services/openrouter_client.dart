@@ -35,11 +35,11 @@ class OpenRouterClient extends InferenceClient {
     super.maxOutputTokens = defaultMaxOutputTokens,
     super.timeout,
   }) : super(
-          provider: baseUrl == InferenceProvider.openRouterBaseUrl
-              ? InferenceProvider.openRouter
-              : InferenceProvider.openRouter.withBaseUrl(baseUrl),
-          readKey: keyStore.readOpenRouterKey,
-        );
+         provider: baseUrl == InferenceProvider.openRouterBaseUrl
+             ? InferenceProvider.openRouter
+             : InferenceProvider.openRouter.withBaseUrl(baseUrl),
+         readKey: keyStore.readOpenRouterKey,
+       );
 
   /// The error for an HTTP error status from OpenRouter.
   static OpenRouterException statusError(int status) =>

@@ -30,13 +30,17 @@ Map<String, dynamic> _document(Uint8List bytes) =>
 
 /// [content] as a file of format [version], with its checksum.
 Uint8List _fileWith(Map<String, dynamic> content, int version) =>
-    Uint8List.fromList(utf8.encode(jsonEncode({
-      'format': CampaignBundle.format,
-      'format_version': version,
-      'database_schema': CampaignPorter.databaseSchema,
-      'checksum': CampaignBundle.checksumOf(content),
-      'content': content,
-    })));
+    Uint8List.fromList(
+      utf8.encode(
+        jsonEncode({
+          'format': CampaignBundle.format,
+          'format_version': version,
+          'database_schema': CampaignPorter.databaseSchema,
+          'checksum': CampaignBundle.checksumOf(content),
+          'content': content,
+        }),
+      ),
+    );
 
 /// The bytes [value] takes as JSON.
 int _jsonBytes(Object? value) => utf8.encode(jsonEncode(value)).length;
@@ -44,11 +48,11 @@ int _jsonBytes(Object? value) => utf8.encode(jsonEncode(value)).length;
 /// Campaign [id]'s rows in [_restoredTables] and its turn count, to compare
 /// two devices.
 Future<String> _played(LocalDatabaseApi db, String id) async => canonicalJson({
-      'turns': (await db.listCampaignItems('turns', id)).length,
-      for (final table in _restoredTables)
-        table: (await db.listCampaignItems(table, id))
-          ..sort((a, b) => '${a['id']}'.compareTo('${b['id']}')),
-    });
+  'turns': (await db.listCampaignItems('turns', id)).length,
+  for (final table in _restoredTables)
+    table: (await db.listCampaignItems(table, id))
+      ..sort((a, b) => '${a['id']}'.compareTo('${b['id']}')),
+});
 
 void main() {
   useIsolatedAppStorage();
@@ -61,24 +65,31 @@ void main() {
     await campaign.playInto(phone);
   });
 
-  test(
-      'a safety copy of the long campaign is about its latest state plus '
+  test('a safety copy of the long campaign is about its latest state plus '
       'its changes, not a whole state per turn', () async {
     final porter = CampaignPorter(phone);
-    final compact = (await porter.exportFile([campaign.id],
-            allSnapshots: true, compactSnapshots: true))
-        .bytes;
-    final whole =
-        (await porter.exportFile([campaign.id], allSnapshots: true)).bytes;
+    final compact = (await porter.exportFile(
+      [campaign.id],
+      allSnapshots: true,
+      compactSnapshots: true,
+    )).bytes;
+    final whole = (await porter.exportFile([
+      campaign.id,
+    ], allSnapshots: true)).bytes;
 
-    final snapshots = (((_document(compact)['content']
-            as Map<String, dynamic>)['campaigns'] as List)
-        .single as Map<String, dynamic>)['snapshots'] as List;
+    final snapshots =
+        (((_document(compact)['content'] as Map<String, dynamic>)['campaigns']
+                        as List)
+                    .single
+                as Map<String, dynamic>)['snapshots']
+            as List;
     expect(
-        snapshots,
-        hasLength(
-            (await phone.listCampaignItems('snapshots', campaign.id)).length),
-        reason: 'every restore point the device has');
+      snapshots,
+      hasLength(
+        (await phone.listCampaignItems('snapshots', campaign.id)).length,
+      ),
+      reason: 'every restore point the device has',
+    );
     expect(snapshots.length, greaterThan(campaign.turns.length));
     final changes = [for (final s in snapshots) (s as Map)['changes']];
     expect(changes.last, isNull, reason: 'the latest stays whole');
@@ -87,13 +98,16 @@ void main() {
     // The snapshots take what the latest state and the changes take, with
     // a little per snapshot for its ID, turn and time.
     final latestState = (snapshots.last as Map)['state'];
-    final chain = _jsonBytes(latestState) +
+    final chain =
+        _jsonBytes(latestState) +
         changes.fold<int>(0, (sum, c) => sum + (c == null ? 0 : _jsonBytes(c)));
     final snapshotBytes = _jsonBytes(snapshots);
     expect(snapshotBytes, lessThan(chain + snapshots.length * 200));
     // Whole, each snapshot carries the whole state.
-    expect(whole.length - compact.length,
-        greaterThan(snapshots.length ~/ 2 * _jsonBytes(latestState)));
+    expect(
+      whole.length - compact.length,
+      greaterThan(snapshots.length ~/ 2 * _jsonBytes(latestState)),
+    );
 
     // The safety copy is that file.
     final copies = SafetyCopies(phone);
@@ -103,12 +117,13 @@ void main() {
     expect(_document(compact)['format_version'], 11);
   });
 
-  test(
-      'a file with snapshots as changes imports and restores to every '
+  test('a file with snapshots as changes imports and restores to every '
       'snapshot it carries', () async {
-    final bytes = (await CampaignPorter(phone).exportFile([campaign.id],
-            allSnapshots: true, compactSnapshots: true))
-        .bytes;
+    final bytes = (await CampaignPorter(phone).exportFile(
+      [campaign.id],
+      allSnapshots: true,
+      compactSnapshots: true,
+    )).bytes;
     final desktop = MemoryDatabase();
     final porter = CampaignPorter(desktop);
     await porter.apply(await porter.plan(CampaignBundle.decode(bytes)));
@@ -116,74 +131,98 @@ void main() {
     final phoneStore = LocalCampaignStore.fromDatabase(phone);
     final desktopStore = LocalCampaignStore.fromDatabase(desktop);
     final offered = await desktopStore.listSnapshots(campaign.id);
-    expect([
-      for (final s in offered) s.sequence
-    ], [
-      for (final s in await phoneStore.listSnapshots(campaign.id)) s.sequence
-    ]);
+    expect(
+      [for (final s in offered) s.sequence],
+      [for (final s in await phoneStore.listSnapshots(campaign.id)) s.sequence],
+    );
     expect(offered.length, greaterThan(campaign.turns.length));
 
     // Newest first, so each restore leaves the earlier ones; each puts
     // back on the desktop what the same restore does on the phone.
-    for (final snapshot in [...offered]
-      ..sort((a, b) => b.sequence.compareTo(a.sequence))) {
+    for (final snapshot in [
+      ...offered,
+    ]..sort((a, b) => b.sequence.compareTo(a.sequence))) {
       await desktopStore.restoreSnapshot(
-          campaignId: campaign.id, snapshotId: snapshot.id);
+        campaignId: campaign.id,
+        snapshotId: snapshot.id,
+      );
       await phoneStore.restoreSnapshot(
-          campaignId: campaign.id, snapshotId: snapshot.id);
-      expect(await _played(desktop, campaign.id),
-          await _played(phone, campaign.id),
-          reason: 'restored to sequence ${snapshot.sequence}');
+        campaignId: campaign.id,
+        snapshotId: snapshot.id,
+      );
+      expect(
+        await _played(desktop, campaign.id),
+        await _played(phone, campaign.id),
+        reason: 'restored to sequence ${snapshot.sequence}',
+      );
     }
   });
 
   test('a file of snapshots as changes reads back whole', () async {
     final porter = CampaignPorter(phone);
-    final compact = CampaignBundle.decode((await porter.exportFile(
-            [campaign.id],
-            allSnapshots: true, compactSnapshots: true))
-        .bytes);
+    final compact = CampaignBundle.decode(
+      (await porter.exportFile(
+        [campaign.id],
+        allSnapshots: true,
+        compactSnapshots: true,
+      )).bytes,
+    );
     final whole = CampaignBundle.decode(
-        (await porter.exportFile([campaign.id], allSnapshots: true)).bytes);
+      (await porter.exportFile([campaign.id], allSnapshots: true)).bytes,
+    );
 
-    expect(canonicalJson(compact.campaigns.single.snapshots),
-        canonicalJson(whole.campaigns.single.snapshots));
+    expect(
+      canonicalJson(compact.campaigns.single.snapshots),
+      canonicalJson(whole.campaigns.single.snapshots),
+    );
   });
 
-  test('exports and backups stay whole, in the formats older apps read',
-      () async {
-    final porter = CampaignPorter(phone);
-    final export = _document(await porter.export([campaign.id]));
-    final backup = _document((await porter.backupFile()).bytes);
+  test(
+    'exports and backups stay whole, in the formats older apps read',
+    () async {
+      final porter = CampaignPorter(phone);
+      final export = _document(await porter.export([campaign.id]));
+      final backup = _document((await porter.backupFile()).bytes);
 
-    expect(export['format_version'], CampaignBundle.campaignsFormatVersion);
-    expect(backup['format_version'], CampaignBundle.backupFormatVersion);
-    for (final document in [export, backup]) {
-      final campaigns = (document['content'] as Map)['campaigns'] as List;
-      for (final s in (campaigns.single as Map)['snapshots'] as List) {
-        expect((s as Map).containsKey('changes'), isFalse);
-        expect(s.containsKey('state'), isTrue);
+      expect(export['format_version'], CampaignBundle.campaignsFormatVersion);
+      expect(backup['format_version'], CampaignBundle.backupFormatVersion);
+      for (final document in [export, backup]) {
+        final campaigns = (document['content'] as Map)['campaigns'] as List;
+        for (final s in (campaigns.single as Map)['snapshots'] as List) {
+          expect((s as Map).containsKey('changes'), isFalse);
+          expect(s.containsKey('state'), isTrue);
+        }
       }
-    }
-  });
+    },
+  );
 
   group('a damaged chain is refused', () {
     late Map<String, dynamic> content;
     late List<Object?> snapshots;
 
     setUp(() async {
-      final bytes = (await CampaignPorter(phone).exportFile([campaign.id],
-              allSnapshots: true, compactSnapshots: true))
-          .bytes;
+      final bytes = (await CampaignPorter(phone).exportFile(
+        [campaign.id],
+        allSnapshots: true,
+        compactSnapshots: true,
+      )).bytes;
       content = _document(bytes)['content'] as Map<String, dynamic>;
-      snapshots = ((content['campaigns'] as List).single
-          as Map<String, dynamic>)['snapshots'] as List;
+      snapshots =
+          ((content['campaigns'] as List).single
+                  as Map<String, dynamic>)['snapshots']
+              as List;
     });
 
     Future<void> expectRefused(String message) => expectLater(
-        () => CampaignBundle.decode(_fileWith(content, 11)),
-        throwsA(isA<BundleException>()
-            .having((e) => e.message, 'message', contains(message))));
+      () => CampaignBundle.decode(_fileWith(content, 11)),
+      throwsA(
+        isA<BundleException>().having(
+          (e) => e.message,
+          'message',
+          contains(message),
+        ),
+      ),
+    );
 
     test('changes from a snapshot that is not the next one', () async {
       (snapshots[3] as Map)['changes_from'] = (snapshots[10] as Map)['id'];
@@ -199,7 +238,8 @@ void main() {
       final snapshot = snapshots[5] as Map;
       snapshot['state'] = (snapshots.last as Map)['state'];
       await expectRefused(
-          'its snapshot of turn ${snapshot['sequence']} cannot be read');
+        'its snapshot of turn ${snapshot['sequence']} cannot be read',
+      );
     });
 
     test('changes that rebuild a state that cannot be read', () async {
@@ -211,16 +251,25 @@ void main() {
     });
 
     test('the file as written imports', () {
-      expect(CampaignBundle.decode(_fileWith(content, 11)).campaigns,
-          hasLength(1));
+      expect(
+        CampaignBundle.decode(_fileWith(content, 11)).campaigns,
+        hasLength(1),
+      );
     });
 
     test('a newer format than this app reads is refused', () async {
       await expectLater(
-          () => CampaignBundle.decode(
-              _fileWith(content, CampaignBundle.formatVersion + 1)),
-          throwsA(isA<BundleException>()
-              .having((e) => e.message, 'message', contains('newer version'))));
+        () => CampaignBundle.decode(
+          _fileWith(content, CampaignBundle.formatVersion + 1),
+        ),
+        throwsA(
+          isA<BundleException>().having(
+            (e) => e.message,
+            'message',
+            contains('newer version'),
+          ),
+        ),
+      );
     });
   });
 }

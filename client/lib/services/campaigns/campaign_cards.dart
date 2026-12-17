@@ -22,7 +22,9 @@ const characterCopiesKey = 'character_copies';
 /// [campaign]'s own copy of [characterId], with `id` set to it, or null
 /// when it has none or the entry is not a JSON object. Pure.
 Map<String, dynamic>? campaignCardCopy(
-    Map<String, dynamic>? campaign, String characterId) {
+  Map<String, dynamic>? campaign,
+  String characterId,
+) {
   final copies = campaign?[characterCopiesKey];
   if (copies is! Map) return null;
   final copy = copies[characterId];
@@ -36,11 +38,12 @@ Map<String, dynamic>? campaignCardCopy(
 /// (ADR-016). The saved character is never written: an edit made in a
 /// campaign is saved as that campaign's copy ([save]).
 class CampaignCards {
-  CampaignCards(this._database,
-      {DiagnosticLogger logger = const DiagnosticLogger(),
-      EngineEnv env = const EngineEnv()})
-      : _env = env,
-        _cardPlaces = CardPlacesCopier(_database, logger: logger, env: env);
+  CampaignCards(
+    this._database, {
+    DiagnosticLogger logger = const DiagnosticLogger(),
+    EngineEnv env = const EngineEnv(),
+  }) : _env = env,
+       _cardPlaces = CardPlacesCopier(_database, logger: logger, env: env);
 
   final LocalDatabaseApi _database;
   final EngineEnv _env;
@@ -50,14 +53,18 @@ class CampaignCards {
   /// [characterId] is not a String or neither a copy nor a saved row exists.
   /// A campaign that is not stored plays the saved characters.
   Future<Map<String, dynamic>?> card(
-      String campaignId, Object? characterId) async {
+    String campaignId,
+    Object? characterId,
+  ) async {
     if (characterId is! String) return null;
     return cardIn(await _database.get('campaigns', campaignId), characterId);
   }
 
   /// As [card], with the campaign row already read (null: no copies).
   Future<Map<String, dynamic>?> cardIn(
-      Map<String, dynamic>? campaign, Object? characterId) async {
+    Map<String, dynamic>? campaign,
+    Object? characterId,
+  ) async {
     if (characterId is! String) return null;
     return campaignCardCopy(campaign, characterId) ??
         await _database.get('characters', characterId);
@@ -70,9 +77,13 @@ class CampaignCards {
   /// when the campaign is not stored or [characterId] is not one of its
   /// characters.
   Future<Map<String, dynamic>> editable(
-      String campaignId, String characterId) async {
-    final campaign =
-        await _campaign(campaignId, (message) => CastException(message));
+    String campaignId,
+    String characterId,
+  ) async {
+    final campaign = await _campaign(
+      campaignId,
+      (message) => CastException(message),
+    );
     if (_slotRole(campaign, characterId) == null) {
       throw const CastException('This character is not in this campaign.');
     }
@@ -87,10 +98,13 @@ class CampaignCards {
       final story = await _story(campaignId, characterId);
       if (story != null) {
         final state = campaignMechanicalState(
-            card: _state(mechanical), story: story, env: _env);
+          card: _state(mechanical),
+          story: story,
+          env: _env,
+        );
         result['mechanical'] = {
           ...Map<String, dynamic>.from(mechanical),
-          'hit_points_current': state.hitPointsCurrent
+          'hit_points_current': state.hitPointsCurrent,
         };
       }
     }
@@ -108,18 +122,25 @@ class CampaignCards {
   /// it, that change is written to the story row in the same transaction
   /// (clamped to the maximum), keeping its conditions and audit.
   Future<SavedCharacter> save(
-      String campaignId, String characterId, Map<String, dynamic> character,
-      {required String expectedRole}) async {
-    final campaign =
-        await _campaign(campaignId, (message) => CampaignApiException(message));
+    String campaignId,
+    String characterId,
+    Map<String, dynamic> character, {
+    required String expectedRole,
+  }) async {
+    final campaign = await _campaign(
+      campaignId,
+      (message) => CampaignApiException(message),
+    );
     final slot = _slotRole(campaign, characterId);
     if (slot == null) {
       throw const CampaignApiException(
-          'This character is not in this campaign.');
+        'This character is not in this campaign.',
+      );
     }
     if (character['role'] != expectedRole || expectedRole != slot) {
       throw const CampaignApiException(
-          'Character role does not match the selected slot');
+        'Character role does not match the selected slot',
+      );
     }
     final name = character['name'];
     if (name is! String || isUnnamedCharacter(name)) {
@@ -132,8 +153,9 @@ class CampaignCards {
       if (otherName.trim().toLowerCase() == wanted) {
         final shown = name.trim();
         throw CampaignApiException(
-            'Another character in this campaign is already called $shown. '
-            'Rename one so the story can tell them apart.');
+          'Another character in this campaign is already called $shown. '
+          'Rename one so the story can tell them apart.',
+        );
       }
     }
     final copy = <String, dynamic>{...character, 'id': characterId};
@@ -145,15 +167,16 @@ class CampaignCards {
                 (mechanical['hit_points_maximum'] as int)) {
       copy['mechanical'] = {
         ...Map<String, dynamic>.from(mechanical),
-        'hit_points_current': mechanical['hit_points_maximum']
+        'hit_points_current': mechanical['hit_points_maximum'],
       };
     }
     final rows = <LocalRow>[];
     if (campaignPlayStyle(campaign) != PlayStyle.narrative) {
       final story = await _story(campaignId, characterId);
       final mechanical = copy['mechanical'];
-      final wantedHp =
-          mechanical is Map ? mechanical['hit_points_current'] : null;
+      final wantedHp = mechanical is Map
+          ? mechanical['hit_points_current']
+          : null;
       if (story != null &&
           wantedHp is int &&
           wantedHp != story.hitPointsCurrent) {
@@ -163,30 +186,42 @@ class CampaignCards {
         final sheet = Map<dynamic, dynamic>.from(mechanical as Map)
           ..remove('hit_points_current');
         final state = campaignMechanicalState(
-            card: _state(sheet), story: story, env: _env);
+          card: _state(sheet),
+          story: story,
+          env: _env,
+        );
         final maximum = state.hitPointsMaximum;
         final clamped = wantedHp < 0
             ? 0
             : (maximum != null && wantedHp > maximum ? maximum : wantedHp);
-        rows.add(EngineStateStore.mechanicalStateRow(campaignId, characterId,
-            state.copyWith({'hit_points_current': clamped})));
+        rows.add(
+          EngineStateStore.mechanicalStateRow(
+            campaignId,
+            characterId,
+            state.copyWith({'hit_points_current': clamped}),
+          ),
+        );
       }
     }
     final copies = campaign[characterCopiesKey];
-    await _database.applyChanges(LocalChanges(rows: [
-      (
-        table: 'campaigns',
-        id: campaignId,
-        payload: {
-          ...campaign,
-          characterCopiesKey: {
-            if (copies is Map) ...Map<String, dynamic>.from(copies),
-            characterId: copy
-          }
-        }
+    await _database.applyChanges(
+      LocalChanges(
+        rows: [
+          (
+            table: 'campaigns',
+            id: campaignId,
+            payload: {
+              ...campaign,
+              characterCopiesKey: {
+                if (copies is Map) ...Map<String, dynamic>.from(copies),
+                characterId: copy,
+              },
+            },
+          ),
+          ...rows,
+        ],
       ),
-      ...rows
-    ]));
+    );
     return SavedCharacter(copy);
   }
 
@@ -195,17 +230,22 @@ class CampaignCards {
   /// lorebook. Places already there gain only new aliases; lore already
   /// there is updated by entry name; none is taken away.
   Future<void> copyLorebook(String campaignId, String characterId) async {
-    final campaign =
-        await _campaign(campaignId, (message) => CastException(message));
+    final campaign = await _campaign(
+      campaignId,
+      (message) => CastException(message),
+    );
     final user = await cardIn(campaign, campaign['user_character_id']);
-    final rows = await _cardPlaces.rowsFor(campaignId, [characterId],
-        userName: jsonText(user?['name']));
+    final rows = await _cardPlaces.rowsFor(campaignId, [
+      characterId,
+    ], userName: jsonText(user?['name']));
     if (rows.isEmpty) return;
     await _database.applyChanges(LocalChanges(rows: rows));
   }
 
   Future<Map<String, dynamic>> _campaign(
-          String campaignId, Exception Function(String message) error) async =>
+    String campaignId,
+    Exception Function(String message) error,
+  ) async =>
       await _database.get('campaigns', campaignId) ??
       (throw error('This campaign is not on this device.'));
 
@@ -224,13 +264,11 @@ class CampaignCards {
 
   /// The IDs of [campaign]'s characters: player, primary NPC, other NPCs.
   static List<String> _memberIds(Map<String, dynamic> campaign) => [
-        if (campaign['user_character_id'] case final String id
-            when id.isNotEmpty)
-          id,
-        if (campaign['primary_npc_id'] case final String id when id.isNotEmpty)
-          id,
-        ...additionalNpcIds(campaign)
-      ];
+    if (campaign['user_character_id'] case final String id when id.isNotEmpty)
+      id,
+    if (campaign['primary_npc_id'] case final String id when id.isNotEmpty) id,
+    ...additionalNpcIds(campaign),
+  ];
 
   /// The story's row for [characterId] in [campaignId], or null when there
   /// is none or it cannot be read.
@@ -277,62 +315,71 @@ class CampaignCopyStore implements CampaignStore {
       inner.renameCampaign(campaignId, title);
 
   @override
-  Future<CampaignSummary> createCampaign(
-          {required String title,
-          required String premise,
-          required String userCharacterId,
-          String? primaryNpcId,
-          List<String> additionalNpcIds = const [],
-          String playStyle = 'rules',
-          Map<String, dynamic>? contentLimits,
-          String campaignType = 'adventure',
-          int? openingGreeting,
-          int? openingUserGreeting,
-          String houseRules = '',
-          Map<String, dynamic>? engineRules,
-          String relationshipStart = 'uncertain',
-          String storyTone = '',
-          String worldRules = '',
-          Map<String, Map<String, dynamic>> characterCopies = const {}}) =>
-      inner.createCampaign(
-          title: title,
-          premise: premise,
-          userCharacterId: userCharacterId,
-          primaryNpcId: primaryNpcId,
-          additionalNpcIds: additionalNpcIds,
-          playStyle: playStyle,
-          contentLimits: contentLimits,
-          campaignType: campaignType,
-          openingGreeting: openingGreeting,
-          openingUserGreeting: openingUserGreeting,
-          houseRules: houseRules,
-          engineRules: engineRules,
-          relationshipStart: relationshipStart,
-          storyTone: storyTone,
-          worldRules: worldRules,
-          characterCopies: characterCopies);
+  Future<CampaignSummary> createCampaign({
+    required String title,
+    required String premise,
+    required String userCharacterId,
+    String? primaryNpcId,
+    List<String> additionalNpcIds = const [],
+    String playStyle = 'rules',
+    Map<String, dynamic>? contentLimits,
+    String campaignType = 'adventure',
+    int? openingGreeting,
+    int? openingUserGreeting,
+    String houseRules = '',
+    Map<String, dynamic>? engineRules,
+    String relationshipStart = 'uncertain',
+    String storyTone = '',
+    String worldRules = '',
+    Map<String, Map<String, dynamic>> characterCopies = const {},
+  }) => inner.createCampaign(
+    title: title,
+    premise: premise,
+    userCharacterId: userCharacterId,
+    primaryNpcId: primaryNpcId,
+    additionalNpcIds: additionalNpcIds,
+    playStyle: playStyle,
+    contentLimits: contentLimits,
+    campaignType: campaignType,
+    openingGreeting: openingGreeting,
+    openingUserGreeting: openingUserGreeting,
+    houseRules: houseRules,
+    engineRules: engineRules,
+    relationshipStart: relationshipStart,
+    storyTone: storyTone,
+    worldRules: worldRules,
+    characterCopies: characterCopies,
+  );
 
   @override
-  Future<CharacterCard> previewCharacter(
-          {required String format,
-          required String content,
-          required String sourceName}) =>
-      inner.previewCharacter(
-          format: format, content: content, sourceName: sourceName);
+  Future<CharacterCard> previewCharacter({
+    required String format,
+    required String content,
+    required String sourceName,
+  }) => inner.previewCharacter(
+    format: format,
+    content: content,
+    sourceName: sourceName,
+  );
 
   @override
-  Future<SavedCharacter> saveCharacter(
-          {required Map<String, dynamic> character,
-          required String expectedRole}) =>
-      cards.save(campaignId, characterId, character,
-          expectedRole: expectedRole);
+  Future<SavedCharacter> saveCharacter({
+    required Map<String, dynamic> character,
+    required String expectedRole,
+  }) => cards.save(
+    campaignId,
+    characterId,
+    character,
+    expectedRole: expectedRole,
+  );
 
   @override
   Future<List<CampaignSnapshot>> listSnapshots(String campaignId) =>
       inner.listSnapshots(campaignId);
 
   @override
-  Future<void> restoreSnapshot(
-          {required String campaignId, required String snapshotId}) =>
-      inner.restoreSnapshot(campaignId: campaignId, snapshotId: snapshotId);
+  Future<void> restoreSnapshot({
+    required String campaignId,
+    required String snapshotId,
+  }) => inner.restoreSnapshot(campaignId: campaignId, snapshotId: snapshotId);
 }

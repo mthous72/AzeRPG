@@ -8,12 +8,13 @@ import '../../theme/storybook_theme.dart';
 /// character step (#433): the picked PNG as a portrait, the name and the
 /// start of the description.
 class CardImportReview extends StatelessWidget {
-  const CardImportReview(
-      {required this.name,
-      required this.description,
-      this.portrait,
-      this.lorebookNote,
-      super.key});
+  const CardImportReview({
+    required this.name,
+    required this.description,
+    this.portrait,
+    this.lorebookNote,
+    super.key,
+  });
 
   final String name;
   final String description;
@@ -38,25 +39,31 @@ class CardImportReview extends StatelessWidget {
       children: [
         if (portrait != null) ...[
           Center(
-            child: Image.memory(portrait,
-                key: const Key('import-review-portrait'),
-                height: 240,
-                fit: BoxFit.contain,
-                semanticLabel: 'Portrait of $name',
-                // A PNG whose image cannot be decoded shows no portrait.
-                errorBuilder: (context, error, stack) =>
-                    const SizedBox.shrink()),
+            child: Image.memory(
+              portrait,
+              key: const Key('import-review-portrait'),
+              height: 240,
+              fit: BoxFit.contain,
+              semanticLabel: 'Portrait of $name',
+              // A PNG whose image cannot be decoded shows no portrait.
+              errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+            ),
           ),
           const SizedBox(height: StorybookSpacing.medium),
         ],
-        Text(name,
-            key: const Key('import-review-name'), style: textTheme.titleLarge),
+        Text(
+          name,
+          key: const Key('import-review-name'),
+          style: textTheme.titleLarge,
+        ),
         if (description.isNotEmpty) ...[
           const SizedBox(height: StorybookSpacing.small),
-          Text(description,
-              key: const Key('import-review-description'),
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis),
+          Text(
+            description,
+            key: const Key('import-review-description'),
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+          ),
         ],
         if (lorebookNote case final note?) ...[
           const SizedBox(height: StorybookSpacing.small),

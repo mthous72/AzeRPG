@@ -59,8 +59,8 @@ const storyKindKey = 'story_kind';
 /// otherwise [StoryKind.player].
 String campaignStoryKind(Map<String, dynamic>? campaign) =>
     campaign?[storyKindKey] == StoryKind.gameMaster
-        ? StoryKind.gameMaster
-        : StoryKind.player;
+    ? StoryKind.gameMaster
+    : StoryKind.player;
 
 /// Whether [campaign] is a game master story (#779).
 bool isGameMasterStory(Map<String, dynamic>? campaign) =>
@@ -156,8 +156,8 @@ const playStyleKey = 'play_style';
 /// D&D 5e (`rules`) for a row with none, or a value this app does not know.
 String campaignPlayStyle(Map<String, dynamic>? campaign) =>
     campaign?[playStyleKey] == PlayStyle.narrative
-        ? PlayStyle.narrative
-        : PlayStyle.rules;
+    ? PlayStyle.narrative
+    : PlayStyle.rules;
 
 /// The key of a campaign row that holds its structured content limits
 /// (see [ContentLimits]). Like [playStyleKey], it is the device's own.
@@ -167,12 +167,15 @@ const contentLimitsKey = 'content_limits';
 /// is null. Without [explicitModeAllowed] (a build without Explicit mode,
 /// #676), limits with Explicit mode on are played as the defaults (see
 /// [playableContentLimits]).
-ContentLimits? campaignContentLimits(Map<String, dynamic>? campaign,
-    {bool explicitModeAllowed = explicitModeBuild}) {
+ContentLimits? campaignContentLimits(
+  Map<String, dynamic>? campaign, {
+  bool explicitModeAllowed = explicitModeBuild,
+}) {
   final stored = campaign?[contentLimitsKey];
   return playableContentLimits(
-      stored is Map ? ContentLimits.fromJson(stored) : null,
-      explicitModeAllowed: explicitModeAllowed);
+    stored is Map ? ContentLimits.fromJson(stored) : null,
+    explicitModeAllowed: explicitModeAllowed,
+  );
 }
 
 /// The key of a campaign row that holds its house rules (#670, see
@@ -188,7 +191,9 @@ String campaignHouseRules(Map<String, dynamic>? campaign) =>
 /// [campaign] with [rules] as its house rules, cleaned; with none, the key
 /// is removed, so the row is as one made before house rules.
 Map<String, dynamic> campaignWithHouseRules(
-    Map<String, dynamic> campaign, String rules) {
+  Map<String, dynamic> campaign,
+  String rules,
+) {
   final cleaned = cleanHouseRules(rules);
   return {
     for (final entry in campaign.entries)
@@ -211,12 +216,13 @@ EngineRules campaignEngineRules(Map<String, dynamic>? campaign) =>
 /// [campaign] with [rules] as its engine rules; with the standard ones,
 /// the key is removed, so the row is as one made before engine rules.
 Map<String, dynamic> campaignWithEngineRules(
-        Map<String, dynamic> campaign, EngineRules rules) =>
-    {
-      for (final entry in campaign.entries)
-        if (entry.key != engineRulesKey) entry.key: entry.value,
-      if (!rules.isStandard) engineRulesKey: rules.toJson(),
-    };
+  Map<String, dynamic> campaign,
+  EngineRules rules,
+) => {
+  for (final entry in campaign.entries)
+    if (entry.key != engineRulesKey) entry.key: entry.value,
+  if (!rules.isStandard) engineRulesKey: rules.toJson(),
+};
 
 /// The key of a campaign row that holds its type (see [CampaignType]).
 /// Like [playStyleKey], it is the device's own.
@@ -246,8 +252,8 @@ const relationshipStartKey = 'relationship_start';
 /// this app does not know, or a campaign that is not a relationship.
 String campaignRelationshipStart(Map<String, dynamic>? campaign) =>
     campaignTypeOf(campaign) == CampaignType.relationship
-        ? RelationshipBand.start(campaign?[relationshipStartKey])
-        : RelationshipBand.uncertain;
+    ? RelationshipBand.start(campaign?[relationshipStartKey])
+    : RelationshipBand.uncertain;
 
 /// The key of a campaign row that holds which of its primary NPC card's
 /// greetings opens the campaign: an index into `cardGreetings`. Like
@@ -305,12 +311,14 @@ Map<String, dynamic> enginePromptSettings(Object? stored) {
     ...settings.toJson(),
     'model_settings': {
       'model': name == null || name.isEmpty || name.length > 200 ? null : name,
-      'temperature': temperature != null &&
+      'temperature':
+          temperature != null &&
               temperature >= device.minTemperature &&
               temperature <= device.maxTemperature
           ? temperature
           : null,
-      'max_output_tokens': tokens != null &&
+      'max_output_tokens':
+          tokens != null &&
               tokens >= device.minOutputTokens &&
               tokens <= device.maxOutputTokensLimit
           ? tokens

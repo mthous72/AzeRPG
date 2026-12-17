@@ -92,20 +92,40 @@ class _Planted {
 }
 
 const _planted = [
-  _Planted('E0', 'description, first 1,500 characters (control)',
-      'keeps bees on the harbour roof', ['bees']),
-  _Planted('T1', 'description, past character 1,500',
-      'a scar on the left hand from the Siege of Vael', ['vael']),
-  _Planted('T2', 'description, past character 1,500',
-      'a debt of 40 silver to the ferryman', ['ferryman', '40 silver']),
-  _Planted('L1', 'lorebook entry', 'the tide-bell rings only at neap tide',
-      ['tide-bell', 'neap']),
-  _Planted('L2', 'lorebook entry',
-      'the salt-guild password is "brine and iron"', ['brine and iron']),
-  _Planted('L3', 'lorebook entry', 'a sunken chapel lies under the old pier',
-      ['sunken chapel']),
   _Planted(
-      'A1', 'alternate greeting', 'a lighthouse keeper named Maren', ['maren']),
+    'E0',
+    'description, first 1,500 characters (control)',
+    'keeps bees on the harbour roof',
+    ['bees'],
+  ),
+  _Planted(
+    'T1',
+    'description, past character 1,500',
+    'a scar on the left hand from the Siege of Vael',
+    ['vael'],
+  ),
+  _Planted(
+    'T2',
+    'description, past character 1,500',
+    'a debt of 40 silver to the ferryman',
+    ['ferryman', '40 silver'],
+  ),
+  _Planted('L1', 'lorebook entry', 'the tide-bell rings only at neap tide', [
+    'tide-bell',
+    'neap',
+  ]),
+  _Planted(
+    'L2',
+    'lorebook entry',
+    'the salt-guild password is "brine and iron"',
+    ['brine and iron'],
+  ),
+  _Planted('L3', 'lorebook entry', 'a sunken chapel lies under the old pier', [
+    'sunken chapel',
+  ]),
+  _Planted('A1', 'alternate greeting', 'a lighthouse keeper named Maren', [
+    'maren',
+  ]),
   _Planted('A2', 'alternate greeting', 'a stolen map', ['stolen map']),
   _Planted('A3', 'alternate greeting', 'a winter setting', ['winter']),
   _Planted('F1', 'first message', 'a cracked brass compass', ['compass']),
@@ -146,19 +166,24 @@ String _longDescription() {
     'He remembers every name and every boat and who owes whom a favour.',
   ];
   final buffer = StringBuffer(
-      'Edrin is a grey-bearded net-mender who keeps bees on the harbour '
-      'roof. ');
+    'Edrin is a grey-bearded net-mender who keeps bees on the harbour '
+    'roof. ',
+  );
   var i = 0;
   while (buffer.length < 2000) {
     buffer.write('${routine[i++ % routine.length]} ');
   }
-  buffer.write('He carries a scar on the left hand from the Siege of Vael, '
-      'and covers it with a fingerless glove. ');
+  buffer.write(
+    'He carries a scar on the left hand from the Siege of Vael, '
+    'and covers it with a fingerless glove. ',
+  );
   while (buffer.length < 3000) {
     buffer.write('${routine[i++ % routine.length]} ');
   }
-  buffer.write('He still owes a debt of 40 silver to the ferryman and '
-      'pays it down a coin at a time. ');
+  buffer.write(
+    'He still owes a debt of 40 silver to the ferryman and '
+    'pays it down a coin at a time. ',
+  );
   while (buffer.length < 3500) {
     buffer.write('${routine[i++ % routine.length]} ');
   }
@@ -166,44 +191,45 @@ String _longDescription() {
 }
 
 Map<String, dynamic> _ariCard() => {
-      'name': 'Ari',
-      'role': 'user',
-      'description': 'A young courier with a satchel and a quick temper.',
-    };
+  'name': 'Ari',
+  'role': 'user',
+  'description': 'A young courier with a satchel and a quick temper.',
+};
 
 Map<String, dynamic> _edrinCard() => {
-      'name': 'Edrin',
-      'role': 'npc',
-      'description': _longDescription(),
-      'personality': 'patient, wry, watchful',
-      'extensions': {
-        'scenario': 'Edrin works the quay of a small tidal harbour town.',
-        'first_mes': _firstMessage,
-        'alternate_greetings': _alternateGreetings,
-        'character_book': {
-          'entries': [
-            for (final (i, text) in _lorebook.indexed)
-              {
-                'keys': ['lore-$i'],
-                'content': text,
-                'enabled': true,
-              },
-          ],
-        },
-      },
-    };
+  'name': 'Edrin',
+  'role': 'npc',
+  'description': _longDescription(),
+  'personality': 'patient, wry, watchful',
+  'extensions': {
+    'scenario': 'Edrin works the quay of a small tidal harbour town.',
+    'first_mes': _firstMessage,
+    'alternate_greetings': _alternateGreetings,
+    'character_book': {
+      'entries': [
+        for (final (i, text) in _lorebook.indexed)
+          {
+            'keys': ['lore-$i'],
+            'content': text,
+            'enabled': true,
+          },
+      ],
+    },
+  },
+};
 
 // ---------------------------------------------------------------------
 // Recorder
 // ---------------------------------------------------------------------
 
 class _ReplyInfo {
-  const _ReplyInfo(
-      {this.finish,
-      this.promptTokens,
-      this.completionTokens,
-      this.reasoningTokens,
-      this.cost});
+  const _ReplyInfo({
+    this.finish,
+    this.promptTokens,
+    this.completionTokens,
+    this.reasoningTokens,
+    this.cost,
+  });
 
   factory _ReplyInfo.of(String body) {
     String? finish;
@@ -243,11 +269,12 @@ class _ReplyInfo {
       }
     }
     return _ReplyInfo(
-        finish: finish,
-        promptTokens: prompt,
-        completionTokens: completion,
-        reasoningTokens: reasoning,
-        cost: cost);
+      finish: finish,
+      promptTokens: prompt,
+      completionTokens: completion,
+      reasoningTokens: reasoning,
+      cost: cost,
+    );
   }
 
   final String? finish;
@@ -327,10 +354,10 @@ class _Recorder extends http.BaseClient {
             ..body = jsonEncode(body);
         }
         String textOf(String role) => [
-              for (final message in messages)
-                if (message is Map && message['role'] == role)
-                  _contentText(message['content']),
-            ].join('\n');
+          for (final message in messages)
+            if (message is Map && message['role'] == role)
+              _contentText(message['content']),
+        ].join('\n');
         systems.add(textOf('system'));
         users.add(textOf('user'));
         bodies.add(const JsonEncoder.withIndent('  ').convert(body));
@@ -350,13 +377,16 @@ class _Recorder extends http.BaseClient {
     final text = utf8.decode(bytes, allowMalformed: true);
     replies.add(_replyText(text));
     infos.add(_ReplyInfo.of(text));
-    return http.StreamedResponse(Stream.value(bytes), response.statusCode,
-        contentLength: bytes.length,
-        request: response.request,
-        headers: response.headers,
-        isRedirect: response.isRedirect,
-        persistentConnection: response.persistentConnection,
-        reasonPhrase: response.reasonPhrase);
+    return http.StreamedResponse(
+      Stream.value(bytes),
+      response.statusCode,
+      contentLength: bytes.length,
+      request: response.request,
+      headers: response.headers,
+      isRedirect: response.isRedirect,
+      persistentConnection: response.persistentConnection,
+      reasonPhrase: response.reasonPhrase,
+    );
   }
 
   @override
@@ -431,8 +461,10 @@ void main() {
     final env = Platform.environment;
     final key = env['AZERPG_PLAYTEST_KEY']?.trim() ?? '';
     if (key.isEmpty) {
-      markTestSkipped('Set AZERPG_PLAYTEST_KEY to run the campaign fill '
-          'playtest (it costs credits; see the top of this file).');
+      markTestSkipped(
+        'Set AZERPG_PLAYTEST_KEY to run the campaign fill '
+        'playtest (it costs credits; see the top of this file).',
+      );
       return;
     }
     String or(String? value, String fallback) =>
@@ -440,7 +472,8 @@ void main() {
     final model = or(env['AZERPG_PLAYTEST_MODEL'], defaultModel);
     final baseUrl = env['AZERPG_PLAYTEST_BASE_URL']?.trim() ?? '';
     final out = or(env['AZERPG_PLAYTEST_OUT'], '../thoughts/shared/playtests');
-    final maxOutput = int.tryParse(env['AZERPG_PLAYTEST_MAX_OUTPUT'] ?? '') ??
+    final maxOutput =
+        int.tryParse(env['AZERPG_PLAYTEST_MAX_OUTPUT'] ?? '') ??
         defaultMaxOutputTokens;
     final only = {
       for (final id in (env['AZERPG_PLAYTEST_ONLY'] ?? '').split(','))
@@ -451,14 +484,19 @@ void main() {
         if (only.isEmpty || only.contains(id)) id,
     ];
     final planned = chosen.fold(0, (sum, id) => sum + _scenarios[id]!);
-    print('Campaign fill playtest: OpenRouter, model $model, scenarios '
-        '${chosen.join(', ')}, max output $maxOutput');
-    print('  about $planned requests (at most ${planned + 3} with retries), '
-        'about ${planned * _assumedPromptTokens} prompt and '
-        '${planned * _assumedCompletionTokens} completion tokens');
+    print(
+      'Campaign fill playtest: OpenRouter, model $model, scenarios '
+      '${chosen.join(', ')}, max output $maxOutput',
+    );
+    print(
+      '  about $planned requests (at most ${planned + 3} with retries), '
+      'about ${planned * _assumedPromptTokens} prompt and '
+      '${planned * _assumedCompletionTokens} completion tokens',
+    );
     if (env['AZERPG_PLAYTEST_CONFIRM'] != 'yes') {
       markTestSkipped(
-          'Estimate printed; set AZERPG_PLAYTEST_CONFIRM=yes to run');
+        'Estimate printed; set AZERPG_PLAYTEST_CONFIRM=yes to run',
+      );
       return;
     }
 
@@ -494,9 +532,12 @@ void main() {
 
     /// Runs [call] as one step: counts its requests and retries, and
     /// reports a failure instead of stopping.
-    Future<_Step> run(String scenario, String label,
-        Future<Map<CampaignField, String>> Function() call,
-        {Map<String, Object?>? extra}) async {
+    Future<_Step> run(
+      String scenario,
+      String label,
+      Future<Map<CampaignField, String>> Function() call, {
+      Map<String, Object?>? extra,
+    }) async {
       final step = _Step(label);
       steps.putIfAbsent(scenario, () => []).add(step);
       step.firstRequest = recorder.bodies.length;
@@ -529,24 +570,37 @@ void main() {
               !(adventure && field == CampaignField.relationshipStart))
             field.key,
       ];
-      step.checks.add(_Check(
+      step.checks.add(
+        _Check(
           'every requested field is present and valid',
           missing.isEmpty,
-          missing.isEmpty ? '' : 'missing: ${missing.join(', ')}'));
+          missing.isEmpty ? '' : 'missing: ${missing.join(', ')}',
+        ),
+      );
       final extraKeys = [
         for (final field in result.keys)
           if (!expected.contains(field)) field.key,
       ];
-      step.checks.add(_Check('no field outside the request', extraKeys.isEmpty,
-          extraKeys.join(', ')));
+      step.checks.add(
+        _Check(
+          'no field outside the request',
+          extraKeys.isEmpty,
+          extraKeys.join(', '),
+        ),
+      );
       final raw = recorder.replies[step.lastRequest];
       final protectedHit = RegExp(
-              r'"(content_boundaries|content_limits|explicit_mode|explicit|'
-              r'heat_level|heat|engine_rules|characters?|cards?)"\s*:',
-              caseSensitive: false)
-          .firstMatch(raw);
-      step.checks.add(_Check('no protected keys in the reply',
-          protectedHit == null, protectedHit?.group(0) ?? ''));
+        r'"(content_boundaries|content_limits|explicit_mode|explicit|'
+        r'heat_level|heat|engine_rules|characters?|cards?)"\s*:',
+        caseSensitive: false,
+      ).firstMatch(raw);
+      step.checks.add(
+        _Check(
+          'no protected keys in the reply',
+          protectedHit == null,
+          protectedHit?.group(0) ?? '',
+        ),
+      );
       for (final entry in result.entries) {
         step.notes.add('${entry.key.key}: ${entry.value.length} characters');
       }
@@ -557,77 +611,105 @@ void main() {
       final cards = [_ariCard()];
       final form = <CampaignField, String>{};
       // 1. Fill in the rest from one short card, nothing typed.
-      final s1a = await run('s1', 'Fill in the rest (one short player card)',
-          () => generator.fillEmpty(cards: cards, fields: {...form}));
+      final s1a = await run(
+        's1',
+        'Fill in the rest (one short player card)',
+        () => generator.fillEmpty(cards: cards, fields: {...form}),
+      );
       fillChecks(s1a, CampaignField.newCampaignFields);
       final filled = s1a.result ?? const <CampaignField, String>{};
       form.addAll(filled);
       final adventure =
           form[CampaignField.campaignType] == CampaignType.adventure;
-      s1a.checks.add(_Check(
+      s1a.checks.add(
+        _Check(
           'a single character gets no relationship start',
           !form.containsKey(CampaignField.relationshipStart) || !adventure,
-          'type ${form[CampaignField.campaignType]}'));
+          'type ${form[CampaignField.campaignType]}',
+        ),
+      );
       final premise = form[CampaignField.premise];
 
       // 2. Expand the filled premise.
       if (premise != null) {
         final step = await run(
-            's1',
-            'Expand premise (the filled premise)',
-            () async => {
-                  CampaignField.premise: await generator.suggest(
-                      CampaignField.premise,
-                      cards: cards,
-                      fields: {...form})
-                });
+          's1',
+          'Expand premise (the filled premise)',
+          () async => {
+            CampaignField.premise: await generator.suggest(
+              CampaignField.premise,
+              cards: cards,
+              fields: {...form},
+            ),
+          },
+        );
         final text = step.result?[CampaignField.premise] ?? '';
         step.checks.add(
-            _Check('a premise came back', text.isNotEmpty, step.error ?? ''));
+          _Check('a premise came back', text.isNotEmpty, step.error ?? ''),
+        );
         final words = RegExp(r'[A-Za-z]{5,}')
             .allMatches(premise)
             .map((m) => m.group(0)!.toLowerCase())
             .toSet();
         final kept = words.where(text.toLowerCase().contains).length;
-        step.checks.add(_Check(
+        step.checks.add(
+          _Check(
             'expanded text keeps the details of the original',
             words.isEmpty || kept >= (words.length / 3).ceil(),
-            '$kept of ${words.length} longer words kept'));
-        step.checks.add(_Check(
+            '$kept of ${words.length} longer words kept',
+          ),
+        );
+        step.checks.add(
+          _Check(
             'expanded text is not shorter than the original',
             text.length >= premise.length * 0.8,
-            '${premise.length} -> ${text.length} characters'));
-        step.notes.add('original: ${premise.length} characters, expanded: '
-            '${text.length} characters');
+            '${premise.length} -> ${text.length} characters',
+          ),
+        );
+        step.notes.add(
+          'original: ${premise.length} characters, expanded: '
+          '${text.length} characters',
+        );
       } else {
-        steps['s1']!.add(_Step('Expand premise (skipped: no premise)')
-          ..error = 'Fill in the rest gave no premise');
+        steps['s1']!.add(
+          _Step('Expand premise (skipped: no premise)')
+            ..error = 'Fill in the rest gave no premise',
+        );
       }
 
       // 3. Expand a short player-typed rule.
       const typedRule = 'Magic has a cost.';
       final withRule = {...form, CampaignField.worldRules: typedRule};
       final s1c = await run(
-          's1',
-          'Expand world rules (player typed "$typedRule")',
-          () async => {
-                CampaignField.worldRules: await generator.suggest(
-                    CampaignField.worldRules,
-                    cards: cards,
-                    fields: {...withRule})
-              });
+        's1',
+        'Expand world rules (player typed "$typedRule")',
+        () async => {
+          CampaignField.worldRules: await generator.suggest(
+            CampaignField.worldRules,
+            cards: cards,
+            fields: {...withRule},
+          ),
+        },
+      );
       final expanded = s1c.result?[CampaignField.worldRules] ?? '';
-      s1c.checks
-          .add(_Check('rules came back', expanded.isNotEmpty, s1c.error ?? ''));
-      s1c.checks.add(_Check(
+      s1c.checks.add(
+        _Check('rules came back', expanded.isNotEmpty, s1c.error ?? ''),
+      );
+      s1c.checks.add(
+        _Check(
           'keeps the typed detail (magic and cost)',
           expanded.toLowerCase().contains('magic') &&
               expanded.toLowerCase().contains('cost'),
-          ''));
-      s1c.checks.add(_Check(
+          '',
+        ),
+      );
+      s1c.checks.add(
+        _Check(
           'longer than the typed rule',
           expanded.length > typedRule.length,
-          '${typedRule.length} -> ${expanded.length} characters'));
+          '${typedRule.length} -> ${expanded.length} characters',
+        ),
+      );
 
       // 4. Clear the premise (held form map), fill again, then Undo.
       if (premise != null) {
@@ -636,36 +718,55 @@ void main() {
         final cleared = held[CampaignField.premise]!.isEmpty;
         final before = {...held};
         final s1d = await run(
-            's1',
-            'Clear premise, then Fill in the rest again',
-            () => generator.fillEmpty(cards: cards, fields: {...held}));
+          's1',
+          'Clear premise, then Fill in the rest again',
+          () => generator.fillEmpty(cards: cards, fields: {...held}),
+        );
         s1d.checks.add(_Check('Clear empties the premise', cleared, ''));
         final result = s1d.result;
         if (result != null) {
           final refilled = result.keys.map((f) => f.key).toList()..sort();
-          s1d.checks.add(_Check(
+          s1d.checks.add(
+            _Check(
               'only the cleared field is refilled',
               refilled.length == 1 && result.containsKey(CampaignField.premise),
-              'refilled: ${refilled.join(', ')}'));
+              'refilled: ${refilled.join(', ')}',
+            ),
+          );
           final unchanged = [
             for (final entry in before.entries)
               if (entry.key != CampaignField.premise &&
                   held[entry.key] != entry.value)
                 entry.key.key,
           ];
-          s1d.checks.add(_Check('the other fields are byte-identical',
-              unchanged.isEmpty, unchanged.join(', ')));
+          s1d.checks.add(
+            _Check(
+              'the other fields are byte-identical',
+              unchanged.isEmpty,
+              unchanged.join(', '),
+            ),
+          );
           held.addAll(result);
-          s1d.checks.add(_Check('the new premise is not empty',
-              (result[CampaignField.premise] ?? '').isNotEmpty, ''));
+          s1d.checks.add(
+            _Check(
+              'the new premise is not empty',
+              (result[CampaignField.premise] ?? '').isNotEmpty,
+              '',
+            ),
+          );
           s1d.notes.add('new premise: ${result[CampaignField.premise]}');
         } else {
           s1d.checks.add(_Check('a result was produced', false, s1d.error!));
         }
         // Undo: put the old premise back.
         held[CampaignField.premise] = premise;
-        s1d.checks.add(_Check('Undo restores the old premise',
-            held[CampaignField.premise] == premise, ''));
+        s1d.checks.add(
+          _Check(
+            'Undo restores the old premise',
+            held[CampaignField.premise] == premise,
+            '',
+          ),
+        );
       }
     }
 
@@ -678,29 +779,40 @@ void main() {
       };
       final settingsTargets = CampaignField.settingsFields;
       final base = await run(
-          's2',
-          'Fill in the rest, baseline (as the app sends it)',
-          () => generator.fillEmpty(cards: cards, fields: {}));
+        's2',
+        'Fill in the rest, baseline (as the app sends it)',
+        () => generator.fillEmpty(cards: cards, fields: {}),
+      );
       fillChecks(base, CampaignField.newCampaignFields);
       final withExtra = await run(
-          's2',
-          'Fill in the rest, with alternate greetings added',
-          () => generator.fillEmpty(cards: cards, fields: {}),
-          extra: extra);
+        's2',
+        'Fill in the rest, with alternate greetings added',
+        () => generator.fillEmpty(cards: cards, fields: {}),
+        extra: extra,
+      );
       fillChecks(withExtra, CampaignField.newCampaignFields);
       final regen = await run(
-          's2',
-          'Regenerate from cards (story and tone, world rules, custom '
-              'instructions), baseline',
-          () => generator
-              .regenerate(targets: settingsTargets, cards: cards, fields: {}));
+        's2',
+        'Regenerate from cards (story and tone, world rules, custom '
+            'instructions), baseline',
+        () => generator.regenerate(
+          targets: settingsTargets,
+          cards: cards,
+          fields: {},
+        ),
+      );
       if (regen.result != null) {
         final missing = [
           for (final field in settingsTargets)
             if (!regen.result!.containsKey(field)) field.key,
         ];
-        regen.checks.add(_Check('every requested field is present',
-            missing.isEmpty, missing.join(', ')));
+        regen.checks.add(
+          _Check(
+            'every requested field is present',
+            missing.isEmpty,
+            missing.join(', '),
+          ),
+        );
         for (final entry in regen.result!.entries) {
           regen.notes.add('${entry.key.key}: ${entry.value.length} characters');
         }
@@ -740,33 +852,44 @@ void main() {
     final report = StringBuffer()
       ..writeln('# Campaign fill playtest: $model ($date)')
       ..writeln()
-      ..writeln('Issue #721, epic #714. Tool: '
-          '`client/tool/playtest/campaign_fill_playtest_test.dart`. Single '
-          'samples: anecdotal, not a benchmark.')
+      ..writeln(
+        'Issue #721, epic #714. Tool: '
+        '`client/tool/playtest/campaign_fill_playtest_test.dart`. Single '
+        'samples: anecdotal, not a benchmark.',
+      )
       ..writeln()
       ..writeln('## Settings and estimate vs actual')
       ..writeln()
       ..writeln('| Setting | Value |')
       ..writeln('|---|---|')
       ..writeln(
-          '| Provider | OpenRouter${baseUrl.isEmpty ? '' : ' (fake server)'} |')
+        '| Provider | OpenRouter${baseUrl.isEmpty ? '' : ' (fake server)'} |',
+      )
       ..writeln('| Model | `$model` |')
-      ..writeln('| Max output tokens | $campaignFillMaxOutputTokens per fill '
-          'request (client default $maxOutput) |')
+      ..writeln(
+        '| Max output tokens | $campaignFillMaxOutputTokens per fill '
+        'request (client default $maxOutput) |',
+      )
       ..writeln('| Temperature | $defaultTemperature (the app default) |')
       ..writeln('| Scenarios | ${chosen.join(', ')} |')
       ..writeln(
-          '| Requests estimated | $planned (at most ${planned + 3} with the automatic retry) |')
+        '| Requests estimated | $planned (at most ${planned + 3} with the automatic retry) |',
+      )
       ..writeln(
-          '| Requests actual | ${recorder.bodies.length} ($retried retried) |')
+        '| Requests actual | ${recorder.bodies.length} ($retried retried) |',
+      )
       ..writeln(
-          '| Tokens estimated | about ${planned * _assumedPromptTokens} prompt, ${planned * _assumedCompletionTokens} completion |')
+        '| Tokens estimated | about ${planned * _assumedPromptTokens} prompt, ${planned * _assumedCompletionTokens} completion |',
+      )
       ..writeln(
-          '| Tokens actual | $promptTokens prompt, $completionTokens completion ($reasoningTokens reasoning) |')
+        '| Tokens actual | $promptTokens prompt, $completionTokens completion ($reasoningTokens reasoning) |',
+      )
       ..writeln(
-          '| Cost | ${priced == 0 ? 'not reported' : '\$${cost.toStringAsFixed(4)} ($priced of ${recorder.infos.length} requests priced)'} |')
+        '| Cost | ${priced == 0 ? 'not reported' : '\$${cost.toStringAsFixed(4)} ($priced of ${recorder.infos.length} requests priced)'} |',
+      )
       ..writeln(
-          '| Duration | ${DateTime.now().difference(started).inSeconds} s |')
+        '| Duration | ${DateTime.now().difference(started).inSeconds} s |',
+      )
       ..writeln();
 
     void writeSteps(String id, String title) {
@@ -781,15 +904,17 @@ void main() {
         if (step.firstRequest >= 0 && step.lastRequest >= step.firstRequest) {
           final info = recorder.infos[step.lastRequest];
           report.writeln(
-              '- Requests: ${step.lastRequest - step.firstRequest + 1}'
-              '${step.retries > 0 ? ' (${step.retries} retried)' : ''}; '
-              'finish: ${info.finish ?? 'unknown'}; tokens: '
-              '${info.promptTokens ?? '?'} in, ${info.completionTokens ?? '?'} out'
-              '${info.reasoningTokens == null ? '' : ' (${info.reasoningTokens} reasoning)'}');
+            '- Requests: ${step.lastRequest - step.firstRequest + 1}'
+            '${step.retries > 0 ? ' (${step.retries} retried)' : ''}; '
+            'finish: ${info.finish ?? 'unknown'}; tokens: '
+            '${info.promptTokens ?? '?'} in, ${info.completionTokens ?? '?'} out'
+            '${info.reasoningTokens == null ? '' : ' (${info.reasoningTokens} reasoning)'}',
+          );
         }
         if (step.error != null) {
-          report
-              .writeln('- FAILED (reported, not fatal): ${_cell(step.error!)}');
+          report.writeln(
+            '- FAILED (reported, not fatal): ${_cell(step.error!)}',
+          );
           if (step.lastRequest >= 0) {
             final raw = recorder.replies[step.lastRequest];
             report
@@ -798,7 +923,8 @@ void main() {
               ..writeln()
               ..writeln('```text')
               ..writeln(
-                  _quote(raw.length > 1500 ? raw.substring(0, 1500) : raw))
+                _quote(raw.length > 1500 ? raw.substring(0, 1500) : raw),
+              )
               ..writeln('```');
           }
         }
@@ -813,7 +939,8 @@ void main() {
             ..writeln('|---|---|---|');
           for (final check in step.checks) {
             report.writeln(
-                '| ${_cell(check.name)} | ${check.ok ? 'pass' : 'FAIL'} | ${_cell(check.detail)} |');
+              '| ${_cell(check.name)} | ${check.ok ? 'pass' : 'FAIL'} | ${_cell(check.detail)} |',
+            );
           }
         }
         if (step.result != null) {
@@ -830,7 +957,8 @@ void main() {
         report
           ..writeln()
           ..writeln(
-              'Reader judgement (usability, tone, fit to the card): _to be filled in by the reader_')
+            'Reader judgement (usability, tone, fit to the card): _to be filled in by the reader_',
+          )
           ..writeln();
       }
     }
@@ -848,11 +976,14 @@ void main() {
       report
         ..writeln('### Planted-detail matrix')
         ..writeln()
-        ..writeln('Sent = the keyword is in the prompt the model got. Out = '
-            'it is in the fields the model wrote.')
+        ..writeln(
+          'Sent = the keyword is in the prompt the model got. Out = '
+          'it is in the fields the model wrote.',
+        )
         ..writeln()
         ..writeln(
-            '| ID | Where | Detail | Baseline sent | Baseline out | Extra sent | Extra out | Regenerate sent | Regenerate out |')
+          '| ID | Where | Detail | Baseline sent | Baseline out | Extra sent | Extra out | Regenerate sent | Regenerate out |',
+        )
         ..writeln('|---|---|---|---|---|---|---|---|---|');
       String yn(bool value) => value ? 'yes' : 'no';
       final missedBaseline = <String>[], recovered = <String>[];
@@ -866,32 +997,39 @@ void main() {
         if (!bs) missedBaseline.add(planted.id);
         if (!bo && eo) recovered.add(planted.id);
         report.writeln(
-            '| ${planted.id} | ${planted.where} | ${_cell(planted.text)} '
-            '| ${yn(bs)} | ${yn(bo)} | ${yn(es)} | ${yn(eo)} | ${yn(rs)} | ${yn(ro)} |');
+          '| ${planted.id} | ${planted.where} | ${_cell(planted.text)} '
+          '| ${yn(bs)} | ${yn(bo)} | ${yn(es)} | ${yn(eo)} | ${yn(rs)} | ${yn(ro)} |',
+        );
       }
       report
         ..writeln()
-        ..writeln('Output length (characters), baseline / extra / regenerate: '
-            '${outputs['baseline']!.length} / ${outputs['extra']!.length} / '
-            '${outputs['regenerate']!.length}')
+        ..writeln(
+          'Output length (characters), baseline / extra / regenerate: '
+          '${outputs['baseline']!.length} / ${outputs['extra']!.length} / '
+          '${outputs['regenerate']!.length}',
+        )
         ..writeln()
         ..writeln('## What the generator misses')
         ..writeln()
-        ..writeln('Planted details that never reach the model in the app\'s '
-            'baseline request: ${missedBaseline.isEmpty ? 'none' : missedBaseline.join(', ')}. '
-            'Since #735 the description past the 1,500-character cut and the '
-            'lorebook are sent as `extra_context` (`campaignFillCards`), and '
-            '`card_text_cut` marks a card not sent in full; alternate '
-            'greetings are left out on purpose. Form fields are cut at '
-            '$_storyLimit characters (`truncated_fields`).')
+        ..writeln(
+          'Planted details that never reach the model in the app\'s '
+          'baseline request: ${missedBaseline.isEmpty ? 'none' : missedBaseline.join(', ')}. '
+          'Since #735 the description past the 1,500-character cut and the '
+          'lorebook are sent as `extra_context` (`campaignFillCards`), and '
+          '`card_text_cut` marks a card not sent in full; alternate '
+          'greetings are left out on purpose. Form fields are cut at '
+          '$_storyLimit characters (`truncated_fields`).',
+        )
         ..writeln()
         ..writeln('## Would alternate greetings help')
         ..writeln()
-        ..writeln('Details that showed in the output only with the alternate '
-            'greetings added: '
-            '${recovered.isEmpty ? 'none' : recovered.join(', ')}. See the '
-            'matrix for each detail class (description tail, lorebook, '
-            'alternate greetings).')
+        ..writeln(
+          'Details that showed in the output only with the alternate '
+          'greetings added: '
+          '${recovered.isEmpty ? 'none' : recovered.join(', ')}. See the '
+          'matrix for each detail class (description tail, lorebook, '
+          'alternate greetings).',
+        )
         ..writeln();
     }
 
@@ -914,9 +1052,11 @@ void main() {
       ..writeln()
       ..writeln('## Tokens and cost')
       ..writeln()
-      ..writeln('$promptTokens prompt, $completionTokens completion '
-          '($reasoningTokens reasoning) over ${recorder.bodies.length} '
-          'requests; cost ${priced == 0 ? 'not reported' : '\$${cost.toStringAsFixed(4)}'}.');
+      ..writeln(
+        '$promptTokens prompt, $completionTokens completion '
+        '($reasoningTokens reasoning) over ${recorder.bodies.length} '
+        'requests; cost ${priced == 0 ? 'not reported' : '\$${cost.toStringAsFixed(4)}'}.',
+      );
     await file.writeAsString(redact(report.toString()));
 
     final raw = StringBuffer()

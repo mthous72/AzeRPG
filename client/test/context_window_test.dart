@@ -37,7 +37,8 @@ const _modelName = 'Test Model';
 /// OpenAI's reply to a prompt too long for the model.
 final _openAiOverflow = jsonEncode({
   'error': {
-    'message': "This model's maximum context length is 8192 tokens. However, "
+    'message':
+        "This model's maximum context length is 8192 tokens. However, "
         'your messages resulted in 9000 tokens.',
     'type': 'invalid_request_error',
     'code': 'context_length_exceeded',
@@ -97,10 +98,11 @@ class _Turn {
     this.context,
     List<http.StreamedResponse Function()>? replies,
     this.checks = false,
-  }) : replies = replies ??
-            [
-              () => sseResponse([openRouterDelta(_story), openRouterDone])
-            ] {
+  }) : replies =
+           replies ??
+           [
+             () => sseResponse([openRouterDelta(_story), openRouterDone]),
+           ] {
     _ready = _setUp(description, outputTokens, history);
   }
 
@@ -115,11 +117,18 @@ class _Turn {
   Object? error;
 
   Future<void> _setUp(String description, int outputTokens, int history) async {
-    await saveCampaignRows(database, _campaignId, campaign: {
-      'prompt_settings': {
-        'model_settings': {'model': _model, 'max_output_tokens': outputTokens},
+    await saveCampaignRows(
+      database,
+      _campaignId,
+      campaign: {
+        'prompt_settings': {
+          'model_settings': {
+            'model': _model,
+            'max_output_tokens': outputTokens,
+          },
+        },
       },
-    });
+    );
     await database.put('characters', 'user-$_campaignId', {
       'id': 'user-$_campaignId',
       'name': 'Ari',
@@ -144,8 +153,10 @@ class _Turn {
       provider: InferenceProvider.openRouter,
       readKey: () async => 'sk-test',
       httpClient: MockClient.streaming((request, body) async {
-        sent.add(jsonDecode(await utf8.decoder.bind(body).join())
-            as Map<String, dynamic>);
+        sent.add(
+          jsonDecode(await utf8.decoder.bind(body).join())
+              as Map<String, dynamic>,
+        );
         return replies[next++]();
       }),
     );
@@ -157,13 +168,16 @@ class _Turn {
       storySummaries: false,
     );
     try {
-      await for (final event in TurnStreamClient.withProvider(provider,
-              mode: ProviderMode.direct,
-              logger: DiagnosticLogger(sink: records.add))
-          .streamTurnEvents(
-              campaignId: _campaignId,
-              playerInput: 'Look around',
-              turnId: 'turn-1')) {
+      await for (final event
+          in TurnStreamClient.withProvider(
+            provider,
+            mode: ProviderMode.direct,
+            logger: DiagnosticLogger(sink: records.add),
+          ).streamTurnEvents(
+            campaignId: _campaignId,
+            playerInput: 'Look around',
+            turnId: 'turn-1',
+          )) {
         events.add(event);
       }
     } catch (caught) {
@@ -208,8 +222,10 @@ void main() {
         expect(error.isTransient, isFalse);
         expect(error.isLimit, isFalse);
       }
-      expect(InferenceException.forStatus(413, 'X', body: _openAiOverflow).code,
-          InferenceException.contextExceeded);
+      expect(
+        InferenceException.forStatus(413, 'X', body: _openAiOverflow).code,
+        InferenceException.contextExceeded,
+      );
     });
 
     test('other 400s keep their message', () {
@@ -223,8 +239,10 @@ void main() {
         expect(error.message, 'X request failed');
       }
       // Only a 400 or 413 is read for it.
-      expect(InferenceException.forStatus(500, 'X', body: _openAiOverflow).code,
-          'provider_unavailable');
+      expect(
+        InferenceException.forStatus(500, 'X', body: _openAiOverflow).code,
+        'provider_unavailable',
+      );
     });
 
     test('an OpenAI-compatible stream reads a 400 body for it', () async {
@@ -235,9 +253,13 @@ void main() {
           httpClient: MockClient.streaming((_, __) async => _error(400, body)),
         );
         try {
-          await client.streamChat(messages: [
-            {'role': 'user', 'content': 'Hi'},
-          ]).drain<void>();
+          await client
+              .streamChat(
+                messages: [
+                  {'role': 'user', 'content': 'Hi'},
+                ],
+              )
+              .drain<void>();
         } on InferenceException catch (error) {
           return error;
         }
@@ -246,8 +268,11 @@ void main() {
 
       final overflow = await streamed(_openAiOverflow);
       expect(overflow.code, InferenceException.contextExceeded);
-      expect(overflow.message, isNot(contains('maximum context length is')),
-          reason: 'the body is never shown');
+      expect(
+        overflow.message,
+        isNot(contains('maximum context length is')),
+        reason: 'the body is never shown',
+      );
       final other = await streamed('{"error": {"message": "Bad request"}}');
       expect(other.code, 'provider_rejected');
       expect(other.message, 'OpenRouter request failed');
@@ -261,42 +286,54 @@ void main() {
           httpClient: MockClient.streaming((_, __) async => _error(400, body)),
         );
         try {
-          await client.streamChat(messages: [
-            {'role': 'user', 'content': 'Hi'},
-          ]).drain<void>();
+          await client
+              .streamChat(
+                messages: [
+                  {'role': 'user', 'content': 'Hi'},
+                ],
+              )
+              .drain<void>();
         } on InferenceException catch (error) {
           return error;
         }
         fail('no error');
       }
 
-      expect((await streamed(_anthropicOverflow)).code,
-          InferenceException.contextExceeded);
       expect(
-          (await streamed(
-                  '{"type":"error","error":{"type":"invalid_request_error",'
-                  '"message":"max_tokens: must be at least 1"}}'))
-              .code,
-          'provider_rejected');
+        (await streamed(_anthropicOverflow)).code,
+        InferenceException.contextExceeded,
+      );
       expect(
-          (await streamed('{"error":{"message":"Your credit balance is too '
-                  'low"}}'))
-              .code,
-          'provider_payment_required',
-          reason: 'out of credit is still told apart (#508)');
+        (await streamed(
+          '{"type":"error","error":{"type":"invalid_request_error",'
+          '"message":"max_tokens: must be at least 1"}}',
+        )).code,
+        'provider_rejected',
+      );
+      expect(
+        (await streamed(
+          '{"error":{"message":"Your credit balance is too '
+          'low"}}',
+        )).code,
+        'provider_payment_required',
+        reason: 'out of credit is still told apart (#508)',
+      );
     });
 
     test('fails the turn naming the model and its context', () async {
-      final turn =
-          _Turn(context: 128000, replies: [() => _error(400, _openAiOverflow)]);
+      final turn = _Turn(
+        context: 128000,
+        replies: [() => _error(400, _openAiOverflow)],
+      );
       await turn.play();
 
       expect(turn.failure.code, InferenceException.contextExceeded);
       expect(
-          turn.failure.message,
-          "This campaign's prompt is too long for $_modelName (128,000 "
-          'tokens of context). Choose a model with a larger context, or '
-          'shorten the character cards.');
+        turn.failure.message,
+        "This campaign's prompt is too long for $_modelName (128,000 "
+        'tokens of context). Choose a model with a larger context, or '
+        'shorten the character cards.',
+      );
       expect(turn.sent, hasLength(1), reason: 'not sent again');
       expect(turn.turnEvent['category'], InferenceException.contextExceeded);
       expect(turn.turnEvent['http_status'], 400);
@@ -308,14 +345,17 @@ void main() {
       await turn.play();
 
       expect(turn.failure.code, InferenceException.contextExceeded);
-      expect(turn.failure.message,
-          startsWith("This campaign's prompt is too long for $_modelName. "));
+      expect(
+        turn.failure.message,
+        startsWith("This campaign's prompt is too long for $_modelName. "),
+      );
     });
 
     test('another 400 fails the turn as before', () async {
       final turn = _Turn(
-          context: 128000,
-          replies: [() => _error(400, '{"error":{"message":"Bad model"}}')]);
+        context: 128000,
+        replies: [() => _error(400, '{"error":{"message":"Bad model"}}')],
+      );
       await turn.play();
 
       expect(turn.failure.code, 'provider_rejected');
@@ -324,12 +364,12 @@ void main() {
   });
 
   group('a known context', () {
-    test(
-        'an 8k context, a 6k prompt and a 4k output limit: the output '
+    test('an 8k context, a 6k prompt and a 4k output limit: the output '
         'limit is lowered', () async {
       // A card that brings the prompt to about 6,000 tokens.
       final base = await _promptTokens(_Turn());
-      final padding = ((6000 - base) / (1 + contextEstimateMargin)).floor() *
+      final padding =
+          ((6000 - base) / (1 + contextEstimateMargin)).floor() *
           4; // ASCII: four characters a token.
       final card = 'A courier. ${'x' * padding}';
       final turn = _Turn(description: card, context: 8192);
@@ -359,33 +399,37 @@ void main() {
       expect(turn.turnEvent.containsKey('history_budget_shrunk'), isFalse);
     });
 
-    test('shrinks the history when the lowest output limit is not enough',
-        () async {
-      final full = await _promptTokens(_Turn(history: 8));
-      // 1,000 tokens over with the lowest output limit.
-      final context = full + minFittedOutputTokens - 1000;
-      final turn = _Turn(history: 8, context: context);
-      await turn.play();
+    test(
+      'shrinks the history when the lowest output limit is not enough',
+      () async {
+        final full = await _promptTokens(_Turn(history: 8));
+        // 1,000 tokens over with the lowest output limit.
+        final context = full + minFittedOutputTokens - 1000;
+        final turn = _Turn(history: 8, context: context);
+        await turn.play();
 
-      expect(turn.error, isNull);
-      expect(turn.saved, isTrue);
-      final tokens = estimatePromptTokens(turn.prompt);
-      expect(tokens, lessThan(full - 1000));
-      final sent = turn.sent.single['max_tokens'] as int;
-      expect(sent, greaterThanOrEqualTo(minFittedOutputTokens));
-      expect(tokens + sent, lessThanOrEqualTo(context));
-      final budget = turn.turnEvent['history_budget_shrunk'] as int;
-      expect(budget, greaterThan(0), reason: 'some history is kept');
-      expect(budget, lessThan(3000));
-      expect(turn.turnEvent['output_tokens_lowered'], sent);
-      final user = turn.prompt.last.content;
-      expect(user, contains('[Recent turns]'));
-    });
+        expect(turn.error, isNull);
+        expect(turn.saved, isTrue);
+        final tokens = estimatePromptTokens(turn.prompt);
+        expect(tokens, lessThan(full - 1000));
+        final sent = turn.sent.single['max_tokens'] as int;
+        expect(sent, greaterThanOrEqualTo(minFittedOutputTokens));
+        expect(tokens + sent, lessThanOrEqualTo(context));
+        final budget = turn.turnEvent['history_budget_shrunk'] as int;
+        expect(budget, greaterThan(0), reason: 'some history is kept');
+        expect(budget, lessThan(3000));
+        expect(turn.turnEvent['output_tokens_lowered'], sent);
+        final user = turn.prompt.last.content;
+        expect(user, contains('[Recent turns]'));
+      },
+    );
 
     test('drops the history when shrinking it is not enough', () async {
       final bare = await _promptTokens(_Turn());
-      final turn =
-          _Turn(history: 8, context: bare + minFittedOutputTokens + 100);
+      final turn = _Turn(
+        history: 8,
+        context: bare + minFittedOutputTokens + 100,
+      );
       await turn.play();
 
       expect(turn.error, isNull);
@@ -396,16 +440,20 @@ void main() {
 
     test('a prompt that cannot fit fails before sending', () async {
       final turn = _Turn(
-          description: 'A courier. ${'x' * 40000}', history: 8, context: 8192);
+        description: 'A courier. ${'x' * 40000}',
+        history: 8,
+        context: 8192,
+      );
       await turn.play();
 
       expect(turn.sent, isEmpty, reason: 'nothing is paid for');
       expect(turn.failure.code, InferenceException.contextExceeded);
       expect(
-          turn.failure.message,
-          "This campaign's prompt is too long for $_modelName (8,192 tokens "
-          'of context). Choose a model with a larger context, or shorten '
-          'the character cards.');
+        turn.failure.message,
+        "This campaign's prompt is too long for $_modelName (8,192 tokens "
+        'of context). Choose a model with a larger context, or shorten '
+        'the character cards.',
+      );
       expect(turn.events.whereType<TurnPromptSent>(), isEmpty);
       expect(turn.saved, isFalse);
       expect(turn.turnEvent['category'], InferenceException.contextExceeded);
@@ -419,15 +467,22 @@ void main() {
 
       expect(turn.sent, isEmpty);
       expect(turn.failure.code, InferenceException.contextExceeded);
-      expect(turn.failure.message,
-          contains('too long for $_modelName (100 tokens of context)'));
+      expect(
+        turn.failure.message,
+        contains('too long for $_modelName (100 tokens of context)'),
+      );
     });
 
     test('the check request is sent as before when it fits', () async {
-      final turn = _Turn(context: 128000, checks: true, replies: [
-        () => sseResponse([openRouterDelta('{"check": null}'), openRouterDone]),
-        () => sseResponse([openRouterDelta(_story), openRouterDone]),
-      ]);
+      final turn = _Turn(
+        context: 128000,
+        checks: true,
+        replies: [
+          () =>
+              sseResponse([openRouterDelta('{"check": null}'), openRouterDone]),
+          () => sseResponse([openRouterDelta(_story), openRouterDone]),
+        ],
+      );
       await turn.play();
 
       expect(turn.error, isNull);
@@ -459,47 +514,77 @@ void main() {
       expect(estimateRequestTokens('日本語のテキスト'), 8);
       expect(estimateRequestTokens('🐉🐉'), 2);
       expect(estimateRequestTokens(''), 1);
-      expect(estimatePromptTokens([const ChatMessage('user', 'abcd')]),
-          ((1 + 4) * (1 + contextEstimateMargin)).ceil(),
-          reason: 'the margin and a message overhead are added');
+      expect(
+        estimatePromptTokens([const ChatMessage('user', 'abcd')]),
+        ((1 + 4) * (1 + contextEstimateMargin)).ceil(),
+        reason: 'the margin and a message overhead are added',
+      );
     });
 
     test('lowers the output limit, but not below the minimum', () {
       expect(
-          fitOutputTokens(
-              promptTokens: 6000, requested: 4096, contextLength: 16000),
-          4096);
+        fitOutputTokens(
+          promptTokens: 6000,
+          requested: 4096,
+          contextLength: 16000,
+        ),
+        4096,
+      );
       expect(
-          fitOutputTokens(
-              promptTokens: 6000, requested: 4096, contextLength: 8192),
-          2192);
+        fitOutputTokens(
+          promptTokens: 6000,
+          requested: 4096,
+          contextLength: 8192,
+        ),
+        2192,
+      );
       expect(
-          fitOutputTokens(
-              promptTokens: 7500, requested: 4096, contextLength: 8192),
-          isNull,
-          reason: '692 is below the minimum');
+        fitOutputTokens(
+          promptTokens: 7500,
+          requested: 4096,
+          contextLength: 8192,
+        ),
+        isNull,
+        reason: '692 is below the minimum',
+      );
       expect(
-          fitOutputTokens(
-              promptTokens: 7500, requested: 512, contextLength: 8192),
-          512,
-          reason: "a lower limit the player set is kept");
+        fitOutputTokens(
+          promptTokens: 7500,
+          requested: 512,
+          contextLength: 8192,
+        ),
+        512,
+        reason: "a lower limit the player set is kept",
+      );
     });
 
     test('notes cards that take more than half the context', () {
       expect(
-          cardsContextNote(
-              cardTokens: 5000, modelName: 'Small', contextLength: 8192),
-          'The character cards take about 5,000 tokens, more than half of '
-          "Small's 8,192-token context. Turns may lose their history, or "
-          'fail. Choose a model with a larger context, or shorten the cards.');
+        cardsContextNote(
+          cardTokens: 5000,
+          modelName: 'Small',
+          contextLength: 8192,
+        ),
+        'The character cards take about 5,000 tokens, more than half of '
+        "Small's 8,192-token context. Turns may lose their history, or "
+        'fail. Choose a model with a larger context, or shorten the cards.',
+      );
       expect(
-          cardsContextNote(
-              cardTokens: 4096, modelName: 'Small', contextLength: 8192),
-          isNull);
+        cardsContextNote(
+          cardTokens: 4096,
+          modelName: 'Small',
+          contextLength: 8192,
+        ),
+        isNull,
+      );
       expect(
-          cardsContextNote(
-              cardTokens: 50000, modelName: 'Small', contextLength: null),
-          isNull);
+        cardsContextNote(
+          cardTokens: 50000,
+          modelName: 'Small',
+          contextLength: null,
+        ),
+        isNull,
+      );
     });
   });
 
@@ -509,32 +594,50 @@ void main() {
       final known = await router.modelContextOf('groq', 'vision-1');
       expect(known.name, 'Vision One');
       expect(known.contextLength, 8000);
-      expect((await router.modelContextOf('groq', 'live-only')).contextLength,
-          isNull);
-      expect((await router.modelContextOf('openrouter', 'a/b')).contextLength,
-          isNull,
-          reason: 'no list kept');
+      expect(
+        (await router.modelContextOf('groq', 'live-only')).contextLength,
+        isNull,
+      );
+      expect(
+        (await router.modelContextOf('openrouter', 'a/b')).contextLength,
+        isNull,
+        reason: 'no list kept',
+      );
     });
 
-    test("reads an OpenRouter model's context from the kept list only",
-        () async {
-      final router = testRouter(InMemorySecureKeyStore(),
-          openRouterModels: OpenRouterModelList(models: const [
-            OpenRouterModel(
-                id: 'small/model', name: 'Small Model', contextLength: 8192),
-          ], fetchedAt: DateTime.utc(2026, 12, 12)));
-      final known = await router.modelContextOf('openrouter', 'small/model');
-      expect(known.name, 'Small Model');
-      expect(known.contextLength, 8192);
-      expect(
+    test(
+      "reads an OpenRouter model's context from the kept list only",
+      () async {
+        final router = testRouter(
+          InMemorySecureKeyStore(),
+          openRouterModels: OpenRouterModelList(
+            models: const [
+              OpenRouterModel(
+                id: 'small/model',
+                name: 'Small Model',
+                contextLength: 8192,
+              ),
+            ],
+            fetchedAt: DateTime.utc(2026, 12, 12),
+          ),
+        );
+        final known = await router.modelContextOf('openrouter', 'small/model');
+        expect(known.name, 'Small Model');
+        expect(known.contextLength, 8192);
+        expect(
           (await router.turnsModelContext(
-                  const CampaignModelSettings(model: 'small/model')))
-              ?.contextLength,
-          8192);
-      expect(
-          (await router.modelContextOf('openrouter', 'other/model'))
-              .contextLength,
-          isNull);
-    });
+            const CampaignModelSettings(model: 'small/model'),
+          ))?.contextLength,
+          8192,
+        );
+        expect(
+          (await router.modelContextOf(
+            'openrouter',
+            'other/model',
+          )).contextLength,
+          isNull,
+        );
+      },
+    );
   });
 }

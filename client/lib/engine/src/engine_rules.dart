@@ -76,9 +76,9 @@ class EngineRules {
   factory EngineRules.fromJson(Object? json) {
     if (json is! Map) return standard;
     bool flag(String key) => switch (json[key]) {
-          final bool value => value,
-          _ => true,
-        };
+      final bool value => value,
+      _ => true,
+    };
     final dc = json[_dcAdjustment];
     return EngineRules(
       conditionDisadvantage: flag(_conditions),
@@ -91,8 +91,9 @@ class EngineRules {
       levelUpBy: json[_levelUpBy] == LevelUpBy.experience
           ? LevelUpBy.experience
           : LevelUpBy.milestones,
-      newPlaces:
-          json[_newPlaces] == NewPlaces.ask ? NewPlaces.ask : NewPlaces.auto,
+      newPlaces: json[_newPlaces] == NewPlaces.ask
+          ? NewPlaces.ask
+          : NewPlaces.auto,
     );
   }
 
@@ -138,14 +139,14 @@ class EngineRules {
 
   /// The rules that differ from [standard], by key; empty for [standard].
   Map<String, dynamic> toJson() => {
-        if (!conditionDisadvantage) _conditions: false,
-        if (!armorStealthDisadvantage) _armor: false,
-        if (!exhaustionPenalty) _exhaustion: false,
-        if (!situationalAdvantage) _situation: false,
-        if (dcAdjustment != 0) _dcAdjustment: dcAdjustment,
-        if (usesExperience) _levelUpBy: levelUpBy,
-        if (asksAboutPlaces) _newPlaces: newPlaces,
-      };
+    if (!conditionDisadvantage) _conditions: false,
+    if (!armorStealthDisadvantage) _armor: false,
+    if (!exhaustionPenalty) _exhaustion: false,
+    if (!situationalAdvantage) _situation: false,
+    if (dcAdjustment != 0) _dcAdjustment: dcAdjustment,
+    if (usesExperience) _levelUpBy: levelUpBy,
+    if (asksAboutPlaces) _newPlaces: newPlaces,
+  };
 
   EngineRules copyWith({
     bool? conditionDisadvantage,
@@ -155,21 +156,23 @@ class EngineRules {
     int? dcAdjustment,
     String? levelUpBy,
     String? newPlaces,
-  }) =>
-      EngineRules(
-        conditionDisadvantage:
-            conditionDisadvantage ?? this.conditionDisadvantage,
-        armorStealthDisadvantage:
-            armorStealthDisadvantage ?? this.armorStealthDisadvantage,
-        exhaustionPenalty: exhaustionPenalty ?? this.exhaustionPenalty,
-        situationalAdvantage: situationalAdvantage ?? this.situationalAdvantage,
-        dcAdjustment: (dcAdjustment ?? this.dcAdjustment)
-            .clamp(minDcAdjustment, maxDcAdjustment),
-        levelUpBy:
-            LevelUpBy.values.contains(levelUpBy) ? levelUpBy! : this.levelUpBy,
-        newPlaces:
-            NewPlaces.values.contains(newPlaces) ? newPlaces! : this.newPlaces,
-      );
+  }) => EngineRules(
+    conditionDisadvantage: conditionDisadvantage ?? this.conditionDisadvantage,
+    armorStealthDisadvantage:
+        armorStealthDisadvantage ?? this.armorStealthDisadvantage,
+    exhaustionPenalty: exhaustionPenalty ?? this.exhaustionPenalty,
+    situationalAdvantage: situationalAdvantage ?? this.situationalAdvantage,
+    dcAdjustment: (dcAdjustment ?? this.dcAdjustment).clamp(
+      minDcAdjustment,
+      maxDcAdjustment,
+    ),
+    levelUpBy: LevelUpBy.values.contains(levelUpBy)
+        ? levelUpBy!
+        : this.levelUpBy,
+    newPlaces: NewPlaces.values.contains(newPlaces)
+        ? newPlaces!
+        : this.newPlaces,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -184,13 +187,14 @@ class EngineRules {
 
   @override
   int get hashCode => Object.hash(
-      conditionDisadvantage,
-      armorStealthDisadvantage,
-      exhaustionPenalty,
-      situationalAdvantage,
-      dcAdjustment,
-      levelUpBy,
-      newPlaces);
+    conditionDisadvantage,
+    armorStealthDisadvantage,
+    exhaustionPenalty,
+    situationalAdvantage,
+    dcAdjustment,
+    levelUpBy,
+    newPlaces,
+  );
 
   @override
   String toString() => 'EngineRules(${toJson()})';

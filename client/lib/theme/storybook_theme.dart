@@ -29,9 +29,9 @@ extension StorybookTextStyles on TextTheme {
   /// Copyable diagnostic text in a monospace face, at the size of
   /// [TextTheme.bodySmall].
   TextStyle? get code => bodySmall?.copyWith(
-        fontFamily: StorybookFonts.mono,
-        fontFamilyFallback: StorybookFonts.monoFallback,
-      );
+    fontFamily: StorybookFonts.mono,
+    fontFamilyFallback: StorybookFonts.monoFallback,
+  );
 }
 
 /// Page margins and gaps, in logical pixels. They match the values the
@@ -67,9 +67,9 @@ class StorybookArt extends ThemeExtension<StorybookArt> {
 
   @override
   StorybookArt copyWith({Color? deskTint, Color? pageTint}) => StorybookArt(
-        deskTint: deskTint ?? this.deskTint,
-        pageTint: pageTint ?? this.pageTint,
-      );
+    deskTint: deskTint ?? this.deskTint,
+    pageTint: pageTint ?? this.pageTint,
+  );
 
   @override
   StorybookArt lerp(ThemeExtension<StorybookArt>? other, double t) {
@@ -94,10 +94,12 @@ ThemeData _theme(ColorScheme colors, StorybookArt art) {
     fontFamily: StorybookFonts.body,
     textTheme: _headings,
     // Screens open, turn and close like a book on every platform (#338).
-    pageTransitionsTheme: PageTransitionsTheme(builders: {
-      for (final platform in TargetPlatform.values)
-        platform: const BookPageTransitionsBuilder(),
-    }),
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        for (final platform in TargetPlatform.values)
+          platform: const BookPageTransitionsBuilder(),
+      },
+    ),
     // Dialogs and sheets are parchment slips laid on the book (#335).
     dialogTheme: DialogThemeData(
       backgroundColor: colors.surfaceContainerLow,

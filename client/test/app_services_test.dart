@@ -13,6 +13,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
+
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 
@@ -20,13 +21,15 @@ class _FakeGenerator implements CharacterGenerator {
   final concepts = <String>[];
 
   @override
-  Future<Map<String, dynamic>> generate(
-      {required String role, required String concept}) async {
+  Future<Map<String, dynamic>> generate({
+    required String role,
+    required String concept,
+  }) async {
     concepts.add(concept);
     return {
       'name': 'Ilse',
       'description': 'A lighthouse keeper.',
-      'role': role
+      'role': role,
     };
   }
 }
@@ -38,13 +41,17 @@ class _FailingGenerator implements CharacterGenerator {
   final Object error;
 
   @override
-  Future<Map<String, dynamic>> generate(
-          {required String role, required String concept}) async =>
-      throw error;
+  Future<Map<String, dynamic>> generate({
+    required String role,
+    required String concept,
+  }) async => throw error;
 }
 
 AppServices _services(ProviderMode mode) => AppServices(
-    mode: mode, database: MemoryDatabase(), keyStore: InMemorySecureKeyStore());
+  mode: mode,
+  database: MemoryDatabase(),
+  keyStore: InMemorySecureKeyStore(),
+);
 
 void main() {
   group('AppServices', () {
@@ -53,8 +60,10 @@ void main() {
 
       expect(identical(services.campaignStore, services.campaignStore), isTrue);
       expect(identical(services.turnStream, services.turnStream), isTrue);
-      expect(identical(services.openRouterClient, services.openRouterClient),
-          isTrue);
+      expect(
+        identical(services.openRouterClient, services.openRouterClient),
+        isTrue,
+      );
       services.close();
     });
 
@@ -67,7 +76,9 @@ void main() {
 
     test('the configured services are offline under flutter test (#438)', () {
       final services = AppServices.configured(
-          database: MemoryDatabase(), keyStore: InMemorySecureKeyStore());
+        database: MemoryDatabase(),
+        keyStore: InMemorySecureKeyStore(),
+      );
       addTearDown(services.close);
 
       expect(services.mode, ProviderMode.offline);
@@ -75,9 +86,13 @@ void main() {
 
     test('changes a campaign model only in direct mode (#334)', () {
       expect(
-          _services(ProviderMode.offline).campaignModelSettingsService, isNull);
-      expect(_services(ProviderMode.direct).campaignModelSettingsService,
-          isNotNull);
+        _services(ProviderMode.offline).campaignModelSettingsService,
+        isNull,
+      );
+      expect(
+        _services(ProviderMode.direct).campaignModelSettingsService,
+        isNotNull,
+      );
     });
   });
 
@@ -94,9 +109,14 @@ void main() {
     CampaignStore api() => FakeCampaignStore();
 
     testWidgets('hides Generate with LLM without a generator', (tester) async {
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           home: CharacterSetupPage(
-              campaignStore: api(), role: CharacterRole.npc)));
+            campaignStore: api(),
+            role: CharacterRole.npc,
+          ),
+        ),
+      );
 
       expect(find.text('Generate with LLM'), findsNothing);
       expect(find.text('Randomize'), findsOneWidget);
@@ -109,14 +129,20 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final generator = _FakeGenerator();
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           home: CharacterSetupPage(
-              campaignStore: api(),
-              role: CharacterRole.npc,
-              generator: generator)));
+            campaignStore: api(),
+            role: CharacterRole.npc,
+            generator: generator,
+          ),
+        ),
+      );
 
       await tester.enterText(
-          find.widgetWithText(TextField, 'Description'), 'keeps the light');
+        find.widgetWithText(TextField, 'Description'),
+        'keeps the light',
+      );
       await tester.tap(find.text('Generate with LLM'));
       await tester.pumpAndSettle();
 
@@ -125,36 +151,49 @@ void main() {
     });
 
     Future<void> generateWith(WidgetTester tester, Object error) async {
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           home: CharacterSetupPage(
-              campaignStore: api(),
-              role: CharacterRole.npc,
-              generator: _FailingGenerator(error))));
+            campaignStore: api(),
+            role: CharacterRole.npc,
+            generator: _FailingGenerator(error),
+          ),
+        ),
+      );
       await tester.tap(find.text('Generate with LLM'));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('an error that is not about the key does not blame it (#389)',
-        (tester) async {
+    testWidgets('an error that is not about the key does not blame it (#389)', (
+      tester,
+    ) async {
       await generateWith(tester, const FormatException('bad json'));
 
       expect(
-          find.text('Could not generate a character. Try again, or use the '
-              'offline randomizer.'),
-          findsOneWidget);
+        find.text(
+          'Could not generate a character. Try again, or use the '
+          'offline randomizer.',
+        ),
+        findsOneWidget,
+      );
       expect(find.textContaining('Configure an OpenRouter key'), findsNothing);
     });
 
     testWidgets('a missing key still says so', (tester) async {
       await generateWith(
-          tester,
-          const OpenRouterException('OpenRouter key is not configured',
-              code: OpenRouterException.keyMissing));
+        tester,
+        const OpenRouterException(
+          'OpenRouter key is not configured',
+          code: OpenRouterException.keyMissing,
+        ),
+      );
 
       expect(
-          find.text(
-              'Could not generate a character: OpenRouter key is not configured'),
-          findsOneWidget);
+        find.text(
+          'Could not generate a character: OpenRouter key is not configured',
+        ),
+        findsOneWidget,
+      );
     });
   });
 
@@ -163,17 +202,20 @@ void main() {
     await keyStore.writeOpenRouterKey('sk-or-v1-test');
     final client = OpenRouterClient(
       keyStore: keyStore,
-      httpClient: MockClient((_) async => http.Response(
+      httpClient: MockClient(
+        (_) async => http.Response(
           jsonEncode({
             'choices': [
               {
                 'message': {
-                  'content': '```json\n{"name": "Ilse", "role": "user"}\n```'
-                }
-              }
-            ]
+                  'content': '```json\n{"name": "Ilse", "role": "user"}\n```',
+                },
+              },
+            ],
           }),
-          200)),
+          200,
+        ),
+      ),
     );
 
     final character = await OpenRouterCharacterGenerator(client)
@@ -181,7 +223,9 @@ void main() {
 
     expect(character['name'], 'Ilse');
     expect(character['role'], 'npc');
-    expect(character['provenance'],
-        {'source_format': 'generated', 'generator': 'openrouter_direct'});
+    expect(character['provenance'], {
+      'source_format': 'generated',
+      'generator': 'openrouter_direct',
+    });
   });
 }

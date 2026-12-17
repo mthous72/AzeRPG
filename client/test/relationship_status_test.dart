@@ -31,8 +31,11 @@ const campaignId = 'c';
 String reply(String narration, [List<Object?> proposals = const []]) =>
     jsonEncode({'narration': narration, 'proposals': proposals});
 
-Map<String, dynamic> npcUpdate(Map<String, dynamic> updates) =>
-    {'type': 'npc_state', 'updates': updates, 'reason': 'The scene.'};
+Map<String, dynamic> npcUpdate(Map<String, dynamic> updates) => {
+  'type': 'npc_state',
+  'updates': updates,
+  'reason': 'The scene.',
+};
 
 /// A state whose update history set the player's score to each of
 /// [scores] in turn, one proposal each, with IDs p0, p1 and so on.
@@ -91,30 +94,46 @@ void main() {
       List<Map<String, dynamic>> memories = const [],
       Map<String, double> emotions = const {},
       List<String> notes = const [],
-    }) =>
-        NpcState.validate({
-          'character_id': 'npc',
-          'relationships': {if (score != null) 'Ari': score},
-          'memories': memories,
-          'emotions': emotions,
-          'private_notes': notes,
-        });
+    }) => NpcState.validate({
+      'character_id': 'npc',
+      'relationships': {if (score != null) 'Ari': score},
+      'memories': memories,
+      'emotions': emotions,
+      'private_notes': notes,
+    });
 
     test('says the NPC trusts the player more, and a new band', () {
       expect(
-          relationshipChanges(
-              state(score: 0.1), state(score: 0.3), 'Mara', 'Ari'),
-          ['Mara trusts you more.', 'Mara is now warming to you.']);
+        relationshipChanges(
+          state(score: 0.1),
+          state(score: 0.3),
+          'Mara',
+          'Ari',
+        ),
+        ['Mara trusts you more.', 'Mara is now warming to you.'],
+      );
       expect(
-          relationshipChanges(
-              state(score: 0.3), state(score: 0.35), 'Mara', 'Ari'),
-          ['Mara trusts you more.']);
+        relationshipChanges(
+          state(score: 0.3),
+          state(score: 0.35),
+          'Mara',
+          'Ari',
+        ),
+        ['Mara trusts you more.'],
+      );
       expect(
-          relationshipChanges(
-              state(score: 0.3), state(score: -0.2), 'Mara', 'Ari'),
-          ['Mara trusts you less.', 'Mara is now wary of you.']);
-      expect(relationshipChanges(null, state(score: 0.6), 'Mara', 'Ari'),
-          ['Mara trusts you more.', 'Mara is now close to you.']);
+        relationshipChanges(
+          state(score: 0.3),
+          state(score: -0.2),
+          'Mara',
+          'Ari',
+        ),
+        ['Mara trusts you less.', 'Mara is now wary of you.'],
+      );
+      expect(relationshipChanges(null, state(score: 0.6), 'Mara', 'Ari'), [
+        'Mara trusts you more.',
+        'Mara is now close to you.',
+      ]);
     });
 
     test('tells memories the player may see, and never hidden ones', () {
@@ -124,7 +143,7 @@ void main() {
           memories: [
             {
               'content': 'What you said about the harbour.',
-              'visibility': 'player'
+              'visibility': 'player',
             },
             {'content': 'She is the heir.', 'visibility': 'director'},
           ],
@@ -153,9 +172,14 @@ void main() {
 
     test('is nothing when only hidden state changed', () {
       expect(
-          relationshipChanges(state(score: 0.2),
-              state(score: 0.2, notes: ['x']), 'Mara', 'Ari'),
-          isEmpty);
+        relationshipChanges(
+          state(score: 0.2),
+          state(score: 0.2, notes: ['x']),
+          'Mara',
+          'Ari',
+        ),
+        isEmpty,
+      );
     });
   });
 
@@ -167,8 +191,10 @@ void main() {
       expect(move.before, 0.2);
       expect(move.after, 0.4);
       expect(move.direction, 1);
-      expect(relationshipStatusLine('Mara', move),
-          'Mara is warming to you (closer this turn)');
+      expect(
+        relationshipStatusLine('Mara', move),
+        'Mara is warming to you (closer this turn)',
+      );
     });
 
     test('has no direction for a turn that changed nothing', () {
@@ -180,67 +206,88 @@ void main() {
 
     test('reads a cooler turn, and the first one from no score', () {
       expect(
-          relationshipStatusLine('Mara',
-              lastRelationshipMove(history([0.3, -0.6]), 'Ari', [pid(1)])),
-          'Mara is hostile toward you (more distant this turn)');
+        relationshipStatusLine(
+          'Mara',
+          lastRelationshipMove(history([0.3, -0.6]), 'Ari', [pid(1)]),
+        ),
+        'Mara is hostile toward you (more distant this turn)',
+      );
       expect(
-          lastRelationshipMove(history([0.3]), 'Ari', [pid(0)]).before, isNull);
+        lastRelationshipMove(history([0.3]), 'Ari', [pid(0)]).before,
+        isNull,
+      );
       expect(
-          relationshipStatusLine('Mara', lastRelationshipMove(null, 'Ari', [])),
-          'Mara is unsure about you');
+        relationshipStatusLine('Mara', lastRelationshipMove(null, 'Ari', [])),
+        'Mara is unsure about you',
+      );
     });
   });
 
   group('a milestone', () {
     test('is the first time the relationship reaches a warmer band', () {
       expect(
-          isRelationshipMilestone(history([0.1]), history([0.1, 0.2]), 'Ari'),
-          isTrue);
+        isRelationshipMilestone(history([0.1]), history([0.1, 0.2]), 'Ari'),
+        isTrue,
+      );
       expect(
-          isRelationshipMilestone(
-              history([0.2, 0.3]), history([0.2, 0.3, 0.6]), 'Ari'),
-          isTrue);
+        isRelationshipMilestone(
+          history([0.2, 0.3]),
+          history([0.2, 0.3, 0.6]),
+          'Ari',
+        ),
+        isTrue,
+      );
     });
 
     test('is not a return to a band reached before', () {
       expect(
-          isRelationshipMilestone(
-              history([0.3, -0.2]), history([0.3, -0.2, 0.3]), 'Ari'),
-          isFalse);
+        isRelationshipMilestone(
+          history([0.3, -0.2]),
+          history([0.3, -0.2, 0.3]),
+          'Ari',
+        ),
+        isFalse,
+      );
     });
 
     test('is not a cooler band, or a move inside one', () {
       expect(
-          isRelationshipMilestone(history([0.1]), history([0.1, -0.6]), 'Ari'),
-          isFalse);
+        isRelationshipMilestone(history([0.1]), history([0.1, -0.6]), 'Ari'),
+        isFalse,
+      );
       expect(
-          isRelationshipMilestone(history([0.2]), history([0.2, 0.3]), 'Ari'),
-          isFalse);
+        isRelationshipMilestone(history([0.2]), history([0.2, 0.3]), 'Ari'),
+        isFalse,
+      );
     });
 
     test('is marked in the journal', () {
-      expect(JournalPage.eventLabel(JournalEventType.relationshipMilestone),
-          'A milestone in the relationship');
+      expect(
+        JournalPage.eventLabel(JournalEventType.relationshipMilestone),
+        'A milestone in the relationship',
+      );
     });
   });
 
   group('the prompt', () {
     String system({required bool relationship}) => loadCampaignContext(
-          campaign: Campaign.validate({
-            'id': campaignId,
-            'title': 'Quiet Street',
-            'user_character_id': 'u',
-            'primary_npc_id': 'n',
-          }),
-          user: Character.validate({'id': 'u', 'name': 'Ari', 'role': 'user'}),
-          npc: Character.validate({'id': 'n', 'name': 'Mara', 'role': 'npc'}),
-          sx5Instructions: 'SX-5',
-          relationship: relationship,
-        ).turnPrompt('hello').messages.first.content;
+      campaign: Campaign.validate({
+        'id': campaignId,
+        'title': 'Quiet Street',
+        'user_character_id': 'u',
+        'primary_npc_id': 'n',
+      }),
+      user: Character.validate({'id': 'u', 'name': 'Ari', 'role': 'user'}),
+      npc: Character.validate({'id': 'n', 'name': 'Mara', 'role': 'npc'}),
+      sx5Instructions: 'SX-5',
+      relationship: relationship,
+    ).turnPrompt('hello').messages.first.content;
 
     test('tells the model where to keep how the NPC feels', () {
-      expect(system(relationship: true),
-          contains(relationshipScoreContract('Mara', 'Ari')));
+      expect(
+        system(relationship: true),
+        contains(relationshipScoreContract('Mara', 'Ari')),
+      );
       expect(system(relationship: true), contains('under the name "Ari"'));
     });
 
@@ -260,11 +307,11 @@ void main() {
       state = EngineStateStore(database);
     });
 
-    Future<void> campaign(String type) =>
-        saveCampaignRows(database, campaignId, campaign: {
-          campaignTypeKey: type,
-          playStyleKey: PlayStyle.narrative,
-        });
+    Future<void> campaign(String type) => saveCampaignRows(
+      database,
+      campaignId,
+      campaign: {campaignTypeKey: type, playStyleKey: PlayStyle.narrative},
+    );
 
     DirectTurnProvider direct(List<String> replies) {
       var next = 0;
@@ -275,8 +322,10 @@ void main() {
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
             await body.drain<void>();
-            return sseResponse(
-                [openRouterDelta(replies[next++]), openRouterDone]);
+            return sseResponse([
+              openRouterDelta(replies[next++]),
+              openRouterDone,
+            ]);
           }),
         ),
       );
@@ -284,8 +333,12 @@ void main() {
 
     Future<List<String>> play(TurnProvider provider, String turnId) async {
       final outcomes = <String>[];
-      await for (final event in provider.stream(TurnTrace('r'),
-          campaignId: campaignId, playerInput: 'talk', turnId: turnId)) {
+      await for (final event in provider.stream(
+        TurnTrace('r'),
+        campaignId: campaignId,
+        playerInput: 'talk',
+        turnId: turnId,
+      )) {
         if (event case TurnStateOutcome(:final summary)) outcomes.add(summary);
       }
       return outcomes;
@@ -300,15 +353,16 @@ void main() {
     test('in a relationship campaign lists no NPC changes (#479)', () async {
       await campaign(CampaignType.relationship);
       final provider = direct([
-        reply('Edrin smiles.', [warmer])
+        reply('Edrin smiles.', [warmer]),
       ]);
 
       final outcomes = await play(provider, 't1');
 
       // The story shows the change; the status line tracks it.
       expect(outcomes, isEmpty);
-      expect(await provider.loadStatus(campaignId),
-          ['Edrin is warming to you (closer this turn)']);
+      expect(await provider.loadStatus(campaignId), [
+        'Edrin is warming to you (closer this turn)',
+      ]);
       final entry = (await state.journal(campaignId)).single;
       expect(entry.eventType, JournalEventType.relationshipMilestone);
     });
@@ -324,24 +378,28 @@ void main() {
       final outcomes = await play(provider, 't2');
 
       expect(outcomes, isEmpty);
-      expect(
-          await provider.loadStatus(campaignId), ['Edrin is warming to you']);
+      expect(await provider.loadStatus(campaignId), [
+        'Edrin is warming to you',
+      ]);
       final entries = await state.journal(campaignId);
       expect(entries.last.eventType, JournalEventType.narrative);
     });
 
-    test('in a relationship campaign shows the relationship before any turn',
-        () async {
-      await campaign(CampaignType.relationship);
+    test(
+      'in a relationship campaign shows the relationship before any turn',
+      () async {
+        await campaign(CampaignType.relationship);
 
-      expect(await direct(const []).loadStatus(campaignId),
-          ['Edrin is unsure about you']);
-    });
+        expect(await direct(const []).loadStatus(campaignId), [
+          'Edrin is unsure about you',
+        ]);
+      },
+    );
 
     test('in an adventure is as before', () async {
       await campaign(CampaignType.adventure);
       final provider = direct([
-        reply('Edrin smiles.', [warmer])
+        reply('Edrin smiles.', [warmer]),
       ]);
 
       final outcomes = await play(provider, 't1');
@@ -356,21 +414,27 @@ void main() {
   testWidgets('the play screen shows the relationship line', (tester) async {
     final provider = FakeTurnProvider()
       ..status = ['Edrin is warming to you (closer this turn)'];
-    await tester.pumpWidget(MaterialApp(
-      home: ConversationPage(
-        campaignId: 'campaign',
-        cache: SecureStorageCacheStore(MemoryStorage()),
-        streamClient: provider.client,
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ConversationPage(
+          campaignId: 'campaign',
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          streamClient: provider.client,
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('Edrin is warming to you (closer this turn)'),
-        findsOneWidget);
+    expect(
+      find.text('Edrin is warming to you (closer this turn)'),
+      findsOneWidget,
+    );
     // No numbers, apart from the session's cost.
     final numbers = find.textContaining(RegExp(r'\d'));
     final cost = find.descendant(
-        of: find.byKey(const Key('session-cost')), matching: numbers);
+      of: find.byKey(const Key('session-cost')),
+      matching: numbers,
+    );
     expect(numbers.evaluate().length, cost.evaluate().length);
   });
 }

@@ -28,7 +28,10 @@ import 'support/sse.dart';
 const _campaignId = 'c';
 
 const _groq = InferenceProvider(
-    id: 'groq', name: 'Groq', baseUrl: 'https://api.groq.com/openai/v1');
+  id: 'groq',
+  name: 'Groq',
+  baseUrl: 'https://api.groq.com/openai/v1',
+);
 
 /// The story reply a turn that plays ends with.
 final _story = jsonEncode({'narration': 'Rain falls.', 'proposals': []});
@@ -45,12 +48,13 @@ Stream<List<int>> _body(String text, {Object? error}) {
   // An async onCancel: its future belongs to the fake clock's zone, so the
   // cancel completes in fake time (as in reasoning_activity_test).
   body = StreamController(
-      onListen: () => Timer.run(() {
-            if (text.isNotEmpty) body.add(utf8.encode(text));
-            if (error != null) body.addError(error);
-            unawaited(body.close());
-          }),
-      onCancel: () async {});
+    onListen: () => Timer.run(() {
+      if (text.isNotEmpty) body.add(utf8.encode(text));
+      if (error != null) body.addError(error);
+      unawaited(body.close());
+    }),
+    onCancel: () async {},
+  );
   return body.stream;
 }
 
@@ -72,10 +76,14 @@ _Reply _resetBeforeReply() =>
     () async => throw http.ClientException('Connection reset by peer');
 
 /// The stream sends [events], then the connection is reset.
-_Reply _resetAfter(List<String> events) => () async => http.StreamedResponse(
-    _body(sseBody(events),
-        error: http.ClientException('Connection reset by peer')),
-    200);
+_Reply _resetAfter(List<String> events) =>
+    () async => http.StreamedResponse(
+      _body(
+        sseBody(events),
+        error: http.ClientException('Connection reset by peer'),
+      ),
+      200,
+    );
 
 /// One request a fake provider received.
 typedef _Sent = ({String host, Map<String, dynamic> body});
@@ -105,10 +113,12 @@ class _Models implements TaskModels {
     backupAsked++;
     final client = backup;
     if (client == null) return TurnBackup.none;
-    return TurnBackup(BackupState.ready,
-        providerId: client.provider.id,
-        providerName: client.provider.name,
-        task: TaskModel(client: client, defaultModel: 'llama'));
+    return TurnBackup(
+      BackupState.ready,
+      providerId: client.provider.id,
+      providerName: client.provider.name,
+      task: TaskModel(client: client, defaultModel: 'llama'),
+    );
   }
 }
 
@@ -157,8 +167,9 @@ class _Turn {
       httpClient: MockClient.streaming((request, body) async {
         sent.add((
           host: request.url.host,
-          body: jsonDecode(await utf8.decoder.bind(body).join())
-              as Map<String, dynamic>,
+          body: jsonDecode(
+            await utf8.decoder.bind(body).join(),
+          ) as Map<String, dynamic>,
         ));
         return replies[next++]();
       }),
@@ -166,22 +177,28 @@ class _Turn {
   }
 
   void start({Future<void>? abortTrigger}) {
-    TurnStreamClient.withProvider(provider,
-            mode: ProviderMode.direct,
-            logger: DiagnosticLogger(sink: records.add))
+    TurnStreamClient.withProvider(
+          provider,
+          mode: ProviderMode.direct,
+          logger: DiagnosticLogger(sink: records.add),
+        )
         .streamTurnEvents(
-            campaignId: _campaignId,
-            playerInput: 'Look around',
-            turnId: 'turn-1',
-            abortTrigger: abortTrigger)
+          campaignId: _campaignId,
+          playerInput: 'Look around',
+          turnId: 'turn-1',
+          abortTrigger: abortTrigger,
+        )
         // The play screen's silence limit, as reasoning_activity_test
         // applies it (#520).
         .timeout(NetworkTimeouts.standard.turnSilence)
-        .listen((event) => events.add((async.elapsed, event)),
-            onError: (Object caught) {
-      error ??= caught;
-      end();
-    }, onDone: end);
+        .listen(
+          (event) => events.add((async.elapsed, event)),
+          onError: (Object caught) {
+            error ??= caught;
+            end();
+          },
+          onDone: end,
+        );
     async.flushMicrotasks();
   }
 
@@ -205,19 +222,19 @@ class _Turn {
   }
 
   String get story => [
-        for (final (_, event) in events)
-          if (event is TurnNarration) event.text
-      ].join();
+    for (final (_, event) in events)
+      if (event is TurnNarration) event.text,
+  ].join();
 
   List<String> get notices => [
-        for (final (_, event) in events)
-          if (event is TurnStateOutcome) event.summary
-      ];
+    for (final (_, event) in events)
+      if (event is TurnStateOutcome) event.summary,
+  ];
 
   List<Duration> get activity => [
-        for (final (at, event) in events)
-          if (event is TurnActivity) at
-      ];
+    for (final (at, event) in events)
+      if (event is TurnActivity) at,
+  ];
 
   List<String> get hosts => [for (final request in sent) request.host];
 
@@ -235,30 +252,42 @@ class _Turn {
 void main() {
   test('which failures may clear (#530)', () {
     for (final status in [500, 502, 503, 504, 408]) {
-      expect(InferenceException.forStatus(status, 'X').isTransient, isTrue,
-          reason: '$status');
+      expect(
+        InferenceException.forStatus(status, 'X').isTransient,
+        isTrue,
+        reason: '$status',
+      );
     }
     for (final status in [400, 401, 402, 403, 404, 429]) {
-      expect(InferenceException.forStatus(status, 'X').isTransient, isFalse,
-          reason: '$status');
+      expect(
+        InferenceException.forStatus(status, 'X').isTransient,
+        isFalse,
+        reason: '$status',
+      );
     }
-    expect(const InferenceException('x', code: 'provider_network').isTransient,
-        isTrue);
     expect(
-        const InferenceException('x', code: 'provider_disconnected')
-            .isTransient,
-        isTrue);
+      const InferenceException('x', code: 'provider_network').isTransient,
+      isTrue,
+    );
+    expect(
+      const InferenceException('x', code: 'provider_disconnected').isTransient,
+      isTrue,
+    );
     expect(ChatClient.truncated.isTransient, isFalse);
     expect(ChatClient.aborted.isTransient, isFalse);
     expect(
-        const InferenceException('x', code: ChatClient.refusedCode).isTransient,
-        isFalse);
+      const InferenceException('x', code: ChatClient.refusedCode).isTransient,
+      isFalse,
+    );
     expect(
-        InferenceException.forStatus(503, 'X',
-                retryAfter: const Duration(seconds: 3))
-            .retryAfter,
-        const Duration(seconds: 3),
-        reason: 'a 5xx keeps its Retry-After');
+      InferenceException.forStatus(
+        503,
+        'X',
+        retryAfter: const Duration(seconds: 3),
+      ).retryAfter,
+      const Duration(seconds: 3),
+      reason: 'a 5xx keeps its Retry-After',
+    );
   });
 
   group('a story turn', () {
@@ -287,9 +316,11 @@ void main() {
 
     test('a 503 twice with a backup: plays on the backup, with the notice', () {
       fakeAsync((async) {
-        final turn = _Turn(async,
-            replies: [_status(503), _status(503)], backup: [_answers(_story)])
-          ..play();
+        final turn = _Turn(
+          async,
+          replies: [_status(503), _status(503)],
+          backup: [_answers(_story)],
+        )..play();
 
         expect(turn.error, isNull);
         expect(turn.hosts, ['openrouter.ai', 'openrouter.ai', 'api.groq.com']);
@@ -319,8 +350,10 @@ void main() {
         expect(turn.sent, hasLength(2));
         expect(turn.failure.code, 'provider_unavailable');
         expect(turn.failure.httpStatus, 503);
-        expect(turn.failure.message,
-            'OpenRouter is unavailable. Try again shortly.');
+        expect(
+          turn.failure.message,
+          'OpenRouter is unavailable. Try again shortly.',
+        );
         expect(turn.savedTurns, isEmpty);
         final event = turn.turnEvent;
         expect(event['outcome'], 'error');
@@ -332,24 +365,31 @@ void main() {
 
     test('a backup that fails too: no second switch', () {
       fakeAsync((async) {
-        final turn = _Turn(async,
-            replies: [_status(503), _status(502)], backup: [_status(500)])
-          ..play();
+        final turn = _Turn(
+          async,
+          replies: [_status(503), _status(502)],
+          backup: [_status(500)],
+        )..play();
 
         expect(turn.hosts, ['openrouter.ai', 'openrouter.ai', 'api.groq.com']);
         expect(turn.failure.code, 'provider_unavailable');
-        expect(turn.failure.message,
-            startsWith('Groq is unavailable. Try again shortly.'));
         expect(
-            turn.failure.message, contains('after OpenRouter was unavailable'));
+          turn.failure.message,
+          startsWith('Groq is unavailable. Try again shortly.'),
+        );
+        expect(
+          turn.failure.message,
+          contains('after OpenRouter was unavailable'),
+        );
       });
     });
 
     test('a connection reset before any reply is retried', () {
       fakeAsync((async) {
-        final turn =
-            _Turn(async, replies: [_resetBeforeReply(), _answers(_story)])
-              ..play();
+        final turn = _Turn(
+          async,
+          replies: [_resetBeforeReply(), _answers(_story)],
+        )..play();
 
         expect(turn.error, isNull);
         expect(turn.sent, hasLength(2));
@@ -360,31 +400,36 @@ void main() {
     test('a reset after reply text that showed nothing is retried', () {
       fakeAsync((async) {
         // The JSON before the narration shows nothing yet.
-        final turn = _Turn(async, replies: [
-          _resetAfter([openRouterDelta('{"narr')]),
-          _answers(_story),
-        ])
-          ..play();
+        final turn = _Turn(
+          async,
+          replies: [
+            _resetAfter([openRouterDelta('{"narr')]),
+            _answers(_story),
+          ],
+        )..play();
 
         expect(turn.error, isNull);
         expect(turn.sent, hasLength(2));
         expect(turn.story, 'Rain falls.');
         expect(turn.savedTurns, ['turn-1']);
-        expect(jsonEncode(turn.database.tables['turns']),
-            isNot(contains('{\\"narr{')),
-            reason: 'the dropped text is not kept');
+        expect(
+          jsonEncode(turn.database.tables['turns']),
+          isNot(contains('{\\"narr{')),
+          reason: 'the dropped text is not kept',
+        );
       });
     });
 
     test('a failure after narration started is not retried', () {
       fakeAsync((async) {
-        final turn = _Turn(async, replies: [
-          _resetAfter([openRouterDelta('{"narration": "Rain falls, and ')]),
-          _answers(_story),
-        ], backup: [
-          _answers(_story)
-        ])
-          ..play();
+        final turn = _Turn(
+          async,
+          replies: [
+            _resetAfter([openRouterDelta('{"narration": "Rain falls, and ')]),
+            _answers(_story),
+          ],
+          backup: [_answers(_story)],
+        )..play();
 
         expect(turn.sent, hasLength(1));
         expect(turn.story, 'Rain falls, and ');
@@ -407,9 +452,11 @@ void main() {
     ]) {
       test('$name is not retried', () {
         fakeAsync((async) {
-          final turn = _Turn(async,
-              replies: [reply, _answers(_story)], backup: [_answers(_story)])
-            ..play();
+          final turn = _Turn(
+            async,
+            replies: [reply, _answers(_story)],
+            backup: [_answers(_story)],
+          )..play();
 
           expect(turn.sent, hasLength(1));
           expect(turn.failure.code, code);
@@ -421,16 +468,18 @@ void main() {
 
     test('a refusal is not retried', () {
       fakeAsync((async) {
-        final turn = _Turn(async, provider: InferenceProvider.openAi, replies: [
-          _streams([
-            openRouterDelta('', finishReason: 'content_filter'),
-            openRouterDone,
-          ]),
-          _answers(_story),
-        ], backup: [
-          _answers(_story)
-        ])
-          ..play();
+        final turn = _Turn(
+          async,
+          provider: InferenceProvider.openAi,
+          replies: [
+            _streams([
+              openRouterDelta('', finishReason: 'content_filter'),
+              openRouterDone,
+            ]),
+            _answers(_story),
+          ],
+          backup: [_answers(_story)],
+        )..play();
 
         expect(turn.sent, hasLength(1));
         expect(turn.failure.code, ChatClient.refusedCode);
@@ -440,10 +489,11 @@ void main() {
 
     test('a free limit is not retried; it keeps its switch (#448)', () {
       fakeAsync((async) {
-        final turn = _Turn(async,
-            replies: [_status(429), _answers(_story)],
-            backup: [_answers(_story)])
-          ..play();
+        final turn = _Turn(
+          async,
+          replies: [_status(429), _answers(_story)],
+          backup: [_answers(_story)],
+        )..play();
 
         expect(turn.hosts, ['openrouter.ai', 'api.groq.com']);
         expect(turn.error, isNull);
@@ -455,11 +505,13 @@ void main() {
 
     test('Retry-After: 3 waits 3 seconds', () {
       fakeAsync((async) {
-        final turn = _Turn(async, replies: [
-          _status(503, headers: {'retry-after': '3'}),
-          _answers(_story),
-        ])
-          ..start();
+        final turn = _Turn(
+          async,
+          replies: [
+            _status(503, headers: {'retry-after': '3'}),
+            _answers(_story),
+          ],
+        )..start();
 
         turn.wait(const Duration(milliseconds: 2900));
         expect(turn.sent, hasLength(1));
@@ -473,13 +525,14 @@ void main() {
 
     test("Retry-After: 120 doesn't retry", () {
       fakeAsync((async) {
-        final turn = _Turn(async, replies: [
-          _status(503, headers: {'retry-after': '120'}),
-          _answers(_story),
-        ], backup: [
-          _answers(_story)
-        ])
-          ..start();
+        final turn = _Turn(
+          async,
+          replies: [
+            _status(503, headers: {'retry-after': '120'}),
+            _answers(_story),
+          ],
+          backup: [_answers(_story)],
+        )..start();
 
         turn.wait(const Duration(milliseconds: 100));
         expect(turn.ended, isTrue, reason: 'fails at once');
@@ -492,11 +545,13 @@ void main() {
 
     test('the wait marks activity, so the silence limit does not fire', () {
       fakeAsync((async) {
-        final turn = _Turn(async, replies: [
-          _status(503, headers: {'retry-after': '10'}),
-          _answers(_story),
-        ])
-          ..start();
+        final turn = _Turn(
+          async,
+          replies: [
+            _status(503, headers: {'retry-after': '10'}),
+            _answers(_story),
+          ],
+        )..start();
 
         turn.wait(const Duration(seconds: 9));
         expect(turn.activity, isNotEmpty);
@@ -509,10 +564,11 @@ void main() {
     test('Stop during the wait ends the turn at once', () {
       fakeAsync((async) {
         final stop = Completer<void>();
-        final turn = _Turn(async,
-            replies: [_status(503), _answers(_story)],
-            backup: [_answers(_story)])
-          ..start(abortTrigger: stop.future);
+        final turn = _Turn(
+          async,
+          replies: [_status(503), _answers(_story)],
+          backup: [_answers(_story)],
+        )..start(abortTrigger: stop.future);
 
         turn.wait(const Duration(milliseconds: 500));
         expect(turn.ended, isFalse, reason: 'waiting to retry');
@@ -534,10 +590,11 @@ void main() {
   group('the check request', () {
     test('a 503, then a good answer: the turn plays after one retry', () {
       fakeAsync((async) {
-        final turn = _Turn(async,
-            checks: true,
-            replies: [_status(503), _answers(_noCheck), _answers(_story)])
-          ..play();
+        final turn = _Turn(
+          async,
+          checks: true,
+          replies: [_status(503), _answers(_noCheck), _answers(_story)],
+        )..play();
 
         expect(turn.error, isNull);
         expect(turn.sent, hasLength(3));
@@ -548,11 +605,12 @@ void main() {
 
     test('a 503 twice with a backup: the check and story on the backup', () {
       fakeAsync((async) {
-        final turn = _Turn(async,
-            checks: true,
-            replies: [_status(503), _status(503)],
-            backup: [_answers(_noCheck), _answers(_story)])
-          ..play();
+        final turn = _Turn(
+          async,
+          checks: true,
+          replies: [_status(503), _status(503)],
+          backup: [_answers(_noCheck), _answers(_story)],
+        )..play();
 
         expect(turn.error, isNull);
         expect(turn.hosts, [
@@ -561,8 +619,10 @@ void main() {
           'api.groq.com',
           'api.groq.com',
         ]);
-        expect(turn.notices.where((n) => n.contains('unavailable right now')),
-            hasLength(1));
+        expect(
+          turn.notices.where((n) => n.contains('unavailable right now')),
+          hasLength(1),
+        );
         expect(turn.turnEvent['backup_reason'], 'transient');
       });
     });
@@ -570,10 +630,11 @@ void main() {
     test('Stop during the check wait ends the turn at once', () {
       fakeAsync((async) {
         final stop = Completer<void>();
-        final turn = _Turn(async,
-            checks: true,
-            replies: [_status(503), _answers(_noCheck), _answers(_story)])
-          ..start(abortTrigger: stop.future);
+        final turn = _Turn(
+          async,
+          checks: true,
+          replies: [_status(503), _answers(_noCheck), _answers(_story)],
+        )..start(abortTrigger: stop.future);
 
         turn.wait(const Duration(seconds: 1));
         stop.complete();

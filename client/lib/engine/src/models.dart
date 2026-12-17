@@ -52,7 +52,7 @@ abstract final class BeatStatus {
     completed,
     skipped,
     invalidated,
-    replaced
+    replaced,
   ];
 }
 
@@ -84,7 +84,7 @@ abstract final class PromptLayerName {
     character,
     scene,
     rules,
-    safety
+    safety,
   ];
 }
 
@@ -187,9 +187,11 @@ Field _newId([FieldType type = _uuid]) =>
 
 Field _now(String name) => Field(name, _time, orElse: (env) => env.now());
 
-Field _model(String name, Schema Function() schema) =>
-    Field(name, ModelType(schema),
-        orElse: (env) => schema().validate(const {}, env));
+Field _model(String name, Schema Function() schema) => Field(
+  name,
+  ModelType(schema),
+  orElse: (env) => schema().validate(const {}, env),
+);
 
 const _version = IntType();
 Field _schemaVersion() => _optional('schema_version', _version, schemaVersion);
@@ -207,9 +209,9 @@ abstract class EngineModel {
   List<String> _texts(String key) => (json[key] as List).cast<String>();
 
   Map<String, double> _numbers(String key) => {
-        for (final entry in (json[key] as Map).entries)
-          entry.key as String: (entry.value as num).toDouble(),
-      };
+    for (final entry in (json[key] as Map).entries)
+      entry.key as String: (entry.value as num).toDouble(),
+  };
 
   Map<String, int> _wholes(String key) =>
       (json[key] as Map).cast<String, int>();
@@ -217,9 +219,8 @@ abstract class EngineModel {
   double _number(String key) => (json[key] as num).toDouble();
 
   List<T> _models<T>(String key, T Function(Map<String, dynamic>) wrap) => [
-        for (final item in json[key] as List)
-          wrap(item as Map<String, dynamic>),
-      ];
+    for (final item in json[key] as List) wrap(item as Map<String, dynamic>),
+  ];
 
   T? _maybe<T>(String key, T Function(Map<String, dynamic>) wrap) {
     final value = json[key];
@@ -229,18 +230,21 @@ abstract class EngineModel {
 
 class PromptLayer extends EngineModel {
   const PromptLayer.raw(super.json);
-  factory PromptLayer.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      PromptLayer.raw(schema.validate(input, env));
+  factory PromptLayer.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => PromptLayer.raw(schema.validate(input, env));
 
-  static final schema = Schema('PromptLayer', [
-    _required('name', const EnumType(PromptLayerName.values)),
-    _optional('content', _text, ''),
-    _optional('visible_to_player', _flag, false),
-    _optional('protected', _flag, false),
-  ], retired: const {
-    'version'
-  });
+  static final schema = Schema(
+    'PromptLayer',
+    [
+      _required('name', const EnumType(PromptLayerName.values)),
+      _optional('content', _text, ''),
+      _optional('visible_to_player', _flag, false),
+      _optional('protected', _flag, false),
+    ],
+    retired: const {'version'},
+  );
 
   String get name => json['name'] as String;
   String get content => json['content'] as String;
@@ -251,9 +255,10 @@ class PromptLayer extends EngineModel {
 /// A campaign's model choices. Null means "use the app's setting".
 class ModelSettings extends EngineModel {
   const ModelSettings.raw(super.json);
-  factory ModelSettings.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      ModelSettings.raw(schema.validate(input, env));
+  factory ModelSettings.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => ModelSettings.raw(schema.validate(input, env));
 
   static final schema = Schema('ModelSettings', [
     _nullable('model', const StrType(min: 1, max: 200)),
@@ -268,9 +273,10 @@ class ModelSettings extends EngineModel {
 
 class CampaignPromptSettings extends EngineModel {
   const CampaignPromptSettings.raw(super.json);
-  factory CampaignPromptSettings.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      CampaignPromptSettings.raw(schema.validate(input, env));
+  factory CampaignPromptSettings.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => CampaignPromptSettings.raw(schema.validate(input, env));
 
   static final schema = Schema('CampaignPromptSettings', [
     _optional('story_tone', _text, ''),
@@ -292,9 +298,10 @@ class CampaignPromptSettings extends EngineModel {
 
 class AbilityScores extends EngineModel {
   const AbilityScores.raw(super.json);
-  factory AbilityScores.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      AbilityScores.raw(schema.validate(input, env));
+  factory AbilityScores.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => AbilityScores.raw(schema.validate(input, env));
 
   static const _ability = IntType(ge: 1, le: 30);
   static final schema = Schema('AbilityScores', [
@@ -316,18 +323,25 @@ class AbilityScores extends EngineModel {
 
 class Provenance extends EngineModel {
   const Provenance.raw(super.json);
-  factory Provenance.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      Provenance.raw(schema.validate(input, env));
+  factory Provenance.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => Provenance.raw(schema.validate(input, env));
 
   static final schema = Schema('Provenance', [
-    _optional('source_format', const EnumType(SourceFormat.values),
-        SourceFormat.generated),
+    _optional(
+      'source_format',
+      const EnumType(SourceFormat.values),
+      SourceFormat.generated,
+    ),
     _nullable('source_document_id', _ref),
     _nullable('source_name', const StrType(max: 300)),
     _nullable('imported_at', _time),
-    _optional('repair_status', const EnumType(RepairStatus.values),
-        RepairStatus.original),
+    _optional(
+      'repair_status',
+      const EnumType(RepairStatus.values),
+      RepairStatus.original,
+    ),
     _nullable('confidence', _unit),
   ]);
 
@@ -341,9 +355,10 @@ class Provenance extends EngineModel {
 
 class MechanicalChangeRecord extends EngineModel {
   const MechanicalChangeRecord.raw(super.json);
-  factory MechanicalChangeRecord.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      MechanicalChangeRecord.raw(schema.validate(input, env));
+  factory MechanicalChangeRecord.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => MechanicalChangeRecord.raw(schema.validate(input, env));
 
   static final schema = Schema('MechanicalChangeRecord', [
     _required('change_type', const EnumType(MechanicalChangeType.values)),
@@ -368,20 +383,20 @@ class MechanicalChangeRecord extends EngineModel {
 
 class MechanicalState extends EngineModel {
   const MechanicalState.raw(super.json);
-  factory MechanicalState.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      MechanicalState.raw(schema.validate(input, env));
+  factory MechanicalState.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => MechanicalState.raw(schema.validate(input, env));
 
   /// [json] without the device's own fields while they are unset (death
   /// saves, #568; what was spent, #569), as [schema] leaves them out, so a
   /// character who does not use them is stored, exported and read by older
   /// builds as before.
   static Map<String, dynamic> _stored(Map<String, dynamic> json) => {
-        for (final entry in json.entries)
-          if (entry.value != null ||
-              !schema.omittedWhenNull.contains(entry.key))
-            entry.key: entry.value,
-      };
+    for (final entry in json.entries)
+      if (entry.value != null || !schema.omittedWhenNull.contains(entry.key))
+        entry.key: entry.value,
+  };
 
   static const _count = IntType(ge: 0);
   static final schema = Schema(
@@ -463,9 +478,9 @@ class MechanicalState extends EngineModel {
   /// What the story has spent of each of [resources] (#569); empty when
   /// nothing is.
   Map<String, int> get resourcesSpent => switch (json['resources_spent']) {
-        final Map spent => spent.cast<String, int>(),
-        _ => const {},
-      };
+    final Map spent => spent.cast<String, int>(),
+    _ => const {},
+  };
 
   /// The XP the story has awarded (#801), or null before the first award;
   /// see `experienceOf`.
@@ -484,51 +499,56 @@ class MechanicalState extends EngineModel {
     };
   }
 
-  static final _dice =
-      RegExp(r'^\s*(\d+)\s*d\s*(\d+)\s*$', caseSensitive: false);
+  static final _dice = RegExp(
+    r'^\s*(\d+)\s*d\s*(\d+)\s*$',
+    caseSensitive: false,
+  );
 
   /// How many hit dice [hitDice] gives, such as 3 for `3d8`; null when it
   /// is not in that form.
   int? get hitDiceTotal => switch (_dice.firstMatch(hitDice ?? '')) {
-        final match? => int.parse(match.group(1)!),
-        null => null,
-      };
+    final match? => int.parse(match.group(1)!),
+    null => null,
+  };
 
   /// The size of each hit die, such as 8 for `3d8`; null as for
   /// [hitDiceTotal].
   int? get hitDieSize => switch (_dice.firstMatch(hitDice ?? '')) {
-        final match? => int.parse(match.group(2)!),
-        null => null,
-      };
+    final match? => int.parse(match.group(2)!),
+    null => null,
+  };
 
   /// The hit dice left to spend; null as for [hitDiceTotal].
   int? get hitDiceRemaining => switch (hitDiceTotal) {
-        final total? => total - hitDiceSpent < 0 ? 0 : total - hitDiceSpent,
-        null => null,
-      };
+    final total? => total - hitDiceSpent < 0 ? 0 : total - hitDiceSpent,
+    null => null,
+  };
 }
 
 class Character extends EngineModel {
   const Character.raw(super.json);
-  factory Character.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      Character.raw(schema.validate(input, env));
+  factory Character.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => Character.raw(schema.validate(input, env));
 
-  static final schema = Schema('Character', [
-    _newId(_ref),
-    _schemaVersion(),
-    _required('name', _title),
-    _required('role', const EnumType(CharacterRole.values)),
-    _optional('description', _text, ''),
-    _list('aliases', _text),
-    _list('goals', _text),
-    _list('personality', _text),
-    _nullable('mechanical', ModelType(() => MechanicalState.schema)),
-    _model('provenance', () => Provenance.schema),
-    _map('extensions', _any),
-  ], retired: const {
-    'source_document_id'
-  });
+  static final schema = Schema(
+    'Character',
+    [
+      _newId(_ref),
+      _schemaVersion(),
+      _required('name', _title),
+      _required('role', const EnumType(CharacterRole.values)),
+      _optional('description', _text, ''),
+      _list('aliases', _text),
+      _list('goals', _text),
+      _list('personality', _text),
+      _nullable('mechanical', ModelType(() => MechanicalState.schema)),
+      _model('provenance', () => Provenance.schema),
+      _map('extensions', _any),
+    ],
+    retired: const {'source_document_id'},
+  );
 
   Character copyWith(Map<String, dynamic> changes) =>
       Character.raw(schema.updated(json, changes));
@@ -557,7 +577,10 @@ class Memory extends EngineModel {
     _newId(),
     _required('content', const StrType(min: 1, max: 2000)),
     _optional(
-        'visibility', const EnumType(Visibility.values), Visibility.director),
+      'visibility',
+      const EnumType(Visibility.values),
+      Visibility.director,
+    ),
     _optional('importance', _unit, 0.5),
     _optional('confidence', _unit, 1.0),
     _nullable('source_turn_id', _ref),
@@ -579,9 +602,10 @@ class Memory extends EngineModel {
 /// model it may send.
 class NpcStateUpdates extends EngineModel {
   const NpcStateUpdates.raw(super.json);
-  factory NpcStateUpdates.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      NpcStateUpdates.raw(schema.validate(input, env));
+  factory NpcStateUpdates.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => NpcStateUpdates.raw(schema.validate(input, env));
 
   static const _scores =
       'an object mapping a name to a number from -1.0 to 1.0';
@@ -592,7 +616,8 @@ class NpcStateUpdates extends EngineModel {
     'goals': _texts_,
     'knowledge': _texts_,
     'private_notes': _texts_,
-    'memory': '{"content": "<what the NPC remembers>", '
+    'memory':
+        '{"content": "<what the NPC remembers>", '
         '"visibility": "player" or "director"}',
   };
 
@@ -616,7 +641,8 @@ class NpcStateUpdates extends EngineModel {
       ]..sort(pyCompare);
       if (nulls.isNotEmpty) {
         throw ModelCheckFailure(
-            'NPC update fields must not be null: ${pyStringListRepr(nulls)}');
+          'NPC update fields must not be null: ${pyStringListRepr(nulls)}',
+        );
       }
       return input;
     },
@@ -636,9 +662,10 @@ class NpcStateUpdates extends EngineModel {
 
 class Relationship extends EngineModel {
   const Relationship.raw(super.json);
-  factory Relationship.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      Relationship.raw(schema.validate(input, env));
+  factory Relationship.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => Relationship.raw(schema.validate(input, env));
 
   static final schema = Schema('Relationship', [
     _newId(),
@@ -649,7 +676,10 @@ class Relationship extends EngineModel {
     _optional('value', _score, 0),
     _optional('label', const StrType(max: 100), ''),
     _optional(
-        'visibility', const EnumType(Visibility.values), Visibility.director),
+      'visibility',
+      const EnumType(Visibility.values),
+      Visibility.director,
+    ),
     _nullable('source_turn_id', _ref),
     _now('updated_at'),
   ]);
@@ -666,16 +696,20 @@ class Relationship extends EngineModel {
 
 class WorldFact extends EngineModel {
   const WorldFact.raw(super.json);
-  factory WorldFact.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      WorldFact.raw(schema.validate(input, env));
+  factory WorldFact.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => WorldFact.raw(schema.validate(input, env));
 
   static final schema = Schema('WorldFact', [
     _newId(),
     _required('statement', const StrType(min: 1, max: 2000)),
     _optional('status', const EnumType(FactStatus.values), FactStatus.known),
     _optional(
-        'visibility', const EnumType(Visibility.values), Visibility.director),
+      'visibility',
+      const EnumType(Visibility.values),
+      Visibility.director,
+    ),
     _optional('confidence', _unit, 1.0),
     _nullable('source_turn_id', _ref),
     _now('created_at'),
@@ -692,17 +726,21 @@ class WorldFact extends EngineModel {
 
 class NpcStateUpdateProposal extends EngineModel {
   const NpcStateUpdateProposal.raw(super.json);
-  factory NpcStateUpdateProposal.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      NpcStateUpdateProposal.raw(schema.validate(input, env));
+  factory NpcStateUpdateProposal.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => NpcStateUpdateProposal.raw(schema.validate(input, env));
 
   static final schema = Schema('NPCStateUpdateProposal', [
     _newId(),
     _map('updates', _any),
     _required('source', _source),
     _required('reason', _reason),
-    _optional('status', const EnumType(NpcProposalStatus.values),
-        NpcProposalStatus.pending),
+    _optional(
+      'status',
+      const EnumType(NpcProposalStatus.values),
+      NpcProposalStatus.pending,
+    ),
     _now('created_at'),
   ]);
 
@@ -716,9 +754,10 @@ class NpcStateUpdateProposal extends EngineModel {
 
 class NpcState extends EngineModel {
   const NpcState.raw(super.json);
-  factory NpcState.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      NpcState.raw(schema.validate(input, env));
+  factory NpcState.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => NpcState.raw(schema.validate(input, env));
 
   static const _free = FloatType();
   static final schema = Schema('NPCState', [
@@ -750,9 +789,10 @@ class NpcState extends EngineModel {
 
 class BeatTransition extends EngineModel {
   const BeatTransition.raw(super.json);
-  factory BeatTransition.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      BeatTransition.raw(schema.validate(input, env));
+  factory BeatTransition.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => BeatTransition.raw(schema.validate(input, env));
 
   static final schema = Schema('BeatTransition', [
     _required('from_status', const EnumType(BeatStatus.values)),
@@ -775,9 +815,10 @@ class BeatTransition extends EngineModel {
 
 class PossibleOutcome extends EngineModel {
   const PossibleOutcome.raw(super.json);
-  factory PossibleOutcome.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      PossibleOutcome.raw(schema.validate(input, env));
+  factory PossibleOutcome.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => PossibleOutcome.raw(schema.validate(input, env));
 
   static final schema = Schema('PossibleOutcome', [
     _required('label', _title),
@@ -902,9 +943,10 @@ class Act extends EngineModel {
 
 class OutlineChange extends EngineModel {
   const OutlineChange.raw(super.json);
-  factory OutlineChange.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      OutlineChange.raw(schema.validate(input, env));
+  factory OutlineChange.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => OutlineChange.raw(schema.validate(input, env));
 
   static final schema = Schema('OutlineChange', [
     _required('source', _source),
@@ -921,9 +963,10 @@ class OutlineChange extends EngineModel {
 
 class PacingSuggestion extends EngineModel {
   const PacingSuggestion.raw(super.json);
-  factory PacingSuggestion.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      PacingSuggestion.raw(schema.validate(input, env));
+  factory PacingSuggestion.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => PacingSuggestion.raw(schema.validate(input, env));
 
   static final schema = Schema('PacingSuggestion', [
     _required('message', const StrType(min: 1, max: 1000)),
@@ -941,20 +984,21 @@ class PacingSuggestion extends EngineModel {
 }
 
 List<Field> _outlineParameters() => [
-      _required('mode', const EnumType(OutlineMode.values)),
-      _required('brief', const StrType(min: 1, max: 10000)),
-      _optional('act_count', const IntType(ge: 1, le: maxOutlineActs), 1),
-      _optional('scenes_per_act', const IntType(ge: 1, le: 8), 2),
-      _optional('beats_per_scene', const IntType(ge: 1, le: 12), 3),
-      _list('constraints', _text),
-    ];
+  _required('mode', const EnumType(OutlineMode.values)),
+  _required('brief', const StrType(min: 1, max: 10000)),
+  _optional('act_count', const IntType(ge: 1, le: maxOutlineActs), 1),
+  _optional('scenes_per_act', const IntType(ge: 1, le: 8), 2),
+  _optional('beats_per_scene', const IntType(ge: 1, le: 12), 3),
+  _list('constraints', _text),
+];
 
 /// How an outline should be generated.
 class OutlineParameters extends EngineModel {
   const OutlineParameters.raw(super.json);
-  factory OutlineParameters.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      OutlineParameters.raw(schema.validate(input, env));
+  factory OutlineParameters.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => OutlineParameters.raw(schema.validate(input, env));
 
   static final schema = Schema('OutlineParameters', _outlineParameters());
 
@@ -968,9 +1012,10 @@ class OutlineParameters extends EngineModel {
 
 class OutlineRequest extends OutlineParameters {
   const OutlineRequest.raw(super.json) : super.raw();
-  factory OutlineRequest.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      OutlineRequest.raw(schema.validate(input, env));
+  factory OutlineRequest.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => OutlineRequest.raw(schema.validate(input, env));
 
   static final schema = Schema('OutlineRequest', [
     ..._outlineParameters(),
@@ -985,9 +1030,10 @@ class OutlineRequest extends OutlineParameters {
 
 class OutlineDraft extends EngineModel {
   const OutlineDraft.raw(super.json);
-  factory OutlineDraft.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      OutlineDraft.raw(schema.validate(input, env));
+  factory OutlineDraft.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => OutlineDraft.raw(schema.validate(input, env));
 
   static const _count = IntType(ge: 1);
   static final schema = Schema(
@@ -1003,8 +1049,11 @@ class OutlineDraft extends EngineModel {
       _required('scenes', ListType(ModelType(() => Scene.schema), min: 1)),
       _required('beats', ListType(ModelType(() => Beat.schema), min: 1)),
       _list('generation_notes', _text),
-      _optional('review_status', const EnumType(OutlineReviewStatus.values),
-          OutlineReviewStatus.draft),
+      _optional(
+        'review_status',
+        const EnumType(OutlineReviewStatus.values),
+        OutlineReviewStatus.draft,
+      ),
       _list('change_history', ModelType(() => OutlineChange.schema)),
     ],
     checks: const ['validate_hierarchy_and_version'],
@@ -1065,12 +1114,12 @@ class OutlineDraft extends EngineModel {
     final change = OutlineChange.validate({
       'source': source,
       'reason': reason,
-      'version': updated.json['version']
+      'version': updated.json['version'],
     }, env);
     return updated.copyWith({
       'change_history': [
         ...updated.json['change_history'] as List,
-        change.json
+        change.json,
       ],
     });
   }
@@ -1105,51 +1154,56 @@ abstract final class StoryKind {
 
 class Campaign extends EngineModel {
   const Campaign.raw(super.json);
-  factory Campaign.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      Campaign.raw(schema.validate(input, env));
+  factory Campaign.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => Campaign.raw(schema.validate(input, env));
 
   // Content boundaries live in prompt_settings.content_boundaries; the act,
   // location and active-scene references were never read.
-  static final schema = Schema('Campaign', [
-    _newId(_ref),
-    _schemaVersion(),
-    _required('title', _title),
-    _optional('premise', _text, ''),
-    // Only a game master story has none (#779): see the check below.
-    _nullable('user_character_id', _ref),
-    // Optional on the device: a simple-mode campaign may have no primary NPC
-    // (#432). The backend required it.
-    _nullable('primary_npc_id', _ref),
-    // Null reads as a player story, so a campaign saved before game master
-    // stories keeps the form it had (#779).
-    _nullable('story_kind', const EnumType(StoryKind.values)),
-    _nullable('primary_npc_state', ModelType(() => NpcState.schema)),
-    _model('prompt_settings', () => CampaignPromptSettings.schema),
-  ], retired: const {
-    'boundaries',
-    'act_ids',
-    'location_ids',
-    'active_act_id',
-    'active_scene_id',
-  }, requiredWhen: {
-    'user_character_id': (raw) => raw['story_kind'] != StoryKind.gameMaster,
-  }, omittedWhenNull: const {
-    'user_character_id',
-    'story_kind',
-  }, after: (value) {
-    // The player character is required for a player story and absent for a
-    // game master story (#779).
-    final gameMaster = value['story_kind'] == StoryKind.gameMaster;
-    final hasPlayer = value['user_character_id'] != null;
-    if (gameMaster && hasPlayer) {
-      return 'a game master story has no player character';
-    }
-    if (!gameMaster && !hasPlayer) {
-      return 'a player story needs a player character';
-    }
-    return null;
-  });
+  static final schema = Schema(
+    'Campaign',
+    [
+      _newId(_ref),
+      _schemaVersion(),
+      _required('title', _title),
+      _optional('premise', _text, ''),
+      // Only a game master story has none (#779): see the check below.
+      _nullable('user_character_id', _ref),
+      // Optional on the device: a simple-mode campaign may have no primary NPC
+      // (#432). The backend required it.
+      _nullable('primary_npc_id', _ref),
+      // Null reads as a player story, so a campaign saved before game master
+      // stories keeps the form it had (#779).
+      _nullable('story_kind', const EnumType(StoryKind.values)),
+      _nullable('primary_npc_state', ModelType(() => NpcState.schema)),
+      _model('prompt_settings', () => CampaignPromptSettings.schema),
+    ],
+    retired: const {
+      'boundaries',
+      'act_ids',
+      'location_ids',
+      'active_act_id',
+      'active_scene_id',
+    },
+    requiredWhen: {
+      'user_character_id': (raw) => raw['story_kind'] != StoryKind.gameMaster,
+    },
+    omittedWhenNull: const {'user_character_id', 'story_kind'},
+    after: (value) {
+      // The player character is required for a player story and absent for a
+      // game master story (#779).
+      final gameMaster = value['story_kind'] == StoryKind.gameMaster;
+      final hasPlayer = value['user_character_id'] != null;
+      if (gameMaster && hasPlayer) {
+        return 'a game master story has no player character';
+      }
+      if (!gameMaster && !hasPlayer) {
+        return 'a player story needs a player character';
+      }
+      return null;
+    },
+  );
 
   Campaign copyWith(Map<String, dynamic> changes) =>
       Campaign.raw(schema.updated(json, changes));
@@ -1168,14 +1222,16 @@ class Campaign extends EngineModel {
   String? get primaryNpcId => json['primary_npc_id'] as String?;
   NpcState? get primaryNpcState => _maybe('primary_npc_state', NpcState.raw);
   CampaignPromptSettings get promptSettings => CampaignPromptSettings.raw(
-      json['prompt_settings'] as Map<String, dynamic>);
+    json['prompt_settings'] as Map<String, dynamic>,
+  );
 }
 
 class RollBreakdown extends EngineModel {
   const RollBreakdown.raw(super.json);
-  factory RollBreakdown.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      RollBreakdown.raw(schema.validate(input, env));
+  factory RollBreakdown.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => RollBreakdown.raw(schema.validate(input, env));
 
   static final schema = Schema('RollBreakdown', [
     _required('rolls', const ListType(_whole, min: 1)),
@@ -1204,9 +1260,10 @@ class RollBreakdown extends EngineModel {
 
 class NarrativeCheckRequest extends EngineModel {
   const NarrativeCheckRequest.raw(super.json);
-  factory NarrativeCheckRequest.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      NarrativeCheckRequest.raw(schema.validate(input, env));
+  factory NarrativeCheckRequest.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => NarrativeCheckRequest.raw(schema.validate(input, env));
 
   static final schema = Schema('NarrativeCheckRequest', [
     _required('check_kind', const EnumType(CheckKind.values)),
@@ -1217,8 +1274,11 @@ class NarrativeCheckRequest extends EngineModel {
     _optional('proficiency_bonus', const IntType(ge: 0, le: 20), 0),
     _optional('proficient', _flag, false),
     _optional('other_modifier', const IntType(ge: -100, le: 100), 0),
-    _optional('advantage', const EnumType(AdvantageState.values),
-        AdvantageState.normal),
+    _optional(
+      'advantage',
+      const EnumType(AdvantageState.values),
+      AdvantageState.normal,
+    ),
     _nullable('seed', _whole),
   ]);
 
@@ -1236,9 +1296,10 @@ class NarrativeCheckRequest extends EngineModel {
 
 class RuleCheckResult extends EngineModel {
   const RuleCheckResult.raw(super.json);
-  factory RuleCheckResult.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      RuleCheckResult.raw(schema.validate(input, env));
+  factory RuleCheckResult.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => RuleCheckResult.raw(schema.validate(input, env));
 
   static final schema = Schema('RuleCheckResult', [
     _required('check_kind', const EnumType(CheckKind.values)),
@@ -1260,9 +1321,10 @@ class RuleCheckResult extends EngineModel {
 /// validated it (ADR-003).
 class TurnProposal extends EngineModel {
   const TurnProposal.raw(super.json);
-  factory TurnProposal.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      TurnProposal.raw(schema.validate(input, env));
+  factory TurnProposal.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => TurnProposal.raw(schema.validate(input, env));
 
   static final schema = Schema(
     'TurnProposal',
@@ -1278,12 +1340,15 @@ class TurnProposal extends EngineModel {
     before: (input) {
       if (input is! Map || input.containsKey('payload')) return input;
       final result = Map<Object?, Object?>.of(input);
-      final type =
-          result.containsKey('type') ? result.remove('type') : 'unknown';
-      final data =
-          result.containsKey('data') ? result.remove('data') : const {};
-      var payload =
-          result.containsKey('updates') ? result.remove('updates') : data;
+      final type = result.containsKey('type')
+          ? result.remove('type')
+          : 'unknown';
+      final data = result.containsKey('data')
+          ? result.remove('data')
+          : const {};
+      var payload = result.containsKey('updates')
+          ? result.remove('updates')
+          : data;
       if (payload is! Map) payload = {'value': payload};
       return result..addAll({'type': type, 'payload': payload});
     },
@@ -1299,9 +1364,10 @@ class TurnProposal extends EngineModel {
 /// A result the engine worked out while resolving a turn.
 class TurnOutcome extends EngineModel {
   const TurnOutcome.raw(super.json);
-  factory TurnOutcome.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      TurnOutcome.raw(schema.validate(input, env));
+  factory TurnOutcome.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => TurnOutcome.raw(schema.validate(input, env));
 
   static final schema = Schema('TurnOutcome', [
     _newId(),
@@ -1318,9 +1384,10 @@ class TurnOutcome extends EngineModel {
 
 class JournalEntry extends EngineModel {
   const JournalEntry.raw(super.json);
-  factory JournalEntry.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      JournalEntry.raw(schema.validate(input, env));
+  factory JournalEntry.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => JournalEntry.raw(schema.validate(input, env));
 
   static final schema = Schema('JournalEntry', [
     _newId(),
@@ -1349,9 +1416,10 @@ class JournalEntry extends EngineModel {
 
 class SessionRecap extends EngineModel {
   const SessionRecap.raw(super.json);
-  factory SessionRecap.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      SessionRecap.raw(schema.validate(input, env));
+  factory SessionRecap.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => SessionRecap.raw(schema.validate(input, env));
 
   static final schema = Schema('SessionRecap', [
     _required('campaign_id', _ref),

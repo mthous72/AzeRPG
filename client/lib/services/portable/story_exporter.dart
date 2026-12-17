@@ -22,7 +22,7 @@ typedef ExportedStory = ({String title, String markdown});
 /// prompts are never read (ADR-006).
 class StoryExporter {
   StoryExporter(this._database, {DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now;
+    : _clock = clock ?? DateTime.now;
 
   /// The file extension of an exported story.
   static const fileExtension = '.md';
@@ -33,26 +33,31 @@ class StoryExporter {
   /// [campaignId]'s story. Throws a [StateError] when the campaign is not
   /// on this device.
   Future<ExportedStory> export(String campaignId) async {
-    final campaign = await _database.get('campaigns', campaignId) ??
+    final campaign =
+        await _database.get('campaigns', campaignId) ??
         (throw StateError('No campaign $campaignId'));
     final title = jsonText(campaign['title']);
-    final player = jsonText((await CampaignCards(_database)
-        .cardIn(campaign, campaign['user_character_id']))?['name']);
+    final player = jsonText(
+      (await CampaignCards(_database)
+          .cardIn(campaign, campaign['user_character_id']))?['name'],
+    );
     // A Narrative campaign shows no checks, even ones rolled before.
     final checks = campaignPlayStyle(campaign) != PlayStyle.narrative;
     final turns = [
-      for (final turn
-          in await LocalTurnRepository(_database).listForCampaign(campaignId))
+      for (final turn in await LocalTurnRepository(
+        _database,
+      ).listForCampaign(campaignId))
         TurnRecord.fromJson(turn, checks: checks),
     ];
     return (
       title: title,
       markdown: storyMarkdown(
-          title: title,
-          player: player,
-          exported: _clock(),
-          turns: turns,
-          gameMaster: isGameMasterStory(campaign)),
+        title: title,
+        player: player,
+        exported: _clock(),
+        turns: turns,
+        gameMaster: isGameMasterStory(campaign),
+      ),
     );
   }
 }

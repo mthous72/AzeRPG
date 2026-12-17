@@ -28,7 +28,10 @@ int pointBuyCost(Map<String, int> scores) {
     final cost = pointBuyCosts[entry.value];
     if (cost == null) {
       throw ArgumentError.value(
-          entry.value, entry.key, 'point buy allows 8 to 15');
+        entry.value,
+        entry.key,
+        'point buy allows 8 to 15',
+      );
     }
     total += cost;
   }
@@ -38,9 +41,9 @@ int pointBuyCost(Map<String, int> scores) {
 /// Six sets of four six-sided dice, one per ability, from [random]. The
 /// caller seeds it: a time seed in the app, a fixed one in tests.
 List<List<int>> rollAbilitySets(PyRandom random) => [
-      for (var set = 0; set < 6; set++)
-        [for (var die = 0; die < 4; die++) random.randint(1, 6)],
-    ];
+  for (var set = 0; set < 6; set++)
+    [for (var die = 0; die < 4; die++) random.randint(1, 6)],
+];
 
 /// The sum of the highest three of [dice] (4d6 drop lowest).
 int keepHighestThree(List<int> dice) {
@@ -52,12 +55,13 @@ int keepHighestThree(List<int> dice) {
 /// improvement points, at most [abilityScoreCap]. A base score above the cap
 /// (only possible when typed in) is kept as it is.
 Map<String, int> finalScores(CharacterSheet sheet) => {
-      for (final ability in abilityKeys)
-        ability: _capped(
-            sheet.baseScores[ability]!,
-            (sheet.backgroundBonuses[ability] ?? 0) +
-                (sheet.improvements[ability] ?? 0)),
-    };
+  for (final ability in abilityKeys)
+    ability: _capped(
+      sheet.baseScores[ability]!,
+      (sheet.backgroundBonuses[ability] ?? 0) +
+          (sheet.improvements[ability] ?? 0),
+    ),
+};
 
 int _capped(int base, int added) {
   final total = base + added;

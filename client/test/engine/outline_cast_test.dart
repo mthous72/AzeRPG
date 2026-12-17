@@ -9,27 +9,27 @@ import 'srd_support.dart';
 
 /// A stored card like `fixtures/character_cards/json_chara_v2.json`'s.
 Map<String, dynamic> maraRow() => {
-      'id': 'mara',
-      'name': 'Mara',
-      'role': 'user',
-      'description': 'A wandering cartographer.',
-      'personality': ['Curious, guarded'],
-      'extensions': {
-        'scenario': 'A storm traps travelers at an inn.',
-        'first_mes': 'Mara looks up from her maps.',
-        'tags': ['explorer'],
-        'extensions': {
-          'depth_prompt': {'prompt': 'Stay in character', 'depth': 4},
-        },
-        'spec': 'chara_card_v2',
-        'spec_version': '2.0',
-      },
-      'provenance': {
-        'source_format': 'json',
-        'source_name': 'json_chara_v2.json',
-        'repair_status': 'original',
-      },
-    };
+  'id': 'mara',
+  'name': 'Mara',
+  'role': 'user',
+  'description': 'A wandering cartographer.',
+  'personality': ['Curious, guarded'],
+  'extensions': {
+    'scenario': 'A storm traps travelers at an inn.',
+    'first_mes': 'Mara looks up from her maps.',
+    'tags': ['explorer'],
+    'extensions': {
+      'depth_prompt': {'prompt': 'Stay in character', 'depth': 4},
+    },
+    'spec': 'chara_card_v2',
+    'spec_version': '2.0',
+  },
+  'provenance': {
+    'source_format': 'json',
+    'source_name': 'json_chara_v2.json',
+    'repair_status': 'original',
+  },
+};
 
 void main() {
   group('outlineCardJson', () {
@@ -55,7 +55,7 @@ void main() {
         'lorebook_review': {
           'version': 1,
           'places': [
-            {'name': 'Ashford Market'}
+            {'name': 'Ashford Market'},
           ],
         },
         'markdown_locations': '- Ashford Market: Stalls.',
@@ -148,7 +148,9 @@ void main() {
       for (final key in dropped) {
         for (final other in kept) {
           expect(
-              extensions[key]!.length, greaterThan(extensions[other]!.length));
+            extensions[key]!.length,
+            greaterThan(extensions[other]!.length),
+          );
         }
       }
       expect(dropped, contains('note_5'));
@@ -157,10 +159,7 @@ void main() {
     test('a readable sheet is given as its identity, not as JSON', () {
       final row = {
         ...maraRow(),
-        'extensions': {
-          characterSheetKey: sheetJson(),
-          'scenario': 'A storm.',
-        },
+        'extensions': {characterSheetKey: sheetJson(), 'scenario': 'A storm.'},
       };
 
       final card = outlineCardJson(row)!;
@@ -209,11 +208,12 @@ void main() {
       ]);
 
       expect(
-          text,
-          '$outlineCastHeading\n'
-          '- player character: {"name":"Ari"}\n'
-          '- primary NPC: {"name":"Edrin"}\n'
-          '- other NPC: {"name":"Bram"}');
+        text,
+        '$outlineCastHeading\n'
+        '- player character: {"name":"Ari"}\n'
+        '- primary NPC: {"name":"Edrin"}\n'
+        '- other NPC: {"name":"Bram"}',
+      );
     });
 
     test('gives at most maxOutlineCastCards cards', () {

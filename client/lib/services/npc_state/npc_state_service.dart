@@ -32,8 +32,11 @@ typedef NpcScore = ({String name, double value});
 
 /// A listed campaign fact's pin (#487).
 class FactPin {
-  const FactPin(
-      {required this.factId, required this.pinned, required this.sent});
+  const FactPin({
+    required this.factId,
+    required this.pinned,
+    required this.sent,
+  });
 
   /// The record's ID ([CampaignFact.id]).
   final String factId;
@@ -88,30 +91,35 @@ class NpcStateView {
   ///
   /// [relationshipBand] is how the NPC feels about the player character in
   /// a relationship campaign (#648), and null in an adventure.
-  factory NpcStateView.of(String name, NpcState? state,
-      {bool director = false,
-      Map<String, FactPin> pins = const {},
-      String? relationshipBand}) {
+  factory NpcStateView.of(
+    String name,
+    NpcState? state, {
+    bool director = false,
+    Map<String, FactPin> pins = const {},
+    String? relationshipBand,
+  }) {
     if (state == null) {
       return NpcStateView(
-          name: name, director: director, relationshipBand: relationshipBand);
+        name: name,
+        director: director,
+        relationshipBand: relationshipBand,
+      );
     }
     FactPin? pinOf(EngineModel item) => pins[item.json['id']];
     NpcEntry entry(EngineModel item, String text) =>
         (text: text, pin: pinOf(item));
     List<NpcScore> scores(Map<String, double> values) => [
-          for (final key in values.keys.toList()..sort())
-            (name: key, value: values[key]!),
-        ];
+      for (final key in values.keys.toList()..sort())
+        (name: key, value: values[key]!),
+    ];
     bool publicFact(WorldFact fact) =>
         fact.visibility == Visibility.player &&
         fact.status != FactStatus.private;
     NpcScoreEntry record(Relationship record) => (
-          name:
-              record.label.trim().isEmpty ? unnamedRelationship : record.label,
-          value: record.value,
-          pin: pinOf(record),
-        );
+      name: record.label.trim().isEmpty ? unnamedRelationship : record.label,
+      value: record.value,
+      pin: pinOf(record),
+    );
     final directorRelationships = [
       if (director)
         for (final item in state.relationshipRecords)
@@ -240,9 +248,9 @@ class NpcStateView {
 /// local database (ADR-009), where direct turns keep the NPC's state.
 class NpcStateService {
   NpcStateService(LocalDatabaseApi database, {this.env = const EngineEnv()})
-      : _database = database,
-        _state = EngineStateStore(database),
-        directorMode = DirectorModeStore(database);
+    : _database = database,
+      _state = EngineStateStore(database),
+      directorMode = DirectorModeStore(database);
 
   /// Each campaign's director mode, which [load] follows.
   final DirectorModeStore directorMode;
@@ -251,12 +259,15 @@ class NpcStateService {
   static const unnamedNpc = 'The NPC';
 
   /// Thrown by [load] for a campaign with no primary NPC (#432).
-  static const noMainNpc = NpcStateException('This campaign has no main NPC.',
-      code: NpcStateException.campaignInvalid);
+  static const noMainNpc = NpcStateException(
+    'This campaign has no main NPC.',
+    code: NpcStateException.campaignInvalid,
+  );
 
   static const _invalid = NpcStateException(
-      "This campaign's saved data could not be read.",
-      code: NpcStateException.campaignInvalid);
+    "This campaign's saved data could not be read.",
+    code: NpcStateException.campaignInvalid,
+  );
 
   final LocalDatabaseApi _database;
   final EngineStateStore _state;
@@ -276,8 +287,10 @@ class NpcStateService {
   Future<NpcStateView> load(String campaignId) async {
     final campaign = await _database.get('campaigns', campaignId);
     if (campaign == null) {
-      throw const NpcStateException('This campaign is not on this device.',
-          code: NpcStateException.campaignNotFound);
+      throw const NpcStateException(
+        'This campaign is not on this device.',
+        code: NpcStateException.campaignNotFound,
+      );
     }
     final npcId = campaign['primary_npc_id'];
     // A simple-mode campaign may have no primary NPC (#432).
@@ -293,10 +306,12 @@ class NpcStateService {
       final own = await _state.npcState(campaignId, npcId);
       // The band is how the NPC feels about the player character, so a
       // game master story, which has none, shows none (#783).
-      band = campaignTypeOf(campaign) == CampaignType.relationship &&
+      band =
+          campaignTypeOf(campaign) == CampaignType.relationship &&
               !isGameMasterStory(campaign)
           ? RelationshipBand.of(
-              playerScore(own?.relationships, await _playerName(campaign)))
+              playerScore(own?.relationships, await _playerName(campaign)),
+            )
           : null;
       state = withCampaignFacts(
         npcId,
@@ -306,33 +321,40 @@ class NpcStateService {
       );
       final sent = {
         if (facts.any((fact) => fact.pinned))
-          for (final fact
-              in sentPinnedFacts(facts, await _promptNames(campaignId)))
+          for (final fact in sentPinnedFacts(
+            facts,
+            await _promptNames(campaignId),
+          ))
             fact.id,
       };
       pins = {
         for (final fact in facts)
           fact.id: FactPin(
-              factId: fact.id,
-              pinned: fact.pinned,
-              sent: sent.contains(fact.id)),
+            factId: fact.id,
+            pinned: fact.pinned,
+            sent: sent.contains(fact.id),
+          ),
       };
     } on EngineValueError {
       throw _invalid;
     } on TypeError {
       throw _invalid;
     }
-    return NpcStateView.of(name.isEmpty ? unnamedNpc : name, state,
-        director: await directorMode.isOn(campaignId),
-        pins: pins,
-        relationshipBand: band);
+    return NpcStateView.of(
+      name.isEmpty ? unnamedNpc : name,
+      state,
+      director: await directorMode.isOn(campaignId),
+      pins: pins,
+      relationshipBand: band,
+    );
   }
 
   /// Thrown by [setRelationship] for a campaign that is not relationship
   /// roleplay.
   static const notRelationship = NpcStateException(
-      'This campaign has no relationship to set.',
-      code: NpcStateException.campaignInvalid);
+    'This campaign has no relationship to set.',
+    code: NpcStateException.campaignInvalid,
+  );
 
   /// Sets how [campaignId]'s primary NPC feels about the player character
   /// to [band], one of [RelationshipBand.values], as the player chose
@@ -351,8 +373,10 @@ class NpcStateService {
   Future<void> setRelationship(String campaignId, String band) async {
     final campaign = await _database.get('campaigns', campaignId);
     if (campaign == null) {
-      throw const NpcStateException('This campaign is not on this device.',
-          code: NpcStateException.campaignNotFound);
+      throw const NpcStateException(
+        'This campaign is not on this device.',
+        code: NpcStateException.campaignNotFound,
+      );
     }
     if (campaignTypeOf(campaign) != CampaignType.relationship ||
         isGameMasterStory(campaign)) {
@@ -374,35 +398,43 @@ class NpcStateService {
         band) {
       return;
     }
-    await _state.saveNpcState(campaignId,
-        setRelationshipBand(state, npcId, playerName, band, env: env));
+    await _state.saveNpcState(
+      campaignId,
+      setRelationshipBand(state, npcId, playerName, band, env: env),
+    );
   }
 
   /// The name of [campaign]'s player character, as the turns read how the
   /// NPC feels about them (as `DeviceTurnEngine` names the character).
   Future<String> _playerName(Map<String, dynamic> campaign) async =>
       engineTitle(
-          (await CampaignCards(_database)
-              .cardIn(campaign, campaign['user_character_id']))?['name'],
-          'Unnamed');
+        (await CampaignCards(_database)
+            .cardIn(campaign, campaign['user_character_id']))?['name'],
+        'Unnamed',
+      );
 
   /// Thrown by [setPinned] for a hidden fact while director mode is off.
   static const hiddenFact = NpcStateException(
-      'Turn on director mode to pin or unpin a hidden fact.',
-      code: NpcStateException.campaignInvalid);
+    'Turn on director mode to pin or unpin a hidden fact.',
+    code: NpcStateException.campaignInvalid,
+  );
 
   /// Thrown by [setPinned] for a fact that is not recorded.
   static const unknownFact = NpcStateException(
-      'That fact is no longer recorded.',
-      code: NpcStateException.campaignInvalid);
+    'That fact is no longer recorded.',
+    code: NpcStateException.campaignInvalid,
+  );
 
   /// Pins or unpins the campaign fact [factId] of [campaignId] as the
   /// player chose (#487). A pin is as of now; an unpin stands, so no later
   /// proposal pins the fact again. A fact hidden from the player is
   /// refused ([hiddenFact]) unless director mode is on, and an unknown one
   /// too ([unknownFact]).
-  Future<void> setPinned(String campaignId, String factId,
-      {required bool pinned}) async {
+  Future<void> setPinned(
+    String campaignId,
+    String factId, {
+    required bool pinned,
+  }) async {
     final List<CampaignFact> facts;
     try {
       facts = await _state.campaignFacts(campaignId, env: env);
@@ -417,7 +449,8 @@ class NpcStateService {
       throw hiddenFact;
     }
     await _state.saveCampaignFact(
-        pinned ? fact.pinnedByPlayer(env.now()) : fact.unpinnedByPlayer());
+      pinned ? fact.pinnedByPlayer(env.now()) : fact.unpinnedByPlayer(),
+    );
   }
 
   /// The names the turn prompt describes [campaignId]'s facts with (see
@@ -426,9 +459,10 @@ class NpcStateService {
   /// be built either; the page's own [_names] are used then.
   Future<Map<String, String>> _promptNames(String campaignId) async {
     try {
-      return await DeviceTurnEngine(LocalTurnStore(_database, recapLabel: ''),
-              env: env)
-          .factNames(campaignId);
+      return await DeviceTurnEngine(
+        LocalTurnStore(_database, recapLabel: ''),
+        env: env,
+      ).factNames(campaignId);
     } on EngineValueError {
       return _names(campaignId);
     } on TypeError {
@@ -455,8 +489,11 @@ class NpcStateService {
   /// [names], and every world fact. Null when there is neither a state nor
   /// such a fact.
   NpcState? withCampaignFacts(
-      String npcId, NpcState? state, List<CampaignFact> facts,
-      {Map<String, String> names = const {}}) {
+    String npcId,
+    NpcState? state,
+    List<CampaignFact> facts, {
+    Map<String, String> names = const {},
+  }) {
     final memories = <Map<String, dynamic>>[];
     final relationships = <Map<String, dynamic>>[];
     final worldFacts = <Map<String, dynamic>>[];

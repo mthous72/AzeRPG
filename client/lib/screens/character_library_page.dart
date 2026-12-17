@@ -76,7 +76,8 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
     final delete = await confirm(
       context,
       title: 'Delete ${character.name}?',
-      message: 'This removes the character from this device. A full backup '
+      message:
+          'This removes the character from this device. A full backup '
           'made earlier still has it.',
       confirmLabel: 'Delete',
       cancelLabel: 'Keep',
@@ -105,7 +106,8 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
     final delete = await confirm(
       context,
       title: deleteSelectionTitle(chosen.length, 'character'),
-      message: '${namesSummary([for (final c in chosen) c.name])}. This '
+      message:
+          '${namesSummary([for (final c in chosen) c.name])}. This '
           'removes ${chosen.length == 1 ? 'it' : 'them'} from this device. '
           'A full backup made earlier still has '
           '${chosen.length == 1 ? 'it' : 'them'}.',
@@ -135,17 +137,21 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
       final card = CharacterLibraryService.cardJson(character.character.json);
       final (extension, Uint8List bytes) = switch (format) {
         _ExportFormat.json => (
-            '.json',
-            CharacterLibraryService.cardJsonBytes(character.character.json)
-          ),
+          '.json',
+          CharacterLibraryService.cardJsonBytes(character.character.json),
+        ),
         _ExportFormat.png => ('.png', cardPng(card)),
       };
       final saved = await saveFile(
-          fileNameFor(character.name,
-              extension: extension, fallback: 'character'),
-          bytes,
-          dialogTitle: 'Export character',
-          save: widget.saveFile);
+        fileNameFor(
+          character.name,
+          extension: extension,
+          fallback: 'character',
+        ),
+        bytes,
+        dialogTitle: 'Export character',
+        save: widget.saveFile,
+      );
       if (saved && mounted) context.showMessage('Exported ${character.name}.');
     } catch (error) {
       if (mounted) {
@@ -167,9 +173,12 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
     return SelectionScope(
       controller: _selection,
       child: ListenableBuilder(
-          listenable:
-              Listenable.merge([_selection, if (favorites != null) favorites]),
-          builder: (context, _) => _page(context, favorites)),
+        listenable: Listenable.merge([
+          _selection,
+          if (favorites != null) favorites,
+        ]),
+        builder: (context, _) => _page(context, favorites),
+      ),
     );
   }
 
@@ -203,18 +212,22 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
       actions: [
         if (!_selection.active && (_characters?.isNotEmpty ?? false))
           TextButton.icon(
-              key: const Key('library-select'),
-              onPressed: _selection.enter,
-              icon: const Icon(Icons.checklist),
-              label: const Text('Select')),
+            key: const Key('library-select'),
+            onPressed: _selection.enter,
+            icon: const Icon(Icons.checklist),
+            label: const Text('Select'),
+          ),
         IconButton(
-            onPressed: _load,
-            tooltip: 'Reload characters',
-            icon: const Icon(Icons.refresh)),
+          onPressed: _load,
+          tooltip: 'Reload characters',
+          icon: const Icon(Icons.refresh),
+        ),
       ],
       left: [
-        const Text('The characters saved on this device. Delete one no '
-            'campaign uses, or export one as a card to import again.'),
+        const Text(
+          'The characters saved on this device. Delete one no '
+          'campaign uses, or export one as a card to import again.',
+        ),
         const SizedBox(height: StorybookSpacing.medium),
         TextField(
           key: const Key('library-search'),
@@ -247,15 +260,18 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
             ]
           : [
               if (characters.isEmpty)
-                const Text('No saved characters yet.',
-                    key: Key('library-empty'))
+                const Text(
+                  'No saved characters yet.',
+                  key: Key('library-empty'),
+                )
               else if (shown.isEmpty)
                 Text(
-                    onlyStarred && query.isEmpty
-                        ? 'No favorite characters yet. Star one to see it '
+                  onlyStarred && query.isEmpty
+                      ? 'No favorite characters yet. Star one to see it '
                             'here.'
-                        : 'No characters match the search.',
-                    key: const Key('library-no-match')),
+                      : 'No characters match the search.',
+                  key: const Key('library-no-match'),
+                ),
               for (final character in shown) _tile(character),
             ],
     );
@@ -295,43 +311,51 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
         children: [
           Text(lines, maxLines: 1, overflow: TextOverflow.ellipsis),
           if (character.inUse)
-            Text('In use: ${character.usedBy.join(', ')}',
-                key: Key('library-in-use-${character.id}')),
+            Text(
+              'In use: ${character.usedBy.join(', ')}',
+              key: Key('library-in-use-${character.id}'),
+            ),
         ],
       ),
       trailing: selecting
           ? null
-          : Row(mainAxisSize: MainAxisSize.min, children: [
-              if (widget.library.favorites case final favorites?)
-                FavoriteStar(
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.library.favorites case final favorites?)
+                  FavoriteStar(
                     favorites: favorites,
                     characterId: character.id,
-                    name: character.name),
-              PopupMenuButton<_ExportFormat>(
-                key: Key('library-export-${character.id}'),
-                tooltip: 'Export ${character.name}',
-                icon: const Icon(Icons.file_download_outlined),
-                onSelected: (format) => _export(character, format),
-                itemBuilder: (context) => [
-                  PopupMenuItem(
+                    name: character.name,
+                  ),
+                PopupMenuButton<_ExportFormat>(
+                  key: Key('library-export-${character.id}'),
+                  tooltip: 'Export ${character.name}',
+                  icon: const Icon(Icons.file_download_outlined),
+                  onSelected: (format) => _export(character, format),
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
                       key: Key('library-export-json-${character.id}'),
                       value: _ExportFormat.json,
-                      child: const Text('Export as JSON')),
-                  PopupMenuItem(
+                      child: const Text('Export as JSON'),
+                    ),
+                    PopupMenuItem(
                       key: Key('library-export-png-${character.id}'),
                       value: _ExportFormat.png,
-                      child: const Text('Export as PNG card')),
-                ],
-              ),
-              IconButton(
-                key: Key('library-delete-${character.id}'),
-                tooltip: character.inUse
-                    ? characterInUseMessage(character.usedBy)
-                    : 'Delete ${character.name}',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: character.inUse ? null : () => _delete(character),
-              ),
-            ]),
+                      child: const Text('Export as PNG card'),
+                    ),
+                  ],
+                ),
+                IconButton(
+                  key: Key('library-delete-${character.id}'),
+                  tooltip: character.inUse
+                      ? characterInUseMessage(character.usedBy)
+                      : 'Delete ${character.name}',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: character.inUse ? null : () => _delete(character),
+                ),
+              ],
+            ),
     );
     if (selecting || character.inUse) return tile;
     // A long press (touch) or a right click (desktop) starts selecting.

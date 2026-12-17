@@ -27,25 +27,25 @@ String _reply(String narration, [List<Object?> proposals = const []]) =>
 
 /// Edrin's feelings about Mara, kept in his state.
 Map<String, dynamic> _edrinAboutMara(double value) => {
-      'type': 'npc_state',
-      'updates': {
-        'relationships': {'Mara': value},
-      },
-      'reason': 'The scene.',
-    };
+  'type': 'npc_state',
+  'updates': {
+    'relationships': {'Mara': value},
+  },
+  'reason': 'The scene.',
+};
 
 /// Mara's feelings about Edrin, kept as a relationship fact.
 Map<String, dynamic> _maraAboutEdrin(double value) => {
-      'type': 'relationship',
-      'updates': {
-        'from': 'Mara',
-        'to': 'Edrin',
-        'value': value,
-        'label': 'the scene',
-        'visibility': 'director',
-      },
-      'reason': 'The scene.',
-    };
+  'type': 'relationship',
+  'updates': {
+    'from': 'Mara',
+    'to': 'Edrin',
+    'value': value,
+    'label': 'the scene',
+    'visibility': 'director',
+  },
+  'reason': 'The scene.',
+};
 
 String _wording(String text) =>
     text.replaceAll('"player"', '').replaceAll('<player or director>', '');
@@ -57,15 +57,14 @@ void main() {
       Object? primary = 'a',
       Object? partner = 'b',
       List<String> others = const ['b', 'c'],
-    }) =>
-        {
-          'story_kind': 'game_master',
-          'play_style': 'narrative',
-          if (type != null) 'campaign_type': type,
-          if (primary != null) 'primary_npc_id': primary,
-          'additional_npc_ids': others,
-          if (partner != null) 'relationship_partner_id': partner,
-        };
+    }) => {
+      'story_kind': 'game_master',
+      'play_style': 'narrative',
+      if (type != null) 'campaign_type': type,
+      if (primary != null) 'primary_npc_id': primary,
+      'additional_npc_ids': others,
+      if (partner != null) 'relationship_partner_id': partner,
+    };
 
     test('may be a relationship between two of its NPCs', () {
       expect(storyKindProblem(row()), isNull);
@@ -86,13 +85,14 @@ void main() {
       expect(campaignRelationshipPartner(row(type: 'adventure')), isNull);
       expect(storyKindProblem(row(type: 'adventure', partner: null)), isNull);
       expect(
-          campaignRelationshipPartner({
-            'campaign_type': 'relationship',
-            'primary_npc_id': 'a',
-            'additional_npc_ids': ['b'],
-            'relationship_partner_id': 'b',
-          }),
-          isNull);
+        campaignRelationshipPartner({
+          'campaign_type': 'relationship',
+          'primary_npc_id': 'a',
+          'additional_npc_ids': ['b'],
+          'relationship_partner_id': 'b',
+        }),
+        isNull,
+      );
       expect(storyKindProblem(row(type: 'romance')), contains('not known'));
     });
   });
@@ -105,18 +105,27 @@ void main() {
       final reverse = gameMasterRelationshipReverseContract('Edrin', 'Mara');
       expect(reverse, contains('how Mara feels about Edrin'));
       expect(reverse, contains('from "Mara" to "Edrin"'));
-      final outline =
-          gameMasterRelationshipOutlineInstructions('Edrin', 'Mara');
+      final outline = gameMasterRelationshipOutlineInstructions(
+        'Edrin',
+        'Mara',
+      );
       expect(outline, contains('between Edrin and Mara'));
       expect(outline.toLowerCase(), isNot(contains('player summary')));
       expect(outline, contains('There is no player character'));
     });
 
     test('the outline prompt plans the arc between the pair', () {
-      final campaign = Campaign.validate(
-          {'id': 'c', 'title': 't', 'premise': 'p', 'user_character_id': 'u'});
-      final pair = outlineSystemPrompt(campaign,
-          relationship: true, relationshipPair: ('Edrin', 'Mara'));
+      final campaign = Campaign.validate({
+        'id': 'c',
+        'title': 't',
+        'premise': 'p',
+        'user_character_id': 'u',
+      });
+      final pair = outlineSystemPrompt(
+        campaign,
+        relationship: true,
+        relationshipPair: ('Edrin', 'Mara'),
+      );
       expect(pair, contains(outlineInstructions));
       expect(pair, contains('between Edrin and Mara'));
       expect(pair, isNot(contains(relationshipOutlineInstructions)));
@@ -141,8 +150,9 @@ void main() {
       expect(text, contains('Something comes between Edrin and Mara.'));
       expect(text, isNot(contains('The two of you')));
       expect(text, isNot(contains('between you')));
-      final player =
-          jsonEncode(const RelationshipOutlineProvider().build(request).json);
+      final player = jsonEncode(
+        const RelationshipOutlineProvider().build(request).json,
+      );
       expect(player, contains('The two of you grow closer.'));
     });
   });
@@ -173,8 +183,7 @@ void main() {
           primaryNpcId: 'a',
           additionalNpcIds: const ['c', 'b'],
           relationshipPartnerId: partner,
-        ))
-            .id;
+        )).id;
 
     DirectTurnProvider direct(List<String> replies) {
       var next = 0;
@@ -184,10 +193,14 @@ void main() {
         openRouter: OpenRouterClient(
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
-            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-                as Map<String, dynamic>);
-            return sseResponse(
-                [openRouterDelta(replies[next++]), openRouterDone]);
+            requests.add(
+              jsonDecode(await utf8.decoder.bind(body).join())
+                  as Map<String, dynamic>,
+            );
+            return sseResponse([
+              openRouterDelta(replies[next++]),
+              openRouterDone,
+            ]);
           }),
         ),
       );
@@ -195,8 +208,12 @@ void main() {
 
     Future<void> play(TurnProvider provider, String id, String turnId) =>
         provider
-            .stream(TurnTrace('r'),
-                campaignId: id, playerInput: 'They talk.', turnId: turnId)
+            .stream(
+              TurnTrace('r'),
+              campaignId: id,
+              playerInput: 'They talk.',
+              turnId: turnId,
+            )
             .drain<void>();
 
     String systemOf(Map<String, dynamic> request) =>
@@ -213,18 +230,22 @@ void main() {
       expect(storyKindProblem(row), isNull);
     });
 
-    test('with no pair is an adventure, and the pair must be of the cast',
-        () async {
-      final id = await create(partner: null);
-      final row = (await database.get('campaigns', id))!;
-      expect(row['campaign_type'], 'adventure');
-      expect(row.containsKey('relationship_partner_id'), isFalse);
+    test(
+      'with no pair is an adventure, and the pair must be of the cast',
+      () async {
+        final id = await create(partner: null);
+        final row = (await database.get('campaigns', id))!;
+        expect(row['campaign_type'], 'adventure');
+        expect(row.containsKey('relationship_partner_id'), isFalse);
 
-      for (final partner in ['a', 'zzz']) {
-        await expectLater(
-            create(partner: partner), throwsA(isA<CampaignApiException>()));
-      }
-    });
+        for (final partner in ['a', 'zzz']) {
+          await expectLater(
+            create(partner: partner),
+            throwsA(isA<CampaignApiException>()),
+          );
+        }
+      },
+    );
 
     test('plays from a prompt about the pair, with no player', () async {
       final id = await create();
@@ -232,17 +253,24 @@ void main() {
       await play(provider, id, 't1');
       final prompt = _wording(systemOf(requests.single));
       expect(prompt, contains('between Edrin and Mara'));
-      expect(prompt,
-          contains(gameMasterRelationshipInstructions('Edrin', 'Mara')));
+      expect(
+        prompt,
+        contains(gameMasterRelationshipInstructions('Edrin', 'Mara')),
+      );
       expect(prompt, contains(relationshipScoreContract('Edrin', 'Mara')));
-      expect(prompt,
-          contains(gameMasterRelationshipReverseContract('Edrin', 'Mara')));
+      expect(
+        prompt,
+        contains(gameMasterRelationshipReverseContract('Edrin', 'Mara')),
+      );
       expect(prompt, isNot(contains(relationshipInstructions)));
-      expect(RegExp('player', caseSensitive: false).hasMatch(prompt), isFalse,
-          reason: [
-            for (final line in prompt.split('\n'))
-              if (line.toLowerCase().contains('player')) line
-          ].join('\n'));
+      expect(
+        RegExp('player', caseSensitive: false).hasMatch(prompt),
+        isFalse,
+        reason: [
+          for (final line in prompt.split('\n'))
+            if (line.toLowerCase().contains('player')) line,
+        ].join('\n'),
+      );
     });
 
     test('shows how each of them feels about the other', () async {
@@ -300,8 +328,7 @@ void main() {
         primaryNpcId: 'n',
         playStyle: PlayStyle.narrative,
         campaignType: CampaignType.relationship,
-      ))
-          .id;
+      )).id;
       final requests = <Map<String, dynamic>>[];
       final provider = DirectTurnProvider(
         store: LocalTurnStore(database, recapLabel: 'Recap'),
@@ -309,16 +336,24 @@ void main() {
         openRouter: OpenRouterClient(
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
-            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-                as Map<String, dynamic>);
-            return sseResponse(
-                [openRouterDelta(_reply('Edrin smiles.')), openRouterDone]);
+            requests.add(
+              jsonDecode(await utf8.decoder.bind(body).join())
+                  as Map<String, dynamic>,
+            );
+            return sseResponse([
+              openRouterDelta(_reply('Edrin smiles.')),
+              openRouterDone,
+            ]);
           }),
         ),
       );
       await provider
-          .stream(TurnTrace('r'),
-              campaignId: id, playerInput: 'talk', turnId: 't1')
+          .stream(
+            TurnTrace('r'),
+            campaignId: id,
+            playerInput: 'talk',
+            turnId: 't1',
+          )
           .drain<void>();
       final prompt = messageText((requests.single['messages'] as List).first);
       expect(prompt, contains(relationshipInstructions));

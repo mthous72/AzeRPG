@@ -36,77 +36,79 @@ const parameters = <String, dynamic>{
   'beats_per_scene': 2,
 };
 
-OutlineRequest request(
-        {int acts = 1,
-        int scenes = 1,
-        int beats = 2,
-        String mode = 'guided'}) =>
-    OutlineRequest.validate({
-      'mode': mode,
-      'brief': 'Two neighbours.',
-      'campaign_id': campaignId,
-      'act_count': acts,
-      'scenes_per_act': scenes,
-      'beats_per_scene': beats,
-    });
+OutlineRequest request({
+  int acts = 1,
+  int scenes = 1,
+  int beats = 2,
+  String mode = 'guided',
+}) => OutlineRequest.validate({
+  'mode': mode,
+  'brief': 'Two neighbours.',
+  'campaign_id': campaignId,
+  'act_count': acts,
+  'scenes_per_act': scenes,
+  'beats_per_scene': beats,
+});
 
 String outlineReply() => jsonEncode({
-      'acts': [
+  'acts': [
+    {
+      'title': 'Strangers',
+      'purpose': 'Meet.',
+      'scenes': [
         {
-          'title': 'Strangers',
-          'purpose': 'Meet.',
-          'scenes': [
-            {
-              'title': 'The Fence',
-              'objective': 'Meet over the fence.',
-              'director_notes': 'Mara is lonely.',
-              'beats': [
-                for (var b = 1; b <= 2; b++)
-                  {
-                    'title': 'Hello $b',
-                    'objective': 'Mara warms to the player.',
-                    'player_summary': 'A neighbour says hello.',
-                    'director_notes': 'Mara lost her brother.',
-                  },
-              ],
-            },
+          'title': 'The Fence',
+          'objective': 'Meet over the fence.',
+          'director_notes': 'Mara is lonely.',
+          'beats': [
+            for (var b = 1; b <= 2; b++)
+              {
+                'title': 'Hello $b',
+                'objective': 'Mara warms to the player.',
+                'player_summary': 'A neighbour says hello.',
+                'director_notes': 'Mara lost her brother.',
+              },
           ],
         },
       ],
-    });
+    },
+  ],
+});
 
 void main() {
   group('the template arc', () {
     test('runs from meeting to resolution across the beats asked for', () {
-      final draft = const RelationshipOutlineProvider()
-          .build(request(acts: 1, scenes: 5, beats: 2));
+      final draft = const RelationshipOutlineProvider().build(
+        request(acts: 1, scenes: 5, beats: 2),
+      );
       // At most 3 acts may be asked for (#410).
-      final threeActs = const RelationshipOutlineProvider()
-          .build(request(acts: maxOutlineActs, scenes: 1, beats: 2));
+      final threeActs = const RelationshipOutlineProvider().build(
+        request(acts: maxOutlineActs, scenes: 1, beats: 2),
+      );
 
-      expect([
-        for (final act in threeActs.acts) act.title
-      ], [
-        'Act 1: Meeting',
-        'Act 2: Growing trust',
-        'Act 3: Resolution',
-      ]);
-      expect([
-        for (final beat in draft.beats) beat.title
-      ], [
-        'A first impression',
-        'Something in common',
-        'A first confidence',
-        'A small kindness',
-        'A disagreement',
-        'Distance',
-        'The truth',
-        'A choice',
-        'A reconciliation',
-        'What comes next',
-      ]);
-      expect(draft.beats.every((beat) => beat.status == BeatStatus.planned),
-          isTrue);
+      expect(
+        [for (final act in threeActs.acts) act.title],
+        ['Act 1: Meeting', 'Act 2: Growing trust', 'Act 3: Resolution'],
+      );
+      expect(
+        [for (final beat in draft.beats) beat.title],
+        [
+          'A first impression',
+          'Something in common',
+          'A first confidence',
+          'A small kindness',
+          'A disagreement',
+          'Distance',
+          'The truth',
+          'A choice',
+          'A reconciliation',
+          'What comes next',
+        ],
+      );
+      expect(
+        draft.beats.every((beat) => beat.status == BeatStatus.planned),
+        isTrue,
+      );
       expect(draft.generationNotes.single, contains('relationship'));
     });
 
@@ -121,24 +123,32 @@ void main() {
     });
 
     test('has beats that are milestones, with no quest in them', () {
-      final draft = const RelationshipOutlineProvider()
-          .build(request(acts: 3, scenes: 2, beats: 3));
+      final draft = const RelationshipOutlineProvider().build(
+        request(acts: 3, scenes: 2, beats: 3),
+      );
 
       expect(draft.beats, hasLength(18));
       for (final beat in draft.beats) {
         expect(beat.objective, isNot(contains('Advance')));
         expect(beat.playerSummary, isNot(contains(beat.directorNotes)));
       }
-      expect([for (final o in draft.beats.first.possibleOutcomes) o.label],
-          ['Closer', 'Further apart']);
+      expect(
+        [for (final o in draft.beats.first.possibleOutcomes) o.label],
+        ['Closer', 'Further apart'],
+      );
     });
 
     test('needs a campaign', () {
       expect(
-          () => const RelationshipOutlineProvider().build(
-              OutlineRequest.validate(
-                  {'mode': 'guided', 'brief': 'x', 'act_count': 1})),
-          throwsA(isA<InvalidInputError>()));
+        () => const RelationshipOutlineProvider().build(
+          OutlineRequest.validate({
+            'mode': 'guided',
+            'brief': 'x',
+            'act_count': 1,
+          }),
+        ),
+        throwsA(isA<InvalidInputError>()),
+      );
     });
   });
 
@@ -163,11 +173,10 @@ void main() {
         loaded.turnPrompt('hello').messages.first.content;
 
     final active = startOutline(
-            const RelationshipOutlineProvider().build(request()),
-            source: 'review',
-            reason: 'Good.')
-        .beats
-        .first;
+      const RelationshipOutlineProvider().build(request()),
+      source: 'review',
+      reason: 'Good.',
+    ).beats.first;
 
     test('plays the NPC as a person, and a beat ends when things change', () {
       final text = system(context(relationship: true, beat: active));
@@ -202,22 +211,26 @@ void main() {
       requests = [];
     });
 
-    Future<void> campaign(String type) => saveCampaignRows(database, campaignId,
-        campaign: {campaignTypeKey: type});
+    Future<void> campaign(String type) => saveCampaignRows(
+      database,
+      campaignId,
+      campaign: {campaignTypeKey: type},
+    );
 
     OutlineService direct() => OutlineService(
-          database: database,
-          mode: ProviderMode.direct,
-          openRouter: OpenRouterClient(
-            keyStore: FakeKeyStore(key: 'sk-test'),
-            httpClient: MockClient.streaming((request, body) async {
-              requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-                  as Map<String, dynamic>);
-              return sseResponse(
-                  [openRouterDelta(outlineReply()), openRouterDone]);
-            }),
-          ),
-        );
+      database: database,
+      mode: ProviderMode.direct,
+      openRouter: OpenRouterClient(
+        keyStore: FakeKeyStore(key: 'sk-test'),
+        httpClient: MockClient.streaming((request, body) async {
+          requests.add(
+            jsonDecode(await utf8.decoder.bind(body).join())
+                as Map<String, dynamic>,
+          );
+          return sseResponse([openRouterDelta(outlineReply()), openRouterDone]);
+        }),
+      ),
+    );
 
     String systemMessage() =>
         messageText((requests.single['messages'] as List).first);
@@ -240,32 +253,43 @@ void main() {
       expect(systemMessage(), isNot(contains(relationshipOutlineInstructions)));
     });
 
-    test('keeps the safety layer after the relationship instructions',
-        () async {
-      await saveCampaignRows(database, campaignId, campaign: {
-        campaignTypeKey: CampaignType.relationship,
-        'prompt_settings': {'content_boundaries': 'Fade to black.'},
-      });
+    test(
+      'keeps the safety layer after the relationship instructions',
+      () async {
+        await saveCampaignRows(
+          database,
+          campaignId,
+          campaign: {
+            campaignTypeKey: CampaignType.relationship,
+            'prompt_settings': {'content_boundaries': 'Fade to black.'},
+          },
+        );
 
-      await direct().generate(campaignId, parameters);
+        await direct().generate(campaignId, parameters);
 
-      // The campaign's characters (#411) come between them.
-      final system = systemMessage();
-      expect(system, contains('$relationshipOutlineInstructions\n\n'));
-      expect(system, contains('\n\n[safety]\nFade to black.'));
-      expect(system.indexOf(relationshipOutlineInstructions),
-          lessThan(system.indexOf(outlineCastHeading)));
-      expect(system.indexOf(outlineCastHeading),
-          lessThan(system.indexOf('[safety]')));
-      expect(system, endsWith(adultsOnlyRule));
-    });
+        // The campaign's characters (#411) come between them.
+        final system = systemMessage();
+        expect(system, contains('$relationshipOutlineInstructions\n\n'));
+        expect(system, contains('\n\n[safety]\nFade to black.'));
+        expect(
+          system.indexOf(relationshipOutlineInstructions),
+          lessThan(system.indexOf(outlineCastHeading)),
+        );
+        expect(
+          system.indexOf(outlineCastHeading),
+          lessThan(system.indexOf('[safety]')),
+        );
+        expect(system, endsWith(adultsOnlyRule));
+      },
+    );
 
     test('uses the relationship template offline', () async {
       await campaign(CampaignType.relationship);
 
-      final draft =
-          await OutlineService(database: database, mode: ProviderMode.offline)
-              .generate(campaignId, parameters);
+      final draft = await OutlineService(
+        database: database,
+        mode: ProviderMode.offline,
+      ).generate(campaignId, parameters);
 
       expect(draft.acts.single.title, 'Act 1: Meeting');
       expect(draft.beats.first.title, 'A first impression');
@@ -274,9 +298,10 @@ void main() {
     test('uses the adventure template offline for an adventure', () async {
       await saveCampaignRows(database, campaignId);
 
-      final draft =
-          await OutlineService(database: database, mode: ProviderMode.offline)
-              .generate(campaignId, parameters);
+      final draft = await OutlineService(
+        database: database,
+        mode: ProviderMode.offline,
+      ).generate(campaignId, parameters);
 
       expect(draft.acts.single.title, 'Act 1');
     });
@@ -292,27 +317,39 @@ void main() {
     });
 
     Future<void> approve() async {
-      final outlines =
-          OutlineService(database: database, mode: ProviderMode.offline);
+      final outlines = OutlineService(
+        database: database,
+        mode: ProviderMode.offline,
+      );
       final draft = await outlines.generate(campaignId, parameters);
-      await outlines.review(campaignId, draft.version,
-          accept: true, reason: 'Good.');
+      await outlines.review(
+        campaignId,
+        draft.version,
+        accept: true,
+        reason: 'Good.',
+      );
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
 
     Future<void> play(TurnProvider provider, int count) async {
       for (var turn = 0; turn < count; turn++) {
         await provider
-            .stream(TurnTrace('r'),
-                campaignId: campaignId, playerInput: 'wait $turn')
+            .stream(
+              TurnTrace('r'),
+              campaignId: campaignId,
+              playerInput: 'wait $turn',
+            )
             .drain<void>();
         await Future<void>.delayed(const Duration(milliseconds: 20));
       }
     }
 
     test('is offered a suggestion worded for the relationship', () async {
-      await saveCampaignRows(database, campaignId,
-          campaign: {campaignTypeKey: CampaignType.relationship});
+      await saveCampaignRows(
+        database,
+        campaignId,
+        campaign: {campaignTypeKey: CampaignType.relationship},
+      );
       await approve();
       final offline = OfflineTurnProvider(store: store);
 
@@ -340,7 +377,8 @@ void main() {
     test('the engine offers none for a beat that is not active', () {
       final outline = const RelationshipOutlineProvider().build(request());
       final position = outlinePosition(
-          startOutline(outline, source: 'review', reason: 'Good.'))!;
+        startOutline(outline, source: 'review', reason: 'Good.'),
+      )!;
 
       expect(stalledRelationshipSuggestion(null, const []), isNull);
       expect(stalledRelationshipSuggestion(position, const []), isNull);
@@ -352,124 +390,161 @@ void main() {
       expect(campaignTypeOf(null), CampaignType.adventure);
       expect(campaignTypeOf({}), CampaignType.adventure);
       expect(
-          campaignTypeOf({campaignTypeKey: 'heist'}), CampaignType.adventure);
+        campaignTypeOf({campaignTypeKey: 'heist'}),
+        CampaignType.adventure,
+      );
       expect(
-          campaignTypeOf({
-            campaignTypeKey: CampaignType.relationship,
-            'primary_npc_id': 'n',
-          }),
-          CampaignType.relationship);
+        campaignTypeOf({
+          campaignTypeKey: CampaignType.relationship,
+          'primary_npc_id': 'n',
+        }),
+        CampaignType.relationship,
+      );
     });
 
     test('is Adventure for a relationship with no primary NPC (#729)', () {
-      expect(campaignTypeOf({campaignTypeKey: CampaignType.relationship}),
-          CampaignType.adventure);
+      expect(
+        campaignTypeOf({campaignTypeKey: CampaignType.relationship}),
+        CampaignType.adventure,
+      );
     });
 
     test('is set when the campaign is created', () async {
       final campaigns = MemoryCampaignRepository();
       final store = LocalCampaignStore(
-          campaigns: campaigns, settings: MemorySettingsRepository());
+        campaigns: campaigns,
+        settings: MemorySettingsRepository(),
+      );
 
       await store.createCampaign(
-          title: 'Quiet Street',
-          premise: '',
-          userCharacterId: 'u',
-          primaryNpcId: 'n',
-          campaignType: CampaignType.relationship);
+        title: 'Quiet Street',
+        premise: '',
+        userCharacterId: 'u',
+        primaryNpcId: 'n',
+        campaignType: CampaignType.relationship,
+      );
       await store.createCampaign(
-          title: 'Ash Coast',
-          premise: '',
-          userCharacterId: 'u',
-          primaryNpcId: 'n');
+        title: 'Ash Coast',
+        premise: '',
+        userCharacterId: 'u',
+        primaryNpcId: 'n',
+      );
       await store.createCampaign(
-          title: 'Odd',
-          premise: '',
-          userCharacterId: 'u',
-          primaryNpcId: 'n',
-          campaignType: 'heist');
+        title: 'Odd',
+        premise: '',
+        userCharacterId: 'u',
+        primaryNpcId: 'n',
+        campaignType: 'heist',
+      );
 
-      expect([
-        for (final row in campaigns.saved) row[campaignTypeKey]
-      ], [
-        CampaignType.relationship,
-        CampaignType.adventure,
-        CampaignType.adventure,
-      ]);
+      expect(
+        [for (final row in campaigns.saved) row[campaignTypeKey]],
+        [
+          CampaignType.relationship,
+          CampaignType.adventure,
+          CampaignType.adventure,
+        ],
+      );
     });
 
     test('travels in a bundle, and an unknown one is refused', () async {
       final database = MemoryDatabase();
-      await saveCampaignRows(database, campaignId,
-          campaign: {campaignTypeKey: CampaignType.relationship});
+      await saveCampaignRows(
+        database,
+        campaignId,
+        campaign: {campaignTypeKey: CampaignType.relationship},
+      );
       final porter = CampaignPorter(database);
 
       final read = CampaignBundle.decode(await porter.export([campaignId]));
-      expect(read.campaigns.single.campaign[campaignTypeKey],
-          CampaignType.relationship);
+      expect(
+        read.campaigns.single.campaign[campaignTypeKey],
+        CampaignType.relationship,
+      );
 
       final bundle = await porter.bundle([campaignId]);
       final content = bundle.content;
-      ((content['campaigns'] as List).single as Map)['campaign']
-          [campaignTypeKey] = 'heist';
-      final file = utf8.encode(canonicalJson({
-        'format': CampaignBundle.format,
-        'format_version': CampaignBundle.formatVersion,
-        'checksum': CampaignBundle.checksumOf(content),
-        'content': content,
-      }));
+      ((content['campaigns'] as List).single
+              as Map)['campaign'][campaignTypeKey] =
+          'heist';
+      final file = utf8.encode(
+        canonicalJson({
+          'format': CampaignBundle.format,
+          'format_version': CampaignBundle.formatVersion,
+          'checksum': CampaignBundle.checksumOf(content),
+          'content': content,
+        }),
+      );
       expect(
-          () => CampaignBundle.decode(file),
-          throwsA(isA<BundleException>()
-              .having((e) => e.message, 'message', contains('campaign type'))));
+        () => CampaignBundle.decode(file),
+        throwsA(
+          isA<BundleException>().having(
+            (e) => e.message,
+            'message',
+            contains('campaign type'),
+          ),
+        ),
+      );
     });
   });
 
   group('the new campaign page', () {
-    testWidgets('offers the campaign type, and a relationship picks Narrative',
-        (tester) async {
-      // Wide and tall enough that the details show on the book's left page
-      // and the characters on its right.
-      tester.view.physicalSize = const Size(1400, 2400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
-          home: CampaignCreationPage(
+    testWidgets(
+      'offers the campaign type, and a relationship picks Narrative',
+      (tester) async {
+        // Wide and tall enough that the details show on the book's left page
+        // and the characters on its right.
+        tester.view.physicalSize = const Size(1400, 2400);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: CampaignCreationPage(
               campaignStore: FakeCharacterStore(),
               onCreated: (_) {},
-              playStyles: true)));
+              playStyles: true,
+            ),
+          ),
+        );
 
-      expect(find.byKey(const Key('campaign-type-choice')), findsOneWidget);
-      expect(find.textContaining('Quests, places'), findsOneWidget);
-      expect(find.textContaining('Dice checks'), findsOneWidget);
+        expect(find.byKey(const Key('campaign-type-choice')), findsOneWidget);
+        expect(find.textContaining('Quests, places'), findsOneWidget);
+        expect(find.textContaining('Dice checks'), findsOneWidget);
 
-      // A relationship is with the main NPC, so it is offered once both
-      // characters are set (#729).
-      expect(find.text('Relationship'), findsNothing);
-      for (final name in ['Ari', 'Edrin']) {
-        await tester.tap(find.text('Set up').first);
+        // A relationship is with the main NPC, so it is offered once both
+        // characters are set (#729).
+        expect(find.text('Relationship'), findsNothing);
+        for (final name in ['Ari', 'Edrin']) {
+          await tester.tap(find.text('Set up').first);
+          await tester.pumpAndSettle();
+          await tester.enterText(find.widgetWithText(TextField, 'Name'), name);
+          await tester.tap(find.text('Attach character'));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('Relationship'));
         await tester.pumpAndSettle();
-        await tester.enterText(find.widgetWithText(TextField, 'Name'), name);
-        await tester.tap(find.text('Attach character'));
+        expect(find.textContaining('friendship, romance'), findsOneWidget);
+        expect(find.textContaining('The story alone decides'), findsOneWidget);
+
+        // The play style can still be changed back.
+        await tester.tap(find.text('D&D 5e'));
         await tester.pumpAndSettle();
-      }
-      await tester.tap(find.text('Relationship'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('friendship, romance'), findsOneWidget);
-      expect(find.textContaining('The story alone decides'), findsOneWidget);
+        expect(find.textContaining('Dice checks'), findsOneWidget);
+        expect(find.textContaining('friendship, romance'), findsOneWidget);
+      },
+    );
 
-      // The play style can still be changed back.
-      await tester.tap(find.text('D&D 5e'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Dice checks'), findsOneWidget);
-      expect(find.textContaining('friendship, romance'), findsOneWidget);
-    });
-
-    testWidgets('hides the campaign type without local storage',
-        (tester) async {
-      await tester.pumpWidget(MaterialApp(
+    testWidgets('hides the campaign type without local storage', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
           home: CampaignCreationPage(
-              campaignStore: FakeCampaignStore(), onCreated: (_) {})));
+            campaignStore: FakeCampaignStore(),
+            onCreated: (_) {},
+          ),
+        ),
+      );
 
       expect(find.byKey(const Key('campaign-type-choice')), findsNothing);
     });

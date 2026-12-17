@@ -24,50 +24,63 @@ Location place(
   String? suggestion,
   (double, double)? at,
   String discovery = LocationDiscovery.heardOf,
-}) =>
-    Location.validate({
-      'id': id,
-      'name': name,
-      'aliases': aliases,
-      'parent_id': parent,
-      'links': links,
-      'source': LocationSource.play,
-      'visibility': visibility,
-      'discovery': discovery,
-      'suggestion': suggestion,
-      if (at != null) 'position': {'x': at.$1, 'y': at.$2},
-      'created_at': '2001-01-01T00:00:00Z',
-      'updated_at': '2001-01-01T00:00:00Z',
-    });
+}) => Location.validate({
+  'id': id,
+  'name': name,
+  'aliases': aliases,
+  'parent_id': parent,
+  'links': links,
+  'source': LocationSource.play,
+  'visibility': visibility,
+  'discovery': discovery,
+  'suggestion': suggestion,
+  if (at != null) 'position': {'x': at.$1, 'y': at.$2},
+  'created_at': '2001-01-01T00:00:00Z',
+  'updated_at': '2001-01-01T00:00:00Z',
+});
 
-Map<String, dynamic> locate(Map<String, dynamic> updates) =>
-    {'type': 'location', 'updates': updates, 'reason': 'It is there.'};
+Map<String, dynamic> locate(Map<String, dynamic> updates) => {
+  'type': 'location',
+  'updates': updates,
+  'reason': 'It is there.',
+};
 
 Map<String, dynamic> move(String name) => {
-      'type': 'move',
-      'updates': {'name': name},
-      'reason': 'They go.',
-    };
+  'type': 'move',
+  'updates': {'name': name},
+  'reason': 'They go.',
+};
 
 Turn turn(List<Map<String, dynamic>> proposals) => Turn.validate({
-      'id': 'turn-1',
-      'campaign_id': 'c',
-      'player_input': 'look around',
-      'narration': 'The road goes on.',
-      'proposed_updates': proposals,
-    });
+  'id': 'turn-1',
+  'campaign_id': 'c',
+  'player_input': 'look around',
+  'narration': 'The road goes on.',
+  'proposed_updates': proposals,
+});
 
-LocationChanges ask(List<Map<String, dynamic>> proposals,
-        {List<Location> existing = const [],
-        List<Location> pending = const []}) =>
-    applyLocationProposals(turn(proposals),
-        existing: existing, pending: pending, ask: true, env: TestEnv());
+LocationChanges ask(
+  List<Map<String, dynamic>> proposals, {
+  List<Location> existing = const [],
+  List<Location> pending = const [],
+}) => applyLocationProposals(
+  turn(proposals),
+  existing: existing,
+  pending: pending,
+  ask: true,
+  env: TestEnv(),
+);
 
-Location home() => place(village, 'Saltmarsh',
-    at: (0, 0), discovery: LocationDiscovery.visited);
+Location home() => place(
+  village,
+  'Saltmarsh',
+  at: (0, 0),
+  discovery: LocationDiscovery.visited,
+);
 
-List<String> problems(LocationChanges changes) =>
-    [for (final rejected in changes.rejected) rejected.problem];
+List<String> problems(LocationChanges changes) => [
+  for (final rejected in changes.rejected) rejected.problem,
+];
 
 void main() {
   group('Location model', () {
@@ -79,8 +92,11 @@ void main() {
     });
 
     test('a suggested place keeps it, and may be added to the map', () {
-      final suggested =
-          place(oak, 'The Old Oak', suggestion: LocationSuggestion.suggested);
+      final suggested = place(
+        oak,
+        'The Old Oak',
+        suggestion: LocationSuggestion.suggested,
+      );
       expect(suggested.onMap, isFalse);
       expect(suggested.json['suggestion'], 'suggested');
       expect(suggested.addedToMap.json.containsKey('suggestion'), isFalse);
@@ -88,21 +104,23 @@ void main() {
 
     test('an unknown suggestion is refused', () {
       expect(
-          () => Location.validate({
-                ...place(oak, 'The Old Oak').json,
-                'suggestion': 'maybe',
-              }),
-          throwsA(isA<ValidationError>()));
+        () => Location.validate({
+          ...place(oak, 'The Old Oak').json,
+          'suggestion': 'maybe',
+        }),
+        throwsA(isA<ValidationError>()),
+      );
     });
   });
 
   group('Ask me', () {
     test('a new player-visible place is suggested, not on the map', () {
-      final changes = ask([
-        locate({'name': 'The Old Oak', 'visibility': 'player'}),
-      ], existing: [
-        home()
-      ]);
+      final changes = ask(
+        [
+          locate({'name': 'The Old Oak', 'visibility': 'player'}),
+        ],
+        existing: [home()],
+      );
 
       expect(changes.rejected, isEmpty);
       expect(changes.appliedIds, hasLength(1));
@@ -117,11 +135,12 @@ void main() {
     });
 
     test('a hidden new place is added as today', () {
-      final changes = ask([
-        locate({'name': 'The Secret Keep'}),
-      ], existing: [
-        home()
-      ]);
+      final changes = ask(
+        [
+          locate({'name': 'The Secret Keep'}),
+        ],
+        existing: [home()],
+      );
 
       expect(changes.suggested, isEmpty);
       expect(changes.created.single.name, 'The Secret Keep');
@@ -130,15 +149,16 @@ void main() {
     });
 
     test('an update to a known place applies as today', () {
-      final changes = ask([
-        locate({
-          'name': 'Saltmarsh',
-          'aliases': ['the marsh'],
-          'description': 'Reeds and mud.',
-        }),
-      ], existing: [
-        home()
-      ]);
+      final changes = ask(
+        [
+          locate({
+            'name': 'Saltmarsh',
+            'aliases': ['the marsh'],
+            'description': 'Reeds and mud.',
+          }),
+        ],
+        existing: [home()],
+      );
 
       expect(changes.suggested, isEmpty);
       expect(changes.updated.single.aliases, ['the marsh']);
@@ -146,16 +166,20 @@ void main() {
     });
 
     test('a skipped name or alias is ignored, not suggested again', () {
-      final skipped = place(oak, 'The Old Oak',
-          aliases: ['big tree'], suggestion: LocationSuggestion.skipped);
+      final skipped = place(
+        oak,
+        'The Old Oak',
+        aliases: ['big tree'],
+        suggestion: LocationSuggestion.skipped,
+      );
       for (final name in ['the old oak', 'Big Tree']) {
-        final changes = ask([
-          locate({'name': name, 'visibility': 'player'}),
-        ], existing: [
-          home()
-        ], pending: [
-          skipped
-        ]);
+        final changes = ask(
+          [
+            locate({'name': name, 'visibility': 'player'}),
+          ],
+          existing: [home()],
+          pending: [skipped],
+        );
 
         expect(changes.suggested, isEmpty, reason: name);
         expect(changes.created, isEmpty, reason: name);
@@ -165,34 +189,39 @@ void main() {
     });
 
     test('a place already suggested waits for the player', () {
-      final waiting =
-          place(oak, 'The Old Oak', suggestion: LocationSuggestion.suggested);
-      final changes = ask([
-        locate({'name': 'The Old Oak', 'visibility': 'player'}),
-      ], existing: [
-        home()
-      ], pending: [
-        waiting
-      ]);
+      final waiting = place(
+        oak,
+        'The Old Oak',
+        suggestion: LocationSuggestion.suggested,
+      );
+      final changes = ask(
+        [
+          locate({'name': 'The Old Oak', 'visibility': 'player'}),
+        ],
+        existing: [home()],
+        pending: [waiting],
+      );
 
       expect(changes.suggested, isEmpty);
-      expect(
-          problems(changes), ['the player has not decided about that place']);
+      expect(problems(changes), [
+        'the player has not decided about that place',
+      ]);
     });
 
     test('a suggested place gets the parent and routes proposed', () {
-      final changes = ask([
-        locate({
-          'name': 'The Hollow',
-          'visibility': 'player',
-          'parent': 'Saltmarsh',
-          'links': [
-            {'to': 'Saltmarsh', 'direction': 'north'}
-          ],
-        }),
-      ], existing: [
-        home()
-      ]);
+      final changes = ask(
+        [
+          locate({
+            'name': 'The Hollow',
+            'visibility': 'player',
+            'parent': 'Saltmarsh',
+            'links': [
+              {'to': 'Saltmarsh', 'direction': 'north'},
+            ],
+          }),
+        ],
+        existing: [home()],
+      );
 
       final hollowPlace = changes.suggested.single;
       expect(hollowPlace.parentId, village);
@@ -201,33 +230,39 @@ void main() {
       expect(changes.map!.locations.single.links, isEmpty);
     });
 
-    test('a suggested place inside another suggested place keeps its parent',
-        () {
-      final changes = ask([
-        locate({'name': 'The Old Oak', 'visibility': 'player'}),
-        locate({
-          'name': 'The Hollow',
-          'visibility': 'player',
-          'parent': 'The Old Oak',
-        }),
-      ], existing: [
-        home()
-      ]);
+    test(
+      'a suggested place inside another suggested place keeps its parent',
+      () {
+        final changes = ask(
+          [
+            locate({'name': 'The Old Oak', 'visibility': 'player'}),
+            locate({
+              'name': 'The Hollow',
+              'visibility': 'player',
+              'parent': 'The Old Oak',
+            }),
+          ],
+          existing: [home()],
+        );
 
-      expect(
-          changes.suggested.map((p) => p.name), ['The Old Oak', 'The Hollow']);
-      final byName = {for (final p in changes.suggested) p.name: p};
-      expect(byName['The Hollow']!.parentId, byName['The Old Oak']!.id);
-      expect(changes.map!.locations, hasLength(1));
-    });
+        expect(changes.suggested.map((p) => p.name), [
+          'The Old Oak',
+          'The Hollow',
+        ]);
+        final byName = {for (final p in changes.suggested) p.name: p};
+        expect(byName['The Hollow']!.parentId, byName['The Old Oak']!.id);
+        expect(changes.map!.locations, hasLength(1));
+      },
+    );
 
     test('a hidden place under a suggested parent loses that parent', () {
-      final changes = ask([
-        locate({'name': 'The Old Oak', 'visibility': 'player'}),
-        locate({'name': 'The Hollow', 'parent': 'The Old Oak'}),
-      ], existing: [
-        home()
-      ]);
+      final changes = ask(
+        [
+          locate({'name': 'The Old Oak', 'visibility': 'player'}),
+          locate({'name': 'The Hollow', 'parent': 'The Old Oak'}),
+        ],
+        existing: [home()],
+      );
 
       final hidden = changes.created.single;
       expect(hidden.name, 'The Hollow');
@@ -236,23 +271,24 @@ void main() {
     });
 
     test('a known place does not gain a route to a suggested one', () {
-      final changes = ask([
-        locate({
-          'name': 'The Old Oak',
-          'visibility': 'player',
-          'links': [
-            {'to': 'Saltmarsh', 'direction': 'east'}
-          ],
-        }),
-        locate({
-          'name': 'Saltmarsh',
-          'links': [
-            {'to': 'The Old Oak', 'direction': 'east'}
-          ],
-        }),
-      ], existing: [
-        home()
-      ]);
+      final changes = ask(
+        [
+          locate({
+            'name': 'The Old Oak',
+            'visibility': 'player',
+            'links': [
+              {'to': 'Saltmarsh', 'direction': 'east'},
+            ],
+          }),
+          locate({
+            'name': 'Saltmarsh',
+            'links': [
+              {'to': 'The Old Oak', 'direction': 'east'},
+            ],
+          }),
+        ],
+        existing: [home()],
+      );
 
       for (final place in changes.map!.locations) {
         expect(place.links, isEmpty, reason: place.name);
@@ -261,11 +297,12 @@ void main() {
 
     test('without ask, a new player-visible place is added as today', () {
       final changes = applyLocationProposals(
-          turn([
-            locate({'name': 'The Old Oak', 'visibility': 'player'}),
-          ]),
-          existing: [home()],
-          env: TestEnv());
+        turn([
+          locate({'name': 'The Old Oak', 'visibility': 'player'}),
+        ]),
+        existing: [home()],
+        env: TestEnv(),
+      );
 
       expect(changes.suggested, isEmpty);
       expect(changes.created.single.name, 'The Old Oak');
@@ -277,12 +314,21 @@ void main() {
     LocationMap map() => LocationMap([home()]);
 
     MoveChanges moveTo(String name, List<Location> pending) =>
-        applyMoveProposals(turn([move(name)]),
-            map: map(), pending: pending, currentId: village, env: TestEnv());
+        applyMoveProposals(
+          turn([move(name)]),
+          map: map(),
+          pending: pending,
+          currentId: village,
+          env: TestEnv(),
+        );
 
     test('to a suggested place adds it, visited', () {
-      final suggested = place(oak, 'The Old Oak',
-          parent: village, suggestion: LocationSuggestion.suggested);
+      final suggested = place(
+        oak,
+        'The Old Oak',
+        parent: village,
+        suggestion: LocationSuggestion.suggested,
+      );
 
       final changes = moveTo('old oak', [suggested]);
 
@@ -299,10 +345,17 @@ void main() {
     });
 
     test('to a suggested place adds its suggested parent too', () {
-      final parent =
-          place(oak, 'The Old Oak', suggestion: LocationSuggestion.suggested);
-      final child = place(hollow, 'The Hollow',
-          parent: oak, suggestion: LocationSuggestion.suggested);
+      final parent = place(
+        oak,
+        'The Old Oak',
+        suggestion: LocationSuggestion.suggested,
+      );
+      final child = place(
+        hollow,
+        'The Hollow',
+        parent: oak,
+        suggestion: LocationSuggestion.suggested,
+      );
 
       final changes = moveTo('hollow', [parent, child]);
 
@@ -313,8 +366,11 @@ void main() {
     });
 
     test('to a skipped place is rejected, and stays where it was', () {
-      final skipped =
-          place(oak, 'The Old Oak', suggestion: LocationSuggestion.skipped);
+      final skipped = place(
+        oak,
+        'The Old Oak',
+        suggestion: LocationSuggestion.skipped,
+      );
 
       final changes = moveTo('The Old Oak', [skipped]);
 
@@ -327,17 +383,23 @@ void main() {
 
     test('to a known place is as before', () {
       final changes = moveTo('Saltmarsh', [
-        place(oak, 'The Old Oak', suggestion: LocationSuggestion.suggested)
+        place(oak, 'The Old Oak', suggestion: LocationSuggestion.suggested),
       ]);
       expect(changes.placeId, village);
       expect(changes.added, isEmpty);
     });
 
     test('to a suggested place on an empty map adds it as the first', () {
-      final suggested =
-          place(oak, 'The Old Oak', suggestion: LocationSuggestion.suggested);
-      final changes = applyMoveProposals(turn([move('The Old Oak')]),
-          pending: [suggested], env: TestEnv());
+      final suggested = place(
+        oak,
+        'The Old Oak',
+        suggestion: LocationSuggestion.suggested,
+      );
+      final changes = applyMoveProposals(
+        turn([move('The Old Oak')]),
+        pending: [suggested],
+        env: TestEnv(),
+      );
 
       expect(changes.placeId, oak);
       expect(changes.map!.locations.single.position, isNotNull);
@@ -346,14 +408,20 @@ void main() {
 
   group('addSuggested', () {
     test('adds the place and its suggested parent, and lays both out', () {
-      final parent =
-          place(oak, 'The Old Oak', suggestion: LocationSuggestion.suggested);
-      final child = place(hollow, 'The Hollow',
-          parent: oak,
-          links: [
-            {'to': village, 'direction': 'north', 'distance': null}
-          ],
-          suggestion: LocationSuggestion.suggested);
+      final parent = place(
+        oak,
+        'The Old Oak',
+        suggestion: LocationSuggestion.suggested,
+      );
+      final child = place(
+        hollow,
+        'The Hollow',
+        parent: oak,
+        links: [
+          {'to': village, 'direction': 'north', 'distance': null},
+        ],
+        suggestion: LocationSuggestion.suggested,
+      );
 
       final added = addSuggested([home()], [parent, child], [hollow]);
 
@@ -370,16 +438,25 @@ void main() {
     });
 
     test('drops a skipped parent and routes to places not on the map', () {
-      final skipped =
-          place(oak, 'The Old Oak', suggestion: LocationSuggestion.skipped);
-      final other =
-          place(keep, 'The Keep', suggestion: LocationSuggestion.suggested);
-      final child = place(hollow, 'The Hollow',
-          parent: oak,
-          links: [
-            {'to': keep, 'direction': 'east', 'distance': null}
-          ],
-          suggestion: LocationSuggestion.suggested);
+      final skipped = place(
+        oak,
+        'The Old Oak',
+        suggestion: LocationSuggestion.skipped,
+      );
+      final other = place(
+        keep,
+        'The Keep',
+        suggestion: LocationSuggestion.suggested,
+      );
+      final child = place(
+        hollow,
+        'The Hollow',
+        parent: oak,
+        links: [
+          {'to': keep, 'direction': 'east', 'distance': null},
+        ],
+        suggestion: LocationSuggestion.suggested,
+      );
 
       final added = addSuggested([home()], [skipped, other, child], [hollow]);
 
@@ -390,49 +467,78 @@ void main() {
     });
 
     test('adds a skipped place when asked', () {
-      final skipped =
-          place(oak, 'The Old Oak', suggestion: LocationSuggestion.skipped);
+      final skipped = place(
+        oak,
+        'The Old Oak',
+        suggestion: LocationSuggestion.skipped,
+      );
       final added = addSuggested([home()], [skipped], [oak]);
       expect(added.map[oak]!.onMap, isTrue);
     });
 
     test('an ID that is not pending adds nothing', () {
-      expect(() => addSuggested([home()], const [], [oak]),
-          throwsA(isA<LocationNotFoundError>()));
-      expect(() => addSuggested([home()], const [], const []),
-          throwsA(isA<LocationNotFoundError>()));
+      expect(
+        () => addSuggested([home()], const [], [oak]),
+        throwsA(isA<LocationNotFoundError>()),
+      );
+      expect(
+        () => addSuggested([home()], const [], const []),
+        throwsA(isA<LocationNotFoundError>()),
+      );
     });
 
     test('a name the map has taken since is refused', () {
-      final taken =
-          place(oak, 'Saltmarsh', suggestion: LocationSuggestion.suggested);
-      expect(() => addSuggested([home()], [taken], [oak]),
-          throwsA(isA<LocationMapError>()));
+      final taken = place(
+        oak,
+        'Saltmarsh',
+        suggestion: LocationSuggestion.suggested,
+      );
+      expect(
+        () => addSuggested([home()], [taken], [oak]),
+        throwsA(isA<LocationMapError>()),
+      );
     });
   });
 
   group('skipSuggested', () {
     test('skips the place and the suggested places inside it', () {
-      final parent =
-          place(oak, 'The Old Oak', suggestion: LocationSuggestion.suggested);
-      final child = place(hollow, 'The Hollow',
-          parent: oak, suggestion: LocationSuggestion.suggested);
-      final other =
-          place(keep, 'The Keep', suggestion: LocationSuggestion.suggested);
+      final parent = place(
+        oak,
+        'The Old Oak',
+        suggestion: LocationSuggestion.suggested,
+      );
+      final child = place(
+        hollow,
+        'The Hollow',
+        parent: oak,
+        suggestion: LocationSuggestion.suggested,
+      );
+      final other = place(
+        keep,
+        'The Keep',
+        suggestion: LocationSuggestion.suggested,
+      );
 
       final skipped = skipSuggested([parent, child, other], [oak]);
 
       expect(skipped.map((p) => p.id), [oak, hollow]);
-      expect(skipped.every((p) => p.suggestion == LocationSuggestion.skipped),
-          isTrue);
+      expect(
+        skipped.every((p) => p.suggestion == LocationSuggestion.skipped),
+        isTrue,
+      );
     });
 
     test('leaves an already skipped place out, and refuses a stranger', () {
-      final skipped =
-          place(oak, 'The Old Oak', suggestion: LocationSuggestion.skipped);
+      final skipped = place(
+        oak,
+        'The Old Oak',
+        suggestion: LocationSuggestion.skipped,
+      );
       expect(skipSuggested([skipped], [oak]), isEmpty);
-      expect(() => skipSuggested([skipped], [keep]),
-          throwsA(isA<LocationNotFoundError>()));
+      expect(
+        () => skipSuggested([skipped], [keep]),
+        throwsA(isA<LocationNotFoundError>()),
+      );
     });
   });
 
@@ -450,10 +556,14 @@ void main() {
     });
 
     test('an unknown value is Add automatically', () {
-      expect(EngineRules.fromJson({'new_places': 'maybe'}).newPlaces,
-          NewPlaces.auto);
-      expect(EngineRules.standard.copyWith(newPlaces: 'maybe').newPlaces,
-          NewPlaces.auto);
+      expect(
+        EngineRules.fromJson({'new_places': 'maybe'}).newPlaces,
+        NewPlaces.auto,
+      );
+      expect(
+        EngineRules.standard.copyWith(newPlaces: 'maybe').newPlaces,
+        NewPlaces.auto,
+      );
     });
   });
 }

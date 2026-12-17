@@ -9,8 +9,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 Future<Map<String, Map<String, dynamic>?>> snapshotStates(Database db) async {
   final byCampaign = <Object?, List<Map<String, dynamic>>>{};
   for (final row in await db.query('snapshots')) {
-    (byCampaign[row['campaign_id']] ??= [])
-        .add(jsonDecode(row['payload']! as String) as Map<String, dynamic>);
+    (byCampaign[row['campaign_id']] ??= []).add(
+      jsonDecode(row['payload']! as String) as Map<String, dynamic>,
+    );
   }
   final states = <String, Map<String, dynamic>?>{};
   for (final snapshots in byCampaign.values) {
@@ -27,7 +28,9 @@ Future<Map<String, Map<String, dynamic>?>> snapshotStates(Database db) async {
 /// its whole state, rebuilt where it keeps only its changes (#564): what
 /// each snapshot keeps.
 Future<List<Map<String, dynamic>>> wholeSnapshots(
-    LocalDatabaseApi database, String campaignId) async {
+  LocalDatabaseApi database,
+  String campaignId,
+) async {
   final newestFirst = await database.listCampaignItems('snapshots', campaignId)
     ..sort((a, b) => compareSnapshots(b, a));
   final states = snapshotStatesNewestFirst(newestFirst);

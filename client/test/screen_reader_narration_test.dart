@@ -13,22 +13,28 @@ import 'support/fakes.dart';
 import 'support/settle.dart';
 
 const _played = TurnRecord(
-    id: 't1',
-    playerInput: 'climb the rope',
-    narration: 'You cannot find a rope.',
-    checks: ['Athletics check: 12, a failure.'],
-    warnings: ['Ari has no rope to climb with.']);
+  id: 't1',
+  playerInput: 'climb the rope',
+  narration: 'You cannot find a rope.',
+  checks: ['Athletics check: 12, a failure.'],
+  warnings: ['Ari has no rope to climb with.'],
+);
 
-Future<void> _pumpPlay(WidgetTester tester, FakeTurnProvider provider,
-    {bool playOpening = false}) async {
-  await tester.pumpWidget(MaterialApp(
-    home: ConversationPage(
-      campaignId: 'campaign',
-      cache: SecureStorageCacheStore(MemoryStorage()),
-      streamClient: provider.client,
-      playOpening: playOpening,
+Future<void> _pumpPlay(
+  WidgetTester tester,
+  FakeTurnProvider provider, {
+  bool playOpening = false,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: ConversationPage(
+        campaignId: 'campaign',
+        cache: SecureStorageCacheStore(MemoryStorage()),
+        streamClient: provider.client,
+        playOpening: playOpening,
+      ),
     ),
-  ));
+  );
   await tester.pumpAndSettle();
 }
 
@@ -42,24 +48,22 @@ Future<void> _send(WidgetTester tester, String action) async {
 /// The labels of the hidden live region on Android: none, or the one
 /// announcement.
 List<String> _liveRegion(WidgetTester tester) => [
-      for (final element
-          in find.byKey(const Key('turn-announcement')).evaluate())
-        tester.getSemantics(find.byWidget(element.widget)).label
-    ];
+  for (final element in find.byKey(const Key('turn-announcement')).evaluate())
+    tester.getSemantics(find.byWidget(element.widget)).label,
+];
 
 /// The nodes a screen reader reads, in order, that name a speaker.
 List<String> _spoken(WidgetTester tester) => [
-      for (final node in tester.semantics.simulatedAccessibilityTraversal())
-        if (RegExp('^(You|Narrator|Check|Warning|Welcome): ')
-            .hasMatch(node.label))
-          node.label
-    ];
+  for (final node in tester.semantics.simulatedAccessibilityTraversal())
+    if (RegExp('^(You|Narrator|Check|Warning|Welcome): ').hasMatch(node.label))
+      node.label,
+];
 
 /// Streams a turn of three chunks for "look", saves it and ends it.
 /// Returns the announcements made, and the live region, while it streamed.
 /// The streaming card is labelled, and is no live region.
 Future<({List<CapturedAccessibilityAnnouncement> said, List<String> live})>
-    _streamTurn(WidgetTester tester, HangingProvider provider) async {
+_streamTurn(WidgetTester tester, HangingProvider provider) async {
   await _send(tester, 'look');
   provider.events.add(const TurnActivity());
   await tester.pumpAndSettle();
@@ -70,17 +74,20 @@ Future<({List<CapturedAccessibilityAnnouncement> said, List<String> live})>
     soFar += chunk;
     provider.events.add(TurnEvent.narration(chunk));
     await tester.pumpAndSettle();
-    expect(tester.getSemantics(find.text(soFar).last),
-        isSemantics(label: 'Narrator: $soFar', isLiveRegion: false));
+    expect(
+      tester.getSemantics(find.text(soFar).last),
+      isSemantics(label: 'Narrator: $soFar', isLiveRegion: false),
+    );
     said.addAll(tester.takeAnnouncements());
     live.addAll(_liveRegion(tester));
   }
   provider.turns = [
     ...provider.turns,
     TurnRecord(
-        id: provider.turnIds.last!,
-        playerInput: 'look',
-        narration: 'The hall is dark.'),
+      id: provider.turnIds.last!,
+      playerInput: 'look',
+      narration: 'The hall is dark.',
+    ),
   ];
   await provider.events.close();
   provider.events = StreamController<TurnEvent>();
@@ -100,15 +107,19 @@ void _onWindows(String description, WidgetTesterCallback body) =>
     });
 
 void main() {
-  testWidgets('each message kind is labelled with its speaker, oldest first',
-      (tester) async {
+  testWidgets('each message kind is labelled with its speaker, oldest first', (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     await _pumpPlay(
-        tester,
-        FakeTurnProvider(turns: [
+      tester,
+      FakeTurnProvider(
+        turns: [
           _played,
           const TurnRecord(id: 't2', playerInput: 'look', narration: 'Dark.'),
-        ]));
+        ],
+      ),
+    );
 
     expect(_spoken(tester), [
       'You: climb the rope',
@@ -130,7 +141,9 @@ void main() {
     provider.events.add(const TurnActivity());
     await tester.pumpAndSettle();
     expect(
-        find.bySemanticsLabel('Welcome: Your story begins…'), findsOneWidget);
+      find.bySemanticsLabel('Welcome: Your story begins…'),
+      findsOneWidget,
+    );
     expect(_liveRegion(tester), isEmpty);
     await provider.events.close();
     await settle(tester);
@@ -138,8 +151,7 @@ void main() {
   });
 
   group('on Android', () {
-    testWidgets(
-        'the finished narration is put in the live region once, '
+    testWidgets('the finished narration is put in the live region once, '
         'chunks never', (tester) async {
       final semantics = tester.ensureSemantics();
       final provider = HangingProvider(turns: [_played]);
@@ -151,16 +163,20 @@ void main() {
       expect(streamed.said, isEmpty);
       expect(streamed.live, isEmpty);
       expect(_liveRegion(tester), ['The hall is dark.']);
-      expect(tester.getSemantics(find.byKey(const Key('turn-announcement'))),
-          isSemantics(isLiveRegion: true, label: 'The hall is dark.'));
+      expect(
+        tester.getSemantics(find.byKey(const Key('turn-announcement'))),
+        isSemantics(isLiveRegion: true, label: 'The hall is dark.'),
+      );
       expect(tester.takeAnnouncements(), isEmpty);
       // It comes after the story when read in order.
       final order = [
         for (final node in tester.semantics.simulatedAccessibilityTraversal())
-          node.label
+          node.label,
       ];
-      expect(order.lastIndexOf('The hall is dark.'),
-          greaterThan(order.indexOf('Narrator: The hall is dark.')));
+      expect(
+        order.lastIndexOf('The hall is dark.'),
+        greaterThan(order.indexOf('Narrator: The hall is dark.')),
+      );
       semantics.dispose();
     });
 
@@ -172,7 +188,8 @@ void main() {
       provider.events.add(const TurnEvent.narration('The hall'));
       await tester.pumpAndSettle();
       provider.events.addError(
-          const TurnStreamException('Disconnected', requestId: 'req-1'));
+        const TurnStreamException('Disconnected', requestId: 'req-1'),
+      );
       await tester.pumpAndSettle();
       expect(_liveRegion(tester), ['Disconnected (Request req-1)']);
       expect(tester.takeAnnouncements(), isEmpty);
@@ -181,8 +198,9 @@ void main() {
   });
 
   group('on Windows', () {
-    _onWindows('the finished narration is announced once, chunks never',
-        (tester) async {
+    _onWindows('the finished narration is announced once, chunks never', (
+      tester,
+    ) async {
       final semantics = tester.ensureSemantics();
       final provider = HangingProvider(turns: [_played]);
       await _pumpPlay(tester, provider);
@@ -190,19 +208,22 @@ void main() {
 
       final streamed = await _streamTurn(tester, provider);
       expect(streamed.said, isEmpty);
-      expect(tester.takeAnnouncements(),
-          [isAccessibilityAnnouncement('The hall is dark.')]);
+      expect(tester.takeAnnouncements(), [
+        isAccessibilityAnnouncement('The hall is dark.'),
+      ]);
       expect(_liveRegion(tester), isEmpty);
 
       // A second turn is announced again, once.
       await _streamTurn(tester, provider);
-      expect(tester.takeAnnouncements(),
-          [isAccessibilityAnnouncement('The hall is dark.')]);
+      expect(tester.takeAnnouncements(), [
+        isAccessibilityAnnouncement('The hall is dark.'),
+      ]);
       semantics.dispose();
     });
 
-    _onWindows('a turn that ends with no narration announces nothing',
-        (tester) async {
+    _onWindows('a turn that ends with no narration announces nothing', (
+      tester,
+    ) async {
       final semantics = tester.ensureSemantics();
       final provider = HangingProvider(turns: [_played]);
       await _pumpPlay(tester, provider);
@@ -223,10 +244,12 @@ void main() {
       provider.events.add(const TurnEvent.narration('The hall'));
       await tester.pumpAndSettle();
       provider.events.addError(
-          const TurnStreamException('Disconnected', requestId: 'req-1'));
+        const TurnStreamException('Disconnected', requestId: 'req-1'),
+      );
       await tester.pumpAndSettle();
-      expect(tester.takeAnnouncements(),
-          [isAccessibilityAnnouncement('Disconnected (Request req-1)')]);
+      expect(tester.takeAnnouncements(), [
+        isAccessibilityAnnouncement('Disconnected (Request req-1)'),
+      ]);
       semantics.dispose();
     });
 
@@ -254,7 +277,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeAnnouncements(), [
         isAccessibilityAnnouncement(
-            'Turn cancelled. Retry or reload to check its saved state.')
+          'Turn cancelled. Retry or reload to check its saved state.',
+        ),
       ]);
       semantics.dispose();
     });

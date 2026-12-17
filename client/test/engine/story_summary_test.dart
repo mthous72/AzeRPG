@@ -14,15 +14,15 @@ final campaign = Campaign.validate({
 });
 
 Turn turn(int number, {String? narration, String? input}) => Turn.validate({
-      'id': 'turn-$number',
-      'campaign_id': 'c',
-      'player_input': input ?? 'Action $number',
-      'narration': narration ?? 'Result $number.',
-    });
+  'id': 'turn-$number',
+  'campaign_id': 'c',
+  'player_input': input ?? 'Action $number',
+  'narration': narration ?? 'Result $number.',
+});
 
 List<Turn> turns(int count, {String Function(int)? narration}) => [
-      for (var n = 0; n < count; n++) turn(n, narration: narration?.call(n)),
-    ];
+  for (var n = 0; n < count; n++) turn(n, narration: narration?.call(n)),
+];
 
 List<String> ids(List<Turn>? turns) => [for (final turn in turns!) turn.id];
 
@@ -267,14 +267,19 @@ void main() {
 
   group('the wait after failed attempts (#500)', () {
     test('is 1, 2, 4, then 8 turns, and none before a failure', () {
-      expect([for (var n = 0; n <= 7; n++) storySummaryRetryWait(n)],
-          [0, 1, 2, 4, 8, 8, 8, 8]);
+      expect(
+        [for (var n = 0; n <= 7; n++) storySummaryRetryWait(n)],
+        [0, 1, 2, 4, 8, 8, 8, 8],
+      );
       expect(storySummaryRetryWait(1000), storySummaryMaxRetryWait);
     });
 
     test('holds a due summary until enough turns have passed', () {
       bool waiting(int failures, int latest) => storySummaryWaiting(
-          failures: failures, lastAttemptSequence: 20, latestSequence: latest);
+        failures: failures,
+        lastAttemptSequence: 20,
+        latestSequence: latest,
+      );
 
       expect(waiting(0, 20), isFalse, reason: 'no failure');
       expect(waiting(1, 20), isTrue, reason: 'the same turn');

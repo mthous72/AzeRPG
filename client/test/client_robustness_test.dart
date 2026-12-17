@@ -39,26 +39,32 @@ void main() {
     });
 
     test('joins multi-line data and keeps the event type', () async {
-      final events =
-          await _parse(['event: complete\ndata: line one\ndata: line two\n\n']);
+      final events = await _parse([
+        'event: complete\ndata: line one\ndata: line two\n\n',
+      ]);
       expect(events.single.event, 'complete');
       expect(events.single.data, 'line one\nline two');
     });
 
-    test('skips comments and events without data, and resets the type',
-        () async {
-      final events = await _parse([
-        ': keep-alive\n\n',
-        'event: ping\n\n',
-        'data: after\n\n',
-      ]);
-      expect(events.single.event, 'message');
-      expect(events.single.data, 'after');
-    });
+    test(
+      'skips comments and events without data, and resets the type',
+      () async {
+        final events = await _parse([
+          ': keep-alive\n\n',
+          'event: ping\n\n',
+          'data: after\n\n',
+        ]);
+        expect(events.single.event, 'message');
+        expect(events.single.data, 'after');
+      },
+    );
 
     test('handles CRLF and a line split across network reads', () async {
-      final events =
-          await _parse(['event: comp', 'lete\r\ndata: {"x"', ':1}\r\n\r\n']);
+      final events = await _parse([
+        'event: comp',
+        'lete\r\ndata: {"x"',
+        ':1}\r\n\r\n',
+      ]);
       expect(events.single.event, 'complete');
       expect(events.single.data, '{"x":1}');
     });
@@ -70,39 +76,53 @@ void main() {
   });
 
   group('OpenRouterClient', () {
-    OpenRouterClient clientFor(Stream<List<int>> body,
-            {Duration timeout = const Duration(seconds: 5)}) =>
-        OpenRouterClient(
-          keyStore: FakeKeyStore(key: 'sk-test'),
-          timeout: timeout,
-          httpClient: MockClient.streaming(
-              (_, __) async => http.StreamedResponse(body, 200)),
-        );
+    OpenRouterClient clientFor(
+      Stream<List<int>> body, {
+      Duration timeout = const Duration(seconds: 5),
+    }) => OpenRouterClient(
+      keyStore: FakeKeyStore(key: 'sk-test'),
+      timeout: timeout,
+      httpClient: MockClient.streaming(
+        (_, __) async => http.StreamedResponse(body, 200),
+      ),
+    );
 
     test('skips the usage-only final chunk', () async {
-      final chunks = await clientFor(Stream.value(utf8.encode(
-        ': OPENROUTER PROCESSING\n\n'
-        'data:{"choices":[{"delta":{"content":"Hi"}}]}\n\n'
-        'data: {"choices":[],"usage":{"total_tokens":3}}\n\n'
-        'data: [DONE]\n\n',
-      ))).streamGenerate(systemPrompt: 's', userMessage: 'u').toList();
+      final chunks = await clientFor(
+        Stream.value(
+          utf8.encode(
+            ': OPENROUTER PROCESSING\n\n'
+            'data:{"choices":[{"delta":{"content":"Hi"}}]}\n\n'
+            'data: {"choices":[],"usage":{"total_tokens":3}}\n\n'
+            'data: [DONE]\n\n',
+          ),
+        ),
+      ).streamGenerate(systemPrompt: 's', userMessage: 'u').toList();
       expect(chunks, ['Hi']);
     });
 
     test('ends a stream that stops sending', () async {
       final stalled = StreamController<List<int>>();
       stalled.add(
-          utf8.encode('data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n'));
-      final stream =
-          clientFor(stalled.stream, timeout: const Duration(milliseconds: 50))
-              .streamGenerate(systemPrompt: 's', userMessage: 'u');
+        utf8.encode('data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n'),
+      );
+      final stream = clientFor(
+        stalled.stream,
+        timeout: const Duration(milliseconds: 50),
+      ).streamGenerate(systemPrompt: 's', userMessage: 'u');
       await expectLater(
-          stream,
-          emitsInOrder([
-            'Hi',
-            emitsError(isA<OpenRouterException>().having(
-                (e) => e.message, 'message', 'OpenRouter stopped responding')),
-          ]));
+        stream,
+        emitsInOrder([
+          'Hi',
+          emitsError(
+            isA<OpenRouterException>().having(
+              (e) => e.message,
+              'message',
+              'OpenRouter stopped responding',
+            ),
+          ),
+        ]),
+      );
       await stalled.close();
     });
   });
@@ -110,7 +130,9 @@ void main() {
   group('LocalDatabase recovery', () {
     /// The error SQLite raises for [run] against a database at [file].
     Future<Object> sqliteError(
-        String file, Future<void> Function(Database db) run) async {
+      String file,
+      Future<void> Function(Database db) run,
+    ) async {
       sqfliteFfiInit();
       try {
         final db = await databaseFactoryFfi.openDatabase(file);
@@ -132,16 +154,24 @@ void main() {
       await File(garbage).writeAsString('this is not a database file' * 200);
 
       final notADatabase = await sqliteError(
-          garbage, (db) => db.rawQuery('SELECT * FROM sqlite_master'));
+        garbage,
+        (db) => db.rawQuery('SELECT * FROM sqlite_master'),
+      );
       final badQuery = await sqliteError(
-          '${dir.path}/ok.sqlite3', (db) => db.rawQuery('SELECT FROM nothing'));
+        '${dir.path}/ok.sqlite3',
+        (db) => db.rawQuery('SELECT FROM nothing'),
+      );
 
       expect(LocalDatabase.isCorruption(notADatabase), isTrue);
-      expect(LocalDatabase.isCorruption(const LocalDatabaseCorruptException()),
-          isTrue);
+      expect(
+        LocalDatabase.isCorruption(const LocalDatabaseCorruptException()),
+        isTrue,
+      );
       expect(LocalDatabase.isCorruption(badQuery), isFalse);
-      expect(LocalDatabase.isCorruption(const FileSystemException('denied')),
-          isFalse);
+      expect(
+        LocalDatabase.isCorruption(const FileSystemException('denied')),
+        isFalse,
+      );
     });
 
     test('moves the database and its side files together', () async {
@@ -165,9 +195,10 @@ void main() {
       final database = await LocalDatabase.open();
       final campaignId = 'order-${DateTime.now().microsecondsSinceEpoch}';
       Future<void> putTurn(int sequence) => database.put(
-          'turns',
-          '$campaignId-$sequence',
-          {'campaign_id': campaignId, 'sequence': sequence});
+        'turns',
+        '$campaignId-$sequence',
+        {'campaign_id': campaignId, 'sequence': sequence},
+      );
       await putTurn(2);
       await putTurn(10);
       await putTurn(1);
@@ -179,36 +210,47 @@ void main() {
     });
   });
 
-  testWidgets('a recap failure shows a notice and leaves play enabled',
-      (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: ConversationPage(
-        campaignId: 'c',
-        streamClient: RecapFailingProvider(turns: [
-          const TurnRecord(
-              id: 't1', playerInput: 'look', narration: 'A quiet road.'),
-          // A turn saved without narration must not block the page.
-          TurnRecord.fromJson(
-              {'id': 't2', 'player_input': 'wait', 'narration': null}),
-        ]).client,
-        cache: SecureStorageCacheStore(MemoryStorage()),
+  testWidgets('a recap failure shows a notice and leaves play enabled', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ConversationPage(
+          campaignId: 'c',
+          streamClient: RecapFailingProvider(
+            turns: [
+              const TurnRecord(
+                id: 't1',
+                playerInput: 'look',
+                narration: 'A quiet road.',
+              ),
+              // A turn saved without narration must not block the page.
+              TurnRecord.fromJson({
+                'id': 't2',
+                'player_input': 'wait',
+                'narration': null,
+              }),
+            ],
+          ).client,
+          cache: SecureStorageCacheStore(MemoryStorage()),
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
 
     // The notice is in the recap fly-out (#419); a dot on its button says
     // there is one to read.
     expect(find.byKey(const Key('recap-notice')), findsNothing);
     expect(
-        tester
-            .widget<Badge>(find.byKey(const Key('recap-notice-dot')))
-            .isLabelVisible,
-        isTrue);
+      tester
+          .widget<Badge>(find.byKey(const Key('recap-notice-dot')))
+          .isLabelVisible,
+      isTrue,
+    );
     expect(
-        tester
-            .widget<IconButton>(find.byKey(const Key('open-recap')))
-            .onPressed,
-        isNotNull);
+      tester.widget<IconButton>(find.byKey(const Key('open-recap'))).onPressed,
+      isNotNull,
+    );
     expect(find.text('A quiet road.'), findsOneWidget);
     expect(find.text('Status: ready'), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
@@ -219,9 +261,13 @@ void main() {
 
   testWidgets('the startup error screen offers a retry', (tester) async {
     var retried = false;
-    await tester.pumpWidget(StartupErrorApp(onRetry: () async {
-      retried = true;
-    }));
+    await tester.pumpWidget(
+      StartupErrorApp(
+        onRetry: () async {
+          retried = true;
+        },
+      ),
+    );
 
     expect(find.byKey(const Key('startup-error')), findsOneWidget);
     await tester.tap(find.text('Try again'));
@@ -242,24 +288,34 @@ void main() {
       }
     }
 
-    testWidgets('spread: the message on the left page, no ribbon',
-        (tester) async {
+    testWidgets('spread: the message on the left page, no ribbon', (
+      tester,
+    ) async {
       sizeView(tester, const Size(1280, 800));
       var retried = false;
-      await tester.pumpWidget(StartupErrorApp(onRetry: () async {
-        retried = true;
-      }));
+      await tester.pumpWidget(
+        StartupErrorApp(
+          onRetry: () async {
+            retried = true;
+          },
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(
-          find.descendant(
-              of: find.byKey(page0),
-              matching: find.byKey(const Key('startup-error'))),
-          findsOneWidget);
+        find.descendant(
+          of: find.byKey(page0),
+          matching: find.byKey(const Key('startup-error')),
+        ),
+        findsOneWidget,
+      );
       expect(
-          find.descendant(
-              of: find.byKey(page0), matching: find.text('Try again')),
-          findsOneWidget);
+        find.descendant(
+          of: find.byKey(page0),
+          matching: find.text('Try again'),
+        ),
+        findsOneWidget,
+      );
       expect(find.byType(AppBar), findsNothing);
       expect(find.text('AzeRPG'), findsOneWidget);
       expect(find.byTooltip('Back'), findsNothing);
@@ -273,20 +329,28 @@ void main() {
     testWidgets('phone: the longer message fits at large text', (tester) async {
       sizeView(tester, const Size(412, 915), textScale: 2);
       var retried = false;
-      await tester.pumpWidget(StartupErrorApp(
+      await tester.pumpWidget(
+        StartupErrorApp(
           newerData: true,
           onRetry: () async {
             retried = true;
-          }));
+          },
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      await tester.scrollUntilVisible(find.text('Try again'), 200,
-          maxScrolls: 100,
-          scrollable: find
-              .descendant(
-                  of: find.byKey(page0), matching: find.byType(Scrollable))
-              .first);
+      await tester.scrollUntilVisible(
+        find.text('Try again'),
+        200,
+        maxScrolls: 100,
+        scrollable: find
+            .descendant(
+              of: find.byKey(page0),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Try again'));
       expect(retried, isTrue);

@@ -122,7 +122,9 @@ class CampaignModelSettingsService {
       a.reasoning == b.reasoning;
 
   static bool _sameTasks(
-          Map<ModelTask, ModelChoice> a, Map<ModelTask, ModelChoice> b) =>
+    Map<ModelTask, ModelChoice> a,
+    Map<ModelTask, ModelChoice> b,
+  ) =>
       a.length == b.length &&
       a.entries.every((entry) => b[entry.key] == entry.value);
 }

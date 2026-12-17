@@ -22,29 +22,29 @@ import 'support/memory_database.dart';
 
 /// Every play-screen dependency of [page], to compare two pages.
 List<Object?> _dependencies(ConversationPage page) => [
-      page.streamClient,
-      page.cache,
-      page.outlines,
-      page.npcState,
-      page.journal,
-      page.places,
-      page.cast,
-      page.characters,
-      page.playStyle,
-      page.contentLimits,
-      page.houseRules,
-      page.modelSettings,
-      page.models,
-      page.providers,
-      page.keyStore,
-      page.textSize,
-      page.directorMode,
-      page.defaultModels,
-      page.story,
-      page.saveStory,
-      page.playOpening,
-      page.advancedFeatures,
-    ];
+  page.streamClient,
+  page.cache,
+  page.outlines,
+  page.npcState,
+  page.journal,
+  page.places,
+  page.cast,
+  page.characters,
+  page.playStyle,
+  page.contentLimits,
+  page.houseRules,
+  page.modelSettings,
+  page.models,
+  page.providers,
+  page.keyStore,
+  page.textSize,
+  page.directorMode,
+  page.defaultModels,
+  page.story,
+  page.saveStory,
+  page.playOpening,
+  page.advancedFeatures,
+];
 
 void main() {
   group('PlayServices', () {
@@ -75,18 +75,31 @@ void main() {
 
     testWidgets('opens play, or replaces the screen on top', (tester) async {
       final services = PlayServices(
-          streamClient: RecoveryProvider(offline: true).client,
-          cache: SecureStorageCacheStore(MemoryStorage()));
-      await tester.pumpWidget(MaterialApp(
+        streamClient: RecoveryProvider(offline: true).client,
+        cache: SecureStorageCacheStore(MemoryStorage()),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
           home: Builder(
-              builder: (context) => TextButton(
-                  onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                          builder: (context) => TextButton(
-                              onPressed: () => services.open(context, 'c1',
-                                  title: 'Ash Coast', replace: true),
-                              child: const Text('Replace')))),
-                  child: const Text('Push')))));
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (context) => TextButton(
+                    onPressed: () => services.open(
+                      context,
+                      'c1',
+                      title: 'Ash Coast',
+                      replace: true,
+                    ),
+                    child: const Text('Replace'),
+                  ),
+                ),
+              ),
+              child: const Text('Push'),
+            ),
+          ),
+        ),
+      );
 
       await tester.tap(find.text('Push'));
       await tester.pumpAndSettle();
@@ -118,14 +131,23 @@ void main() {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.runAsync(() => saveCampaignRows(database, campaignId,
-          campaign: {'title': 'Ash Coast'}));
+      await tester.runAsync(
+        () => saveCampaignRows(
+          database,
+          campaignId,
+          campaign: {'title': 'Ash Coast'},
+        ),
+      );
       final services = AppServices(
-          mode: ProviderMode.offline,
-          database: database,
-          keyStore: InMemorySecureKeyStore());
-      await tester.pumpWidget(MaterialApp(
-          home: CampaignsPage(services: services, saveBundle: save)));
+        mode: ProviderMode.offline,
+        database: database,
+        keyStore: InMemorySecureKeyStore(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CampaignsPage(services: services, saveBundle: save),
+        ),
+      );
       await tester.pump();
     }
 
@@ -157,12 +179,14 @@ void main() {
     }
 
     for (final advanced in [false, true]) {
-      testWidgets(
-          'opens play with the same services from a new campaign and '
-          'from Resume, advanced features ${advanced ? 'on' : 'off'}',
-          (tester) async {
+      testWidgets('opens play with the same services from a new campaign and '
+          'from Resume, advanced features ${advanced ? 'on' : 'off'}', (
+        tester,
+      ) async {
         await pumpHome(
-            tester, advanced ? withAdvancedFeatures() : MemoryDatabase());
+          tester,
+          advanced ? withAdvancedFeatures() : MemoryDatabase(),
+        );
 
         final created = await fromNewCampaign(tester);
         final resumed = await fromResume(tester);
@@ -180,8 +204,11 @@ void main() {
         final a = _dependencies(created);
         final b = _dependencies(resumed);
         for (var i = 0; i < a.length; i++) {
-          expect(identical(a[i], b[i]), isTrue,
-              reason: 'dependency $i differs: ${a[i]} and ${b[i]}');
+          expect(
+            identical(a[i], b[i]),
+            isTrue,
+            reason: 'dependency $i differs: ${a[i]} and ${b[i]}',
+          );
         }
       });
     }

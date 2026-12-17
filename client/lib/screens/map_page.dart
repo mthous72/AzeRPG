@@ -22,11 +22,12 @@ import 'widgets/places_view_switch.dart';
 ///
 /// Opened from play, a place's details offer Go here ([onTravel], #354).
 class MapPage extends StatefulWidget {
-  const MapPage(
-      {required this.campaignId,
-      required this.places,
-      this.onTravel,
-      super.key});
+  const MapPage({
+    required this.campaignId,
+    required this.places,
+    this.onTravel,
+    super.key,
+  });
 
   final String campaignId;
   final PlacesService places;
@@ -52,8 +53,10 @@ class _MapPageState extends State<MapPage> {
     setState(() => _loading = true);
     try {
       final director = await widget.places.directorMode.isOn(widget.campaignId);
-      final map =
-          await widget.places.map(widget.campaignId, director: director);
+      final map = await widget.places.map(
+        widget.campaignId,
+        director: director,
+      );
       if (!mounted) return;
       setState(() {
         _map = map;
@@ -73,12 +76,16 @@ class _MapPageState extends State<MapPage> {
   }
 
   Future<void> _open(String placeId) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
         builder: (_) => PlaceDetailsPage(
-            campaignId: widget.campaignId,
-            placeId: placeId,
-            places: widget.places,
-            onTravel: widget.onTravel)));
+          campaignId: widget.campaignId,
+          placeId: placeId,
+          places: widget.places,
+          onTravel: widget.onTravel,
+        ),
+      ),
+    );
     if (mounted) await _load();
   }
 
@@ -106,36 +113,43 @@ class _MapPageState extends State<MapPage> {
       title: 'Map',
       actions: [
         IconButton(
-            onPressed: canMove ? () => _mapKey.currentState?.zoomIn() : null,
-            tooltip: 'Zoom in',
-            icon: const Icon(Icons.zoom_in)),
+          onPressed: canMove ? () => _mapKey.currentState?.zoomIn() : null,
+          tooltip: 'Zoom in',
+          icon: const Icon(Icons.zoom_in),
+        ),
         IconButton(
-            onPressed: canMove ? () => _mapKey.currentState?.zoomOut() : null,
-            tooltip: 'Zoom out',
-            icon: const Icon(Icons.zoom_out)),
+          onPressed: canMove ? () => _mapKey.currentState?.zoomOut() : null,
+          tooltip: 'Zoom out',
+          icon: const Icon(Icons.zoom_out),
+        ),
         IconButton(
-            onPressed: canMove ? () => _mapKey.currentState?.resetView() : null,
-            tooltip: 'Reset view',
-            icon: const Icon(Icons.center_focus_strong_outlined)),
+          onPressed: canMove ? () => _mapKey.currentState?.resetView() : null,
+          tooltip: 'Reset view',
+          icon: const Icon(Icons.center_focus_strong_outlined),
+        ),
         IconButton(
-            onPressed: _loading ? null : _load,
-            tooltip: 'Reload map',
-            icon: const Icon(Icons.refresh)),
+          onPressed: _loading ? null : _load,
+          tooltip: 'Reload map',
+          icon: const Icon(Icons.refresh),
+        ),
       ],
       left: [
         PlacesViewSwitch(
-            selected: PlacesViewKind.map,
-            campaignId: widget.campaignId,
-            places: widget.places,
-            onTravel: widget.onTravel),
+          selected: PlacesViewKind.map,
+          campaignId: widget.campaignId,
+          places: widget.places,
+          onTravel: widget.onTravel,
+        ),
         const SizedBox(height: StorybookSpacing.medium),
-        Text(widget.onTravel == null
-            ? 'Tap a place to read about it. Touch and hold a place, then '
-                'drag it, to move it. Pinch or use the zoom buttons to look '
-                'closer.'
-            : 'Tap a place to read about it, or to go there. Touch and hold '
-                'a place, then drag it, to move it. Pinch or use the zoom '
-                'buttons to look closer.'),
+        Text(
+          widget.onTravel == null
+              ? 'Tap a place to read about it. Touch and hold a place, then '
+                    'drag it, to move it. Pinch or use the zoom buttons to look '
+                    'closer.'
+              : 'Tap a place to read about it, or to go there. Touch and hold '
+                    'a place, then drag it, to move it. Pinch or use the zoom '
+                    'buttons to look closer.',
+        ),
         if (map != null && map.director) ...[
           const SizedBox(height: StorybookSpacing.small),
           const DirectorOnly('Hidden places are shown.'),
@@ -143,19 +157,21 @@ class _MapPageState extends State<MapPage> {
         if (map != null && !map.grouped) ...[
           const SizedBox(height: StorybookSpacing.small),
           const Text(
-              'Some places do not fit together, so the map has no '
-              'routes.',
-              key: Key('map-ungrouped')),
+            'Some places do not fit together, so the map has no '
+            'routes.',
+            key: Key('map-ungrouped'),
+          ),
         ],
         if (map != null && map.unplaced > 0) ...[
           const SizedBox(height: StorybookSpacing.small),
           Text(
-              map.unplaced == 1
-                  ? '1 place is not on the map yet. The Places list has '
+            map.unplaced == 1
+                ? '1 place is not on the map yet. The Places list has '
                       'them all.'
-                  : '${map.unplaced} places are not on the map yet. The '
+                : '${map.unplaced} places are not on the map yet. The '
                       'Places list has them all.',
-              key: const Key('map-unplaced')),
+            key: const Key('map-unplaced'),
+          ),
         ],
       ],
       canvas: _canvas(map),
@@ -168,23 +184,35 @@ class _MapPageState extends State<MapPage> {
       return const Center(child: CircularProgressIndicator());
     }
     if (map == null) {
-      return ListView(primary: false, children: [
-        ErrorText(_error ?? 'The map could not be loaded.',
-            key: const Key('map-error')),
-        const SizedBox(height: StorybookSpacing.medium),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton(onPressed: _load, child: const Text('Try again')),
-        ),
-      ]);
+      return ListView(
+        primary: false,
+        children: [
+          ErrorText(
+            _error ?? 'The map could not be loaded.',
+            key: const Key('map-error'),
+          ),
+          const SizedBox(height: StorybookSpacing.medium),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton(
+              onPressed: _load,
+              child: const Text('Try again'),
+            ),
+          ),
+        ],
+      );
     }
     if (map.places.isEmpty) {
-      return ListView(primary: false, children: const [
-        Text(
+      return ListView(
+        primary: false,
+        children: const [
+          Text(
             'No places yet. Places are added as you play: when the story '
             'names a place or moves to one, it appears here.',
-            key: Key('map-empty')),
-      ]);
+            key: Key('map-empty'),
+          ),
+        ],
+      );
     }
     return MapView(key: _mapKey, map: map, onOpen: _open, onMove: _move);
   }

@@ -25,51 +25,53 @@ const _ambiguousRole = {
   'requires_review': true,
 };
 
-Map<String, dynamic> _cardJson(
-        {String role = 'npc',
-        List<Map<String, dynamic>> diagnostics = const []}) =>
-    {
-      'character': {
-        'id': 'mara-id',
-        'name': 'Mara',
-        'role': role,
-        'description': 'A cartographer.',
-        'aliases': ['The Mapmaker'],
-        'goals': ['Chart the reef'],
-        'personality': ['curious', 'patient'],
-        'mechanical': {
-          'level': 3,
-          'hit_points_current': 10,
-          'hit_points_maximum': 12,
-          'skills': {'survival': 4},
-        },
-        'extensions': {
-          'unmapped_fields': {'first_mes': 'Mara looks up from her maps.'},
-          'depth_prompt': 'Speaks softly.',
-        },
-        'provenance': {
-          'source_format': 'json',
-          'source_name': 'mara.json',
-          'imported_at': '2026-12-01T10:00:00Z',
-          'repair_status': 'needs_review',
-          'spec': 'chara_card_v2',
-          'spec_version': '2.0',
-        },
-      },
-      'diagnostics': diagnostics,
-      'raw_content': '',
-    };
+Map<String, dynamic> _cardJson({
+  String role = 'npc',
+  List<Map<String, dynamic>> diagnostics = const [],
+}) => {
+  'character': {
+    'id': 'mara-id',
+    'name': 'Mara',
+    'role': role,
+    'description': 'A cartographer.',
+    'aliases': ['The Mapmaker'],
+    'goals': ['Chart the reef'],
+    'personality': ['curious', 'patient'],
+    'mechanical': {
+      'level': 3,
+      'hit_points_current': 10,
+      'hit_points_maximum': 12,
+      'skills': {'survival': 4},
+    },
+    'extensions': {
+      'unmapped_fields': {'first_mes': 'Mara looks up from her maps.'},
+      'depth_prompt': 'Speaks softly.',
+    },
+    'provenance': {
+      'source_format': 'json',
+      'source_name': 'mara.json',
+      'imported_at': '2026-12-01T10:00:00Z',
+      'repair_status': 'needs_review',
+      'spec': 'chara_card_v2',
+      'spec_version': '2.0',
+    },
+  },
+  'diagnostics': diagnostics,
+  'raw_content': '',
+};
 
 void main() {
   group('CharacterCardEditor', () {
-    CharacterCardEditor editor(
-            {String role = 'npc',
-            CharacterRole slot = CharacterRole.npc,
-            List<Map<String, dynamic>> diagnostics = const []}) =>
-        CharacterCardEditor(
-            card: CharacterCard.fromJson(
-                _cardJson(role: role, diagnostics: diagnostics)),
-            slot: slot);
+    CharacterCardEditor editor({
+      String role = 'npc',
+      CharacterRole slot = CharacterRole.npc,
+      List<Map<String, dynamic>> diagnostics = const [],
+    }) => CharacterCardEditor(
+      card: CharacterCard.fromJson(
+        _cardJson(role: role, diagnostics: diagnostics),
+      ),
+      slot: slot,
+    );
 
     test('loads every field of the card into the draft', () {
       final e = editor();
@@ -91,8 +93,10 @@ void main() {
         ..setText(CardField.strength, '12');
       expect(e.errors[CardField.level], 'Enter a number from 1 to 20.');
       expect(e.errors[CardField.armorClass], 'Enter a whole number.');
-      expect(e.errors[CardField.hitPointsCurrent],
-          'Current hit points cannot exceed the maximum.');
+      expect(
+        e.errors[CardField.hitPointsCurrent],
+        'Current hit points cannot exceed the maximum.',
+      );
       expect(e.errors[CardField.dexterity], 'Enter all six ability scores.');
       expect(e.errors.containsKey(CardField.strength), isFalse);
       expect(e.save(), isFalse);
@@ -158,35 +162,41 @@ void main() {
       expect(e.roleChanged, isFalse);
     });
 
-    test('warns about a missing description and NPC goals without blocking',
-        () {
-      final e = editor()
-        ..setText(CardField.description, '')
-        ..setText(CardField.goals, '');
-      expect(e.warnings.keys, [CardField.description, CardField.goals]);
-      expect(e.save(), isTrue);
-    });
+    test(
+      'warns about a missing description and NPC goals without blocking',
+      () {
+        final e = editor()
+          ..setText(CardField.description, '')
+          ..setText(CardField.goals, '');
+        expect(e.warnings.keys, [CardField.description, CardField.goals]);
+        expect(e.save(), isTrue);
+      },
+    );
 
     test('resolves only the diagnostics an edit answers', () {
-      final e = editor(diagnostics: [
-        {
-          'code': 'missing_required_field',
-          'severity': 'warning',
-          'message': 'Character description is missing',
-          'field_path': 'character.description',
-        },
-        {
-          'code': 'invalid_numeric_value',
-          'severity': 'warning',
-          'message': 'Level is not a number',
-          'field_path': 'character.mechanical.level',
-        },
-        {'code': 'invalid_json', 'severity': 'error', 'message': 'Bad JSON'},
-      ]);
+      final e = editor(
+        diagnostics: [
+          {
+            'code': 'missing_required_field',
+            'severity': 'warning',
+            'message': 'Character description is missing',
+            'field_path': 'character.description',
+          },
+          {
+            'code': 'invalid_numeric_value',
+            'severity': 'warning',
+            'message': 'Level is not a number',
+            'field_path': 'character.mechanical.level',
+          },
+          {'code': 'invalid_json', 'severity': 'error', 'message': 'Bad JSON'},
+        ],
+      );
       e.setText(CardField.name, 'Mara Vell');
       expect(e.save(), isTrue);
-      expect(e.card.diagnostics.map((d) => d.code),
-          ['invalid_numeric_value', 'invalid_json']);
+      expect(e.card.diagnostics.map((d) => d.code), [
+        'invalid_numeric_value',
+        'invalid_json',
+      ]);
       e.setText(CardField.level, '5');
       expect(e.save(), isTrue);
       expect(e.card.diagnostics.map((d) => d.code), ['invalid_json']);
@@ -201,8 +211,10 @@ void main() {
         ...(_cardJson()['character']['provenance'] as Map),
         'repair_status': 'repaired',
       });
-      expect(json['character']['extensions'],
-          _cardJson()['character']['extensions']);
+      expect(
+        json['character']['extensions'],
+        _cardJson()['character']['extensions'],
+      );
     });
 
     test('undo discards the draft; reload returns to the original', () {
@@ -242,38 +254,39 @@ void main() {
 
   group('lorebook review (#356)', () {
     CharacterCard card() => CharacterCard.fromJson({
-          'character': {
-            'id': 'wren-id',
-            'name': 'Wren',
-            'role': 'npc',
-            'description': 'A harbor pilot.',
-            'aliases': <String>[],
-            'goals': ['Keep the channel open'],
-            'personality': <String>[],
-            'extensions': {
-              'character_book': {
-                'entries': [
-                  {'name': 'Ashford Market', 'content': 'Stalls.'},
-                ],
-              },
-            },
-            'provenance': {
-              'source_format': 'json',
-              'source_name': 'wren.json',
-              'imported_at': '2026-12-01T10:00:00Z',
-              'repair_status': 'original',
-            },
+      'character': {
+        'id': 'wren-id',
+        'name': 'Wren',
+        'role': 'npc',
+        'description': 'A harbor pilot.',
+        'aliases': <String>[],
+        'goals': ['Keep the channel open'],
+        'personality': <String>[],
+        'extensions': {
+          'character_book': {
+            'entries': [
+              {'name': 'Ashford Market', 'content': 'Stalls.'},
+            ],
           },
-          'diagnostics': const <Object>[],
-        });
+        },
+        'provenance': {
+          'source_format': 'json',
+          'source_name': 'wren.json',
+          'imported_at': '2026-12-01T10:00:00Z',
+          'repair_status': 'original',
+        },
+      },
+      'diagnostics': const <Object>[],
+    });
     const review = StoredLorebookReview(
       reviewedAt: '2026-12-12T10:00:00Z',
       showAll: false,
       places: [
         CardPlace(
-            name: 'Ashford Market',
-            aliases: ['market'],
-            description: 'Stalls.'),
+          name: 'Ashford Market',
+          aliases: ['market'],
+          description: 'Stalls.',
+        ),
       ],
     );
 
@@ -290,11 +303,13 @@ void main() {
     });
 
     for (final narrative in [false, true]) {
-      test(
-          'saving writes the review and keeps the lorebook '
+      test('saving writes the review and keeps the lorebook '
           '(${narrative ? 'narrative' : 'rules'})', () {
         final editor = CharacterCardEditor(
-            card: card(), slot: CharacterRole.npc, narrative: narrative);
+          card: card(),
+          slot: CharacterRole.npc,
+          narrative: narrative,
+        );
         editor.applyLorebookReview(review);
 
         expect(editor.save(), isTrue);
@@ -318,19 +333,19 @@ void main() {
 
     test('a card with no extensions is not marked repaired by a review', () {
       final editor = CharacterCardEditor(
-          card: CharacterCard.fromJson({
-            'character': {
-              'name': 'Wren',
-              'role': 'npc',
-              'description': 'A harbor pilot.',
-              'aliases': <String>[],
-              'goals': <String>[],
-              'personality': <String>[],
-              'provenance': {'repair_status': 'original'},
-            },
-          }),
-          slot: CharacterRole.npc)
-        ..applyLorebookReview(review);
+        card: CharacterCard.fromJson({
+          'character': {
+            'name': 'Wren',
+            'role': 'npc',
+            'description': 'A harbor pilot.',
+            'aliases': <String>[],
+            'goals': <String>[],
+            'personality': <String>[],
+            'provenance': {'repair_status': 'original'},
+          },
+        }),
+        slot: CharacterRole.npc,
+      )..applyLorebookReview(review);
       expect(editor.save(), isTrue);
       expect(editor.card.provenance!['repair_status'], 'original');
     });
@@ -345,47 +360,59 @@ void main() {
       expect(editor.isDirty, isFalse);
       expect(editor.save(), isTrue);
       expect(
-          (editor.card.character['extensions'] as Map)
-              .containsKey('lorebook_review'),
-          isFalse);
+        (editor.card.character['extensions'] as Map).containsKey(
+          'lorebook_review',
+        ),
+        isFalse,
+      );
     });
   });
 
   group('character editor page', () {
     late List<Map<String, dynamic>> saved;
 
-    Future<void> pumpPage(WidgetTester tester,
-        {required CharacterRole slot,
-        Map<String, dynamic>? card,
-        Future<CharacterCard> Function()? preview,
-        Size size = const Size(800, 3200)}) async {
+    Future<void> pumpPage(
+      WidgetTester tester, {
+      required CharacterRole slot,
+      Map<String, dynamic>? card,
+      Future<CharacterCard> Function()? preview,
+      Size size = const Size(800, 3200),
+    }) async {
       tester.view
         ..physicalSize = size
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final api =
-          FakeCharacterStore(card: card ?? _cardJson(), preview: preview);
+      final api = FakeCharacterStore(
+        card: card ?? _cardJson(),
+        preview: preview,
+      );
       saved = api.saved;
-      await tester.pumpWidget(MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: TextButton(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => CharacterSetupPage(
-                          campaignStore: api,
-                          role: slot,
-                          pickFile: () async => PlatformFile(
-                              name: 'mara.json',
-                              size: 2,
-                              bytes: Uint8List.fromList(utf8.encode('{}'))),
-                        ))),
-                child: const Text('Open'),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => CharacterSetupPage(
+                        campaignStore: api,
+                        role: slot,
+                        pickFile: () async => PlatformFile(
+                          name: 'mara.json',
+                          size: 2,
+                          bytes: Uint8List.fromList(utf8.encode('{}')),
+                        ),
+                      ),
+                    ),
+                  ),
+                  child: const Text('Open'),
+                ),
               ),
             ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
     }
@@ -405,46 +432,59 @@ void main() {
     for (final slot in CharacterRole.values) {
       final other = CharacterRole.values.firstWhere((r) => r != slot);
 
-      testWidgets('an ambiguous card attaches as a ${slot.label} (#326)',
-          (tester) async {
-        await pumpPage(tester,
-            slot: slot, card: _cardJson(diagnostics: [_ambiguousRole]));
+      testWidgets('an ambiguous card attaches as a ${slot.label} (#326)', (
+        tester,
+      ) async {
+        await pumpPage(
+          tester,
+          slot: slot,
+          card: _cardJson(diagnostics: [_ambiguousRole]),
+        );
         await import(tester);
 
         expect(find.byType(SegmentedButton<CharacterRole>), findsNothing);
         expect(find.text('Role: ${slot.label}'), findsOneWidget);
-        expect(find.textContaining('This card did not say who it is for'),
-            findsOneWidget);
         expect(
-            find.text(
-                'Role is missing or ambiguous; confirm the selected role.'),
-            findsNothing);
+          find.textContaining('This card did not say who it is for'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Role is missing or ambiguous; confirm the selected role.'),
+          findsNothing,
+        );
 
         await tapText(tester, 'Attach character');
         expect(saved.single['role'], slot.wire);
         expect(find.byType(CharacterSetupPage), findsNothing);
       });
 
-      testWidgets('a card made as a ${other.label} attaches as a ${slot.label}',
-          (tester) async {
-        await pumpPage(tester, slot: slot, card: _cardJson(role: other.wire));
-        await import(tester);
+      testWidgets(
+        'a card made as a ${other.label} attaches as a ${slot.label}',
+        (tester) async {
+          await pumpPage(
+            tester,
+            slot: slot,
+            card: _cardJson(role: other.wire),
+          );
+          await import(tester);
 
-        expect(find.text('Role: ${slot.label}'), findsOneWidget);
-        expect(find.byKey(const Key('character-role-note')), findsOneWidget);
-        expect(
+          expect(find.text('Role: ${slot.label}'), findsOneWidget);
+          expect(find.byKey(const Key('character-role-note')), findsOneWidget);
+          expect(
             tester
                 .widget<Text>(find.byKey(const Key('character-role-note')))
                 .data,
             slot == CharacterRole.user
                 ? 'This card was made as a primary NPC; it will be used as '
-                    'a player character.'
+                      'a player character.'
                 : 'This card was made as a player character; it will be '
-                    'used as a primary NPC.');
+                      'used as a primary NPC.',
+          );
 
-        await tapText(tester, 'Attach character');
-        expect(saved.single['role'], slot.wire);
-      });
+          await tapText(tester, 'Attach character');
+          expect(saved.single['role'], slot.wire);
+        },
+      );
     }
 
     testWidgets('a card made for its slot shows no note', (tester) async {
@@ -456,29 +496,33 @@ void main() {
     });
 
     testWidgets('the cast page\'s NPCs are labelled NPC', (tester) async {
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           home: CharacterSetupPage(
-        campaignStore: FakeCharacterStore(card: _cardJson(role: 'user')),
-        role: CharacterRole.npc,
-        roleLabel: 'NPC',
-        pickFile: () async => PlatformFile(
-            name: 'mara.json',
-            size: 2,
-            bytes: Uint8List.fromList(utf8.encode('{}'))),
-      )));
+            campaignStore: FakeCharacterStore(card: _cardJson(role: 'user')),
+            role: CharacterRole.npc,
+            roleLabel: 'NPC',
+            pickFile: () async => PlatformFile(
+              name: 'mara.json',
+              size: 2,
+              bytes: Uint8List.fromList(utf8.encode('{}')),
+            ),
+          ),
+        ),
+      );
       await import(tester);
 
       expect(find.text('Role: NPC'), findsOneWidget);
       expect(
-          tester
-              .widget<Text>(find.byKey(const Key('character-role-note')))
-              .data,
-          'This card was made as a player character; it will be used as an '
-          'NPC.');
+        tester.widget<Text>(find.byKey(const Key('character-role-note'))).data,
+        'This card was made as a player character; it will be used as an '
+        'NPC.',
+      );
     });
 
-    testWidgets('invalid mechanics are shown by field until corrected',
-        (tester) async {
+    testWidgets('invalid mechanics are shown by field until corrected', (
+      tester,
+    ) async {
       await pumpPage(tester, slot: CharacterRole.npc);
       await import(tester);
 
@@ -487,14 +531,18 @@ void main() {
       await tester.enterText(field('Strength'), '14');
       await tester.pump();
       expect(find.text('Enter a number from 1 to 20.'), findsOneWidget);
-      expect(find.text('Current hit points cannot exceed the maximum.'),
-          findsOneWidget);
+      expect(
+        find.text('Current hit points cannot exceed the maximum.'),
+        findsOneWidget,
+      );
       // Untouched ability scores show their error once saving is tried.
       expect(find.text('Enter all six ability scores.'), findsNothing);
       await tapText(tester, 'Attach character');
       expect(find.text('Enter all six ability scores.'), findsNWidgets(5));
-      expect(find.text('Correct the highlighted fields before attaching.'),
-          findsOneWidget);
+      expect(
+        find.text('Correct the highlighted fields before attaching.'),
+        findsOneWidget,
+      );
       expect(saved, isEmpty);
 
       await tester.enterText(field('Level'), '5');
@@ -539,12 +587,15 @@ void main() {
       expect(find.text('Repair status: repaired'), findsOneWidget);
       await tapText(tester, 'Attach character');
       expect(
-          saved.single['extensions'], _cardJson()['character']['extensions']);
+        saved.single['extensions'],
+        _cardJson()['character']['extensions'],
+      );
       expect(saved.single['provenance']['source_name'], 'mara.json');
     });
 
-    testWidgets('save, undo and restore keep the original card',
-        (tester) async {
+    testWidgets('save, undo and restore keep the original card', (
+      tester,
+    ) async {
       await pumpPage(tester, slot: CharacterRole.npc);
       await import(tester);
 
@@ -557,7 +608,9 @@ void main() {
 
       await tester.enterText(field('Name'), 'Ilse');
       await tester.enterText(
-          field('Goals'), 'Chart the reef\nFind her brother');
+        field('Goals'),
+        'Chart the reef\nFind her brother',
+      );
       await tester.pump();
       await tapText(tester, 'Save changes');
       expect(find.text('Changes saved'), findsOneWidget);
@@ -597,11 +650,13 @@ void main() {
       expect(find.byType(CharacterSetupPage), findsNothing);
     });
 
-    testWidgets('randomize keeps the description and generates the name',
-        (tester) async {
-      final description =
-          List.filled(6, 'A lighthouse keeper who counts every ship.')
-              .join(' ');
+    testWidgets('randomize keeps the description and generates the name', (
+      tester,
+    ) async {
+      final description = List.filled(
+        6,
+        'A lighthouse keeper who counts every ship.',
+      ).join(' ');
       await pumpPage(tester, slot: CharacterRole.user);
       await tester.enterText(field('Description'), description);
       await tester.pump();
@@ -617,8 +672,9 @@ void main() {
       expect(saved.single['description'], description);
     });
 
-    testWidgets('randomize asks before replacing edited fields',
-        (tester) async {
+    testWidgets('randomize asks before replacing edited fields', (
+      tester,
+    ) async {
       await pumpPage(tester, slot: CharacterRole.npc);
       await tester.enterText(field('Name'), 'Ilse');
       await tester.enterText(field('Description'), 'Keeps the old mill.');
@@ -632,8 +688,10 @@ void main() {
       await tapText(tester, 'Randomize');
       await tapText(tester, 'Replace');
       expect(find.widgetWithText(TextField, 'Ilse'), findsNothing);
-      expect(find.widgetWithText(TextField, 'Keeps the old mill.'),
-          findsOneWidget);
+      expect(
+        find.widgetWithText(TextField, 'Keeps the old mill.'),
+        findsOneWidget,
+      );
 
       // A randomized card has no edits of the player's to lose.
       await tapText(tester, 'Randomize');
@@ -642,8 +700,11 @@ void main() {
 
     testWidgets('shows loading and error states', (tester) async {
       final reply = Completer<CharacterCard>();
-      await pumpPage(tester,
-          slot: CharacterRole.npc, preview: () => reply.future);
+      await pumpPage(
+        tester,
+        slot: CharacterRole.npc,
+        preview: () => reply.future,
+      );
       await tester.tap(find.text('Import character card'));
       await tester.pump();
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
@@ -655,10 +716,14 @@ void main() {
       expect(find.text('Could not import this file: bad'), findsOneWidget);
     });
 
-    testWidgets('a wide window puts the details beside the form',
-        (tester) async {
-      await pumpPage(tester,
-          slot: CharacterRole.npc, size: const Size(1280, 2400));
+    testWidgets('a wide window puts the details beside the form', (
+      tester,
+    ) async {
+      await pumpPage(
+        tester,
+        slot: CharacterRole.npc,
+        size: const Size(1280, 2400),
+      );
       await import(tester);
 
       final name = tester.getTopLeft(field('Name'));
@@ -666,10 +731,14 @@ void main() {
       expect(source.dx, greaterThan(name.dx + 300));
     });
 
-    testWidgets('a narrow window stacks the details below the form',
-        (tester) async {
-      await pumpPage(tester,
-          slot: CharacterRole.npc, size: const Size(400, 4800));
+    testWidgets('a narrow window stacks the details below the form', (
+      tester,
+    ) async {
+      await pumpPage(
+        tester,
+        slot: CharacterRole.npc,
+        size: const Size(400, 4800),
+      );
       await import(tester);
 
       final name = tester.getTopLeft(field('Name'));
@@ -688,44 +757,53 @@ void main() {
 
     Finder field(String label) => find.widgetWithText(TextField, label);
 
-    Future<void> pumpBook(WidgetTester tester,
-        {required Size size,
-        Future<CharacterCard> Function()? preview,
-        CardRepairer? repairer,
-        ThemeData? theme}) async {
+    Future<void> pumpBook(
+      WidgetTester tester, {
+      required Size size,
+      Future<CharacterCard> Function()? preview,
+      CardRepairer? repairer,
+      ThemeData? theme,
+    }) async {
       tester.view
         ..physicalSize = size
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final api = FakeCharacterStore(card: _cardJson(), preview: preview);
-      await tester.pumpWidget(MaterialApp(
-        theme: theme,
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: TextButton(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => CharacterSetupPage(
-                          campaignStore: api,
-                          role: CharacterRole.npc,
-                          repairer: repairer,
-                          pickFile: () async => PlatformFile(
-                              name: 'mara.json',
-                              size: 2,
-                              bytes: Uint8List.fromList(utf8.encode('{}'))),
-                        ))),
-                child: const Text('Open'),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => CharacterSetupPage(
+                        campaignStore: api,
+                        role: CharacterRole.npc,
+                        repairer: repairer,
+                        pickFile: () async => PlatformFile(
+                          name: 'mara.json',
+                          size: 2,
+                          bytes: Uint8List.fromList(utf8.encode('{}')),
+                        ),
+                      ),
+                    ),
+                  ),
+                  child: const Text('Open'),
+                ),
               ),
             ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('a wide window shows the form left, the details right',
-        (tester) async {
+    testWidgets('a wide window shows the form left, the details right', (
+      tester,
+    ) async {
       await pumpBook(tester, size: const Size(1280, 900));
 
       expect(on(page0, find.text('Import character card')), findsOneWidget);
@@ -738,16 +816,23 @@ void main() {
       expect(find.byType(AppBar), findsNothing);
       expect(find.text('Primary NPC'), findsOneWidget);
       expect(
-          find.descendant(
-              of: find.byType(OpenBook), matching: find.text('Primary NPC')),
-          findsOneWidget);
+        find.descendant(
+          of: find.byType(OpenBook),
+          matching: find.text('Primary NPC'),
+        ),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('the progress bar and the error show in the footer',
-        (tester) async {
+    testWidgets('the progress bar and the error show in the footer', (
+      tester,
+    ) async {
       final reply = Completer<CharacterCard>();
-      await pumpBook(tester,
-          size: const Size(1280, 900), preview: () => reply.future);
+      await pumpBook(
+        tester,
+        size: const Size(1280, 900),
+        preview: () => reply.future,
+      );
       await tester.tap(find.text('Import character card'));
       await tester.pump();
       expect(on(footer, find.byType(LinearProgressIndicator)), findsOneWidget);
@@ -756,12 +841,15 @@ void main() {
       reply.completeError(const CampaignApiException('bad'));
       await tester.pumpAndSettle();
       expect(find.byType(LinearProgressIndicator), findsNothing);
-      expect(on(footer, find.text('Could not import this file: bad')),
-          findsOneWidget);
+      expect(
+        on(footer, find.text('Could not import this file: bad')),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('the ribbon and Esc ask before discarding unsaved edits',
-        (tester) async {
+    testWidgets('the ribbon and Esc ask before discarding unsaved edits', (
+      tester,
+    ) async {
       await pumpBook(tester, size: const Size(1280, 900));
       await tester.enterText(field('Name'), 'Ilse');
       await tester.pump();
@@ -800,16 +888,22 @@ void main() {
     testWidgets('a phone at large text shows one page', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await pumpBook(tester,
-          size: const Size(412, 915),
-          theme: storybookTheme(),
-          repairer: _BookRepairer());
+      await pumpBook(
+        tester,
+        size: const Size(412, 915),
+        theme: storybookTheme(),
+        repairer: _BookRepairer(),
+      );
       await tester.tap(find.text('Import character card'));
       await tester.pumpAndSettle();
       final scrollable = on(page0, find.byType(Scrollable)).first;
       final suggest = find.byKey(const Key('suggest-fixes'));
-      await tester.scrollUntilVisible(suggest, -100,
-          maxScrolls: 200, scrollable: scrollable);
+      await tester.scrollUntilVisible(
+        suggest,
+        -100,
+        maxScrolls: 200,
+        scrollable: scrollable,
+      );
       await tester.pumpAndSettle();
       await tester.tap(suggest);
       await tester.pumpAndSettle();
@@ -826,8 +920,12 @@ void main() {
       expect(screen.contains(tester.getBottomRight(attach)), isTrue);
 
       final preserved = find.text('Preserved data');
-      await tester.scrollUntilVisible(preserved, 200,
-          maxScrolls: 400, scrollable: scrollable);
+      await tester.scrollUntilVisible(
+        preserved,
+        200,
+        maxScrolls: 400,
+        scrollable: scrollable,
+      );
       await tester.pumpAndSettle();
       expect(preserved, findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -844,12 +942,16 @@ class _BookRepairer implements CardRepairer {
     required Map<CardField, String> warnings,
     required CharacterRole slot,
     bool narrative = false,
-  }) async =>
-      const [
-        CardRepairSuggestion(CardField.description,
-            'A cartographer who charts the reef for the harbour guild.',
-            reason: 'The description is short.'),
-        CardRepairSuggestion(CardField.level, '4',
-            reason: 'Her skills fit a higher level.'),
-      ];
+  }) async => const [
+    CardRepairSuggestion(
+      CardField.description,
+      'A cartographer who charts the reef for the harbour guild.',
+      reason: 'The description is short.',
+    ),
+    CardRepairSuggestion(
+      CardField.level,
+      '4',
+      reason: 'Her skills fit a higher level.',
+    ),
+  ];
 }

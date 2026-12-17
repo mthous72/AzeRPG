@@ -22,12 +22,12 @@ class _StoryMapReviewDialogState extends State<StoryMapReviewDialog> {
   late final Set<int> _kept = {for (final item in widget.items) item.index};
 
   void _toggle(int index, bool keep) => setState(() {
-        if (keep) {
-          _kept.add(index);
-        } else {
-          _kept.remove(index);
-        }
-      });
+    if (keep) {
+      _kept.add(index);
+    } else {
+      _kept.remove(index);
+    }
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -40,8 +40,10 @@ class _StoryMapReviewDialogState extends State<StoryMapReviewDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Pick the places to add to the map. Places already '
-                  'on the map only gain other names and routes.'),
+              const Text(
+                'Pick the places to add to the map. Places already '
+                'on the map only gain other names and routes.',
+              ),
               const SizedBox(height: StorybookSpacing.small),
               for (final item in widget.items) _tile(item),
             ],
@@ -85,8 +87,11 @@ class _StoryMapReviewDialogState extends State<StoryMapReviewDialog> {
         children: [
           Text(lines.join('\n')),
           if (item.description.trim().isNotEmpty)
-            Text(item.description,
-                maxLines: 3, overflow: TextOverflow.ellipsis),
+            Text(
+              item.description,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
         ],
       ),
       value: _kept.contains(item.index),

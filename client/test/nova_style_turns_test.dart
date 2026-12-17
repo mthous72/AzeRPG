@@ -123,24 +123,25 @@ void main() {
   /// A direct provider whose model streams [raw] in the chunks
   /// [replyChunks] cuts.
   DirectTurnProvider direct(String raw) => DirectTurnProvider(
-        store: store,
-        sx5: Sx5Loader(sourceUrl: ''),
-        openRouter: OpenRouterClient(
-          keyStore: FakeKeyStore(key: 'sk-test'),
-          httpClient: MockClient.streaming((request, body) async {
-            await body.drain<void>();
-            return sseResponse([
-              for (final chunk in replyChunks(raw)) openRouterDelta(chunk),
-              openRouterDone,
-            ]);
-          }),
-        ),
-      );
+    store: store,
+    sx5: Sx5Loader(sourceUrl: ''),
+    openRouter: OpenRouterClient(
+      keyStore: FakeKeyStore(key: 'sk-test'),
+      httpClient: MockClient.streaming((request, body) async {
+        await body.drain<void>();
+        return sseResponse([
+          for (final chunk in replyChunks(raw)) openRouterDelta(chunk),
+          openRouterDone,
+        ]);
+      }),
+    ),
+  );
 
   Future<Played> play(String raw) async {
     final played = Played();
-    await for (final event in direct(raw).stream(played.trace,
-        campaignId: campaignId, playerInput: 'go inside')) {
+    await for (final event in direct(
+      raw,
+    ).stream(played.trace, campaignId: campaignId, playerInput: 'go inside')) {
       switch (event) {
         case TurnNarration(:final text):
           played.narration.write(text);
@@ -160,9 +161,8 @@ void main() {
       (database.tables['turns'] ?? const {}).values.single;
 
   Future<Map<String, Location>> places() async => {
-        for (final place in await state.locations(campaignId))
-          place.name: place,
-      };
+    for (final place in await state.locations(campaignId)) place.name: place,
+  };
 
   group('places are saved', () {
     for (final reply in cases) {
@@ -206,11 +206,14 @@ void main() {
       expect(route.distance, LinkDistance.near);
       expect(played.trace.locationPartsDropped, 0);
       expect(
-          played.trace.locationRepairs,
-          TurnTrace.joinedWords(locationRepairs.difference({
+        played.trace.locationRepairs,
+        TurnTrace.joinedWords(
+          locationRepairs.difference({
             LocationRepair.keyFixed,
             LocationRepair.kindFromBuildingType,
-          })));
+          }),
+        ),
+      );
     });
 
     test('from flat proposals, with the move read from its place', () async {
@@ -240,8 +243,7 @@ void main() {
     }
   });
 
-  test(
-      'long text before the reply is the narration, and the JSON is '
+  test('long text before the reply is the narration, and the JSON is '
       'never shown (#653)', () async {
     expect(novaLateText.length, greaterThan(leadInLimit * 2));
     final played = await play(novaLateObjectReply());
@@ -266,7 +268,9 @@ void main() {
     expect((await places())[rustyAnchor]!.kind, LocationKind.other);
     expect(played.trace.locationPartsDropped, 1);
     expect(
-        played.trace.locationDropReasons, 'kind is not one the engine knows');
+      played.trace.locationDropReasons,
+      'kind is not one the engine knows',
+    );
   });
 
   test('plain prose is unchanged', () async {
@@ -290,15 +294,17 @@ void main() {
     });
 
     test('a proposal with no name creates nothing', () async {
-      final played = await play(jsonEncode({
-        'narration': novaNarration,
-        'proposals': [
-          {
-            'type': 'Location',
-            'updates': {'name': '', 'kind': 'Building'},
-          },
-        ],
-      }));
+      final played = await play(
+        jsonEncode({
+          'narration': novaNarration,
+          'proposals': [
+            {
+              'type': 'Location',
+              'updates': {'name': '', 'kind': 'Building'},
+            },
+          ],
+        }),
+      );
 
       expect((await places()).keys, ['Saltmarsh']);
       expect(played.trace.locationRejectionReasons, 'it names no place');
@@ -307,7 +313,8 @@ void main() {
 
   test('a hidden place stays hidden', () async {
     final played = await play(
-        novaLooseFieldsReply(visibility: 'Director', moveTo: 'Saltmarsh'));
+      novaLooseFieldsReply(visibility: 'Director', moveTo: 'Saltmarsh'),
+    );
 
     final anchor = (await places())[rustyAnchor]!;
     expect(anchor.playerVisible, isFalse);

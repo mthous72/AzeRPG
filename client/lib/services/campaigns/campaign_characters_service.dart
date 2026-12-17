@@ -67,11 +67,12 @@ class PlayCharacter {
 
 /// A campaign's characters for the Characters view (#514).
 class CampaignCharacters {
-  const CampaignCharacters(
-      {required this.characters,
-      this.narrative = false,
-      this.rules,
-      this.experience = false});
+  const CampaignCharacters({
+    required this.characters,
+    this.narrative = false,
+    this.rules,
+    this.experience = false,
+  });
 
   /// Player character, primary NPC, then the other NPCs in campaign order.
   final List<PlayCharacter> characters;
@@ -93,31 +94,38 @@ class CampaignCharacters {
 /// Read-only and offline: it reads local rows and the bundled rules, and
 /// never writes, so it is safe while a turn plays.
 class CampaignCharactersService {
-  CampaignCharactersService(this._database,
-      {Future<SrdRules> Function()? rules})
-      : _rules = rules ?? SrdRulesLoader.shared.load;
+  CampaignCharactersService(
+    this._database, {
+    Future<SrdRules> Function()? rules,
+  }) : _rules = rules ?? SrdRulesLoader.shared.load;
 
   final LocalDatabaseApi _database;
   final Future<SrdRules> Function() _rules;
 
   /// Shown when the rules data could not be loaded.
-  static const rulesNote = 'The rules data could not be loaded, so this '
+  static const rulesNote =
+      'The rules data could not be loaded, so this '
       "sheet's numbers are not shown.";
 
   /// Shown when the sheet names something the rules do not have.
-  static const unknownNote = 'This sheet names a class, species or '
+  static const unknownNote =
+      'This sheet names a class, species or '
       "background this app does not know, so its numbers are not shown.";
 
   /// The characters of [campaignId] in play order. Throws a
   /// [CastException] when the campaign is not on this device.
   Future<CampaignCharacters> load(String campaignId) async {
-    final campaign = await _database.get('campaigns', campaignId) ??
+    final campaign =
+        await _database.get('campaigns', campaignId) ??
         (throw const CastException('This campaign is not on this device.'));
 
     final cards = <(String, PlayCharacterRole, Map<String, dynamic>)>[];
     final seen = <String>{};
-    Future<void> add(Object? id, PlayCharacterRole role,
-        {bool npcOnly = false}) async {
+    Future<void> add(
+      Object? id,
+      PlayCharacterRole role, {
+      bool npcOnly = false,
+    }) async {
       if (id is! String || id.isEmpty || seen.contains(id)) return;
       final card = await cardOf(campaignId, id);
       if (card == null) return;
@@ -160,16 +168,18 @@ class CampaignCharactersService {
       }
       final cardState = _cardState(card);
       final story = await _story(campaignId, id);
-      characters.add(PlayCharacter(
-        id: id,
-        role: role,
-        card: card,
-        sheet: sheet,
-        stats: stats,
-        sheetNote: note,
-        story: story == null ? null : _campaignState(cardState, story),
-        cardState: cardState,
-      ));
+      characters.add(
+        PlayCharacter(
+          id: id,
+          role: role,
+          card: card,
+          sheet: sheet,
+          stats: stats,
+          sheetNote: note,
+          story: story == null ? null : _campaignState(cardState, story),
+          cardState: cardState,
+        ),
+      );
     }
     return CampaignCharacters(
       characters: characters,
@@ -188,7 +198,9 @@ class CampaignCharactersService {
   /// [story] with the sheet values of [card] (see `campaignMechanicalState`);
   /// [story] itself when they cannot be combined.
   static MechanicalState _campaignState(
-      MechanicalState? card, MechanicalState story) {
+    MechanicalState? card,
+    MechanicalState story,
+  ) {
     try {
       return campaignMechanicalState(card: card, story: story);
     } on EngineValueError {

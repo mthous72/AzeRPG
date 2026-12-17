@@ -71,23 +71,25 @@ bool isGoldEntry(String entry) => _gold.hasMatch(pyStrip(entry));
 
 /// The gold [state] carries, adding up its gold entries.
 int goldOf(MechanicalState state) => state.inventory.fold(0, (sum, entry) {
-      final match = _gold.firstMatch(pyStrip(entry));
-      return match == null ? sum : sum + int.parse(match.group(1)!);
-    });
+  final match = _gold.firstMatch(pyStrip(entry));
+  return match == null ? sum : sum + int.parse(match.group(1)!);
+});
 
 /// [state]'s inventory entries that are items, in order.
 List<String> itemsOf(MechanicalState state) => [
-      for (final entry in state.inventory)
-        if (pyStrip(entry).isNotEmpty && !isGoldEntry(entry)) entry,
-    ];
+  for (final entry in state.inventory)
+    if (pyStrip(entry).isNotEmpty && !isGoldEntry(entry)) entry,
+];
 
 /// [state] with [items] and then [gold] as its inventory: one gold entry,
 /// left out at 0, as the sheet derives it.
 MechanicalState _withInventory(
-        MechanicalState state, List<String> items, int gold) =>
-    state.copyWith({
-      'inventory': [...items, if (gold > 0) '$gold GP'],
-    });
+  MechanicalState state,
+  List<String> items,
+  int gold,
+) => state.copyWith({
+  'inventory': [...items, if (gold > 0) '$gold GP'],
+});
 
 String _plain(String text) =>
     pyStrip(text).toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
@@ -108,8 +110,9 @@ bool isItemName(String name) {
 MechanicalState addItem(MechanicalState state, String name, int amount) {
   final items = itemsOf(state);
   final wanted = _plain(name);
-  final index =
-      items.indexWhere((entry) => _plain(parseItem(entry).name) == wanted);
+  final index = items.indexWhere(
+    (entry) => _plain(parseItem(entry).name) == wanted,
+  );
   if (index >= 0) {
     final held = parseItem(items[index]);
     items[index] = itemEntry(held.name, held.quantity + amount);

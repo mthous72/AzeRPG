@@ -51,10 +51,12 @@ String reply(String narration, [List<Object?> proposals = const []]) =>
 
 /// [text] cut into chunks of [size] characters.
 List<String> pieces(String text, [int size = 7]) => [
-      for (var start = 0; start < text.length; start += size)
-        text.substring(
-            start, start + size < text.length ? start + size : text.length),
-    ];
+  for (var start = 0; start < text.length; start += size)
+    text.substring(
+      start,
+      start + size < text.length ? start + size : text.length,
+    ),
+];
 
 /// What a played turn gave out.
 class Played {
@@ -83,14 +85,16 @@ void main() {
   /// A direct provider whose model sends each of [replies] in turn, cut
   /// into small chunks. Most replies here are plain prose, so a reply
   /// with no JSON object gets no follow-up request unless [recover] (#694).
-  DirectTurnProvider direct(List<String> replies,
-      {LocalDatabaseApi? on,
-      int chunk = 7,
-      bool checks = false,
-      bool cutOff = false,
-      bool recover = false,
-      Set<int> failing = const {},
-      String? usage}) {
+  DirectTurnProvider direct(
+    List<String> replies, {
+    LocalDatabaseApi? on,
+    int chunk = 7,
+    bool checks = false,
+    bool cutOff = false,
+    bool recover = false,
+    Set<int> failing = const {},
+    String? usage,
+  }) {
     var next = 0;
     final keyStore = FakeKeyStore(key: 'sk-test');
     return DirectTurnProvider(
@@ -99,8 +103,10 @@ void main() {
       openRouter: OpenRouterClient(
         keyStore: keyStore,
         httpClient: MockClient.streaming((request, body) async {
-          requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-              as Map<String, dynamic>);
+          requests.add(
+            jsonDecode(await utf8.decoder.bind(body).join())
+                as Map<String, dynamic>,
+          );
           // A request in [failing], by its index, fails with a 500.
           if (failing.contains(requests.length - 1)) {
             return http.StreamedResponse(Stream.value(utf8.encode('{}')), 500);
@@ -110,9 +116,12 @@ void main() {
             for (final (index, piece) in parts.indexed)
               // With [cutOff], the provider stops each reply at its
               // output limit, in its last chunk.
-              openRouterDelta(piece,
-                  finishReason:
-                      cutOff && index == parts.length - 1 ? 'length' : null),
+              openRouterDelta(
+                piece,
+                finishReason: cutOff && index == parts.length - 1
+                    ? 'length'
+                    : null,
+              ),
             if (usage != null) usage,
             openRouterDone,
           ]);
@@ -123,16 +132,21 @@ void main() {
     );
   }
 
-  Future<Played> play(TurnProvider provider, String input,
-      {String? turnId,
-      String campaign = campaignId,
-      bool opening = false}) async {
+  Future<Played> play(
+    TurnProvider provider,
+    String input, {
+    String? turnId,
+    String campaign = campaignId,
+    bool opening = false,
+  }) async {
     final played = Played();
-    await for (final event in provider.stream(played.trace,
-        campaignId: campaign,
-        playerInput: input,
-        turnId: turnId,
-        opening: opening)) {
+    await for (final event in provider.stream(
+      played.trace,
+      campaignId: campaign,
+      playerInput: input,
+      turnId: turnId,
+      opening: opening,
+    )) {
       played.events.add(event);
       switch (event) {
         case TurnNarration(:final text):
@@ -152,22 +166,22 @@ void main() {
   }
 
   Matcher failsWith(String code) => throwsA(
-      isA<TurnStreamException>().having((error) => error.code, 'code', code));
+    isA<TurnStreamException>().having((error) => error.code, 'code', code),
+  );
 
   Map<String, Map<String, dynamic>> table(String name) =>
       database.tables[name] ?? const {};
 
   List<String> contents() => [
-        for (final message in requests.last['messages'] as List<dynamic>)
-          messageText(message),
-      ];
+    for (final message in requests.last['messages'] as List<dynamic>)
+      messageText(message),
+  ];
   group('reasoning and cut-off replies (#481)', () {
-    test(
-        'asks OpenRouter for light reasoning on every turn request: for the default Claude model, thinking off (#694)',
-        () async {
+    test('asks OpenRouter for light reasoning on every turn request: for the default Claude model, thinking off (#694)', () async {
       await play(
-          direct(['{"check": null}', reply('The gate opens.')], checks: true),
-          'open the gate');
+        direct(['{"check": null}', reply('The gate opens.')], checks: true),
+        'open the gate',
+      );
 
       expect(requests, hasLength(2));
       for (final request in requests) {
@@ -176,38 +190,51 @@ void main() {
     });
 
     test("the campaign's reasoning setting sends no reasoning field", () async {
-      await saveCampaignRows(database, campaignId, campaign: {
-        'prompt_settings': {
-          'model_settings': {'reasoning': true},
+      await saveCampaignRows(
+        database,
+        campaignId,
+        campaign: {
+          'prompt_settings': {
+            'model_settings': {'reasoning': true},
+          },
         },
-      });
+      );
 
       await play(direct([reply('The gate opens.')]), 'open the gate');
 
       expect(requests.single.containsKey('reasoning'), isFalse);
     });
 
-    test('a reply cut off after the story keeps the story, not the updates',
-        () async {
-      // The JSON stops inside the proposals, as the limit left it.
-      final whole = reply('Edrin nods.', [trustProposal]);
-      final cut = whole.substring(0, whole.indexOf('"updates"'));
+    test(
+      'a reply cut off after the story keeps the story, not the updates',
+      () async {
+        // The JSON stops inside the proposals, as the limit left it.
+        final whole = reply('Edrin nods.', [trustProposal]);
+        final cut = whole.substring(0, whole.indexOf('"updates"'));
 
-      final played =
-          await play(direct([cut], cutOff: true), 'ask Edrin', turnId: 't1');
+        final played = await play(
+          direct([cut], cutOff: true),
+          'ask Edrin',
+          turnId: 't1',
+        );
 
-      expect(played.narration.join(), 'Edrin nods.');
-      expect(played.outcomes, [DirectTurnProvider.cutOffNotice]);
-      expect(played.trace.cutOff, isTrue);
-      expect(played.trace.savedTurnId, 't1');
-      expect(table('turns')['t1']!['narration'], 'Edrin nods.');
-      expect(
-          await EngineStateStore(database).npcState(campaignId, npcId), isNull);
-    });
+        expect(played.narration.join(), 'Edrin nods.');
+        expect(played.outcomes, [DirectTurnProvider.cutOffNotice]);
+        expect(played.trace.cutOff, isTrue);
+        expect(played.trace.savedTurnId, 't1');
+        expect(table('turns')['t1']!['narration'], 'Edrin nods.');
+        expect(
+          await EngineStateStore(database).npcState(campaignId, npcId),
+          isNull,
+        );
+      },
+    );
 
     test('a reply cut off before any story fails the turn', () async {
-      await expectLater(play(direct(['{"narr'], cutOff: true), 'ask Edrin'),
-          failsWith(ChatClient.truncatedCode));
+      await expectLater(
+        play(direct(['{"narr'], cutOff: true), 'ask Edrin'),
+        failsWith(ChatClient.truncatedCode),
+      );
       expect(table('turns'), isEmpty);
     });
   });
@@ -215,99 +242,120 @@ void main() {
   group('replies with no JSON object (#694)', () {
     /// The follow-up's reply, with [trustProposal].
     final updates = jsonEncode({
-      'proposals': [trustProposal]
+      'proposals': [trustProposal],
     });
 
-    test('one follow-up recovers the updates; the narration stays as shown',
-        () async {
-      final played = await play(
-          direct(['Edrin nods slowly.', updates],
-              recover: true,
-              usage: openRouterUsage(promptTokens: 100, cost: 0.001)),
+    test(
+      'one follow-up recovers the updates; the narration stays as shown',
+      () async {
+        final played = await play(
+          direct(
+            ['Edrin nods slowly.', updates],
+            recover: true,
+            usage: openRouterUsage(promptTokens: 100, cost: 0.001),
+          ),
           'ask Edrin',
-          turnId: 't1');
+          turnId: 't1',
+        );
 
-      expect(played.narration.join(), 'Edrin nods slowly.');
-      // As for a reply that carried them: no notice.
-      expect(played.outcomes, ['Applied state updates: 1']);
-      expect(played.trace.objectMissing, isTrue);
-      expect(played.trace.updatesRecovered, isTrue);
-      expect(played.trace.proposalsRead, 1);
-      // The saved turn has the narration shown, and the updates applied.
-      expect(table('turns')['t1']!['narration'], 'Edrin nods slowly.');
-      final state =
-          await EngineStateStore(database).npcState(campaignId, npcId);
-      expect(state?.emotions['trust'], 0.5);
-      // Both requests are counted as the turn's.
-      expect(played.usage, hasLength(2));
-    });
+        expect(played.narration.join(), 'Edrin nods slowly.');
+        // As for a reply that carried them: no notice.
+        expect(played.outcomes, ['Applied state updates: 1']);
+        expect(played.trace.objectMissing, isTrue);
+        expect(played.trace.updatesRecovered, isTrue);
+        expect(played.trace.proposalsRead, 1);
+        // The saved turn has the narration shown, and the updates applied.
+        expect(table('turns')['t1']!['narration'], 'Edrin nods slowly.');
+        final state = await EngineStateStore(database)
+            .npcState(campaignId, npcId);
+        expect(state?.emotions['trust'], 0.5);
+        // Both requests are counted as the turn's.
+        expect(played.usage, hasLength(2));
+      },
+    );
 
-    test('the follow-up is the same prompt, the narration, then the ask',
-        () async {
-      await play(direct(['Edrin nods.', updates], recover: true), 'ask Edrin');
+    test(
+      'the follow-up is the same prompt, the narration, then the ask',
+      () async {
+        await play(
+          direct(['Edrin nods.', updates], recover: true),
+          'ask Edrin',
+        );
 
-      expect(requests, hasLength(2));
-      final story = requests[0]['messages'] as List;
-      final followUp = requests[1]['messages'] as List;
-      expect(followUp.take(story.length), story);
-      expect(followUp.skip(story.length), [
-        {'role': 'assistant', 'content': 'Edrin nods.'},
-        {'role': 'user', 'content': DirectTurnProvider.recoverUpdatesRequest},
-      ]);
-      expect(requests[1]['model'], requests[0]['model']);
-      expect(requests[1]['max_tokens'], requests[0]['max_tokens']);
-      // Light reasoning, whatever the campaign's setting: reasoning is
-      // what left the object out.
-      expect(requests[1]['reasoning'], {'enabled': false});
-    });
+        expect(requests, hasLength(2));
+        final story = requests[0]['messages'] as List;
+        final followUp = requests[1]['messages'] as List;
+        expect(followUp.take(story.length), story);
+        expect(followUp.skip(story.length), [
+          {'role': 'assistant', 'content': 'Edrin nods.'},
+          {'role': 'user', 'content': DirectTurnProvider.recoverUpdatesRequest},
+        ]);
+        expect(requests[1]['model'], requests[0]['model']);
+        expect(requests[1]['max_tokens'], requests[0]['max_tokens']);
+        // Light reasoning, whatever the campaign's setting: reasoning is
+        // what left the object out.
+        expect(requests[1]['reasoning'], {'enabled': false});
+      },
+    );
 
     test("the follow-up's narration is never used", () async {
       final played = await play(
-          direct([
-            'Edrin nods.',
-            jsonEncode({
-              'narration': 'Something else entirely.',
-              'proposals': [trustProposal],
-            }),
-          ], recover: true),
-          'ask Edrin',
-          turnId: 't1');
+        direct([
+          'Edrin nods.',
+          jsonEncode({
+            'narration': 'Something else entirely.',
+            'proposals': [trustProposal],
+          }),
+        ], recover: true),
+        'ask Edrin',
+        turnId: 't1',
+      );
 
       expect(played.narration.join(), 'Edrin nods.');
       expect(table('turns')['t1']!['narration'], 'Edrin nods.');
       expect(played.trace.updatesRecovered, isTrue);
     });
 
-    test('an unreadable follow-up saves the turn and tells the player',
-        () async {
-      final played = await play(
+    test(
+      'an unreadable follow-up saves the turn and tells the player',
+      () async {
+        final played = await play(
           direct(['Edrin nods.', 'Edrin nods again, warmly.'], recover: true),
           'ask Edrin',
-          turnId: 't1');
+          turnId: 't1',
+        );
 
-      expect(played.narration.join(), 'Edrin nods.');
-      expect(played.outcomes, [DirectTurnProvider.missingUpdatesNotice]);
-      expect(played.trace.objectMissing, isTrue);
-      expect(played.trace.updatesRecovered, isFalse);
-      expect(table('turns')['t1']!['narration'], 'Edrin nods.');
-      expect(
-          await EngineStateStore(database).npcState(campaignId, npcId), isNull);
-    });
+        expect(played.narration.join(), 'Edrin nods.');
+        expect(played.outcomes, [DirectTurnProvider.missingUpdatesNotice]);
+        expect(played.trace.objectMissing, isTrue);
+        expect(played.trace.updatesRecovered, isFalse);
+        expect(table('turns')['t1']!['narration'], 'Edrin nods.');
+        expect(
+          await EngineStateStore(database).npcState(campaignId, npcId),
+          isNull,
+        );
+      },
+    );
 
-    test('a failed follow-up is not sent again, and the player is told',
-        () async {
-      final played = await play(
-          direct(['Edrin nods.'], recover: true, failing: {1}), 'ask Edrin',
-          turnId: 't1');
+    test(
+      'a failed follow-up is not sent again, and the player is told',
+      () async {
+        final played = await play(
+          direct(['Edrin nods.'], recover: true, failing: {1}),
+          'ask Edrin',
+          turnId: 't1',
+        );
 
-      expect(requests, hasLength(2));
-      expect(played.outcomes, [DirectTurnProvider.missingUpdatesNotice]);
-      expect(table('turns')['t1']!['narration'], 'Edrin nods.');
-    });
+        expect(requests, hasLength(2));
+        expect(played.outcomes, [DirectTurnProvider.missingUpdatesNotice]);
+        expect(table('turns')['t1']!['narration'], 'Edrin nods.');
+      },
+    );
 
-    test('a proposal the engine refuses is refused as in a normal reply',
-        () async {
-      final played = await play(
+    test(
+      'a proposal the engine refuses is refused as in a normal reply',
+      () async {
+        final played = await play(
           direct([
             'Edrin nods.',
             jsonEncode({
@@ -321,43 +369,54 @@ void main() {
               ],
             }),
           ], recover: true),
-          'ask Edrin');
+          'ask Edrin',
+        );
 
-      expect(played.trace.updatesRecovered, isTrue);
-      expect(played.trace.npcProposalsRejected, 1);
-      expect(
-          await EngineStateStore(database).npcState(campaignId, npcId), isNull);
-    });
+        expect(played.trace.updatesRecovered, isTrue);
+        expect(played.trace.npcProposalsRejected, 1);
+        expect(
+          await EngineStateStore(database).npcState(campaignId, npcId),
+          isNull,
+        );
+      },
+    );
 
-    test('without recovery, the player is told and nothing more is sent',
-        () async {
-      final played = await play(direct(['Edrin nods.']), 'ask Edrin');
+    test(
+      'without recovery, the player is told and nothing more is sent',
+      () async {
+        final played = await play(direct(['Edrin nods.']), 'ask Edrin');
 
-      expect(requests, hasLength(1));
-      expect(played.outcomes, [DirectTurnProvider.missingUpdatesNotice]);
-      expect(played.trace.objectMissing, isTrue);
-    });
+        expect(requests, hasLength(1));
+        expect(played.outcomes, [DirectTurnProvider.missingUpdatesNotice]);
+        expect(played.trace.objectMissing, isTrue);
+      },
+    );
 
-    test('a reply with its object, even with no proposals, sends no follow-up',
-        () async {
-      for (final whole in [
-        reply('Edrin nods.'),
-        'Edrin nods.\n\n{"narration": "Edrin nods.", "proposals": []}',
-      ]) {
-        requests.clear();
-        final played = await play(direct([whole], recover: true), 'ask Edrin');
+    test(
+      'a reply with its object, even with no proposals, sends no follow-up',
+      () async {
+        for (final whole in [
+          reply('Edrin nods.'),
+          'Edrin nods.\n\n{"narration": "Edrin nods.", "proposals": []}',
+        ]) {
+          requests.clear();
+          final played = await play(
+            direct([whole], recover: true),
+            'ask Edrin',
+          );
 
-        expect(requests, hasLength(1), reason: whole);
-        expect(played.outcomes, isEmpty, reason: whole);
-        expect(played.trace.objectMissing, isFalse, reason: whole);
-      }
-    });
+          expect(requests, hasLength(1), reason: whole);
+          expect(played.outcomes, isEmpty, reason: whole);
+          expect(played.trace.objectMissing, isFalse, reason: whole);
+        }
+      },
+    );
 
     test('a cut-off reply gets the cut-off notice only', () async {
       final played = await play(
-          direct(['Edrin nods and turns', updates],
-              recover: true, cutOff: true),
-          'ask Edrin');
+        direct(['Edrin nods and turns', updates], recover: true, cutOff: true),
+        'ask Edrin',
+      );
 
       expect(requests, hasLength(1));
       expect(played.outcomes, [DirectTurnProvider.cutOffNotice]);
@@ -367,25 +426,36 @@ void main() {
 
   group('session cost', () {
     test('asks OpenRouter for usage and reports it with the model', () async {
-      await saveCampaignRows(database, campaignId, campaign: {
-        'prompt_settings': {
-          'model_settings': {'model': 'test/model'},
+      await saveCampaignRows(
+        database,
+        campaignId,
+        campaign: {
+          'prompt_settings': {
+            'model_settings': {'model': 'test/model'},
+          },
         },
-      });
+      );
 
       final played = await play(
-          direct(['The gate opens.'],
-              usage: openRouterUsage(
-                  promptTokens: 1200, completionTokens: 80, cost: 0.0042)),
-          'open the gate');
+        direct(
+          ['The gate opens.'],
+          usage: openRouterUsage(
+            promptTokens: 1200,
+            completionTokens: 80,
+            cost: 0.0042,
+          ),
+        ),
+        'open the gate',
+      );
 
       expect(requests.single['usage'], {'include': true});
       expect(played.usage, [
         const TurnUsage(
-            model: 'test/model',
-            promptTokens: 1200,
-            completionTokens: 80,
-            cost: 0.0042),
+          model: 'test/model',
+          promptTokens: 1200,
+          completionTokens: 80,
+          cost: 0.0042,
+        ),
       ]);
       expect(played.narration.join(), 'The gate opens.');
     });
@@ -397,8 +467,9 @@ void main() {
     });
 
     test('a replayed turn reports no usage: nothing was requested', () async {
-      final provider = direct(['The gate opens.'],
-          usage: openRouterUsage(promptTokens: 10, cost: 0.001));
+      final provider = direct([
+        'The gate opens.',
+      ], usage: openRouterUsage(promptTokens: 10, cost: 0.001));
       final first = await play(provider, 'open the gate', turnId: 't1');
       final again = await play(provider, 'open the gate', turnId: 't1');
 
@@ -409,154 +480,197 @@ void main() {
   });
 
   group('the prompt a turn sent (#471)', () {
-    List<Object?> asJson(TurnPrompt prompt) => jsonDecode(jsonEncode([
-          for (final message in prompt.messages) message.toJson(),
-        ])) as List<Object?>;
+    List<Object?> asJson(TurnPrompt prompt) => jsonDecode(
+      jsonEncode([for (final message in prompt.messages) message.toJson()]),
+    ) as List<Object?>;
     // The messages a request sent, each its role and its text: the system
     // message's text parts (#532) joined back.
     List<Object?> sent(Object? messages) => [
-          for (final message in messages as List)
-            {'role': (message as Map)['role'], 'content': messageText(message)},
-        ];
+      for (final message in messages as List)
+        {'role': (message as Map)['role'], 'content': messageText(message)},
+    ];
 
-    test('a player turn reports its prompt once, before the narration',
-        () async {
-      final played =
-          await play(direct([reply('The gate opens.')]), 'open the gate');
+    test(
+      'a player turn reports its prompt once, before the narration',
+      () async {
+        final played = await play(
+          direct([reply('The gate opens.')]),
+          'open the gate',
+        );
 
-      expect(played.prompts, hasLength(1));
-      final at = played.events.indexWhere((event) => event is TurnPromptSent);
-      final narrated =
-          played.events.indexWhere((event) => event is TurnNarration);
-      expect(at, lessThan(narrated));
-      expect(asJson(played.prompts.single), sent(requests.last['messages']));
-      expect(played.prompts.single.messages.last.parts.last,
-          'Player action: open the gate');
-    });
+        expect(played.prompts, hasLength(1));
+        final at = played.events.indexWhere((event) => event is TurnPromptSent);
+        final narrated = played.events.indexWhere(
+          (event) => event is TurnNarration,
+        );
+        expect(at, lessThan(narrated));
+        expect(asJson(played.prompts.single), sent(requests.last['messages']));
+        expect(
+          played.prompts.single.messages.last.parts.last,
+          'Player action: open the gate',
+        );
+      },
+    );
 
     test('a generated opening reports its prompt', () async {
-      final played = await play(direct([reply('Rain lashes the quay.')]), '',
-          turnId: 'o1', opening: true);
+      final played = await play(
+        direct([reply('Rain lashes the quay.')]),
+        '',
+        turnId: 'o1',
+        opening: true,
+      );
 
       expect(played.prompts, hasLength(1));
-      expect(played.prompts.single.messages.last.parts.last,
-          openingInstruction(userName: 'Ari', npcName: 'Edrin'));
+      expect(
+        played.prompts.single.messages.last.parts.last,
+        openingInstruction(userName: 'Ari', npcName: 'Edrin'),
+      );
       expect(asJson(played.prompts.single), sent(requests.single['messages']));
     });
 
-    test('a rewritten card greeting reports its prompt; a replay none',
-        () async {
-      await database.put('characters', npcId, {
-        'id': npcId,
-        'name': 'Edrin',
-        'role': 'npc',
-        'description': 'The harbor master.',
-        'extensions': {'first_mes': 'Hello {{user}}.'},
-      });
-      // Since #477 the greeting is rewritten by the model: a story prompt.
-      final provider =
-          direct([reply('Edrin greets Ari.'), reply('The gate opens.')]);
+    test(
+      'a rewritten card greeting reports its prompt; a replay none',
+      () async {
+        await database.put('characters', npcId, {
+          'id': npcId,
+          'name': 'Edrin',
+          'role': 'npc',
+          'description': 'The harbor master.',
+          'extensions': {'first_mes': 'Hello {{user}}.'},
+        });
+        // Since #477 the greeting is rewritten by the model: a story prompt.
+        final provider = direct([
+          reply('Edrin greets Ari.'),
+          reply('The gate opens.'),
+        ]);
 
-      final greeted = await play(provider, '', turnId: 'o1', opening: true);
-      await play(provider, 'open the gate', turnId: 't1');
-      final replayed = await play(provider, 'open the gate', turnId: 't1');
+        final greeted = await play(provider, '', turnId: 'o1', opening: true);
+        await play(provider, 'open the gate', turnId: 't1');
+        final replayed = await play(provider, 'open the gate', turnId: 't1');
 
-      expect(greeted.prompts, hasLength(1));
-      expect(
-          greeted.prompts.single.messages.last.content, contains('Hello Ari.'));
-      expect(replayed.trace.replayed, isTrue);
-      expect(replayed.prompts, isEmpty);
-    });
+        expect(greeted.prompts, hasLength(1));
+        expect(
+          greeted.prompts.single.messages.last.content,
+          contains('Hello Ari.'),
+        );
+        expect(replayed.trace.replayed, isTrue);
+        expect(replayed.prompts, isEmpty);
+      },
+    );
 
-    test('with checks, the story prompt is reported, not the check request',
-        () async {
-      final played = await play(
+    test(
+      'with checks, the story prompt is reported, not the check request',
+      () async {
+        final played = await play(
           direct(['{"check": null}', reply('You wait.')], checks: true),
-          'wait');
+          'wait',
+        );
 
-      expect(requests, hasLength(2));
-      expect(played.prompts, hasLength(1));
-      expect(asJson(played.prompts.single), sent(requests[1]['messages']));
-    });
+        expect(requests, hasLength(2));
+        expect(played.prompts, hasLength(1));
+        expect(asJson(played.prompts.single), sent(requests[1]['messages']));
+      },
+    );
   });
 
   group('direct prompt', () {
-    test('protected layers are system text; the campaign is user text',
-        () async {
-      await saveCampaignRows(database, campaignId, campaign: {
-        'prompt_settings': {
-          'story_tone': 'Grim.',
-          'custom_instructions': 'Rhyme everything.',
-          'content_boundaries': 'No gore.',
-          'model_settings': {
-            'model': 'test/model',
-            'temperature': 0.2,
-            'max_output_tokens': 900,
+    test(
+      'protected layers are system text; the campaign is user text',
+      () async {
+        await saveCampaignRows(
+          database,
+          campaignId,
+          campaign: {
+            'prompt_settings': {
+              'story_tone': 'Grim.',
+              'custom_instructions': 'Rhyme everything.',
+              'content_boundaries': 'No gore.',
+              'model_settings': {
+                'model': 'test/model',
+                'temperature': 0.2,
+                'max_output_tokens': 900,
+              },
+            },
           },
-        },
-      });
+        );
 
-      await play(direct(['The gate opens.']), 'open the gate');
+        await play(direct(['The gate opens.']), 'open the gate');
 
-      // One system message, then one user message (#527).
-      final messages = requests.single['messages'] as List<dynamic>;
-      expect([for (final message in messages) message['role']],
-          ['system', 'user']);
-      final system = contents().first;
-      expect(system, startsWith('[engine]\n'));
-      expect(system, contains(structuredOutputContract));
-      expect(system, contains('[sx5]\n${Sx5Framework.builtIn.instructions}'));
-      expect(system, contains('[rules]\n$rulesInstructions'));
-      // Every turn asks for third-person narration with no closing menu.
-      expect(system, contains("Write the narration as the story's narrator."));
-      // The safety layer: the boundaries, then the always-on content limits.
-      // It ends the fixed text; the engine's per-turn text follows (#532).
-      expect(
+        // One system message, then one user message (#527).
+        final messages = requests.single['messages'] as List<dynamic>;
+        expect(
+          [for (final message in messages) message['role']],
+          ['system', 'user'],
+        );
+        final system = contents().first;
+        expect(system, startsWith('[engine]\n'));
+        expect(system, contains(structuredOutputContract));
+        expect(system, contains('[sx5]\n${Sx5Framework.builtIn.instructions}'));
+        expect(system, contains('[rules]\n$rulesInstructions'));
+        // Every turn asks for third-person narration with no closing menu.
+        expect(
           system,
-          contains('[safety]\nNo gore.\n\n${contentLimitsText(null)}\n\n'
-              '[${ContextAssembly.turnHeading}]\n'));
-      // A model that is not Anthropic's is sent plain text, with no cache
-      // marker (#532).
-      expect(messages.first['content'], isA<String>());
-      expect(jsonEncode(requests.single), isNot(contains('cache_control')));
-      expect(jsonEncode(requests.single),
-          isNot(contains(ChatMessage.cachedPrefixKey)));
-      expect(system, isNot(contains('Rhyme everything.')));
-      final context = contents()[1];
-      expect(context, contains('[campaign]\nAsh Coast\nA storm is coming.'));
-      expect(context, contains('Grim.'));
-      expect(context, contains('Rhyme everything.'));
-      expect(context, contains('User character: Ari\nA courier.'));
-      expect(context, contains('Primary NPC: Edrin\nThe harbor master.'));
-      expect(contents().last, endsWith('\n\nPlayer action: open the gate'));
-      expect(requests.single['model'], 'test/model');
-      expect(requests.single['temperature'], 0.2);
-      expect(requests.single['max_tokens'], 900);
-    });
+          contains("Write the narration as the story's narrator."),
+        );
+        // The safety layer: the boundaries, then the always-on content limits.
+        // It ends the fixed text; the engine's per-turn text follows (#532).
+        expect(
+          system,
+          contains(
+            '[safety]\nNo gore.\n\n${contentLimitsText(null)}\n\n'
+            '[${ContextAssembly.turnHeading}]\n',
+          ),
+        );
+        // A model that is not Anthropic's is sent plain text, with no cache
+        // marker (#532).
+        expect(messages.first['content'], isA<String>());
+        expect(jsonEncode(requests.single), isNot(contains('cache_control')));
+        expect(
+          jsonEncode(requests.single),
+          isNot(contains(ChatMessage.cachedPrefixKey)),
+        );
+        expect(system, isNot(contains('Rhyme everything.')));
+        final context = contents()[1];
+        expect(context, contains('[campaign]\nAsh Coast\nA storm is coming.'));
+        expect(context, contains('Grim.'));
+        expect(context, contains('Rhyme everything.'));
+        expect(context, contains('User character: Ari\nA courier.'));
+        expect(context, contains('Primary NPC: Edrin\nThe harbor master.'));
+        expect(contents().last, endsWith('\n\nPlayer action: open the gate'));
+        expect(requests.single['model'], 'test/model');
+        expect(requests.single['temperature'], 0.2);
+        expect(requests.single['max_tokens'], 900);
+      },
+    );
 
-    test("a campaign's own copy of a character is what the prompt uses (#515)",
-        () async {
-      final library = jsonEncode(await database.get('characters', userId));
-      final row = (await database.get('campaigns', campaignId))!;
-      await database.put('campaigns', campaignId, {
-        ...row,
-        'character_copies': {
-          userId: {
-            'id': userId,
-            'name': 'Ari the Bold',
-            'role': 'user',
-            'description': 'A sailor now.',
+    test(
+      "a campaign's own copy of a character is what the prompt uses (#515)",
+      () async {
+        final library = jsonEncode(await database.get('characters', userId));
+        final row = (await database.get('campaigns', campaignId))!;
+        await database.put('campaigns', campaignId, {
+          ...row,
+          'character_copies': {
+            userId: {
+              'id': userId,
+              'name': 'Ari the Bold',
+              'role': 'user',
+              'description': 'A sailor now.',
+            },
           },
-        },
-      });
+        });
 
-      await play(direct(['The gate opens.']), 'open the gate');
+        await play(direct(['The gate opens.']), 'open the gate');
 
-      final context = contents()[1];
-      expect(context, contains('User character: Ari the Bold\nA sailor now.'));
-      expect(context, isNot(contains('A courier.')));
-      expect(jsonEncode(await database.get('characters', userId)), library);
-    });
+        final context = contents()[1];
+        expect(
+          context,
+          contains('User character: Ari the Bold\nA sailor now.'),
+        );
+        expect(context, isNot(contains('A courier.')));
+        expect(jsonEncode(await database.get('characters', userId)), library);
+      },
+    );
 
     test('unset model settings use the OpenRouter client defaults', () async {
       await play(direct(['The gate opens.']), 'open the gate');
@@ -566,92 +680,118 @@ void main() {
       expect(requests.single['max_tokens'], 2048);
     });
 
-    test('earlier turns come between the context and the action (#527)',
-        () async {
-      final provider = direct(['The quay is empty.', 'The gate opens.']);
-      await play(provider, 'look around');
-      await play(provider, 'open the gate');
+    test(
+      'earlier turns come between the context and the action (#527)',
+      () async {
+        final provider = direct(['The quay is empty.', 'The gate opens.']);
+        await play(provider, 'look around');
+        await play(provider, 'open the gate');
 
-      final sent = contents();
-      expect(sent, hasLength(2));
-      final user = sent.last;
-      final earlier = user.indexOf('\n\n[Recent turns]\n');
-      expect(earlier, greaterThan(user.indexOf('[campaign]\n')));
-      expect(user.substring(earlier), contains('look around'));
-      expect(user.substring(earlier), contains('The quay is empty.'));
-      expect(user, endsWith('\n\nPlayer action: open the gate'));
-    });
+        final sent = contents();
+        expect(sent, hasLength(2));
+        final user = sent.last;
+        final earlier = user.indexOf('\n\n[Recent turns]\n');
+        expect(earlier, greaterThan(user.indexOf('[campaign]\n')));
+        expect(user.substring(earlier), contains('look around'));
+        expect(user.substring(earlier), contains('The quay is empty.'));
+        expect(user, endsWith('\n\nPlayer action: open the gate'));
+      },
+    );
 
-    test('a stored story summary comes first in the story so far (#475)',
-        () async {
-      final provider =
-          direct(['The quay is empty.', 'The gate opens.', 'Rain.']);
-      await play(provider, 'look around');
-      final first = table('turns').values.single;
-      Future<void> summarize(String turnId) =>
-          database.applyChanges(LocalChanges(rows: [
-            EngineStateStore.storySummaryRow(
+    test(
+      'a stored story summary comes first in the story so far (#475)',
+      () async {
+        final provider = direct([
+          'The quay is empty.',
+          'The gate opens.',
+          'Rain.',
+        ]);
+        await play(provider, 'look around');
+        final first = table('turns').values.single;
+        Future<void> summarize(String turnId) => database.applyChanges(
+          LocalChanges(
+            rows: [
+              EngineStateStore.storySummaryRow(
                 campaignId,
                 StoredStorySummary(
-                    summary: 'Ari reached the quay.',
-                    throughSequence: 1,
-                    throughTurnId: turnId)),
-          ]));
+                  summary: 'Ari reached the quay.',
+                  throughSequence: 1,
+                  throughTurnId: turnId,
+                ),
+              ),
+            ],
+          ),
+        );
 
-      // A summary whose turn is gone is not used.
-      await summarize('gone');
-      await play(provider, 'open the gate');
-      expect(contents()[1], contains('\n\n[Recent turns]\n'));
-      expect(contents()[1], isNot(contains('[Story so far]')));
+        // A summary whose turn is gone is not used.
+        await summarize('gone');
+        await play(provider, 'open the gate');
+        expect(contents()[1], contains('\n\n[Recent turns]\n'));
+        expect(contents()[1], isNot(contains('[Story so far]')));
 
-      await summarize(first['id'] as String);
-      await play(provider, 'walk in');
-      expect(
+        await summarize(first['id'] as String);
+        await play(provider, 'walk in');
+        expect(
           contents()[1],
           contains(
-              '\n\n[Story so far]\nAri reached the quay.\n\n[Recent turns]'));
-    });
+            '\n\n[Story so far]\nAri reached the quay.\n\n[Recent turns]',
+          ),
+        );
+      },
+    );
 
-    OutlineDraft draft() =>
-        const DeterministicOutlineProvider().build(OutlineRequest.validate({
-          'mode': 'guided',
-          'brief': 'Reach the harbour.',
-          'campaign_id': campaignId,
-          'act_count': 1,
-        }));
+    OutlineDraft draft() => const DeterministicOutlineProvider().build(
+      OutlineRequest.validate({
+        'mode': 'guided',
+        'brief': 'Reach the harbour.',
+        'campaign_id': campaignId,
+        'act_count': 1,
+      }),
+    );
 
-    test('the approved outline\'s scene and beat are part of the context',
-        () async {
-      final accepted = startOutline(draft(), source: 'review', reason: 'Good.')
-          .copyWith({'review_status': OutlineReviewStatus.accepted});
-      await EngineStateStore(database).saveOutline(accepted);
-      final position = outlinePosition(accepted)!;
+    test(
+      'the approved outline\'s scene and beat are part of the context',
+      () async {
+        final accepted = startOutline(
+          draft(),
+          source: 'review',
+          reason: 'Good.',
+        ).copyWith({'review_status': OutlineReviewStatus.accepted});
+        await EngineStateStore(database).saveOutline(accepted);
+        final position = outlinePosition(accepted)!;
 
-      await play(direct(['The gate opens.']), 'open the gate');
+        await play(direct(['The gate opens.']), 'open the gate');
 
-      expect(position.beat.status, BeatStatus.active);
-      expect(
+        expect(position.beat.status, BeatStatus.active);
+        expect(
           contents()[1],
-          contains('[scene]\n'
-              'Scene: ${position.scene.title}\n'
-              'Objective: ${position.scene.objective}\n'
-              'Beat: ${position.beat.title}\n'
-              'Objective: ${position.beat.objective}'));
-    });
+          contains(
+            '[scene]\n'
+            'Scene: ${position.scene.title}\n'
+            'Objective: ${position.scene.objective}\n'
+            'Beat: ${position.beat.title}\n'
+            'Objective: ${position.beat.objective}',
+          ),
+        );
+      },
+    );
 
-    test('an outline the player has not accepted does not steer the turn',
-        () async {
-      final state = EngineStateStore(database);
-      await state.saveOutline(draft());
+    test(
+      'an outline the player has not accepted does not steer the turn',
+      () async {
+        final state = EngineStateStore(database);
+        await state.saveOutline(draft());
 
-      await play(direct(['The gate opens.']), 'open the gate');
-      expect(contents()[1], isNot(contains('[scene]')));
+        await play(direct(['The gate opens.']), 'open the gate');
+        expect(contents()[1], isNot(contains('[scene]')));
 
-      await state.saveOutline(
-          draft().copyWith({'review_status': OutlineReviewStatus.rejected}));
-      await play(direct(['The gate opens.']), 'open the gate');
-      expect(contents()[1], isNot(contains('[scene]')));
-    });
+        await state.saveOutline(
+          draft().copyWith({'review_status': OutlineReviewStatus.rejected}),
+        );
+        await play(direct(['The gate opens.']), 'open the gate');
+        expect(contents()[1], isNot(contains('[scene]')));
+      },
+    );
 
     test('a newer draft does not replace the approved outline', () async {
       final state = EngineStateStore(database);
@@ -664,10 +804,9 @@ void main() {
         ],
       });
       await state.saveOutline(accepted);
-      await state.saveOutline(draft().copyWith({
-        'version': 2,
-        'previous_version': 1,
-      }));
+      await state.saveOutline(
+        draft().copyWith({'version': 2, 'previous_version': 1}),
+      );
 
       await play(direct(['The gate opens.']), 'open the gate');
 
@@ -684,48 +823,56 @@ void main() {
   group('direct reply', () {
     test('only the narration of a structured reply is streamed', () async {
       final played = await play(
-          direct([
-            reply('Edrin nods.\n"The gate stays shut."', [trustProposal])
-          ]),
-          'ask Edrin',
-          turnId: 't1');
+        direct([
+          reply('Edrin nods.\n"The gate stays shut."', [trustProposal]),
+        ]),
+        'ask Edrin',
+        turnId: 't1',
+      );
 
       expect(played.narration.length, greaterThan(1));
       expect(played.narration.join(), 'Edrin nods.\n"The gate stays shut."');
-      expect(table('turns')['t1']!['narration'],
-          'Edrin nods.\n"The gate stays shut."');
+      expect(
+        table('turns')['t1']!['narration'],
+        'Edrin nods.\n"The gate stays shut."',
+      );
       expect(played.trace.savedTurnId, 't1');
     });
 
     test('a relationship turn does not list the NPC changes (#479)', () async {
-      await saveCampaignRows(database, campaignId,
-          campaign: {'campaign_type': 'relationship'});
+      await saveCampaignRows(
+        database,
+        campaignId,
+        campaign: {'campaign_type': 'relationship'},
+      );
 
       final played = await play(
-          direct([
-            reply('Edrin nods.', [trustProposal])
-          ]),
-          'ask Edrin',
-          turnId: 't1');
+        direct([
+          reply('Edrin nods.', [trustProposal]),
+        ]),
+        'ask Edrin',
+        turnId: 't1',
+      );
 
       expect(played.outcomes, isEmpty);
       // The change is still made: the NPC state page shows it.
-      final state =
-          await EngineStateStore(database).npcState(campaignId, npcId);
+      final state = await EngineStateStore(database)
+          .npcState(campaignId, npcId);
       expect(state!.emotions, {'trust': 0.5});
     });
 
     test('proposals are applied and saved with the turn', () async {
       final played = await play(
-          direct([
-            reply('Edrin nods.', [trustProposal])
-          ]),
-          'ask Edrin',
-          turnId: 't1');
+        direct([
+          reply('Edrin nods.', [trustProposal]),
+        ]),
+        'ask Edrin',
+        turnId: 't1',
+      );
 
       expect(played.outcomes, ['Applied state updates: 1']);
-      final state =
-          await EngineStateStore(database).npcState(campaignId, npcId);
+      final state = await EngineStateStore(database)
+          .npcState(campaignId, npcId);
       expect(state!.emotions, {'trust': 0.5});
       expect(state.goals, ['Keep the gate shut']);
       expect(state.memories.single.content, 'Ari asked about the gate.');
@@ -740,28 +887,35 @@ void main() {
       expect(jsonEncode(kept), contains('Keep the gate shut'));
     });
 
-    test('the next prompt carries what the player may know of the state',
-        () async {
-      final provider = direct([
-        reply('Edrin nods.', [trustProposal]),
-        reply('Edrin waits.'),
-      ]);
-      await play(provider, 'ask Edrin');
-      final second = await play(provider, 'wait');
+    test(
+      'the next prompt carries what the player may know of the state',
+      () async {
+        final provider = direct([
+          reply('Edrin nods.', [trustProposal]),
+          reply('Edrin waits.'),
+        ]);
+        await play(provider, 'ask Edrin');
+        final second = await play(provider, 'wait');
 
-      expect(contents()[1], contains('NPC public goals: Keep the gate shut'));
-      expect(
-          contents()[1], contains('NPC memories: Ari asked about the gate.'));
-      expect(second.outcomes, isEmpty);
-      // A turn that changes nothing leaves the state as it was.
-      final state =
-          await EngineStateStore(database).npcState(campaignId, npcId);
-      expect(state!.emotions, {'trust': 0.5});
-    });
+        expect(contents()[1], contains('NPC public goals: Keep the gate shut'));
+        expect(
+          contents()[1],
+          contains('NPC memories: Ari asked about the gate.'),
+        );
+        expect(second.outcomes, isEmpty);
+        // A turn that changes nothing leaves the state as it was.
+        final state = await EngineStateStore(database)
+            .npcState(campaignId, npcId);
+        expect(state!.emotions, {'trust': 0.5});
+      },
+    );
 
     test('a reply with no proposals saves no NPC state', () async {
-      final played = await play(direct([reply('The quay is empty.')]), 'look',
-          turnId: 't1');
+      final played = await play(
+        direct([reply('The quay is empty.')]),
+        'look',
+        turnId: 't1',
+      );
 
       expect(played.narration.join(), 'The quay is empty.');
       expect(played.outcomes, isEmpty);
@@ -771,112 +925,124 @@ void main() {
 
     test('a plain-text reply is the narration', () async {
       final played = await play(
-          direct(['The quay is empty.'], chunk: 100), 'look',
-          turnId: 't1');
+        direct(['The quay is empty.'], chunk: 100),
+        'look',
+        turnId: 't1',
+      );
 
       expect(played.narration.join(), 'The quay is empty.');
       expect(table('turns')['t1']!['narration'], 'The quay is empty.');
     });
 
-    test('an NPC update the engine refuses is dropped and the turn is saved',
-        () async {
-      // A score outside -1 to 1 is refused whole, never clamped (#519).
-      final refused = {
-        'type': 'npc_state',
-        'updates': {
-          'emotions': {'trust': 5}
-        },
-        'reason': 'Too much.',
-      };
+    test(
+      'an NPC update the engine refuses is dropped and the turn is saved',
+      () async {
+        // A score outside -1 to 1 is refused whole, never clamped (#519).
+        final refused = {
+          'type': 'npc_state',
+          'updates': {
+            'emotions': {'trust': 5},
+          },
+          'reason': 'Too much.',
+        };
 
-      final played = await play(
+        final played = await play(
           direct([
-            reply('Edrin nods.', [trustProposal, refused])
+            reply('Edrin nods.', [trustProposal, refused]),
           ]),
           'ask Edrin',
-          turnId: 't1');
+          turnId: 't1',
+        );
 
-      expect(played.narration.join(), 'Edrin nods.');
-      expect(played.outcomes, ['Applied state updates: 1']);
-      expect(played.trace.npcProposalsRejected, 1);
-      expect(played.trace.proposalEnvelopesRejected, 0);
-      final turn = table('turns')['t1']!;
-      expect(turn['narration'], 'Edrin nods.');
-      final proposed = turn['proposed_updates'] as List<dynamic>;
-      expect(proposed, hasLength(2), reason: 'both are kept as proposed');
-      // Only the good update is applied, and only it is in the history.
-      final goodId = proposed.first['id'];
-      expect(turn['applied_update_ids'], [goodId]);
-      final state =
-          await EngineStateStore(database).npcState(campaignId, npcId);
-      expect(state!.emotions, {'trust': 0.5});
-      expect([for (final update in state.updateHistory) update.id], [goodId]);
-      expect(table('snapshots'), contains('snapshot-t1'));
-    });
+        expect(played.narration.join(), 'Edrin nods.');
+        expect(played.outcomes, ['Applied state updates: 1']);
+        expect(played.trace.npcProposalsRejected, 1);
+        expect(played.trace.proposalEnvelopesRejected, 0);
+        final turn = table('turns')['t1']!;
+        expect(turn['narration'], 'Edrin nods.');
+        final proposed = turn['proposed_updates'] as List<dynamic>;
+        expect(proposed, hasLength(2), reason: 'both are kept as proposed');
+        // Only the good update is applied, and only it is in the history.
+        final goodId = proposed.first['id'];
+        expect(turn['applied_update_ids'], [goodId]);
+        final state = await EngineStateStore(database)
+            .npcState(campaignId, npcId);
+        expect(state!.emotions, {'trust': 0.5});
+        expect([for (final update in state.updateHistory) update.id], [goodId]);
+        expect(table('snapshots'), contains('snapshot-t1'));
+      },
+    );
 
-    test('an NPC update holding NaN is dropped and the turn is saved (#605)',
-        () async {
-      // "nan" reads as a number that JSON cannot store, so the engine
-      // refuses the update rather than fail the turn when it is saved.
-      final nan = {
-        'type': 'npc_state',
-        'updates': {
-          'emotions': {'fear': 'nan'}
-        },
-        'reason': 'Not a number.',
-      };
+    test(
+      'an NPC update holding NaN is dropped and the turn is saved (#605)',
+      () async {
+        // "nan" reads as a number that JSON cannot store, so the engine
+        // refuses the update rather than fail the turn when it is saved.
+        final nan = {
+          'type': 'npc_state',
+          'updates': {
+            'emotions': {'fear': 'nan'},
+          },
+          'reason': 'Not a number.',
+        };
 
-      final played = await play(
+        final played = await play(
           direct([
-            reply('Edrin nods.', [trustProposal, nan])
+            reply('Edrin nods.', [trustProposal, nan]),
           ]),
           'ask Edrin',
-          turnId: 't1');
+          turnId: 't1',
+        );
 
-      expect(played.narration.join(), 'Edrin nods.');
-      expect(played.trace.npcProposalsRejected, 1);
-      final turn = table('turns')['t1']!;
-      expect(turn['narration'], 'Edrin nods.');
-      final proposed = turn['proposed_updates'] as List<dynamic>;
-      expect(turn['applied_update_ids'], [proposed.first['id']]);
-      final state =
-          await EngineStateStore(database).npcState(campaignId, npcId);
-      expect(state!.emotions, {'trust': 0.5});
-    });
+        expect(played.narration.join(), 'Edrin nods.');
+        expect(played.trace.npcProposalsRejected, 1);
+        final turn = table('turns')['t1']!;
+        expect(turn['narration'], 'Edrin nods.');
+        final proposed = turn['proposed_updates'] as List<dynamic>;
+        expect(turn['applied_update_ids'], [proposed.first['id']]);
+        final state = await EngineStateStore(database)
+            .npcState(campaignId, npcId);
+        expect(state!.emotions, {'trust': 0.5});
+      },
+    );
 
-    test('an NPC update with an unknown field is dropped and the turn is saved',
-        () async {
-      final played = await play(
+    test(
+      'an NPC update with an unknown field is dropped and the turn is saved',
+      () async {
+        final played = await play(
           direct([
             reply('Edrin frowns.', [
               {
                 'type': 'npc_state',
                 'updates': {'mood': 'grim'},
               },
-            ])
+            ]),
           ]),
           'ask Edrin',
-          turnId: 't1');
+          turnId: 't1',
+        );
 
-      expect(played.outcomes, isEmpty);
-      expect(played.trace.npcProposalsRejected, 1);
-      final turn = table('turns')['t1']!;
-      expect(turn['narration'], 'Edrin frowns.');
-      expect(turn['applied_update_ids'], isEmpty);
-      // Nothing was applied, so no NPC state is saved.
-      expect(table(EngineTables.npcStates), isEmpty);
-    });
+        expect(played.outcomes, isEmpty);
+        expect(played.trace.npcProposalsRejected, 1);
+        final turn = table('turns')['t1']!;
+        expect(turn['narration'], 'Edrin frowns.');
+        expect(turn['applied_update_ids'], isEmpty);
+        // Nothing was applied, so no NPC state is saved.
+        expect(table(EngineTables.npcStates), isEmpty);
+      },
+    );
 
     test('a proposal with a reason that is too long is dropped', () async {
       // The envelope allows a reason of up to 1,000 characters.
       final tooLong = {...trustProposal, 'reason': 'x' * 2000};
 
       final played = await play(
-          direct([
-            reply('Edrin nods.', [tooLong, trustProposal])
-          ]),
-          'ask Edrin',
-          turnId: 't1');
+        direct([
+          reply('Edrin nods.', [tooLong, trustProposal]),
+        ]),
+        'ask Edrin',
+        turnId: 't1',
+      );
 
       expect(played.trace.proposalEnvelopesRejected, 1);
       expect(played.trace.npcProposalsRejected, 0);
@@ -884,14 +1050,15 @@ void main() {
       final proposed = turn['proposed_updates'] as List<dynamic>;
       expect(proposed.single['reason'], 'Ari was polite.');
       expect(turn['applied_update_ids'], [proposed.single['id']]);
-      final state =
-          await EngineStateStore(database).npcState(campaignId, npcId);
+      final state = await EngineStateStore(database)
+          .npcState(campaignId, npcId);
       expect(state!.updateHistory, hasLength(1));
     });
 
     test('a proposal with a number too large to store is dropped', () async {
       // 1e999 reads as infinity, which cannot be stored as JSON.
-      final raw = '{"narration": "Edrin nods.", "proposals": '
+      final raw =
+          '{"narration": "Edrin nods.", "proposals": '
           '[{"type": "weather", "payload": {"wind": 1e999}}, '
           '${jsonEncode(trustProposal)}]}';
 
@@ -926,7 +1093,11 @@ void main() {
 
       await DeviceTurnEngine(store).save(
         context: TurnContext(
-            campaign: campaign, row: const {}, user: null, npc: null),
+          campaign: campaign,
+          row: const {},
+          user: null,
+          npc: null,
+        ),
         existing: const [],
         id: 't1',
         playerInput: 'ask Edrin',
@@ -934,7 +1105,7 @@ void main() {
           {
             'type': 'npc_state',
             'updates': {
-              'goals': ['Keep the gate shut']
+              'goals': ['Keep the gate shut'],
             },
           },
         ]),
@@ -978,15 +1149,18 @@ void main() {
 
     test('a structured reply that cannot be read fails the turn', () async {
       await expectLater(
-          play(direct(['{"narration": "Edrin nods.", "proposals": [']), 'ask'),
-          failsWith('model_invalid_output'));
+        play(direct(['{"narration": "Edrin nods.", "proposals": [']), 'ask'),
+        failsWith('model_invalid_output'),
+      );
 
       expect(table('turns'), isEmpty);
     });
 
     test('an empty reply fails the turn', () async {
       await expectLater(
-          play(direct(['']), 'ask'), failsWith('provider_empty_stream'));
+        play(direct(['']), 'ask'),
+        failsWith('provider_empty_stream'),
+      );
 
       expect(table('turns'), isEmpty);
     });
@@ -999,7 +1173,9 @@ void main() {
       database.failNextChanges = true;
 
       await expectLater(
-          play(provider, 'ask Edrin', turnId: 't1'), throwsStateError);
+        play(provider, 'ask Edrin', turnId: 't1'),
+        throwsStateError,
+      );
       expect(table('turns'), isEmpty);
       expect(table(EngineTables.npcStates), isEmpty);
 
@@ -1011,7 +1187,7 @@ void main() {
 
     test('a replayed turn sends nothing and changes nothing', () async {
       final provider = direct([
-        reply('Edrin nods.', [trustProposal])
+        reply('Edrin nods.', [trustProposal]),
       ]);
       await play(provider, 'ask Edrin', turnId: 't1');
 
@@ -1025,8 +1201,10 @@ void main() {
 
   group('direct turn that cannot start', () {
     test('a campaign that is not stored sends nothing', () async {
-      await expectLater(play(direct(['x']), 'look', campaign: 'missing'),
-          failsWith(DeviceTurnEngine.campaignNotFound));
+      await expectLater(
+        play(direct(['x']), 'look', campaign: 'missing'),
+        failsWith(DeviceTurnEngine.campaignNotFound),
+      );
 
       expect(requests, isEmpty);
     });
@@ -1034,18 +1212,25 @@ void main() {
     test('a missing character sends nothing', () async {
       database.tables['characters']!.remove(npcId);
 
-      await expectLater(play(direct(['x']), 'look'),
-          failsWith(TurnContextError.characterMissing));
+      await expectLater(
+        play(direct(['x']), 'look'),
+        failsWith(TurnContextError.characterMissing),
+      );
 
       expect(requests, isEmpty);
     });
 
     test('a character in the wrong slot sends nothing', () async {
-      await saveCampaignRows(database, campaignId,
-          campaign: {'primary_npc_id': 'user-c'});
+      await saveCampaignRows(
+        database,
+        campaignId,
+        campaign: {'primary_npc_id': 'user-c'},
+      );
 
-      await expectLater(play(direct(['x']), 'look'),
-          failsWith(TurnContextError.characterMissing));
+      await expectLater(
+        play(direct(['x']), 'look'),
+        failsWith(TurnContextError.characterMissing),
+      );
     });
 
     test('stored state the engine cannot read sends nothing', () async {
@@ -1056,15 +1241,19 @@ void main() {
         'state': {'character_id': npcId, 'emotions': 'calm'},
       });
 
-      await expectLater(play(direct(['x']), 'look'),
-          failsWith(DeviceTurnEngine.campaignInvalid));
+      await expectLater(
+        play(direct(['x']), 'look'),
+        failsWith(DeviceTurnEngine.campaignInvalid),
+      );
 
       expect(requests, isEmpty);
     });
 
     test('an empty action is refused and saves nothing', () async {
-      await expectLater(play(direct(['The quay is empty.']), ''),
-          failsWith(DeviceTurnEngine.turnInvalid));
+      await expectLater(
+        play(direct(['The quay is empty.']), ''),
+        failsWith(DeviceTurnEngine.turnInvalid),
+      );
 
       expect(table('turns'), isEmpty);
     });
@@ -1082,11 +1271,15 @@ void main() {
         'extensions': {'card': 'v2'},
         'source_name': 'edrin.png',
       });
-      await saveCampaignRows(database, campaignId, campaign: {
-        'title': 'T' * 300,
-        'created_at': '2026-01-01',
-        'last_played': 12,
-      });
+      await saveCampaignRows(
+        database,
+        campaignId,
+        campaign: {
+          'title': 'T' * 300,
+          'created_at': '2026-01-01',
+          'last_played': 12,
+        },
+      );
 
       await play(direct(['The gate opens.']), 'open the gate');
 
@@ -1106,8 +1299,11 @@ void main() {
       });
 
       expect(settings['content_boundaries'], ' No gore. ');
-      expect(settings['model_settings'],
-          {'model': null, 'temperature': null, 'max_output_tokens': null});
+      expect(settings['model_settings'], {
+        'model': null,
+        'temperature': null,
+        'max_output_tokens': null,
+      });
       expect(CampaignPromptSettings.validate(settings).promptVersion, 1);
     });
 
@@ -1127,8 +1323,10 @@ void main() {
     });
 
     test('missing settings are the defaults', () {
-      expect(CampaignPromptSettings.validate(enginePromptSettings(null)).json,
-          CampaignPromptSettings.validate(const <String, dynamic>{}).json);
+      expect(
+        CampaignPromptSettings.validate(enginePromptSettings(null)).json,
+        CampaignPromptSettings.validate(const <String, dynamic>{}).json,
+      );
     });
   });
 
@@ -1153,18 +1351,22 @@ void main() {
     }) async {
       final role = npc ? 'npc' : 'user';
       final name = npc ? 'Mara' : 'Ari';
-      final card = await campaigns.saveCharacter(character: {
-        'name': name,
-        'role': role,
-        'description': 'A guide.',
-        if (extensions.isNotEmpty) 'extensions': extensions,
-      }, expectedRole: role);
+      final card = await campaigns.saveCharacter(
+        character: {
+          'name': name,
+          'role': role,
+          'description': 'A guide.',
+          if (extensions.isNotEmpty) 'extensions': extensions,
+        },
+        expectedRole: role,
+      );
       final campaign = await campaigns.createCampaign(
-          title: '$name alone',
-          premise: '',
-          userCharacterId: card.id,
-          campaignType: type,
-          openingUserGreeting: greeting);
+        title: '$name alone',
+        premise: '',
+        userCharacterId: card.id,
+        campaignType: type,
+        openingUserGreeting: greeting,
+      );
       return campaign.id;
     }
 
@@ -1182,18 +1384,26 @@ void main() {
         if (npc) {
           // The campaign plays its own copy, as the player; the saved card
           // stays an NPC in the library.
-          expect((stored['character_copies'] as Map).values.single['role'],
-              'user');
-          final library =
-              await local.get('characters', stored['user_character_id']);
+          expect(
+            (stored['character_copies'] as Map).values.single['role'],
+            'user',
+          );
+          final library = await local.get(
+            'characters',
+            stored['user_character_id'],
+          );
           expect(library!['role'], 'npc');
         } else {
           expect(stored.containsKey('character_copies'), isFalse);
         }
 
         final opening = await play(
-            direct([reply('The tide turns for $name.')], on: local), '',
-            campaign: id, turnId: 'opening', opening: true);
+          direct([reply('The tide turns for $name.')], on: local),
+          '',
+          campaign: id,
+          turnId: 'opening',
+          opening: true,
+        );
         expect(requests, hasLength(1));
         final openingPrompt = contents().join('\n');
         expect(openingPrompt, contains('User character: $name'));
@@ -1207,8 +1417,11 @@ void main() {
         // A new provider and turn store over the same database: what a
         // restart does. The turn reads the campaign back from storage.
         final resumed = await play(
-            direct([reply('The night is quiet.')], on: local), 'I wait',
-            campaign: id, turnId: 'resume');
+          direct([reply('The night is quiet.')], on: local),
+          'I wait',
+          campaign: id,
+          turnId: 'resume',
+        );
         expect(requests, hasLength(2));
         final resumedPrompt = contents().join('\n');
         expect(resumedPrompt, contains('User character: $name'));
@@ -1219,94 +1432,146 @@ void main() {
         expect((await local.get('turns', 'resume'))!['sequence'], 2);
       });
 
-      test('the chosen alternate greeting opens $kind campaign, macros filled',
-          () async {
-        final id = await start(npc: npc, greeting: 1, extensions: {
-          'first_mes': 'First.',
-          'alternate_greetings': ['{{char}} greets {{user}}.'],
-        });
+      test(
+        'the chosen alternate greeting opens $kind campaign, macros filled',
+        () async {
+          final id = await start(
+            npc: npc,
+            greeting: 1,
+            extensions: {
+              'first_mes': 'First.',
+              'alternate_greetings': ['{{char}} greets {{user}}.'],
+            },
+          );
 
-        await play(direct([reply('Opening.')], on: local), '',
-            campaign: id, turnId: 'opening', opening: true);
+          await play(
+            direct([reply('Opening.')], on: local),
+            '',
+            campaign: id,
+            turnId: 'opening',
+            opening: true,
+          );
 
-        // The card is the player's, so `{{char}}` is its own name and
-        // `{{user}}` is whoever the player meets; no NPC is named.
-        final instruction = rewriteGreetingInstruction(
+          // The card is the player's, so `{{char}}` is its own name and
+          // `{{user}}` is whoever the player meets; no NPC is named.
+          final instruction = rewriteGreetingInstruction(
             userName: name,
             npcName: null,
             greeting: '$name greets you.',
-            fromUser: true);
-        expect(contents().last, endsWith('\n\n$instruction'));
-      });
+            fromUser: true,
+          );
+          expect(contents().last, endsWith('\n\n$instruction'));
+        },
+      );
 
-      test('$kind campaign with no chosen greeting opens from the first',
-          () async {
-        final id = await start(npc: npc, extensions: {
-          'first_mes': 'Hello {{user}}, I am {{char}}.',
-          'alternate_greetings': ['Other.'],
-        });
+      test(
+        '$kind campaign with no chosen greeting opens from the first',
+        () async {
+          final id = await start(
+            npc: npc,
+            extensions: {
+              'first_mes': 'Hello {{user}}, I am {{char}}.',
+              'alternate_greetings': ['Other.'],
+            },
+          );
 
-        await play(direct([reply('Opening.')], on: local), '',
-            campaign: id, turnId: 'opening', opening: true);
+          await play(
+            direct([reply('Opening.')], on: local),
+            '',
+            campaign: id,
+            turnId: 'opening',
+            opening: true,
+          );
 
-        final instruction = rewriteGreetingInstruction(
+          final instruction = rewriteGreetingInstruction(
             userName: name,
             npcName: null,
             greeting: 'Hello you, I am $name.',
-            fromUser: true);
-        expect(contents().last, endsWith('\n\n$instruction'));
-      });
+            fromUser: true,
+          );
+          expect(contents().last, endsWith('\n\n$instruction'));
+        },
+      );
 
-      test('$kind campaign is an adventure even when asked for a relationship',
-          () async {
-        final id = await start(npc: npc, type: CampaignType.relationship);
+      test(
+        '$kind campaign is an adventure even when asked for a relationship',
+        () async {
+          final id = await start(npc: npc, type: CampaignType.relationship);
 
-        final stored = await row(id);
-        expect(stored['campaign_type'], CampaignType.adventure);
-        expect(stored.containsKey('relationship_start'), isFalse);
-      });
+          final stored = await row(id);
+          expect(stored['campaign_type'], CampaignType.adventure);
+          expect(stored.containsKey('relationship_start'), isFalse);
+        },
+      );
 
-      test('$kind campaign saved as a relationship plays as an adventure',
-          () async {
-        final id = await start(npc: npc);
-        // A row from before the guard, or written by another build.
-        await local.put('campaigns', id,
-            {...await row(id), 'campaign_type': CampaignType.relationship});
+      test(
+        '$kind campaign saved as a relationship plays as an adventure',
+        () async {
+          final id = await start(npc: npc);
+          // A row from before the guard, or written by another build.
+          await local.put('campaigns', id, {
+            ...await row(id),
+            'campaign_type': CampaignType.relationship,
+          });
 
-        await play(direct([reply('Opening.')], on: local), '',
-            campaign: id, turnId: 'opening', opening: true);
+          await play(
+            direct([reply('Opening.')], on: local),
+            '',
+            campaign: id,
+            turnId: 'opening',
+            opening: true,
+          );
 
-        expect(
-            contents().join('\n'), isNot(contains(relationshipInstructions)));
-      });
+          expect(
+            contents().join('\n'),
+            isNot(contains(relationshipInstructions)),
+          );
+        },
+      );
     }
 
-    test('a campaign with a primary NPC still plays as a relationship',
-        () async {
-      await saveCampaignRows(database, 'pair',
-          campaign: {'campaign_type': CampaignType.relationship});
+    test(
+      'a campaign with a primary NPC still plays as a relationship',
+      () async {
+        await saveCampaignRows(
+          database,
+          'pair',
+          campaign: {'campaign_type': CampaignType.relationship},
+        );
 
-      await play(direct([reply('Opening.')]), '',
-          campaign: 'pair', turnId: 'opening', opening: true);
+        await play(
+          direct([reply('Opening.')]),
+          '',
+          campaign: 'pair',
+          turnId: 'opening',
+          opening: true,
+        );
 
-      expect(contents().join('\n'), contains(relationshipInstructions));
-    });
+        expect(contents().join('\n'), contains(relationshipInstructions));
+      },
+    );
 
     test('the type is a relationship only with a primary NPC', () {
       const relationship = {'campaign_type': CampaignType.relationship};
       expect(campaignTypeOf(relationship), CampaignType.adventure);
-      expect(campaignTypeOf({...relationship, 'primary_npc_id': ''}),
-          CampaignType.adventure);
-      expect(campaignTypeOf({...relationship, 'primary_npc_id': 'npc'}),
-          CampaignType.relationship);
+      expect(
+        campaignTypeOf({...relationship, 'primary_npc_id': ''}),
+        CampaignType.adventure,
+      );
+      expect(
+        campaignTypeOf({...relationship, 'primary_npc_id': 'npc'}),
+        CampaignType.relationship,
+      );
     });
   });
 
   group('offline turn', () {
     test('runs through the engine and changes no engine state', () async {
       final played = await play(
-          OfflineTurnProvider(store: store, seed: 3), 'look around',
-          turnId: 't1');
+        OfflineTurnProvider(store: store, seed: 3),
+        'look around',
+        turnId: 't1',
+      );
 
       final narration = played.narration.join();
       expect(narration, startsWith('Offline turn 1: '));
@@ -1320,35 +1585,47 @@ void main() {
       expect(table(EngineTables.npcStates), isEmpty);
     });
 
-    test('a title and a name of 199 letters and an emoji play (#529)',
-        () async {
-      // Cut to 200 characters, each would end in half the emoji.
-      final title = '${'T' * 199}\u{1F600}';
-      final name = '${'N' * 199}\u{1F600}';
-      await saveCampaignRows(database, 'e', campaign: {'title': title});
-      await database.put('characters', 'npc-e', {
-        'id': 'npc-e',
-        'name': name,
-        'role': 'npc',
-        'description': 'The harbor master.',
-      });
+    test(
+      'a title and a name of 199 letters and an emoji play (#529)',
+      () async {
+        // Cut to 200 characters, each would end in half the emoji.
+        final title = '${'T' * 199}\u{1F600}';
+        final name = '${'N' * 199}\u{1F600}';
+        await saveCampaignRows(database, 'e', campaign: {'title': title});
+        await database.put('characters', 'npc-e', {
+          'id': 'npc-e',
+          'name': name,
+          'role': 'npc',
+          'description': 'The harbor master.',
+        });
 
-      final offline = await play(OfflineTurnProvider(store: store), 'look',
-          campaign: 'e', turnId: 'e1');
-      expect(offline.narration.join(), contains('"look"'));
-      await play(direct([reply('Edrin nods.')]), 'wave',
-          campaign: 'e', turnId: 'e2');
+        final offline = await play(
+          OfflineTurnProvider(store: store),
+          'look',
+          campaign: 'e',
+          turnId: 'e1',
+        );
+        expect(offline.narration.join(), contains('"look"'));
+        await play(
+          direct([reply('Edrin nods.')]),
+          'wave',
+          campaign: 'e',
+          turnId: 'e2',
+        );
 
-      final prompt = contents().join('\n');
-      expect(prompt, contains('T' * 199));
-      expect(prompt, contains('N' * 199));
-      expect(prompt, isNot(contains('\u{1F600}')));
-      expect(table('turns').keys, containsAll(['e1', 'e2']));
-    });
+        final prompt = contents().join('\n');
+        expect(prompt, contains('T' * 199));
+        expect(prompt, contains('N' * 199));
+        expect(prompt, isNot(contains('\u{1F600}')));
+        expect(table('turns').keys, containsAll(['e1', 'e2']));
+      },
+    );
 
     test('an action that reads as JSON is still plain narration', () async {
-      final played = await play(OfflineTurnProvider(store: store),
-          '{"narration": "x", "proposals": [{"type": "npc_state"}]}');
+      final played = await play(
+        OfflineTurnProvider(store: store),
+        '{"narration": "x", "proposals": [{"type": "npc_state"}]}',
+      );
 
       expect(played.narration.join(), contains('{"narration": "x"'));
       expect(played.outcomes, isEmpty);
@@ -1357,14 +1634,15 @@ void main() {
 
     test('keeps the state a direct turn left', () async {
       await play(
-          direct([
-            reply('Edrin nods.', [trustProposal])
-          ]),
-          'ask Edrin');
+        direct([
+          reply('Edrin nods.', [trustProposal]),
+        ]),
+        'ask Edrin',
+      );
       await play(OfflineTurnProvider(store: store), 'wait', turnId: 't2');
 
-      final state =
-          await EngineStateStore(database).npcState(campaignId, npcId);
+      final state = await EngineStateStore(database)
+          .npcState(campaignId, npcId);
       expect(state!.goals, ['Keep the gate shut']);
       final kept = table('snapshots')['snapshot-t2']!['state'];
       expect(jsonEncode(kept), contains('Keep the gate shut'));
@@ -1372,13 +1650,16 @@ void main() {
 
     test('a campaign that is not stored fails the turn', () async {
       await expectLater(
-          play(OfflineTurnProvider(store: store), 'look', campaign: 'missing'),
-          failsWith(DeviceTurnEngine.campaignNotFound));
+        play(OfflineTurnProvider(store: store), 'look', campaign: 'missing'),
+        failsWith(DeviceTurnEngine.campaignNotFound),
+      );
     });
 
     test('an empty action is refused', () async {
-      await expectLater(play(OfflineTurnProvider(store: store), ''),
-          failsWith(DeviceTurnEngine.turnInvalid));
+      await expectLater(
+        play(OfflineTurnProvider(store: store), ''),
+        failsWith(DeviceTurnEngine.turnInvalid),
+      );
       expect(table('turns'), isEmpty);
     });
   });
@@ -1403,11 +1684,15 @@ void main() {
         });
 
     test('offline: the template is saved as the first turn', () async {
-      await saveCampaignRows(database, campaignId, campaign: {
-        'prompt_settings': {
-          'story_tone': 'Opening hook: The bells ring at midnight.',
+      await saveCampaignRows(
+        database,
+        campaignId,
+        campaign: {
+          'prompt_settings': {
+            'story_tone': 'Opening hook: The bells ring at midnight.',
+          },
         },
-      });
+      );
 
       final played = await open(OfflineTurnProvider(store: store));
 
@@ -1438,41 +1723,60 @@ void main() {
       expect(table('turns')['o1']!['narration'], 'Hello Ari, I am Edrin.');
     });
 
-    test('offline: the player card greets when the NPC card has none (#477)',
-        () async {
-      await npcCard({});
-      await userCard({'first_mes': '{{char}} looks for {{user}}.'});
+    test(
+      'offline: the player card greets when the NPC card has none (#477)',
+      () async {
+        await npcCard({});
+        await userCard({'first_mes': '{{char}} looks for {{user}}.'});
 
-      final played = await open(OfflineTurnProvider(store: store));
+        final played = await open(OfflineTurnProvider(store: store));
 
-      expect(played.narration.join(), 'Ari looks for Edrin.');
-      expect(played.trace.opening, OpeningSource.card);
-    });
+        expect(played.narration.join(), 'Ari looks for Edrin.');
+        expect(played.trace.opening, OpeningSource.card);
+      },
+    );
 
-    test('offline: the chosen card wins; a blank choice falls back (#477)',
-        () async {
-      await saveCampaignRows(database, campaignId,
-          campaign: {'opening_user_greeting': 2});
-      await npcCard({'first_mes': 'Edrin waves.'});
-      await userCard({
-        'first_mes': '',
-        'alternate_greetings': ['  ', 'Ari waits.'],
-      });
-      expect((await open(OfflineTurnProvider(store: store))).narration.join(),
-          'Ari waits.');
+    test(
+      'offline: the chosen card wins; a blank choice falls back (#477)',
+      () async {
+        await saveCampaignRows(
+          database,
+          campaignId,
+          campaign: {'opening_user_greeting': 2},
+        );
+        await npcCard({'first_mes': 'Edrin waves.'});
+        await userCard({
+          'first_mes': '',
+          'alternate_greetings': ['  ', 'Ari waits.'],
+        });
+        expect(
+          (await open(OfflineTurnProvider(store: store))).narration.join(),
+          'Ari waits.',
+        );
 
-      // A blank pick on the player's card opens with that card's first, as
-      // a blank pick on the NPC's card does.
-      final other = MemoryDatabase();
-      await saveCampaignRows(other, campaignId,
-          campaign: {'opening_user_greeting': 1});
-      for (final id in [npcId, userId]) {
-        await other.put('characters', id, database.tables['characters']![id]!);
-      }
-      final blank = await open(OfflineTurnProvider(
-          store: LocalTurnStore(other, recapLabel: 'Offline recap')));
-      expect(blank.narration.join(), 'Ari waits.');
-    });
+        // A blank pick on the player's card opens with that card's first, as
+        // a blank pick on the NPC's card does.
+        final other = MemoryDatabase();
+        await saveCampaignRows(
+          other,
+          campaignId,
+          campaign: {'opening_user_greeting': 1},
+        );
+        for (final id in [npcId, userId]) {
+          await other.put(
+            'characters',
+            id,
+            database.tables['characters']![id]!,
+          );
+        }
+        final blank = await open(
+          OfflineTurnProvider(
+            store: LocalTurnStore(other, recapLabel: 'Offline recap'),
+          ),
+        );
+        expect(blank.narration.join(), 'Ari waits.');
+      },
+    );
 
     test('a greeting kept in unmapped_fields is read', () async {
       await npcCard({
@@ -1489,38 +1793,49 @@ void main() {
         'first_mes': 'First.',
         'alternate_greetings': ['Second.', 'Third.', '  '],
       };
-      await saveCampaignRows(database, campaignId,
-          campaign: {'opening_greeting': 2});
+      await saveCampaignRows(
+        database,
+        campaignId,
+        campaign: {'opening_greeting': 2},
+      );
       await npcCard(extensions);
 
       final chosen = await open(OfflineTurnProvider(store: store));
       expect(chosen.narration.join(), 'Third.');
 
       final other = MemoryDatabase();
-      await saveCampaignRows(other, campaignId,
-          campaign: {'opening_greeting': 3});
+      await saveCampaignRows(
+        other,
+        campaignId,
+        campaign: {'opening_greeting': 3},
+      );
       await other.put('characters', npcId, {
         ...database.tables['characters']![npcId]!,
         'extensions': extensions,
       });
-      final blank = await open(OfflineTurnProvider(
-          store: LocalTurnStore(other, recapLabel: 'Offline recap')));
+      final blank = await open(
+        OfflineTurnProvider(
+          store: LocalTurnStore(other, recapLabel: 'Offline recap'),
+        ),
+      );
       expect(blank.narration.join(), 'First.');
     });
 
-    test('direct: the model rewrites the card greeting, with no check (#477)',
-        () async {
+    test('direct: the model rewrites the card greeting, with no check (#477)', () async {
       await npcCard({'first_mes': '*{{char}} looks up.* "Hello, {{user}}."'});
 
       final played = await open(
-          direct([reply('Edrin looks up. "Hello, Ari."')], checks: true));
+        direct([reply('Edrin looks up. "Hello, Ari."')], checks: true),
+      );
 
       expect(requests, hasLength(1));
       final sent = contents();
       expect(
-          sent.last,
-          endsWith(
-              '\n\n${rewriteGreetingInstruction(userName: 'Ari', npcName: 'Edrin', greeting: '*Edrin looks up.* "Hello, Ari."', fromUser: false)}'));
+        sent.last,
+        endsWith(
+          '\n\n${rewriteGreetingInstruction(userName: 'Ari', npcName: 'Edrin', greeting: '*Edrin looks up.* "Hello, Ari."', fromUser: false)}',
+        ),
+      );
       expect(sent.where((text) => text.contains('Player action:')), isEmpty);
       expect(played.narration.join(), 'Edrin looks up. "Hello, Ari."');
       expect(played.trace.opening, OpeningSource.rewritten);
@@ -1528,10 +1843,12 @@ void main() {
       expect(table('turns')['o1']!['opening'], 'rewritten');
     });
 
-    test("direct: the player card's chosen greeting is rewritten (#477)",
-        () async {
-      await saveCampaignRows(database, campaignId,
-          campaign: {'opening_user_greeting': 1});
+    test("direct: the player card's chosen greeting is rewritten (#477)", () async {
+      await saveCampaignRows(
+        database,
+        campaignId,
+        campaign: {'opening_user_greeting': 1},
+      );
       await npcCard({'first_mes': 'Edrin waves.'});
       await userCard({
         'first_mes': 'First.',
@@ -1541,22 +1858,26 @@ void main() {
       await open(direct([reply('Ari smiles at Edrin.')]));
 
       expect(
-          contents().last,
-          endsWith(
-              '\n\n${rewriteGreetingInstruction(userName: 'Ari', npcName: 'Edrin', greeting: 'Ari smiles at Edrin.', fromUser: true)}'));
+        contents().last,
+        endsWith(
+          '\n\n${rewriteGreetingInstruction(userName: 'Ari', npcName: 'Edrin', greeting: 'Ari smiles at Edrin.', fromUser: true)}',
+        ),
+      );
     });
 
     test('direct: with no greeting, the model writes the opening', () async {
-      final played = await open(direct(
-          [reply('Rain lashes the quay. What do you do?')],
-          checks: true));
+      final played = await open(
+        direct([reply('Rain lashes the quay. What do you do?')], checks: true),
+      );
 
       expect(requests, hasLength(1));
       final sent = contents();
       expect(
-          sent.last,
-          endsWith(
-              '\n\n${openingInstruction(userName: 'Ari', npcName: 'Edrin')}'));
+        sent.last,
+        endsWith(
+          '\n\n${openingInstruction(userName: 'Ari', npcName: 'Edrin')}',
+        ),
+      );
       expect(sent.where((text) => text.contains('Player action:')), isEmpty);
       expect(played.narration.join(), 'Rain lashes the quay. What do you do?');
       expect(played.trace.opening, OpeningSource.generated);
@@ -1568,16 +1889,20 @@ void main() {
 
     test('later turns see the opening in their history', () async {
       await npcCard({'first_mes': 'Edrin waves.'});
-      final provider =
-          direct([reply('Edrin waves.'), reply('The gate opens.')]);
+      final provider = direct([
+        reply('Edrin waves.'),
+        reply('The gate opens.'),
+      ]);
       await open(provider);
 
       await play(provider, 'open the gate');
 
       expect(
-          contents(),
-          anyElement(
-              contains('Player: The story begins.\nNarrator: Edrin waves.')));
+        contents(),
+        anyElement(
+          contains('Player: The story begins.\nNarrator: Edrin waves.'),
+        ),
+      );
       expect(contents().last, endsWith('\n\nPlayer action: open the gate'));
     });
 
@@ -1617,10 +1942,14 @@ void main() {
     test('a missing NPC fails the opening', () async {
       database.tables['characters']!.remove(npcId);
 
-      await expectLater(open(OfflineTurnProvider(store: store)),
-          failsWith(TurnContextError.characterMissing));
       await expectLater(
-          open(direct([])), failsWith(TurnContextError.characterMissing));
+        open(OfflineTurnProvider(store: store)),
+        failsWith(TurnContextError.characterMissing),
+      );
+      await expectLater(
+        open(direct([])),
+        failsWith(TurnContextError.characterMissing),
+      );
       expect(table('turns'), isEmpty);
       expect(requests, isEmpty);
     });
@@ -1636,11 +1965,12 @@ void main() {
     expect(campaign!.primaryNpcId, npcId);
 
     await play(
-        direct([
-          reply('Edrin nods.', [trustProposal])
-        ]),
-        'wave',
-        turnId: 't1');
+      direct([
+        reply('Edrin nods.', [trustProposal]),
+      ]),
+      'wave',
+      turnId: 't1',
+    );
     final sent = contents().join('\n');
     expect(sent, contains('Primary NPC: Edrin'));
     expect(table(EngineTables.npcStates), hasLength(1));
@@ -1650,7 +1980,10 @@ void main() {
     setUp(() async {
       final row = (await database.get('campaigns', campaignId))!;
       await database.put(
-          'campaigns', campaignId, {...row}..remove('primary_npc_id'));
+        'campaigns',
+        campaignId,
+        {...row}..remove('primary_npc_id'),
+      );
     });
 
     Future<Played> open(TurnProvider provider) =>
@@ -1661,9 +1994,10 @@ void main() {
 
       final opening = await open(provider);
       expect(
-          opening.narration.join(),
-          "Offline opening: A storm is coming. Ari's story begins. "
-          'What do you do?');
+        opening.narration.join(),
+        "Offline opening: A storm is coming. Ari's story begins. "
+        'What do you do?',
+      );
       expect(opening.trace.opening, OpeningSource.template);
 
       final turn = await play(provider, 'look around', turnId: 't1');
@@ -1676,46 +2010,60 @@ void main() {
 
       final sent = contents();
       expect(
-          sent.last,
-          endsWith(
-              '\n\n${openingInstruction(userName: 'Ari', npcName: null)}'));
+        sent.last,
+        endsWith('\n\n${openingInstruction(userName: 'Ari', npcName: null)}'),
+      );
       expect(sent.join('\n'), isNot(contains('Primary NPC')));
       expect(sent.join('\n'), contains('User character: Ari'));
       expect(table('turns')['o1']!['opening'], OpeningSource.generated);
     });
 
-    test('direct: NPC proposals are skipped and no NPC state is saved',
-        () async {
-      final played = await play(
+    test(
+      'direct: NPC proposals are skipped and no NPC state is saved',
+      () async {
+        final played = await play(
           direct([
-            reply('Edrin is not here.', [trustProposal])
+            reply('Edrin is not here.', [trustProposal]),
           ]),
           'wave',
-          turnId: 't1');
+          turnId: 't1',
+        );
 
-      expect(played.narration.join(), 'Edrin is not here.');
-      expect(played.outcomes, isEmpty);
-      expect(table(EngineTables.npcStates), isEmpty);
-      expect(table('turns')['t1']!['applied_update_ids'], isEmpty);
-    });
+        expect(played.narration.join(), 'Edrin is not here.');
+        expect(played.outcomes, isEmpty);
+        expect(table(EngineTables.npcStates), isEmpty);
+        expect(table('turns')['t1']!['applied_update_ids'], isEmpty);
+      },
+    );
 
     test('a campaign naming an NPC that is gone still fails', () async {
-      await saveCampaignRows(database, campaignId,
-          campaign: {'primary_npc_id': 'gone'});
+      await saveCampaignRows(
+        database,
+        campaignId,
+        campaign: {'primary_npc_id': 'gone'},
+      );
 
-      await expectLater(open(OfflineTurnProvider(store: store)),
-          failsWith(TurnContextError.characterMissing));
-      await expectLater(play(direct([]), 'look'),
-          failsWith(TurnContextError.characterMissing));
+      await expectLater(
+        open(OfflineTurnProvider(store: store)),
+        failsWith(TurnContextError.characterMissing),
+      );
+      await expectLater(
+        play(direct([]), 'look'),
+        failsWith(TurnContextError.characterMissing),
+      );
       expect(requests, isEmpty);
     });
   });
 
   group('a campaign with several NPCs (#432)', () {
     setUp(() async {
-      await saveCampaignRows(database, campaignId, campaign: {
-        'additional_npc_ids': ['bram', 'cora'],
-      });
+      await saveCampaignRows(
+        database,
+        campaignId,
+        campaign: {
+          'additional_npc_ids': ['bram', 'cora'],
+        },
+      );
       await database.put('characters', npcId, {
         'id': npcId,
         'name': 'Edrin',
@@ -1737,18 +2085,23 @@ void main() {
       }
     });
 
-    test("the main NPC's first greeting opens, and the prompt lists the others",
-        () async {
-      final opening =
-          await play(OfflineTurnProvider(store: store), '', opening: true);
-      expect(opening.narration.join(), 'Edrin greets Ari.');
+    test(
+      "the main NPC's first greeting opens, and the prompt lists the others",
+      () async {
+        final opening = await play(
+          OfflineTurnProvider(store: store),
+          '',
+          opening: true,
+        );
+        expect(opening.narration.join(), 'Edrin greets Ari.');
 
-      await play(direct([reply('The tide turns.')]), 'look', turnId: 't1');
-      final sent = contents().join('\n');
-      expect(sent, contains('Primary NPC: Edrin'));
-      expect(sent, contains('- Bram: A fisher.'));
-      expect(sent, contains('- Cora: A fisher.'));
-    });
+        await play(direct([reply('The tide turns.')]), 'look', turnId: 't1');
+        final sent = contents().join('\n');
+        expect(sent, contains('Primary NPC: Edrin'));
+        expect(sent, contains('- Bram: A fisher.'));
+        expect(sent, contains('- Cora: A fisher.'));
+      },
+    );
   });
 
   group('device database', () {
@@ -1770,7 +2123,7 @@ void main() {
               'goals': ['Call the guard'],
             },
             'reason': 'Ari pushed.',
-          }
+          },
         ]),
       ], on: local);
       await play(provider, 'ask Edrin', campaign: id);

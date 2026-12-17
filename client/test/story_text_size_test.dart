@@ -101,16 +101,18 @@ void main() {
   });
 
   group('play screen', () {
-    testWidgets('no store: no Text size button and no shortcuts',
-        (tester) async {
+    testWidgets('no store: no Text size button and no shortcuts', (
+      tester,
+    ) async {
       await _pumpPlay(tester);
       expect(find.byTooltip('Text size'), findsNothing);
       await _press(tester, LogicalKeyboardKey.equal);
       expect(_scaleOf(tester, find.text('The door opens.')), 14);
     });
 
-    testWidgets('the panel steps the story text and stays open',
-        (tester) async {
+    testWidgets('the panel steps the story text and stays open', (
+      tester,
+    ) async {
       final database = MemoryDatabase();
       await _pumpPlay(tester, store: StoryTextSizeStore(database));
       await tester.tap(find.byTooltip('Text size'));
@@ -118,10 +120,14 @@ void main() {
 
       await tester.tap(find.byTooltip('Larger text'));
       await tester.pumpAndSettle();
-      expect(_scaleOf(tester, find.text('The door opens.')),
-          closeTo(14 * 1.1, 1e-9));
-      expect(_scaleOf(tester, find.text('open the door')),
-          closeTo(14 * 1.1, 1e-9));
+      expect(
+        _scaleOf(tester, find.text('The door opens.')),
+        closeTo(14 * 1.1, 1e-9),
+      );
+      expect(
+        _scaleOf(tester, find.text('open the door')),
+        closeTo(14 * 1.1, 1e-9),
+      );
       expect(find.text('110%'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Smaller text'));
@@ -129,8 +135,10 @@ void main() {
       await tester.tap(find.byTooltip('Smaller text'));
       await tester.pumpAndSettle();
       expect(find.text('90%'), findsOneWidget);
-      expect(_scaleOf(tester, find.text('The door opens.')),
-          closeTo(14 * 0.9, 1e-9));
+      expect(
+        _scaleOf(tester, find.text('The door opens.')),
+        closeTo(14 * 0.9, 1e-9),
+      );
 
       await tester.tap(find.byKey(const Key('story-text-size-reset')));
       await tester.pumpAndSettle();
@@ -158,40 +166,57 @@ void main() {
 
     testWidgets('only the story text scales', (tester) async {
       final database = MemoryDatabase()..settings[StoryTextSizeStore.key] = 150;
-      await _pumpPlay(tester,
-          store: StoryTextSizeStore(database),
-          provider: FakeTurnProvider(turns: [
+      await _pumpPlay(
+        tester,
+        store: StoryTextSizeStore(database),
+        provider: FakeTurnProvider(
+          turns: [
             const TurnRecord(
-                id: 't1',
-                playerInput: 'climb the rope',
-                narration: 'You cannot find a rope.',
-                checks: ['Climb check: 12, a failure.'],
-                warnings: ['Ari has no rope to climb with.']),
-          ]));
-      expect(_scaleOf(tester, find.text('You cannot find a rope.')),
-          closeTo(21, 1e-9));
-      expect(_scaleOf(tester, find.text('Climb check: 12, a failure.')),
-          closeTo(21, 1e-9));
-      expect(_scaleOf(tester, find.text('Ari has no rope to climb with.')),
-          closeTo(21, 1e-9));
+              id: 't1',
+              playerInput: 'climb the rope',
+              narration: 'You cannot find a rope.',
+              checks: ['Climb check: 12, a failure.'],
+              warnings: ['Ari has no rope to climb with.'],
+            ),
+          ],
+        ),
+      );
+      expect(
+        _scaleOf(tester, find.text('You cannot find a rope.')),
+        closeTo(21, 1e-9),
+      );
+      expect(
+        _scaleOf(tester, find.text('Climb check: 12, a failure.')),
+        closeTo(21, 1e-9),
+      );
+      expect(
+        _scaleOf(tester, find.text('Ari has no rope to climb with.')),
+        closeTo(21, 1e-9),
+      );
       expect(_scaleOf(tester, find.text('Play')), 14);
       expect(_scaleOf(tester, find.textContaining('Status:')), 14);
 
       await tester.tap(find.byTooltip('Text size'));
       await tester.pumpAndSettle();
       expect(
-          _scaleOf(tester, find.byKey(const Key('story-text-size-value'))), 14);
+        _scaleOf(tester, find.byKey(const Key('story-text-size-value'))),
+        14,
+      );
     });
 
     testWidgets('the empty-state line scales', (tester) async {
       final database = MemoryDatabase()..settings[StoryTextSizeStore.key] = 150;
-      await _pumpPlay(tester,
-          store: StoryTextSizeStore(database), provider: FakeTurnProvider());
+      await _pumpPlay(
+        tester,
+        store: StoryTextSizeStore(database),
+        provider: FakeTurnProvider(),
+      );
       expect(_scaleOf(tester, find.text('What do you do?')), closeTo(21, 1e-9));
     });
 
-    testWidgets('the input line scales and keeps its text and focus',
-        (tester) async {
+    testWidgets('the input line scales and keeps its text and focus', (
+      tester,
+    ) async {
       await _pumpPlay(tester, store: StoryTextSizeStore(MemoryDatabase()));
       await tester.enterText(find.byType(TextField), 'draft');
       await tester.pump();
@@ -199,18 +224,22 @@ void main() {
 
       await _press(tester, LogicalKeyboardKey.equal);
       expect(_inputScale(tester), closeTo(17.6, 1e-9));
-      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
-          'draft');
       expect(
-          tester
-              .widget<EditableText>(find.byType(EditableText))
-              .focusNode
-              .hasFocus,
-          isTrue);
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'draft',
+      );
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
     });
 
-    testWidgets('the size is saved for the device and every campaign',
-        (tester) async {
+    testWidgets('the size is saved for the device and every campaign', (
+      tester,
+    ) async {
       final database = MemoryDatabase();
       final store = StoryTextSizeStore(database);
       await _pumpPlay(tester, store: store);
@@ -218,10 +247,15 @@ void main() {
       await _press(tester, LogicalKeyboardKey.equal);
       expect(await store.load(), 125);
 
-      await _pumpPlay(tester,
-          store: StoryTextSizeStore(database), campaignId: 'other');
-      expect(_scaleOf(tester, find.text('The door opens.')),
-          closeTo(14 * 1.25, 1e-9));
+      await _pumpPlay(
+        tester,
+        store: StoryTextSizeStore(database),
+        campaignId: 'other',
+      );
+      expect(
+        _scaleOf(tester, find.text('The door opens.')),
+        closeTo(14 * 1.25, 1e-9),
+      );
     });
 
     testWidgets('stacks with the system text size', (tester) async {
@@ -243,57 +277,68 @@ void main() {
 
     for (final focused in [true, false]) {
       testWidgets(
-          'shortcuts work ${focused ? 'in the input line' : 'with nothing focused'}',
-          (tester) async {
-        final database = MemoryDatabase();
-        await _pumpPlay(tester, store: StoryTextSizeStore(database));
-        if (focused) {
-          await tester.tap(find.byType(TextField));
-          await tester.pump();
-        }
-        int? saved() => database.settings[StoryTextSizeStore.key] as int?;
+        'shortcuts work ${focused ? 'in the input line' : 'with nothing focused'}',
+        (tester) async {
+          final database = MemoryDatabase();
+          await _pumpPlay(tester, store: StoryTextSizeStore(database));
+          if (focused) {
+            await tester.tap(find.byType(TextField));
+            await tester.pump();
+          }
+          int? saved() => database.settings[StoryTextSizeStore.key] as int?;
 
-        await _press(tester, LogicalKeyboardKey.equal);
-        expect(saved(), 110);
-        await _press(tester, LogicalKeyboardKey.equal, shift: true);
-        expect(saved(), 125);
-        await _press(tester, LogicalKeyboardKey.numpadAdd);
-        expect(saved(), 150);
-        await _press(tester, LogicalKeyboardKey.minus);
-        expect(saved(), 125);
-        await _press(tester, LogicalKeyboardKey.numpadSubtract);
-        expect(saved(), 110);
-        await _press(tester, LogicalKeyboardKey.digit0);
-        expect(saved(), 100);
-        await _press(tester, LogicalKeyboardKey.equal);
-        await _press(tester, LogicalKeyboardKey.numpad0);
-        expect(saved(), 100);
-        expect(_scaleOf(tester, find.text('The door opens.')), 14);
+          await _press(tester, LogicalKeyboardKey.equal);
+          expect(saved(), 110);
+          await _press(tester, LogicalKeyboardKey.equal, shift: true);
+          expect(saved(), 125);
+          await _press(tester, LogicalKeyboardKey.numpadAdd);
+          expect(saved(), 150);
+          await _press(tester, LogicalKeyboardKey.minus);
+          expect(saved(), 125);
+          await _press(tester, LogicalKeyboardKey.numpadSubtract);
+          expect(saved(), 110);
+          await _press(tester, LogicalKeyboardKey.digit0);
+          expect(saved(), 100);
+          await _press(tester, LogicalKeyboardKey.equal);
+          await _press(tester, LogicalKeyboardKey.numpad0);
+          expect(saved(), 100);
+          expect(_scaleOf(tester, find.text('The door opens.')), 14);
 
-        // Ctrl alone, Ctrl+Alt+= and Alt+= do nothing.
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-        await _press(tester, LogicalKeyboardKey.equal, alt: true);
-        await _press(tester, LogicalKeyboardKey.equal,
-            control: false, alt: true);
-        expect(saved(), 100);
-        if (focused) {
-          expect(
+          // Ctrl alone, Ctrl+Alt+= and Alt+= do nothing.
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+          await _press(tester, LogicalKeyboardKey.equal, alt: true);
+          await _press(
+            tester,
+            LogicalKeyboardKey.equal,
+            control: false,
+            alt: true,
+          );
+          expect(saved(), 100);
+          if (focused) {
+            expect(
               tester
                   .widget<EditableText>(find.byType(EditableText))
                   .focusNode
                   .hasFocus,
-              isTrue);
-        }
-      });
+              isTrue,
+            );
+          }
+        },
+      );
     }
 
     testWidgets('shortcuts do nothing under another page', (tester) async {
       final database = MemoryDatabase();
       await _pumpPlay(tester, store: StoryTextSizeStore(database));
       final navigator = Navigator.of(tester.element(find.text('Play')));
-      unawaited(navigator.push(MaterialPageRoute<void>(
-          builder: (_) => const Scaffold(body: Text('On top')))));
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('On top')),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       await _press(tester, LogicalKeyboardKey.equal);
       expect(database.settings[StoryTextSizeStore.key], isNull);
@@ -312,23 +357,28 @@ void main() {
         await _pumpPlay(tester, store: StoryTextSizeStore(database));
         await _press(tester, LogicalKeyboardKey.digit0);
         await _press(tester, LogicalKeyboardKey.equal);
-        expect(tester.takeAnnouncements(),
-            contains(isAccessibilityAnnouncement('Text size 110%')));
+        expect(
+          tester.takeAnnouncements(),
+          contains(isAccessibilityAnnouncement('Text size 110%')),
+        );
 
         for (var i = 0; i < 6; i++) {
           await _press(tester, LogicalKeyboardKey.equal);
         }
         tester.takeAnnouncements();
         await _press(tester, LogicalKeyboardKey.equal);
-        expect(tester.takeAnnouncements(),
-            contains(isAccessibilityAnnouncement('Text size 200%')));
+        expect(
+          tester.takeAnnouncements(),
+          contains(isAccessibilityAnnouncement('Text size 200%')),
+        );
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
     });
 
-    testWidgets('on Android the readout is a live region instead',
-        (tester) async {
+    testWidgets('on Android the readout is a live region instead', (
+      tester,
+    ) async {
       final semantics = tester.ensureSemantics();
       await _pumpPlay(tester, store: StoryTextSizeStore(MemoryDatabase()));
       await tester.tap(find.byTooltip('Text size'));
@@ -337,8 +387,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeAnnouncements(), isEmpty);
       expect(
-          tester.getSemantics(find.byKey(const Key('story-text-size-value'))),
-          isSemantics(isLiveRegion: true, label: 'Text size 110%'));
+        tester.getSemantics(find.byKey(const Key('story-text-size-value'))),
+        isSemantics(isLiveRegion: true, label: 'Text size 110%'),
+      );
       semantics.dispose();
     });
 
@@ -356,11 +407,15 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('streaming narration continues at the new size',
-        (tester) async {
+    testWidgets('streaming narration continues at the new size', (
+      tester,
+    ) async {
       final provider = _StreamingProvider();
-      await _pumpPlay(tester,
-          store: StoryTextSizeStore(MemoryDatabase()), provider: provider);
+      await _pumpPlay(
+        tester,
+        store: StoryTextSizeStore(MemoryDatabase()),
+        provider: provider,
+      );
       await tester.enterText(find.byType(TextField), 'open the door');
       await tester.tap(find.byTooltip('Send'));
       await tester.pump();
@@ -371,8 +426,10 @@ void main() {
       // One pump delivers the chunk, the next shows it.
       await tester.pump();
       await tester.pump();
-      expect(_scaleOf(tester, find.text('The door opens.')),
-          closeTo(14 * 1.1, 1e-9));
+      expect(
+        _scaleOf(tester, find.text('The door opens.')),
+        closeTo(14 * 1.1, 1e-9),
+      );
       await provider.controller.close();
       await tester.pumpAndSettle();
     });
@@ -386,10 +443,10 @@ void main() {
       (Size(412, 915), 2.0),
       (Size(320, 568), 1.0),
     ]) {
-      testWidgets(
-          'lays out at 200% on ${size.width.toInt()}x'
-          '${size.height.toInt()} with system text size $system',
-          (tester) async {
+      testWidgets('lays out at 200% on ${size.width.toInt()}x'
+          '${size.height.toInt()} with system text size $system', (
+        tester,
+      ) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
@@ -397,16 +454,23 @@ void main() {
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         final database = MemoryDatabase()
           ..settings[StoryTextSizeStore.key] = 200;
-        const long = 'The storm rolls in off the grey water and the harbor '
+        const long =
+            'The storm rolls in off the grey water and the harbor '
             'bells ring out across the docks while gulls wheel overhead.';
-        await _pumpPlay(tester,
-            store: StoryTextSizeStore(database),
-            provider: FakeTurnProvider(turns: [
+        await _pumpPlay(
+          tester,
+          store: StoryTextSizeStore(database),
+          provider: FakeTurnProvider(
+            turns: [
               for (var i = 0; i < 3; i++)
                 TurnRecord(id: 't$i', playerInput: long, narration: long),
-            ]));
+            ],
+          ),
+        );
         await tester.enterText(
-            find.byType(TextField), 'one\ntwo\nthree\nfour\nfive');
+          find.byType(TextField),
+          'one\ntwo\nthree\nfour\nfive',
+        );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(_inputScale(tester), closeTo(16 * system * 2, 1e-9));
@@ -427,29 +491,43 @@ class _StreamingProvider extends FakeTurnProvider {
 
 /// Pumps the play screen with one turn ("open the door" / "The door
 /// opens.") unless [provider] is given.
-Future<void> _pumpPlay(WidgetTester tester,
-    {StoryTextSizeStore? store,
-    String campaignId = 'c',
-    FakeTurnProvider? provider}) async {
-  provider ??= FakeTurnProvider(turns: [
-    const TurnRecord(
-        id: 't1', playerInput: 'open the door', narration: 'The door opens.'),
-  ]);
-  await tester.pumpWidget(MaterialApp(
-    home: ConversationPage(
-      key: ValueKey(campaignId),
-      campaignId: campaignId,
-      cache: SecureStorageCacheStore(MemoryStorage()),
-      streamClient: provider.client,
-      textSize: store,
+Future<void> _pumpPlay(
+  WidgetTester tester, {
+  StoryTextSizeStore? store,
+  String campaignId = 'c',
+  FakeTurnProvider? provider,
+}) async {
+  provider ??= FakeTurnProvider(
+    turns: [
+      const TurnRecord(
+        id: 't1',
+        playerInput: 'open the door',
+        narration: 'The door opens.',
+      ),
+    ],
+  );
+  await tester.pumpWidget(
+    MaterialApp(
+      home: ConversationPage(
+        key: ValueKey(campaignId),
+        campaignId: campaignId,
+        cache: SecureStorageCacheStore(MemoryStorage()),
+        streamClient: provider.client,
+        textSize: store,
+      ),
     ),
-  ));
+  );
   await tester.pumpAndSettle();
 }
 
 /// Presses [key] with Ctrl (and Shift or Alt), releasing in reverse.
-Future<void> _press(WidgetTester tester, LogicalKeyboardKey key,
-    {bool control = true, bool shift = false, bool alt = false}) async {
+Future<void> _press(
+  WidgetTester tester,
+  LogicalKeyboardKey key, {
+  bool control = true,
+  bool shift = false,
+  bool alt = false,
+}) async {
   final modifiers = [
     if (control) LogicalKeyboardKey.controlLeft,
     if (shift) LogicalKeyboardKey.shiftLeft,
@@ -471,7 +549,8 @@ Future<void> _press(WidgetTester tester, LogicalKeyboardKey key,
 /// own render object is the mouse region around it.
 double _scaleOf(WidgetTester tester, Finder finder) => tester
     .renderObject<RenderParagraph>(
-        find.descendant(of: finder, matching: find.byType(RichText)))
+      find.descendant(of: finder, matching: find.byType(RichText)),
+    )
     .textScaler
     .scale(14);
 

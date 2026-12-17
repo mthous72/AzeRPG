@@ -2,12 +2,12 @@
 /// which is a string, or a list of text parts when the system message's
 /// fixed text is marked for caching (#532), joined back into one string.
 String messageText(Object? message) => switch ((message as Map)['content']) {
-      final String text => text,
-      final List parts => [
-          for (final part in parts) (part as Map)['text'] as String,
-        ].join(),
-      final other => throw ArgumentError.value(other, 'content'),
-    };
+  final String text => text,
+  final List parts => [
+    for (final part in parts) (part as Map)['text'] as String,
+  ].join(),
+  final other => throw ArgumentError.value(other, 'content'),
+};
 
 /// The text of the one part of [message]'s content marked for caching
 /// (#532): the system message's fixed text, which ends with the safety

@@ -41,8 +41,10 @@ void main() {
 
   /// A builder whose model answers with each of [replies] in turn, or with
   /// [respond].
-  StoryMapBuilder builder(List<String> replies,
-      {Future<http.StreamedResponse> Function()? respond}) {
+  StoryMapBuilder builder(
+    List<String> replies, {
+    Future<http.StreamedResponse> Function()? respond,
+  }) {
     var next = 0;
     return StoryMapBuilder(
       database: database,
@@ -51,14 +53,20 @@ void main() {
       openRouter: OpenRouterClient(
         keyStore: FakeKeyStore(key: 'sk-test'),
         httpClient: MockClient.streaming((request, body) async {
-          requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-              as Map<String, dynamic>);
+          requests.add(
+            jsonDecode(await utf8.decoder.bind(body).join())
+                as Map<String, dynamic>,
+          );
           if (respond != null) return respond();
           final text = replies[next++];
           return sseResponse([
             for (var start = 0; start < text.length; start += 40)
-              openRouterDelta(text.substring(
-                  start, start + 40 < text.length ? start + 40 : text.length)),
+              openRouterDelta(
+                text.substring(
+                  start,
+                  start + 40 < text.length ? start + 40 : text.length,
+                ),
+              ),
             openRouterDone,
           ]);
         }),
@@ -67,23 +75,25 @@ void main() {
   }
 
   Matcher failsWith(String code) => throwsA(
-      isA<StoryMapException>().having((error) => error.code, 'code', code));
+    isA<StoryMapException>().having((error) => error.code, 'code', code),
+  );
 
   Future<Map<String, Location>> stored() async => {
-        for (final place in await state.locations(campaignId))
-          place.name: place,
-      };
+    for (final place in await state.locations(campaignId)) place.name: place,
+  };
 
   Future<Map<String, String?>> turnPlaces() async => {
-        for (final turn
-            in await database.listCampaignItems('turns', campaignId))
-          turn['id'] as String: turn['location_id'] as String?,
-      };
+    for (final turn in await database.listCampaignItems('turns', campaignId))
+      turn['id'] as String: turn['location_id'] as String?,
+  };
 
-  Future<Location> savePlace(int n, String name,
-      {bool visible = true,
-      String kind = LocationKind.other,
-      String description = ''}) async {
+  Future<Location> savePlace(
+    int n,
+    String name, {
+    bool visible = true,
+    String kind = LocationKind.other,
+    String description = '',
+  }) async {
     final place = Location.validate({
       'id': placeId(n),
       'name': name,
@@ -98,8 +108,9 @@ void main() {
     return place;
   }
 
-  Set<int> all(StoryMapDraft draft) =>
-      {for (final item in draft.items) item.index};
+  Set<int> all(StoryMapDraft draft) => {
+    for (final item in draft.items) item.index,
+  };
 
   group('a 50-turn campaign with no places', () {
     setUp(() => saveStoryTurns(database, campaignId, 50));
@@ -121,14 +132,20 @@ void main() {
       // One request: the protected text, then the journal as user text.
       final messages = requests.single['messages'] as List;
       expect(
-          [for (final m in messages) (m as Map)['role']], ['system', 'user']);
+        [for (final m in messages) (m as Map)['role']],
+        ['system', 'user'],
+      );
       expect(
-          (messages.first as Map)['content'], startsWith(storyMapInstructions));
+        (messages.first as Map)['content'],
+        startsWith(storyMapInstructions),
+      );
       final user = (messages.last as Map)['content'] as String;
       final journal =
           jsonDecode(user.substring(user.indexOf('\n[') + 1)) as List;
-      expect([for (final item in journal) (item as Map)['turn']],
-          [for (var n = 1; n <= 50; n++) n]);
+      expect(
+        [for (final item in journal) (item as Map)['turn']],
+        [for (var n = 1; n <= 50; n++) n],
+      );
       expect(requests.single['max_tokens'], storyMapOutputTokens);
       // Nothing is saved before the player keeps the places.
       expect(await stored(), isEmpty);
@@ -152,30 +169,33 @@ void main() {
       }
 
       final view = await PlacesService(database).load(campaignId);
-      expect([
-        for (final item in view.places) (item.place.name, item.depth)
-      ], [
-        ('The Grey Marches', 0),
-        ('Saltmarsh', 1),
-        ('The Rusty Anchor', 2),
-        ("The Anchor's Cellar", 3),
-        ('Fenwick', 1),
-        ('Whispering Wood', 0),
-        ('Blackstone Keep', 0),
-        ("The King's Road", 0),
-      ]);
-      expect([
-        for (final item in view.places)
-          if (item.current) item.place.name
-      ], [
-        "The King's Road"
-      ]);
+      expect(
+        [for (final item in view.places) (item.place.name, item.depth)],
+        [
+          ('The Grey Marches', 0),
+          ('Saltmarsh', 1),
+          ('The Rusty Anchor', 2),
+          ("The Anchor's Cellar", 3),
+          ('Fenwick', 1),
+          ('Whispering Wood', 0),
+          ('Blackstone Keep', 0),
+          ("The King's Road", 0),
+        ],
+      );
+      expect(
+        [
+          for (final item in view.places)
+            if (item.current) item.place.name,
+        ],
+        ["The King's Road"],
+      );
       final wood = places['Whispering Wood']!;
       expect(
-          LocationMap(places.values)
-              .routeBetween(wood.id, places['Blackstone Keep']!.id)
-              ?.direction,
-          CompassDirection.north);
+        LocationMap(places.values)
+            .routeBetween(wood.id, places['Blackstone Keep']!.id)
+            ?.direction,
+        CompassDirection.north,
+      );
     });
 
     test('a restore keeps the story places and their turns', () async {
@@ -205,16 +225,19 @@ void main() {
       expect(again.items, hasLength(8));
       expect(again.items.every((item) => item.onMap), isTrue);
       // The second request lists the known places by name.
-      final user = ((requests.last['messages'] as List).last as Map)['content']
-          as String;
+      final user =
+          ((requests.last['messages'] as List).last as Map)['content']
+              as String;
       expect(user, startsWith('Places already on the map.'));
 
       final result = await maps.keep(campaignId, again, all(again));
       expect(result.created, 0);
       final after = await stored();
       expect(after.keys, unorderedEquals(storyPlaceNames));
-      expect({for (final p in after.values) p.id},
-          {for (final p in before.values) p.id});
+      expect(
+        {for (final p in after.values) p.id},
+        {for (final p in before.values) p.id},
+      );
     });
 
     test('leaving out a parent keeps the child, without it', () async {
@@ -263,14 +286,20 @@ void main() {
     });
 
     test('a hidden place is never sent, shown or changed', () async {
-      final keep = await savePlace(1, 'Blackstone Keep',
-          visible: false, description: 'Secret.');
+      final keep = await savePlace(
+        1,
+        'Blackstone Keep',
+        visible: false,
+        description: 'Secret.',
+      );
       final maps = builder([storyMapReply]);
       final draft = await maps.propose(campaignId);
 
       expect(jsonEncode(requests.single), isNot(contains('Blackstone')));
-      expect(draft.items.map((item) => item.name),
-          isNot(contains('Blackstone Keep')));
+      expect(
+        draft.items.map((item) => item.name),
+        isNot(contains('Blackstone Keep')),
+      );
       expect(draft.items, hasLength(7));
 
       await maps.keep(campaignId, draft, all(draft));
@@ -283,8 +312,10 @@ void main() {
     test('a turn that has a place keeps it', () async {
       final lighthouse = await savePlace(1, 'Lighthouse');
       final row = await database.get('turns', 't5');
-      await database
-          .put('turns', 't5', {...row!, 'location_id': lighthouse.id});
+      await database.put('turns', 't5', {
+        ...row!,
+        'location_id': lighthouse.id,
+      });
       final maps = builder([storyMapReply]);
       final draft = await maps.propose(campaignId);
 
@@ -305,14 +336,17 @@ void main() {
       (
         'the reply is not JSON',
         storyMapInvalidReply,
-        () async => sseResponse(
-            [openRouterDelta('Here are the places.'), openRouterDone]),
+        () async => sseResponse([
+          openRouterDelta('Here are the places.'),
+          openRouterDone,
+        ]),
       ),
       (
         'the reply is cut off',
         'provider_truncated',
-        () async => sseResponse(
-            [openRouterDelta('{"places": [', finishReason: 'length')]),
+        () async => sseResponse([
+          openRouterDelta('{"places": [', finishReason: 'length'),
+        ]),
       ),
       (
         'the key is refused',
@@ -323,16 +357,18 @@ void main() {
         'the reply has no usable place',
         StoryMapException.noPlaces,
         () async => sseResponse([
-              openRouterDelta('{"places": [{"kind": "room"}]}'),
-              openRouterDone,
-            ]),
+          openRouterDelta('{"places": [{"kind": "room"}]}'),
+          openRouterDone,
+        ]),
       ),
     ]) {
       test(what, () async {
         final before = await snapshot();
 
         await expectLater(
-            builder([], respond: respond).propose(campaignId), failsWith(code));
+          builder([], respond: respond).propose(campaignId),
+          failsWith(code),
+        );
 
         expect(await snapshot(), before);
         final event = logs.single.fields;
@@ -345,10 +381,18 @@ void main() {
 
     test('the key is refused, with its status', () async {
       await expectLater(
-          builder([], respond: () async => sseResponse([], status: 401))
-              .propose(campaignId),
-          throwsA(isA<StoryMapException>()
-              .having((error) => error.httpStatus, 'httpStatus', 401)));
+        builder(
+          [],
+          respond: () async => sseResponse([], status: 401),
+        ).propose(campaignId),
+        throwsA(
+          isA<StoryMapException>().having(
+            (error) => error.httpStatus,
+            'httpStatus',
+            401,
+          ),
+        ),
+      );
       expect(logs.single.fields['http_status'], 401);
     });
 
@@ -359,7 +403,9 @@ void main() {
       database.failNextChanges = true;
 
       await expectLater(
-          maps.keep(campaignId, draft, all(draft)), throwsStateError);
+        maps.keep(campaignId, draft, all(draft)),
+        throwsStateError,
+      );
 
       expect(await snapshot(), before);
     });
@@ -368,8 +414,10 @@ void main() {
   test('a campaign with no turns has no story to read', () async {
     final before = jsonEncode(database.tables);
 
-    await expectLater(builder([storyMapReply]).propose(campaignId),
-        failsWith(StoryMapException.noTurns));
+    await expectLater(
+      builder([storyMapReply]).propose(campaignId),
+      failsWith(StoryMapException.noTurns),
+    );
 
     expect(requests, isEmpty);
     expect(jsonEncode(database.tables), before);
@@ -378,10 +426,13 @@ void main() {
   test('an unknown campaign is reported', () async {
     final maps = builder([storyMapReply]);
     await expectLater(
-        maps.propose('gone'), failsWith(StoryMapException.campaignNotFound));
+      maps.propose('gone'),
+      failsWith(StoryMapException.campaignNotFound),
+    );
     await expectLater(
-        maps.keep('gone', const StoryMapDraft(proposals: [], items: []), {}),
-        failsWith(StoryMapException.campaignNotFound));
+      maps.keep('gone', const StoryMapDraft(proposals: [], items: []), {}),
+      failsWith(StoryMapException.campaignNotFound),
+    );
   });
 
   test('the logs hold counts, never names or journal text', () async {

@@ -76,12 +76,13 @@ const situationalAdvantageInstruction =
 /// without [situationalAdvantageInstruction] when they give the situation
 /// no advantage, so the model is not asked for what is not used. Under
 /// the standard rules, exactly [checkDecisionInstructions].
-String checkDecisionInstructionsFor(
-        EngineRules rules) =>
+String checkDecisionInstructionsFor(EngineRules rules) =>
     rules.situationalAdvantage
-        ? checkDecisionInstructions
-        : checkDecisionInstructions.replaceFirst(
-            '$situationalAdvantageInstruction\n', '');
+    ? checkDecisionInstructions
+    : checkDecisionInstructions.replaceFirst(
+        '$situationalAdvantageInstruction\n',
+        '',
+      );
 
 /// A check the model asked for.
 class CheckDecision {
@@ -145,8 +146,10 @@ List<ChatMessage> checkDecisionMessages({
     if (pyStrip(before).isNotEmpty) 'What just happened:\n$before',
   ].join('\n\n');
   return [
-    ChatMessage('system',
-        withHouseRules(checkDecisionInstructionsFor(rules), houseRules)),
+    ChatMessage(
+      'system',
+      withHouseRules(checkDecisionInstructionsFor(rules), houseRules),
+    ),
     if (context.isNotEmpty) ChatMessage('user', context),
     ChatMessage('user', 'Player action: $playerInput'),
   ];
@@ -154,13 +157,9 @@ List<ChatMessage> checkDecisionMessages({
 
 /// How a model's reply to [checkDecisionMessages] reads.
 class CheckDecisionReply {
-  const CheckDecisionReply.none()
-      : decision = null,
-        readable = true;
+  const CheckDecisionReply.none() : decision = null, readable = true;
   const CheckDecisionReply.check(CheckDecision this.decision) : readable = true;
-  const CheckDecisionReply.unreadable()
-      : decision = null,
-        readable = false;
+  const CheckDecisionReply.unreadable() : decision = null, readable = false;
 
   /// The check asked for, or null when there is none.
   final CheckDecision? decision;
@@ -234,8 +233,8 @@ CheckDecisionReply parseCheckDecision(String raw) {
     shown = named.isEmpty
         ? null
         : named.length > 100
-            ? cutText(named, 100)
-            : named;
+        ? cutText(named, 100)
+        : named;
   } else if (named.isNotEmpty) {
     final key = skillKey(named);
     final usual = skillAbilities[key];
@@ -254,17 +253,20 @@ CheckDecisionReply parseCheckDecision(String raw) {
       checked = CheckKind.ability;
     }
   }
-  return CheckDecisionReply.check(CheckDecision(
-    kind: checked,
-    ability: rolled,
-    difficulty: difficulty,
-    skill: shown,
-    reason: reason is String ? pyStrip(reason) : '',
-    advantage: asked == AdvantageState.advantage ||
-            asked == AdvantageState.disadvantage
-        ? asked
-        : AdvantageState.normal,
-  ));
+  return CheckDecisionReply.check(
+    CheckDecision(
+      kind: checked,
+      ability: rolled,
+      difficulty: difficulty,
+      skill: shown,
+      reason: reason is String ? pyStrip(reason) : '',
+      advantage:
+          asked == AdvantageState.advantage ||
+              asked == AdvantageState.disadvantage
+          ? asked
+          : AdvantageState.normal,
+    ),
+  );
 }
 
 /// The check to roll for [decision], for a character with [stats] (see
@@ -336,13 +338,14 @@ NarrativeCheckRequest checkRequest(
   final proficiencyBonus = stats.proficiencyBonus;
   final addsProficiency = proficient && proficiencyBonus != null;
   final score = stats.score(ability);
-  final other = ((total == null
-              ? 0
-              : total -
-                  stats.modifier(totalAbility) -
-                  (addsProficiency ? proficiencyBonus : 0)) +
-          effects.penaltyTotal)
-      .clamp(-100, 100);
+  final other =
+      ((total == null
+                  ? 0
+                  : total -
+                        stats.modifier(totalAbility) -
+                        (addsProficiency ? proficiencyBonus : 0)) +
+              effects.penaltyTotal)
+          .clamp(-100, 100);
   return NarrativeCheckRequest.validate({
     'check_kind': decision.kind,
     'ability': ability,
@@ -375,14 +378,13 @@ CheckAdvantage checkAdvantageOf(
   CheckDecision decision, {
   CheckStats stats = CheckStats.none,
   EngineRules rules = EngineRules.standard,
-}) =>
-    checkAdvantage(
-      kind: decision.kind,
-      skill: decision.skill,
-      requested: decision.advantage,
-      stats: stats,
-      rules: rules,
-    );
+}) => checkAdvantage(
+  kind: decision.kind,
+  skill: decision.skill,
+  requested: decision.advantage,
+  stats: stats,
+  rules: rules,
+);
 
 /// A seed for the check of turn [turnId]: the same for the same turn, so
 /// trying a failed turn again cannot change the dice.
@@ -407,8 +409,10 @@ String _capital(String text) =>
 /// rest of the other modifier as `other`. The campaign's engine rules that
 /// changed the check (#670) follow the outcome, such as `House rule: no
 /// armor disadvantage.`
-String describeCheck(RuleCheckResult result,
-    {CheckAdvantage advantage = CheckAdvantage.none}) {
+String describeCheck(
+  RuleCheckResult result, {
+  CheckAdvantage advantage = CheckAdvantage.none,
+}) {
   final roll = result.breakdown;
   final skill = result.skillOrSave;
   final what = [
@@ -431,7 +435,8 @@ String describeCheck(RuleCheckResult result,
     for (final penalty in advantage.penalties)
       '${penalty.reason}: ${_signed(penalty.amount)}',
   ].join(', ');
-  final outcome = '$what: $parts = ${roll.total} against ${roll.dc}. '
+  final outcome =
+      '$what: $parts = ${roll.total} against ${roll.dc}. '
       '${roll.success ? 'Success' : 'Failure'}.';
   return switch (advantage.houseRulesDescription) {
     final rules? => '$outcome $rules',
@@ -442,8 +447,10 @@ String describeCheck(RuleCheckResult result,
 /// What a turn's prompt tells the model about [result], rolled with
 /// [advantage]: the result is the engine's and the narration must follow
 /// it.
-String checkResultInstruction(RuleCheckResult result,
-        {CheckAdvantage advantage = CheckAdvantage.none}) =>
+String checkResultInstruction(
+  RuleCheckResult result, {
+  CheckAdvantage advantage = CheckAdvantage.none,
+}) =>
     '[rules result]\n'
     'The engine rolled a check for this action, and its result is final.\n'
     '${describeCheck(result, advantage: advantage)}\n'

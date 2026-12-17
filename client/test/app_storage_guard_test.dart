@@ -9,19 +9,33 @@ void main() {
 
   test('refuses a test folder inside the real data root', () {
     expect(
-        () => checkIsolatedFolder('$fakeRoaming\\io.github.mthous72\\AzeRPG',
-            os: 'windows', environment: {'APPDATA': fakeRoaming}),
-        throwsStateError);
+      () => checkIsolatedFolder(
+        '$fakeRoaming\\io.github.mthous72\\AzeRPG',
+        os: 'windows',
+        environment: {'APPDATA': fakeRoaming},
+      ),
+      throwsStateError,
+    );
     expect(
-        () => checkIsolatedFolder('/home/p/.local/share/azerpg-test-1',
-            os: 'linux', environment: {'HOME': '/home/p'}),
-        throwsStateError);
+      () => checkIsolatedFolder(
+        '/home/p/.local/share/azerpg-test-1',
+        os: 'linux',
+        environment: {'HOME': '/home/p'},
+      ),
+      throwsStateError,
+    );
   });
 
   test('accepts a test folder under the temp folder', () {
-    checkIsolatedFolder(r'C:\Users\p\AppData\Local\Temp\azerpg-test-1',
-        os: 'windows', environment: {'APPDATA': fakeRoaming});
-    checkIsolatedFolder('/tmp/azerpg-test-1',
-        os: 'linux', environment: {'HOME': '/home/p'});
+    checkIsolatedFolder(
+      r'C:\Users\p\AppData\Local\Temp\azerpg-test-1',
+      os: 'windows',
+      environment: {'APPDATA': fakeRoaming},
+    );
+    checkIsolatedFolder(
+      '/tmp/azerpg-test-1',
+      os: 'linux',
+      environment: {'HOME': '/home/p'},
+    );
   });
 }

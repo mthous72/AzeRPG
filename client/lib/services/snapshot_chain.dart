@@ -77,7 +77,9 @@ Map<String, dynamic> plainState(Map<String, dynamic> value) =>
 /// state of the snapshot before it, or null when no changes give [older]
 /// back exactly. Both are plain JSON ([plainState]).
 Map<String, dynamic>? snapshotStateChanges(
-    Map<String, dynamic> newer, Map<String, dynamic> older) {
+  Map<String, dynamic> newer,
+  Map<String, dynamic> older,
+) {
   final rows = <String, dynamic>{};
   final set = <String, dynamic>{};
   final unset = <String>[];
@@ -121,7 +123,9 @@ Map<String, dynamic>? snapshotStateChanges(
 /// [newer] with [changes] applied: the state of the snapshot before it.
 /// Rows are kept in ID order, as a snapshot is taken.
 Map<String, dynamic> applySnapshotStateChanges(
-    Map<String, dynamic> newer, Map<String, dynamic> changes) {
+  Map<String, dynamic> newer,
+  Map<String, dynamic> changes,
+) {
   final state = Map<String, dynamic>.of(newer);
   if (changes['unset'] case final List<Object?> keys) {
     for (final key in keys) {
@@ -182,7 +186,8 @@ bool _sortedById(List<Object?> rows) {
 /// state. Throws a [SnapshotChainException] for a snapshot whose changes
 /// cannot be applied, and stops at it.
 List<Map<String, dynamic>?> snapshotStatesNewestFirst(
-    List<Map<String, dynamic>> newestFirst) {
+  List<Map<String, dynamic>> newestFirst,
+) {
   final states = <Map<String, dynamic>?>[];
   Map<String, dynamic>? current;
   Object? currentId;
@@ -196,7 +201,9 @@ List<Map<String, dynamic>?> snapshotStatesNewestFirst(
         throw SnapshotChainException('${snapshot['id']}');
       }
       current = applySnapshotStateChanges(
-          current, Map<String, dynamic>.from(changes));
+        current,
+        Map<String, dynamic>.from(changes),
+      );
     } else {
       current = null;
     }
@@ -209,20 +216,23 @@ List<Map<String, dynamic>?> snapshotStatesNewestFirst(
 /// [snapshot] keeping [state] whole: as it is exported, and as a restore
 /// keeps the snapshot it restores to. With no [state], it keeps none.
 Map<String, dynamic> wholeSnapshot(
-        Map<String, dynamic> snapshot, Map<String, dynamic>? state) =>
-    {
-      for (final MapEntry(:key, :value) in snapshot.entries)
-        if (key != 'state' && key != 'changes' && key != 'changes_from')
-          key: value,
-      if (state != null) 'state': state,
-    };
+  Map<String, dynamic> snapshot,
+  Map<String, dynamic>? state,
+) => {
+  for (final MapEntry(:key, :value) in snapshot.entries)
+    if (key != 'state' && key != 'changes' && key != 'changes_from') key: value,
+  if (state != null) 'state': state,
+};
 
 /// [older], a snapshot whose whole state is [olderState], kept as the
 /// changes from [newerState], the state of the snapshot [newerId] after it.
 /// Whole when either holds no state or no changes give it back exactly.
 Map<String, dynamic> snapshotAfter(
-    Map<String, dynamic> older, Map<String, dynamic>? olderState,
-    {required String newerId, required Map<String, dynamic>? newerState}) {
+  Map<String, dynamic> older,
+  Map<String, dynamic>? olderState, {
+  required String newerId,
+  required Map<String, dynamic>? newerState,
+}) {
   if (olderState == null || newerState == null) {
     return wholeSnapshot(older, olderState);
   }
@@ -239,16 +249,20 @@ Map<String, dynamic> snapshotAfter(
 /// as changes where it can be ([snapshotAfter]), in chain order. Throws a
 /// [SnapshotChainException] when a state cannot be rebuilt.
 List<Map<String, dynamic>> compactedSnapshots(
-    List<Map<String, dynamic>> snapshots) {
+  List<Map<String, dynamic>> snapshots,
+) {
   final newestFirst = [...snapshots]..sort((a, b) => compareSnapshots(b, a));
   final states = snapshotStatesNewestFirst(newestFirst);
   return [
     for (var i = newestFirst.length - 1; i >= 0; i--)
       i == 0
           ? wholeSnapshot(newestFirst[i], states[i])
-          : snapshotAfter(newestFirst[i], states[i],
+          : snapshotAfter(
+              newestFirst[i],
+              states[i],
               newerId: '${newestFirst[i - 1]['id']}',
-              newerState: states[i - 1]),
+              newerState: states[i - 1],
+            ),
   ];
 }
 
@@ -256,7 +270,8 @@ List<Map<String, dynamic>> compactedSnapshots(
 /// state ([wholeSnapshot]): a bundle's, as it is read (#757). Throws a
 /// [SnapshotChainException] when a state cannot be rebuilt.
 List<Map<String, dynamic>> wholeSnapshots(
-    List<Map<String, dynamic>> snapshots) {
+  List<Map<String, dynamic>> snapshots,
+) {
   final newestFirst = [...snapshots]..sort((a, b) => compareSnapshots(b, a));
   final states = snapshotStatesNewestFirst(newestFirst);
   final whole = Map<Map<String, dynamic>, Map<String, dynamic>>.identity();
@@ -271,10 +286,13 @@ List<Map<String, dynamic>> wholeSnapshots(
 /// none is at [sequence]. With two at [sequence], the later in chain order.
 /// Throws a [SnapshotChainException] when its state cannot be rebuilt.
 Map<String, dynamic>? wholeSnapshotAt(
-    List<Map<String, dynamic>> snapshots, int sequence) {
+  List<Map<String, dynamic>> snapshots,
+  int sequence,
+) {
   final newestFirst = [...snapshots]..sort((a, b) => compareSnapshots(b, a));
-  final index =
-      newestFirst.indexWhere((snapshot) => snapshot['sequence'] == sequence);
+  final index = newestFirst.indexWhere(
+    (snapshot) => snapshot['sequence'] == sequence,
+  );
   if (index < 0) return null;
   final states = snapshotStatesNewestFirst(newestFirst.sublist(0, index + 1));
   return wholeSnapshot(newestFirst[index], states[index]);

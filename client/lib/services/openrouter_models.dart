@@ -80,14 +80,14 @@ class OpenRouterModel {
 
   /// This model in the shape [tryParse] reads, for the device cache.
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        if (contextLength != null) 'context_length': contextLength,
-        'pricing': {
-          if (promptPrice != null) 'prompt': promptPrice.toString(),
-          if (completionPrice != null) 'completion': completionPrice.toString(),
-        },
-      };
+    'id': id,
+    'name': name,
+    if (contextLength != null) 'context_length': contextLength,
+    'pricing': {
+      if (promptPrice != null) 'prompt': promptPrice.toString(),
+      if (completionPrice != null) 'completion': completionPrice.toString(),
+    },
+  };
 
   static double? _price(Object? value) {
     final price = switch (value) {
@@ -136,9 +136,9 @@ class OpenRouterModelList {
 
   /// The list in the device cache's shape.
   Map<String, dynamic> toJson() => {
-        'fetched_at': fetchedAt.toUtc().toIso8601String(),
-        'models': [for (final model in models) model.toJson()],
-      };
+    'fetched_at': fetchedAt.toUtc().toIso8601String(),
+    'models': [for (final model in models) model.toJson()],
+  };
 
   /// The list stored by [toJson]. Throws a [FormatException] or a
   /// [TypeError] when it is not in that shape.

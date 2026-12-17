@@ -66,7 +66,8 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
     final confirmed = await confirm(
       context,
       title: 'Restore snapshot?',
-      message: 'This will replace the current campaign state with the state '
+      message:
+          'This will replace the current campaign state with the state '
           "${snapshot.hasTurn ? 'at ' : ''}${_point(snapshot)}.",
       confirmLabel: 'Restore',
       filledConfirm: true,
@@ -85,8 +86,11 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
           copied = true;
         } on SafetyCopyException catch (error) {
           if (!mounted ||
-              !await confirmWithoutSafetyCopy(context,
-                  action: 'Restore', reason: error.message)) {
+              !await confirmWithoutSafetyCopy(
+                context,
+                action: 'Restore',
+                reason: error.message,
+              )) {
             if (mounted) setState(() => _message = 'Nothing was restored.');
             return;
           }
@@ -118,18 +122,25 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
   /// Starts a new campaign from [snapshot]: the story up to it, and the
   /// state it kept (#563). This campaign is unchanged.
   Future<void> _branch(
-      CampaignDuplicator duplicator, CampaignSnapshot snapshot) async {
+    CampaignDuplicator duplicator,
+    CampaignSnapshot snapshot,
+  ) async {
     if (_isRestoring) return;
     setState(() {
       _isRestoring = true;
       _message = null;
     });
     try {
-      final branch = await duplicator.branch(widget.campaignId,
-          sequence: snapshot.sequence);
+      final branch = await duplicator.branch(
+        widget.campaignId,
+        sequence: snapshot.sequence,
+      );
       if (mounted) {
-        setState(() => _message = 'Started "${branch.title}". This campaign '
-            'is unchanged.');
+        setState(
+          () => _message =
+              'Started "${branch.title}". This campaign '
+              'is unchanged.',
+        );
       }
     } on CampaignApiException catch (error) {
       if (mounted) setState(() => _message = error.message);
@@ -146,8 +157,10 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
   static String _when(BuildContext context, DateTime time) {
     final local = time.toLocal();
     final words = MaterialLocalizations.of(context);
-    final clock = words.formatTimeOfDay(TimeOfDay.fromDateTime(local),
-        alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context));
+    final clock = words.formatTimeOfDay(
+      TimeOfDay.fromDateTime(local),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
     return '${words.formatFullDate(local)} · $clock';
   }
 
@@ -160,12 +173,13 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
         title: 'Restore snapshot',
         left: [
           Text(
-              'Every turn leaves a bookmark. Restoring one puts the campaign '
-              'back as it was at that turn; the bookmarks after it are '
-              'removed.${widget.duplicator == null ? '' : ' Branching '
-                  'starts a new campaign from it instead, and keeps this '
-                  'one as it is.'}',
-              style: Theme.of(context).textTheme.bodyMedium),
+            'Every turn leaves a bookmark. Restoring one puts the campaign '
+            'back as it was at that turn; the bookmarks after it are '
+            'removed.${widget.duplicator == null ? '' : ' Branching '
+                      'starts a new campaign from it instead, and keeps this '
+                      'one as it is.'}',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
           // Separates the intro from the bookmarks when they share one page.
           const SizedBox(height: StorybookSpacing.medium),
         ],
@@ -179,8 +193,10 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
                   borderRadius: const BorderRadius.all(StorybookRadii.small),
                   child: Padding(
                     padding: const EdgeInsets.all(StorybookSpacing.medium),
-                    child: Text(_message!,
-                        style: TextStyle(color: colors.onSecondaryContainer)),
+                    child: Text(
+                      _message!,
+                      style: TextStyle(color: colors.onSecondaryContainer),
+                    ),
                   ),
                 ),
               ),
@@ -189,8 +205,11 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
   }
 
   /// One bookmark per snapshot, or what stands in for them.
-  List<Widget> _bookmarks(BuildContext context,
-      AsyncSnapshot<List<CampaignSnapshot>> snapshot, ColorScheme colors) {
+  List<Widget> _bookmarks(
+    BuildContext context,
+    AsyncSnapshot<List<CampaignSnapshot>> snapshot,
+    ColorScheme colors,
+  ) {
     if (snapshot.connectionState == ConnectionState.waiting) {
       return const [Center(child: CircularProgressIndicator())];
     }
@@ -211,27 +230,31 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
         Card(
           child: ListTile(
             leading: Icon(Icons.bookmark, color: colors.primary),
-            title: Text(item.hasTurn
-                ? 'Turn ${item.sequence}'
-                : 'Before the first turn'),
+            title: Text(
+              item.hasTurn ? 'Turn ${item.sequence}' : 'Before the first turn',
+            ),
             subtitle: _excerpt(context, item),
             isThreeLine: item.hasTurn,
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (widget.duplicator case final duplicator?)
-                IconButton(
-                  key: Key('branch-${item.id}'),
-                  tooltip: item.hasTurn
-                      ? 'Branch from turn ${item.sequence}'
-                      : 'Branch from before the first turn',
-                  icon: const Icon(Icons.call_split),
-                  onPressed:
-                      _isRestoring ? null : () => _branch(duplicator, item),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.duplicator case final duplicator?)
+                  IconButton(
+                    key: Key('branch-${item.id}'),
+                    tooltip: item.hasTurn
+                        ? 'Branch from turn ${item.sequence}'
+                        : 'Branch from before the first turn',
+                    icon: const Icon(Icons.call_split),
+                    onPressed: _isRestoring
+                        ? null
+                        : () => _branch(duplicator, item),
+                  ),
+                FilledButton(
+                  onPressed: _isRestoring ? null : () => _restore(item),
+                  child: const Text('Restore'),
                 ),
-              FilledButton(
-                onPressed: _isRestoring ? null : () => _restore(item),
-                child: const Text('Restore'),
-              ),
-            ]),
+              ],
+            ),
           ),
         ),
     ];
@@ -243,22 +266,28 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
   Widget _excerpt(BuildContext context, CampaignSnapshot item) {
     final action = item.playerInput?.trim() ?? '';
     // Paragraph breaks would spend the two lines on blank space.
-    final narration =
-        (item.narration ?? '').trim().replaceAll(RegExp(r'\s+'), ' ');
+    final narration = (item.narration ?? '').trim().replaceAll(
+      RegExp(r'\s+'),
+      ' ',
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (action.isNotEmpty)
-          Text(snapshotActionExcerpt(action),
-              key: const Key('snapshot-action'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontStyle: FontStyle.italic)),
+          Text(
+            snapshotActionExcerpt(action),
+            key: const Key('snapshot-action'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontStyle: FontStyle.italic),
+          ),
         if (narration.isNotEmpty)
-          Text(narration,
-              key: const Key('snapshot-narration'),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis),
+          Text(
+            narration,
+            key: const Key('snapshot-narration'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
         Text(_when(context, item.createdAt), key: const Key('snapshot-date')),
       ],
     );

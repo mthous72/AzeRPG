@@ -8,7 +8,7 @@ class LocalCharacterRandomizer {
     'Rowan',
     'Sable',
     'Tarin',
-    'Vesper'
+    'Vesper',
   ];
   static const _roles = ['user', 'npc'];
   static const _archetypes = [
@@ -16,7 +16,7 @@ class LocalCharacterRandomizer {
     'scholar',
     'guardian',
     'trickster',
-    'artisan'
+    'artisan',
   ];
   static const _traits = [
     'curious',
@@ -24,13 +24,16 @@ class LocalCharacterRandomizer {
     'bold',
     'kind',
     'witty',
-    'restless'
+    'restless',
   ];
 
   /// A random character for [role]. The name is always generated; a
   /// [description] the player wrote is kept, and an empty one is generated.
-  Map<String, dynamic> generate(
-      {int? seed, String role = 'user', String description = ''}) {
+  Map<String, dynamic> generate({
+    int? seed,
+    String role = 'user',
+    String description = '',
+  }) {
     final random = Random(seed);
     final selectedRole = _roles.contains(role) ? role : 'user';
     final name = _firstNames[random.nextInt(_firstNames.length)];
@@ -40,8 +43,9 @@ class LocalCharacterRandomizer {
     return {
       'name': '$name the $archetype',
       'role': selectedRole,
-      'description':
-          written.isEmpty ? 'A $archetype shaped by a $trait nature.' : written,
+      'description': written.isEmpty
+          ? 'A $archetype shaped by a $trait nature.'
+          : written,
       'aliases': <String>[],
       'goals': ['Discover what lies beyond the familiar.'],
       'personality': [trait],

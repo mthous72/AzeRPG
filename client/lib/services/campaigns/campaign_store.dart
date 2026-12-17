@@ -60,7 +60,7 @@ class CampaignSummary {
       cast: cast is List
           ? [
               for (final name in cast)
-                if (name is String) name
+                if (name is String) name,
             ]
           : const [],
       storyKind: json['story_kind'] == 'game_master' ? 'game_master' : null,
@@ -68,14 +68,14 @@ class CampaignSummary {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        if (lastPlayed case final lastPlayed?)
-          'last_played': lastPlayed.toUtc().toIso8601String(),
-        if (turnCount case final turnCount?) 'turn_count': turnCount,
-        if (cast.isNotEmpty) 'cast': cast,
-        if (storyKind case final kind?) 'story_kind': kind,
-      };
+    'id': id,
+    'title': title,
+    if (lastPlayed case final lastPlayed?)
+      'last_played': lastPlayed.toUtc().toIso8601String(),
+    if (turnCount case final turnCount?) 'turn_count': turnCount,
+    if (cast.isNotEmpty) 'cast': cast,
+    if (storyKind case final kind?) 'story_kind': kind,
+  };
 }
 
 /// A restore point as the restore list shows it: no engine state.

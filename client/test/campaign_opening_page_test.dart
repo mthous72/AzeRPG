@@ -56,9 +56,10 @@ class _OpeningProvider extends FakeTurnProvider {
     turns = [
       ...turns,
       TurnRecord(
-          id: turnId!,
-          playerInput: opening ? '' : playerInput,
-          narration: text.toString()),
+        id: turnId!,
+        playerInput: opening ? '' : playerInput,
+        narration: text.toString(),
+      ),
     ];
   }
 }
@@ -74,45 +75,55 @@ void main() {
 
   /// Opens the play screen. '/providers' stands in for the Providers page:
   /// it saves [keyOnProviders], if given, and closes.
-  Future<void> open(WidgetTester tester, FakeTurnProvider provider,
-      {bool playOpening = true,
-      bool withKeyStore = false,
-      String? keyOnProviders,
-      bool wait = true}) async {
-    await tester.pumpWidget(MaterialApp(
-      routes: {
-        '/providers': (context) => Scaffold(
-              body: TextButton(
-                onPressed: () async {
-                  if (keyOnProviders != null) {
-                    await keyStore.writeOpenRouterKey(keyOnProviders);
-                  }
-                  if (context.mounted) Navigator.of(context).pop();
-                },
-                child: const Text('Done'),
-              ),
+  Future<void> open(
+    WidgetTester tester,
+    FakeTurnProvider provider, {
+    bool playOpening = true,
+    bool withKeyStore = false,
+    String? keyOnProviders,
+    bool wait = true,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        routes: {
+          '/providers': (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                if (keyOnProviders != null) {
+                  await keyStore.writeOpenRouterKey(keyOnProviders);
+                }
+                if (context.mounted) Navigator.of(context).pop();
+              },
+              child: const Text('Done'),
             ),
-      },
-      home: ConversationPage(
-        campaignId: 'campaign',
-        cache: SecureStorageCacheStore(storage),
-        streamClient: provider.client,
-        keyStore: withKeyStore ? keyStore : null,
-        playOpening: playOpening,
+          ),
+        },
+        home: ConversationPage(
+          campaignId: 'campaign',
+          cache: SecureStorageCacheStore(storage),
+          streamClient: provider.client,
+          keyStore: withKeyStore ? keyStore : null,
+          playOpening: playOpening,
+        ),
       ),
-    ));
+    );
     if (wait) await settle(tester);
   }
 
   bool sendEnabled(WidgetTester tester) =>
       tester
-          .widget<IconButton>(find.ancestor(
-              of: find.byTooltip('Send'), matching: find.byType(IconButton)))
+          .widget<IconButton>(
+            find.ancestor(
+              of: find.byTooltip('Send'),
+              matching: find.byType(IconButton),
+            ),
+          )
           .onPressed !=
       null;
 
-  testWidgets('plays the opening with a welcome, then shows the narration',
-      (tester) async {
+  testWidgets('plays the opening with a welcome, then shows the narration', (
+    tester,
+  ) async {
     final provider = _OpeningProvider()..live = StreamController<String>();
     await open(tester, provider, wait: false);
     await tester.pump();
@@ -138,15 +149,19 @@ void main() {
     // No player action: the opening is narration only.
     expect(find.byType(StoryPassage), findsOneWidget);
     expect(
-        tester.widget<StoryPassage>(find.byType(StoryPassage)).player, isFalse);
+      tester.widget<StoryPassage>(find.byType(StoryPassage)).player,
+      isFalse,
+    );
     expect(provider.turns.single.playerInput, '');
     expect(sendEnabled(tester), isTrue);
   });
 
   testWidgets('a campaign with turns gets no opening', (tester) async {
-    final provider = _OpeningProvider(turns: [
-      const TurnRecord(id: 't1', playerInput: 'look', narration: 'Rain.'),
-    ]);
+    final provider = _OpeningProvider(
+      turns: [
+        const TurnRecord(id: 't1', playerInput: 'look', narration: 'Rain.'),
+      ],
+    );
     await open(tester, provider);
 
     expect(provider.turnIds, isEmpty);
@@ -163,8 +178,12 @@ void main() {
 
   testWidgets('with no key, asks to connect first, then opens', (tester) async {
     final provider = _OpeningProvider();
-    await open(tester, provider,
-        withKeyStore: true, keyOnProviders: 'sk-or-test-key');
+    await open(
+      tester,
+      provider,
+      withKeyStore: true,
+      keyOnProviders: 'sk-or-test-key',
+    );
 
     expect(find.byKey(const Key('connect-openrouter')), findsOneWidget);
     expect(provider.turnIds, isEmpty);
@@ -179,13 +198,16 @@ void main() {
     expect(find.text(_opening), findsOneWidget);
   });
 
-  testWidgets('a failed opening can be retried with the same turn',
-      (tester) async {
+  testWidgets('a failed opening can be retried with the same turn', (
+    tester,
+  ) async {
     final provider = _OpeningProvider(failures: 1);
     await open(tester, provider);
 
     expect(
-        find.textContaining('The opening could not be played'), findsOneWidget);
+      find.textContaining('The opening could not be played'),
+      findsOneWidget,
+    );
     expect(find.text('Retry'), findsOneWidget);
     expect(sendEnabled(tester), isTrue);
 
@@ -197,8 +219,9 @@ void main() {
     expect(find.text(_opening), findsOneWidget);
   });
 
-  testWidgets('after a failed opening, typing an action plays it instead',
-      (tester) async {
+  testWidgets('after a failed opening, typing an action plays it instead', (
+    tester,
+  ) async {
     final provider = _OpeningProvider(failures: 1);
     await open(tester, provider);
 
@@ -213,30 +236,38 @@ void main() {
     expect(provider.openings.where((opening) => opening), hasLength(1));
   });
 
-  testWidgets('when the campaign cannot be loaded, no opening is played',
-      (tester) async {
+  testWidgets('when the campaign cannot be loaded, no opening is played', (
+    tester,
+  ) async {
     final provider = _OpeningProvider(offline: true);
     // Offline, Send stays disabled, so wait for the error instead.
     await open(tester, provider, wait: false);
-    await settle(tester,
-        until: () => find.text('offline.').evaluate().isNotEmpty);
+    await settle(
+      tester,
+      until: () => find.text('offline.').evaluate().isNotEmpty,
+    );
 
     expect(provider.turnIds, isEmpty);
     expect(find.text('offline.'), findsOneWidget);
   });
 
-  testWidgets('an opening interrupted by a restart can be retried',
-      (tester) async {
-    await ConversationCache(SecureStorageCacheStore(storage), 'campaign')
-        .savePending((turnId: 't', input: ''));
+  testWidgets('an opening interrupted by a restart can be retried', (
+    tester,
+  ) async {
+    await ConversationCache(
+      SecureStorageCacheStore(storage),
+      'campaign',
+    ).savePending((turnId: 't', input: ''));
     final provider = _OpeningProvider();
     await open(tester, provider);
 
     expect(
-        find.text(
-            'The opening scene was interrupted. Retry, or type your first '
-            'action.'),
-        findsOneWidget);
+      find.text(
+        'The opening scene was interrupted. Retry, or type your first '
+        'action.',
+      ),
+      findsOneWidget,
+    );
     expect(provider.turnIds, isEmpty);
     expect(sendEnabled(tester), isTrue);
 
@@ -249,13 +280,16 @@ void main() {
     expect(find.textContaining('interrupted'), findsNothing);
   });
 
-  testWidgets('a pending opening clears once the campaign has turns',
-      (tester) async {
-    await ConversationCache(SecureStorageCacheStore(storage), 'campaign')
-        .savePending((turnId: 't', input: ''));
-    final provider = _OpeningProvider(turns: [
-      const TurnRecord(id: 't', playerInput: '', narration: _opening),
-    ]);
+  testWidgets('a pending opening clears once the campaign has turns', (
+    tester,
+  ) async {
+    await ConversationCache(
+      SecureStorageCacheStore(storage),
+      'campaign',
+    ).savePending((turnId: 't', input: ''));
+    final provider = _OpeningProvider(
+      turns: [const TurnRecord(id: 't', playerInput: '', narration: _opening)],
+    );
     await open(tester, provider);
 
     expect(find.textContaining('interrupted'), findsNothing);

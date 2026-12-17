@@ -36,11 +36,12 @@ void main() {
   test('a fence followed by prose is read', () {
     final repairs = <String>{};
     final reply = read(
-        '```json\n$object\n```\nLet me know if you would like any changes!',
-        repairs);
+      '```json\n$object\n```\nLet me know if you would like any changes!',
+      repairs,
+    );
 
     expect(reply['acts'], [
-      {'title': 'One'}
+      {'title': 'One'},
     ]);
     expect(repairs, {surroundingTextRemoved});
   });
@@ -66,8 +67,10 @@ void main() {
   test('the search gives up after the first opening braces', () {
     final noise = List.filled(3, '{x}').join(' ');
 
-    expect(() => readReplyObject('$noise $object', maxStarts: 3),
-        throwsFormatException);
+    expect(
+      () => readReplyObject('$noise $object', maxStarts: 3),
+      throwsFormatException,
+    );
     expect(readReplyObject('$noise $object', maxStarts: 4)['n'], 2);
   });
 

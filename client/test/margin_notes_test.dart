@@ -25,39 +25,46 @@ class _OutcomeProvider extends FakeTurnProvider {
   Stream<TurnEvent> play(String playerInput, String? turnId) => events.stream;
 }
 
-Future<void> _pump(WidgetTester tester, FakeTurnProvider provider,
-    {bool advanced = true, Size size = const Size(412, 915)}) async {
+Future<void> _pump(
+  WidgetTester tester,
+  FakeTurnProvider provider, {
+  bool advanced = true,
+  Size size = const Size(412, 915),
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(
-    theme: storybookTheme(),
-    home: ConversationPage(
-      campaignId: 'campaign',
-      cache: SecureStorageCacheStore(MemoryStorage()),
-      streamClient: provider.client,
-      advancedFeatures: advanced,
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: storybookTheme(),
+      home: ConversationPage(
+        campaignId: 'campaign',
+        cache: SecureStorageCacheStore(MemoryStorage()),
+        streamClient: provider.client,
+        advancedFeatures: advanced,
+      ),
     ),
-  ));
+  );
   await tester.pumpAndSettle();
 }
 
-FakeTurnProvider _checked() => FakeTurnProvider(turns: [
-      const TurnRecord(
-          id: 't1',
-          playerInput: 'climb the wall',
-          narration: 'You slip.',
-          checks: [_check]),
-    ])
-      ..status = _status;
+FakeTurnProvider _checked() => FakeTurnProvider(
+  turns: [
+    const TurnRecord(
+      id: 't1',
+      playerInput: 'climb the wall',
+      narration: 'You slip.',
+      checks: [_check],
+    ),
+  ],
+)..status = _status;
 
 Finder _note(String text) =>
     find.ancestor(of: find.text(text), matching: find.byType(MarginNote));
 
 void main() {
   group('margin notes (#750)', () {
-    testWidgets(
-        'a check, hit points, a condition and the relationship line '
+    testWidgets('a check, hit points, a condition and the relationship line '
         'each show as a note that reads in full', (tester) async {
       final semantics = tester.ensureSemantics();
       await _pump(tester, _checked());
@@ -69,15 +76,20 @@ void main() {
       expect(find.bySemanticsLabel('Status: ${_status[0]}'), findsOneWidget);
       expect(find.bySemanticsLabel('Status: ${_status[1]}'), findsOneWidget);
       // The check sits under the action it was rolled for, before the story.
-      expect(tester.getTopLeft(find.text('climb the wall')).dy,
-          lessThan(tester.getTopLeft(find.text(_check)).dy));
-      expect(tester.getTopLeft(find.text(_check)).dy,
-          lessThan(tester.getTopLeft(find.text('You slip.')).dy));
+      expect(
+        tester.getTopLeft(find.text('climb the wall')).dy,
+        lessThan(tester.getTopLeft(find.text(_check)).dy),
+      );
+      expect(
+        tester.getTopLeft(find.text(_check)).dy,
+        lessThan(tester.getTopLeft(find.text('You slip.')).dy),
+      );
       semantics.dispose();
     });
 
-    testWidgets('a turn\'s outcome shows as a note while it plays',
-        (tester) async {
+    testWidgets('a turn\'s outcome shows as a note while it plays', (
+      tester,
+    ) async {
       final semantics = tester.ensureSemantics();
       final provider = _OutcomeProvider();
       await _pump(tester, provider);
@@ -96,20 +108,28 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('a campaign with nothing to note shows no notes',
-        (tester) async {
+    testWidgets('a campaign with nothing to note shows no notes', (
+      tester,
+    ) async {
       await _pump(
-          tester,
-          FakeTurnProvider(turns: [
+        tester,
+        FakeTurnProvider(
+          turns: [
             const TurnRecord(
-                id: 't1', playerInput: 'look', narration: 'A quiet room.'),
-          ]));
+              id: 't1',
+              playerInput: 'look',
+              narration: 'A quiet room.',
+            ),
+          ],
+        ),
+      );
 
       expect(find.byType(MarginNote), findsNothing);
     });
 
-    testWidgets('with Advanced features off, status lines stay hidden',
-        (tester) async {
+    testWidgets('with Advanced features off, status lines stay hidden', (
+      tester,
+    ) async {
       await _pump(tester, _checked(), advanced: false);
 
       for (final line in _status) {
@@ -120,8 +140,9 @@ void main() {
     });
 
     for (final scale in [1.0, 2.0]) {
-      testWidgets('fit 412x915 at text scale $scale without overflow',
-          (tester) async {
+      testWidgets('fit 412x915 at text scale $scale without overflow', (
+        tester,
+      ) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await _pump(tester, _checked());

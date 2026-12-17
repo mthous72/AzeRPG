@@ -17,14 +17,16 @@ import 'widgets/messages.dart';
 import 'widgets/update_dialog.dart';
 
 /// The app's license notice (#662), beside its name and version.
-const appLicenseNotice = 'AzeRPG is free software under the GNU AGPL-3.0. '
+const appLicenseNotice =
+    'AzeRPG is free software under the GNU AGPL-3.0. '
     'Copyright (C) 2026 the AzeRPG authors.';
 
 /// The packages in [entries] with their licences, sorted by name without
 /// case. An entry that names several packages is listed under each, as
 /// Flutter's license page lists it.
 List<(String, List<LicenseEntry>)> licensesByPackage(
-    List<LicenseEntry> entries) {
+  List<LicenseEntry> entries,
+) {
   final byPackage = <String, List<LicenseEntry>>{};
   for (final entry in entries) {
     for (final package in entry.packages) {
@@ -41,14 +43,15 @@ List<(String, List<LicenseEntry>)> licensesByPackage(
 /// and every package whose licence ships with it. Each package opens its
 /// licence text on its own page.
 class CreditsPage extends StatefulWidget {
-  const CreditsPage(
-      {required this.name,
-      required this.version,
-      required this.legalese,
-      this.openLink = openLinkExternally,
-      this.updateChecker,
-      this.onBackUp,
-      super.key});
+  const CreditsPage({
+    required this.name,
+    required this.version,
+    required this.legalese,
+    this.openLink = openLinkExternally,
+    this.updateChecker,
+    this.onBackUp,
+    super.key,
+  });
 
   final String name, version, legalese;
 
@@ -93,8 +96,9 @@ class _CreditsPageState extends State<CreditsPage> {
     await Clipboard.setData(const ClipboardData(text: appSourceUrl));
     if (mounted) {
       context.showMessage(
-          'The link could not be opened. It was copied: paste it in your '
-          'browser.');
+        'The link could not be opened. It was copied: paste it in your '
+        'browser.',
+      );
     }
   }
 
@@ -105,17 +109,17 @@ class _CreditsPageState extends State<CreditsPage> {
     // The bundled fonts and art first, in the order they are bundled, so
     // the legalese's "see their licenses below" holds on both layouts.
     final bundledNames = [
-      for (final license in bundledLicenses) ...license.packages
+      for (final license in bundledLicenses) ...license.packages,
     ];
     final all = packages ?? const <(String, List<LicenseEntry>)>[];
     final byName = {for (final p in all) p.$1: p};
     final bundled = [
       for (final name in bundledNames)
-        if (byName[name] case final package?) package
+        if (byName[name] case final package?) package,
     ];
     final others = [
       for (final p in all)
-        if (!bundledNames.contains(p.$1)) p
+        if (!bundledNames.contains(p.$1)) p,
     ];
     return OpenBook.pages(
       title: 'Credits and licenses',
@@ -127,17 +131,22 @@ class _CreditsPageState extends State<CreditsPage> {
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
               key: const Key('credits-check-for-updates'),
-              onPressed: () => unawaited(checkForUpdates(context,
+              onPressed: () => unawaited(
+                checkForUpdates(
+                  context,
                   checker: checker,
                   openLink: widget.openLink,
-                  onBackUp: widget.onBackUp)),
+                  onBackUp: widget.onBackUp,
+                ),
+              ),
               icon: const Icon(Icons.system_update_alt),
               label: const Text('Check for updates'),
             ),
           ),
         ReleasesPageLink(
-            url: widget.updateChecker?.releasesPage ?? releasesPageUrl,
-            openLink: widget.openLink),
+          url: widget.updateChecker?.releasesPage ?? releasesPageUrl,
+          openLink: widget.openLink,
+        ),
         const SizedBox(height: StorybookSpacing.small),
         const Text(appLicenseNotice),
         Align(
@@ -162,8 +171,9 @@ class _CreditsPageState extends State<CreditsPage> {
       right: [
         if (others.isNotEmpty) ...[
           Semantics(
-              header: true,
-              child: Text('Packages', style: textTheme.titleMedium)),
+            header: true,
+            child: Text('Packages', style: textTheme.titleMedium),
+          ),
           for (final (name, entries) in others) _PackageTile(name, entries),
         ],
       ],
@@ -185,17 +195,22 @@ class _PackageTile extends StatelessWidget {
       key: Key('credits-package-$name'),
       title: Text(name),
       subtitle: Text(count == 1 ? '1 license' : '$count licenses'),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => LicenseTextPage(package: name, entries: entries),
-      )),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => LicenseTextPage(package: name, entries: entries),
+        ),
+      ),
     );
   }
 }
 
 /// One package's licence texts, flowing across the book's pages.
 class LicenseTextPage extends StatefulWidget {
-  const LicenseTextPage(
-      {required this.package, required this.entries, super.key});
+  const LicenseTextPage({
+    required this.package,
+    required this.entries,
+    super.key,
+  });
 
   final String package;
   final List<LicenseEntry> entries;
@@ -218,9 +233,13 @@ class _LicenseTextPageState extends State<LicenseTextPage> {
   Future<void> _load() async {
     final parsed = <List<LicenseParagraph>>[];
     for (final entry in widget.entries) {
-      parsed.add(await SchedulerBinding.instance.scheduleTask(
-          () => entry.paragraphs.toList(), Priority.animation,
-          debugLabel: 'License'));
+      parsed.add(
+        await SchedulerBinding.instance.scheduleTask(
+          () => entry.paragraphs.toList(),
+          Priority.animation,
+          debugLabel: 'License',
+        ),
+      );
       if (!mounted) return;
     }
     setState(() => _paragraphs = parsed);
@@ -254,8 +273,9 @@ class _LicenseTextPageState extends State<LicenseTextPage> {
     }
     return Padding(
       padding: EdgeInsetsDirectional.only(
-          start: StorybookSpacing.page * paragraph.indent,
-          bottom: StorybookSpacing.small),
+        start: StorybookSpacing.page * paragraph.indent,
+        bottom: StorybookSpacing.small,
+      ),
       child: Text(paragraph.text, style: style),
     );
   }

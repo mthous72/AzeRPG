@@ -31,9 +31,11 @@ void main() {
     await saveCampaignRows(database, campaignId);
   });
 
-  Future<Location> savePlace(String name,
-      {bool visible = true,
-      List<Map<String, dynamic>> links = const []}) async {
+  Future<Location> savePlace(
+    String name, {
+    bool visible = true,
+    List<Map<String, dynamic>> links = const [],
+  }) async {
     saved++;
     final place = Location.validate({
       'id': placeId(saved),
@@ -59,9 +61,9 @@ void main() {
   }
 
   Future<void> openDetails(WidgetTester tester, Location place) => pump(
-      tester,
-      PlaceDetailsPage(
-          campaignId: campaignId, placeId: place.id, places: places));
+    tester,
+    PlaceDetailsPage(campaignId: campaignId, placeId: place.id, places: places),
+  );
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
     await tester.tap(finder);
@@ -82,9 +84,12 @@ void main() {
   testWidgets('adds a place from the Places page and opens it', (tester) async {
     await pump(tester, PlacesPage(campaignId: campaignId, places: places));
     expect(
-        find.text('No places yet. Places are added as you play, or add one '
-            'with Add place.'),
-        findsOneWidget);
+      find.text(
+        'No places yet. Places are added as you play, or add one '
+        'with Add place.',
+      ),
+      findsOneWidget,
+    );
 
     await tap(tester, find.byKey(const Key('places-add')));
     await tester.enterText(find.byKey(const Key('place-name')), 'Village');
@@ -120,8 +125,10 @@ void main() {
     expect(edited.buildingType, BuildingType.house);
     expect(find.text('Place saved.'), findsOneWidget);
     expect(find.text('Watermill'), findsWidgets);
-    expect(tester.widget<Text>(find.byKey(const Key('place-status'))).data,
-        startsWith('House'));
+    expect(
+      tester.widget<Text>(find.byKey(const Key('place-status'))).data,
+      startsWith('House'),
+    );
   });
 
   testWidgets('adds a route, then removes it', (tester) async {
@@ -141,7 +148,9 @@ void main() {
     await tap(tester, find.text('Remove route'));
     expect(find.byKey(const Key('place-no-routes')), findsOneWidget);
     expect(
-        [for (final place in await stored()) place.links], [isEmpty, isEmpty]);
+      [for (final place in await stored()) place.links],
+      [isEmpty, isEmpty],
+    );
   });
 
   testWidgets('merges a place picked from the list', (tester) async {
@@ -213,8 +222,9 @@ void main() {
     expect(find.text('Give the place a name.'), findsOneWidget);
   });
 
-  testWidgets('hidden places are offered only in director mode',
-      (tester) async {
+  testWidgets('hidden places are offered only in director mode', (
+    tester,
+  ) async {
     final town = await savePlace('Town');
     final vault = await savePlace('Vault', visible: false);
     await openDetails(tester, town);

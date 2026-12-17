@@ -20,17 +20,16 @@ Map<String, dynamic> _npc({
   String? personality,
   List<Map<String, dynamic>>? lorebook,
   List<String>? greetings,
-}) =>
-    {
-      'role': 'npc',
-      'name': 'Edrin',
-      'description': description ?? 'A net-mender.',
-      if (personality != null) 'personality': personality,
-      'extensions': {
-        if (greetings != null) 'alternate_greetings': greetings,
-        if (lorebook != null) 'character_book': {'entries': lorebook},
-      },
-    };
+}) => {
+  'role': 'npc',
+  'name': 'Edrin',
+  'description': description ?? 'A net-mender.',
+  if (personality != null) 'personality': personality,
+  'extensions': {
+    if (greetings != null) 'alternate_greetings': greetings,
+    if (lorebook != null) 'character_book': {'entries': lorebook},
+  },
+};
 
 const _player = {'role': 'user', 'name': 'Ari', 'description': 'A courier.'};
 
@@ -124,7 +123,8 @@ void main() {
       ),
     ]);
     final extra = npc['extra_context'] as Map;
-    final used = (extra['description_rest'] as String).length +
+    final used =
+        (extra['description_rest'] as String).length +
         [for (final e in extra['lorebook'] as List) (e as String).length]
             .fold(0, (a, b) => a + b);
     expect(used, lessThanOrEqualTo(campaignFillExtraPerCard));

@@ -50,9 +50,14 @@ class TurnRecord {
     ];
     for (final (index, result) in results.indexed) {
       try {
-        shown.add(describeCheck(RuleCheckResult.validate(result),
+        shown.add(
+          describeCheck(
+            RuleCheckResult.validate(result),
             advantage: CheckAdvantage.fromJson(
-                index < payloads.length ? payloads[index] : null)));
+              index < payloads.length ? payloads[index] : null,
+            ),
+          ),
+        );
       } on EngineValueError {
         // A result that cannot be read is not shown.
       } on TypeError {
@@ -80,11 +85,11 @@ class TurnRecord {
   final List<String> warnings;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'player_input': playerInput,
-        'narration': narration,
-        if (sequence != null) 'sequence': sequence,
-      };
+    'id': id,
+    'player_input': playerInput,
+    'narration': narration,
+    if (sequence != null) 'sequence': sequence,
+  };
 }
 
 /// [value] as stored, untrimmed, or ''.

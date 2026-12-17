@@ -117,8 +117,10 @@ void main() {
       openRouter: OpenRouterClient(
         keyStore: FakeKeyStore(key: 'sk-test'),
         httpClient: MockClient.streaming((request, body) async {
-          requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-              as Map<String, dynamic>);
+          requests.add(
+            jsonDecode(await utf8.decoder.bind(body).join())
+                as Map<String, dynamic>,
+          );
           return sseResponse([
             openRouterDelta(replies[next++]),
             openRouterDone,
@@ -130,8 +132,11 @@ void main() {
 
   Future<Played> play(TurnProvider provider, String input) async {
     final played = Played();
-    await for (final event in provider.stream(played.trace,
-        campaignId: campaignId, playerInput: input)) {
+    await for (final event in provider.stream(
+      played.trace,
+      campaignId: campaignId,
+      playerInput: input,
+    )) {
       if (event case TurnStateOutcome(:final summary)) {
         played.outcomes.add(summary);
       }
@@ -148,40 +153,51 @@ void main() {
   Future<List<CampaignFact>> facts() => state.campaignFacts(campaignId);
 
   group('a turn that proposes facts', () {
-    test('records them with the turn and tells the player in plain words',
-        () async {
-      final played = await play(
+    test(
+      'records them with the turn and tells the player in plain words',
+      () async {
+        final played = await play(
           direct([
-            reply('Edrin takes the coin.',
-                [waitProposal, tollMemory, secretMemory, trust, dusk]),
+            reply('Edrin takes the coin.', [
+              waitProposal,
+              tollMemory,
+              secretMemory,
+              trust,
+              dusk,
+            ]),
           ]),
-          'pay the toll');
+          'pay the toll',
+        );
 
-      expect(played.outcomes, [
-        'Applied state updates: 1',
-        'Edrin remembers: Ari paid the toll in silver.',
-        'Edrin toward Ari: friendly (owes a favour)',
-        'New fact: The harbour closes at dusk.',
-      ]);
-      expect(played.trace.factsRecorded, 4);
-      expect(played.trace.factProposalsRejected, 0);
-      final stored = await facts();
-      expect(stored, hasLength(4));
-      expect({for (final fact in stored) fact.ownerId}, {'npc-c', null});
-      final turn = savedTurn(0);
-      expect(turn['applied_update_ids'], hasLength(5));
-      // The snapshot taken with the turn keeps them.
-      final snapshot =
-          (await database.listCampaignItems('snapshots', campaignId)).single;
-      expect(SnapshotState.of(snapshot).campaignFacts, hasLength(4));
-    });
+        expect(played.outcomes, [
+          'Applied state updates: 1',
+          'Edrin remembers: Ari paid the toll in silver.',
+          'Edrin toward Ari: friendly (owes a favour)',
+          'New fact: The harbour closes at dusk.',
+        ]);
+        expect(played.trace.factsRecorded, 4);
+        expect(played.trace.factProposalsRejected, 0);
+        final stored = await facts();
+        expect(stored, hasLength(4));
+        expect({for (final fact in stored) fact.ownerId}, {'npc-c', null});
+        final turn = savedTurn(0);
+        expect(turn['applied_update_ids'], hasLength(5));
+        // The snapshot taken with the turn keeps them.
+        final snapshot = (await database.listCampaignItems(
+          'snapshots',
+          campaignId,
+        )).single;
+        expect(SnapshotState.of(snapshot).campaignFacts, hasLength(4));
+      },
+    );
 
     test('never tells the player what only the director may know', () async {
       final played = await play(
-          direct([
-            reply('Edrin bites the coin.', [secretMemory, smuggling]),
-          ]),
-          'pay the toll');
+        direct([
+          reply('Edrin bites the coin.', [secretMemory, smuggling]),
+        ]),
+        'pay the toll',
+      );
 
       expect(played.outcomes, isEmpty);
       expect(played.trace.factsRecorded, 2);
@@ -192,12 +208,14 @@ void main() {
       database.failNextChanges = true;
 
       await expectLater(
-          play(
-              direct([
-                reply('Edrin takes the coin.', [tollMemory])
-              ]),
-              'pay the toll'),
-          throwsA(anything));
+        play(
+          direct([
+            reply('Edrin takes the coin.', [tollMemory]),
+          ]),
+          'pay the toll',
+        ),
+        throwsA(anything),
+      );
 
       expect(database.tables['turns'] ?? const {}, isEmpty);
       expect(await facts(), isEmpty);
@@ -207,23 +225,25 @@ void main() {
   group('a fact proposal the engine refuses', () {
     test('is left out, and the turn is saved', () async {
       final played = await play(
-          direct([
-            reply('Edrin takes the coin.', [
-              tollMemory,
-              {
-                'type': 'relationship',
-                'updates': {'from': 'Edrin', 'to': 'Mara', 'value': 0.5},
-              },
-              {
-                'type': 'world_fact',
-                'updates': {'statement': ''},
-              },
-            ]),
+        direct([
+          reply('Edrin takes the coin.', [
+            tollMemory,
+            {
+              'type': 'relationship',
+              'updates': {'from': 'Edrin', 'to': 'Mara', 'value': 0.5},
+            },
+            {
+              'type': 'world_fact',
+              'updates': {'statement': ''},
+            },
           ]),
-          'pay the toll');
+        ]),
+        'pay the toll',
+      );
 
-      expect(
-          played.outcomes, ['Edrin remembers: Ari paid the toll in silver.']);
+      expect(played.outcomes, [
+        'Edrin remembers: Ari paid the toll in silver.',
+      ]);
       expect(played.trace.factsRecorded, 1);
       expect(played.trace.factProposalsRejected, 2);
       final turn = savedTurn(0);
@@ -252,8 +272,13 @@ void main() {
   group('the prompt', () {
     test('asks for facts and lists those the player may know', () async {
       final provider = direct([
-        reply('Edrin takes the coin.',
-            [tollMemory, secretMemory, trust, dusk, smuggling]),
+        reply('Edrin takes the coin.', [
+          tollMemory,
+          secretMemory,
+          trust,
+          dusk,
+          smuggling,
+        ]),
         reply('Edrin waves.'),
       ]);
       await play(provider, 'pay the toll');
@@ -263,13 +288,16 @@ void main() {
 
       final context = message(1);
       expect(
-          context,
-          contains('Known memories:\n'
-              '- Edrin remembers: Ari paid the toll in silver.\n'
-              'Known relationships:\n'
-              '- Edrin toward Ari: friendly (owes a favour)\n'
-              'Known world facts:\n'
-              '- The harbour closes at dusk.'));
+        context,
+        contains(
+          'Known memories:\n'
+          '- Edrin remembers: Ari paid the toll in silver.\n'
+          'Known relationships:\n'
+          '- Edrin toward Ari: friendly (owes a favour)\n'
+          'Known world facts:\n'
+          '- The harbour closes at dusk.',
+        ),
+      );
       expect(context, isNot(contains('false')));
       expect(context, isNot(contains('smuggles')));
       // The hidden facts about the primary NPC reach only the engine's
@@ -279,98 +307,104 @@ void main() {
       ];
       final layers = promptLayers(sent[0]);
       expect(
-          layers
-              .singleWhere((layer) => layer.name == ContextAssembly.turnHeading)
-              .content,
-          contains('$hiddenFactsHeading\n'));
+        layers
+            .singleWhere((layer) => layer.name == ContextAssembly.turnHeading)
+            .content,
+        contains('$hiddenFactsHeading\n'),
+      );
       expect(
-          layers
-              .where((layer) => layer.name != ContextAssembly.turnHeading)
-              .map((layer) => layer.content)
-              .join('\n'),
-          isNot(contains('smuggles')));
+        layers
+            .where((layer) => layer.name != ContextAssembly.turnHeading)
+            .map((layer) => layer.content)
+            .join('\n'),
+        isNot(contains('smuggles')),
+      );
       for (final message in sent.skip(1)) {
         expect(message, isNot(contains('smuggles')));
         expect(message, isNot(contains('The silver was false')));
       }
     });
 
-    test('lists first the facts naming a known place named of late (#472)',
-        () async {
-      Map<String, dynamic> fact(String statement) => {
-            'type': 'world_fact',
-            'updates': {'statement': statement, 'visibility': 'player'},
-            'reason': 'It is so.',
-          };
-      const tithe = 'Saltmere pays a tithe to the Duke.';
-      const keys = 'Edrin keeps the harbour keys.';
-      const bell = 'The Drowned Chapel bell rings at night.';
-      final provider = direct([
-        reply('Ari steps off the boat.', [
-          {
-            'type': 'location',
-            'updates': {
-              'name': 'Saltmere',
-              'description': 'A harbour town.',
-              'visibility': 'player',
-              'discovery': 'visited',
+    test(
+      'lists first the facts naming a known place named of late (#472)',
+      () async {
+        Map<String, dynamic> fact(String statement) => {
+          'type': 'world_fact',
+          'updates': {'statement': statement, 'visibility': 'player'},
+          'reason': 'It is so.',
+        };
+        const tithe = 'Saltmere pays a tithe to the Duke.';
+        const keys = 'Edrin keeps the harbour keys.';
+        const bell = 'The Drowned Chapel bell rings at night.';
+        final provider = direct([
+          reply('Ari steps off the boat.', [
+            {
+              'type': 'location',
+              'updates': {
+                'name': 'Saltmere',
+                'description': 'A harbour town.',
+                'visibility': 'player',
+                'discovery': 'visited',
+              },
+              'reason': 'Ari arrived.',
             },
-            'reason': 'Ari arrived.',
-          },
-          {
-            'type': 'location',
-            'updates': {
-              'name': 'The Drowned Chapel',
-              'description': 'A chapel under the tide.',
-              'visibility': 'director',
+            {
+              'type': 'location',
+              'updates': {
+                'name': 'The Drowned Chapel',
+                'description': 'A chapel under the tide.',
+                'visibility': 'director',
+              },
+              'reason': 'It is there, unseen.',
             },
-            'reason': 'It is there, unseen.',
-          },
-          fact(tithe),
-          fact(keys),
-          fact(bell),
-        ]),
-        // Nine facts naming nothing: the first turn's fall out by recency.
-        reply('Gulls cry over the rooftops.',
-            [for (var i = 1; i <= 5; i++) fact('Rumour $i.')]),
-        reply(
-            'Night falls.', [for (var i = 6; i <= 9; i++) fact('Rumour $i.')]),
-        reply('Edrin shrugs.'),
-        reply('The road is wet.'),
-        reply('Time passes.'),
-        reply('Time passes.'),
-        reply('Time passes.'),
-      ]);
-      for (final input in ['arrive', 'look around', 'rest']) {
-        await play(provider, input);
-      }
-      final stored = await facts();
-      expect(stored, hasLength(12));
-      final names = {'user-c': 'Ari', 'npc-c': 'Edrin'};
-      final byRecency = knownFactsText(stored, names);
-      expect(byRecency, isNot(contains('Saltmere')));
+            fact(tithe),
+            fact(keys),
+            fact(bell),
+          ]),
+          // Nine facts naming nothing: the first turn's fall out by recency.
+          reply('Gulls cry over the rooftops.', [
+            for (var i = 1; i <= 5; i++) fact('Rumour $i.'),
+          ]),
+          reply('Night falls.', [
+            for (var i = 6; i <= 9; i++) fact('Rumour $i.'),
+          ]),
+          reply('Edrin shrugs.'),
+          reply('The road is wet.'),
+          reply('Time passes.'),
+          reply('Time passes.'),
+          reply('Time passes.'),
+        ]);
+        for (final input in ['arrive', 'look around', 'rest']) {
+          await play(provider, input);
+        }
+        final stored = await facts();
+        expect(stored, hasLength(12));
+        final names = {'user-c': 'Ari', 'npc-c': 'Edrin'};
+        final byRecency = knownFactsText(stored, names);
+        expect(byRecency, isNot(contains('Saltmere')));
 
-      // The primary NPC and a hidden place are not names in play.
-      await play(provider, 'I talk to Edrin about the Drowned Chapel');
-      expect(message(1), contains(byRecency));
-      for (final text in [tithe, keys, bell]) {
-        expect(message(1), isNot(contains(text)));
-      }
+        // The primary NPC and a hidden place are not names in play.
+        await play(provider, 'I talk to Edrin about the Drowned Chapel');
+        expect(message(1), contains(byRecency));
+        for (final text in [tithe, keys, bell]) {
+          expect(message(1), isNot(contains(text)));
+        }
 
-      await play(provider, 'I walk back to Saltmere');
-      expect(message(1), contains('- $tithe\n'));
-      expect(message(1), isNot(contains(keys)));
-      expect(message(1), isNot(contains(bell)));
+        await play(provider, 'I walk back to Saltmere');
+        expect(message(1), contains('- $tithe\n'));
+        expect(message(1), isNot(contains(keys)));
+        expect(message(1), isNot(contains(bell)));
 
-      // The last two turns count: the walk is still one of them...
-      await play(provider, 'wait');
-      await play(provider, 'wait');
-      expect(message(1), contains(tithe));
+        // The last two turns count: the walk is still one of them...
+        await play(provider, 'wait');
+        await play(provider, 'wait');
+        expect(message(1), contains(tithe));
 
-      // ...and three turns on it stays, as a sticky fact (#473).
-      await play(provider, 'wait');
-      expect(message(1), contains(tithe));
-    });
+        // ...and three turns on it stays, as a sticky fact (#473).
+        await play(provider, 'wait');
+        expect(message(1), contains(tithe));
+      },
+    );
 
     const tithe = 'Saltmere pays a tithe to the Duke.';
 
@@ -379,12 +413,13 @@ void main() {
     /// [tithe]; the next two record nine rumours, so [tithe] is not one of
     /// the latest facts. Gives the provider and the facts by recency.
     Future<({DirectTurnProvider provider, String byRecency})> saltmere(
-        List<String> later) async {
+      List<String> later,
+    ) async {
       Map<String, dynamic> fact(String statement) => {
-            'type': 'world_fact',
-            'updates': {'statement': statement, 'visibility': 'player'},
-            'reason': 'It is so.',
-          };
+        'type': 'world_fact',
+        'updates': {'statement': statement, 'visibility': 'player'},
+        'reason': 'It is so.',
+      };
       final provider = direct([
         reply('Ari steps off the boat.', [
           {
@@ -399,26 +434,30 @@ void main() {
           },
           fact(tithe),
         ]),
-        reply('Gulls cry over the rooftops.',
-            [for (var i = 1; i <= 5; i++) fact('Rumour $i.')]),
-        reply(
-            'Night falls.', [for (var i = 6; i <= 9; i++) fact('Rumour $i.')]),
+        reply('Gulls cry over the rooftops.', [
+          for (var i = 1; i <= 5; i++) fact('Rumour $i.'),
+        ]),
+        reply('Night falls.', [
+          for (var i = 6; i <= 9; i++) fact('Rumour $i.'),
+        ]),
         ...later,
       ]);
       for (final input in ['arrive', 'look around', 'rest']) {
         await play(provider, input);
       }
-      final byRecency =
-          knownFactsText(await facts(), {'user-c': 'Ari', 'npc-c': 'Edrin'});
+      final byRecency = knownFactsText(await facts(), {
+        'user-c': 'Ari',
+        'npc-c': 'Edrin',
+      });
       expect(byRecency, isNot(contains('Saltmere')));
       return (provider: provider, byRecency: byRecency);
     }
 
-    test(
-        'keeps a fact named of late for 3 more turns, after a restart too '
+    test('keeps a fact named of late for 3 more turns, after a restart too '
         '(#473)', () async {
-      final (:provider, :byRecency) =
-          await saltmere(List.filled(4, reply('Time passes.')));
+      final (:provider, :byRecency) = await saltmere(
+        List.filled(4, reply('Time passes.')),
+      );
 
       await play(provider, 'I walk to Saltmere');
       expect(message(1), contains('- $tithe\n'));
@@ -445,8 +484,9 @@ void main() {
     });
 
     test('a new mention restarts the count (#473)', () async {
-      final (:provider, :byRecency) =
-          await saltmere(List.filled(10, reply('Time passes.')));
+      final (:provider, :byRecency) = await saltmere(
+        List.filled(10, reply('Time passes.')),
+      );
 
       await play(provider, 'I walk to Saltmere');
       await play(provider, 'wait');
@@ -510,58 +550,66 @@ void main() {
           .singleWhere((layer) => layer.name == PromptLayerName.scene)
           .content;
       expect(
-          scene,
-          contains('Pinned facts:\n'
-              '- Edrin remembers: Ari swore to find the lost bell.\n'
-              'Known memories:\n'
-              '- Edrin remembers: Ari paid the toll in silver.'));
+        scene,
+        contains(
+          'Pinned facts:\n'
+          '- Edrin remembers: Ari swore to find the lost bell.\n'
+          'Known memories:\n'
+          '- Edrin remembers: Ari paid the toll in silver.',
+        ),
+      );
       expect(scene, isNot(contains('smuggler')));
       // Per-turn engine text, after the fixed text (#532).
       final engine = promptLayers(messages[0])
           .singleWhere((layer) => layer.name == ContextAssembly.turnHeading)
           .content;
       expect(
-          engine,
-          contains('$hiddenPinnedFactsHeading\n'
-              '- The harbour master is the smuggler.'));
+        engine,
+        contains(
+          '$hiddenPinnedFactsHeading\n'
+          '- The harbour master is the smuggler.',
+        ),
+      );
       for (final message in messages.skip(1)) {
         expect(message, isNot(contains('smuggler')));
       }
     });
 
-    test('an unpin stands when a turn proposes the fact pinned again',
-        () async {
-      const pinnedTrust = {
-        'type': 'relationship',
-        'updates': {
-          'from': 'Edrin',
-          'to': 'Ari',
-          'value': 0.5,
-          'visibility': 'player',
-          'pinned': true,
-        },
-        'reason': 'Ari helped.',
-      };
-      final provider = direct([
-        reply('Edrin smiles.', [pinnedTrust]),
-        reply('Edrin smiles again.', [pinnedTrust]),
-      ]);
-      await play(provider, 'help');
-      final pinned = (await facts()).single;
-      expect(pinned.pinned, isTrue);
+    test(
+      'an unpin stands when a turn proposes the fact pinned again',
+      () async {
+        const pinnedTrust = {
+          'type': 'relationship',
+          'updates': {
+            'from': 'Edrin',
+            'to': 'Ari',
+            'value': 0.5,
+            'visibility': 'player',
+            'pinned': true,
+          },
+          'reason': 'Ari helped.',
+        };
+        final provider = direct([
+          reply('Edrin smiles.', [pinnedTrust]),
+          reply('Edrin smiles again.', [pinnedTrust]),
+        ]);
+        await play(provider, 'help');
+        final pinned = (await facts()).single;
+        expect(pinned.pinned, isTrue);
 
-      final service = NpcStateService(database);
-      await service.setPinned(campaignId, pinned.id, pinned: false);
-      await play(provider, 'help again');
+        final service = NpcStateService(database);
+        await service.setPinned(campaignId, pinned.id, pinned: false);
+        await play(provider, 'help again');
 
-      final after = (await facts()).single;
-      expect(after.id, pinned.id);
-      expect(after.pinned, isFalse);
-      expect(after.playerUnpinned, isTrue);
-      final view = await service.load(campaignId);
-      expect(view.relationships.single.pin?.pinned, isFalse);
-      expect(view.pinnedCount, 0);
-    });
+        final after = (await facts()).single;
+        expect(after.id, pinned.id);
+        expect(after.pinned, isFalse);
+        expect(after.playerUnpinned, isTrue);
+        final view = await service.load(campaignId);
+        expect(view.relationships.single.pin?.pinned, isFalse);
+        expect(view.pinnedCount, 0);
+      },
+    );
 
     test('change nothing in the prompt when none is pinned', () async {
       final provider = direct([
@@ -582,23 +630,27 @@ void main() {
   group('hidden lore (#474)', () {
     const line = '- The Tidewardens: They guard the channel.';
 
-    setUp(() => state.saveCampaignFact(CampaignFact.worldFact(
-        campaignId,
-        WorldFact.validate({
-          'statement': 'The Tidewardens: They guard the channel.',
-          'visibility': 'director',
-        }),
-        lore: const FactLore(
-          source: LoreSource.card,
-          entry: 'The Tidewardens',
-          keys: ['wardens'],
-          characterId: 'npc-c',
-        ))));
+    setUp(
+      () => state.saveCampaignFact(
+        CampaignFact.worldFact(
+          campaignId,
+          WorldFact.validate({
+            'statement': 'The Tidewardens: They guard the channel.',
+            'visibility': 'director',
+          }),
+          lore: const FactLore(
+            source: LoreSource.card,
+            entry: 'The Tidewardens',
+            keys: ['wardens'],
+            characterId: 'npc-c',
+          ),
+        ),
+      ),
+    );
 
     List<String> messages() => [
-          for (final item in requests.last['messages'] as List)
-            messageText(item),
-        ];
+      for (final item in requests.last['messages'] as List) messageText(item),
+    ];
 
     test('is sent to the engine only when a turn names it', () async {
       final provider = direct(List.filled(2, reply('Time passes.')));
@@ -656,19 +708,23 @@ void main() {
         'role': 'npc',
         'description': 'The smith.',
       });
-      await saveCampaignRows(database, campaignId, campaign: {
-        'additional_npc_ids': ['brann-c'],
-      });
+      await saveCampaignRows(
+        database,
+        campaignId,
+        campaign: {
+          'additional_npc_ids': ['brann-c'],
+        },
+      );
     });
 
     List<String> messages() => [
-          for (final item in requests.last['messages'] as List)
-            messageText(item),
-        ];
+      for (final item in requests.last['messages'] as List) messageText(item),
+    ];
 
-    String turnSection() => promptLayers(messages()[0])
-        .singleWhere((layer) => layer.name == ContextAssembly.turnHeading)
-        .content;
+    String turnSection() =>
+        promptLayers(messages()[0])
+            .singleWhere((layer) => layer.name == ContextAssembly.turnHeading)
+            .content;
 
     test('reach the engine only, never the player-visible context', () async {
       final provider = direct([
@@ -683,14 +739,18 @@ void main() {
       await play(provider, 'I wait');
       expect(messages().join('\n'), isNot(contains('forged the stolen key')));
       expect(
-          turnSection(),
-          contains(
-              '$npcPrivateNotesHeading\n- Plans to sell the key to the guild.'));
+        turnSection(),
+        contains(
+          '$npcPrivateNotesHeading\n- Plans to sell the key to the guild.',
+        ),
+      );
 
       await play(provider, 'I ask Brann about the key');
       final sent = messages();
-      expect(turnSection(),
-          contains('$hiddenFactsHeading\n- Brann forged the stolen key.'));
+      expect(
+        turnSection(),
+        contains('$hiddenFactsHeading\n- Brann forged the stolen key.'),
+      );
       expect(turnSection(), contains('Plans to sell the key to the guild.'));
       // Only in the per-turn part, never in the cached fixed text (#532).
       final fixed = promptLayers(sent[0])
@@ -707,8 +767,7 @@ void main() {
       }
     });
 
-    test(
-        'about the primary NPC reach the engine on a later turn that names '
+    test('about the primary NPC reach the engine on a later turn that names '
         'nothing (#658)', () async {
       const lied = {
         'type': 'memory',
@@ -731,10 +790,13 @@ void main() {
         await play(provider, input);
         final sent = messages();
         expect(
-            turnSection(),
-            contains('$hiddenFactsHeading\n'
-                '- Edrin remembers: He lied to Ari about his brother.'),
-            reason: input);
+          turnSection(),
+          contains(
+            '$hiddenFactsHeading\n'
+            '- Edrin remembers: He lied to Ari about his brother.',
+          ),
+          reason: input,
+        );
         final fixed = promptLayers(sent[0])
             .where((layer) => layer.name != ContextAssembly.turnHeading)
             .map((layer) => layer.content)
@@ -836,8 +898,9 @@ void main() {
       ]);
       await play(provider, 'one');
       await play(provider, 'two');
-      final relationship =
-          (await facts()).singleWhere((f) => f.record is Relationship);
+      final relationship = (await facts()).singleWhere(
+        (f) => f.record is Relationship,
+      );
       expect(relationship.pinned, isTrue);
       expect(relationship.playerPinned, isFalse);
       expect(await facts(), hasLength(2));
@@ -870,17 +933,24 @@ void main() {
   group('the NPC state screen', () {
     test('shows the facts that belong to the NPC', () async {
       await play(
-          direct([
-            reply('Edrin takes the coin.',
-                [tollMemory, secretMemory, trust, dusk, smuggling]),
+        direct([
+          reply('Edrin takes the coin.', [
+            tollMemory,
+            secretMemory,
+            trust,
+            dusk,
+            smuggling,
           ]),
-          'pay the toll');
+        ]),
+        'pay the toll',
+      );
       final service = NpcStateService(database);
 
       final view = await service.load(campaignId);
       expect(texts(view.memories), ['Ari paid the toll in silver.']);
-      expect(scores(view.relationships),
-          [(name: 'Ari: owes a favour', value: 0.5)]);
+      expect(scores(view.relationships), [
+        (name: 'Ari: owes a favour', value: 0.5),
+      ]);
       expect(texts(view.worldFacts), ['The harbour closes at dusk.']);
       expect(view.directorMemories, isEmpty);
       expect(view.directorWorldFacts, isEmpty);
@@ -894,28 +964,29 @@ void main() {
 
     test('leaves out the facts of other characters', () async {
       await play(
-          direct([
-            reply('Ari counts coins.', [
-              {
-                'type': 'memory',
-                'updates': {
-                  'character': 'Ari',
-                  'content': 'The purse is lighter.',
-                  'visibility': 'player',
-                },
+        direct([
+          reply('Ari counts coins.', [
+            {
+              'type': 'memory',
+              'updates': {
+                'character': 'Ari',
+                'content': 'The purse is lighter.',
+                'visibility': 'player',
               },
-              {
-                'type': 'relationship',
-                'updates': {
-                  'from': 'Ari',
-                  'to': 'Edrin',
-                  'value': -0.5,
-                  'visibility': 'player',
-                },
+            },
+            {
+              'type': 'relationship',
+              'updates': {
+                'from': 'Ari',
+                'to': 'Edrin',
+                'value': -0.5,
+                'visibility': 'player',
               },
-            ]),
+            },
           ]),
-          'count coins');
+        ]),
+        'count coins',
+      );
 
       final view = await NpcStateService(database).load(campaignId);
       expect(view.isEmpty, isTrue);

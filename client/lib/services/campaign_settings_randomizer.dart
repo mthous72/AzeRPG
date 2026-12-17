@@ -56,79 +56,109 @@ class CampaignSettingsRandomizer {
   static const _pacingPrefix = 'Pacing:';
 
   static const _premises = [
-    _Option('A lighthouse keeper on a storm-cut island finds the lamp has '
-        'started answering ships that no longer exist.'),
-    _Option('A travelling library arrives in a mountain town, and one of its '
-        'books is missing a chapter about the town itself.'),
-    _Option('Two rival guilds must share one airship to cross a desert that '
-        'moves at night.'),
-    _Option('The harbour city holds a festival for a sea god nobody remembers '
-        'inventing.'),
     _Option(
-        'A border fort is ordered to surrender to an army that never '
-        'arrives.',
-        ['war']),
-    _Option('A plague village asks a healer to find who poisoned the well.',
-        ['disease', 'death']),
+      'A lighthouse keeper on a storm-cut island finds the lamp has '
+      'started answering ships that no longer exist.',
+    ),
     _Option(
-        'An old house keeps rearranging its rooms around a grief no one '
-        'will name.',
-        ['horror', 'grief']),
+      'A travelling library arrives in a mountain town, and one of its '
+      'books is missing a chapter about the town itself.',
+    ),
     _Option(
-        'A crime family hires an outsider to find who is selling their '
-        'secrets.',
-        ['crime', 'violence']),
+      'Two rival guilds must share one airship to cross a desert that '
+      'moves at night.',
+    ),
+    _Option(
+      'The harbour city holds a festival for a sea god nobody remembers '
+      'inventing.',
+    ),
+    _Option(
+      'A border fort is ordered to surrender to an army that never '
+      'arrives.',
+      ['war'],
+    ),
+    _Option('A plague village asks a healer to find who poisoned the well.', [
+      'disease',
+      'death',
+    ]),
+    _Option(
+      'An old house keeps rearranging its rooms around a grief no one '
+      'will name.',
+      ['horror', 'grief'],
+    ),
+    _Option(
+      'A crime family hires an outsider to find who is selling their '
+      'secrets.',
+      ['crime', 'violence'],
+    ),
   ];
 
   static const _hooks = [
-    _Option('A stranger arrives with a letter addressed to the player '
-        'character, sealed thirty years ago.'),
+    _Option(
+      'A stranger arrives with a letter addressed to the player '
+      'character, sealed thirty years ago.',
+    ),
     _Option('The bells ring at midnight, though no one is in the tower.'),
-    _Option('A map left on a tavern table marks the player\'s own house with '
-        'an X.'),
-    _Option('A child asks the player character to help find a cat that turns '
-        'out to be a minor spirit.'),
     _Option(
-        'A body is found on the docks, holding the player character\'s '
-        'name on a scrap of paper.',
-        ['death', 'violence', 'crime']),
+      'A map left on a tavern table marks the player\'s own house with '
+      'an X.',
+    ),
     _Option(
-        'Smoke rises from the next village, and the road is suddenly '
-        'full of refugees.',
-        ['war', 'violence']),
+      'A child asks the player character to help find a cat that turns '
+      'out to be a minor spirit.',
+    ),
+    _Option(
+      'A body is found on the docks, holding the player character\'s '
+      'name on a scrap of paper.',
+      ['death', 'violence', 'crime'],
+    ),
+    _Option(
+      'Smoke rises from the next village, and the road is suddenly '
+      'full of refugees.',
+      ['war', 'violence'],
+    ),
   ];
 
   static const _tones = [
     _Option('Warm and curious, with small wonders and quiet humour.'),
     _Option('Bright adventure: brave choices, narrow escapes, loyal friends.'),
-    _Option('Melancholy and reflective, about memory and what is left behind.',
-        ['grief']),
+    _Option(
+      'Melancholy and reflective, about memory and what is left behind.',
+      ['grief'],
+    ),
     _Option('Tense mystery: every answer opens a sharper question.'),
     _Option('Gritty and dangerous; choices have real costs.', ['violence']),
-    _Option(
-        'Creeping dread, where the ordinary turns slightly wrong.', ['horror']),
+    _Option('Creeping dread, where the ordinary turns slightly wrong.', [
+      'horror',
+    ]),
   ];
 
   static const _pacing = [
     _Option('Slow burn: let scenes breathe and conversations run long.'),
     _Option('Brisk: keep each scene short and end on a turn or a question.'),
-    _Option('Episodic: each session resolves one problem and hints at the '
-        'next.'),
+    _Option(
+      'Episodic: each session resolves one problem and hints at the '
+      'next.',
+    ),
     _Option('Building: start calm and raise the stakes every few scenes.'),
   ];
 
   static const _worldRules = [
     _Option('Magic is rare and always costs the caster a memory.'),
-    _Option('The dead cannot speak, but their belongings remember them.',
-        ['death']),
+    _Option('The dead cannot speak, but their belongings remember them.', [
+      'death',
+    ]),
     _Option('Oaths are binding: breaking one leaves a visible mark.'),
     _Option('Travel by sea is safe; travel by land at night is not.'),
     _Option('Machines run on bottled weather, traded like coin.'),
     _Option('Gods are real but distant, and answer only in dreams.'),
-    _Option('Monsters are animals; most avoid people unless cornered.',
-        ['violence']),
-    _Option('Writing something in true ink makes it slightly more likely to '
-        'happen.'),
+    _Option('Monsters are animals; most avoid people unless cornered.', [
+      'violence',
+    ]),
+    _Option(
+      'Writing something in true ink makes it slightly more likely to '
+      'happen.',
+    ),
   ];
 
   /// Proposes settings for [sections] from [seed].
@@ -179,8 +209,11 @@ class CampaignSettingsRandomizer {
     return RandomizedSettings(
       seed: seed,
       sections: Set.unmodifiable(sections),
-      storyTone:
-          [...premiseLines, ...toneLines, ...current.other].join('\n').trim(),
+      storyTone: [
+        ...premiseLines,
+        ...toneLines,
+        ...current.other,
+      ].join('\n').trim(),
       worldRules: worldRules,
     );
   }

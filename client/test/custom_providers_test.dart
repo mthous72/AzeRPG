@@ -58,10 +58,14 @@ void main() {
 
   group('the base URL', () {
     test('http and https are kept, with no trailing slash', () {
-      expect(CustomProviderUrl.check(' http://localhost:11434/v1/ ').url,
-          'http://localhost:11434/v1');
-      expect(CustomProviderUrl.check('https://llm.example.com/v1').url,
-          'https://llm.example.com/v1');
+      expect(
+        CustomProviderUrl.check(' http://localhost:11434/v1/ ').url,
+        'http://localhost:11434/v1',
+      );
+      expect(
+        CustomProviderUrl.check('https://llm.example.com/v1').url,
+        'https://llm.example.com/v1',
+      );
     });
 
     test('other schemes, user info, queries and blanks are refused', () {
@@ -83,40 +87,53 @@ void main() {
       }
     });
 
-    test('plain http to another machine warns; this device and https do not',
-        () {
-      for (final lan in [
-        'http://192.168.1.20:11434/v1',
-        'http://10.0.0.5:1234/v1',
-        'http://my-pc.local:11434/v1',
-        'http://llm.example.com/v1',
-      ]) {
-        final checked = CustomProviderUrl.check(lan);
-        expect(checked.error, isNull, reason: lan);
-        expect(checked.warning, CustomProviderUrl.cleartextWarning,
-            reason: lan);
-      }
-      for (final safe in [
-        'http://localhost:11434/v1',
-        'http://127.0.0.1:1234/v1',
-        'http://[::1]:11434/v1',
-        'https://192.168.1.20/v1',
-      ]) {
-        expect(CustomProviderUrl.check(safe).warning, isNull, reason: safe);
-      }
-    });
+    test(
+      'plain http to another machine warns; this device and https do not',
+      () {
+        for (final lan in [
+          'http://192.168.1.20:11434/v1',
+          'http://10.0.0.5:1234/v1',
+          'http://my-pc.local:11434/v1',
+          'http://llm.example.com/v1',
+        ]) {
+          final checked = CustomProviderUrl.check(lan);
+          expect(checked.error, isNull, reason: lan);
+          expect(
+            checked.warning,
+            CustomProviderUrl.cleartextWarning,
+            reason: lan,
+          );
+        }
+        for (final safe in [
+          'http://localhost:11434/v1',
+          'http://127.0.0.1:1234/v1',
+          'http://[::1]:11434/v1',
+          'https://192.168.1.20/v1',
+        ]) {
+          expect(CustomProviderUrl.check(safe).warning, isNull, reason: safe);
+        }
+      },
+    );
   });
 
   group('IDs', () {
     test('a new ID starts with custom- and avoids every ID in use', () {
-      expect(CustomProvider.newId('Ollama on my PC!', const []),
-          'custom-ollama-on-my-pc');
       expect(
-          CustomProvider.newId('Ollama', ['custom-ollama']), 'custom-ollama-2');
+        CustomProvider.newId('Ollama on my PC!', const []),
+        'custom-ollama-on-my-pc',
+      );
       expect(
-          CustomProvider.newId(
-              'Ollama', ['custom-ollama', 'custom-ollama-2', 'groq']),
-          'custom-ollama-3');
+        CustomProvider.newId('Ollama', ['custom-ollama']),
+        'custom-ollama-2',
+      );
+      expect(
+        CustomProvider.newId('Ollama', [
+          'custom-ollama',
+          'custom-ollama-2',
+          'groq',
+        ]),
+        'custom-ollama-3',
+      );
       expect(CustomProvider.newId('***', const []), 'custom-provider');
       final long = CustomProvider.newId('x' * 100, const []);
       expect(InferenceProvider.idPattern.hasMatch(long), isTrue);
@@ -133,33 +150,41 @@ void main() {
         ('Anthropic', 'custom-anthropic'),
         ('xAI', 'custom-xai'),
       ]) {
-        expect(CustomProvider.newId(name, const ['openai', 'anthropic', 'xai']),
-            id);
+        expect(
+          CustomProvider.newId(name, const ['openai', 'anthropic', 'xai']),
+          id,
+        );
       }
     });
 
     test('the catalog cannot hold a custom- ID, so the two never collide', () {
       Map<String, dynamic> provider(String id) => {
-            'id': id,
-            'name': 'X',
-            'tier': 'permanent',
-            'base_url': 'https://x.test/v1',
-            'verified': '2026-12-10',
-            'models': [
-              {'id': 'm'},
-            ],
-          };
-      expect(() => CatalogProvider.fromJson(provider('custom-ollama')),
-          throwsFormatException);
-      expect(CatalogProvider.fromJson(provider('ollama-cloud')).id,
-          'ollama-cloud');
+        'id': id,
+        'name': 'X',
+        'tier': 'permanent',
+        'base_url': 'https://x.test/v1',
+        'verified': '2026-12-10',
+        'models': [
+          {'id': 'm'},
+        ],
+      };
+      expect(
+        () => CatalogProvider.fromJson(provider('custom-ollama')),
+        throwsFormatException,
+      );
+      expect(
+        CatalogProvider.fromJson(provider('ollama-cloud')).id,
+        'ollama-cloud',
+      );
       expect(CustomProvider.idPrefix, CatalogProvider.customIdPrefix);
     });
 
     test('the bundled catalog has no custom- ID', () async {
       final catalog = await ProviderCatalogLoader().load();
-      expect(catalog.providers.where((p) => CustomProvider.isCustomId(p.id)),
-          isEmpty);
+      expect(
+        catalog.providers.where((p) => CustomProvider.isCustomId(p.id)),
+        isEmpty,
+      );
     });
   });
 
@@ -190,10 +215,14 @@ void main() {
     });
 
     test('model IDs are read one per line or by commas, without repeats', () {
-      expect(CustomProvider.parseModels('llama3.2\n qwen2.5 , llama3.2,\n'),
-          ['llama3.2', 'qwen2.5']);
+      expect(CustomProvider.parseModels('llama3.2\n qwen2.5 , llama3.2,\n'), [
+        'llama3.2',
+        'qwen2.5',
+      ]);
       expect(
-          () => CustomProvider.parseModels('has space'), throwsFormatException);
+        () => CustomProvider.parseModels('has space'),
+        throwsFormatException,
+      );
     });
   });
 
@@ -216,13 +245,14 @@ void main() {
         httpClient: MockClient((request) async {
           requests.add(request);
           return http.Response(
-              jsonEncode({
-                'data': [
-                  {'id': 'llama3.2'},
-                  {'id': 'mistral-nemo'},
-                ],
-              }),
-              200);
+            jsonEncode({
+              'data': [
+                {'id': 'llama3.2'},
+                {'id': 'mistral-nemo'},
+              ],
+            }),
+            200,
+          );
         }),
       );
       addTearDown(services.close);
@@ -237,9 +267,10 @@ void main() {
       await controller.load();
     });
 
-    test('adds a keyless provider, edits it to use a key, and removes it',
-        () async {
-      expect(
+    test(
+      'adds a keyless provider, edits it to use a key, and removes it',
+      () async {
+        expect(
           await controller.saveCustom(
             name: 'Ollama',
             baseUrl: 'http://localhost:11434/v1/',
@@ -247,15 +278,16 @@ void main() {
             key: '',
             models: 'llama3.2',
           ),
-          isNull);
-      final added = controller.customProviders.single;
-      expect(added.id, 'custom-ollama');
-      expect(added.baseUrl, 'http://localhost:11434/v1');
-      expect(added.needsKey, isFalse);
-      expect((await store.load()).single.toJson(), added.toJson());
-      expect(await keys.providersWithKeys([added.id]), isEmpty);
+          isNull,
+        );
+        final added = controller.customProviders.single;
+        expect(added.id, 'custom-ollama');
+        expect(added.baseUrl, 'http://localhost:11434/v1');
+        expect(added.needsKey, isFalse);
+        expect((await store.load()).single.toJson(), added.toJson());
+        expect(await keys.providersWithKeys([added.id]), isEmpty);
 
-      expect(
+        expect(
           await controller.saveCustom(
             id: added.id,
             name: 'Ollama box',
@@ -264,15 +296,16 @@ void main() {
             key: '  secret-key  ',
             models: 'llama3.2\nqwen2.5',
           ),
-          isNull);
-      final edited = controller.customProviders.single;
-      expect(edited.id, added.id, reason: 'an edit keeps the ID');
-      expect(edited.name, 'Ollama box');
-      expect(edited.models, ['llama3.2', 'qwen2.5']);
-      expect(await keys.readProviderKey(added.id), 'secret-key');
+          isNull,
+        );
+        final edited = controller.customProviders.single;
+        expect(edited.id, added.id, reason: 'an edit keeps the ID');
+        expect(edited.name, 'Ollama box');
+        expect(edited.models, ['llama3.2', 'qwen2.5']);
+        expect(await keys.readProviderKey(added.id), 'secret-key');
 
-      // Turning the key off deletes it: nothing is kept or sent.
-      expect(
+        // Turning the key off deletes it: nothing is kept or sent.
+        expect(
           await controller.saveCustom(
             id: added.id,
             name: 'Ollama box',
@@ -281,26 +314,33 @@ void main() {
             key: '',
             models: 'llama3.2',
           ),
-          isNull);
-      expect(await keys.readProviderKey(added.id), isNull);
+          isNull,
+        );
+        expect(await keys.readProviderKey(added.id), isNull);
 
-      await keys.writeProviderKey('groq', 'gsk-other');
-      await controller.saveCustom(
-        id: added.id,
-        name: 'Ollama box',
-        baseUrl: 'https://ollama.example.com/v1',
-        needsKey: true,
-        key: 'secret-2',
-        models: 'llama3.2',
-      );
-      expect(await controller.removeCustom(controller.customProviders.single),
-          isTrue);
-      expect(controller.customProviders, isEmpty);
-      expect(await store.load(), isEmpty);
-      expect(await keys.readProviderKey(added.id), isNull,
-          reason: 'removing a provider deletes its key');
-      expect(await keys.readProviderKey('groq'), 'gsk-other');
-    });
+        await keys.writeProviderKey('groq', 'gsk-other');
+        await controller.saveCustom(
+          id: added.id,
+          name: 'Ollama box',
+          baseUrl: 'https://ollama.example.com/v1',
+          needsKey: true,
+          key: 'secret-2',
+          models: 'llama3.2',
+        );
+        expect(
+          await controller.removeCustom(controller.customProviders.single),
+          isTrue,
+        );
+        expect(controller.customProviders, isEmpty);
+        expect(await store.load(), isEmpty);
+        expect(
+          await keys.readProviderKey(added.id),
+          isNull,
+          reason: 'removing a provider deletes its key',
+        );
+        expect(await keys.readProviderKey('groq'), 'gsk-other');
+      },
+    );
 
     test('refuses what cannot be saved, and saves nothing', () async {
       Future<String?> save({
@@ -309,17 +349,19 @@ void main() {
         bool needsKey = false,
         String key = '',
         String models = 'm',
-      }) =>
-          controller.saveCustom(
-              name: name,
-              baseUrl: url,
-              needsKey: needsKey,
-              key: key,
-              models: models);
+      }) => controller.saveCustom(
+        name: name,
+        baseUrl: url,
+        needsKey: needsKey,
+        key: key,
+        models: models,
+      );
 
       expect(await save(name: '  '), 'Enter a name');
-      expect(await save(url: 'http://me:pw@localhost/v1'),
-          contains('user name and password'));
+      expect(
+        await save(url: 'http://me:pw@localhost/v1'),
+        contains('user name and password'),
+      );
       expect(await save(url: 'ftp://x/v1'), contains('http://'));
       expect(await save(models: ''), contains('at least one model'));
       expect(await save(models: 'bad id'), contains('not a model ID'));
@@ -328,62 +370,74 @@ void main() {
       expect(controller.customProviders, isEmpty);
     });
 
-    test('two providers with one name get different IDs, none a catalog ID',
-        () async {
-      for (var i = 0; i < 2; i++) {
-        await controller.saveCustom(
+    test(
+      'two providers with one name get different IDs, none a catalog ID',
+      () async {
+        for (var i = 0; i < 2; i++) {
+          await controller.saveCustom(
             name: 'Groq',
             baseUrl: 'http://localhost:1234/v1',
             needsKey: false,
             key: '',
-            models: 'm');
-      }
-      expect([for (final p in controller.customProviders) p.id],
-          ['custom-groq', 'custom-groq-2']);
-    });
+            models: 'm',
+          );
+        }
+        expect(
+          [for (final p in controller.customProviders) p.id],
+          ['custom-groq', 'custom-groq-2'],
+        );
+      },
+    );
 
-    test('reads the server\'s models before saving, with no key header',
-        () async {
-      final fetched = await controller.fetchCustomModels(
-        name: 'Ollama',
-        baseUrl: 'http://localhost:11434/v1',
-        needsKey: false,
-        key: '',
-      );
-      expect(fetched.error, isNull);
-      expect(fetched.models, ['llama3.2', 'mistral-nemo']);
-      expect(
-          requests.single.url.toString(), 'http://localhost:11434/v1/models');
-      expect(requests.single.headers.containsKey('Authorization'), isFalse);
-
-      final withKey = await controller.fetchCustomModels(
-        name: 'Box',
-        baseUrl: 'https://box.example.com/v1',
-        needsKey: true,
-        key: 'typed-key',
-      );
-      expect(withKey.models, hasLength(2));
-      expect(requests.last.headers['Authorization'], 'Bearer typed-key');
-
-      final noKey = await controller.fetchCustomModels(
-        name: 'Box',
-        baseUrl: 'https://box.example.com/v1',
-        needsKey: true,
-        key: '',
-      );
-      expect(noKey.error, contains('Paste the key first'));
-      expect(requests, hasLength(2), reason: 'nothing sent without the key');
-    });
-
-    test('tests a keyless server', () async {
-      await controller.saveCustom(
+    test(
+      'reads the server\'s models before saving, with no key header',
+      () async {
+        final fetched = await controller.fetchCustomModels(
           name: 'Ollama',
           baseUrl: 'http://localhost:11434/v1',
           needsKey: false,
           key: '',
-          models: 'llama3.2');
-      expect(await controller.testCustom(controller.customProviders.single),
-          isTrue);
+        );
+        expect(fetched.error, isNull);
+        expect(fetched.models, ['llama3.2', 'mistral-nemo']);
+        expect(
+          requests.single.url.toString(),
+          'http://localhost:11434/v1/models',
+        );
+        expect(requests.single.headers.containsKey('Authorization'), isFalse);
+
+        final withKey = await controller.fetchCustomModels(
+          name: 'Box',
+          baseUrl: 'https://box.example.com/v1',
+          needsKey: true,
+          key: 'typed-key',
+        );
+        expect(withKey.models, hasLength(2));
+        expect(requests.last.headers['Authorization'], 'Bearer typed-key');
+
+        final noKey = await controller.fetchCustomModels(
+          name: 'Box',
+          baseUrl: 'https://box.example.com/v1',
+          needsKey: true,
+          key: '',
+        );
+        expect(noKey.error, contains('Paste the key first'));
+        expect(requests, hasLength(2), reason: 'nothing sent without the key');
+      },
+    );
+
+    test('tests a keyless server', () async {
+      await controller.saveCustom(
+        name: 'Ollama',
+        baseUrl: 'http://localhost:11434/v1',
+        needsKey: false,
+        key: '',
+        models: 'llama3.2',
+      );
+      expect(
+        await controller.testCustom(controller.customProviders.single),
+        isTrue,
+      );
       expect(controller.status('custom-ollama'), ProviderKeyStatus.ready);
       expect(requests.single.headers.containsKey('Authorization'), isFalse);
     });
@@ -391,19 +445,21 @@ void main() {
 
   group('the key test', () {
     InferenceClient client(
-            http.Client httpClient, List<_Sent> sent, String? key) =>
-        InferenceClient(
-          provider:
-              _ollama.copyWith(needsKey: key != null).toInferenceProvider(),
-          readKey: () async => key,
-          httpClient: httpClient,
-          model: _ollama.defaultModelId,
-        );
+      http.Client httpClient,
+      List<_Sent> sent,
+      String? key,
+    ) => InferenceClient(
+      provider: _ollama.copyWith(needsKey: key != null).toInferenceProvider(),
+      readKey: () async => key,
+      httpClient: httpClient,
+      model: _ollama.defaultModelId,
+    );
 
     MockClient server(List<_Sent> sent, int modelsStatus, int chatStatus) =>
         MockClient((request) async {
-          sent.add(_Sent(
-              request.method, request.url, request.headers, request.body));
+          sent.add(
+            _Sent(request.method, request.url, request.headers, request.body),
+          );
           return request.url.path.endsWith('/models')
               ? http.Response('{"data": []}', modelsStatus)
               : http.Response('{"choices": []}', chatStatus);
@@ -411,35 +467,47 @@ void main() {
 
     test('asks /models first, with the key', () async {
       final sent = <_Sent>[];
-      expect(await client(server(sent, 200, 500), sent, 'k').testConnection(),
-          isTrue);
+      expect(
+        await client(server(sent, 200, 500), sent, 'k').testConnection(),
+        isTrue,
+      );
       expect(sent.single.url.path, '/v1/models');
       expect(sent.single.authorization, 'Bearer k');
     });
 
-    test('falls back to a one-token chat when there is no model list',
-        () async {
-      final sent = <_Sent>[];
-      expect(await client(server(sent, 404, 200), sent, null).testConnection(),
-          isTrue);
-      expect([for (final s in sent) s.url.path],
-          ['/v1/models', '/v1/chat/completions']);
-      final body = jsonDecode(sent.last.body) as Map<String, dynamic>;
-      expect(body['model'], 'llama3.2');
-      expect(body['max_tokens'], 1);
-      for (final request in sent) {
-        expect(request.authorization, isNull);
-      }
-    });
+    test(
+      'falls back to a one-token chat when there is no model list',
+      () async {
+        final sent = <_Sent>[];
+        expect(
+          await client(server(sent, 404, 200), sent, null).testConnection(),
+          isTrue,
+        );
+        expect(
+          [for (final s in sent) s.url.path],
+          ['/v1/models', '/v1/chat/completions'],
+        );
+        final body = jsonDecode(sent.last.body) as Map<String, dynamic>;
+        expect(body['model'], 'llama3.2');
+        expect(body['max_tokens'], 1);
+        for (final request in sent) {
+          expect(request.authorization, isNull);
+        }
+      },
+    );
 
     test('a rejected key is reported, from either request', () async {
       var sent = <_Sent>[];
-      expect(await client(server(sent, 401, 200), sent, 'k').testConnection(),
-          isFalse);
+      expect(
+        await client(server(sent, 401, 200), sent, 'k').testConnection(),
+        isFalse,
+      );
       expect(sent, hasLength(1));
       sent = <_Sent>[];
-      expect(await client(server(sent, 404, 403), sent, 'k').testConnection(),
-          isFalse);
+      expect(
+        await client(server(sent, 404, 403), sent, 'k').testConnection(),
+        isFalse,
+      );
     });
 
     test('a key that is needed but missing sends nothing', () async {
@@ -450,9 +518,15 @@ void main() {
         httpClient: server(sent, 200, 200),
       );
       await expectLater(
-          needsKey.testConnection(),
-          throwsA(isA<InferenceException>()
-              .having((e) => e.code, 'code', InferenceException.keyMissing)));
+        needsKey.testConnection(),
+        throwsA(
+          isA<InferenceException>().having(
+            (e) => e.code,
+            'code',
+            InferenceException.keyMissing,
+          ),
+        ),
+      );
       expect(sent, isEmpty);
     });
   });
@@ -479,22 +553,28 @@ void main() {
         }),
       );
       addTearDown(services.close);
-      await saveCampaignRows(database, _campaignId,
-          campaign: {'play_style': 'narrative'});
+      await saveCampaignRows(
+        database,
+        _campaignId,
+        campaign: {'play_style': 'narrative'},
+      );
     });
 
     Future<void> useProvider(String provider, {String? model}) =>
-        services.campaignModelSettingsService!.set(_campaignId,
-            CampaignModelSettings(provider: provider, model: model));
+        services.campaignModelSettingsService!.set(
+          _campaignId,
+          CampaignModelSettings(provider: provider, model: model),
+        );
 
-    test(
-        'http://localhost:11434/v1 plays a turn with no Authorization header '
+    test('http://localhost:11434/v1 plays a turn with no Authorization header '
         'when no key is needed', () async {
       await services.customProviders.save(_ollama);
       await useProvider(_ollama.id, model: 'qwen2.5');
 
-      expect(await services.modelRouter.readiness(_ollama.id),
-          ProviderReadiness.ready);
+      expect(
+        await services.modelRouter.readiness(_ollama.id),
+        ProviderReadiness.ready,
+      );
       final narration = await services.turnStream
           .streamTurn(campaignId: _campaignId, playerInput: 'I look around.')
           .join();
@@ -502,17 +582,27 @@ void main() {
       expect(narration, 'The lantern flickers.');
       final request = sent.single;
       expect(
-          request.url.toString(), 'http://localhost:11434/v1/chat/completions');
-      expect(request.headers.keys.map((k) => k.toLowerCase()),
-          isNot(contains('authorization')));
+        request.url.toString(),
+        'http://localhost:11434/v1/chat/completions',
+      );
+      expect(
+        request.headers.keys.map((k) => k.toLowerCase()),
+        isNot(contains('authorization')),
+      );
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       expect(body['model'], 'qwen2.5');
-      expect(body, isNot(contains('usage')),
-          reason: "OpenRouter's usage field goes only to OpenRouter");
+      expect(
+        body,
+        isNot(contains('usage')),
+        reason: "OpenRouter's usage field goes only to OpenRouter",
+      );
       expect(body['stream_options'], {'include_usage': true});
       expect(request.body, isNot(contains('sk-or-v1')));
-      expect(keys.readIds, isNot(contains(_ollama.id)),
-          reason: 'no key is read for a provider that needs none');
+      expect(
+        keys.readIds,
+        isNot(contains(_ollama.id)),
+        reason: 'no key is read for a provider that needs none',
+      );
       expect(await services.turnStream.loadTurns(_campaignId), hasLength(1));
     });
 
@@ -529,7 +619,10 @@ void main() {
 
     test('a provider saved with a key sends only its own key', () async {
       final box = _ollama.copyWith(
-          name: 'Box', baseUrl: 'https://box.example.com/v1', needsKey: true);
+        name: 'Box',
+        baseUrl: 'https://box.example.com/v1',
+        needsKey: true,
+      );
       await services.customProviders.save(box);
       await keys.writeProviderKey(box.id, 'box-key');
       await useProvider(box.id);
@@ -542,49 +635,60 @@ void main() {
       expect(sent.single.authorization, 'Bearer box-key');
     });
 
-    test('a provider that needs a key, with none saved, fails before sending',
-        () async {
-      await services.customProviders.save(_ollama.copyWith(needsKey: true));
-      await useProvider(_ollama.id);
+    test(
+      'a provider that needs a key, with none saved, fails before sending',
+      () async {
+        await services.customProviders.save(_ollama.copyWith(needsKey: true));
+        await useProvider(_ollama.id);
 
-      expect(await services.modelRouter.readiness(_ollama.id),
-          ProviderReadiness.noKey);
-      final error = await services.turnStream
-          .streamTurnEvents(campaignId: _campaignId, playerInput: 'I wait.')
-          .drain<void>()
-          .then<Object?>((_) => null, onError: (Object e) => e);
+        expect(
+          await services.modelRouter.readiness(_ollama.id),
+          ProviderReadiness.noKey,
+        );
+        final error = await services.turnStream
+            .streamTurnEvents(campaignId: _campaignId, playerInput: 'I wait.')
+            .drain<void>()
+            .then<Object?>((_) => null, onError: (Object e) => e);
 
-      expect(
-          (error as TurnStreamException).code, InferenceException.keyMissing);
-      expect(sent, isEmpty);
-    });
+        expect(
+          (error as TurnStreamException).code,
+          InferenceException.keyMissing,
+        );
+        expect(sent, isEmpty);
+      },
+    );
 
-    test('a removed provider is caught before the turn, and nothing is sent',
-        () async {
-      await services.customProviders.save(_ollama);
-      await useProvider(_ollama.id);
-      await services.customProviders.remove(_ollama.id);
+    test(
+      'a removed provider is caught before the turn, and nothing is sent',
+      () async {
+        await services.customProviders.save(_ollama);
+        await useProvider(_ollama.id);
+        await services.customProviders.remove(_ollama.id);
 
-      expect(await services.modelRouter.readiness(_ollama.id),
-          ProviderReadiness.unknown);
-      expect(await services.modelRouter.providerName(_ollama.id), _ollama.id);
-      final error = await services.turnStream
-          .streamTurnEvents(campaignId: _campaignId, playerInput: 'I wait.')
-          .drain<void>()
-          .then<Object?>((_) => null, onError: (Object e) => e);
+        expect(
+          await services.modelRouter.readiness(_ollama.id),
+          ProviderReadiness.unknown,
+        );
+        expect(await services.modelRouter.providerName(_ollama.id), _ollama.id);
+        final error = await services.turnStream
+            .streamTurnEvents(campaignId: _campaignId, playerInput: 'I wait.')
+            .drain<void>()
+            .then<Object?>((_) => null, onError: (Object e) => e);
 
-      expect(error, isA<TurnStreamException>());
-      expect((error as TurnStreamException).code,
-          InferenceException.unknownProvider);
-      expect(error.message, contains('not on this device'));
-      expect(sent, isEmpty);
-      expect(await services.turnStream.loadTurns(_campaignId), isEmpty);
-    });
+        expect(error, isA<TurnStreamException>());
+        expect(
+          (error as TurnStreamException).code,
+          InferenceException.unknownProvider,
+        );
+        expect(error.message, contains('not on this device'));
+        expect(sent, isEmpty);
+        expect(await services.turnStream.loadTurns(_campaignId), isEmpty);
+      },
+    );
   });
 
   group('the model picker\'s lists', () {
-    test(
-        'keyless custom providers are offered; ones needing a key only with '
+    test('keyless custom providers are offered; ones needing a key only with '
         'one', () async {
       final keys = InMemorySecureKeyStore();
       final box = _ollama.copyWith(needsKey: true);
@@ -592,43 +696,53 @@ void main() {
       final router = testRouter(keys, customProviders: () => customs);
 
       expect(
-          [for (final o in await router.providerOptions()) o.id], [_ollama.id]);
+        [for (final o in await router.providerOptions()) o.id],
+        [_ollama.id],
+      );
       customs = [
         CustomProvider(
-            id: 'custom-box',
-            name: 'Box',
-            baseUrl: box.baseUrl,
-            needsKey: true,
-            models: box.models),
+          id: 'custom-box',
+          name: 'Box',
+          baseUrl: box.baseUrl,
+          needsKey: true,
+          models: box.models,
+        ),
       ];
       expect(await router.providerOptions(), isEmpty);
       await keys.writeProviderKey('custom-box', 'k');
       expect([for (final o in await router.providerOptions()) o.name], ['Box']);
     });
 
-    test('a custom provider\'s models: its saved ones, then its live list',
-        () async {
-      final keys = InMemorySecureKeyStore();
-      final router = testRouter(
-        keys,
-        customProviders: () => [_ollama],
-        httpClient: MockClient((request) async => http.Response(
-            jsonEncode({
-              'data': [
-                {'id': 'qwen2.5'},
-                {'id': 'phi4', 'context_length': 16384},
-              ],
-            }),
-            200)),
-      );
+    test(
+      'a custom provider\'s models: its saved ones, then its live list',
+      () async {
+        final keys = InMemorySecureKeyStore();
+        final router = testRouter(
+          keys,
+          customProviders: () => [_ollama],
+          httpClient: MockClient(
+            (request) async => http.Response(
+              jsonEncode({
+                'data': [
+                  {'id': 'qwen2.5'},
+                  {'id': 'phi4', 'context_length': 16384},
+                ],
+              }),
+              200,
+            ),
+          ),
+        );
 
-      final list = await router.modelsFor(_ollama.id);
-      expect(list.custom, isTrue);
-      expect(
-          [for (final m in list.models) m.id], ['llama3.2', 'qwen2.5', 'phi4']);
-      expect(list.models.every((m) => m.custom), isTrue);
-      expect(list.liveError, isNull);
-    });
+        final list = await router.modelsFor(_ollama.id);
+        expect(list.custom, isTrue);
+        expect(
+          [for (final m in list.models) m.id],
+          ['llama3.2', 'qwen2.5', 'phi4'],
+        );
+        expect(list.models.every((m) => m.custom), isTrue);
+        expect(list.liveError, isNull);
+      },
+    );
   });
 
   group('export and import', () {
@@ -637,19 +751,25 @@ void main() {
 
     test('carry custom providers, never their keys', () async {
       final from = MemoryDatabase();
-      await saveCampaignRows(from, _campaignId, campaign: {
-        'prompt_settings': {
-          'model_settings': {'model': 'llama3.2', 'provider': _ollama.id},
+      await saveCampaignRows(
+        from,
+        _campaignId,
+        campaign: {
+          'prompt_settings': {
+            'model_settings': {'model': 'llama3.2', 'provider': _ollama.id},
+          },
         },
-      });
+      );
       final box = _ollama.copyWith(needsKey: true);
       await CustomProviderStore(LocalSettingsRepository(from)).save(
-          CustomProvider(
-              id: 'custom-box',
-              name: 'Box',
-              baseUrl: 'https://box.example.com/v1',
-              needsKey: true,
-              models: box.models));
+        CustomProvider(
+          id: 'custom-box',
+          name: 'Box',
+          baseUrl: 'https://box.example.com/v1',
+          needsKey: true,
+          models: box.models,
+        ),
+      );
       await CustomProviderStore(LocalSettingsRepository(from)).save(_ollama);
 
       final bundle = await exportFrom(from);
@@ -660,36 +780,42 @@ void main() {
       final result = await porter.apply(await porter.plan(bundle));
 
       expect(result.customProvidersAdded, ['Box', 'Ollama']);
-      final imported =
-          await CustomProviderStore(LocalSettingsRepository(to)).load();
-      expect([
-        for (final p in imported) p.toJson()
-      ], [
-        for (final p
-            in await CustomProviderStore(LocalSettingsRepository(from)).load())
-          p.toJson(),
-      ]);
+      final imported = await CustomProviderStore(LocalSettingsRepository(to))
+          .load();
+      expect(
+        [for (final p in imported) p.toJson()],
+        [
+          for (final p in await CustomProviderStore(
+            LocalSettingsRepository(from),
+          ).load())
+            p.toJson(),
+        ],
+      );
     });
 
     test('a provider already on the device is kept as it is', () async {
       final from = MemoryDatabase();
       await saveCampaignRows(from, _campaignId);
-      await CustomProviderStore(LocalSettingsRepository(from)).save(_ollama
-          .copyWith(name: 'Their Ollama', baseUrl: 'http://10.0.0.9:11434/v1'));
+      await CustomProviderStore(LocalSettingsRepository(from)).save(
+        _ollama.copyWith(
+          name: 'Their Ollama',
+          baseUrl: 'http://10.0.0.9:11434/v1',
+        ),
+      );
       final to = MemoryDatabase();
       final mine = CustomProviderStore(LocalSettingsRepository(to));
       await mine.save(_ollama);
 
       final porter = CampaignPorter(to);
-      final result =
-          await porter.apply(await porter.plan(await exportFrom(from)));
+      final result = await porter.apply(
+        await porter.plan(await exportFrom(from)),
+      );
 
       expect(result.customProvidersAdded, isEmpty);
       expect((await mine.load()).single.toJson(), _ollama.toJson());
     });
 
-    test(
-        'an export with no custom providers is as before, and imports '
+    test('an export with no custom providers is as before, and imports '
         'without touching the device\'s', () async {
       final from = MemoryDatabase();
       await saveCampaignRows(from, _campaignId);
@@ -718,8 +844,9 @@ void main() {
       });
       final to = MemoryDatabase();
       final porter = CampaignPorter(to);
-      final result =
-          await porter.apply(await porter.plan(await exportFrom(from)));
+      final result = await porter.apply(
+        await porter.plan(await exportFrom(from)),
+      );
 
       expect(result.customProvidersAdded, ['Ollama']);
     });

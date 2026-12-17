@@ -4,39 +4,42 @@ import 'package:azerpg_client/services/characters/lorebook_review.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 LorebookRead _read() => readLorebook({
-      'entries': [
-        {
-          'name': 'Ashford Market',
-          'keys': ['market', 'Ashford Square'],
-          'content': 'Stalls.',
-        },
-        {
-          'name': 'Captain Ilsa Brand',
-          'keys': ['Ilsa'],
-          'content': 'Harbor master.',
-          'constant': true,
-        },
-        {'name': 'Old Lighthouse', 'enabled': false},
-        {
-          'name': 'The Drowned Chapel',
-          'keys': ['chapel'],
-          'content': 'Half sunk.',
-        },
-      ],
-    });
+  'entries': [
+    {
+      'name': 'Ashford Market',
+      'keys': ['market', 'Ashford Square'],
+      'content': 'Stalls.',
+    },
+    {
+      'name': 'Captain Ilsa Brand',
+      'keys': ['Ilsa'],
+      'content': 'Harbor master.',
+      'constant': true,
+    },
+    {'name': 'Old Lighthouse', 'enabled': false},
+    {
+      'name': 'The Drowned Chapel',
+      'keys': ['chapel'],
+      'content': 'Half sunk.',
+    },
+  ],
+});
 
 void main() {
   test('from keeps the entries marked place and lore apart', () {
     final read = _read();
     final stored = StoredLorebookReview.from(
       read,
-      const LorebookReview(choices: {
-        0: LorebookChoice.place,
-        1: LorebookChoice.lore,
-        // A disabled entry is not reviewable, so it is never kept.
-        2: LorebookChoice.place,
-        3: LorebookChoice.place,
-      }, showAll: true),
+      const LorebookReview(
+        choices: {
+          0: LorebookChoice.place,
+          1: LorebookChoice.lore,
+          // A disabled entry is not reviewable, so it is never kept.
+          2: LorebookChoice.place,
+          3: LorebookChoice.place,
+        },
+        showAll: true,
+      ),
       now: '2026-12-12T10:00:00Z',
     );
 
@@ -71,11 +74,14 @@ void main() {
   test('from with everything skipped keeps nothing', () {
     final stored = StoredLorebookReview.from(
       _read(),
-      const LorebookReview(choices: {
-        0: LorebookChoice.skip,
-        1: LorebookChoice.skip,
-        3: LorebookChoice.skip,
-      }, showAll: false),
+      const LorebookReview(
+        choices: {
+          0: LorebookChoice.skip,
+          1: LorebookChoice.skip,
+          3: LorebookChoice.skip,
+        },
+        showAll: false,
+      ),
       now: '',
     );
     expect(stored.isEmpty, isTrue);
@@ -87,13 +93,14 @@ void main() {
       reviewedAt: '2026-12-12T10:00:00Z',
       showAll: false,
       places: [
-        CardPlace(name: 'Saltgate Road', aliases: ['the road'])
+        CardPlace(name: 'Saltgate Road', aliases: ['the road']),
       ],
       lore: [
         CardLore(
-            name: 'The Tidewardens',
-            keys: ['wardens'],
-            content: 'They guard the channel.'),
+          name: 'The Tidewardens',
+          keys: ['wardens'],
+          content: 'They guard the channel.',
+        ),
         CardLore(name: 'The Great Flood', constant: true),
       ],
     );
@@ -110,7 +117,7 @@ void main() {
         lorebookReviewKey: {
           'version': 1,
           'places': [
-            {'name': 'Ashford Market'}
+            {'name': 'Ashford Market'},
           ],
         },
       },
@@ -144,7 +151,7 @@ void main() {
             {
               'name': 'Chapel',
               'aliases': ['chapel', 4],
-              'description': 7
+              'description': 7,
             },
           ],
         },
@@ -169,17 +176,17 @@ void main() {
       {},
       {'extensions': 'nope'},
       {
-        'extensions': {lorebookReviewKey: 'nope'}
+        'extensions': {lorebookReviewKey: 'nope'},
       },
       {
         'extensions': {
-          lorebookReviewKey: {'version': 2, 'places': []}
-        }
+          lorebookReviewKey: {'version': 2, 'places': []},
+        },
       },
       {
         'extensions': {
-          lorebookReviewKey: {'version': 1}
-        }
+          lorebookReviewKey: {'version': 1},
+        },
       },
     ]) {
       expect(StoredLorebookReview.of(character), isNull, reason: '$character');
@@ -206,10 +213,13 @@ void main() {
       1: LorebookChoice.lore,
       3: LorebookChoice.lore,
     });
-    final markdown = readMarkdownLocations('- Ashford Market: Stalls.\n'
-        '- The Drowned Chapel: Half sunk.');
-    expect(StoredLorebookReview.defaultChoices(markdown).values.toSet(),
-        {LorebookChoice.place});
+    final markdown = readMarkdownLocations(
+      '- Ashford Market: Stalls.\n'
+      '- The Drowned Chapel: Half sunk.',
+    );
+    expect(StoredLorebookReview.defaultChoices(markdown).values.toSet(), {
+      LorebookChoice.place,
+    });
   });
 
   test('choices read their wire values', () {

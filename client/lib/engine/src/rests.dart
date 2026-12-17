@@ -46,11 +46,11 @@ const pactMagicClasses = {'warlock'};
 /// with [state]: a Pact Magic caster's spell slots, else none.
 Set<String> shortRestResourcesOf(String? classKey, MechanicalState state) =>
     pactMagicClasses.contains(classKey)
-        ? {
-            for (final key in state.resources.keys)
-              if (key.startsWith(spellSlotResourcePrefix)) key,
-          }
-        : const {};
+    ? {
+        for (final key in state.resources.keys)
+          if (key.startsWith(spellSlotResourcePrefix)) key,
+      }
+    : const {};
 
 /// The most of a resource one proposal may spend or restore.
 const maxResourceChange = 20;
@@ -81,7 +81,10 @@ String? resourceKey(MechanicalState state, String named) {
 /// [state] with [amount] of [resource] spent. Throws a [RestRejection] when
 /// less than [amount] is left.
 MechanicalState spendResource(
-    MechanicalState state, String resource, int amount) {
+  MechanicalState state,
+  String resource,
+  int amount,
+) {
   final left = state.remainingResources[resource] ?? 0;
   if (left < amount) throw const RestRejection('not enough of it is left');
   return _withSpent(state, {
@@ -93,7 +96,10 @@ MechanicalState spendResource(
 /// [state] with up to [amount] of [resource] given back; the same state
 /// when none of it was spent.
 MechanicalState restoreResource(
-    MechanicalState state, String resource, int amount) {
+  MechanicalState state,
+  String resource,
+  int amount,
+) {
   final spent = state.resourcesSpent[resource] ?? 0;
   if (spent == 0) return state;
   final left = spent - amount;

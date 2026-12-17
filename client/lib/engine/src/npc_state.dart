@@ -33,7 +33,8 @@ class NpcStateEngine {
   NpcState apply(NpcState state, NpcStateUpdateProposal proposal) {
     if (proposal.status != NpcProposalStatus.approved) {
       throw const InvalidInputError(
-          'NPC proposal must be approved before application');
+        'NPC proposal must be approved before application',
+      );
     }
     final NpcStateUpdates updates;
     try {

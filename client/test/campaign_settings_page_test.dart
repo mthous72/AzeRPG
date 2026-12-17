@@ -39,76 +39,95 @@ void main() {
       findsOneWidget,
     );
   });
-  testWidgets('saved settings persist and reload in a new page',
-      (tester) async {
+  testWidgets('saved settings persist and reload in a new page', (
+    tester,
+  ) async {
     _useTallView(tester);
     final repository = MemorySettingsRepository();
 
-    await tester.pumpWidget(MaterialApp(
-      home: CampaignSettingsPage(
-          defaults: DefaultPromptSettingsStore(repository)),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CampaignSettingsPage(
+          defaults: DefaultPromptSettingsStore(repository),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.enterText(_storyTone, 'Grim and quiet');
     await tester.enterText(_temperature, '1.2');
     await _tapSave(tester);
 
-    final stored = repository.values[defaultCampaignPromptSettingsKey]
-        as Map<String, dynamic>;
+    final stored =
+        repository.values[defaultCampaignPromptSettingsKey]
+            as Map<String, dynamic>;
     expect(stored['story_tone'], 'Grim and quiet');
     expect(
-        (stored['model_settings'] as Map<String, dynamic>)['temperature'], 1.2);
+      (stored['model_settings'] as Map<String, dynamic>)['temperature'],
+      1.2,
+    );
 
     await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(MaterialApp(
-      home: CampaignSettingsPage(
-          defaults: DefaultPromptSettingsStore(repository)),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CampaignSettingsPage(
+          defaults: DefaultPromptSettingsStore(repository),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(
       tester.widget<TextField>(_storyTone).controller!.text,
       'Grim and quiet',
     );
-    expect(
-      tester.widget<TextField>(_temperature).controller!.text,
-      '1.2',
-    );
+    expect(tester.widget<TextField>(_temperature).controller!.text, '1.2');
   });
 
-  testWidgets('rejects out-of-range model settings without saving',
-      (tester) async {
+  testWidgets('rejects out-of-range model settings without saving', (
+    tester,
+  ) async {
     _useTallView(tester);
     final repository = MemorySettingsRepository();
-    await tester.pumpWidget(MaterialApp(
-      home: CampaignSettingsPage(
-          defaults: DefaultPromptSettingsStore(repository)),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CampaignSettingsPage(
+          defaults: DefaultPromptSettingsStore(repository),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.enterText(_temperature, '3');
     await _tapSave(tester);
     expect(
-        find.text('Temperature must be a number from 0 to 2'), findsOneWidget);
+      find.text('Temperature must be a number from 0 to 2'),
+      findsOneWidget,
+    );
 
     await tester.enterText(_temperature, '0.7');
     await tester.enterText(_maxOutputTokens, '10');
     await _tapSave(tester);
     expect(
-        find.textContaining('Maximum output tokens must be'), findsOneWidget);
+      find.textContaining('Maximum output tokens must be'),
+      findsOneWidget,
+    );
 
     expect(repository.values, isEmpty);
   });
 
-  testWidgets('a storage failure is reported, not shown as saved',
-      (tester) async {
+  testWidgets('a storage failure is reported, not shown as saved', (
+    tester,
+  ) async {
     _useTallView(tester);
-    await tester.pumpWidget(MaterialApp(
-      home: CampaignSettingsPage(
-        defaults: DefaultPromptSettingsStore(
-            MemorySettingsRepository(failWrites: true)),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CampaignSettingsPage(
+          defaults: DefaultPromptSettingsStore(
+            MemorySettingsRepository(failWrites: true),
+          ),
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
 
     await _tapSave(tester);
@@ -120,12 +139,10 @@ void main() {
   test('new local campaigns copy the saved default settings', () async {
     final campaigns = MemoryCampaignRepository();
     final settings = MemorySettingsRepository()
-      ..values[defaultCampaignPromptSettingsKey] =
-          const CampaignPromptSettings(storyTone: 'Grim').toJson();
-    final client = LocalCampaignStore(
-      campaigns: campaigns,
-      settings: settings,
-    );
+      ..values[defaultCampaignPromptSettingsKey] = const CampaignPromptSettings(
+        storyTone: 'Grim',
+      ).toJson();
+    final client = LocalCampaignStore(campaigns: campaigns, settings: settings);
 
     await client.createCampaign(
       title: 'Ash Coast',
@@ -159,23 +176,26 @@ void main() {
     expect(loaded.modelSettings.maxOutputTokens, isNull);
   });
 
-  test('a value equal to the default is kept as the player\'s choice',
-      () async {
-    final repository = MemorySettingsRepository()
-      ..values[defaultCampaignPromptSettingsKey] = const CampaignPromptSettings(
-        modelSettings: CampaignModelSettings(
-          model: defaultModel,
-          temperature: defaultTemperature,
-          maxOutputTokens: defaultMaxOutputTokens,
-        ),
-      ).toJson();
+  test(
+    'a value equal to the default is kept as the player\'s choice',
+    () async {
+      final repository = MemorySettingsRepository()
+        ..values[defaultCampaignPromptSettingsKey] =
+            const CampaignPromptSettings(
+              modelSettings: CampaignModelSettings(
+                model: defaultModel,
+                temperature: defaultTemperature,
+                maxOutputTokens: defaultMaxOutputTokens,
+              ),
+            ).toJson();
 
-    final loaded = await DefaultPromptSettingsStore(repository).load();
+      final loaded = await DefaultPromptSettingsStore(repository).load();
 
-    expect(loaded!.modelSettings.model, defaultModel);
-    expect(loaded.modelSettings.temperature, defaultTemperature);
-    expect(loaded.modelSettings.maxOutputTokens, defaultMaxOutputTokens);
-  });
+      expect(loaded!.modelSettings.model, defaultModel);
+      expect(loaded.modelSettings.temperature, defaultTemperature);
+      expect(loaded.modelSettings.maxOutputTokens, defaultMaxOutputTokens);
+    },
+  );
 
   test('campaigns are created without settings when none are saved', () async {
     final campaigns = MemoryCampaignRepository();
@@ -193,41 +213,55 @@ void main() {
   });
 
   group('with providers, the default models are elsewhere (#510)', () {
-    testWidgets('no story turns picker; the line points to Providers',
-        (tester) async {
+    testWidgets('no story turns picker; the line points to Providers', (
+      tester,
+    ) async {
       _useTallView(tester);
-      await tester.pumpWidget(MaterialApp(
-        home: CampaignSettingsPage(
-          defaults: DefaultPromptSettingsStore(MemorySettingsRepository()),
-          providers: testRouter(InMemorySecureKeyStore()),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CampaignSettingsPage(
+            defaults: DefaultPromptSettingsStore(MemorySettingsRepository()),
+            providers: testRouter(InMemorySecureKeyStore()),
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('turns-provider')), findsNothing);
       expect(find.byKey(const Key('outline-provider')), findsNothing);
       expect(find.byKey(const Key('characters-provider')), findsNothing);
       expect(find.byKey(const Key('backup-provider')), findsOneWidget);
-      expect(find.byKey(const Key('campaign-settings-models-elsewhere')),
-          findsOneWidget);
+      expect(
+        find.byKey(const Key('campaign-settings-models-elsewhere')),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('save keeps default models changed while the page was open',
-        (tester) async {
+    testWidgets('save keeps default models changed while the page was open', (
+      tester,
+    ) async {
       _useTallView(tester);
       final defaults = DefaultPromptSettingsStore(MemorySettingsRepository());
-      await defaults.save(const CampaignPromptSettings(
-          modelSettings: CampaignModelSettings(provider: 'xai')));
-      await tester.pumpWidget(MaterialApp(
-        home: CampaignSettingsPage(
-          defaults: defaults,
-          providers: testRouter(InMemorySecureKeyStore()),
+      await defaults.save(
+        const CampaignPromptSettings(
+          modelSettings: CampaignModelSettings(provider: 'xai'),
         ),
-      ));
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CampaignSettingsPage(
+            defaults: defaults,
+            providers: testRouter(InMemorySecureKeyStore()),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
-      await tester.runAsync(() => defaults.saveModels(
-          const CampaignModelSettings(provider: 'groq', model: 'vision-1')));
+      await tester.runAsync(
+        () => defaults.saveModels(
+          const CampaignModelSettings(provider: 'groq', model: 'vision-1'),
+        ),
+      );
       await tester.enterText(_storyTone, 'Grim');
       await tester.enterText(_temperature, '1.3');
       await _tapSave(tester);
@@ -250,25 +284,30 @@ void main() {
       addTearDown(tester.view.reset);
     }
 
-    testWidgets('a wide window shows the prompts left, the model right',
-        (tester) async {
+    testWidgets('a wide window shows the prompts left, the model right', (
+      tester,
+    ) async {
       useSize(tester, const Size(1280, 800));
-      await tester
-          .pumpWidget(MaterialApp(home: CampaignSettingsPage(onSave: (_) {})));
+      await tester.pumpWidget(
+        MaterialApp(home: CampaignSettingsPage(onSave: (_) {})),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byType(OpenBook), findsOneWidget);
-      expect(find.descendant(of: find.byKey(page0), matching: _storyTone),
-          findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(page0), matching: _storyTone),
+        findsOneWidget,
+      );
       for (final label in [
         'Save settings',
         'Preview director context',
         'Reset campaign settings',
       ]) {
         expect(
-            find.descendant(of: find.byKey(page1), matching: find.text(label)),
-            findsOneWidget,
-            reason: label);
+          find.descendant(of: find.byKey(page1), matching: find.text(label)),
+          findsOneWidget,
+          reason: label,
+        );
       }
       expect(find.text('Campaign settings'), findsOneWidget);
       expect(find.byType(AppBar), findsNothing);
@@ -278,20 +317,27 @@ void main() {
       useSize(tester, const Size(412, 915));
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await tester.pumpWidget(MaterialApp(
-        theme: storybookTheme(),
-        home: CampaignSettingsPage(onSave: (_) {}),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: storybookTheme(),
+          home: CampaignSettingsPage(onSave: (_) {}),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
       expect(find.byKey(page1), findsNothing);
-      await tester.scrollUntilVisible(find.text('Reset campaign settings'), 200,
-          maxScrolls: 200,
-          scrollable: find
-              .descendant(
-                  of: find.byKey(page0), matching: find.byType(Scrollable))
-              .first);
+      await tester.scrollUntilVisible(
+        find.text('Reset campaign settings'),
+        200,
+        maxScrolls: 200,
+        scrollable: find
+            .descendant(
+              of: find.byKey(page0),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.pumpAndSettle();
       expect(find.text('Reset campaign settings'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -299,21 +345,28 @@ void main() {
 
     testWidgets('shows a spinner in the book while loading', (tester) async {
       final repository = _GatedSettingsRepository();
-      await tester.pumpWidget(MaterialApp(
-        home: CampaignSettingsPage(
-            defaults: DefaultPromptSettingsStore(repository)),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CampaignSettingsPage(
+            defaults: DefaultPromptSettingsStore(repository),
+          ),
+        ),
+      );
       await tester.pump();
 
       final book = find.byType(OpenBook);
       expect(book, findsOneWidget);
       expect(
-          find.descendant(of: book, matching: find.text('Campaign settings')),
-          findsOneWidget);
+        find.descendant(of: book, matching: find.text('Campaign settings')),
+        findsOneWidget,
+      );
       expect(
-          find.descendant(
-              of: book, matching: find.byType(CircularProgressIndicator)),
-          findsOneWidget);
+        find.descendant(
+          of: book,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
       expect(_storyTone, findsNothing);
 
       repository.open();
@@ -324,17 +377,22 @@ void main() {
     });
 
     testWidgets('the ribbon goes back', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => CampaignSettingsPage(onSave: (_) {}))),
-              child: const Text('Open'),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => CampaignSettingsPage(onSave: (_) {}),
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
             ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Back'), findsOneWidget);
@@ -355,24 +413,30 @@ void main() {
         final repository = MemorySettingsRepository();
         final defaults = DefaultPromptSettingsStore(repository);
         await defaults.save(const CampaignPromptSettings(storyTone: 'Grim'));
-        await tester.pumpWidget(MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => CampaignSettingsPage(defaults: defaults))),
-                child: const Text('Open'),
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => CampaignSettingsPage(defaults: defaults),
+                    ),
+                  ),
+                  child: const Text('Open'),
+                ),
               ),
             ),
           ),
-        ));
+        );
         await tester.tap(find.text('Open'));
         await tester.pumpAndSettle();
         expect(tester.widget<TextField>(_storyTone).controller!.text, 'Grim');
       }
 
-      testWidgets('Back after an edit asks; Keep editing keeps it',
-          (tester) async {
+      testWidgets('Back after an edit asks; Keep editing keeps it', (
+        tester,
+      ) async {
         await openStored(tester);
         await tester.enterText(_storyTone, 'Bright');
         await tester.pump();
@@ -394,8 +458,9 @@ void main() {
         expect(find.text('Open'), findsOneWidget);
       });
 
-      testWidgets('loaded settings left untouched leave without asking',
-          (tester) async {
+      testWidgets('loaded settings left untouched leave without asking', (
+        tester,
+      ) async {
         await openStored(tester);
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
@@ -416,8 +481,9 @@ void main() {
 
     testWidgets('previews the director context', (tester) async {
       _useTallView(tester);
-      await tester
-          .pumpWidget(MaterialApp(home: CampaignSettingsPage(onSave: (_) {})));
+      await tester.pumpWidget(
+        MaterialApp(home: CampaignSettingsPage(onSave: (_) {})),
+      );
       await tester.pumpAndSettle();
 
       final preview = find.text('Preview director context');
@@ -448,10 +514,14 @@ Future<void> _tapSave(WidgetTester tester) async {
 }
 
 final _storyTone = find.widgetWithText(TextField, 'Story and tone');
-final _temperature =
-    find.widgetWithText(TextField, CampaignSettingsForm.temperatureLabel);
-final _maxOutputTokens =
-    find.widgetWithText(TextField, 'Maximum output tokens');
+final _temperature = find.widgetWithText(
+  TextField,
+  CampaignSettingsForm.temperatureLabel,
+);
+final _maxOutputTokens = find.widgetWithText(
+  TextField,
+  'Maximum output tokens',
+);
 
 /// Settings whose reads wait until [open] is called.
 class _GatedSettingsRepository implements SettingsRepository {

@@ -5,9 +5,9 @@ import 'picker_dialog.dart';
 /// The model IDs in a custom provider's "Model IDs" box: one per line or
 /// comma, trimmed, blanks dropped.
 List<String> parseModelIds(String text) => [
-      for (final line in text.split(RegExp(r'[\n,]')))
-        if (line.trim().isNotEmpty) line.trim(),
-    ];
+  for (final line in text.split(RegExp(r'[\n,]')))
+    if (line.trim().isNotEmpty) line.trim(),
+];
 
 /// Picks a custom provider's models from those its server lists (#702).
 /// Pops the chosen IDs with the default first, or null when cancelled.
@@ -61,10 +61,10 @@ class _ServerModelsDialogState extends State<ServerModelsDialog> {
   }
 
   List<String> get _result => [
-        if (_default case final d?) d,
-        for (final id in _all)
-          if (_ticked.contains(id) && id != _default) id,
-      ];
+    if (_default case final d?) d,
+    for (final id in _all)
+      if (_ticked.contains(id) && id != _default) id,
+  ];
 
   @override
   Widget build(BuildContext context) {

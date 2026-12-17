@@ -146,8 +146,9 @@ OutlineAdvance _apply(
       !proposableBeatStatuses.contains(status)) {
     throw const ProposalRejection('its status is not one a turn may set');
   }
-  final reason =
-      pyStrip(proposal.reason).isEmpty ? defaultBeatReason : proposal.reason;
+  final reason = pyStrip(proposal.reason).isEmpty
+      ? defaultBeatReason
+      : proposal.reason;
   final finished = BeatTransitionEngine(env: env).transition(
     position.beat,
     status,

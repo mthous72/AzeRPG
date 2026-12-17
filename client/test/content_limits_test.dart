@@ -60,35 +60,41 @@ void main() {
       expect(contentLimitsText(null), 'Content limits:\n- $adultsOnlyRule');
     });
 
-    test('says what each setting means, and always has the adults-only rule',
-        () {
-      final none = contentLimitsText(strict);
-      expect(none, contains('No romance'));
-      expect(none, contains('spiders; drowning'));
-      expect(none, contains('step out of the story'));
-      expect(none, endsWith(adultsOnlyRule));
+    test(
+      'says what each setting means, and always has the adults-only rule',
+      () {
+        final none = contentLimitsText(strict);
+        expect(none, contains('No romance'));
+        expect(none, contains('spiders; drowning'));
+        expect(none, contains('step out of the story'));
+        expect(none, endsWith(adultsOnlyRule));
 
-      final suggestive = contentLimitsText(
-          const ContentLimits(explicitness: Explicitness.suggestive));
-      expect(suggestive, contains('never explicit sexual content'));
-      expect(suggestive, contains('steer the story away'));
-      expect(suggestive, isNot(contains('Leave these themes out')));
-      expect(suggestive, endsWith(adultsOnlyRule));
+        final suggestive = contentLimitsText(
+          const ContentLimits(explicitness: Explicitness.suggestive),
+        );
+        expect(suggestive, contains('never explicit sexual content'));
+        expect(suggestive, contains('steer the story away'));
+        expect(suggestive, isNot(contains('Leave these themes out')));
+        expect(suggestive, endsWith(adultsOnlyRule));
 
-      expect(
-          contentLimitsText(const ContentLimits()), contains('fade to black'));
-    });
+        expect(
+          contentLimitsText(const ContentLimits()),
+          contains('fade to black'),
+        );
+      },
+    );
 
     test('reads stored limits, and anything unknown takes its default', () {
       expect(ContentLimits.fromJson(strict.toJson()), strict);
       expect(ContentLimits.fromJson('nonsense'), const ContentLimits());
       expect(
-          ContentLimits.fromJson({
-            'romance': 'yes',
-            'explicitness': 'graphic',
-            'handling': 'ignore',
-          }),
-          const ContentLimits());
+        ContentLimits.fromJson({
+          'romance': 'yes',
+          'explicitness': 'graphic',
+          'handling': 'ignore',
+        }),
+        const ContentLimits(),
+      );
     });
 
     test('keeps each theme once, trimmed, cut short and at most twelve', () {
@@ -114,37 +120,44 @@ void main() {
       expect(isContentLimitsJson({'explicitness': 'graphic'}), isFalse);
       expect(isContentLimitsJson({'romance': 'yes'}), isFalse);
       expect(
-          isContentLimitsJson({
-            'avoided_themes': ['x' * 200]
-          }),
-          isFalse);
+        isContentLimitsJson({
+          'avoided_themes': ['x' * 200],
+        }),
+        isFalse,
+      );
       expect(isContentLimitsJson('nonsense'), isFalse);
     });
   });
 
   group('the prompt', () {
-    String system(Campaign campaign, {String contentLimits = ''}) =>
-        loadCampaignContext(
-          campaign: campaign,
-          user:
-              Character.validate({'id': userId, 'name': 'Ari', 'role': 'user'}),
-          npc:
-              Character.validate({'id': npcId, 'name': 'Edrin', 'role': 'npc'}),
-          sx5Instructions: 'SX-5',
-          contentLimits: contentLimits,
-        ).turnPrompt('look').messages.first.content;
+    String system(
+      Campaign campaign, {
+      String contentLimits = '',
+    }) => loadCampaignContext(
+      campaign: campaign,
+      user: Character.validate({'id': userId, 'name': 'Ari', 'role': 'user'}),
+      npc: Character.validate({'id': npcId, 'name': 'Edrin', 'role': 'npc'}),
+      sx5Instructions: 'SX-5',
+      contentLimits: contentLimits,
+    ).turnPrompt('look').messages.first.content;
 
     test('the limits follow the boundaries in the safety layer', () {
-      final text = system(campaign(boundaries: 'No gore.'),
-          contentLimits: contentLimitsText(strict));
+      final text = system(
+        campaign(boundaries: 'No gore.'),
+        contentLimits: contentLimitsText(strict),
+      );
 
       expect(
-          text, endsWith('[safety]\nNo gore.\n\n${contentLimitsText(strict)}'));
+        text,
+        endsWith('[safety]\nNo gore.\n\n${contentLimitsText(strict)}'),
+      );
     });
 
     test('with no limits given the safety layer is as before', () {
-      expect(system(campaign(boundaries: 'No gore.')),
-          endsWith('[safety]\nNo gore.'));
+      expect(
+        system(campaign(boundaries: 'No gore.')),
+        endsWith('[safety]\nNo gore.'),
+      );
       expect(withContentLimits('No gore.', ''), 'No gore.');
       expect(withContentLimits('', 'Limits'), 'Limits');
     });
@@ -165,16 +178,21 @@ void main() {
       expect(messages.first.role, 'system');
       expect(messages.first.content, contains(contentLimitsText(strict)));
       expect(messages.first.content, isNot(contains(override)));
-      expect(messages.skip(1).map((m) => m.content).join('\n'),
-          contains(override));
-      final safety = loaded.assembly.layers
-          .singleWhere((layer) => layer.name == PromptLayerName.safety);
+      expect(
+        messages.skip(1).map((m) => m.content).join('\n'),
+        contains(override),
+      );
+      final safety = loaded.assembly.layers.singleWhere(
+        (layer) => layer.name == PromptLayerName.safety,
+      );
       expect(safety.protected, isTrue);
     });
 
     test('an outline gets them too', () {
-      final text = outlineSystemPrompt(campaign(),
-          contentLimits: contentLimitsText(strict));
+      final text = outlineSystemPrompt(
+        campaign(),
+        contentLimits: contentLimitsText(strict),
+      );
       expect(text, endsWith('[safety]\n${contentLimitsText(strict)}'));
       expect(outlineSystemPrompt(campaign()), outlineInstructions);
     });
@@ -197,19 +215,26 @@ void main() {
         openRouter: OpenRouterClient(
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
-            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-                as Map<String, dynamic>);
+            requests.add(
+              jsonDecode(await utf8.decoder.bind(body).join())
+                  as Map<String, dynamic>,
+            );
             return sseResponse([
-              openRouterDelta(jsonEncode(
-                  {'narration': 'The gate opens.', 'proposals': []})),
+              openRouterDelta(
+                jsonEncode({'narration': 'The gate opens.', 'proposals': []}),
+              ),
               openRouterDone,
             ]);
           }),
         ),
       );
       await provider
-          .stream(TurnTrace('r'),
-              campaignId: campaignId, playerInput: 'look', turnId: turnId)
+          .stream(
+            TurnTrace('r'),
+            campaignId: campaignId,
+            playerInput: 'look',
+            turnId: turnId,
+          )
           .drain<void>();
       // The fixed text, marked for caching, ends with the safety layer
       // (#532).
@@ -217,12 +242,16 @@ void main() {
     }
 
     test('sends the stored limits, or the adults-only rule alone', () async {
-      expect(await playedSystem('t1'),
-          endsWith('[safety]\n${contentLimitsText(null)}'));
+      expect(
+        await playedSystem('t1'),
+        endsWith('[safety]\n${contentLimitsText(null)}'),
+      );
 
       await ContentLimitsService(database).set(campaignId, strict);
-      expect(await playedSystem('t2'),
-          endsWith('[safety]\n${contentLimitsText(strict)}'));
+      expect(
+        await playedSystem('t2'),
+        endsWith('[safety]\n${contentLimitsText(strict)}'),
+      );
     });
 
     test('an outline is asked for with the stored limits', () async {
@@ -233,22 +262,25 @@ void main() {
         openRouter: OpenRouterClient(
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
-            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-                as Map<String, dynamic>);
+            requests.add(
+              jsonDecode(await utf8.decoder.bind(body).join())
+                  as Map<String, dynamic>,
+            );
             return sseResponse([openRouterDelta('not json'), openRouterDone]);
           }),
         ),
       );
 
       await expectLater(
-          service.generate(campaignId, {
-            'mode': 'guided',
-            'brief': 'Reach the harbour.',
-            'act_count': 1,
-            'scenes_per_act': 1,
-            'beats_per_scene': 1,
-          }),
-          throwsA(isA<OutlineException>()));
+        service.generate(campaignId, {
+          'mode': 'guided',
+          'brief': 'Reach the harbour.',
+          'act_count': 1,
+          'scenes_per_act': 1,
+          'beats_per_scene': 1,
+        }),
+        throwsA(isA<OutlineException>()),
+      );
 
       final system = messageText((requests.single['messages'] as List).first);
       expect(system, endsWith(contentLimitsText(strict)));
@@ -275,30 +307,38 @@ void main() {
 
       expect(await service.load(campaignId), strict);
       expect(
-          (await database.get('campaigns', campaignId))!['title'], 'Ash Coast');
+        (await database.get('campaigns', campaignId))!['title'],
+        'Ash Coast',
+      );
     });
 
     test('refuses a campaign that is not on this device', () {
-      expect(() => service.set('gone', strict),
-          throwsA(isA<ContentLimitsException>()));
+      expect(
+        () => service.set('gone', strict),
+        throwsA(isA<ContentLimitsException>()),
+      );
     });
 
     test('limits are stored when the campaign is created', () async {
       final campaigns = MemoryCampaignRepository();
       final store = LocalCampaignStore(
-          campaigns: campaigns, settings: MemorySettingsRepository());
+        campaigns: campaigns,
+        settings: MemorySettingsRepository(),
+      );
 
       await store.createCampaign(
-          title: 'Quiet Harbor',
-          premise: '',
-          userCharacterId: 'u',
-          primaryNpcId: 'n',
-          contentLimits: strict.toJson());
+        title: 'Quiet Harbor',
+        premise: '',
+        userCharacterId: 'u',
+        primaryNpcId: 'n',
+        contentLimits: strict.toJson(),
+      );
       await store.createCampaign(
-          title: 'Ash Coast',
-          premise: '',
-          userCharacterId: 'u',
-          primaryNpcId: 'n');
+        title: 'Ash Coast',
+        premise: '',
+        userCharacterId: 'u',
+        primaryNpcId: 'n',
+      );
 
       expect(campaignContentLimits(campaigns.saved.first), strict);
       expect(campaigns.saved.last.containsKey(contentLimitsKey), isFalse);
@@ -313,42 +353,57 @@ void main() {
 
       final bundle = await porter.bundle([campaignId]);
       final content = bundle.content;
-      ((content['campaigns'] as List).single as Map)['campaign']
-          [contentLimitsKey] = {'explicitness': 'graphic'};
-      final file = utf8.encode(canonicalJson({
-        'format': CampaignBundle.format,
-        'format_version': CampaignBundle.formatVersion,
-        'checksum': CampaignBundle.checksumOf(content),
-        'content': content,
-      }));
+      ((content['campaigns'] as List).single
+          as Map)['campaign'][contentLimitsKey] = {
+        'explicitness': 'graphic',
+      };
+      final file = utf8.encode(
+        canonicalJson({
+          'format': CampaignBundle.format,
+          'format_version': CampaignBundle.formatVersion,
+          'checksum': CampaignBundle.checksumOf(content),
+          'content': content,
+        }),
+      );
       expect(
-          () => CampaignBundle.decode(file),
-          throwsA(isA<BundleException>().having(
-              (e) => e.message, 'message', contains('content limits'))));
+        () => CampaignBundle.decode(file),
+        throwsA(
+          isA<BundleException>().having(
+            (e) => e.message,
+            'message',
+            contains('content limits'),
+          ),
+        ),
+      );
     });
   });
 
   group('screens', () {
     testWidgets('the editor changes each setting', (tester) async {
       var limits = const ContentLimits();
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: StatefulBuilder(
-            builder: (context, setState) => SingleChildScrollView(
-              child: ContentLimitsEditor(
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) => SingleChildScrollView(
+                child: ContentLimitsEditor(
                   value: limits,
-                  onChanged: (changed) => setState(() => limits = changed)),
+                  onChanged: (changed) => setState(() => limits = changed),
+                ),
+              ),
             ),
           ),
         ),
-      ));
+      );
 
       await tester.tap(find.text('Suggestive'));
       await tester.pump();
       expect(limits.explicitness, Explicitness.suggestive);
 
       await tester.enterText(
-          find.byKey(const Key('content-limits-theme')), 'spiders');
+        find.byKey(const Key('content-limits-theme')),
+        'spiders',
+      );
       await tester.tap(find.byKey(const Key('content-limits-add-theme')));
       await tester.pump();
       expect(limits.avoidedThemes, ['spiders']);
@@ -362,17 +417,24 @@ void main() {
       await tester.pump();
       expect(limits.romance, isFalse);
       expect(find.text('Suggestive'), findsNothing);
-      expect(find.textContaining('only ever allowed between adult'),
-          findsOneWidget);
+      expect(
+        find.textContaining('only ever allowed between adult'),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('the new campaign page offers limits when it can',
-        (tester) async {
-      await tester.pumpWidget(MaterialApp(
+    testWidgets('the new campaign page offers limits when it can', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
           home: CampaignCreationPage(
-              campaignStore: FakeCampaignStore(),
-              onCreated: (_) {},
-              contentLimits: true)));
+            campaignStore: FakeCampaignStore(),
+            onCreated: (_) {},
+            contentLimits: true,
+          ),
+        ),
+      );
 
       expect(find.byKey(const Key('content-limits-section')), findsOneWidget);
       expect(find.text('Not set'), findsOneWidget);
@@ -382,9 +444,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Set'), findsOneWidget);
 
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           home: CampaignCreationPage(
-              campaignStore: FakeCampaignStore(), onCreated: (_) {})));
+            campaignStore: FakeCampaignStore(),
+            onCreated: (_) {},
+          ),
+        ),
+      );
       expect(find.byKey(const Key('content-limits-section')), findsNothing);
     });
 
@@ -392,14 +459,16 @@ void main() {
       final database = MemoryDatabase();
       await tester.runAsync(() => saveCampaignRows(database, campaignId));
       final service = ContentLimitsService(database);
-      await tester.pumpWidget(MaterialApp(
-        home: ConversationPage(
-          campaignId: campaignId,
-          cache: SecureStorageCacheStore(MemoryStorage()),
-          streamClient: FakeTurnProvider().client,
-          contentLimits: service,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConversationPage(
+            campaignId: campaignId,
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            streamClient: FakeTurnProvider().client,
+            contentLimits: service,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('content-limits')));
@@ -410,19 +479,24 @@ void main() {
       await tester.tap(find.byKey(const Key('content-limits-save')));
       await tester.pumpAndSettle();
 
-      expect(await tester.runAsync(() => service.load(campaignId)),
-          const ContentLimits(romance: false));
+      expect(
+        await tester.runAsync(() => service.load(campaignId)),
+        const ContentLimits(romance: false),
+      );
     });
 
-    testWidgets('the play screen has no limits button without the service',
-        (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: ConversationPage(
-          campaignId: campaignId,
-          cache: SecureStorageCacheStore(MemoryStorage()),
-          streamClient: FakeTurnProvider().client,
+    testWidgets('the play screen has no limits button without the service', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConversationPage(
+            campaignId: campaignId,
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            streamClient: FakeTurnProvider().client,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('content-limits')), findsNothing);

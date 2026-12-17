@@ -89,25 +89,26 @@ class MemoryCampaignRepository implements CampaignRepository {
 class MemoryStorage extends FlutterSecureStorage {
   final Map<String, String> values = {};
   @override
-  Future<String?> read(
-          {required String key,
-          IOSOptions? iOptions,
-          AndroidOptions? aOptions,
-          LinuxOptions? lOptions,
-          WebOptions? webOptions,
-          MacOsOptions? mOptions,
-          WindowsOptions? wOptions}) async =>
-      values[key];
+  Future<String?> read({
+    required String key,
+    IOSOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    MacOsOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => values[key];
   @override
-  Future<void> write(
-      {required String key,
-      required String? value,
-      IOSOptions? iOptions,
-      AndroidOptions? aOptions,
-      LinuxOptions? lOptions,
-      WebOptions? webOptions,
-      MacOsOptions? mOptions,
-      WindowsOptions? wOptions}) async {
+  Future<void> write({
+    required String key,
+    required String? value,
+    IOSOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    MacOsOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
     if (value != null) values[key] = value;
   }
 }
@@ -121,12 +122,12 @@ class FakeKeyStore extends SecureKeyStore {
   FakeKeyStore({this.key, this.readError, this.writeError});
 
   /// Every call fails as it does on a desktop with no OS keyring.
-  FakeKeyStore.failing()
-      : readError = _noKeyring,
-        writeError = _noKeyring;
+  FakeKeyStore.failing() : readError = _noKeyring, writeError = _noKeyring;
 
-  static final _noKeyring =
-      PlatformException(code: 'keyring', message: 'no keyring');
+  static final _noKeyring = PlatformException(
+    code: 'keyring',
+    message: 'no keyring',
+  );
 
   /// The OpenRouter key.
   String? key;
@@ -184,7 +185,9 @@ class FakeKeyStore extends SecureKeyStore {
 
   @override
   Future<void> writeProviderSetup(
-      String providerId, Map<String, String> setup) async {
+    String providerId,
+    Map<String, String> setup,
+  ) async {
     if (writeError != null) throw writeError!;
     _setups[providerId] = Map.of(setup);
   }
@@ -203,14 +206,15 @@ class FakeOpenRouterClient extends ChatClient {
     this.unreachable = false,
     this.delay = Duration.zero,
   }) : super(
-          provider: InferenceProvider.openRouter
-              .withBaseUrl('https://example.test/api/v1'),
-          readKey: () async => null,
-          model: 'test/model',
-          temperature: 0.7,
-          maxOutputTokens: 2048,
-          timeout: const Duration(seconds: 30),
-        );
+         provider: InferenceProvider.openRouter.withBaseUrl(
+           'https://example.test/api/v1',
+         ),
+         readKey: () async => null,
+         model: 'test/model',
+         temperature: 0.7,
+         maxOutputTokens: 2048,
+         timeout: const Duration(seconds: 30),
+       );
 
   final bool accepts;
   final bool unreachable;
@@ -228,8 +232,7 @@ class FakeOpenRouterClient extends ChatClient {
     required String userMessage,
     String? model,
     int? maxOutputTokens,
-  }) async =>
-      '';
+  }) async => '';
 
   @override
   Stream<String> streamChat({
@@ -277,8 +280,10 @@ class FakeTurnProvider implements TurnProvider {
   /// (#526).
   final abortTriggers = <Future<void>?>[];
 
-  late final TurnStreamClient client =
-      TurnStreamClient.withProvider(this, mode: mode);
+  late final TurnStreamClient client = TurnStreamClient.withProvider(
+    this,
+    mode: mode,
+  );
 
   @override
   Future<List<TurnRecord>> loadTurns(String campaignId) async => turns;
@@ -365,10 +370,10 @@ class HangingProvider extends FakeTurnProvider {
 
   @override
   Stream<TurnEvent> play(String playerInput, String? turnId) => switch (_mode) {
-        _HangingMode.controller => events.stream,
-        _HangingMode.gated => _waitForEnd(),
-        _HangingMode.partial => _playPartial(),
-      };
+    _HangingMode.controller => events.stream,
+    _HangingMode.gated => _waitForEnd(),
+    _HangingMode.partial => _playPartial(),
+  };
 
   Stream<TurnEvent> _waitForEnd() async* {
     await end.future;
@@ -404,7 +409,10 @@ class RecoveryProvider extends FakeTurnProvider {
     if (turnIds.length > 1) {
       return [
         TurnRecord(
-            id: turnIds.last!, playerInput: 'look', narration: 'Recovered')
+          id: turnIds.last!,
+          playerInput: 'look',
+          narration: 'Recovered',
+        ),
       ];
     }
     return [];
@@ -496,7 +504,9 @@ class InMemorySecureKeyStore extends SecureKeyStore {
 
   @override
   Future<void> writeProviderSetup(
-      String providerId, Map<String, String> setup) async {
+    String providerId,
+    Map<String, String> setup,
+  ) async {
     SecureKeyStore.checkProviderId(providerId);
     final normalized = SecureKeyStore.normalizeSetup(setup);
     if (normalized.isEmpty) {
@@ -540,23 +550,20 @@ class FakeCampaignStore implements CampaignStore {
     String storyTone = '',
     String worldRules = '',
     Map<String, Map<String, dynamic>> characterCopies = const {},
-  }) =>
-      throw UnimplementedError();
+  }) => throw UnimplementedError();
 
   @override
   Future<CharacterCard> previewCharacter({
     required String format,
     required String content,
     required String sourceName,
-  }) =>
-      throw UnimplementedError();
+  }) => throw UnimplementedError();
 
   @override
   Future<SavedCharacter> saveCharacter({
     required Map<String, dynamic> character,
     required String expectedRole,
-  }) =>
-      throw UnimplementedError();
+  }) => throw UnimplementedError();
 
   @override
   Future<List<CampaignSnapshot>> listSnapshots(String campaignId) =>
@@ -566,8 +573,7 @@ class FakeCampaignStore implements CampaignStore {
   Future<void> restoreSnapshot({
     required String campaignId,
     required String snapshotId,
-  }) =>
-      throw UnimplementedError();
+  }) => throw UnimplementedError();
 }
 
 /// A campaign store for the character pages. Each card preview answers with
@@ -595,8 +601,10 @@ class FakeCharacterStore extends FakeCampaignStore {
   }) async {
     final copy = _jsonCopy(character);
     saved.add(copy);
-    return SavedCharacter(
-        {...copy, 'id': copy['id'] ?? 'character-${saved.length}'});
+    return SavedCharacter({
+      ...copy,
+      'id': copy['id'] ?? 'character-${saved.length}',
+    });
   }
 }
 

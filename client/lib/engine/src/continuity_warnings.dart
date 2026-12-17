@@ -129,27 +129,38 @@ ContinuityResult continuityWarnings(
   final after = afterState?.hitPointsCurrent;
   // Once for a death (#568), from a death save or damage; a fall that kills
   // warns of the death alone.
-  final died = player != null &&
+  final died =
+      player != null &&
       afterState != null &&
       !isDead(player.state) &&
       isDead(afterState);
   if (died) {
-    warnings.add(ContinuityWarning('${player.name} has died.',
-        source: WarningSource.engine));
+    warnings.add(
+      ContinuityWarning(
+        '${player.name} has died.',
+        source: WarningSource.engine,
+      ),
+    );
   } else if (player != null && before != null && before > 0 && after == 0) {
-    warnings.add(ContinuityWarning(
+    warnings.add(
+      ContinuityWarning(
         afterState!.deathSaveFailures != null
             ? '${player.name} is at 0 hit points and dying.'
             : '${player.name} is at 0 hit points and unconscious until healed.',
-        source: WarningSource.engine));
+        source: WarningSource.engine,
+      ),
+    );
   }
   for (final missing in mechanics?.missingConditions ?? const []) {
     final name = mechanics!.characters[missing.target]?.name;
     if (name == null) continue;
-    warnings.add(ContinuityWarning(
+    warnings.add(
+      ContinuityWarning(
         'The story said $name is no longer ${missing.condition}, '
         'but $name was not ${missing.condition}.',
-        source: WarningSource.engine));
+        source: WarningSource.engine,
+      ),
+    );
   }
   final reported = <String>{};
   for (final proposal in turn.proposedUpdates) {

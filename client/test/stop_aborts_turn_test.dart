@@ -29,31 +29,41 @@ const _campaignId = 'c';
 /// How one request is answered: [headers] gives the response, whose body
 /// is [body].
 typedef _Reply = void Function(
-    Completer<http.StreamedResponse> headers, StreamController<List<int>> body);
+  Completer<http.StreamedResponse> headers,
+  StreamController<List<int>> body,
+);
 
 /// Never answers: the request waits for its headers.
-void _silent(Completer<http.StreamedResponse> headers,
-    StreamController<List<int>> body) {}
+void _silent(
+  Completer<http.StreamedResponse> headers,
+  StreamController<List<int>> body,
+) {}
 
 /// Answers, then reasons without ever writing reply text.
-void _reasons(Completer<http.StreamedResponse> headers,
-    StreamController<List<int>> body) {
+void _reasons(
+  Completer<http.StreamedResponse> headers,
+  StreamController<List<int>> body,
+) {
   headers.complete(http.StreamedResponse(body.stream, 200));
-  body.add(utf8.encode('data: ${jsonEncode({
+  body.add(
+    utf8.encode(
+      'data: ${jsonEncode({
         'choices': [
           {
             'delta': {'content': '', 'reasoning': 'Thinking'},
-          }
+          },
         ],
-      })}\n\n'));
+      })}\n\n',
+    ),
+  );
 }
 
 /// Answers with [text], whole.
 _Reply _answers(String text) => (headers, body) {
-      headers.complete(http.StreamedResponse(body.stream, 200));
-      body.add(utf8.encode(sseBody([openRouterDelta(text), openRouterDone])));
-      unawaited(body.close());
-    };
+  headers.complete(http.StreamedResponse(body.stream, 200));
+  body.add(utf8.encode(sseBody([openRouterDelta(text), openRouterDone])));
+  unawaited(body.close());
+};
 
 /// An HTTP client that, like `IOClient`, closes a request when its abort
 /// trigger completes: before the headers the send fails, after them the
@@ -76,20 +86,24 @@ class _AbortableHttp extends http.BaseClient {
     sent.add(request);
     await request.finalize().drain<void>();
     final headers = Completer<http.StreamedResponse>();
-    final body = StreamController<List<int>>(onCancel: () {
-      closed.add(index);
-    });
+    final body = StreamController<List<int>>(
+      onCancel: () {
+        closed.add(index);
+      },
+    );
     if (request case http.Abortable(:final abortTrigger?)) {
-      unawaited(abortTrigger.whenComplete(() {
-        aborted.add(index);
-        final error = http.RequestAbortedException(request.url);
-        if (!headers.isCompleted) {
-          headers.completeError(error);
-        } else if (!body.isClosed) {
-          body.addError(error);
-          unawaited(body.close());
-        }
-      }));
+      unawaited(
+        abortTrigger.whenComplete(() {
+          aborted.add(index);
+          final error = http.RequestAbortedException(request.url);
+          if (!headers.isCompleted) {
+            headers.completeError(error);
+          } else if (!body.isClosed) {
+            body.addError(error);
+            unawaited(body.close());
+          }
+        }),
+      );
     }
     replies[index](headers, body);
     return headers.future;
@@ -123,25 +137,28 @@ class _SlowSaveStore extends LocalTurnStore {
       await release.future;
     }
     await super.saveTurn(
-        campaignId: campaignId,
-        existing: existing,
-        id: id,
-        playerInput: playerInput,
-        narration: narration,
-        engineRows: engineRows,
-        engineTurn: engineTurn);
+      campaignId: campaignId,
+      existing: existing,
+      id: id,
+      playerInput: playerInput,
+      narration: narration,
+      engineRows: engineRows,
+      engineTurn: engineTurn,
+    );
   }
 }
 
 /// A direct-mode conversation on [server], whose turns are kept in
 /// [database] by the store [storeOf] makes.
 class _Game {
-  _Game(this.server,
-      {MemoryDatabase? database,
-      LocalTurnStore Function(MemoryDatabase)? storeOf,
-      bool checks = false})
-      : database = database ?? MemoryDatabase() {
-    final turns = storeOf?.call(this.database) ??
+  _Game(
+    this.server, {
+    MemoryDatabase? database,
+    LocalTurnStore Function(MemoryDatabase)? storeOf,
+    bool checks = false,
+  }) : database = database ?? MemoryDatabase() {
+    final turns =
+        storeOf?.call(this.database) ??
         LocalTurnStore(this.database, recapLabel: 'Recap');
     final client = InferenceClient(
       provider: InferenceProvider.openRouter,
@@ -151,16 +168,19 @@ class _Game {
     controller = ConversationController(
       campaignId: _campaignId,
       streamClient: TurnStreamClient.withProvider(
-          DirectTurnProvider(
-            store: turns,
-            sx5: Sx5Loader(sourceUrl: ''),
-            models: SingleClientModels(client),
-            narrativeChecks: checks,
-            storySummaries: false,
-          ),
-          mode: ProviderMode.direct),
+        DirectTurnProvider(
+          store: turns,
+          sx5: Sx5Loader(sourceUrl: ''),
+          models: SingleClientModels(client),
+          narrativeChecks: checks,
+          storySummaries: false,
+        ),
+        mode: ProviderMode.direct,
+      ),
       cache: ConversationCache(
-          SecureStorageCacheStore(MemoryStorage()), _campaignId),
+        SecureStorageCacheStore(MemoryStorage()),
+        _campaignId,
+      ),
       newTurnId: () => 'turn-1',
     );
   }
@@ -192,17 +212,28 @@ void main() {
         readKey: () async => 'sk-test',
         httpClient: server,
       );
-      final done = client.streamChat(messages: [
-        {'role': 'user', 'content': 'Hi'}
-      ], abortTrigger: abort.future).toList();
+      final done = client
+          .streamChat(
+            messages: [
+              {'role': 'user', 'content': 'Hi'},
+            ],
+            abortTrigger: abort.future,
+          )
+          .toList();
       await _Game.until(() => server.sent.isNotEmpty);
 
       abort.complete();
 
       await expectLater(
-          done,
-          throwsA(isA<InferenceException>()
-              .having((e) => e.code, 'code', ChatClient.abortedCode)));
+        done,
+        throwsA(
+          isA<InferenceException>().having(
+            (e) => e.code,
+            'code',
+            ChatClient.abortedCode,
+          ),
+        ),
+      );
       expect(server.aborted, [0]);
       expect(server.sent.single, isA<http.Abortable>());
     });
@@ -216,17 +247,29 @@ void main() {
         readKey: () async => 'sk-test',
         httpClient: server,
       );
-      final done = client.streamChat(messages: [
-        {'role': 'user', 'content': 'Hi'}
-      ], onActivity: () => activity++, abortTrigger: abort.future).toList();
+      final done = client
+          .streamChat(
+            messages: [
+              {'role': 'user', 'content': 'Hi'},
+            ],
+            onActivity: () => activity++,
+            abortTrigger: abort.future,
+          )
+          .toList();
       await _Game.until(() => activity > 0);
 
       abort.complete();
 
       await expectLater(
-          done,
-          throwsA(isA<InferenceException>()
-              .having((e) => e.code, 'code', ChatClient.abortedCode)));
+        done,
+        throwsA(
+          isA<InferenceException>().having(
+            (e) => e.code,
+            'code',
+            ChatClient.abortedCode,
+          ),
+        ),
+      );
       expect(server.aborted, [0]);
     });
 
@@ -234,12 +277,16 @@ void main() {
       final server = _AbortableHttp([
         (headers, body) {
           headers.complete(http.StreamedResponse(body.stream, 200));
-          body.add(utf8.encode('event: content_block_delta\n'
+          body.add(
+            utf8.encode(
+              'event: content_block_delta\n'
               'data: ${jsonEncode({
                 'type': 'content_block_delta',
                 'delta': {'type': 'thinking_delta', 'thinking': 'Hmm'},
-              })}\n\n'));
-        }
+              })}\n\n',
+            ),
+          );
+        },
       ]);
       final abort = Completer<void>();
       var activity = 0;
@@ -248,17 +295,29 @@ void main() {
         readKey: () async => 'sk-ant',
         httpClient: server,
       );
-      final done = client.streamChat(messages: [
-        {'role': 'user', 'content': 'Hi'}
-      ], onActivity: () => activity++, abortTrigger: abort.future).toList();
+      final done = client
+          .streamChat(
+            messages: [
+              {'role': 'user', 'content': 'Hi'},
+            ],
+            onActivity: () => activity++,
+            abortTrigger: abort.future,
+          )
+          .toList();
       await _Game.until(() => activity > 0);
 
       abort.complete();
 
       await expectLater(
-          done,
-          throwsA(isA<InferenceException>()
-              .having((e) => e.code, 'code', ChatClient.abortedCode)));
+        done,
+        throwsA(
+          isA<InferenceException>().having(
+            (e) => e.code,
+            'code',
+            ChatClient.abortedCode,
+          ),
+        ),
+      );
       expect(server.aborted, [0]);
     });
 
@@ -271,10 +330,15 @@ void main() {
       );
 
       expect(
-          await client.streamChat(messages: [
-            {'role': 'user', 'content': 'Hi'}
-          ]).join(),
-          'Hello');
+        await client
+            .streamChat(
+              messages: [
+                {'role': 'user', 'content': 'Hi'},
+              ],
+            )
+            .join(),
+        'Hello',
+      );
       expect((server.sent.single as http.Abortable).abortTrigger, isNull);
     });
   });
@@ -326,44 +390,53 @@ void main() {
     });
   });
 
-  test('Retry after Stop during the save waits for it: one consistent turn',
-      () async {
-    late final _SlowSaveStore store;
-    // A second reply is never asked for: the retry replays the saved turn.
-    final server = _AbortableHttp([
-      _answers(jsonEncode({'narration': 'Rain falls.', 'proposals': []})),
-      _answers(jsonEncode({'narration': 'Snow falls.', 'proposals': []})),
-    ]);
-    final game =
-        _Game(server, storeOf: (database) => store = _SlowSaveStore(database));
-    await game.start();
-    expect(game.controller.send('Look around'), isTrue);
-    await store.saving.future;
+  test(
+    'Retry after Stop during the save waits for it: one consistent turn',
+    () async {
+      late final _SlowSaveStore store;
+      // A second reply is never asked for: the retry replays the saved turn.
+      final server = _AbortableHttp([
+        _answers(jsonEncode({'narration': 'Rain falls.', 'proposals': []})),
+        _answers(jsonEncode({'narration': 'Snow falls.', 'proposals': []})),
+      ]);
+      final game = _Game(
+        server,
+        storeOf: (database) => store = _SlowSaveStore(database),
+      );
+      await game.start();
+      expect(game.controller.send('Look around'), isTrue);
+      await store.saving.future;
 
-    // Stop lands while the turn is saving, after its narration ended.
-    final stopped = game.controller.cancel();
-    expect(game.controller.status, TurnStatus.cancelled);
-    expect(game.controller.canRetry, isTrue);
-    final retried = game.controller.retry();
+      // Stop lands while the turn is saving, after its narration ended.
+      final stopped = game.controller.cancel();
+      expect(game.controller.status, TurnStatus.cancelled);
+      expect(game.controller.canRetry, isTrue);
+      final retried = game.controller.retry();
 
-    expect(game.controller.canRetry, isFalse,
-        reason: 'waiting for the stopped turn');
-    expect(game.controller.busy, isFalse);
-    await pumpEventQueue();
-    expect(server.sent, hasLength(1), reason: 'nothing sent while it saves');
+      expect(
+        game.controller.canRetry,
+        isFalse,
+        reason: 'waiting for the stopped turn',
+      );
+      expect(game.controller.busy, isFalse);
+      await pumpEventQueue();
+      expect(server.sent, hasLength(1), reason: 'nothing sent while it saves');
 
-    store.release.complete();
-    await stopped;
-    await retried;
-    await _Game.until(() => game.controller.status == TurnStatus.completed);
+      store.release.complete();
+      await stopped;
+      await retried;
+      await _Game.until(() => game.controller.status == TurnStatus.completed);
 
-    expect(server.sent, hasLength(1), reason: 'the retry replayed it');
-    expect(store.saves, ['turn-1'], reason: 'saved once');
-    final turns = game.savedTurns;
-    expect(turns.keys, ['turn-1']);
-    expect((turns['turn-1'] as Map)['narration'], 'Rain falls.');
-    expect([for (final m in game.controller.messages) m.text],
-        ['Look around', 'Rain falls.']);
-    expect(game.controller.canRetry, isFalse);
-  });
+      expect(server.sent, hasLength(1), reason: 'the retry replayed it');
+      expect(store.saves, ['turn-1'], reason: 'saved once');
+      final turns = game.savedTurns;
+      expect(turns.keys, ['turn-1']);
+      expect((turns['turn-1'] as Map)['narration'], 'Rain falls.');
+      expect(
+        [for (final m in game.controller.messages) m.text],
+        ['Look around', 'Rain falls.'],
+      );
+      expect(game.controller.canRetry, isFalse);
+    },
+  );
 }

@@ -27,8 +27,9 @@ DateTime Function() _hourly() {
   return () => now = now.add(const Duration(hours: 1));
 }
 
-List<String> _titles(List<CampaignSummary> campaigns) =>
-    [for (final c in campaigns) c.title];
+List<String> _titles(List<CampaignSummary> campaigns) => [
+  for (final c in campaigns) c.title,
+];
 
 void main() {
   group('CampaignSummary', () {
@@ -43,11 +44,12 @@ void main() {
 
     test('keeps last played, turn count and cast through JSON', () {
       final summary = CampaignSummary(
-          id: 'c1',
-          title: 'Marsh Lights',
-          lastPlayed: DateTime.utc(2026, 12, 3, 9),
-          turnCount: 4,
-          cast: const ['Mara', 'Oren']);
+        id: 'c1',
+        title: 'Marsh Lights',
+        lastPlayed: DateTime.utc(2026, 12, 3, 9),
+        turnCount: 4,
+        cast: const ['Mara', 'Oren'],
+      );
 
       final read = CampaignSummary.fromJson(summary.toJson());
 
@@ -84,23 +86,30 @@ void main() {
 
       expect(_titles(campaigns), ['Fresh', 'Alpha']);
       expect(campaigns.first.turnCount, 0);
-      expect(campaigns.first.lastPlayed,
-          db.updatedAt['campaigns']!['new']!.toUtc());
+      expect(
+        campaigns.first.lastPlayed,
+        db.updatedAt['campaigns']!['new']!.toUtc(),
+      );
     });
 
-    test('changing the model or play style does not reorder the list',
-        () async {
-      await seedCampaign(db, 'a', title: 'Alpha');
-      await seedCampaign(db, 'b', title: 'Bravo');
-      expect(_titles(await store.listCampaigns()), ['Bravo', 'Alpha']);
+    test(
+      'changing the model or play style does not reorder the list',
+      () async {
+        await seedCampaign(db, 'a', title: 'Alpha');
+        await seedCampaign(db, 'b', title: 'Bravo');
+        expect(_titles(await store.listCampaigns()), ['Bravo', 'Alpha']);
 
-      await PlayStyleService(db).set('a', 'narrative');
-      await CampaignModelSettingsService(db)
-          .set('a', const CampaignModelSettings(model: 'some/model'));
-      await store.renameCampaign('a', 'Alpha Renamed');
+        await PlayStyleService(db).set('a', 'narrative');
+        await CampaignModelSettingsService(db)
+            .set('a', const CampaignModelSettings(model: 'some/model'));
+        await store.renameCampaign('a', 'Alpha Renamed');
 
-      expect(_titles(await store.listCampaigns()), ['Bravo', 'Alpha Renamed']);
-    });
+        expect(_titles(await store.listCampaigns()), [
+          'Bravo',
+          'Alpha Renamed',
+        ]);
+      },
+    );
 
     test('each campaign has its turn count and cast', () async {
       await seedCampaign(db, 'a', title: 'Alpha', turns: 3);
@@ -128,12 +137,15 @@ void main() {
       }
       final counting = _CountingDatabase(db);
 
-      final campaigns =
-          await LocalCampaignStore.fromDatabase(counting).listCampaigns();
+      final campaigns = await LocalCampaignStore.fromDatabase(counting)
+          .listCampaigns();
 
       expect(campaigns, hasLength(5));
-      expect(counting.calls,
-          {'list:campaigns': 1, 'list:characters': 1, 'campaignActivity': 1});
+      expect(counting.calls, {
+        'list:campaigns': 1,
+        'list:characters': 1,
+        'campaignActivity': 1,
+      });
     });
   });
 
@@ -157,14 +169,18 @@ void main() {
     });
 
     test('refuses a blank title and leaves the campaign as it was', () async {
-      await expectLater(store.renameCampaign('c1', '   '),
-          throwsA(isA<CampaignApiException>()));
+      await expectLater(
+        store.renameCampaign('c1', '   '),
+        throwsA(isA<CampaignApiException>()),
+      );
       expect((await db.get('campaigns', 'c1'))!['title'], 'Marsh Lights');
     });
 
     test('refuses a campaign that is not stored', () async {
-      await expectLater(store.renameCampaign('missing', 'Anything'),
-          throwsA(isA<CampaignApiException>()));
+      await expectLater(
+        store.renameCampaign('missing', 'Anything'),
+        throwsA(isA<CampaignApiException>()),
+      );
       expect(await db.get('campaigns', 'missing'), isNull);
     });
 
@@ -172,8 +188,10 @@ void main() {
       await seedCampaign(db, 'c2', title: 'Other');
       await store.renameCampaign('c2', 'Marsh Lights');
 
-      expect(_titles(await store.listCampaigns()),
-          ['Marsh Lights', 'Marsh Lights']);
+      expect(_titles(await store.listCampaigns()), [
+        'Marsh Lights',
+        'Marsh Lights',
+      ]);
     });
 
     test('keeps the new title through an export and import', () async {
@@ -184,8 +202,8 @@ void main() {
       final porter = CampaignPorter(other);
       await porter.apply(await porter.plan(CampaignBundle.decode(bytes)));
 
-      final imported =
-          await LocalCampaignStore.fromDatabase(other).listCampaigns();
+      final imported = await LocalCampaignStore.fromDatabase(other)
+          .listCampaigns();
       expect(_titles(imported), ['Night Lights']);
       expect(imported.single.turnCount, 3);
     });
@@ -194,7 +212,9 @@ void main() {
       await store.renameCampaign('c1', 'Night Lights');
 
       await store.restoreSnapshot(
-          campaignId: 'c1', snapshotId: 'snapshot-c1-t1');
+        campaignId: 'c1',
+        snapshotId: 'snapshot-c1-t1',
+      );
 
       final campaigns = await store.listCampaigns();
       expect(_titles(campaigns), ['Night Lights']);
@@ -222,8 +242,8 @@ void main() {
       await first.close();
 
       final reopened = await LocalDatabase.open();
-      final campaigns =
-          await LocalCampaignStore.fromDatabase(reopened).listCampaigns();
+      final campaigns = await LocalCampaignStore.fromDatabase(reopened)
+          .listCampaigns();
 
       expect(_titles(campaigns), ['Night Lights']);
     });
@@ -262,40 +282,57 @@ void main() {
       expect(lastPlayedText(DateTime(2026, 12, 9, 12), now), '3 days ago');
       expect(lastPlayedText(DateTime(2026, 12, 6, 12), now), '6 days ago');
       expect(lastPlayedText(DateTime(2026, 12, 5, 12), now), 'on 5 Dec 2026');
-      expect(lastPlayedText(DateTime(2026, 12, 13, 1), now), 'today',
-          reason: 'a clock that ran ahead');
+      expect(
+        lastPlayedText(DateTime(2026, 12, 13, 1), now),
+        'today',
+        reason: 'a clock that ran ahead',
+      );
     });
 
     test('joins last played, turns and cast, leaving out what is unknown', () {
       expect(
-          campaignDetails(
-              CampaignSummary(
-                  id: 'c1',
-                  title: 'T',
-                  lastPlayed: DateTime(2026, 12, 9, 12),
-                  turnCount: 12,
-                  cast: const ['Mara', 'Oren']),
-              now),
-          'Last played 3 days ago · 12 turns · Mara, Oren');
+        campaignDetails(
+          CampaignSummary(
+            id: 'c1',
+            title: 'T',
+            lastPlayed: DateTime(2026, 12, 9, 12),
+            turnCount: 12,
+            cast: const ['Mara', 'Oren'],
+          ),
+          now,
+        ),
+        'Last played 3 days ago · 12 turns · Mara, Oren',
+      );
       expect(
-          campaignDetails(
-              const CampaignSummary(id: 'c1', title: 'T', turnCount: 1), now),
-          '1 turn');
-      expect(campaignDetails(const CampaignSummary(id: 'c1', title: 'T'), now),
-          isNull);
+        campaignDetails(
+          const CampaignSummary(id: 'c1', title: 'T', turnCount: 1),
+          now,
+        ),
+        '1 turn',
+      );
+      expect(
+        campaignDetails(const CampaignSummary(id: 'c1', title: 'T'), now),
+        isNull,
+      );
     });
 
     test('names the play style only when asked (#668)', () {
       const rules = CampaignSummary(
-          id: 'c1',
-          title: 'T',
-          turnCount: 2,
-          cast: ['Mara'],
-          playStyle: 'rules');
-      const story =
-          CampaignSummary(id: 'c1', title: 'T', playStyle: 'narrative');
-      expect(campaignDetails(rules, now, playStyle: true),
-          '2 turns · D&D 5e · Mara');
+        id: 'c1',
+        title: 'T',
+        turnCount: 2,
+        cast: ['Mara'],
+        playStyle: 'rules',
+      );
+      const story = CampaignSummary(
+        id: 'c1',
+        title: 'T',
+        playStyle: 'narrative',
+      );
+      expect(
+        campaignDetails(rules, now, playStyle: true),
+        '2 turns · D&D 5e · Mara',
+      );
       expect(campaignDetails(story, now, playStyle: true), 'Story (no dice)');
       expect(campaignDetails(rules, now), '2 turns · Mara');
       expect(campaignDetails(story, now), isNull);
@@ -311,12 +348,16 @@ void main() {
       await seedCampaign(db, 'b', title: 'Bravo', turns: 1);
     });
 
-    Future<void> open(WidgetTester tester,
-        {bool advanced = true, CampaignDeleter? deleter}) async {
+    Future<void> open(
+      WidgetTester tester, {
+      bool advanced = true,
+      CampaignDeleter? deleter,
+    }) async {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           theme: storybookTheme(),
           home: ResumeCampaignPage(
             campaignStore: LocalCampaignStore.fromDatabase(db),
@@ -326,15 +367,18 @@ void main() {
               advancedFeatures: advanced,
             ),
             deleter: deleter,
-          )));
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
     }
 
     double top(WidgetTester tester, String title) =>
         tester.getTopLeft(find.text(title)).dy;
 
-    testWidgets('lists the campaign played last first, with its details',
-        (tester) async {
+    testWidgets('lists the campaign played last first, with its details', (
+      tester,
+    ) async {
       await open(tester);
 
       expect(top(tester, 'Bravo'), lessThan(top(tester, 'Alpha')));
@@ -344,14 +388,20 @@ void main() {
       expect(details, contains('Last played '));
       expect(details, contains('2 turns'));
       expect(details, contains('Mara, Oren'));
-      expect(details, contains('D&D 5e'),
-          reason: 'a row with no play style plays D&D 5e (#668)');
+      expect(
+        details,
+        contains('D&D 5e'),
+        reason: 'a row with no play style plays D&D 5e (#668)',
+      );
     });
 
-    testWidgets('shows the play style only with Advanced features (#668)',
-        (tester) async {
-      await db.put('campaigns', 'b',
-          {...(await db.get('campaigns', 'b'))!, 'play_style': 'narrative'});
+    testWidgets('shows the play style only with Advanced features (#668)', (
+      tester,
+    ) async {
+      await db.put('campaigns', 'b', {
+        ...(await db.get('campaigns', 'b'))!,
+        'play_style': 'narrative',
+      });
       await open(tester);
       String details(String id) =>
           tester.widget<Text>(find.byKey(Key('campaign-details-$id'))).data!;
@@ -364,23 +414,28 @@ void main() {
 
     for (final advanced in [false, true]) {
       testWidgets(
-          'renames a campaign in ${advanced ? 'Advanced' : 'simple'} mode',
-          (tester) async {
-        await open(tester, advanced: advanced);
+        'renames a campaign in ${advanced ? 'Advanced' : 'simple'} mode',
+        (tester) async {
+          await open(tester, advanced: advanced);
 
-        await tester.tap(find.byKey(const Key('rename-a')));
-        await tester.pumpAndSettle();
-        expect(find.textContaining('The story model sees the title'),
-            findsOneWidget);
-        await tester.enterText(
-            find.byKey(const Key('rename-title')), '  Night Lights ');
-        await tester.tap(find.byKey(const Key('rename-save')));
-        await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('rename-a')));
+          await tester.pumpAndSettle();
+          expect(
+            find.textContaining('The story model sees the title'),
+            findsOneWidget,
+          );
+          await tester.enterText(
+            find.byKey(const Key('rename-title')),
+            '  Night Lights ',
+          );
+          await tester.tap(find.byKey(const Key('rename-save')));
+          await tester.pumpAndSettle();
 
-        expect(find.text('Night Lights'), findsOneWidget);
-        expect(find.text('Alpha'), findsNothing);
-        expect((await db.get('campaigns', 'a'))!['title'], 'Night Lights');
-      });
+          expect(find.text('Night Lights'), findsOneWidget);
+          expect(find.text('Alpha'), findsNothing);
+          expect((await db.get('campaigns', 'a'))!['title'], 'Night Lights');
+        },
+      );
     }
 
     testWidgets('a blank title cannot be saved', (tester) async {
@@ -392,10 +447,11 @@ void main() {
       await tester.pump();
 
       expect(
-          tester
-              .widget<FilledButton>(find.byKey(const Key('rename-save')))
-              .onPressed,
-          isNull);
+        tester
+            .widget<FilledButton>(find.byKey(const Key('rename-save')))
+            .onPressed,
+        isNull,
+      );
       expect(find.text('Enter a title.'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -427,7 +483,9 @@ class _CountingDatabase implements LocalDatabaseApi {
 
   @override
   Future<List<Map<String, dynamic>>> listCampaignItems(
-      String table, String campaignId) {
+    String table,
+    String campaignId,
+  ) {
     _count('listCampaignItems:$table');
     return inner.listCampaignItems(table, campaignId);
   }

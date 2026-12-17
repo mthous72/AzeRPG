@@ -16,7 +16,9 @@ void main() {
   /// Pumps an app bar holding the recap button, after loading [provider]'s
   /// recap into a real controller.
   Future<ConversationController> pump(
-      WidgetTester tester, FakeTurnProvider provider) async {
+    WidgetTester tester,
+    FakeTurnProvider provider,
+  ) async {
     final controller = ConversationController(
       campaignId: 'c',
       streamClient: provider.client,
@@ -24,11 +26,14 @@ void main() {
     );
     addTearDown(controller.dispose);
     await tester.runAsync(controller.reload);
-    await tester.pumpWidget(MaterialApp(
-      theme: storybookTheme(),
-      home: Scaffold(
-          appBar: AppBar(actions: [RecapButton(controller: controller)])),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: storybookTheme(),
+        home: Scaffold(
+          appBar: AppBar(actions: [RecapButton(controller: controller)]),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     return controller;
   }
@@ -57,10 +62,11 @@ void main() {
     expect(find.text('The story so far'), findsOneWidget);
     expect(find.byKey(const Key('recap-notice')), findsNothing);
     expect(
-        tester
-            .widget<Badge>(find.byKey(const Key('recap-notice-dot')))
-            .isLabelVisible,
-        isFalse);
+      tester
+          .widget<Badge>(find.byKey(const Key('recap-notice-dot')))
+          .isLabelVisible,
+      isFalse,
+    );
   });
 
   testWidgets('closes with the close button', (tester) async {
@@ -107,10 +113,11 @@ void main() {
 
     expect(button(tester).onPressed, isNotNull);
     expect(
-        tester
-            .widget<Badge>(find.byKey(const Key('recap-notice-dot')))
-            .isLabelVisible,
-        isTrue);
+      tester
+          .widget<Badge>(find.byKey(const Key('recap-notice-dot')))
+          .isLabelVisible,
+      isTrue,
+    );
     expect(find.byKey(const Key('recap-notice')), findsNothing);
 
     await openRecap(tester);
@@ -124,7 +131,9 @@ void main() {
     await openRecap(tester);
 
     await tester.drag(
-        find.byKey(const Key('recap-scroll')), const Offset(0, -2000));
+      find.byKey(const Key('recap-scroll')),
+      const Offset(0, -2000),
+    );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('close-recap')).hitTestable(), findsOneWidget);
@@ -143,14 +152,20 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(
-          find.byKey(const Key('close-recap')).hitTestable(), findsOneWidget);
+        find.byKey(const Key('close-recap')).hitTestable(),
+        findsOneWidget,
+      );
       // The BottomSheet fills the screen width and centres its Material,
       // capped at the Material 3 default of 640.
       final width = tester
-          .getSize(find
-              .descendant(
-                  of: find.byType(BottomSheet), matching: find.byType(Material))
-              .first)
+          .getSize(
+            find
+                .descendant(
+                  of: find.byType(BottomSheet),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
           .width;
       expect(width, lessThanOrEqualTo(640));
       if (size.width < 640) expect(width, size.width);

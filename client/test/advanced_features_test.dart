@@ -93,7 +93,8 @@ void main() {
       expect(notified, 2);
 
       final saved = AdvancedFeaturesStore(
-          MemoryDatabase()..settings[AdvancedFeaturesStore.key] = true);
+        MemoryDatabase()..settings[AdvancedFeaturesStore.key] = true,
+      );
       var loaded = 0;
       saved.addListener(() => loaded++);
       await saved.load();
@@ -135,8 +136,10 @@ void main() {
 
       final bytes = await CampaignPorter(database).export(['c']);
 
-      expect(utf8.decode(bytes, allowMalformed: true),
-          isNot(contains('advanced_features')));
+      expect(
+        utf8.decode(bytes, allowMalformed: true),
+        isNot(contains('advanced_features')),
+      );
       expect(database.settings[AdvancedFeaturesStore.key], isTrue);
     });
 
@@ -155,29 +158,35 @@ void main() {
 
     test('the app services hold one store', () {
       final services = AppServices(
-          mode: ProviderMode.offline,
-          database: MemoryDatabase(),
-          keyStore: InMemorySecureKeyStore());
+        mode: ProviderMode.offline,
+        database: MemoryDatabase(),
+        keyStore: InMemorySecureKeyStore(),
+      );
       addTearDown(services.close);
 
-      expect(identical(services.advancedFeatures, services.advancedFeatures),
-          isTrue);
+      expect(
+        identical(services.advancedFeatures, services.advancedFeatures),
+        isTrue,
+      );
     });
   });
 
   group('Tools › Advanced features', () {
     // The checkbox item hands its key to the menu item it builds, so find
     // the checkbox item itself.
-    final item = find.byWidgetPredicate((widget) =>
-        widget is CheckboxMenuButton &&
-        widget.key == const Key('advanced-features'));
+    final item = find.byWidgetPredicate(
+      (widget) =>
+          widget is CheckboxMenuButton &&
+          widget.key == const Key('advanced-features'),
+    );
 
     Future<void> pumpApp(WidgetTester tester, MemoryDatabase database) async {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(AzeRpgApp(
-          keyStore: InMemorySecureKeyStore(), localDatabase: database));
+      await tester.pumpWidget(
+        AzeRpgApp(keyStore: InMemorySecureKeyStore(), localDatabase: database),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -189,8 +198,9 @@ void main() {
     bool? ticked(WidgetTester tester) =>
         tester.widget<CheckboxMenuButton>(item).value;
 
-    testWidgets('a fresh install shows it under Tools, unticked',
-        (tester) async {
+    testWidgets('a fresh install shows it under Tools, unticked', (
+      tester,
+    ) async {
       await pumpApp(tester, MemoryDatabase());
 
       expect(item, findsNothing);
@@ -201,8 +211,9 @@ void main() {
       expect(ticked(tester), isFalse);
     });
 
-    testWidgets('ticking it turns the setting on, and again turns it off',
-        (tester) async {
+    testWidgets('ticking it turns the setting on, and again turns it off', (
+      tester,
+    ) async {
       final database = MemoryDatabase();
       await pumpApp(tester, database);
 
@@ -225,7 +236,9 @@ void main() {
 
     testWidgets('shows ticked when it was saved on', (tester) async {
       await pumpApp(
-          tester, MemoryDatabase()..settings[AdvancedFeaturesStore.key] = true);
+        tester,
+        MemoryDatabase()..settings[AdvancedFeaturesStore.key] = true,
+      );
 
       await openTools(tester);
 
@@ -253,8 +266,10 @@ void main() {
       await tester.tap(item);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Advanced features could not be saved.'),
-          findsOneWidget);
+      expect(
+        find.textContaining('Advanced features could not be saved.'),
+        findsOneWidget,
+      );
       await openTools(tester);
       expect(ticked(tester), isTrue);
     });
@@ -266,11 +281,13 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final services = AppServices(
-          mode: ProviderMode.offline,
-          database: database,
-          keyStore: InMemorySecureKeyStore());
-      await tester
-          .pumpWidget(MaterialApp(home: CampaignsPage(services: services)));
+        mode: ProviderMode.offline,
+        database: database,
+        keyStore: InMemorySecureKeyStore(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: CampaignsPage(services: services)),
+      );
       await tester.pump();
     }
 
@@ -290,8 +307,9 @@ void main() {
       await tester.tap(find.byKey(const Key('new-campaign-play')));
       await settle(tester);
       final page = find.byType(CampaignCreationPage);
-      final advanced =
-          tester.widget<CampaignCreationPage>(page).advancedFeatures;
+      final advanced = tester
+          .widget<CampaignCreationPage>(page)
+          .advancedFeatures;
       Navigator.of(tester.element(page)).pop();
       await settle(tester);
       return advanced;
@@ -302,8 +320,10 @@ void main() {
       await tester.tap(find.byKey(const Key('home-continue')));
       await settle(tester);
       final page = find.byType(ResumeCampaignPage);
-      final advanced =
-          tester.widget<ResumeCampaignPage>(page).play.advancedFeatures;
+      final advanced = tester
+          .widget<ResumeCampaignPage>(page)
+          .play
+          .advancedFeatures;
       Navigator.of(tester.element(page)).pop();
       await settle(tester);
       return advanced;

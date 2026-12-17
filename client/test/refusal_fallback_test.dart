@@ -26,7 +26,10 @@ import 'support/sse.dart';
 const _campaignId = 'c';
 
 const _fallbackProvider = InferenceProvider(
-    id: 'spicy', name: 'Spicy', baseUrl: 'https://api.spicy.example/v1');
+  id: 'spicy',
+  name: 'Spicy',
+  baseUrl: 'https://api.spicy.example/v1',
+);
 
 final _story = jsonEncode({'narration': 'Rain falls.', 'proposals': []});
 
@@ -35,8 +38,10 @@ const _refusalProse = "I'm sorry, but I can't continue with this scene.";
 
 /// The same refusal, as the narration of a JSON reply, which is shown as it
 /// arrives.
-final _refusalJson =
-    jsonEncode({'narration': _refusalProse, 'proposals': <Object>[]});
+final _refusalJson = jsonEncode({
+  'narration': _refusalProse,
+  'proposals': <Object>[],
+});
 
 typedef _Reply = Future<http.StreamedResponse> Function();
 
@@ -46,11 +51,12 @@ typedef _Reply = Future<http.StreamedResponse> Function();
 Stream<List<int>> _body(String text) {
   late final StreamController<List<int>> body;
   body = StreamController(
-      onListen: () => Timer.run(() {
-            body.add(utf8.encode(text));
-            unawaited(body.close());
-          }),
-      onCancel: () async {});
+    onListen: () => Timer.run(() {
+      body.add(utf8.encode(text));
+      unawaited(body.close());
+    }),
+    onCancel: () async {},
+  );
   return body.stream;
 }
 
@@ -62,9 +68,9 @@ _Reply _answers(String text) =>
 
 /// A reply the provider flags as filtered, after some text.
 _Reply _filtered(String text) => _streams([
-      openRouterDelta(text),
-      openRouterDelta('', finishReason: 'content_filter'),
-    ]);
+  openRouterDelta(text),
+  openRouterDelta('', finishReason: 'content_filter'),
+]);
 
 /// The campaign's provider, and its fallback for refusals when there is one.
 class _Models implements TaskModels {
@@ -94,10 +100,12 @@ class _Models implements TaskModels {
     fallbackAsked++;
     final client = fallback;
     if (client == null) return TurnBackup.none;
-    return TurnBackup(BackupState.ready,
-        providerId: client.provider.id,
-        providerName: client.provider.name,
-        task: TaskModel(client: client, defaultModel: 'spicy-model'));
+    return TurnBackup(
+      BackupState.ready,
+      providerId: client.provider.id,
+      providerName: client.provider.name,
+      task: TaskModel(client: client, defaultModel: 'spicy-model'),
+    );
   }
 }
 
@@ -109,9 +117,15 @@ class _Turn {
     bool explicit = true,
     InferenceProvider provider = InferenceProvider.openRouter,
   }) {
-    unawaited(saveCampaignRows(database, _campaignId, campaign: {
-      if (explicit) 'content_limits': {'explicit_mode': true},
-    }));
+    unawaited(
+      saveCampaignRows(
+        database,
+        _campaignId,
+        campaign: {
+          if (explicit) 'content_limits': {'explicit_mode': true},
+        },
+      ),
+    );
     async.flushMicrotasks();
     models = _Models(
       _client(provider, replies),
@@ -144,8 +158,9 @@ class _Turn {
       httpClient: MockClient.streaming((request, body) async {
         sent.add((
           host: request.url.host,
-          body: jsonDecode(await utf8.decoder.bind(body).join())
-              as Map<String, dynamic>,
+          body: jsonDecode(
+            await utf8.decoder.bind(body).join(),
+          ) as Map<String, dynamic>,
         ));
         return replies[next++]();
       }),
@@ -153,11 +168,16 @@ class _Turn {
   }
 
   void play() {
-    TurnStreamClient.withProvider(provider,
-            mode: ProviderMode.direct,
-            logger: DiagnosticLogger(sink: records.add))
+    TurnStreamClient.withProvider(
+          provider,
+          mode: ProviderMode.direct,
+          logger: DiagnosticLogger(sink: records.add),
+        )
         .streamTurnEvents(
-            campaignId: _campaignId, playerInput: 'Look around', turnId: 't1')
+          campaignId: _campaignId,
+          playerInput: 'Look around',
+          turnId: 't1',
+        )
         .listen(events.add, onError: (Object caught) => error ??= caught);
     async.flushMicrotasks();
     async.elapse(const Duration(seconds: 60));
@@ -165,9 +185,9 @@ class _Turn {
   }
 
   String get story => [
-        for (final event in events)
-          if (event is TurnNarration) event.text
-      ].join();
+    for (final event in events)
+      if (event is TurnNarration) event.text,
+  ].join();
 
   /// The story the player is left with: what was shown since the last
   /// restart.
@@ -181,9 +201,9 @@ class _Turn {
   }
 
   List<String> get notices => [
-        for (final event in events)
-          if (event is TurnStateOutcome) event.summary
-      ];
+    for (final event in events)
+      if (event is TurnStateOutcome) event.summary,
+  ];
 
   int get restarts => events.whereType<TurnRestart>().length;
 
@@ -199,13 +219,17 @@ class _Turn {
 void main() {
   test('a refusal in prose is played again on the fallback', () {
     fakeAsync((async) {
-      final turn = _Turn(async,
-          replies: [_answers(_refusalProse)], fallback: [_answers(_story)])
-        ..play();
+      final turn = _Turn(
+        async,
+        replies: [_answers(_refusalProse)],
+        fallback: [_answers(_story)],
+      )..play();
 
       expect(turn.error, isNull);
-      expect(turn.sent.map((request) => request.host).toList(),
-          ['openrouter.ai', 'api.spicy.example']);
+      expect(turn.sent.map((request) => request.host).toList(), [
+        'openrouter.ai',
+        'api.spicy.example',
+      ]);
       expect(turn.shown, 'Rain falls.');
       expect(turn.notices.single, contains('declined this turn'));
       expect(turn.notices.single, contains('Spicy'));
@@ -219,9 +243,11 @@ void main() {
 
   test('text already shown is discarded before the replay', () {
     fakeAsync((async) {
-      final turn = _Turn(async,
-          replies: [_answers(_refusalJson)], fallback: [_answers(_story)])
-        ..play();
+      final turn = _Turn(
+        async,
+        replies: [_answers(_refusalJson)],
+        fallback: [_answers(_story)],
+      )..play();
 
       expect(turn.error, isNull);
       expect(turn.story, contains("I'm sorry"));
@@ -233,13 +259,14 @@ void main() {
 
   test('a refusal the provider flags is played again too', () {
     fakeAsync((async) {
-      final turn = _Turn(async,
-          provider: InferenceProvider.openAi,
-          // Even outside Explicit mode: the player named a fallback.
-          explicit: false,
-          replies: [_filtered('{"narration": "Edrin looks up')],
-          fallback: [_answers(_story)])
-        ..play();
+      final turn = _Turn(
+        async,
+        provider: InferenceProvider.openAi,
+        // Even outside Explicit mode: the player named a fallback.
+        explicit: false,
+        replies: [_filtered('{"narration": "Edrin looks up')],
+        fallback: [_answers(_story)],
+      )..play();
 
       expect(turn.error, isNull);
       expect(turn.restarts, 1);
@@ -250,10 +277,11 @@ void main() {
 
   test('the fallback declining too fails the turn and saves nothing', () {
     fakeAsync((async) {
-      final turn = _Turn(async,
-          replies: [_answers(_refusalProse)],
-          fallback: [_answers(_refusalProse)])
-        ..play();
+      final turn = _Turn(
+        async,
+        replies: [_answers(_refusalProse)],
+        fallback: [_answers(_refusalProse)],
+      )..play();
 
       expect(turn.failure.message, contains('Spicy declined this turn too'));
       expect(turn.sent, hasLength(2));
@@ -274,17 +302,19 @@ void main() {
 
   test('outside Explicit mode a refusal in prose is the story, as before', () {
     fakeAsync((async) {
-      final turn = _Turn(async,
-          explicit: false,
-          replies: [_answers(_refusalProse)],
-          fallback: [_answers(_story)])
-        ..play();
+      final turn = _Turn(
+        async,
+        explicit: false,
+        replies: [_answers(_refusalProse)],
+        fallback: [_answers(_story)],
+      )..play();
 
       expect(turn.error, isNull);
       // The follow-up for a reply with no JSON object (#694) is the only
       // other request, and it goes to the same provider.
-      expect(
-          turn.sent.map((request) => request.host).toSet(), {'openrouter.ai'});
+      expect(turn.sent.map((request) => request.host).toSet(), {
+        'openrouter.ai',
+      });
       expect(turn.restarts, 0);
       expect(turn.models.fallbackAsked, 0);
     });
@@ -296,9 +326,11 @@ void main() {
         'narration': '"I can\'t let you through," Edrin says.',
         'proposals': <Object>[],
       });
-      final turn =
-          _Turn(async, replies: [_answers(reply)], fallback: [_answers(_story)])
-            ..play();
+      final turn = _Turn(
+        async,
+        replies: [_answers(reply)],
+        fallback: [_answers(_story)],
+      )..play();
 
       expect(turn.error, isNull);
       expect(turn.sent, hasLength(1));

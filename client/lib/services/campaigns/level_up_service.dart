@@ -81,11 +81,12 @@ class LevelUpService {
         final sheet = character.sheet;
         if (sheet == null || sheet.level >= maxCharacterLevel) return null;
         return LevelUpOffer(
-            actId: act.id,
-            actTitle: act.title,
-            characterId: character.id,
-            characterName: character.name,
-            level: sheet.level);
+          actId: act.id,
+          actTitle: act.title,
+          characterId: character.id,
+          characterName: character.name,
+          level: sheet.level,
+        );
       }
     } catch (_) {
       // An offer is a convenience; a broken campaign shows none.
@@ -97,7 +98,9 @@ class LevelUpService {
   /// next level, when their XP reaches its threshold and the player has not
   /// skipped it. One level at a time, so a big award offers each in turn.
   Future<LevelUpOffer?> _experienceOffer(
-      Map<String, dynamic> campaign, String campaignId) async {
+    Map<String, dynamic> campaign,
+    String campaignId,
+  ) async {
     final cast = await _characters.load(campaignId);
     if (cast.narrative) return null;
     for (final character in cast.characters) {
@@ -113,10 +116,11 @@ class LevelUpService {
         return null;
       }
       return LevelUpOffer(
-          experience: xp,
-          characterId: character.id,
-          characterName: character.name,
-          level: sheet.level);
+        experience: xp,
+        characterId: character.id,
+        characterName: character.name,
+        level: sheet.level,
+      );
     }
     return null;
   }
@@ -128,13 +132,17 @@ class LevelUpService {
     final campaign = await _database.get('campaigns', campaignId);
     if (campaign == null) return;
     if (offer.byExperience) {
-      await _database.put('campaigns', campaignId,
-          {...campaign, skippedExperienceKey: offer.experience});
+      await _database.put('campaigns', campaignId, {
+        ...campaign,
+        skippedExperienceKey: offer.experience,
+      });
       return;
     }
     final acts = rewardedActIds(campaign)..add(offer.actId!);
-    await _database.put(
-        'campaigns', campaignId, {...campaign, rewardedActsKey: acts.toList()});
+    await _database.put('campaigns', campaignId, {
+      ...campaign,
+      rewardedActsKey: acts.toList(),
+    });
   }
 
   /// After the player edited the character: settles [offer] when the

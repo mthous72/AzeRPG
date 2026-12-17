@@ -49,15 +49,20 @@ void main() {
   });
 
   Matcher failsWith(String code) => throwsA(
-      isA<OutlineException>().having((error) => error.code, 'code', code));
+    isA<OutlineException>().having((error) => error.code, 'code', code),
+  );
 
   group('reviewing an outline', () {
     test('accepting it makes it the approved outline and starts it', () async {
       final draft = await service.generate(campaignId, parameters);
       expect(await state.approvedOutline(campaignId), isNull);
 
-      final accepted = await service.review(campaignId, draft.version,
-          accept: true, reason: 'Looks good.');
+      final accepted = await service.review(
+        campaignId,
+        draft.version,
+        accept: true,
+        reason: 'Looks good.',
+      );
 
       expect(accepted.reviewStatus, OutlineReviewStatus.accepted);
       expect(accepted.version, 1);
@@ -75,12 +80,18 @@ void main() {
     test('rejecting it leaves the campaign with no approved outline', () async {
       final draft = await service.generate(campaignId, parameters);
 
-      final rejected = await service.review(campaignId, draft.version,
-          accept: false, reason: 'Too slow.');
+      final rejected = await service.review(
+        campaignId,
+        draft.version,
+        accept: false,
+        reason: 'Too slow.',
+      );
 
       expect(rejected.reviewStatus, OutlineReviewStatus.rejected);
-      expect({for (final beat in rejected.beats) beat.status},
-          {BeatStatus.planned});
+      expect(
+        {for (final beat in rejected.beats) beat.status},
+        {BeatStatus.planned},
+      );
       expect(await state.approvedOutline(campaignId), isNull);
     });
 
@@ -97,31 +108,38 @@ void main() {
       expect((await state.approvedOutline(campaignId))!.version, 2);
     });
 
-    test('rejecting the outline in play falls back to an earlier accepted one',
-        () async {
-      await service.generate(campaignId, parameters);
-      await service.generate(campaignId, parameters);
-      await service.review(campaignId, 1, accept: true, reason: 'Good.');
-      await service.review(campaignId, 2, accept: true, reason: 'Better.');
+    test(
+      'rejecting the outline in play falls back to an earlier accepted one',
+      () async {
+        await service.generate(campaignId, parameters);
+        await service.generate(campaignId, parameters);
+        await service.review(campaignId, 1, accept: true, reason: 'Good.');
+        await service.review(campaignId, 2, accept: true, reason: 'Better.');
 
-      await service.review(campaignId, 2, accept: false, reason: 'No.');
+        await service.review(campaignId, 2, accept: false, reason: 'No.');
 
-      expect((await state.approvedOutline(campaignId))!.version, 1);
-    });
+        expect((await state.approvedOutline(campaignId))!.version, 1);
+      },
+    );
 
     test('accepting again does not start a second beat', () async {
       await service.generate(campaignId, parameters);
       await service.review(campaignId, 1, accept: true, reason: 'Good.');
 
-      final again =
-          await service.review(campaignId, 1, accept: true, reason: 'Still.');
+      final again = await service.review(
+        campaignId,
+        1,
+        accept: true,
+        reason: 'Still.',
+      );
 
-      expect([
-        for (final beat in again.beats)
-          if (beat.status == BeatStatus.active) beat.title,
-      ], [
-        'Beat 1.1.1'
-      ]);
+      expect(
+        [
+          for (final beat in again.beats)
+            if (beat.status == BeatStatus.active) beat.title,
+        ],
+        ['Beat 1.1.1'],
+      );
       expect(again.beats.first.transitionHistory, hasLength(1));
     });
 
@@ -129,11 +147,13 @@ void main() {
       await service.generate(campaignId, parameters);
 
       await expectLater(
-          service.review(campaignId, 2, accept: true, reason: 'Good.'),
-          failsWith(OutlineException.outlineNotFound));
+        service.review(campaignId, 2, accept: true, reason: 'Good.'),
+        failsWith(OutlineException.outlineNotFound),
+      );
       await expectLater(
-          service.review('other', 1, accept: true, reason: 'Good.'),
-          failsWith(OutlineException.outlineNotFound));
+        service.review('other', 1, accept: true, reason: 'Good.'),
+        failsWith(OutlineException.outlineNotFound),
+      );
     });
 
     test('a review needs a reason, and saves nothing without one', () async {
@@ -141,11 +161,14 @@ void main() {
 
       for (final accept in [true, false]) {
         await expectLater(
-            service.review(campaignId, 1, accept: accept, reason: '  '),
-            failsWith(OutlineException.requestInvalid));
+          service.review(campaignId, 1, accept: accept, reason: '  '),
+          failsWith(OutlineException.requestInvalid),
+        );
       }
-      expect((await state.outlines(campaignId)).single.reviewStatus,
-          OutlineReviewStatus.draft);
+      expect(
+        (await state.outlines(campaignId)).single.reviewStatus,
+        OutlineReviewStatus.draft,
+      );
     });
   });
 
@@ -163,58 +186,83 @@ void main() {
       expect(await offline.loadScene(campaignId), isNull);
     });
 
-    test('offline and direct modes read it from the approved outline',
-        () async {
-      await service.generate(campaignId, parameters);
-      await service.review(campaignId, 1, accept: true, reason: 'Good.');
-      const expected = CurrentScene(
-          title: 'Act 1, Scene 1', objective: 'Create a meaningful decision.');
+    test(
+      'offline and direct modes read it from the approved outline',
+      () async {
+        await service.generate(campaignId, parameters);
+        await service.review(campaignId, 1, accept: true, reason: 'Good.');
+        const expected = CurrentScene(
+          title: 'Act 1, Scene 1',
+          objective: 'Create a meaningful decision.',
+        );
 
-      expect(await OfflineTurnProvider(store: store).loadScene(campaignId),
-          expected);
-      expect(await DirectTurnProvider(store: store).loadScene(campaignId),
-          expected);
-    });
+        expect(
+          await OfflineTurnProvider(store: store).loadScene(campaignId),
+          expected,
+        );
+        expect(
+          await DirectTurnProvider(store: store).loadScene(campaignId),
+          expected,
+        );
+      },
+    );
 
     test('it follows the active beat', () async {
       await service.generate(campaignId, parameters);
-      final accepted =
-          await service.review(campaignId, 1, accept: true, reason: 'Good.');
+      final accepted = await service.review(
+        campaignId,
+        1,
+        accept: true,
+        reason: 'Good.',
+      );
       final order = outlineStoryOrder(accepted);
-      await state.saveOutline(accepted.copyWith({
-        'beats': [
-          for (final (index, position) in order.indexed)
-            {
-              ...position.beat.json,
-              'status': index < 3
-                  ? BeatStatus.completed
-                  : index == 3
-                      ? BeatStatus.active
-                      : BeatStatus.planned,
-              if (index == 3) 'objective': 'Cross the quay.',
-            },
-        ],
-      }));
+      await state.saveOutline(
+        accepted.copyWith({
+          'beats': [
+            for (final (index, position) in order.indexed)
+              {
+                ...position.beat.json,
+                'status': index < 3
+                    ? BeatStatus.completed
+                    : index == 3
+                    ? BeatStatus.active
+                    : BeatStatus.planned,
+                if (index == 3) 'objective': 'Cross the quay.',
+              },
+          ],
+        }),
+      );
 
       expect(
-          await OfflineTurnProvider(store: store).loadScene(campaignId),
-          const CurrentScene(
-              title: 'Act 1, Scene 2', objective: 'Cross the quay.'));
+        await OfflineTurnProvider(store: store).loadScene(campaignId),
+        const CurrentScene(
+          title: 'Act 1, Scene 2',
+          objective: 'Cross the quay.',
+        ),
+      );
     });
 
     test('an outline with every beat finished has none', () async {
       await service.generate(campaignId, parameters);
-      final accepted =
-          await service.review(campaignId, 1, accept: true, reason: 'Good.');
-      await state.saveOutline(accepted.copyWith({
-        'beats': [
-          for (final beat in accepted.beats)
-            {...beat.json, 'status': BeatStatus.completed},
-        ],
-      }));
+      final accepted = await service.review(
+        campaignId,
+        1,
+        accept: true,
+        reason: 'Good.',
+      );
+      await state.saveOutline(
+        accepted.copyWith({
+          'beats': [
+            for (final beat in accepted.beats)
+              {...beat.json, 'status': BeatStatus.completed},
+          ],
+        }),
+      );
 
-      expect(await OfflineTurnProvider(store: store).loadScene(campaignId),
-          isNull);
+      expect(
+        await OfflineTurnProvider(store: store).loadScene(campaignId),
+        isNull,
+      );
     });
 
     test('a stored outline that cannot be read gives none', () async {
@@ -225,20 +273,24 @@ void main() {
         'outline': {'campaign_id': campaignId, 'acts': 'none'},
       });
 
-      expect(await OfflineTurnProvider(store: store).loadScene(campaignId),
-          isNull);
+      expect(
+        await OfflineTurnProvider(store: store).loadScene(campaignId),
+        isNull,
+      );
     });
   });
 
   group('conversation screen', () {
     Future<void> open(WidgetTester tester, FakeTurnProvider provider) async {
-      await tester.pumpWidget(MaterialApp(
-        home: ConversationPage(
-          campaignId: 'campaign',
-          cache: SecureStorageCacheStore(MemoryStorage()),
-          streamClient: provider.client,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConversationPage(
+            campaignId: 'campaign',
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            streamClient: provider.client,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
     }
 
@@ -248,16 +300,21 @@ void main() {
     testWidgets('shows the current scene and objective', (tester) async {
       final provider = FakeTurnProvider(recap: 'Recap: So far.')
         ..scene = const CurrentScene(
-            title: 'The Harbour Gate', objective: 'Get past the guard.');
+          title: 'The Harbour Gate',
+          objective: 'Get past the guard.',
+        );
 
       await open(tester, provider);
 
-      expect(shown(tester),
-          'Scene: The Harbour Gate\nObjective: Get past the guard.');
+      expect(
+        shown(tester),
+        'Scene: The Harbour Gate\nObjective: Get past the guard.',
+      );
     });
 
-    testWidgets('a scene with no objective shows its title alone',
-        (tester) async {
+    testWidgets('a scene with no objective shows its title alone', (
+      tester,
+    ) async {
       final provider = FakeTurnProvider()
         ..scene = const CurrentScene(title: 'The Harbour Gate', objective: '');
 
@@ -281,16 +338,19 @@ void main() {
         ..scene = const CurrentScene(title: 'The Gate', objective: 'Get in.');
       await open(tester, provider);
 
-      provider.scene =
-          const CurrentScene(title: 'The Quay', objective: 'Find the ship.');
+      provider.scene = const CurrentScene(
+        title: 'The Quay',
+        objective: 'Find the ship.',
+      );
       await tester.tap(find.byTooltip('Reload campaign'));
       await tester.pumpAndSettle();
 
       expect(shown(tester), 'Scene: The Quay\nObjective: Find the ship.');
     });
 
-    testWidgets('a scene that cannot be loaded does not stop play',
-        (tester) async {
+    testWidgets('a scene that cannot be loaded does not stop play', (
+      tester,
+    ) async {
       await open(tester, _SceneFailingProvider());
 
       expect(find.byKey(const Key('current-scene')), findsNothing);
@@ -302,13 +362,15 @@ void main() {
 
   group('the current place on the conversation screen (#347)', () {
     Future<void> open(WidgetTester tester, FakeTurnProvider provider) async {
-      await tester.pumpWidget(MaterialApp(
-        home: ConversationPage(
-          campaignId: 'campaign',
-          cache: SecureStorageCacheStore(MemoryStorage()),
-          streamClient: provider.client,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConversationPage(
+            campaignId: 'campaign',
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            streamClient: provider.client,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
     }
 
@@ -324,17 +386,20 @@ void main() {
 
     testWidgets('shows the place above the scene', (tester) async {
       await open(
-          tester,
-          FakeTurnProvider()
-            ..place = 'The Rusty Anchor'
-            ..scene = const CurrentScene(
-                title: 'The Harbour Gate', objective: 'Get past the guard.'));
+        tester,
+        FakeTurnProvider()
+          ..place = 'The Rusty Anchor'
+          ..scene = const CurrentScene(
+            title: 'The Harbour Gate',
+            objective: 'Get past the guard.',
+          ),
+      );
 
       expect(place(tester), 'Place: The Rusty Anchor');
       expect(
-          tester.getTopLeft(find.byKey(const Key('current-place'))).dy,
-          lessThan(
-              tester.getTopLeft(find.byKey(const Key('current-scene'))).dy));
+        tester.getTopLeft(find.byKey(const Key('current-place'))).dy,
+        lessThan(tester.getTopLeft(find.byKey(const Key('current-scene'))).dy),
+      );
     });
 
     testWidgets('a campaign with no place shows none', (tester) async {
@@ -343,8 +408,9 @@ void main() {
       expect(find.byKey(const Key('current-place')), findsNothing);
     });
 
-    testWidgets('a place that cannot be loaded does not stop play',
-        (tester) async {
+    testWidgets('a place that cannot be loaded does not stop play', (
+      tester,
+    ) async {
       await open(tester, _PlaceFailingProvider());
 
       expect(find.byKey(const Key('current-place')), findsNothing);
@@ -379,10 +445,15 @@ class _PlaceFailingProvider extends FakeTurnProvider {
 /// A campaign that has begun, whose next turn moves to the mill.
 class _MovingProvider extends FakeTurnProvider {
   _MovingProvider()
-      : super(turns: [
+    : super(
+        turns: [
           const TurnRecord(
-              id: 't0', playerInput: 'look', narration: 'The tavern.'),
-        ]);
+            id: 't0',
+            playerInput: 'look',
+            narration: 'The tavern.',
+          ),
+        ],
+      );
 
   @override
   Stream<TurnEvent> play(String playerInput, String? turnId) async* {

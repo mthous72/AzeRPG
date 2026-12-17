@@ -13,15 +13,16 @@ import '../story_text_size.dart';
 /// app's boxed fields, and a quill for Send. Only this field: inputs on
 /// other screens keep the theme's border.
 class Composer extends StatelessWidget {
-  const Composer(
-      {super.key,
-      required this.input,
-      required this.enabled,
-      required this.onSend,
-      required this.textPercent,
-      this.maxInputHeight = double.infinity,
-      this.textSizeButton,
-      this.gameMaster = false});
+  const Composer({
+    super.key,
+    required this.input,
+    required this.enabled,
+    required this.onSend,
+    required this.textPercent,
+    this.maxInputHeight = double.infinity,
+    this.textSizeButton,
+    this.gameMaster = false,
+  });
 
   final TextEditingController input;
   final bool enabled;
@@ -67,26 +68,31 @@ class Composer extends StatelessWidget {
         hintMaxLines: 1,
         filled: false,
         border: UnderlineInputBorder(
-            borderSide: BorderSide(color: colors.outlineVariant)),
-        enabledBorder:
-            UnderlineInputBorder(borderSide: BorderSide(color: colors.outline)),
+          borderSide: BorderSide(color: colors.outlineVariant),
+        ),
+        enabledBorder: UnderlineInputBorder(
+          borderSide: BorderSide(color: colors.outline),
+        ),
         focusedBorder: UnderlineInputBorder(
-            borderSide: BorderSide(color: colors.primary, width: 2)),
+          borderSide: BorderSide(color: colors.primary, width: 2),
+        ),
         disabledBorder: UnderlineInputBorder(
-            borderSide: BorderSide(color: colors.outlineVariant)),
+          borderSide: BorderSide(color: colors.outlineVariant),
+        ),
       );
 
   @override
   Widget build(BuildContext context) => SafeArea(
-      child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(children: [
-            if (textSizeButton case final button?) ...[
-              button,
-              const SizedBox(width: 8),
-            ],
-            Expanded(
-                child: ConstrainedBox(
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          if (textSizeButton case final button?) ...[
+            button,
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: maxInputHeight),
               child: StoryTextScale(
                 percent: textPercent,
@@ -96,30 +102,39 @@ class Composer extends StatelessWidget {
                   onKeyEvent: _onKey,
                   // The keyboard shows Send in place of a new line (#534).
                   child: TextField(
-                      controller: input,
-                      enabled: enabled,
-                      minLines: 1,
-                      maxLines: 4,
-                      keyboardType: TextInputType.multiline,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => onSend(),
-                      decoration: _line(Theme.of(context).colorScheme,
-                          gameMaster: gameMaster)),
+                    controller: input,
+                    enabled: enabled,
+                    minLines: 1,
+                    maxLines: 4,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => onSend(),
+                    decoration: _line(
+                      Theme.of(context).colorScheme,
+                      gameMaster: gameMaster,
+                    ),
+                  ),
                 ),
               ),
-            )),
-            const SizedBox(width: 8),
-            if (gameMaster)
-              FilledButton.icon(
-                  key: const Key('continue-story'),
-                  onPressed: enabled ? onSend : null,
-                  icon: const Icon(Icons.history_edu),
-                  label: const Text('Continue'))
-            else
-              IconButton.filled(
-                  onPressed: enabled ? onSend : null,
-                  tooltip: 'Send',
-                  // A quill: the action is written into the story.
-                  icon: const Icon(Icons.history_edu)),
-          ])));
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (gameMaster)
+            FilledButton.icon(
+              key: const Key('continue-story'),
+              onPressed: enabled ? onSend : null,
+              icon: const Icon(Icons.history_edu),
+              label: const Text('Continue'),
+            )
+          else
+            IconButton.filled(
+              onPressed: enabled ? onSend : null,
+              tooltip: 'Send',
+              // A quill: the action is written into the story.
+              icon: const Icon(Icons.history_edu),
+            ),
+        ],
+      ),
+    ),
+  );
 }

@@ -90,10 +90,7 @@ OutlineDraft splitOutlineBeat(
     source: source,
     reason: reason,
     env: env,
-    beats: [
-      for (final other in outline.beats) other.json,
-      added.json,
-    ],
+    beats: [for (final other in outline.beats) other.json, added.json],
     scenes: _scenes(outline, scene, _insertAfter(scene, beat.id, added.id)),
   );
 }
@@ -158,8 +155,12 @@ OutlineDraft replaceOutlineBeat(
         other.id == beat.id ? replaced.json : other.json,
       added.json,
     ],
-    scenes: _scenes(outline, scene, beatIds,
-        activeBeatId: wasActive ? added.id : scene.activeBeatId),
+    scenes: _scenes(
+      outline,
+      scene,
+      beatIds,
+      activeBeatId: wasActive ? added.id : scene.activeBeatId,
+    ),
   );
 }
 
@@ -179,8 +180,11 @@ OutlineDraft moveOutlineBeat(
   required String reason,
   EngineEnv env = const EngineEnv(),
 }) {
-  final (scene, beat) = _editable(outline, beatId,
-      (edits) => earlier ? edits.moveEarlier : edits.moveLater);
+  final (scene, beat) = _editable(
+    outline,
+    beatId,
+    (edits) => earlier ? edits.moveEarlier : edits.moveLater,
+  );
   final beatIds = [...scene.beatIds];
   final from = beatIds.indexOf(beat.id);
   final to = earlier ? from - 1 : from + 1;
@@ -205,38 +209,41 @@ OutlineDraft moveOutlineBeat(
 }
 
 (Scene, Beat) _editable(
-    OutlineDraft outline, String beatId, bool Function(BeatEdits) allowed) {
+  OutlineDraft outline,
+  String beatId,
+  bool Function(BeatEdits) allowed,
+) {
   final found = _find(outline, beatId);
   if (found == null) {
     throw const ConflictError('the outline does not hold this beat');
   }
   if (!allowed(beatEdits(outline, beatId))) {
     throw ConflictError(
-        'a beat that is ${found.$2.status} cannot be changed this way');
+      'a beat that is ${found.$2.status} cannot be changed this way',
+    );
   }
   return found;
 }
 
 List<String> _insertAfter(Scene scene, String beatId, String added) => [
-      for (final id in scene.beatIds) ...[id, if (id == beatId) added],
-    ];
+  for (final id in scene.beatIds) ...[id, if (id == beatId) added],
+];
 
 List<Map<String, dynamic>> _scenes(
   OutlineDraft outline,
   Scene changed,
   List<String> beatIds, {
   String? activeBeatId,
-}) =>
-    [
-      for (final scene in outline.scenes)
-        scene.id == changed.id
-            ? {
-                ...scene.json,
-                'beat_ids': beatIds,
-                'active_beat_id': activeBeatId ?? scene.activeBeatId,
-              }
-            : scene.json,
-    ];
+}) => [
+  for (final scene in outline.scenes)
+    scene.id == changed.id
+        ? {
+            ...scene.json,
+            'beat_ids': beatIds,
+            'active_beat_id': activeBeatId ?? scene.activeBeatId,
+          }
+        : scene.json,
+];
 
 /// The next version of [outline] with [beats] and [scenes], checked whole.
 OutlineDraft _version(

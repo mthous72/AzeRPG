@@ -13,9 +13,9 @@ import 'support.dart';
 
 /// The `output.parse` fixture cases, by name.
 Map<String, Map<String, dynamic>> parseCases() => {
-      for (final item in readCases('turn_output'))
-        if (item['op'] == 'output.parse') item['name'] as String: item,
-    };
+  for (final item in readCases('turn_output'))
+    if (item['op'] == 'output.parse') item['name'] as String: item,
+};
 
 String rawOf(Map<String, dynamic> item) =>
     (item['input'] as Map)['raw'] as String;
@@ -39,7 +39,8 @@ List<List<String>> splits(String raw) {
   ];
 }
 
-const leadInReply = 'Here is my reply:\n```json\n'
+const leadInReply =
+    'Here is my reply:\n```json\n'
     '{"narration": "The door creaks.", "proposals": '
     '[{"type": "location", "updates": {"name": "The Mill"}}]}\n```';
 
@@ -57,7 +58,7 @@ final lateObject = jsonEncode({
     {
       'type': 'npc_state',
       'updates': {
-        'emotions': {'trust': 0.4}
+        'emotions': {'trust': 0.4},
       },
       'reason': 'She relaxes.',
     },
@@ -69,12 +70,14 @@ final lateObject = jsonEncode({
 final lateReply = '$lateProse\n\n$lateObject';
 
 /// [lateProse], then a block cut off part way through its proposals.
-final lateCutOffReply = '$lateProse\n\n'
+final lateCutOffReply =
+    '$lateProse\n\n'
     '{"narration": "The lantern sways again.", "proposals": '
     '[{"type": "npc_state", "updates": {"emotions": {"tru';
 
 /// [lateProse] with braces in it that open no turn reply.
-final lateBracesReply = '$lateProse\n'
+final lateBracesReply =
+    '$lateProse\n'
     '{She hums under her breath.}\n'
     '"Write {"hi"} on the slate," she says.\n'
     '{"mood": "calm"} is chalked on the door.';
@@ -85,16 +88,17 @@ void main() {
     const proposal = {
       'type': 'npc_state',
       'updates': {
-        'emotions': {'trust': 0.5}
+        'emotions': {'trust': 0.5},
       },
     };
 
     test('reads the proposals, with the narration shown', () {
       final read = readRecoveredUpdates(
-          jsonEncode({
-            'proposals': [proposal]
-          }),
-          shown)!;
+        jsonEncode({
+          'proposals': [proposal],
+        }),
+        shown,
+      )!;
 
       expect(read.narration, shown);
       expect(read.proposals, [proposal]);
@@ -116,7 +120,9 @@ void main() {
 
     test('envelopes are read as in a reply', () {
       final read = readRecoveredUpdates(
-          '{"proposals": {"type": "Location", "name": "The Gull"}}', shown)!;
+        '{"proposals": {"type": "Location", "name": "The Gull"}}',
+        shown,
+      )!;
 
       expect(read.proposals.single['type'], 'location');
       expect(read.proposals.single['updates'], {'name': 'The Gull'});
@@ -154,8 +160,10 @@ void main() {
           expect(reply.problem, isNull, reason: name);
           expect(reply.narration, ok['narration'], reason: name);
           expect(
-              jsonEncode(plain(reply.proposals)), jsonEncode(ok['proposals']),
-              reason: name);
+            jsonEncode(plain(reply.proposals)),
+            jsonEncode(ok['proposals']),
+            reason: name,
+          );
           expect(reply.repairs, isEmpty, reason: name);
         } else {
           expect(reply.problem, isNotNull, reason: name);
@@ -178,8 +186,11 @@ void main() {
         final reply = readTurnReply(rawOf(cases[name]!));
         expect(reply.problem, isNull, reason: name);
         expect(reply.format, TurnReplyFormat.afterText, reason: name);
-        expect(reply.repairs, contains(TurnReplyRepair.textBeforeRemoved),
-            reason: name);
+        expect(
+          reply.repairs,
+          contains(TurnReplyRepair.textBeforeRemoved),
+          reason: name,
+        );
       }
     });
   });
@@ -209,9 +220,10 @@ void main() {
 
     test('a "Proposals" key', () {
       final reply = readTurnReply(
-          '{"narration": "x", "Proposals": [{"type": "memory"}]}');
+        '{"narration": "x", "Proposals": [{"type": "memory"}]}',
+      );
       expect(reply.proposals, [
-        {'type': 'memory'}
+        {'type': 'memory'},
       ]);
       expect(reply.repairs, {TurnReplyRepair.proposalsKeyCase});
     });
@@ -232,13 +244,13 @@ void main() {
       (
         'proposals that are text',
         '{"narration":"x","proposals":"none"}',
-        TurnReplyProblem.proposalsNotList
+        TurnReplyProblem.proposalsNotList,
       ),
       ('a cut-off lead-in', 'Sure! {"narration": "x"', TurnReplyProblem.cutOff),
       (
         'a lead-in that is not JSON',
         'Sure! {"narration": "x",}',
-        TurnReplyProblem.notJson
+        TurnReplyProblem.notJson,
       ),
     ]) {
       test(name, () {
@@ -305,15 +317,17 @@ void main() {
       expect(reply.problem, isNull);
       expect(reply.narration, lateProse);
       expect(reply.narration, isNot(contains('{')));
-      expect([for (final proposal in reply.proposals) proposal['type']],
-          ['npc_state', 'memory']);
+      expect(
+        [for (final proposal in reply.proposals) proposal['type']],
+        ['npc_state', 'memory'],
+      );
       expect(reply.format, TurnReplyFormat.textThenObject);
       expect(reply.repairs, {TurnReplyRepair.lateObjectRead});
     });
 
     test('in a fence, pretty, or with text after it', () {
-      final pretty =
-          const JsonEncoder.withIndent('  ').convert(jsonDecode(lateObject));
+      final pretty = const JsonEncoder.withIndent('  ')
+          .convert(jsonDecode(lateObject));
       for (final raw in [
         '$lateProse\n\n```json\n$pretty\n```',
         '$lateProse\n  $lateObject\n',
@@ -330,8 +344,10 @@ void main() {
     });
 
     test('an object that starts with its proposals', () {
-      final reply = readTurnReply('$lateProse\n\n{"proposals": '
-          '[{"type": "memory", "content": "x"}], "narration": "y"}');
+      final reply = readTurnReply(
+        '$lateProse\n\n{"proposals": '
+        '[{"type": "memory", "content": "x"}], "narration": "y"}',
+      );
       expect(reply.narration, lateProse);
       expect(reply.proposals.single['type'], 'memory');
     });
@@ -360,7 +376,8 @@ void main() {
     });
 
     test('a bare proposals list is read and hidden (#694)', () {
-      const list = '[{"type":"location","updates":{"name":"Gull and Lantern",'
+      const list =
+          '[{"type":"location","updates":{"name":"Gull and Lantern",'
           '"kind":"building"},"reason":"Brann named it."}]';
       for (final raw in [
         '$lateProse\n\n\n$list',
@@ -373,8 +390,11 @@ void main() {
         expect(reply.narration, lateProse, reason: raw);
         expect(reply.proposals, isNotEmpty, reason: raw);
         expect(reply.format, TurnReplyFormat.textThenObject, reason: raw);
-        expect(reply.repairs, contains(TurnReplyRepair.lateObjectRead),
-            reason: raw);
+        expect(
+          reply.repairs,
+          contains(TurnReplyRepair.lateObjectRead),
+          reason: raw,
+        );
 
         final stream = TurnReplyStream();
         for (final chunk in splits(raw)[1]) {
@@ -384,12 +404,15 @@ void main() {
         stream.finish();
         expect(stream.emitted, lateProse, reason: raw);
       }
-      expect(readTurnReply('$lateProse\n$list').proposals.single['type'],
-          'location');
+      expect(
+        readTurnReply('$lateProse\n$list').proposals.single['type'],
+        'location',
+      );
     });
 
     test('a proposal of any known type on its own line is hidden (#694)', () {
-      const block = '{"type": "continuity_warning", "updates": '
+      const block =
+          '{"type": "continuity_warning", "updates": '
           '{"problem": "Ari has no pack."}, "reason": "x"}';
       final reply = readTurnReply('$lateProse\n\n$block');
       expect(reply.narration, lateProse);
@@ -457,22 +480,30 @@ void main() {
         'Prose.\n```json',
         'Prose.\n```json\n\n',
       ]) {
-        expect(lateObjectCut(text, complete: false), (end: 6, object: null),
-            reason: text);
-        expect(lateObjectCut(text, complete: true),
-            (end: text.length, object: null),
-            reason: text);
+        expect(lateObjectCut(text, complete: false), (
+          end: 6,
+          object: null,
+        ), reason: text);
+        expect(lateObjectCut(text, complete: true), (
+          end: text.length,
+          object: null,
+        ), reason: text);
       }
     });
 
     test('finds the JSON at the start of a line', () {
-      expect(lateObjectCut('Prose.\n\n{"narration":', complete: false),
-          (end: 6, object: 8));
+      expect(lateObjectCut('Prose.\n\n{"narration":', complete: false), (
+        end: 6,
+        object: 8,
+      ));
       expect(
-          lateObjectCut('Prose.\n```json\n{\n "proposals" :', complete: true),
-          (end: 6, object: 15));
-      expect(lateObjectCut('Prose.\n\t{"Proposals":', complete: true),
-          (end: 6, object: 8));
+        lateObjectCut('Prose.\n```json\n{\n "proposals" :', complete: true),
+        (end: 6, object: 15),
+      );
+      expect(lateObjectCut('Prose.\n\t{"Proposals":', complete: true), (
+        end: 6,
+        object: 8,
+      ));
     });
 
     test('lets a line that opens anything else through', () {
@@ -484,9 +515,10 @@ void main() {
         'Prose.\n```\nsong',
         'Prose. {"narration": "x"}',
       ]) {
-        expect(lateObjectCut(text, complete: false),
-            (end: text.length, object: null),
-            reason: text);
+        expect(lateObjectCut(text, complete: false), (
+          end: text.length,
+          object: null,
+        ), reason: text);
       }
     });
 
@@ -501,8 +533,10 @@ void main() {
         final whole = lateObjectCut(raw, complete: true).end;
         var last = 0;
         for (var i = 0; i <= raw.length; i++) {
-          final (:end, object: _) =
-              lateObjectCut(raw.substring(0, i), complete: false);
+          final (:end, object: _) = lateObjectCut(
+            raw.substring(0, i),
+            complete: false,
+          );
           expect(end, greaterThanOrEqualTo(last), reason: '$i');
           expect(end, lessThanOrEqualTo(whole), reason: '$i');
           last = end;
@@ -512,10 +546,13 @@ void main() {
   });
 
   group('envelopes', () {
-    List<Map<String, dynamic>> proposals(List<Map<String, dynamic>> given,
-        [Set<String>? repairs]) {
-      final reply =
-          readTurnReply(jsonEncode({'narration': 'x', 'proposals': given}));
+    List<Map<String, dynamic>> proposals(
+      List<Map<String, dynamic>> given, [
+      Set<String>? repairs,
+    ]) {
+      final reply = readTurnReply(
+        jsonEncode({'narration': 'x', 'proposals': given}),
+      );
       repairs?.addAll(reply.repairs);
       return reply.proposals;
     }
@@ -526,12 +563,14 @@ void main() {
         for (final type in ['Location', ' place ', 'MOVE', 'move-to'])
           {
             'type': type,
-            'updates': {'name': 'The Mill'}
+            'updates': {'name': 'The Mill'},
           },
       ], repairs);
 
-      expect([for (final proposal in read) proposal['type']],
-          ['location', 'location', 'move', 'move']);
+      expect(
+        [for (final proposal in read) proposal['type']],
+        ['location', 'location', 'move', 'move'],
+      );
       expect(repairs, {TurnReplyRepair.proposalTypeNormalized});
     });
 
@@ -542,8 +581,10 @@ void main() {
         {'type': 'memory', 'updates': {}},
       ], repairs);
 
-      expect([for (final proposal in read) proposal['type']],
-          ['NPC_State', 'memory']);
+      expect(
+        [for (final proposal in read) proposal['type']],
+        ['NPC_State', 'memory'],
+      );
       expect(repairs, isEmpty);
     });
 
@@ -574,12 +615,12 @@ void main() {
         {
           'type': 'location',
           'updates': {'name': 'X'},
-          'reason': null
+          'reason': null,
         },
         {
           'type': 'move',
           'updates': {'name': 'X'},
-          'reason': 'r' * 1200
+          'reason': 'r' * 1200,
         },
       ], repairs);
 
@@ -622,11 +663,9 @@ void main() {
         if (name != 'parse 26') name: rawOf(item),
       'lead-in': leadInReply,
       'lead-in then text': '$leadInReply\nEnjoy!',
-      'pretty lead-in': 'Here is the response in the requested format:\n\n'
-          '```json\n${const JsonEncoder.withIndent('  ').convert({
-            'narration': 'Ari steps in.',
-            'proposals': [],
-          })}\n```',
+      'pretty lead-in':
+          'Here is the response in the requested format:\n\n'
+          '```json\n${const JsonEncoder.withIndent('  ').convert({'narration': 'Ari steps in.', 'proposals': []})}\n```',
       'long plain': 'The rain ${'falls ' * 100}',
       'braces in prose': 'She lets out a {sigh} and writes {"hi"}.',
       'just over the limit': '${'a' * (leadInLimit + 1)}{"narration": "x"}',
@@ -646,8 +685,11 @@ void main() {
           final (deltas, stream) = streamed(chunks);
           expect(deltas.join(), stream.emitted);
           if (reply.problem == null) {
-            expect(stream.emitted, reply.narration,
-                reason: '${chunks.length} chunks');
+            expect(
+              stream.emitted,
+              reply.narration,
+              reason: '${chunks.length} chunks',
+            );
           }
           if (reply.format == TurnReplyFormat.afterText) {
             final leadIn = raw.substring(0, raw.indexOf('{'));
@@ -698,7 +740,9 @@ void main() {
 
     test('skips a brace that opens something else', () {
       expect(
-          leadInObjectStart('{sigh} {"narration": "x"}', complete: false), 7);
+        leadInObjectStart('{sigh} {"narration": "x"}', complete: false),
+        7,
+      );
     });
   });
 

@@ -26,16 +26,20 @@ class _UnreadableSettings extends MemoryDatabase {
 }
 
 AppServices _services(MemoryDatabase database) => AppServices(
-      mode: ProviderMode.direct,
-      database: database,
-      keyStore: InMemorySecureKeyStore(),
-      httpClient: MockClient((_) async => http.Response('', 503)),
-    );
+  mode: ProviderMode.direct,
+  database: database,
+  keyStore: InMemorySecureKeyStore(),
+  httpClient: MockClient((_) async => http.Response('', 503)),
+);
 
 /// Starts the app as startApp does: settings loaded, the default applied,
 /// and the screen shown unless a default is chosen.
-Future<AppServices> _start(WidgetTester tester, MemoryDatabase database,
-    {Size size = const Size(1280, 800), double textScale = 1}) async {
+Future<AppServices> _start(
+  WidgetTester tester,
+  MemoryDatabase database, {
+  Size size = const Size(1280, 800),
+  double textScale = 1,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -44,12 +48,15 @@ Future<AppServices> _start(WidgetTester tester, MemoryDatabase database,
   final services = _services(database);
   addTearDown(services.close);
   final ask = await tester.runAsync(() async {
-    await Future.wait(
-        [services.advancedFeatures.load(), services.startupMode.load()]);
+    await Future.wait([
+      services.advancedFeatures.load(),
+      services.startupMode.load(),
+    ]);
     return services.startupMode.applyTo(services.advancedFeatures);
   });
   await tester.pumpWidget(
-      AzeRpgApp(services: services, showStartupChoice: ask ?? true));
+    AzeRpgApp(services: services, showStartupChoice: ask ?? true),
+  );
   await tester.pumpAndSettle();
   return services;
 }
@@ -63,18 +70,20 @@ void main() {
     });
 
     for (final mode in StartupMode.values) {
-      test('is saved as ${mode.name}, and loads as saved after a restart',
-          () async {
-        final database = MemoryDatabase();
-        final store = StartupModeStore(database);
-        await store.load();
+      test(
+        'is saved as ${mode.name}, and loads as saved after a restart',
+        () async {
+          final database = MemoryDatabase();
+          final store = StartupModeStore(database);
+          await store.load();
 
-        await store.set(mode);
-        final restarted = StartupModeStore(database);
-        await restarted.load();
+          await store.set(mode);
+          final restarted = StartupModeStore(database);
+          await restarted.load();
 
-        expect(restarted.mode, mode);
-      });
+          expect(restarted.mode, mode);
+        },
+      );
     }
 
     test('a value it does not know is ask', () async {
@@ -118,8 +127,9 @@ void main() {
   });
 
   group('the start-up screen', () {
-    testWidgets('a fresh install shows it first, with both descriptions',
-        (tester) async {
+    testWidgets('a fresh install shows it first, with both descriptions', (
+      tester,
+    ) async {
       await _start(tester, MemoryDatabase());
 
       expect(find.byType(StartupModePage), findsOneWidget);
@@ -129,21 +139,23 @@ void main() {
       }
       expect(find.text('Use this mode by default'), findsOneWidget);
       expect(
-          tester
-              .widget<CheckboxListTile>(
-                  find.byKey(const Key('startup-default')))
-              .value,
-          isFalse);
+        tester
+            .widget<CheckboxListTile>(find.byKey(const Key('startup-default')))
+            .value,
+        isFalse,
+      );
       expect(find.text('New campaign'), findsNothing);
     });
 
     testWidgets('Simple is selected for a new install', (tester) async {
       final semantics = tester.ensureSemantics();
       await _start(tester, MemoryDatabase());
-      final simple =
-          tester.getSemantics(find.bySemanticsLabel(RegExp(r'^Simple\.')));
-      final advanced =
-          tester.getSemantics(find.bySemanticsLabel(RegExp(r'^Advanced\.')));
+      final simple = tester.getSemantics(
+        find.bySemanticsLabel(RegExp(r'^Simple\.')),
+      );
+      final advanced = tester.getSemantics(
+        find.bySemanticsLabel(RegExp(r'^Advanced\.')),
+      );
       expect(simple.flagsCollection.isChecked, CheckedState.isTrue);
       expect(advanced.flagsCollection.isChecked, CheckedState.isFalse);
       semantics.dispose();
@@ -193,16 +205,18 @@ void main() {
       expect(database.settings[StartupModeStore.key], 'advanced');
     });
 
-    testWidgets('an upgraded install sees it once, with its mode selected',
-        (tester) async {
+    testWidgets('an upgraded install sees it once, with its mode selected', (
+      tester,
+    ) async {
       final semantics = tester.ensureSemantics();
       final database = MemoryDatabase()
         ..settings[AdvancedFeaturesStore.key] = true;
       await _start(tester, database);
 
       expect(find.byType(StartupModePage), findsOneWidget);
-      final advanced =
-          tester.getSemantics(find.bySemanticsLabel(RegExp(r'^Advanced\.')));
+      final advanced = tester.getSemantics(
+        find.bySemanticsLabel(RegExp(r'^Advanced\.')),
+      );
       expect(advanced.flagsCollection.isChecked, CheckedState.isTrue);
       semantics.dispose();
     });
@@ -218,8 +232,12 @@ void main() {
     });
 
     testWidgets('works at large text on a narrow screen', (tester) async {
-      await _start(tester, MemoryDatabase(),
-          size: const Size(320, 568), textScale: 2);
+      await _start(
+        tester,
+        MemoryDatabase(),
+        size: const Size(320, 568),
+        textScale: 2,
+      );
 
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('startup-continue')), findsOneWidget);
@@ -238,14 +256,17 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       await waitFor(
-          tester, () => find.text('Connect a provider').evaluate().isNotEmpty,
-          reason: 'Connect a provider');
+        tester,
+        () => find.text('Connect a provider').evaluate().isNotEmpty,
+        reason: 'Connect a provider',
+      );
     });
   });
 
   group('a default', () {
-    testWidgets('Always Advanced skips the screen and opens Advanced',
-        (tester) async {
+    testWidgets('Always Advanced skips the screen and opens Advanced', (
+      tester,
+    ) async {
       final database = MemoryDatabase()
         ..settings[StartupModeStore.key] = 'advanced';
       final services = await _start(tester, database);
@@ -255,8 +276,9 @@ void main() {
       expect(services.advancedFeatures.isOn, isTrue);
     });
 
-    testWidgets('Always Simple opens Simple, even after Advanced was ticked',
-        (tester) async {
+    testWidgets('Always Simple opens Simple, even after Advanced was ticked', (
+      tester,
+    ) async {
       final database = MemoryDatabase()
         ..settings[StartupModeStore.key] = 'simple'
         ..settings[AdvancedFeaturesStore.key] = true;
@@ -267,8 +289,9 @@ void main() {
       expect(services.advancedFeatures.isOn, isFalse);
     });
 
-    testWidgets('an unreadable setting shows the screen, not a crash',
-        (tester) async {
+    testWidgets('an unreadable setting shows the screen, not a crash', (
+      tester,
+    ) async {
       await _start(tester, _UnreadableSettings());
       expect(find.byType(StartupModePage), findsOneWidget);
     });
@@ -277,7 +300,9 @@ void main() {
   group('Tools', () {
     Future<AppServices> pumpHome(WidgetTester tester) async {
       final services = await _start(
-          tester, MemoryDatabase()..settings[StartupModeStore.key] = 'simple');
+        tester,
+        MemoryDatabase()..settings[StartupModeStore.key] = 'simple',
+      );
       await tester.tap(find.text('Tools'));
       await tester.pumpAndSettle();
       return services;
@@ -289,12 +314,15 @@ void main() {
       await tester.tap(find.widgetWithText(SubmenuButton, 'Start-up mode'));
       await tester.pumpAndSettle();
       await tester.tap(
-          find.widgetWithText(RadioMenuButton<StartupMode>, 'Always Advanced'));
+        find.widgetWithText(RadioMenuButton<StartupMode>, 'Always Advanced'),
+      );
       await tester.pumpAndSettle();
 
       expect(services.startupMode.mode, StartupMode.advanced);
-      expect(services.database.getSetting<Object>(StartupModeStore.key),
-          completion('advanced'));
+      expect(
+        services.database.getSetting<Object>(StartupModeStore.key),
+        completion('advanced'),
+      );
     });
 
     testWidgets('Ask each time brings the screen back', (tester) async {
@@ -303,7 +331,8 @@ void main() {
       await tester.tap(find.widgetWithText(SubmenuButton, 'Start-up mode'));
       await tester.pumpAndSettle();
       await tester.tap(
-          find.widgetWithText(RadioMenuButton<StartupMode>, 'Ask each time'));
+        find.widgetWithText(RadioMenuButton<StartupMode>, 'Ask each time'),
+      );
       await tester.pumpAndSettle();
 
       expect(services.startupMode.mode, StartupMode.ask);
@@ -311,12 +340,14 @@ void main() {
       await tester.runAsync(next.load);
       expect(next.mode, StartupMode.ask);
       expect(
-          await tester.runAsync(() => next.applyTo(services.advancedFeatures)),
-          isTrue);
+        await tester.runAsync(() => next.applyTo(services.advancedFeatures)),
+        isTrue,
+      );
     });
 
-    testWidgets('Advanced features still switches mode for the session',
-        (tester) async {
+    testWidgets('Advanced features still switches mode for the session', (
+      tester,
+    ) async {
       final services = await pumpHome(tester);
 
       await tester.tap(find.text('Advanced features'));

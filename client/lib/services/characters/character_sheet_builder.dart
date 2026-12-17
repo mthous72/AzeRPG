@@ -46,19 +46,23 @@ class CharacterSheetBuilder extends ChangeNotifier {
     MechanicalState? existing,
     int Function()? seed,
     String Function()? now,
-  })  : _seed = seed ?? (() => DateTime.now().microsecondsSinceEpoch),
-        _now = now ?? (() => formatTimestamp(DateTime.now())) {
+  }) : _seed = seed ?? (() => DateTime.now().microsecondsSinceEpoch),
+       _now = now ?? (() => formatTimestamp(DateTime.now())) {
     if (initial != null) {
       _json = Map<String, dynamic>.of(initial.json);
       _loadSkills(initial);
       _classItems = _optionLength(
-          _class.equipmentOption(initial.classEquipment), initial.equipment, 0);
+        _class.equipmentOption(initial.classEquipment),
+        initial.equipment,
+        0,
+      );
       _backgroundItems = _optionLength(
-          rules
-              .backgroundNamed(initial.background)
-              ?.equipmentOption(initial.backgroundEquipment),
-          initial.equipment,
-          _classItems);
+        rules
+            .backgroundNamed(initial.background)
+            ?.equipmentOption(initial.backgroundEquipment),
+        initial.equipment,
+        _classItems,
+      );
     } else {
       final cls = rules.classes.first;
       final level = (existing?.level ?? 1).clamp(1, 20);
@@ -72,8 +76,9 @@ class CharacterSheetBuilder extends ChangeNotifier {
         'species': rules.species.first.key,
         'species_detail': '',
         'background': rules.backgrounds.first.key,
-        'ability_method':
-            scores == null ? AbilityMethod.standardArray : AbilityMethod.manual,
+        'ability_method': scores == null
+            ? AbilityMethod.standardArray
+            : AbilityMethod.manual,
         'base_scores': scores == null
             ? _arrayFor(cls)
             : {for (final a in abilityKeys) a: scores[a] as int},
@@ -141,13 +146,13 @@ class CharacterSheetBuilder extends ChangeNotifier {
   static String _canonical(Object? value) => jsonEncode(_sorted(value));
 
   static Object? _sorted(Object? value) => switch (value) {
-        Map() => {
-            for (final key in value.keys.map((k) => '$k').toList()..sort())
-              key: _sorted(value[key]),
-          },
-        List() => [for (final item in value) _sorted(item)],
-        _ => value,
-      };
+    Map() => {
+      for (final key in value.keys.map((k) => '$k').toList()..sort())
+        key: _sorted(value[key]),
+    },
+    List() => [for (final item in value) _sorted(item)],
+    _ => value,
+  };
 
   SrdClass get _class => rules.classNamed(_json['class'] as String)!;
 
@@ -213,8 +218,8 @@ class CharacterSheetBuilder extends ChangeNotifier {
       : [for (final s in rules.skills) s.key];
 
   List<String> get _chosenSpells => [
-        for (final s in _json['spells'] as List) (s as Map)['spell'] as String,
-      ];
+    for (final s in _json['spells'] as List) (s as Map)['spell'] as String,
+  ];
 
   /// Whether [key] is chosen.
   bool hasSpell(String key) => _chosenSpells.contains(key);
@@ -501,16 +506,19 @@ class CharacterSheetBuilder extends ChangeNotifier {
   // --- Equipment -----------------------------------------------------------
 
   List<Map<String, dynamic>> get _items => [
-        for (final i in _json['equipment'] as List)
-          Map<String, dynamic>.of(i as Map<String, dynamic>),
-      ];
+    for (final i in _json['equipment'] as List)
+      Map<String, dynamic>.of(i as Map<String, dynamic>),
+  ];
 
   /// The items, in order: the class option's, the background option's,
   /// then those added.
   List<SheetItem> get equipment => sheet.equipment;
 
   static int _optionLength(
-      SrdEquipmentOption? option, List<SheetItem> items, int start) {
+    SrdEquipmentOption? option,
+    List<SheetItem> items,
+    int start,
+  ) {
     if (option == null) return 0;
     final names = [for (final i in option.items) i.name];
     final have = [for (final i in items.skip(start)) i.name];
@@ -522,21 +530,25 @@ class CharacterSheetBuilder extends ChangeNotifier {
   }
 
   List<Map<String, dynamic>> _optionItems(SrdEquipmentOption? option) => [
-        for (final i in option?.items ?? const [])
-          {
-            'item': i.item,
-            'name': i.name,
-            'quantity': i.quantity,
-            'equipped': false,
-          },
-      ];
+    for (final i in option?.items ?? const [])
+      {
+        'item': i.item,
+        'name': i.name,
+        'quantity': i.quantity,
+        'equipped': false,
+      },
+  ];
 
-  void _replaceOption(
-      {required bool classOption, required SrdEquipmentOption? option}) {
+  void _replaceOption({
+    required bool classOption,
+    required SrdEquipmentOption? option,
+  }) {
     final items = _items;
     final classPart = items.sublist(0, _classItems);
-    final backgroundPart =
-        items.sublist(_classItems, _classItems + _backgroundItems);
+    final backgroundPart = items.sublist(
+      _classItems,
+      _classItems + _backgroundItems,
+    );
     final rest = items.sublist(_classItems + _backgroundItems);
     final fresh = _optionItems(option);
     final next = classOption
@@ -608,7 +620,8 @@ class CharacterSheetBuilder extends ChangeNotifier {
     final text = nameOrKey.trim();
     if (text.isEmpty || quantity < 1) return;
     final lower = text.toLowerCase();
-    final match = rules.item(text) ??
+    final match =
+        rules.item(text) ??
         rules.items.where((i) => i.name.toLowerCase() == lower).firstOrNull;
     final name = match?.name ?? text;
     _json['equipment'] = [
@@ -665,7 +678,7 @@ class CharacterSheetBuilder extends ChangeNotifier {
           if (spell.level == 0
               ? ++cantrips <= row.cantrips
               : spell.level <= row.highestSlotLevel &&
-                  ++prepared <= row.preparedSpells)
+                    ++prepared <= row.preparedSpells)
             s,
     ];
   }
@@ -677,8 +690,14 @@ class CharacterSheetBuilder extends ChangeNotifier {
   void override(String stat, int? value, {String reason = ''}) {
     final derived = stats?.derived[stat];
     if (derived == null) return;
-    final next =
-        withOverride(sheet, stat, value, derived, reason: reason, now: _now());
+    final next = withOverride(
+      sheet,
+      stat,
+      value,
+      derived,
+      reason: reason,
+      now: _now(),
+    );
     _json = Map<String, dynamic>.of(next.json);
     notifyListeners();
   }

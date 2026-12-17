@@ -8,12 +8,13 @@ class FakeSpeechEngine implements SpeechEngine {
     this.starts = true,
     List<SpeechVoice>? voices,
     this.throwOnInit = false,
-  }) : _voices = voices ??
-            const [
-              (name: 'Zira', locale: 'en-US'),
-              (name: 'Mark', locale: 'en-US'),
-              (name: 'Hortense', locale: 'fr-FR'),
-            ];
+  }) : _voices =
+           voices ??
+           const [
+             (name: 'Zira', locale: 'en-US'),
+             (name: 'Mark', locale: 'en-US'),
+             (name: 'Hortense', locale: 'fr-FR'),
+           ];
 
   final bool starts;
   final bool throwOnInit;

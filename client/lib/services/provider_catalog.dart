@@ -164,8 +164,8 @@ class CatalogProvider {
   /// The placeholders in [baseUrl] a player must fill in, such as
   /// `account_id`. Empty for most providers.
   List<String> get setupFields => [
-        for (final match in _placeholder.allMatches(baseUrl)) match.group(1)!,
-      ];
+    for (final match in _placeholder.allMatches(baseUrl)) match.group(1)!,
+  ];
 
   /// The description the one chat client (ADR-014) uses for this provider.
   ///
@@ -179,8 +179,9 @@ class CatalogProvider {
   /// [setup] gives a value for each of [setupFields]. A value may hold only
   /// letters, digits, `-` and `_`, so it cannot move the request to another
   /// host or path. Throws an [ArgumentError] when one is missing or bad.
-  InferenceProvider toInferenceProvider(
-      {Map<String, String> setup = const {}}) {
+  InferenceProvider toInferenceProvider({
+    Map<String, String> setup = const {},
+  }) {
     if (id == InferenceProvider.openRouter.id) {
       return InferenceProvider.openRouter;
     }
@@ -189,7 +190,10 @@ class CatalogProvider {
       final value = setup[field]?.trim() ?? '';
       if (!setupValuePattern.hasMatch(value)) {
         throw ArgumentError.value(
-            value, field, value.isEmpty ? 'Missing for $name' : 'Not valid');
+          value,
+          field,
+          value.isEmpty ? 'Missing for $name' : 'Not valid',
+        );
       }
       return value;
     });
@@ -291,12 +295,13 @@ class ProviderCatalogLoader {
   Future<ProviderCatalog>? _catalog;
 
   /// The catalog. A failed load is not kept, so a later call tries again.
-  Future<ProviderCatalog> load() =>
-      _catalog ??= _load().then((catalog) => catalog,
-          onError: (Object error, StackTrace stack) {
-        _catalog = null;
-        Error.throwWithStackTrace(error, stack);
-      });
+  Future<ProviderCatalog> load() => _catalog ??= _load().then(
+    (catalog) => catalog,
+    onError: (Object error, StackTrace stack) {
+      _catalog = null;
+      Error.throwWithStackTrace(error, stack);
+    },
+  );
 
   Future<ProviderCatalog> _load() async {
     final text = await (_bundle ?? rootBundle).loadString(asset);

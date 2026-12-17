@@ -10,15 +10,16 @@ import '../../engine/engine.dart' show RelationshipBand;
 /// The NPC state page offers the same choices to set the relationship
 /// during play, with [help] lines that fit it ([playHelp]).
 class RelationshipStartChoice extends StatelessWidget {
-  const RelationshipStartChoice(
-      {required this.value,
-      required this.onChanged,
-      this.title = 'Where the relationship starts',
-      this.offLabel,
-      this.enabled = true,
-      this.help,
-      this.note,
-      super.key});
+  const RelationshipStartChoice({
+    required this.value,
+    required this.onChanged,
+    this.title = 'Where the relationship starts',
+    this.offLabel,
+    this.enabled = true,
+    this.help,
+    this.note,
+    super.key,
+  });
 
   /// One of [RelationshipBand]'s values, or null for Off.
   final String? value;
@@ -41,20 +42,20 @@ class RelationshipStartChoice extends StatelessWidget {
   static const choices = <String, (String, String)>{
     RelationshipBand.hostile: (
       'Hostile',
-      'Already enemies: old rivals or sworn foes.'
+      'Already enemies: old rivals or sworn foes.',
     ),
     RelationshipBand.wary: (
       'Wary',
-      'They know you, and they do not trust you yet.'
+      'They know you, and they do not trust you yet.',
     ),
     RelationshipBand.uncertain: ('Strangers', 'You meet for the first time.'),
     RelationshipBand.warming: (
       'Warming',
-      'Already friendly: they like you and want to know you better.'
+      'Already friendly: they like you and want to know you better.',
     ),
     RelationshipBand.close: (
       'Close',
-      'Already close: old friends, partners or family.'
+      'Already close: old friends, partners or family.',
     ),
   };
 
@@ -71,9 +72,11 @@ class RelationshipStartChoice extends StatelessWidget {
       ListTile(
         key: Key(key),
         contentPadding: EdgeInsets.zero,
-        leading: Icon(value == band
-            ? Icons.radio_button_checked
-            : Icons.radio_button_unchecked),
+        leading: Icon(
+          value == band
+              ? Icons.radio_button_checked
+              : Icons.radio_button_unchecked,
+        ),
         title: Text(label),
         subtitle: Text(help),
         selected: value == band,
@@ -82,25 +85,35 @@ class RelationshipStartChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        container: true,
-        label: title,
-        child: Column(
-          key: const Key('relationship-start-choice'),
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(title),
-            if (note case final note?)
-              Text(note,
-                  key: const Key('relationship-start-note'),
-                  style: Theme.of(context).textTheme.bodySmall),
-            if (offLabel case final off?)
-              _option('relationship-start-off', null, off,
-                  'An adventure, with no relationship to follow.'),
-            for (final band in RelationshipBand.values)
-              _option('relationship-start-$band', band, choices[band]!.$1,
-                  help?[band] ?? choices[band]!.$2),
-          ],
-        ),
-      );
+    container: true,
+    label: title,
+    child: Column(
+      key: const Key('relationship-start-choice'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(title),
+        if (note case final note?)
+          Text(
+            note,
+            key: const Key('relationship-start-note'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        if (offLabel case final off?)
+          _option(
+            'relationship-start-off',
+            null,
+            off,
+            'An adventure, with no relationship to follow.',
+          ),
+        for (final band in RelationshipBand.values)
+          _option(
+            'relationship-start-$band',
+            band,
+            choices[band]!.$1,
+            help?[band] ?? choices[band]!.$2,
+          ),
+      ],
+    ),
+  );
 }

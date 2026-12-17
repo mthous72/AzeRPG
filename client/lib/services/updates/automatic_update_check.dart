@@ -123,7 +123,9 @@ class AutomaticUpdateCheck extends ChangeNotifier {
   Future<void> _recordCheck() async {
     try {
       await _database.putSetting(
-          lastCheckKey, _now().toUtc().toIso8601String());
+        lastCheckKey,
+        _now().toUtc().toIso8601String(),
+      );
     } catch (error) {
       debugPrint('update check time not saved: $error');
     }

@@ -8,12 +8,16 @@ import 'widgets/confirm_dialog.dart';
 
 /// Asks whether to go on with [action] without a safety copy (#562), after
 /// one could not be made for [reason]. Returns true to go on.
-Future<bool> confirmWithoutSafetyCopy(BuildContext context,
-    {required String action, required String reason}) async {
+Future<bool> confirmWithoutSafetyCopy(
+  BuildContext context, {
+  required String action,
+  required String reason,
+}) async {
   final confirmed = await confirm(
     context,
     title: 'No safety copy',
-    message: 'A safety copy could not be kept: $reason Without one, '
+    message:
+        'A safety copy could not be kept: $reason Without one, '
         'this cannot be undone. $action anyway?',
     confirmLabel: action,
     confirmKey: const Key('no-copy-confirm'),
@@ -43,7 +47,8 @@ class _SafetyCopiesPageState extends State<SafetyCopiesPage> {
     final confirmed = await confirm(
       context,
       title: 'Bring back this copy?',
-      message: '${copy.title} will be as it was '
+      message:
+          '${copy.title} will be as it was '
           '${_when(context, copy.createdAt)}. A campaign of it that is on '
           'this device now is replaced, and a safety copy of it is kept '
           'first.',
@@ -64,7 +69,8 @@ class _SafetyCopiesPageState extends State<SafetyCopiesPage> {
         if (result.explicitModeMessage case final explicit?) explicit,
       ].join(' ');
     } on SafetyCopyException catch (error) {
-      message = 'Nothing was changed: a safety copy of the campaign on this '
+      message =
+          'Nothing was changed: a safety copy of the campaign on this '
           'device could not be kept. ${error.message}';
     } on BundleException catch (error) {
       message = error.message;
@@ -83,8 +89,10 @@ class _SafetyCopiesPageState extends State<SafetyCopiesPage> {
   static String _when(BuildContext context, DateTime time) {
     final local = time.toLocal();
     final words = MaterialLocalizations.of(context);
-    final clock = words.formatTimeOfDay(TimeOfDay.fromDateTime(local),
-        alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context));
+    final clock = words.formatTimeOfDay(
+      TimeOfDay.fromDateTime(local),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
     return '${words.formatFullDate(local)} · $clock';
   }
 
@@ -97,35 +105,38 @@ class _SafetyCopiesPageState extends State<SafetyCopiesPage> {
         title: 'Safety copies',
         footer: _working
             ? const LinearProgressIndicator(
-                semanticsLabel: 'Bringing back a copy')
+                semanticsLabel: 'Bringing back a copy',
+              )
             : _message == null
-                ? null
-                : Semantics(
-                    liveRegion: true,
-                    child: Material(
-                      color: colors.secondaryContainer,
-                      borderRadius:
-                          const BorderRadius.all(StorybookRadii.small),
-                      child: Padding(
-                        padding: const EdgeInsets.all(StorybookSpacing.medium),
-                        child: Text(_message!,
-                            style:
-                                TextStyle(color: colors.onSecondaryContainer)),
-                      ),
+            ? null
+            : Semantics(
+                liveRegion: true,
+                child: Material(
+                  color: colors.secondaryContainer,
+                  borderRadius: const BorderRadius.all(StorybookRadii.small),
+                  child: Padding(
+                    padding: const EdgeInsets.all(StorybookSpacing.medium),
+                    child: Text(
+                      _message!,
+                      style: TextStyle(color: colors.onSecondaryContainer),
                     ),
                   ),
+                ),
+              ),
         left: [
           Text(
-              'Before a campaign is deleted, restored to a snapshot or '
-              'replaced by an import, a copy of it is kept here for 7 days '
-              '(the newest ${SafetyCopies.maxCopies}). Bring one back to '
-              'put the campaign back as it was.',
-              style: Theme.of(context).textTheme.bodyMedium),
+            'Before a campaign is deleted, restored to a snapshot or '
+            'replaced by an import, a copy of it is kept here for 7 days '
+            '(the newest ${SafetyCopies.maxCopies}). Bring one back to '
+            'put the campaign back as it was.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
           const SizedBox(height: StorybookSpacing.small),
           Text(
-              'Safety copies stay on this device: they are not in exports '
-              'or backups.',
-              style: Theme.of(context).textTheme.bodySmall),
+            'Safety copies stay on this device: they are not in exports '
+            'or backups.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
           const SizedBox(height: StorybookSpacing.medium),
         ],
         right: _list(context, snapshot, colors),
@@ -133,8 +144,11 @@ class _SafetyCopiesPageState extends State<SafetyCopiesPage> {
     );
   }
 
-  List<Widget> _list(BuildContext context,
-      AsyncSnapshot<List<SafetyCopy>> snapshot, ColorScheme colors) {
+  List<Widget> _list(
+    BuildContext context,
+    AsyncSnapshot<List<SafetyCopy>> snapshot,
+    ColorScheme colors,
+  ) {
     if (snapshot.connectionState == ConnectionState.waiting) {
       return const [Center(child: CircularProgressIndicator())];
     }
@@ -148,14 +162,18 @@ class _SafetyCopiesPageState extends State<SafetyCopiesPage> {
         Card(
           child: ListTile(
             key: Key('safety-copy-${copy.id}'),
-            leading:
-                Icon(Icons.restore_from_trash_outlined, color: colors.primary),
+            leading: Icon(
+              Icons.restore_from_trash_outlined,
+              color: colors.primary,
+            ),
             title: Text(copy.title),
-            subtitle: Text([
-              copy.reason.label,
-              _when(context, copy.createdAt),
-              '${copy.turns} ${copy.turns == 1 ? 'turn' : 'turns'}',
-            ].join(' · ')),
+            subtitle: Text(
+              [
+                copy.reason.label,
+                _when(context, copy.createdAt),
+                '${copy.turns} ${copy.turns == 1 ? 'turn' : 'turns'}',
+              ].join(' · '),
+            ),
             isThreeLine: true,
             trailing: FilledButton(
               key: Key('bring-back-${copy.id}'),

@@ -26,10 +26,14 @@ import 'support/sse.dart';
 const campaignId = 'c';
 const userId = 'user-c';
 
-const defaults =
-    ModelOverrides(model: 'test/model', temperature: 0.7, maxOutputTokens: 800);
+const defaults = ModelOverrides(
+  model: 'test/model',
+  temperature: 0.7,
+  maxOutputTokens: 800,
+);
 
-const checkReply = '{"check": {"kind": "ability", "ability": "strength", '
+const checkReply =
+    '{"check": {"kind": "ability", "ability": "strength", '
     '"difficulty": "easy"}}';
 
 String reply(String narration) =>
@@ -61,9 +65,13 @@ void main() {
       'role': 'npc',
       'description': 'A smuggler.',
     });
-    await saveCampaignRows(database, campaignId, campaign: {
-      additionalNpcIdsKey: ['bram'],
-    });
+    await saveCampaignRows(
+      database,
+      campaignId,
+      campaign: {
+        additionalNpcIdsKey: ['bram'],
+      },
+    );
     database.campaignReads = 0;
   });
 
@@ -77,20 +85,27 @@ void main() {
         keyStore: FakeKeyStore(key: 'sk-test'),
         httpClient: MockClient.streaming((request, body) async {
           await utf8.decoder.bind(body).join();
-          return sseResponse(
-              [openRouterDelta(replies[next++]), openRouterDone]);
+          return sseResponse([
+            openRouterDelta(replies[next++]),
+            openRouterDone,
+          ]);
         }),
       ),
     );
   }
 
-  Future<void> play(TurnProvider provider,
-      {String turnId = 'turn-4', bool opening = false}) async {
-    await for (final _ in provider.stream(TurnTrace('r'),
-        campaignId: campaignId,
-        playerInput: opening ? '' : 'push the door',
-        turnId: turnId,
-        opening: opening)) {}
+  Future<void> play(
+    TurnProvider provider, {
+    String turnId = 'turn-4',
+    bool opening = false,
+  }) async {
+    await for (final _ in provider.stream(
+      TurnTrace('r'),
+      campaignId: campaignId,
+      playerInput: opening ? '' : 'push the door',
+      turnId: turnId,
+      opening: opening,
+    )) {}
   }
 
   // One read for the turn, one for its undo snapshot.
@@ -98,15 +113,16 @@ void main() {
     test('for a direct turn with a death save and a check', () async {
       // turn-4 rolls a 20: Ari wakes, so the turn asks for a check too.
       await state.saveMechanicalState(
-          campaignId,
-          userId,
-          MechanicalState.validate({
-            'hit_points_current': 0,
-            'hit_points_maximum': 12,
-            'conditions': ['unconscious'],
-            'death_save_successes': 0,
-            'death_save_failures': 1,
-          }));
+        campaignId,
+        userId,
+        MechanicalState.validate({
+          'hit_points_current': 0,
+          'hit_points_maximum': 12,
+          'conditions': ['unconscious'],
+          'death_save_successes': 0,
+          'death_save_failures': 1,
+        }),
+      );
 
       await play(direct([checkReply, reply('The door gives.')], checks: true));
 
@@ -134,13 +150,18 @@ void main() {
 
     test('for the status line', () async {
       final row = (await database.get('campaigns', campaignId))!;
-      await database.put('campaigns', campaignId,
-          {...row, campaignTypeKey: CampaignType.relationship});
+      await database.put('campaigns', campaignId, {
+        ...row,
+        campaignTypeKey: CampaignType.relationship,
+      });
       await state.saveMechanicalState(
-          campaignId,
-          userId,
-          MechanicalState.validate(
-              {'hit_points_current': 5, 'hit_points_maximum': 12}));
+        campaignId,
+        userId,
+        MechanicalState.validate({
+          'hit_points_current': 5,
+          'hit_points_maximum': 12,
+        }),
+      );
       database.campaignReads = 0;
 
       final status = await DeviceTurnEngine(store).status(campaignId);
@@ -215,21 +236,26 @@ void main() {
         defaults: defaults,
         trace: trace,
       ),
-      throwsA(isA<TurnStreamException>().having(
-          (error) => error.code, 'code', DeviceTurnEngine.campaignInvalid)),
+      throwsA(
+        isA<TurnStreamException>().having(
+          (error) => error.code,
+          'code',
+          DeviceTurnEngine.campaignInvalid,
+        ),
+      ),
     );
     // A check is still decided without it.
     expect(
-        await engine.decideCheck(
-          context: context,
-          existing: const [],
-          playerInput: 'push the door',
-          turnId: 'turn-4',
-          defaults: defaults,
-          trace: trace,
-          complete: (messages, model) async =>
-              (text: checkReply, cutOff: false),
-        ),
-        isNotNull);
+      await engine.decideCheck(
+        context: context,
+        existing: const [],
+        playerInput: 'push the door',
+        turnId: 'turn-4',
+        defaults: defaults,
+        trace: trace,
+        complete: (messages, model) async => (text: checkReply, cutOff: false),
+      ),
+      isNotNull,
+    );
   });
 }

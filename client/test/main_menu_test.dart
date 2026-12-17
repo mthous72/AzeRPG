@@ -21,11 +21,7 @@ import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/settle.dart';
 
-const _mainActions = [
-  'New campaign',
-  'Resume campaign',
-  'Campaign settings',
-];
+const _mainActions = ['New campaign', 'Resume campaign', 'Campaign settings'];
 
 const _tools = [
   'Providers',
@@ -47,8 +43,11 @@ const _simpleTools = [
 
 /// Pumps the app with Advanced features off, as on a fresh install. Every
 /// service is in memory: no real storage or key is touched (#389).
-Future<void> _pumpSimpleMenu(WidgetTester tester, Size size,
-    {double textScale = 1}) async {
+Future<void> _pumpSimpleMenu(
+  WidgetTester tester,
+  Size size, {
+  double textScale = 1,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -77,8 +76,10 @@ Future<void> _waitForProviders(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 100));
   }
   await waitFor(
-      tester, () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
-      reason: 'the Providers page to load');
+    tester,
+    () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+    reason: 'the Providers page to load',
+  );
   await tester.pumpAndSettle();
 }
 
@@ -96,16 +97,22 @@ const _sizes = {
   '4K window': Size(3840, 2160),
 };
 
-Future<void> _pumpMenu(WidgetTester tester, Size size,
-    {double textScale = 1}) async {
+Future<void> _pumpMenu(
+  WidgetTester tester,
+  Size size, {
+  double textScale = 1,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  await tester.pumpWidget(AzeRpgApp(
+  await tester.pumpWidget(
+    AzeRpgApp(
       keyStore: InMemorySecureKeyStore(),
-      localDatabase: withAdvancedFeatures()));
+      localDatabase: withAdvancedFeatures(),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -121,8 +128,10 @@ void main() {
         }
         expect(geometry.card.height, greaterThanOrEqualTo(150));
         expect(geometry.card.width, greaterThanOrEqualTo(220));
-        expect(geometry.card.width,
-            lessThanOrEqualTo(ClosedBooksGeometry.maxCardWidth + 0.01));
+        expect(
+          geometry.card.width,
+          lessThanOrEqualTo(ClosedBooksGeometry.maxCardWidth + 0.01),
+        );
         // The title sits on the top cover, above the card.
         expect(geometry.oxblood.contains(geometry.title.center), isTrue);
         expect(geometry.title.bottom, lessThanOrEqualTo(geometry.card.top));
@@ -130,10 +139,14 @@ void main() {
     }
 
     test('a window lays the books side by side; a phone fills with one', () {
-      expect(ClosedBooksGeometry.of(Offset.zero & const Size(1280, 800)).wide,
-          isTrue);
-      expect(ClosedBooksGeometry.of(Offset.zero & const Size(915, 412)).wide,
-          isTrue);
+      expect(
+        ClosedBooksGeometry.of(Offset.zero & const Size(1280, 800)).wide,
+        isTrue,
+      );
+      expect(
+        ClosedBooksGeometry.of(Offset.zero & const Size(915, 412)).wide,
+        isTrue,
+      );
       final phone = ClosedBooksGeometry.of(Offset.zero & const Size(412, 915));
       expect(phone.wide, isFalse);
       expect(phone.oxblood.width, greaterThan(412 * 0.9));
@@ -148,13 +161,17 @@ void main() {
         expect(tester.takeException(), isNull);
         for (final label in [..._mainActions, 'Tools']) {
           final button = find.ancestor(
-              of: find.text(label),
-              matching: find.bySubtype<ButtonStyleButton>());
+            of: find.text(label),
+            matching: find.bySubtype<ButtonStyleButton>(),
+          );
           expect(button, findsOneWidget, reason: label);
           final rect = tester.getRect(button);
           expect(rect.height, greaterThanOrEqualTo(48 - 0.01), reason: label);
-          expect((Offset.zero & size).contains(rect.center), isTrue,
-              reason: '$label at $rect');
+          expect(
+            (Offset.zero & size).contains(rect.center),
+            isTrue,
+            reason: '$label at $rect',
+          );
         }
       });
     }
@@ -164,8 +181,11 @@ void main() {
 
       expect(tester.takeException(), isNull);
       for (final label in [..._mainActions, 'Tools']) {
-        await tester.scrollUntilVisible(find.text(label), 100,
-            scrollable: find.byType(Scrollable).first);
+        await tester.scrollUntilVisible(
+          find.text(label),
+          100,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(find.text(label).hitTestable(), findsOneWidget, reason: label);
       }
     });
@@ -174,16 +194,21 @@ void main() {
       final semantics = tester.ensureSemantics();
       await _pumpMenu(tester, const Size(1280, 800));
 
-      expect(tester.getSemantics(find.text(appTitle)),
-          matchesSemantics(label: appTitle, isHeader: true, namesRoute: true));
+      expect(
+        tester.getSemantics(find.text(appTitle)),
+        matchesSemantics(label: appTitle, isHeader: true, namesRoute: true),
+      );
       // The art is decoration: no image is announced.
-      expect(find.bySemanticsLabel(RegExp('book|desk', caseSensitive: false)),
-          findsNothing);
+      expect(
+        find.bySemanticsLabel(RegExp('book|desk', caseSensitive: false)),
+        findsNothing,
+      );
       semantics.dispose();
     });
 
-    testWidgets('Tools holds the support screens and the credits',
-        (tester) async {
+    testWidgets('Tools holds the support screens and the credits', (
+      tester,
+    ) async {
       await _pumpMenu(tester, const Size(1280, 800));
       for (final label in _tools) {
         expect(_menuItem(label), findsNothing);
@@ -200,8 +225,9 @@ void main() {
       expect(find.text('OpenRouter settings'), findsNothing);
     });
 
-    testWidgets('Tools › Providers opens the Providers page (#445)',
-        (tester) async {
+    testWidgets('Tools › Providers opens the Providers page (#445)', (
+      tester,
+    ) async {
       // One page, so the list is in the page's one scroll view.
       tester.view.physicalSize = const Size(600, 1000);
       tester.view.devicePixelRatio = 1;
@@ -229,26 +255,34 @@ void main() {
       expect(find.byType(ProvidersPage), findsOneWidget);
       // The OpenRouter key saved before the page existed shows as saved.
       await tester.scrollUntilVisible(
-          find.byKey(const ValueKey('provider-openrouter')), 200,
-          scrollable: find
-              .descendant(
-                  of: find.byKey(const Key('open-book-page-0')),
-                  matching: find.byType(Scrollable))
-              .first);
+        find.byKey(const ValueKey('provider-openrouter')),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('open-book-page-0')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       expect(
-          find.descendant(
-              of: find.byKey(const Key('provider-status-openrouter')),
-              matching: find.text('Key saved')),
-          findsOneWidget);
+        find.descendant(
+          of: find.byKey(const Key('provider-status-openrouter')),
+          matching: find.text('Key saved'),
+        ),
+        findsOneWidget,
+      );
       // With no choice saved, stories use OpenRouter, as before (#449).
       expect(
-          find.byKey(const Key('provider-story-openrouter')), findsOneWidget);
+        find.byKey(const Key('provider-story-openrouter')),
+        findsOneWidget,
+      );
       // No key value was read to list the providers.
       expect(keyStore.readIds, isEmpty);
     });
 
-    testWidgets('Credits and licenses shows the app and its version',
-        (tester) async {
+    testWidgets('Credits and licenses shows the app and its version', (
+      tester,
+    ) async {
       await _pumpMenu(tester, const Size(1280, 800));
 
       await tester.tap(find.text('Tools'));
@@ -259,10 +293,12 @@ void main() {
       expect(find.byType(CreditsPage), findsOneWidget);
       expect(find.text(appVersionLabel()), findsOneWidget);
       expect(
-          find.descendant(
-              of: find.byType(OpenBook),
-              matching: find.text('Credits and licenses')),
-          findsOneWidget);
+        find.descendant(
+          of: find.byType(OpenBook),
+          matching: find.text('Credits and licenses'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('candlelight tints the books but not the menu', (tester) async {
@@ -272,29 +308,36 @@ void main() {
 
       expect(find.byType(ColorFiltered), findsOneWidget);
       expect(
-          find.ancestor(
-              of: find.text('New campaign'),
-              matching: find.byType(ColorFiltered)),
-          findsNothing);
+        find.ancestor(
+          of: find.text('New campaign'),
+          matching: find.byType(ColorFiltered),
+        ),
+        findsNothing,
+      );
     });
   });
 
   group('CampaignsPage, Advanced off (#435)', () {
     for (final MapEntry(key: name, value: size) in _sizes.entries) {
-      testWidgets('New campaign and Continue only, 48-pixel buttons: $name',
-          (tester) async {
+      testWidgets('New campaign and Continue only, 48-pixel buttons: $name', (
+        tester,
+      ) async {
         await _pumpSimpleMenu(tester, size);
 
         expect(tester.takeException(), isNull);
         for (final label in [..._simpleActions, 'Tools']) {
           final button = find.ancestor(
-              of: find.text(label),
-              matching: find.bySubtype<ButtonStyleButton>());
+            of: find.text(label),
+            matching: find.bySubtype<ButtonStyleButton>(),
+          );
           expect(button, findsOneWidget, reason: label);
           final rect = tester.getRect(button);
           expect(rect.height, greaterThanOrEqualTo(48 - 0.01), reason: label);
-          expect((Offset.zero & size).contains(rect.center), isTrue,
-              reason: '$label at $rect');
+          expect(
+            (Offset.zero & size).contains(rect.center),
+            isTrue,
+            reason: '$label at $rect',
+          );
         }
         for (final hidden in [
           'Resume campaign',
@@ -313,14 +356,18 @@ void main() {
 
       expect(tester.takeException(), isNull);
       for (final label in [..._simpleActions, 'Tools']) {
-        await tester.scrollUntilVisible(find.text(label), 100,
-            scrollable: find.byType(Scrollable).first);
+        await tester.scrollUntilVisible(
+          find.text(label),
+          100,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(find.text(label).hitTestable(), findsOneWidget, reason: label);
       }
     });
 
-    testWidgets('Tools holds Providers, the credits and the switch',
-        (tester) async {
+    testWidgets('Tools holds Providers, the credits and the switch', (
+      tester,
+    ) async {
       await _pumpSimpleMenu(tester, const Size(1280, 800));
 
       await _openTools(tester);
@@ -334,114 +381,129 @@ void main() {
       expect(find.text('OpenRouter settings'), findsNothing);
       // In that order, with the switch last (#430).
       final tops = [
-        for (final label in _simpleTools) tester.getRect(find.text(label)).top
+        for (final label in _simpleTools) tester.getRect(find.text(label)).top,
       ];
       expect(tops, orderedEquals([...tops]..sort()));
     });
 
     testWidgets(
-        'Tools › Providers: an old OpenRouter key shows saved, and Use for '
-        'stories makes new campaigns, not old ones, use Groq (#449)',
-        (tester) async {
-      // One page, so the list is in the page's one scroll view.
-      tester.view.physicalSize = const Size(600, 1000);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final keyStore = InMemorySecureKeyStore();
-      // Saved by a version before the Providers page.
-      await keyStore.writeOpenRouterKey('sk-or-v1-saved');
-      final database = MemoryDatabase();
-      final services = AppServices(
-        mode: ProviderMode.direct,
-        database: database,
-        keyStore: keyStore,
-        httpClient: MockClient((_) async => http.Response('', 503)),
-      );
-      addTearDown(services.close);
-      final store = services.campaignStore;
-      Future<String> newCampaign(String title) async {
-        final user = await store.saveCharacter(
-          character: {'id': 'user-$title', 'name': 'Ari', 'role': 'user'},
-          expectedRole: 'user',
+      'Tools › Providers: an old OpenRouter key shows saved, and Use for '
+      'stories makes new campaigns, not old ones, use Groq (#449)',
+      (tester) async {
+        // One page, so the list is in the page's one scroll view.
+        tester.view.physicalSize = const Size(600, 1000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final keyStore = InMemorySecureKeyStore();
+        // Saved by a version before the Providers page.
+        await keyStore.writeOpenRouterKey('sk-or-v1-saved');
+        final database = MemoryDatabase();
+        final services = AppServices(
+          mode: ProviderMode.direct,
+          database: database,
+          keyStore: keyStore,
+          httpClient: MockClient((_) async => http.Response('', 503)),
         );
-        final npc = await store.saveCharacter(
-          character: {
-            'id': 'npc-$title',
-            'name': 'Edrin',
-            'role': 'npc',
-            'description': 'The harbor master.',
-          },
-          expectedRole: 'npc',
-        );
-        return (await store.createCampaign(
-          title: title,
-          premise: 'A storm is coming.',
-          userCharacterId: user.id,
-          primaryNpcId: npc.id,
-        ))
-            .id;
-      }
+        addTearDown(services.close);
+        final store = services.campaignStore;
+        Future<String> newCampaign(String title) async {
+          final user = await store.saveCharacter(
+            character: {'id': 'user-$title', 'name': 'Ari', 'role': 'user'},
+            expectedRole: 'user',
+          );
+          final npc = await store.saveCharacter(
+            character: {
+              'id': 'npc-$title',
+              'name': 'Edrin',
+              'role': 'npc',
+              'description': 'The harbor master.',
+            },
+            expectedRole: 'npc',
+          );
+          return (await store.createCampaign(
+            title: title,
+            premise: 'A storm is coming.',
+            userCharacterId: user.id,
+            primaryNpcId: npc.id,
+          )).id;
+        }
 
-      Future<String> providerOf(String campaignId) async {
-        final row = await database.get('campaigns', campaignId);
-        return CampaignPromptSettings.fromJson(jsonMap(row!['prompt_settings']))
-            .modelSettings
-            .provider;
-      }
+        Future<String> providerOf(String campaignId) async {
+          final row = await database.get('campaigns', campaignId);
+          return CampaignPromptSettings.fromJson(
+            jsonMap(row!['prompt_settings']),
+          ).modelSettings.provider;
+        }
 
-      final before = await tester.runAsync(() => newCampaign('Before'));
-      await tester.pumpWidget(AzeRpgApp(services: services));
-      await tester.pumpAndSettle();
+        final before = await tester.runAsync(() => newCampaign('Before'));
+        await tester.pumpWidget(AzeRpgApp(services: services));
+        await tester.pumpAndSettle();
 
-      await _openTools(tester);
-      await tester.runAsync(ProviderCatalogLoader.shared.load);
-      await tester.tap(_menuItem('Providers'));
-      await _waitForProviders(tester);
+        await _openTools(tester);
+        await tester.runAsync(ProviderCatalogLoader.shared.load);
+        await tester.tap(_menuItem('Providers'));
+        await _waitForProviders(tester);
 
-      expect(find.byType(ProvidersPage), findsOneWidget);
-      expect(find.byKey(const Key('providers-where-keys')), findsOneWidget);
-      final list = find
-          .descendant(
+        expect(find.byType(ProvidersPage), findsOneWidget);
+        expect(find.byKey(const Key('providers-where-keys')), findsOneWidget);
+        final list = find
+            .descendant(
               of: find.byKey(const Key('open-book-page-0')),
-              matching: find.byType(Scrollable))
-          .first;
-      Future<void> tap(Finder finder) async {
-        await tester.scrollUntilVisible(finder, 200, scrollable: list);
-        await tester.pumpAndSettle();
-        await tester.tap(finder);
-        await tester.pumpAndSettle();
-      }
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        Future<void> tap(Finder finder) async {
+          await tester.scrollUntilVisible(finder, 200, scrollable: list);
+          await tester.pumpAndSettle();
+          await tester.tap(finder);
+          await tester.pumpAndSettle();
+        }
 
-      await tester.scrollUntilVisible(
-          find.byKey(const Key('provider-status-openrouter')), 200,
-          scrollable: list);
-      expect(
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('provider-status-openrouter')),
+          200,
+          scrollable: list,
+        );
+        expect(
           find.descendant(
-              of: find.byKey(const Key('provider-status-openrouter')),
-              matching: find.text('Key saved')),
-          findsOneWidget);
-      expect(
-          find.byKey(const Key('provider-story-openrouter')), findsOneWidget);
+            of: find.byKey(const Key('provider-status-openrouter')),
+            matching: find.text('Key saved'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('provider-story-openrouter')),
+          findsOneWidget,
+        );
 
-      await tap(find.byKey(const Key('provider-tile-groq')));
-      await tester.enterText(
-          find.byKey(const Key('provider-key-groq')), 'gsk-test');
-      await tester.pump();
-      await tap(find.byKey(const Key('provider-save-groq')));
-      // OpenRouter can still play, so it keeps telling stories.
-      expect(
-          find.byKey(const Key('provider-story-openrouter')), findsOneWidget);
-      await tap(find.byKey(const Key('provider-use-groq')));
+        await tap(find.byKey(const Key('provider-tile-groq')));
+        await tester.enterText(
+          find.byKey(const Key('provider-key-groq')),
+          'gsk-test',
+        );
+        await tester.pump();
+        await tap(find.byKey(const Key('provider-save-groq')));
+        // OpenRouter can still play, so it keeps telling stories.
+        expect(
+          find.byKey(const Key('provider-story-openrouter')),
+          findsOneWidget,
+        );
+        await tap(find.byKey(const Key('provider-use-groq')));
 
-      expect(find.byKey(const Key('provider-story-groq')), findsOneWidget);
-      expect(find.byKey(const Key('provider-story-openrouter')), findsNothing);
-      final after = await tester.runAsync(() => newCampaign('After'));
-      expect(await tester.runAsync(() => providerOf(after!)), 'groq');
-      expect(await tester.runAsync(() => providerOf(before!)), 'openrouter');
-    });
+        expect(find.byKey(const Key('provider-story-groq')), findsOneWidget);
+        expect(
+          find.byKey(const Key('provider-story-openrouter')),
+          findsNothing,
+        );
+        final after = await tester.runAsync(() => newCampaign('After'));
+        expect(await tester.runAsync(() => providerOf(after!)), 'groq');
+        expect(await tester.runAsync(() => providerOf(before!)), 'openrouter');
+      },
+    );
 
-    testWidgets('Tools › Credits and licenses shows the app and its version',
-        (tester) async {
+    testWidgets('Tools › Credits and licenses shows the app and its version', (
+      tester,
+    ) async {
       await _pumpSimpleMenu(tester, const Size(1280, 800));
 
       await _openTools(tester);
@@ -451,14 +513,17 @@ void main() {
       expect(find.byType(CreditsPage), findsOneWidget);
       expect(find.text(appVersionLabel()), findsOneWidget);
       expect(
-          find.descendant(
-              of: find.byType(OpenBook),
-              matching: find.text('Credits and licenses')),
-          findsOneWidget);
+        find.descendant(
+          of: find.byType(OpenBook),
+          matching: find.text('Credits and licenses'),
+        ),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('ticking Advanced features brings back the full home',
-        (tester) async {
+    testWidgets('ticking Advanced features brings back the full home', (
+      tester,
+    ) async {
       await _pumpSimpleMenu(tester, const Size(1280, 800));
 
       await _openTools(tester);

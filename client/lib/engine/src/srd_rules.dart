@@ -34,9 +34,9 @@ List<Map<String, dynamic>> _maps(Object? value) =>
 /// A skill: its key (`sleight-of-hand`), name and ability.
 class SrdSkill {
   SrdSkill._(Map<String, dynamic> json)
-      : key = json['key'] as String,
-        name = json['name'] as String,
-        ability = json['ability'] as String;
+    : key = json['key'] as String,
+      name = json['name'] as String,
+      ability = json['ability'] as String;
 
   final String key;
   final String name;
@@ -47,9 +47,9 @@ class SrdSkill {
 /// item in the data (packs, foci).
 class SrdOptionItem {
   SrdOptionItem._(Map<String, dynamic> json)
-      : item = json['item'] as String?,
-        name = json['name'] as String,
-        quantity = json['quantity'] as int;
+    : item = json['item'] as String?,
+      name = json['name'] as String,
+      quantity = json['quantity'] as int;
 
   final String? item;
   final String name;
@@ -60,11 +60,9 @@ class SrdOptionItem {
 /// only gold.
 class SrdEquipmentOption {
   SrdEquipmentOption._(Map<String, dynamic> json)
-      : label = json['label'] as String,
-        items = [
-          for (final item in _maps(json['items'])) SrdOptionItem._(item)
-        ],
-        gold = json['gold'] as int;
+    : label = json['label'] as String,
+      items = [for (final item in _maps(json['items'])) SrdOptionItem._(item)],
+      gold = json['gold'] as int;
 
   final String label;
   final List<SrdOptionItem> items;
@@ -74,13 +72,13 @@ class SrdEquipmentOption {
 /// One row of a class's level table.
 class SrdLevel {
   SrdLevel._(Map<String, dynamic> json)
-      : level = json['level'] as int,
-        proficiencyBonus = json['proficiency_bonus'] as int,
-        features = _texts(json['features']),
-        cantrips = json['cantrips'] as int,
-        preparedSpells = json['prepared_spells'] as int,
-        spellSlots = _ints(json['spell_slots']),
-        asi = json['asi'] as bool;
+    : level = json['level'] as int,
+      proficiencyBonus = json['proficiency_bonus'] as int,
+      features = _texts(json['features']),
+      cantrips = json['cantrips'] as int,
+      preparedSpells = json['prepared_spells'] as int,
+      spellSlots = _ints(json['spell_slots']),
+      asi = json['asi'] as bool;
 
   final int level;
   final int proficiencyBonus;
@@ -106,8 +104,8 @@ class SrdLevel {
 /// A class's spellcasting: `full`, `half` or `pact`, and its ability.
 class SrdSpellcasting {
   SrdSpellcasting._(Map<String, dynamic> json)
-      : kind = json['kind'] as String,
-        ability = json['ability'] as String;
+    : kind = json['kind'] as String,
+      ability = json['ability'] as String;
 
   final String kind;
   final String ability;
@@ -116,12 +114,12 @@ class SrdSpellcasting {
 /// A subclass. The SRD has one per class, gained at level 3.
 class SrdSubclass {
   SrdSubclass._(Map<String, dynamic> json)
-      : key = json['key'] as String,
-        name = json['name'] as String,
-        features = [
-          for (final f in _maps(json['features']))
-            (level: f['level'] as int, name: f['name'] as String),
-        ];
+    : key = json['key'] as String,
+      name = json['name'] as String,
+      features = [
+        for (final f in _maps(json['features']))
+          (level: f['level'] as int, name: f['name'] as String),
+      ];
 
   final String key;
   final String name;
@@ -134,27 +132,27 @@ typedef SkillChoices = ({int count, List<String> from});
 
 class SrdClass {
   SrdClass._(Map<String, dynamic> json)
-      : key = json['key'] as String,
-        name = json['name'] as String,
-        hitDie = json['hit_die'] as int,
-        primaryAbilities = _texts(json['primary_abilities']),
-        savingThrows = _texts(json['saving_throws']),
-        skillChoices = (
-          count: (json['skill_choices'] as Map)['count'] as int,
-          from: _texts((json['skill_choices'] as Map)['from']),
-        ),
-        weaponProficiencies = json['weapon_proficiencies'] as String,
-        armorTraining = json['armor_training'] as String,
-        toolProficiencies = json['tool_proficiencies'] as String?,
-        startingEquipment = [
-          for (final o in _maps(json['starting_equipment']))
-            SrdEquipmentOption._(o),
-        ],
-        spellcasting = json['spellcasting'] == null
-            ? null
-            : SrdSpellcasting._(json['spellcasting'] as Map<String, dynamic>),
-        subclass = SrdSubclass._(json['subclass'] as Map<String, dynamic>),
-        levels = [for (final l in _maps(json['levels'])) SrdLevel._(l)] {
+    : key = json['key'] as String,
+      name = json['name'] as String,
+      hitDie = json['hit_die'] as int,
+      primaryAbilities = _texts(json['primary_abilities']),
+      savingThrows = _texts(json['saving_throws']),
+      skillChoices = (
+        count: (json['skill_choices'] as Map)['count'] as int,
+        from: _texts((json['skill_choices'] as Map)['from']),
+      ),
+      weaponProficiencies = json['weapon_proficiencies'] as String,
+      armorTraining = json['armor_training'] as String,
+      toolProficiencies = json['tool_proficiencies'] as String?,
+      startingEquipment = [
+        for (final o in _maps(json['starting_equipment']))
+          SrdEquipmentOption._(o),
+      ],
+      spellcasting = json['spellcasting'] == null
+          ? null
+          : SrdSpellcasting._(json['spellcasting'] as Map<String, dynamic>),
+      subclass = SrdSubclass._(json['subclass'] as Map<String, dynamic>),
+      levels = [for (final l in _maps(json['levels'])) SrdLevel._(l)] {
     if (levels.length != 20 ||
         [for (final l in levels) l.level].join(',') !=
             List.generate(20, (i) => i + 1).join(',')) {
@@ -193,11 +191,11 @@ class SrdClass {
 
 class SrdSpecies {
   SrdSpecies._(Map<String, dynamic> json)
-      : key = json['key'] as String,
-        name = json['name'] as String,
-        size = json['size'] as String,
-        speed = json['speed'] as int,
-        traits = _texts(json['traits']);
+    : key = json['key'] as String,
+      name = json['name'] as String,
+      size = json['size'] as String,
+      speed = json['speed'] as int,
+      traits = _texts(json['traits']);
 
   final String key;
   final String name;
@@ -212,15 +210,15 @@ class SrdSpecies {
 
 class SrdBackground {
   SrdBackground._(Map<String, dynamic> json)
-      : key = json['key'] as String,
-        name = json['name'] as String,
-        abilityOptions = _texts(json['ability_options']),
-        feat = json['feat'] as String,
-        skills = _texts(json['skills']),
-        tool = json['tool'] as String,
-        equipment = [
-          for (final o in _maps(json['equipment'])) SrdEquipmentOption._(o),
-        ];
+    : key = json['key'] as String,
+      name = json['name'] as String,
+      abilityOptions = _texts(json['ability_options']),
+      feat = json['feat'] as String,
+      skills = _texts(json['skills']),
+      tool = json['tool'] as String,
+      equipment = [
+        for (final o in _maps(json['equipment'])) SrdEquipmentOption._(o),
+      ];
 
   final String key;
   final String name;
@@ -244,9 +242,9 @@ class SrdBackground {
 
 class SrdFeat {
   SrdFeat._(Map<String, dynamic> json)
-      : key = json['key'] as String,
-        name = json['name'] as String,
-        category = json['category'] as String;
+    : key = json['key'] as String,
+      name = json['name'] as String,
+      category = json['category'] as String;
 
   final String key;
   final String name;
@@ -257,12 +255,12 @@ class SrdFeat {
 /// what it adds.
 class SrdArmor {
   SrdArmor._(Map<String, dynamic> json)
-      : category = json['category'] as String,
-        base = json['base'] as int,
-        addDex = json['add_dex'] as bool,
-        dexCap = json['dex_cap'] as int?,
-        strength = json['strength'] as int?,
-        stealthDisadvantage = json['stealth_disadvantage'] as bool;
+    : category = json['category'] as String,
+      base = json['base'] as int,
+      addDex = json['add_dex'] as bool,
+      dexCap = json['dex_cap'] as int?,
+      strength = json['strength'] as int?,
+      stealthDisadvantage = json['stealth_disadvantage'] as bool;
 
   final String category;
   final int base;
@@ -276,11 +274,11 @@ class SrdArmor {
 
 class SrdWeapon {
   SrdWeapon._(Map<String, dynamic> json)
-      : damage = json['damage'] as String,
-        damageType = json['damage_type'] as String,
-        simple = json['simple'] as bool,
-        ranged = json['ranged'] as bool,
-        properties = _texts(json['properties']);
+    : damage = json['damage'] as String,
+      damageType = json['damage_type'] as String,
+      simple = json['simple'] as bool,
+      ranged = json['ranged'] as bool,
+      properties = _texts(json['properties']);
 
   final String damage;
   final String damageType;
@@ -291,17 +289,17 @@ class SrdWeapon {
 
 class SrdItem {
   SrdItem._(Map<String, dynamic> json)
-      : key = json['key'] as String,
-        name = json['name'] as String,
-        category = json['category'] as String,
-        costGp = (json['cost_gp'] as num).toDouble(),
-        weight = (json['weight'] as num).toDouble(),
-        armor = json['armor'] == null
-            ? null
-            : SrdArmor._(json['armor'] as Map<String, dynamic>),
-        weapon = json['weapon'] == null
-            ? null
-            : SrdWeapon._(json['weapon'] as Map<String, dynamic>);
+    : key = json['key'] as String,
+      name = json['name'] as String,
+      category = json['category'] as String,
+      costGp = (json['cost_gp'] as num).toDouble(),
+      weight = (json['weight'] as num).toDouble(),
+      armor = json['armor'] == null
+          ? null
+          : SrdArmor._(json['armor'] as Map<String, dynamic>),
+      weapon = json['weapon'] == null
+          ? null
+          : SrdWeapon._(json['weapon'] as Map<String, dynamic>);
 
   final String key;
   final String name;
@@ -316,11 +314,11 @@ class SrdItem {
 /// has it. No text (an owner decision, #406).
 class SrdSpell {
   SrdSpell._(Map<String, dynamic> json)
-      : key = json['key'] as String,
-        name = json['name'] as String,
-        level = json['level'] as int,
-        school = json['school'] as String,
-        classes = _texts(json['classes']);
+    : key = json['key'] as String,
+      name = json['name'] as String,
+      level = json['level'] as int,
+      school = json['school'] as String,
+      classes = _texts(json['classes']);
 
   final String key;
   final String name;
@@ -339,12 +337,12 @@ class SrdRules {
     required this.feats,
     required this.items,
     required this.spells,
-  })  : _classes = {for (final c in classes) c.key: c},
-        _species = {for (final s in species) s.key: s},
-        _backgrounds = {for (final b in backgrounds) b.key: b},
-        _items = {for (final i in items) i.key: i},
-        _spells = {for (final s in spells) s.key: s},
-        _skills = {for (final s in skills) s.key: s};
+  }) : _classes = {for (final c in classes) c.key: c},
+       _species = {for (final s in species) s.key: s},
+       _backgrounds = {for (final b in backgrounds) b.key: b},
+       _items = {for (final i in items) i.key: i},
+       _spells = {for (final s in spells) s.key: s},
+       _skills = {for (final s in skills) s.key: s};
 
   /// The rules from the decoded asset. Throws a [FormatException] when it
   /// is not the SRD 5.2.1 data in format [srdFormat], or is not shaped as
@@ -355,7 +353,8 @@ class SrdRules {
         meta['ruleset'] != srdRuleset ||
         meta['format'] != srdFormat) {
       throw const FormatException(
-          'not the SRD 5.2.1 rules data in a known format');
+        'not the SRD 5.2.1 rules data in a known format',
+      );
     }
     try {
       return SrdRules._(
@@ -398,12 +397,15 @@ class SrdRules {
 
   /// The spells on [classKey]'s list, up to spell level [maxLevel] when it
   /// is given, ordered by level and then name.
-  List<SrdSpell> spellsFor(String classKey, {int? maxLevel}) => [
+  List<SrdSpell> spellsFor(String classKey, {int? maxLevel}) =>
+      [
         for (final s in spells)
           if (s.classes.contains(classKey) &&
               (maxLevel == null || s.level <= maxLevel))
             s,
-      ]..sort((a, b) => a.level != b.level
-          ? a.level.compareTo(b.level)
-          : a.name.compareTo(b.name));
+      ]..sort(
+        (a, b) => a.level != b.level
+            ? a.level.compareTo(b.level)
+            : a.name.compareTo(b.name),
+      );
 }

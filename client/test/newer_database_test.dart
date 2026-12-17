@@ -40,8 +40,13 @@ void main() {
 
     await expectLater(
       LocalDatabase.open(),
-      throwsA(isA<LocalDatabaseNewerException>()
-          .having((e) => e.storedVersion, 'storedVersion', newer)),
+      throwsA(
+        isA<LocalDatabaseNewerException>().having(
+          (e) => e.storedVersion,
+          'storedVersion',
+          newer,
+        ),
+      ),
     );
 
     expect(await _storedVersion(file), newer);
@@ -51,10 +56,11 @@ void main() {
     expect(rows.single['id'], 'c1');
     // The file stays where it is: it is not set aside as damaged.
     expect(
-        Directory(path.dirname(file))
-            .listSync()
-            .where((f) => f.path.contains('.corrupt-')),
-        isEmpty);
+      Directory(path.dirname(file))
+          .listSync()
+          .where((f) => f.path.contains('.corrupt-')),
+      isEmpty,
+    );
   });
 
   test('a database at the current version still opens', () async {
@@ -62,17 +68,22 @@ void main() {
     await first.close();
     final again = await LocalDatabase.open();
     addTearDown(again.close);
-    expect(await _storedVersion(await _databaseFile()),
-        LocalDatabase.schemaVersion);
+    expect(
+      await _storedVersion(await _databaseFile()),
+      LocalDatabase.schemaVersion,
+    );
   });
 
-  testWidgets('the startup screen says the data is from a newer version',
-      (tester) async {
-    await tester
-        .pumpWidget(StartupErrorApp(onRetry: () async {}, newerData: true));
+  testWidgets('the startup screen says the data is from a newer version', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      StartupErrorApp(onRetry: () async {}, newerData: true),
+    );
 
-    final message =
-        tester.widget<Text>(find.byKey(const Key('startup-error'))).data!;
+    final message = tester
+        .widget<Text>(find.byKey(const Key('startup-error')))
+        .data!;
     expect(message, contains('newer version'));
     expect(message, contains('has not been changed'));
     expect(message, isNot(contains('Close other copies')));

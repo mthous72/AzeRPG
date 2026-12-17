@@ -60,9 +60,9 @@ List<Map<String, Object?>> campaignFillCards(List<Map<String, dynamic>> cards) {
   final userName = relationshipSuggestPlayerName(playerName);
   // One line, as the details have it, with the macros filled.
   String line(String value) => pyPromptLine(
-        fillCardMacros(value, npcName: npcName, userName: userName),
-        1 << 30,
-      );
+    fillCardMacros(value, npcName: npcName, userName: userName),
+    1 << 30,
+  );
   const limit = maxRelationshipSuggestFieldLength;
   var cut = false;
   var used = 0;

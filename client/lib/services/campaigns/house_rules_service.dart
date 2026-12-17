@@ -46,10 +46,11 @@ class HouseRulesService {
   Future<CampaignHouseRules> loadAll(String campaignId) async {
     final campaign = await _database.get('campaigns', campaignId);
     return CampaignHouseRules(
-        campaignHouseRules(campaign),
-        campaignPlayStyle(campaign) == PlayStyle.rules
-            ? campaignEngineRules(campaign)
-            : null);
+      campaignHouseRules(campaign),
+      campaignPlayStyle(campaign) == PlayStyle.rules
+          ? campaignEngineRules(campaign)
+          : null,
+    );
   }
 
   /// [campaignId]'s engine rules; the standard ones when it has none.
@@ -61,7 +62,10 @@ class HouseRulesService {
   Future<void> set(String campaignId, String rules) async {
     final campaign = await _campaign(campaignId);
     await _database.put(
-        'campaigns', campaignId, campaignWithHouseRules(campaign, rules));
+      'campaigns',
+      campaignId,
+      campaignWithHouseRules(campaign, rules),
+    );
   }
 
   /// Stores [rules] as [campaignId]'s engine rules; the standard ones
@@ -69,7 +73,10 @@ class HouseRulesService {
   Future<void> setEngineRules(String campaignId, EngineRules rules) async {
     final campaign = await _campaign(campaignId);
     await _database.put(
-        'campaigns', campaignId, campaignWithEngineRules(campaign, rules));
+      'campaigns',
+      campaignId,
+      campaignWithEngineRules(campaign, rules),
+    );
   }
 
   Future<Map<String, dynamic>> _campaign(String campaignId) async {

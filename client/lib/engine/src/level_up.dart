@@ -36,7 +36,8 @@ List<Act> finishedActs(OutlineDraft? outline) {
   if (outline == null) return const [];
   final open = <String, bool>{};
   for (final position in outlineStoryOrder(outline)) {
-    final isOpen = position.beat.status == BeatStatus.planned ||
+    final isOpen =
+        position.beat.status == BeatStatus.planned ||
         position.beat.status == BeatStatus.active;
     open[position.act.id] = (open[position.act.id] ?? false) || isOpen;
   }
@@ -48,10 +49,10 @@ List<Act> finishedActs(OutlineDraft? outline) {
 
 /// The IDs of the acts [campaign] has already been rewarded for.
 Set<String> rewardedActIds(Map<String, dynamic>? campaign) => {
-      if (campaign?[rewardedActsKey] case final List list)
-        for (final id in list)
-          if (id is String) id,
-    };
+  if (campaign?[rewardedActsKey] case final List list)
+    for (final id in list)
+      if (id is String) id,
+};
 
 /// The first finished act of [outline] whose level-up is still open, or
 /// null. Acts in story order, so a campaign that finished two acts is

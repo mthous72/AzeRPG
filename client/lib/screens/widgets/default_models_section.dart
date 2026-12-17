@@ -78,11 +78,14 @@ class _DefaultModelsSectionState extends State<DefaultModelsSection> {
       context.showMessage(error);
       return;
     }
-    final saved =
-        await _controller.saveDefaultModels(_form.settings.modelSettings);
+    final saved = await _controller.saveDefaultModels(
+      _form.settings.modelSettings,
+    );
     if (saved && mounted) {
-      context.showMessage('Default models saved. New campaigns start with '
-          'them.');
+      context.showMessage(
+        'Default models saved. New campaigns start with '
+        'them.',
+      );
     }
   }
 
@@ -95,11 +98,16 @@ class _DefaultModelsSectionState extends State<DefaultModelsSection> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Default models',
-              key: const Key('default-models'), style: textTheme.titleMedium),
+          Text(
+            'Default models',
+            key: const Key('default-models'),
+            style: textTheme.titleMedium,
+          ),
           const SizedBox(height: StorybookSpacing.small),
-          const Text('New campaigns start with these. A campaign that uses '
-              'other models says so when it opens.'),
+          const Text(
+            'New campaigns start with these. A campaign that uses '
+            'other models says so when it opens.',
+          ),
           const SizedBox(height: StorybookSpacing.medium),
           ModelTaskPickers(
             form: _form,

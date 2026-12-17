@@ -31,13 +31,14 @@ import 'widgets/story_map_review_dialog.dart';
 /// player are listed too, marked as director only. **Import lorebook** adds
 /// the places and lore of a lorebook file (#357).
 class PlacesPage extends StatefulWidget {
-  const PlacesPage(
-      {required this.campaignId,
-      required this.places,
-      this.pickFile,
-      this.onTravel,
-      this.newPlacesSetting = true,
-      super.key});
+  const PlacesPage({
+    required this.campaignId,
+    required this.places,
+    this.pickFile,
+    this.onTravel,
+    this.newPlacesSetting = true,
+    super.key,
+  });
 
   final String campaignId;
   final PlacesService places;
@@ -92,7 +93,8 @@ class _PlacesPageState extends State<PlacesPage> {
     final remove = await confirm(
       context,
       title: 'Remove ${countOf(chosen.length, 'place')}?',
-      message: '${namesSummary([for (final p in chosen) p.name])}. This '
+      message:
+          '${namesSummary([for (final p in chosen) p.name])}. This '
           'removes ${chosen.length == 1 ? 'it' : 'them'} from the map, with '
           'the routes to and from ${chosen.length == 1 ? 'it' : 'them'}. '
           'Places inside stay, with no parent. A full backup made earlier '
@@ -104,17 +106,20 @@ class _PlacesPageState extends State<PlacesPage> {
     if (!remove || !mounted) return;
     setState(() => _saving = true);
     try {
-      await widget.places.editor
-          .removeAll(widget.campaignId, [for (final p in chosen) p.id]);
+      await widget.places.editor.removeAll(widget.campaignId, [
+        for (final p in chosen) p.id,
+      ]);
       _selection.exit();
       if (mounted) {
         context.showMessage('${countOf(chosen.length, 'place')} removed.');
       }
     } catch (error) {
       if (mounted) {
-        context.showMessage(error is PlaceEditException
-            ? error.message
-            : describeFailure('That did not work', error));
+        context.showMessage(
+          error is PlaceEditException
+              ? error.message
+              : describeFailure('That did not work', error),
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -126,8 +131,10 @@ class _PlacesPageState extends State<PlacesPage> {
     setState(() => _loading = true);
     try {
       final director = await widget.places.directorMode.isOn(widget.campaignId);
-      final view =
-          await widget.places.load(widget.campaignId, director: director);
+      final view = await widget.places.load(
+        widget.campaignId,
+        director: director,
+      );
       var suggested = const <Location>[];
       var skipped = const <Location>[];
       var newPlaces = NewPlaces.auto;
@@ -175,8 +182,10 @@ class _PlacesPageState extends State<PlacesPage> {
 
   /// Runs one decision about suggested places, says what it did and
   /// reloads (#806).
-  Future<void> _decide(Future<Set<String>> Function() decision,
-      String Function(int) done) async {
+  Future<void> _decide(
+    Future<Set<String>> Function() decision,
+    String Function(int) done,
+  ) async {
     if (_saving) return;
     setState(() => _saving = true);
     try {
@@ -184,9 +193,11 @@ class _PlacesPageState extends State<PlacesPage> {
       if (mounted) context.showMessage(done(ids.length));
     } catch (error) {
       if (mounted) {
-        context.showMessage(error is PlaceEditException
-            ? error.message
-            : describeFailure('That did not work', error));
+        context.showMessage(
+          error is PlaceEditException
+              ? error.message
+              : describeFailure('That did not work', error),
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -202,9 +213,11 @@ class _PlacesPageState extends State<PlacesPage> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _newPlaces = before);
-      context.showMessage(error is PlaceEditException
-          ? error.message
-          : describeFailure('That did not work', error));
+      context.showMessage(
+        error is PlaceEditException
+            ? error.message
+            : describeFailure('That did not work', error),
+      );
     }
   }
 
@@ -224,49 +237,64 @@ class _PlacesPageState extends State<PlacesPage> {
     final suggestions = widget.places.suggestions;
     final id = widget.campaignId;
     return [
-      Text('Suggested places (${_suggested.length})',
-          key: const Key('places-suggested'),
-          style: Theme.of(context).textTheme.titleMedium),
+      Text(
+        'Suggested places (${_suggested.length})',
+        key: const Key('places-suggested'),
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
       const Text('The story found these. Add one to the map, or skip it.'),
       const SizedBox(height: StorybookSpacing.small),
-      Wrap(spacing: StorybookSpacing.small, children: [
-        FilledButton(
+      Wrap(
+        spacing: StorybookSpacing.small,
+        children: [
+          FilledButton(
             key: const Key('places-add-all'),
             onPressed: _saving
                 ? null
                 : () =>
-                    _decide(() => suggestions.addEverySuggested(id), _added),
-            child: const Text('Add all')),
-        OutlinedButton(
+                      _decide(() => suggestions.addEverySuggested(id), _added),
+            child: const Text('Add all'),
+          ),
+          OutlinedButton(
             key: const Key('places-skip-all'),
             onPressed: _saving
                 ? null
                 : () => _decide(
-                    () => suggestions.skipEverySuggested(id), _skippedMessage),
-            child: const Text('Skip all')),
-      ]),
+                    () => suggestions.skipEverySuggested(id),
+                    _skippedMessage,
+                  ),
+            child: const Text('Skip all'),
+          ),
+        ],
+      ),
       for (final place in _suggested)
         ListTile(
           key: Key('suggested-${place.id}'),
           leading: ExcludeSemantics(child: Icon(placeKindIcon(place.kind))),
           title: Text(place.name),
           subtitle: Text(_where(place)),
-          trailing: Wrap(children: [
-            TextButton(
+          trailing: Wrap(
+            children: [
+              TextButton(
                 key: Key('suggested-add-${place.id}'),
                 onPressed: _saving
                     ? null
                     : () =>
-                        _decide(() => suggestions.add(id, place.id), _added),
-                child: const Text('Add')),
-            TextButton(
+                          _decide(() => suggestions.add(id, place.id), _added),
+                child: const Text('Add'),
+              ),
+              TextButton(
                 key: Key('suggested-skip-${place.id}'),
                 onPressed: _saving
                     ? null
                     : () => _decide(
-                        () => suggestions.skip(id, place.id), _skippedMessage),
-                child: const Text('Skip')),
-          ]),
+                        () => suggestions.skip(id, place.id),
+                        _skippedMessage,
+                      ),
+                child: const Text('Skip'),
+              ),
+            ],
+          ),
         ),
       const SizedBox(height: StorybookSpacing.medium),
     ];
@@ -277,9 +305,11 @@ class _PlacesPageState extends State<PlacesPage> {
     final suggestions = widget.places.suggestions;
     return [
       const SizedBox(height: StorybookSpacing.medium),
-      Text('Skipped places (${_skipped.length})',
-          key: const Key('places-skipped'),
-          style: Theme.of(context).textTheme.titleMedium),
+      Text(
+        'Skipped places (${_skipped.length})',
+        key: const Key('places-skipped'),
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
       const Text('You skipped these. Add one if you change your mind.'),
       for (final place in _skipped)
         ListTile(
@@ -288,24 +318,30 @@ class _PlacesPageState extends State<PlacesPage> {
           title: Text(place.name),
           subtitle: Text(_where(place)),
           trailing: TextButton(
-              key: Key('skipped-add-${place.id}'),
-              onPressed: _saving
-                  ? null
-                  : () => _decide(
-                      () => suggestions.addSkipped(widget.campaignId, place.id),
-                      _added),
-              child: const Text('Add')),
+            key: Key('skipped-add-${place.id}'),
+            onPressed: _saving
+                ? null
+                : () => _decide(
+                    () => suggestions.addSkipped(widget.campaignId, place.id),
+                    _added,
+                  ),
+            child: const Text('Add'),
+          ),
         ),
     ];
   }
 
   Future<void> _open(String placeId) async {
-    await Navigator.of(context).push(MaterialPageRoute<bool>(
+    await Navigator.of(context).push(
+      MaterialPageRoute<bool>(
         builder: (_) => PlaceDetailsPage(
-            campaignId: widget.campaignId,
-            placeId: placeId,
-            places: widget.places,
-            onTravel: widget.onTravel)));
+          campaignId: widget.campaignId,
+          placeId: placeId,
+          places: widget.places,
+          onTravel: widget.onTravel,
+        ),
+      ),
+    );
     // The place may have been edited, merged or removed there.
     if (mounted) await _load();
   }
@@ -313,21 +349,28 @@ class _PlacesPageState extends State<PlacesPage> {
   /// Adds a place by hand (#351), then opens it.
   Future<void> _add() async {
     final shown = [
-      for (final item in _view?.places ?? const <PlaceListItem>[]) item.place
+      for (final item in _view?.places ?? const <PlaceListItem>[]) item.place,
     ];
     final result = await showDialog<PlaceEditResult>(
-        context: context, builder: (_) => PlaceEditDialog(places: shown));
+      context: context,
+      builder: (_) => PlaceEditDialog(places: shown),
+    );
     if (result == null || !mounted) return;
     setState(() => _saving = true);
     final String placeId;
     try {
-      placeId = await widget.places.editor
-          .add(widget.campaignId, result.fields, route: result.route);
+      placeId = await widget.places.editor.add(
+        widget.campaignId,
+        result.fields,
+        route: result.route,
+      );
     } catch (error) {
       if (!mounted) return;
-      context.showMessage(error is PlaceEditException
-          ? error.message
-          : describeFailure('That did not work', error));
+      context.showMessage(
+        error is PlaceEditException
+            ? error.message
+            : describeFailure('That did not work', error),
+      );
       return;
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -353,11 +396,13 @@ class _PlacesPageState extends State<PlacesPage> {
         canPop: false,
         child: AlertDialog(
           key: Key('story-map-progress'),
-          content: Row(children: [
-            CircularProgressIndicator(),
-            SizedBox(width: StorybookSpacing.page),
-            Expanded(child: Text('Reading the story so far…')),
-          ]),
+          content: Row(
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(width: StorybookSpacing.page),
+              Expanded(child: Text('Reading the story so far…')),
+            ],
+          ),
         ),
       ),
     );
@@ -368,16 +413,19 @@ class _PlacesPageState extends State<PlacesPage> {
       navigator.pop();
       if (!mounted) return;
       setState(() => _saving = false);
-      context.showMessage(error is StoryMapException
-          ? error.message
-          : describeFailure('That did not work', error));
+      context.showMessage(
+        error is StoryMapException
+            ? error.message
+            : describeFailure('That did not work', error),
+      );
       return;
     }
     navigator.pop();
     if (!mounted) return;
     final kept = await showDialog<Set<int>>(
-        context: context,
-        builder: (_) => StoryMapReviewDialog(items: draft.items));
+      context: context,
+      builder: (_) => StoryMapReviewDialog(items: draft.items),
+    );
     if (!mounted) return;
     if (kept == null) {
       setState(() => _saving = false);
@@ -388,9 +436,11 @@ class _PlacesPageState extends State<PlacesPage> {
       result = await storyMap.keep(widget.campaignId, draft, kept);
     } catch (error) {
       if (!mounted) return;
-      context.showMessage(error is StoryMapException
-          ? error.message
-          : describeFailure('That did not work', error));
+      context.showMessage(
+        error is StoryMapException
+            ? error.message
+            : describeFailure('That did not work', error),
+      );
       return;
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -434,7 +484,8 @@ class _PlacesPageState extends State<PlacesPage> {
     } catch (_) {
       if (mounted) {
         context.showMessage(
-            'Could not read this file. Check the file and try again.');
+          'Could not read this file. Check the file and try again.',
+        );
       }
       return;
     }
@@ -457,12 +508,15 @@ class _PlacesPageState extends State<PlacesPage> {
             '${read.shortened == 1 ? 'entry was' : 'entries were'} '
             'shortened to fit.',
     ];
-    var initial =
-        await widget.places.lorebooks.earlierChoices(widget.campaignId, read);
+    var initial = await widget.places.lorebooks.earlierChoices(
+      widget.campaignId,
+      read,
+    );
     if (!mounted) return;
     if (initial == null) {
-      final suggester =
-          widget.places.lorebookSuggester?.call(widget.campaignId);
+      final suggester = widget.places.lorebookSuggester?.call(
+        widget.campaignId,
+      );
       if (suggester == null) {
         initial = StoredLorebookReview.defaultChoices(read);
       } else {
@@ -474,11 +528,13 @@ class _PlacesPageState extends State<PlacesPage> {
             canPop: false,
             child: AlertDialog(
               key: Key('lorebook-sort-progress'),
-              content: Row(children: [
-                CircularProgressIndicator(),
-                SizedBox(width: StorybookSpacing.page),
-                Expanded(child: Text('Sorting the lorebook…')),
-              ]),
+              content: Row(
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(width: StorybookSpacing.page),
+                  Expanded(child: Text('Sorting the lorebook…')),
+                ],
+              ),
             ),
           ),
         );
@@ -486,12 +542,17 @@ class _PlacesPageState extends State<PlacesPage> {
           // The suggester reads at most [maxLorebookEntries] entries a
           // request.
           final sorted = <int, LorebookChoice>{};
-          for (var start = 0;
-              start < entries.length;
-              start += maxLorebookEntries) {
-            sorted.addAll(await suggester.suggest(
+          for (
+            var start = 0;
+            start < entries.length;
+            start += maxLorebookEntries
+          ) {
+            sorted.addAll(
+              await suggester.suggest(
                 entries.skip(start).take(maxLorebookEntries).toList(),
-                characterName: book.name));
+                characterName: book.name,
+              ),
+            );
           }
           initial = sorted;
         } catch (_) {
@@ -516,13 +577,18 @@ class _PlacesPageState extends State<PlacesPage> {
     if (review == null || !mounted) return;
     final LorebookImportResult result;
     try {
-      result =
-          await widget.places.lorebooks.keep(widget.campaignId, book, review);
+      result = await widget.places.lorebooks.keep(
+        widget.campaignId,
+        book,
+        review,
+      );
     } catch (error) {
       if (!mounted) return;
-      context.showMessage(error is LorebookImportException
-          ? error.message
-          : describeFailure('That did not work', error));
+      context.showMessage(
+        error is LorebookImportException
+            ? error.message
+            : describeFailure('That did not work', error),
+      );
       return;
     }
     if (!mounted) return;
@@ -533,10 +599,12 @@ class _PlacesPageState extends State<PlacesPage> {
 
   @override
   Widget build(BuildContext context) => SelectionScope(
-        controller: _selection,
-        child: ListenableBuilder(
-            listenable: _selection, builder: (context, _) => _page(context)),
-      );
+    controller: _selection,
+    child: ListenableBuilder(
+      listenable: _selection,
+      builder: (context, _) => _page(context),
+    ),
+  );
 
   Widget _page(BuildContext context) {
     final view = _view;
@@ -554,42 +622,52 @@ class _PlacesPageState extends State<PlacesPage> {
       actions: [
         if (!_selection.active && view != null && view.places.isNotEmpty)
           TextButton.icon(
-              key: const Key('places-select'),
-              onPressed: _loading || _saving ? null : _selection.enter,
-              icon: const Icon(Icons.checklist),
-              label: const Text('Select')),
+            key: const Key('places-select'),
+            onPressed: _loading || _saving ? null : _selection.enter,
+            icon: const Icon(Icons.checklist),
+            label: const Text('Select'),
+          ),
         if (storyMap != null)
           IconButton(
-              key: const Key('places-build-from-story'),
-              onPressed:
-                  _loading || _saving || view == null ? null : _buildFromStory,
-              tooltip: 'Build map from the story so far',
-              icon: const Icon(Icons.auto_stories)),
+            key: const Key('places-build-from-story'),
+            onPressed: _loading || _saving || view == null
+                ? null
+                : _buildFromStory,
+            tooltip: 'Build map from the story so far',
+            icon: const Icon(Icons.auto_stories),
+          ),
         IconButton(
-            key: const Key('places-import-lorebook'),
-            onPressed:
-                _loading || _saving || view == null ? null : _importLorebook,
-            tooltip: 'Import lorebook',
-            icon: const Icon(Icons.menu_book)),
+          key: const Key('places-import-lorebook'),
+          onPressed: _loading || _saving || view == null
+              ? null
+              : _importLorebook,
+          tooltip: 'Import lorebook',
+          icon: const Icon(Icons.menu_book),
+        ),
         IconButton(
-            key: const Key('places-add'),
-            onPressed: _loading || _saving || view == null ? null : _add,
-            tooltip: 'Add place',
-            icon: const Icon(Icons.add_location_alt)),
+          key: const Key('places-add'),
+          onPressed: _loading || _saving || view == null ? null : _add,
+          tooltip: 'Add place',
+          icon: const Icon(Icons.add_location_alt),
+        ),
         IconButton(
-            onPressed: _loading ? null : _load,
-            tooltip: 'Reload places',
-            icon: const Icon(Icons.refresh)),
+          onPressed: _loading ? null : _load,
+          tooltip: 'Reload places',
+          icon: const Icon(Icons.refresh),
+        ),
       ],
       left: [
         PlacesViewSwitch(
-            selected: PlacesViewKind.places,
-            campaignId: widget.campaignId,
-            places: widget.places,
-            onTravel: widget.onTravel),
+          selected: PlacesViewKind.places,
+          campaignId: widget.campaignId,
+          places: widget.places,
+          onTravel: widget.onTravel,
+        ),
         const SizedBox(height: StorybookSpacing.medium),
-        const Text('The places your story has reached or heard of. Open one '
-            'to read about it, its routes and the turns played there.'),
+        const Text(
+          'The places your story has reached or heard of. Open one '
+          'to read about it, its routes and the turns played there.',
+        ),
         const SizedBox(height: StorybookSpacing.medium),
         DirectorModeSwitch(
           value: _director,
@@ -599,17 +677,19 @@ class _PlacesPageState extends State<PlacesPage> {
         if (widget.newPlacesSetting) ...[
           const SizedBox(height: StorybookSpacing.medium),
           NewPlacesField(
-              key: const Key('places-new-places'),
-              value: _newPlaces,
-              enabled: !_loading && !_saving,
-              onChanged: _setNewPlaces),
+            key: const Key('places-new-places'),
+            value: _newPlaces,
+            enabled: !_loading && !_saving,
+            onChanged: _setNewPlaces,
+          ),
         ],
         if (view != null && !view.grouped) ...[
           const SizedBox(height: StorybookSpacing.medium),
           const Text(
-              'Some places do not fit together, so they are listed without '
-              'grouping or routes. Remove or merge a place to fix this.',
-              key: Key('places-ungrouped')),
+            'Some places do not fit together, so they are listed without '
+            'grouping or routes. Remove or merge a place to fix this.',
+            key: Key('places-ungrouped'),
+          ),
         ],
         // Separates the intro from the list when they share one page.
         const SizedBox(height: StorybookSpacing.page),
@@ -617,30 +697,35 @@ class _PlacesPageState extends State<PlacesPage> {
       right: _loading
           ? const [Center(child: CircularProgressIndicator())]
           : view == null
-              ? [
-                  ErrorText(_error ?? 'The places could not be loaded.',
-                      key: const Key('places-error')),
-                  const SizedBox(height: StorybookSpacing.medium),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: FilledButton(
-                        onPressed: _load, child: const Text('Try again')),
-                  ),
-                ]
-              : [
-                  ..._suggestedSection(),
-                  if (view.places.isEmpty)
-                    Text(
-                        storyMap == null
-                            ? 'No places yet. Places are added as you play, '
-                                'or add one with Add place.'
-                            : 'No places yet. Places are added as you play. '
-                                'Add one with Add place, or build them from '
-                                'the story so far.',
-                        key: const Key('places-empty')),
-                  for (final item in view.places) _tile(item),
-                  ..._skippedSection(),
-                ],
+          ? [
+              ErrorText(
+                _error ?? 'The places could not be loaded.',
+                key: const Key('places-error'),
+              ),
+              const SizedBox(height: StorybookSpacing.medium),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton(
+                  onPressed: _load,
+                  child: const Text('Try again'),
+                ),
+              ),
+            ]
+          : [
+              ..._suggestedSection(),
+              if (view.places.isEmpty)
+                Text(
+                  storyMap == null
+                      ? 'No places yet. Places are added as you play, '
+                            'or add one with Add place.'
+                      : 'No places yet. Places are added as you play. '
+                            'Add one with Add place, or build them from '
+                            'the story so far.',
+                  key: const Key('places-empty'),
+                ),
+              for (final item in view.places) _tile(item),
+              ..._skippedSection(),
+            ],
     );
   }
 
@@ -651,27 +736,34 @@ class _PlacesPageState extends State<PlacesPage> {
       key: Key('place-${place.id}'),
       contentPadding: EdgeInsets.only(left: item.depth * StorybookSpacing.page),
       leading: selecting
-          ? Row(mainAxisSize: MainAxisSize.min, children: [
-              Checkbox(
-                key: Key('place-select-${place.id}'),
-                semanticLabel: 'Select ${place.name}',
-                value: _selection.isSelected(place.id),
-                onChanged: _saving ? null : (_) => _selection.toggle(place.id),
-              ),
-              ExcludeSemantics(child: Icon(placeKindIcon(place.kind))),
-            ])
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Checkbox(
+                  key: Key('place-select-${place.id}'),
+                  semanticLabel: 'Select ${place.name}',
+                  value: _selection.isSelected(place.id),
+                  onChanged: _saving
+                      ? null
+                      : (_) => _selection.toggle(place.id),
+                ),
+                ExcludeSemantics(child: Icon(placeKindIcon(place.kind))),
+              ],
+            )
           : ExcludeSemantics(child: Icon(placeKindIcon(place.kind))),
       title: Text(place.name),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text([
-            placeKindLabel(place.kind, place.buildingType),
-            if (item.depth > 0 && item.parentName != null)
-              'In ${item.parentName}',
-            if (item.current) 'You are here',
-            if (place.discovery == LocationDiscovery.heardOf) 'Heard of',
-          ].join('\n')),
+          Text(
+            [
+              placeKindLabel(place.kind, place.buildingType),
+              if (item.depth > 0 && item.parentName != null)
+                'In ${item.parentName}',
+              if (item.current) 'You are here',
+              if (place.discovery == LocationDiscovery.heardOf) 'Heard of',
+            ].join('\n'),
+          ),
           if (!place.playerVisible)
             const DirectorOnly('Hidden from the player'),
         ],

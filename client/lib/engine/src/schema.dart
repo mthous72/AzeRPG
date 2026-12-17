@@ -25,8 +25,9 @@ class EngineEnv {
     final bytes = List<int>.generate(16, (_) => _random.nextInt(256));
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    final hex =
-        bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+    final hex = bytes
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
     return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
         '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
@@ -40,8 +41,12 @@ class EngineEnv {
 abstract class FieldType {
   const FieldType();
 
-  Object? check(Object? value, List<Object> loc, List<ValidationIssue> issues,
-      EngineEnv env);
+  Object? check(
+    Object? value,
+    List<Object> loc,
+    List<ValidationIssue> issues,
+    EngineEnv env,
+  );
 
   /// The type's name in `fixtures/engine/schemas.json`.
   String describe();
@@ -50,9 +55,12 @@ abstract class FieldType {
   FieldType get nullable => _Nullable(this);
 }
 
-void _add(List<ValidationIssue> issues, String type, List<Object> loc,
-        String msg) =>
-    issues.add(ValidationIssue(type, List.unmodifiable(loc), msg));
+void _add(
+  List<ValidationIssue> issues,
+  String type,
+  List<Object> loc,
+  String msg,
+) => issues.add(ValidationIssue(type, List.unmodifiable(loc), msg));
 
 /// Whether [text] holds half of a surrogate pair. Such text cannot be
 /// encoded, and the backend rejects it wherever it reads text.
@@ -60,7 +68,8 @@ bool _hasLoneSurrogate(String text) {
   for (var i = 0; i < text.length; i++) {
     final unit = text.codeUnitAt(i);
     if (unit < 0xd800 || unit > 0xdfff) continue;
-    final paired = unit <= 0xdbff &&
+    final paired =
+        unit <= 0xdbff &&
         i + 1 < text.length &&
         (text.codeUnitAt(i + 1) & 0xfc00) == 0xdc00;
     if (!paired) return true;
@@ -72,10 +81,17 @@ bool _hasLoneSurrogate(String text) {
 /// Adds an issue and returns true when [value] is text that cannot be
 /// encoded.
 bool _unreadable(
-    Object? value, List<Object> loc, List<ValidationIssue> issues) {
+  Object? value,
+  List<Object> loc,
+  List<ValidationIssue> issues,
+) {
   if (value is! String || !_hasLoneSurrogate(value)) return false;
-  _add(issues, 'string_unicode', loc,
-      'Input should be a valid string, unable to parse raw data as a unicode string');
+  _add(
+    issues,
+    'string_unicode',
+    loc,
+    'Input should be a valid string, unable to parse raw data as a unicode string',
+  );
   return true;
 }
 
@@ -110,9 +126,12 @@ class _Nullable extends FieldType {
   final FieldType inner;
 
   @override
-  Object? check(Object? value, List<Object> loc, List<ValidationIssue> issues,
-          EngineEnv env) =>
-      value == null ? null : inner.check(value, loc, issues, env);
+  Object? check(
+    Object? value,
+    List<Object> loc,
+    List<ValidationIssue> issues,
+    EngineEnv env,
+  ) => value == null ? null : inner.check(value, loc, issues, env);
 
   @override
   String describe() => '${inner.describe()}?';
@@ -127,8 +146,12 @@ class StrType extends FieldType {
   final int? max;
 
   @override
-  Object? check(Object? value, List<Object> loc, List<ValidationIssue> issues,
-      EngineEnv env) {
+  Object? check(
+    Object? value,
+    List<Object> loc,
+    List<ValidationIssue> issues,
+    EngineEnv env,
+  ) {
     if (_unreadable(value, loc, issues)) return null;
     if (value is! String) {
       _add(issues, 'string_type', loc, 'Input should be a valid string');
@@ -138,11 +161,19 @@ class StrType extends FieldType {
     if (min != null || max != null) {
       final length = pyLen(text);
       if (min != null && length < min!) {
-        _add(issues, 'string_too_short', loc,
-            'String should have at least ${_plural(min!, 'character')}');
+        _add(
+          issues,
+          'string_too_short',
+          loc,
+          'String should have at least ${_plural(min!, 'character')}',
+        );
       } else if (max != null && length > max!) {
-        _add(issues, 'string_too_long', loc,
-            'String should have at most ${_plural(max!, 'character')}');
+        _add(
+          issues,
+          'string_too_long',
+          loc,
+          'String should have at most ${_plural(max!, 'character')}',
+        );
       }
     }
     return text;
@@ -152,19 +183,32 @@ class StrType extends FieldType {
   String describe() => 'str${_limits({'min': min, 'max': max})}';
 }
 
-bool _inRange(num value, int? ge, int? le, List<Object> loc,
-    List<ValidationIssue> issues) {
+bool _inRange(
+  num value,
+  int? ge,
+  int? le,
+  List<Object> loc,
+  List<ValidationIssue> issues,
+) {
   // Written so that NaN fails here: every comparison with it is false.
   if (ge != null && !(value >= ge)) {
-    _add(issues, 'greater_than_equal', loc,
-        'Input should be greater than or equal to $ge');
+    _add(
+      issues,
+      'greater_than_equal',
+      loc,
+      'Input should be greater than or equal to $ge',
+    );
     return false;
   }
   // Written so that a value that is not a number fails here, as it does on
   // the backend.
   if (le != null && !(value <= le)) {
-    _add(issues, 'less_than_equal', loc,
-        'Input should be less than or equal to $le');
+    _add(
+      issues,
+      'less_than_equal',
+      loc,
+      'Input should be less than or equal to $le',
+    );
     return false;
   }
   return true;
@@ -173,8 +217,8 @@ bool _inRange(num value, int? ge, int? le, List<Object> loc,
 /// Underscores between digits are allowed in number text, as in Python.
 String? _withoutUnderscores(String text) =>
     text.startsWith('_') || text.endsWith('_') || text.contains('__')
-        ? null
-        : text.replaceAll('_', '');
+    ? null
+    : text.replaceAll('_', '');
 
 /// A whole number. Also accepts a float with no fraction, a boolean, and
 /// text such as `"42"`, `" +1_000 "` or `"42.0"`.
@@ -237,8 +281,12 @@ class IntType extends FieldType {
   static const _largest = 9223372036854774784.0;
 
   @override
-  Object? check(Object? value, List<Object> loc, List<ValidationIssue> issues,
-      EngineEnv env) {
+  Object? check(
+    Object? value,
+    List<Object> loc,
+    List<ValidationIssue> issues,
+    EngineEnv env,
+  ) {
     if (_unreadable(value, loc, issues)) return null;
     const tooLarge =
         'Unable to parse input string as an integer, exceeded maximum size';
@@ -251,8 +299,12 @@ class IntType extends FieldType {
       if (!value.isFinite) {
         _add(issues, 'finite_number', loc, 'Input should be a finite number');
       } else if (value != value.truncateToDouble()) {
-        _add(issues, 'int_from_float', loc,
-            'Input should be a valid integer, got a number with a fractional part');
+        _add(
+          issues,
+          'int_from_float',
+          loc,
+          'Input should be a valid integer, got a number with a fractional part',
+        );
       } else if (value.abs() > _largest) {
         _add(issues, 'int_parsing_size', loc, tooLarge);
       } else {
@@ -261,8 +313,12 @@ class IntType extends FieldType {
     } else if (value is String) {
       final digits = _clean(value);
       if (digits == null) {
-        _add(issues, 'int_parsing', loc,
-            'Input should be a valid integer, unable to parse string as an integer');
+        _add(
+          issues,
+          'int_parsing',
+          loc,
+          'Input should be a valid integer, unable to parse string as an integer',
+        );
       } else {
         number = int.tryParse(digits);
         if (number == null) {
@@ -271,8 +327,13 @@ class IntType extends FieldType {
           final negative = digits.startsWith('-');
           final beyond = negative ? ge != null : le != null;
           if (beyond) {
-            _inRange(negative ? double.negativeInfinity : double.infinity, ge,
-                le, loc, issues);
+            _inRange(
+              negative ? double.negativeInfinity : double.infinity,
+              ge,
+              le,
+              loc,
+              issues,
+            );
           } else {
             _add(issues, 'int_parsing_size', loc, tooLarge);
           }
@@ -303,9 +364,10 @@ class FloatType extends FieldType {
   final int? le;
 
   static final _text = RegExp(
-      r'^([+-]?)(?:(inf|infinity|nan)|'
-      r'([0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE]([+-]?[0-9]+))?)$',
-      caseSensitive: false);
+    r'^([+-]?)(?:(inf|infinity|nan)|'
+    r'([0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE]([+-]?[0-9]+))?)$',
+    caseSensitive: false,
+  );
 
   static double? _parse(String text) {
     final match = _text.firstMatch(text);
@@ -325,8 +387,12 @@ class FloatType extends FieldType {
   }
 
   @override
-  Object? check(Object? value, List<Object> loc, List<ValidationIssue> issues,
-      EngineEnv env) {
+  Object? check(
+    Object? value,
+    List<Object> loc,
+    List<ValidationIssue> issues,
+    EngineEnv env,
+  ) {
     if (_unreadable(value, loc, issues)) return null;
     double? number;
     if (value is bool) {
@@ -339,8 +405,12 @@ class FloatType extends FieldType {
       number =
           _parse(rustTrim(value)) ?? (plain == null ? null : _parse(plain));
       if (number == null) {
-        _add(issues, 'float_parsing', loc,
-            'Input should be a valid number, unable to parse string as a number');
+        _add(
+          issues,
+          'float_parsing',
+          loc,
+          'Input should be a valid number, unable to parse string as a number',
+        );
       }
     } else {
       _add(issues, 'float_type', loc, 'Input should be a valid number');
@@ -366,8 +436,12 @@ class BoolType extends FieldType {
   static const _false = {'0', 'f', 'false', 'off', 'n', 'no'};
 
   @override
-  Object? check(Object? value, List<Object> loc, List<ValidationIssue> issues,
-      EngineEnv env) {
+  Object? check(
+    Object? value,
+    List<Object> loc,
+    List<ValidationIssue> issues,
+    EngineEnv env,
+  ) {
     if (_unreadable(value, loc, issues)) return null;
     const unclear =
         'Input should be a valid boolean, unable to interpret input';
@@ -403,8 +477,12 @@ class EnumType extends FieldType {
   final List<String> values;
 
   @override
-  Object? check(Object? value, List<Object> loc, List<ValidationIssue> issues,
-      EngineEnv env) {
+  Object? check(
+    Object? value,
+    List<Object> loc,
+    List<ValidationIssue> issues,
+    EngineEnv env,
+  ) {
     if (_unreadable(value, loc, issues)) return null;
     if (value is String && values.contains(value)) return value;
     final quoted = [for (final item in values) "'$item'"];
@@ -419,9 +497,10 @@ class EnumType extends FieldType {
   String describe() => 'enum(${values.join('|')})';
 }
 
-final _uuid =
-    RegExp(r'^(?:urn:uuid:)?([0-9a-fA-F]{8})-([0-9a-fA-F]{4})-([0-9a-fA-F]{4})-'
-        r'([0-9a-fA-F]{4})-([0-9a-fA-F]{12})$');
+final _uuid = RegExp(
+  r'^(?:urn:uuid:)?([0-9a-fA-F]{8})-([0-9a-fA-F]{4})-([0-9a-fA-F]{4})-'
+  r'([0-9a-fA-F]{4})-([0-9a-fA-F]{12})$',
+);
 final _bareUuid = RegExp(r'^[0-9a-f]{32}$', caseSensitive: false);
 
 /// [text] as a UUID in lower case with hyphens, or null if it is not one.
@@ -451,8 +530,12 @@ class UuidType extends FieldType {
   const UuidType();
 
   @override
-  Object? check(Object? value, List<Object> loc, List<ValidationIssue> issues,
-      EngineEnv env) {
+  Object? check(
+    Object? value,
+    List<Object> loc,
+    List<ValidationIssue> issues,
+    EngineEnv env,
+  ) {
     if (_unreadable(value, loc, issues)) return null;
     if (value is! String) {
       _add(issues, 'uuid_type', loc, _uuidTypeMessage);
@@ -476,8 +559,12 @@ class RefType extends FieldType {
   const RefType();
 
   @override
-  Object? check(Object? value, List<Object> loc, List<ValidationIssue> issues,
-      EngineEnv env) {
+  Object? check(
+    Object? value,
+    List<Object> loc,
+    List<ValidationIssue> issues,
+    EngineEnv env,
+  ) {
     if (_unreadable(value, loc, issues)) return null;
     if (value is! String) {
       _add(issues, 'uuid_type', loc, _uuidTypeMessage);
@@ -499,8 +586,12 @@ class TimeType extends FieldType {
   const TimeType();
 
   @override
-  Object? check(Object? value, List<Object> loc, List<ValidationIssue> issues,
-      EngineEnv env) {
+  Object? check(
+    Object? value,
+    List<Object> loc,
+    List<ValidationIssue> issues,
+    EngineEnv env,
+  ) {
     if (_unreadable(value, loc, issues)) return null;
     try {
       return normalizeTimestamp(value);
@@ -521,8 +612,12 @@ class ListType extends FieldType {
   final int? min;
 
   @override
-  Object? check(Object? value, List<Object> loc, List<ValidationIssue> issues,
-      EngineEnv env) {
+  Object? check(
+    Object? value,
+    List<Object> loc,
+    List<ValidationIssue> issues,
+    EngineEnv env,
+  ) {
     if (value is! List) {
       _add(issues, 'list_type', loc, 'Input should be a valid list');
       return null;
@@ -534,11 +629,12 @@ class ListType extends FieldType {
     ];
     if (issues.length == before && min != null && result.length < min!) {
       _add(
-          issues,
-          'too_short',
-          loc,
-          'List should have at least ${_plural(min!, 'item')} after validation, '
-              'not ${result.length}');
+        issues,
+        'too_short',
+        loc,
+        'List should have at least ${_plural(min!, 'item')} after validation, '
+            'not ${result.length}',
+      );
     }
     return result;
   }
@@ -554,8 +650,12 @@ class MapType extends FieldType {
   final FieldType value;
 
   @override
-  Object? check(Object? value, List<Object> loc, List<ValidationIssue> issues,
-      EngineEnv env) {
+  Object? check(
+    Object? value,
+    List<Object> loc,
+    List<ValidationIssue> issues,
+    EngineEnv env,
+  ) {
     if (value is! Map || value.keys.any((key) => key is! String)) {
       _add(issues, 'dict_type', loc, 'Input should be a valid dictionary');
       return null;
@@ -567,8 +667,12 @@ class MapType extends FieldType {
         key = _lossy(key);
         _unreadable(entry.key, [...loc, key, '[key]'], issues);
       }
-      result[rustTrim(key)] =
-          this.value.check(entry.value, [...loc, key], issues, env);
+      result[rustTrim(key)] = this.value.check(
+        entry.value,
+        [...loc, key],
+        issues,
+        env,
+      );
     }
     return result;
   }
@@ -582,9 +686,12 @@ class AnyType extends FieldType {
   const AnyType();
 
   @override
-  Object? check(Object? value, List<Object> loc, List<ValidationIssue> issues,
-          EngineEnv env) =>
-      value;
+  Object? check(
+    Object? value,
+    List<Object> loc,
+    List<ValidationIssue> issues,
+    EngineEnv env,
+  ) => value;
 
   @override
   String describe() => 'any';
@@ -598,9 +705,12 @@ class ModelType extends FieldType {
   final Schema Function() schema;
 
   @override
-  Object? check(Object? value, List<Object> loc, List<ValidationIssue> issues,
-          EngineEnv env) =>
-      schema()._check(value, loc, issues, env);
+  Object? check(
+    Object? value,
+    List<Object> loc,
+    List<ValidationIssue> issues,
+    EngineEnv env,
+  ) => schema()._check(value, loc, issues, env);
 
   @override
   String describe() => 'model:${schema().name}';
@@ -673,25 +783,32 @@ class Schema {
   /// [json] with [changes] to this model's fields, not validated. A change
   /// to anything that is not a field is dropped, as the backend drops it.
   Map<String, dynamic> updated(
-          Map<String, dynamic> json, Map<String, dynamic> changes) =>
-      {
-        ...json,
-        for (final change in changes.entries)
-          if (_names.contains(change.key)) change.key: change.value,
-      };
+    Map<String, dynamic> json,
+    Map<String, dynamic> changes,
+  ) => {
+    ...json,
+    for (final change in changes.entries)
+      if (_names.contains(change.key)) change.key: change.value,
+  };
 
   /// [input] as this model in its normal form. Throws a [ValidationError]
   /// that lists every problem.
-  Map<String, dynamic> validate(Object? input,
-      [EngineEnv env = const EngineEnv()]) {
+  Map<String, dynamic> validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) {
     final issues = <ValidationIssue>[];
     final value = _check(input, const [], issues, env);
     if (issues.isNotEmpty) throw ValidationError(name, issues);
     return value!;
   }
 
-  Map<String, dynamic>? _check(Object? input, List<Object> loc,
-      List<ValidationIssue> issues, EngineEnv env) {
+  Map<String, dynamic>? _check(
+    Object? input,
+    List<Object> loc,
+    List<ValidationIssue> issues,
+    EngineEnv env,
+  ) {
     var raw = input;
     if (retired.isNotEmpty && raw is Map) {
       raw = {
@@ -708,8 +825,12 @@ class Schema {
       }
     }
     if (raw is! Map || raw.keys.any((key) => key is! String)) {
-      _add(issues, 'model_type', loc,
-          'Input should be a valid dictionary or instance of $name');
+      _add(
+        issues,
+        'model_type',
+        loc,
+        'Input should be a valid dictionary or instance of $name',
+      );
       return null;
     }
     for (final key in raw.keys) {
@@ -719,8 +840,12 @@ class Schema {
     final result = <String, dynamic>{};
     for (final field in fields) {
       if (raw.containsKey(field.name)) {
-        result[field.name] = field.type
-            .check(raw[field.name], [...loc, field.name], issues, env);
+        result[field.name] = field.type.check(
+          raw[field.name],
+          [...loc, field.name],
+          issues,
+          env,
+        );
       } else if (field.isRequired ||
           requiredWhen[field.name]?.call(raw) == true) {
         _add(issues, 'missing', [...loc, field.name], 'Field required');
@@ -731,8 +856,10 @@ class Schema {
     }
     for (final key in raw.keys) {
       if (!_names.contains(key)) {
-        _add(issues, 'extra_forbidden', [...loc, key as String],
-            'Extra inputs are not permitted');
+        _add(issues, 'extra_forbidden', [
+          ...loc,
+          key as String,
+        ], 'Extra inputs are not permitted');
       }
     }
     if (issues.length > start) return null;

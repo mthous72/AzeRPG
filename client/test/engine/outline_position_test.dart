@@ -3,12 +3,14 @@ import 'package:azerpg_client/engine/engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 OutlineDraft draft({int acts = 2}) =>
-    const DeterministicOutlineProvider().build(OutlineRequest.validate({
-      'mode': 'guided',
-      'brief': 'Reach the harbour.',
-      'campaign_id': 'c',
-      'act_count': acts,
-    }));
+    const DeterministicOutlineProvider().build(
+      OutlineRequest.validate({
+        'mode': 'guided',
+        'brief': 'Reach the harbour.',
+        'campaign_id': 'c',
+        'act_count': acts,
+      }),
+    );
 
 /// [outline] with the status of each beat named in [statuses] changed.
 OutlineDraft withStatuses(OutlineDraft outline, Map<String, String> statuses) =>
@@ -49,8 +51,10 @@ void main() {
         'scenes': [for (final scene in outline.scenes.reversed) scene.json],
       });
 
-      expect([for (final p in outlineStoryOrder(reversed)) p.beat.id],
-          [for (final p in outlineStoryOrder(outline)) p.beat.id]);
+      expect(
+        [for (final p in outlineStoryOrder(reversed)) p.beat.id],
+        [for (final p in outlineStoryOrder(outline)) p.beat.id],
+      );
     });
   });
 
@@ -72,7 +76,8 @@ void main() {
       final outline = draft();
       final chosen = outlineStoryOrder(outline)[4];
       final position = outlinePosition(
-          withStatuses(outline, {chosen.beat.id: BeatStatus.active}))!;
+        withStatuses(outline, {chosen.beat.id: BeatStatus.active}),
+      )!;
 
       expect(position.beat.id, chosen.beat.id);
       expect(position.scene.id, chosen.scene.id);
@@ -82,11 +87,13 @@ void main() {
     test('finished beats are passed over', () {
       final outline = draft();
       final order = outlineStoryOrder(outline);
-      final position = outlinePosition(withStatuses(outline, {
-        order[0].beat.id: BeatStatus.completed,
-        order[1].beat.id: BeatStatus.skipped,
-        order[2].beat.id: BeatStatus.invalidated,
-      }))!;
+      final position = outlinePosition(
+        withStatuses(outline, {
+          order[0].beat.id: BeatStatus.completed,
+          order[1].beat.id: BeatStatus.skipped,
+          order[2].beat.id: BeatStatus.invalidated,
+        }),
+      )!;
 
       expect(position.beat.id, order[3].beat.id);
       expect(position.scene.title, 'Act 1, Scene 2');
@@ -106,8 +113,11 @@ void main() {
     test('the first planned beat becomes active, and the move is recorded', () {
       final outline = draft().copyWith({'version': 3, 'previous_version': 2});
 
-      final started =
-          startOutline(outline, source: 'review', reason: 'Looks good.');
+      final started = startOutline(
+        outline,
+        source: 'review',
+        reason: 'Looks good.',
+      );
 
       final position = outlinePosition(started)!;
       expect(position.beat.title, 'Beat 1.1.1');
@@ -119,12 +129,13 @@ void main() {
       expect(move.reason, 'Looks good.');
       expect(move.outlineVersion, 3);
       expect(position.scene.activeBeatId, position.beat.id);
-      expect([
-        for (final beat in started.beats)
-          if (beat.status == BeatStatus.active) beat.id,
-      ], [
-        position.beat.id
-      ]);
+      expect(
+        [
+          for (final beat in started.beats)
+            if (beat.status == BeatStatus.active) beat.id,
+        ],
+        [position.beat.id],
+      );
       expect(OutlineDraft.validate(started.json).json, started.json);
     });
 
@@ -138,8 +149,11 @@ void main() {
     });
 
     test('an outline that is already started stays as it is', () {
-      final started =
-          startOutline(draft(), source: 'review', reason: 'Looks good.');
+      final started = startOutline(
+        draft(),
+        source: 'review',
+        reason: 'Looks good.',
+      );
 
       final again = startOutline(started, source: 'review', reason: 'Again.');
 
@@ -149,11 +163,15 @@ void main() {
     test('it starts at the first beat still planned', () {
       final outline = draft();
       final order = outlineStoryOrder(outline);
-      final partly =
-          withStatuses(outline, {order.first.beat.id: BeatStatus.completed});
+      final partly = withStatuses(outline, {
+        order.first.beat.id: BeatStatus.completed,
+      });
 
-      final started =
-          startOutline(partly, source: 'review', reason: 'Looks good.');
+      final started = startOutline(
+        partly,
+        source: 'review',
+        reason: 'Looks good.',
+      );
 
       expect(outlinePosition(started)!.beat.id, order[1].beat.id);
       expect(outlinePosition(started)!.beat.status, BeatStatus.active);
@@ -167,8 +185,11 @@ void main() {
           position.beat.id: BeatStatus.completed,
       });
 
-      final started =
-          startOutline(partly, source: 'review', reason: 'Looks good.');
+      final started = startOutline(
+        partly,
+        source: 'review',
+        reason: 'Looks good.',
+      );
 
       final position = outlinePosition(started)!;
       expect(position.scene.title, 'Act 1, Scene 2');
@@ -182,15 +203,20 @@ void main() {
       });
 
       expect(
-          startOutline(finished, source: 'review', reason: 'Looks good.').json,
-          finished.json);
+        startOutline(finished, source: 'review', reason: 'Looks good.').json,
+        finished.json,
+      );
     });
 
     test('a blank source or reason is refused', () {
-      expect(() => startOutline(draft(), source: ' ', reason: 'Looks good.'),
-          throwsA(isA<InvalidInputError>()));
-      expect(() => startOutline(draft(), source: 'review', reason: ''),
-          throwsA(isA<InvalidInputError>()));
+      expect(
+        () => startOutline(draft(), source: ' ', reason: 'Looks good.'),
+        throwsA(isA<InvalidInputError>()),
+      );
+      expect(
+        () => startOutline(draft(), source: 'review', reason: ''),
+        throwsA(isA<InvalidInputError>()),
+      );
     });
   });
 }

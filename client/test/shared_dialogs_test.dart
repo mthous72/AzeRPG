@@ -20,37 +20,41 @@ Future<void> _open(
   Future<Object?> Function(BuildContext context) ask,
   List<Object?> results,
 ) async {
-  await tester.pumpWidget(MaterialApp(
-    home: Builder(
-      builder: (context) => Scaffold(
-        body: Center(
-          child: TextButton(
-            key: const Key('open'),
-            onPressed: () async => results.add(await ask(context)),
-            child: const Text('Open'),
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              key: const Key('open'),
+              onPressed: () async => results.add(await ask(context)),
+              child: const Text('Open'),
+            ),
           ),
         ),
       ),
     ),
-  ));
+  );
   await _tap(tester, find.byKey(const Key('open')));
 }
 
 void main() {
   group('confirm', () {
-    Future<bool> ask(BuildContext context,
-            {bool filledConfirm = false, bool filledCancel = false}) =>
-        confirm(
-          context,
-          title: 'Remove it?',
-          message: 'It is gone for good.',
-          confirmLabel: 'Remove',
-          cancelLabel: 'Keep',
-          confirmKey: const Key('yes'),
-          cancelKey: const Key('no'),
-          filledConfirm: filledConfirm,
-          filledCancel: filledCancel,
-        );
+    Future<bool> ask(
+      BuildContext context, {
+      bool filledConfirm = false,
+      bool filledCancel = false,
+    }) => confirm(
+      context,
+      title: 'Remove it?',
+      message: 'It is gone for good.',
+      confirmLabel: 'Remove',
+      cancelLabel: 'Keep',
+      confirmKey: const Key('yes'),
+      cancelKey: const Key('no'),
+      filledConfirm: filledConfirm,
+      filledCancel: filledCancel,
+    );
 
     testWidgets('returns true for the confirm button', (tester) async {
       final results = <Object?>[];
@@ -89,9 +93,12 @@ void main() {
       final results = <Object?>[];
       await _open(tester, ask, results);
       expect(
-          find.descendant(
-              of: find.byType(AlertDialog), matching: find.byType(TextButton)),
-          findsNWidgets(2));
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextButton),
+        ),
+        findsNWidgets(2),
+      );
       expect(find.byType(FilledButton), findsNothing);
       await _tap(tester, find.byKey(const Key('no')));
 
@@ -116,8 +123,10 @@ void main() {
     final results = <Object?>[];
     await _open(tester, (c) => confirmDiscardChanges(c, 'the card'), results);
     expect(find.text('Discard unsaved changes?'), findsOneWidget);
-    expect(find.text('Your edits to the card have not been saved.'),
-        findsOneWidget);
+    expect(
+      find.text('Your edits to the card have not been saved.'),
+      findsOneWidget,
+    );
     await _tap(tester, find.text('Keep editing'));
     expect(results, [false]);
 
@@ -129,8 +138,11 @@ void main() {
   group('SearchablePickerDialog', () {
     const names = ['alpha', 'beta', 'gamma'];
 
-    Future<void> open(WidgetTester tester, List<Object?> results,
-        {bool withDefault = false}) {
+    Future<void> open(
+      WidgetTester tester,
+      List<Object?> results, {
+      bool withDefault = false,
+    }) {
       return _open(
         tester,
         (context) => showDialog<String>(
@@ -145,10 +157,10 @@ void main() {
             note: const Text('3 things'),
             leadingRow: withDefault
                 ? (context) => ListTile(
-                      key: const Key('default'),
-                      title: const Text('Use the default'),
-                      onTap: () => Navigator.of(context).pop(''),
-                    )
+                    key: const Key('default'),
+                    title: const Text('Use the default'),
+                    onTap: () => Navigator.of(context).pop(''),
+                  )
                 : null,
             tileBuilder: (context, name) => ListTile(
               key: Key('tile-$name'),
@@ -170,8 +182,9 @@ void main() {
       }
     });
 
-    testWidgets('search narrows the list, and says when nothing matches',
-        (tester) async {
+    testWidgets('search narrows the list, and says when nothing matches', (
+      tester,
+    ) async {
       await open(tester, []);
       await tester.enterText(find.byKey(const Key('search')), 'ta');
       await tester.pumpAndSettle();

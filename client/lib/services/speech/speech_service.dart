@@ -22,10 +22,10 @@ class SpeechService extends ChangeNotifier {
     bool supported = true,
     Duration Function(String text, double speed)? timeoutFor,
     this.staleDone = const Duration(milliseconds: 250),
-  })  : _engine = engine,
-        _settings = settings,
-        _supported = supported,
-        _timeoutFor = timeoutFor ?? safetyTimeout {
+  }) : _engine = engine,
+       _settings = settings,
+       _supported = supported,
+       _timeoutFor = timeoutFor ?? safetyTimeout {
     _engine.onDone = _pieceDone;
     _engine.onError = _pieceFailed;
     _autoRead = _settings.autoRead;

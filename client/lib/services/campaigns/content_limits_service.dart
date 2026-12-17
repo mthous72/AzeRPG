@@ -20,8 +20,10 @@ class ContentLimitsException implements Exception {
 /// this device (see [ContentLimits]). A change applies from the next turn
 /// and the next outline.
 class ContentLimitsService {
-  ContentLimitsService(this._database,
-      {this.explicitModeAllowed = explicitModeBuild});
+  ContentLimitsService(
+    this._database, {
+    this.explicitModeAllowed = explicitModeBuild,
+  });
 
   final LocalDatabaseApi _database;
 
@@ -31,14 +33,16 @@ class ContentLimitsService {
 
   /// This device's 18+ confirmation for Explicit mode, or null in a build
   /// without it, which hides the sub-menu.
-  late final ExplicitModeStore? explicitMode =
-      explicitModeAllowed ? ExplicitModeStore(_database) : null;
+  late final ExplicitModeStore? explicitMode = explicitModeAllowed
+      ? ExplicitModeStore(_database)
+      : null;
 
   /// [campaignId]'s content limits, or null when it has none stored: then
   /// only the always-on adults-only rule applies.
-  Future<ContentLimits?> load(String campaignId) async =>
-      campaignContentLimits(await _database.get('campaigns', campaignId),
-          explicitModeAllowed: explicitModeAllowed);
+  Future<ContentLimits?> load(String campaignId) async => campaignContentLimits(
+    await _database.get('campaigns', campaignId),
+    explicitModeAllowed: explicitModeAllowed,
+  );
 
   /// Stores [limits] as [campaignId]'s content limits.
   Future<void> set(String campaignId, ContentLimits limits) async {

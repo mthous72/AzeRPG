@@ -28,23 +28,23 @@ class PlaceSuggestion {
 /// [PlaceEditException]s.
 class SuggestedPlaces {
   SuggestedPlaces(LocalDatabaseApi database)
-      : _database = database,
-        _state = EngineStateStore(database);
+    : _database = database,
+      _state = EngineStateStore(database);
 
   final LocalDatabaseApi _database;
   final EngineStateStore _state;
 
   /// The places still suggested, oldest first.
   Future<List<Location>> suggested(String campaignId) async => [
-        for (final place in await _pending(campaignId))
-          if (place.suggestion == LocationSuggestion.suggested) place,
-      ];
+    for (final place in await _pending(campaignId))
+      if (place.suggestion == LocationSuggestion.suggested) place,
+  ];
 
   /// The places the player skipped, oldest first.
   Future<List<Location>> skipped(String campaignId) async => [
-        for (final place in await _pending(campaignId))
-          if (place.suggestion == LocationSuggestion.skipped) place,
-      ];
+    for (final place in await _pending(campaignId))
+      if (place.suggestion == LocationSuggestion.skipped) place,
+  ];
 
   /// What [campaignId]'s turns do with a new place: a [NewPlaces] word
   /// (#806). A campaign that stored nothing adds places automatically.
@@ -64,7 +64,10 @@ class SuggestedPlaces {
     }
     final rules = campaignEngineRules(campaign).copyWith(newPlaces: value);
     await _database.put(
-        'campaigns', campaignId, campaignWithEngineRules(campaign, rules));
+      'campaigns',
+      campaignId,
+      campaignWithEngineRules(campaign, rules),
+    );
   }
 
   /// The places the latest turn suggested that are still undecided, in the
@@ -87,12 +90,17 @@ class SuggestedPlaces {
     return [
       for (final place in waiting)
         if (place.sourceTurnId == latestId)
-          PlaceSuggestion(place, alsoAdds: [
-            for (var parent = byId[place.parentId];
+          PlaceSuggestion(
+            place,
+            alsoAdds: [
+              for (
+                var parent = byId[place.parentId];
                 parent != null;
-                parent = byId[parent.parentId])
-              parent,
-          ]),
+                parent = byId[parent.parentId]
+              )
+                parent,
+            ],
+          ),
     ];
   }
 
@@ -104,24 +112,37 @@ class SuggestedPlaces {
 
   /// Adds the places [placeIds] (suggested, or skipped earlier) to the map.
   Future<Set<String>> addAll(
-      String campaignId, Iterable<String> placeIds) async {
+    String campaignId,
+    Iterable<String> placeIds,
+  ) async {
     await _checkCampaign(campaignId);
     final pending = await _pending(campaignId);
     final AddedPlaces added;
     try {
       added = addSuggested(
-          await _onMap(campaignId), pending, placeIds.toSet().toList());
+        await _onMap(campaignId),
+        pending,
+        placeIds.toSet().toList(),
+      );
     } on LocationNotFoundError catch (error) {
-      throw PlaceEditException(error.message,
-          code: PlaceEditException.placeNotFound);
+      throw PlaceEditException(
+        error.message,
+        code: PlaceEditException.placeNotFound,
+      );
     } on EngineValueError catch (error) {
       // LocationMapError is one.
-      throw PlaceEditException(error.message,
-          code: PlaceEditException.notValid);
+      throw PlaceEditException(
+        error.message,
+        code: PlaceEditException.notValid,
+      );
     }
-    await _database.applyChanges(LocalChanges(rows: [
-      for (final place in added.rows) LocationRows.of(campaignId, place),
-    ]));
+    await _database.applyChanges(
+      LocalChanges(
+        rows: [
+          for (final place in added.rows) LocationRows.of(campaignId, place),
+        ],
+      ),
+    );
     return added.ids;
   }
 
@@ -136,8 +157,10 @@ class SuggestedPlaces {
   Future<Set<String>> addSkipped(String campaignId, String placeId) async {
     final skipped = await this.skipped(campaignId);
     if (!skipped.any((place) => place.id == placeId)) {
-      throw const PlaceEditException('That place is not one you skipped.',
-          code: PlaceEditException.placeNotFound);
+      throw const PlaceEditException(
+        'That place is not one you skipped.',
+        code: PlaceEditException.placeNotFound,
+      );
     }
     return add(campaignId, placeId);
   }
@@ -149,19 +172,27 @@ class SuggestedPlaces {
 
   /// Skips the places [placeIds].
   Future<Set<String>> skipAll(
-      String campaignId, Iterable<String> placeIds) async {
+    String campaignId,
+    Iterable<String> placeIds,
+  ) async {
     await _checkCampaign(campaignId);
     final List<Location> skipped;
     try {
-      skipped =
-          skipSuggested(await suggested(campaignId), placeIds.toSet().toList());
+      skipped = skipSuggested(
+        await suggested(campaignId),
+        placeIds.toSet().toList(),
+      );
     } on LocationNotFoundError catch (error) {
-      throw PlaceEditException(error.message,
-          code: PlaceEditException.placeNotFound);
+      throw PlaceEditException(
+        error.message,
+        code: PlaceEditException.placeNotFound,
+      );
     }
-    await _database.applyChanges(LocalChanges(rows: [
-      for (final place in skipped) LocationRows.of(campaignId, place),
-    ]));
+    await _database.applyChanges(
+      LocalChanges(
+        rows: [for (final place in skipped) LocationRows.of(campaignId, place)],
+      ),
+    );
     return {for (final place in skipped) place.id};
   }
 

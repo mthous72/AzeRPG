@@ -49,37 +49,72 @@ class MechanicalStateEngine {
       MechanicalChangeType.conditionAdded => _addCondition(state, change),
       MechanicalChangeType.conditionRemoved => _removeCondition(state, change),
       _ => throw ArgumentError.value(
-          change.changeType, 'changeType', 'not a mechanical change type'),
+        change.changeType,
+        'changeType',
+        'not a mechanical change type',
+      ),
     };
   }
 
-  MechanicalState damage(MechanicalState state, int amount,
-          {required String source, required String reason}) =>
-      apply(
-          state,
-          MechanicalChange(MechanicalChangeType.damage,
-              source: source, reason: reason, amount: amount));
+  MechanicalState damage(
+    MechanicalState state,
+    int amount, {
+    required String source,
+    required String reason,
+  }) => apply(
+    state,
+    MechanicalChange(
+      MechanicalChangeType.damage,
+      source: source,
+      reason: reason,
+      amount: amount,
+    ),
+  );
 
-  MechanicalState heal(MechanicalState state, int amount,
-          {required String source, required String reason}) =>
-      apply(
-          state,
-          MechanicalChange(MechanicalChangeType.healing,
-              source: source, reason: reason, amount: amount));
+  MechanicalState heal(
+    MechanicalState state,
+    int amount, {
+    required String source,
+    required String reason,
+  }) => apply(
+    state,
+    MechanicalChange(
+      MechanicalChangeType.healing,
+      source: source,
+      reason: reason,
+      amount: amount,
+    ),
+  );
 
-  MechanicalState addCondition(MechanicalState state, String condition,
-          {required String source, required String reason}) =>
-      apply(
-          state,
-          MechanicalChange(MechanicalChangeType.conditionAdded,
-              source: source, reason: reason, condition: condition));
+  MechanicalState addCondition(
+    MechanicalState state,
+    String condition, {
+    required String source,
+    required String reason,
+  }) => apply(
+    state,
+    MechanicalChange(
+      MechanicalChangeType.conditionAdded,
+      source: source,
+      reason: reason,
+      condition: condition,
+    ),
+  );
 
-  MechanicalState removeCondition(MechanicalState state, String condition,
-          {required String source, required String reason}) =>
-      apply(
-          state,
-          MechanicalChange(MechanicalChangeType.conditionRemoved,
-              source: source, reason: reason, condition: condition));
+  MechanicalState removeCondition(
+    MechanicalState state,
+    String condition, {
+    required String source,
+    required String reason,
+  }) => apply(
+    state,
+    MechanicalChange(
+      MechanicalChangeType.conditionRemoved,
+      source: source,
+      reason: reason,
+      condition: condition,
+    ),
+  );
 
   MechanicalState _damage(MechanicalState state, MechanicalChange change) {
     final current = state.hitPointsCurrent;
@@ -94,50 +129,67 @@ class MechanicalStateEngine {
     final maximum = state.hitPointsMaximum;
     if (current == null || maximum == null) {
       throw const InvalidInputError(
-          'current and maximum hit points are required');
+        'current and maximum hit points are required',
+      );
     }
     return _setHitPoints(state, change, min(maximum, current + change.amount));
   }
 
   MechanicalState _addCondition(
-      MechanicalState state, MechanicalChange change) {
+    MechanicalState state,
+    MechanicalChange change,
+  ) {
     final condition = _condition(change);
     final conditions = state.conditions;
     if (conditions.contains(condition)) return state;
-    return _record(state, change, {
-      'condition': condition
-    }, {
-      'conditions': [...conditions, condition]
-    });
+    return _record(
+      state,
+      change,
+      {'condition': condition},
+      {
+        'conditions': [...conditions, condition],
+      },
+    );
   }
 
   MechanicalState _removeCondition(
-      MechanicalState state, MechanicalChange change) {
+    MechanicalState state,
+    MechanicalChange change,
+  ) {
     final condition = _condition(change);
     final conditions = state.conditions;
     if (!conditions.contains(condition)) return state;
-    return _record(state, change, {
-      'condition': condition
-    }, {
-      'conditions': [
-        for (final item in conditions)
-          if (item != condition) item,
-      ],
-    });
+    return _record(
+      state,
+      change,
+      {'condition': condition},
+      {
+        'conditions': [
+          for (final item in conditions)
+            if (item != condition) item,
+        ],
+      },
+    );
   }
 
   MechanicalState _setHitPoints(
-      MechanicalState state, MechanicalChange change, int resulting) {
+    MechanicalState state,
+    MechanicalChange change,
+    int resulting,
+  ) {
     if (change.amount < 0) {
       throw const InvalidInputError('change amount cannot be negative');
     }
-    return _record(state, change, {
-      'amount': change.amount,
-      'previous_value': state.hitPointsCurrent,
-      'resulting_value': resulting,
-    }, {
-      'hit_points_current': resulting,
-    });
+    return _record(
+      state,
+      change,
+      {
+        'amount': change.amount,
+        'previous_value': state.hitPointsCurrent,
+        'resulting_value': resulting,
+      },
+      {'hit_points_current': resulting},
+    );
   }
 
   String _condition(MechanicalChange change) {
@@ -148,8 +200,12 @@ class MechanicalStateEngine {
     return condition;
   }
 
-  MechanicalState _record(MechanicalState state, MechanicalChange change,
-      Map<String, dynamic> record, Map<String, dynamic> updates) {
+  MechanicalState _record(
+    MechanicalState state,
+    MechanicalChange change,
+    Map<String, dynamic> record,
+    Map<String, dynamic> updates,
+  ) {
     final entry = MechanicalChangeRecord.validate({
       'change_type': change.changeType,
       'source': change.source,
@@ -190,10 +246,11 @@ const storyTrackedMechanicalKeys = {
 /// So a sheet edit (a new maximum, armor class, ability score, level or
 /// proficiency) reaches the next turn, and what the story did to the
 /// character is kept.
-MechanicalState campaignMechanicalState(
-    {MechanicalState? card,
-    MechanicalState? story,
-    EngineEnv env = const EngineEnv()}) {
+MechanicalState campaignMechanicalState({
+  MechanicalState? card,
+  MechanicalState? story,
+  EngineEnv env = const EngineEnv(),
+}) {
   if (story == null) {
     return card ?? MechanicalState.validate(const <String, dynamic>{}, env);
   }
@@ -201,7 +258,7 @@ MechanicalState campaignMechanicalState(
   final json = <String, dynamic>{
     ...card.json,
     for (final key in storyTrackedMechanicalKeys)
-      if (story.json.containsKey(key)) key: story.json[key]
+      if (story.json.containsKey(key)) key: story.json[key],
   };
   final current = json['hit_points_current'];
   final maximum = json['hit_points_maximum'];

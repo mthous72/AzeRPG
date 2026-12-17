@@ -13,7 +13,8 @@ void main() {
   });
 
   test('randomizer constrains role and keeps the written description', () {
-    const description = 'A lighthouse keeper who counts every ship that '
+    const description =
+        'A lighthouse keeper who counts every ship that '
         'passes and writes their names in a ledger.';
     final draft = LocalCharacterRandomizer().generate(
       seed: 7,

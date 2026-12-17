@@ -1,4 +1,5 @@
 import '../campaign_setting_keys.dart';
+
 import 'dart:convert';
 
 import '../local_cache.dart';
@@ -7,11 +8,12 @@ import '../local_cache.dart';
 /// result of a narrative check rolled between the two, or a continuity
 /// warning after the narration.
 class ConversationMessage {
-  const ConversationMessage(
-      {required this.text,
-      required this.isPlayer,
-      this.isCheck = false,
-      this.isWarning = false});
+  const ConversationMessage({
+    required this.text,
+    required this.isPlayer,
+    this.isCheck = false,
+    this.isWarning = false,
+  });
   final String text;
   final bool isPlayer;
 
@@ -23,17 +25,18 @@ class ConversationMessage {
 
   factory ConversationMessage.fromJson(Map<String, dynamic> json) =>
       ConversationMessage(
-          text: json['text'] as String,
-          isPlayer: json['player'] as bool,
-          isCheck: json['check'] == true,
-          isWarning: json['warning'] == true);
+        text: json['text'] as String,
+        isPlayer: json['player'] as bool,
+        isCheck: json['check'] == true,
+        isWarning: json['warning'] == true,
+      );
 
   Map<String, dynamic> toJson() => {
-        'text': text,
-        'player': isPlayer,
-        if (isCheck) 'check': true,
-        if (isWarning) 'warning': true,
-      };
+    'text': text,
+    'player': isPlayer,
+    if (isCheck) 'check': true,
+    if (isWarning) 'warning': true,
+  };
 }
 
 /// A turn the player sent that has not been confirmed saved: its ID and the

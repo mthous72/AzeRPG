@@ -116,16 +116,20 @@ class _CampaignExpandableFieldState extends State<CampaignExpandableField> {
       }
       setState(() {
         _undo = before;
-        _write(TextEditingValue(
-          text: text,
-          selection: TextSelection.collapsed(offset: text.length),
-        ));
+        _write(
+          TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length),
+          ),
+        );
       });
     } catch (error) {
       if (!mounted || request != _request) return;
       setState(() {
-        _error = campaignFillFailureMessage(error,
-            action: 'Could not expand ${widget.label}');
+        _error = campaignFillFailureMessage(
+          error,
+          action: 'Could not expand ${widget.label}',
+        );
       });
     } finally {
       if (mounted && request == _request) {
@@ -167,90 +171,95 @@ class _CampaignExpandableFieldState extends State<CampaignExpandableField> {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      TextField(
+        key: Key('campaign-field-${widget.id}'),
+        controller: widget.controller,
+        enabled: widget.enabled && !_busy,
+        minLines: widget.minLines,
+        maxLines: widget.maxLines,
+        decoration: InputDecoration(
+          labelText: widget.label,
+          hintText: widget.hintText,
+          errorText: _error,
+        ),
+      ),
+      Wrap(
+        spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          TextField(
-            key: Key('campaign-field-${widget.id}'),
-            controller: widget.controller,
-            enabled: widget.enabled && !_busy,
-            minLines: widget.minLines,
-            maxLines: widget.maxLines,
-            decoration: InputDecoration(
-                labelText: widget.label,
-                hintText: widget.hintText,
-                errorText: _error),
-          ),
-          Wrap(
-            spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (widget.showExpand)
-                Semantics(
-                  button: true,
-                  enabled: widget.enabled && !_busy && widget.expand != null,
-                  label: '${_busy ? 'Expanding' : 'Expand'} ${widget.label}',
-                  onTap: widget.enabled && !_busy && widget.expand != null
-                      ? _expand
-                      : null,
-                  child: ExcludeSemantics(
-                    child: Tooltip(
-                      message: 'Add detail to your text',
-                      excludeFromSemantics: true,
-                      child: TextButton(
-                        key: Key('campaign-expand-${widget.id}'),
-                        onPressed:
-                            widget.enabled && !_busy && widget.expand != null
-                                ? _expand
-                                : null,
-                        child: _busy
-                            ? Row(mainAxisSize: MainAxisSize.min, children: [
-                                const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2)),
-                                const SizedBox(width: 8),
-                                const Text('Expand'),
-                              ])
-                            : const Text('Expand'),
-                      ),
-                    ),
-                  ),
-                ),
-              Semantics(
-                button: true,
-                enabled: widget.enabled,
-                label: 'Clear ${widget.label}',
-                onTap: widget.enabled ? _clear : null,
-                child: ExcludeSemantics(
-                  child: Tooltip(
-                    message: 'Empty this field. Undo brings it back.',
-                    excludeFromSemantics: true,
-                    child: TextButton(
-                      key: Key('campaign-clear-${widget.id}'),
-                      onPressed: widget.enabled ? _clear : null,
-                      child: const Text('Clear'),
-                    ),
+          if (widget.showExpand)
+            Semantics(
+              button: true,
+              enabled: widget.enabled && !_busy && widget.expand != null,
+              label: '${_busy ? 'Expanding' : 'Expand'} ${widget.label}',
+              onTap: widget.enabled && !_busy && widget.expand != null
+                  ? _expand
+                  : null,
+              child: ExcludeSemantics(
+                child: Tooltip(
+                  message: 'Add detail to your text',
+                  excludeFromSemantics: true,
+                  child: TextButton(
+                    key: Key('campaign-expand-${widget.id}'),
+                    onPressed: widget.enabled && !_busy && widget.expand != null
+                        ? _expand
+                        : null,
+                    child: _busy
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const Text('Expand'),
+                            ],
+                          )
+                        : const Text('Expand'),
                   ),
                 ),
               ),
-              if (_undo != null)
-                Semantics(
-                  button: true,
-                  enabled: widget.enabled,
-                  label: 'Undo ${widget.label}',
-                  onTap: widget.enabled ? _restore : null,
-                  child: ExcludeSemantics(
-                    child: TextButton(
-                      key: Key('campaign-undo-${widget.id}'),
-                      onPressed: widget.enabled ? _restore : null,
-                      child: const Text('Undo'),
-                    ),
-                  ),
+            ),
+          Semantics(
+            button: true,
+            enabled: widget.enabled,
+            label: 'Clear ${widget.label}',
+            onTap: widget.enabled ? _clear : null,
+            child: ExcludeSemantics(
+              child: Tooltip(
+                message: 'Empty this field. Undo brings it back.',
+                excludeFromSemantics: true,
+                child: TextButton(
+                  key: Key('campaign-clear-${widget.id}'),
+                  onPressed: widget.enabled ? _clear : null,
+                  child: const Text('Clear'),
                 ),
-            ],
+              ),
+            ),
           ),
+          if (_undo != null)
+            Semantics(
+              button: true,
+              enabled: widget.enabled,
+              label: 'Undo ${widget.label}',
+              onTap: widget.enabled ? _restore : null,
+              child: ExcludeSemantics(
+                child: TextButton(
+                  key: Key('campaign-undo-${widget.id}'),
+                  onPressed: widget.enabled ? _restore : null,
+                  child: const Text('Undo'),
+                ),
+              ),
+            ),
         ],
-      );
+      ),
+    ],
+  );
 }

@@ -4,8 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// One poll round: a short real-time wait (for ffi database and mock-client
 /// work that the fake clock cannot advance), then a frame.
 Future<void> _pollRound(WidgetTester tester) async {
-  await tester
-      .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 2)),
+  );
   await tester.pump();
 }
 
@@ -31,9 +32,12 @@ Future<void> waitForFinder(
   WidgetTester tester,
   Finder finder, {
   Duration timeout = const Duration(seconds: 10),
-}) =>
-    waitFor(tester, () => finder.evaluate().isNotEmpty,
-        reason: finder.describeMatch(Plurality.one), timeout: timeout);
+}) => waitFor(
+  tester,
+  () => finder.evaluate().isNotEmpty,
+  reason: finder.describeMatch(Plurality.one),
+  timeout: timeout,
+);
 
 /// Default idle check: no turn running. Looks for what the play screen
 /// shows while one does (spinner, turn progress bar, Status connecting or
@@ -62,8 +66,12 @@ Future<void> settle(
   Duration timeout = const Duration(seconds: 10),
 }) async {
   await tester.pumpAndSettle();
-  await waitFor(tester, until ?? pageIdle,
-      reason: 'the page to be idle', timeout: timeout);
+  await waitFor(
+    tester,
+    until ?? pageIdle,
+    reason: 'the page to be idle',
+    timeout: timeout,
+  );
   await tester.pumpAndSettle();
 }
 

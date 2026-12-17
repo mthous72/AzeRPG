@@ -36,39 +36,39 @@ const parameters = <String, dynamic>{
 
 /// A state with something of every kind, public and not.
 NpcState fullState() => NpcState.validate({
-      'character_id': npcId,
-      'goals': ['Keep the gate shut'],
-      'relationship_records': [
-        {
-          'subject_id': npcId,
-          'object_id': 'user-c',
-          'value': -0.6,
-          'label': 'Rival of the pilot',
-          'visibility': 'player',
-        },
-        {
-          'subject_id': npcId,
-          'object_id': 'user-c',
-          'value': 0.9,
-          'label': 'Secretly Ari\'s uncle',
-          'visibility': 'director',
-        },
-      ],
-      'world_facts': [
-        {'statement': 'The harbour chain is down.', 'visibility': 'player'},
-        {'statement': 'The lighthouse is a trap.', 'visibility': 'director'},
-        {
-          'statement': 'The ledger is forged.',
-          'visibility': 'player',
-          'status': 'private',
-        },
-      ],
-      'private_notes': ['Plans to sell the key'],
-      'memories': [
-        {'content': 'Ari asked about the gate.', 'visibility': 'player'},
-        {'content': 'Took a bribe last winter.', 'visibility': 'director'},
-      ],
-    });
+  'character_id': npcId,
+  'goals': ['Keep the gate shut'],
+  'relationship_records': [
+    {
+      'subject_id': npcId,
+      'object_id': 'user-c',
+      'value': -0.6,
+      'label': 'Rival of the pilot',
+      'visibility': 'player',
+    },
+    {
+      'subject_id': npcId,
+      'object_id': 'user-c',
+      'value': 0.9,
+      'label': 'Secretly Ari\'s uncle',
+      'visibility': 'director',
+    },
+  ],
+  'world_facts': [
+    {'statement': 'The harbour chain is down.', 'visibility': 'player'},
+    {'statement': 'The lighthouse is a trap.', 'visibility': 'director'},
+    {
+      'statement': 'The ledger is forged.',
+      'visibility': 'player',
+      'status': 'private',
+    },
+  ],
+  'private_notes': ['Plans to sell the key'],
+  'memories': [
+    {'content': 'Ari asked about the gate.', 'visibility': 'player'},
+    {'content': 'Took a bribe last winter.', 'visibility': 'director'},
+  ],
+});
 
 const hiddenNpc = ['uncle', 'lighthouse', 'ledger', 'sell the key', 'bribe'];
 
@@ -118,8 +118,10 @@ void main() {
     });
 
     test('the services share it', () async {
-      final outlines =
-          OutlineService(database: database, mode: ProviderMode.offline);
+      final outlines = OutlineService(
+        database: database,
+        mode: ProviderMode.offline,
+      );
       final npcState = NpcStateService(database);
 
       await outlines.directorMode.set(campaignId, on: true);
@@ -130,13 +132,16 @@ void main() {
     test('does not travel in an exported campaign', () async {
       await directorMode.set(campaignId, on: true);
       final bytes = await CampaignPorter(database).export([campaignId]);
-      expect(utf8.decode(bytes, allowMalformed: true),
-          isNot(contains('director_mode')));
+      expect(
+        utf8.decode(bytes, allowMalformed: true),
+        isNot(contains('director_mode')),
+      );
 
       final other = MemoryDatabase();
       final porter = CampaignPorter(other);
-      final result =
-          await porter.apply(await porter.plan(CampaignBundle.decode(bytes)));
+      final result = await porter.apply(
+        await porter.plan(CampaignBundle.decode(bytes)),
+      );
 
       expect(result.titles, hasLength(1));
       expect(await other.get('campaigns', campaignId), isNotNull);
@@ -166,33 +171,40 @@ void main() {
       expect(view.directorWorldFacts, isEmpty);
     });
 
-    test('on: the director-only parts are held apart from the public ones',
-        () async {
-      await directorMode.set(campaignId, on: true);
+    test(
+      'on: the director-only parts are held apart from the public ones',
+      () async {
+        await directorMode.set(campaignId, on: true);
 
-      final view = await service.load(campaignId);
+        final view = await service.load(campaignId);
 
-      expect(view.director, isTrue);
-      expect(view.privateNotes, ['Plans to sell the key']);
-      expect(scores(view.directorRelationships),
-          [(name: 'Secretly Ari\'s uncle', value: 0.9)]);
-      expect(texts(view.directorMemories), ['Took a bribe last winter.']);
-      expect(texts(view.directorWorldFacts),
-          ['The lighthouse is a trap.', 'The ledger is forged.']);
-      // The public parts are what they are with it off.
-      expect(scores(view.relationships),
-          [(name: 'Rival of the pilot', value: -0.6)]);
-      expect(texts(view.memories), ['Ari asked about the gate.']);
-      expect(texts(view.worldFacts), ['The harbour chain is down.']);
-    });
+        expect(view.director, isTrue);
+        expect(view.privateNotes, ['Plans to sell the key']);
+        expect(scores(view.directorRelationships), [
+          (name: 'Secretly Ari\'s uncle', value: 0.9),
+        ]);
+        expect(texts(view.directorMemories), ['Took a bribe last winter.']);
+        expect(texts(view.directorWorldFacts), [
+          'The lighthouse is a trap.',
+          'The ledger is forged.',
+        ]);
+        // The public parts are what they are with it off.
+        expect(scores(view.relationships), [
+          (name: 'Rival of the pilot', value: -0.6),
+        ]);
+        expect(texts(view.memories), ['Ari asked about the gate.']);
+        expect(texts(view.worldFacts), ['The harbour chain is down.']);
+      },
+    );
 
     test('on: a state with only director parts is not empty', () async {
       await state.saveNpcState(
-          campaignId,
-          NpcState.validate({
-            'character_id': npcId,
-            'private_notes': ['Plans to sell the key'],
-          }));
+        campaignId,
+        NpcState.validate({
+          'character_id': npcId,
+          'private_notes': ['Plans to sell the key'],
+        }),
+      );
       expect((await service.load(campaignId)).isEmpty, isTrue);
 
       await directorMode.set(campaignId, on: true);
@@ -203,9 +215,11 @@ void main() {
     Future<void> open(WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(900, 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(MaterialApp(
-        home: NpcStatePage(campaignId: campaignId, npcState: service),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NpcStatePage(campaignId: campaignId, npcState: service),
+        ),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -213,10 +227,13 @@ void main() {
         tester.widget<Switch>(find.byKey(const Key('director-mode'))).value;
 
     Finder within(String key, String text) => find.descendant(
-        of: find.byKey(Key(key)), matching: find.textContaining(text));
+      of: find.byKey(Key(key)),
+      matching: find.textContaining(text),
+    );
 
-    testWidgets('the screen hides the director layer until it is turned on',
-        (tester) async {
+    testWidgets('the screen hides the director layer until it is turned on', (
+      tester,
+    ) async {
       await open(tester);
 
       expect(switchValue(tester), isFalse);
@@ -232,21 +249,29 @@ void main() {
       expect(switchValue(tester), isTrue);
       expect(await directorMode.isOn(campaignId), isTrue);
       expect(
-          within('npc-private-notes', 'Plans to sell the key'), findsOneWidget);
+        within('npc-private-notes', 'Plans to sell the key'),
+        findsOneWidget,
+      );
       expect(
-          within('npc-director-relationships', 'uncle: +0.90'), findsOneWidget);
+        within('npc-director-relationships', 'uncle: +0.90'),
+        findsOneWidget,
+      );
       expect(within('npc-director-memories', 'bribe'), findsOneWidget);
       expect(within('npc-director-facts', 'lighthouse'), findsOneWidget);
       expect(within('npc-director-facts', 'ledger'), findsOneWidget);
       // Every director-only text is marked, and the public parts are not.
       for (final text in hiddenNpc) {
-        expect(find.textContaining(RegExp('^${DirectorOnly.label}: .*$text')),
-            findsOneWidget,
-            reason: text);
+        expect(
+          find.textContaining(RegExp('^${DirectorOnly.label}: .*$text')),
+          findsOneWidget,
+          reason: text,
+        );
       }
       expect(find.byType(DirectorOnly), findsNWidgets(5));
       expect(
-          within('npc-memories', 'Ari asked about the gate.'), findsOneWidget);
+        within('npc-memories', 'Ari asked about the gate.'),
+        findsOneWidget,
+      );
       expect(within('npc-memories', 'bribe'), findsNothing);
       expect(within('npc-facts', 'lighthouse'), findsNothing);
       expect(within('npc-relationships', 'uncle'), findsNothing);
@@ -260,8 +285,9 @@ void main() {
       }
     });
 
-    testWidgets('the screen opens with the mode the campaign has',
-        (tester) async {
+    testWidgets('the screen opens with the mode the campaign has', (
+      tester,
+    ) async {
       await directorMode.set(campaignId, on: true);
 
       await open(tester);
@@ -270,23 +296,31 @@ void main() {
       expect(find.byKey(const Key('npc-private-notes')), findsOneWidget);
     });
 
-    testWidgets('candlelight keeps the director marking in the book',
-        (tester) async {
+    testWidgets('candlelight keeps the director marking in the book', (
+      tester,
+    ) async {
       await directorMode.set(campaignId, on: true);
       await tester.binding.setSurfaceSize(const Size(900, 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(MaterialApp(
-        theme: candlelightTheme(),
-        home: NpcStatePage(campaignId: campaignId, npcState: service),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: candlelightTheme(),
+          home: NpcStatePage(campaignId: campaignId, npcState: service),
+        ),
+      );
       await tester.pumpAndSettle();
 
       final marked = find.descendant(
-          of: find.byType(DirectorOnly), matching: find.byType(Text));
+        of: find.byType(DirectorOnly),
+        matching: find.byType(Text),
+      );
       expect(marked, findsNWidgets(5));
       for (final text in tester.widgetList<Text>(marked)) {
-        expect(text.style?.color, candlelightColors.tertiary,
-            reason: text.data);
+        expect(
+          text.style?.color,
+          candlelightColors.tertiary,
+          reason: text.data,
+        );
       }
     });
   });
@@ -302,17 +336,20 @@ void main() {
     Future<void> open(WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(900, 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(MaterialApp(
-        home: OutlineReviewPage(campaignId: campaignId, outlines: service),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: OutlineReviewPage(campaignId: campaignId, outlines: service),
+        ),
+      );
       await tester.pumpAndSettle();
     }
 
     bool switchValue(WidgetTester tester) =>
         tester.widget<Switch>(find.byKey(const Key('director-mode'))).value;
 
-    testWidgets('the screen hides director notes until it is turned on',
-        (tester) async {
+    testWidgets('the screen hides director notes until it is turned on', (
+      tester,
+    ) async {
       await open(tester);
 
       expect(switchValue(tester), isFalse);
@@ -328,13 +365,17 @@ void main() {
       expect(await directorMode.isOn(campaignId), isTrue);
       // One scene and two beats, each with notes and one possible outcome.
       expect(
-          find.text('${DirectorOnly.label}: Adjust pacing to player choices.'),
-          findsOneWidget);
-      expect(find.text('${DirectorOnly.label}: Keep the primary NPC reactive.'),
-          findsNWidgets(2));
+        find.text('${DirectorOnly.label}: Adjust pacing to player choices.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('${DirectorOnly.label}: Keep the primary NPC reactive.'),
+        findsNWidgets(2),
+      );
       expect(find.textContaining('Advance the next scene.'), findsWidgets);
-      for (final marked
-          in tester.widgetList<DirectorOnly>(find.byType(DirectorOnly))) {
+      for (final marked in tester.widgetList<DirectorOnly>(
+        find.byType(DirectorOnly),
+      )) {
         expect(marked.text, isNotEmpty);
       }
       // The player's own text is still there, unmarked.
@@ -350,8 +391,9 @@ void main() {
       }
     });
 
-    testWidgets('the screen opens with the mode the campaign has',
-        (tester) async {
+    testWidgets('the screen opens with the mode the campaign has', (
+      tester,
+    ) async {
       await directorMode.set(campaignId, on: true);
 
       await open(tester);
@@ -360,8 +402,9 @@ void main() {
       expect(find.byType(DirectorOnly), findsWidgets);
     });
 
-    testWidgets('the mode is kept through an edit to the outline',
-        (tester) async {
+    testWidgets('the mode is kept through an edit to the outline', (
+      tester,
+    ) async {
       await directorMode.set(campaignId, on: true);
       await open(tester);
 
@@ -372,8 +415,9 @@ void main() {
       expect(find.byType(DirectorOnly), findsWidgets);
     });
 
-    testWidgets('the form for a campaign with no outline has no switch',
-        (tester) async {
+    testWidgets('the form for a campaign with no outline has no switch', (
+      tester,
+    ) async {
       database.tables[EngineTables.outlines]!.clear();
 
       await open(tester);
@@ -391,21 +435,21 @@ void main() {
       'primary_npc_state': fullState().json,
     });
     String prompt() => loadCampaignContext(
-          campaign: campaign,
-          user: Character.validate({
-            'id': 'u',
-            'name': 'Ari',
-            'role': 'user',
-            'description': 'A scout.'
-          }),
-          npc: Character.validate({
-            'id': npcId,
-            'name': 'Edrin',
-            'role': 'npc',
-            'description': 'A guard.'
-          }),
-          sx5Instructions: 'SX-5.',
-        ).turnPrompt('open the gate').text;
+      campaign: campaign,
+      user: Character.validate({
+        'id': 'u',
+        'name': 'Ari',
+        'role': 'user',
+        'description': 'A scout.',
+      }),
+      npc: Character.validate({
+        'id': npcId,
+        'name': 'Edrin',
+        'role': 'npc',
+        'description': 'A guard.',
+      }),
+      sx5Instructions: 'SX-5.',
+    ).turnPrompt('open the gate').text;
     final before = prompt();
 
     await directorMode.set(campaignId, on: true);

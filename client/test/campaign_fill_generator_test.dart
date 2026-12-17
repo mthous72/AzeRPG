@@ -20,7 +20,7 @@ void main() {
       'role': 'user',
       'name': 'Ari',
       'description': 'A courier',
-      'private': 'hidden'
+      'private': 'hidden',
     },
   ];
   const answer = {
@@ -48,31 +48,35 @@ void main() {
     await keys.writeProviderKey('groq', 'groq-key');
   });
   CampaignFillGenerator generator([String? id]) => CampaignFillGenerator(
-      testRouter(keys,
-          defaults:
-              const CampaignModelSettings(provider: 'groq', model: 'vision-1'),
-          campaigns: const {'abc': CampaignModelSettings(model: 'story/model')},
-          httpClient: MockClient((request) async {
+    testRouter(
+      keys,
+      defaults: const CampaignModelSettings(
+        provider: 'groq',
+        model: 'vision-1',
+      ),
+      campaigns: const {'abc': CampaignModelSettings(model: 'story/model')},
+      httpClient: MockClient((request) async {
         requests.add(request);
         return http.Response(
-            jsonEncode({
-              'choices': [
-                {
-                  'message': {'content': reply}
-                }
-              ]
-            }),
-            200);
-      })),
-      campaignId: id);
+          jsonEncode({
+            'choices': [
+              {
+                'message': {'content': reply},
+              },
+            ],
+          }),
+          200,
+        );
+      }),
+    ),
+    campaignId: id,
+  );
 
-  test(
-      'one card fills all seven fields with the chosen default provider and model',
-      () async {
+  test('one card fills all seven fields with the chosen default provider and model', () async {
     final result = await generator().fillEmpty(cards: cards, fields: const {});
     expect(result, {
       for (final field in CampaignField.newCampaignFields)
-        field: answer[field.key]
+        field: answer[field.key],
     });
     expect(result.length, 7);
     final request = requests.single;
@@ -83,44 +87,57 @@ void main() {
     expect(body['messages'].last['content'], contains('A courier'));
     expect(request.body, isNot(contains('hidden')));
   });
-  test('only blank fields are returned even when the model proposes overwrites',
-      () async {
-    final fields = {
-      for (final field in CampaignField.newCampaignFields) field: 'kept'
-    };
-    expect(await generator().fillEmpty(cards: cards, fields: fields), isEmpty);
-    expect(requests, isEmpty);
-    fields[CampaignField.premise] = '  ';
-    reply = '{"premise":"A letter","title":"overwrite","engine_rules":{}}';
-    expect(await generator().fillEmpty(cards: cards, fields: fields),
-        {CampaignField.premise: 'A letter'});
-    expect(fields[CampaignField.title], 'kept');
-    expect(fields[CampaignField.premise], '  ');
-    expect(requests.single.body, contains('kept'));
-  });
-  test('expand sends both cards and existing text to the campaign story model',
-      () async {
-    final value =
-        await generator('abc').suggest(CampaignField.premise, cards: const [
-      ...cards,
-      {'name': 'Bryn', 'role': 'npc'}
-    ], fields: const {
-      CampaignField.premise: 'Ari carries a letter'
-    });
-    expect(value, answer['premise']);
-    final request = requests.single;
-    expect(request.url.host, 'openrouter.ai');
-    expect(request.headers['authorization'], 'Bearer router-key');
-    expect(jsonDecode(request.body)['model'], 'story/model');
-    expect(request.body, contains('Bryn'));
-    expect(request.body, contains('Ari carries a letter'));
-  });
+  test(
+    'only blank fields are returned even when the model proposes overwrites',
+    () async {
+      final fields = {
+        for (final field in CampaignField.newCampaignFields) field: 'kept',
+      };
+      expect(
+        await generator().fillEmpty(cards: cards, fields: fields),
+        isEmpty,
+      );
+      expect(requests, isEmpty);
+      fields[CampaignField.premise] = '  ';
+      reply = '{"premise":"A letter","title":"overwrite","engine_rules":{}}';
+      expect(await generator().fillEmpty(cards: cards, fields: fields), {
+        CampaignField.premise: 'A letter',
+      });
+      expect(fields[CampaignField.title], 'kept');
+      expect(fields[CampaignField.premise], '  ');
+      expect(requests.single.body, contains('kept'));
+    },
+  );
+  test(
+    'expand sends both cards and existing text to the campaign story model',
+    () async {
+      final value = await generator('abc').suggest(
+        CampaignField.premise,
+        cards: const [
+          ...cards,
+          {'name': 'Bryn', 'role': 'npc'},
+        ],
+        fields: const {CampaignField.premise: 'Ari carries a letter'},
+      );
+      expect(value, answer['premise']);
+      final request = requests.single;
+      expect(request.url.host, 'openrouter.ai');
+      expect(request.headers['authorization'], 'Bearer router-key');
+      expect(jsonDecode(request.body)['model'], 'story/model');
+      expect(request.body, contains('Bryn'));
+      expect(request.body, contains('Ari carries a letter'));
+    },
+  );
   test('an empty field can be written independently', () async {
     reply = '{"title":"Islands"}';
     expect(
-        await generator()
-            .suggest(CampaignField.title, cards: cards, fields: const {}),
-        'Islands');
+      await generator().suggest(
+        CampaignField.title,
+        cards: cards,
+        fields: const {},
+      ),
+      'Islands',
+    );
     expect(requests.length, 1);
   });
   test('mixed replies preserve valid suggestions in one call', () async {
@@ -128,7 +145,7 @@ void main() {
       ...answer,
       'relationship_start': 'friendly',
       'story_tone': ' ',
-      'play_style': 42
+      'play_style': 42,
     });
     final result = await generator().fillEmpty(cards: cards, fields: const {});
     expect(result, {
@@ -140,33 +157,41 @@ void main() {
     expect(requests.length, 1);
   });
 
-  test('adventure omits relationship start and bounds prompt context',
-      () async {
-    final fields = {
-      CampaignField.campaignType: 'adventure',
-      CampaignField.premise: 'a' * 5000,
-      CampaignField.title: 'b' * 4000,
-    };
-    final result = await generator().fillEmpty(cards: cards, fields: fields);
-    expect(result.containsKey(CampaignField.relationshipStart), isFalse);
-    final request = jsonDecode(requests.single.body);
-    final context = jsonDecode(request['messages'].last['content']);
-    expect(context['fields_to_write'],
-        ['story_tone', 'world_rules', 'play_style']);
-    expect(context['truncated_fields'], ['premise']);
-    expect(context['fields']['premise'], 'a' * 4000);
-    expect(fields[CampaignField.premise], hasLength(5000));
-  });
+  test(
+    'adventure omits relationship start and bounds prompt context',
+    () async {
+      final fields = {
+        CampaignField.campaignType: 'adventure',
+        CampaignField.premise: 'a' * 5000,
+        CampaignField.title: 'b' * 4000,
+      };
+      final result = await generator().fillEmpty(cards: cards, fields: fields);
+      expect(result.containsKey(CampaignField.relationshipStart), isFalse);
+      final request = jsonDecode(requests.single.body);
+      final context = jsonDecode(request['messages'].last['content']);
+      expect(context['fields_to_write'], [
+        'story_tone',
+        'world_rules',
+        'play_style',
+      ]);
+      expect(context['truncated_fields'], ['premise']);
+      expect(context['fields']['premise'], 'a' * 4000);
+      expect(fields[CampaignField.premise], hasLength(5000));
+    },
+  );
 
-  test('selected relationship keeps its start despite a conflicting model type',
-      () async {
-    reply = jsonEncode({...answer, 'campaign_type': 'adventure'});
-    final result = await generator().fillEmpty(cards: cards, fields: const {
-      CampaignField.campaignType: 'relationship',
-    });
-    expect(result.containsKey(CampaignField.campaignType), isFalse);
-    expect(result[CampaignField.relationshipStart], 'wary');
-  });
+  test(
+    'selected relationship keeps its start despite a conflicting model type',
+    () async {
+      reply = jsonEncode({...answer, 'campaign_type': 'adventure'});
+      final result = await generator().fillEmpty(
+        cards: cards,
+        fields: const {CampaignField.campaignType: 'relationship'},
+      );
+      expect(result.containsKey(CampaignField.campaignType), isFalse);
+      expect(result[CampaignField.relationshipStart], 'wary');
+    },
+  );
 
   test('generated adventure discards relationship start', () async {
     reply = jsonEncode({...answer, 'campaign_type': 'adventure'});
@@ -176,8 +201,10 @@ void main() {
   });
 
   test('unreadable defaults fall back to the engine story choice', () async {
-    final router = testRouter(keys,
-        readDefaults: () async => throw StateError('unreadable'));
+    final router = testRouter(
+      keys,
+      readDefaults: () async => throw StateError('unreadable'),
+    );
     final task = await router.storyGenerator(null);
     final fallback = await router.forDefaults(ModelTask.turns);
     expect(task.client, same(fallback.client));
@@ -186,7 +213,10 @@ void main() {
 
   test('offline services expose no campaign generator', () {
     final services = AppServices(
-        mode: ProviderMode.offline, database: MemoryDatabase(), keyStore: keys);
+      mode: ProviderMode.offline,
+      database: MemoryDatabase(),
+      keyStore: keys,
+    );
     addTearDown(services.close);
     expect(services.campaignFillGenerator(), isNull);
   });
@@ -197,15 +227,24 @@ void main() {
     '{}',
     '{"play_style":42}',
     '{"play_style":" "}',
-    '{"play_style":"unknown"}'
+    '{"play_style":"unknown"}',
   ]) {
     test('rejects unusable reply $bad', () async {
       reply = bad;
       await expectLater(
-          generator()
-              .suggest(CampaignField.playStyle, cards: cards, fields: const {}),
-          throwsA(isA<CampaignFillException>().having(
-              (e) => e.kind, 'kind', CampaignFillFailureKind.unreadable)));
+        generator().suggest(
+          CampaignField.playStyle,
+          cards: cards,
+          fields: const {},
+        ),
+        throwsA(
+          isA<CampaignFillException>().having(
+            (e) => e.kind,
+            'kind',
+            CampaignFillFailureKind.unreadable,
+          ),
+        ),
+      );
       expect(requests.length, 1);
     });
   }
@@ -220,34 +259,42 @@ void main() {
           'entries': [
             {
               'keys': ['tide-bell'],
-              'content': 'The tide-bell rings only at neap tide.'
+              'content': 'The tide-bell rings only at neap tide.',
             },
           ],
         },
       },
     };
 
-    test('sends the description tail and lorebook, not alternate greetings',
-        () async {
-      await generator().fillEmpty(cards: [cards.first, npc], fields: const {});
-      final body = jsonDecode(requests.single.body);
-      final context = jsonDecode(body['messages'].last['content']);
-      final sentNpc = (context['cards'] as List).last as Map;
-      final extra = sentNpc['extra_context'] as Map;
-      expect(extra['description_rest'], contains('keeps bees on the roof'));
-      expect(extra['lorebook'],
-          ['tide-bell: The tide-bell rings only at neap tide.']);
-      expect(body['messages'].last['content'], isNot(contains('Maren')));
-      final system = body['messages'].first['content'] as String;
-      expect(system, contains('extra_context'));
-      expect(system, contains('card_text_cut'));
-    });
+    test(
+      'sends the description tail and lorebook, not alternate greetings',
+      () async {
+        await generator().fillEmpty(
+          cards: [cards.first, npc],
+          fields: const {},
+        );
+        final body = jsonDecode(requests.single.body);
+        final context = jsonDecode(body['messages'].last['content']);
+        final sentNpc = (context['cards'] as List).last as Map;
+        final extra = sentNpc['extra_context'] as Map;
+        expect(extra['description_rest'], contains('keeps bees on the roof'));
+        expect(extra['lorebook'], [
+          'tide-bell: The tide-bell rings only at neap tide.',
+        ]);
+        expect(body['messages'].last['content'], isNot(contains('Maren')));
+        final system = body['messages'].first['content'] as String;
+        expect(system, contains('extra_context'));
+        expect(system, contains('card_text_cut'));
+      },
+    );
 
     test('asks for the fill output limit', () async {
       await generator().fillEmpty(cards: cards, fields: const {});
       final body = jsonDecode(requests.single.body) as Map;
-      expect(body['max_completion_tokens'] ?? body['max_tokens'],
-          campaignFillMaxOutputTokens);
+      expect(
+        body['max_completion_tokens'] ?? body['max_tokens'],
+        campaignFillMaxOutputTokens,
+      );
     });
   });
 
@@ -255,29 +302,35 @@ void main() {
     const groq = CampaignModelSettings(provider: 'groq', model: 'vision-1');
     late List<http.Request> sent;
     CampaignFillGenerator build(
-        Future<http.Response> Function(http.Request request, int attempt)
-            respond,
-        {CampaignModelSettings defaults = groq}) {
+      Future<http.Response> Function(http.Request request, int attempt)
+      respond, {
+      CampaignModelSettings defaults = groq,
+    }) {
       sent = [];
       return CampaignFillGenerator(
-          testRouter(keys, defaults: defaults,
-              httpClient: MockClient((request) async {
+        testRouter(
+          keys,
+          defaults: defaults,
+          httpClient: MockClient((request) async {
             sent.add(request);
             return respond(request, sent.length);
-          })),
-          retryDelay: Duration.zero);
+          }),
+        ),
+        retryDelay: Duration.zero,
+      );
     }
 
     http.Response ok(String content, {Map<String, dynamic>? message}) =>
         http.Response(
-            jsonEncode({
-              'choices': [
-                {
-                  'message': message ?? {'content': content}
-                }
-              ]
-            }),
-            200);
+          jsonEncode({
+            'choices': [
+              {
+                'message': message ?? {'content': content},
+              },
+            ],
+          }),
+          200,
+        );
 
     Matcher fillFailure(CampaignFillFailureKind kind) =>
         isA<CampaignFillException>().having((e) => e.kind, 'kind', kind);
@@ -296,26 +349,35 @@ void main() {
       final generator = build((_, __) async => ok(reply));
       final error = await failure(generator);
       expect(error, fillFailure(CampaignFillFailureKind.noProvider));
-      expect((error as CampaignFillException).message,
-          contains('Tools › Providers'));
+      expect(
+        (error as CampaignFillException).message,
+        contains('Tools › Providers'),
+      );
       expect(sent, isEmpty);
     });
 
     test('an unknown provider is noProvider', () async {
-      final generator = build((_, __) async => ok(reply),
-          defaults: const CampaignModelSettings(provider: 'nowhere'));
+      final generator = build(
+        (_, __) async => ok(reply),
+        defaults: const CampaignModelSettings(provider: 'nowhere'),
+      );
       final error = await failure(generator);
       expect(error, fillFailure(CampaignFillFailureKind.noProvider));
-      expect((error as CampaignFillException).message,
-          contains('Tools › Providers'));
+      expect(
+        (error as CampaignFillException).message,
+        contains('Tools › Providers'),
+      );
       expect(sent, isEmpty);
     });
 
     test('a missing setup value is noProvider', () async {
       await keys.writeProviderKey('cloudflare-workers-ai', 'cf-key');
-      final generator = build((_, __) async => ok(reply),
-          defaults:
-              const CampaignModelSettings(provider: 'cloudflare-workers-ai'));
+      final generator = build(
+        (_, __) async => ok(reply),
+        defaults: const CampaignModelSettings(
+          provider: 'cloudflare-workers-ai',
+        ),
+      );
       final error = await failure(generator);
       expect(error, fillFailure(CampaignFillFailureKind.noProvider));
       expect(sent, isEmpty);
@@ -324,9 +386,12 @@ void main() {
     test('a hard refusal is refused, worded for text', () async {
       await keys.writeProviderKey('openai', 'oa-key');
       final generator = build(
-          (_, __) async => ok('', message: {'refusal': 'I cannot help.'}),
-          defaults: const CampaignModelSettings(
-              provider: 'openai', model: 'gpt-test'));
+        (_, __) async => ok('', message: {'refusal': 'I cannot help.'}),
+        defaults: const CampaignModelSettings(
+          provider: 'openai',
+          model: 'gpt-test',
+        ),
+      );
       final error = await failure(generator);
       expect(error, fillFailure(CampaignFillFailureKind.refused));
       final message = (error as CampaignFillException).message;
@@ -337,30 +402,40 @@ void main() {
     });
 
     test('a soft refusal in prose is refused', () async {
-      final generator =
-          build((_, __) async => ok("I can't continue with this scene."));
-      expect(await failure(generator),
-          fillFailure(CampaignFillFailureKind.refused));
+      final generator = build(
+        (_, __) async => ok("I can't continue with this scene."),
+      );
+      expect(
+        await failure(generator),
+        fillFailure(CampaignFillFailureKind.refused),
+      );
     });
 
-    test('an empty reply cut off at the output limit is cutOff (#735)',
-        () async {
-      final generator = build((_, __) async => http.Response(
-          jsonEncode({
-            'choices': [
-              {
-                'message': {'content': ''},
-                'finish_reason': 'length'
-              }
-            ]
-          }),
-          200));
-      final error = await failure(generator);
-      expect(error, fillFailure(CampaignFillFailureKind.cutOff));
-      expect((error as CampaignFillException).message,
-          allOf(contains('output limit'), contains('kept')));
-      expect(sent, hasLength(1));
-    });
+    test(
+      'an empty reply cut off at the output limit is cutOff (#735)',
+      () async {
+        final generator = build(
+          (_, __) async => http.Response(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {'content': ''},
+                  'finish_reason': 'length',
+                },
+              ],
+            }),
+            200,
+          ),
+        );
+        final error = await failure(generator);
+        expect(error, fillFailure(CampaignFillFailureKind.cutOff));
+        expect(
+          (error as CampaignFillException).message,
+          allOf(contains('output limit'), contains('kept')),
+        );
+        expect(sent, hasLength(1));
+      },
+    );
 
     test('prose that is not JSON is unreadable', () async {
       final generator = build((_, __) async => ok('Here are some ideas.'));
@@ -376,41 +451,55 @@ void main() {
       ]) {
         final generator = build((_, __) async => ok(text));
         expect(
-            await generator.fillEmpty(
-                cards: cards,
-                fields: const {},
-                scope: const [CampaignField.title]),
-            {CampaignField.title: 'Ash Coast'});
+          await generator.fillEmpty(
+            cards: cards,
+            fields: const {},
+            scope: const [CampaignField.title],
+          ),
+          {CampaignField.title: 'Ash Coast'},
+        );
       }
     });
 
     test('a 503 then a 200 succeeds after one automatic retry', () async {
-      final generator = build((_, attempt) async =>
-          attempt == 1 ? http.Response('{}', 503) : ok('{"title":"Ash"}'));
+      final generator = build(
+        (_, attempt) async =>
+            attempt == 1 ? http.Response('{}', 503) : ok('{"title":"Ash"}'),
+      );
       expect(
-          await generator.fillEmpty(
-              cards: cards,
-              fields: const {},
-              scope: const [CampaignField.title]),
-          {CampaignField.title: 'Ash'});
+        await generator.fillEmpty(
+          cards: cards,
+          fields: const {},
+          scope: const [CampaignField.title],
+        ),
+        {CampaignField.title: 'Ash'},
+      );
       expect(sent.length, 2);
     });
 
     test('a 503 twice throws the transient error after two requests', () async {
       final generator = build((_, __) async => http.Response('{}', 503));
       expect(
-          await failure(generator),
-          isA<InferenceException>()
-              .having((e) => e.isTransient, 'isTransient', isTrue));
+        await failure(generator),
+        isA<InferenceException>().having(
+          (e) => e.isTransient,
+          'isTransient',
+          isTrue,
+        ),
+      );
       expect(sent.length, 2);
     });
 
     test('a 401 is not retried', () async {
       final generator = build((_, __) async => http.Response('{}', 401));
       expect(
-          await failure(generator),
-          isA<InferenceException>()
-              .having((e) => e.httpStatus, 'httpStatus', 401));
+        await failure(generator),
+        isA<InferenceException>().having(
+          (e) => e.httpStatus,
+          'httpStatus',
+          401,
+        ),
+      );
       expect(sent.length, 1);
     });
 
@@ -421,65 +510,83 @@ void main() {
       test('$name is transient and retried once', () async {
         final generator = build((_, __) async => throw error);
         expect(
-            await failure(generator),
-            isA<InferenceException>()
-                .having((e) => e.isTransient, 'isTransient', isTrue));
+          await failure(generator),
+          isA<InferenceException>().having(
+            (e) => e.isTransient,
+            'isTransient',
+            isTrue,
+          ),
+        );
         expect(sent.length, 2);
       });
     }
 
-    test('suggest with its field missing from a valid object is unreadable',
-        () async {
-      final generator = build((_, __) async => ok('{"title":"Ash"}'));
-      await expectLater(
-          generator
-              .suggest(CampaignField.premise, cards: cards, fields: const {}),
-          throwsA(fillFailure(CampaignFillFailureKind.unreadable)));
-    });
+    test(
+      'suggest with its field missing from a valid object is unreadable',
+      () async {
+        final generator = build((_, __) async => ok('{"title":"Ash"}'));
+        await expectLater(
+          generator.suggest(
+            CampaignField.premise,
+            cards: cards,
+            fields: const {},
+          ),
+          throwsA(fillFailure(CampaignFillFailureKind.unreadable)),
+        );
+      },
+    );
   });
 
   group('campaign settings fields (#719)', () {
-    test('the default fillEmpty scope never requests custom instructions',
-        () async {
-      reply = jsonEncode({...answer, 'custom_instructions': 'Be brief'});
-      final result =
-          await generator().fillEmpty(cards: cards, fields: const {});
-      expect(result.containsKey(CampaignField.customInstructions), isFalse);
-      final sent = jsonDecode(
-              jsonDecode(requests.single.body)['messages'].last['content'])
-          as Map<String, dynamic>;
-      expect(sent['fields_to_write'], isNot(contains('custom_instructions')));
-    });
+    test(
+      'the default fillEmpty scope never requests custom instructions',
+      () async {
+        reply = jsonEncode({...answer, 'custom_instructions': 'Be brief'});
+        final result = await generator().fillEmpty(
+          cards: cards,
+          fields: const {},
+        );
+        expect(result.containsKey(CampaignField.customInstructions), isFalse);
+        final sent = jsonDecode(
+          jsonDecode(requests.single.body)['messages'].last['content'],
+        ) as Map<String, dynamic>;
+        expect(sent['fields_to_write'], isNot(contains('custom_instructions')));
+      },
+    );
 
-    test('fillEmpty with the settings scope requests only the blank ones',
-        () async {
-      reply = jsonEncode({
-        'story_tone': 'ignored',
-        'world_rules': 'Tides rise',
-        'custom_instructions': 'Be brief',
-      });
-      final result = await generator().fillEmpty(
+    test(
+      'fillEmpty with the settings scope requests only the blank ones',
+      () async {
+        reply = jsonEncode({
+          'story_tone': 'ignored',
+          'world_rules': 'Tides rise',
+          'custom_instructions': 'Be brief',
+        });
+        final result = await generator().fillEmpty(
           cards: cards,
           scope: CampaignField.settingsFields,
-          fields: const {CampaignField.storyTone: 'Mine'});
-      expect(result, {
-        CampaignField.worldRules: 'Tides rise',
-        CampaignField.customInstructions: 'Be brief',
-      });
-      final sent = jsonDecode(
-              jsonDecode(requests.single.body)['messages'].last['content'])
-          as Map<String, dynamic>;
-      expect(sent['fields_to_write'], ['world_rules', 'custom_instructions']);
-    });
+          fields: const {CampaignField.storyTone: 'Mine'},
+        );
+        expect(result, {
+          CampaignField.worldRules: 'Tides rise',
+          CampaignField.customInstructions: 'Be brief',
+        });
+        final sent = jsonDecode(
+          jsonDecode(requests.single.body)['messages'].last['content'],
+        ) as Map<String, dynamic>;
+        expect(sent['fields_to_write'], ['world_rules', 'custom_instructions']);
+      },
+    );
 
-    test('regenerate omits the targets from fields and flags truncated others',
-        () async {
-      reply = jsonEncode({
-        'story_tone': 'New tone',
-        'world_rules': 'New rules',
-        'custom_instructions': 'New style',
-      });
-      final result = await generator().regenerate(
+    test(
+      'regenerate omits the targets from fields and flags truncated others',
+      () async {
+        reply = jsonEncode({
+          'story_tone': 'New tone',
+          'world_rules': 'New rules',
+          'custom_instructions': 'New style',
+        });
+        final result = await generator().regenerate(
           targets: CampaignField.settingsFields,
           cards: cards,
           fields: {
@@ -487,32 +594,46 @@ void main() {
             CampaignField.worldRules: 'old rules',
             CampaignField.customInstructions: 'old style',
             CampaignField.premise: 'p' * 4100,
-          });
-      expect(result.length, 3);
-      final body = requests.single.body;
-      expect(body, isNot(contains('old tone')));
-      expect(body, isNot(contains('old rules')));
-      expect(body, isNot(contains('old style')));
-      final sent = jsonDecode(jsonDecode(body)['messages'].last['content'])
-          as Map<String, dynamic>;
-      expect(sent['fields_to_write'],
-          ['story_tone', 'world_rules', 'custom_instructions']);
-      expect(sent['truncated_fields'], ['premise']);
-    });
+          },
+        );
+        expect(result.length, 3);
+        final body = requests.single.body;
+        expect(body, isNot(contains('old tone')));
+        expect(body, isNot(contains('old rules')));
+        expect(body, isNot(contains('old style')));
+        final sent = jsonDecode(
+          jsonDecode(body)['messages'].last['content'],
+        ) as Map<String, dynamic>;
+        expect(sent['fields_to_write'], [
+          'story_tone',
+          'world_rules',
+          'custom_instructions',
+        ]);
+        expect(sent['truncated_fields'], ['premise']);
+      },
+    );
 
     test('suggest works for custom instructions', () async {
       reply = '{"custom_instructions":"Favor NPC reactions"}';
       expect(
-          await generator().suggest(CampaignField.customInstructions,
-              cards: cards, fields: const {}),
-          'Favor NPC reactions');
+        await generator().suggest(
+          CampaignField.customInstructions,
+          cards: cards,
+          fields: const {},
+        ),
+        'Favor NPC reactions',
+      );
     });
 
     test('the prompt describes custom instructions', () async {
-      await generator()
-          .suggest(CampaignField.playStyle, cards: cards, fields: const {});
-      final system = jsonDecode(requests.single.body)['messages']
-          .first['content'] as String;
+      await generator().suggest(
+        CampaignField.playStyle,
+        cards: cards,
+        fields: const {},
+      );
+      final system =
+          jsonDecode(requests.single.body)['messages'].first['content']
+              as String;
       expect(system, contains('Custom instructions are short style'));
       expect(system, contains('never override safety'));
     });

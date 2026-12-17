@@ -34,8 +34,11 @@ bool hasLoneSurrogate(String text) {
   return false;
 }
 
-Matcher get wholeText => isA<String>()
-    .having(hasLoneSurrogate, 'holds half a surrogate pair', isFalse);
+Matcher get wholeText => isA<String>().having(
+  hasLoneSurrogate,
+  'holds half a surrogate pair',
+  isFalse,
+);
 
 /// The cuts of text to a length that are left as `substring(0, ...)`: each
 /// cuts at an index the code found by reading the text (a colon, a fence,
@@ -158,11 +161,15 @@ void main() {
           found.add('$path: $end');
         }
       }
-      expect(found.difference(_safeCuts), isEmpty,
-          reason: 'Cut text that players, models or cards wrote with '
-              'cutText (lib/engine/src/py_text.dart), not substring(0, ...). '
-              'A cut at an index the code found by reading the text is safe: '
-              'add it to _safeCuts.');
+      expect(
+        found.difference(_safeCuts),
+        isEmpty,
+        reason:
+            'Cut text that players, models or cards wrote with '
+            'cutText (lib/engine/src/py_text.dart), not substring(0, ...). '
+            'A cut at an index the code found by reading the text is safe: '
+            'add it to _safeCuts.',
+      );
     });
   });
 
@@ -176,7 +183,9 @@ void main() {
       });
       expect(campaign.title, 'a' * 199);
       expect(
-          Character.validate({'name': title, 'role': 'npc'}).name, 'a' * 199);
+        Character.validate({'name': title, 'role': 'npc'}).name,
+        'a' * 199,
+      );
     });
   });
 
@@ -216,24 +225,29 @@ void main() {
   group('engine prompt text', () {
     test('a check\'s skill name is cut whole', () {
       // A saving throw's name is kept as written; a skill must be 5e's.
-      final reply = parseCheckDecision('{"check": {"kind": "saving_throw", '
-          '"ability": "dexterity", "difficulty": "moderate", '
-          '"skill": "${'s' * 99}$emoji", "reason": "x"}}');
+      final reply = parseCheckDecision(
+        '{"check": {"kind": "saving_throw", '
+        '"ability": "dexterity", "difficulty": "moderate", '
+        '"skill": "${'s' * 99}$emoji", "reason": "x"}}',
+      );
       expect(reply.readable, isTrue);
       expect(reply.decision!.skill, 's' * 99);
     });
 
     test('the narration a check sees starts on a whole character', () {
       final messages = checkDecisionMessages(
-          playerInput: 'jump', lastNarration: 'x$emoji${'b' * 1499}');
+        playerInput: 'jump',
+        lastNarration: 'x$emoji${'b' * 1499}',
+      );
       final context = messages[1].content;
       expect(context, wholeText);
       expect(context, 'What just happened:\n${'b' * 1499}');
     });
 
     test('an avoided theme is cut whole', () {
-      final themes = ContentLimits.cleanThemes(
-          ['${'t' * (maxAvoidedThemeLength - 1)}$emoji']);
+      final themes = ContentLimits.cleanThemes([
+        '${'t' * (maxAvoidedThemeLength - 1)}$emoji',
+      ]);
       expect(themes.single, 't' * (maxAvoidedThemeLength - 1));
     });
 
@@ -248,7 +262,9 @@ void main() {
       expect(text, wholeText);
       expect(text, contains('${'b' * (maxStoryDetailLength - 4)}$emoji...'));
       expect(
-          text, contains('speech style: Quiet. [Unexpected heading] Plain.'));
+        text,
+        contains('speech style: Quiet. [Unexpected heading] Plain.'),
+      );
       expect(text.split('\n'), hasLength(2));
     });
   });
@@ -301,10 +317,13 @@ void main() {
     });
 
     test('a crash report frame is cut whole', () {
-      final report = CrashReport.of('x', null,
-          kind: 'platform',
-          time: DateTime.utc(2026),
-          library: '${words(maxFrameLength - 1)}${emoji}more');
+      final report = CrashReport.of(
+        'x',
+        null,
+        kind: 'platform',
+        time: DateTime.utc(2026),
+        library: '${words(maxFrameLength - 1)}${emoji}more',
+      );
       expect(report.library, wholeText);
       expect(report.library, '${words(maxFrameLength - 1)}...');
     });

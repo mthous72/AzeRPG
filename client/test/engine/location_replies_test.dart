@@ -48,7 +48,8 @@ const revealReply = r'''
 
 /// Turn 4: a contradiction, a clashing alias, a place with no name, a
 /// name too long for a place, and one place too many.
-final rejectReply = r'''
+final rejectReply =
+    r'''
 {"narration": "Ari walks the harbour road.",
  "proposals": [
   {"type": "location", "updates": {"name": "Saltmarsh",
@@ -64,7 +65,7 @@ final rejectReply = r'''
   {"type": "location", "updates": {"name": "The Lighthouse"}, "reason": "Far off."}
  ]}
 '''
-    .replaceFirst('LONG_NAME', 'Ferry ${'x' * 294}');
+        .replaceFirst('LONG_NAME', 'Ferry ${'x' * 294}');
 
 /// Text from [rejectReply] no problem may quote.
 const replyWords = [
@@ -90,10 +91,18 @@ final campaign = Campaign.validate({
   'primary_npc_id': 'npc',
 });
 
-final ari = Character.validate(
-    {'id': 'pc', 'name': 'Ari', 'role': 'user', 'description': ''});
-final edrin = Character.validate(
-    {'id': 'npc', 'name': 'Edrin', 'role': 'npc', 'description': ''});
+final ari = Character.validate({
+  'id': 'pc',
+  'name': 'Ari',
+  'role': 'user',
+  'description': '',
+});
+final edrin = Character.validate({
+  'id': 'npc',
+  'name': 'Edrin',
+  'role': 'npc',
+  'description': '',
+});
 
 /// The narration of a recorded reply, as the player was shown it.
 String narrationOf(String raw) => parseProviderResponse(raw).$1;
@@ -102,13 +111,13 @@ void main() {
   final env = TestEnv();
 
   Turn played(String raw, {required String id}) => buildTurn(
-        campaign: campaign,
-        playerInput: 'look around',
-        raw: raw,
-        shown: narrationOf(raw),
-        turnId: id,
-        env: env,
-      );
+    campaign: campaign,
+    playerInput: 'look around',
+    raw: raw,
+    shown: narrationOf(raw),
+    turnId: id,
+    env: env,
+  );
 
   /// [before] with [changes]' rows saved over it, as the store would.
   List<Location> after(List<Location> before, LocationChanges changes) {
@@ -120,9 +129,9 @@ void main() {
   }
 
   List<String> locationIds(Turn turn) => [
-        for (final proposal in turn.proposedUpdates)
-          if (proposal.type == locationProposal) proposal.id,
-      ];
+    for (final proposal in turn.proposedUpdates)
+      if (proposal.type == locationProposal) proposal.id,
+  ];
 
   test('replies create, update by alias, reveal and refuse places', () {
     // 1. Create.
@@ -141,29 +150,39 @@ void main() {
       expect(place.position, isNotNull, reason: place.name);
       expect(place.sourceTurnId, 'turn-1');
     }
-    expect(created.summaries,
-        ['New place: Saltmarsh', 'New place: The Rusty Anchor']);
+    expect(created.summaries, [
+      'New place: Saltmarsh',
+      'New place: The Rusty Anchor',
+    ]);
     var places = after(const [], created);
     expect(places, hasLength(3));
 
     // 2. Update by alias.
-    final updated = applyLocationProposals(played(aliasReply, id: 'turn-2'),
-        existing: places, env: env);
+    final updated = applyLocationProposals(
+      played(aliasReply, id: 'turn-2'),
+      existing: places,
+      env: env,
+    );
     expect(updated.created, isEmpty);
     final tavern = updated.updated.single;
     expect(tavern.id, anchor.id);
     expect(tavern.name, 'The Rusty Anchor');
     expect(tavern.description, 'A low, smoky room by the docks.');
-    expect((tavern.position!.x, tavern.position!.y),
-        (anchor.position!.x, anchor.position!.y));
+    expect(
+      (tavern.position!.x, tavern.position!.y),
+      (anchor.position!.x, anchor.position!.y),
+    );
     expect(tavern.sourceTurnId, 'turn-1');
     expect(updated.summaries, isEmpty);
     places = after(places, updated);
     expect(places, hasLength(3));
 
     // 3. Reveal.
-    final revealed = applyLocationProposals(played(revealReply, id: 'turn-3'),
-        existing: places, env: env);
+    final revealed = applyLocationProposals(
+      played(revealReply, id: 'turn-3'),
+      existing: places,
+      env: env,
+    );
     expect(revealed.revealedIds, {shrine.id});
     expect(revealed.summaries, ['Place revealed: The Drowned Shrine']);
     places = after(places, revealed);
@@ -174,33 +193,42 @@ void main() {
     final refused = applyLocationProposals(fourth, existing: places, env: env);
     final ids = locationIds(fourth);
     expect(refused.appliedIds, [ids[1], ids[4], ids[5]]);
-    expect([for (final rejected in refused.rejected) rejected.proposal.id],
-        [ids[0], ids[2], ids[3], ids[6]]);
-    expect([
-      for (final rejected in refused.rejected) rejected.problem
-    ], [
-      'it changes nothing',
-      'it names no place',
-      'not a valid change',
-      'more than 3 in a turn',
-    ]);
+    expect(
+      [for (final rejected in refused.rejected) rejected.proposal.id],
+      [ids[0], ids[2], ids[3], ids[6]],
+    );
+    expect(
+      [for (final rejected in refused.rejected) rejected.problem],
+      [
+        'it changes nothing',
+        'it names no place',
+        'not a valid change',
+        'more than 3 in a turn',
+      ],
+    );
     expect(refused.created.first.name, 'The Salt Cellar');
     expect(refused.created.first.aliases, isEmpty);
-    expect([for (final part in refused.dropped) part.problem],
-        ['it contradicts the map', 'another place has it']);
+    expect(
+      [for (final part in refused.dropped) part.problem],
+      ['it contradicts the map', 'another place has it'],
+    );
     expect(refused.warnings, [
       const ContinuityWarning(
-          'The story put The Drowned Shrine north of Saltmarsh, but the map '
-          'has it south; the map was kept.',
-          source: WarningSource.engine),
+        'The story put The Drowned Shrine north of Saltmarsh, but the map '
+        'has it south; the map was kept.',
+        source: WarningSource.engine,
+      ),
     ]);
     for (final problem in [
       for (final rejected in refused.rejected) rejected.problem,
       for (final part in refused.dropped) part.problem,
     ]) {
       for (final word in replyWords) {
-        expect(problem.toLowerCase(), isNot(contains(word)),
-            reason: '"$problem" quotes the reply');
+        expect(
+          problem.toLowerCase(),
+          isNot(contains(word)),
+          reason: '"$problem" quotes the reply',
+        );
       }
     }
     // The stored places were not touched.

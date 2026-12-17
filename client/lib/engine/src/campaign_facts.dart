@@ -179,11 +179,11 @@ class FactLore {
   List<String> get names => [entry, ...keys];
 
   Map<String, dynamic> toJson() => {
-        'source': source,
-        'entry': entry,
-        'keys': [...keys],
-        'character_id': characterId,
-      };
+    'source': source,
+    'entry': entry,
+    'keys': [...keys],
+    'character_id': characterId,
+  };
 
   /// The lore in a stored row's `lore`. Throws an [InvalidInputError] when it
   /// is not readable.
@@ -231,40 +231,76 @@ class FactLore {
 /// A world fact copied from a lorebook entry (#474) has its [lore] on the
 /// row the same way; a row without it is not lore.
 class CampaignFact {
-  CampaignFact._(this.campaignId, this.kind, this.ownerId, this.record,
-      {this.pinned = false,
-      this.pinnedAt,
-      this.playerPinned = false,
-      this.playerUnpinned = false,
-      this.lore});
+  CampaignFact._(
+    this.campaignId,
+    this.kind,
+    this.ownerId,
+    this.record, {
+    this.pinned = false,
+    this.pinnedAt,
+    this.playerPinned = false,
+    this.playerUnpinned = false,
+    this.lore,
+  });
 
-  CampaignFact.memory(String campaignId, String ownerId, Memory memory,
-      {bool pinned = false, String? pinnedAt, bool playerUnpinned = false})
-      : this._(campaignId, FactKind.memory, ownerId, memory,
-            pinned: pinned, pinnedAt: pinnedAt, playerUnpinned: playerUnpinned);
+  CampaignFact.memory(
+    String campaignId,
+    String ownerId,
+    Memory memory, {
+    bool pinned = false,
+    String? pinnedAt,
+    bool playerUnpinned = false,
+  }) : this._(
+         campaignId,
+         FactKind.memory,
+         ownerId,
+         memory,
+         pinned: pinned,
+         pinnedAt: pinnedAt,
+         playerUnpinned: playerUnpinned,
+       );
 
-  CampaignFact.relationship(String campaignId, Relationship relationship,
-      {bool pinned = false, String? pinnedAt, bool playerUnpinned = false})
-      : this._(campaignId, FactKind.relationship, relationship.subjectId,
-            relationship,
-            pinned: pinned, pinnedAt: pinnedAt, playerUnpinned: playerUnpinned);
+  CampaignFact.relationship(
+    String campaignId,
+    Relationship relationship, {
+    bool pinned = false,
+    String? pinnedAt,
+    bool playerUnpinned = false,
+  }) : this._(
+         campaignId,
+         FactKind.relationship,
+         relationship.subjectId,
+         relationship,
+         pinned: pinned,
+         pinnedAt: pinnedAt,
+         playerUnpinned: playerUnpinned,
+       );
 
-  CampaignFact.worldFact(String campaignId, WorldFact fact,
-      {bool pinned = false,
-      String? pinnedAt,
-      bool playerUnpinned = false,
-      FactLore? lore})
-      : this._(campaignId, FactKind.worldFact, null, fact,
-            pinned: pinned,
-            pinnedAt: pinnedAt,
-            playerUnpinned: playerUnpinned,
-            lore: lore);
+  CampaignFact.worldFact(
+    String campaignId,
+    WorldFact fact, {
+    bool pinned = false,
+    String? pinnedAt,
+    bool playerUnpinned = false,
+    FactLore? lore,
+  }) : this._(
+         campaignId,
+         FactKind.worldFact,
+         null,
+         fact,
+         pinned: pinned,
+         pinnedAt: pinnedAt,
+         playerUnpinned: playerUnpinned,
+         lore: lore,
+       );
 
   /// The fact in a stored row, validated. Throws an [EngineValueError] when
   /// the row is not a fact of a known kind, its owner does not match, or its
   /// pin state or lore (only a world fact may have lore) cannot be read.
-  factory CampaignFact.read(Map<String, dynamic> row,
-      [EngineEnv env = const EngineEnv()]) {
+  factory CampaignFact.read(
+    Map<String, dynamic> row, [
+    EngineEnv env = const EngineEnv(),
+  ]) {
     final campaignId = row['campaign_id'];
     final owner = row['owner_id'];
     final record = row['record'];
@@ -292,17 +328,29 @@ class CampaignFact {
     final lore = hasLore ? FactLore.read(row['lore']) : null;
     final fact = switch (row['kind']) {
       FactKind.memory when owner is String && owner.isNotEmpty =>
-        CampaignFact.memory(campaignId, owner, Memory.validate(record, env),
-            pinned: pinned, pinnedAt: at, playerUnpinned: playerUnpinned),
-      FactKind.relationship => CampaignFact.relationship(
-          campaignId, Relationship.validate(record, env),
-          pinned: pinned, pinnedAt: at, playerUnpinned: playerUnpinned),
-      FactKind.worldFact when owner == null => CampaignFact.worldFact(
-          campaignId, WorldFact.validate(record, env),
+        CampaignFact.memory(
+          campaignId,
+          owner,
+          Memory.validate(record, env),
           pinned: pinned,
           pinnedAt: at,
           playerUnpinned: playerUnpinned,
-          lore: lore),
+        ),
+      FactKind.relationship => CampaignFact.relationship(
+        campaignId,
+        Relationship.validate(record, env),
+        pinned: pinned,
+        pinnedAt: at,
+        playerUnpinned: playerUnpinned,
+      ),
+      FactKind.worldFact when owner == null => CampaignFact.worldFact(
+        campaignId,
+        WorldFact.validate(record, env),
+        pinned: pinned,
+        pinnedAt: at,
+        playerUnpinned: playerUnpinned,
+        lore: lore,
+      ),
       _ => throw const InvalidInputError('A campaign fact is not readable.'),
     };
     if (fact.ownerId != owner) {
@@ -361,29 +409,37 @@ class CampaignFact {
 
   /// When the fact was recorded or last changed.
   String get changedAt => switch (record) {
-        Relationship(:final updatedAt) => updatedAt,
-        Memory(:final createdAt) => createdAt,
-        WorldFact(:final createdAt) => createdAt,
-        _ => '',
-      };
+    Relationship(:final updatedAt) => updatedAt,
+    Memory(:final createdAt) => createdAt,
+    WorldFact(:final createdAt) => createdAt,
+    _ => '',
+  };
 
   /// This fact with the pin state given.
-  CampaignFact _withPin(
-          {required bool pinned,
-          String? pinnedAt,
-          bool playerPinned = false,
-          bool playerUnpinned = false}) =>
-      CampaignFact._(campaignId, kind, ownerId, record,
-          pinned: pinned,
-          pinnedAt: pinnedAt,
-          playerPinned: playerPinned,
-          playerUnpinned: playerUnpinned,
-          lore: lore);
+  CampaignFact _withPin({
+    required bool pinned,
+    String? pinnedAt,
+    bool playerPinned = false,
+    bool playerUnpinned = false,
+  }) => CampaignFact._(
+    campaignId,
+    kind,
+    ownerId,
+    record,
+    pinned: pinned,
+    pinnedAt: pinnedAt,
+    playerPinned: playerPinned,
+    playerUnpinned: playerUnpinned,
+    lore: lore,
+  );
 
   /// The fact pinned by the player at [now]. A fact already pinned keeps
   /// its [pinnedAt].
   CampaignFact pinnedByPlayer(String now) => _withPin(
-      pinned: true, pinnedAt: pinned ? pinnedAt : now, playerPinned: true);
+    pinned: true,
+    pinnedAt: pinned ? pinnedAt : now,
+    playerPinned: true,
+  );
 
   /// The fact unpinned by the player; no proposal pins it again.
   CampaignFact unpinnedByPlayer() =>
@@ -393,16 +449,16 @@ class CampaignFact {
   /// set, so an unpinned fact's row is as it was before pins (#487), and a
   /// fact that is not lore as it was before lore (#474).
   Map<String, dynamic> toJson() => {
-        'id': rowId,
-        'campaign_id': campaignId,
-        'kind': kind,
-        'owner_id': ownerId,
-        'record': record.json,
-        if (pinned) ...{'pinned': true, 'pinned_at': pinnedAt},
-        if (playerPinned) 'player_pinned': true,
-        if (playerUnpinned) 'player_unpinned': true,
-        if (lore case final lore?) 'lore': lore.toJson(),
-      };
+    'id': rowId,
+    'campaign_id': campaignId,
+    'kind': kind,
+    'owner_id': ownerId,
+    'record': record.json,
+    if (pinned) ...{'pinned': true, 'pinned_at': pinnedAt},
+    if (playerPinned) 'player_pinned': true,
+    if (playerUnpinned) 'player_unpinned': true,
+    if (lore case final lore?) 'lore': lore.toJson(),
+  };
 }
 
 /// [row], a stored fact row written before schema v8, with its pin as the
@@ -502,8 +558,13 @@ ImportedLoreChanges applyImportedLore(
   final outcomes = <String>[];
   for (final entry in entries) {
     try {
-      final (outcome, fact) =
-          _importedLore(campaignId, entry, known, source, env);
+      final (outcome, fact) = _importedLore(
+        campaignId,
+        entry,
+        known,
+        source,
+        env,
+      );
       outcomes.add(outcome);
       if (fact != null) {
         known
@@ -518,23 +579,30 @@ ImportedLoreChanges applyImportedLore(
   return ImportedLoreChanges(outcomes: outcomes, facts: saved.values.toList());
 }
 
-(String, CampaignFact?) _importedLore(String campaignId, ImportedLore entry,
-    List<CampaignFact> known, String source, EngineEnv env) {
+(String, CampaignFact?) _importedLore(
+  String campaignId,
+  ImportedLore entry,
+  List<CampaignFact> known,
+  String source,
+  EngineEnv env,
+) {
   final name = pyStrip(entry.entry);
   final content = pyStrip(entry.content);
   var statement = content.isEmpty ? name : '$name: $content';
   if (pyLen(statement) > _maxStatement) {
     statement = pyStrip(pySlice(statement, 0, _maxStatement));
   }
-  final lore = FactLore.read(FactLore(
-    source: source,
-    entry: name,
-    keys: [
-      for (final key in entry.keys)
-        if (pyStrip(key).isNotEmpty) pyStrip(key),
-    ],
-    characterId: entry.characterId,
-  ).toJson());
+  final lore = FactLore.read(
+    FactLore(
+      source: source,
+      entry: name,
+      keys: [
+        for (final key in entry.keys)
+          if (pyStrip(key).isNotEmpty) pyStrip(key),
+      ],
+      characterId: entry.characterId,
+    ).toJson(),
+  );
   final key = locationKey(name);
   final same = _same(statement);
   CampaignFact? earlier;
@@ -544,10 +612,12 @@ ImportedLoreChanges applyImportedLore(
       break;
     }
   }
-  final saysIt = known.any((other) =>
-      other.id != earlier?.id &&
-      other.record is WorldFact &&
-      _same((other.record as WorldFact).statement) == same);
+  final saysIt = known.any(
+    (other) =>
+        other.id != earlier?.id &&
+        other.record is WorldFact &&
+        _same((other.record as WorldFact).statement) == same,
+  );
   if (earlier == null) {
     if (saysIt) return (ImportedLoreOutcome.kept, null);
     final fact = CampaignFact.worldFact(
@@ -630,10 +700,10 @@ class FactChanges {
   /// What the player is told the turn changed, one line a fact. A fact the
   /// player may not know is not mentioned.
   List<String> summaries(Map<String, String> names) => [
-        for (final fact in recorded)
-          if (fact.playerVisible)
-            if (describeFact(fact, names) case final line?) line,
-      ];
+    for (final fact in recorded)
+      if (fact.playerVisible)
+        if (describeFact(fact, names) case final line?) line,
+  ];
 }
 
 /// The facts [turn] proposes, checked against [existing], the campaign's
@@ -687,25 +757,30 @@ FactChanges applyFactProposals(
   );
 }
 
-CampaignFact _fact(Turn turn, TurnProposal proposal, List<Character> characters,
-    List<CampaignFact> known, EngineEnv env) {
+CampaignFact _fact(
+  Turn turn,
+  TurnProposal proposal,
+  List<Character> characters,
+  List<CampaignFact> known,
+  EngineEnv env,
+) {
   final payload = proposal.payload;
   final allowed = switch (proposal.type) {
     memoryProposal => const {
-        'character',
-        'content',
-        'visibility',
-        'importance',
-        'pinned'
-      },
+      'character',
+      'content',
+      'visibility',
+      'importance',
+      'pinned',
+    },
     relationshipProposal => const {
-        'from',
-        'to',
-        'value',
-        'label',
-        'visibility',
-        'pinned'
-      },
+      'from',
+      'to',
+      'value',
+      'label',
+      'visibility',
+      'pinned',
+    },
     _ => const {'statement', 'status', 'visibility', 'pinned'},
   };
   if (!payload.keys.every(allowed.contains)) {
@@ -746,14 +821,19 @@ CampaignFact _fact(Turn turn, TurnProposal proposal, List<Character> characters,
           'importance': payload['importance'],
       }, env);
       final same = _same(memory.content);
-      if (known.any((fact) =>
-          fact.ownerId == owner.id &&
-          fact.record is Memory &&
-          _same((fact.record as Memory).content) == same)) {
+      if (known.any(
+        (fact) =>
+            fact.ownerId == owner.id &&
+            fact.record is Memory &&
+            _same((fact.record as Memory).content) == same,
+      )) {
         throw const ProposalRejection('it is already recorded');
       }
-      return _pinned(CampaignFact.memory(turn.campaignId, owner.id, memory),
-          pinWanted || memory.importance >= pinImportance, null);
+      return _pinned(
+        CampaignFact.memory(turn.campaignId, owner.id, memory),
+        pinWanted || memory.importance >= pinImportance,
+        null,
+      );
     case relationshipProposal:
       final from = character('from');
       final to = character('to');
@@ -778,8 +858,11 @@ CampaignFact _fact(Turn turn, TurnProposal proposal, List<Character> characters,
         'value': payload['value'],
         if (payload.containsKey('label')) 'label': payload['label'],
       }, env);
-      return _pinned(CampaignFact.relationship(turn.campaignId, relationship),
-          pinWanted, earlier.isEmpty ? null : earlier.last);
+      return _pinned(
+        CampaignFact.relationship(turn.campaignId, relationship),
+        pinWanted,
+        earlier.isEmpty ? null : earlier.last,
+      );
     default:
       final fact = WorldFact.validate({
         ...common,
@@ -787,13 +870,18 @@ CampaignFact _fact(Turn turn, TurnProposal proposal, List<Character> characters,
         if (payload.containsKey('status')) 'status': payload['status'],
       }, env);
       final same = _same(fact.statement);
-      if (known.any((other) =>
-          other.record is WorldFact &&
-          _same((other.record as WorldFact).statement) == same)) {
+      if (known.any(
+        (other) =>
+            other.record is WorldFact &&
+            _same((other.record as WorldFact).statement) == same,
+      )) {
         throw const ProposalRejection('it is already recorded');
       }
       return _pinned(
-          CampaignFact.worldFact(turn.campaignId, fact), pinWanted, null);
+        CampaignFact.worldFact(turn.campaignId, fact),
+        pinWanted,
+        null,
+      );
   }
 }
 
@@ -808,9 +896,10 @@ CampaignFact _pinned(CampaignFact fact, bool wants, CampaignFact? earlier) {
   }
   if (earlier != null && earlier.pinned) {
     return fact._withPin(
-        pinned: true,
-        pinnedAt: earlier.pinnedAt,
-        playerPinned: earlier.playerPinned);
+      pinned: true,
+      pinnedAt: earlier.pinnedAt,
+      playerPinned: earlier.playerPinned,
+    );
   }
   if (wants) return fact._withPin(pinned: true, pinnedAt: fact.changedAt);
   return fact;
@@ -823,12 +912,12 @@ String _same(String text) =>
 
 /// How a relationship's [value] is told to the player.
 String relationshipWord(double value) => switch (value) {
-      <= -0.6 => 'hostile',
-      < -0.2 => 'wary',
-      <= 0.2 => 'neutral',
-      < 0.6 => 'friendly',
-      _ => 'close',
-    };
+  <= -0.6 => 'hostile',
+  < -0.2 => 'wary',
+  <= 0.2 => 'neutral',
+  < 0.6 => 'friendly',
+  _ => 'close',
+};
 
 /// [fact] in plain words, as the player is told what a turn changed, with
 /// characters named from [names] (ID to name). Null for a fact naming a
@@ -839,8 +928,12 @@ String relationshipWord(double value) => switch (value) {
 String? describeFact(CampaignFact fact, Map<String, String> names) =>
     _describe(fact, names, _summaryLength, news: true);
 
-String? _describe(CampaignFact fact, Map<String, String> names, int length,
-    {required bool news}) {
+String? _describe(
+  CampaignFact fact,
+  Map<String, String> names,
+  int length, {
+  required bool news,
+}) {
   String short(String text) =>
       news ? _short(text, length) : pyPromptLine(text, length);
   switch (fact.record) {
@@ -871,16 +964,19 @@ String? _describe(CampaignFact fact, Map<String, String> names, int length,
 /// [pinnedFactsText], [hiddenPinnedFactsText], [hiddenFactsText] and
 /// [knownFactsText] (#588); each computes it itself when it is not given.
 List<CampaignFact> sentPinnedFacts(
-    List<CampaignFact> facts, Map<String, String> names) {
-  final pinned = [
-    for (final fact in facts)
-      if (fact.pinned &&
-          _describe(fact, names, _promptLength, news: false) != null)
-        fact,
-  ]..sort((a, b) {
-      final byTime = compareTimestamps(a.pinnedAt!, b.pinnedAt!);
-      return byTime != 0 ? byTime : a.id.compareTo(b.id);
-    });
+  List<CampaignFact> facts,
+  Map<String, String> names,
+) {
+  final pinned =
+      [
+        for (final fact in facts)
+          if (fact.pinned &&
+              _describe(fact, names, _promptLength, news: false) != null)
+            fact,
+      ]..sort((a, b) {
+        final byTime = compareTimestamps(a.pinnedAt!, b.pinnedAt!);
+        return byTime != 0 ? byTime : a.id.compareTo(b.id);
+      });
   return pinned.length <= maxPinnedFacts
       ? pinned
       : pinned.sublist(pinned.length - maxPinnedFacts);
@@ -901,29 +997,41 @@ const hiddenPinnedFactsHeading =
 /// [pinnedFactsHeading] and one line each, or '' when there are none.
 /// [sentPinned] is [sentPinnedFacts] of [facts] and [names], if the caller
 /// has it.
-String pinnedFactsText(List<CampaignFact> facts, Map<String, String> names,
-        {List<CampaignFact>? sentPinned}) =>
-    _pinnedText(
-        pinnedFactsHeading, sentPinned ?? sentPinnedFacts(facts, names), names,
-        visible: true);
+String pinnedFactsText(
+  List<CampaignFact> facts,
+  Map<String, String> names, {
+  List<CampaignFact>? sentPinned,
+}) => _pinnedText(
+  pinnedFactsHeading,
+  sentPinned ?? sentPinnedFacts(facts, names),
+  names,
+  visible: true,
+);
 
 /// The hidden facts of [sentPinnedFacts], for the engine's protected
 /// instructions: [hiddenPinnedFactsHeading] and one line each, or '' when
 /// there are none. [sentPinned] is as for [pinnedFactsText].
 String hiddenPinnedFactsText(
-        List<CampaignFact> facts, Map<String, String> names,
-        {List<CampaignFact>? sentPinned}) =>
-    _pinnedText(hiddenPinnedFactsHeading,
-        sentPinned ?? sentPinnedFacts(facts, names), names,
-        visible: false);
+  List<CampaignFact> facts,
+  Map<String, String> names, {
+  List<CampaignFact>? sentPinned,
+}) => _pinnedText(
+  hiddenPinnedFactsHeading,
+  sentPinned ?? sentPinnedFacts(facts, names),
+  names,
+  visible: false,
+);
 
 /// The facts of [sent], the [sentPinnedFacts], whose
 /// [CampaignFact.playerVisible] is [visible], under [heading]. Each line is
 /// on one line and cut to [_promptLength] characters, so stored text cannot
 /// add lines or headings to the prompt.
 String _pinnedText(
-    String heading, List<CampaignFact> sent, Map<String, String> names,
-    {required bool visible}) {
+  String heading,
+  List<CampaignFact> sent,
+  Map<String, String> names, {
+  required bool visible,
+}) {
   final lines = [
     for (final fact in sent)
       if (fact.playerVisible == visible)
@@ -957,16 +1065,17 @@ List<CampaignFact> sentHiddenFacts(
   final pinnedIds = {
     for (final fact in sentPinned ?? sentPinnedFacts(facts, names)) fact.id,
   };
-  final hidden = [
-    for (final fact in facts)
-      if (!fact.playerVisible &&
-          !pinnedIds.contains(fact.id) &&
-          _describe(fact, names, _promptLength, news: false) != null)
-        fact,
-  ]..sort((a, b) {
-      final byTime = compareTimestamps(b.changedAt, a.changedAt);
-      return byTime != 0 ? byTime : a.id.compareTo(b.id);
-    });
+  final hidden =
+      [
+        for (final fact in facts)
+          if (!fact.playerVisible &&
+              !pinnedIds.contains(fact.id) &&
+              _describe(fact, names, _promptLength, news: false) != null)
+            fact,
+      ]..sort((a, b) {
+        final byTime = compareTimestamps(b.changedAt, a.changedAt);
+        return byTime != 0 ? byTime : a.id.compareTo(b.id);
+      });
   // The facts about the primary NPC that only their own tier sends.
   final aboutNpc = [
     for (final fact in hidden)
@@ -976,7 +1085,8 @@ List<CampaignFact> sentHiddenFacts(
           !_inPlay(fact, sticky))
         fact,
   ];
-  final room = maxHiddenFactsInPrompt -
+  final room =
+      maxHiddenFactsInPrompt -
       min(aboutNpc.length, reservedPrimaryNpcHiddenFacts);
   final sent = <CampaignFact>[];
   for (final names in [inPlay, sticky]) {
@@ -1014,11 +1124,14 @@ String hiddenFactsText(
   List<CampaignFact>? sentPinned,
 }) {
   final lines = [
-    for (final fact in sentHiddenFacts(facts, names,
-        inPlay: inPlay,
-        sticky: sticky,
-        primaryNpc: primaryNpc,
-        sentPinned: sentPinned))
+    for (final fact in sentHiddenFacts(
+      facts,
+      names,
+      inPlay: inPlay,
+      sticky: sticky,
+      primaryNpc: primaryNpc,
+      sentPinned: sentPinned,
+    ))
       if (_describe(fact, names, _promptLength, news: false) case final line?)
         '- ${pyPromptLine(line, _promptLength)}',
   ];
@@ -1050,9 +1163,11 @@ String npcPrivateNotesText(List<String> notes) {
       ? ''
       : [
           npcPrivateNotesHeading,
-          ...lines.skip(lines.length > maxPrivateNotesInPrompt
-              ? lines.length - maxPrivateNotesInPrompt
-              : 0),
+          ...lines.skip(
+            lines.length > maxPrivateNotesInPrompt
+                ? lines.length - maxPrivateNotesInPrompt
+                : 0,
+          ),
         ].join('\n');
 }
 
@@ -1083,21 +1198,26 @@ String knownFactsText(
     for (final fact in sentPinned ?? sentPinnedFacts(facts, names)) fact.id,
   };
   List<String> lines(String kind) {
-    final visible = [
-      for (final fact in facts)
-        if (fact.kind == kind &&
-            fact.playerVisible &&
-            !pinnedIds.contains(fact.id))
-          if (_describe(fact, names, _promptLength, news: false)
-              case final line?)
-            (fact, line),
-    ]..sort((a, b) {
-        final byTime = compareTimestamps(a.$1.changedAt, b.$1.changedAt);
-        return byTime != 0 ? byTime : a.$1.id.compareTo(b.$1.id);
-      });
+    final visible =
+        [
+          for (final fact in facts)
+            if (fact.kind == kind &&
+                fact.playerVisible &&
+                !pinnedIds.contains(fact.id))
+              if (_describe(fact, names, _promptLength, news: false)
+                  case final line?)
+                (fact, line),
+        ]..sort((a, b) {
+          final byTime = compareTimestamps(a.$1.changedAt, b.$1.changedAt);
+          return byTime != 0 ? byTime : a.$1.id.compareTo(b.$1.id);
+        });
     final keep = _ranked(
-        [for (final (fact, _) in visible) fact], maxFactsInPrompt, _inPlay,
-        inPlay: inPlay, sticky: sticky);
+      [for (final (fact, _) in visible) fact],
+      maxFactsInPrompt,
+      _inPlay,
+      inPlay: inPlay,
+      sticky: sticky,
+    );
     return [
       for (final (index, (_, line)) in visible.indexed)
         if (keep.contains(index)) '- ${pyPromptLine(line, _promptLength)}',
@@ -1126,8 +1246,9 @@ bool _inPlay(CampaignFact fact, NamesInPlay inPlay) {
   }
   if (inPlay.isEmpty) return false;
   return switch (fact.record) {
-    final Memory memory => inPlay.characterIds.contains(fact.ownerId) ||
-        inPlay.mentionedIn(memory.content),
+    final Memory memory =>
+      inPlay.characterIds.contains(fact.ownerId) ||
+          inPlay.mentionedIn(memory.content),
     final Relationship relationship =>
       inPlay.characterIds.contains(relationship.subjectId) ||
           inPlay.characterIds.contains(relationship.objectId) ||
@@ -1149,9 +1270,11 @@ Set<int> _ranked<T>(
 }) {
   final keep = <int>{};
   for (final names in [inPlay, sticky, null]) {
-    for (var index = items.length - 1;
-        index >= 0 && keep.length < max;
-        index--) {
+    for (
+      var index = items.length - 1;
+      index >= 0 && keep.length < max;
+      index--
+    ) {
       if (names == null || refersTo(items[index], names)) keep.add(index);
     }
   }
@@ -1178,9 +1301,13 @@ List<String> npcMemoryLines(
           pyStrip(memory.content).isNotEmpty)
         memory,
   ];
-  final keep = _ranked(visible, maxNpcMemoriesInPrompt,
-      (memory, names) => names.mentionedIn(memory.content),
-      inPlay: inPlay, sticky: sticky);
+  final keep = _ranked(
+    visible,
+    maxNpcMemoriesInPrompt,
+    (memory, names) => names.mentionedIn(memory.content),
+    inPlay: inPlay,
+    sticky: sticky,
+  );
   return [
     for (final (index, memory) in visible.indexed)
       if (keep.contains(index)) pyPromptLine(memory.content, _promptLength),

@@ -15,16 +15,21 @@ class PacingSuggestionEngine {
     if (scene == null || beat == null) return null;
     final String message;
     if (beat.status == BeatStatus.active) {
-      message = 'In scene "${scene.title}", keep the scene moving: respond to '
+      message =
+          'In scene "${scene.title}", keep the scene moving: respond to '
           'the active beat "${beat.title}" by pursuing its objective: '
           '${beat.objective}';
     } else if (beat.status == BeatStatus.planned) {
-      message = 'In scene "${scene.title}", when ready, advance through the '
+      message =
+          'In scene "${scene.title}", when ready, advance through the '
           'planned beat "${beat.title}" and its objective: ${beat.objective}';
     } else {
       return null;
     }
-    return PacingSuggestion.validate(
-        {'message': message, 'scene_id': scene.id, 'beat_id': beat.id}, env);
+    return PacingSuggestion.validate({
+      'message': message,
+      'scene_id': scene.id,
+      'beat_id': beat.id,
+    }, env);
   }
 }

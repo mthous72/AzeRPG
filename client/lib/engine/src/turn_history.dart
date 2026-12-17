@@ -50,8 +50,12 @@ class TurnHistory {
         ? 0
         : turns.indexWhere((turn) => turn.id == summary.throughTurnId) + 1;
     if (text.isEmpty || covered == 0) {
-      final (:recent, :used) =
-          _recent(turns, budget, turnLimit, campaign.isGameMaster);
+      final (:recent, :used) = _recent(
+        turns,
+        budget,
+        turnLimit,
+        campaign.isGameMaster,
+      );
       final older = turns.sublist(0, turns.length - recent.length);
       var recap = '';
       if (older.isNotEmpty && used < budget) {
@@ -63,8 +67,12 @@ class TurnHistory {
       return TurnHistory(recap: recap, recent: recent.reversed.toList());
     }
     final reserve = min(min(storySummaryReserve, estimateTokens(text)), budget);
-    final (:recent, :used) =
-        _recent(turns, budget - reserve, turnLimit, campaign.isGameMaster);
+    final (:recent, :used) = _recent(
+      turns,
+      budget - reserve,
+      turnLimit,
+      campaign.isGameMaster,
+    );
     final older = turns.sublist(0, turns.length - recent.length);
     final uncovered = older.sublist(min(covered, older.length));
     final rest = budget - used - estimateTokens(text);
@@ -121,9 +129,9 @@ class TurnHistory {
 
   /// The history as one user message, or "" when there is none.
   String get text => [
-        if (recap.isNotEmpty) '[Story so far]\n$recap',
-        if (recent.isNotEmpty) '[Recent turns]\n${recent.join('\n\n')}',
-      ].join('\n\n');
+    if (recap.isNotEmpty) '[Story so far]\n$recap',
+    if (recent.isNotEmpty) '[Recent turns]\n${recent.join('\n\n')}',
+  ].join('\n\n');
 }
 
 /// A game master story's turn is the game master's direction and the

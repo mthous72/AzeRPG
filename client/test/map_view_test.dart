@@ -37,13 +37,19 @@ void main() {
       expect(world.at(west).dx, mapWorldPadding);
       expect(world.at(north).dy, mapWorldPadding);
       expect(
-          world.at(east),
-          Offset(8 * mapUnitPixels + mapWorldPadding,
-              6 * mapUnitPixels + mapWorldPadding));
+        world.at(east),
+        Offset(
+          8 * mapUnitPixels + mapWorldPadding,
+          6 * mapUnitPixels + mapWorldPadding,
+        ),
+      );
       expect(
-          world.size,
-          Size(8 * mapUnitPixels + 2 * mapWorldPadding,
-              6 * mapUnitPixels + 2 * mapWorldPadding));
+        world.size,
+        Size(
+          8 * mapUnitPixels + 2 * mapWorldPadding,
+          6 * mapUnitPixels + 2 * mapWorldPadding,
+        ),
+      );
     });
 
     test('one place gives a square of twice the padding', () {
@@ -55,10 +61,14 @@ void main() {
     });
 
     test('worlds with the same extent are equal', () {
-      expect(MapWorld.of([place(0, 0), place(1, 1)]),
-          MapWorld.of([place(1, 1), place(0, 0)]));
-      expect(MapWorld.of([place(0, 0), place(1, 1)]),
-          isNot(MapWorld.of([place(0, 0), place(2, 1)])));
+      expect(
+        MapWorld.of([place(0, 0), place(1, 1)]),
+        MapWorld.of([place(1, 1), place(0, 0)]),
+      );
+      expect(
+        MapWorld.of([place(0, 0), place(1, 1)]),
+        isNot(MapWorld.of([place(0, 0), place(2, 1)])),
+      );
     });
   });
 
@@ -71,8 +81,10 @@ void main() {
 
       expect(view.matrix.getMaxScaleOnAxis(), 1);
       expect(view.minScale, lessThanOrEqualTo(1));
-      expect(shown(view.matrix, world.center(Offset.zero)),
-          viewport.center(Offset.zero));
+      expect(
+        shown(view.matrix, world.center(Offset.zero)),
+        viewport.center(Offset.zero),
+      );
     });
 
     test('a larger map opens fitted', () {

@@ -37,7 +37,9 @@ const structuredOutputContract =
 /// "player" is the stored name of what the reader may know, and stays.
 final gameMasterStructuredOutputContract = structuredOutputContract
     .replaceAll(
-        'the only text the player sees', 'the only text the reader sees')
+      'the only text the player sees',
+      'the only text the reader sees',
+    )
     .replaceAll('<player-visible narration>', '<narration>');
 
 const invalidOutput = 'model_invalid_output';
@@ -77,7 +79,8 @@ String _stripCodeFence(String text) {
 /// Throws a [TurnGenerationError] with the code [invalidOutput] for a
 /// structured reply that cannot be read.
 (String narration, List<Map<String, dynamic>> proposals) parseProviderResponse(
-    String raw) {
+  String raw,
+) {
   final body = _stripCodeFence(raw);
   if (!body.startsWith('{')) return (raw, const []);
   final Object? payload;
@@ -88,8 +91,9 @@ String _stripCodeFence(String text) {
   }
   if (payload is! Map<String, dynamic>) throw _unreadable();
   final narration = payload['narration'];
-  final proposals =
-      payload.containsKey('proposals') ? payload['proposals'] : const [];
+  final proposals = payload.containsKey('proposals')
+      ? payload['proposals']
+      : const [];
   if (narration is! String ||
       pyStrip(narration).isEmpty ||
       proposals is! List ||
@@ -203,8 +207,10 @@ class NarrationStream {
         if (_stringCloses(unit)) {
           _closed = true;
           _scan = index;
-          return _emitNarration(buffer.substring(_valueStart!, index),
-              isFinal: true);
+          return _emitNarration(
+            buffer.substring(_valueStart!, index),
+            isFinal: true,
+          );
         }
       } else if (_inString) {
         if (_stringCloses(unit)) {
@@ -218,8 +224,10 @@ class NarrationStream {
     }
     _scan = index;
     if (_valueStart != null && !_closed) {
-      return _emitNarration(buffer.substring(_valueStart!, index),
-          isFinal: false);
+      return _emitNarration(
+        buffer.substring(_valueStart!, index),
+        isFinal: false,
+      );
     }
     return '';
   }

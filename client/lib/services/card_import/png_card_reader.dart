@@ -84,12 +84,16 @@ class PngCardReader {
 
   PngCardPayload read(Uint8List bytes) {
     if (bytes.length > maxFileBytes) {
-      throw PngCardException(PngCardError.tooLarge,
-          'PNG is larger than ${maxFileBytes ~/ (1024 * 1024)} MB.');
+      throw PngCardException(
+        PngCardError.tooLarge,
+        'PNG is larger than ${maxFileBytes ~/ (1024 * 1024)} MB.',
+      );
     }
     if (bytes.length < _signature.length || !_matchesSignature(bytes)) {
       throw const PngCardException(
-          PngCardError.notPng, 'File is not a PNG image.');
+        PngCardError.notPng,
+        'File is not a PNG image.',
+      );
     }
     final chunks = _scanTextChunks(bytes);
     final candidates = [
@@ -103,8 +107,10 @@ class PngCardReader {
         return PngCardPayload(json: json, keyword: chunk.keyword);
       }
     }
-    throw const PngCardException(PngCardError.missingMetadata,
-        'PNG has no embedded JSON character metadata');
+    throw const PngCardException(
+      PngCardError.missingMetadata,
+      'PNG has no embedded JSON character metadata',
+    );
   }
 
   bool _matchesSignature(Uint8List bytes) {
@@ -122,7 +128,9 @@ class PngCardReader {
     while (true) {
       if (offset + 12 > bytes.length) {
         throw const PngCardException(
-            PngCardError.malformed, 'PNG is truncated (no IEND chunk).');
+          PngCardError.malformed,
+          'PNG is truncated (no IEND chunk).',
+        );
       }
       final length = view.getUint32(offset);
       final typeStart = offset + 4;
@@ -131,7 +139,9 @@ class PngCardReader {
       // never overflow or trigger an allocation.
       if (length > bytes.length - dataStart - 4) {
         throw const PngCardException(
-            PngCardError.malformed, 'PNG chunk length exceeds the file.');
+          PngCardError.malformed,
+          'PNG chunk length exceeds the file.',
+        );
       }
       final type = _chunkType(bytes, typeStart);
       final dataEnd = dataStart + length;
@@ -139,17 +149,23 @@ class PngCardReader {
       if (type == 'tEXt' || type == 'zTXt' || type == 'iTXt') {
         if (text.length >= maxTextChunks) {
           throw const PngCardException(
-              PngCardError.tooLarge, 'PNG has too many text chunks.');
+            PngCardError.tooLarge,
+            'PNG has too many text chunks.',
+          );
         }
         if (length > maxTextBytes) {
           throw const PngCardException(
-              PngCardError.tooLarge, 'PNG text chunk is too large.');
+            PngCardError.tooLarge,
+            'PNG text chunk is too large.',
+          );
         }
         final expectedCrc = view.getUint32(dataEnd);
         if (getCrc32(Uint8List.sublistView(bytes, typeStart, dataEnd)) !=
             expectedCrc) {
           throw const PngCardException(
-              PngCardError.malformed, 'PNG text chunk failed its CRC check.');
+            PngCardError.malformed,
+            'PNG text chunk failed its CRC check.',
+          );
         }
         final data = Uint8List.sublistView(bytes, dataStart, dataEnd);
         text.add(switch (type) {
@@ -164,11 +180,14 @@ class PngCardReader {
 
   String _chunkType(Uint8List bytes, int start) {
     final codes = bytes.sublist(start, start + 4);
-    final valid = codes
-        .every((c) => (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A));
+    final valid = codes.every(
+      (c) => (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A),
+    );
     if (!valid) {
       throw const PngCardException(
-          PngCardError.malformed, 'PNG chunk type is invalid.');
+        PngCardError.malformed,
+        'PNG chunk type is invalid.',
+      );
     }
     return String.fromCharCodes(codes);
   }
@@ -186,8 +205,10 @@ class PngCardReader {
   _TextChunk _scanZTXt(Uint8List data) {
     final split = _keywordEnd(data);
     if (split + 1 >= data.length || data[split + 1] != 0) {
-      throw const PngCardException(PngCardError.malformed,
-          'PNG compressed text uses an unsupported method.');
+      throw const PngCardException(
+        PngCardError.malformed,
+        'PNG compressed text uses an unsupported method.',
+      );
     }
     return _TextChunk(
       keyword: _keyword(data, split),
@@ -202,18 +223,23 @@ class PngCardReader {
     // keyword \0 compressionFlag compressionMethod language \0 translated \0
     if (split + 3 > data.length) {
       throw const PngCardException(
-          PngCardError.malformed, 'PNG international text is truncated.');
+        PngCardError.malformed,
+        'PNG international text is truncated.',
+      );
     }
     final compressed = data[split + 1];
     final method = data[split + 2];
     final languageEnd = data.indexOf(0, split + 3);
-    final translatedEnd =
-        languageEnd < 0 ? -1 : data.indexOf(0, languageEnd + 1);
+    final translatedEnd = languageEnd < 0
+        ? -1
+        : data.indexOf(0, languageEnd + 1);
     if (translatedEnd < 0 ||
         compressed > 1 ||
         (compressed == 1 && method != 0)) {
       throw const PngCardException(
-          PngCardError.malformed, 'PNG international text is malformed.');
+        PngCardError.malformed,
+        'PNG international text is malformed.',
+      );
     }
     return _TextChunk(
       keyword: _keyword(data, split),
@@ -227,7 +253,9 @@ class PngCardReader {
     final end = data.indexOf(0);
     if (end < 1 || end > 79) {
       throw const PngCardException(
-          PngCardError.malformed, 'PNG text chunk keyword is invalid.');
+        PngCardError.malformed,
+        'PNG text chunk keyword is invalid.',
+      );
     }
     return end;
   }
@@ -245,29 +273,39 @@ class PngCardReader {
       return utf8.decode(body);
     } on FormatException {
       throw const PngCardException(
-          PngCardError.malformed, 'PNG international text is not UTF-8.');
+        PngCardError.malformed,
+        'PNG international text is not UTF-8.',
+      );
     }
   }
 
   Uint8List _inflate(
-      String keyword, Uint8List compressed, _InflateBudget budget) {
+    String keyword,
+    Uint8List compressed,
+    _InflateBudget budget,
+  ) {
     onInflate?.call(keyword);
     final limitedByTotal = budget.remaining < maxTextBytes;
     final Uint8List inflated;
     try {
-      inflated = const ZLibDecoder().decodeBytes(compressed,
-          verify: true,
-          maxOutputSize: limitedByTotal ? budget.remaining : maxTextBytes);
+      inflated = const ZLibDecoder().decodeBytes(
+        compressed,
+        verify: true,
+        maxOutputSize: limitedByTotal ? budget.remaining : maxTextBytes,
+      );
     } on ArchiveLimitException {
       throw PngCardException(
-          PngCardError.tooLarge,
-          limitedByTotal
-              ? 'PNG compressed text adds up to more than the '
+        PngCardError.tooLarge,
+        limitedByTotal
+            ? 'PNG compressed text adds up to more than the '
                   '${_size(maxTotalInflatedBytes)} limit for one card.'
-              : 'PNG compressed text expands beyond the size limit.');
+            : 'PNG compressed text expands beyond the size limit.',
+      );
     } on ArchiveException {
       throw const PngCardException(
-          PngCardError.malformed, 'PNG compressed text is corrupt.');
+        PngCardError.malformed,
+        'PNG compressed text is corrupt.',
+      );
     }
     budget.remaining -= inflated.length;
     return inflated;
@@ -287,8 +325,11 @@ class PngCardReader {
       decoded = trimmed;
     } else {
       try {
-        decoded = utf8.decode(base64
-            .decode(base64.normalize(trimmed.replaceAll(RegExp(r'\s'), ''))));
+        decoded = utf8.decode(
+          base64.decode(
+            base64.normalize(trimmed.replaceAll(RegExp(r'\s'), '')),
+          ),
+        );
       } on FormatException {
         return null;
       }

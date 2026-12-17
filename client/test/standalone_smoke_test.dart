@@ -6,9 +6,12 @@ import 'support/fakes.dart';
 
 void main() {
   testWidgets('standalone shell launches without a backend', (tester) async {
-    await tester.pumpWidget(AzeRpgApp(
+    await tester.pumpWidget(
+      AzeRpgApp(
         keyStore: InMemorySecureKeyStore(),
-        localDatabase: withAdvancedFeatures()));
+        localDatabase: withAdvancedFeatures(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('AzeRPG'), findsOneWidget);
@@ -18,9 +21,12 @@ void main() {
   });
 
   testWidgets('home page offers only working destinations', (tester) async {
-    await tester.pumpWidget(AzeRpgApp(
+    await tester.pumpWidget(
+      AzeRpgApp(
         keyStore: InMemorySecureKeyStore(),
-        localDatabase: withAdvancedFeatures()));
+        localDatabase: withAdvancedFeatures(),
+      ),
+    );
     await tester.pump();
 
     for (final removed in ['Play', 'Characters', 'Journal', 'Review outline']) {

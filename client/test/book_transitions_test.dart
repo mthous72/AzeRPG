@@ -24,35 +24,40 @@ class _ScreenState extends State<_Screen> {
 
   @override
   Widget build(BuildContext context) => OpenBook.pages(
-        title: widget.title,
-        left: [
-          TextButton(
-            onPressed: () => setState(() => taps++),
-            child: Text('${widget.title} taps $taps'),
-          ),
-        ],
-      );
+    title: widget.title,
+    left: [
+      TextButton(
+        onPressed: () => setState(() => taps++),
+        child: Text('${widget.title} taps $taps'),
+      ),
+    ],
+  );
 }
 
 /// The app with a menu at the root. Returns its navigator.
-Future<NavigatorState> _pumpApp(WidgetTester tester,
-    {Size size = const Size(412, 915), bool reducedMotion = false}) async {
+Future<NavigatorState> _pumpApp(
+  WidgetTester tester, {
+  Size size = const Size(412, 915),
+  bool reducedMotion = false,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final navigator = GlobalKey<NavigatorState>();
-  await tester.pumpWidget(MaterialApp(
-    theme: storybookTheme(),
-    navigatorKey: navigator,
-    navigatorObservers: [BookRouteObserver()],
-    builder: reducedMotion
-        ? (context, child) => MediaQuery(
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: storybookTheme(),
+      navigatorKey: navigator,
+      navigatorObservers: [BookRouteObserver()],
+      builder: reducedMotion
+          ? (context, child) => MediaQuery(
               data: MediaQuery.of(context).copyWith(disableAnimations: true),
               child: child!,
             )
-        : null,
-    home: const Scaffold(body: Text('Menu')),
-  ));
+          : null,
+      home: const Scaffold(body: Text('Menu')),
+    ),
+  );
   return navigator.currentState!;
 }
 
@@ -66,12 +71,16 @@ void main() {
   test('both themes use the book transitions on every platform', () {
     for (final theme in [storybookTheme(), candlelightTheme()]) {
       for (final platform in TargetPlatform.values) {
-        expect(theme.pageTransitionsTheme.builders[platform],
-            isA<BookPageTransitionsBuilder>());
+        expect(
+          theme.pageTransitionsTheme.builders[platform],
+          isA<BookPageTransitionsBuilder>(),
+        );
       }
     }
-    expect(BookPageTransitionsBuilder.duration.inMilliseconds,
-        inInclusiveRange(300, 450));
+    expect(
+      BookPageTransitionsBuilder.duration.inMilliseconds,
+      inInclusiveRange(300, 450),
+    );
   });
 
   testWidgets('a screen opened from the menu opens the book', (tester) async {
@@ -82,17 +91,21 @@ void main() {
     await tester.pump(_half);
     expect(find.byKey(_cover), findsOneWidget);
     expect(
-        BookPageTransitionsBuilder.transitionOf(
-            route as PageRoute, tester.element(find.text('First').first)),
-        BookTransition.open);
+      BookPageTransitionsBuilder.transitionOf(
+        route as PageRoute,
+        tester.element(find.text('First').first),
+      ),
+      BookTransition.open,
+    );
 
     await tester.pumpAndSettle();
     expect(find.byKey(_cover), findsNothing);
     expect(find.text('First'), findsWidgets);
   });
 
-  testWidgets('a screen opened from a book screen turns the page',
-      (tester) async {
+  testWidgets('a screen opened from a book screen turns the page', (
+    tester,
+  ) async {
     final navigator = await _pumpApp(tester);
     navigator.push(_route('First'));
     await tester.pumpAndSettle();
@@ -103,16 +116,22 @@ void main() {
     // No cover: the old page lifts instead.
     expect(find.byKey(_cover), findsNothing);
     expect(
-        BookPageTransitionsBuilder.transitionOf(
-            second as PageRoute, tester.element(find.text('Second').first)),
-        BookTransition.turn);
+      BookPageTransitionsBuilder.transitionOf(
+        second as PageRoute,
+        tester.element(find.text('Second').first),
+      ),
+      BookTransition.turn,
+    );
     // The lifting page takes no taps.
     expect(
-        find.ancestor(
-            of: find.text('First taps 0'),
-            matching: find.byWidgetPredicate(
-                (widget) => widget is IgnorePointer && widget.ignoring)),
-        findsWidgets);
+      find.ancestor(
+        of: find.text('First taps 0'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is IgnorePointer && widget.ignoring,
+        ),
+      ),
+      findsWidgets,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Second taps 0'), findsOneWidget);
   });
@@ -130,8 +149,9 @@ void main() {
     expect(find.byKey(_cover), findsNothing);
   });
 
-  testWidgets('back part way through a turn turns the page back',
-      (tester) async {
+  testWidgets('back part way through a turn turns the page back', (
+    tester,
+  ) async {
     final navigator = await _pumpApp(tester);
     navigator.push(_route('First'));
     await tester.pumpAndSettle();
@@ -161,10 +181,12 @@ void main() {
     await tester.pump(_half);
     expect(find.byKey(_cover), findsNothing);
     expect(
-        find.ancestor(
-            of: find.text('First taps 0'),
-            matching: find.byType(FadeTransition)),
-        findsWidgets);
+      find.ancestor(
+        of: find.text('First taps 0'),
+        matching: find.byType(FadeTransition),
+      ),
+      findsWidgets,
+    );
     await tester.pumpAndSettle();
 
     navigator.push(_route('Second'));
@@ -172,16 +194,18 @@ void main() {
     await tester.pump(_half);
     // Nothing lifts.
     expect(
-        find.ancestor(
-            of: find.text('First taps 0'),
-            matching: find.byWidgetPredicate(
-                (widget) => widget is IgnorePointer && widget.ignoring)),
-        findsNothing);
+      find.ancestor(
+        of: find.text('First taps 0'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is IgnorePointer && widget.ignoring,
+        ),
+      ),
+      findsNothing,
+    );
     await tester.pumpAndSettle();
   });
 
-  testWidgets(
-      'a screen that replaces the first book screen turns in, '
+  testWidgets('a screen that replaces the first book screen turns in, '
       'then closes the book on the way back', (tester) async {
     final navigator = await _pumpApp(tester);
     navigator.push(_route('Creation'));
@@ -195,9 +219,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Creation taps 0'), findsNothing);
     expect(
-        BookPageTransitionsBuilder.transitionOf(
-            play as PageRoute, tester.element(find.text('Play').first)),
-        BookTransition.open);
+      BookPageTransitionsBuilder.transitionOf(
+        play as PageRoute,
+        tester.element(find.text('Play').first),
+      ),
+      BookTransition.open,
+    );
 
     navigator.pop();
     await tester.pump();

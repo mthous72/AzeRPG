@@ -7,11 +7,7 @@ import 'models.dart';
 import 'py_text.dart';
 import 'schema.dart';
 
-const _open = {
-  BeatStatus.skipped,
-  BeatStatus.invalidated,
-  BeatStatus.replaced,
-};
+const _open = {BeatStatus.skipped, BeatStatus.invalidated, BeatStatus.replaced};
 
 /// The statuses a beat may move to from each status. A finished beat does
 /// not move again.
@@ -49,7 +45,8 @@ class BeatTransitionEngine {
     }
     if (!allowedBeatTransitions[beat.status]!.contains(targetStatus)) {
       throw ConflictError(
-          'invalid beat transition: ${beat.status} -> $targetStatus');
+        'invalid beat transition: ${beat.status} -> $targetStatus',
+      );
     }
     final event = BeatTransition.validate({
       'from_status': beat.status,

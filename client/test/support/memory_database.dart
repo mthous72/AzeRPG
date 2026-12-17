@@ -37,7 +37,10 @@ class MemoryDatabase implements LocalDatabaseApi {
 
   @override
   Future<void> put(
-      String table, String id, Map<String, dynamic> payload) async {
+    String table,
+    String id,
+    Map<String, dynamic> payload,
+  ) async {
     (tables[table] ??= {})[id] = _copy(payload);
     (updatedAt[table] ??= {})[id] = clock().toUtc();
   }
@@ -56,10 +59,9 @@ class MemoryDatabase implements LocalDatabaseApi {
       final stamp = _stamp('turns', id);
       turns[campaignId] = switch (turns[campaignId]) {
         final seen? => (
-            lastPlayed:
-                stamp.isAfter(seen.lastPlayed) ? stamp : seen.lastPlayed,
-            turnCount: seen.turnCount + 1,
-          ),
+          lastPlayed: stamp.isAfter(seen.lastPlayed) ? stamp : seen.lastPlayed,
+          turnCount: seen.turnCount + 1,
+        ),
         null => (lastPlayed: stamp, turnCount: 1),
       };
     }
@@ -70,8 +72,9 @@ class MemoryDatabase implements LocalDatabaseApi {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> list(String table) async =>
-      [for (final row in (tables[table] ?? const {}).values) _copy(row)];
+  Future<List<Map<String, dynamic>>> list(String table) async => [
+    for (final row in (tables[table] ?? const {}).values) _copy(row),
+  ];
 
   @override
   Future<Map<String, dynamic>?> get(String table, String id) async =>
@@ -82,29 +85,41 @@ class MemoryDatabase implements LocalDatabaseApi {
 
   @override
   Future<List<Map<String, dynamic>>> listCampaignItems(
-      String table, String campaignId) async {
+    String table,
+    String campaignId,
+  ) async {
     // Only the campaign's rows are copied, as the real database reads only
     // them: a test that counts reads (#557) sees no other campaign's.
     final rows = [
       for (final row in (tables[table] ?? const {}).values)
         if (row['campaign_id'] == campaignId) _copy(row),
     ];
-    rows.sort((a, b) =>
-        ((a['sequence'] as int?) ?? 0).compareTo((b['sequence'] as int?) ?? 0));
+    rows.sort(
+      (a, b) => ((a['sequence'] as int?) ?? 0).compareTo(
+        (b['sequence'] as int?) ?? 0,
+      ),
+    );
     return rows;
   }
 
   @override
   Future<List<Map<String, dynamic>>> listCampaignFields(
-      String table, String campaignId, List<String> fields) async {
+    String table,
+    String campaignId,
+    List<String> fields,
+  ) async {
     checkFieldNames(fields);
     // Only the fields are copied, as the real database reads only them: a
     // test with large snapshots (#552) does not copy every engine state.
-    final rows = [
-      for (final row in (tables[table] ?? const {}).values)
-        if (row['campaign_id'] == campaignId) row,
-    ]..sort((a, b) =>
-        ((a['sequence'] as int?) ?? 0).compareTo((b['sequence'] as int?) ?? 0));
+    final rows =
+        [
+          for (final row in (tables[table] ?? const {}).values)
+            if (row['campaign_id'] == campaignId) row,
+        ]..sort(
+          (a, b) => ((a['sequence'] as int?) ?? 0).compareTo(
+            (b['sequence'] as int?) ?? 0,
+          ),
+        );
     return [
       for (final row in rows)
         _copy({
@@ -120,7 +135,9 @@ class MemoryDatabase implements LocalDatabaseApi {
 
   @override
   Future<Map<String, String>> campaignIdsOf(
-      String table, Iterable<String> ids) async {
+    String table,
+    Iterable<String> ids,
+  ) async {
     final owners = <String, String>{};
     for (final batch in idBatches(ids)) {
       idLookups.add((table: table, ids: batch));
@@ -155,34 +172,38 @@ class MemoryDatabase implements LocalDatabaseApi {
         if (inCampaign(row) && (row['sequence'] as int) >= sequence) _copy(row),
     ], sequence);
     final state = SnapshotState.restoring(
-        kept ??
-            (sequence == 0
-                ? CampaignStartState.matching(
-                    _copy(settings[CampaignStartState.key(campaignId)]),
-                    (tables['turns'] ?? const {})
-                        .values
-                        .where((row) => inCampaign(row) && row['sequence'] == 1)
-                        .firstOrNull?['id'])
-                : null),
-        campaignId);
+      kept ??
+          (sequence == 0
+              ? CampaignStartState.matching(
+                  _copy(settings[CampaignStartState.key(campaignId)]),
+                  (tables['turns'] ?? const {}).values
+                      .where((row) => inCampaign(row) && row['sequence'] == 1)
+                      .firstOrNull?['id'],
+                )
+              : null),
+      campaignId,
+    );
     // The house rules and engine rules put back (#670), read before the
     // latest snapshot is removed.
-    final latest = (tables['snapshots'] ?? const {})
-        .values
+    final latest = (tables['snapshots'] ?? const {}).values
         .where(inCampaign)
         .fold<Map<String, dynamic>?>(
-            null,
-            (last, row) => last == null ||
-                    (row['sequence'] as int) > (last['sequence'] as int)
-                ? row
-                : last);
+          null,
+          (last, row) =>
+              last == null ||
+                  (row['sequence'] as int) > (last['sequence'] as int)
+              ? row
+              : last,
+        );
     final campaign = state.campaignAfterRestore(
-        await get('campaigns', campaignId),
-        latestState: latest?['state']);
+      await get('campaigns', campaignId),
+      latestState: latest?['state'],
+    );
     if (campaign != null) await put('campaigns', campaignId, campaign);
     for (final table in ['turns', 'snapshots']) {
       tables[table]?.removeWhere(
-          (_, row) => inCampaign(row) && (row['sequence'] as int) > sequence);
+        (_, row) => inCampaign(row) && (row['sequence'] as int) > sequence,
+      );
     }
     // The kept snapshot is now the latest, which keeps its state whole.
     if (kept case {'id': final String id}) await put('snapshots', id, kept);
@@ -190,19 +211,24 @@ class MemoryDatabase implements LocalDatabaseApi {
     // A summary that covers removed turns is dropped; an earlier one is kept,
     // with its failed attempts. A row that keeps only failed attempts is
     // dropped when the last was made after the kept turns (#500).
-    tables[EngineTables.storySummaries]?.removeWhere((_, row) =>
-        inCampaign(row) &&
-        ((row['through_sequence'] as int) > sequence ||
-            (row['summary'] == '' &&
-                (row['last_attempt_sequence'] as int? ?? 0) > sequence)));
+    tables[EngineTables.storySummaries]?.removeWhere(
+      (_, row) =>
+          inCampaign(row) &&
+          ((row['through_sequence'] as int) > sequence ||
+              (row['summary'] == '' &&
+                  (row['last_attempt_sequence'] as int? ?? 0) > sequence)),
+    );
     final turnIds = {
       for (final row in (tables['turns'] ?? const {}).values)
         if (inCampaign(row)) row['id'],
     };
     tables[EngineTables.journalEntries]?.removeWhere(
-        (_, row) => inCampaign(row) && !turnIds.contains(row['turn_id']));
-    tables[EngineTables.outlines]?.removeWhere((_, row) =>
-        inCampaign(row) && (row['version'] as int) > state.outlineVersion);
+      (_, row) => inCampaign(row) && !turnIds.contains(row['turn_id']),
+    );
+    tables[EngineTables.outlines]?.removeWhere(
+      (_, row) =>
+          inCampaign(row) && (row['version'] as int) > state.outlineVersion,
+    );
     for (final table in [
       EngineTables.npcStates,
       EngineTables.mechanicalStates,
@@ -214,9 +240,11 @@ class MemoryDatabase implements LocalDatabaseApi {
         if (inCampaign(row)) _copy(row),
     ];
     tables[EngineTables.campaignFacts]?.removeWhere(
-        (_, row) => inCampaign(row) && CampaignFactRows.rollsBack(row));
+      (_, row) => inCampaign(row) && CampaignFactRows.rollsBack(row),
+    );
     tables[EngineTables.locations]?.removeWhere(
-        (_, row) => inCampaign(row) && LocationRows.rollsBack(row));
+      (_, row) => inCampaign(row) && LocationRows.rollsBack(row),
+    );
     for (final (table, rows) in [
       (EngineTables.outlines, state.outlines),
       (EngineTables.npcStates, state.npcStates),
@@ -238,8 +266,10 @@ class MemoryDatabase implements LocalDatabaseApi {
       await put(row.table, row.id, row.payload);
     }
     // The history and pending turn described the removed turns (#555).
-    CampaignSettingKeys.clearedBy(CampaignKeyOperation.restore, campaignId)
-        .forEach(settings.remove);
+    CampaignSettingKeys.clearedBy(
+      CampaignKeyOperation.restore,
+      campaignId,
+    ).forEach(settings.remove);
   }
 
   @override
@@ -253,10 +283,11 @@ class MemoryDatabase implements LocalDatabaseApi {
         'turns',
         'snapshots',
         'recaps',
-        ...EngineTables.all
+        ...EngineTables.all,
       ]) {
-        tables[table]
-            ?.removeWhere((_, row) => row['campaign_id'] == campaignId);
+        tables[table]?.removeWhere(
+          (_, row) => row['campaign_id'] == campaignId,
+        );
       }
     }
     for (final row in changes.deletedRows) {

@@ -30,14 +30,16 @@ class DefaultPromptSettingsStore {
   Future<CampaignModelSettings> saveModels(CampaignModelSettings models) async {
     final current = await load() ?? const CampaignPromptSettings();
     final saved = current.modelSettings.withModelsOf(models);
-    await save(CampaignPromptSettings(
-      storyTone: current.storyTone,
-      worldRules: current.worldRules,
-      customInstructions: current.customInstructions,
-      contentBoundaries: current.contentBoundaries,
-      promptVersion: current.promptVersion,
-      modelSettings: saved,
-    ));
+    await save(
+      CampaignPromptSettings(
+        storyTone: current.storyTone,
+        worldRules: current.worldRules,
+        customInstructions: current.customInstructions,
+        contentBoundaries: current.contentBoundaries,
+        promptVersion: current.promptVersion,
+        modelSettings: saved,
+      ),
+    );
     return saved;
   }
 
@@ -53,11 +55,13 @@ class DefaultPromptSettingsStore {
   }
 
   Future<Map<String, dynamic>?> _read() async {
-    final current = await _settings
-        .read<Map<String, dynamic>>(defaultCampaignPromptSettingsKey);
+    final current = await _settings.read<Map<String, dynamic>>(
+      defaultCampaignPromptSettingsKey,
+    );
     if (current != null) return current;
-    final legacy = await _settings
-        .read<Map<String, dynamic>>(legacyCampaignPromptSettingsKey);
+    final legacy = await _settings.read<Map<String, dynamic>>(
+      legacyCampaignPromptSettingsKey,
+    );
     return legacy == null ? null : unsetLegacyModelDefaults(legacy);
   }
 }

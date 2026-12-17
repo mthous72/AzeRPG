@@ -239,48 +239,47 @@ class InferenceProvider {
 
   /// This provider at [baseUrl], for a smoke run or test against a fake.
   InferenceProvider withBaseUrl(String baseUrl) => InferenceProvider(
-        id: id,
-        name: name,
-        baseUrl: baseUrl,
-        keyCheck: keyCheck,
-        listsModels: listsModels,
-        reportsCost: reportsCost,
-        streamUsage: streamUsage,
-        extraHeaders: extraHeaders,
-        needsKey: needsKey,
-        api: api,
-        outputTokenField: outputTokenField,
-        sendsTemperature: sendsTemperature,
-        reasoning: reasoning,
-        reportsRefusals: reportsRefusals,
-        cumulativeUsage: cumulativeUsage,
-        paidAccount: paidAccount,
-        promptCaching: promptCaching,
-      );
+    id: id,
+    name: name,
+    baseUrl: baseUrl,
+    keyCheck: keyCheck,
+    listsModels: listsModels,
+    reportsCost: reportsCost,
+    streamUsage: streamUsage,
+    extraHeaders: extraHeaders,
+    needsKey: needsKey,
+    api: api,
+    outputTokenField: outputTokenField,
+    sendsTemperature: sendsTemperature,
+    reasoning: reasoning,
+    reportsRefusals: reportsRefusals,
+    cumulativeUsage: cumulativeUsage,
+    paidAccount: paidAccount,
+    promptCaching: promptCaching,
+  );
 
   /// Every setting a client built for this provider depends on, as one
   /// string: two providers with the same key build interchangeable clients
   /// (#576). Add a field here when the class gets one.
   String get clientKey => [
-        id,
-        name,
-        baseUrl,
-        keyCheck.name,
-        listsModels,
-        reportsCost,
-        streamUsage.name,
-        for (final MapEntry(:key, :value) in extraHeaders.entries)
-          '$key=$value',
-        needsKey,
-        api.name,
-        outputTokenField.name,
-        sendsTemperature,
-        reasoning.name,
-        reportsRefusals,
-        cumulativeUsage,
-        paidAccount,
-        promptCaching.name,
-      ].join('|');
+    id,
+    name,
+    baseUrl,
+    keyCheck.name,
+    listsModels,
+    reportsCost,
+    streamUsage.name,
+    for (final MapEntry(:key, :value) in extraHeaders.entries) '$key=$value',
+    needsKey,
+    api.name,
+    outputTokenField.name,
+    sendsTemperature,
+    reasoning.name,
+    reportsRefusals,
+    cumulativeUsage,
+    paidAccount,
+    promptCaching.name,
+  ].join('|');
 
   @override
   String toString() => 'InferenceProvider($id, $baseUrl)';

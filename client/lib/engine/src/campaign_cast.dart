@@ -48,11 +48,7 @@ class CastMember {
 /// shape the prompt, not what the player is shown.
 bool castMemberInScene(CastMember member, {Scene? scene, Beat? beat}) {
   final text = [
-    if (scene != null) ...[
-      scene.title,
-      scene.objective,
-      scene.directorNotes,
-    ],
+    if (scene != null) ...[scene.title, scene.objective, scene.directorNotes],
     if (beat != null) ...[
       beat.title,
       beat.objective,
@@ -65,9 +61,10 @@ bool castMemberInScene(CastMember member, {Scene? scene, Beat? beat}) {
     final trimmed = pyStrip(name);
     if (trimmed.isEmpty) continue;
     final pattern = RegExp(
-        '(?<![\\p{L}\\p{N}])${RegExp.escape(trimmed)}(?![\\p{L}\\p{N}])',
-        caseSensitive: false,
-        unicode: true);
+      '(?<![\\p{L}\\p{N}])${RegExp.escape(trimmed)}(?![\\p{L}\\p{N}])',
+      caseSensitive: false,
+      unicode: true,
+    );
     if (pattern.hasMatch(text)) return true;
   }
   return false;
@@ -79,8 +76,12 @@ bool castMemberInScene(CastMember member, {Scene? scene, Beat? beat}) {
 ///
 /// With [primaryNpc] false, for a campaign with no primary NPC (#432), the
 /// section names none, and says nothing of `npc_state` proposals.
-String castText(List<CastMember> cast,
-    {Scene? scene, Beat? beat, bool primaryNpc = true}) {
+String castText(
+  List<CastMember> cast, {
+  Scene? scene,
+  Beat? beat,
+  bool primaryNpc = true,
+}) {
   if (cast.isEmpty) return '';
   final present = <CastMember>[];
   final others = <CastMember>[];
@@ -118,9 +119,9 @@ String castText(List<CastMember> cast,
           '${described(member, castDescriptionLength)}',
     primaryNpc
         ? 'Bring them in when the story calls for them, and voice each in '
-            'character. Proposals of type "npc_state" change only the primary '
-            'NPC.'
+              'character. Proposals of type "npc_state" change only the primary '
+              'NPC.'
         : 'Bring them in when the story calls for them, and voice each in '
-            'character.',
+              'character.',
   ].join('\n');
 }

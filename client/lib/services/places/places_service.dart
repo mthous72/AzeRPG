@@ -190,17 +190,18 @@ class PlacesMap {
 /// it is not listed, not given as a parent, not drawn on the map, and
 /// routes to it are left out.
 class PlacesService {
-  PlacesService(LocalDatabaseApi database,
-      {this.storyMap,
-      this.lorebookSuggester,
-      DiagnosticLogger logger = const DiagnosticLogger()})
-      : _database = database,
-        _state = EngineStateStore(database),
-        _journal = JournalService(database),
-        directorMode = DirectorModeStore(database),
-        editor = PlaceEditor(database),
-        suggestions = SuggestedPlaces(database),
-        lorebooks = LorebookImporter(database, logger: logger);
+  PlacesService(
+    LocalDatabaseApi database, {
+    this.storyMap,
+    this.lorebookSuggester,
+    DiagnosticLogger logger = const DiagnosticLogger(),
+  }) : _database = database,
+       _state = EngineStateStore(database),
+       _journal = JournalService(database),
+       directorMode = DirectorModeStore(database),
+       editor = PlaceEditor(database),
+       suggestions = SuggestedPlaces(database),
+       lorebooks = LorebookImporter(database, logger: logger);
 
   /// Each campaign's director mode: whether the Places pages also show
   /// hidden places and director notes.
@@ -385,10 +386,9 @@ class PlacesService {
 
   /// The campaign's turn rows, oldest first.
   Future<List<Map<String, dynamic>>> _turns(String campaignId) async => [
-        for (final turn
-            in await _database.listCampaignItems('turns', campaignId))
-          if (turn['id'] is String && turn['sequence'] is int) turn,
-      ]..sort((a, b) => (a['sequence'] as int).compareTo(b['sequence'] as int));
+    for (final turn in await _database.listCampaignItems('turns', campaignId))
+      if (turn['id'] is String && turn['sequence'] is int) turn,
+  ]..sort((a, b) => (a['sequence'] as int).compareTo(b['sequence'] as int));
 
   /// The campaign's journal. Entries are extra: a journal that cannot be
   /// read gives none, and the place still shows.
@@ -407,7 +407,7 @@ class PlacesService {
 /// A campaign's places as one reader may see them.
 class _Places {
   _Places({required this.map, required this.shown})
-      : byId = {for (final place in shown) place.id: place};
+    : byId = {for (final place in shown) place.id: place};
 
   /// Null when the places do not fit together.
   final LocationMap? map;
@@ -418,9 +418,9 @@ class _Places {
 
   /// The shown places [place] is inside, nearest first.
   List<Location> shownAncestors(Location place) => [
-        for (final ancestor in map?.ancestorsOf(place) ?? const <Location>[])
-          if (byId.containsKey(ancestor.id)) ancestor,
-      ];
+    for (final ancestor in map?.ancestorsOf(place) ?? const <Location>[])
+      if (byId.containsKey(ancestor.id)) ancestor,
+  ];
 
   /// The nearest shown place [place] is inside, or null.
   Location? nearestParent(Location place) {

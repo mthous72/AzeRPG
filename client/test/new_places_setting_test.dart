@@ -32,24 +32,33 @@ void main() {
     late PlacesService places;
     late EngineStateStore state;
 
-    Future<void> put(int n, String name,
-        {String? suggestion, int? parent, bool onMap = false}) {
+    Future<void> put(
+      int n,
+      String name, {
+      String? suggestion,
+      int? parent,
+      bool onMap = false,
+    }) {
       return state.saveLocation(
-          _id,
-          Location.validate({
-            'id': uuid(n),
-            'name': name,
-            'source': LocationSource.play,
-            'source_turn_id': 't1',
-            'visibility': 'player',
-            if (parent != null) 'parent_id': uuid(parent),
-            if (!onMap) 'suggestion': suggestion ?? 'suggested',
-            'created_at': '2026-12-01T00:00:0${n}Z',
-          }));
+        _id,
+        Location.validate({
+          'id': uuid(n),
+          'name': name,
+          'source': LocationSource.play,
+          'source_turn_id': 't1',
+          'visibility': 'player',
+          if (parent != null) 'parent_id': uuid(parent),
+          if (!onMap) 'suggestion': suggestion ?? 'suggested',
+          'created_at': '2026-12-01T00:00:0${n}Z',
+        }),
+      );
     }
 
-    Future<void> openPage(WidgetTester tester,
-        {Future<void> Function()? seed, bool setting = true}) async {
+    Future<void> openPage(
+      WidgetTester tester, {
+      Future<void> Function()? seed,
+      bool setting = true,
+    }) async {
       await tester.runAsync(() async {
         db = MemoryDatabase();
         state = EngineStateStore(db);
@@ -60,10 +69,16 @@ void main() {
       tester.view.physicalSize = const Size(1600, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           theme: storybookTheme(),
           home: PlacesPage(
-              campaignId: _id, places: places, newPlacesSetting: setting)));
+            campaignId: _id,
+            places: places,
+            newPlacesSetting: setting,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -76,8 +91,8 @@ void main() {
     }
 
     Future<List<String>> names(
-            Future<List<Location>> Function(String) read) async =>
-        [for (final p in await read(_id)) p.name];
+      Future<List<Location>> Function(String) read,
+    ) async => [for (final p in await read(_id)) p.name];
 
     Future<void> three() async {
       await put(1, 'The Old Oak');
@@ -85,8 +100,9 @@ void main() {
       await put(3, 'Mill', suggestion: 'skipped');
     }
 
-    testWidgets('lists suggested places with a count, and skipped ones',
-        (tester) async {
+    testWidgets('lists suggested places with a count, and skipped ones', (
+      tester,
+    ) async {
       await openPage(tester, seed: three);
 
       expect(find.text('Suggested places (2)'), findsOneWidget);
@@ -116,8 +132,9 @@ void main() {
       expect(find.text('Added 1 place to the map.'), findsOneWidget);
       expect(find.text('Suggested places (1)'), findsOneWidget);
       expect(find.byKey(Key('place-${uuid(1)}')), findsOneWidget);
-      expect((await tester.runAsync(() => names(state.locations)))!,
-          ['The Old Oak']);
+      expect((await tester.runAsync(() => names(state.locations)))!, [
+        'The Old Oak',
+      ]);
     });
 
     testWidgets('Skip moves one place to the Skipped list', (tester) async {
@@ -131,16 +148,19 @@ void main() {
       expect(find.text('Skipped places (3)'), findsOneWidget);
     });
 
-    testWidgets('Add all puts every suggested place on the map',
-        (tester) async {
+    testWidgets('Add all puts every suggested place on the map', (
+      tester,
+    ) async {
       await openPage(tester, seed: three);
 
       await tap(tester, find.byKey(const Key('places-add-all')));
 
       expect(find.text('Added 2 places to the map.'), findsOneWidget);
       expect(find.byKey(const Key('places-suggested')), findsNothing);
-      expect((await tester.runAsync(() => names(state.locations)))!.toSet(),
-          {'The Old Oak', 'Hollow'});
+      expect((await tester.runAsync(() => names(state.locations)))!.toSet(), {
+        'The Old Oak',
+        'Hollow',
+      });
       // The skipped place stays skipped.
       expect(find.text('Skipped places (1)'), findsOneWidget);
     });
@@ -178,22 +198,32 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Ask me'), findsOneWidget);
-      expect((await tester.runAsync(() => places.suggestions.newPlaces(_id)))!,
-          NewPlaces.ask);
+      expect(
+        (await tester.runAsync(() => places.suggestions.newPlaces(_id)))!,
+        NewPlaces.ask,
+      );
       final row = await tester.runAsync(() => db.get('campaigns', _id));
       expect(campaignEngineRules(row).newPlaces, NewPlaces.ask);
     });
 
-    testWidgets('changing the setting keeps the other engine rules',
-        (tester) async {
-      await openPage(tester, seed: () async {
-        final row = (await db.get('campaigns', _id))!;
-        await db.put('campaigns', _id,
-            campaignWithEngineRules(row, const EngineRules(dcAdjustment: 2)));
-      });
+    testWidgets('changing the setting keeps the other engine rules', (
+      tester,
+    ) async {
+      await openPage(
+        tester,
+        seed: () async {
+          final row = (await db.get('campaigns', _id))!;
+          await db.put(
+            'campaigns',
+            _id,
+            campaignWithEngineRules(row, const EngineRules(dcAdjustment: 2)),
+          );
+        },
+      );
 
-      await tester
-          .runAsync(() => places.suggestions.setNewPlaces(_id, NewPlaces.ask));
+      await tester.runAsync(
+        () => places.suggestions.setNewPlaces(_id, NewPlaces.ask),
+      );
 
       final row = await tester.runAsync(() => db.get('campaigns', _id));
       final rules = campaignEngineRules(row);
@@ -227,29 +257,33 @@ void main() {
         final state = EngineStateStore(db);
         for (final n in [1, 2]) {
           await state.saveLocation(
-              _id,
-              Location.validate({
-                'id': uuid(n),
-                'name': 'Place $n',
-                'source': LocationSource.play,
-                'source_turn_id': 't1',
-                'visibility': 'player',
-                'suggestion': 'suggested',
-                'created_at': '2026-12-01T00:00:0${n}Z',
-              }));
+            _id,
+            Location.validate({
+              'id': uuid(n),
+              'name': 'Place $n',
+              'source': LocationSource.play,
+              'source_turn_id': 't1',
+              'visibility': 'player',
+              'suggestion': 'suggested',
+              'created_at': '2026-12-01T00:00:0${n}Z',
+            }),
+          );
         }
       });
       tester.view.physicalSize = const Size(1200, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           theme: storybookTheme(),
           home: ConversationPage(
             campaignId: _id,
             cache: SecureStorageCacheStore(MemoryStorage()),
             streamClient: HangingProvider.gated().client,
             places: places,
-          )));
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byTooltip('Places (2 waiting)'), findsOneWidget);
@@ -281,8 +315,10 @@ void main() {
     });
 
     group('on the defaults page', () {
-      Future<MemorySettingsRepository> open(WidgetTester tester,
-          {String? stored}) async {
+      Future<MemorySettingsRepository> open(
+        WidgetTester tester, {
+        String? stored,
+      }) async {
         tester.view.physicalSize = const Size(1600, 2400);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
@@ -290,9 +326,13 @@ void main() {
         if (stored != null) {
           await DefaultNewPlacesStore(settings).save(stored);
         }
-        await tester.pumpWidget(MaterialApp(
+        await tester.pumpWidget(
+          MaterialApp(
             home: CampaignSettingsPage(
-                newPlaces: DefaultNewPlacesStore(settings))));
+              newPlaces: DefaultNewPlacesStore(settings),
+            ),
+          ),
+        );
         await tester.pumpAndSettle();
         return settings;
       }
@@ -329,39 +369,49 @@ void main() {
         expect(settings.values[DefaultNewPlacesStore.key], NewPlaces.ask);
       });
 
-      testWidgets('without the store, as in Simple mode, no setting',
-          (tester) async {
+      testWidgets('without the store, as in Simple mode, no setting', (
+        tester,
+      ) async {
         tester.view.physicalSize = const Size(1600, 2400);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
-        await tester
-            .pumpWidget(const MaterialApp(home: CampaignSettingsPage()));
+        await tester.pumpWidget(
+          const MaterialApp(home: CampaignSettingsPage()),
+        );
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('default-new-places')), findsNothing);
       });
     });
 
     group('on the new campaign page', () {
-      Future<_Store> create(WidgetTester tester,
-          {bool advanced = true,
-          bool playStyles = true,
-          Future<String> Function()? defaults,
-          Future<void> Function()? change}) async {
+      Future<_Store> create(
+        WidgetTester tester, {
+        bool advanced = true,
+        bool playStyles = true,
+        Future<String> Function()? defaults,
+        Future<void> Function()? change,
+      }) async {
         final store = _Store();
         tester.view.physicalSize = const Size(1600, 2400);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
-        await tester.pumpWidget(MaterialApp(
+        await tester.pumpWidget(
+          MaterialApp(
             home: CampaignCreationPage(
-                campaignStore: store,
-                onCreated: (_) {},
-                playStyles: playStyles,
-                advancedFeatures: advanced,
-                defaultNewPlaces: defaults)));
+              campaignStore: store,
+              onCreated: (_) {},
+              playStyles: playStyles,
+              advancedFeatures: advanced,
+              defaultNewPlaces: defaults,
+            ),
+          ),
+        );
         await tester.pumpAndSettle();
         await change?.call();
         await tester.enterText(
-            find.widgetWithText(TextField, 'Campaign title'), 'Ash Coast');
+          find.widgetWithText(TextField, 'Campaign title'),
+          'Ash Coast',
+        );
         for (final name in ['Ari', 'Edrin']) {
           final button = find.text('Set up').first;
           await tester.ensureVisible(button);
@@ -378,16 +428,19 @@ void main() {
         return store;
       }
 
-      testWidgets('a new campaign starts on Ask me and stores it',
-          (tester) async {
+      testWidgets('a new campaign starts on Ask me and stores it', (
+        tester,
+      ) async {
         final store = await create(tester);
 
         expect(store.engineRules, {'new_places': 'ask'});
       });
 
       testWidgets('the default can be Add automatically', (tester) async {
-        final store =
-            await create(tester, defaults: () async => NewPlaces.auto);
+        final store = await create(
+          tester,
+          defaults: () async => NewPlaces.auto,
+        );
 
         expect(store.created, isTrue);
         expect(store.engineRules, isNull);
@@ -395,32 +448,40 @@ void main() {
 
       testWidgets('the player can change it for this campaign', (tester) async {
         late _Store store;
-        store = await create(tester,
-            defaults: () async => NewPlaces.auto,
-            change: () async {
-              await tester
-                  .ensureVisible(find.byKey(const Key('campaign-new-places')));
-              await tester.tap(find.byKey(const Key('new-places-setting')));
-              await tester.pumpAndSettle();
-              await tester.tap(find.text('Ask me').last);
-              await tester.pumpAndSettle();
-            });
+        store = await create(
+          tester,
+          defaults: () async => NewPlaces.auto,
+          change: () async {
+            await tester.ensureVisible(
+              find.byKey(const Key('campaign-new-places')),
+            );
+            await tester.tap(find.byKey(const Key('new-places-setting')));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Ask me').last);
+            await tester.pumpAndSettle();
+          },
+        );
 
         expect(store.engineRules, {'new_places': 'ask'});
       });
 
-      testWidgets('Simple mode hides it and adds places automatically',
-          (tester) async {
+      testWidgets('Simple mode hides it and adds places automatically', (
+        tester,
+      ) async {
         final store = _Store();
         tester.view.physicalSize = const Size(1600, 2400);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
-        await tester.pumpWidget(MaterialApp(
+        await tester.pumpWidget(
+          MaterialApp(
             home: CampaignCreationPage(
-                campaignStore: store,
-                onCreated: (_) {},
-                playStyles: true,
-                advancedFeatures: false)));
+              campaignStore: store,
+              onCreated: (_) {},
+              playStyles: true,
+              advancedFeatures: false,
+            ),
+          ),
+        );
         await tester.pumpAndSettle();
 
         expect(find.byKey(const Key('campaign-new-places')), findsNothing);
@@ -437,11 +498,10 @@ class _Store extends FakeCharacterStore {
   Future<SavedCharacter> saveCharacter({
     required Map<String, dynamic> character,
     required String expectedRole,
-  }) async =>
-      SavedCharacter({
-        ...character,
-        'id': expectedRole == 'user' ? 'player-id' : 'npc-id',
-      });
+  }) async => SavedCharacter({
+    ...character,
+    'id': expectedRole == 'user' ? 'player-id' : 'npc-id',
+  });
 
   @override
   Future<CampaignSummary> createCampaign({

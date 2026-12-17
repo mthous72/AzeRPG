@@ -39,29 +39,31 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     LocalCardParser? cardParser,
     CardPlacesCopier? cardPlaces,
     LocalDatabaseApi? database,
-  })  : _campaigns = campaigns,
-        _characters = characters,
-        _snapshots = snapshots,
-        _cardPlaces = cardPlaces,
-        _database = database,
-        _defaults =
-            settings == null ? null : DefaultPromptSettingsStore(settings),
-        _cardParser = cardParser ?? LocalCardParser();
+  }) : _campaigns = campaigns,
+       _characters = characters,
+       _snapshots = snapshots,
+       _cardPlaces = cardPlaces,
+       _database = database,
+       _defaults = settings == null
+           ? null
+           : DefaultPromptSettingsStore(settings),
+       _cardParser = cardParser ?? LocalCardParser();
 
   /// A store on [database]. Default settings come from [settings], or from
   /// the same database when it is not given. A new campaign gets the places
   /// kept with its characters (#356), logged to [logger].
-  factory LocalCampaignStore.fromDatabase(LocalDatabaseApi database,
-          {SettingsRepository? settings,
-          DiagnosticLogger logger = const DiagnosticLogger()}) =>
-      LocalCampaignStore(
-        campaigns: LocalCampaignRepository(database),
-        characters: LocalCharacterRepository(database),
-        snapshots: LocalSnapshotRepository(database),
-        settings: settings ?? LocalSettingsRepository(database),
-        cardPlaces: CardPlacesCopier(database, logger: logger),
-        database: database,
-      );
+  factory LocalCampaignStore.fromDatabase(
+    LocalDatabaseApi database, {
+    SettingsRepository? settings,
+    DiagnosticLogger logger = const DiagnosticLogger(),
+  }) => LocalCampaignStore(
+    campaigns: LocalCampaignRepository(database),
+    characters: LocalCharacterRepository(database),
+    snapshots: LocalSnapshotRepository(database),
+    settings: settings ?? LocalSettingsRepository(database),
+    cardPlaces: CardPlacesCopier(database, logger: logger),
+    database: database,
+  );
 
   final CampaignRepository _campaigns;
   final CharacterRepository? _characters;
@@ -111,8 +113,11 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     return summaries;
   }
 
-  static CampaignSummary _summary(Map<String, dynamic> row,
-      CampaignActivity? activity, String? Function(String id) nameOf) {
+  static CampaignSummary _summary(
+    Map<String, dynamic> row,
+    CampaignActivity? activity,
+    String? Function(String id) nameOf,
+  ) {
     final summary = CampaignSummary.fromJson(row);
     final npcId = row['primary_npc_id'];
     final cast = [
@@ -125,13 +130,14 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
           if (nameOf(id) case final name?) name,
     ];
     return CampaignSummary(
-        id: summary.id,
-        title: summary.title,
-        lastPlayed: activity?.lastPlayed,
-        turnCount: activity?.turnCount,
-        cast: cast,
-        playStyle: campaignPlayStyle(row),
-        storyKind: summary.storyKind);
+      id: summary.id,
+      title: summary.title,
+      lastPlayed: activity?.lastPlayed,
+      turnCount: activity?.turnCount,
+      cast: cast,
+      playStyle: campaignPlayStyle(row),
+      storyKind: summary.storyKind,
+    );
   }
 
   @override
@@ -142,9 +148,10 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     }
     final row = switch (_database) {
       final database? => await database.get('campaigns', campaignId),
-      null => (await _campaigns.list())
-          .where((row) => row['id'] == campaignId)
-          .lastOrNull,
+      null =>
+        (await _campaigns.list())
+            .where((row) => row['id'] == campaignId)
+            .lastOrNull,
     };
     if (row == null) {
       throw const CampaignApiException('This campaign is not on this device.');
@@ -170,25 +177,24 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     String storyTone = '',
     String worldRules = '',
     Map<String, Map<String, dynamic>> characterCopies = const {},
-  }) =>
-      _create(
-        title: title,
-        premise: premise,
-        userCharacterId: userCharacterId,
-        primaryNpcId: primaryNpcId,
-        additionalNpcIds: additionalNpcIds,
-        playStyle: playStyle,
-        campaignType: campaignType,
-        contentLimits: contentLimits,
-        openingGreeting: openingGreeting,
-        openingUserGreeting: openingUserGreeting,
-        houseRules: houseRules,
-        engineRules: engineRules,
-        relationshipStart: relationshipStart,
-        storyTone: storyTone,
-        worldRules: worldRules,
-        characterCopies: characterCopies,
-      );
+  }) => _create(
+    title: title,
+    premise: premise,
+    userCharacterId: userCharacterId,
+    primaryNpcId: primaryNpcId,
+    additionalNpcIds: additionalNpcIds,
+    playStyle: playStyle,
+    campaignType: campaignType,
+    contentLimits: contentLimits,
+    openingGreeting: openingGreeting,
+    openingUserGreeting: openingUserGreeting,
+    houseRules: houseRules,
+    engineRules: engineRules,
+    relationshipStart: relationshipStart,
+    storyTone: storyTone,
+    worldRules: worldRules,
+    characterCopies: characterCopies,
+  );
 
   /// Creates a game master story (#779, ADR-018): a campaign about NPCs
   /// only, with no player character. It plays the Story (no dice) style, as
@@ -212,7 +218,8 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
         (relationshipPartnerId == primaryNpcId ||
             !additionalNpcIds.contains(relationshipPartnerId))) {
       throw const CampaignApiException(
-          'A relationship story follows two different NPCs from its cast.');
+        'A relationship story follows two different NPCs from its cast.',
+      );
     }
     final summary = await _create(
       title: title,
@@ -264,24 +271,29 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
   }) async {
     if (additionalNpcIds.isNotEmpty && primaryNpcId == null) {
       throw const CampaignApiException(
-          'Other NPCs need a main NPC to join the campaign.');
+        'Other NPCs need a main NPC to join the campaign.',
+      );
     }
     if (additionalNpcIds.length > maxCampaignNpcs - 1) {
       throw const CampaignApiException(
-          'A new campaign can start with up to $maxCampaignNpcs NPCs.');
+        'A new campaign can start with up to $maxCampaignNpcs NPCs.',
+      );
     }
     final gameMaster = storyKind == StoryKind.gameMaster;
     if (!StoryKind.values.contains(storyKind)) {
       throw const CampaignApiException('This story kind is not known.');
     }
     if (gameMaster != (userCharacterId == null)) {
-      throw CampaignApiException(gameMaster
-          ? 'A game master story has no player character.'
-          : 'A campaign needs a player character.');
+      throw CampaignApiException(
+        gameMaster
+            ? 'A game master story has no player character.'
+            : 'A campaign needs a player character.',
+      );
     }
     if (gameMaster && playStyle != PlayStyle.narrative) {
       throw const CampaignApiException(
-          'A game master story plays the Story (no dice) style.');
+        'A game master story plays the Story (no dice) style.',
+      );
     }
     var promptSettings = await _defaults?.forNewCampaign();
     // The opening story and tone and world rules the player wrote (#718)
@@ -298,7 +310,8 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     final id = newLocalId();
     // A relationship is with the primary NPC, so a campaign without one is
     // an adventure whatever it was asked to be (#729).
-    final type = CampaignType.values.contains(campaignType) &&
+    final type =
+        CampaignType.values.contains(campaignType) &&
             (campaignType != CampaignType.relationship || primaryNpcId != null)
         ? campaignType
         : CampaignType.adventure;
@@ -320,8 +333,9 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
       if (additionalNpcIds.isNotEmpty)
         additionalNpcIdsKey: [...additionalNpcIds],
       if (promptSettings != null) 'prompt_settings': promptSettings,
-      playStyleKey:
-          PlayStyle.values.contains(playStyle) ? playStyle : PlayStyle.rules,
+      playStyleKey: PlayStyle.values.contains(playStyle)
+          ? playStyle
+          : PlayStyle.rules,
       campaignTypeKey: type,
       if (start != RelationshipBand.uncertain) relationshipStartKey: start,
       if (gameMaster &&
@@ -344,15 +358,16 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     final cardPlaces = _cardPlaces;
     final database = _database;
     // The seeded score is the primary NPC's state, kept in the database.
-    final seedRow =
-        seeded == null ? null : EngineStateStore.npcStateRow(id, seeded);
+    final seedRow = seeded == null
+        ? null
+        : EngineStateStore.npcStateRow(id, seeded);
     final saved = userCharacterId == null
         ? null
         : database == null
-            ? (await _characters?.list() ?? const [])
-                .where((row) => row['id'] == userCharacterId)
-                .firstOrNull
-            : await database.get('characters', userCharacterId);
+        ? (await _characters?.list() ?? const [])
+              .where((row) => row['id'] == userCharacterId)
+              .firstOrNull
+        : await database.get('characters', userCharacterId);
     // The cards edited on the new campaign page (#736) are the campaign's
     // own copies, under their characters' IDs; the saved rows stay as they
     // are.
@@ -372,8 +387,9 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
         saved?['role'] == CharacterRole.npc.wire) {
       copies[userCharacterId] = {...userCard!, 'role': CharacterRole.user.wire};
     }
-    final Map<String, dynamic> campaignPayload =
-        copies.isEmpty ? payload : {...payload, characterCopiesKey: copies};
+    final Map<String, dynamic> campaignPayload = copies.isEmpty
+        ? payload
+        : {...payload, characterCopiesKey: copies};
     if (cardPlaces == null || database == null) {
       await _campaigns.save(campaignPayload);
       if (seedRow != null && database != null) {
@@ -384,20 +400,25 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     // The places (#356) and lore (#474) kept with the characters are
     // written with the campaign, so it never exists without them.
     final places = await cardPlaces.rowsFor(
-        id,
-        [
-          if (userCharacterId != null) userCharacterId,
-          if (primaryNpcId != null) primaryNpcId,
-          ...additionalNpcIds,
+      id,
+      [
+        if (userCharacterId != null) userCharacterId,
+        if (primaryNpcId != null) primaryNpcId,
+        ...additionalNpcIds,
+      ],
+      userName: jsonText(userCard?['name']),
+      newCampaign: true,
+      newCampaignRow: campaignPayload,
+    );
+    await database.applyChanges(
+      LocalChanges(
+        rows: [
+          (table: 'campaigns', id: id, payload: campaignPayload),
+          if (seedRow != null) seedRow,
+          ...places,
         ],
-        userName: jsonText(userCard?['name']),
-        newCampaign: true,
-        newCampaignRow: campaignPayload);
-    await database.applyChanges(LocalChanges(rows: [
-      (table: 'campaigns', id: id, payload: campaignPayload),
-      if (seedRow != null) seedRow,
-      ...places,
-    ]));
+      ),
+    );
     return CampaignSummary.fromJson(campaignPayload);
   }
 
@@ -406,13 +427,14 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     required String format,
     required String content,
     required String sourceName,
-  }) async =>
-      CharacterCard.fromJson(switch (format) {
-        'png' =>
-          _cardParser.parsePng(base64Decode(content), sourceName: sourceName),
-        'json' => _cardParser.parseJson(content, sourceName: sourceName),
-        _ => _cardParser.parseMarkdown(content, sourceName: sourceName),
-      });
+  }) async => CharacterCard.fromJson(switch (format) {
+    'png' => _cardParser.parsePng(
+      base64Decode(content),
+      sourceName: sourceName,
+    ),
+    'json' => _cardParser.parseJson(content, sourceName: sourceName),
+    _ => _cardParser.parseMarkdown(content, sourceName: sourceName),
+  });
 
   @override
   Future<SavedCharacter> saveCharacter({
@@ -423,7 +445,8 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     // The checks the backend makes on save.
     if (character['role'] != expectedRole) {
       throw const CampaignApiException(
-          'Character role does not match the selected slot');
+        'Character role does not match the selected slot',
+      );
     }
     final name = character['name'];
     if (name is! String || isUnnamedCharacter(name)) {
@@ -448,8 +471,10 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     required String snapshotId,
   }) async {
     final snapshots = await _snapshotStore.listForCampaign(campaignId);
-    final snapshot = snapshots.firstWhere((item) => item['id'] == snapshotId,
-        orElse: () => <String, dynamic>{});
+    final snapshot = snapshots.firstWhere(
+      (item) => item['id'] == snapshotId,
+      orElse: () => <String, dynamic>{},
+    );
     final sequence = snapshot['sequence'];
     if (sequence is! int) {
       throw const CampaignApiException('Snapshot is not available locally');

@@ -26,18 +26,21 @@ const userId = 'user-c';
 const npcId = 'npc-c';
 const turnId = 'turn-1';
 
-Map<String, dynamic> change(String type,
-        {String character = 'player', String? resource, int? amount}) =>
-    {
-      'type': 'mechanical_change',
-      'updates': {
-        'character': character,
-        'change': type,
-        if (resource != null) 'resource': resource,
-        if (amount != null) 'amount': amount,
-      },
-      'reason': 'The story says so.',
-    };
+Map<String, dynamic> change(
+  String type, {
+  String character = 'player',
+  String? resource,
+  int? amount,
+}) => {
+  'type': 'mechanical_change',
+  'updates': {
+    'character': character,
+    'change': type,
+    if (resource != null) 'resource': resource,
+    if (amount != null) 'amount': amount,
+  },
+  'reason': 'The story says so.',
+};
 
 String reply(String narration, [List<Object?> proposals = const []]) =>
     jsonEncode({'narration': narration, 'proposals': proposals});
@@ -51,47 +54,52 @@ MechanicalState caster({
   int? hitDiceSpent,
   String hitDice = '4d8',
   List<String> conditions = const [],
-}) =>
-    MechanicalState.validate({
-      'hit_points_current': current,
-      'hit_points_maximum': 20,
-      'hit_dice': hitDice,
-      'ability_scores': {
-        'strength': 10,
-        'dexterity': 10,
-        'constitution': constitution,
-        'intelligence': 16,
-        'wisdom': 10,
-        'charisma': 10,
-      },
-      'resources': {'spell_slots_1': 4, 'spell_slots_2': 2, 'arcane_ward': 3},
-      'conditions': conditions,
-      if (spent != null) 'resources_spent': spent,
-      if (hitDiceSpent != null) 'hit_dice_spent': hitDiceSpent,
-    });
+}) => MechanicalState.validate({
+  'hit_points_current': current,
+  'hit_points_maximum': 20,
+  'hit_dice': hitDice,
+  'ability_scores': {
+    'strength': 10,
+    'dexterity': 10,
+    'constitution': constitution,
+    'intelligence': 16,
+    'wisdom': 10,
+    'charisma': 10,
+  },
+  'resources': {'spell_slots_1': 4, 'spell_slots_2': 2, 'arcane_ward': 3},
+  'conditions': conditions,
+  if (spent != null) 'resources_spent': spent,
+  if (hitDiceSpent != null) 'hit_dice_spent': hitDiceSpent,
+});
 
 Turn turnWith(List<Map<String, dynamic>> proposals) => Turn.validate({
-      'id': turnId,
-      'campaign_id': campaignId,
-      'player_input': 'wait',
-      'narration': 'Time passes.',
-      'proposed_updates': proposals,
-    });
+  'id': turnId,
+  'campaign_id': campaignId,
+  'player_input': 'wait',
+  'narration': 'Time passes.',
+  'proposed_updates': proposals,
+});
 
-MechanicalResult apply(List<Map<String, dynamic>> proposals,
-        {required MechanicalState player, Set<String> shortRest = const {}}) =>
-    applyMechanicalProposals(turnWith(proposals), {
-      MechanicalTarget.player: MechanicalCharacter(
-          characterId: userId,
-          name: 'Ari',
-          state: player,
-          shortRestResources: shortRest),
-      MechanicalTarget.npc: MechanicalCharacter(
-          characterId: npcId,
-          name: 'Edrin',
-          state: MechanicalState.validate(
-              {'hit_points_current': 8, 'hit_points_maximum': 8})),
-    });
+MechanicalResult apply(
+  List<Map<String, dynamic>> proposals, {
+  required MechanicalState player,
+  Set<String> shortRest = const {},
+}) => applyMechanicalProposals(turnWith(proposals), {
+  MechanicalTarget.player: MechanicalCharacter(
+    characterId: userId,
+    name: 'Ari',
+    state: player,
+    shortRestResources: shortRest,
+  ),
+  MechanicalTarget.npc: MechanicalCharacter(
+    characterId: npcId,
+    name: 'Edrin',
+    state: MechanicalState.validate({
+      'hit_points_current': 8,
+      'hit_points_maximum': 8,
+    }),
+  ),
+});
 
 MechanicalState ari(MechanicalResult result) =>
     result.characters[MechanicalTarget.player]!.state;
@@ -111,40 +119,48 @@ int rolled(int n, int size, int modifier) {
 void main() {
   group('spending', () {
     test('a levelled spell spends a slot of its level', () {
-      final result = apply(
-          [change(resourceSpentChange, resource: 'spell_slots_1')],
-          player: caster());
+      final result = apply([
+        change(resourceSpentChange, resource: 'spell_slots_1'),
+      ], player: caster());
 
       expect(ari(result).resourcesSpent, {'spell_slots_1': 1});
       expect(ari(result).remainingResources['spell_slots_1'], 3);
-      expect(result.outcomes.single.summary,
-          'Ari spends a level 1 spell slot (3 of 4 left).');
+      expect(
+        result.outcomes.single.summary,
+        'Ari spends a level 1 spell slot (3 of 4 left).',
+      );
       // Not in the audit history: its change types are the backend's.
       expect(ari(result).auditHistory, isEmpty);
     });
 
     test('a resource is named without regard to case or spaces', () {
-      final result = apply(
-          [change(resourceSpentChange, resource: 'Arcane Ward', amount: 2)],
-          player: caster());
-
-      expect(ari(result).resourcesSpent, {'arcane_ward': 2});
-      expect(result.outcomes.single.summary,
-          'Ari spends 2 arcane ward (1 of 3 left).');
-    });
-
-    test('more than is left, or a resource the character lacks, is refused',
-        () {
       final result = apply([
-        change(resourceSpentChange, resource: 'spell_slots_2', amount: 3),
-        change(resourceSpentChange, resource: 'spell_slots_9'),
-        change(resourceSpentChange, resource: 'spell_slots_2'),
+        change(resourceSpentChange, resource: 'Arcane Ward', amount: 2),
       ], player: caster());
 
-      expect([for (final r in result.rejected) r.problem],
-          ['not enough of it is left', 'the character has no such resource']);
-      expect(ari(result).resourcesSpent, {'spell_slots_2': 1});
+      expect(ari(result).resourcesSpent, {'arcane_ward': 2});
+      expect(
+        result.outcomes.single.summary,
+        'Ari spends 2 arcane ward (1 of 3 left).',
+      );
     });
+
+    test(
+      'more than is left, or a resource the character lacks, is refused',
+      () {
+        final result = apply([
+          change(resourceSpentChange, resource: 'spell_slots_2', amount: 3),
+          change(resourceSpentChange, resource: 'spell_slots_9'),
+          change(resourceSpentChange, resource: 'spell_slots_2'),
+        ], player: caster());
+
+        expect(
+          [for (final r in result.rejected) r.problem],
+          ['not enough of it is left', 'the character has no such resource'],
+        );
+        expect(ari(result).resourcesSpent, {'spell_slots_2': 1});
+      },
+    );
 
     test('a feature gives back what was spent, and no more', () {
       final result = apply([
@@ -154,49 +170,59 @@ void main() {
 
       expect(ari(result).resourcesSpent, isEmpty);
       expect(ari(result).json.containsKey('resources_spent'), isFalse);
-      expect(result.outcomes.single.summary,
-          'Ari regains 2 level 1 spell slots (4 of 4).');
+      expect(
+        result.outcomes.single.summary,
+        'Ari regains 2 level 1 spell slots (4 of 4).',
+      );
       expect(result.rejected, isEmpty);
     });
   });
 
   group('a short rest', () {
     test('spends hit dice, rolled with the Constitution modifier', () {
-      final result = apply([change(shortRestChange, amount: 2)],
-          player: caster(current: 4));
+      final result = apply([
+        change(shortRestChange, amount: 2),
+      ], player: caster(current: 4));
       final healed = rolled(2, 8, 2);
 
       expect(ari(result).hitPointsCurrent, (4 + healed).clamp(0, 20));
       expect(ari(result).hitDiceSpent, 2);
-      expect(ari(result).auditHistory.single.changeType,
-          MechanicalChangeType.healing);
+      expect(
+        ari(result).auditHistory.single.changeType,
+        MechanicalChangeType.healing,
+      );
       expect(ari(result).auditHistory.single.reason, 'short rest');
       expect(
-          result.outcomes.single.summary,
-          'Ari takes a short rest and spends 2 hit dice: '
-          '${ari(result).hitPointsCurrent! - 4} hit points '
-          '(${ari(result).hitPointsCurrent}/20).');
+        result.outcomes.single.summary,
+        'Ari takes a short rest and spends 2 hit dice: '
+        '${ari(result).hitPointsCurrent! - 4} hit points '
+        '(${ari(result).hitPointsCurrent}/20).',
+      );
     });
 
     test('the same turn rolls the same dice', () {
-      final first = apply([change(shortRestChange, amount: 3)],
-          player: caster(current: 1));
-      final second = apply([change(shortRestChange, amount: 3)],
-          player: caster(current: 1));
+      final first = apply([
+        change(shortRestChange, amount: 3),
+      ], player: caster(current: 1));
+      final second = apply([
+        change(shortRestChange, amount: 3),
+      ], player: caster(current: 1));
 
       expect(ari(first).hitPointsCurrent, ari(second).hitPointsCurrent);
     });
 
     test('heals at least 1 a die', () {
-      final result = apply([change(shortRestChange, amount: 3)],
-          player: caster(current: 4, constitution: 1, hitDice: '4d4'));
+      final result = apply([
+        change(shortRestChange, amount: 3),
+      ], player: caster(current: 4, constitution: 1, hitDice: '4d4'));
 
       expect(ari(result).hitPointsCurrent, 7);
     });
 
     test('spends no more hit dice than are left', () {
-      final result = apply([change(shortRestChange, amount: 5)],
-          player: caster(current: 1, hitDiceSpent: 3));
+      final result = apply([
+        change(shortRestChange, amount: 5),
+      ], player: caster(current: 1, hitDiceSpent: 3));
 
       expect(ari(result).hitDiceSpent, 4);
       expect(ari(result).hitDiceRemaining, 0);
@@ -204,18 +230,24 @@ void main() {
 
     test('restores a Pact Magic caster\'s slots', () {
       final warlock = caster(spent: {'spell_slots_1': 2, 'arcane_ward': 1});
-      final result = apply([change(shortRestChange)],
-          player: warlock, shortRest: shortRestResourcesOf('warlock', warlock));
+      final result = apply(
+        [change(shortRestChange)],
+        player: warlock,
+        shortRest: shortRestResourcesOf('warlock', warlock),
+      );
 
       expect(ari(result).resourcesSpent, {'arcane_ward': 1});
-      expect(result.outcomes.single.summary,
-          'Ari takes a short rest. Spell slots restored.');
+      expect(
+        result.outcomes.single.summary,
+        'Ari takes a short rest. Spell slots restored.',
+      );
       expect(shortRestResourcesOf('wizard', warlock), isEmpty);
     });
 
     test('at 0 hit points spends no hit dice', () {
-      final result = apply([change(shortRestChange, amount: 2)],
-          player: caster(current: 0, conditions: ['unconscious']));
+      final result = apply([
+        change(shortRestChange, amount: 2),
+      ], player: caster(current: 0, conditions: ['unconscious']));
 
       expect(ari(result).hitPointsCurrent, 0);
       expect(result.outcomes, isEmpty);
@@ -224,44 +256,50 @@ void main() {
 
   group('a long rest', () {
     test('restores hit points, hit dice, slots and resources', () {
-      final result = apply([change(longRestChange)],
-          player: caster(
-              current: 3,
-              spent: {'spell_slots_1': 4, 'arcane_ward': 3},
-              hitDiceSpent: 2));
+      final result = apply(
+        [change(longRestChange)],
+        player: caster(
+          current: 3,
+          spent: {'spell_slots_1': 4, 'arcane_ward': 3},
+          hitDiceSpent: 2,
+        ),
+      );
 
       final after = ari(result);
       expect(after.hitPointsCurrent, 20);
-      expect(after.remainingResources,
-          {'spell_slots_1': 4, 'spell_slots_2': 2, 'arcane_ward': 3});
+      expect(after.remainingResources, {
+        'spell_slots_1': 4,
+        'spell_slots_2': 2,
+        'arcane_ward': 3,
+      });
       expect(after.hitDiceRemaining, 4);
       expect(
-          after.json.keys,
-          isNot(
-              anyOf(contains('resources_spent'), contains('hit_dice_spent'))));
+        after.json.keys,
+        isNot(anyOf(contains('resources_spent'), contains('hit_dice_spent'))),
+      );
       expect(after.auditHistory.single.reason, 'long rest');
       expect(
-          result.outcomes.single.summary,
-          'Ari takes a long rest: hit points, hit dice, spell slots and '
-          'resources restored.');
+        result.outcomes.single.summary,
+        'Ari takes a long rest: hit points, hit dice, spell slots and '
+        'resources restored.',
+      );
     });
 
     test('is refused at 0 hit points and for the dead', () {
       expect(
-          apply([change(longRestChange)],
-                  player: caster(current: 0, conditions: ['unconscious']))
-              .rejected
-              .single
-              .problem,
-          'the character is at 0 hit points');
+        apply(
+          [change(longRestChange)],
+          player: caster(current: 0, conditions: ['unconscious']),
+        ).rejected.single.problem,
+        'the character is at 0 hit points',
+      );
       expect(
-          apply([change(longRestChange)],
-                  player:
-                      caster(current: 0, conditions: ['unconscious', 'dead']))
-              .rejected
-              .single
-              .problem,
-          'the character is dead');
+        apply(
+          [change(longRestChange)],
+          player: caster(current: 0, conditions: ['unconscious', 'dead']),
+        ).rejected.single.problem,
+        'the character is dead',
+      );
     });
 
     test('with nothing to restore changes nothing', () {
@@ -272,34 +310,39 @@ void main() {
     });
 
     test('a field it does not have is refused', () {
-      final result = apply([change(longRestChange, amount: 2)],
-          player: caster(current: 3));
+      final result = apply([
+        change(longRestChange, amount: 2),
+      ], player: caster(current: 3));
 
-      expect(result.rejected.single.problem,
-          'it has fields a change does not have');
+      expect(
+        result.rejected.single.problem,
+        'it has fields a change does not have',
+      );
     });
   });
 
   group('campaign state', () {
     test('the card keeps the maximums, so a level-up\'s slots reach play', () {
       MechanicalState card(int slots) => MechanicalState.validate({
-            'resources': {'spell_slots_1': slots},
-          });
+        'resources': {'spell_slots_1': slots},
+      });
       final story = caster(spent: {'spell_slots_1': 2});
 
       expect(
-          campaignMechanicalState(card: card(4), story: story)
-              .remainingResources,
-          {'spell_slots_1': 2});
+        campaignMechanicalState(card: card(4), story: story).remainingResources,
+        {'spell_slots_1': 2},
+      );
       expect(
-          campaignMechanicalState(card: card(5), story: story)
-              .remainingResources,
-          {'spell_slots_1': 3});
+        campaignMechanicalState(card: card(5), story: story).remainingResources,
+        {'spell_slots_1': 3},
+      );
     });
 
     test('death saves are the story\'s, with a card (#568)', () {
-      final card = MechanicalState.validate(
-          {'hit_points_current': 12, 'hit_points_maximum': 12});
+      final card = MechanicalState.validate({
+        'hit_points_current': 12,
+        'hit_points_maximum': 12,
+      });
       final story = MechanicalState.validate({
         'hit_points_current': 0,
         'hit_points_maximum': 12,
@@ -319,43 +362,63 @@ void main() {
     String instructions(MechanicalState state, {String? sheet}) =>
         mechanicsInstructions(
           player: MechanicalCharacter(
-              characterId: userId, name: 'Ari', state: state, sheet: sheet),
+            characterId: userId,
+            name: 'Ari',
+            state: state,
+            sheet: sheet,
+          ),
           npc: MechanicalCharacter(
-              characterId: npcId,
-              name: 'Edrin',
-              state: MechanicalState.validate(
-                  {'hit_points_current': 8, 'hit_points_maximum': 8})),
+            characterId: npcId,
+            name: 'Edrin',
+            state: MechanicalState.validate({
+              'hit_points_current': 8,
+              'hit_points_maximum': 8,
+            }),
+          ),
         );
 
     test('explains spending and rests only to a character who can', () {
       expect(instructions(caster()), contains(restInstruction));
       expect(
-          instructions(MechanicalState.validate(
-              {'hit_points_current': 8, 'hit_points_maximum': 8})),
-          isNot(contains(restInstruction)));
+        instructions(
+          MechanicalState.validate({
+            'hit_points_current': 8,
+            'hit_points_maximum': 8,
+          }),
+        ),
+        isNot(contains(restInstruction)),
+      );
     });
 
     test('says what is left', () {
-      final text =
-          instructions(caster(spent: {'spell_slots_1': 1}, hitDiceSpent: 1));
+      final text = instructions(
+        caster(spent: {'spell_slots_1': 1}, hitDiceSpent: 1),
+      );
 
       expect(
-          text,
-          contains('resources: spell slots 1 3 of 4, spell slots 2 2 of 2, '
-              'arcane ward 3 of 3; hit dice 3 of 4'));
+        text,
+        contains(
+          'resources: spell slots 1 3 of 4, spell slots 2 2 of 2, '
+          'arcane ward 3 of 3; hit dice 3 of 4',
+        ),
+      );
       // A Sheet line has the slots itself.
-      expect(instructions(caster(), sheet: 'AC 12'),
-          contains('resources: arcane ward 3 of 3'));
+      expect(
+        instructions(caster(), sheet: 'AC 12'),
+        contains('resources: arcane ward 3 of 3'),
+      );
     });
   });
 
   test('the Characters view shows what is left', () {
-    final sheet = playSheetOf(PlayCharacter(
-      id: userId,
-      role: PlayCharacterRole.player,
-      card: const {'name': 'Ari'},
-      story: caster(spent: {'arcane_ward': 1}, hitDiceSpent: 1),
-    ));
+    final sheet = playSheetOf(
+      PlayCharacter(
+        id: userId,
+        role: PlayCharacterRole.player,
+        card: const {'name': 'Ari'},
+        story: caster(spent: {'arcane_ward': 1}, hitDiceSpent: 1),
+      ),
+    );
     List<String> section(String id) =>
         sheet.sections.firstWhere((section) => section.id == id).lines;
 
@@ -386,10 +449,14 @@ void main() {
         openRouter: OpenRouterClient(
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
-            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-                as Map<String, dynamic>);
-            return sseResponse(
-                [openRouterDelta(replies[next++]), openRouterDone]);
+            requests.add(
+              jsonDecode(await utf8.decoder.bind(body).join())
+                  as Map<String, dynamic>,
+            );
+            return sseResponse([
+              openRouterDelta(replies[next++]),
+              openRouterDone,
+            ]);
           }),
         ),
       );
@@ -397,8 +464,12 @@ void main() {
 
     Future<List<String>> play(TurnProvider provider, String id) async {
       final outcomes = <String>[];
-      await for (final event in provider.stream(TurnTrace('r'),
-          campaignId: campaignId, playerInput: 'act', turnId: id)) {
+      await for (final event in provider.stream(
+        TurnTrace('r'),
+        campaignId: campaignId,
+        playerInput: 'act',
+        turnId: id,
+      )) {
         if (event case TurnStateOutcome(:final summary)) outcomes.add(summary);
       }
       return outcomes;
@@ -416,8 +487,10 @@ void main() {
       expect(cast, contains('Ari spends a level 1 spell slot (3 of 4 left).'));
       final system = messageText((requests.first['messages'] as List).first);
       expect(system, contains(restInstruction));
-      expect((await state.mechanicalState(campaignId, userId))!.resourcesSpent,
-          {'spell_slots_1': 1});
+      expect(
+        (await state.mechanicalState(campaignId, userId))!.resourcesSpent,
+        {'spell_slots_1': 1},
+      );
 
       final rest = await play(provider, 't2');
       expect(rest, contains(startsWith('Ari takes a long rest')));

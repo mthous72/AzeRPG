@@ -25,9 +25,9 @@ String campaignFillFailureMessage(Object error, {required String action}) {
 /// network failure or a server error, a reply that could not be read, or
 /// one cut off at the output limit before any text (#735).
 bool campaignFillFailureRetryable(Object error) => switch (error) {
-      InferenceException(:final isTransient) => isTransient,
-      CampaignFillException(:final kind) =>
-        kind == CampaignFillFailureKind.unreadable ||
-            kind == CampaignFillFailureKind.cutOff,
-      _ => false,
-    };
+  InferenceException(:final isTransient) => isTransient,
+  CampaignFillException(:final kind) =>
+    kind == CampaignFillFailureKind.unreadable ||
+        kind == CampaignFillFailureKind.cutOff,
+  _ => false,
+};

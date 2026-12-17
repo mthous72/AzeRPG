@@ -15,7 +15,8 @@ Map<String, dynamic> _release(
   bool draft = false,
   List<String>? files,
 }) {
-  final names = files ??
+  final names =
+      files ??
       [
         'azerpg-android-$commit.apk',
         'azerpg-android-$commit.aab',
@@ -47,15 +48,15 @@ class _Github {
   final requests = <http.Request>[];
 
   MockClient get client => MockClient((request) async {
-        requests.add(request);
-        if (request.url.path.endsWith('/releases')) {
-          return http.Response(jsonEncode(releases), 200);
-        }
-        if (request.url.path.contains('/compare/')) {
-          return http.Response(jsonEncode({'status': compare}), 200);
-        }
-        return http.Response('', 404);
-      });
+    requests.add(request);
+    if (request.url.path.endsWith('/releases')) {
+      return http.Response(jsonEncode(releases), 200);
+    }
+    if (request.url.path.contains('/compare/')) {
+      return http.Response(jsonEncode({'status': compare}), 200);
+    }
+    return http.Response('', 404);
+  });
 }
 
 UpdateChecker _checker(
@@ -63,13 +64,12 @@ UpdateChecker _checker(
   String build = 'aaaaaaa',
   String channel = 'main-pre',
   UpdatePlatform platform = UpdatePlatform.android,
-}) =>
-    UpdateChecker(
-      client: client,
-      build: build,
-      channel: channel,
-      platform: platform,
-    );
+}) => UpdateChecker(
+  client: client,
+  build: build,
+  channel: channel,
+  platform: platform,
+);
 
 void main() {
   test('the releases page is the default link', () {
@@ -154,10 +154,12 @@ void main() {
           ),
         ],
       );
-      final update = await _checker(
-        github.client,
-        platform: UpdatePlatform.windows,
-      ).check() as UpdateAvailable;
+      final update =
+          await _checker(
+                github.client,
+                platform: UpdatePlatform.windows,
+              ).check()
+              as UpdateAvailable;
       expect(
         update.downloadUrl,
         '$_releases/download/main-pre.3/azerpg-windows-ccccccc.zip',
@@ -243,8 +245,9 @@ void main() {
           _release('main-pre.3', 'ccccccc'),
         ],
       );
-      final update = await _checker(github.client, channel: 'pilot').check()
-          as UpdateAvailable;
+      final update =
+          await _checker(github.client, channel: 'pilot').check()
+              as UpdateAvailable;
       expect(update.tag, 'pilot-9');
     });
 

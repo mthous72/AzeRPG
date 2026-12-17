@@ -55,8 +55,11 @@ void main() {
         database = await open();
         now = DateTime.utc(2026, 12, 13, 12);
         var next = 0;
-        copies = SafetyCopies(database,
-            clock: () => now, newId: () => 'copy-${++next}');
+        copies = SafetyCopies(
+          database,
+          clock: () => now,
+          newId: () => 'copy-${++next}',
+        );
         deleter = CampaignDeleter(database, safetyCopies: copies);
         // A campaign with every per-campaign setting of the 2026-12-13
         // features, and its state from before its first turn (#546).
@@ -66,17 +69,21 @@ void main() {
         await database.put('campaigns', 'c1', {
           ...row,
           houseRulesKey: 'Crits explode.',
-          engineRulesKey:
-              const EngineRules(armorStealthDisadvantage: false).toJson(),
+          engineRulesKey: const EngineRules(armorStealthDisadvantage: false)
+              .toJson(),
           relationshipStartKey: 'warming',
           contentLimitsKey: const ContentLimits(explicitMode: true).toJson(),
         });
         await database.putSetting(ExplicitModeStore.key, true);
-        await database.putSetting(CampaignStartState.key('c1'),
-            {'turn_id': 'c1-t1', 'state': <String, dynamic>{}});
+        await database.putSetting(CampaignStartState.key('c1'), {
+          'turn_id': 'c1-t1',
+          'state': <String, dynamic>{},
+        });
         await database.putSetting(DefaultHouseRulesStore.key, 'No pets.');
-        await database.putSetting(DefaultEngineRulesStore.key,
-            const EngineRules(dcAdjustment: 2).toJson());
+        await database.putSetting(
+          DefaultEngineRulesStore.key,
+          const EngineRules(dcAdjustment: 2).toJson(),
+        );
         await seedCampaign(database, 'c2', title: 'Ash Road');
       });
       tearDown(() => database.close());
@@ -96,11 +103,14 @@ void main() {
         expect(await everything(database, 'c1'), before);
         // Every restore point, not only an export's latest 25.
         expect(
-            await database.listCampaignItems('snapshots', 'c1'), hasLength(30));
+          await database.listCampaignItems('snapshots', 'c1'),
+          hasLength(30),
+        );
         expect(await copies.list(), isEmpty);
         expect(
-            await database.getSetting<Object>(SafetyCopies.copyKey('copy-1')),
-            isNull);
+          await database.getSetting<Object>(SafetyCopies.copyKey('copy-1')),
+          isNull,
+        );
       });
 
       if (name == 'test double') {
@@ -113,19 +123,26 @@ void main() {
         });
       }
 
-      test('a campaign that cannot be copied is not deleted unless asked',
-          () async {
-        await database.applyChanges(const LocalChanges(
-            deletedRows: [(table: 'characters', id: 'c1-npc')]));
+      test(
+        'a campaign that cannot be copied is not deleted unless asked',
+        () async {
+          await database.applyChanges(
+            const LocalChanges(
+              deletedRows: [(table: 'characters', id: 'c1-npc')],
+            ),
+          );
 
-        await expectLater(
-            deleter.delete('c1'), throwsA(isA<SafetyCopyException>()));
-        expect(await database.get('campaigns', 'c1'), isNotNull);
+          await expectLater(
+            deleter.delete('c1'),
+            throwsA(isA<SafetyCopyException>()),
+          );
+          expect(await database.get('campaigns', 'c1'), isNotNull);
 
-        await deleter.delete('c1', withoutCopy: true);
-        expect(await database.get('campaigns', 'c1'), isNull);
-        expect(await copies.list(), isEmpty);
-      });
+          await deleter.delete('c1', withoutCopy: true);
+          expect(await database.get('campaigns', 'c1'), isNull);
+          expect(await copies.list(), isEmpty);
+        },
+      );
 
       test('a snapshot restore can be undone with its copy', () async {
         final before = await everything(database, 'c1');
@@ -156,11 +173,12 @@ void main() {
         final before = await everything(database, 'c2');
 
         expect(
-            await copies.keepBeforeImport(plan, const {
-              'c1': ImportChoice.merge,
-              'c2': ImportChoice.newCopy,
-            }),
-            isFalse);
+          await copies.keepBeforeImport(plan, const {
+            'c1': ImportChoice.merge,
+            'c2': ImportChoice.newCopy,
+          }),
+          isFalse,
+        );
         expect(await copies.list(), isEmpty);
 
         final choices = {'c2': ImportChoice.replace};
@@ -175,42 +193,49 @@ void main() {
         expect(await everything(database, 'c2'), before);
       });
 
-      test('copies older than a week, or past the limit, are dropped',
-          () async {
-        for (var i = 0; i < SafetyCopies.maxCopies + 2; i++) {
-          await copies.keep(['c2'], SafetyCopyReason.restore);
-          now = now.add(const Duration(hours: 1));
-        }
-        final kept = await copies.list();
-        expect(kept, hasLength(SafetyCopies.maxCopies));
-        // Newest first; the two oldest went, with their data.
-        expect(kept.first.id, 'copy-${SafetyCopies.maxCopies + 2}');
-        expect(kept.last.id, 'copy-3');
-        for (final id in ['copy-1', 'copy-2']) {
-          expect(await database.getSetting<Object>(SafetyCopies.copyKey(id)),
-              isNull);
-        }
+      test(
+        'copies older than a week, or past the limit, are dropped',
+        () async {
+          for (var i = 0; i < SafetyCopies.maxCopies + 2; i++) {
+            await copies.keep(['c2'], SafetyCopyReason.restore);
+            now = now.add(const Duration(hours: 1));
+          }
+          final kept = await copies.list();
+          expect(kept, hasLength(SafetyCopies.maxCopies));
+          // Newest first; the two oldest went, with their data.
+          expect(kept.first.id, 'copy-${SafetyCopies.maxCopies + 2}');
+          expect(kept.last.id, 'copy-3');
+          for (final id in ['copy-1', 'copy-2']) {
+            expect(
+              await database.getSetting<Object>(SafetyCopies.copyKey(id)),
+              isNull,
+            );
+          }
 
-        now = now.add(SafetyCopies.keepFor);
-        expect(await copies.list(), isEmpty);
-        expect(
+          now = now.add(SafetyCopies.keepFor);
+          expect(await copies.list(), isEmpty);
+          expect(
             await database.getSetting<Object>(SafetyCopies.copyKey('copy-3')),
-            isNull);
-      });
+            isNull,
+          );
+        },
+      );
 
-      test('copies never leave the device: not in an export or a backup',
-          () async {
-        await copies.keep(['c1'], SafetyCopyReason.restore);
-        final porter = CampaignPorter(database);
-        for (final bytes in [
-          await porter.export(['c1', 'c2']),
-          (await porter.backupFile()).bytes,
-        ]) {
-          final text = utf8.decode(bytes);
-          expect(text, isNot(contains(SafetyCopies.indexKey)));
-          expect(text, isNot(contains('safety_copy_')));
-        }
-      });
+      test(
+        'copies never leave the device: not in an export or a backup',
+        () async {
+          await copies.keep(['c1'], SafetyCopyReason.restore);
+          final porter = CampaignPorter(database);
+          for (final bytes in [
+            await porter.export(['c1', 'c2']),
+            (await porter.backupFile()).bytes,
+          ]) {
+            final text = utf8.decode(bytes);
+            expect(text, isNot(contains(SafetyCopies.indexKey)));
+            expect(text, isNot(contains('safety_copy_')));
+          }
+        },
+      );
     });
   }
 }

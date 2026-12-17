@@ -12,15 +12,15 @@ import 'support/campaign_rows.dart';
 import 'support/memory_database.dart';
 
 Map<String, dynamic> _npc(String id, String name) => {
-      'id': id,
-      'name': name,
-      'role': 'npc',
-      'description': 'A fisher called $name.',
-      'aliases': <String>[],
-      'goals': ['Mend nets'],
-      'personality': ['Gruff'],
-      'extensions': <String, dynamic>{},
-    };
+  'id': id,
+  'name': name,
+  'role': 'npc',
+  'description': 'A fisher called $name.',
+  'aliases': <String>[],
+  'goals': ['Mend nets'],
+  'personality': ['Gruff'],
+  'extensions': <String, dynamic>{},
+};
 
 void main() {
   late MemoryDatabase database;
@@ -38,14 +38,18 @@ void main() {
       ..physicalSize = const Size(1200, 1600)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(
+      MaterialApp(
         home: CharacterLibraryPage(
-            library: CharacterLibraryService(database),
-            saveFile: (name, bytes) async {
-              if (!accept) return false;
-              saved.add((name, bytes));
-              return true;
-            })));
+          library: CharacterLibraryService(database),
+          saveFile: (name, bytes) async {
+            if (!accept) return false;
+            saved.add((name, bytes));
+            return true;
+          },
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -113,8 +117,9 @@ void main() {
     await open(tester);
 
     expect(find.text('In use: Ash Coast'), findsNWidgets(2));
-    final button = tester
-        .widget<IconButton>(find.byKey(const Key('library-delete-npc-a')));
+    final button = tester.widget<IconButton>(
+      find.byKey(const Key('library-delete-npc-a')),
+    );
     expect(button.onPressed, isNull);
     expect(button.tooltip, contains('In use by Ash Coast'));
   });
@@ -129,8 +134,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(saved.single.$1, 'bram.json');
-    final card = LocalCardParser()
-        .parseJson(utf8.decode(saved.single.$2), sourceName: 'bram.json');
+    final card = LocalCardParser().parseJson(
+      utf8.decode(saved.single.$2),
+      sourceName: 'bram.json',
+    );
     expect((card['character'] as Map)['name'], 'Bram');
     expect(find.text('Exported Bram.'), findsOneWidget);
   });
@@ -145,8 +152,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(saved.single.$1, 'cora.png');
-    final card =
-        LocalCardParser().parsePng(saved.single.$2, sourceName: 'cora.png');
+    final card = LocalCardParser().parsePng(
+      saved.single.$2,
+      sourceName: 'cora.png',
+    );
     expect((card['character'] as Map)['name'], 'Cora');
   });
 

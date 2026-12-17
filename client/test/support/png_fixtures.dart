@@ -25,11 +25,11 @@ class PngBuilder {
       chunk('tEXt', [...latin1.encode(keyword), 0, ...latin1.encode(text)]);
 
   PngBuilder zTXt(String keyword, String text) => chunk('zTXt', [
-        ...latin1.encode(keyword),
-        0,
-        0,
-        ...const ZLibEncoder().encodeBytes(latin1.encode(text)),
-      ]);
+    ...latin1.encode(keyword),
+    0,
+    0,
+    ...const ZLibEncoder().encodeBytes(latin1.encode(text)),
+  ]);
 
   PngBuilder iTXt(String keyword, String text, {bool compressed = false}) {
     final body = utf8.encode(text);
@@ -72,20 +72,19 @@ String charaPayload(Map<String, dynamic> card) =>
 Map<String, dynamic> charaCardV2({
   String name = 'Mara',
   Map<String, dynamic> data = const {},
-}) =>
-    {
-      'spec': 'chara_card_v2',
-      'spec_version': '2.0',
-      'data': {
-        'name': name,
-        'description': 'A wandering cartographer.',
-        'personality': 'Curious, guarded',
-        'scenario': 'A storm traps travelers at an inn.',
-        'first_mes': 'Mara looks up from her maps.',
-        'tags': ['explorer'],
-        'extensions': {
-          'depth_prompt': {'prompt': 'Stay in character', 'depth': 4}
-        },
-        ...data,
-      },
-    };
+}) => {
+  'spec': 'chara_card_v2',
+  'spec_version': '2.0',
+  'data': {
+    'name': name,
+    'description': 'A wandering cartographer.',
+    'personality': 'Curious, guarded',
+    'scenario': 'A storm traps travelers at an inn.',
+    'first_mes': 'Mara looks up from her maps.',
+    'tags': ['explorer'],
+    'extensions': {
+      'depth_prompt': {'prompt': 'Stay in character', 'depth': 4},
+    },
+    ...data,
+  },
+};

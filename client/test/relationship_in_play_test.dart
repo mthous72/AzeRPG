@@ -30,25 +30,26 @@ String reply(String narration, [List<Object?> proposals = const []]) =>
     jsonEncode({'narration': narration, 'proposals': proposals});
 
 Map<String, dynamic> score(double value) => {
-      'type': 'npc_state',
-      'updates': {
-        'relationships': {'Ari': value},
-      },
-      'reason': 'The scene.',
-    };
+  'type': 'npc_state',
+  'updates': {
+    'relationships': {'Ari': value},
+  },
+  'reason': 'The scene.',
+};
 
 /// [state] after a model's turn set the player's score to [value].
 NpcState modelTurn(NpcState? state, double value) =>
     const NpcStateEngine().apply(
-        state ?? NpcState.validate({'character_id': 'npc'}),
-        NpcStateUpdateProposal.validate({
-          'updates': {
-            'relationships': {'Ari': value},
-          },
-          'source': 'model',
-          'reason': 'A turn.',
-          'status': NpcProposalStatus.approved,
-        }));
+      state ?? NpcState.validate({'character_id': 'npc'}),
+      NpcStateUpdateProposal.validate({
+        'updates': {
+          'relationships': {'Ari': value},
+        },
+        'source': 'model',
+        'reason': 'A turn.',
+        'status': NpcProposalStatus.approved,
+      }),
+    );
 
 void main() {
   group('setting the band', () {
@@ -58,37 +59,61 @@ void main() {
         'relationships': {'Ari': 0.6, 'you': 0.4, 'Mira': 0.2},
       });
 
-      final after =
-          setRelationshipBand(before, 'npc', 'Ari', RelationshipBand.wary);
+      final after = setRelationshipBand(
+        before,
+        'npc',
+        'Ari',
+        RelationshipBand.wary,
+      );
 
       expect(after.relationships, {'Mira': 0.2, 'player': -0.325});
       expect(
-          playerScore(
-              after.json['relationships'] as Map<String, Object?>, 'Ari'),
-          -0.325);
+        playerScore(after.json['relationships'] as Map<String, Object?>, 'Ari'),
+        -0.325,
+      );
       expect(after.updateHistory.last.source, 'player');
     });
 
     test('Strangers sets the score to 0, and each band reads as itself', () {
       for (final band in RelationshipBand.values) {
-        final state =
-            setRelationshipBand(modelTurn(null, 0.9), 'npc', ' ari ', band);
+        final state = setRelationshipBand(
+          modelTurn(null, 0.9),
+          'npc',
+          ' ari ',
+          band,
+        );
         expect(
-            RelationshipBand.of(playerScore(
-                state.json['relationships'] as Map<String, Object?>, 'Ari')),
-            band);
+          RelationshipBand.of(
+            playerScore(
+              state.json['relationships'] as Map<String, Object?>,
+              'Ari',
+            ),
+          ),
+          band,
+        );
       }
       expect(
-          setRelationshipBand(null, 'npc', 'Ari', RelationshipBand.uncertain)
-              .relationships,
-          {'player': 0.0});
-      expect(() => setRelationshipBand(null, 'npc', 'Ari', 'fond'),
-          throwsArgumentError);
+        setRelationshipBand(
+          null,
+          'npc',
+          'Ari',
+          RelationshipBand.uncertain,
+        ).relationships,
+        {'player': 0.0},
+      );
+      expect(
+        () => setRelationshipBand(null, 'npc', 'Ari', 'fond'),
+        throwsArgumentError,
+      );
     });
 
     test('counts as reached, so a later turn there is no milestone', () {
       final set = setRelationshipBand(
-          modelTurn(null, 0.3), 'npc', 'Ari', RelationshipBand.close);
+        modelTurn(null, 0.3),
+        'npc',
+        'Ari',
+        RelationshipBand.close,
+      );
 
       expect(warmestBand(set, 'Ari'), RelationshipBand.close);
       expect(isRelationshipMilestone(set, modelTurn(set, 0.8), 'Ari'), isFalse);
@@ -99,8 +124,12 @@ void main() {
       final turnId = turn.updateHistory.last.id;
       expect(lastRelationshipMove(turn, 'Ari', [turnId]).direction, 1);
 
-      final set =
-          setRelationshipBand(turn, 'npc', 'Ari', RelationshipBand.wary);
+      final set = setRelationshipBand(
+        turn,
+        'npc',
+        'Ari',
+        RelationshipBand.wary,
+      );
       final move = lastRelationshipMove(set, 'Ari', [turnId]);
 
       expect(move.direction, 0);
@@ -110,19 +139,28 @@ void main() {
     test('is in the turn instructions until a turn moves it on', () {
       final seeded = seedRelationshipStart(null, 'npc', RelationshipBand.close);
       expect(relationshipSetInstructions(seeded, 'Edrin', 'Ari'), isEmpty);
-      expect(relationshipSetInstructions(modelTurn(null, 0.3), 'Edrin', 'Ari'),
-          isEmpty);
+      expect(
+        relationshipSetInstructions(modelTurn(null, 0.3), 'Edrin', 'Ari'),
+        isEmpty,
+      );
 
       final set = setRelationshipBand(
-          modelTurn(null, 0.3), 'npc', 'Ari', RelationshipBand.wary);
+        modelTurn(null, 0.3),
+        'npc',
+        'Ari',
+        RelationshipBand.wary,
+      );
       expect(
-          relationshipSetInstructions(set, 'Edrin', 'Ari'),
-          'The player has set how Edrin feels about Ari: Edrin is wary of Ari '
-          'now (a relationship score of -0.325). Narrate the relationship as '
-          'it is now, and change the score from there.');
+        relationshipSetInstructions(set, 'Edrin', 'Ari'),
+        'The player has set how Edrin feels about Ari: Edrin is wary of Ari '
+        'now (a relationship score of -0.325). Narrate the relationship as '
+        'it is now, and change the score from there.',
+      );
 
-      expect(relationshipSetInstructions(modelTurn(set, -0.2), 'Edrin', 'Ari'),
-          isEmpty);
+      expect(
+        relationshipSetInstructions(modelTurn(set, -0.2), 'Edrin', 'Ari'),
+        isEmpty,
+      );
     });
   });
 
@@ -141,7 +179,7 @@ void main() {
         'id': 'u',
         'name': 'Ari',
         'role': 'user',
-        'description': 'A courier.'
+        'description': 'A courier.',
       });
       await database.put('characters', 'n', {
         'id': 'n',
@@ -159,8 +197,7 @@ void main() {
           primaryNpcId: 'n',
           playStyle: PlayStyle.narrative,
           campaignType: type,
-        ))
-            .id;
+        )).id;
 
     DirectTurnProvider direct(List<String> replies) {
       var next = 0;
@@ -170,10 +207,14 @@ void main() {
         openRouter: OpenRouterClient(
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
-            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-                as Map<String, dynamic>);
-            return sseResponse(
-                [openRouterDelta(replies[next++]), openRouterDone]);
+            requests.add(
+              jsonDecode(await utf8.decoder.bind(body).join())
+                  as Map<String, dynamic>,
+            );
+            return sseResponse([
+              openRouterDelta(replies[next++]),
+              openRouterDone,
+            ]);
           }),
         ),
       );
@@ -181,8 +222,12 @@ void main() {
 
     Future<void> play(TurnProvider provider, String id, String turnId) =>
         provider
-            .stream(TurnTrace('r'),
-                campaignId: id, playerInput: 'talk', turnId: turnId)
+            .stream(
+              TurnTrace('r'),
+              campaignId: id,
+              playerInput: 'talk',
+              turnId: turnId,
+            )
             .drain<void>();
 
     String systemOf(Map<String, dynamic> request) =>
@@ -191,8 +236,7 @@ void main() {
     Future<List<JournalEntry>> journal(String id) =>
         EngineStateStore(database).journal(id);
 
-    test(
-        'Wary shows "wary of you" at once, with no notice or milestone, and '
+    test('Wary shows "wary of you" at once, with no notice or milestone, and '
         'the next turn plays from it', () async {
       final id = await create();
       final provider = direct([
@@ -200,8 +244,9 @@ void main() {
         reply('Edrin frowns.'),
       ]);
       await play(provider, id, 't1');
-      expect(await provider.loadStatus(id),
-          ['Edrin is warming to you (closer this turn)']);
+      expect(await provider.loadStatus(id), [
+        'Edrin is warming to you (closer this turn)',
+      ]);
       expect(systemOf(requests.first), isNot(contains('The player has set')));
       final entries = await journal(id);
 
@@ -210,16 +255,20 @@ void main() {
       expect(await provider.loadStatus(id), ['Edrin is wary of you']);
       expect((await npcState.load(id)).relationshipBand, RelationshipBand.wary);
       expect(
-          (await EngineStateStore(database).npcState(id, 'n'))!.relationships,
-          {'player': -0.325});
+        (await EngineStateStore(database).npcState(id, 'n'))!.relationships,
+        {'player': -0.325},
+      );
       expect((await journal(id)).length, entries.length);
 
       await play(provider, id, 't2');
 
       expect(
-          systemOf(requests.last),
-          contains('Edrin is wary of Ari now (a relationship score of '
-              '-0.325)'));
+        systemOf(requests.last),
+        contains(
+          'Edrin is wary of Ari now (a relationship score of '
+          '-0.325)',
+        ),
+      );
       expect(await provider.loadStatus(id), ['Edrin is wary of you']);
       expect([
         for (final entry in await journal(id))
@@ -259,10 +308,13 @@ void main() {
       expect(await provider.undoLastTurn(id), isNotNull);
 
       // As turn 1 left it, which warmed it.
-      expect(await provider.loadStatus(id),
-          ['Edrin is warming to you (closer this turn)']);
+      expect(await provider.loadStatus(id), [
+        'Edrin is warming to you (closer this turn)',
+      ]);
       expect(
-          (await npcState.load(id)).relationshipBand, RelationshipBand.warming);
+        (await npcState.load(id)).relationshipBand,
+        RelationshipBand.warming,
+      );
     });
 
     test('the band it already has changes nothing', () async {
@@ -276,8 +328,10 @@ void main() {
       final id = await create(type: CampaignType.adventure);
 
       expect((await npcState.load(id)).relationshipBand, isNull);
-      await expectLater(npcState.setRelationship(id, RelationshipBand.wary),
-          throwsA(same(NpcStateService.notRelationship)));
+      await expectLater(
+        npcState.setRelationship(id, RelationshipBand.wary),
+        throwsA(same(NpcStateService.notRelationship)),
+      );
       expect(await EngineStateStore(database).npcState(id, 'n'), isNull);
       expect(await direct(const []).loadStatus(id), isEmpty);
     });
@@ -286,9 +340,11 @@ void main() {
       Future<void> open(WidgetTester tester, String id) async {
         await tester.binding.setSurfaceSize(const Size(900, 2400));
         addTearDown(() => tester.binding.setSurfaceSize(null));
-        await tester.pumpWidget(MaterialApp(
-          home: NpcStatePage(campaignId: id, npcState: npcState),
-        ));
+        await tester.pumpWidget(
+          MaterialApp(
+            home: NpcStatePage(campaignId: id, npcState: npcState),
+          ),
+        );
         await tester.pumpAndSettle();
       }
 
@@ -297,28 +353,36 @@ void main() {
         await open(tester, id!);
         expect(find.text('Edrin is unsure about you'), findsOneWidget);
         expect(
-            find.byKey(const Key('relationship-start-choice')), findsOneWidget);
+          find.byKey(const Key('relationship-start-choice')),
+          findsOneWidget,
+        );
 
         await tester.tap(find.byKey(const Key('relationship-start-wary')));
         await tester.pumpAndSettle();
 
         expect(find.text('Edrin is wary of you'), findsOneWidget);
         expect(
-            find.text('Saved. The next turn plays from it.'), findsOneWidget);
-        final stored = await tester
-            .runAsync(() => EngineStateStore(database).npcState(id, 'n'));
+          find.text('Saved. The next turn plays from it.'),
+          findsOneWidget,
+        );
+        final stored = await tester.runAsync(
+          () => EngineStateStore(database).npcState(id, 'n'),
+        );
         expect(stored!.relationships, {'player': -0.325});
       });
 
       testWidgets('offers nothing to set in an adventure', (tester) async {
-        final id =
-            await tester.runAsync(() => create(type: CampaignType.adventure));
+        final id = await tester.runAsync(
+          () => create(type: CampaignType.adventure),
+        );
         await open(tester, id!);
 
         expect(find.byKey(const Key('npc-name')), findsOneWidget);
         expect(find.byKey(const Key('npc-relationship-status')), findsNothing);
         expect(
-            find.byKey(const Key('relationship-start-choice')), findsNothing);
+          find.byKey(const Key('relationship-start-choice')),
+          findsNothing,
+        );
       });
     });
   });

@@ -83,15 +83,17 @@ class _LorebookReviewDialogState extends State<LorebookReviewDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(widget.lorebookName == null
-                  ? 'Choose what each entry is. Places go on the map. '
-                      'Lore is what the character knows: the story gets it '
-                      'when its keywords come up, without showing it to the '
-                      'player. Both join every campaign this character is in.'
-                  : 'Choose what each entry is. Places go on this '
-                      "campaign's map. Lore is what the story knows: it gets "
-                      'it when its keywords come up, without showing it to '
-                      'the player.'),
+              Text(
+                widget.lorebookName == null
+                    ? 'Choose what each entry is. Places go on the map. '
+                          'Lore is what the character knows: the story gets it '
+                          'when its keywords come up, without showing it to the '
+                          'player. Both join every campaign this character is in.'
+                    : 'Choose what each entry is. Places go on this '
+                          "campaign's map. Lore is what the story knows: it gets "
+                          'it when its keywords come up, without showing it to '
+                          'the player.',
+              ),
               if (note != null) ...[
                 const SizedBox(height: StorybookSpacing.small),
                 Text(note, key: const Key('lorebook-note'), style: small),
@@ -105,9 +107,10 @@ class _LorebookReviewDialogState extends State<LorebookReviewDialog> {
                 controlAffinity: ListTileControlAffinity.leading,
                 title: const Text('Show places from the start'),
                 subtitle: const Text(
-                    'Off: each place stays hidden until the story reveals it. '
-                    'Lore stays hidden either way, except entries the card '
-                    'marks as always known.'),
+                  'Off: each place stays hidden until the story reveals it. '
+                  'Lore stays hidden either way, except entries the card '
+                  'marks as always known.',
+                ),
                 value: _showAll,
                 onChanged: (value) => setState(() => _showAll = value ?? false),
               ),
@@ -132,26 +135,28 @@ class _LorebookReviewDialogState extends State<LorebookReviewDialog> {
 
   /// The Place / Lore / Skip control of [entry].
   Widget _choice(LorebookEntry entry) => SegmentedButton<LorebookChoice>(
-        showSelectedIcon: false,
-        style: widget.compact
-            ? const ButtonStyle(visualDensity: VisualDensity.compact)
-            : null,
-        segments: [
-          for (final (choice, label) in const [
-            (LorebookChoice.place, 'Place'),
-            (LorebookChoice.lore, 'Lore'),
-            (LorebookChoice.skip, 'Skip'),
-          ])
-            ButtonSegment(
-              value: choice,
-              label: Text(label,
-                  key: Key('lorebook-entry-${entry.index}-${choice.wire}')),
-            ),
-        ],
-        selected: {_choices[entry.index]!},
-        onSelectionChanged: (selected) =>
-            setState(() => _choices[entry.index] = selected.single),
-      );
+    showSelectedIcon: false,
+    style: widget.compact
+        ? const ButtonStyle(visualDensity: VisualDensity.compact)
+        : null,
+    segments: [
+      for (final (choice, label) in const [
+        (LorebookChoice.place, 'Place'),
+        (LorebookChoice.lore, 'Lore'),
+        (LorebookChoice.skip, 'Skip'),
+      ])
+        ButtonSegment(
+          value: choice,
+          label: Text(
+            label,
+            key: Key('lorebook-entry-${entry.index}-${choice.wire}'),
+          ),
+        ),
+    ],
+    selected: {_choices[entry.index]!},
+    onSelectionChanged: (selected) =>
+        setState(() => _choices[entry.index] = selected.single),
+  );
 
   Widget _tile(LorebookEntry entry, TextStyle? small) {
     if (widget.compact) {
@@ -161,8 +166,11 @@ class _LorebookReviewDialogState extends State<LorebookReviewDialog> {
         child: Row(
           children: [
             Expanded(
-              child: Text(entry.name,
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: Text(
+                entry.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             const SizedBox(width: StorybookSpacing.small),
             _choice(entry),
@@ -181,12 +189,18 @@ class _LorebookReviewDialogState extends State<LorebookReviewDialog> {
           if (entry.keys.isNotEmpty)
             Text('Keywords: ${entry.keys.join(', ')}', style: small),
           if (content.isNotEmpty)
-            Text(content,
-                maxLines: 2, overflow: TextOverflow.ellipsis, style: small),
+            Text(
+              content,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: small,
+            ),
           if (entry.constant)
-            Text('Always known',
-                key: Key('lorebook-entry-${entry.index}-constant'),
-                style: small),
+            Text(
+              'Always known',
+              key: Key('lorebook-entry-${entry.index}-constant'),
+              style: small,
+            ),
           const SizedBox(height: 4),
           _choice(entry),
         ],

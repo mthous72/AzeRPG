@@ -82,23 +82,29 @@ class StorySummarizer {
   /// saves the summary it holds.
   ///
   /// Never throws: every failure becomes an outcome.
-  Future<StorySummaryResult> update(Campaign campaign,
-      {required Future<String> Function(StorySummaryRequest request)
-          complete}) async {
+  Future<StorySummaryResult> update(
+    Campaign campaign, {
+    required Future<String> Function(StorySummaryRequest request) complete,
+  }) async {
     StorySummaryRequest? request;
     var attempts = StorySummaryAttempts.none;
     int? latestSequence;
     // Counts a failed or unreadable attempt; a failure to keep the count
     // does not change the outcome.
-    Future<StorySummaryResult> failure(StorySummaryOutcome outcome,
-        [Object? error]) async {
+    Future<StorySummaryResult> failure(
+      StorySummaryOutcome outcome, [
+      Object? error,
+    ]) async {
       final failures = attempts.failures + 1;
       if (latestSequence case final sequence?) {
         try {
           await _store.engineState.saveStorySummaryAttempts(
-              campaign.id,
-              StorySummaryAttempts(
-                  failures: failures, lastAttemptSequence: sequence));
+            campaign.id,
+            StorySummaryAttempts(
+              failures: failures,
+              lastAttemptSequence: sequence,
+            ),
+          );
         } catch (_) {
           // The next due turn then tries again.
         }
@@ -118,13 +124,16 @@ class StorySummarizer {
       final sequences = _sequences(rows);
       final stored = await _store.engineState.storySummary(campaign.id);
       // A summary is extended only when its last turn is still where it was.
-      final previous = stored != null &&
+      final previous =
+          stored != null &&
               sequences[stored.throughTurnId] == stored.throughSequence &&
               history.any((turn) => turn.id == stored.throughTurnId)
           ? stored
           : null;
-      final batch =
-          storySummaryBatch(history, coveredThroughId: previous?.throughTurnId);
+      final batch = storySummaryBatch(
+        history,
+        coveredThroughId: previous?.throughTurnId,
+      );
       attempts = await _store.engineState.storySummaryAttempts(campaign.id);
       if (batch == null) {
         return (
@@ -137,9 +146,10 @@ class StorySummarizer {
       final latest = sequences.values.fold(0, max);
       latestSequence = latest;
       if (storySummaryWaiting(
-          failures: attempts.failures,
-          lastAttemptSequence: attempts.lastAttemptSequence,
-          latestSequence: latest)) {
+        failures: attempts.failures,
+        lastAttemptSequence: attempts.lastAttemptSequence,
+        latestSequence: latest,
+      )) {
         return (
           outcome: StorySummaryOutcome.waiting,
           request: null,
@@ -189,11 +199,13 @@ class StorySummarizer {
         );
       }
       await _store.engineState.saveStorySummary(
-          campaign.id,
-          StoredStorySummary(
-              summary: text,
-              throughSequence: throughSequence,
-              throughTurnId: last.id));
+        campaign.id,
+        StoredStorySummary(
+          summary: text,
+          throughSequence: throughSequence,
+          throughTurnId: last.id,
+        ),
+      );
       // Saved without failed attempts: the count starts again.
       return (
         outcome: StorySummaryOutcome.saved,
@@ -208,8 +220,8 @@ class StorySummarizer {
 
   /// The stored sequence of each turn in [rows], by turn ID.
   static Map<String, int> _sequences(List<Map<String, dynamic>> rows) => {
-        for (final row in rows)
-          if ((row['id'], row['sequence']) case (final String id, final num n))
-            id: n.toInt(),
-      };
+    for (final row in rows)
+      if ((row['id'], row['sequence']) case (final String id, final num n))
+        id: n.toInt(),
+  };
 }

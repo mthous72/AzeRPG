@@ -24,12 +24,9 @@ void main() {
 
     test('a lone or spaced asterisk is shown as typed', () {
       for (final text in ['2 * 3 * 4', 'a star*', '* not this *', '**']) {
-        expect(
-            roleplaySpans(text),
-            [
-              (text: text, italic: false, bold: false),
-            ],
-            reason: text);
+        expect(roleplaySpans(text), [
+          (text: text, italic: false, bold: false),
+        ], reason: text);
       }
     });
 

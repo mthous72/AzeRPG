@@ -17,8 +17,11 @@ import 'widgets/messages.dart';
 /// director mode on, each entry also shows the director's notes on its
 /// scene and beat, marked as director only.
 class JournalPage extends StatefulWidget {
-  const JournalPage(
-      {required this.campaignId, required this.journal, super.key});
+  const JournalPage({
+    required this.campaignId,
+    required this.journal,
+    super.key,
+  });
 
   final String campaignId;
   final JournalService journal;
@@ -26,13 +29,12 @@ class JournalPage extends StatefulWidget {
   /// What an entry of [eventType] is marked with, or null for a turn where
   /// only the story went on.
   static String? eventLabel(String eventType) => switch (eventType) {
-        JournalEventType.beatFinished => 'A beat finished',
-        JournalEventType.relationshipMilestone =>
-          'A milestone in the relationship',
-        JournalEventType.stateUpdate => 'The NPC changed',
-        JournalEventType.ruleResolution => 'A check was rolled',
-        _ => null,
-      };
+    JournalEventType.beatFinished => 'A beat finished',
+    JournalEventType.relationshipMilestone => 'A milestone in the relationship',
+    JournalEventType.stateUpdate => 'The NPC changed',
+    JournalEventType.ruleResolution => 'A check was rolled',
+    _ => null,
+  };
 
   @override
   State<JournalPage> createState() => _JournalPageState();
@@ -53,10 +55,13 @@ class _JournalPageState extends State<JournalPage> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final director =
-          await widget.journal.directorMode.isOn(widget.campaignId);
-      final items =
-          await widget.journal.load(widget.campaignId, director: director);
+      final director = await widget.journal.directorMode.isOn(
+        widget.campaignId,
+      );
+      final items = await widget.journal.load(
+        widget.campaignId,
+        director: director,
+      );
       if (!mounted) return;
       setState(() {
         _items = items;
@@ -93,26 +98,34 @@ class _JournalPageState extends State<JournalPage> {
     final (left, right) = _loading
         ? (const [Center(child: CircularProgressIndicator())], const <Widget>[])
         : items == null
-            ? (
-                [
-                  Column(mainAxisSize: MainAxisSize.min, children: [
-                    ErrorText(_error ?? 'The journal could not be loaded.',
-                        key: const Key('journal-error')),
-                    const SizedBox(height: StorybookSpacing.medium),
-                    FilledButton(
-                        onPressed: _load, child: const Text('Try again')),
-                  ]),
+        ? (
+            [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ErrorText(
+                    _error ?? 'The journal could not be loaded.',
+                    key: const Key('journal-error'),
+                  ),
+                  const SizedBox(height: StorybookSpacing.medium),
+                  FilledButton(
+                    onPressed: _load,
+                    child: const Text('Try again'),
+                  ),
                 ],
-                const <Widget>[],
-              )
-            : _timeline(items);
+              ),
+            ],
+            const <Widget>[],
+          )
+        : _timeline(items);
     return OpenBook.pages(
       title: 'Journal',
       actions: [
         IconButton(
-            onPressed: _loading ? null : _load,
-            tooltip: 'Reload journal',
-            icon: const Icon(Icons.refresh)),
+          onPressed: _loading ? null : _load,
+          tooltip: 'Reload journal',
+          icon: const Icon(Icons.refresh),
+        ),
       ],
       left: left,
       right: right,
@@ -133,11 +146,13 @@ class _JournalPageState extends State<JournalPage> {
         [
           directorSwitch,
           const Padding(
-              padding: EdgeInsets.all(StorybookSpacing.large),
-              child: Text(
-                  'Nothing has happened yet. Each turn you play is added '
-                  'here, in order.',
-                  key: Key('journal-empty'))),
+            padding: EdgeInsets.all(StorybookSpacing.large),
+            child: Text(
+              'Nothing has happened yet. Each turn you play is added '
+              'here, in order.',
+              key: Key('journal-empty'),
+            ),
+          ),
         ],
         const <Widget>[],
       );
@@ -159,39 +174,53 @@ class _JournalPageState extends State<JournalPage> {
               ].join(' · ');
         if (heading != null) {
           // A chapter heading, in the book face.
-          group.add(Padding(
-            padding: const EdgeInsets.only(
-                top: StorybookSpacing.large, bottom: StorybookSpacing.small),
-            child: Semantics(
+          group.add(
+            Padding(
+              padding: const EdgeInsets.only(
+                top: StorybookSpacing.large,
+                bottom: StorybookSpacing.small,
+              ),
+              child: Semantics(
                 header: true,
-                child: Text(heading,
-                    key: Key('journal-scene-${item.turnId}'),
-                    style: theme.textTheme.titleLarge)),
-          ));
+                child: Text(
+                  heading,
+                  key: Key('journal-scene-${item.turnId}'),
+                  style: theme.textTheme.titleLarge,
+                ),
+              ),
+            ),
+          );
         }
       }
       first = false;
       scene = item.sceneId;
-      group.add(ListTile(
-        key: Key('journal-entry-${item.turnId}'),
-        contentPadding: EdgeInsets.zero,
-        leading: Text('${item.sequence}', style: theme.textTheme.titleMedium),
-        title: Text(item.title),
-        subtitle: Text([
-          if (item.placeName case final place?) 'Place: $place',
-          if (item.beatTitle case final beat?) 'Beat: $beat',
-          if (JournalPage.eventLabel(item.eventType) case final label?) label,
-          item.summary,
-        ].join('\n')),
-      ));
+      group.add(
+        ListTile(
+          key: Key('journal-entry-${item.turnId}'),
+          contentPadding: EdgeInsets.zero,
+          leading: Text('${item.sequence}', style: theme.textTheme.titleMedium),
+          title: Text(item.title),
+          subtitle: Text(
+            [
+              if (item.placeName case final place?) 'Place: $place',
+              if (item.beatTitle case final beat?) 'Beat: $beat',
+              if (JournalPage.eventLabel(item.eventType) case final label?)
+                label,
+              item.summary,
+            ].join('\n'),
+          ),
+        ),
+      );
       if (item.directorNotes.isNotEmpty) {
-        group.add(Column(
-          key: Key('journal-director-${item.turnId}'),
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final notes in item.directorNotes) DirectorOnly(notes),
-          ],
-        ));
+        group.add(
+          Column(
+            key: Key('journal-director-${item.turnId}'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final notes in item.directorNotes) DirectorOnly(notes),
+            ],
+          ),
+        );
       }
       groups.add(group);
     }
@@ -199,9 +228,10 @@ class _JournalPageState extends State<JournalPage> {
     return (
       [
         Text(
-            'The campaign so far, oldest turn first. To go back to an earlier '
-            'turn, restore its snapshot from the campaign list.',
-            style: theme.textTheme.bodySmall),
+          'The campaign so far, oldest turn first. To go back to an earlier '
+          'turn, restore its snapshot from the campaign list.',
+          style: theme.textTheme.bodySmall,
+        ),
         const SizedBox(height: StorybookSpacing.small),
         directorSwitch,
         for (final group in groups.take(split)) ...group,

@@ -15,14 +15,18 @@ void main() {
     final script = read('tool/configure_windows_runner.ps1');
     expect(script, contains("[string]\$Company = '$organization'"));
     expect(script, contains('VALUE "CompanyName"'));
-    expect(read('../tools/check.ps1'),
-        contains('flutter create --org $organization --platforms=windows .'));
+    expect(
+      read('../tools/check.ps1'),
+      contains('flutter create --org $organization --platforms=windows .'),
+    );
   });
 
   test('the Linux build gets the final application ID', () {
     final script = read('../tools/build_linux.sh');
-    expect(script,
-        contains('flutter create --org $organization --platforms=linux .'));
+    expect(
+      script,
+      contains('flutter create --org $organization --platforms=linux .'),
+    );
     expect(script, contains('set(APPLICATION_ID "$organization.azerpg")'));
   });
 }

@@ -15,8 +15,12 @@ import '../../theme/storybook_theme.dart';
 /// network. It is asked again whenever [changes] notifies, as when the
 /// player picks another provider or model.
 class CardsContextNote extends StatefulWidget {
-  const CardsContextNote(
-      {required this.cardTokens, required this.model, this.changes, super.key});
+  const CardsContextNote({
+    required this.cardTokens,
+    required this.model,
+    this.changes,
+    super.key,
+  });
 
   final int cardTokens;
   final Future<ModelContext?> Function() model;
@@ -71,18 +75,21 @@ class _CardsContextNoteState extends State<CardsContextNote> {
         : cardsContextNote(
             cardTokens: widget.cardTokens,
             modelName: known.name,
-            contextLength: known.contextLength);
+            contextLength: known.contextLength,
+          );
     if (note != _note) setState(() => _note = note);
   }
 
   @override
   Widget build(BuildContext context) => switch (_note) {
-        final note? => Padding(
-            padding: const EdgeInsets.only(top: StorybookSpacing.small),
-            child: Text(note,
-                key: const Key('cards-context-note'),
-                style: Theme.of(context).textTheme.bodySmall),
-          ),
-        null => const SizedBox.shrink(),
-      };
+    final note? => Padding(
+      padding: const EdgeInsets.only(top: StorybookSpacing.small),
+      child: Text(
+        note,
+        key: const Key('cards-context-note'),
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    ),
+    null => const SizedBox.shrink(),
+  };
 }

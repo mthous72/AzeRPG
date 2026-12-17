@@ -22,8 +22,8 @@ void main() {
 
   test('no bundled catalog provider takes a paid ID', () {
     final catalog = jsonDecode(
-            File('assets/providers/free-providers.json').readAsStringSync())
-        as Map<String, dynamic>;
+      File('assets/providers/free-providers.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
     final catalogIds = {
       for (final provider in catalog['providers'] as List)
         (provider as Map<String, dynamic>)['id'] as String,

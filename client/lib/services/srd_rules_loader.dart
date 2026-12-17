@@ -20,11 +20,13 @@ class SrdRulesLoader {
   Future<SrdRules>? _rules;
 
   /// The rules. A failed load is not kept, so a later call tries again.
-  Future<SrdRules> load() => _rules ??= _load().then((rules) => rules,
-          onError: (Object error, StackTrace stack) {
-        _rules = null;
-        Error.throwWithStackTrace(error, stack);
-      });
+  Future<SrdRules> load() => _rules ??= _load().then(
+    (rules) => rules,
+    onError: (Object error, StackTrace stack) {
+      _rules = null;
+      Error.throwWithStackTrace(error, stack);
+    },
+  );
 
   Future<SrdRules> _load() async {
     final text = await (_bundle ?? rootBundle).loadString(asset);

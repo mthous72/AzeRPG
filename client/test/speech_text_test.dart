@@ -4,21 +4,25 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('speechText', () {
     test('drops roleplay asterisks and keeps the words', () {
-      expect(speechText('She *smiles* and says **no**.'),
-          'She smiles and says no.');
+      expect(
+        speechText('She *smiles* and says **no**.'),
+        'She smiles and says no.',
+      );
     });
 
     test('drops markdown', () {
-      const narration = '## The Gate\n\n'
+      const narration =
+          '## The Gate\n\n'
           '> An old saying.\n\n'
           '- first\n'
           '2. second\n\n'
           '---\n\n'
           'See [the map](https://example.com) and `the key`, _quietly_.';
       expect(
-          speechText(narration),
-          'The Gate\n\nAn old saying.\n\nfirst\nsecond\n\n'
-          'See the map and the key, quietly.');
+        speechText(narration),
+        'The Gate\n\nAn old saying.\n\nfirst\nsecond\n\n'
+        'See the map and the key, quietly.',
+      );
     });
 
     test('keeps dialogue quotes, parentheses and snake_case words', () {
@@ -51,14 +55,18 @@ void main() {
     });
 
     test('keeps ellipses and closing quotes with their sentence', () {
-      final chunks =
-          speechChunks('"Wait..." she said. "Now!" He ran.', max: 20);
+      final chunks = speechChunks(
+        '"Wait..." she said. "Now!" He ran.',
+        max: 20,
+      );
       expect(chunks, ['"Wait..." she said.', '"Now!" He ran.']);
     });
 
     test('splits at paragraph breaks', () {
-      expect(speechChunks('No stop here\n\nNext part', max: 14),
-          ['No stop here', 'Next part']);
+      expect(speechChunks('No stop here\n\nNext part', max: 14), [
+        'No stop here',
+        'Next part',
+      ]);
     });
 
     test('keeps a last fragment without punctuation', () {

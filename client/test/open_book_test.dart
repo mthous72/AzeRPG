@@ -17,8 +17,14 @@ const _page0 = Key('open-book-page-0');
 const _page1 = Key('open-book-page-1');
 
 /// Sizes the test view and pumps [home] in an app.
-Future<void> pumpBook(WidgetTester tester, Size size, Widget home,
-    {ThemeData? theme, double? textScale, bool bare = false}) async {
+Future<void> pumpBook(
+  WidgetTester tester,
+  Size size,
+  Widget home, {
+  ThemeData? theme,
+  double? textScale,
+  bool bare = false,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -26,9 +32,11 @@ Future<void> pumpBook(WidgetTester tester, Size size, Widget home,
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   }
-  await tester.pumpWidget(bare
-      ? MaterialApp(home: home)
-      : MaterialApp(theme: theme ?? storybookTheme(), home: home));
+  await tester.pumpWidget(
+    bare
+        ? MaterialApp(home: home)
+        : MaterialApp(theme: theme ?? storybookTheme(), home: home),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -44,10 +52,12 @@ bool _within(Rect inner, Rect outer) =>
     inner.bottom <= outer.bottom + 0.01;
 
 List<Widget> _paragraphs(int count) => [
-      for (var index = 0; index < count; index++)
-        Text('Paragraph $index. The road bends north past the old mill, '
-            'where the river runs fast and cold under a sky of slate.'),
-    ];
+  for (var index = 0; index < count; index++)
+    Text(
+      'Paragraph $index. The road bends north past the old mill, '
+      'where the river runs fast and cold under a sky of slate.',
+    ),
+];
 
 void main() {
   group('layout', () {
@@ -60,10 +70,12 @@ void main() {
         OpenBook.pages(
           title: 'Spread',
           left: [
-            Builder(builder: (context) {
-              pageContext = context;
-              return const Text('Left');
-            }),
+            Builder(
+              builder: (context) {
+                pageContext = context;
+                return const Text('Left');
+              },
+            ),
           ],
           right: const [Text('Right')],
         ),
@@ -91,10 +103,12 @@ void main() {
         OpenBook.pages(
           title: 'Single',
           left: [
-            Builder(builder: (context) {
-              pageContext = context;
-              return const Text('Left');
-            }),
+            Builder(
+              builder: (context) {
+                pageContext = context;
+                return const Text('Left');
+              },
+            ),
           ],
           right: const [Text('Right')],
         ),
@@ -118,55 +132,70 @@ void main() {
         OpenBook.flow(
           title: 'Flow',
           children: [
-            for (var index = 0; index < 6; index++) Text('Item $index')
+            for (var index = 0; index < 6; index++) Text('Item $index'),
           ],
         ),
       );
 
       for (var index = 0; index < 6; index++) {
         expect(
-            find.descendant(
-                of: find.byKey(index < 3 ? _page0 : _page1),
-                matching: find.text('Item $index')),
-            findsOneWidget,
-            reason: 'Item $index');
+          find.descendant(
+            of: find.byKey(index < 3 ? _page0 : _page1),
+            matching: find.text('Item $index'),
+          ),
+          findsOneWidget,
+          reason: 'Item $index',
+        );
       }
     });
 
     group('a canvas page', () {
       const canvasKey = Key('canvas');
       Widget canvasBook({List<Widget>? left}) => OpenBook.canvas(
-            title: 'Canvas',
-            left: left ?? const [Text('Notes')],
-            canvas: const ColoredBox(key: canvasKey, color: Color(0xFF00FF00)),
-          );
+        title: 'Canvas',
+        left: left ?? const [Text('Notes')],
+        canvas: const ColoredBox(key: canvasKey, color: Color(0xFF00FF00)),
+      );
 
-      testWidgets('fills the right page of a spread, outside any scroll view',
-          (tester) async {
+      testWidgets('fills the right page of a spread, outside any scroll view', (
+        tester,
+      ) async {
         const size = Size(1280, 720);
         await pumpBook(tester, size, canvasBook());
 
         expect(
-            find.descendant(
-                of: find.byKey(_page1), matching: find.byKey(canvasKey)),
-            findsOneWidget);
+          find.descendant(
+            of: find.byKey(_page1),
+            matching: find.byKey(canvasKey),
+          ),
+          findsOneWidget,
+        );
         expect(
-            find.ancestor(
-                of: find.byKey(canvasKey), matching: find.byType(Scrollable)),
-            findsNothing);
+          find.ancestor(
+            of: find.byKey(canvasKey),
+            matching: find.byType(Scrollable),
+          ),
+          findsNothing,
+        );
         expect(
-            find.descendant(
-                of: find.byKey(_page0), matching: find.text('Notes')),
-            findsOneWidget);
-        expect(tester.getRect(find.text('Notes')).top,
-            greaterThan(tester.getRect(find.text('Canvas')).bottom));
+          find.descendant(of: find.byKey(_page0), matching: find.text('Notes')),
+          findsOneWidget,
+        );
+        expect(
+          tester.getRect(find.text('Notes')).top,
+          greaterThan(tester.getRect(find.text('Canvas')).bottom),
+        );
         final canvas = tester.getRect(find.byKey(canvasKey));
-        expect(_within(canvas, geometryAt(size).text[1]), isTrue,
-            reason: '$canvas');
+        expect(
+          _within(canvas, geometryAt(size).text[1]),
+          isTrue,
+          reason: '$canvas',
+        );
       });
 
-      testWidgets('sits under the heading and notes on a phone',
-          (tester) async {
+      testWidgets('sits under the heading and notes on a phone', (
+        tester,
+      ) async {
         const size = Size(412, 915);
         await pumpBook(tester, size, canvasBook());
 
@@ -177,15 +206,19 @@ void main() {
         expect(notes.top, greaterThanOrEqualTo(heading.bottom));
         expect(canvas.top, greaterThanOrEqualTo(notes.bottom));
         expect(
-            find.ancestor(
-                of: find.byKey(canvasKey), matching: find.byType(Scrollable)),
-            findsNothing);
+          find.ancestor(
+            of: find.byKey(canvasKey),
+            matching: find.byType(Scrollable),
+          ),
+          findsNothing,
+        );
         final page = tester.getRect(find.byKey(_page0));
         expect(canvas.height, greaterThanOrEqualTo(page.height * 0.55));
       });
 
-      testWidgets('tall notes scroll and the canvas keeps its share',
-          (tester) async {
+      testWidgets('tall notes scroll and the canvas keeps its share', (
+        tester,
+      ) async {
         const size = Size(412, 915);
         await pumpBook(tester, size, canvasBook(left: _paragraphs(30)));
 
@@ -194,27 +227,37 @@ void main() {
         expect(canvas.height, greaterThanOrEqualTo(page.height * 0.55));
         expect(find.textContaining('Paragraph 29.'), findsNothing);
         await tester.scrollUntilVisible(
-            find.textContaining('Paragraph 29.'), 200,
-            scrollable: find
-                .descendant(
-                    of: find.byKey(_page0), matching: find.byType(Scrollable))
-                .first);
+          find.textContaining('Paragraph 29.'),
+          200,
+          scrollable: find
+              .descendant(
+                of: find.byKey(_page0),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
         expect(find.textContaining('Paragraph 29.'), findsOneWidget);
         expect(tester.getRect(find.byKey(canvasKey)), canvas);
       });
 
-      testWidgets('the title is still a header that names the route',
-          (tester) async {
+      testWidgets('the title is still a header that names the route', (
+        tester,
+      ) async {
         final semantics = tester.ensureSemantics();
         await pumpBook(tester, const Size(412, 915), canvasBook());
-        expect(tester.getSemantics(find.text('Canvas')),
-            isSemantics(label: 'Canvas', isHeader: true, namesRoute: true));
+        expect(
+          tester.getSemantics(find.text('Canvas')),
+          isSemantics(label: 'Canvas', isHeader: true, namesRoute: true),
+        );
         semantics.dispose();
       });
 
       testWidgets('a tiny window does not throw', (tester) async {
         await pumpBook(
-            tester, const Size(320, 200), canvasBook(left: _paragraphs(5)));
+          tester,
+          const Size(320, 200),
+          canvasBook(left: _paragraphs(5)),
+        );
         expect(tester.takeException(), isNull);
       });
     });
@@ -231,17 +274,17 @@ void main() {
       );
 
       expect(
-          find.descendant(of: find.byKey(_page0), matching: find.text('First')),
-          findsOneWidget);
+        find.descendant(of: find.byKey(_page0), matching: find.text('First')),
+        findsOneWidget,
+      );
       expect(
-          find.descendant(
-              of: find.byKey(_page1), matching: find.text('Second')),
-          findsOneWidget);
+        find.descendant(of: find.byKey(_page1), matching: find.text('Second')),
+        findsOneWidget,
+      );
     });
 
     for (final size in const [Size(360, 640), Size(640, 360), Size(800, 400)]) {
-      testWidgets(
-          'large text scrolls inside a fixed frame at '
+      testWidgets('large text scrolls inside a fixed frame at '
           '${size.width.toInt()}x${size.height.toInt()}', (tester) async {
         await pumpBook(
           tester,
@@ -254,12 +297,17 @@ void main() {
         final spine = tester.getRect(find.byKey(const Key('open-book-spine')));
 
         final last = size.width >= BookGeometry.spreadWidth ? _page1 : _page0;
-        await tester.scrollUntilVisible(find.text(_lastParagraph), 200,
-            maxScrolls: 500,
-            scrollable: find
-                .descendant(
-                    of: find.byKey(last), matching: find.byType(Scrollable))
-                .first);
+        await tester.scrollUntilVisible(
+          find.text(_lastParagraph),
+          200,
+          maxScrolls: 500,
+          scrollable: find
+              .descendant(
+                of: find.byKey(last),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
@@ -278,12 +326,17 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('candlelight tints the frame; daylight does not',
-        (tester) async {
+    testWidgets('candlelight tints the frame; daylight does not', (
+      tester,
+    ) async {
       Widget book() => OpenBook.flow(title: 'Tint', children: _paragraphs(2));
 
-      await pumpBook(tester, const Size(1280, 720), book(),
-          theme: candlelightTheme());
+      await pumpBook(
+        tester,
+        const Size(1280, 720),
+        book(),
+        theme: candlelightTheme(),
+      );
       expect(tester.takeException(), isNull);
       expect(find.byType(ColorFiltered), findsOneWidget);
 
@@ -307,15 +360,19 @@ void main() {
       await pumpBook(
         tester,
         const Size(412, 915),
-        OpenBook.pages(title: 'Snack', left: [
-          Builder(
-            builder: (context) => TextButton(
-              onPressed: () => ScaffoldMessenger.of(context)
-                  .showSnackBar(const SnackBar(content: Text('Saved.'))),
-              child: const Text('Save'),
+        OpenBook.pages(
+          title: 'Snack',
+          left: [
+            Builder(
+              builder: (context) => TextButton(
+                onPressed: () =>
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(const SnackBar(content: Text('Saved.'))),
+                child: const Text('Save'),
+              ),
             ),
-          ),
-        ]),
+          ],
+        ),
       );
 
       await tester.tap(find.text('Save'));
@@ -326,17 +383,24 @@ void main() {
 
   group('chrome', () {
     /// Pumps a home route with an Open button that pushes [book].
-    Future<void> pushBook(WidgetTester tester, Widget book,
-        {Size size = const Size(1280, 720),
-        bool fullscreenDialog = false}) async {
+    Future<void> pushBook(
+      WidgetTester tester,
+      Widget book, {
+      Size size = const Size(1280, 720),
+      bool fullscreenDialog = false,
+    }) async {
       await pumpBook(
         tester,
         size,
         Scaffold(
           body: Builder(
             builder: (context) => TextButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  fullscreenDialog: fullscreenDialog, builder: (_) => book)),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  fullscreenDialog: fullscreenDialog,
+                  builder: (_) => book,
+                ),
+              ),
               child: const Text('Open'),
             ),
           ),
@@ -360,8 +424,10 @@ void main() {
       await pushBook(tester, book());
 
       expect(find.text('Title'), findsOneWidget);
-      expect(tester.getSemantics(find.text('Title')),
-          isSemantics(label: 'Title', isHeader: true, namesRoute: true));
+      expect(
+        tester.getSemantics(find.text('Title')),
+        isSemantics(label: 'Title', isHeader: true, namesRoute: true),
+      );
       semantics.dispose();
     });
 
@@ -400,17 +466,19 @@ void main() {
     testWidgets('Esc closes only a dialog over the book', (tester) async {
       await pushBook(
         tester,
-        book(left: [
-          Builder(
-            builder: (context) => TextButton(
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) => const AlertDialog(title: Text('A dialog')),
+        book(
+          left: [
+            Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => const AlertDialog(title: Text('A dialog')),
+                ),
+                child: const Text('Ask'),
               ),
-              child: const Text('Ask'),
             ),
-          ),
-        ]),
+          ],
+        ),
       );
       await tester.tap(find.text('Ask'));
       await tester.pumpAndSettle();
@@ -444,13 +512,18 @@ void main() {
       expect(find.byType(OpenBook), findsOneWidget);
     });
 
-    testWidgets('the first Esc leaves a text field, the second the page',
-        (tester) async {
+    testWidgets('the first Esc leaves a text field, the second the page', (
+      tester,
+    ) async {
       const field = Key('field');
       await pushBook(tester, book(left: const [TextField(key: field)]));
       FocusNode focusOf() => tester
-          .widget<EditableText>(find.descendant(
-              of: find.byKey(field), matching: find.byType(EditableText)))
+          .widget<EditableText>(
+            find.descendant(
+              of: find.byKey(field),
+              matching: find.byType(EditableText),
+            ),
+          )
           .focusNode;
 
       await tester.tap(find.byKey(field));
@@ -474,8 +547,7 @@ void main() {
     });
 
     for (final size in const [Size(1280, 720), Size(412, 915)]) {
-      testWidgets(
-          'actions sit in the last page strip at '
+      testWidgets('actions sit in the last page strip at '
           '${size.width.toInt()}x${size.height.toInt()}', (tester) async {
         await pumpBook(
           tester,
@@ -486,9 +558,10 @@ void main() {
             right: const [Text('Right')],
             actions: [
               IconButton(
-                  tooltip: 'Refresh',
-                  onPressed: () {},
-                  icon: const Icon(Icons.refresh)),
+                tooltip: 'Refresh',
+                onPressed: () {},
+                icon: const Icon(Icons.refresh),
+              ),
             ],
           ),
         );
@@ -496,7 +569,11 @@ void main() {
         final geometry = geometryAt(size, hasChrome: true);
         final page = geometry.pages.last;
         final strip = Rect.fromLTWH(
-            page.left, page.top, page.width, BookGeometry.chromeHeight);
+          page.left,
+          page.top,
+          page.width,
+          BookGeometry.chromeHeight,
+        );
         final refresh = tester.getRect(find.byTooltip('Refresh'));
         expect(_within(refresh, strip), isTrue, reason: '$refresh in $strip');
         expect(refresh.center.dx, greaterThan(page.center.dx));
@@ -516,12 +593,19 @@ void main() {
             const SizedBox(height: 200),
             TextField(key: keys[1]),
           ],
-          right: [TextField(key: keys[2]), TextField(key: keys[3])],
+          right: [
+            TextField(key: keys[2]),
+            TextField(key: keys[3]),
+          ],
         ),
       );
       bool focused(Key key) => tester
-          .widget<EditableText>(find.descendant(
-              of: find.byKey(key), matching: find.byType(EditableText)))
+          .widget<EditableText>(
+            find.descendant(
+              of: find.byKey(key),
+              matching: find.byType(EditableText),
+            ),
+          )
           .focusNode
           .hasFocus;
 
@@ -529,14 +613,14 @@ void main() {
       await tester.pumpAndSettle();
       final visited = [
         for (final key in keys)
-          if (focused(key)) key
+          if (focused(key)) key,
       ];
       for (var step = 0; step < 3; step++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pumpAndSettle();
         visited.addAll([
           for (final key in keys)
-            if (focused(key)) key
+            if (focused(key)) key,
         ]);
       }
       expect(visited, keys);
@@ -547,26 +631,33 @@ void main() {
       await pumpBook(
         tester,
         const Size(1280, 720),
-        OpenBook.pages(title: 'Title', left: [
-          Builder(
-            builder: (context) => TextButton(
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) => const AlertDialog(title: Text('A dialog')),
+        OpenBook.pages(
+          title: 'Title',
+          left: [
+            Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => const AlertDialog(title: Text('A dialog')),
+                ),
+                child: const Text('Ask'),
               ),
-              child: const Text('Ask'),
             ),
-          ),
-        ]),
+          ],
+        ),
         theme: theme,
       );
       await tester.tap(find.text('Ask'));
       await tester.pumpAndSettle();
 
-      final material = tester.widget<Material>(find
-          .descendant(
-              of: find.byType(AlertDialog), matching: find.byType(Material))
-          .first);
+      final material = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
       expect(material.shape, theme.dialogTheme.shape);
       expect(material.color, theme.colorScheme.surfaceContainerLow);
     });
@@ -597,18 +688,19 @@ void main() {
       expect(strip.left, greaterThanOrEqualTo(page.left - 0.01));
       expect(strip.right, lessThanOrEqualTo(page.right + 0.01));
       expect(
-          strip.top,
-          greaterThanOrEqualTo(
-              tester.getRect(find.byKey(_page1)).bottom - 0.01));
+        strip.top,
+        greaterThanOrEqualTo(tester.getRect(find.byKey(_page1)).bottom - 0.01),
+      );
       for (final key in const [_page0, _page1]) {
         expect(
-            find.descendant(of: find.byKey(key), matching: find.text('Status')),
-            findsNothing);
+          find.descendant(of: find.byKey(key), matching: find.text('Status')),
+          findsNothing,
+        );
       }
       expect(
-          find.descendant(
-              of: find.byKey(footer), matching: find.text('Status')),
-          findsOneWidget);
+        find.descendant(of: find.byKey(footer), matching: find.text('Status')),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
 
@@ -626,9 +718,9 @@ void main() {
 
       expect(find.byKey(_page1), findsNothing);
       expect(
-          tester.getRect(find.byKey(footer)).top,
-          greaterThanOrEqualTo(
-              tester.getRect(find.byKey(_page0)).bottom - 0.01));
+        tester.getRect(find.byKey(footer)).top,
+        greaterThanOrEqualTo(tester.getRect(find.byKey(_page0)).bottom - 0.01),
+      );
     });
 
     testWidgets('stays put while the page scrolls', (tester) async {
@@ -647,8 +739,9 @@ void main() {
       await tester.drag(find.byKey(_page1), const Offset(0, -400));
       await tester.pumpAndSettle();
       expect(
-          tester.state<ScrollableState>(scrollableOf(_page1)).position.pixels,
-          greaterThan(0));
+        tester.state<ScrollableState>(scrollableOf(_page1)).position.pixels,
+        greaterThan(0),
+      );
       expect(tester.getRect(find.text('Status')), before);
     });
 
@@ -658,33 +751,39 @@ void main() {
       await pumpBook(
         tester,
         const Size(1280, 720),
-        StatefulBuilder(builder: (context, setState) {
-          setHost = setState;
-          return OpenBook.pages(
-            title: 'Footer',
-            left: const [Text('Left')],
-            right: _paragraphs(60),
-            footer: showFooter ? const Text('Status') : null,
-          );
-        }),
+        StatefulBuilder(
+          builder: (context, setState) {
+            setHost = setState;
+            return OpenBook.pages(
+              title: 'Footer',
+              left: const [Text('Left')],
+              right: _paragraphs(60),
+              footer: showFooter ? const Text('Status') : null,
+            );
+          },
+        ),
       );
 
       await tester.drag(find.byKey(_page1), const Offset(0, -400));
       await tester.pumpAndSettle();
-      final pixels =
-          tester.state<ScrollableState>(scrollableOf(_page1)).position.pixels;
+      final pixels = tester
+          .state<ScrollableState>(scrollableOf(_page1))
+          .position
+          .pixels;
       expect(pixels, greaterThan(0));
 
       setHost(() => showFooter = true);
       await tester.pumpAndSettle();
       expect(find.byKey(footer), findsOneWidget);
       expect(
-          tester.state<ScrollableState>(scrollableOf(_page1)).position.pixels,
-          pixels);
+        tester.state<ScrollableState>(scrollableOf(_page1)).position.pixels,
+        pixels,
+      );
     });
 
-    testWidgets('is absent by default and the pages are unchanged',
-        (tester) async {
+    testWidgets('is absent by default and the pages are unchanged', (
+      tester,
+    ) async {
       const size = Size(1280, 720);
       await pumpBook(
         tester,
@@ -698,10 +797,14 @@ void main() {
 
       expect(find.byKey(footer), findsNothing);
       final geometry = geometryAt(size);
-      expect(tester.getRect(find.byKey(_page1)).bottom,
-          moreOrLessEquals(geometry.pages[1].bottom));
-      expect(tester.getRect(find.byKey(_page0)).bottom,
-          moreOrLessEquals(geometry.pages[0].bottom));
+      expect(
+        tester.getRect(find.byKey(_page1)).bottom,
+        moreOrLessEquals(geometry.pages[1].bottom),
+      );
+      expect(
+        tester.getRect(find.byKey(_page0)).bottom,
+        moreOrLessEquals(geometry.pages[0].bottom),
+      );
     });
 
     testWidgets('a flow shows it', (tester) async {
@@ -716,9 +819,9 @@ void main() {
       );
 
       expect(
-          find.descendant(
-              of: find.byKey(footer), matching: find.text('Status')),
-          findsOneWidget);
+        find.descendant(of: find.byKey(footer), matching: find.text('Status')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('is capped and scrolls at large text', (tester) async {
@@ -739,8 +842,10 @@ void main() {
       final scroller = find
           .descendant(of: find.byKey(footer), matching: find.byType(Scrollable))
           .first;
-      expect(tester.getRect(scroller).height,
-          lessThanOrEqualTo(page.height / 3 + 0.01));
+      expect(
+        tester.getRect(scroller).height,
+        lessThanOrEqualTo(page.height / 3 + 0.01),
+      );
       final position = tester.state<ScrollableState>(scroller).position;
       expect(position.maxScrollExtent, greaterThan(0));
       await tester.drag(scroller, const Offset(0, -100));
@@ -756,30 +861,38 @@ void main() {
       storage.values[CrashReportStore.key] = jsonEncode([
         for (var index = 0; index < 20; index++)
           CrashReport.of(
-                  StateError('error $index'),
-                  StackTrace.fromString(
-                      '#0 main (main.dart:$index:1)\n#1 run (run.dart:2:1)'),
-                  kind: CrashKind.flutter,
-                  time: DateTime.utc(2026, 12, 9, 10, index))
-              .toJson(),
+            StateError('error $index'),
+            StackTrace.fromString(
+              '#0 main (main.dart:$index:1)\n#1 run (run.dart:2:1)',
+            ),
+            kind: CrashKind.flutter,
+            time: DateTime.utc(2026, 12, 9, 10, index),
+          ).toJson(),
       ]);
       final store = CrashReportStore(SecureStorageCacheStore(storage));
 
       await pumpBook(
-          tester, const Size(412, 915), CrashReportsPage(store: store),
-          textScale: 2);
+        tester,
+        const Size(412, 915),
+        CrashReportsPage(store: store),
+        textScale: 2,
+      );
 
       expect(tester.takeException(), isNull);
       expect(find.text('Crash reports'), findsOneWidget);
       expect(find.byKey(const Key('crash-reports-clear')), findsOneWidget);
       expect(find.byKey(_page1), findsNothing);
       await tester.scrollUntilVisible(
-          find.byKey(const Key('crash-report-19')), 200,
-          maxScrolls: 500,
-          scrollable: find
-              .descendant(
-                  of: find.byKey(_page0), matching: find.byType(Scrollable))
-              .first);
+        find.byKey(const Key('crash-report-19')),
+        200,
+        maxScrolls: 500,
+        scrollable: find
+            .descendant(
+              of: find.byKey(_page0),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
@@ -789,20 +902,24 @@ void main() {
     const footer = Key('open-book-footer');
     const margin = StorybookSpacing.page;
 
-    Widget listBook(ScrollController controller,
-            {List<Widget> left = const []}) =>
-        OpenBook.canvas(
-          title: 'Play',
-          left: left,
-          canvas: _SelfScrollingList(key: listKey, controller: controller),
-          footer: const Row(children: [
-            Expanded(
-                child: TextField(
-                    decoration: InputDecoration(hintText: 'What do you do?'))),
-            IconButton(
-                tooltip: 'Send', onPressed: null, icon: Icon(Icons.send)),
-          ]),
-        );
+    Widget listBook(
+      ScrollController controller, {
+      List<Widget> left = const [],
+    }) => OpenBook.canvas(
+      title: 'Play',
+      left: left,
+      canvas: _SelfScrollingList(key: listKey, controller: controller),
+      footer: const Row(
+        children: [
+          Expanded(
+            child: TextField(
+              decoration: InputDecoration(hintText: 'What do you do?'),
+            ),
+          ),
+          IconButton(tooltip: 'Send', onPressed: null, icon: Icon(Icons.send)),
+        ],
+      ),
+    );
 
     for (final size in const [Size(1280, 720), Size(412, 915)]) {
       for (final textScale in const [1.0, 2.0]) {
@@ -810,16 +927,20 @@ void main() {
         final name =
             '${spread ? 'a spread' : 'one page'} at text scale $textScale';
 
-        testWidgets('the list fills the last page above the footer, $name',
-            (tester) async {
+        testWidgets('the list fills the last page above the footer, $name', (
+          tester,
+        ) async {
           final controller = ScrollController();
           addTearDown(controller.dispose);
           await pumpBook(
-              tester,
-              size,
-              listBook(controller,
-                  left: spread ? const [Text('Notes')] : const []),
-              textScale: textScale);
+            tester,
+            size,
+            listBook(
+              controller,
+              left: spread ? const [Text('Notes')] : const [],
+            ),
+            textScale: textScale,
+          );
 
           expect(tester.takeException(), isNull);
           final page = geometryAt(size).pages.last;
@@ -833,35 +954,47 @@ void main() {
           if (spread) {
             expect(list.top, moreOrLessEquals(page.top + margin));
           } else {
-            expect(list.top,
-                greaterThanOrEqualTo(tester.getRect(find.text('Play')).bottom));
+            expect(
+              list.top,
+              greaterThanOrEqualTo(tester.getRect(find.text('Play')).bottom),
+            );
           }
           expect(list.bottom, moreOrLessEquals(strip.top - margin));
           // The footer is pinned to the bottom of the last page.
           expect(strip.bottom, moreOrLessEquals(page.bottom));
           expect(_within(strip, page), isTrue, reason: '$strip');
           expect(
-              find.descendant(
-                  of: find.byKey(footer), matching: find.byType(TextField)),
-              findsOneWidget);
+            find.descendant(
+              of: find.byKey(footer),
+              matching: find.byType(TextField),
+            ),
+            findsOneWidget,
+          );
           // The frame adds no scroll around the list: its own is the only one.
           expect(
-              find.ancestor(
-                  of: find.byKey(listKey), matching: find.byType(Scrollable)),
-              findsNothing);
+            find.ancestor(
+              of: find.byKey(listKey),
+              matching: find.byType(Scrollable),
+            ),
+            findsNothing,
+          );
           expect(controller.hasClients, isTrue);
         });
       }
     }
 
-    testWidgets('on one page, notes sit above the list and the footer below',
-        (tester) async {
+    testWidgets('on one page, notes sit above the list and the footer below', (
+      tester,
+    ) async {
       const size = Size(412, 915);
       final controller = ScrollController();
       addTearDown(controller.dispose);
       await pumpBook(
-          tester, size, listBook(controller, left: const [Text('Notes')]),
-          textScale: 2);
+        tester,
+        size,
+        listBook(controller, left: const [Text('Notes')]),
+        textScale: 2,
+      );
 
       expect(tester.takeException(), isNull);
       final notes = tester.getRect(find.text('Notes'));
@@ -870,11 +1003,14 @@ void main() {
       expect(list.top, greaterThanOrEqualTo(notes.bottom));
       expect(list.bottom, moreOrLessEquals(strip.top - margin));
       expect(
-          strip.bottom, moreOrLessEquals(geometryAt(size).pages.last.bottom));
+        strip.bottom,
+        moreOrLessEquals(geometryAt(size).pages.last.bottom),
+      );
     });
 
-    testWidgets('the list scrolls with its own controller; the footer stays',
-        (tester) async {
+    testWidgets('the list scrolls with its own controller; the footer stays', (
+      tester,
+    ) async {
       final controller = ScrollController();
       addTearDown(controller.dispose);
       await pumpBook(tester, const Size(1280, 720), listBook(controller));
@@ -894,23 +1030,27 @@ void main() {
       expect(tester.getRect(find.byKey(footer)), before);
     });
 
-    testWidgets('a canvas without a footer still fills its page',
-        (tester) async {
+    testWidgets('a canvas without a footer still fills its page', (
+      tester,
+    ) async {
       const size = Size(1280, 720);
       final controller = ScrollController();
       addTearDown(controller.dispose);
       await pumpBook(
-          tester,
-          size,
-          OpenBook.canvas(
-              title: 'Play',
-              canvas:
-                  _SelfScrollingList(key: listKey, controller: controller)));
+        tester,
+        size,
+        OpenBook.canvas(
+          title: 'Play',
+          canvas: _SelfScrollingList(key: listKey, controller: controller),
+        ),
+      );
 
       expect(find.byKey(footer), findsNothing);
       final page = geometryAt(size).pages.last;
-      expect(tester.getRect(find.byKey(listKey)).bottom,
-          moreOrLessEquals(page.bottom - margin));
+      expect(
+        tester.getRect(find.byKey(listKey)).bottom,
+        moreOrLessEquals(page.bottom - margin),
+      );
     });
   });
   group('canvas options for the play screen (#747)', () {
@@ -918,44 +1058,49 @@ void main() {
     const leftKey = Key('left-canvas');
     const canvas = ColoredBox(key: canvasKey, color: Color(0xFF00FF00));
 
-    testWidgets(
-        'actionsBuilder gets the strip width; in a spread it spans '
+    testWidgets('actionsBuilder gets the strip width; in a spread it spans '
         'both pages', (tester) async {
       const size = Size(1280, 720);
       double? given;
       await pumpBook(
-          tester,
-          size,
-          OpenBook.canvas(
-            title: 'Play',
-            canvas: canvas,
-            actionsBuilder: (context, width) {
-              given = width;
-              return [
-                IconButton(
-                    tooltip: 'Recap',
-                    onPressed: () {},
-                    icon: const Icon(Icons.history)),
-              ];
-            },
-          ));
+        tester,
+        size,
+        OpenBook.canvas(
+          title: 'Play',
+          canvas: canvas,
+          actionsBuilder: (context, width) {
+            given = width;
+            return [
+              IconButton(
+                tooltip: 'Recap',
+                onPressed: () {},
+                icon: const Icon(Icons.history),
+              ),
+            ];
+          },
+        ),
+      );
 
       final geometry = geometryAt(size, hasChrome: true);
       // From the first page's left edge to the last page's right edge,
       // less the strip's padding.
       expect(
-          given,
-          moreOrLessEquals(geometry.pages.last.right -
+        given,
+        moreOrLessEquals(
+          geometry.pages.last.right -
               geometry.pages.first.left -
-              2 * StorybookSpacing.small));
+              2 * StorybookSpacing.small,
+        ),
+      );
       final recap = tester.getRect(find.byTooltip('Recap'));
       expect(recap.right, lessThanOrEqualTo(geometry.pages.last.right));
       expect(recap.left, greaterThanOrEqualTo(geometry.pages.last.left));
     });
 
-    testWidgets('leftCanvas fills the first page of a spread under the heading',
-        (tester) async {
-      await pumpBook(
+    testWidgets(
+      'leftCanvas fills the first page of a spread under the heading',
+      (tester) async {
+        await pumpBook(
           tester,
           const Size(1280, 720),
           const OpenBook.canvas(
@@ -963,31 +1108,42 @@ void main() {
             left: [Text('Notes')],
             canvas: canvas,
             leftCanvas: ColoredBox(key: leftKey, color: Color(0xFF0000FF)),
-          ));
+          ),
+        );
 
-      final left = tester.getRect(find.byKey(leftKey));
-      expect(
+        final left = tester.getRect(find.byKey(leftKey));
+        expect(
           find.descendant(
-              of: find.byKey(_page0), matching: find.byKey(leftKey)),
-          findsOneWidget);
-      expect(left.top,
-          greaterThanOrEqualTo(tester.getRect(find.text('Notes')).bottom));
-      expect(left.height, greaterThan(300));
-      expect(
+            of: find.byKey(_page0),
+            matching: find.byKey(leftKey),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          left.top,
+          greaterThanOrEqualTo(tester.getRect(find.text('Notes')).bottom),
+        );
+        expect(left.height, greaterThan(300));
+        expect(
           find.ancestor(
-              of: find.byKey(leftKey), matching: find.byType(Scrollable)),
-          findsNothing);
-    });
+            of: find.byKey(leftKey),
+            matching: find.byType(Scrollable),
+          ),
+          findsNothing,
+        );
+      },
+    );
 
     testWidgets('leftCanvas is not shown on one page', (tester) async {
       await pumpBook(
-          tester,
-          const Size(412, 915),
-          const OpenBook.canvas(
-            title: 'Play',
-            canvas: canvas,
-            leftCanvas: ColoredBox(key: leftKey, color: Color(0xFF0000FF)),
-          ));
+        tester,
+        const Size(412, 915),
+        const OpenBook.canvas(
+          title: 'Play',
+          canvas: canvas,
+          leftCanvas: ColoredBox(key: leftKey, color: Color(0xFF0000FF)),
+        ),
+      );
 
       expect(find.byKey(leftKey), findsNothing);
       expect(find.byKey(canvasKey), findsOneWidget);
@@ -995,7 +1151,8 @@ void main() {
   });
 }
 
-const _lastParagraph = 'Paragraph 29. The road bends north past the old mill, '
+const _lastParagraph =
+    'Paragraph 29. The road bends north past the old mill, '
     'where the river runs fast and cold under a sky of slate.';
 
 /// A list that scrolls itself with [controller], lazily built, as the play
@@ -1007,9 +1164,9 @@ class _SelfScrollingList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView.builder(
-        controller: controller,
-        primary: false,
-        itemCount: 200,
-        itemBuilder: (context, index) => Text('Line $index'),
-      );
+    controller: controller,
+    primary: false,
+    itemCount: 200,
+    itemBuilder: (context, index) => Text('Line $index'),
+  );
 }

@@ -6,11 +6,12 @@ import '../../engine/engine.dart' show NewPlaces;
 /// finds waits for the player to add it to the map or skip it, or goes on
 /// the map by itself.
 class NewPlacesField extends StatelessWidget {
-  const NewPlacesField(
-      {required this.value,
-      required this.onChanged,
-      this.enabled = true,
-      super.key});
+  const NewPlacesField({
+    required this.value,
+    required this.onChanged,
+    this.enabled = true,
+    super.key,
+  });
 
   /// A [NewPlaces] word.
   final String value;
@@ -32,10 +33,11 @@ class NewPlacesField extends StatelessWidget {
         children: [
           const Text('New places'),
           Text(
-              'Ask me: a new place the story finds waits for you to add it to '
-              'the map or skip it. Add automatically: it goes on the map. '
-              'Applies from the next turn.',
-              style: theme.bodySmall),
+            'Ask me: a new place the story finds waits for you to add it to '
+            'the map or skip it. Add automatically: it goes on the map. '
+            'Applies from the next turn.',
+            style: theme.bodySmall,
+          ),
           DropdownButton<String>(
             key: const Key('new-places-setting'),
             value: value,
@@ -44,8 +46,9 @@ class NewPlacesField extends StatelessWidget {
               for (final choice in NewPlaces.values)
                 DropdownMenuItem(value: choice, child: Text(label(choice))),
             ],
-            onChanged:
-                enabled ? (choice) => onChanged(choice ?? NewPlaces.ask) : null,
+            onChanged: enabled
+                ? (choice) => onChanged(choice ?? NewPlaces.ask)
+                : null,
           ),
         ],
       ),

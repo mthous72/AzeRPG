@@ -12,12 +12,12 @@ import 'support/campaign_rows.dart';
 import 'support/turn_stream.dart';
 
 Map<String, dynamic> _turn(int sequence, String input, String narration) => {
-      'id': 't$sequence',
-      'campaign_id': 'c',
-      'sequence': sequence,
-      'player_input': input,
-      'narration': narration,
-    };
+  'id': 't$sequence',
+  'campaign_id': 'c',
+  'sequence': sequence,
+  'player_input': input,
+  'narration': narration,
+};
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -30,8 +30,10 @@ void main() {
   Future<int> userVersion() async {
     sqfliteFfiInit();
     // Not the shared instance: closing it must leave the app's connection open.
-    final db = await databaseFactoryFfi.openDatabase(storage.databasePath,
-        options: OpenDatabaseOptions(singleInstance: false, readOnly: true));
+    final db = await databaseFactoryFfi.openDatabase(
+      storage.databasePath,
+      options: OpenDatabaseOptions(singleInstance: false, readOnly: true),
+    );
     try {
       final rows = await db.rawQuery('PRAGMA user_version');
       return rows.single.values.single! as int;
@@ -42,65 +44,84 @@ void main() {
 
   TurnStreamClient offlineClient(LocalDatabase database, {int seed = 7}) =>
       TurnStreamClient(
-          mode: ProviderMode.offline,
-          localDatabase: database,
-          offlineSeed: seed);
+        mode: ProviderMode.offline,
+        localDatabase: database,
+        offlineSeed: seed,
+      );
 
   Future<void> play(TurnStreamClient client, String campaignId, String input) =>
       client.streamTurn(campaignId: campaignId, playerInput: input).toList();
 
   group('schema', () {
-    test('a fresh database is at the current version with a recaps table',
-        () async {
-      final database = await LocalDatabase.open();
+    test(
+      'a fresh database is at the current version with a recaps table',
+      () async {
+        final database = await LocalDatabase.open();
 
-      expect(await userVersion(), native.LocalDatabase.schemaVersion);
-      await LocalRecapRepository(database)
-          .save('c', const StoredRecap(summary: 'S', throughSequence: 1));
-      expect((await LocalRecapRepository(database).read('c'))?.summary, 'S');
-    });
+        expect(await userVersion(), native.LocalDatabase.schemaVersion);
+        await LocalRecapRepository(database)
+            .save('c', const StoredRecap(summary: 'S', throughSequence: 1));
+        expect((await LocalRecapRepository(database).read('c'))?.summary, 'S');
+      },
+    );
 
-    test('upgrading a version 2 database keeps its data and adds recaps',
-        () async {
-      sqfliteFfiInit();
-      final v2 = await databaseFactoryFfi.openDatabase(storage.databasePath,
+    test(
+      'upgrading a version 2 database keeps its data and adds recaps',
+      () async {
+        sqfliteFfiInit();
+        final v2 = await databaseFactoryFfi.openDatabase(
+          storage.databasePath,
           options: OpenDatabaseOptions(
-              version: 2,
-              onCreate: (db, _) async {
-                for (final table in ['characters', 'campaigns']) {
-                  await db.execute('CREATE TABLE $table (id TEXT PRIMARY KEY, '
-                      'payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
-                }
-                for (final table in ['turns', 'snapshots']) {
-                  await db.execute('CREATE TABLE $table (id TEXT PRIMARY KEY, '
-                      'campaign_id TEXT NOT NULL, payload TEXT NOT NULL, '
-                      'updated_at TEXT NOT NULL)');
-                }
-                await db.execute('CREATE TABLE settings (key TEXT PRIMARY KEY, '
-                    'value TEXT NOT NULL, updated_at TEXT NOT NULL)');
-                await db.execute('CREATE TABLE schema_meta (key TEXT PRIMARY '
-                    'KEY, value TEXT NOT NULL)');
-              }));
-      await v2.insert('turns', {
-        'id': 't1',
-        'campaign_id': 'c',
-        'payload': '{"id":"t1","campaign_id":"c","sequence":1,'
-            '"player_input":"look","narration":"A quiet road."}',
-        'updated_at': '2026-12-01T00:00:00Z',
-      });
-      await v2.close();
+            version: 2,
+            onCreate: (db, _) async {
+              for (final table in ['characters', 'campaigns']) {
+                await db.execute(
+                  'CREATE TABLE $table (id TEXT PRIMARY KEY, '
+                  'payload TEXT NOT NULL, updated_at TEXT NOT NULL)',
+                );
+              }
+              for (final table in ['turns', 'snapshots']) {
+                await db.execute(
+                  'CREATE TABLE $table (id TEXT PRIMARY KEY, '
+                  'campaign_id TEXT NOT NULL, payload TEXT NOT NULL, '
+                  'updated_at TEXT NOT NULL)',
+                );
+              }
+              await db.execute(
+                'CREATE TABLE settings (key TEXT PRIMARY KEY, '
+                'value TEXT NOT NULL, updated_at TEXT NOT NULL)',
+              );
+              await db.execute(
+                'CREATE TABLE schema_meta (key TEXT PRIMARY '
+                'KEY, value TEXT NOT NULL)',
+              );
+            },
+          ),
+        );
+        await v2.insert('turns', {
+          'id': 't1',
+          'campaign_id': 'c',
+          'payload':
+              '{"id":"t1","campaign_id":"c","sequence":1,'
+              '"player_input":"look","narration":"A quiet road."}',
+          'updated_at': '2026-12-01T00:00:00Z',
+        });
+        await v2.close();
 
-      final database = await LocalDatabase.open();
+        final database = await LocalDatabase.open();
 
-      expect(await userVersion(), native.LocalDatabase.schemaVersion);
-      final turns = await LocalTurnRepository(database).listForCampaign('c');
-      expect(turns.single['narration'], 'A quiet road.');
-      // The first request builds the recap from the old turns and stores it.
-      final recap = await offlineClient(database).loadRecap('c');
-      expect(recap, contains('"look"'));
-      expect(
-          (await LocalRecapRepository(database).read('c'))?.throughSequence, 1);
-    });
+        expect(await userVersion(), native.LocalDatabase.schemaVersion);
+        final turns = await LocalTurnRepository(database).listForCampaign('c');
+        expect(turns.single['narration'], 'A quiet road.');
+        // The first request builds the recap from the old turns and stores it.
+        final recap = await offlineClient(database).loadRecap('c');
+        expect(recap, contains('"look"'));
+        expect(
+          (await LocalRecapRepository(database).read('c'))?.throughSequence,
+          1,
+        );
+      },
+    );
   });
 
   test('recaps persist across a restart', () async {
@@ -142,24 +163,26 @@ void main() {
     expect(second, first);
   });
 
-  test('restoring a snapshot replaces the recap of the removed turns',
-      () async {
-    final database = await LocalDatabase.open();
-    await saveCampaignRows(database, 'c');
-    final client = offlineClient(database);
-    await play(client, 'c', 'look around');
-    await play(client, 'c', 'walk north');
-    final api = LocalCampaignStore.fromDatabase(database);
-    final first = (await api.listSnapshots('c'))
-        .singleWhere((snapshot) => snapshot.sequence == 1);
+  test(
+    'restoring a snapshot replaces the recap of the removed turns',
+    () async {
+      final database = await LocalDatabase.open();
+      await saveCampaignRows(database, 'c');
+      final client = offlineClient(database);
+      await play(client, 'c', 'look around');
+      await play(client, 'c', 'walk north');
+      final api = LocalCampaignStore.fromDatabase(database);
+      final first = (await api.listSnapshots('c'))
+          .singleWhere((snapshot) => snapshot.sequence == 1);
 
-    await api.restoreSnapshot(campaignId: 'c', snapshotId: first.id);
+      await api.restoreSnapshot(campaignId: 'c', snapshotId: first.id);
 
-    expect(await LocalRecapRepository(database).read('c'), isNull);
-    final recap = await client.loadRecap('c');
-    expect(recap, startsWith('Offline recap: 1 turn recorded.'));
-    expect(recap, isNot(contains('walk north')));
-  });
+      expect(await LocalRecapRepository(database).read('c'), isNull);
+      final recap = await client.loadRecap('c');
+      expect(recap, startsWith('Offline recap: 1 turn recorded.'));
+      expect(recap, isNot(contains('walk north')));
+    },
+  );
 
   group('LocalRecap.build', () {
     test('describes an empty campaign', () {
@@ -167,8 +190,9 @@ void main() {
     });
 
     test('summarizes a single turn', () {
-      final recap =
-          LocalRecap.build([_turn(1, 'look', 'A quiet road.')], label: 'Recap');
+      final recap = LocalRecap.build([
+        _turn(1, 'look', 'A quiet road.'),
+      ], label: 'Recap');
       expect(recap, startsWith('Recap: 1 turn recorded.'));
       expect(recap, contains('"look"'));
       expect(recap, endsWith('Most recently: A quiet road.'));
@@ -180,9 +204,11 @@ void main() {
       ];
       final recap = LocalRecap.build(turns, label: 'Recap');
       expect(
-          recap,
-          contains(
-              'Along the way: "action 2", "action 3", "action 4" and 2 more.'));
+        recap,
+        contains(
+          'Along the way: "action 2", "action 3", "action 4" and 2 more.',
+        ),
+      );
       expect(recap, contains('Most recently: "action 7" — Result 7.'));
     });
 
@@ -197,8 +223,10 @@ void main() {
 
     test('is the same for the same turns and seed', () {
       final turns = [_turn(1, 'look', 'Calm.'), _turn(2, 'run', 'Wind.')];
-      expect(LocalRecap.build(turns, label: 'Recap', seed: 3),
-          LocalRecap.build(turns, label: 'Recap', seed: 3));
+      expect(
+        LocalRecap.build(turns, label: 'Recap', seed: 3),
+        LocalRecap.build(turns, label: 'Recap', seed: 3),
+      );
     });
   });
 }

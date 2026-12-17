@@ -31,20 +31,25 @@ void main() {
     final store = LocalCampaignStore.fromDatabase(database);
     Future<SavedCharacter> character(Map<String, String> card) async {
       final preview = await store.previewCharacter(
-          format: 'json', content: jsonEncode(card), sourceName: 'fixture');
+        format: 'json',
+        content: jsonEncode(card),
+        sourceName: 'fixture',
+      );
       return store.saveCharacter(
-          character: preview.character, expectedRole: card['role']!);
+        character: preview.character,
+        expectedRole: card['role']!,
+      );
     }
 
     final user = await character({
       'name': 'Ari Tidewell',
       'role': 'user',
-      'description': 'A tide-reader.'
+      'description': 'A tide-reader.',
     });
     final npc = await character({
       'name': 'Edrin Vale',
       'role': 'npc',
-      'description': 'The harbor master.'
+      'description': 'The harbor master.',
     });
     final campaign = await store.createCampaign(
       title: 'The Sea Gate',
@@ -53,30 +58,40 @@ void main() {
       primaryNpcId: npc.id,
     );
     final turns = TurnStreamClient(
-        mode: ProviderMode.offline, localDatabase: database, offlineSeed: 7);
+      mode: ProviderMode.offline,
+      localDatabase: database,
+      offlineSeed: 7,
+    );
     // Engine state (schema v4). It changes after each turn, so each
     // snapshot keeps something different.
     final engine = EngineStateStore(database);
     await engine.saveOutline(
-        const DeterministicOutlineProvider().build(OutlineRequest.validate({
-      'mode': 'guided',
-      'brief': 'Find out why the ship never comes.',
-      'campaign_id': campaign.id,
-      'act_count': 1,
-    })));
+      const DeterministicOutlineProvider().build(
+        OutlineRequest.validate({
+          'mode': 'guided',
+          'brief': 'Find out why the ship never comes.',
+          'campaign_id': campaign.id,
+          'act_count': 1,
+        }),
+      ),
+    );
     Future<void> saveState(int step) async {
       await engine.saveNpcState(
-          campaign.id,
-          NpcState.validate({
-            'character_id': npc.id,
-            'goals': ['Keep the harbor calm', 'Goal after turn $step'],
-            'emotions': {'worry': step / 4},
-          }));
+        campaign.id,
+        NpcState.validate({
+          'character_id': npc.id,
+          'goals': ['Keep the harbor calm', 'Goal after turn $step'],
+          'emotions': {'worry': step / 4},
+        }),
+      );
       await engine.saveMechanicalState(
-          campaign.id,
-          user.id,
-          MechanicalState.validate(
-              {'hit_points_current': 10 - step, 'hit_points_maximum': 10}));
+        campaign.id,
+        user.id,
+        MechanicalState.validate({
+          'hit_points_current': 10 - step,
+          'hit_points_maximum': 10,
+        }),
+      );
     }
 
     final engineSteps = <Map<String, dynamic>>[];
@@ -91,21 +106,24 @@ void main() {
           .drain<void>();
       final played = await turns.loadTurns(campaign.id);
       // What the snapshot of this turn kept, and the journal up to it.
-      await engine.saveJournalEntry(JournalEntry.validate({
-        'campaign_id': campaign.id,
-        'turn_id': played.last.id,
-        'title': 'Turn ${played.length}',
-        'summary': action,
-        'event_type': 'turn',
-      }));
+      await engine.saveJournalEntry(
+        JournalEntry.validate({
+          'campaign_id': campaign.id,
+          'turn_id': played.last.id,
+          'title': 'Turn ${played.length}',
+          'summary': action,
+          'event_type': 'turn',
+        }),
+      );
       engineSteps.add({
         'sequence': played.length,
         'npc_goals': (await engine.npcState(campaign.id, npc.id))!.goals,
-        'hit_points_current':
-            (await engine.mechanicalState(campaign.id, user.id))!
-                .hitPointsCurrent,
+        'hit_points_current': (await engine.mechanicalState(
+          campaign.id,
+          user.id,
+        ))!.hitPointsCurrent,
         'journal_titles': [
-          for (final entry in await engine.journal(campaign.id)) entry.title
+          for (final entry in await engine.journal(campaign.id)) entry.title,
         ],
       });
       await saveState(played.length);
@@ -122,11 +140,11 @@ void main() {
       'character_ids': [user.id, npc.id],
       'turns': [
         for (final turn in saved)
-          {'id': turn.id, 'player_input': turn.playerInput}
+          {'id': turn.id, 'player_input': turn.playerInput},
       ],
       'snapshots': [
         for (final snapshot in snapshots)
-          {'id': snapshot.id, 'sequence': snapshot.sequence}
+          {'id': snapshot.id, 'sequence': snapshot.sequence},
       ],
       // The engine state now, and what each snapshot kept.
       'engine_state': {
@@ -134,14 +152,15 @@ void main() {
         'mechanical_character_id': user.id,
         'outline_versions': [
           for (final outline in await engine.outlines(campaign.id))
-            outline.version
+            outline.version,
         ],
         'npc_goals': (await engine.npcState(campaign.id, npc.id))!.goals,
-        'hit_points_current':
-            (await engine.mechanicalState(campaign.id, user.id))!
-                .hitPointsCurrent,
+        'hit_points_current': (await engine.mechanicalState(
+          campaign.id,
+          user.id,
+        ))!.hitPointsCurrent,
         'journal_titles': [
-          for (final entry in await engine.journal(campaign.id)) entry.title
+          for (final entry in await engine.journal(campaign.id)) entry.title,
         ],
         'at_snapshot': engineSteps,
       },
@@ -157,9 +176,7 @@ void main() {
     final bundleLabel = '$label-format-v$formatVersion';
     await File('${bundles.path}/$bundleLabel.azerpg.json').writeAsBytes(bundle);
     await File('${bundles.path}/$bundleLabel.json').writeAsString(
-        '${_encoder.convert({
-          ...manifest,
-          'bundle_format_version': formatVersion
-        })}\n');
+      '${_encoder.convert({...manifest, 'bundle_format_version': formatVersion})}\n',
+    );
   }, skip: out == null ? 'Set FIXTURE_OUT to write upgrade fixtures' : false);
 }

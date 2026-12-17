@@ -29,8 +29,11 @@ import 'widgets/relationship_start_choice.dart';
 /// the player character, and lets the player set it to any band (#648),
 /// which the next turn plays from.
 class NpcStatePage extends StatefulWidget {
-  const NpcStatePage(
-      {required this.campaignId, required this.npcState, super.key});
+  const NpcStatePage({
+    required this.campaignId,
+    required this.npcState,
+    super.key,
+  });
 
   final String campaignId;
   final NpcStateService npcState;
@@ -97,13 +100,18 @@ class _NpcStatePageState extends State<NpcStatePage> {
   Future<void> _setPinned(FactPin pin) async {
     setState(() => _pinning = true);
     try {
-      await widget.npcState
-          .setPinned(widget.campaignId, pin.factId, pinned: !pin.pinned);
+      await widget.npcState.setPinned(
+        widget.campaignId,
+        pin.factId,
+        pinned: !pin.pinned,
+      );
     } catch (error) {
       if (!mounted) return;
-      context.showMessage(error is NpcStateException
-          ? error.message
-          : describeFailure('That did not work', error));
+      context.showMessage(
+        error is NpcStateException
+            ? error.message
+            : describeFailure('That did not work', error),
+      );
       return;
     } finally {
       if (mounted) setState(() => _pinning = false);
@@ -119,9 +127,11 @@ class _NpcStatePageState extends State<NpcStatePage> {
       await widget.npcState.setRelationship(widget.campaignId, band);
     } catch (error) {
       if (!mounted) return;
-      context.showMessage(error is NpcStateException
-          ? error.message
-          : describeFailure('That did not work', error));
+      context.showMessage(
+        error is NpcStateException
+            ? error.message
+            : describeFailure('That did not work', error),
+      );
       return;
     } finally {
       if (mounted) setState(() => _setting = false);
@@ -139,26 +149,34 @@ class _NpcStatePageState extends State<NpcStatePage> {
     final (left, right) = _loading
         ? (const [Center(child: CircularProgressIndicator())], const <Widget>[])
         : view == null
-            ? (
-                [
-                  Column(mainAxisSize: MainAxisSize.min, children: [
-                    ErrorText(_error ?? 'The NPC state could not be loaded.',
-                        key: const Key('npc-error')),
-                    const SizedBox(height: StorybookSpacing.medium),
-                    FilledButton(
-                        onPressed: _load, child: const Text('Try again')),
-                  ]),
+        ? (
+            [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ErrorText(
+                    _error ?? 'The NPC state could not be loaded.',
+                    key: const Key('npc-error'),
+                  ),
+                  const SizedBox(height: StorybookSpacing.medium),
+                  FilledButton(
+                    onPressed: _load,
+                    child: const Text('Try again'),
+                  ),
                 ],
-                const <Widget>[],
-              )
-            : _state(view);
+              ),
+            ],
+            const <Widget>[],
+          )
+        : _state(view);
     return OpenBook.pages(
       title: 'NPC state',
       actions: [
         IconButton(
-            onPressed: _loading ? null : _load,
-            tooltip: 'Reload NPC state',
-            icon: const Icon(Icons.refresh)),
+          onPressed: _loading ? null : _load,
+          tooltip: 'Reload NPC state',
+          icon: const Icon(Icons.refresh),
+        ),
       ],
       left: left,
       right: right,
@@ -171,30 +189,37 @@ class _NpcStatePageState extends State<NpcStatePage> {
     final theme = Theme.of(context);
     return (
       [
-        Text(view.name,
-            key: const Key('npc-name'), style: theme.textTheme.headlineSmall),
+        Text(
+          view.name,
+          key: const Key('npc-name'),
+          style: theme.textTheme.headlineSmall,
+        ),
         const SizedBox(height: 4),
-        Text('What you know of ${view.name}, as the turns so far left it.',
-            style: theme.textTheme.bodySmall),
+        Text(
+          'What you know of ${view.name}, as the turns so far left it.',
+          style: theme.textTheme.bodySmall,
+        ),
         if (view.relationshipBand case final band?)
           ..._relationship(view.name, band),
         if (view.pinnedCount > 0) ...[
           const SizedBox(height: 4),
           Text(
-              'Pinned facts are sent to the story in every turn, the latest '
-              '$maxPinnedFacts at most. ${view.sentPinnedCount} of '
-              '${view.pinnedCount} pinned are sent.',
-              key: const Key('npc-pins'),
-              style: theme.textTheme.bodySmall),
+            'Pinned facts are sent to the story in every turn, the latest '
+            '$maxPinnedFacts at most. ${view.sentPinnedCount} of '
+            '${view.pinnedCount} pinned are sent.',
+            key: const Key('npc-pins'),
+            style: theme.textTheme.bodySmall,
+          ),
         ],
         if (view.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: StorybookSpacing.page),
             child: Text(
-                'Nothing is recorded yet. A turn played with a model can '
-                'change what ${view.name} wants, knows, feels and remembers; '
-                'what you may know of it shows here.',
-                key: const Key('npc-empty')),
+              'Nothing is recorded yet. A turn played with a model can '
+              'change what ${view.name} wants, knows, feels and remembers; '
+              'what you may know of it shows here.',
+              key: const Key('npc-empty'),
+            ),
           ),
         ..._texts('Goals', 'npc-goals', view.goals),
         ..._texts('Knowledge', 'npc-knowledge', view.knowledge),
@@ -213,23 +238,36 @@ class _NpcStatePageState extends State<NpcStatePage> {
         DirectorModeSwitch(
           value: view.director,
           onChanged: _setDirector,
-          reveals: "${view.name}'s private notes, and the memories, "
+          reveals:
+              "${view.name}'s private notes, and the memories, "
               'relationships and world facts hidden from you',
         ),
         ..._directorTexts(
-            'Private notes', 'npc-private-notes', view.privateNotes),
+          'Private notes',
+          'npc-private-notes',
+          view.privateNotes,
+        ),
         ..._directorEntries(
-            'Hidden relationships', 'npc-director-relationships', [
-          for (final item in view.directorRelationships)
-            (
-              text: '${item.name}: ${NpcStatePage.score(item.value)}',
-              pin: item.pin,
-            ),
-        ]),
+          'Hidden relationships',
+          'npc-director-relationships',
+          [
+            for (final item in view.directorRelationships)
+              (
+                text: '${item.name}: ${NpcStatePage.score(item.value)}',
+                pin: item.pin,
+              ),
+          ],
+        ),
         ..._directorEntries(
-            'Hidden memories', 'npc-director-memories', view.directorMemories),
-        ..._directorEntries('Hidden world facts', 'npc-director-facts',
-            view.directorWorldFacts),
+          'Hidden memories',
+          'npc-director-memories',
+          view.directorMemories,
+        ),
+        ..._directorEntries(
+          'Hidden world facts',
+          'npc-director-facts',
+          view.directorWorldFacts,
+        ),
       ],
     );
   }
@@ -237,40 +275,44 @@ class _NpcStatePageState extends State<NpcStatePage> {
   /// How [name] feels about the player character, in [band], and the
   /// choice that sets it (#648).
   List<Widget> _relationship(String name, String band) => [
-        const SizedBox(height: StorybookSpacing.medium),
-        Text('$name ${RelationshipBand.phrase(band)}',
-            key: const Key('npc-relationship-status'),
-            style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 4),
-        Text(
-            'Set how $name feels about you. The story plays from it from '
-            'the next turn. Undoing that turn, or restoring an earlier '
-            'point, puts back the status from before.',
-            style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 4),
-        RelationshipStartChoice(
-          value: band,
-          title: 'How $name feels about you',
-          help: RelationshipStartChoice.playHelp,
-          enabled: !_setting && !_loading,
-          onChanged: (chosen) {
-            if (chosen != null) unawaited(_setRelationship(chosen));
-          },
-        ),
-      ];
+    const SizedBox(height: StorybookSpacing.medium),
+    Text(
+      '$name ${RelationshipBand.phrase(band)}',
+      key: const Key('npc-relationship-status'),
+      style: Theme.of(context).textTheme.titleMedium,
+    ),
+    const SizedBox(height: 4),
+    Text(
+      'Set how $name feels about you. The story plays from it from '
+      'the next turn. Undoing that turn, or restoring an earlier '
+      'point, puts back the status from before.',
+      style: Theme.of(context).textTheme.bodySmall,
+    ),
+    const SizedBox(height: 4),
+    RelationshipStartChoice(
+      value: band,
+      title: 'How $name feels about you',
+      help: RelationshipStartChoice.playHelp,
+      enabled: !_setting && !_loading,
+      onChanged: (chosen) {
+        if (chosen != null) unawaited(_setRelationship(chosen));
+      },
+    ),
+  ];
 
   List<Widget> _section(String title, String key, List<Widget> rows) => [
-        const SizedBox(height: StorybookSpacing.page),
-        Semantics(
-          header: true,
-          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-        ),
-        const SizedBox(height: 4),
-        Column(
-            key: Key(key),
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: rows),
-      ];
+    const SizedBox(height: StorybookSpacing.page),
+    Semantics(
+      header: true,
+      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+    ),
+    const SizedBox(height: 4),
+    Column(
+      key: Key(key),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: rows,
+    ),
+  ];
 
   /// A titled list of [items], or nothing when there are none.
   List<Widget> _texts(String title, String key, List<String> items) =>
@@ -280,83 +322,97 @@ class _NpcStatePageState extends State<NpcStatePage> {
   /// when there are none.
   List<Widget> _entries(String title, String key, List<NpcEntry> items) =>
       items.isEmpty
-          ? const []
-          : _section(title, key, [
-              for (final item in items)
-                _pinnable(
-                    item.pin,
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Text('• ${item.text}${_pinNote(item.pin)}'),
-                    )),
-            ]);
+      ? const []
+      : _section(title, key, [
+          for (final item in items)
+            _pinnable(
+              item.pin,
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Text('• ${item.text}${_pinNote(item.pin)}'),
+              ),
+            ),
+        ]);
 
   /// A titled list of director-only [items], each marked as such, or
   /// nothing when there are none.
   List<Widget> _directorTexts(String title, String key, List<String> items) =>
-      _directorEntries(
-          title, key, [for (final item in items) (text: item, pin: null)]);
+      _directorEntries(title, key, [
+        for (final item in items) (text: item, pin: null),
+      ]);
 
   /// [_directorTexts] of entries that may be campaign facts with a pin.
   List<Widget> _directorEntries(
-          String title, String key, List<NpcEntry> items) =>
-      items.isEmpty
-          ? const []
-          : _section(title, key, [
-              for (final item in items)
-                _pinnable(item.pin,
-                    DirectorOnly('${item.text}${_pinNote(item.pin)}')),
-            ]);
+    String title,
+    String key,
+    List<NpcEntry> items,
+  ) => items.isEmpty
+      ? const []
+      : _section(title, key, [
+          for (final item in items)
+            _pinnable(
+              item.pin,
+              DirectorOnly('${item.text}${_pinNote(item.pin)}'),
+            ),
+        ]);
 
   /// A titled list of scores from -1.0 to 1.0, or nothing when there are
   /// none.
   List<Widget> _scores(String title, String key, List<NpcScoreEntry> items) =>
       items.isEmpty
-          ? const []
-          : _section(title, key, [
-              for (final item in items)
-                _pinnable(
-                    item.pin,
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: MergeSemantics(
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('${item.name}: '
-                                  '${NpcStatePage.score(item.value)}'
-                                  '${_pinNote(item.pin)}'),
-                              const SizedBox(height: 2),
-                              ExcludeSemantics(
-                                child: LinearProgressIndicator(
-                                    value: ((item.value + 1) / 2).clamp(0, 1)),
-                              ),
-                            ]),
+      ? const []
+      : _section(title, key, [
+          for (final item in items)
+            _pinnable(
+              item.pin,
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: MergeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${item.name}: '
+                        '${NpcStatePage.score(item.value)}'
+                        '${_pinNote(item.pin)}',
                       ),
-                    )),
-            ]);
+                      const SizedBox(height: 2),
+                      ExcludeSemantics(
+                        child: LinearProgressIndicator(
+                          value: ((item.value + 1) / 2).clamp(0, 1),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ]);
 
   /// What an entry's text ends with for its [pin] (#487): whether a pinned
   /// fact is sent, or nothing.
   static String _pinNote(FactPin? pin) => switch (pin) {
-        FactPin(pinned: true, sent: true) => ' · pinned',
-        FactPin(pinned: true) =>
-          ' · pinned, not sent (over the limit of $maxPinnedFacts)',
-        _ => '',
-      };
+    FactPin(pinned: true, sent: true) => ' · pinned',
+    FactPin(pinned: true) =>
+      ' · pinned, not sent (over the limit of $maxPinnedFacts)',
+    _ => '',
+  };
 
   /// [child] with a Pin / Unpin button beside it when it is a campaign
   /// fact ([pin] is not null).
   Widget _pinnable(FactPin? pin, Widget child) {
     if (pin == null) return child;
-    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-      Expanded(child: child),
-      IconButton(
-        key: Key('pin-${pin.factId}'),
-        tooltip: pin.pinned ? 'Unpin' : 'Pin',
-        onPressed: _pinning || _loading ? null : () => _setPinned(pin),
-        icon: Icon(pin.pinned ? Icons.push_pin : Icons.push_pin_outlined),
-      ),
-    ]);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(child: child),
+        IconButton(
+          key: Key('pin-${pin.factId}'),
+          tooltip: pin.pinned ? 'Unpin' : 'Pin',
+          onPressed: _pinning || _loading ? null : () => _setPinned(pin),
+          icon: Icon(pin.pinned ? Icons.push_pin : Icons.push_pin_outlined),
+        ),
+      ],
+    );
   }
 }

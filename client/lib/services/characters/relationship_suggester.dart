@@ -40,8 +40,10 @@ abstract interface class RelationshipSuggester {
   /// The suggestion for [card], a saved character's JSON, or null when the
   /// model's reply is not one of the fixed values. [playerName] fills the
   /// card's `{{user}}`. Throws when the model cannot be asked.
-  Future<RelationshipSuggestion?> suggest(Map<String, dynamic> card,
-      {String? playerName});
+  Future<RelationshipSuggestion?> suggest(
+    Map<String, dynamic> card, {
+    String? playerName,
+  });
 }
 
 /// Whether [card], a saved character's JSON, was imported from a card file
@@ -56,16 +58,19 @@ bool isImportedCard(Map<String, dynamic> card) {
 /// One request to the provider and model chosen for character cards in the
 /// default campaign settings, which a new campaign is made with.
 class ModelRelationshipSuggester implements RelationshipSuggester {
-  ModelRelationshipSuggester.routed(this._models,
-      {DiagnosticLogger logger = const DiagnosticLogger()})
-      : _logger = logger;
+  ModelRelationshipSuggester.routed(
+    this._models, {
+    DiagnosticLogger logger = const DiagnosticLogger(),
+  }) : _logger = logger;
 
   final TaskModels _models;
   final DiagnosticLogger _logger;
 
   @override
-  Future<RelationshipSuggestion?> suggest(Map<String, dynamic> card,
-      {String? playerName}) async {
+  Future<RelationshipSuggestion?> suggest(
+    Map<String, dynamic> card, {
+    String? playerName,
+  }) async {
     try {
       final task = await _models.forDefaults(ModelTask.characters);
       final reply = await task.client.generate(
@@ -82,8 +87,11 @@ class ModelRelationshipSuggester implements RelationshipSuggester {
       });
       return suggestion;
     } catch (_) {
-      _logger.event('relationship_suggested',
-          {'type': 'none', 'start': 'none', 'failed': true});
+      _logger.event('relationship_suggested', {
+        'type': 'none',
+        'start': 'none',
+        'failed': true,
+      });
       rethrow;
     }
   }
@@ -104,16 +112,16 @@ const relationshipSuggestInstructions =
     '{"type": "adventure"} or {"type": "relationship", "start": "<start>"}.';
 
 String _field(String value, String npcName, String userName) => pyPromptLine(
-      fillCardMacros(value, npcName: npcName, userName: userName),
-      maxRelationshipSuggestFieldLength,
-    );
+  fillCardMacros(value, npcName: npcName, userName: userName),
+  maxRelationshipSuggestFieldLength,
+);
 
 /// The name [relationshipSuggestMessage] gives the player's character:
 /// [playerName], else "the player's character".
 String relationshipSuggestPlayerName(String? playerName) =>
     (playerName?.trim().isNotEmpty ?? false)
-        ? playerName!.trim()
-        : "the player's character";
+    ? playerName!.trim()
+    : "the player's character";
 
 /// The card fields [relationshipSuggestMessage] sends, with their labels,
 /// as the card has them: description, personality, scenario and first
@@ -131,7 +139,7 @@ List<(String, String)> relationshipSuggestFields(Map<String, dynamic> card) {
       'Personality',
       personality.isEmpty
           ? jsonText(extra('personality'))
-          : personality.join(', ')
+          : personality.join(', '),
     ),
     ('Scenario', jsonText(extra('scenario'))),
     ('First message', greetings.isEmpty ? '' : greetings.first),
@@ -142,8 +150,10 @@ List<(String, String)> relationshipSuggestFields(Map<String, dynamic> card) {
 /// personality, scenario and first message, each on one line and cut to
 /// [maxRelationshipSuggestFieldLength] characters, with the card's macros
 /// filled. Blank fields are left out.
-String relationshipSuggestMessage(Map<String, dynamic> card,
-    {String? playerName}) {
+String relationshipSuggestMessage(
+  Map<String, dynamic> card, {
+  String? playerName,
+}) {
   final npcName = jsonText(card['name']);
   final userName = relationshipSuggestPlayerName(playerName);
   return [
@@ -169,9 +179,9 @@ RelationshipSuggestion? parseRelationshipSuggestion(String reply) {
     return null;
   }
   String? value(String key) => switch (object[key]) {
-        final String text => text.trim().toLowerCase(),
-        _ => null,
-      };
+    final String text => text.trim().toLowerCase(),
+    _ => null,
+  };
   switch (value('type')) {
     case CampaignType.adventure:
       return const RelationshipSuggestion.adventure();

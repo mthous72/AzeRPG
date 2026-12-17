@@ -93,16 +93,20 @@ abstract final class CharacterImportService {
     }
     if (card.hasAmbiguousRole) {
       return const AttachBlocked(
-          'Confirm the character role before attaching.');
+        'Confirm the character role before attaching.',
+      );
     }
     if (card.role != role.wire) {
       return AttachBlocked(
-          'This slot needs a ${role.label.toLowerCase()}. Change the role or choose another card.');
+        'This slot needs a ${role.label.toLowerCase()}. Change the role or choose another card.',
+      );
     }
-    if (card.diagnostics
-        .any((d) => d.blocksAttach && !(narrative && d.isMechanical))) {
+    if (card.diagnostics.any(
+      (d) => d.blocksAttach && !(narrative && d.isMechanical),
+    )) {
       return const AttachBlocked(
-          'Correct the errors in the source card and import it again.');
+        'Correct the errors in the source card and import it again.',
+      );
     }
     return AttachReady(Map<String, dynamic>.from(card.character));
   }

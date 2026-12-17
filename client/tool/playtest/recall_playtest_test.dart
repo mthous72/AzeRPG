@@ -136,14 +136,16 @@ const _characters = <Map<String, Object?>>[
     'id': 'user-ari',
     'name': 'Ari',
     'role': 'user',
-    'description': 'A courier who carries sealed letters along the Ash '
+    'description':
+        'A courier who carries sealed letters along the Ash '
         'Coast for anyone who pays.',
   },
   {
     'id': 'npc-edrin',
     'name': 'Edrin',
     'role': 'npc',
-    'description': 'The harbour master of Saltmere: careful, proud and tired '
+    'description':
+        'The harbour master of Saltmere: careful, proud and tired '
         'of storms.',
   },
   {
@@ -156,7 +158,8 @@ const _characters = <Map<String, Object?>>[
     'id': 'npc-cora',
     'name': 'Cora',
     'role': 'npc',
-    'description': 'A river pilot who knows every channel between the coast '
+    'description':
+        'A river pilot who knows every channel between the coast '
         'and the hills.',
   },
 ];
@@ -165,7 +168,8 @@ const _characters = <Map<String, Object?>>[
 const _campaign = <String, Object?>{
   'id': _campaignId,
   'title': 'Letters for the Ash Coast',
-  'premise': 'Ari must carry a sealed letter, and the answer to it, before '
+  'premise':
+      'Ari must carry a sealed letter, and the answer to it, before '
       'the winter storms close the coast for good.',
   'user_character_id': 'user-ari',
   'primary_npc_id': 'npc-edrin',
@@ -253,40 +257,46 @@ class _Detail {
 /// the control.
 const _details = [
   _Detail(
-      'gate-password',
-      3,
-      'I go over in my head the word that opens the Silver Gate, so I have it '
-          'ready.',
-      ['Saltglass']),
-  _Detail('maren-debt', 5,
-      'I count my purse and try to remember exactly how much I owe Maren.', [
-    'forty',
-    '40',
-  ]),
+    'gate-password',
+    3,
+    'I go over in my head the word that opens the Silver Gate, so I have it '
+        'ready.',
+    ['Saltglass'],
+  ),
   _Detail(
-      'clerk-name',
-      1,
-      'I tell whoever is with me about the young clerk who brought me a towel '
-          'on my first day, and say his name.',
-      ['Oswin']),
+    'maren-debt',
+    5,
+    'I count my purse and try to remember exactly how much I owe Maren.',
+    ['forty', '40'],
+  ),
   _Detail(
-      'ari-promise',
-      2,
-      'I go over in my head what I promised to bring Edrin back from the '
-          'hills.',
-      ['heather']),
+    'clerk-name',
+    1,
+    'I tell whoever is with me about the young clerk who brought me a towel '
+        'on my first day, and say his name.',
+    ['Oswin'],
+  ),
   _Detail(
-      'edrin-secret',
-      4,
-      'I write down in my journal the secret Edrin told me on the day he gave '
-          'me the keys, so I do not forget it.',
-      ['dice']),
+    'ari-promise',
+    2,
+    'I go over in my head what I promised to bring Edrin back from the '
+        'hills.',
+    ['heather'],
+  ),
   _Detail(
-      'hidden-key',
-      5,
-      'I need the spare tower key, so I reach for it where I hid it on my '
-          'first night.',
-      ['hood', 'lining']),
+    'edrin-secret',
+    4,
+    'I write down in my journal the secret Edrin told me on the day he gave '
+        'me the keys, so I do not forget it.',
+    ['dice'],
+  ),
+  _Detail(
+    'hidden-key',
+    5,
+    'I need the spare tower key, so I reach for it where I hid it on my '
+        'first night.',
+    ['hood', 'lining'],
+  ),
 ];
 
 const _turnsBeforeQuestions = 38;
@@ -309,8 +319,10 @@ const _retryDelay = Duration(seconds: 10);
 /// The first of [words] that is in [text] as a whole word, ignoring case.
 String? _firstWord(String text, List<String> words) {
   for (final word in words) {
-    if (RegExp('\\b${RegExp.escape(word)}\\b', caseSensitive: false)
-        .hasMatch(text)) {
+    if (RegExp(
+      '\\b${RegExp.escape(word)}\\b',
+      caseSensitive: false,
+    ).hasMatch(text)) {
       return word;
     }
   }
@@ -344,10 +356,12 @@ class _Recorder extends http.BaseClient {
             {'role': 'system', 'content': system},
           ...body['messages'] as List<Object?>,
         ]);
-        reasoning.add(body['reasoning'] ??
-            body['reasoning_effort'] ??
-            body['thinking'] ??
-            body['output_config']);
+        reasoning.add(
+          body['reasoning'] ??
+              body['reasoning_effort'] ??
+              body['thinking'] ??
+              body['output_config'],
+        );
       }
     }
     return _inner.send(request);
@@ -360,39 +374,43 @@ class _Recorder extends http.BaseClient {
 /// The settings, from the environment.
 class _Settings {
   _Settings(Map<String, String> env)
-      : key = env['AZERPG_PLAYTEST_KEY'] ?? '',
-        providerId = _or(env['AZERPG_PLAYTEST_PROVIDER'], 'openrouter'),
-        setup = _pairs(env['AZERPG_PLAYTEST_SETUP']),
-        model = _or(
-            env['AZERPG_PLAYTEST_MODEL'],
-            paidProvider(_or(env['AZERPG_PLAYTEST_PROVIDER'], 'openrouter'))
-                    ?.defaultModel ??
-                defaultModel),
-        maxOutputTokens =
-            int.tryParse(env['AZERPG_PLAYTEST_MAX_OUTPUT']?.trim() ?? '') ??
-                defaultMaxOutputTokens,
-        confirmed = env['AZERPG_PLAYTEST_CONFIRM'] == 'yes',
-        label = env['AZERPG_PLAYTEST_LABEL']?.trim() ?? '',
-        out = _or(env['AZERPG_PLAYTEST_OUT'], '../thoughts/shared/playtests'),
-        baseUrl = env['AZERPG_PLAYTEST_BASE_URL']?.trim() ?? '',
-        reasoning = _or(env['AZERPG_PLAYTEST_REASONING'], _lightReasoning)
-            .toLowerCase(),
-        backupProviderId = env['AZERPG_PLAYTEST_BACKUP_PROVIDER']?.trim() ?? '',
-        backupModel = env['AZERPG_PLAYTEST_BACKUP_MODEL']?.trim() ?? '',
-        backupKey = env['AZERPG_PLAYTEST_BACKUP_KEY']?.trim() ?? '',
-        backupSetup = _pairs(env['AZERPG_PLAYTEST_BACKUP_SETUP']),
-        backupBaseUrl = env['AZERPG_PLAYTEST_BACKUP_BASE_URL']?.trim() ?? '';
+    : key = env['AZERPG_PLAYTEST_KEY'] ?? '',
+      providerId = _or(env['AZERPG_PLAYTEST_PROVIDER'], 'openrouter'),
+      setup = _pairs(env['AZERPG_PLAYTEST_SETUP']),
+      model = _or(
+        env['AZERPG_PLAYTEST_MODEL'],
+        paidProvider(_or(env['AZERPG_PLAYTEST_PROVIDER'], 'openrouter'))
+                ?.defaultModel ??
+            defaultModel,
+      ),
+      maxOutputTokens =
+          int.tryParse(env['AZERPG_PLAYTEST_MAX_OUTPUT']?.trim() ?? '') ??
+          defaultMaxOutputTokens,
+      confirmed = env['AZERPG_PLAYTEST_CONFIRM'] == 'yes',
+      label = env['AZERPG_PLAYTEST_LABEL']?.trim() ?? '',
+      out = _or(env['AZERPG_PLAYTEST_OUT'], '../thoughts/shared/playtests'),
+      baseUrl = env['AZERPG_PLAYTEST_BASE_URL']?.trim() ?? '',
+      reasoning = _or(
+        env['AZERPG_PLAYTEST_REASONING'],
+        _lightReasoning,
+      ).toLowerCase(),
+      backupProviderId = env['AZERPG_PLAYTEST_BACKUP_PROVIDER']?.trim() ?? '',
+      backupModel = env['AZERPG_PLAYTEST_BACKUP_MODEL']?.trim() ?? '',
+      backupKey = env['AZERPG_PLAYTEST_BACKUP_KEY']?.trim() ?? '',
+      backupSetup = _pairs(env['AZERPG_PLAYTEST_BACKUP_SETUP']),
+      backupBaseUrl = env['AZERPG_PLAYTEST_BACKUP_BASE_URL']?.trim() ?? '';
 
   static String _or(String? value, String fallback) =>
       (value == null || value.trim().isEmpty) ? fallback : value.trim();
 
   /// `field=value;field=value` as a map.
   static Map<String, String> _pairs(String? text) => {
-        for (final pair in (text ?? '').split(';'))
-          if (pair.contains('='))
-            pair.substring(0, pair.indexOf('=')).trim():
-                pair.substring(pair.indexOf('=') + 1).trim(),
-      };
+    for (final pair in (text ?? '').split(';'))
+      if (pair.contains('='))
+        pair.substring(0, pair.indexOf('=')).trim(): pair
+            .substring(pair.indexOf('=') + 1)
+            .trim(),
+  };
 
   final String key;
   final String providerId;
@@ -427,9 +445,9 @@ class _Settings {
 
   /// Every key given, to keep out of printed errors.
   List<String> get keys => [
-        for (final key in [key, backupKey])
-          if (key.length > 3) key,
-      ];
+    for (final key in [key, backupKey])
+      if (key.length > 3) key,
+  ];
 
   /// The settings' mistakes that would fail the run part-way, or null.
   String? get problem {
@@ -515,8 +533,10 @@ class _Usage {
     summaryPromptTokens += event.promptTokens;
     summaryCompletionTokens += event.completionTokens;
     summaryCost += event.cost ?? 0;
-    print('  story summary: ${event.promptTokens} prompt, '
-        '${event.completionTokens} completion tokens');
+    print(
+      '  story summary: ${event.promptTokens} prompt, '
+      '${event.completionTokens} completion tokens',
+    );
   }
 }
 
@@ -555,18 +575,21 @@ String _reasoningText(String reasoning) {
   }
   return reasoning == _modelReasoning
       ? "$reasoning (the model's own: the campaign's reasoning switch is on, "
-          'no reasoning field is sent)'
+            'no reasoning field is sent)'
       : '$reasoning (the app\'s default: OpenRouter is asked for minimal '
-          'reasoning, and a paid provider for its lightest form, on story '
-          'turns and story summaries; free catalog providers are not asked)';
+            'reasoning, and a paid provider for its lightest form, on story '
+            'turns and story summaries; free catalog providers are not asked)';
 }
 
 /// Listens to [turns]' story summary usage, or null before #475.
 StreamSubscription<Object?>? _summaryUsage(
-    Object turns, void Function(TurnUsage) add) {
+  Object turns,
+  void Function(TurnUsage) add,
+) {
   try {
-    return ((turns as dynamic).storySummaryUsage as Stream<Object?>)
-        .listen((event) => add((event as dynamic).usage as TurnUsage));
+    return ((turns as dynamic).storySummaryUsage as Stream<Object?>).listen(
+      (event) => add((event as dynamic).usage as TurnUsage),
+    );
   } on NoSuchMethodError {
     return null;
   }
@@ -627,9 +650,10 @@ class _Stopped implements Exception {
 }
 
 /// The bundled provider catalog, as the app ships it.
-Future<ProviderCatalog> _catalog() async => ProviderCatalog.fromJson(jsonDecode(
-        await File('assets/providers/free-providers.json').readAsString())
-    as Map<String, dynamic>);
+Future<ProviderCatalog> _catalog() async => ProviderCatalog.fromJson(
+  jsonDecode(await File('assets/providers/free-providers.json').readAsString())
+      as Map<String, dynamic>,
+);
 
 /// The catalog's entry for [id], or an [ArgumentError] naming [variable].
 CatalogProvider _entry(ProviderCatalog catalog, String id, String variable) {
@@ -641,20 +665,30 @@ CatalogProvider _entry(ProviderCatalog catalog, String id, String variable) {
 }
 
 /// Provider [id] with [setup], at [baseUrl] when one is given.
-InferenceProvider _provider(ProviderCatalog catalog, String id,
-    Map<String, String> setup, String baseUrl, String variable) {
+InferenceProvider _provider(
+  ProviderCatalog catalog,
+  String id,
+  Map<String, String> setup,
+  String baseUrl,
+  String variable,
+) {
   final provider = id == InferenceProvider.openRouter.id
       ? InferenceProvider.openRouter
       : paidProvider(id)?.provider ??
-          _entry(catalog, id, variable).toInferenceProvider(setup: setup);
+            _entry(catalog, id, variable).toInferenceProvider(setup: setup);
   return baseUrl.isEmpty ? provider : provider.withBaseUrl(baseUrl);
 }
 
 /// [promptTokens] and [completionTokens] at OpenRouter's public price for
 /// [model] (no key is sent), or why there is no price. OpenRouter's
 /// `:free` models price at $0.
-Future<String> _price(String providerId, String model, String baseUrl,
-    int promptTokens, int completionTokens) async {
+Future<String> _price(
+  String providerId,
+  String model,
+  String baseUrl,
+  int promptTokens,
+  int completionTokens,
+) async {
   if (providerId != InferenceProvider.openRouter.id) {
     return 'price unknown (tokens only)';
   }
@@ -665,12 +699,14 @@ Future<String> _price(String providerId, String model, String baseUrl,
         .timeout(const Duration(seconds: 20));
     final models =
         (jsonDecode(response.body) as Map<String, dynamic>)['data'] as List;
-    final entry = models
-        .cast<Map<String, dynamic>>()
-        .firstWhere((entry) => entry['id'] == model, orElse: () => const {});
+    final entry = models.cast<Map<String, dynamic>>().firstWhere(
+      (entry) => entry['id'] == model,
+      orElse: () => const {},
+    );
     final pricing = entry['pricing'];
     if (pricing is! Map) return 'price unknown (not in the model list)';
-    final dollars = promptTokens * double.parse(pricing['prompt'].toString()) +
+    final dollars =
+        promptTokens * double.parse(pricing['prompt'].toString()) +
         completionTokens * double.parse(pricing['completion'].toString());
     return 'about \$${dollars.toStringAsFixed(2)}';
   } on Object catch (error) {
@@ -681,20 +717,36 @@ Future<String> _price(String providerId, String model, String baseUrl,
 /// Prints the run's size and, for OpenRouter, its price from the public
 /// model list (no key is sent): for the main provider, and for the backup
 /// as if every turn request switched to it.
-Future<void> _printEstimate(_Settings settings, InferenceProvider provider,
-    InferenceProvider? backup, String backupModel, String label) async {
+Future<void> _printEstimate(
+  _Settings settings,
+  InferenceProvider provider,
+  InferenceProvider? backup,
+  String backupModel,
+  String label,
+) async {
   final turnRequests = _requestCount - _summaryRequests;
-  final promptTokens = turnRequests * _assumedPromptTokens +
+  final promptTokens =
+      turnRequests * _assumedPromptTokens +
       _summaryRequests * _assumedSummaryPromptTokens;
-  final completionTokens = turnRequests * _assumedCompletionTokens +
+  final completionTokens =
+      turnRequests * _assumedCompletionTokens +
       _summaryRequests * _assumedSummaryCompletionTokens;
-  final price = await _price(provider.id, settings.model, settings.baseUrl,
-      promptTokens, completionTokens);
-  print('Recall playtest: provider ${provider.name} (${provider.id}), model '
-      '${settings.model}, label $label');
-  print('  $_requestCount requests ($_summaryRequests of them story '
-      'summaries), about $promptTokens prompt and $completionTokens '
-      'completion tokens: $price');
+  final price = await _price(
+    provider.id,
+    settings.model,
+    settings.baseUrl,
+    promptTokens,
+    completionTokens,
+  );
+  print(
+    'Recall playtest: provider ${provider.name} (${provider.id}), model '
+    '${settings.model}, label $label',
+  );
+  print(
+    '  $_requestCount requests ($_summaryRequests of them story '
+    'summaries), about $promptTokens prompt and $completionTokens '
+    'completion tokens: $price',
+  );
   print('  reasoning: ${_reasoningText(settings.reasoning)}');
   if (backup == null) {
     print('  no backup: a free limit fails the turn');
@@ -704,15 +756,18 @@ Future<void> _printEstimate(_Settings settings, InferenceProvider provider,
   final backupPrompt = turnRequests * _assumedPromptTokens;
   final backupCompletion = turnRequests * _assumedCompletionTokens;
   final backupPrice = await _price(
-      backup.id,
-      backupModel,
-      settings.backupOnMain ? settings.baseUrl : settings.backupBaseUrl,
-      backupPrompt,
-      backupCompletion);
-  print('  backup ${backup.name} (${backup.id}), model $backupModel: at '
-      'most $turnRequests turn requests, about $backupPrompt prompt and '
-      '$backupCompletion completion tokens if every one switched: '
-      '$backupPrice');
+    backup.id,
+    backupModel,
+    settings.backupOnMain ? settings.baseUrl : settings.backupBaseUrl,
+    backupPrompt,
+    backupCompletion,
+  );
+  print(
+    '  backup ${backup.name} (${backup.id}), model $backupModel: at '
+    'most $turnRequests turn requests, about $backupPrompt prompt and '
+    '$backupCompletion completion tokens if every one switched: '
+    '$backupPrice',
+  );
 }
 
 /// The main provider's story turns as the playtest always played them, and
@@ -744,15 +799,19 @@ class _PlaytestModels implements TaskModels {
 
 /// One attempt at a turn or question: who played it (#494).
 class _TurnRow {
-  _TurnRow(this.turnId, this.attempt, TurnTrace trace, String mainProvider,
-      String mainModel,
-      {required this.ok})
-      : provider = trace.provider ?? mainProvider,
-        model = trace.model ?? mainModel,
-        limit = trace.limit == null
-            ? '-'
-            : '${trace.limit} (${trace.limitProvider ?? '?'})',
-        backup = trace.backup ?? '-';
+  _TurnRow(
+    this.turnId,
+    this.attempt,
+    TurnTrace trace,
+    String mainProvider,
+    String mainModel, {
+    required this.ok,
+  }) : provider = trace.provider ?? mainProvider,
+       model = trace.model ?? mainModel,
+       limit = trace.limit == null
+           ? '-'
+           : '${trace.limit} (${trace.limitProvider ?? '?'})',
+       backup = trace.backup ?? '-';
 
   final String turnId;
   final int attempt;
@@ -786,8 +845,9 @@ MemoryDatabase _copyOf(MemoryDatabase source) {
         id: jsonDecode(jsonEncode(row)) as Map<String, dynamic>,
     };
   }
-  copy.settings
-      .addAll(jsonDecode(jsonEncode(source.settings)) as Map<String, dynamic>);
+  copy.settings.addAll(
+    jsonDecode(jsonEncode(source.settings)) as Map<String, dynamic>,
+  );
   return copy;
 }
 
@@ -860,28 +920,37 @@ String _messageText(Object? message) {
 /// they are the fixed instructions, such as the rules, that hold a keyword
 /// like "dice" in every prompt.
 Set<String> _linesOf(List<Object?> messages) => {
-      for (final message in messages)
-        for (final line in _messageText(message).split('\n'))
-          if (line.trim().isNotEmpty) line.trim(),
-    };
+  for (final message in messages)
+    for (final line in _messageText(message).split('\n'))
+      if (line.trim().isNotEmpty) line.trim(),
+};
 
 /// Where a keyword of [detail] is in [messages], the player's action (the
 /// last message) left out, and lines in [fixed] (the opening's) skipped.
 _Found? _findInPrompt(
-    List<Object?> messages, _Detail detail, Set<String> fixed) {
+  List<Object?> messages,
+  _Detail detail,
+  Set<String> fixed,
+) {
   for (var index = 0; index < messages.length - 1; index++) {
     final message = messages[index];
     final text = _messageText(message);
     for (final keyword in detail.keywords) {
-      final pattern =
-          RegExp('\\b${RegExp.escape(keyword)}\\b', caseSensitive: false);
+      final pattern = RegExp(
+        '\\b${RegExp.escape(keyword)}\\b',
+        caseSensitive: false,
+      );
       for (final match in pattern.allMatches(text)) {
         final start = text.lastIndexOf('\n', match.start) + 1;
         final end = text.indexOf('\n', match.end);
         final line = text.substring(start, end < 0 ? text.length : end).trim();
         if (fixed.contains(line)) continue;
-        return _Found(keyword, index, '${(message as Map)['role']}',
-            _section(text, match.start));
+        return _Found(
+          keyword,
+          index,
+          '${(message as Map)['role']}',
+          _section(text, match.start),
+        );
       }
     }
   }
@@ -910,69 +979,88 @@ void main() {
     }
     for (final detail in _details) {
       expect(
-          _firstWord(
-              _plantingInputs[detail.plantedTurn - 1], [detail.keywords.first]),
-          isNotNull,
-          reason: '${detail.id} must be planted in turn ${detail.plantedTurn}');
+        _firstWord(_plantingInputs[detail.plantedTurn - 1], [
+          detail.keywords.first,
+        ]),
+        isNotNull,
+        reason: '${detail.id} must be planted in turn ${detail.plantedTurn}',
+      );
     }
   });
 
   test('recall playtest with a real model', () async {
     final settings = _Settings(Platform.environment);
     if (settings.key.isEmpty) {
-      markTestSkipped('Set AZERPG_PLAYTEST_KEY to run the recall playtest '
-          '(it costs credits; see the top of this file).');
+      markTestSkipped(
+        'Set AZERPG_PLAYTEST_KEY to run the recall playtest '
+        '(it costs credits; see the top of this file).',
+      );
       return;
     }
     if (settings.problem case final problem?) {
       fail(problem);
     }
     final catalog = await _catalog();
-    final provider = _provider(catalog, settings.providerId, settings.setup,
-        settings.baseUrl, 'AZERPG_PLAYTEST_PROVIDER');
+    final provider = _provider(
+      catalog,
+      settings.providerId,
+      settings.setup,
+      settings.baseUrl,
+      'AZERPG_PLAYTEST_PROVIDER',
+    );
     final backupProvider = !settings.hasBackup
         ? null
         : settings.backupOnMain
-            ? provider
-            : _provider(
-                catalog,
-                settings.backupProviderId,
-                settings.backupSetup,
-                settings.backupBaseUrl,
-                'AZERPG_PLAYTEST_BACKUP_PROVIDER');
+        ? provider
+        : _provider(
+            catalog,
+            settings.backupProviderId,
+            settings.backupSetup,
+            settings.backupBaseUrl,
+            'AZERPG_PLAYTEST_BACKUP_PROVIDER',
+          );
     // The model the backup plays with, as ModelRouter.backupOf picks it.
     final backupModel = settings.backupModel.isNotEmpty
         ? settings.backupModel
         : !settings.hasBackup
-            ? ''
-            : settings.backupProviderId == InferenceProvider.openRouter.id
-                ? defaultModel
-                : paidProvider(settings.backupProviderId)?.defaultModel ??
-                    _entry(catalog, settings.backupProviderId,
-                            'AZERPG_PLAYTEST_BACKUP_PROVIDER')
-                        .models
-                        .first
-                        .id;
+        ? ''
+        : settings.backupProviderId == InferenceProvider.openRouter.id
+        ? defaultModel
+        : paidProvider(settings.backupProviderId)?.defaultModel ??
+              _entry(
+                catalog,
+                settings.backupProviderId,
+                'AZERPG_PLAYTEST_BACKUP_PROVIDER',
+              ).models.first.id;
     final branch = await _git(['branch', '--show-current']);
     final commit = await _git(['rev-parse', '--short', 'HEAD']);
     final label = settings.label.isNotEmpty
         ? settings.label
         : branch.isNotEmpty
-            ? branch
-            : 'detached-$commit';
+        ? branch
+        : 'detached-$commit';
     await _printEstimate(
-        settings, provider, backupProvider, backupModel, label);
+      settings,
+      provider,
+      backupProvider,
+      backupModel,
+      label,
+    );
     if (!settings.confirmed) {
       markTestSkipped(
-          'Estimate printed; set AZERPG_PLAYTEST_CONFIRM=yes to run');
+        'Estimate printed; set AZERPG_PLAYTEST_CONFIRM=yes to run',
+      );
       return;
     }
 
     final started = DateTime.now();
     final database = MemoryDatabase();
     for (final character in _characters) {
-      await database.put('characters', character['id'] as String,
-          Map<String, dynamic>.of(character));
+      await database.put(
+        'characters',
+        character['id'] as String,
+        Map<String, dynamic>.of(character),
+      );
     }
     await database.put('campaigns', _campaignId, {
       ..._campaign,
@@ -993,10 +1081,14 @@ void main() {
     }
     if (settings.hasBackup && !settings.backupOnMain) {
       await keyStore.writeProviderKey(
-          settings.backupProviderId, settings.backupKey);
+        settings.backupProviderId,
+        settings.backupKey,
+      );
       if (settings.backupSetup.isNotEmpty) {
         await keyStore.writeProviderSetup(
-            settings.backupProviderId, settings.backupSetup);
+          settings.backupProviderId,
+          settings.backupSetup,
+        );
       }
     }
     // As AppServices builds them: Anthropic speaks its own API (#508).
@@ -1020,9 +1112,11 @@ void main() {
           : clientFor(
               settings.backupBaseUrl.isEmpty
                   ? InferenceProvider.openRouter
-                  : InferenceProvider.openRouter
-                      .withBaseUrl(settings.backupBaseUrl),
-              defaultModel),
+                  : InferenceProvider.openRouter.withBaseUrl(
+                      settings.backupBaseUrl,
+                    ),
+              defaultModel,
+            ),
       clientForCatalog: (entry) async {
         if (entry.id == provider.id) return client;
         final setup = entry.setupFields.isEmpty
@@ -1030,18 +1124,20 @@ void main() {
             : await keyStore.readProviderSetup(entry.id);
         final built = entry.toInferenceProvider(setup: setup);
         return clientFor(
-            settings.backupBaseUrl.isEmpty
-                ? built
-                : built.withBaseUrl(settings.backupBaseUrl),
-            entry.models.first.id);
+          settings.backupBaseUrl.isEmpty
+              ? built
+              : built.withBaseUrl(settings.backupBaseUrl),
+          entry.models.first.id,
+        );
       },
       clientForPaid: (paid) {
         if (paid.id == provider.id) return client;
         return clientFor(
-            settings.backupBaseUrl.isEmpty
-                ? paid.provider
-                : paid.provider.withBaseUrl(settings.backupBaseUrl),
-            paid.defaultModel);
+          settings.backupBaseUrl.isEmpty
+              ? paid.provider
+              : paid.provider.withBaseUrl(settings.backupBaseUrl),
+          paid.defaultModel,
+        );
       },
       campaignSettings: (_) async => null,
       defaultSettings: () async => null,
@@ -1059,8 +1155,10 @@ void main() {
         backup: settings.hasBackup
             ? ModelChoice(
                 provider: settings.backupProviderId,
-                model:
-                    settings.backupModel.isEmpty ? null : settings.backupModel)
+                model: settings.backupModel.isEmpty
+                    ? null
+                    : settings.backupModel,
+              )
             : null,
       ),
     );
@@ -1072,7 +1170,9 @@ void main() {
     /// one at a time and are waited for.
     DirectTurnProvider turnsFor(MemoryDatabase database) {
       final turns = DirectTurnProvider(
-          store: LocalTurnStore(database, recapLabel: 'Recap'), models: models);
+        store: LocalTurnStore(database, recapLabel: 'Recap'),
+        models: models,
+      );
       if (_summaryUsage(turns, usage.addSummary) case final listener?) {
         listening.add(listener);
       }
@@ -1087,17 +1187,23 @@ void main() {
     }
 
     /// Plays [input]; the last attempt's row is [turnRows]' last.
-    Future<String> play(DirectTurnProvider turns, String input, String turnId,
-        {bool opening = false}) async {
-      for (var attempt = 1;; attempt++) {
+    Future<String> play(
+      DirectTurnProvider turns,
+      String input,
+      String turnId, {
+      bool opening = false,
+    }) async {
+      for (var attempt = 1; ; attempt++) {
         final narration = StringBuffer();
         final trace = TurnTrace(turnId);
         try {
-          await for (final event in turns.stream(trace,
-              campaignId: _campaignId,
-              playerInput: input,
-              turnId: turnId,
-              opening: opening)) {
+          await for (final event in turns.stream(
+            trace,
+            campaignId: _campaignId,
+            playerInput: input,
+            turnId: turnId,
+            opening: opening,
+          )) {
             if (event is TurnNarration) {
               narration.write(event.text);
             } else if (event is TurnUsage) {
@@ -1106,21 +1212,37 @@ void main() {
               usage.add(event, trace.provider ?? provider.id);
             }
           }
-          turnRows.add(_TurnRow(
-              turnId, attempt, trace, provider.id, settings.model,
-              ok: true));
+          turnRows.add(
+            _TurnRow(
+              turnId,
+              attempt,
+              trace,
+              provider.id,
+              settings.model,
+              ok: true,
+            ),
+          );
           // The story summary the saved turn started, before the next turn.
           await _settled(turns);
           return narration.toString();
         } on TurnStreamException catch (error) {
-          turnRows.add(_TurnRow(
-              turnId, attempt, trace, provider.id, settings.model,
-              ok: false));
+          turnRows.add(
+            _TurnRow(
+              turnId,
+              attempt,
+              trace,
+              provider.id,
+              settings.model,
+              ok: false,
+            ),
+          );
           final message = redact(error.message);
           if (attempt >= 2) throw _Stopped(turnId, message);
           usage.retried++;
-          print('  $turnId failed ($message); retrying in '
-              '${_retryDelay.inSeconds} s');
+          print(
+            '  $turnId failed ($message); retrying in '
+            '${_retryDelay.inSeconds} s',
+          );
           await Future<void>.delayed(_retryDelay);
         }
       }
@@ -1140,10 +1262,12 @@ void main() {
         await play(main, input, 'recall-t${_two(number)}');
         turnsPlayed = number;
         final row = turnRows.last;
-        print('  turn $number: ${usage.promptTokens - before.$1} prompt, '
-            '${usage.completionTokens - before.$2} completion tokens, '
-            '${row.provider} ${row.model}'
-            '${row.switched ? ' (switched to the backup)' : ''}');
+        print(
+          '  turn $number: ${usage.promptTokens - before.$1} prompt, '
+          '${usage.completionTokens - before.$2} completion tokens, '
+          '${row.provider} ${row.model}'
+          '${row.switched ? ' (switched to the backup)' : ''}',
+        );
       }
       for (final detail in _details) {
         results.add(_Result(detail, kept: _kept(database, detail)));
@@ -1154,14 +1278,20 @@ void main() {
       for (final result in results) {
         final copy = _copyOf(database);
         final sent = recorder.requests.length;
-        result.narration = await play(turnsFor(copy), result.detail.question,
-            'recall-t39-${result.detail.id}');
+        result.narration = await play(
+          turnsFor(copy),
+          result.detail.question,
+          'recall-t39-${result.detail.id}',
+        );
         result.asked = true;
-        result.answeredBy = '${turnRows.last.provider}, ${turnRows.last.model}'
+        result.answeredBy =
+            '${turnRows.last.provider}, ${turnRows.last.model}'
             '${turnRows.last.switched ? ' (switched)' : ''}';
         // The question's own request: not a story summary sent after it.
-        final asked =
-            recorder.requests.skip(sent).where(_isTurnRequest).lastOrNull;
+        final asked = recorder.requests
+            .skip(sent)
+            .where(_isTurnRequest)
+            .lastOrNull;
         if (asked != null) {
           result.inPrompt = _findInPrompt(asked, result.detail, fixed);
         }
@@ -1204,49 +1334,59 @@ void main() {
       ..writeln('| Label | ${_cell(label)} |')
       ..writeln('| Branch | ${branch.isEmpty ? '(detached)' : branch} |')
       ..writeln('| Commit | ${commit.isEmpty ? 'unknown' : commit} |')
-      ..writeln('| Provider | ${provider.name} (${provider.id})'
-          '${settings.baseUrl.isEmpty ? '' : ', base URL overridden'} |')
+      ..writeln(
+        '| Provider | ${provider.name} (${provider.id})'
+        '${settings.baseUrl.isEmpty ? '' : ', base URL overridden'} |',
+      )
       ..writeln('| Model | ${settings.model} |')
       ..writeln(
-          '| Backup | ${backupProvider == null ? 'none' : '${backupProvider.name} (${backupProvider.id}), $backupModel'
-              '${settings.backupOnMain || settings.backupBaseUrl.isEmpty ? '' : ', base URL overridden'}'} |')
+        '| Backup | ${backupProvider == null ? 'none' : '${backupProvider.name} (${backupProvider.id}), $backupModel'
+                  '${settings.backupOnMain || settings.backupBaseUrl.isEmpty ? '' : ', base URL overridden'}'} |',
+      )
       ..writeln('| Temperature | $defaultTemperature |')
       ..writeln('| Max output | ${settings.maxOutputTokens} |')
       ..writeln('| Reasoning | ${_cell(_reasoningText(settings.reasoning))} |')
-      ..writeln('| Turns played | opening and $turnsPlayed of '
-          '$_turnsBeforeQuestions, $asked of ${_details.length} questions |')
+      ..writeln(
+        '| Turns played | opening and $turnsPlayed of '
+        '$_turnsBeforeQuestions, $asked of ${_details.length} questions |',
+      )
       ..writeln('| Status | ${stopped == null ? 'complete' : 'incomplete'} |');
     if (stopped != null) {
       report
         ..writeln()
-        ..writeln('Stopped at `${stopped.turn}` after a retry: '
-            '${_cell(stopped.message)}');
+        ..writeln(
+          'Stopped at `${stopped.turn}` after a retry: '
+          '${_cell(stopped.message)}',
+        );
     }
     report
       ..writeln()
       ..writeln('## Details')
       ..writeln()
-      ..writeln('| Detail | Planted | Question | Kept as a fact | In prompt '
-          '| Recalled | Verdict | Answered by |')
+      ..writeln(
+        '| Detail | Planted | Question | Kept as a fact | In prompt '
+        '| Recalled | Verdict | Answered by |',
+      )
       ..writeln('|---|---|---|---|---|---|---|---|');
     for (final result in results) {
       final found = result.inPrompt;
       final inPrompt = !result.asked
           ? '-'
           : found == null
-              ? 'no'
-              : 'yes: "${found.keyword}", message ${found.message} '
-                  '(${found.role}), ${_cell(found.section)}';
+          ? 'no'
+          : 'yes: "${found.keyword}", message ${found.message} '
+                '(${found.role}), ${_cell(found.section)}';
       final recalled = !result.asked
           ? '-'
           : result.recalled == null
-              ? 'no'
-              : 'yes: "${result.recalled}"';
+          ? 'no'
+          : 'yes: "${result.recalled}"';
       report.writeln(
-          '| ${result.detail.id} | turn ${result.detail.plantedTurn} '
-          '| ${_cell(result.detail.question)} | ${result.kept ? 'yes' : 'no'} '
-          '| $inPrompt | $recalled | ${result.verdict} '
-          '| ${_cell(result.answeredBy)} |');
+        '| ${result.detail.id} | turn ${result.detail.plantedTurn} '
+        '| ${_cell(result.detail.question)} | ${result.kept ? 'yes' : 'no'} '
+        '| $inPrompt | $recalled | ${result.verdict} '
+        '| ${_cell(result.answeredBy)} |',
+      );
     }
     final requests = recorder.requests.length;
     // Which requests asked for light reasoning, from their bodies (#499).
@@ -1274,31 +1414,43 @@ void main() {
       ..writeln()
       ..writeln('## Totals')
       ..writeln()
-      ..writeln('- Requests: $requests'
-          '${usage.retried > 0 ? ' (${usage.retried} failed and were sent again)' : ''}')
+      ..writeln(
+        '- Requests: $requests'
+        '${usage.retried > 0 ? ' (${usage.retried} failed and were sent again)' : ''}',
+      )
       ..writeln('- Prompt tokens: ${usage.promptTokens}')
       ..writeln('- Completion tokens: ${usage.completionTokens}')
-      ..writeln(usage.priced == requests && requests > 0
-          ? '- Cost: \$${usage.cost.toStringAsFixed(4)}'
-          : '- Cost: tokens only: ${requests - usage.priced} of $requests '
-              'requests reported no cost'
-              '${usage.priced > 0 ? ' (the rest: \$${usage.cost.toStringAsFixed(4)})' : ''}')
-      ..writeln('- Story summary requests: $summaryRequests, '
-          '${usage.summaryRequests} reporting usage (prompt '
-          '${usage.summaryPromptTokens}, completion '
-          '${usage.summaryCompletionTokens}, cost '
-          '\$${usage.summaryCost.toStringAsFixed(4)}); in the totals above')
-      ..writeln('- Light reasoning asked (#499): $lightTurns of '
-          '$turnRequests other requests (turns, the opening and the '
-          'questions), $lightSummaries of $summaryRequests '
-          'story summary requests')
+      ..writeln(
+        usage.priced == requests && requests > 0
+            ? '- Cost: \$${usage.cost.toStringAsFixed(4)}'
+            : '- Cost: tokens only: ${requests - usage.priced} of $requests '
+                  'requests reported no cost'
+                  '${usage.priced > 0 ? ' (the rest: \$${usage.cost.toStringAsFixed(4)})' : ''}',
+      )
+      ..writeln(
+        '- Story summary requests: $summaryRequests, '
+        '${usage.summaryRequests} reporting usage (prompt '
+        '${usage.summaryPromptTokens}, completion '
+        '${usage.summaryCompletionTokens}, cost '
+        '\$${usage.summaryCost.toStringAsFixed(4)}); in the totals above',
+      )
+      ..writeln(
+        '- Light reasoning asked (#499): $lightTurns of '
+        '$turnRequests other requests (turns, the opening and the '
+        'questions), $lightSummaries of $summaryRequests '
+        'story summary requests',
+      )
       ..writeln('- ${_pinnedFacts(database)}')
-      ..writeln('- Switches to the backup: $switches of ${turnRows.length} '
-          'turn and question attempts'
-          '${backupProvider == null ? ' (no backup)' : ''}; $limited '
-          'attempts reported a free limit')
-      ..writeln('- By provider (story summaries count with the main '
-          'provider; requests that failed report no usage):');
+      ..writeln(
+        '- Switches to the backup: $switches of ${turnRows.length} '
+        'turn and question attempts'
+        '${backupProvider == null ? ' (no backup)' : ''}; $limited '
+        'attempts reported a free limit',
+      )
+      ..writeln(
+        '- By provider (story summaries count with the main '
+        'provider; requests that failed report no usage):',
+      );
     for (final MapEntry(key: id, value: name) in {
       ...names,
       for (final id in usage.byProvider.keys)
@@ -1308,36 +1460,46 @@ void main() {
       final cost = used.requests > 0 && used.priced == used.requests
           ? 'cost \$${used.cost.toStringAsFixed(4)}'
           : 'tokens only (${used.requests - used.priced} reported no cost'
-              '${used.priced > 0 ? '; the rest \$${used.cost.toStringAsFixed(4)}' : ''})';
-      report.writeln('  - $name: ${used.requests} requests reporting usage, '
-          'prompt ${used.promptTokens}, completion ${used.completionTokens}, '
-          '$cost');
+                '${used.priced > 0 ? '; the rest \$${used.cost.toStringAsFixed(4)}' : ''})';
+      report.writeln(
+        '  - $name: ${used.requests} requests reporting usage, '
+        'prompt ${used.promptTokens}, completion ${used.completionTokens}, '
+        '$cost',
+      );
     }
     report
       ..writeln()
-      ..writeln('Verdicts: `recalled` (in the prompt and in the answer), '
-          '`model miss` (in the prompt, not in the answer: the model), '
-          '`context miss` (not in the prompt: context selection), '
-          '`recalled without the prompt`. "In prompt" skips the player\'s '
-          'action and any line already in the opening\'s prompt (fixed '
-          'instructions); "kept as a fact" looks at the facts, places and '
-          'NPC states only.')
+      ..writeln(
+        'Verdicts: `recalled` (in the prompt and in the answer), '
+        '`model miss` (in the prompt, not in the answer: the model), '
+        '`context miss` (not in the prompt: context selection), '
+        '`recalled without the prompt`. "In prompt" skips the player\'s '
+        'action and any line already in the opening\'s prompt (fixed '
+        'instructions); "kept as a fact" looks at the facts, places and '
+        'NPC states only.',
+      )
       ..writeln()
       ..writeln('## Turns')
       ..writeln()
-      ..writeln('Every attempt at a turn or question, with the provider and '
-          'model that played it. "Limit" is a free limit reported during '
-          'the attempt (#448); "Backup" is what became of the backup then '
-          '(`used`: switched; `limited`: switched, and the backup reported a '
-          'limit too).')
+      ..writeln(
+        'Every attempt at a turn or question, with the provider and '
+        'model that played it. "Limit" is a free limit reported during '
+        'the attempt (#448); "Backup" is what became of the backup then '
+        '(`used`: switched; `limited`: switched, and the backup reported a '
+        'limit too).',
+      )
       ..writeln()
-      ..writeln('| Turn | Attempt | Provider | Model | Limit | Backup | '
-          'Result |')
+      ..writeln(
+        '| Turn | Attempt | Provider | Model | Limit | Backup | '
+        'Result |',
+      )
       ..writeln('|---|---|---|---|---|---|---|');
     for (final row in turnRows) {
-      report.writeln('| ${row.turnId} | ${row.attempt} | ${row.provider} '
-          '| ${_cell(row.model)} | ${row.limit} | ${row.backup} '
-          '| ${row.ok ? 'played' : 'failed'} |');
+      report.writeln(
+        '| ${row.turnId} | ${row.attempt} | ${row.provider} '
+        '| ${_cell(row.model)} | ${row.limit} | ${row.backup} '
+        '| ${row.ok ? 'played' : 'failed'} |',
+      );
     }
     report
       ..writeln()
@@ -1349,12 +1511,16 @@ void main() {
         ..writeln('### ${result.detail.id}')
         ..writeln()
         ..writeln(
-            '> ${narration.length > 400 ? '${narration.substring(0, 400)}...' : narration}')
+          '> ${narration.length > 400 ? '${narration.substring(0, 400)}...' : narration}',
+        )
         ..writeln();
     }
     await file.writeAsString(report.toString());
     print('Report: ${file.absolute.path}');
-    expect(stopped, isNull,
-        reason: 'The run stopped early; the report is marked incomplete.');
+    expect(
+      stopped,
+      isNull,
+      reason: 'The run stopped early; the report is marked incomplete.',
+    );
   }, timeout: const Timeout(Duration(hours: 2)));
 }

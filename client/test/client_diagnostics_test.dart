@@ -28,9 +28,9 @@ class _Records {
   DiagnosticLogger get logger => DiagnosticLogger(sink: records.add);
 
   List<Map<String, Object?>> events(String name) => [
-        for (final record in records)
-          if (record.fields['event'] == name) record.fields,
-      ];
+    for (final record in records)
+      if (record.fields['event'] == name) record.fields,
+  ];
 
   Map<String, Object?> get turn => events('turn_stream').single;
 
@@ -52,13 +52,14 @@ class _Scripted implements TurnProvider {
   var _next = 0;
 
   @override
-  Stream<TurnEvent> stream(TurnTrace trace,
-          {required String campaignId,
-          required String playerInput,
-          String? turnId,
-          bool opening = false,
-          Future<void>? abortTrigger}) =>
-      turns[_next++](trace);
+  Stream<TurnEvent> stream(
+    TurnTrace trace, {
+    required String campaignId,
+    required String playerInput,
+    String? turnId,
+    bool opening = false,
+    Future<void>? abortTrigger,
+  }) => turns[_next++](trace);
 
   @override
   Future<List<TurnRecord>> loadTurns(String campaignId) async => const [];
@@ -93,14 +94,15 @@ void main() {
     test('a completed turn logs its mode, outcome and chunks', () async {
       final logs = _Records();
       final client = TurnStreamClient.withProvider(
-          _Scripted([
-            (_) => Stream.fromIterable(const [
-                  TurnEvent.narration(_narration),
-                  TurnEvent.narration('More.'),
-                ]),
+        _Scripted([
+          (_) => Stream.fromIterable(const [
+            TurnEvent.narration(_narration),
+            TurnEvent.narration('More.'),
           ]),
-          mode: ProviderMode.direct,
-          logger: logs.logger);
+        ]),
+        mode: ProviderMode.direct,
+        logger: logs.logger,
+      );
 
       await _turn(client).drain<void>();
 
@@ -116,15 +118,16 @@ void main() {
     test('a turn logs whether it moved, as counts only (#347)', () async {
       final logs = _Records();
       final client = TurnStreamClient.withProvider(
-          _Scripted([
-            (trace) {
-              trace.moved = true;
-              trace.moveProposalsRejected = 2;
-              return Stream.value(const TurnEvent.narration(_narration));
-            },
-          ]),
-          mode: ProviderMode.direct,
-          logger: logs.logger);
+        _Scripted([
+          (trace) {
+            trace.moved = true;
+            trace.moveProposalsRejected = 2;
+            return Stream.value(const TurnEvent.narration(_narration));
+          },
+        ]),
+        mode: ProviderMode.direct,
+        logger: logs.logger,
+      );
 
       await _turn(client).drain<void>();
 
@@ -137,11 +140,10 @@ void main() {
     test('a turn that does not move logs false and 0', () async {
       final logs = _Records();
       final client = TurnStreamClient.withProvider(
-          _Scripted([
-            (_) => Stream.value(const TurnEvent.narration(_narration)),
-          ]),
-          mode: ProviderMode.direct,
-          logger: logs.logger);
+        _Scripted([(_) => Stream.value(const TurnEvent.narration(_narration))]),
+        mode: ProviderMode.direct,
+        logger: logs.logger,
+      );
 
       await _turn(client).drain<void>();
 
@@ -166,31 +168,30 @@ void main() {
         'move_repairs': 'move_name_key_fixed',
       };
       final client = TurnStreamClient.withProvider(
-          _Scripted([
-            (trace) {
-              trace
-                ..replyFormat = fields['reply_format'] as String
-                ..replyRepairs = fields['reply_repairs'] as String
-                ..replyProblem = fields['reply_problem'] as String
-                ..proposalsRead = fields['proposals_read'] as int
-                ..locationProposalsRead =
-                    fields['location_proposals_read'] as int
-                ..moveProposalsRead = fields['move_proposals_read'] as int
-                ..unknownProposalTypes =
-                    fields['unknown_proposal_types'] as String
-                ..locationRejectionReasons =
-                    fields['location_rejection_reasons'] as String
-                ..locationDropReasons =
-                    fields['location_drop_reasons'] as String
-                ..locationRepairs = fields['location_repairs'] as String
-                ..moveRejectionReasons =
-                    fields['move_rejection_reasons'] as String
-                ..moveRepairs = fields['move_repairs'] as String;
-              return Stream.value(const TurnEvent.narration(_narration));
-            },
-          ]),
-          mode: ProviderMode.direct,
-          logger: logs.logger);
+        _Scripted([
+          (trace) {
+            trace
+              ..replyFormat = fields['reply_format'] as String
+              ..replyRepairs = fields['reply_repairs'] as String
+              ..replyProblem = fields['reply_problem'] as String
+              ..proposalsRead = fields['proposals_read'] as int
+              ..locationProposalsRead = fields['location_proposals_read'] as int
+              ..moveProposalsRead = fields['move_proposals_read'] as int
+              ..unknownProposalTypes =
+                  fields['unknown_proposal_types'] as String
+              ..locationRejectionReasons =
+                  fields['location_rejection_reasons'] as String
+              ..locationDropReasons = fields['location_drop_reasons'] as String
+              ..locationRepairs = fields['location_repairs'] as String
+              ..moveRejectionReasons =
+                  fields['move_rejection_reasons'] as String
+              ..moveRepairs = fields['move_repairs'] as String;
+            return Stream.value(const TurnEvent.narration(_narration));
+          },
+        ]),
+        mode: ProviderMode.direct,
+        logger: logs.logger,
+      );
 
       await _turn(client).drain<void>();
 
@@ -204,11 +205,10 @@ void main() {
     test('a turn with no reply read logs no format and 0 proposals', () async {
       final logs = _Records();
       final client = TurnStreamClient.withProvider(
-          _Scripted([
-            (_) => Stream.value(const TurnEvent.narration(_narration)),
-          ]),
-          mode: ProviderMode.direct,
-          logger: logs.logger);
+        _Scripted([(_) => Stream.value(const TurnEvent.narration(_narration))]),
+        mode: ProviderMode.direct,
+        logger: logs.logger,
+      );
 
       await _turn(client).drain<void>();
 
@@ -218,55 +218,70 @@ void main() {
       expect(logs.turn['unknown_proposal_types'], isNull);
     });
 
-    test("a turn's prompt is never logged (#471), even when it fails",
-        () async {
-      const sentinel = 'PROMPT-MARKER-drowned-chapel';
-      const prompt = TurnPrompt([
-        ChatMessage('system', '[engine]\nHidden places: $sentinel'),
-        ChatMessage('user', 'Player action: $_input'),
-      ]);
-      final logs = _Records();
-      final client = TurnStreamClient.withProvider(
+    test(
+      "a turn's prompt is never logged (#471), even when it fails",
+      () async {
+        const sentinel = 'PROMPT-MARKER-drowned-chapel';
+        const prompt = TurnPrompt([
+          ChatMessage('system', '[engine]\nHidden places: $sentinel'),
+          ChatMessage('user', 'Player action: $_input'),
+        ]);
+        final logs = _Records();
+        final client = TurnStreamClient.withProvider(
           _Scripted([
             (_) => Stream.fromIterable(const [
-                  TurnPromptSent(prompt),
-                  TurnEvent.narration(_narration),
-                ]),
+              TurnPromptSent(prompt),
+              TurnEvent.narration(_narration),
+            ]),
             (_) async* {
               yield const TurnPromptSent(prompt);
-              throw const TurnStreamException('Busy.',
-                  code: 'openrouter_unavailable');
+              throw const TurnStreamException(
+                'Busy.',
+                code: 'openrouter_unavailable',
+              );
             },
           ]),
           mode: ProviderMode.direct,
-          logger: logs.logger);
+          logger: logs.logger,
+        );
 
-      await _turn(client).drain<void>();
-      await expectLater(
-          _turn(client).drain<void>(), throwsA(isA<TurnStreamException>()));
+        await _turn(client).drain<void>();
+        await expectLater(
+          _turn(client).drain<void>(),
+          throwsA(isA<TurnStreamException>()),
+        );
 
-      final turns = logs.events('turn_stream');
-      expect(turns, hasLength(2));
-      expect(turns.first['chunks'], 2, reason: 'counted like any event');
-      expect(turns.last['outcome'], 'error');
-      expect(logs.output, isNot(contains(sentinel)));
-      expect('${const TurnPromptSent(prompt)}', isNot(contains(sentinel)));
-      logs.expectNoContent();
-    });
+        final turns = logs.events('turn_stream');
+        expect(turns, hasLength(2));
+        expect(turns.first['chunks'], 2, reason: 'counted like any event');
+        expect(turns.last['outcome'], 'error');
+        expect(logs.output, isNot(contains(sentinel)));
+        expect('${const TurnPromptSent(prompt)}', isNot(contains(sentinel)));
+        logs.expectNoContent();
+      },
+    );
 
     test('a retry of the same turn is counted', () async {
       final logs = _Records();
       final client = TurnStreamClient.withProvider(
-          _Scripted([
-            (_) => Stream.error(const TurnStreamException('Busy.',
-                code: 'openrouter_unavailable', httpStatus: 503)),
-            (_) => Stream.value(const TurnEvent.narration('Done.')),
-          ]),
-          mode: ProviderMode.direct,
-          logger: logs.logger);
+        _Scripted([
+          (_) => Stream.error(
+            const TurnStreamException(
+              'Busy.',
+              code: 'openrouter_unavailable',
+              httpStatus: 503,
+            ),
+          ),
+          (_) => Stream.value(const TurnEvent.narration('Done.')),
+        ]),
+        mode: ProviderMode.direct,
+        logger: logs.logger,
+      );
 
-      await expectLater(_turn(client, turnId: 't-1').drain<void>(),
-          throwsA(isA<TurnStreamException>()));
+      await expectLater(
+        _turn(client, turnId: 't-1').drain<void>(),
+        throwsA(isA<TurnStreamException>()),
+      );
       await _turn(client, turnId: 't-1').drain<void>();
 
       final events = logs.events('turn_stream');
@@ -281,9 +296,10 @@ void main() {
       final logs = _Records();
       final body = StreamController<TurnEvent>();
       final client = TurnStreamClient.withProvider(
-          _Scripted([(_) => body.stream]),
-          mode: ProviderMode.direct,
-          logger: logs.logger);
+        _Scripted([(_) => body.stream]),
+        mode: ProviderMode.direct,
+        logger: logs.logger,
+      );
       final firstChunk = Completer<void>();
       final subscription = _turn(client).listen((_) {
         if (!firstChunk.isCompleted) firstChunk.complete();
@@ -313,16 +329,19 @@ void main() {
     Future<String> campaign() => seedLocalCampaign(database);
 
     TurnStreamClient direct(_Records logs, int status) => TurnStreamClient(
-          mode: ProviderMode.direct,
-          localDatabase: database,
-          logger: logs.logger,
-          openRouterClient: OpenRouterClient(
-            keyStore: InMemorySecureKeyStore.withOpenRouterKey(_key),
-            httpClient: MockClient.streaming((_, __) async =>
-                http.StreamedResponse(
-                    Stream.value(utf8.encode('{"error": "$_key"}')), status)),
+      mode: ProviderMode.direct,
+      localDatabase: database,
+      logger: logs.logger,
+      openRouterClient: OpenRouterClient(
+        keyStore: InMemorySecureKeyStore.withOpenRouterKey(_key),
+        httpClient: MockClient.streaming(
+          (_, __) async => http.StreamedResponse(
+            Stream.value(utf8.encode('{"error": "$_key"}')),
+            status,
           ),
-        );
+        ),
+      ),
+    );
 
     test('OpenRouter failures keep their category and status', () async {
       for (final (status, category, message) in [
@@ -338,7 +357,10 @@ void main() {
 
         final error = await client
             .streamTurn(
-                campaignId: id, playerInput: _input, turnId: 't-$status')
+              campaignId: id,
+              playerInput: _input,
+              turnId: 't-$status',
+            )
             .drain<void>()
             .then<Object?>((_) => null, onError: (Object e) => e);
 
@@ -408,10 +430,14 @@ void main() {
           expect(safe, contains('[REDACTED]'), reason: '$provider: $text');
         }
       }
-      expect(DiagnosticLogger.redact('failed for ${fakeKeys['groq']}'),
-          'failed for [REDACTED]');
       expect(
-          DiagnosticLogger.redact('key=${fakeKeys['groq']}'), 'key=[REDACTED]');
+        DiagnosticLogger.redact('failed for ${fakeKeys['groq']}'),
+        'failed for [REDACTED]',
+      );
+      expect(
+        DiagnosticLogger.redact('key=${fakeKeys['groq']}'),
+        'key=[REDACTED]',
+      );
     });
 
     test('a short secret after a bare key or token is hidden', () {

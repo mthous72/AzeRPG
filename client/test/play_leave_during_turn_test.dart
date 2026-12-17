@@ -35,22 +35,23 @@ class _LiveProvider extends FakeTurnProvider {
     late final StreamSubscription<String> chunks;
     var ended = false;
     events.onListen = () => chunks = source.stream.listen(
-          (chunk) {
-            text.write(chunk);
-            events.add(TurnEvent.narration(chunk));
-          },
-          onDone: () {
-            ended = true;
-            turns = [
-              ...turns,
-              TurnRecord(
-                  id: turnId!,
-                  playerInput: opening ? '' : playerInput,
-                  narration: text.toString()),
-            ];
-            unawaited(events.close());
-          },
-        );
+      (chunk) {
+        text.write(chunk);
+        events.add(TurnEvent.narration(chunk));
+      },
+      onDone: () {
+        ended = true;
+        turns = [
+          ...turns,
+          TurnRecord(
+            id: turnId!,
+            playerInput: opening ? '' : playerInput,
+            narration: text.toString(),
+          ),
+        ];
+        unawaited(events.close());
+      },
+    );
     events.onCancel = () {
       if (!ended) cancelled = true;
       return chunks.cancel();
@@ -60,28 +61,38 @@ class _LiveProvider extends FakeTurnProvider {
 }
 
 /// Opens the play screen on top of a home page, so leaving it goes back.
-Future<void> _open(WidgetTester tester, _LiveProvider provider,
-    {bool playOpening = false}) async {
-  await tester.pumpWidget(MaterialApp(
-    home: Builder(
-      builder: (context) => Scaffold(
-        body: TextButton(
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => ConversationPage(
-                    campaignId: 'campaign',
-                    cache: SecureStorageCacheStore(MemoryStorage()),
-                    streamClient: provider.client,
-                    playOpening: playOpening,
-                  ))),
-          child: const Text('Open play'),
+Future<void> _open(
+  WidgetTester tester,
+  _LiveProvider provider, {
+  bool playOpening = false,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ConversationPage(
+                  campaignId: 'campaign',
+                  cache: SecureStorageCacheStore(MemoryStorage()),
+                  streamClient: provider.client,
+                  playOpening: playOpening,
+                ),
+              ),
+            ),
+            child: const Text('Open play'),
+          ),
         ),
       ),
     ),
-  ));
+  );
   await tester.tap(find.text('Open play'));
   // An opening holds the stream open, so the page is busy by design.
-  await settle(tester,
-      until: playOpening ? () => provider.openings.isNotEmpty : null);
+  await settle(
+    tester,
+    until: playOpening ? () => provider.openings.isNotEmpty : null,
+  );
 }
 
 /// Sends "look" and lets the turn start streaming.
@@ -110,8 +121,9 @@ Future<void> _back(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('Back during a turn asks first and stays on the play screen',
-      (tester) async {
+  testWidgets('Back during a turn asks first and stays on the play screen', (
+    tester,
+  ) async {
     final provider = _LiveProvider();
     await _open(tester, provider);
     await _startTurn(tester, provider);
@@ -141,16 +153,19 @@ void main() {
     expect(find.byType(ConversationPage), findsOneWidget);
   });
 
-  testWidgets('Keep playing keeps the turn running; it finishes and saves',
-      (tester) async {
+  testWidgets('Keep playing keeps the turn running; it finishes and saves', (
+    tester,
+  ) async {
     final provider = _LiveProvider();
     await _open(tester, provider);
     await _startTurn(tester, provider);
 
     await _back(tester);
-    expect(tester.widget<FilledButton>(find.byType(FilledButton)).autofocus,
-        isTrue,
-        reason: 'Keep playing is the default');
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).autofocus,
+      isTrue,
+      reason: 'Keep playing is the default',
+    );
     await tester.tap(find.text('Keep playing'));
     await tester.pumpAndSettle();
     expect(find.text(_turnTitle), findsNothing);
@@ -171,8 +186,9 @@ void main() {
     expect(find.text('Open play'), findsOneWidget);
   });
 
-  testWidgets('Esc and tapping outside the dialog keep playing',
-      (tester) async {
+  testWidgets('Esc and tapping outside the dialog keep playing', (
+    tester,
+  ) async {
     final provider = _LiveProvider();
     await _open(tester, provider);
     await _startTurn(tester, provider);
@@ -214,11 +230,14 @@ void main() {
     expect(find.text('Open play'), findsOneWidget);
   });
 
-  testWidgets('Back when no turn is playing leaves straight away',
-      (tester) async {
-    final provider = _LiveProvider(turns: [
-      const TurnRecord(id: 't1', playerInput: 'look', narration: 'Rain.'),
-    ]);
+  testWidgets('Back when no turn is playing leaves straight away', (
+    tester,
+  ) async {
+    final provider = _LiveProvider(
+      turns: [
+        const TurnRecord(id: 't1', playerInput: 'look', narration: 'Rain.'),
+      ],
+    );
     await _open(tester, provider);
     expect(find.text('Rain.'), findsOneWidget);
 
@@ -234,8 +253,10 @@ void main() {
     await _startTurn(tester, provider);
 
     Navigator.of(tester.element(find.byType(ConversationPage))).push(
-        MaterialPageRoute<void>(
-            builder: (_) => const Scaffold(body: Text('On top'))));
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('On top')),
+      ),
+    );
     await tester.pumpAndSettle();
     await _back(tester);
     expect(find.text('On top'), findsNothing);

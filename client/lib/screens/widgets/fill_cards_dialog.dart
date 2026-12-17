@@ -72,22 +72,21 @@ class _FillCardsDialogState extends State<FillCardsDialog> {
     String? value,
     ValueChanged<String?> onChanged,
     String noneLabel,
-  ) =>
-      DropdownButtonFormField<String?>(
-        key: Key(key),
-        initialValue: value,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: label),
-        items: [
-          DropdownMenuItem<String?>(value: null, child: Text(noneLabel)),
-          for (final character in _characters!)
-            DropdownMenuItem<String?>(
-              value: character.id,
-              child: Text(character.name),
-            ),
-        ],
-        onChanged: onChanged,
-      );
+  ) => DropdownButtonFormField<String?>(
+    key: Key(key),
+    initialValue: value,
+    isExpanded: true,
+    decoration: InputDecoration(labelText: label),
+    items: [
+      DropdownMenuItem<String?>(value: null, child: Text(noneLabel)),
+      for (final character in _characters!)
+        DropdownMenuItem<String?>(
+          value: character.id,
+          child: Text(character.name),
+        ),
+    ],
+    onChanged: onChanged,
+  );
 
   @override
   Widget build(BuildContext context) {

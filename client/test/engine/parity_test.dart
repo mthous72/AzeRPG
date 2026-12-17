@@ -21,11 +21,12 @@ const _files = [
 
 void main() {
   test('every fixture file is run', () {
-    final found = [
-      for (final file in fixtures.listSync())
-        file.uri.pathSegments.last.replaceAll('.json', ''),
-    ].where((name) => name != 'schemas' && name != 'README.md').toList()
-      ..sort();
+    final found =
+        [
+            for (final file in fixtures.listSync())
+              file.uri.pathSegments.last.replaceAll('.json', ''),
+          ].where((name) => name != 'schemas' && name != 'README.md').toList()
+          ..sort();
     expect(found, [..._files]..sort());
   });
 

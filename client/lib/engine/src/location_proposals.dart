@@ -239,12 +239,12 @@ class LocationChanges {
   /// each new place the player may know, then `Place revealed: <name>` for
   /// each known place the turn revealed. A hidden place is never mentioned.
   List<String> get summaries => [
-        for (final place in created)
-          if (place.playerVisible) 'New place: ${place.name}',
-        for (final place in updated)
-          if (revealedIds.contains(place.id) && place.playerVisible)
-            'Place revealed: ${place.name}',
-      ];
+    for (final place in created)
+      if (place.playerVisible) 'New place: ${place.name}',
+    for (final place in updated)
+      if (revealedIds.contains(place.id) && place.playerVisible)
+        'Place revealed: ${place.name}',
+  ];
 }
 
 /// The places [turn] proposes, checked against [existing], the campaign's
@@ -304,11 +304,15 @@ LocationChanges applyLocationProposals(
     map = LocationMap([if (ask) ...pending, ...existing]);
   } on LocationMapError {
     // The engine never builds on a map it cannot check.
-    return LocationChanges(rejected: [
-      for (final proposal in proposals)
-        RejectedLocationProposal(
-            proposal, "the campaign's places do not fit together"),
-    ]);
+    return LocationChanges(
+      rejected: [
+        for (final proposal in proposals)
+          RejectedLocationProposal(
+            proposal,
+            "the campaign's places do not fit together",
+          ),
+      ],
+    );
   }
   final skippedIds = {
     if (ask)
@@ -338,8 +342,12 @@ LocationChanges applyLocationProposals(
   var layOut = false;
   for (final proposal in proposals) {
     if (appliedIds.length >= maxLocationsPerTurn) {
-      rejected.add(RejectedLocationProposal(
-          proposal, 'more than $maxLocationsPerTurn in a turn'));
+      rejected.add(
+        RejectedLocationProposal(
+          proposal,
+          'more than $maxLocationsPerTurn in a turn',
+        ),
+      );
       continue;
     }
     final parts = <DroppedLocationPart>[];
@@ -354,16 +362,25 @@ LocationChanges applyLocationProposals(
         }
         if (named != null && pendingIds.contains(named.id)) {
           throw const ProposalRejection(
-              'the player has not decided about that place');
+            'the player has not decided about that place',
+          );
         }
       }
-      var change =
-          _change(origin, proposal.id, payload, map, env, parts, found);
+      var change = _change(
+        origin,
+        proposal.id,
+        payload,
+        map,
+        env,
+        parts,
+        found,
+      );
       final asks = ask && change.created && change.place.playerVisible;
       if (asks) {
         change = (
-          place: change.place
-              .copyWith({'suggestion': LocationSuggestion.suggested}),
+          place: change.place.copyWith({
+            'suggestion': LocationSuggestion.suggested,
+          }),
           created: true,
           changed: true,
           revealed: change.revealed,
@@ -385,7 +402,8 @@ LocationChanges applyLocationProposals(
       } on LocationMapError catch (error) {
         final codes = {for (final problem in error.problems) problem.code};
         throw ProposalRejection(
-            'it does not fit the map (${codes.join(', ')})');
+          'it does not fit the map (${codes.join(', ')})',
+        );
       }
       map = next;
       if (asks) {
@@ -437,11 +455,15 @@ LocationChanges applyLocationProposals(
     try {
       map = LocationMap(onMap);
     } on LocationMapError {
-      return LocationChanges(rejected: [
-        for (final proposal in proposals)
-          RejectedLocationProposal(
-              proposal, "the campaign's places do not fit together"),
-      ]);
+      return LocationChanges(
+        rejected: [
+          for (final proposal in proposals)
+            RejectedLocationProposal(
+              proposal,
+              "the campaign's places do not fit together",
+            ),
+        ],
+      );
     }
   }
   final placed = <String>{};
@@ -476,10 +498,11 @@ LocationChanges applyLocationProposals(
             case (final from?, final to?)
             when from.playerVisible && to.playerVisible)
           ContinuityWarning(
-              'The story put ${to.name} ${_words(contradiction.proposed)} '
-              'of ${from.name}, but the map has it '
-              '${_words(contradiction.stored)}; the map was kept.',
-              source: WarningSource.engine),
+            'The story put ${to.name} ${_words(contradiction.proposed)} '
+            'of ${from.name}, but the map has it '
+            '${_words(contradiction.stored)}; the map was kept.',
+            source: WarningSource.engine,
+          ),
     ],
     map: finalMap,
   );
@@ -615,11 +638,11 @@ StoryMapChanges applyStoryPlaces(
   );
 
   List<String> namesOf(StoryPlaceProposal proposal) => [
-        proposal.name,
-        if (proposal.updates['aliases'] case final List aliases)
-          for (final alias in aliases)
-            if (alias is String) alias,
-      ];
+    proposal.name,
+    if (proposal.updates['aliases'] case final List aliases)
+      for (final alias in aliases)
+        if (alias is String) alias,
+  ];
 
   // Proposals that name a hidden place are left out.
   final open = <int>[];
@@ -696,14 +719,23 @@ StoryMapChanges applyStoryPlaces(
 
   /// Applies [payload]; returns the outcome, or null when it was refused.
   ({String outcome, String? placeId})? apply(
-      String proposalId, Map<String, dynamic> payload) {
+    String proposalId,
+    Map<String, dynamic> payload,
+  ) {
     final parts = <DroppedLocationPart>[];
     final found = <LocationContradiction>[];
     final name = payload['name'];
     final matched = name is String ? _find(map, name, origin) : null;
     try {
-      final change =
-          _change(origin, proposalId, payload, map, env, parts, found);
+      final change = _change(
+        origin,
+        proposalId,
+        payload,
+        map,
+        env,
+        parts,
+        found,
+      );
       final replaced = {
         change.place.id: change.place,
         for (final other in change.others) other.id: other,
@@ -963,8 +995,15 @@ ImportedPlacesChanges applyImportedPlaces(
           };
     final parts = <DroppedLocationPart>[];
     try {
-      final change = _change(origin, 'import-$i', payload, map, env, parts,
-          <LocationContradiction>[]);
+      final change = _change(
+        origin,
+        'import-$i',
+        payload,
+        map,
+        env,
+        parts,
+        <LocationContradiction>[],
+      );
       try {
         map = LocationMap([
           for (final location in map.locations)
@@ -991,8 +1030,10 @@ ImportedPlacesChanges applyImportedPlaces(
     } on ProposalRejection catch (rejection) {
       if (rejection.keepsParts) aliasesDropped += droppedAliases(parts);
       if (identical(rejection, _unchanged) && found != null) {
-        outcomes[i] =
-            (outcome: ImportedPlaceOutcome.unchanged, placeId: found.id);
+        outcomes[i] = (
+          outcome: ImportedPlaceOutcome.unchanged,
+          placeId: found.id,
+        );
       }
     } on EngineValueError {
       // Left as rejected.
@@ -1082,8 +1123,15 @@ OutlinePlaces applyOutlinePlaces(
     final name = payload['name'];
     final matched = name is String ? _find(map, name, origin) : null;
     try {
-      final change = _change(origin, 'scene-$i', payload, map, env,
-          <DroppedLocationPart>[], <LocationContradiction>[]);
+      final change = _change(
+        origin,
+        'scene-$i',
+        payload,
+        map,
+        env,
+        <DroppedLocationPart>[],
+        <LocationContradiction>[],
+      );
       final replaced = {
         change.place.id: change.place,
         for (final other in change.others) other.id: other,
@@ -1134,9 +1182,8 @@ final _spacesOrHyphens = RegExp(r'[\s-]+');
 /// [key] as a field name: snake case, lower case, trimmed, with spaces and
 /// hyphens as `_`. `buildingType` and `Building Type` are `building_type`.
 String _fieldKey(String key) => pyStrip(
-        key.replaceAllMapped(_camelHump, (match) => '${match[1]}_${match[2]}'))
-    .toLowerCase()
-    .replaceAll(_spacesOrHyphens, '_');
+  key.replaceAllMapped(_camelHump, (match) => '${match[1]}_${match[2]}'),
+).toLowerCase().replaceAll(_spacesOrHyphens, '_');
 
 /// [value] as an enum word: lower case, trimmed, with spaces and hyphens as
 /// `_`.
@@ -1179,8 +1226,12 @@ const _compassForms = {
 /// A turn's location [payload] with loose values fixed or left out (#407),
 /// before [_change] checks it. Parts left out go to [dropped], and the
 /// [LocationRepair] words to [repairs]. The name is not tidied.
-Map<String, dynamic> _tidy(String proposalId, Map<String, dynamic> payload,
-    List<DroppedLocationPart> dropped, Set<String> repairs) {
+Map<String, dynamic> _tidy(
+  String proposalId,
+  Map<String, dynamic> payload,
+  List<DroppedLocationPart> dropped,
+  Set<String> repairs,
+) {
   void drop(String part, String problem) =>
       dropped.add(DroppedLocationPart(proposalId, part, problem));
 
@@ -1287,8 +1338,11 @@ Map<String, dynamic> _tidy(String proposalId, Map<String, dynamic> payload,
 
 /// One proposed [link] with loose values fixed, or null when it is left
 /// out.
-Map<String, dynamic>? _tidyLink(Object? link,
-    void Function(String part, String problem) drop, Set<String> repairs) {
+Map<String, dynamic>? _tidyLink(
+  Object? link,
+  void Function(String part, String problem) drop,
+  Set<String> repairs,
+) {
   if (link is! Map) {
     drop(LocationPart.link, 'a link is not an object');
     return null;
@@ -1322,12 +1376,14 @@ Map<String, dynamic>? _tidyLink(Object? link,
   return {
     'to': to,
     'direction': read(
-        'direction',
-        (word) => CompassDirection.values.contains(word)
-            ? word
-            : _compassForms[word]),
+      'direction',
+      (word) =>
+          CompassDirection.values.contains(word) ? word : _compassForms[word],
+    ),
     'distance': read(
-        'distance', (word) => LinkDistance.values.contains(word) ? word : null),
+      'distance',
+      (word) => LinkDistance.values.contains(word) ? word : null,
+    ),
   };
 }
 
@@ -1408,7 +1464,8 @@ _Change _change(
       dropped.add(DroppedLocationPart(proposalId, part, problem));
 
   final old = _find(map, name, origin);
-  final base = old ??
+  final base =
+      old ??
       Location.validate({
         'name': name,
         for (final key in const [
@@ -1484,9 +1541,10 @@ _Change _change(
       : otherLinks.putIfAbsent(
           id,
           () => [
-                for (final link in map[id]!.json['links'] as List)
-                  Map<String, dynamic>.from(link as Map),
-              ]);
+            for (final link in map[id]!.json['links'] as List)
+              Map<String, dynamic>.from(link as Map),
+          ],
+        );
   var linksChanged = false;
   final proposedLinks = payload['links'];
   if (proposedLinks != null) {
@@ -1518,7 +1576,8 @@ _Change _change(
         // Held by a place from play where one side is, so that a restore
         // takes the link away with the turn. Unless the origin's places
         // hold their own links: then a restore keeps the link.
-        final onTarget = origin.holdsLinksOnPlay &&
+        final onTarget =
+            origin.holdsLinksOnPlay &&
             !fromPlay &&
             target.source == LocationSource.play;
         linksOf(onTarget ? target.id : base.id).add({
@@ -1526,8 +1585,8 @@ _Change _change(
           'direction': way == null
               ? null
               : onTarget
-                  ? CompassDirection.opposite(way)
-                  : way,
+              ? CompassDirection.opposite(way)
+              : way,
           'distance': far,
         });
         linksChanged = true;
@@ -1537,8 +1596,14 @@ _Change _change(
       if (stored != null && way != null && stored != way) {
         if (_compassSteps(stored, way) >= 2) {
           drop(LocationPart.link, 'it contradicts the map');
-          contradictions.add(LocationContradiction(
-              fromId: base.id, toId: target.id, stored: stored, proposed: way));
+          contradictions.add(
+            LocationContradiction(
+              fromId: base.id,
+              toId: target.id,
+              stored: stored,
+              proposed: way,
+            ),
+          );
         } else {
           drop(LocationPart.link, 'it is already on the map');
         }
@@ -1581,8 +1646,9 @@ _Change _change(
         }
       }
     }
-    final visibility =
-        origin.newVisibility == null ? payload['visibility'] : null;
+    final visibility = origin.newVisibility == null
+        ? payload['visibility']
+        : null;
     if (visibility != null && !Visibility.values.contains(visibility)) {
       throw _notValid;
     }
@@ -1611,8 +1677,11 @@ _Change _change(
     layOut: old == null || linksChanged,
     others: [
       for (final MapEntry(key: id, value: links) in otherLinks.entries)
-        Location.validate(
-            {...map[id]!.json, 'links': links, 'updated_at': env.now()}, env),
+        Location.validate({
+          ...map[id]!.json,
+          'links': links,
+          'updated_at': env.now(),
+        }, env),
     ],
   );
 }
@@ -1623,8 +1692,8 @@ int _compassSteps(String a, String b) {
   final count = CompassDirection.values.length;
   final apart =
       (CompassDirection.values.indexOf(a) - CompassDirection.values.indexOf(b))
-              .abs() %
-          count;
+          .abs() %
+      count;
   return apart <= count ~/ 2 ? apart : count - apart;
 }
 
@@ -1752,16 +1821,16 @@ String scenePlaceText(LocationMap? map, String? placeId) {
 /// Saltmarsh; the Mill to the north, near): A smoky tavern.` Other places
 /// are named only when [named] allows it.
 String _placeLine(
-    Location place, LocationMap map, bool Function(Location other) named) {
+  Location place,
+  LocationMap map,
+  bool Function(Location other) named,
+) {
   String nameOf(Location location) => promptPlaceName(location.name);
   final parent = map.parentOf(place);
   final details = [
     [place.kind, if (place.buildingType case final type?) type].join(', '),
     if (place.aliases.isNotEmpty)
-      'also called ${[
-        for (final alias in place.aliases)
-          pyPromptLine(alias, _placeTextLength),
-      ].join(', ')}',
+      'also called ${[for (final alias in place.aliases) pyPromptLine(alias, _placeTextLength)].join(', ')}',
     if (parent != null && named(parent)) 'inside ${nameOf(parent)}',
     for (final route in map.routesOf(place.id))
       if (map[route.to] case final other? when named(other))

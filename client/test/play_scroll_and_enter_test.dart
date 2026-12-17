@@ -16,18 +16,20 @@ import 'support/memory_database.dart';
 import 'support/settle.dart';
 
 /// Long enough that each turn takes several lines.
-const _filler = 'The rain runs off the slate roofs and the lanterns gutter '
+const _filler =
+    'The rain runs off the slate roofs and the lanterns gutter '
     'along the quay while the gulls argue over the nets. ';
 
 /// [count] played turns, each with a long narration that starts
 /// "Narration `<n>`."
 List<TurnRecord> _longTurns(int count) => [
-      for (var i = 0; i < count; i++)
-        TurnRecord(
-            id: 't$i',
-            playerInput: 'Action $i.',
-            narration: 'Narration $i. ${_filler * 3}'),
-    ];
+  for (var i = 0; i < count; i++)
+    TurnRecord(
+      id: 't$i',
+      playerInput: 'Action $i.',
+      narration: 'Narration $i. ${_filler * 3}',
+    ),
+];
 
 /// Each turn narrates "You `<action>`." and is saved.
 class _SavingProvider extends FakeTurnProvider {
@@ -39,9 +41,10 @@ class _SavingProvider extends FakeTurnProvider {
     turns = [
       ...turns,
       TurnRecord(
-          id: turnId!,
-          playerInput: playerInput,
-          narration: 'You $playerInput.'),
+        id: turnId!,
+        playerInput: playerInput,
+        narration: 'You $playerInput.',
+      ),
     ];
   }
 }
@@ -64,16 +67,21 @@ class _LongReplyProvider extends FakeTurnProvider {
   }
 }
 
-Future<void> _pumpPlay(WidgetTester tester, FakeTurnProvider provider,
-    {StoryTextSizeStore? textSize}) async {
-  await tester.pumpWidget(MaterialApp(
-    home: ConversationPage(
-      campaignId: 'campaign',
-      cache: SecureStorageCacheStore(MemoryStorage()),
-      streamClient: provider.client,
-      textSize: textSize,
+Future<void> _pumpPlay(
+  WidgetTester tester,
+  FakeTurnProvider provider, {
+  StoryTextSizeStore? textSize,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: ConversationPage(
+        campaignId: 'campaign',
+        cache: SecureStorageCacheStore(MemoryStorage()),
+        streamClient: provider.client,
+        textSize: textSize,
+      ),
     ),
-  ));
+  );
   await tester.pumpAndSettle();
 }
 
@@ -125,7 +133,10 @@ void _saveTurn(HangingProvider provider, String input, String narration) {
   provider.turns = [
     ...provider.turns,
     TurnRecord(
-        id: provider.turnIds.last!, playerInput: input, narration: narration),
+      id: provider.turnIds.last!,
+      playerInput: input,
+      narration: narration,
+    ),
   ];
 }
 
@@ -139,9 +150,9 @@ Finder _aTurnInView(WidgetTester tester, int count) {
 }
 
 /// Whether any of the [count] long turns' narration is in view.
-bool _turnInView(WidgetTester tester, int count) => [
-      for (var i = 0; i < count; i++) find.textContaining('Narration $i.')
-    ].any((finder) => _inView(tester, finder));
+bool _turnInView(WidgetTester tester, int count) =>
+    [for (var i = 0; i < count; i++) find.textContaining('Narration $i.')]
+        .any((finder) => _inView(tester, finder));
 
 /// Drags the story list down by [by] pixels, scrolling it up.
 Future<void> _scrollUp(WidgetTester tester, double by) async {
@@ -151,8 +162,9 @@ Future<void> _scrollUp(WidgetTester tester, double by) async {
 
 void main() {
   group('the story follows the newest text (#533)', () {
-    testWidgets('with 40 long turns, the newest is in view after opening',
-        (tester) async {
+    testWidgets('with 40 long turns, the newest is in view after opening', (
+      tester,
+    ) async {
       await _pumpPlay(tester, FakeTurnProvider(turns: _longTurns(40)));
       expect(_inView(tester, find.textContaining('Narration 39.')), isTrue);
       final position = _position(tester);
@@ -161,47 +173,56 @@ void main() {
     });
 
     testWidgets(
-        '"Thinking…" is followed, the reply grows in place, and the turn '
-        'ends with its action at the top (#755)', (tester) async {
-      final provider = HangingProvider(turns: _longTurns(40));
-      await _pumpPlay(tester, provider);
-      await tester.enterText(find.byType(TextField), 'look around');
-      await tester.tap(find.byTooltip('Send'));
-      await tester.pumpAndSettle();
-
-      provider.events.add(const TurnActivity());
-      await tester.pumpAndSettle();
-      expect(_inView(tester, find.text('Thinking…')), isTrue);
-
-      var streamed = 'Chunk 0. ${_filler * 3}';
-      provider.events.add(TurnEvent.narration(streamed));
-      await tester.pumpAndSettle();
-      final pixels = _position(tester).pixels;
-      final start = tester.getTopLeft(find.text(streamed)).dy;
-      expect(start, lessThan(tester.getRect(find.byType(ListView)).bottom),
-          reason: 'the reply starts in view');
-      for (var i = 1; i < 8; i++) {
-        final chunk = 'Chunk $i. ${_filler * 3}';
-        streamed += chunk;
-        provider.events.add(TurnEvent.narration(chunk));
+      '"Thinking…" is followed, the reply grows in place, and the turn '
+      'ends with its action at the top (#755)',
+      (tester) async {
+        final provider = HangingProvider(turns: _longTurns(40));
+        await _pumpPlay(tester, provider);
+        await tester.enterText(find.byType(TextField), 'look around');
+        await tester.tap(find.byTooltip('Send'));
         await tester.pumpAndSettle();
-        expect(_position(tester).pixels, pixels, reason: 'after chunk $i');
-        expect(tester.getTopLeft(find.text(streamed)).dy, start);
-      }
 
-      _saveTurn(provider, 'look around', streamed);
-      await provider.events.close();
-      await _finishTurn(tester);
-      expect(_atTop(tester, find.text('look around')), isTrue);
-      expect(_inView(tester, find.textContaining('Chunk 7.')), isFalse,
-          reason: 'the reply is longer than the view');
-      expect(tester.getTopLeft(find.textContaining('Chunk 0.')).dy,
-          lessThan(tester.getRect(find.byType(ListView)).bottom));
-      expect(find.byTooltip('Jump to latest'), findsOneWidget);
-    });
+        provider.events.add(const TurnActivity());
+        await tester.pumpAndSettle();
+        expect(_inView(tester, find.text('Thinking…')), isTrue);
 
-    testWidgets(
-        'scrolled up during a stream, the text stays put and the '
+        var streamed = 'Chunk 0. ${_filler * 3}';
+        provider.events.add(TurnEvent.narration(streamed));
+        await tester.pumpAndSettle();
+        final pixels = _position(tester).pixels;
+        final start = tester.getTopLeft(find.text(streamed)).dy;
+        expect(
+          start,
+          lessThan(tester.getRect(find.byType(ListView)).bottom),
+          reason: 'the reply starts in view',
+        );
+        for (var i = 1; i < 8; i++) {
+          final chunk = 'Chunk $i. ${_filler * 3}';
+          streamed += chunk;
+          provider.events.add(TurnEvent.narration(chunk));
+          await tester.pumpAndSettle();
+          expect(_position(tester).pixels, pixels, reason: 'after chunk $i');
+          expect(tester.getTopLeft(find.text(streamed)).dy, start);
+        }
+
+        _saveTurn(provider, 'look around', streamed);
+        await provider.events.close();
+        await _finishTurn(tester);
+        expect(_atTop(tester, find.text('look around')), isTrue);
+        expect(
+          _inView(tester, find.textContaining('Chunk 7.')),
+          isFalse,
+          reason: 'the reply is longer than the view',
+        );
+        expect(
+          tester.getTopLeft(find.textContaining('Chunk 0.')).dy,
+          lessThan(tester.getRect(find.byType(ListView)).bottom),
+        );
+        expect(find.byTooltip('Jump to latest'), findsOneWidget);
+      },
+    );
+
+    testWidgets('scrolled up during a stream, the text stays put and the '
         'jump button shows', (tester) async {
       final semantics = tester.ensureSemantics();
       final provider = HangingProvider(turns: _longTurns(40));
@@ -241,8 +262,9 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('the jump button shows only more than a screen above',
-        (tester) async {
+    testWidgets('the jump button shows only more than a screen above', (
+      tester,
+    ) async {
       await _pumpPlay(tester, FakeTurnProvider(turns: _longTurns(40)));
       final view = tester.getRect(find.byType(ListView)).height;
       await _scrollUp(tester, view / 3);
@@ -270,26 +292,29 @@ void main() {
 
     for (final enter in [false, true]) {
       testWidgets(
-          'sending an action ${enter ? 'with Enter' : 'with Send'} while '
-          'scrolled up shows the newest text', (tester) async {
-        await _pumpPlay(tester, _SavingProvider(turns: _longTurns(40)));
-        await _scrollUp(tester, 20000);
-        expect(_inView(tester, find.textContaining('Narration 0.')), isTrue);
+        'sending an action ${enter ? 'with Enter' : 'with Send'} while '
+        'scrolled up shows the newest text',
+        (tester) async {
+          await _pumpPlay(tester, _SavingProvider(turns: _longTurns(40)));
+          await _scrollUp(tester, 20000);
+          expect(_inView(tester, find.textContaining('Narration 0.')), isTrue);
 
-        await tester.enterText(find.byType(TextField), 'wave');
-        if (enter) {
-          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        } else {
-          await tester.tap(find.byTooltip('Send'));
-        }
-        await tester.pumpAndSettle();
-        expect(_inView(tester, find.text('You wave.')), isTrue);
-        expect(find.byTooltip('Jump to latest'), findsNothing);
-      });
+          await tester.enterText(find.byType(TextField), 'wave');
+          if (enter) {
+            await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          } else {
+            await tester.tap(find.byTooltip('Send'));
+          }
+          await tester.pumpAndSettle();
+          expect(_inView(tester, find.text('You wave.')), isTrue);
+          expect(find.byTooltip('Jump to latest'), findsNothing);
+        },
+      );
     }
 
-    testWidgets('opening the keyboard at the bottom keeps the newest text',
-        (tester) async {
+    testWidgets('opening the keyboard at the bottom keeps the newest text', (
+      tester,
+    ) async {
       addTearDown(tester.view.reset);
       await _pumpPlay(tester, FakeTurnProvider(turns: _longTurns(40)));
       expect(_inView(tester, find.textContaining('Narration 39.')), isTrue);
@@ -301,8 +326,9 @@ void main() {
       expect(position.pixels, position.maxScrollExtent);
     });
 
-    testWidgets('scrolled up, the keyboard does not move the list to the end',
-        (tester) async {
+    testWidgets('scrolled up, the keyboard does not move the list to the end', (
+      tester,
+    ) async {
       addTearDown(tester.view.reset);
       await _pumpPlay(tester, FakeTurnProvider(turns: _longTurns(40)));
       await _scrollUp(tester, 1500);
@@ -313,10 +339,14 @@ void main() {
       expect(_position(tester).pixels, pixels);
     });
 
-    testWidgets('changing the text size does not jump the list',
-        (tester) async {
-      await _pumpPlay(tester, FakeTurnProvider(turns: _longTurns(40)),
-          textSize: StoryTextSizeStore(MemoryDatabase()));
+    testWidgets('changing the text size does not jump the list', (
+      tester,
+    ) async {
+      await _pumpPlay(
+        tester,
+        FakeTurnProvider(turns: _longTurns(40)),
+        textSize: StoryTextSizeStore(MemoryDatabase()),
+      );
       await _scrollUp(tester, 1500);
       final pixels = _position(tester).pixels;
       final anchor = _aTurnInView(tester, 40);
@@ -330,29 +360,35 @@ void main() {
       expect(position.pixels, pixels);
       expect(position.pixels, lessThan(position.maxScrollExtent));
       expect(
-          tester
-              .getRect(anchor.last)
-              .overlaps(tester.getRect(find.byType(ListView))),
-          isTrue);
+        tester
+            .getRect(anchor.last)
+            .overlaps(tester.getRect(find.byType(ListView))),
+        isTrue,
+      );
     });
 
     testWidgets('the opening is read from its start (#755)', (tester) async {
       final provider = HangingProvider();
-      await tester.pumpWidget(MaterialApp(
-        home: ConversationPage(
-          campaignId: 'campaign',
-          cache: SecureStorageCacheStore(MemoryStorage()),
-          streamClient: provider.client,
-          playOpening: true,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConversationPage(
+            campaignId: 'campaign',
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            streamClient: provider.client,
+            playOpening: true,
+          ),
         ),
-      ));
+      );
       await tester.pump();
       await tester.pump();
       final opening = 'Once. ${_filler * 30}';
       provider.events.add(TurnEvent.narration(opening));
       await tester.pumpAndSettle();
-      expect(_inView(tester, find.textContaining('Once.')), isFalse,
-          reason: 'taller than the view');
+      expect(
+        _inView(tester, find.textContaining('Once.')),
+        isFalse,
+        reason: 'taller than the view',
+      );
       final pixels = _position(tester).pixels;
       provider.events.add(TurnEvent.narration(' More. ${_filler * 5}'));
       await tester.pumpAndSettle();
@@ -364,8 +400,9 @@ void main() {
       expect(_atTop(tester, find.textContaining('Once.')), isTrue);
     });
 
-    testWidgets('a scroll of the player\'s during the turn keeps their place',
-        (tester) async {
+    testWidgets('a scroll of the player\'s during the turn keeps their place', (
+      tester,
+    ) async {
       final provider = HangingProvider(turns: _longTurns(40));
       await _pumpPlay(tester, provider);
       await tester.enterText(find.byType(TextField), 'look around');
@@ -402,27 +439,33 @@ void main() {
       final anchor = _aTurnInView(tester, 40);
       final top = tester.getTopLeft(anchor.last).dy;
 
-      provider.events
-          .addError(const TurnStreamException('The turn stream disconnected'));
+      provider.events.addError(
+        const TurnStreamException('The turn stream disconnected'),
+      );
       await tester.pumpAndSettle();
       expect(find.textContaining('disconnected'), findsOneWidget);
       expect(tester.getTopLeft(anchor.last).dy, top);
     });
 
-    testWidgets('Regenerate ends with the same action at the top (#755)',
-        (tester) async {
+    testWidgets('Regenerate ends with the same action at the top (#755)', (
+      tester,
+    ) async {
       await _pumpPlay(tester, _LongReplyProvider(turns: _longTurns(40)));
       await tester.tap(find.byKey(const Key('regenerate-turn')));
       await _finishTurn(tester);
 
       expect(find.textContaining('Narration 39.'), findsNothing);
       expect(_atTop(tester, find.text('Action 39.')), isTrue);
-      expect(_inView(tester, find.textContaining('Reply 1.')), isFalse,
-          reason: 'the reply is longer than the view');
+      expect(
+        _inView(tester, find.textContaining('Reply 1.')),
+        isFalse,
+        reason: 'the reply is longer than the view',
+      );
     });
 
-    testWidgets('an action of only notes ends with its reply at the top',
-        (tester) async {
+    testWidgets('an action of only notes ends with its reply at the top', (
+      tester,
+    ) async {
       final provider = _LongReplyProvider(turns: _longTurns(40));
       await _pumpPlay(tester, provider);
       await tester.enterText(find.byType(TextField), '(skip to morning)');
@@ -435,7 +478,9 @@ void main() {
 
   group('Enter in the action box (#534)', () {
     Future<_SavingProvider> pumpAndType(
-        WidgetTester tester, String text) async {
+      WidgetTester tester,
+      String text,
+    ) async {
       final provider = _SavingProvider();
       await _pumpPlay(tester, provider);
       await tester.enterText(find.byType(TextField), text);
@@ -468,9 +513,12 @@ void main() {
       expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.enter), isFalse);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-      tester.testTextInput.updateEditingValue(const TextEditingValue(
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
           text: 'first line\n',
-          selection: TextSelection.collapsed(offset: 11)));
+          selection: TextSelection.collapsed(offset: 11),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(provider.turnIds, isEmpty);
       expect(fieldText(tester), 'first line\n');
@@ -481,8 +529,10 @@ void main() {
 
     testWidgets("the keyboard's Send action plays the turn", (tester) async {
       final provider = await pumpAndType(tester, 'open the door');
-      expect(tester.testTextInput.setClientArgs!['inputAction'],
-          'TextInputAction.send');
+      expect(
+        tester.testTextInput.setClientArgs!['inputAction'],
+        'TextInputAction.send',
+      );
       await tester.testTextInput.receiveAction(TextInputAction.send);
       await tester.pumpAndSettle();
       expect(provider.turnIds, hasLength(1));
@@ -491,10 +541,13 @@ void main() {
 
     testWidgets('Enter while composing does not send', (tester) async {
       final provider = await pumpAndType(tester, '');
-      tester.testTextInput.updateEditingValue(const TextEditingValue(
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
           text: 'ni',
           selection: TextSelection.collapsed(offset: 2),
-          composing: TextRange(start: 0, end: 2)));
+          composing: TextRange(start: 0, end: 2),
+        ),
+      );
       await tester.pump();
       expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.enter), isFalse);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
@@ -516,8 +569,9 @@ void main() {
       });
     }
 
-    testWidgets('Enter does nothing while the Send button is disabled',
-        (tester) async {
+    testWidgets('Enter does nothing while the Send button is disabled', (
+      tester,
+    ) async {
       final provider = HangingProvider();
       await _pumpPlay(tester, provider);
       await tester.enterText(find.byType(TextField), 'first');
@@ -525,11 +579,13 @@ void main() {
       await tester.pump();
       expect(provider.turnIds, hasLength(1));
       expect(
-          tester
-              .widget<IconButton>(
-                  find.widgetWithIcon(IconButton, Icons.history_edu))
-              .onPressed,
-          isNull);
+        tester
+            .widget<IconButton>(
+              find.widgetWithIcon(IconButton, Icons.history_edu),
+            )
+            .onPressed,
+        isNull,
+      );
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();

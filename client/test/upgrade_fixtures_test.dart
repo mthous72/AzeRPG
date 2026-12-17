@@ -27,7 +27,7 @@ List<File> _files(String folder, String suffix) {
   if (!dir.existsSync()) return [];
   return [
     for (final entity in dir.listSync())
-      if (entity is File && entity.path.endsWith(suffix)) entity
+      if (entity is File && entity.path.endsWith(suffix)) entity,
   ]..sort((a, b) => a.path.compareTo(b.path));
 }
 
@@ -40,20 +40,24 @@ Map<String, dynamic> _manifest(File fixture, String suffix) {
 }
 
 TurnStreamClient _offline(LocalDatabase database) => TurnStreamClient(
-    mode: ProviderMode.offline, localDatabase: database, offlineSeed: 11);
+  mode: ProviderMode.offline,
+  localDatabase: database,
+  offlineSeed: 11,
+);
 
 List<Map<String, dynamic>> _turnSummaries(List<TurnRecord> turns) => [
-      for (final turn in turns)
-        {'id': turn.id, 'player_input': turn.playerInput}
-    ];
+  for (final turn in turns) {'id': turn.id, 'player_input': turn.playerInput},
+];
 
 /// Checks that [campaignId]'s model choice, saved before #446, reads as
 /// OpenRouter with no task of its own and no backup (#448), and that every task resolves to the
 /// OpenRouter client without the provider catalog being read.
 Future<void> _expectOpenRouterChoice(
-    LocalDatabase database, String campaignId) async {
-  final settings =
-      await CampaignModelSettingsService(database).load(campaignId);
+  LocalDatabase database,
+  String campaignId,
+) async {
+  final settings = await CampaignModelSettingsService(database)
+      .load(campaignId);
   expect(settings.provider, openRouterProviderId);
   expect(settings.tasks, isEmpty);
   expect(settings.backup, isNull, reason: 'no backup before #448');
@@ -71,28 +75,35 @@ Future<void> _expectOpenRouterChoice(
     expect(model.client, same(openRouter), reason: task.name);
   }
   expect((await router.backupFor(campaignId)).state, BackupState.none);
-  final defaults = await database
-      .getSetting<Map<String, dynamic>>(defaultCampaignPromptSettingsKey);
+  final defaults = await database.getSetting<Map<String, dynamic>>(
+    defaultCampaignPromptSettingsKey,
+  );
   if (defaults != null) {
-    expect(CampaignPromptSettings.fromJson(defaults).modelSettings.provider,
-        openRouterProviderId);
+    expect(
+      CampaignPromptSettings.fromJson(defaults).modelSettings.provider,
+      openRouterProviderId,
+    );
   }
 }
 
 /// The parts of a campaign's engine state that a manifest records.
-Future<Map<String, dynamic>> _engineState(EngineStateStore engine,
-        String campaignId, Map<String, dynamic> manifest) async =>
-    {
-      'npc_goals': (await engine.npcState(
-              campaignId, manifest['npc_character_id'] as String))
-          ?.goals,
-      'hit_points_current': (await engine.mechanicalState(
-              campaignId, manifest['mechanical_character_id'] as String))
-          ?.hitPointsCurrent,
-      'journal_titles': [
-        for (final entry in await engine.journal(campaignId)) entry.title
-      ],
-    };
+Future<Map<String, dynamic>> _engineState(
+  EngineStateStore engine,
+  String campaignId,
+  Map<String, dynamic> manifest,
+) async => {
+  'npc_goals': (await engine.npcState(
+    campaignId,
+    manifest['npc_character_id'] as String,
+  ))?.goals,
+  'hit_points_current': (await engine.mechanicalState(
+    campaignId,
+    manifest['mechanical_character_id'] as String,
+  ))?.hitPointsCurrent,
+  'journal_titles': [
+    for (final entry in await engine.journal(campaignId)) entry.title,
+  ],
+};
 
 void main() {
   final storage = useIsolatedAppStorage(perTest: true);
@@ -117,11 +128,15 @@ void main() {
       tearDown(() => database.close());
 
       test('upgrades to the current schema', () async {
-        expect(manifest['schema_version'],
-            lessThanOrEqualTo(native.LocalDatabase.schemaVersion));
+        expect(
+          manifest['schema_version'],
+          lessThanOrEqualTo(native.LocalDatabase.schemaVersion),
+        );
         await database.close();
-        final raw = await databaseFactoryFfi.openDatabase(storage.databasePath,
-            options: OpenDatabaseOptions(readOnly: true));
+        final raw = await databaseFactoryFfi.openDatabase(
+          storage.databasePath,
+          options: OpenDatabaseOptions(readOnly: true),
+        );
         try {
           expect(await raw.getVersion(), native.LocalDatabase.schemaVersion);
         } finally {
@@ -136,8 +151,9 @@ void main() {
         final campaign = campaigns.singleWhere((c) => c.id == campaignId);
         expect(campaign.title, manifest['title']);
         final characters = await database.list('characters');
-        expect([for (final c in characters) c['id']],
-            containsAll(manifest['character_ids'] as List));
+        expect([
+          for (final c in characters) c['id'],
+        ], containsAll(manifest['character_ids'] as List));
         final turns = await _offline(database).loadTurns(campaignId);
         expect(_turnSummaries(turns), manifest['turns']);
       });
@@ -148,8 +164,11 @@ void main() {
         if (expected == null) {
           // Written before schema v4: the new tables are there, and empty.
           for (final table in EngineTables.all) {
-            expect(await database.listCampaignItems(table, campaignId), isEmpty,
-                reason: table);
+            expect(
+              await database.listCampaignItems(table, campaignId),
+              isEmpty,
+              reason: table,
+            );
           }
           return;
         }
@@ -160,7 +179,7 @@ void main() {
         });
         expect([
           for (final outline in await engine.outlines(campaignId))
-            outline.version
+            outline.version,
         ], expected['outline_versions']);
         // Written before places were stored (schema v6): it has none.
         if ((manifest['schema_version'] as int) < 6) {
@@ -171,17 +190,23 @@ void main() {
       test('an earlier snapshot restores', () async {
         final store = LocalCampaignStore.fromDatabase(database);
         final snapshots = await store.listSnapshots(campaignId);
-        expect([for (final s in snapshots) s.id],
-            containsAll([for (final s in manifest['snapshots']) s['id']]));
-        final first =
-            snapshots.reduce((a, b) => a.sequence < b.sequence ? a : b);
+        expect([
+          for (final s in snapshots) s.id,
+        ], containsAll([for (final s in manifest['snapshots']) s['id']]));
+        final first = snapshots.reduce(
+          (a, b) => a.sequence < b.sequence ? a : b,
+        );
 
         await store.restoreSnapshot(
-            campaignId: campaignId, snapshotId: first.id);
+          campaignId: campaignId,
+          snapshotId: first.id,
+        );
 
         final turns = await _offline(database).loadTurns(campaignId);
-        expect(_turnSummaries(turns),
-            (manifest['turns'] as List).take(first.sequence).toList());
+        expect(
+          _turnSummaries(turns),
+          (manifest['turns'] as List).take(first.sequence).toList(),
+        );
 
         final engine = EngineStateStore(database);
         final expected = manifest['engine_state'] as Map<String, dynamic>?;
@@ -192,12 +217,16 @@ void main() {
         final kept = (expected['at_snapshot'] as List)
             .cast<Map<String, dynamic>>()
             .singleWhere((step) => step['sequence'] == first.sequence);
-        expect(await _engineState(engine, campaignId, expected),
-            {...kept}..remove('sequence'));
+        expect(
+          await _engineState(engine, campaignId, expected),
+          {...kept}..remove('sequence'),
+        );
       });
 
-      test('its model choice reads as OpenRouter (#446)',
-          () => _expectOpenRouterChoice(database, campaignId));
+      test(
+        'its model choice reads as OpenRouter (#446)',
+        () => _expectOpenRouterChoice(database, campaignId),
+      );
 
       test('play continues', () async {
         final client = _offline(database);
@@ -227,8 +256,10 @@ void main() {
         final campaignId = campaigns.single.id;
         await _expectOpenRouterChoice(database, campaignId);
         final turns = await _offline(database).loadTurns(campaignId);
-        expect([for (final t in turns) t.playerInput],
-            [for (final t in manifest['turns']) t['player_input']]);
+        expect(
+          [for (final t in turns) t.playerInput],
+          [for (final t in manifest['turns']) t['player_input']],
+        );
         final snapshots = await store.listSnapshots(campaignId);
         expect(snapshots, hasLength((manifest['snapshots'] as List).length));
 
@@ -237,8 +268,11 @@ void main() {
         if (expected == null) {
           // Format 1 carried no engine state.
           for (final table in EngineTables.all) {
-            expect(await database.listCampaignItems(table, campaignId), isEmpty,
-                reason: table);
+            expect(
+              await database.listCampaignItems(table, campaignId),
+              isEmpty,
+              reason: table,
+            );
           }
           return;
         }
@@ -251,21 +285,26 @@ void main() {
         });
         expect([
           for (final outline in await engine.outlines(campaignId))
-            outline.version
+            outline.version,
         ], expected['outline_versions']);
         // Exported before places were (format 5): it has none.
         if ((manifest['bundle_format_version'] as int? ?? 1) < 5) {
           expect(await engine.locations(campaignId), isEmpty);
         }
-        final first =
-            snapshots.reduce((a, b) => a.sequence < b.sequence ? a : b);
+        final first = snapshots.reduce(
+          (a, b) => a.sequence < b.sequence ? a : b,
+        );
         await store.restoreSnapshot(
-            campaignId: campaignId, snapshotId: first.id);
+          campaignId: campaignId,
+          snapshotId: first.id,
+        );
         final kept = (expected['at_snapshot'] as List)
             .cast<Map<String, dynamic>>()
             .singleWhere((step) => step['sequence'] == first.sequence);
-        expect(await _engineState(engine, campaignId, expected),
-            {...kept}..remove('sequence'));
+        expect(
+          await _engineState(engine, campaignId, expected),
+          {...kept}..remove('sequence'),
+        );
       } finally {
         await database.close();
       }

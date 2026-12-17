@@ -97,9 +97,9 @@ class LorebookRead {
 
   /// Enabled entries with a name: the ones the review lists.
   List<LorebookEntry> get reviewable => [
-        for (final entry in entries)
-          if (entry.enabled && entry.name.isNotEmpty) entry,
-      ];
+    for (final entry in entries)
+      if (entry.enabled && entry.name.isNotEmpty) entry,
+  ];
 
   bool get isEmpty => reviewable.isEmpty;
 }
@@ -128,9 +128,9 @@ Map<String, dynamic> _object(Object? value) =>
   final rawKeys = <String>[
     ...switch (raw['keys'] ?? raw['key']) {
       final List<dynamic> list => [
-          for (final item in list)
-            if (item is String) item,
-        ],
+        for (final item in list)
+          if (item is String) item,
+      ],
       final String text => text.split(','),
       _ => const <String>[],
     },
@@ -164,10 +164,10 @@ Map<String, dynamic> _object(Object? value) =>
 
   final content = raw['content'] is String
       ? const LineSplitter()
-          .convert(raw['content'] as String)
-          .where((line) => !line.trimLeft().startsWith('@@'))
-          .join('\n')
-          .trim()
+            .convert(raw['content'] as String)
+            .where((line) => !line.trimLeft().startsWith('@@'))
+            .join('\n')
+            .trim()
       : '';
   final (cutContent, contentCut) = _cut(content, maxLorebookContentLength);
   shortened |= contentCut;
@@ -246,11 +246,15 @@ LorebookRead readLorebook(Object? book, {int limit = maxLorebookEntries}) {
     final byKey = {
       for (final entry in entries.entries) entry.key.toString(): entry.value,
     };
-    return _read(LorebookShape.worldInfo, [for (final key in keys) byKey[key]],
-        limit: limit);
+    return _read(LorebookShape.worldInfo, [
+      for (final key in keys) byKey[key],
+    ], limit: limit);
   }
   return LorebookRead(
-      shape: LorebookShape.embedded, unreadable: true, limit: limit);
+    shape: LorebookShape.embedded,
+    unreadable: true,
+    limit: limit,
+  );
 }
 
 final _listMarker = RegExp(r'^\s*(?:[-*+]\s+|\d+[.)]\s+)');
@@ -320,12 +324,12 @@ String _were(int count) => count == 1 ? 'was' : 'were';
 List<Map<String, dynamic>> lorebookDiagnostics(LorebookRead? read) {
   if (read == null) return const [];
   Map<String, dynamic> warning(DiagnosticCode code, String message) => {
-        'code': code.wire,
-        'severity': 'warning',
-        'message': message,
-        'field_path': 'character.lorebook',
-        'requires_review': false,
-      };
+    'code': code.wire,
+    'severity': 'warning',
+    'message': message,
+    'field_path': 'character.lorebook',
+    'requires_review': false,
+  };
   if (read.unreadable) {
     return [
       warning(

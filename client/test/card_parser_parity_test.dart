@@ -31,31 +31,40 @@ void main() {
   Map<String, dynamic> character(Map<String, dynamic> card) =>
       card['character'] as Map<String, dynamic>;
   List<(String, String, String?)> diagnostics(Map<String, dynamic> card) => [
-        for (final d in card['diagnostics'] as List)
-          (d['code'] as String, d['severity'] as String, d['field_path']),
-      ];
+    for (final d in card['diagnostics'] as List)
+      (d['code'] as String, d['severity'] as String, d['field_path']),
+  ];
 
   group('conflicting fields', () {
     test('are errors that block attaching', () {
       final card = parse({'name': 'Mara', 'char_name': 'Oren', 'role': 'npc'});
 
-      expect(diagnostics(card),
-          [('conflicting_field', 'error', 'character.name')]);
+      expect(diagnostics(card), [
+        ('conflicting_field', 'error', 'character.name'),
+      ]);
       final check = CharacterImportService.checkAttach(
-          card: CharacterCard.fromJson(card), role: CharacterRole.npc);
+        card: CharacterCard.fromJson(card),
+        role: CharacterRole.npc,
+      );
       expect(check, isA<AttachBlocked>());
     });
 
     test('compare names as written, as the backend does', () {
-      expect(diagnostics(parse({'name': 'Mara', 'char_name': 'mara'})),
-          contains(('conflicting_field', 'error', 'character.name')));
-      expect(diagnostics(parse({'role': 'NPC', 'type': 'npc', 'name': 'Mara'})),
-          [('conflicting_field', 'error', 'character.role')]);
       expect(
-          diagnostics(
-              parse({'name': ' Mara ', 'char_name': 'Mara', 'role': 'npc'})),
-          isEmpty,
-          reason: 'surrounding spaces are ignored');
+        diagnostics(parse({'name': 'Mara', 'char_name': 'mara'})),
+        contains(('conflicting_field', 'error', 'character.name')),
+      );
+      expect(
+        diagnostics(parse({'role': 'NPC', 'type': 'npc', 'name': 'Mara'})),
+        [('conflicting_field', 'error', 'character.role')],
+      );
+      expect(
+        diagnostics(
+          parse({'name': ' Mara ', 'char_name': 'Mara', 'role': 'npc'}),
+        ),
+        isEmpty,
+        reason: 'surrounding spaces are ignored',
+      );
     });
   });
 
@@ -98,8 +107,11 @@ void main() {
           'charisma': 8,
         },
       });
-      expect(character(card)['extensions'], isNot(contains('stats')),
-          reason: 'stats are mapped, not kept as extensions');
+      expect(
+        character(card)['extensions'],
+        isNot(contains('stats')),
+        reason: 'stats are mapped, not kept as extensions',
+      );
     });
 
     test('are read from mechanical before stats and system', () {
@@ -113,14 +125,17 @@ void main() {
     });
 
     test('a card without mechanics has none', () {
-      expect(character(parse({'name': 'Mara', 'role': 'user'})),
-          isNot(contains('mechanical')));
+      expect(
+        character(parse({'name': 'Mara', 'role': 'user'})),
+        isNot(contains('mechanical')),
+      );
     });
 
     test('that are not an object are an error', () {
       final card = parse({'name': 'Mara', 'role': 'user', 'stats': 'strong'});
-      expect(diagnostics(card),
-          [('unsupported_field', 'error', 'character.mechanical')]);
+      expect(diagnostics(card), [
+        ('unsupported_field', 'error', 'character.mechanical'),
+      ]);
       expect(character(card), isNot(contains('mechanical')));
     });
 
@@ -143,9 +158,9 @@ void main() {
         {'hit_points_current': 30, 'hit_points_maximum': 20},
       ]) {
         final card = parse({'name': 'Mara', 'role': 'user', 'stats': stats});
-        expect(diagnostics(card),
-            [('invalid_numeric_value', 'error', 'character.mechanical')],
-            reason: '$stats');
+        expect(diagnostics(card), [
+          ('invalid_numeric_value', 'error', 'character.mechanical'),
+        ], reason: '$stats');
         expect(character(card), isNot(contains('mechanical')));
       }
     });
@@ -163,7 +178,7 @@ void main() {
         (
           'incomplete_ability_scores',
           'warning',
-          'character.mechanical.ability_scores'
+          'character.mechanical.ability_scores',
         ),
       ]);
       expect(character(card)['mechanical'], {'level': 4});
@@ -177,33 +192,52 @@ void main() {
     setUp(() {
       characters = MemoryCharacterRepository();
       store = LocalCampaignStore(
-          campaigns: MemoryCampaignRepository(), characters: characters);
+        campaigns: MemoryCampaignRepository(),
+        characters: characters,
+      );
     });
 
     test('refuses a character in the wrong slot', () async {
       await expectLater(
-          store.saveCharacter(
-              character: {'name': 'Mara', 'role': 'npc'}, expectedRole: 'user'),
-          throwsA(isA<CampaignApiException>().having((e) => e.message,
-              'message', 'Character role does not match the selected slot')));
+        store.saveCharacter(
+          character: {'name': 'Mara', 'role': 'npc'},
+          expectedRole: 'user',
+        ),
+        throwsA(
+          isA<CampaignApiException>().having(
+            (e) => e.message,
+            'message',
+            'Character role does not match the selected slot',
+          ),
+        ),
+      );
       expect(characters.saved, isEmpty);
     });
 
     test('refuses a character with no name', () async {
       for (final name in ['', '  ', unnamedCharacter]) {
         await expectLater(
-            store.saveCharacter(
-                character: {'name': name, 'role': 'user'},
-                expectedRole: 'user'),
-            throwsA(isA<CampaignApiException>().having(
-                (e) => e.message, 'message', 'Character name is required')));
+          store.saveCharacter(
+            character: {'name': name, 'role': 'user'},
+            expectedRole: 'user',
+          ),
+          throwsA(
+            isA<CampaignApiException>().having(
+              (e) => e.message,
+              'message',
+              'Character name is required',
+            ),
+          ),
+        );
       }
       expect(characters.saved, isEmpty);
     });
 
     test('saves a named character in its slot', () async {
       final saved = await store.saveCharacter(
-          character: {'name': 'Mara', 'role': 'user'}, expectedRole: 'user');
+        character: {'name': 'Mara', 'role': 'user'},
+        expectedRole: 'user',
+      );
       expect(saved.id, isA<String>());
       expect(characters.saved.single['name'], 'Mara');
     });

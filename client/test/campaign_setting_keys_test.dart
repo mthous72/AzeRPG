@@ -61,9 +61,11 @@ void main() {
   test('the effects are the documented table', () {
     for (final MapEntry(key: prefix, value: (key, effects))
         in _expected.entries) {
-      expect([
-        for (final op in CampaignKeyOperation.values) key.effects[op],
-      ], effects, reason: prefix);
+      expect(
+        [for (final op in CampaignKeyOperation.values) key.effects[op]],
+        effects,
+        reason: prefix,
+      );
     }
   });
 
@@ -71,7 +73,7 @@ void main() {
     String k(CampaignSettingKey key) => key.of('c1');
     final play = {
       k(CampaignSettingKeys.history),
-      k(CampaignSettingKeys.pending)
+      k(CampaignSettingKeys.pending),
     };
     expect(
       CampaignSettingKeys.clearedBy(CampaignKeyOperation.delete, 'c1'),
@@ -117,8 +119,8 @@ void main() {
       late LocalDatabaseApi database;
 
       Object valueOf(CampaignSettingKey key, String id) => {
-            'seeded': key.of(id),
-          };
+        'seeded': key.of(id),
+      };
 
       Future<void> seed(LocalDatabaseApi db, String id) async {
         await seedCampaign(db, id, turns: 3, title: 'Campaign $id');

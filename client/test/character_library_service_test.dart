@@ -8,8 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/campaign_rows.dart';
 import 'support/memory_database.dart';
 
-Map<String, dynamic> _npc(String id, String name) =>
-    {'id': id, 'name': name, 'role': 'npc', 'description': 'A fisher.'};
+Map<String, dynamic> _npc(String id, String name) => {
+  'id': id,
+  'name': name,
+  'role': 'npc',
+  'description': 'A fisher.',
+};
 
 void main() {
   late MemoryDatabase database;
@@ -23,23 +27,29 @@ void main() {
   Future<void> save(String id, String name) =>
       database.put('characters', id, _npc(id, name));
 
-  test('lists every character by name then id, with the campaigns using it',
-      () async {
-    await saveCampaignRows(database, 'a');
-    await save('z2', 'zed');
-    await save('z1', 'Zed');
-    await save('b', 'Bram');
-    await database.put('characters', 'blank', {'id': 'blank', 'role': 'npc'});
+  test(
+    'lists every character by name then id, with the campaigns using it',
+    () async {
+      await saveCampaignRows(database, 'a');
+      await save('z2', 'zed');
+      await save('z1', 'Zed');
+      await save('b', 'Bram');
+      await database.put('characters', 'blank', {'id': 'blank', 'role': 'npc'});
 
-    final listed = await library.list();
+      final listed = await library.list();
 
-    expect([for (final c in listed) c.id],
-        ['user-a', 'b', 'npc-a', 'blank', 'z1', 'z2']);
-    expect([for (final c in listed) c.name],
-        ['Ari', 'Bram', 'Edrin', 'Unnamed character', 'Zed', 'zed']);
-    expect(listed.firstWhere((c) => c.id == 'user-a').usedBy, ['Ash Coast']);
-    expect(listed.firstWhere((c) => c.id == 'b').usedBy, isEmpty);
-  });
+      expect(
+        [for (final c in listed) c.id],
+        ['user-a', 'b', 'npc-a', 'blank', 'z1', 'z2'],
+      );
+      expect(
+        [for (final c in listed) c.name],
+        ['Ari', 'Bram', 'Edrin', 'Unnamed character', 'Zed', 'zed'],
+      );
+      expect(listed.firstWhere((c) => c.id == 'user-a').usedBy, ['Ash Coast']);
+      expect(listed.firstWhere((c) => c.id == 'b').usedBy, isEmpty);
+    },
+  );
 
   test('deletes an unused character', () async {
     await save('b', 'Bram');
@@ -54,18 +64,28 @@ void main() {
 
     for (final id in ['user-a', 'npc-a']) {
       await expectLater(
-          library.delete(id),
-          throwsA(isA<CharacterInUse>()
-              .having((e) => e.message, 'message', contains('Ash Coast'))));
+        library.delete(id),
+        throwsA(
+          isA<CharacterInUse>().having(
+            (e) => e.message,
+            'message',
+            contains('Ash Coast'),
+          ),
+        ),
+      );
       expect(await database.get('characters', id), isNotNull);
     }
   });
 
   test('refuses another NPC of a campaign, even with its own copy', () async {
-    await saveCampaignRows(database, 'a', campaign: {
-      additionalNpcIdsKey: ['bram'],
-      'character_copies': {'bram': _npc('bram', 'Bram the Copy')},
-    });
+    await saveCampaignRows(
+      database,
+      'a',
+      campaign: {
+        additionalNpcIdsKey: ['bram'],
+        'character_copies': {'bram': _npc('bram', 'Bram the Copy')},
+      },
+    );
     await save('bram', 'Bram');
 
     await expectLater(library.delete('bram'), throwsA(isA<CharacterInUse>()));
@@ -92,13 +112,17 @@ void main() {
   test('a deleted character is no longer offered to a campaign', () async {
     await saveCampaignRows(database, 'a');
     await save('cora', 'Cora');
-    final cast = CampaignCastService(database,
-        characters: LocalCampaignStore(
-          campaigns: LocalCampaignRepository(database),
-          characters: LocalCharacterRepository(database),
-        ));
-    expect([for (final c in (await cast.load('a')).candidates) c.json['id']],
-        ['cora']);
+    final cast = CampaignCastService(
+      database,
+      characters: LocalCampaignStore(
+        campaigns: LocalCampaignRepository(database),
+        characters: LocalCharacterRepository(database),
+      ),
+    );
+    expect(
+      [for (final c in (await cast.load('a')).candidates) c.json['id']],
+      ['cora'],
+    );
 
     await library.delete('cora');
 

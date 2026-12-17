@@ -17,8 +17,7 @@ void main() {
   });
 
   for (final hasChrome in [true, false]) {
-    test(
-        'a 1280x720 spread keeps text clear of the spine '
+    test('a 1280x720 spread keeps text clear of the spine '
         '(chrome: $hasChrome)', () {
       final geometry = _of(1280, 720, hasChrome: hasChrome);
       final book = geometry.book;

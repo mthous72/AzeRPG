@@ -1,5 +1,6 @@
 import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import 'support/fakes.dart';
 
 void main() {
@@ -23,10 +24,7 @@ void main() {
   test('rejects an empty key', () async {
     final store = InMemorySecureKeyStore();
 
-    expect(
-      () => store.writeOpenRouterKey('  '),
-      throwsArgumentError,
-    );
+    expect(() => store.writeOpenRouterKey('  '), throwsArgumentError);
   });
 
   // Whether a usable key is saved (#434). Fake key stores only: platform

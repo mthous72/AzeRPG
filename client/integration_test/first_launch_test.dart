@@ -50,24 +50,32 @@ void main() {
     const storage = FlutterSecureStorage();
     await storage.write(key: secureProbeKey, value: secureProbeValue);
     // A second instance reads through the platform store, not a cache.
-    expect(await const FlutterSecureStorage().read(key: secureProbeKey),
-        secureProbeValue);
+    expect(
+      await const FlutterSecureStorage().read(key: secureProbeKey),
+      secureProbeValue,
+    );
   });
 
   testWidgets('plays offline and is interrupted mid-turn', (tester) async {
     useSmokeDirectory();
     final database = await LocalDatabase.open();
     final api = LocalCampaignStore.fromDatabase(database);
-    final turns =
-        TurnStreamClient(mode: ProviderMode.offline, localDatabase: database);
+    final turns = TurnStreamClient(
+      mode: ProviderMode.offline,
+      localDatabase: database,
+    );
 
     // 1. The campaign settings randomizer reproduces a proposal from its seed.
     const randomizer = CampaignSettingsRandomizer();
     final seed = CampaignSettingsRandomizer.newSeed();
     final first = randomizer.generate(
-        seed: seed, sections: RandomizerSection.values.toSet());
+      seed: seed,
+      sections: RandomizerSection.values.toSet(),
+    );
     final again = randomizer.generate(
-        seed: seed, sections: RandomizerSection.values.toSet());
+      seed: seed,
+      sections: RandomizerSection.values.toSet(),
+    );
     expect(again.storyTone, first.storyTone);
     expect(again.worldRules, first.worldRules);
 
@@ -87,15 +95,23 @@ void main() {
     );
     expect(card.diagnostics, isEmpty);
     final player = await api.saveCharacter(
-        character: card.character, expectedRole: 'user');
+      character: card.character,
+      expectedRole: 'user',
+    );
 
     // 3. Generate a character with the deterministic randomizer.
-    final generated =
-        LocalCharacterRandomizer().generate(seed: 11, role: 'npc');
-    expect(LocalCharacterRandomizer().generate(seed: 11, role: 'npc')['name'],
-        generated['name']);
-    final npc =
-        await api.saveCharacter(character: generated, expectedRole: 'npc');
+    final generated = LocalCharacterRandomizer().generate(
+      seed: 11,
+      role: 'npc',
+    );
+    expect(
+      LocalCharacterRandomizer().generate(seed: 11, role: 'npc')['name'],
+      generated['name'],
+    );
+    final npc = await api.saveCharacter(
+      character: generated,
+      expectedRole: 'npc',
+    );
 
     // 4. Save the campaign and play a turn.
     final campaign = await api.createCampaign(
@@ -113,9 +129,10 @@ void main() {
     // without closing anything, so the app process ends mid-turn.
     await turns
         .streamTurn(
-            campaignId: campaign.id,
-            playerInput: 'open the gate',
-            turnId: interruptedTurnId)
+          campaignId: campaign.id,
+          playerInput: 'open the gate',
+          turnId: interruptedTurnId,
+        )
         .first;
 
     // The app starts on this database and shows the simple home of a fresh

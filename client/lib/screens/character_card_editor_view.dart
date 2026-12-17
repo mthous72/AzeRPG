@@ -18,22 +18,24 @@ import 'widgets/confirm_dialog.dart';
 /// room for the story fields instead.
 class CharacterCardEditorView extends StatelessWidget {
   /// The form: the fields, suggested fixes, and Save, Undo and Restore.
-  const CharacterCardEditorView.form(
-      {required this.editor,
-      this.enabled = true,
-      this.roleLabel,
-      this.onBuildSheet,
-      super.key})
-      : onReviewLorebook = null,
-        _details = false;
+  const CharacterCardEditorView.form({
+    required this.editor,
+    this.enabled = true,
+    this.roleLabel,
+    this.onBuildSheet,
+    super.key,
+  }) : onReviewLorebook = null,
+       _details = false;
 
   /// The card's diagnostics, its lorebook, source and preserved data.
-  const CharacterCardEditorView.details(
-      {required this.editor, this.onReviewLorebook, super.key})
-      : enabled = true,
-        roleLabel = null,
-        onBuildSheet = null,
-        _details = true;
+  const CharacterCardEditorView.details({
+    required this.editor,
+    this.onReviewLorebook,
+    super.key,
+  }) : enabled = true,
+       roleLabel = null,
+       onBuildSheet = null,
+       _details = true;
 
   final CharacterCardEditor editor;
 
@@ -56,20 +58,22 @@ class CharacterCardEditorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: editor,
-        builder: (context, _) => _details
-            ? _CardDetails(
-                card: editor.card,
-                diagnostics: editor.diagnostics,
-                narrative: editor.narrative,
-                review: editor.lorebookReview,
-                onReviewLorebook: onReviewLorebook)
-            : _EditorForm(
-                editor: editor,
-                enabled: enabled,
-                roleLabel: roleLabel ?? editor.slot.label,
-                onBuildSheet: onBuildSheet),
-      );
+    listenable: editor,
+    builder: (context, _) => _details
+        ? _CardDetails(
+            card: editor.card,
+            diagnostics: editor.diagnostics,
+            narrative: editor.narrative,
+            review: editor.lorebookReview,
+            onReviewLorebook: onReviewLorebook,
+          )
+        : _EditorForm(
+            editor: editor,
+            enabled: enabled,
+            roleLabel: roleLabel ?? editor.slot.label,
+            onBuildSheet: onBuildSheet,
+          ),
+  );
 }
 
 class _Heading extends StatelessWidget {
@@ -78,21 +82,24 @@ class _Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(
-            top: StorybookSpacing.page, bottom: StorybookSpacing.small),
-        child: Semantics(
-          header: true,
-          child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-        ),
-      );
+    padding: const EdgeInsets.only(
+      top: StorybookSpacing.page,
+      bottom: StorybookSpacing.small,
+    ),
+    child: Semantics(
+      header: true,
+      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+    ),
+  );
 }
 
 class _EditorForm extends StatelessWidget {
-  const _EditorForm(
-      {required this.editor,
-      required this.enabled,
-      required this.roleLabel,
-      this.onBuildSheet});
+  const _EditorForm({
+    required this.editor,
+    required this.enabled,
+    required this.roleLabel,
+    this.onBuildSheet,
+  });
   final CharacterCardEditor editor;
   final bool enabled;
   final String roleLabel;
@@ -127,7 +134,8 @@ class _EditorForm extends StatelessWidget {
     final cls = rules?.classNamed(sheet.classKey);
     final species =
         rules?.speciesNamed(sheet.species)?.name ?? words(sheet.species);
-    final background = rules?.backgroundNamed(sheet.background)?.name ??
+    final background =
+        rules?.backgroundNamed(sheet.background)?.name ??
         words(sheet.background);
     final subclass = sheet.subclass == null
         ? ''
@@ -155,8 +163,10 @@ class _EditorForm extends StatelessWidget {
     return [
       const _Heading('Character sheet'),
       if (!hasSheet) ...[
-        const Text('Build a fifth edition character sheet from the SRD 5.2.1 '
-            'rules, or fill in the numbers below by hand.'),
+        const Text(
+          'Build a fifth edition character sheet from the SRD 5.2.1 '
+          'rules, or fill in the numbers below by hand.',
+        ),
         const SizedBox(height: StorybookSpacing.small),
         Align(
           alignment: Alignment.centerLeft,
@@ -171,8 +181,10 @@ class _EditorForm extends StatelessWidget {
         for (final problem in editor.sheetErrors.values)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text(problem,
-                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            child: Text(
+              problem,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         const SizedBox(height: StorybookSpacing.small),
         Wrap(
@@ -217,8 +229,8 @@ class _EditorForm extends StatelessWidget {
           keyboardType: field.kind == CardFieldKind.number
               ? TextInputType.number
               : maxLines == 1
-                  ? TextInputType.text
-                  : TextInputType.multiline,
+              ? TextInputType.text
+              : TextInputType.multiline,
           decoration: InputDecoration(
             labelText: field.label,
             errorText: editor.visibleError(field),
@@ -231,12 +243,11 @@ class _EditorForm extends StatelessWidget {
       );
 
   Widget _numbers(List<CardField> fields) => Wrap(
-        spacing: StorybookSpacing.medium,
-        children: [
-          for (final field in fields)
-            SizedBox(width: 180, child: _field(field)),
-        ],
-      );
+    spacing: StorybookSpacing.medium,
+    children: [
+      for (final field in fields) SizedBox(width: 180, child: _field(field)),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -246,24 +257,28 @@ class _EditorForm extends StatelessWidget {
     final status = editor.isDirty
         ? 'Unsaved changes'
         : editor.hasSavedEdits
-            ? 'Changes saved'
-            : null;
+        ? 'Changes saved'
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(children: [
-          const Expanded(child: _Heading('Character')),
-          if (status != null)
-            Semantics(
-              liveRegion: true,
-              child: Chip(
-                avatar:
-                    Icon(editor.isDirty ? Icons.edit : Icons.check, size: 18),
-                label: Text(status),
+        Row(
+          children: [
+            const Expanded(child: _Heading('Character')),
+            if (status != null)
+              Semantics(
+                liveRegion: true,
+                child: Chip(
+                  avatar: Icon(
+                    editor.isDirty ? Icons.edit : Icons.check,
+                    size: 18,
+                  ),
+                  label: Text(status),
+                ),
               ),
-            ),
-        ]),
+          ],
+        ),
         if (editor.suggestions.isNotEmpty)
           _Suggestions(editor: editor, enabled: enabled),
         _field(CardField.name),
@@ -279,11 +294,13 @@ class _EditorForm extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     switch (editor.cardRole) {
-                      final made? => 'This card was made as '
-                          '${_article(made.label)}; it will be used as '
-                          '${_article(roleLabel)}.',
-                      null => 'This card did not say who it is for; it will '
-                          'be used as ${_article(roleLabel)}.',
+                      final made? =>
+                        'This card was made as '
+                            '${_article(made.label)}; it will be used as '
+                            '${_article(roleLabel)}.',
+                      null =>
+                        'This card did not say who it is for; it will '
+                            'be used as ${_article(roleLabel)}.',
                     },
                     key: const Key('character-role-note'),
                     style: TextStyle(color: colors.onSurfaceVariant),
@@ -297,12 +314,16 @@ class _EditorForm extends StatelessWidget {
         _field(CardField.goals, helper: 'One per line.', maxLines: long),
         _field(CardField.personality, helper: 'One per line.', maxLines: long),
         if (editor.narrative) ...[
-          _field(CardField.background,
-              helper: 'Where they come from and what shaped them.',
-              maxLines: long),
-          _field(CardField.speechStyle,
-              helper: 'How they talk: tone, habits, favourite words.',
-              maxLines: 3),
+          _field(
+            CardField.background,
+            helper: 'Where they come from and what shaped them.',
+            maxLines: long,
+          ),
+          _field(
+            CardField.speechStyle,
+            helper: 'How they talk: tone, habits, favourite words.',
+            maxLines: 3,
+          ),
         ] else ...[
           ..._sheetSection(context),
           const _Heading('Mechanics'),
@@ -315,24 +336,25 @@ class _EditorForm extends StatelessWidget {
           _numbers(CardField.abilities),
         ],
         Wrap(
-            spacing: StorybookSpacing.small,
-            runSpacing: StorybookSpacing.small,
-            children: [
-              FilledButton.tonal(
-                onPressed: enabled && editor.isDirty ? editor.save : null,
-                child: const Text('Save changes'),
-              ),
-              OutlinedButton(
-                onPressed: enabled && editor.isDirty ? editor.undo : null,
-                child: const Text('Undo changes'),
-              ),
-              TextButton(
-                onPressed: enabled && (editor.isDirty || editor.hasSavedEdits)
-                    ? editor.reload
-                    : null,
-                child: const Text('Restore original'),
-              ),
-            ]),
+          spacing: StorybookSpacing.small,
+          runSpacing: StorybookSpacing.small,
+          children: [
+            FilledButton.tonal(
+              onPressed: enabled && editor.isDirty ? editor.save : null,
+              child: const Text('Save changes'),
+            ),
+            OutlinedButton(
+              onPressed: enabled && editor.isDirty ? editor.undo : null,
+              child: const Text('Undo changes'),
+            ),
+            TextButton(
+              onPressed: enabled && (editor.isDirty || editor.hasSavedEdits)
+                  ? editor.reload
+                  : null,
+              child: const Text('Restore original'),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -347,35 +369,44 @@ class _Suggestions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        margin: const EdgeInsets.only(bottom: StorybookSpacing.medium),
-        child: Padding(
-          padding: const EdgeInsets.all(StorybookSpacing.medium),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
+    margin: const EdgeInsets.only(bottom: StorybookSpacing.medium),
+    child: Padding(
+      padding: const EdgeInsets.all(StorybookSpacing.medium),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
             children: [
-              Row(children: [
-                const Expanded(child: _Heading('Suggested fixes')),
-                TextButton(
-                  key: const Key('repair-use-all'),
-                  onPressed: enabled ? editor.useAllSuggestions : null,
-                  child: const Text('Use all'),
-                ),
-              ]),
-              const Text(
-                  'Review each fix. A fix you use fills its field; save to keep it.'),
-              for (final suggestion in editor.suggestions)
-                _SuggestionTile(
-                    suggestion: suggestion, editor: editor, enabled: enabled),
+              const Expanded(child: _Heading('Suggested fixes')),
+              TextButton(
+                key: const Key('repair-use-all'),
+                onPressed: enabled ? editor.useAllSuggestions : null,
+                child: const Text('Use all'),
+              ),
             ],
           ),
-        ),
-      );
+          const Text(
+            'Review each fix. A fix you use fills its field; save to keep it.',
+          ),
+          for (final suggestion in editor.suggestions)
+            _SuggestionTile(
+              suggestion: suggestion,
+              editor: editor,
+              enabled: enabled,
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _SuggestionTile extends StatelessWidget {
-  const _SuggestionTile(
-      {required this.suggestion, required this.editor, required this.enabled});
+  const _SuggestionTile({
+    required this.suggestion,
+    required this.editor,
+    required this.enabled,
+  });
   final CardRepairSuggestion suggestion;
   final CharacterCardEditor editor;
   final bool enabled;
@@ -385,25 +416,34 @@ class _SuggestionTile extends StatelessWidget {
     final current = editor.text(suggestion.field).trim();
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      title: Text('${suggestion.field.label}: ${suggestion.value}',
-          maxLines: 4, overflow: TextOverflow.ellipsis),
-      subtitle: Text(current.isEmpty
-          ? '${suggestion.reason} (Now empty.)'
-          : '${suggestion.reason} (Now: $current)'),
-      trailing: Wrap(spacing: 4, children: [
-        TextButton(
-          key: Key('repair-use-${suggestion.field.name}'),
-          onPressed: enabled ? () => editor.useSuggestion(suggestion) : null,
-          child: const Text('Use'),
-        ),
-        IconButton(
-          key: Key('repair-dismiss-${suggestion.field.name}'),
-          tooltip: 'Dismiss',
-          onPressed:
-              enabled ? () => editor.dismissSuggestion(suggestion) : null,
-          icon: const Icon(Icons.close),
-        ),
-      ]),
+      title: Text(
+        '${suggestion.field.label}: ${suggestion.value}',
+        maxLines: 4,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        current.isEmpty
+            ? '${suggestion.reason} (Now empty.)'
+            : '${suggestion.reason} (Now: $current)',
+      ),
+      trailing: Wrap(
+        spacing: 4,
+        children: [
+          TextButton(
+            key: Key('repair-use-${suggestion.field.name}'),
+            onPressed: enabled ? () => editor.useSuggestion(suggestion) : null,
+            child: const Text('Use'),
+          ),
+          IconButton(
+            key: Key('repair-dismiss-${suggestion.field.name}'),
+            tooltip: 'Dismiss',
+            onPressed: enabled
+                ? () => editor.dismissSuggestion(suggestion)
+                : null,
+            icon: const Icon(Icons.close),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -411,12 +451,13 @@ class _SuggestionTile extends StatelessWidget {
 /// What the card says about itself: problems found, where it came from,
 /// and data kept that the form does not edit.
 class _CardDetails extends StatelessWidget {
-  const _CardDetails(
-      {required this.card,
-      required this.diagnostics,
-      required this.narrative,
-      this.review,
-      this.onReviewLorebook});
+  const _CardDetails({
+    required this.card,
+    required this.diagnostics,
+    required this.narrative,
+    this.review,
+    this.onReviewLorebook,
+  });
   final CharacterCard card;
 
   /// The places and lore chosen from the card's lorebook, as the draft
@@ -489,7 +530,7 @@ class _CardDetails extends StatelessWidget {
               '${record.stat}: ${record.value ?? 'removed'} '
                   '(derived ${record.derived}) at ${record.createdAt}'
                   '${record.reason.isEmpty ? '' : ': ${record.reason}'}',
-          ].join('\n')
+          ].join('\n'),
         ),
     ];
   }
@@ -532,8 +573,9 @@ class _CardDetails extends StatelessWidget {
       if (places.length > shownNames) '…',
     ].join(', ');
     final count = places.length == 1 ? '1 place' : '${places.length} places';
-    final when =
-        review!.showAll ? 'shown from the start' : 'hidden until found';
+    final when = review!.showAll
+        ? 'shown from the start'
+        : 'hidden until found';
     return '$count: $names ($when)';
   }
 
@@ -547,8 +589,9 @@ class _CardDetails extends StatelessWidget {
       for (final entry in lore.take(shownNames)) entry.name,
       if (lore.length > shownNames) '…',
     ].join(', ');
-    final count =
-        lore.length == 1 ? '1 lore entry' : '${lore.length} lore entries';
+    final count = lore.length == 1
+        ? '1 lore entry'
+        : '${lore.length} lore entries';
     return '$count: $names';
   }
 
@@ -589,9 +632,10 @@ class _CardDetails extends StatelessWidget {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: OutlinedButton(
-                key: const Key('review-places'),
-                onPressed: reviewLorebook,
-                child: const Text('Review lorebook')),
+              key: const Key('review-places'),
+              onPressed: reviewLorebook,
+              child: const Text('Review lorebook'),
+            ),
           ),
         ],
         const _Heading('Source'),
@@ -616,8 +660,11 @@ class _CardDetails extends StatelessWidget {
               key: Key('sheet-data-$name'),
               contentPadding: EdgeInsets.zero,
               title: Text(name),
-              subtitle: Text(_preview(value),
-                  maxLines: 6, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                _preview(value),
+                maxLines: 6,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
         ],
         const _Heading('Preserved data'),
@@ -629,8 +676,11 @@ class _CardDetails extends StatelessWidget {
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(name),
-              subtitle: Text(_preview(value),
-                  maxLines: 3, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                _preview(value),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
         ],
       ],

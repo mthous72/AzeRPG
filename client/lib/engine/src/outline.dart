@@ -9,8 +9,11 @@ import 'schema.dart';
 /// An outline as a provider wrote it, and the place each scene is set at
 /// (#352).
 class GeneratedOutline {
-  const GeneratedOutline(this.draft,
-      {this.scenePlaces = const {}, this.repairs = const {}});
+  const GeneratedOutline(
+    this.draft, {
+    this.scenePlaces = const {},
+    this.repairs = const {},
+  });
 
   final OutlineDraft draft;
 
@@ -38,18 +41,24 @@ class OutlineGenerator {
   /// [InvalidInputError] when the provider answers for another campaign or
   /// another request.
   Future<GeneratedOutline> generate(
-      Campaign campaign, OutlineRequest request) async {
+    Campaign campaign,
+    OutlineRequest request,
+  ) async {
     final asked = request.copyWith({'campaign_id': campaign.id});
-    final generated =
-        await provider.generate(buildPrompt(campaign, asked), asked);
+    final generated = await provider.generate(
+      buildPrompt(campaign, asked),
+      asked,
+    );
     final draft = generated.draft;
     if (draft.campaignId != campaign.id) {
       throw const InvalidInputError(
-          'outline provider returned the wrong campaign id');
+        'outline provider returned the wrong campaign id',
+      );
     }
     if (draft.mode != asked.mode || draft.brief != asked.brief) {
       throw const InvalidInputError(
-          'outline provider returned mismatched request metadata');
+        'outline provider returned mismatched request metadata',
+      );
     }
     return generated;
   }
@@ -94,15 +103,20 @@ class DeterministicOutlineProvider implements OutlineProvider {
 
   @override
   Future<GeneratedOutline> generate(
-      String prompt, OutlineRequest request) async {
+    String prompt,
+    OutlineRequest request,
+  ) async {
     final draft = build(request);
-    return GeneratedOutline(draft, scenePlaces: {
-      for (final (i, scene) in draft.scenes.indexed)
-        scene.id: {
-          'name': _templatePlaces[i % _templatePlaces.length].name,
-          'kind': _templatePlaces[i % _templatePlaces.length].kind,
-        },
-    });
+    return GeneratedOutline(
+      draft,
+      scenePlaces: {
+        for (final (i, scene) in draft.scenes.indexed)
+          scene.id: {
+            'name': _templatePlaces[i % _templatePlaces.length].name,
+            'kind': _templatePlaces[i % _templatePlaces.length].kind,
+          },
+      },
+    );
   }
 
   /// The template outline for [request], which must name its campaign.
@@ -115,12 +129,16 @@ class DeterministicOutlineProvider implements OutlineProvider {
     final scenes = <Map<String, dynamic>>[];
     final beats = <Map<String, dynamic>>[];
     for (var actNumber = 1; actNumber <= request.actCount; actNumber++) {
-      final act = Act.schema
-          .validate({'title': 'Act $actNumber', 'purpose': request.brief}, env);
+      final act = Act.schema.validate({
+        'title': 'Act $actNumber',
+        'purpose': request.brief,
+      }, env);
       acts.add(act);
-      for (var sceneNumber = 1;
-          sceneNumber <= request.scenesPerAct;
-          sceneNumber++) {
+      for (
+        var sceneNumber = 1;
+        sceneNumber <= request.scenesPerAct;
+        sceneNumber++
+      ) {
         final scene = Scene.schema.validate({
           'title': 'Act $actNumber, Scene $sceneNumber',
           'objective': 'Advance the campaign brief.',
@@ -128,9 +146,11 @@ class DeterministicOutlineProvider implements OutlineProvider {
         }, env);
         scenes.add(scene);
         (act['scene_ids'] as List).add(scene['id']);
-        for (var beatNumber = 1;
-            beatNumber <= request.beatsPerScene;
-            beatNumber++) {
+        for (
+          var beatNumber = 1;
+          beatNumber <= request.beatsPerScene;
+          beatNumber++
+        ) {
           final beat = Beat.schema.validate({
             'title': 'Beat $actNumber.$sceneNumber.$beatNumber',
             'objective': 'Create a meaningful decision.',

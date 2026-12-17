@@ -39,27 +39,31 @@ class LorebookReview {
 
 /// A place kept with a character.
 class CardPlace {
-  const CardPlace(
-      {required this.name, this.aliases = const [], this.description = ''});
+  const CardPlace({
+    required this.name,
+    this.aliases = const [],
+    this.description = '',
+  });
 
   final String name;
   final List<String> aliases;
   final String description;
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'aliases': aliases,
-        'description': description,
-      };
+    'name': name,
+    'aliases': aliases,
+    'description': description,
+  };
 }
 
 /// A lore entry kept with a character (#474).
 class CardLore {
-  const CardLore(
-      {required this.name,
-      this.keys = const [],
-      this.content = '',
-      this.constant = false});
+  const CardLore({
+    required this.name,
+    this.keys = const [],
+    this.content = '',
+    this.constant = false,
+  });
 
   final String name;
 
@@ -71,11 +75,11 @@ class CardLore {
   final bool constant;
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'keys': keys,
-        'content': content,
-        'constant': constant,
-      };
+    'name': name,
+    'keys': keys,
+    'content': content,
+    'constant': constant,
+  };
 }
 
 /// `extensions.lorebook_review` as stored:
@@ -84,38 +88,41 @@ class CardLore {
 /// "lore": [{"name": "...", "keys": ["..."], "content": "...",
 /// "constant": false}]}`. A review saved before #474 has no `lore`.
 class StoredLorebookReview {
-  const StoredLorebookReview(
-      {required this.reviewedAt,
-      required this.showAll,
-      required this.places,
-      this.lore = const []});
+  const StoredLorebookReview({
+    required this.reviewedAt,
+    required this.showAll,
+    required this.places,
+    this.lore = const [],
+  });
 
   /// Built from the entries of [read] that [review] marks place or lore.
-  factory StoredLorebookReview.from(LorebookRead read, LorebookReview review,
-          {required String now}) =>
-      StoredLorebookReview(
-        reviewedAt: now,
-        showAll: review.showAll,
-        places: [
-          for (final entry in read.reviewable)
-            if (review.choices[entry.index] == LorebookChoice.place)
-              CardPlace(
-                name: entry.name,
-                aliases: entry.keys,
-                description: entry.content,
-              ),
-        ],
-        lore: [
-          for (final entry in read.reviewable)
-            if (review.choices[entry.index] == LorebookChoice.lore)
-              CardLore(
-                name: entry.name,
-                keys: entry.keys,
-                content: entry.content,
-                constant: entry.constant,
-              ),
-        ],
-      );
+  factory StoredLorebookReview.from(
+    LorebookRead read,
+    LorebookReview review, {
+    required String now,
+  }) => StoredLorebookReview(
+    reviewedAt: now,
+    showAll: review.showAll,
+    places: [
+      for (final entry in read.reviewable)
+        if (review.choices[entry.index] == LorebookChoice.place)
+          CardPlace(
+            name: entry.name,
+            aliases: entry.keys,
+            description: entry.content,
+          ),
+    ],
+    lore: [
+      for (final entry in read.reviewable)
+        if (review.choices[entry.index] == LorebookChoice.lore)
+          CardLore(
+            name: entry.name,
+            keys: entry.keys,
+            content: entry.content,
+            constant: entry.constant,
+          ),
+    ],
+  );
 
   /// The stored shape's version.
   static const version = 1;
@@ -137,8 +144,9 @@ class StoredLorebookReview {
     final raw = jsonMap(jsonMap(character['extensions'])[lorebookReviewKey]);
     if (raw['version'] != version || raw['places'] is! List) return null;
     return StoredLorebookReview(
-      reviewedAt:
-          raw['reviewed_at'] is String ? raw['reviewed_at'] as String : '',
+      reviewedAt: raw['reviewed_at'] is String
+          ? raw['reviewed_at'] as String
+          : '',
       showAll: raw['show_all'] == true,
       places: [
         for (final item in raw['places'] as List)
@@ -173,14 +181,12 @@ class StoredLorebookReview {
   }
 
   Map<String, dynamic> toJson() => {
-        'version': version,
-        'reviewed_at': reviewedAt,
-        'show_all': showAll,
-        'places': [for (final place in places) place.toJson()],
-        'lore': [
-          for (final entry in lore ?? const <CardLore>[]) entry.toJson()
-        ],
-      };
+    'version': version,
+    'reviewed_at': reviewedAt,
+    'show_all': showAll,
+    'places': [for (final place in places) place.toJson()],
+    'lore': [for (final entry in lore ?? const <CardLore>[]) entry.toJson()],
+  };
 
   /// The initial choice for each reviewable entry of [read] when the review
   /// is opened again: place where a stored place has its name (by
@@ -208,8 +214,9 @@ class StoredLorebookReview {
   /// sorts the entries: a Markdown card's `# Locations` items are places,
   /// every other entry is lore (#474).
   static Map<int, LorebookChoice> defaultChoices(LorebookRead read) => {
-        for (final entry in read.reviewable)
-          entry.index:
-              entry.declaredPlace ? LorebookChoice.place : LorebookChoice.lore,
-      };
+    for (final entry in read.reviewable)
+      entry.index: entry.declaredPlace
+          ? LorebookChoice.place
+          : LorebookChoice.lore,
+  };
 }

@@ -21,21 +21,24 @@ Location place(
   List<String> aliases = const [],
   List<Map<String, dynamic>> links = const [],
   String source = LocationSource.play,
-}) =>
-    Location.validate({
-      'id': id,
-      'name': name,
-      'aliases': aliases,
-      'parent_id': parent,
-      'links': links,
-      'source': source,
-    }, TestEnv());
+}) => Location.validate({
+  'id': id,
+  'name': name,
+  'aliases': aliases,
+  'parent_id': parent,
+  'links': links,
+  'source': source,
+}, TestEnv());
 
-Map<String, dynamic> link(String to, {String? direction, String? distance}) =>
-    {'to': to, 'direction': direction, 'distance': distance};
+Map<String, dynamic> link(String to, {String? direction, String? distance}) => {
+  'to': to,
+  'direction': direction,
+  'distance': distance,
+};
 
-List<String> codes(List<Location> locations) =>
-    [for (final problem in locationProblems(locations)) problem.code];
+List<String> codes(List<Location> locations) => [
+  for (final problem in locationProblems(locations)) problem.code,
+];
 
 List<String> issues(Map<String, dynamic> input) {
   try {
@@ -49,8 +52,10 @@ List<String> issues(Map<String, dynamic> input) {
 void main() {
   group('a location', () {
     test('needs only a name and a source', () {
-      final location = Location.validate(
-          {'name': '  The Rusty Anchor ', 'source': 'play'}, TestEnv());
+      final location = Location.validate({
+        'name': '  The Rusty Anchor ',
+        'source': 'play',
+      }, TestEnv());
 
       expect(location.json, {
         'id': 'aaaaaaaa-0000-4000-8000-000000000001',
@@ -118,8 +123,9 @@ void main() {
     });
 
     test('must say where it came from', () {
-      expect(
-          issues({'name': 'Saltwick'}), ['source: Field required (missing)']);
+      expect(issues({'name': 'Saltwick'}), [
+        'source: Field required (missing)',
+      ]);
       expect(issues({'name': 'Saltwick', 'source': 'rumour'}), [
         "source: Input should be 'play', 'card', 'lorebook', 'player' or "
             "'story' (enum)",
@@ -130,17 +136,18 @@ void main() {
       expect(issues({'name': '   ', 'source': 'play'}), hasLength(1));
       expect(issues({'name': 'x' * 201, 'source': 'play'}), hasLength(1));
       expect(
-          issues({
-            'name': 'Saltwick',
-            'source': 'play',
-            'aliases': [''],
-            'kind': 'city',
-            'visibility': 'public',
-            'discovery': 'seen',
-            'links': [link(mill, direction: 'up', distance: 'close')],
-            'campaign_id': 'c',
-          }),
-          hasLength(7));
+        issues({
+          'name': 'Saltwick',
+          'source': 'play',
+          'aliases': [''],
+          'kind': 'city',
+          'visibility': 'public',
+          'discovery': 'seen',
+          'links': [link(mill, direction: 'up', distance: 'close')],
+          'campaign_id': 'c',
+        }),
+        hasLength(7),
+      );
     });
 
     test('has a building type only when it is a building', () {
@@ -154,78 +161,88 @@ void main() {
         expect(location.buildingType, type);
       }
       expect(
-          issues({
-            'name': 'Lantern Woods',
-            'kind': 'wilderness',
-            'building_type': 'inn',
-            'source': 'play',
-          }),
-          [': Value error, only a building has a building type (value_error)']);
+        issues({
+          'name': 'Lantern Woods',
+          'kind': 'wilderness',
+          'building_type': 'inn',
+          'source': 'play',
+        }),
+        [': Value error, only a building has a building type (value_error)'],
+      );
       expect(
-          issues({
-            'name': 'The Rusty Anchor',
-            'kind': 'building',
-            'building_type': 'shop',
-            'source': 'play',
-          }),
-          hasLength(1));
+        issues({
+          'name': 'The Rusty Anchor',
+          'kind': 'building',
+          'building_type': 'shop',
+          'source': 'play',
+        }),
+        hasLength(1),
+      );
     });
 
     test('is not inside itself and does not link to itself', () {
       expect(
-          issues({
-            'id': village,
-            'name': 'V',
-            'source': 'play',
-            'parent_id': village
-          }),
-          [': Value error, a location cannot be inside itself (value_error)']);
+        issues({
+          'id': village,
+          'name': 'V',
+          'source': 'play',
+          'parent_id': village,
+        }),
+        [': Value error, a location cannot be inside itself (value_error)'],
+      );
       expect(
-          issues({
-            'id': village,
-            'name': 'V',
-            'source': 'play',
-            'links': [link(village)],
-          }),
-          [': Value error, a location cannot link to itself (value_error)']);
+        issues({
+          'id': village,
+          'name': 'V',
+          'source': 'play',
+          'links': [link(village)],
+        }),
+        [': Value error, a location cannot link to itself (value_error)'],
+      );
     });
 
     test('links to another location only once', () {
       expect(
-          issues({
-            'id': village,
-            'name': 'V',
-            'source': 'play',
-            'links': [link(mill, direction: 'north'), link(mill)],
-          }),
-          [
-            ': Value error, a location links to another location only once '
-                '(value_error)',
-          ]);
+        issues({
+          'id': village,
+          'name': 'V',
+          'source': 'play',
+          'links': [link(mill, direction: 'north'), link(mill)],
+        }),
+        [
+          ': Value error, a location links to another location only once '
+              '(value_error)',
+        ],
+      );
     });
 
     test('has a position that is finite', () {
       expect(
-          issues({
-            'name': 'V',
-            'source': 'play',
-            'position': {'x': 'inf', 'y': 0},
-          }),
-          // FloatType refuses it (#605).
-          ['position.x: Input should be a finite number (finite_number)']);
+        issues({
+          'name': 'V',
+          'source': 'play',
+          'position': {'x': 'inf', 'y': 0},
+        }),
+        // FloatType refuses it (#605).
+        ['position.x: Input should be a finite number (finite_number)'],
+      );
     });
 
     test('rolls back with a snapshot only when it came from play', () {
       for (final source in LocationSource.values) {
-        expect(place(village, 'V', source: source).rollsBackWithSnapshots,
-            source == LocationSource.play,
-            reason: source);
+        expect(
+          place(village, 'V', source: source).rollsBackWithSnapshots,
+          source == LocationSource.play,
+          reason: source,
+        );
       }
     });
 
     test('copies with changes, keeping only its own fields', () {
-      final copy = place(village, 'Saltwick')
-          .copyWith({'discovery': 'visited', 'population': 40});
+      final copy = place(
+        village,
+        'Saltwick',
+      ).copyWith({'discovery': 'visited', 'population': 40});
 
       expect(copy.discovery, LocationDiscovery.visited);
       expect(copy.name, 'Saltwick');
@@ -240,8 +257,10 @@ void main() {
       expect(CompassDirection.opposite('east'), 'west');
       expect(CompassDirection.opposite('south_east'), 'north_west');
       for (final direction in CompassDirection.values) {
-        expect(CompassDirection.opposite(CompassDirection.opposite(direction)),
-            direction);
+        expect(
+          CompassDirection.opposite(CompassDirection.opposite(direction)),
+          direction,
+        );
       }
       expect(() => CompassDirection.opposite('up'), throwsArgumentError);
     });
@@ -275,8 +294,10 @@ void main() {
       expect(map.parentOf(map[hall]!)!.id, keep);
       expect(map.parentOf(map[village]!), isNull);
       expect([for (final child in map.childrenOf(village)) child.id], [keep]);
-      expect([for (final above in map.ancestorsOf(map[hall]!)) above.id],
-          [keep, village]);
+      expect(
+        [for (final above in map.ancestorsOf(map[hall]!)) above.id],
+        [keep, village],
+      );
       expect(LocationMap(const []).isEmpty, isTrue);
     });
 
@@ -310,31 +331,37 @@ void main() {
       ];
 
       final problems = locationProblems(loop);
-      expect([for (final problem in problems) problem.code],
-          List.filled(3, LocationProblemCode.containmentLoop));
-      expect([for (final problem in problems) problem.locationId],
-          [village, keep, hall]);
+      expect([
+        for (final problem in problems) problem.code,
+      ], List.filled(3, LocationProblemCode.containmentLoop));
+      expect(
+        [for (final problem in problems) problem.locationId],
+        [village, keep, hall],
+      );
       // A place that is its own parent, which only unvalidated data holds.
       expect(
-          codes([
-            place(village, 'A').copyWith({'parent_id': village}),
-          ]),
-          [LocationProblemCode.containmentLoop]);
+        codes([
+          place(village, 'A').copyWith({'parent_id': village}),
+        ]),
+        [LocationProblemCode.containmentLoop],
+      );
     });
 
     test('need link targets that exist, and no link to the place itself', () {
       expect(
-          codes([
-            place(village, 'A', links: [link(mill)]),
-          ]),
-          [LocationProblemCode.linkTargetMissing]);
+        codes([
+          place(village, 'A', links: [link(mill)]),
+        ]),
+        [LocationProblemCode.linkTargetMissing],
+      );
       expect(
-          codes([
-            place(village, 'A').copyWith({
-              'links': [link(village)],
-            }),
-          ]),
-          [LocationProblemCode.linkToSelf]);
+        codes([
+          place(village, 'A').copyWith({
+            'links': [link(village)],
+          }),
+        ]),
+        [LocationProblemCode.linkToSelf],
+      );
     });
 
     test('are linked once, whichever place holds the link', () {
@@ -350,11 +377,12 @@ void main() {
 
     test('have names that differ after normalising', () {
       expect(
-          codes([
-            place(village, 'The Rusty Anchor'),
-            place(mill, 'rusty anchor'),
-          ]),
-          [LocationProblemCode.nameTaken]);
+        codes([
+          place(village, 'The Rusty Anchor'),
+          place(mill, 'rusty anchor'),
+        ]),
+        [LocationProblemCode.nameTaken],
+      );
       // An alias is a name too.
       final problems = locationProblems([
         place(village, 'The Rusty Anchor', aliases: ['the tavern']),
@@ -365,15 +393,17 @@ void main() {
       expect(problems.single.otherId, village);
       // A place may repeat its own name among its aliases.
       expect(
-          codes([
-            place(village, 'The Rusty Anchor', aliases: ['rusty anchor']),
-          ]),
-          isEmpty);
+        codes([
+          place(village, 'The Rusty Anchor', aliases: ['rusty anchor']),
+        ]),
+        isEmpty,
+      );
     });
 
     test('each have their own ID', () {
-      expect(codes([place(village, 'A'), place(village, 'B')]),
-          [LocationProblemCode.duplicateId]);
+      expect(codes([place(village, 'A'), place(village, 'B')]), [
+        LocationProblemCode.duplicateId,
+      ]);
     });
 
     test('are refused together, with every problem listed', () {
@@ -387,13 +417,14 @@ void main() {
         error = caught;
       }
 
-      expect([
-        for (final problem in error!.problems) problem.code
-      ], [
-        LocationProblemCode.parentMissing,
-        LocationProblemCode.linkTargetMissing,
-        LocationProblemCode.nameTaken,
-      ]);
+      expect(
+        [for (final problem in error!.problems) problem.code],
+        [
+          LocationProblemCode.parentMissing,
+          LocationProblemCode.linkTargetMissing,
+          LocationProblemCode.nameTaken,
+        ],
+      );
       // Recoverable as the engine's other bad-input failures are, and its
       // message names no place.
       expect(error, isA<EngineValueError>());
@@ -433,10 +464,14 @@ void main() {
 
   group('a link', () {
     final map = LocationMap([
-      place(village, 'Saltwick', links: [
-        link(mill, direction: 'north', distance: 'near'),
-        link(keep),
-      ]),
+      place(
+        village,
+        'Saltwick',
+        links: [
+          link(mill, direction: 'north', distance: 'near'),
+          link(keep),
+        ],
+      ),
       place(mill, 'Mill'),
       place(keep, 'Keep'),
       place(hall, 'Hall', links: [link(mill, direction: 'south_east')]),
@@ -444,12 +479,16 @@ void main() {
 
     test('is stored on one side and read from both', () {
       final out = map.routeBetween(village, mill)!;
-      expect((out.from, out.to, out.direction, out.distance, out.heldBy),
-          (village, mill, 'north', 'near', village));
+      expect(
+        (out.from, out.to, out.direction, out.distance, out.heldBy),
+        (village, mill, 'north', 'near', village),
+      );
 
       final back = map.routeBetween(mill, village)!;
-      expect((back.from, back.to, back.direction, back.distance, back.heldBy),
-          (mill, village, 'south', 'near', village));
+      expect(
+        (back.from, back.to, back.direction, back.distance, back.heldBy),
+        (mill, village, 'south', 'near', village),
+      );
       expect(map[mill]!.links, isEmpty);
     });
 
@@ -460,14 +499,14 @@ void main() {
     });
 
     test('is listed for a place: those it holds, then those held to it', () {
-      expect([
-        for (final route in map.routesOf(mill)) (route.to, route.direction),
-      ], [
-        (village, 'south'),
-        (hall, 'north_west'),
-      ]);
       expect(
-          [for (final route in map.routesOf(village)) route.to], [mill, keep]);
+        [for (final route in map.routesOf(mill)) (route.to, route.direction)],
+        [(village, 'south'), (hall, 'north_west')],
+      );
+      expect(
+        [for (final route in map.routesOf(village)) route.to],
+        [mill, keep],
+      );
       expect(map.routesOf(id(9)), isEmpty);
       expect(map.routeBetween(keep, mill), isNull);
     });

@@ -8,8 +8,11 @@ import 'campaign_model_settings_service.dart';
 /// One task whose choice differs from the default models (#510), with
 /// labels such as "Claude Haiku 5.5 (OpenRouter)".
 class ModelDifference {
-  const ModelDifference(
-      {required this.task, required this.campaign, required this.defaults});
+  const ModelDifference({
+    required this.task,
+    required this.campaign,
+    required this.defaults,
+  });
 
   final ModelTask task;
 
@@ -23,8 +26,10 @@ class ModelDifference {
 /// What the play screen's notice shows (#510): the tasks that differ, and
 /// the fingerprint of the default models they were compared with.
 class DefaultModelsCheck {
-  const DefaultModelsCheck(
-      {required this.differences, required this.fingerprint});
+  const DefaultModelsCheck({
+    required this.differences,
+    required this.fingerprint,
+  });
 
   /// The differing tasks, story turns first.
   final List<ModelDifference> differences;
@@ -47,11 +52,11 @@ class DefaultModelsService {
     required ModelRouter router,
     required LocalDatabaseApi database,
     OpenRouterModelCatalog? openRouterModels,
-  })  : _defaults = defaults,
-        _campaigns = campaigns,
-        _router = router,
-        _database = database,
-        _openRouterModels = openRouterModels;
+  }) : _defaults = defaults,
+       _campaigns = campaigns,
+       _router = router,
+       _database = database,
+       _openRouterModels = openRouterModels;
 
   final DefaultPromptSettingsStore _defaults;
   final CampaignModelSettingsService _campaigns;
@@ -70,8 +75,10 @@ class DefaultModelsService {
   /// "Don't ask" against these default models; or nothing compared
   /// differs. Story turns are compared, and the outline and character
   /// cards too when [advanced]. Never throws.
-  Future<DefaultModelsCheck?> check(String campaignId,
-      {required bool advanced}) async {
+  Future<DefaultModelsCheck?> check(
+    String campaignId, {
+    required bool advanced,
+  }) async {
     try {
       final defaults = (await _defaults.load())?.modelSettings;
       if (defaults == null) return null;
@@ -97,17 +104,21 @@ class DefaultModelsService {
         final mine = await _effective(campaign, task);
         final theirs = await _effective(defaults, task);
         if (mine != theirs) {
-          differences.add(ModelDifference(
-            task: task,
-            campaign: await _label(mine),
-            defaults: await _label(theirs),
-          ));
+          differences.add(
+            ModelDifference(
+              task: task,
+              campaign: await _label(mine),
+              defaults: await _label(theirs),
+            ),
+          );
         }
       }
       return differences.isEmpty
           ? null
           : DefaultModelsCheck(
-              differences: differences, fingerprint: fingerprint);
+              differences: differences,
+              fingerprint: fingerprint,
+            );
     } catch (_) {
       return null;
     }
@@ -119,7 +130,8 @@ class DefaultModelsService {
   /// anything changed. Throws a [CampaignModelSettingsException] when the
   /// campaign is not on this device.
   Future<bool> useDefaults(String campaignId) async {
-    final defaults = (await _defaults.load())?.modelSettings ??
+    final defaults =
+        (await _defaults.load())?.modelSettings ??
         const CampaignModelSettings();
     final current = await _campaigns.load(campaignId);
     return _campaigns.set(campaignId, current.withModelsOf(defaults));
@@ -149,9 +161,12 @@ class DefaultModelsService {
   /// default model. A null model is that provider's default; one that
   /// cannot be resolved stays null.
   Future<ModelChoice> _effective(
-      CampaignModelSettings settings, ModelTask task) async {
+    CampaignModelSettings settings,
+    ModelTask task,
+  ) async {
     final own = task == ModelTask.turns ? null : settings.tasks[task];
-    final choice = own ??
+    final choice =
+        own ??
         (task == ModelTask.characters
             ? ModelChoice(provider: settings.provider)
             : settings.turns);

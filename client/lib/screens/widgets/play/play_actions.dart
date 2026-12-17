@@ -4,8 +4,13 @@ import 'package:material_ui/material_ui.dart';
 /// (#424). The label is the icon's tooltip and the item's text, so it
 /// reads the same either way.
 class PlayAction {
-  const PlayAction(this.label, this.icon, this.onPressed,
-      {this.key, this.waiting = 0});
+  const PlayAction(
+    this.label,
+    this.icon,
+    this.onPressed, {
+    this.key,
+    this.waiting = 0,
+  });
 
   final String label;
   final IconData icon;
@@ -19,18 +24,20 @@ class PlayAction {
   String get _label => waiting > 0 ? '$label ($waiting waiting)' : label;
 
   Widget asIcon() => IconButton(
-      key: key,
-      onPressed: onPressed,
-      tooltip: _label,
-      icon: waiting > 0
-          ? Badge(label: Text('$waiting'), child: Icon(icon))
-          : Icon(icon));
+    key: key,
+    onPressed: onPressed,
+    tooltip: _label,
+    icon: waiting > 0
+        ? Badge(label: Text('$waiting'), child: Icon(icon))
+        : Icon(icon),
+  );
 
   Widget asMenuItem() => MenuItemButton(
-      key: key,
-      onPressed: onPressed,
-      leadingIcon: Icon(icon),
-      child: Text(_label));
+    key: key,
+    onPressed: onPressed,
+    leadingIcon: Icon(icon),
+    child: Text(_label),
+  );
 }
 
 /// The play actions that do not fit a narrow app bar, behind one "More
@@ -46,7 +53,7 @@ class MoreActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final shown = [
       for (final group in groups)
-        if (group.isNotEmpty) group
+        if (group.isNotEmpty) group,
     ];
     return MenuAnchor(
       menuChildren: [
@@ -70,8 +77,11 @@ class MoreActions extends StatelessWidget {
 /// their own when they are taller (#424): phone sizes and large text. As
 /// the open book's footer.
 class CappedRows extends StatelessWidget {
-  const CappedRows(
-      {super.key, required this.maxHeight, required this.children});
+  const CappedRows({
+    super.key,
+    required this.maxHeight,
+    required this.children,
+  });
 
   final double maxHeight;
   final List<Widget> children;
@@ -82,8 +92,9 @@ class CappedRows extends StatelessWidget {
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: SingleChildScrollView(
-          primary: false,
-          child: Column(mainAxisSize: MainAxisSize.min, children: children)),
+        primary: false,
+        child: Column(mainAxisSize: MainAxisSize.min, children: children),
+      ),
     );
   }
 }

@@ -143,8 +143,8 @@ void main() {
         final full = await database.listCampaignItems('snapshots', campaignId);
         expect(full.single, contains('state'));
 
-        final entries =
-            await LocalSnapshotRepository(database).listEntries(campaignId);
+        final entries = await LocalSnapshotRepository(database)
+            .listEntries(campaignId);
         expect(entries.single.keys, {
           'id',
           'sequence',

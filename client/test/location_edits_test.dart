@@ -20,36 +20,35 @@ Location place(
   String visibility = Visibility.player,
   String discovery = LocationDiscovery.heardOf,
   (double, double)? at,
-}) =>
-    Location.validate({
-      'id': id(n),
-      'name': name,
-      'aliases': aliases,
-      'kind': kind,
-      'description': description,
-      'director_notes': directorNotes,
-      'parent_id': parent == null ? null : id(parent),
-      'links': links,
-      'visibility': visibility,
-      'discovery': discovery,
-      'position': at == null ? null : {'x': at.$1, 'y': at.$2},
-      'source': source,
-      'created_at': '2026-12-01T00:00:0${n % 10}Z',
-      'updated_at': '2026-12-01T00:00:0${n % 10}Z',
-    });
+}) => Location.validate({
+  'id': id(n),
+  'name': name,
+  'aliases': aliases,
+  'kind': kind,
+  'description': description,
+  'director_notes': directorNotes,
+  'parent_id': parent == null ? null : id(parent),
+  'links': links,
+  'visibility': visibility,
+  'discovery': discovery,
+  'position': at == null ? null : {'x': at.$1, 'y': at.$2},
+  'source': source,
+  'created_at': '2026-12-01T00:00:0${n % 10}Z',
+  'updated_at': '2026-12-01T00:00:0${n % 10}Z',
+});
 
 Map<String, dynamic> link(int to, {String? direction, String? distance}) => {
-      'to': id(to),
-      'direction': direction,
-      'distance': distance,
-    };
+  'to': id(to),
+  'direction': direction,
+  'distance': distance,
+};
 
 Location of(LocationEdit edit, int n) =>
     edit.places.firstWhere((place) => place.id == id(n));
 
 Set<String> savedIds(LocationEdit edit) => {
-      for (final place in edit.saved) place.id,
-    };
+  for (final place in edit.saved) place.id,
+};
 
 void main() {
   final env = TestEnv();

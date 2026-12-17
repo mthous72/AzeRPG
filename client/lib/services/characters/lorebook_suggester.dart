@@ -13,17 +13,21 @@ const maxSuggestContentLength = 300;
 abstract interface class LorebookSuggester {
   /// Choices by entry index for [entries] of [characterName]'s card. Throws
   /// when the model cannot be asked or its reply cannot be read.
-  Future<Map<int, LorebookChoice>> suggest(List<LorebookEntry> entries,
-      {required String characterName});
+  Future<Map<int, LorebookChoice>> suggest(
+    List<LorebookEntry> entries, {
+    required String characterName,
+  });
 }
 
 /// One request to the provider and model chosen for character cards.
 class ModelLorebookSuggester implements LorebookSuggester {
   /// Asks [models]' choice for character cards: [campaignId]'s, or the
   /// default campaign settings' when it is null.
-  ModelLorebookSuggester.routed(this._models,
-      {this.campaignId, DiagnosticLogger logger = const DiagnosticLogger()})
-      : _logger = logger;
+  ModelLorebookSuggester.routed(
+    this._models, {
+    this.campaignId,
+    DiagnosticLogger logger = const DiagnosticLogger(),
+  }) : _logger = logger;
 
   final TaskModels _models;
   final DiagnosticLogger _logger;
@@ -32,8 +36,10 @@ class ModelLorebookSuggester implements LorebookSuggester {
   final String? campaignId;
 
   @override
-  Future<Map<int, LorebookChoice>> suggest(List<LorebookEntry> entries,
-      {required String characterName}) async {
+  Future<Map<int, LorebookChoice>> suggest(
+    List<LorebookEntry> entries, {
+    required String characterName,
+  }) async {
     final shown = entries.take(maxLorebookEntries).toList();
     try {
       final id = campaignId;
@@ -51,13 +57,15 @@ class ModelLorebookSuggester implements LorebookSuggester {
         // A free limit's message names the provider's limits (#448).
         throw await task.explain(error);
       }
-      final choices = parseLorebookSuggestions(
-          reply, {for (final entry in shown) entry.index});
+      final choices = parseLorebookSuggestions(reply, {
+        for (final entry in shown) entry.index,
+      });
       _log(
-          entries: shown.length,
-          places: _count(choices, LorebookChoice.place),
-          lore: _count(choices, LorebookChoice.lore),
-          failed: false);
+        entries: shown.length,
+        places: _count(choices, LorebookChoice.place),
+        lore: _count(choices, LorebookChoice.lore),
+        failed: false,
+      );
       return choices;
     } catch (_) {
       _log(entries: shown.length, places: 0, lore: 0, failed: true);
@@ -68,17 +76,17 @@ class ModelLorebookSuggester implements LorebookSuggester {
   static int _count(Map<int, LorebookChoice> choices, LorebookChoice wanted) =>
       choices.values.where((choice) => choice == wanted).length;
 
-  void _log(
-          {required int entries,
-          required int places,
-          required int lore,
-          required bool failed}) =>
-      _logger.event('lorebook_places_suggested', {
-        'entries': entries,
-        'places': places,
-        'lore': lore,
-        'failed': failed,
-      });
+  void _log({
+    required int entries,
+    required int places,
+    required int lore,
+    required bool failed,
+  }) => _logger.event('lorebook_places_suggested', {
+    'entries': entries,
+    'places': places,
+    'lore': lore,
+    'failed': failed,
+  });
 }
 
 /// The system message of the request.
@@ -98,19 +106,20 @@ String _line(String value) => pyPromptLine(value, value.length);
 /// `<index>. <name> (keywords: a, b): <content>`, each flattened to one
 /// line, the content cut to [maxSuggestContentLength] characters.
 String lorebookSuggestMessage(
-    List<LorebookEntry> entries, String characterName) {
-  final lines = <String>[
-    'Character: ${_line(characterName)}',
-    'Entries:',
-  ];
+  List<LorebookEntry> entries,
+  String characterName,
+) {
+  final lines = <String>['Character: ${_line(characterName)}', 'Entries:'];
   for (final entry in entries.take(maxLorebookEntries)) {
     final content = pyPromptLine(entry.content, maxSuggestContentLength);
     final keys = entry.keys.map(_line).where((key) => key.isNotEmpty);
-    lines.add([
-      '${entry.index}. ${_line(entry.name)}',
-      if (keys.isNotEmpty) ' (keywords: ${keys.join(', ')})',
-      ': $content',
-    ].join());
+    lines.add(
+      [
+        '${entry.index}. ${_line(entry.name)}',
+        if (keys.isNotEmpty) ' (keywords: ${keys.join(', ')})',
+        ': $content',
+      ].join(),
+    );
   }
   return lines.join('\n');
 }
@@ -120,7 +129,9 @@ String lorebookSuggestMessage(
 /// index or choice are left out, and an entry the reply does not mention is
 /// lore (#474). Throws a [FormatException] when the reply holds no object.
 Map<int, LorebookChoice> parseLorebookSuggestions(
-    String reply, Set<int> indexes) {
+  String reply,
+  Set<int> indexes,
+) {
   final object = readReplyObject(reply);
   final choices = {for (final index in indexes) index: LorebookChoice.lore};
   final items = object['entries'];
@@ -135,7 +146,8 @@ Map<int, LorebookChoice> parseLorebookSuggestions(
       _ => null,
     };
     final choice = LorebookChoice.fromWire(
-        item['choice'] is String ? (item['choice'] as String).trim() : null);
+      item['choice'] is String ? (item['choice'] as String).trim() : null,
+    );
     if (index == null || choice == null || !indexes.contains(index)) continue;
     choices[index] = choice;
   }

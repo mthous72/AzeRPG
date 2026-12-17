@@ -38,14 +38,18 @@ enum ProviderKeyStatus {
 /// Builds the client that tests [provider]'s key, with its saved setup
 /// values. In the app: [AppServices.clientForCatalog].
 typedef CatalogClientFactory = Future<ChatClient> Function(
-    CatalogProvider provider);
+  CatalogProvider provider,
+);
 
 /// Builds a client for a custom provider's description (#447): with
 /// [readKey] for a key typed but not saved yet, else the saved key; [model]
 /// for the one-token key test. In the app:
 /// [AppServices.clientForDescription].
-typedef CustomClientFactory = ChatClient Function(InferenceProvider provider,
-    {ProviderKeyReader? readKey, String? model});
+typedef CustomClientFactory = ChatClient Function(
+  InferenceProvider provider, {
+  ProviderKeyReader? readKey,
+  String? model,
+});
 
 /// The models a custom provider's server lists, or why they could not be
 /// read.
@@ -63,13 +67,13 @@ class ProvidersController extends ChangeNotifier {
     CustomClientFactory? customClientFor,
     DefaultPromptSettingsStore? defaults,
     ChatClient Function(PaidProvider provider)? paidClientFor,
-  })  : _keyStore = keyStore,
-        _paidClientFor = paidClientFor,
-        _loadCatalog = loadCatalog,
-        _clientFor = clientFor,
-        _customStore = customStore,
-        _customClientFor = customClientFor,
-        _defaults = defaults;
+  }) : _keyStore = keyStore,
+       _paidClientFor = paidClientFor,
+       _loadCatalog = loadCatalog,
+       _clientFor = clientFor,
+       _customStore = customStore,
+       _customClientFor = customClientFor,
+       _defaults = defaults;
 
   final SecureKeyStore _keyStore;
   final Future<ProviderCatalog> Function() _loadCatalog;
@@ -192,8 +196,9 @@ class ProvidersController extends ChangeNotifier {
     final provider = _catalog?.provider(providerId);
     if (provider == null || provider.models.isEmpty) return false;
     final values = setup(providerId);
-    return provider.setupFields
-        .every((field) => (values[field] ?? '').trim().isNotEmpty);
+    return provider.setupFields.every(
+      (field) => (values[field] ?? '').trim().isNotEmpty,
+    );
   }
 
   /// Whether the provider marked "Used for stories" can tell a story now.
@@ -220,14 +225,16 @@ class ProvidersController extends ChangeNotifier {
           backup: model.backup,
           reasoning: model.reasoning,
         );
-        await store.save(CampaignPromptSettings(
-          storyTone: current.storyTone,
-          worldRules: current.worldRules,
-          customInstructions: current.customInstructions,
-          contentBoundaries: current.contentBoundaries,
-          promptVersion: current.promptVersion,
-          modelSettings: saved,
-        ));
+        await store.save(
+          CampaignPromptSettings(
+            storyTone: current.storyTone,
+            worldRules: current.worldRules,
+            customInstructions: current.customInstructions,
+            contentBoundaries: current.contentBoundaries,
+            promptVersion: current.promptVersion,
+            modelSettings: saved,
+          ),
+        );
       }
       _defaultModels = saved;
       _storyProvider = providerId;
@@ -285,8 +292,9 @@ class ProvidersController extends ChangeNotifier {
         ]);
         for (final provider in catalog.providers) {
           if (provider.setupFields.isNotEmpty) {
-            _setups[provider.id] =
-                await _keyStore.readProviderSetup(provider.id);
+            _setups[provider.id] = await _keyStore.readProviderSetup(
+              provider.id,
+            );
           }
         }
       } catch (_) {
@@ -298,7 +306,8 @@ class ProvidersController extends ChangeNotifier {
     }
     if (_defaults case final defaults?) {
       try {
-        final models = (await defaults.load())?.modelSettings ??
+        final models =
+            (await defaults.load())?.modelSettings ??
             const CampaignModelSettings();
         _defaultModels = models;
         _storyProvider = models.provider;
@@ -342,7 +351,9 @@ class ProvidersController extends ChangeNotifier {
   /// Saves [provider]'s setup values. Returns false and sets [message] when
   /// a value is not valid or storage fails.
   Future<bool> saveSetup(
-      CatalogProvider provider, Map<String, String> values) async {
+    CatalogProvider provider,
+    Map<String, String> values,
+  ) async {
     try {
       await _keyStore.writeProviderSetup(provider.id, values);
       _setups[provider.id] = await _keyStore.readProviderSetup(provider.id);
@@ -384,37 +395,39 @@ class ProvidersController extends ChangeNotifier {
 
   /// Tests [provider]'s saved key with a client for that provider only.
   Future<bool> testKey(CatalogProvider provider) => _test(
-        provider.id,
-        provider.name,
-        () => _clientFor(provider),
-        // OpenRouter's shared client belongs to the app; others are ours.
-        close: provider.id != SecureKeyStore.openRouterId,
-        missingSetup: () =>
-            'Save the ${setupLabel(provider.setupFields.firstOrNull ?? 'setup')} '
-            'first',
-      );
+    provider.id,
+    provider.name,
+    () => _clientFor(provider),
+    // OpenRouter's shared client belongs to the app; others are ours.
+    close: provider.id != SecureKeyStore.openRouterId,
+    missingSetup: () =>
+        'Save the ${setupLabel(provider.setupFields.firstOrNull ?? 'setup')} '
+        'first',
+  );
 
   /// Tests a custom provider (#447): `GET /models`, or a one-token request
   /// with its first model when the server lists none. With no key needed,
   /// this tests only that the server answers.
   Future<bool> testCustom(CustomProvider provider) => _test(
-        provider.id,
-        provider.name,
-        () async => _customClientFor!(provider.toInferenceProvider(),
-            model: provider.defaultModelId),
-        close: true,
-        missingSetup: () => 'Save the provider again',
-      );
+    provider.id,
+    provider.name,
+    () async => _customClientFor!(
+      provider.toInferenceProvider(),
+      model: provider.defaultModelId,
+    ),
+    close: true,
+    missingSetup: () => 'Save the provider again',
+  );
 
   /// Tests a built-in paid provider's saved key (#508): an authenticated
   /// model list, which uses no quota.
   Future<bool> testPaid(PaidProvider provider) => _test(
-        provider.id,
-        provider.name,
-        () async => _paidClientFor!(provider),
-        close: true,
-        missingSetup: () => 'Save the key again',
-      );
+    provider.id,
+    provider.name,
+    () async => _paidClientFor!(provider),
+    close: true,
+    missingSetup: () => 'Save the key again',
+  );
 
   Future<bool> _test(
     String id,
@@ -430,8 +443,9 @@ class ProvidersController extends ChangeNotifier {
     try {
       client = await build();
       final accepted = await client.testConnection();
-      _tested[id] =
-          accepted ? ProviderKeyStatus.ready : ProviderKeyStatus.rejected;
+      _tested[id] = accepted
+          ? ProviderKeyStatus.ready
+          : ProviderKeyStatus.rejected;
       if (!accepted) {
         _messages[id] = '$name rejected the key';
       }
@@ -463,11 +477,11 @@ class ProvidersController extends ChangeNotifier {
 
   /// Every provider ID in use, which a new custom provider's must not be.
   Set<String> get _takenIds => {
-        SecureKeyStore.openRouterId,
-        ...paidProviderIds,
-        ...?_catalog?.providers.map((p) => p.id),
-        ..._customs.map((p) => p.id),
-      };
+    SecureKeyStore.openRouterId,
+    ...paidProviderIds,
+    ...?_catalog?.providers.map((p) => p.id),
+    ..._customs.map((p) => p.id),
+  };
 
   /// Adds a custom provider, or changes the one with [id] (#447). Returns
   /// null when it was saved, or what to fix.
@@ -503,8 +517,9 @@ class ProvidersController extends ChangeNotifier {
     if (modelIds.isEmpty) {
       return 'Add at least one model ID, or get them from the server';
     }
-    final existing =
-        id == null ? null : _customs.where((p) => p.id == id).firstOrNull;
+    final existing = id == null
+        ? null
+        : _customs.where((p) => p.id == id).firstOrNull;
     if (id != null && existing == null) return 'This provider was removed';
     final typedKey = key.trim();
     if (needsKey && typedKey.isEmpty && !(id != null && hasKey(id))) {
@@ -599,16 +614,18 @@ class ProvidersController extends ChangeNotifier {
       keyCheck: KeyCheck.modelListOrTinyRequest,
       needsKey: needsKey,
     );
-    final client = build(provider,
-        readKey: typedKey.isNotEmpty || id == null
-            ? () async => typedKey
-            : _keyStore.keyReaderFor(id));
+    final client = build(
+      provider,
+      readKey: typedKey.isNotEmpty || id == null
+          ? () async => typedKey
+          : _keyStore.keyReaderFor(id),
+    );
     try {
       final models = await client.listModels();
       if (models.isEmpty) {
         return (
           models: const <String>[],
-          error: 'The server listed no models. Type the model IDs instead.'
+          error: 'The server listed no models. Type the model IDs instead.',
         );
       }
       return (models: [for (final model in models) model.id], error: null);
@@ -617,13 +634,14 @@ class ProvidersController extends ChangeNotifier {
         models: const <String>[],
         error: error.code == InferenceException.keyMissing
             ? 'Paste the key first, or turn off "Needs a key"'
-            : '${error.message}. You can type the model IDs instead.'
+            : '${error.message}. You can type the model IDs instead.',
       );
     } catch (_) {
       return (
         models: const <String>[],
-        error: 'The model list could not be read. Type the model IDs '
-            'instead.'
+        error:
+            'The model list could not be read. Type the model IDs '
+            'instead.',
       );
     } finally {
       client.close();

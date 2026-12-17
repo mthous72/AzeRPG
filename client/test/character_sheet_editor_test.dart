@@ -13,35 +13,37 @@ import 'engine/srd_support.dart';
 
 final _clock = DateTime.utc(2026, 12, 10, 12);
 
-CharacterCardEditor _editor(Map<String, dynamic> character,
-        {bool narrative = false, bool withRules = true}) =>
-    CharacterCardEditor(
-      card: CharacterCard(character: character),
-      slot: CharacterRole.user,
-      narrative: narrative,
-      rules: withRules ? loadSrdRules() : null,
-      clock: () => _clock,
-    );
+CharacterCardEditor _editor(
+  Map<String, dynamic> character, {
+  bool narrative = false,
+  bool withRules = true,
+}) => CharacterCardEditor(
+  card: CharacterCard(character: character),
+  slot: CharacterRole.user,
+  narrative: narrative,
+  rules: withRules ? loadSrdRules() : null,
+  clock: () => _clock,
+);
 
 Map<String, dynamic> _legacy() => {
-      'name': 'Bram',
-      'role': 'user',
-      'description': 'A tinker.',
-      'mechanical': {
-        'level': 2,
-        'armor_class': 12,
-        'hit_points_current': 9,
-        'hit_points_maximum': 14,
-        'inventory': ['rope'],
-        'resources': {'gold': 5},
-        'conditions': ['tired'],
-        'languages': ['Common'],
-      },
-      'extensions': {
-        'story': {'background': 'Raised in a mill.'},
-        'voice': 'quick',
-      },
-    };
+  'name': 'Bram',
+  'role': 'user',
+  'description': 'A tinker.',
+  'mechanical': {
+    'level': 2,
+    'armor_class': 12,
+    'hit_points_current': 9,
+    'hit_points_maximum': 14,
+    'inventory': ['rope'],
+    'resources': {'gold': 5},
+    'conditions': ['tired'],
+    'languages': ['Common'],
+  },
+  'extensions': {
+    'story': {'background': 'Raised in a mill.'},
+    'voice': 'quick',
+  },
+};
 
 Map<String, dynamic> _copy(Map<String, dynamic> json) =>
     jsonDecode(jsonEncode(json)) as Map<String, dynamic>;
@@ -51,10 +53,12 @@ Map<String, dynamic> _saved(CharacterCardEditor editor) =>
 
 void main() {
   final rules = loadSrdRules();
-  final fighter = sheet(equipment: [
-    item('chain-mail', 'Chain Mail', equipped: true),
-    item('shield', 'Shield', equipped: true),
-  ]);
+  final fighter = sheet(
+    equipment: [
+      item('chain-mail', 'Chain Mail', equipped: true),
+      item('shield', 'Shield', equipped: true),
+    ],
+  );
 
   group('compatibility', () {
     final fixtures = Directory('../fixtures/character_cards')
@@ -70,33 +74,40 @@ void main() {
     for (final file in fixtures) {
       for (final narrative in [false, true]) {
         test(
-            '${file.uri.pathSegments.last} (${narrative ? 'narrative' : 'rules'}) '
-            'saves as without sheets', () {
-          final json =
-              jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
-          final card = CharacterCard.fromJson(json);
-          CharacterCardEditor open(bool withRules) => CharacterCardEditor(
+          '${file.uri.pathSegments.last} (${narrative ? 'narrative' : 'rules'}) '
+          'saves as without sheets',
+          () {
+            final json =
+                jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+            final card = CharacterCard.fromJson(json);
+            CharacterCardEditor open(bool withRules) => CharacterCardEditor(
               card: card,
               slot: CharacterRole.npc,
               narrative: narrative,
-              rules: withRules ? rules : null);
-          final withRules = open(true);
-          final without = open(false);
-          expect(withRules.sheet, isNull);
-          for (final editor in [withRules, without]) {
-            editor.setText(CardField.name, 'Somebody');
-            editor.setText(CardField.description, 'Changed.');
-            // A fixture whose numbers are out of range cannot be saved,
-            // with or without sheets.
-            editor.save();
-          }
-          expect(withRules.isValid, without.isValid);
-          expect(jsonEncode(withRules.card.character),
-              jsonEncode(without.card.character));
-          final extensions = withRules.card.character['extensions'];
-          expect(extensions is Map && extensions.containsKey(characterSheetKey),
-              isFalse);
-        });
+              rules: withRules ? rules : null,
+            );
+            final withRules = open(true);
+            final without = open(false);
+            expect(withRules.sheet, isNull);
+            for (final editor in [withRules, without]) {
+              editor.setText(CardField.name, 'Somebody');
+              editor.setText(CardField.description, 'Changed.');
+              // A fixture whose numbers are out of range cannot be saved,
+              // with or without sheets.
+              editor.save();
+            }
+            expect(withRules.isValid, without.isValid);
+            expect(
+              jsonEncode(withRules.card.character),
+              jsonEncode(without.card.character),
+            );
+            final extensions = withRules.card.character['extensions'];
+            expect(
+              extensions is Map && extensions.containsKey(characterSheetKey),
+              isFalse,
+            );
+          },
+        );
       }
     }
 
@@ -113,9 +124,9 @@ void main() {
         expect(_saved(editor)['extensions'], expected['extensions']);
         expect(_saved(editor)['description'], 'A tinker and a liar.');
         expect(
-            (_saved(editor)['extensions'] as Map)
-                .containsKey(characterSheetKey),
-            isFalse);
+          (_saved(editor)['extensions'] as Map).containsKey(characterSheetKey),
+          isFalse,
+        );
       }
     });
 
@@ -130,10 +141,14 @@ void main() {
       expect(editor.isDirty, isFalse);
       editor.setText(CardField.description, 'Changed.');
       expect(editor.save(), isTrue);
-      expect(jsonEncode(_saved(editor)['extensions'][characterSheetKey]),
-          jsonEncode(fighter.toJson()));
-      expect(jsonEncode(_saved(editor)['mechanical']),
-          jsonEncode(character['mechanical']));
+      expect(
+        jsonEncode(_saved(editor)['extensions'][characterSheetKey]),
+        jsonEncode(fighter.toJson()),
+      );
+      expect(
+        jsonEncode(_saved(editor)['mechanical']),
+        jsonEncode(character['mechanical']),
+      );
     });
 
     test('an invalid sheet is kept as it is and ignored', () {
@@ -191,8 +206,11 @@ void main() {
     });
 
     test('a blank card gets a sheet', () {
-      final editor = CharacterCardEditor.blank(CharacterRole.user,
-          rules: rules, clock: () => _clock);
+      final editor = CharacterCardEditor.blank(
+        CharacterRole.user,
+        rules: rules,
+        clock: () => _clock,
+      );
       editor.setText(CardField.name, 'Ada');
       editor.applySheet(fighter);
       expect(editor.text(CardField.hitPointsCurrent), '12');
@@ -296,10 +314,12 @@ void main() {
     expect(editor.save(), isTrue);
     final saved = _saved(editor);
     expect(
-        (saved['extensions'] as Map).containsKey(characterSheetKey), isFalse);
+      (saved['extensions'] as Map).containsKey(characterSheetKey),
+      isFalse,
+    );
     expect(saved['extensions'], {
       'story': {'background': 'Raised in a mill.'},
-      'voice': 'quick'
+      'voice': 'quick',
     });
     expect(saved['mechanical']['armor_class'], 18);
     expect(saved['mechanical']['level'], 1);
@@ -335,8 +355,10 @@ void main() {
     expect(editor.sheetErrors, isEmpty);
     editor.setText(CardField.description, 'Changed.');
     expect(editor.save(), isTrue);
-    expect(jsonEncode(editor.card.character['extensions'][characterSheetKey]),
-        jsonEncode(fighter.toJson()));
+    expect(
+      jsonEncode(editor.card.character['extensions'][characterSheetKey]),
+      jsonEncode(fighter.toJson()),
+    );
     editor.rules = rules;
     expect(editor.sheetStats?.armorClass, 18);
   });

@@ -139,9 +139,11 @@ class _ProviderModelFieldState extends State<ProviderModelField> {
       if (chosen != null && !listed)
         DropdownMenuItem<String?>(
           value: chosen,
-          child: Text(_missingUnknown
-              ? '${_missingName ?? chosen} (not on this device)'
-              : '${_missingName ?? chosen} (no key saved)'),
+          child: Text(
+            _missingUnknown
+                ? '${_missingName ?? chosen} (not on this device)'
+                : '${_missingName ?? chosen} (no key saved)',
+          ),
         ),
     ];
     return Column(
@@ -165,9 +167,9 @@ class _ProviderModelFieldState extends State<ProviderModelField> {
           ErrorText(
             _missingUnknown
                 ? 'This provider is not on this device. Add it on the '
-                    'Providers page, or choose another provider.'
+                      'Providers page, or choose another provider.'
                 : 'No ${_missingName ?? chosen} key is saved. Save one on '
-                    'the Providers page, or choose another provider.',
+                      'the Providers page, or choose another provider.',
             key: Key('${widget.fieldKey}-no-key'),
           ),
         const SizedBox(height: StorybookSpacing.small),
@@ -249,7 +251,9 @@ class _CatalogModelFieldState extends State<_CatalogModelField> {
     } catch (error) {
       debugPrint('provider model list failed: $error');
       list = const ProviderModelList(
-          models: [], liveError: 'Could not load the model list.');
+        models: [],
+        liveError: 'Could not load the model list.',
+      );
     }
     if (mounted) setState(() => _list = list);
   }
@@ -296,8 +300,10 @@ class _CatalogModelFieldState extends State<_CatalogModelField> {
         if (model != null) ...[
           if (model.name != model.id)
             Text(model.id, style: theme.textTheme.bodySmall),
-          Text(modelDetails(model),
-              key: Key('${widget.fieldKey}-model-details')),
+          Text(
+            modelDetails(model),
+            key: Key('${widget.fieldKey}-model-details'),
+          ),
         ] else if (chosenId.isNotEmpty)
           const ErrorText(
             "Not in this provider's list. Turns may fail until another "
@@ -305,12 +311,13 @@ class _CatalogModelFieldState extends State<_CatalogModelField> {
           ),
         if (list.liveError case final error?)
           Text(
-              list.custom
-                  ? 'Showing the models you saved. $error'
-                  : list.paid
-                      ? 'Showing the models AzeRPG suggests. $error'
-                      : 'Showing the free models AzeRPG knows. $error',
-              style: theme.textTheme.bodySmall),
+            list.custom
+                ? 'Showing the models you saved. $error'
+                : list.paid
+                ? 'Showing the models AzeRPG suggests. $error'
+                : 'Showing the free models AzeRPG knows. $error',
+            style: theme.textTheme.bodySmall,
+          ),
         const SizedBox(height: StorybookSpacing.small),
         OutlinedButton.icon(
           key: Key('${widget.fieldKey}-choose-model'),
@@ -326,18 +333,18 @@ class _CatalogModelFieldState extends State<_CatalogModelField> {
 /// What is known of [model] on one line: free, paid (#508) or not in the
 /// free list, context length and image support.
 String modelDetails(ModelOption model) => [
-      if (model.custom)
-        'Your provider'
-      else if (model.paid)
-        'Paid (your account)'
-      else if (model.free)
-        'Free'
-      else
-        'Not in the free list',
-      if (model.contextLength case final context?)
-        '${formatContextLength(context)} context',
-      if (model.vision) 'Reads images',
-    ].join(' · ');
+  if (model.custom)
+    'Your provider'
+  else if (model.paid)
+    'Paid (your account)'
+  else if (model.free)
+    'Free'
+  else
+    'Not in the free list',
+  if (model.contextLength case final context?)
+    '${formatContextLength(context)} context',
+  if (model.vision) 'Reads images',
+].join(' · ');
 
 /// The searchable list of a provider's models. Pops the chosen model's ID,
 /// an empty string for the provider's default, or null when cancelled.

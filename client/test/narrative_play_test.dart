@@ -34,57 +34,61 @@ const campaignId = 'c';
 const userId = 'user-c';
 const npcId = 'npc-c';
 
-const checkReply = '{"check": {"kind": "ability", "ability": "strength", '
+const checkReply =
+    '{"check": {"kind": "ability", "ability": "strength", '
     '"difficulty": "easy"}}';
 
 String reply(String narration, [List<Object?> proposals = const []]) =>
     jsonEncode({'narration': narration, 'proposals': proposals});
 
 Map<String, dynamic> damage(int amount) => {
-      'type': 'mechanical_change',
-      'updates': {'character': 'player', 'change': 'damage', 'amount': amount},
-      'reason': 'A fall.',
-    };
+  'type': 'mechanical_change',
+  'updates': {'character': 'player', 'change': 'damage', 'amount': amount},
+  'reason': 'A fall.',
+};
 
-MechanicalState hp(int current, int maximum,
-        {List<String> conditions = const []}) =>
-    MechanicalState.validate({
-      'hit_points_current': current,
-      'hit_points_maximum': maximum,
-      'conditions': conditions,
-    });
+MechanicalState hp(
+  int current,
+  int maximum, {
+  List<String> conditions = const [],
+}) => MechanicalState.validate({
+  'hit_points_current': current,
+  'hit_points_maximum': maximum,
+  'conditions': conditions,
+});
 
 void main() {
   group('the prompt', () {
-    LoadedCampaignContext context({required bool narrative}) =>
-        loadCampaignContext(
-          campaign: Campaign.validate({
-            'id': campaignId,
-            'title': 'Ash Coast',
-            'user_character_id': userId,
-            'primary_npc_id': npcId,
-          }),
-          user:
-              Character.validate({'id': userId, 'name': 'Ari', 'role': 'user'}),
-          npc:
-              Character.validate({'id': npcId, 'name': 'Edrin', 'role': 'npc'}),
-          sx5Instructions: 'SX-5',
-          continuity: true,
-          narrative: narrative,
-        );
+    LoadedCampaignContext context({
+      required bool narrative,
+    }) => loadCampaignContext(
+      campaign: Campaign.validate({
+        'id': campaignId,
+        'title': 'Ash Coast',
+        'user_character_id': userId,
+        'primary_npc_id': npcId,
+      }),
+      user: Character.validate({'id': userId, 'name': 'Ari', 'role': 'user'}),
+      npc: Character.validate({'id': npcId, 'name': 'Edrin', 'role': 'npc'}),
+      sx5Instructions: 'SX-5',
+      continuity: true,
+      narrative: narrative,
+    );
 
     String system(LoadedCampaignContext loaded) =>
         loaded.turnPrompt('look').messages.first.content;
 
-    test('a Narrative campaign has the story instructions in place of rules',
-        () {
-      final text = system(context(narrative: true));
+    test(
+      'a Narrative campaign has the story instructions in place of rules',
+      () {
+        final text = system(context(narrative: true));
 
-      expect(text, contains(narrativeInstructions));
-      expect(text, isNot(contains(rulesInstructions)));
-      expect(text, contains(narrativeContinuityContract));
-      expect(text, isNot(contains(continuityContract)));
-    });
+        expect(text, contains(narrativeInstructions));
+        expect(text, isNot(contains(rulesInstructions)));
+        expect(text, contains(narrativeContinuityContract));
+        expect(text, isNot(contains(continuityContract)));
+      },
+    );
 
     test('a Rules campaign is as before', () {
       final text = system(context(narrative: false));
@@ -122,21 +126,32 @@ void main() {
         openRouter: OpenRouterClient(
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
-            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-                as Map<String, dynamic>);
-            return sseResponse(
-                [openRouterDelta(replies[next++]), openRouterDone]);
+            requests.add(
+              jsonDecode(await utf8.decoder.bind(body).join())
+                  as Map<String, dynamic>,
+            );
+            return sseResponse([
+              openRouterDelta(replies[next++]),
+              openRouterDone,
+            ]);
           }),
         ),
       );
     }
 
-    Future<(List<String>, TurnTrace)> play(TurnProvider provider, String input,
-        {String turnId = 't1'}) async {
+    Future<(List<String>, TurnTrace)> play(
+      TurnProvider provider,
+      String input, {
+      String turnId = 't1',
+    }) async {
       final trace = TurnTrace('r');
       final outcomes = <String>[];
-      await for (final event in provider.stream(trace,
-          campaignId: campaignId, playerInput: input, turnId: turnId)) {
+      await for (final event in provider.stream(
+        trace,
+        campaignId: campaignId,
+        playerInput: input,
+        turnId: turnId,
+      )) {
         if (event case TurnStateOutcome(:final summary)) outcomes.add(summary);
       }
       return (outcomes, trace);
@@ -163,8 +178,9 @@ void main() {
       expect(outcomes, isEmpty);
       expect(trace.mechanicalApplied, 0);
       expect(
-          (await state.mechanicalState(campaignId, userId))!.hitPointsCurrent,
-          6);
+        (await state.mechanicalState(campaignId, userId))!.hitPointsCurrent,
+        6,
+      );
       final turn = database.tables['turns']!.values.single;
       expect(turn.containsKey('rules_results'), isFalse);
       expect(await provider.loadStatus(campaignId), isEmpty);
@@ -200,7 +216,9 @@ void main() {
       final provider = direct([checkReply, reply('You heave.')]);
       await play(provider, 'lift the gate');
       expect(
-          (await provider.loadTurns(campaignId)).single.checks, hasLength(1));
+        (await provider.loadTurns(campaignId)).single.checks,
+        hasLength(1),
+      );
 
       await style(PlayStyle.narrative);
       expect((await provider.loadTurns(campaignId)).single.checks, isEmpty);
@@ -210,10 +228,14 @@ void main() {
 
       await style(PlayStyle.rules);
       expect(
-          (await provider.loadTurns(campaignId)).single.checks, hasLength(1));
+        (await provider.loadTurns(campaignId)).single.checks,
+        hasLength(1),
+      );
       expect(await provider.loadStatus(campaignId), ['Ari: 6/12 hit points']);
-      expect((await JournalService(database).load(campaignId)).single.eventType,
-          JournalEventType.ruleResolution);
+      expect(
+        (await JournalService(database).load(campaignId)).single.eventType,
+        JournalEventType.ruleResolution,
+      );
     });
   });
 
@@ -238,35 +260,47 @@ void main() {
 
       expect(await service.load(campaignId), PlayStyle.narrative);
       expect(
-          (await database.get('campaigns', campaignId))!['title'], 'Ash Coast');
+        (await database.get('campaigns', campaignId))!['title'],
+        'Ash Coast',
+      );
     });
 
     test('refuses a style it does not know, or a missing campaign', () {
-      expect(() => service.set(campaignId, 'chess'),
-          throwsA(isA<PlayStyleException>()));
-      expect(() => service.set('gone', PlayStyle.narrative),
-          throwsA(isA<PlayStyleException>()));
+      expect(
+        () => service.set(campaignId, 'chess'),
+        throwsA(isA<PlayStyleException>()),
+      );
+      expect(
+        () => service.set('gone', PlayStyle.narrative),
+        throwsA(isA<PlayStyleException>()),
+      );
     });
 
     test('is set when the campaign is created', () async {
       final campaigns = MemoryCampaignRepository();
       final store = LocalCampaignStore(
-          campaigns: campaigns, settings: MemorySettingsRepository());
+        campaigns: campaigns,
+        settings: MemorySettingsRepository(),
+      );
 
       await store.createCampaign(
-          title: 'Quiet Harbor',
-          premise: '',
-          userCharacterId: 'u',
-          primaryNpcId: 'n',
-          playStyle: PlayStyle.narrative);
+        title: 'Quiet Harbor',
+        premise: '',
+        userCharacterId: 'u',
+        primaryNpcId: 'n',
+        playStyle: PlayStyle.narrative,
+      );
       await store.createCampaign(
-          title: 'Ash Coast',
-          premise: '',
-          userCharacterId: 'u',
-          primaryNpcId: 'n');
+        title: 'Ash Coast',
+        premise: '',
+        userCharacterId: 'u',
+        primaryNpcId: 'n',
+      );
 
-      expect([for (final row in campaigns.saved) row[playStyleKey]],
-          [PlayStyle.narrative, PlayStyle.rules]);
+      expect(
+        [for (final row in campaigns.saved) row[playStyleKey]],
+        [PlayStyle.narrative, PlayStyle.rules],
+      );
     });
 
     test('travels in a bundle, and an unknown one is refused', () async {
@@ -280,45 +314,65 @@ void main() {
       final content = bundle.content;
       ((content['campaigns'] as List).single as Map)['campaign'][playStyleKey] =
           'chess';
-      final file = utf8.encode(canonicalJson({
-        'format': CampaignBundle.format,
-        'format_version': CampaignBundle.formatVersion,
-        'checksum': CampaignBundle.checksumOf(content),
-        'content': content,
-      }));
+      final file = utf8.encode(
+        canonicalJson({
+          'format': CampaignBundle.format,
+          'format_version': CampaignBundle.formatVersion,
+          'checksum': CampaignBundle.checksumOf(content),
+          'content': content,
+        }),
+      );
       expect(
-          () => CampaignBundle.decode(file),
-          throwsA(isA<BundleException>()
-              .having((e) => e.message, 'message', contains('play style'))));
+        () => CampaignBundle.decode(file),
+        throwsA(
+          isA<BundleException>().having(
+            (e) => e.message,
+            'message',
+            contains('play style'),
+          ),
+        ),
+      );
     });
   });
 
   group('screens', () {
-    testWidgets('the new campaign page offers the play style when it can',
-        (tester) async {
+    testWidgets('the new campaign page offers the play style when it can', (
+      tester,
+    ) async {
       // Tall, so the page's lazily built list shows the play style (#718).
       tester.view.physicalSize = const Size(1400, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           home: CampaignCreationPage(
-              campaignStore: FakeCampaignStore(),
-              onCreated: (_) {},
-              playStyles: true)));
+            campaignStore: FakeCampaignStore(),
+            onCreated: (_) {},
+            playStyles: true,
+          ),
+        ),
+      );
 
       expect(find.byKey(const Key('play-style-choice')), findsOneWidget);
       expect(find.textContaining('Dice checks'), findsOneWidget);
       expect(find.textContaining('using the 5e SRD'), findsOneWidget);
       // Story (no dice) first, then D&D 5e, the default (#668).
-      expect(tester.getTopLeft(find.text('Story (no dice)')).dx,
-          lessThan(tester.getTopLeft(find.text('D&D 5e')).dx));
+      expect(
+        tester.getTopLeft(find.text('Story (no dice)')).dx,
+        lessThan(tester.getTopLeft(find.text('D&D 5e')).dx),
+      );
       await tester.tap(find.text('Story (no dice)'));
       await tester.pumpAndSettle();
       expect(find.textContaining('The story alone decides'), findsOneWidget);
 
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           home: CampaignCreationPage(
-              campaignStore: FakeCampaignStore(), onCreated: (_) {})));
+            campaignStore: FakeCampaignStore(),
+            onCreated: (_) {},
+          ),
+        ),
+      );
       expect(find.byKey(const Key('play-style-choice')), findsNothing);
     });
 
@@ -326,39 +380,47 @@ void main() {
       final database = MemoryDatabase();
       await tester.runAsync(() => saveCampaignRows(database, campaignId));
       final service = PlayStyleService(database);
-      await tester.pumpWidget(MaterialApp(
-        home: ConversationPage(
-          campaignId: campaignId,
-          cache: SecureStorageCacheStore(MemoryStorage()),
-          streamClient: FakeTurnProvider().client,
-          playStyle: service,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConversationPage(
+            campaignId: campaignId,
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            streamClient: FakeTurnProvider().client,
+            playStyle: service,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('play-style')));
       await tester.pumpAndSettle();
       expect(
-          find.textContaining('hidden while the campaign is Story (no dice)'),
-          findsOneWidget);
+        find.textContaining('hidden while the campaign is Story (no dice)'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Story (no dice)'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('play-style-save')));
       await tester.pumpAndSettle();
 
-      expect(await tester.runAsync(() => service.load(campaignId)),
-          PlayStyle.narrative);
+      expect(
+        await tester.runAsync(() => service.load(campaignId)),
+        PlayStyle.narrative,
+      );
     });
 
-    testWidgets('the play screen has no play style without the service',
-        (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: ConversationPage(
-          campaignId: campaignId,
-          cache: SecureStorageCacheStore(MemoryStorage()),
-          streamClient: FakeTurnProvider().client,
+    testWidgets('the play screen has no play style without the service', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConversationPage(
+            campaignId: campaignId,
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            streamClient: FakeTurnProvider().client,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('play-style')), findsNothing);

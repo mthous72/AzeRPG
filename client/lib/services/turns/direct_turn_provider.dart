@@ -122,11 +122,12 @@ class DirectTurnProvider implements TurnProvider {
     this.explicitModeAllowed = explicitModeBuild,
     this.recoverMissingUpdates = true,
     DiagnosticLogger? logger,
-  })  : _store = store,
-        _models = models ??
-            (openRouter == null ? null : SingleClientModels(openRouter)),
-        _sx5 = sx5 ?? Sx5Loader(),
-        _logger = logger ?? const DiagnosticLogger();
+  }) : _store = store,
+       _models =
+           models ??
+           (openRouter == null ? null : SingleClientModels(openRouter)),
+       _sx5 = sx5 ?? Sx5Loader(),
+       _logger = logger ?? const DiagnosticLogger();
 
   final LocalTurnStore? _store;
   final TaskModels? _models;
@@ -171,13 +172,17 @@ class DirectTurnProvider implements TurnProvider {
     Future<void>? abortTrigger,
   }) {
     final activity = _ActivitySignal();
-    return activity.mergeInto(_play(trace,
+    return activity.mergeInto(
+      _play(
+        trace,
         campaignId: campaignId,
         playerInput: playerInput,
         turnId: turnId,
         opening: opening,
         activity: activity,
-        abortTrigger: abortTrigger));
+        abortTrigger: abortTrigger,
+      ),
+    );
   }
 
   /// The turn's own events. Activity from its requests goes to [activity],
@@ -194,8 +199,11 @@ class DirectTurnProvider implements TurnProvider {
   }) async* {
     final store = _store;
     if (store == null) {
-      throw TurnStreamException('Local storage is not available',
-          requestId: trace.requestId, code: 'storage_unavailable');
+      throw TurnStreamException(
+        'Local storage is not available',
+        requestId: trace.requestId,
+        code: 'storage_unavailable',
+      );
     }
     final existing = await store.listTurns(campaignId);
     // A retry of a turn that already finished replays it instead of
@@ -206,8 +214,10 @@ class DirectTurnProvider implements TurnProvider {
     }
     // A campaign that has begun gets no second opening.
     if (opening && existing.isNotEmpty) return;
-    final engine =
-        DeviceTurnEngine(store, explicitModeAllowed: explicitModeAllowed);
+    final engine = DeviceTurnEngine(
+      store,
+      explicitModeAllowed: explicitModeAllowed,
+    );
     final id = turnId ?? newRequestId();
     // Read once for the whole turn (#575).
     TurnContext? openingTurn;
@@ -220,8 +230,11 @@ class DirectTurnProvider implements TurnProvider {
     }
     final models = _models;
     if (models == null) {
-      throw TurnStreamException('Direct mode is not configured',
-          requestId: trace.requestId, code: 'direct_not_configured');
+      throw TurnStreamException(
+        'Direct mode is not configured',
+        requestId: trace.requestId,
+        code: 'direct_not_configured',
+      );
     }
     // Before anything is sent: a provider that cannot be used fails the
     // turn here, never part-way through it (#446).
@@ -229,8 +242,11 @@ class DirectTurnProvider implements TurnProvider {
     try {
       task = await models.forCampaign(campaignId, ModelTask.turns);
     } on InferenceException catch (error) {
-      throw TurnStreamException(error.message,
-          requestId: trace.requestId, code: error.code);
+      throw TurnStreamException(
+        error.message,
+        requestId: trace.requestId,
+        code: error.code,
+      );
     }
     final route = _Route(task);
     trace.provider = route.client.provider.id;
@@ -242,8 +258,11 @@ class DirectTurnProvider implements TurnProvider {
     try {
       sx5 = await _sx5.load();
     } on Sx5Exception catch (error) {
-      throw TurnStreamException(error.message,
-          requestId: trace.requestId, code: Sx5Exception.code);
+      throw TurnStreamException(
+        error.message,
+        requestId: trace.requestId,
+        code: Sx5Exception.code,
+      );
     }
     final defaults = ModelOverrides(
       model: task.defaultModel,
@@ -253,14 +272,16 @@ class DirectTurnProvider implements TurnProvider {
     // What each request used, reported when it ends.
     final usage = <TurnUsage>[];
     void Function(InferenceUsage) recordUsage(String model) =>
-        (reported) => usage.add(TurnUsage(
-              model: model,
-              promptTokens: reported.promptTokens,
-              completionTokens: reported.completionTokens,
-              cost: reported.cost,
-              cachedTokens: reported.cachedTokens,
-              cacheWriteTokens: reported.cacheWriteTokens,
-            ));
+        (reported) => usage.add(
+          TurnUsage(
+            model: model,
+            promptTokens: reported.promptTokens,
+            completionTokens: reported.completionTokens,
+            cost: reported.cost,
+            cachedTokens: reported.cachedTokens,
+            cacheWriteTokens: reported.cacheWriteTokens,
+          ),
+        );
     List<TurnUsage> takeUsage() {
       final taken = List.of(usage);
       usage.clear();
@@ -276,8 +297,9 @@ class DirectTurnProvider implements TurnProvider {
     String? asked;
     // A dying player character's death save (#568), rolled and shown
     // before anything else: it decides whether they can act at all.
-    final deathSave =
-        opening ? null : await engine.deathSave(context: context, turnId: id);
+    final deathSave = opening
+        ? null
+        : await engine.deathSave(context: context, turnId: id);
     if (deathSave != null) yield TurnEvent.stateOutcome(deathSave.summary);
     TurnCheck? check;
     // A character still down after the save cannot act, so has no check.
@@ -299,7 +321,11 @@ class DirectTurnProvider implements TurnProvider {
               asked = checkModel;
               // Fitted to the model's context, when it is known (#531).
               final outputTokens = await _fitCheck(
-                  route.task, checkModel, messages, model.maxOutputTokens);
+                route.task,
+                checkModel,
+                messages,
+                model.maxOutputTokens,
+              );
               // Kept chunk by chunk, so a reply cut off at the limit keeps
               // what arrived (#517).
               final text = StringBuffer();
@@ -338,16 +364,18 @@ class DirectTurnProvider implements TurnProvider {
           }
           // Nothing of the check is shown, so it may always be resent
           // (#530).
-          final resend = await _withBackup(error,
-              mayWait: true,
-              narrationStarted: false,
-              route: route,
-              models: models,
-              campaignId: campaignId,
-              trace: trace,
-              model: asked,
-              activity: activity,
-              abortTrigger: abortTrigger);
+          final resend = await _withBackup(
+            error,
+            mayWait: true,
+            narrationStarted: false,
+            route: route,
+            models: models,
+            campaignId: campaignId,
+            trace: trace,
+            model: asked,
+            activity: activity,
+            abortTrigger: abortTrigger,
+          );
           if (resend == _Resend.onBackup) {
             yield TurnEvent.stateOutcome(route.notice);
           }
@@ -360,27 +388,30 @@ class DirectTurnProvider implements TurnProvider {
       if (check != null) yield TurnEvent.stateOutcome(check.summary);
     }
     Future<DeviceTurnPrompt> build(int historyBudget) => engine.prompt(
-          context: context,
-          existing: existing,
-          playerInput: playerInput,
-          sx5Instructions: sx5.instructions,
-          defaults: defaults,
-          trace: trace,
-          check: check?.result,
-          checkAdvantage: check?.advantage ?? CheckAdvantage.none,
-          deathSave: deathSave,
-          opening: opening,
-          openingGreeting: openingParts,
-          historyBudget: historyBudget,
-        );
+      context: context,
+      existing: existing,
+      playerInput: playerInput,
+      sx5Instructions: sx5.instructions,
+      defaults: defaults,
+      trace: trace,
+      check: check?.result,
+      checkAdvantage: check?.advantage ?? CheckAdvantage.none,
+      deathSave: deathSave,
+      opening: opening,
+      openingGreeting: openingParts,
+      historyBudget: historyBudget,
+    );
     // Fitted to the model's context, when it is known (#531): a null
     // [lowered] keeps the campaign's output limit.
     final built = await build(historyTokenBudget);
-    final (prompt, lowered) = await _fitStory(built, build,
-        task: route.task,
-        model: route.model ?? built.model?.model ?? task.defaultModel,
-        requested: built.model?.maxOutputTokens ?? client.maxOutputTokens,
-        trace: trace);
+    final (prompt, lowered) = await _fitStory(
+      built,
+      build,
+      task: route.task,
+      model: route.model ?? built.model?.model ?? task.defaultModel,
+      requested: built.model?.maxOutputTokens ?? client.maxOutputTokens,
+      trace: trace,
+    );
     // What the turn sends, for the play screen's Last prompt view (#471).
     // Once: a resend to the backup sends the same messages.
     yield TurnPromptSent(prompt);
@@ -400,13 +431,14 @@ class DirectTurnProvider implements TurnProvider {
         await for (final chunk in route.client.streamChat(
           // With the system message's cached prefix marked (#532).
           messages: [
-            for (final message in prompt.messages) message.toRequest()
+            for (final message in prompt.messages) message.toRequest(),
           ],
           model: route.model ?? prompt.model?.model,
           temperature: prompt.model?.temperature,
           maxOutputTokens: lowered ?? prompt.model?.maxOutputTokens,
           onUsage: recordUsage(
-              route.model ?? prompt.model?.model ?? task.defaultModel),
+            route.model ?? prompt.model?.model ?? task.defaultModel,
+          ),
           lightReasoning: lightReasoning,
           onActivity: activity.mark,
           abortTrigger: abortTrigger,
@@ -425,8 +457,9 @@ class DirectTurnProvider implements TurnProvider {
           // Declined in plain prose (#699): treated as a refusal the
           // provider flagged.
           throw InferenceException(
-              '${route.client.provider.name} declined to write this reply.',
-              code: ChatClient.refusedCode);
+            '${route.client.provider.name} declined to write this reply.',
+            code: ChatClient.refusedCode,
+          );
         }
         break;
       } on InferenceException catch (error) {
@@ -448,16 +481,18 @@ class DirectTurnProvider implements TurnProvider {
         // Text that showed nothing yet, such as the reply's JSON around
         // the narration, is dropped and asked for again (#530).
         final shown = narration.emitted.isNotEmpty;
-        final resend = await _withBackup(error,
-            mayWait: !shown,
-            narrationStarted: error.isTransient ? shown : raw.isNotEmpty,
-            route: route,
-            models: models,
-            campaignId: campaignId,
-            trace: trace,
-            model: asked,
-            activity: activity,
-            abortTrigger: abortTrigger);
+        final resend = await _withBackup(
+          error,
+          mayWait: !shown,
+          narrationStarted: error.isTransient ? shown : raw.isNotEmpty,
+          route: route,
+          models: models,
+          campaignId: campaignId,
+          trace: trace,
+          model: asked,
+          activity: activity,
+          abortTrigger: abortTrigger,
+        );
         if (resend == _Resend.afterWait) {
           raw.clear();
           narration = TurnReplyStream();
@@ -480,9 +515,10 @@ class DirectTurnProvider implements TurnProvider {
     }
     if (raw.isEmpty) {
       throw TurnStreamException(
-          '${route.client.provider.name} returned no narration',
-          requestId: trace.requestId,
-          code: 'provider_empty_stream');
+        '${route.client.provider.name} returned no narration',
+        requestId: trace.requestId,
+        code: 'provider_empty_stream',
+      );
     }
     // A short reply is held back until its format is known.
     final rest = narration.finish();
@@ -502,18 +538,22 @@ class DirectTurnProvider implements TurnProvider {
               shown: narration.emitted,
               maxOutputTokens: lowered ?? prompt.model?.maxOutputTokens,
               onUsage: recordUsage(
-                  route.model ?? prompt.model?.model ?? task.defaultModel),
+                route.model ?? prompt.model?.model ?? task.defaultModel,
+              ),
               activity: activity,
               abortTrigger: abortTrigger,
-              trace: trace)
+              trace: trace,
+            )
           : null;
       for (final used in takeUsage()) {
         yield used;
       }
       if (recovered != null) {
         trace.updatesRecovered = true;
-        saveRaw = jsonEncode(
-            {'narration': narration.emitted, 'proposals': recovered.proposals});
+        saveRaw = jsonEncode({
+          'narration': narration.emitted,
+          'proposals': recovered.proposals,
+        });
       }
     }
     final saved = await engine.save(
@@ -530,19 +570,22 @@ class DirectTurnProvider implements TurnProvider {
       opening: !opening
           ? null
           : openingParts?.cardGreeting != null
-              ? OpeningSource.rewritten
-              : OpeningSource.generated,
+          ? OpeningSource.rewritten
+          : OpeningSource.generated,
     );
     trace.savedTurnId = id;
     // After the save, apart from the turn (#475): never delays the narration
     // or the turn's end, and is not under the turn's silence timeout.
     if (storySummaries && route.switchedFrom == null) {
-      _startSummary(store, context.campaign,
-          task: task,
-          model: prompt.model?.model ?? task.defaultModel,
-          maxOutputTokens:
-              prompt.model?.maxOutputTokens ?? client.maxOutputTokens,
-          lightReasoning: lightReasoning);
+      _startSummary(
+        store,
+        context.campaign,
+        task: task,
+        model: prompt.model?.model ?? task.defaultModel,
+        maxOutputTokens:
+            prompt.model?.maxOutputTokens ?? client.maxOutputTokens,
+        lightReasoning: lightReasoning,
+      );
     }
     if (trace.cutOff) yield const TurnEvent.stateOutcome(cutOffNotice);
     if (trace.objectMissing && !trace.updatesRecovered) {
@@ -555,22 +598,28 @@ class DirectTurnProvider implements TurnProvider {
 
   /// Starts bringing [campaign]'s story summary up to date, unless a request
   /// for it is running already.
-  void _startSummary(LocalTurnStore store, Campaign campaign,
-      {required TaskModel task,
-      required String model,
-      required int maxOutputTokens,
-      required bool lightReasoning}) {
+  void _startSummary(
+    LocalTurnStore store,
+    Campaign campaign, {
+    required TaskModel task,
+    required String model,
+    required int maxOutputTokens,
+    required bool lightReasoning,
+  }) {
     final id = campaign.id;
     if (_summarizing.containsKey(id)) return;
-    _summarizing[id] = _summarize(store, campaign,
-            task: task,
-            model: model,
-            maxOutputTokens: maxOutputTokens,
-            lightReasoning: lightReasoning)
-        .whenComplete(() {
-      // A block: returning the removed future would wait on itself.
-      unawaited(_summarizing.remove(id));
-    });
+    _summarizing[id] =
+        _summarize(
+          store,
+          campaign,
+          task: task,
+          model: model,
+          maxOutputTokens: maxOutputTokens,
+          lightReasoning: lightReasoning,
+        ).whenComplete(() {
+          // A block: returning the removed future would wait on itself.
+          unawaited(_summarizing.remove(id));
+        });
   }
 
   /// Brings [campaign]'s story summary up to date with [model] on [task]'s
@@ -579,35 +628,44 @@ class DirectTurnProvider implements TurnProvider {
   /// [lightReasoning] is the campaign's reasoning setting, as its story
   /// turns use it (#481, #499). A reply cut off at the output limit still
   /// saves nothing: [_collect] ends with the error.
-  Future<void> _summarize(LocalTurnStore store, Campaign campaign,
-      {required TaskModel task,
-      required String model,
-      required int maxOutputTokens,
-      required bool lightReasoning}) async {
+  Future<void> _summarize(
+    LocalTurnStore store,
+    Campaign campaign, {
+    required TaskModel task,
+    required String model,
+    required int maxOutputTokens,
+    required bool lightReasoning,
+  }) async {
     try {
       final stopwatch = Stopwatch()..start();
-      final result = await StorySummarizer(store).update(campaign,
-          complete: (request) => _collect(
-              task.client.streamChat(
-                messages: [
-                  for (final message in request.messages) message.toJson()
-                ],
-                model: model,
-                temperature: storySummaryTemperature,
-                maxOutputTokens: max(maxOutputTokens, storySummaryOutputTokens),
-                onUsage: (used) => _summaryUsage.add(StorySummaryUsage(
-                    campaign.id,
-                    TurnUsage(
-                      model: model,
-                      promptTokens: used.promptTokens,
-                      completionTokens: used.completionTokens,
-                      cost: used.cost,
-                      cachedTokens: used.cachedTokens,
-                      cacheWriteTokens: used.cacheWriteTokens,
-                    ))),
-                lightReasoning: lightReasoning,
+      final result = await StorySummarizer(store).update(
+        campaign,
+        complete: (request) => _collect(
+          task.client.streamChat(
+            messages: [
+              for (final message in request.messages) message.toJson(),
+            ],
+            model: model,
+            temperature: storySummaryTemperature,
+            maxOutputTokens: max(maxOutputTokens, storySummaryOutputTokens),
+            onUsage: (used) => _summaryUsage.add(
+              StorySummaryUsage(
+                campaign.id,
+                TurnUsage(
+                  model: model,
+                  promptTokens: used.promptTokens,
+                  completionTokens: used.completionTokens,
+                  cost: used.cost,
+                  cachedTokens: used.cachedTokens,
+                  cacheWriteTokens: used.cacheWriteTokens,
+                ),
               ),
-              storySummaryTimeLimit));
+            ),
+            lightReasoning: lightReasoning,
+          ),
+          storySummaryTimeLimit,
+        ),
+      );
       if (result.outcome
           case StorySummaryOutcome.notDue || StorySummaryOutcome.waiting) {
         return;
@@ -671,18 +729,22 @@ class DirectTurnProvider implements TurnProvider {
 
   /// The error a turn whose request was stopped ends with (#526). Never
   /// shown: the play screen has already marked the turn cancelled.
-  static TurnStreamException _aborted(TurnTrace trace) =>
-      TurnStreamException('The turn was stopped',
-          requestId: trace.requestId, code: turnAbortedCode);
+  static TurnStreamException _aborted(TurnTrace trace) => TurnStreamException(
+    'The turn was stopped',
+    requestId: trace.requestId,
+    code: turnAbortedCode,
+  );
 
   /// What the player is told when a reply was cut off at the output token
   /// limit and kept (#481).
-  static const cutOffNotice = 'The reply reached the output limit, so it '
+  static const cutOffNotice =
+      'The reply reached the output limit, so it '
       'may end early and its story updates were skipped.';
 
   /// What the player is told when a story reply came with no JSON object
   /// and its updates could not be recovered (#694).
-  static const missingUpdatesNotice = 'The reply came without its story '
+  static const missingUpdatesNotice =
+      'The reply came without its story '
       'updates, so they were skipped.';
 
   /// What the follow-up request for a reply with no JSON object asks
@@ -775,15 +837,20 @@ class DirectTurnProvider implements TurnProvider {
   /// [activity] meanwhile so the play screen's silence limit does not end
   /// the turn (#520). True when [abortTrigger] completed first: the player
   /// pressed Stop, and the wait ended at once (#526).
-  static Future<bool> _waitToRetry(Duration wait, _ActivitySignal activity,
-      Future<void>? abortTrigger) async {
+  static Future<bool> _waitToRetry(
+    Duration wait,
+    _ActivitySignal activity,
+    Future<void>? abortTrigger,
+  ) async {
     final ended = Completer<bool>();
     final timer = Timer(wait, () {
       if (!ended.isCompleted) ended.complete(false);
     });
     activity.mark();
-    final ticks =
-        Timer.periodic(const Duration(seconds: 1), (_) => activity.mark());
+    final ticks = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => activity.mark(),
+    );
     abortTrigger?.whenComplete(() {
       if (!ended.isCompleted) ended.complete(true);
     }).ignore();
@@ -800,14 +867,19 @@ class DirectTurnProvider implements TurnProvider {
   /// two do not fit (see [fitOutputTokens]). Throws
   /// [InferenceException.contextExceeded] when they cannot fit, so nothing
   /// is sent.
-  static Future<int> _fitCheck(TaskModel task, String model,
-      List<ChatMessage> messages, int requested) async {
+  static Future<int> _fitCheck(
+    TaskModel task,
+    String model,
+    List<ChatMessage> messages,
+    int requested,
+  ) async {
     final limit = (await task.contextOf(model))?.contextLength;
     if (limit == null) return requested;
     final fitted = fitOutputTokens(
-        promptTokens: estimatePromptTokens(messages),
-        requested: requested,
-        contextLength: limit);
+      promptTokens: estimatePromptTokens(messages),
+      requested: requested,
+      contextLength: limit,
+    );
     if (fitted == null) throw InferenceException.contextTooLong();
     return fitted;
   }
@@ -834,18 +906,25 @@ class DirectTurnProvider implements TurnProvider {
     if (known == null || limit == null) return (prompt, null);
     var tokens = estimatePromptTokens(prompt.messages);
     var fitted = fitOutputTokens(
-        promptTokens: tokens, requested: requested, contextLength: limit);
+      promptTokens: tokens,
+      requested: requested,
+      contextLength: limit,
+    );
     if (fitted == null && prompt.historyTokens > 0) {
       var budget = shrunkHistoryBudget(
-          historyTokens: prompt.historyTokens,
-          promptTokens: tokens,
-          outputTokens: min(requested, minFittedOutputTokens),
-          contextLength: limit);
+        historyTokens: prompt.historyTokens,
+        promptTokens: tokens,
+        outputTokens: min(requested, minFittedOutputTokens),
+        contextLength: limit,
+      );
       while (true) {
         prompt = await build(budget);
         tokens = estimatePromptTokens(prompt.messages);
         fitted = fitOutputTokens(
-            promptTokens: tokens, requested: requested, contextLength: limit);
+          promptTokens: tokens,
+          requested: requested,
+          contextLength: limit,
+        );
         trace.historyBudgetShrunk = budget;
         if (fitted != null || budget == 0) break;
         budget = 0;
@@ -856,11 +935,13 @@ class DirectTurnProvider implements TurnProvider {
       ..promptTokensEstimate = tokens;
     if (fitted == null) {
       throw TurnStreamException(
-          InferenceException.contextTooLong(
-                  model: known.name, contextLength: limit)
-              .message,
-          requestId: trace.requestId,
-          code: InferenceException.contextExceeded);
+        InferenceException.contextTooLong(
+          model: known.name,
+          contextLength: limit,
+        ).message,
+        requestId: trace.requestId,
+        code: InferenceException.contextExceeded,
+      );
     }
     if (fitted >= requested) return (prompt, null);
     trace.outputTokensLowered = fitted;
@@ -893,13 +974,15 @@ class DirectTurnProvider implements TurnProvider {
         return _Resend.afterWait;
       }
     }
-    final failure = await _switchOrFail(error,
-        route: route,
-        models: models,
-        campaignId: campaignId,
-        trace: trace,
-        model: model,
-        narrationStarted: narrationStarted);
+    final failure = await _switchOrFail(
+      error,
+      route: route,
+      models: models,
+      campaignId: campaignId,
+      trace: trace,
+      model: model,
+      narrationStarted: narrationStarted,
+    );
     if (failure != null) throw failure;
     return _Resend.onBackup;
   }
@@ -928,19 +1011,23 @@ class DirectTurnProvider implements TurnProvider {
     final explained = error.code == ChatClient.refusedCode
         ? error
         : await route.task.explain(error, model: model);
-    TurnStreamException fail(String message) => TurnStreamException(message,
-        requestId: trace.requestId,
-        code: error.code,
-        httpStatus: error.httpStatus);
+    TurnStreamException fail(String message) => TurnStreamException(
+      message,
+      requestId: trace.requestId,
+      code: error.code,
+      httpStatus: error.httpStatus,
+    );
     if (error.code == ChatClient.refusedCode) {
-      return _switchForRefusal(error,
-          explained: explained,
-          route: route,
-          models: models,
-          campaignId: campaignId,
-          trace: trace,
-          model: model,
-          fail: fail);
+      return _switchForRefusal(
+        error,
+        explained: explained,
+        route: route,
+        models: models,
+        campaignId: campaignId,
+        trace: trace,
+        model: model,
+        fail: fail,
+      );
     }
     // Sent again once already, and failed the same way (#530). After
     // narration was shown it fails as before, with no word of the backup.
@@ -960,8 +1047,10 @@ class DirectTurnProvider implements TurnProvider {
           ..limit ??= error.limit!.name
           ..limitProvider ??= route.client.provider.id;
       }
-      return fail('${explained.message} This turn had switched to '
-          '${route.client.provider.name} after $first $why.');
+      return fail(
+        '${explained.message} This turn had switched to '
+        '${route.client.provider.name} after $first $why.',
+      );
     }
     if (error.isLimit) {
       trace
@@ -969,8 +1058,9 @@ class DirectTurnProvider implements TurnProvider {
         ..limitProvider = route.client.provider.id
         ..retryAfterSeconds = error.retryAfter?.inSeconds;
     }
-    final reason =
-        error.isLimit ? _SwitchReason.limit : _SwitchReason.transient;
+    final reason = error.isLimit
+        ? _SwitchReason.limit
+        : _SwitchReason.transient;
     trace.backupReason = reason.name;
     TurnBackup backup;
     try {
@@ -985,8 +1075,10 @@ class DirectTurnProvider implements TurnProvider {
     if (narrationStarted) {
       // Sending again would show the narration twice.
       trace.backup = 'narration_started';
-      return fail('${explained.message} The story had already begun, so '
-          'the backup was not used. Try the turn again.');
+      return fail(
+        '${explained.message} The story had already begun, so '
+        'the backup was not used. Try the turn again.',
+      );
     }
     switch (backup.state) {
       case BackupState.ready:
@@ -999,9 +1091,11 @@ class DirectTurnProvider implements TurnProvider {
           ..provider = route.client.provider.id;
         return null;
       case BackupState.notReady:
-        return fail('${explained.message} The backup, '
-            '${backup.providerName ?? backup.providerId}, cannot play now '
-            '(no key saved, or not on this device), so it was not tried.');
+        return fail(
+          '${explained.message} The backup, '
+          '${backup.providerName ?? backup.providerId}, cannot play now '
+          '(no key saved, or not on this device), so it was not tried.',
+        );
       case BackupState.same || BackupState.none:
         return fail(explained.message);
     }
@@ -1026,8 +1120,10 @@ class DirectTurnProvider implements TurnProvider {
       ..refusedModel ??= model ?? route.task.modelOrDefault
       ..backupReason = _SwitchReason.refused.name;
     if (route.refusalSwitched) {
-      return fail('$name declined this turn too. Try rewording your action, '
-          'or choose another model.');
+      return fail(
+        '$name declined this turn too. Try rewording your action, '
+        'or choose another model.',
+      );
     }
     TurnBackup fallback;
     try {
@@ -1048,13 +1144,17 @@ class DirectTurnProvider implements TurnProvider {
         trace.backup = 'used';
         return null;
       case BackupState.notReady:
-        return fail('$name declined this turn. The fallback for refusals, '
-            '${fallback.providerName ?? fallback.providerId}, cannot play now '
-            '(no key saved, or not on this device), so it was not tried.');
+        return fail(
+          '$name declined this turn. The fallback for refusals, '
+          '${fallback.providerName ?? fallback.providerId}, cannot play now '
+          '(no key saved, or not on this device), so it was not tried.',
+        );
       case BackupState.same || BackupState.none:
-        return fail('$name declined this turn. Try rewording your action, '
-            'choose another model, or set a fallback for refusals in the '
-            "campaign's model settings.");
+        return fail(
+          '$name declined this turn. Try rewording your action, '
+          'choose another model, or set a fallback for refusals in the '
+          "campaign's model settings.",
+        );
     }
   }
 
@@ -1073,7 +1173,7 @@ class DirectTurnProvider implements TurnProvider {
     final checks = !await DeviceTurnEngine(store).isNarrative(campaignId);
     return [
       for (final turn in await store.listTurns(campaignId))
-        TurnRecord.fromJson(turn, checks: checks)
+        TurnRecord.fromJson(turn, checks: checks),
     ];
   }
 
@@ -1083,21 +1183,21 @@ class DirectTurnProvider implements TurnProvider {
 
   @override
   Future<CurrentScene?> loadScene(String campaignId) async => switch (_store) {
-        final store? => DeviceTurnEngine(store).currentScene(campaignId),
-        null => null,
-      };
+    final store? => DeviceTurnEngine(store).currentScene(campaignId),
+    null => null,
+  };
 
   @override
   Future<String?> loadPlace(String campaignId) async => switch (_store) {
-        final store? => DeviceTurnEngine(store).currentPlace(campaignId),
-        null => null,
-      };
+    final store? => DeviceTurnEngine(store).currentPlace(campaignId),
+    null => null,
+  };
 
   @override
   Future<List<String>> loadStatus(String campaignId) async => switch (_store) {
-        final store? => DeviceTurnEngine(store).status(campaignId),
-        null => const [],
-      };
+    final store? => DeviceTurnEngine(store).status(campaignId),
+    null => const [],
+  };
 
   @override
   Future<bool> canUndoLastTurn(String campaignId) async =>
@@ -1149,17 +1249,18 @@ class _ActivitySignal {
       onListen: () {
         _restartQuiet();
         subscription = events.listen(
-            (event) {
-              out.add(event);
-              _restartQuiet();
-            },
-            onError: out.addError,
-            onDone: () {
-              // Ended: nothing is left to cancel or wait for.
-              subscription = null;
-              _stop();
-              unawaited(out.close());
-            });
+          (event) {
+            out.add(event);
+            _restartQuiet();
+          },
+          onError: out.addError,
+          onDone: () {
+            // Ended: nothing is left to cancel or wait for.
+            subscription = null;
+            _stop();
+            unawaited(out.close());
+          },
+        );
       },
       onPause: () => subscription?.pause(),
       onResume: () => subscription?.resume(),
@@ -1223,11 +1324,14 @@ class _Route {
 
   /// What the player is told when the turn switches.
   String get notice => switch (reason) {
-        _SwitchReason.limit => "$switchedFrom's free limit was reached, so "
-            'this turn is played with ${client.provider.name}.',
-        _SwitchReason.refused => '$switchedFrom declined this turn, so it is '
-            'played with ${client.provider.name}.',
-        _SwitchReason.transient => '$switchedFrom is unavailable right now, '
-            'so this turn is played with ${client.provider.name}.',
-      };
+    _SwitchReason.limit =>
+      "$switchedFrom's free limit was reached, so "
+          'this turn is played with ${client.provider.name}.',
+    _SwitchReason.refused =>
+      '$switchedFrom declined this turn, so it is '
+          'played with ${client.provider.name}.',
+    _SwitchReason.transient =>
+      '$switchedFrom is unavailable right now, '
+          'so this turn is played with ${client.provider.name}.',
+  };
 }
