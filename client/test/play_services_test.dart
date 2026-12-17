@@ -11,6 +11,7 @@ import 'package:azerpg_client/services/app_services.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
+import 'package:azerpg_client/services/settings/advanced_features_store.dart';
 import 'package:azerpg_client/services/settings/director_mode_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -71,6 +72,35 @@ void main() {
       expect(page.advancedFeatures, isFalse);
       // Every path plays a new campaign's opening turn (#325).
       expect(page.playOpening, isTrue);
+    });
+
+    testWidgets('an open play screen follows the Advanced setting (#578)',
+        (tester) async {
+      final store = AdvancedFeaturesStore(MemoryDatabase());
+      final services = PlayServices(
+          streamClient: RecoveryProvider(offline: true).client,
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          advancedSettings: store);
+      await tester.pumpWidget(MaterialApp(
+          home: Builder(
+              builder: (context) => TextButton(
+                  onPressed: () => services.open(context, 'c1'),
+                  child: const Text('Play')))));
+      await tester.tap(find.text('Play'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      bool shown() => tester
+          .widget<ConversationPage>(find.byType(ConversationPage))
+          .advancedFeatures;
+
+      expect(services.advancedFeatures, isFalse);
+      expect(shown(), isFalse);
+
+      await store.set(on: true);
+      await tester.pump();
+
+      expect(services.advancedFeatures, isTrue);
+      expect(shown(), isTrue);
     });
 
     testWidgets('opens play, or replaces the screen on top', (tester) async {

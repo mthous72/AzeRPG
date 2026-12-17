@@ -17,6 +17,7 @@ import '../services/outlines/outline_service.dart';
 import '../services/places/places_service.dart';
 import '../services/portable/story_exporter.dart';
 import '../services/secure_key_store.dart';
+import '../services/settings/advanced_features_store.dart';
 import '../services/settings/director_mode_store.dart';
 import '../services/settings/read_aloud_settings_store.dart';
 import '../services/speech/speech_service.dart';
@@ -56,8 +57,9 @@ class PlayServices {
     this.defaultModels,
     this.story,
     this.saveStory,
-    this.advancedFeatures = true,
-  });
+    bool advancedFeatures = true,
+    this.advancedSettings,
+  }) : _advancedFeatures = advancedFeatures;
 
   final TurnStreamClient streamClient;
   final LocalCacheStore cache;
@@ -82,7 +84,16 @@ class PlayServices {
   final DefaultModelsService? defaultModels;
   final StoryExporter? story;
   final SaveBundle? saveStory;
-  final bool advancedFeatures;
+  final bool _advancedFeatures;
+
+  /// The Advanced features setting, when the screens opened from here are to
+  /// follow it as it changes (#578); [advancedFeatures] is then its value.
+  final AdvancedFeaturesStore? advancedSettings;
+
+  /// Whether Advanced features are on: the live setting from
+  /// [advancedSettings] when one is given (the app), else the value passed
+  /// to the constructor (tests).
+  bool get advancedFeatures => advancedSettings?.isOn ?? _advancedFeatures;
 
   /// The play screen for [campaignId], named [title] in the app bar (#549).
   /// It plays the campaign's opening turn when the campaign has none yet
@@ -135,8 +146,15 @@ class PlayServices {
     final navigator = Navigator.of(context);
     // A story the player directs has its own composer and notes (#782).
     final gameMaster = await _isGameMaster(campaignId);
-    final route = MaterialPageRoute<void>(
-        builder: (_) => page(campaignId, title: title, gameMaster: gameMaster));
+    // Turning Advanced on or off rebuilds the open play screen (#578).
+    final route = MaterialPageRoute<void>(builder: (_) {
+      Widget build() => page(campaignId, title: title, gameMaster: gameMaster);
+      final settings = advancedSettings;
+      return settings == null
+          ? build()
+          : ListenableBuilder(
+              listenable: settings, builder: (_, __) => build());
+    });
     await (replace
         ? navigator.pushReplacement<void, void>(route)
         : navigator.push(route));
