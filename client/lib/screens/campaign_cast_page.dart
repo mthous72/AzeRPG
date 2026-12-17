@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart' show PlatformFile;
 import 'package:material_ui/material_ui.dart';
 
@@ -57,7 +59,7 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {

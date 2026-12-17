@@ -317,7 +317,7 @@ void main() {
           localDatabase: database,
           logger: logs.logger,
           openRouterClient: OpenRouterClient(
-            keyStore: InMemorySecureKeyStore()..writeOpenRouterKey(_key),
+            keyStore: InMemorySecureKeyStore.withOpenRouterKey(_key),
             httpClient: MockClient.streaming((_, __) async =>
                 http.StreamedResponse(
                     Stream.value(utf8.encode('{"error": "$_key"}')), status)),

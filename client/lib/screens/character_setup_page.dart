@@ -154,7 +154,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       WidgetsBinding.instance
           .addPostFrameCallback((_) => _chooseCard(first: true));
     } else if (!widget.narrative) {
-      _loadRules();
+      unawaited(_loadRules());
     }
   }
 
@@ -612,7 +612,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       builder: (context, _) => PopScope(
         canPop: !_editor.isDirty,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _confirmLeave();
+          if (!didPop) unawaited(_confirmLeave());
         },
         child: OpenBook.pages(
           title: widget.title ?? widget.role.label,

@@ -48,7 +48,7 @@ http.StreamedResponse _timed(List<_Part> parts) {
   var next = 0;
   void sendNext() {
     if (next == parts.length) {
-      body.close();
+      unawaited(body.close());
       return;
     }
     final part = parts[next++];
@@ -102,7 +102,7 @@ List<_Part> _answers(String answer) => [
 /// a timed-out turn's cancel would wait on the fake connection.
 class _Play {
   _Play(this.async, ChatClient client, {bool checks = false}) {
-    saveCampaignRows(database, _campaignId);
+    unawaited(saveCampaignRows(database, _campaignId));
     async.flushMicrotasks();
     provider = DirectTurnProvider(
       store: LocalTurnStore(database, recapLabel: 'Recap'),
@@ -442,7 +442,7 @@ void main() {
         cache: ConversationCache(
             SecureStorageCacheStore(MemoryStorage()), _campaignId),
       );
-      controller.reload();
+      unawaited(controller.reload());
       async.flushMicrotasks();
       return controller;
     }
@@ -565,7 +565,7 @@ class _ScriptedProvider extends FakeTurnProvider {
       final (after, event) = script[next++];
       timer = Timer(after, () {
         if (event == null) {
-          events.close();
+          unawaited(events.close());
         } else {
           events.add(event);
           sendNext();
@@ -581,6 +581,7 @@ class _ScriptedProvider extends FakeTurnProvider {
 
 /// Plays each turn from [events].
 class _EventsProvider extends FakeTurnProvider {
+  // ignore: close_sinks - the fake's stream, ended by the tests that drive it
   final events = StreamController<TurnEvent>();
 
   @override

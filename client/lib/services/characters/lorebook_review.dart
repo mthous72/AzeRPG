@@ -79,7 +79,7 @@ class CardLore {
 }
 
 /// `extensions.lorebook_review` as stored:
-/// `{"version": 1, "reviewed_at": "<timestamp>", "show_all": false,
+/// `{"version": 1, "reviewed_at": "&lt;timestamp&gt;", "show_all": false,
 /// "places": [{"name": "...", "aliases": ["..."], "description": "..."}],
 /// "lore": [{"name": "...", "keys": ["..."], "content": "...",
 /// "constant": false}]}`. A review saved before #474 has no `lore`.

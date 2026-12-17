@@ -74,7 +74,7 @@ class _CreditsPageState extends State<CreditsPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -210,7 +210,7 @@ class _LicenseTextPageState extends State<LicenseTextPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   /// Parses one entry per scheduled task, as Flutter's license page does,

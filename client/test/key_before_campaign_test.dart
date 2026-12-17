@@ -237,7 +237,7 @@ void main() {
 
   testWidgets('a saved OpenRouter key opens creation directly, as before',
       (tester) async {
-    final keyStore = InMemorySecureKeyStore()..writeOpenRouterKey('sk-or-test');
+    final keyStore = InMemorySecureKeyStore.withOpenRouterKey('sk-or-test');
     await pumpHome(tester, mode: ProviderMode.direct, keyStore: keyStore);
 
     await tapNewCampaign(tester);
@@ -254,7 +254,7 @@ void main() {
           const CampaignPromptSettings(
                   modelSettings: CampaignModelSettings(provider: 'groq'))
               .toJson();
-    final keyStore = InMemorySecureKeyStore()..writeOpenRouterKey('sk-or-test');
+    final keyStore = InMemorySecureKeyStore.withOpenRouterKey('sk-or-test');
     await pumpHome(tester,
         mode: ProviderMode.direct, keyStore: keyStore, database: database);
 

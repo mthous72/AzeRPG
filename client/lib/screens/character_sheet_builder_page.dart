@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart'
@@ -735,7 +737,7 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
           return PopScope(
             canPop: !_builder.isDirty,
             onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) _confirmLeave();
+              if (!didPop) unawaited(_confirmLeave());
             },
             child: OpenBook.pages(
               title: 'Character sheet',

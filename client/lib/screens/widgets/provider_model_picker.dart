@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/campaign_prompt_settings.dart' show defaultModel;
@@ -67,7 +69,7 @@ class _ProviderModelFieldState extends State<ProviderModelField> {
   void initState() {
     super.initState();
     widget.provider.addListener(_changed);
-    _load();
+    unawaited(_load());
   }
 
   @override
@@ -78,7 +80,7 @@ class _ProviderModelFieldState extends State<ProviderModelField> {
 
   void _changed() {
     if (mounted) setState(() {});
-    _nameMissing();
+    unawaited(_nameMissing());
   }
 
   Future<void> _load() async {
@@ -227,7 +229,7 @@ class _CatalogModelFieldState extends State<_CatalogModelField> {
   void initState() {
     super.initState();
     widget.model.addListener(_changed);
-    _load();
+    unawaited(_load());
   }
 
   @override

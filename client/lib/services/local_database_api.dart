@@ -177,7 +177,7 @@ abstract final class EngineTables {
   static const locations = 'locations';
 
   /// One row per campaign: `{id, campaign_id, summary, through_sequence,
-  /// through_turn_id}`; `id` is `<campaign>:story-summary` (#475). The
+  /// through_turn_id}`; `id` is `&lt;campaign&gt;:story-summary` (#475). The
   /// summary covers the turns up to the one at `through_sequence`, whose
   /// ID is `through_turn_id`. After failed attempts it also keeps
   /// `failures` and `last_attempt_sequence` (#500); with no summary yet the
@@ -196,7 +196,7 @@ abstract final class EngineTables {
 }
 
 /// The rows of the `locations` table. A row is `{id, campaign_id,
-/// location}`: its `id` is `<campaign>:<location ID>`, as a campaign
+/// location}`: its `id` is `&lt;campaign&gt;:&lt;location ID&gt;`, as a campaign
 /// fact's is, and `location` is the engine's `Location`.
 abstract final class LocationRows {
   /// The row of [location] in campaign [campaignId].

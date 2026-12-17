@@ -12,6 +12,7 @@ import 'support/settle.dart';
 
 /// Streams the narration it is fed, and saves it when the stream closes.
 class _StreamingProvider extends FakeTurnProvider {
+  // ignore: close_sinks - the fake's stream, ended by the tests that drive it
   final narration = StreamController<String>();
   final _streamed = StringBuffer();
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart' show Location, LocationDiscovery;
@@ -59,7 +61,7 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   PlaceEditor get _editor => widget.places.editor;
@@ -243,13 +245,13 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
           if (place == null) return;
           switch (chosen) {
             case 'route':
-              _addRoute(place);
+              unawaited(_addRoute(place));
             case 'move':
-              _moveOnMap(place);
+              unawaited(_moveOnMap(place));
             case 'merge':
-              _merge(place);
+              unawaited(_merge(place));
             case 'remove':
-              _remove(place);
+              unawaited(_remove(place));
           }
         },
         itemBuilder: (_) => const [

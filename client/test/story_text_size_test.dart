@@ -417,6 +417,7 @@ void main() {
 
 /// Plays each turn from [controller], and saves nothing.
 class _StreamingProvider extends FakeTurnProvider {
+  // ignore: close_sinks - the fake's stream, ended by the tests that drive it
   final controller = StreamController<String>();
 
   @override

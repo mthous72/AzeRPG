@@ -161,7 +161,7 @@ class DefaultModelsService {
     );
   }
 
-  /// "<model> on <provider>", named without the network.
+  /// "`<model> on <provider>`", named without the network.
   Future<String> _label(ModelChoice choice) async {
     final provider = await _router.providerName(choice.provider);
     final model = choice.model;

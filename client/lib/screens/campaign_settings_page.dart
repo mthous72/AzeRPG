@@ -492,7 +492,7 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       builder: (context, child) => PopScope(
         canPop: !_isDirty,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _confirmLeave();
+          if (!didPop) unawaited(_confirmLeave());
         },
         child: child!,
       ),

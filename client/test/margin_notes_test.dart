@@ -18,6 +18,7 @@ const _status = ['Ari: 7/12 hit points · poisoned', 'Edrin is warming to you'];
 
 /// A turn that stays open after its outcome, so the outcome stays shown.
 class _OutcomeProvider extends FakeTurnProvider {
+  // ignore: close_sinks - the fake's stream, held open on purpose
   final events = StreamController<TurnEvent>();
 
   @override

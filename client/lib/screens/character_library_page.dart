@@ -45,7 +45,7 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
   void initState() {
     super.initState();
     unawaited(widget.library.favorites?.load());
-    _load();
+    unawaited(_load());
   }
 
   @override

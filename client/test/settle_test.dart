@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -8,8 +10,8 @@ void main() {
       (tester) async {
     var ready = false;
     await tester.runAsync(() async {
-      Future<void>.delayed(const Duration(milliseconds: 30))
-          .then((_) => ready = true);
+      unawaited(Future<void>.delayed(const Duration(milliseconds: 30))
+          .then((_) => ready = true));
     });
     await waitFor(tester, () => ready, reason: 'ready');
     expect(ready, isTrue);

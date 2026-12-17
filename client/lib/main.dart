@@ -175,15 +175,17 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
 
   /// The player's answer: the mode applies at once, and a default is saved.
   void _modeChosen({required bool advanced, required bool makeDefault}) {
-    _services.advancedFeatures.set(on: advanced).catchError((Object error) {
+    unawaited(_services.advancedFeatures
+        .set(on: advanced)
+        .catchError((Object error) {
       debugPrint('advanced features setting not saved: $error');
-    });
+    }));
     if (makeDefault) {
-      _services.startupMode
+      unawaited(_services.startupMode
           .set(advanced ? StartupMode.advanced : StartupMode.simple)
           .catchError((Object error) {
         debugPrint('start-up mode setting not saved: $error');
-      });
+      }));
     }
     setState(() => _askMode = false);
   }
@@ -264,43 +266,45 @@ class _CampaignsPageState extends State<CampaignsPage> {
   }
 
   void _setAutomaticUpdates(bool on) {
-    services.automaticUpdateCheck.setAutomatic(on: on).catchError((Object e) {
+    unawaited(services.automaticUpdateCheck
+        .setAutomatic(on: on)
+        .catchError((Object e) {
       debugPrint('update check setting not saved: $e');
       if (mounted) {
         context.showMessage('The update setting could not be saved. '
             'The change applies until AzeRPG closes.');
       }
-    });
+    }));
   }
 
   void _setAdvancedFeatures(bool on) {
-    services.advancedFeatures.set(on: on).catchError((Object error) {
+    unawaited(services.advancedFeatures.set(on: on).catchError((Object error) {
       debugPrint('advanced features setting not saved: $error');
       if (mounted) {
         context.showMessage('Advanced features could not be saved. '
             'The change applies until AzeRPG closes.');
       }
-    });
+    }));
   }
 
   void _setStartupMode(StartupMode mode) {
-    services.startupMode.set(mode).catchError((Object error) {
+    unawaited(services.startupMode.set(mode).catchError((Object error) {
       debugPrint('start-up mode setting not saved: $error');
       if (mounted) {
         context.showMessage('The start-up mode could not be saved. '
             'The change applies until AzeRPG closes.');
       }
-    });
+    }));
   }
 
   void _setTheme(ThemeMode mode) {
-    services.themeChoice.set(mode).catchError((Object error) {
+    unawaited(services.themeChoice.set(mode).catchError((Object error) {
       debugPrint('theme setting not saved: $error');
       if (mounted) {
         context.showMessage('The theme could not be saved. '
             'The change applies until AzeRPG closes.');
       }
-    });
+    }));
   }
 
   void _openCampaignSettings(BuildContext context) {

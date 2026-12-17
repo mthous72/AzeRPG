@@ -48,7 +48,7 @@ Stream<List<int>> _body(String text) {
   body = StreamController(
       onListen: () => Timer.run(() {
             body.add(utf8.encode(text));
-            body.close();
+            unawaited(body.close());
           }),
       onCancel: () async {});
   return body.stream;
@@ -109,9 +109,9 @@ class _Turn {
     bool explicit = true,
     InferenceProvider provider = InferenceProvider.openRouter,
   }) {
-    saveCampaignRows(database, _campaignId, campaign: {
+    unawaited(saveCampaignRows(database, _campaignId, campaign: {
       if (explicit) 'content_limits': {'explicit_mode': true},
-    });
+    }));
     async.flushMicrotasks();
     models = _Models(
       _client(provider, replies),

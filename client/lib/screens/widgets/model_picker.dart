@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/campaign_prompt_settings.dart';
@@ -44,7 +46,7 @@ class _ModelPickerFieldState extends State<ModelPickerField> {
     super.initState();
     widget.model.addListener(_changed);
     widget.maxOutputTokens.addListener(_changed);
-    _fetch(widget.catalog.load);
+    unawaited(_fetch(widget.catalog.load));
   }
 
   @override

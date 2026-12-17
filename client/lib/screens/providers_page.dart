@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -90,7 +92,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
   void initState() {
     super.initState();
     _controller.addListener(_onChanged);
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {

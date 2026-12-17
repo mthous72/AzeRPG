@@ -51,9 +51,8 @@ void _reasons(Completer<http.StreamedResponse> headers,
 /// Answers with [text], whole.
 _Reply _answers(String text) => (headers, body) {
       headers.complete(http.StreamedResponse(body.stream, 200));
-      body
-        ..add(utf8.encode(sseBody([openRouterDelta(text), openRouterDone])))
-        ..close();
+      body.add(utf8.encode(sseBody([openRouterDelta(text), openRouterDone])));
+      unawaited(body.close());
     };
 
 /// An HTTP client that, like `IOClient`, closes a request when its abort
@@ -87,9 +86,8 @@ class _AbortableHttp extends http.BaseClient {
         if (!headers.isCompleted) {
           headers.completeError(error);
         } else if (!body.isClosed) {
-          body
-            ..addError(error)
-            ..close();
+          body.addError(error);
+          unawaited(body.close());
         }
       }));
     }

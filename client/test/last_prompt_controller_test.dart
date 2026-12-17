@@ -179,7 +179,7 @@ void main() {
     await pumpEventQueue();
     expect(conversation.lastPrompt, isNull);
 
-    conversation.retry();
+    unawaited(conversation.retry());
     await settle(conversation);
 
     expect(conversation.lastPrompt!.text, retried.text);

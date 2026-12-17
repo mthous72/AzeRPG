@@ -27,6 +27,7 @@ class _OpeningProvider extends FakeTurnProvider {
 
   int failures;
   bool offline;
+  // ignore: close_sinks - a fake's stream, ended by the tests that drive it
   StreamController<String>? live;
 
   @override

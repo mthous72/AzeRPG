@@ -228,6 +228,7 @@ void main() {
       fakeAsync((async) {
         // Sends a cut-off and its usage, then neither data nor an end.
         final body = StreamController<List<int>>(onCancel: () async {});
+        addTearDown(body.close);
         final client = _freeClient(MockClient.streaming((_, __) async {
           body.add(utf8.encode(sseBody([
             openRouterDelta('Edrin begins', finishReason: 'length'),

@@ -26,7 +26,7 @@ import 'support/turn_stream.dart';
 const _key = 'sk-or-v1-clientboundary0123456789abcdef01';
 
 Future<InMemorySecureKeyStore> _storedKey() async =>
-    InMemorySecureKeyStore()..writeOpenRouterKey(_key);
+    InMemorySecureKeyStore.withOpenRouterKey(_key);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

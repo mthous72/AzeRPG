@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:azerpg_client/services/settings/read_aloud_settings_store.dart';
 import 'package:azerpg_client/services/speech/speech_engine.dart';
 import 'package:azerpg_client/services/speech/speech_service.dart';
@@ -130,7 +132,7 @@ void main() {
     test('a piece whose end is never reported times out', () {
       fakeAsync((async) {
         final speech = service(timeout: const Duration(seconds: 10));
-        speech.play('a', 'One. ${'x' * 3600}');
+        unawaited(speech.play('a', 'One. ${'x' * 3600}'));
         async.flushMicrotasks();
         expect(engine.spoken, hasLength(1));
         // "One.", then the long word cut into 3500 and 100 characters.

@@ -358,6 +358,7 @@ class HangingProvider extends FakeTurnProvider {
   HangingProvider.partial({super.turns}) : _mode = _HangingMode.partial;
 
   final _HangingMode _mode;
+  // ignore: close_sinks - the fake's stream, ended by the tests that drive it
   late StreamController<TurnEvent> events = StreamController<TurnEvent>();
   late final end = Completer<void>();
   final streams = <StreamController<TurnEvent>>[];
@@ -451,6 +452,16 @@ Future<String> seedLocalCampaign(LocalDatabaseApi database) async {
 /// A key store kept in memory, checked as [FlutterSecureKeyStore] checks
 /// IDs, keys and setup values. [readIds] lists every key read, by provider.
 class InMemorySecureKeyStore extends SecureKeyStore {
+  InMemorySecureKeyStore();
+
+  /// A store already holding [key] as the OpenRouter key.
+  factory InMemorySecureKeyStore.withOpenRouterKey(String key) {
+    final store = InMemorySecureKeyStore();
+    // The in-memory write completes before it returns.
+    unawaited(store.writeOpenRouterKey(key));
+    return store;
+  }
+
   final _keys = <String, String>{};
   final _setups = <String, Map<String, String>>{};
 

@@ -569,7 +569,7 @@ class DirectTurnProvider implements TurnProvider {
             lightReasoning: lightReasoning)
         .whenComplete(() {
       // A block: returning the removed future would wait on itself.
-      _summarizing.remove(id);
+      unawaited(_summarizing.remove(id));
     });
   }
 
@@ -1158,7 +1158,7 @@ class _ActivitySignal {
               // Ended: nothing is left to cancel or wait for.
               subscription = null;
               _stop();
-              out.close();
+              unawaited(out.close());
             });
       },
       onPause: () => subscription?.pause(),

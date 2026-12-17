@@ -48,7 +48,7 @@ Stream<List<int>> _body(String text, {Object? error}) {
       onListen: () => Timer.run(() {
             if (text.isNotEmpty) body.add(utf8.encode(text));
             if (error != null) body.addError(error);
-            body.close();
+            unawaited(body.close());
           }),
       onCancel: () async {});
   return body.stream;
@@ -121,7 +121,7 @@ class _Turn {
     bool checks = false,
     InferenceProvider provider = InferenceProvider.openRouter,
   }) {
-    saveCampaignRows(database, _campaignId);
+    unawaited(saveCampaignRows(database, _campaignId));
     async.flushMicrotasks();
     models = _Models(
       _client(provider, replies),

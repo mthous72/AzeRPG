@@ -1,4 +1,5 @@
 // The conversation and character-setup logic, tested without widgets (#155).
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -89,7 +90,7 @@ void main() {
       expect(conversation.errorMessage, 'Disconnected (Request r-1)');
       expect(conversation.canSend, isFalse);
 
-      conversation.retry();
+      unawaited(conversation.retry());
       await pumpEventQueue();
 
       expect(server.turnIds, ['turn-1', 'turn-1']);
@@ -107,7 +108,7 @@ void main() {
       expect(conversation.status, TurnStatus.failed);
       expect(conversation.errorMessage,
           'A previous turn was interrupted. Retry to recover it.');
-      conversation.retry();
+      unawaited(conversation.retry());
       await pumpEventQueue();
       expect(server.turnIds, ['turn-9']);
     });

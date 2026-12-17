@@ -21,6 +21,7 @@ const _openingTitle = 'Stop the opening scene and leave?';
 class _LiveProvider extends FakeTurnProvider {
   _LiveProvider({super.turns});
 
+  // ignore: close_sinks - ended by the tests that drive it
   StreamController<String>? live;
   var cancelled = false;
 
@@ -28,6 +29,7 @@ class _LiveProvider extends FakeTurnProvider {
   Stream<TurnEvent> play(String playerInput, String? turnId) {
     final opening = openings.last;
     final text = StringBuffer();
+    // ignore: close_sinks - ended by the tests through live
     final source = live = StreamController<String>();
     final events = StreamController<TurnEvent>();
     late final StreamSubscription<String> chunks;
@@ -46,7 +48,7 @@ class _LiveProvider extends FakeTurnProvider {
                   playerInput: opening ? '' : playerInput,
                   narration: text.toString()),
             ];
-            events.close();
+            unawaited(events.close());
           },
         );
     events.onCancel = () {

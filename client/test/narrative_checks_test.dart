@@ -1,6 +1,7 @@
 // Narrative checks during play (#238): a direct turn asks the model
 // whether the action needs a check, the engine rolls it, the narration is
 // told to follow the result, and the player is shown the roll.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
@@ -1259,8 +1260,8 @@ void main() {
       fakeAsync((async) {
         final provider = direct([500, 500]);
         Object? failure;
-        play(provider, 'slip past the guard')
-            .then<void>((_) {}, onError: (Object error) => failure = error);
+        unawaited(play(provider, 'slip past the guard')
+            .then<void>((_) {}, onError: (Object error) => failure = error));
         async.flushMicrotasks();
 
         expect(requests, hasLength(1));

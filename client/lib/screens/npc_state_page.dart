@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart' show RelationshipBand, maxPinnedFacts;
@@ -56,7 +58,7 @@ class _NpcStatePageState extends State<NpcStatePage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -252,7 +254,7 @@ class _NpcStatePageState extends State<NpcStatePage> {
           help: RelationshipStartChoice.playHelp,
           enabled: !_setting && !_loading,
           onChanged: (chosen) {
-            if (chosen != null) _setRelationship(chosen);
+            if (chosen != null) unawaited(_setRelationship(chosen));
           },
         ),
       ];

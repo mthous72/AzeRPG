@@ -20,6 +20,7 @@ import 'support/settle.dart';
 /// Plays each turn from [controller]; once [saved] is set, the turn is in
 /// the history under the ID it was played with.
 class _ControlledProvider extends FakeTurnProvider {
+  // ignore: close_sinks - the fake's stream, ended by the tests that drive it
   final controller = StreamController<String>();
   bool saved = false;
 

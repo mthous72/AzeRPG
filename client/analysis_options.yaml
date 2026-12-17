@@ -7,3 +7,11 @@ analyzer:
     - build/**
     - android/**
 include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    # Fire-and-forget calls are wrapped in `unawaited(...)` on purpose (#590).
+    unawaited_futures: true
+    discarded_futures: true
+    cancel_subscriptions: true
+    close_sinks: true

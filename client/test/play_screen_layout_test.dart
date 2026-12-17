@@ -642,6 +642,7 @@ class _Provider extends FakeTurnProvider {
   final bool fail;
   final bool hang;
   final List<String> outcomes;
+  // ignore: close_sinks - a turn that never ends, on purpose
   final never = StreamController<TurnEvent>();
   int loads = 0;
 

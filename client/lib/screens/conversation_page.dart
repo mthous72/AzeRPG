@@ -316,21 +316,21 @@ class _ConversationPageState extends State<ConversationPage> {
     }
     _controller.addListener(_recheckAfterFailure);
     _controller.addListener(_refreshAfterTurn);
-    _start();
+    unawaited(_start());
     if (_speech case final speech?) {
       unawaited(widget.readAloud!.load());
-      speech.ensureReady().then((_) {
+      unawaited(speech.ensureReady().then((_) {
         if (mounted) setState(() {});
-      }, onError: (Object _) {});
+      }, onError: (Object _) {}));
     }
     if (widget.textSize case final store?) {
       HardwareKeyboard.instance.addHandler(_handleKey);
-      store.load().then((percent) {
+      unawaited(store.load().then((percent) {
         if (mounted && !_textSizeChanged) {
           setState(() => _textPercent = percent);
         }
         // Unreadable: keep the system size.
-      }, onError: (Object _) {});
+      }, onError: (Object _) {}));
     }
   }
 
@@ -1290,7 +1290,7 @@ class _ConversationPageState extends State<ConversationPage> {
         builder: (context, child) => PopScope(
             canPop: !_controller.canCancel,
             onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) _confirmLeave();
+              if (!didPop) unawaited(_confirmLeave());
             },
             child: child!),
         child: _buildPlay(context),

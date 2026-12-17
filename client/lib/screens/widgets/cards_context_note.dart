@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/context_fit.dart';
@@ -34,7 +36,7 @@ class _CardsContextNoteState extends State<CardsContextNote> {
   void initState() {
     super.initState();
     widget.changes?.addListener(_check);
-    _check();
+    unawaited(_check());
   }
 
   @override
@@ -45,7 +47,7 @@ class _CardsContextNoteState extends State<CardsContextNote> {
       widget.changes?.addListener(_check);
     }
     if (old.cardTokens != widget.cardTokens || old.changes != widget.changes) {
-      _check();
+      unawaited(_check());
     }
   }
 

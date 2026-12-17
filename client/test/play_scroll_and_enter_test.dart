@@ -20,7 +20,7 @@ const _filler = 'The rain runs off the slate roofs and the lanterns gutter '
     'along the quay while the gulls argue over the nets. ';
 
 /// [count] played turns, each with a long narration that starts
-/// "Narration <n>."
+/// "Narration `<n>`."
 List<TurnRecord> _longTurns(int count) => [
       for (var i = 0; i < count; i++)
         TurnRecord(
@@ -29,7 +29,7 @@ List<TurnRecord> _longTurns(int count) => [
             narration: 'Narration $i. ${_filler * 3}'),
     ];
 
-/// Each turn narrates "You <action>." and is saved.
+/// Each turn narrates "You `<action>`." and is saved.
 class _SavingProvider extends FakeTurnProvider {
   _SavingProvider({super.turns});
 
