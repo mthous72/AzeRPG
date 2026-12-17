@@ -1,5 +1,7 @@
 # Kokoro on the device for read-aloud (#888)
 
+> **Correction, 2026-12-17 (#897):** the espeak-ng concerns in this page are wrong for `sherpa_onnx` 2.0.0 and later. sherpa-onnx removed espeak-ng in v2.0.0, and the "espeak" strings found in the native library were `wespeaker` (an unrelated speaker model) and a message saying espeak-ng is no longer used. See [issue-897-espeak-license.md](issue-897-espeak-license.md). The `espeak-ng-data` folder in the model archive is not needed. Speed, memory and the 4 GB RAM floor stand.
+
 Spike for issue #888. It changes no AzeRPG code. Date: 2026-12-17.
 
 **Status: desk research plus one emulator run. No measurement on a real phone has been made.** The emulator numbers are a floor on what to expect, not a phone result. See [Emulator results](#emulator-results). The desk-research parts come from web pages read on 2026-12-17 and from this repo. Items marked UNVERIFIED were not confirmed.
