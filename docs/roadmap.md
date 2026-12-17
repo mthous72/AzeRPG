@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-12-17. Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
+Last updated 2026-12-17 (main 0e374cd). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
 
 AzeRPG installs directly: an Android APK and a Windows installer from the GitHub Releases page ([ADR-010](decisions/ADR-010-standalone-distributions.md)). Google Play distribution is on hold (#251, #656).
 
@@ -14,30 +14,47 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 | M3 — Living Campaign | Done | Campaign briefs, Acts, scenes, beats, outline review, adaptive progression and pacing, run by the on-device engine ([ADR-009](decisions/ADR-009-engine-on-device.md)). | — |
 | M4 — Narrative Rules and Continuity | Done | Narrative checks, NPC state, memories, relationships, journal, timeline, recaps and continuity warnings. | — |
 | M5 — Android Beta | Done, except Google Play (on hold) | Crash reporting, performance checks before and after M7 (#362), and local-first storage. Every build is standalone, so there is no staging deployment. | #251 Play app ID, signing and testing track *(on hold)*; #656 report an AI reply in the app, a Play requirement *(on hold)* |
-| M6 — MVP Release | Open, next | Rehearse a rollback, run the release gate with a pilot user, and fold in their feedback. See [release-and-rollback.md](operations/release-and-rollback.md). | #370 rollback rehearsal; #252 pilot and MVP release gate |
-| M7 — Pretty UI | Mostly done | The storybook look: parchment theme and serif fonts, book art, the open-book frame, a main menu of closed books, page-turn transitions, and the credits screen. Left: the play screen and art polish. | #339 storybook play screen; #363 art polish; #367 full-resolution art sources |
+| M6 — MVP Release | On hold | Rehearse a rollback, run the release gate with a pilot user, and fold in their feedback. See [release-and-rollback.md](operations/release-and-rollback.md). | #370 rollback rehearsal *(on hold)*; #252 pilot and MVP release gate *(on hold)* |
+| M7 — Pretty UI | Mostly done | The storybook look: parchment theme and serif fonts, book art, the open-book frame, a main menu of closed books, page-turn transitions, the credits screen, and the play screen in the open book (#746 to #750: book prose, quill composer, marginal notes). Left: chapter breaks and art polish. | #339 storybook play screen epic *(on hold)*; #751 chapter breaks; #363 art polish; #367 full-resolution art sources |
 | M8 — Interactive Map | Done | Places the story visits, proposed by turns, laid out on a map, listed in a Places page and corrected by hand ([ADR-011](decisions/ADR-011-locations-and-map.md)). Outline scenes name their places (#352), places come from character cards (#356) and lorebook files (#357), and existing campaigns can build a map (#355). | — |
-| M9 — Simple Mode | Done, one decision left | Import your character card, optionally NPC cards, and play. Everything else sits behind an Advanced features setting, off by default ([ADR-013](decisions/ADR-013-simple-mode.md)). | #439 after the pilot, decide which hidden features come back; #440 epic |
+| M9 — Simple Mode | Done, one decision left | Import your character card, optionally NPC cards, and play. Everything else sits behind an Advanced features setting, off by default ([ADR-013](decisions/ADR-013-simple-mode.md)). | #439 after the pilot, decide which hidden features come back *(on hold)*; #440 epic *(on hold)* |
 | M10 — Free Inference Providers | Done | Providers beyond OpenRouter: a bundled free-provider catalog, sign-up links, a key per provider, provider and model per task, custom OpenAI-compatible endpoints (Ollama, LM Studio) and a backup provider on rate limits ([ADR-014](decisions/ADR-014-multiple-inference-providers.md)). Built-in paid providers followed ([ADR-015](decisions/ADR-015-built-in-paid-providers.md), #508). | — |
 | M11 — Reliable Turns | Done | Turns that don't fail, time out or lose narration already shown; prompts within budget; provider streams handled correctly. | — |
 | M12 — Play Screen Polish | Done | Scrolling, Enter to send, undo and regenerate, safe Back, accessibility, and simple mode kept simple. | — |
 | M13 — Data Safety | Done | Campaigns, characters, settings and keys stay safe through export, import, restore and backup; long campaigns stay small. Full backup and restore, safer import and export, log redaction, a safety copy before destructive actions, smaller snapshots, a character library you can manage, and duplicating or branching a campaign. | — |
 | M14 — 5e Rules in Play | Done | The fifth-edition sheet ([ADR-012](decisions/ADR-012-srd-character-sheets.md)) drives play: checks use the sheet's bonuses, conditions and armor give advantage or disadvantage (#571), and the model sees inventory and spells. Death saves, spell slots, hit dice, rests, inventory, gold and level up are in. | — |
-| M15 — Code Health | Done | Refactors, tests, tooling and docs from the December 2026 code review ([review-2026-12.md](review-2026-12.md)). No behaviour change unless an issue says so. Stronger lints and the Dart 3.13 floor are in (#590); upgrading `flutter_secure_storage` is planned in [issue-590-secure-storage-upgrade.md](plans/issue-590-secure-storage-upgrade.md). | — |
+| M15 — Code Health | Done, manual checks left | Refactors, tests, tooling and docs from the December 2026 code review ([review-2026-12.md](review-2026-12.md)). No behaviour change unless an issue says so. Stronger lints and the Dart 3.13 floor are in (#590, #831). The `flutter_secure_storage` 11 upgrade shipped in #854, after step A (#845) and with `file_picker` 13 in #851. The manual upgrade checks on Windows and Android are not done yet; see [issue-590-secure-storage-upgrade.md](plans/issue-590-secure-storage-upgrade.md). | — |
 
 ## Shipped outside the milestones
 
 - **Play without game rules, and relationship roleplay:** a narrative play style with no dice or rules text (#286), characters without statistics (#287), a relationship campaign type (#288), relationship status in play and the journal (#289), and structured content limits, with romance only between adult characters (#290).
 - **Long-campaign memory (epic #476, merged 2026-12-12):** facts named in play go into the prompt first and stay a few turns, pinned facts, a model-written story summary of older turns, lorebook entries as lore facts, and recall tests that check planted details 30+ turns later.
 - **D&D 5e for stories you direct (#784):** a game master story can play the rules style; its NPCs roll checks and have hit points, conditions and death saves ([ADR-018](decisions/ADR-018-game-master-stories.md)).
+- **Read aloud with the device's voices (#769),** and a daily check for newer releases with a link to the download (#773).
+- **Places, selection and cards:** ask before a turn adds a place to the map (#788), select and delete several characters, campaigns or places at once (#786), favorite characters (#787), choose Simple or Advanced at start-up (#789), XP or milestone levelling (#801), and several characters pulled from one card (#785).
+- **NPC memories are campaign facts (#600, #839):** one memory system instead of two. The code-health refactors that went with it: one loader for load, error and retry (#833), and split large files (#837, #838).
+- **Refusing models:** a refused turn can replay on an NSFW fallback provider (#699), and models that refuse Explicit mode turns are flagged (#700).
 - **A campaign's own copies of its characters** ([ADR-016](decisions/ADR-016-campaign-character-copies.md), #515): editing a character in a campaign changes that campaign's turns.
 
 ## Next up
 
-1. **The pilot (M6).** Rehearse a rollback on a device (#370), then run the MVP release gate with a pilot user (#252). After it, decide which hidden features return to simple mode (#439).
-2. **The storybook play screen (#339),** then art polish (#363, #367).
-3. **Features outside the milestones,** filed as their own issues: several characters from one card (#785), narrator and NPC read-aloud voices (#772, #812–#816), chapter breaks (#751), NPC behaviour (#834–#836; NPC rules, #784, shipped), and more rule systems (#669).
-4. **The `flutter_secure_storage` upgrade,** before the pilot, so saved keys survive it (see the plan above).
-5. **Google Play,** once it is off hold (#251, #656).
+Work in this order. Each item names what it waits for.
+
+1. **Audio clip player and cache (#813),** in progress in PR #860. Read-aloud through a speech server builds on it.
+2. **Two research issues, which can run now and in parallel:** compare self-hosted speech endpoints (#812) and decide how to attribute dialogue to speakers (#814).
+3. **Read aloud through your own speech server (#815),** after #813 and #812. Then **long replies without skipped text (#816),** after #813 and #815.
+4. **Separate narrator and NPC voices (#772),** after the #814 decision. Local audio also needs #813 and #815.
+5. **Cloud voices (#770).** Its `on hold` label was removed on 2026-12-17, but its hold comment still stands: there is no Gemini or ElevenLabs key to test with, and OpenAI's text-to-speech models shut down 2027-01-06. It sits on #813.
+6. **Game master NPC fixes from the 5e playtest:** refuse removing `unconscious` from a dead NPC (#857), then decide what a check does for an NPC at 0 hit points (#858, ADR-018).
+7. **NPC behaviour:** narration rules and a random starting prompt (#834), then current activity and pursuit in NPC state (#836), then the weighted-draw experiment (#835), only if the cheaper steps don't fix predictable NPCs.
+8. **Storybook finish:** chapter breaks (#751), then art polish (#363) and full-resolution art sources (#367).
+9. **More rule systems (#669),** an epic to split into child issues first.
+10. **The `flutter_secure_storage` manual upgrade checks** on Windows and Android (plan above). No open issue tracks them.
+
+### On hold
+
+- **The pilot and its follow-ups (#370, #252, #439, #440):** put on hold by the owner on 2026-12-17. The rollback rehearsal (#370) comes first, then the MVP release gate with a pilot user (#252), then the decision on which hidden features return to simple mode (#439, epic #440).
+- **The storybook play screen epic (#339):** on hold since 2026-12-17. Its child issues are done except #751.
+- **Google Play (#251, #656):** paused by the owner on 2026-12-10 and 2026-12-13. The code for #251 is merged; the Play Console steps wait. Reporting an AI reply in the app (#656) is a Play requirement.
 
 Detailed work belongs in GitHub Issues and the project board.
