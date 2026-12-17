@@ -114,10 +114,15 @@ class ContinuityResult {
 /// `applyMechanicalProposals`), or null when it made none. A model's
 /// warning that cannot be read, repeats another or is one too many is
 /// returned in [ContinuityResult.rejected]; this never throws for one.
+///
+/// [watched] are characters other than the player whose fall to 0 hit
+/// points and death are warned of the same way (a game master story's NPCs,
+/// #846), as they were before the turn; matched to [mechanics] by ID.
 ContinuityResult continuityWarnings(
   Turn turn, {
   MechanicalCharacter? player,
   MechanicalResult? mechanics,
+  List<MechanicalCharacter> watched = const [],
 }) {
   final warnings = <ContinuityWarning>[];
   final rejected = <RejectedWarning>[];
@@ -150,6 +155,31 @@ ContinuityResult continuityWarnings(
         source: WarningSource.engine,
       ),
     );
+  }
+  for (final character in watched) {
+    final afterNpc = mechanics?.characters.values
+        .where((item) => item.characterId == character.characterId)
+        .firstOrNull
+        ?.state;
+    if (afterNpc == null) continue;
+    if (!isDead(character.state) && isDead(afterNpc)) {
+      warnings.add(
+        ContinuityWarning(
+          '${character.name} has died.',
+          source: WarningSource.engine,
+        ),
+      );
+    } else if ((character.state.hitPointsCurrent ?? 0) > 0 &&
+        afterNpc.hitPointsCurrent == 0) {
+      warnings.add(
+        ContinuityWarning(
+          afterNpc.deathSaveFailures != null
+              ? '${character.name} is at 0 hit points and dying.'
+              : '${character.name} is at 0 hit points and unconscious until healed.',
+          source: WarningSource.engine,
+        ),
+      );
+    }
   }
   for (final missing in mechanics?.missingConditions ?? const []) {
     final name = mechanics!.characters[missing.target]?.name;
