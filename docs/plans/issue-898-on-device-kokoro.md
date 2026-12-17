@@ -107,8 +107,11 @@ What it changes:
     are not prepared, to save battery and heat.
 12. **Timeouts:** the 2-minute `prepareTimeout` cannot hold a 3,500-character piece at a
     real-time factor of 1.5 (about 6 minutes). For Kokoro the timer is a **stall watchdog**
-    instead: the passage fails if no progress arrives for 90 s (model load included). The clip
-    watchdog after `onStarted` is unchanged.
+    instead: the passage fails if no progress arrives for 90 s of **foreground time** (model load
+    included). On Android the work freezes while the app is in the background or the screen is
+    off, and resumes with nothing lost (#898 phone test), so the watchdog pauses while the app
+    lifecycle is not `resumed` and restarts its 90 s when the app returns. Otherwise a locked
+    screen would fail every long passage. The clip watchdog after `onStarted` is unchanged.
 13. **Text preparation (`kokoro_text.dart`, pure Dart):**
     - Numbers to words (up to 999,999,999; decimals; ordinals such as 1st and 22nd; negatives).
       Times (`3:15 pm` becomes "three fifteen p m"). `N/M` becomes "N out of M".
@@ -141,8 +144,9 @@ What it changes:
     voice that is not installed. The installed state is read from disk (`installed.json`), never
     from settings.
 18. **Crash marker for out-of-memory.** The worker writes `loading.marker` in the voice folder
-    before loading and deletes it after a successful load. If the marker is found at the next
-    start, the app tells the player once that the Kokoro voice stopped the app last time, switches
+    before loading and deletes it after a successful load (loading takes 2 to 8 s, so a system
+    kill from the background during it is rare). If the marker is found at the next start, the
+    app tells the player once that the Kokoro voice may have stopped the app last time, switches
     to device voices and deletes the marker. The voice stays installed, and the player can choose
     it again.
 19. **Packaging cost:** the `sherpa_onnx` native libraries ship in every build, opted in or not:
@@ -155,6 +159,17 @@ What it changes:
 20. **ADR-023** "On-device Kokoro voice for read-aloud": the model choice, hosting and pinning,
     the licence conditions from #897, the text preparation and letter-to-sound fallback, the
     memory and storage rules, and rejected options (v1_1, espeak-ng, a server, streaming).
+
+20a. **Leaving the screen, and no foreground service.** Leaving the play screen stops and frees
+    the work (as the issue says). Putting the app in the background or locking the screen only
+    pauses it (Decision 12). A foreground service would keep preparing with the screen off, but
+    needs a permission and a permanent notification and was never tried, so it is out of scope. A
+    later issue can add it if players want it.
+20b. **Voices offered:** the 28 English voices (Decision 1 leaves out the other 26). The default is
+    `af_heart`. Before this, `af_heart`, `bm_george`, `af_bella` and `am_adam` were heard through
+    Kokoro-FastAPI with the full model (#812); the int8 build and the other voices have not been
+    heard. The Phase 4 listening check covers the default and a sample of the rest, and any voice
+    that sounds bad is removed from the list before release.
 
 ## What we are not doing
 
@@ -368,6 +383,26 @@ Success criteria:
 | Credits per #897 | `CREDITS.md`, `NOTICE.txt`, `bundled_licenses_test` |
 | `pwsh tools/check.ps1` passes, new code has tests | gate output in the PR |
 | Device test recorded: model, RAM, speed, peak memory | ADR-023 and `docs/platform-support.md` |
+
+## Facts from the #898 phone tests, checked against this plan
+
+| Fact | Where the plan uses it |
+|---|---|
+| `sherpa_onnx` 2.0.4, model `kokoro-int8-multi-lang-v1_0`, default `af_heart` | Phase 1, Decision 1 |
+| Download 126 MiB (132 MB) as the full archive, about 190 MB unpacked, 54 voices | The plan downloads only the six English files, about 155 MB, so it shows 155 MB, not 126 MB (Decision 1 and the settings panel). 28 of the 54 voices are offered |
+| 2 threads best on the phone; 1 slower, 8 much slower | Decision 7: 2 on Android. Windows uses 4 because the Windows check was slightly faster (0.90 against 0.98) |
+| Pixel 7 Pro: 1.04–1.1 cool, 1.4–1.5 after 10 minutes | Decisions 10 and 12; the settings speed note |
+| Peak memory about 750 MB; 3 GB emulator fine, 2 GB unreliable; floor 4 GB | Decision 4 |
+| Work freezes in the background and resumes with nothing lost | Decision 12 (watchdog pauses), Decision 20a |
+| `espeak-ng-data` not needed; leave out the Chinese files | Decision 1 |
+| Credits: Kokoro, Koniwa `tnc`, SIWIS, `misaki`, `sherpa-onnx` | Phase 4 licences, plus ONNX Runtime and the letter-to-sound rules |
+| Not measured: 4 GB phone, battery drain, cancel timing, other voices by ear | Decision 8 and the Phase 1 test (cancel timing), Phase 4 manual checks (battery, listening); a 4 GB phone stays optional |
+| All phone numbers are from one flagship; the emulator is relative only | Stated in the PR and ADR-023. The 4 GB floor is judgment, as the research doc says |
+| Lesson: confirm the app is on screen before timing | Phase 4 manual checks and the Phase 1 test notes: time with the app in the foreground |
+
+The scratch test app is not in the repo and the plan does not need it: the Phase 1 integration
+test (`kokoro_runtime_test.dart`) makes the same measurements on a Windows PC, and the Phase 4
+phone checks repeat them on a phone.
 
 ## Risks
 
