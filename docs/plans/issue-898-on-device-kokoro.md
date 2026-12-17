@@ -515,3 +515,33 @@ What changed from the plan, and why:
    as a message on the play screen.
 7. **Dropdown:** existing tests changed only in how they pick a provider (open the dropdown, tap
    the item), as the plan allowed.
+
+### Phase 4 (2026-12-17)
+
+1. **Hosting verified by a real download.** `tools/check_kokoro_voice.ps1` fetched all six files
+   from the manifest URL and every size and sha256 matched.
+2. **Windows packaging.** A release build (`flutter build windows --release`, in
+   `C:\azerpg-build`) puts `onnxruntime.dll` (17.8 MB) and `sherpa-onnx-c-api.dll` (5.9 MB) beside
+   the exe: 23.7 MB in every Windows build. The plan said "two more" DLLs; the plugin ships just
+   these two. `tools/windows_installer.iss` takes the whole release folder, so the installer has
+   them. The installer itself was not built (Inno Setup step of `check.ps1 -Release` not run).
+3. **The System32 `onnxruntime.dll` check passed, on a debug build.**
+   `integration_test/kokoro_voice_test.dart` (skipped unless `AZERPG_KOKORO_DIR` is set) runs the
+   real app with no library folder passed, on this machine where `C:\Windows\System32\
+   onnxruntime.dll` (Windows ML 1.17.1) exists. The engine loaded and read a passage as a valid
+   clip over 3 s. A release folder has the same DLL layout, but the release exe itself was not run.
+4. **Android packaging.** `abiFilters` leave `arm64-v8a`, `armeabi-v7a` and `x86_64` (checked in the
+   built APK). The native libraries are stored uncompressed: per ABI, `libonnxruntime.so` plus
+   `libsherpa-onnx-c-api.so` and `libsherpa-onnx-cxx-api.so` are 30.6 MB (arm64-v8a), 21.2 MB
+   (armeabi-v7a) and 34.6 MB (x86_64). A single-ABI install (Play, or a split APK) grows by that
+   much; the fat release APK is 158.6 MB (151.3 MiB) and holds all three, 86.5 MB of it the engine.
+   The Kotlin method channel from Phase 2 compiled in that build. The release build worked in
+   `C:\azerpg-build`; in a feature worktree it failed on a stale `GeneratedPluginRegistrant.java`
+   naming `integration_test`, which is not related to this work.
+5. **Licences.** The `sherpa_onnx` package states only Apache-2.0; its README names no other
+   components, so `NOTICE.txt` says the native libraries contain other permissively licensed
+   components named in the sherpa-onnx repository, rather than listing them. The `misaki`
+   repository does not say where its word-list entries came from: credited as its own Apache-2.0
+   licence only, and noted as unverified in ADR-023.
+6. **Not run:** the manual checks below; `check.ps1 -Release` as a whole (it also builds Linux
+   and needs the Android release key); the Windows installer.
