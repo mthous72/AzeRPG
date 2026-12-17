@@ -2,7 +2,8 @@
 // GNU AGPL-3.0 (#662), first, then each font's SIL Open Font
 // License, which must travel with the font, the art credits, and the game
 // rules content's attribution (the SRD 5.2.1, CC-BY-4.0, #406) and the free
-// provider catalog's (Awesome Free AI APIs, CC BY 4.0, #443). Flutter's
+// provider catalog's (Awesome Free AI APIs, CC BY 4.0, #443), and the
+// Android audio player's (AndroidX Media3, Apache-2.0, #813). Flutter's
 // license page lists them beside the packages it collects itself. See
 // CREDITS.md.
 import 'package:flutter/foundation.dart';
@@ -29,6 +30,12 @@ const bundledLicenses = <BundledLicense>[
   (
     packages: [providerCatalogAttribution],
     asset: 'assets/providers/LICENSE.txt',
+  ),
+  // ExoPlayer, which the Android audio player uses (#813): a Gradle
+  // dependency, so Flutter does not collect its license.
+  (
+    packages: ['AndroidX Media3 (ExoPlayer)'],
+    asset: 'assets/android_player/LICENSE.txt',
   ),
 ];
 
