@@ -8,6 +8,7 @@ import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/openrouter_models.dart';
 import 'package:azerpg_client/services/provider_catalog.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
+import 'package:azerpg_client/services/settings/refusal_flag_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -75,6 +76,7 @@ ModelRouter testRouter(
   Future<CampaignModelSettings?> Function()? readDefaults,
   List<CustomProvider> Function()? customProviders,
   OpenRouterModelList? openRouterModels,
+  RefusalFlagStore? refusalFlags,
 }) {
   final services = AppServices(
     mode: ProviderMode.direct,
@@ -96,5 +98,6 @@ ModelRouter testRouter(
     clientForCustom: services.clientForCustom,
     clientForPaid: services.clientForPaid,
     openRouterModels: () async => openRouterModels,
+    refusalFlags: refusalFlags,
   );
 }

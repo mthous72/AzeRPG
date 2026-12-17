@@ -20,6 +20,7 @@ import 'openrouter_models.dart';
 import 'paid_providers.dart';
 import 'provider_catalog.dart';
 import 'secure_key_store.dart';
+import 'settings/refusal_flag_store.dart';
 
 export 'campaign_prompt_settings.dart'
     show ModelChoice, ModelTask, openRouterProviderId;
@@ -302,7 +303,12 @@ class ModelRouter implements TaskModels {
     this._clientForCustom,
     this._clientForPaid,
     this._openRouterModels,
+    this.refusalFlags,
   }) : _customProviders = customProviders ?? (() async => const []);
+
+  /// The models that refused an Explicit-mode turn (#700), for the pickers'
+  /// warning. Null shows none.
+  final RefusalFlagStore? refusalFlags;
 
   final SecureKeyStore _keyStore;
   final Future<ProviderCatalog> Function() _loadCatalog;
@@ -400,6 +406,20 @@ class ModelRouter implements TaskModels {
       (settings ?? const CampaignModelSettings()).turns,
       true,
     );
+  }
+
+  /// The provider and model [campaignId]'s story turns use, as the turn
+  /// resolves them (#700). Null when they cannot be resolved.
+  Future<ModelChoice?> storyModelOf(String campaignId) async {
+    try {
+      final task = await storyGenerator(campaignId);
+      return ModelChoice(
+        provider: task.client.provider.id,
+        model: task.modelOrDefault,
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<TaskModel> _resolveChoice(ModelChoice choice, bool separate) async {
