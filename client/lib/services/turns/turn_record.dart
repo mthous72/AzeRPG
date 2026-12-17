@@ -9,6 +9,7 @@ class TurnRecord {
     this.sequence,
     this.checks = const [],
     this.warnings = const [],
+    this.deathSaveCharacters = const [],
   });
 
   /// A turn read from its stored or served JSON. Throws a [FormatException]
@@ -33,6 +34,9 @@ class TurnRecord {
             ]
           : const [],
       warnings: savedWarnings(json['outcomes']),
+      deathSaveCharacters: checks
+          ? savedDeathSaveCharacters(json['outcomes'])
+          : const [],
     );
   }
 
@@ -83,6 +87,10 @@ class TurnRecord {
   /// The continuity warnings the turn was saved with (see
   /// `continuityWarnings`). Not part of [toJson], like [checks].
   final List<String> warnings;
+
+  /// The NPC ID each death save in [checks] was rolled for, in order (#847):
+  /// null for the player character's. Not part of [toJson], like [checks].
+  final List<String?> deathSaveCharacters;
 
   Map<String, dynamic> toJson() => {
     'id': id,

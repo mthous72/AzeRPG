@@ -296,15 +296,21 @@ class DirectTurnProvider implements TurnProvider {
     String? asked;
     // A dying player character's death save (#568), rolled and shown
     // before anything else: it decides whether they can act at all.
-    final deathSave = opening
-        ? null
-        : await engine.deathSave(context: context, turnId: id);
-    if (deathSave != null) yield TurnEvent.stateOutcome(deathSave.summary);
+    // A game master story's dying NPCs each roll one (#847).
+    final deathSaves = opening
+        ? const <DeathSaveRoll>[]
+        : await engine.deathSaves(context: context, turnId: id);
+    for (final roll in deathSaves) {
+      yield TurnEvent.stateOutcome(roll.summary);
+    }
     TurnCheck? check;
     // A character still down after the save cannot act, so has no check.
     if (narrativeChecks &&
         !opening &&
-        (deathSave == null || deathSave.outcome == DeathSaveOutcome.revived)) {
+        (deathSaves.isEmpty ||
+            deathSaves.every(
+              (roll) => roll.outcome == DeathSaveOutcome.revived,
+            ))) {
       // Asked again at most once, on the backup (see [_switchOrFail]).
       while (true) {
         try {
@@ -395,7 +401,7 @@ class DirectTurnProvider implements TurnProvider {
       trace: trace,
       check: check?.result,
       checkAdvantage: check?.advantage ?? CheckAdvantage.none,
-      deathSave: deathSave,
+      deathSaves: deathSaves,
       opening: opening,
       openingGreeting: openingParts,
       historyBudget: historyBudget,
@@ -565,7 +571,7 @@ class DirectTurnProvider implements TurnProvider {
       trace: trace,
       beatId: prompt.beatId,
       check: check,
-      deathSave: deathSave,
+      deathSaves: deathSaves,
       opening: !opening
           ? null
           : openingParts?.cardGreeting != null
