@@ -409,6 +409,64 @@ void main() {
       );
     });
 
+    testWidgets('the play screen changes a game master story\'s style (#784)', (
+      tester,
+    ) async {
+      final database = MemoryDatabase();
+      await tester.runAsync(() async {
+        await saveCampaignRows(
+          database,
+          campaignId,
+          campaign: {'story_kind': 'game_master', 'play_style': 'narrative'},
+        );
+        final row = (await database.get('campaigns', campaignId))!
+          ..remove('user_character_id');
+        await database.put('campaigns', campaignId, row);
+      });
+      final service = PlayStyleService(database);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConversationPage(
+            campaignId: campaignId,
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            streamClient: FakeTurnProvider().client,
+            playStyle: service,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Future<void> choose(String label) async {
+        await tester.tap(find.byKey(const Key('play-style')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('play-style-save')));
+        await tester.pumpAndSettle();
+      }
+
+      await choose('D&D 5e');
+      expect(
+        await tester.runAsync(() => service.load(campaignId)),
+        PlayStyle.rules,
+      );
+      // The row is still a valid game master story.
+      final row = (await tester.runAsync(
+        () => database.get('campaigns', campaignId),
+      ))!;
+      expect(storyKindProblem(row), isNull);
+      expect(
+        await tester.runAsync(() => service.isGameMaster(campaignId)),
+        isTrue,
+      );
+
+      await choose('Story (no dice)');
+      expect(
+        await tester.runAsync(() => service.load(campaignId)),
+        PlayStyle.narrative,
+      );
+    });
+
     testWidgets('the play screen has no play style without the service', (
       tester,
     ) async {

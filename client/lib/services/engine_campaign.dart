@@ -69,9 +69,9 @@ bool isGameMasterStory(Map<String, dynamic>? campaign) =>
 /// What is wrong with the story kind of the stored campaign [row], or null.
 ///
 /// A player story needs a player character. A game master story has none,
-/// and plays the Story (no dice) style, as an adventure or, with two of its
-/// NPCs to follow ([relationshipPartnerKey], #783), as a relationship.
-/// Checks and hit points for NPCs wait for #784.
+/// and plays either play style, as an adventure or, with two of its NPCs to
+/// follow ([relationshipPartnerKey], #783), as a relationship. Under the
+/// D&D 5e rules style its NPCs roll checks and have hit points (#784).
 String? storyKindProblem(Map<String, dynamic> row) {
   final kind = row[storyKindKey];
   if (kind != null && !StoryKind.values.contains(kind)) {
@@ -100,9 +100,6 @@ String? storyKindProblem(Map<String, dynamic> row) {
         !additionalNpcIds(row).contains(partner)) {
       return 'a relationship story needs a second NPC, from its cast, to follow';
     }
-  }
-  if (row[playStyleKey] != PlayStyle.narrative) {
-    return 'a game master story plays the Story (no dice) style';
   }
   return null;
 }

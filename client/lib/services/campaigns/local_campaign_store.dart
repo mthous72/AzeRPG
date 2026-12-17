@@ -197,9 +197,11 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
   );
 
   /// Creates a game master story (#779, ADR-018): a campaign about NPCs
-  /// only, with no player character. It plays the Story (no dice) style, as
-  /// an adventure. Offered through [GameMasterStoryStore] (#781). Throws a
-  /// [CampaignApiException] as [createCampaign] does.
+  /// only, with no player character. It plays [playStyle], Story (no dice)
+  /// by default or D&D 5e, where its NPCs roll checks and have hit points
+  /// (#784); an adventure, or a relationship with a
+  /// [relationshipPartnerId]. Offered through [GameMasterStoryStore] (#781).
+  /// Throws a [CampaignApiException] as [createCampaign] does.
   @override
   Future<CampaignSummary> createGameMasterStory({
     required String title,
@@ -209,6 +211,7 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     Map<String, dynamic>? contentLimits,
     int? openingGreeting,
     String? relationshipPartnerId,
+    String playStyle = PlayStyle.narrative,
     String houseRules = '',
     String storyTone = '',
     String worldRules = '',
@@ -232,7 +235,7 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
       campaignType: relationshipPartnerId == null
           ? CampaignType.adventure
           : CampaignType.relationship,
-      playStyle: PlayStyle.narrative,
+      playStyle: playStyle,
       contentLimits: contentLimits,
       openingGreeting: openingGreeting,
       houseRules: houseRules,
@@ -288,11 +291,6 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
         gameMaster
             ? 'A game master story has no player character.'
             : 'A campaign needs a player character.',
-      );
-    }
-    if (gameMaster && playStyle != PlayStyle.narrative) {
-      throw const CampaignApiException(
-        'A game master story plays the Story (no dice) style.',
       );
     }
     var promptSettings = await _defaults?.forNewCampaign();

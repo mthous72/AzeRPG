@@ -78,7 +78,7 @@ void main() {
       expect(storyKindProblem(row(player: '', style: 'rules')), isNotNull);
     });
 
-    test('a game master story has none, and is a Story adventure', () {
+    test('a game master story has none, and plays either style', () {
       expect(storyKindProblem(row(kind: 'game_master')), isNull);
       expect(
         storyKindProblem(row(kind: 'game_master', type: 'adventure')),
@@ -92,9 +92,15 @@ void main() {
         storyKindProblem(row(kind: 'game_master', type: 'romance')),
         contains('not known'),
       );
+      // The D&D 5e style is allowed (#784): its NPCs roll and have hit
+      // points.
       expect(
         storyKindProblem(row(kind: 'game_master', style: 'rules')),
-        contains('Story (no dice)'),
+        isNull,
+      );
+      expect(
+        storyKindProblem(row(kind: 'game_master', style: 'narrative')),
+        isNull,
       );
       expect(
         storyKindProblem(row(kind: 'ghost', player: 'a')),
@@ -142,6 +148,25 @@ void main() {
       expect(row['play_style'], 'narrative');
       final listed = await _storeOn(db).listCampaigns();
       expect(listed.map((c) => c.id), contains(id));
+    });
+
+    test('saves a game master story that plays D&D 5e (#784)', () async {
+      await db.put('characters', 'gm-npc', {
+        'id': 'gm-npc',
+        'name': 'Oren',
+        'role': 'npc',
+        'description': 'Oren of the marsh',
+      });
+      final summary = await _storeOn(db).createGameMasterStory(
+        title: 'Marsh Lights',
+        premise: 'Lights over the marsh.',
+        primaryNpcId: 'gm-npc',
+        playStyle: 'rules',
+      );
+      final row = (await db.get('campaigns', summary.id))!;
+      expect(row['story_kind'], 'game_master');
+      expect(row['play_style'], 'rules');
+      expect(storyKindProblem(row), isNull);
     });
 
     test('a player story keeps no story kind on its row', () async {
@@ -201,6 +226,31 @@ void main() {
       expect(imported.containsKey('user_character_id'), isFalse);
       expect(imported['title'], 'Marsh Lights');
       expect((await tablet.list('characters')).map((c) => c['name']), ['Oren']);
+    });
+
+    test('a game master story that plays D&D 5e round trips (#784)', () async {
+      final rules = MemoryDatabase();
+      await rules.put('characters', 'gm-npc', {
+        'id': 'gm-npc',
+        'name': 'Oren',
+        'role': 'npc',
+        'description': 'Oren of the marsh',
+      });
+      final summary = await _storeOn(rules).createGameMasterStory(
+        title: 'Marsh Lights',
+        premise: 'Lights over the marsh.',
+        primaryNpcId: 'gm-npc',
+        playStyle: 'rules',
+      );
+      final export = await CampaignPorter(rules).exportFile([summary.id]);
+      final tablet = MemoryDatabase();
+      final porter = CampaignPorter(tablet);
+      await porter.apply(
+        await porter.plan(CampaignBundle.decode(export.bytes)),
+      );
+      final imported = (await tablet.list('campaigns')).single;
+      expect(imported['story_kind'], 'game_master');
+      expect(imported['play_style'], 'rules');
     });
 
     test('a player story is still written in the older format', () async {

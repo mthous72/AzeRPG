@@ -363,29 +363,41 @@ class DeviceTurnEngine {
         narrationStyle: true,
         // A campaign with no primary NPC (#432) keeps its mechanics; one
         // whose named NPC is gone fails in loadCampaignContext.
+        // A game master story (#784) has no player: under the rules its
+        // layer lists the NPCs alone, by name, and has no XP.
         mechanics:
             narrative ||
-                user == null ||
+                (user == null && !campaign.isGameMaster) ||
                 (campaign.primaryNpcId != null && npc == null)
             ? ''
             : mechanicsInstructions(
-                // As the turn's death save left them (#568).
-                player: switch (saves
-                    .where((roll) => roll.characterId == null)
-                    .firstOrNull) {
-                  final roll? => (await _mechanicalCharacter(
-                    context,
-                    user,
-                  )).withState(roll.state),
-                  null => await _mechanicalCharacter(context, user),
-                },
+                // As the turn's death save left them (#568, #847).
+                player: user == null
+                    ? null
+                    : switch (saves
+                          .where((roll) => roll.characterId == null)
+                          .firstOrNull) {
+                        final roll? => (await _mechanicalCharacter(
+                          context,
+                          user,
+                        )).withState(roll.state),
+                        null => await _mechanicalCharacter(context, user),
+                      },
                 npc: npc == null
                     ? null
-                    : await _mechanicalCharacter(context, npc),
-                experience: context.engineRules.usesExperience,
+                    : _savedState(
+                        await _mechanicalCharacter(context, npc),
+                        saves,
+                        npc.id,
+                      ),
+                experience: user != null && context.engineRules.usesExperience,
                 others: [
                   for (final other in cast)
-                    await _mechanicalCharacter(context, other.character),
+                    _savedState(
+                      await _mechanicalCharacter(context, other.character),
+                      saves,
+                      other.character.id,
+                    ),
                 ],
               ),
         campaignFacts: true,
@@ -1278,6 +1290,18 @@ class DeviceTurnEngine {
     return rolls;
   }
 
+  /// [character] as [saves] left it: a game master story's NPC that rolled a
+  /// death save this turn (#847) is listed in the state the roll gave it.
+  /// A player story's saves name no NPC, so it is [character] as it is.
+  MechanicalCharacter _savedState(
+    MechanicalCharacter character,
+    List<DeathSaveRoll> saves,
+    String id,
+  ) => switch (saves.where((roll) => roll.characterId == id).firstOrNull) {
+    final roll? => character.withState(roll.state),
+    null => character,
+  };
+
   /// The player character's death save (see [deathSaves]).
   Future<DeathSaveRoll?> deathSave({
     required TurnContext context,
@@ -1415,7 +1439,8 @@ class DeviceTurnEngine {
   /// The hit points and conditions of [campaignId]'s characters worth
   /// showing the player: a line for each character below their maximum hit
   /// points or with a condition. Empty when there is nothing to show or the
-  /// stored state cannot be read.
+  /// stored state cannot be read. A game master story (#784) shows its NPCs'
+  /// lines, as it has no player character.
   ///
   /// A relationship campaign's first line says how the primary NPC feels
   /// about the player character and how the last turn moved it (see
