@@ -372,6 +372,8 @@ Success criteria:
 - [ ] Tap to stop during preparation: it stops at once; the app stays usable.
 - [ ] Listening check of the int8 build (not yet heard): `af_heart` and `bm_george` on a
       narration paragraph, and five generated names. Record the result in ADR-023.
+      (2026-12-17: the Phase 1 desktop samples of both voices, with names, numbers and
+      dialogue, were heard and can be followed. Repeat on the phone and record it in ADR-023.)
 - [ ] Battery and heat over 10 minutes of reading on the phone, and backgrounding mid-preparation
       (#898 "Before building", still open; record the results, they do not block merging).
 
