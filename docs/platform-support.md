@@ -587,6 +587,7 @@ the engine applies to a check today (#565, #571):
 | Conditions fail saves | on: paralyzed, petrified, stunned or unconscious fails Strength and Dexterity saving throws without a roll; the check shows what the conditions imply (incapacitated, prone, Speed 0) | no automatic save failures |
 | Armor hinders Stealth | on: armor with stealth disadvantage gives it on Dexterity (Stealth) | no armor disadvantage |
 | Exhaustion penalty | on: -2 per level on every check and saving throw | no exhaustion penalty |
+| Long rest lowers exhaustion | on: finishing a long rest removes one level of exhaustion (the highest, if there are several) and the rest says so | a long rest leaves exhaustion alone |
 | Advantage from the situation | on: the check decision may ask for advantage or disadvantage | the request leaves that line out, and any call is ignored |
 | Check difficulty | as written: easy 10, moderate 15, hard 20, very hard 25 | -5 to +5 added to every target number |
 

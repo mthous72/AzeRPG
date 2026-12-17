@@ -9,6 +9,7 @@ library;
 
 import 'conditions.dart';
 import 'death_saves.dart';
+import 'engine_rules.dart';
 import 'experience.dart';
 import 'inventory.dart';
 import 'mechanics.dart';
@@ -354,6 +355,7 @@ MechanicalResult applyMechanicalProposals(
   EngineEnv env = const EngineEnv(),
   bool experience = false,
   bool npcsDie = false,
+  EngineRules rules = EngineRules.standard,
 }) {
   final dying = dyingTargets(characters, npcsDie: npcsDie);
   final current = Map.of(characters);
@@ -409,6 +411,7 @@ MechanicalResult applyMechanicalProposals(
           rest,
           seed: hitDiceSeed(turn.id, index),
           env: env,
+          rules: rules,
         );
         if (result == null) return false;
         current[rest.target] = before.withState(result.state);
@@ -857,6 +860,7 @@ _RestChange _readRest(
   _RestChange rest, {
   required int seed,
   required EngineEnv env,
+  EngineRules rules = EngineRules.standard,
 }) {
   final state = before.state;
   final name = before.name;
@@ -918,16 +922,27 @@ _RestChange _readRest(
     default:
       final after = longRest(
         state,
+        exhaustionRecovery: rules.exhaustionRecovery,
         source: rest.source,
         reason: 'long rest',
         env: env,
       );
-      if (_same(state, after)) return null;
+      final restored = !_same(state, after);
+      final from = exhaustionLevelOf(state);
+      final to = exhaustionLevelOf(after);
+      if (!restored && from == to) return null;
       return (
         state: after,
-        summary:
-            '$name takes a long rest: hit points, hit dice, spell '
-            'slots and resources restored.',
+        summary: [
+          restored
+              ? '$name takes a long rest: hit points, hit dice, spell '
+                    'slots and resources restored.'
+              : '$name takes a long rest.',
+          if (to < from)
+            to == 0
+                ? 'Exhaustion $from removed.'
+                : 'Exhaustion $from down to $to.',
+        ].join(' '),
       );
   }
 }

@@ -1272,6 +1272,7 @@ class DeviceTurnEngine {
       env: env,
       experience: !gameMaster && context.engineRules.usesExperience,
       npcsDie: gameMaster,
+      rules: context.engineRules,
     );
     if (saved.isEmpty) return result;
     return MechanicalResult(
