@@ -31,15 +31,17 @@ a scratch folder, and nothing went into the repo.
 | Load time | 2.0 s |
 | Speed, 2 threads | real-time factor 0.98 (8 sentences, voices `af_heart` and `bm_george`) |
 | Speed, 4 threads | real-time factor 0.90 |
-| English voices | Speakers 0–27: `af_*` and `am_*` (American, 20), `bf_*` and `bm_*` (British, 8). `af_heart` is 3, `bm_george` is 26 (both rated good in the #812 listening check) |
+| English voices | Speakers 0–27: `af_*` and `am_*` (American, 20), `bf_*` and `bm_*` (British, 8). `af_heart` is 3, `bm_george` is 26 (both rated good in the #812 listening check, which used the full model) |
 | **Unknown words** | **Dropped silently.** "Thrandor", "Eldrinwyn's", "15", "3:15", "d20", "HP", "12/20" and "NPC" each logged `OOV word skipped`. A text made only of unknown words returned **0 samples** |
 | Extra lexicon file | A third file in `lexicon` (`thrandor θ ɹ ˈ æ n d ɔ ɹ`) is used. Matching is case-insensitive ("THRANDOR nods." spoke). Possessives (`'s`) are not split by the engine |
 
 What it changes:
 
 - **v1_0, not v1_1.** #888 timed `kokoro-int8-multi-lang-v1_1` (147 MB). v1_1 is the Chinese
-  build (100 of 103 voices are Chinese). v1_0 is smaller and has the English voices the #812
-  listening check liked. They are the same size of network (82M), so speed is comparable.
+  build: 100 of its 103 voices are Chinese and only 3 are English (`af_maple`, `af_sol`,
+  `bf_vale`; sherpa-onnx docs). v1_0 is smaller and has `af_heart` and `bm_george`, the voices
+  the #812 listening check liked (that check used the full model, not this int8 build; see the
+  listening check in Phase 4). Both are 82M-parameter models, so speed is comparable.
 - **Windows is not clearly faster than real time** (0.90–0.98 on a fast laptop, and slower
   PCs exist). So Windows uses the same "prepare, then play" flow as Android. There is no
   sentence-by-sentence streaming path.
@@ -50,12 +52,21 @@ What it changes:
 
 1. **Model:** `kokoro-int8-multi-lang-v1_0`, English files only (table above). Pin the
    per-file sha256 values in code.
-2. **Hosting:** our own GitHub release on `mthous72/AzeRPG` (public), tag `voice-kokoro-v1_0-int8-1`.
-   It holds the six files as separate assets, with no archive, so the app does not unpack bzip2
-   and a broken file can be fetched again on its own. The asset URLs and the manifest (name, size,
-   sha256) are constants in `kokoro_voice_manifest.dart`. A new model means a new tag and a new
-   manifest. The owner uploads the assets (Phase 4); the app never follows a URL it was not
-   built with.
+2. **Hosting: Hugging Face, already published.** The files are in the sherpa-onnx maintainer's
+   repo `csukuangfj/kokoro-int8-multi-lang-v1_0` as separate files (checked 2026-12-17). Their
+   sha256 values for `model.int8.onnx`, `voices.bin` and both lexicons match the GitHub release
+   archive we tested. The app downloads
+   `https://huggingface.co/csukuangfj/kokoro-int8-multi-lang-v1_0/resolve/<commit>/<file>`, with
+   `<commit>` pinned to `57adb37fc0e8d4bd430cfc1b8f8c2294945b9af2` so the bytes cannot change
+   under us. Every file's size and sha256 are constants in `kokoro_voice_manifest.dart`, and a
+   file that does not match is thrown away, so a changed or substituted file cannot be installed.
+   The download follows redirects (Hugging Face serves files from its CDN), only from the
+   manifest URL, and the hash check is what makes that safe. This replaces my first idea of
+   uploading our own mirror (the issue preferred one). **Risk:** the repo belongs to one
+   person; if it is deleted or moved, new installs fail with the "download failed" message
+   (existing installs keep working). Mitigation if that happens: upload the six files to a
+   release on `mthous72/AzeRPG` and change the base URL in one place. The manifest and hashes
+   stay the same.
 3. **Storage:** `getApplicationSupportDirectory()/voices/kokoro-v1_0-int8/`. On Windows that is
    under `%APPDATA%\io.github.mthous72\AzeRPG`, which the uninstaller keeps (like campaigns).
    **Remove voice** deletes the folder. Android backup already includes only the campaign
@@ -72,7 +83,7 @@ What it changes:
    (`GlobalMemoryStatusEx`, `GetDiskFreeSpaceExW`), because the Windows runner is generated at
    build time and has no place for native code. `package:ffi` becomes a direct dependency.
 7. **The engine runs in one long-lived background isolate** (`KokoroWorker`). It calls
-   `initBindings()`, loads `OfflineTts` with 2 threads (best on the Pixel 7 Pro in #888), and
+   `initBindings()`, loads `OfflineTts` with 2 threads on Android (best on the Pixel 7 Pro in #888) and 4 on Windows (real-time factor 0.90 against 0.98 in the check above), and
    answers requests over a `SendPort`. It loads on the first request and is freed after 3 minutes
    idle, when the player leaves the play screen, or when the voice is removed. One request runs at
    a time.
@@ -111,7 +122,8 @@ What it changes:
 14. **Unknown words get a generated pronunciation.** The worker keeps a sorted `Int64List` of
     64-bit hashes of every word in the two lexicons (about 370,000 words, about 3 MB) to detect
     unknown words. Each unknown word gets a pronunciation from letter-to-sound rules. These are the
-    NRL rules (Elovitz et al., 1976, NRL Report 7948), a US government work in the public domain.
+    NRL rules (Elovitz et al., 1976, NRL Report 7948), a US Navy report. Its licence status is
+    to be confirmed in Phase 4; if it is not clear, write our own rules instead.
     The output is mapped to Kokoro's IPA tokens, with primary stress on the first vowel. New words
     are added to `lexicon-app.txt` in the voice folder. If a piece adds words, the worker reloads
     `OfflineTts` once before making that piece (about 2 s on Windows, 3–8 s on a phone). Names
@@ -207,8 +219,8 @@ Success criteria:
 
 ## Phase 2: install, remove and device checks
 
-1. `kokoro/kokoro_voice_manifest.dart`: tag, base URL, the six files (name, size, sha256),
-   `totalBytes`.
+1. `kokoro/kokoro_voice_manifest.dart`: base URL with the pinned commit, the six files (name,
+   size, sha256), `totalBytes`.
 2. `kokoro/kokoro_voice_store.dart`: `KokoroVoiceStore(root: Future<String?> Function(),
    http.Client, files)`, a `ChangeNotifier` with `state`: `unavailable(reason)`, `notInstalled`,
    `downloading(doneBytes, totalBytes)`, `installed`, `failed(problem)`.
@@ -303,15 +315,16 @@ Success criteria:
 
 ## Phase 4: packaging, hosting, licences and docs
 
-1. Hosting (owner, or the agent with the owner's go-ahead): create release `voice-kokoro-v1_0-int8-1`
-   on `mthous72/AzeRPG` with the six files, and check that the uploaded sha256 values match the
-   manifest (`tools/check_kokoro_release.ps1`, which downloads each asset and compares).
+1. Hosting check: `tools/check_kokoro_voice.ps1` downloads each file from the manifest URL and
+   compares size and sha256 with the manifest. Run it before release, and again if the URL ever
+   changes. No upload is needed (Decision 2).
 2. `client/android/app/build.gradle.kts`: `abiFilters` (Decision 19).
 3. Licences:
    - `CREDITS.md`, a new "On-device voice" section: Kokoro-82M (Apache-2.0), Koniwa `tnc`
      (CC BY 3.0), SIWIS (CC BY 4.0), the `misaki` word lists (Apache-2.0, plus anything its data
      notes name, which #897 left to check), sherpa-onnx (Apache-2.0), ONNX Runtime (MIT), and the
-     NRL letter-to-sound rules (public domain, credited).
+     NRL letter-to-sound rules (credit as the report asks, once its licence is confirmed, or
+     drop the credit if our own rules replace them).
    - `client/assets/kokoro/NOTICE.txt`, registered in `bundled_licenses.dart` and
      `bundled_licenses_test.dart`, because Flutter does not collect licences inside native
      libraries or downloaded files.
@@ -336,8 +349,8 @@ Success criteria:
 - [ ] Cancel the download halfway, and turn off the network halfway: no broken install; Try again
       works.
 - [ ] Tap to stop during preparation: it stops at once; the app stays usable.
-- [ ] Listening check: `af_heart` and `bm_george` on a narration paragraph, and five generated
-      names. Record the result in ADR-023.
+- [ ] Listening check of the int8 build (not yet heard): `af_heart` and `bm_george` on a
+      narration paragraph, and five generated names. Record the result in ADR-023.
 - [ ] Battery and heat over 10 minutes of reading on the phone, and backgrounding mid-preparation
       (#898 "Before building", still open; record the results, they do not block merging).
 
