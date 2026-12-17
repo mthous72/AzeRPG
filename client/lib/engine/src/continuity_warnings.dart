@@ -6,7 +6,8 @@
 /// character the turn took to 0 hit points, who is unconscious until healed
 /// (once for each fall, #567), and a condition the story removed from a
 /// character who did not have it, and a condition the conditions table has
-/// no rule for (#877). The model may
+/// no rule for (#877), and a mechanical change the engine refused (#917), in
+/// fixed words with the character's name. The model may
 /// report others, such as a player's action that contradicts a world fact,
 /// with a `continuity_warning` proposal.
 ///
@@ -15,8 +16,11 @@
 library;
 
 import 'death_saves.dart';
+import 'experience.dart' show experienceGainedChange;
+import 'inventory.dart';
 import 'models.dart';
 import 'py_text.dart';
+import 'rests.dart';
 import 'schema.dart';
 import 'turn_mechanics.dart';
 
@@ -31,6 +35,10 @@ const maxModelWarnings = 3;
 
 /// The longest warning the model may report, in characters.
 const maxWarningLength = 300;
+
+/// The most refused mechanical proposals one turn warns of (#917). The rest
+/// are still logged.
+const maxRejectedChangeWarnings = 3;
 
 /// Where a warning came from.
 abstract final class WarningSource {
@@ -204,6 +212,21 @@ ContinuityResult continuityWarnings(
       ),
     );
   }
+  // A change the story made that the sheet did not take (#917): in the
+  // engine's own words, with the character's name and nothing else the
+  // model wrote.
+  final refused = <String>{};
+  for (final rejected in mechanics?.rejected ?? const []) {
+    if (refused.length >= maxRejectedChangeWarnings) break;
+    final name = rejectedCharacterName(mechanics!.characters, rejected);
+    refused.add(
+      '${_refusedChange(mechanicalChangeWord(rejected), name)}, '
+      'but the engine did not apply it: ${rejected.problem}.',
+    );
+  }
+  for (final message in refused) {
+    warnings.add(ContinuityWarning(message, source: WarningSource.engine));
+  }
   final reported = <String>{};
   for (final proposal in turn.proposedUpdates) {
     if (proposal.type != continuityWarningProposal) continue;
@@ -244,4 +267,27 @@ List<String> savedWarnings(Object? outcomes) {
     if (message is String && pyStrip(message).isNotEmpty) shown.add(message);
   }
   return shown;
+}
+
+/// What the story did, in fixed words, for a refused change of [type] to
+/// [name] (null when it named no character of the campaign).
+String _refusedChange(String type, String? name) {
+  final who = name ?? 'a character';
+  return switch (type) {
+    MechanicalChangeType.damage => 'The story hurt $who',
+    MechanicalChangeType.healing => 'The story healed $who',
+    MechanicalChangeType.conditionAdded => 'The story gave $who a condition',
+    MechanicalChangeType.conditionRemoved =>
+      'The story took a condition from $who',
+    itemGainedChange => 'The story gave $who an item',
+    itemUsedChange => 'The story used up an item of $who',
+    itemLostChange => 'The story took an item from $who',
+    goldChangedChange => 'The story changed the gold of $who',
+    resourceSpentChange => 'The story spent a resource of $who',
+    resourceRestoredChange => 'The story restored a resource of $who',
+    shortRestChange => 'The story had $who take a short rest',
+    longRestChange => 'The story had $who take a long rest',
+    experienceGainedChange => 'The story gave $who experience',
+    _ => 'The story changed $who',
+  };
 }

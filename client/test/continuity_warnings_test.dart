@@ -402,6 +402,32 @@ void main() {
       );
     });
 
+    test('a refused change is shown and saved as a warning (#917)', () async {
+      final provider = direct([
+        reply('Ari tosses the lantern to Edrin.', [
+          {
+            'type': 'mechanical_change',
+            'updates': {
+              'character': 'player',
+              'change': 'item_lost',
+              'item': 'Moonlit Lantern',
+            },
+            'reason': 'Ari gave it away.',
+          },
+        ]),
+      ]);
+
+      final (_, trace) = await play(provider, 'toss the lantern');
+
+      final turns = await provider.loadTurns(campaignId);
+      expect(turns.single.warnings, [
+        'The story took an item from Ari, but the engine did not apply it: '
+            'the character does not have it.',
+      ]);
+      expect(trace.continuityWarnings, 1);
+      expect(trace.mechanicalRejected, 1);
+    });
+
     test(
       'a fall to 0 warns once, and healing wakes the player (#567)',
       () async {
