@@ -303,23 +303,34 @@ class _CampaignsPageState extends State<CampaignsPage> {
     });
   }
 
+  /// Builds a screen opened from the menu with the current Advanced features
+  /// setting, and again whenever it changes, so an open screen follows the
+  /// mode (#578). Settings are passed as listenables, not copied when a page
+  /// opens; see docs/decisions/ADR-019-settings-as-listenables.md.
+  Widget _followingAdvanced(Widget Function(bool advanced) build) =>
+      ListenableBuilder(
+        listenable: services.advancedFeatures,
+        builder: (_, __) => build(services.advancedFeatures.isOn),
+      );
+
   void _openCampaignSettings(BuildContext context) {
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => CampaignSettingsPage(
-        defaults: services.defaultPromptSettings,
-        // The default house rules, with Advanced features on (#670).
-        houseRules:
-            services.advancedFeatures.isOn ? services.defaultHouseRules : null,
-        // And the default engine rules (#683).
-        engineRules:
-            services.advancedFeatures.isOn ? services.defaultEngineRules : null,
-        // And the default for New places (#806).
-        newPlaces:
-            services.advancedFeatures.isOn ? services.defaultNewPlaces : null,
-        models: services.modelCatalog,
-        providers: services.directModels,
-        fillGenerator: services.campaignFillGenerator(),
-        library: services.characterLibrary,
+      builder: (_) => _followingAdvanced(
+        (advanced) => CampaignSettingsPage(
+          // A new state per mode: the page loads its defaults when it opens.
+          key: ValueKey(advanced),
+          defaults: services.defaultPromptSettings,
+          // The default house rules, with Advanced features on (#670).
+          houseRules: advanced ? services.defaultHouseRules : null,
+          // And the default engine rules (#683).
+          engineRules: advanced ? services.defaultEngineRules : null,
+          // And the default for New places (#806).
+          newPlaces: advanced ? services.defaultNewPlaces : null,
+          models: services.modelCatalog,
+          providers: services.directModels,
+          fillGenerator: services.campaignFillGenerator(),
+          library: services.characterLibrary,
+        ),
       ),
     ));
   }
@@ -407,34 +418,35 @@ class _CampaignsPageState extends State<CampaignsPage> {
 
   MaterialPageRoute<void> _playCreationRoute(BuildContext context) =>
       MaterialPageRoute<void>(
-        builder: (_) => CampaignCreationPage(
-          campaignStore: services.campaignStore,
-          characterGenerator: services.characterGenerator,
-          cardRepairer: services.cardRepairer,
-          lorebookSuggester: services.lorebookSuggester,
-          relationshipSuggester: services.relationshipSuggester,
-          playStyles: true,
-          contentLimits: true,
-          explicitMode: services.explicitMode,
-          advancedFeatures: services.advancedFeatures.isOn,
-          // Fills the House rules box (#670).
-          defaultHouseRules: services.defaultHouseRules.load,
-          // Starts a D&D 5e campaign's Engine rules (#683).
-          defaultEngineRules: services.defaultEngineRules.load,
-          defaultNewPlaces: services.defaultNewPlaces.load,
-          // Expand and Fill in the rest (#718); offline asks no model.
-          fillGenerator: services.campaignFillGenerator(),
-          // Offers the characters saved on this device (#736).
-          library: services.characterLibrary,
-          // The default story model, for the note when the cards are large
-          // for its context (#531). Offline asks no model.
-          storyModel: services.directModels == null ? null : _defaultStoryModel,
-          onCreated: (campaign) {
-            // One page turn from creation to play, not a close and an open.
-            _openConversation(context, campaign.id,
-                title: campaign.title, replace: true);
-          },
-        ),
+        builder: (_) => _followingAdvanced((advanced) => CampaignCreationPage(
+              campaignStore: services.campaignStore,
+              characterGenerator: services.characterGenerator,
+              cardRepairer: services.cardRepairer,
+              lorebookSuggester: services.lorebookSuggester,
+              relationshipSuggester: services.relationshipSuggester,
+              playStyles: true,
+              contentLimits: true,
+              explicitMode: services.explicitMode,
+              advancedFeatures: advanced,
+              // Fills the House rules box (#670).
+              defaultHouseRules: services.defaultHouseRules.load,
+              // Starts a D&D 5e campaign's Engine rules (#683).
+              defaultEngineRules: services.defaultEngineRules.load,
+              defaultNewPlaces: services.defaultNewPlaces.load,
+              // Expand and Fill in the rest (#718); offline asks no model.
+              fillGenerator: services.campaignFillGenerator(),
+              // Offers the characters saved on this device (#736).
+              library: services.characterLibrary,
+              // The default story model, for the note when the cards are large
+              // for its context (#531). Offline asks no model.
+              storyModel:
+                  services.directModels == null ? null : _defaultStoryModel,
+              onCreated: (campaign) {
+                // One page turn from creation to play, not a close and an open.
+                _openConversation(context, campaign.id,
+                    title: campaign.title, replace: true);
+              },
+            )),
       );
 
   /// What the play screen needs, the same on every path into play (#573).
@@ -463,6 +475,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
         story: services.storyExporter,
         saveStory: widget.saveBundle,
         advancedFeatures: services.advancedFeatures.isOn,
+        advancedSettings: services.advancedFeatures,
       );
 
   /// Opens play. With [replace], it takes the place of the screen on top.
@@ -523,15 +536,15 @@ class _CampaignsPageState extends State<CampaignsPage> {
 
   void _openResume(BuildContext context) {
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => ResumeCampaignPage(
-        campaignStore: services.campaignStore,
-        play: _play,
-        porter: services.campaignPorter,
-        deleter: services.campaignDeleter,
-        duplicator: services.campaignDuplicator,
-        safetyCopies: services.safetyCopies,
-        saveBundle: widget.saveBundle,
-      ),
+      builder: (_) => _followingAdvanced((_) => ResumeCampaignPage(
+            campaignStore: services.campaignStore,
+            play: _play,
+            porter: services.campaignPorter,
+            deleter: services.campaignDeleter,
+            duplicator: services.campaignDuplicator,
+            safetyCopies: services.safetyCopies,
+            saveBundle: widget.saveBundle,
+          )),
     ));
   }
 
@@ -843,11 +856,14 @@ class _ProvidersRouteState extends State<_ProvidersRoute> {
   }
 
   @override
-  Widget build(BuildContext context) => ProvidersPage(
-        controller: _controller,
-        onContinue: widget.onContinue,
-        advanced: widget.services.advancedFeatures.isOn,
-        router: widget.services.directModels,
-        openRouterModels: widget.services.modelCatalog,
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: widget.services.advancedFeatures,
+        builder: (_, __) => ProvidersPage(
+          controller: _controller,
+          onContinue: widget.onContinue,
+          advanced: widget.services.advancedFeatures.isOn,
+          router: widget.services.directModels,
+          openRouterModels: widget.services.modelCatalog,
+        ),
       );
 }
