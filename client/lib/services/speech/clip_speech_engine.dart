@@ -64,6 +64,49 @@ abstract interface class ClipSource {
   Future<Uint8List> synthesize(ClipRequest request);
 }
 
+/// A request to stop work on a clip (#898). [ClipSpeechEngine] cancels it
+/// when the player stops, or moves on to another piece.
+class ClipCancel {
+  bool _cancelled = false;
+  final _listeners = <VoidCallback>[];
+
+  bool get isCancelled => _cancelled;
+
+  /// Asks the work to stop. Calls each listener once. Safe to call twice.
+  void cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    final listeners = List.of(_listeners);
+    _listeners.clear();
+    for (final listener in listeners) {
+      listener();
+    }
+  }
+
+  /// Calls [listener] when cancelled, or at once if it already is.
+  void onCancel(VoidCallback listener) {
+    if (_cancelled) {
+      listener();
+    } else {
+      _listeners.add(listener);
+    }
+  }
+}
+
+/// A [ClipSource] that takes long enough to show progress and to stop (the
+/// on-device voice, #898). When the source is one, [ClipSpeechEngine] passes
+/// a [ClipCancel] and reports the progress.
+abstract interface class ProgressiveClipSource implements ClipSource {
+  /// Like [ClipSource.synthesize], but calls [onProgress] with the sentences
+  /// done and the total, and stops soon after [cancel] is cancelled. A
+  /// cancelled request throws and returns nothing.
+  Future<Uint8List> synthesizeWithProgress(
+    ClipRequest request, {
+    required ClipCancel cancel,
+    void Function(int done, int total)? onProgress,
+  });
+}
+
 /// [PreparingSpeechEngine] on returned clips (#813).
 ///
 /// For each piece: the cached clip, or else a new one from [ClipSource],
@@ -94,6 +137,10 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
   VoidCallback? _onDone;
   void Function(String message)? _onError;
   void Function(Duration? length)? _onStarted;
+  void Function(int done, int total)? _onProgress;
+
+  /// The clip being made by a [ProgressiveClipSource], to stop it.
+  ClipCancel? _work;
 
   SpeechVoice? _voice;
   double _speed = 1.0;
@@ -119,6 +166,11 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
   @override
   set onStarted(void Function(Duration? length)? callback) =>
       _onStarted = callback;
+
+  /// Called with the sentences done and the total while a
+  /// [ProgressiveClipSource] makes a clip (#898).
+  set onProgress(void Function(int done, int total)? callback) =>
+      _onProgress = callback;
 
   @override
   Future<bool> init() async => true;
@@ -177,6 +229,7 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
   @override
   Future<void> speak(String text) async {
     final session = ++_session;
+    _abandon();
     _release();
     final key = _keyFor(text);
     // The passage's own clip for this piece, from its manifest.
@@ -207,12 +260,30 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
         prepared = await _player.prepareFile(cached.path);
         length = cached.duration;
       } else {
-        final bytes = await _source.synthesize((
+        final request = (
           text: key.text,
           voice: key.voice,
           speed: _speed,
           format: _source.format,
-        ));
+        );
+        final source = _source;
+        final Uint8List bytes;
+        if (source is ProgressiveClipSource) {
+          final cancel = _work = ClipCancel();
+          try {
+            bytes = await source.synthesizeWithProgress(
+              request,
+              cancel: cancel,
+              onProgress: (done, total) {
+                if (_current(session)) _onProgress?.call(done, total);
+              },
+            );
+          } finally {
+            if (identical(_work, cancel)) _work = null;
+          }
+        } else {
+          bytes = await source.synthesize(request);
+        }
         final clip = validateClip(bytes, _source.format);
         final kept = await _cache.put(key, clip);
         if (!_current(session)) return;
@@ -262,7 +333,15 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
   void _end() {
     _session++;
     _clip = null;
+    _abandon();
     _release();
+  }
+
+  /// Stops the clip being made, if any (#898).
+  void _abandon() {
+    final work = _work;
+    _work = null;
+    work?.cancel();
   }
 
   void _clipCompleted(int clip) {
@@ -290,6 +369,7 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
     _onDone = null;
     _onError = null;
     _onStarted = null;
+    _onProgress = null;
     await _player.dispose();
   }
 }

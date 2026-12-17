@@ -132,8 +132,8 @@ What it changes:
 14. **Unknown words get a generated pronunciation.** The worker keeps a sorted `Int64List` of
     64-bit hashes of every word in the two lexicons (about 370,000 words, about 3 MB) to detect
     unknown words. Each unknown word gets a pronunciation from letter-to-sound rules. These are the
-    NRL rules (Elovitz et al., 1976, NRL Report 7948), a US Navy report. Its licence status is
-    to be confirmed in Phase 4; if it is not clear, write our own rules instead.
+    rules written for this project in the style of the classic rule sets (the NRL set was not
+    used; its licence status was unclear). See Implementation notes, Phase 1.
     The output is mapped to Kokoro's IPA tokens, with primary stress on the first vowel. New words
     are added to `lexicon-app.txt` in the voice folder. If a piece adds words, the worker reloads
     `OfflineTts` once before making that piece (about 2 s on Windows, 3–8 s on a phone). Names
@@ -345,8 +345,7 @@ Success criteria:
    - `CREDITS.md`, a new "On-device voice" section: Kokoro-82M (Apache-2.0), Koniwa `tnc`
      (CC BY 3.0), SIWIS (CC BY 4.0), the `misaki` word lists (Apache-2.0, plus anything its data
      notes name, which #897 left to check), sherpa-onnx (Apache-2.0), ONNX Runtime (MIT), and the
-     NRL letter-to-sound rules (credit as the report asks, once its licence is confirmed, or
-     drop the credit if our own rules replace them).
+     the letter-to-sound rules need no credit (they are this project's own).
    - `client/assets/kokoro/NOTICE.txt`, registered in `bundled_licenses.dart` and
      `bundled_licenses_test.dart`, because Flutter does not collect licences inside native
      libraries or downloaded files.
@@ -373,6 +372,8 @@ Success criteria:
 - [ ] Tap to stop during preparation: it stops at once; the app stays usable.
 - [ ] Listening check of the int8 build (not yet heard): `af_heart` and `bm_george` on a
       narration paragraph, and five generated names. Record the result in ADR-023.
+      (2026-12-17: the Phase 1 desktop samples of both voices, with names, numbers and
+      dialogue, were heard and can be followed. Repeat on the phone and record it in ADR-023.)
 - [ ] Battery and heat over 10 minutes of reading on the phone, and backgrounding mid-preparation
       (#898 "Before building", still open; record the results, they do not block merging).
 
@@ -422,3 +423,58 @@ phone checks repeat them on a phone.
   sentence.
 - **#890 changes** may move the code this plan names. Re-read `speech_service.dart` and
   `read_aloud.dart` after it merges, and adjust the steps rather than the decisions.
+
+## Implementation notes
+
+### Phase 1 (2026-12-17)
+
+Built: `client/lib/services/speech/kokoro/` (`kokoro_text.dart`, `letter_to_sound.dart`,
+`kokoro_lexicon.dart`, `kokoro_engine.dart`, `kokoro_worker.dart`, `kokoro_clip_source.dart`,
+`kokoro_runtime.dart`, `kokoro_sherpa_runtime.dart`, `kokoro_errors.dart`), `ProgressiveClipSource`,
+`ClipCancel` and `onProgress` in `clip_speech_engine.dart`, and `sherpa_onnx` 2.0.4 and `ffi` in
+`pubspec.yaml`. Tests: five new unit test files, and `kokoro_real_engine_test.dart` for the real
+model.
+
+What changed from the plan, and why:
+
+1. **The engine drops words with punctuation attached, which the plan did not know.** Measured
+   with the real engine: `"Hello`, `(quietly)`, `'hello'`, `“hello` and `door—and` are not in its
+   word list and are skipped. A word followed by `,.;:!?` or an ellipsis is fine. So the first word
+   of every line of dialogue would have been lost. `kokoro_text.dart` now removes dialogue quotes,
+   turns brackets and dashes into commas, drops single quote marks, splits letters from digits
+   ("Mod12"), and turns any other character without a symbol into a space. On the real model,
+   `"Hello world," she said (quietly)—and left.` made 1.4 s of audio sent as it was and 2.7 s
+   prepared.
+2. **Possessives of known words need entries too.** The word list has `it's` and `don't` but not
+   `dragon's`, `king's` or `Mary's`. `kokoroEntriesFor` makes the possessive from the base word's
+   real sounds (found in the list), and from the rules only when the base word is unknown.
+3. **The cache key has no lexicon version.** A version that changed whenever a new name was learned
+   would throw away every cached clip. A clip is only made after its words have entries, so none is
+   made with a word skipped. `profile.revision` is bumped when the text rules or the
+   pronunciation rules change.
+4. **Letter-to-sound rules are our own**, not NRL (licence unclear). Checked against the 173,173
+   words of 4+ letters in the engine's US list: 27.0% phoneme error, and every symbol it writes is in
+   `tokens.txt`. Names such as "Thrandor", "Kaelith" and "Eldrinwyn" come out as plausible English.
+   Whether they sound right is the Phase 4 listening check; a sample with both voices was made for it.
+5. **All-capital words:** only the game table (`HP`, `AC`, `NPC`, `STR`, and so on) and capitals
+   with no vowel (`TNT`) are spelled. A shouted word ("STOP!") stays a word.
+6. **Cancel works inside a sentence, but at the engine's own chunk size.** Returning 0 from the
+   progress callback does stop it. Measured on this laptop: a long sentence of 40 comma-separated
+   clauses stopped 0.36 s after the request. A short sentence with no inner break ran on to its end:
+   1.3 s. So a stop lands within one sentence of the engine's own splitting, as Decision 8 allowed.
+7. **Speed on this laptop (Windows 11, 4 threads, other programs running):** real-time factor 1.11
+   for a 3-sentence passage including the first model load (about 2 s); about 0.9 once loaded.
+   Phase 3 should pick 4 threads on Windows and 2 on Android.
+8. **The real-engine test is in `test/`, not `integration_test/`**, and is skipped unless
+   `AZERPG_KOKORO_DIR` names the voice files. It runs on the host VM, so the normal gate stays
+   quick, and it needs `AZERPG_SHERPA_DLL_DIR` (see the file header). The packaged app's DLL
+   bundling is a Phase 4 check.
+9. **Windows loads `System32\onnxruntime.dll` first on this machine.** It is Windows ML's
+   version 1.17.1 and is too old (the engine needs a newer API). A process that only puts the
+   right folder on `PATH` crashes inside the engine. The packaged app has the engine's own
+   `onnxruntime.dll` beside its `.exe`, which Windows searches first, so it should be fine; **Phase
+   4 must confirm it on the release build and the installer, on a machine that has the System32
+   copy** (this laptop does). If it is not fine, the runtime must preload the DLL by path, as the
+   test helper does (`SherpaKokoroRuntime(libraryDir:)`).
+10. `client/windows/` is not in the repo (it is generated by `check.ps1 -Release`), so a Windows
+    build with the new dependency was not run in Phase 1. Phase 4 does it.
