@@ -13,6 +13,7 @@ import 'move_proposals.dart';
 import 'narration_style.dart';
 import 'outline_progress.dart';
 import 'campaign_type.dart';
+import 'npc_activity.dart';
 import 'play_style.dart';
 import 'relationship_status.dart';
 import 'py_text.dart';
@@ -276,13 +277,19 @@ class ContextAssembler {
       for (final fact in state.worldFacts)
         if (fact.visibility == Visibility.player) fact.statement,
     ].join('\n');
+    // Only when the story has set them (#836), so a state without them
+    // reads as before.
+    final activity = state.currentActivity;
+    final pursuit = state.pursuit;
     return '$text\n'
         'NPC public goals: ${state.goals.join(', ')}\n'
         'NPC public knowledge: ${state.knowledge.join(', ')}\n'
         // Written as Python prints a dict, as the backend's prompt has it.
         'NPC emotions: ${pyFloatMapRepr(state.emotions)}\n'
         'Public relationships: $relationships\n'
-        'Public world facts: $facts';
+        'Public world facts: $facts'
+        '${activity == null ? '' : '\nNPC current activity: $activity'}'
+        '${pursuit == null ? '' : '\nNPC current pursuit: $pursuit'}';
   }
 }
 
@@ -445,7 +452,9 @@ ModelOverrides effectiveModelSettings(
 ///
 /// [startingPrompts], dealt for the turn (see `dealStartingPrompts`, #834),
 /// are offered to the model in the turn text. [npcRules] false leaves the
-/// NPC behaviour rules out of [narrationStyleContract].
+/// NPC behaviour rules out of [narrationStyleContract]. With [npcActivity]
+/// the model is told about the NPC's `current_activity` and `pursuit`
+/// (#836, see `npcActivityContract`).
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -477,6 +486,7 @@ LoadedCampaignContext loadCampaignContext({
   String relationshipStart = RelationshipBand.uncertain,
   bool narrationStyle = false,
   bool npcRules = true,
+  bool npcActivity = false,
   List<String> startingPrompts = const [],
   SpeakerCast? speakerCast,
   EngineEnv env = const EngineEnv(),
@@ -542,6 +552,7 @@ LoadedCampaignContext loadCampaignContext({
             )
             case final start when start.isNotEmpty)
           start,
+      if (npcActivity && primary != null) npcActivityContract,
       if (campaignFacts) campaignFactsContract,
       if (locations) locationContract,
       if (locations) moveContract,

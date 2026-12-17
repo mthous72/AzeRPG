@@ -294,7 +294,12 @@ class NpcStateUpdates extends EngineModel {
       _nullable('knowledge', const ListType(_someText)),
       _nullable('private_notes', const ListType(_someText)),
       _nullable('memory', ModelType(() => Memory.schema)),
+      // What the NPC is doing and pursuing (#836), device only: an empty
+      // string clears the field.
+      _nullable('current_activity', _activity),
+      _nullable('pursuit', _activity),
     ],
+    omittedWhenNull: const {'current_activity', 'pursuit'},
     checks: const ['_reject_nulls'],
     // A field that is sent must hold a value; leave it out to keep it.
     before: (input) {
@@ -322,7 +327,15 @@ class NpcStateUpdates extends EngineModel {
   List<String>? get privateNotes =>
       json['private_notes'] == null ? null : _texts('private_notes');
   Memory? get memory => _maybe('memory', Memory.raw);
+  String? get currentActivity => json['current_activity'] as String?;
+  String? get pursuit => json['pursuit'] as String?;
 }
+
+/// The longest `current_activity` or `pursuit` line (#836), so the campaign
+/// row stays bounded.
+const maxNpcActivityLength = 200;
+
+const _activity = StrType(max: maxNpcActivityLength);
 
 class Relationship extends EngineModel {
   const Relationship.raw(super.json);
@@ -424,18 +437,26 @@ class NpcState extends EngineModel {
   ]) => NpcState.raw(schema.validate(input, env));
 
   static const _free = FloatType();
-  static final schema = Schema('NPCState', [
-    _required('character_id', _ref),
-    _map('emotions', _free),
-    _list('goals', _text),
-    _list('knowledge', _text),
-    _map('relationships', _free),
-    _list('relationship_records', ModelType(() => Relationship.schema)),
-    _list('world_facts', ModelType(() => WorldFact.schema)),
-    _list('private_notes', _text),
-    _list('memories', ModelType(() => Memory.schema)),
-    _list('update_history', ModelType(() => NpcStateUpdateProposal.schema)),
-  ]);
+  static final schema = Schema(
+    'NPCState',
+    [
+      _required('character_id', _ref),
+      _map('emotions', _free),
+      _list('goals', _text),
+      _list('knowledge', _text),
+      _map('relationships', _free),
+      _list('relationship_records', ModelType(() => Relationship.schema)),
+      _list('world_facts', ModelType(() => WorldFact.schema)),
+      _list('private_notes', _text),
+      _list('memories', ModelType(() => Memory.schema)),
+      _list('update_history', ModelType(() => NpcStateUpdateProposal.schema)),
+      // What the NPC is doing now, and what they are pursuing in this scene
+      // (#836), device only: null until the story sets one.
+      _nullable('current_activity', _activity),
+      _nullable('pursuit', _activity),
+    ],
+    omittedWhenNull: const {'current_activity', 'pursuit'},
+  );
 
   String get characterId => json['character_id'] as String;
   Map<String, double> get emotions => _numbers('emotions');
@@ -447,6 +468,12 @@ class NpcState extends EngineModel {
   List<WorldFact> get worldFacts => _models('world_facts', WorldFact.raw);
   List<String> get privateNotes => _texts('private_notes');
   List<Memory> get memories => _models('memories', Memory.raw);
+
+  /// What the NPC is doing now, or null (#836).
+  String? get currentActivity => json['current_activity'] as String?;
+
+  /// What the NPC is trying to get or protect in this scene, or null (#836).
+  String? get pursuit => json['pursuit'] as String?;
   List<NpcStateUpdateProposal> get updateHistory =>
       _models('update_history', NpcStateUpdateProposal.raw);
 }
