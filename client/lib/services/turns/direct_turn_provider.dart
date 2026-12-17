@@ -123,6 +123,8 @@ class DirectTurnProvider implements TurnProvider {
     this.explicitModeAllowed = explicitModeBuild,
     this.recoverMissingUpdates = true,
     this.refusalFlags,
+    this.npcRules = true,
+    this.dealPrompts = startingPromptsDefault,
     DiagnosticLogger? logger,
   }) : _models =
            models ??
@@ -137,6 +139,12 @@ class DirectTurnProvider implements TurnProvider {
 
   /// Whether each turn asks the model if the action needs a check.
   final bool narrativeChecks;
+
+  /// Whether the narration rules include the NPC behaviour rules, and
+  /// whether each turn is dealt starting points (#834). The A/B playtest
+  /// turns them off to play its baselines.
+  final bool npcRules;
+  final bool dealPrompts;
 
   /// Whether a saved turn brings the campaign's story summary up to date
   /// (#475).
@@ -222,6 +230,8 @@ class DirectTurnProvider implements TurnProvider {
     final engine = DeviceTurnEngine(
       store,
       explicitModeAllowed: explicitModeAllowed,
+      npcRules: npcRules,
+      dealPrompts: dealPrompts,
     );
     final id = turnId ?? newRequestId();
     // Read once for the whole turn (#575).
@@ -415,6 +425,7 @@ class DirectTurnProvider implements TurnProvider {
       opening: opening,
       openingGreeting: openingParts,
       historyBudget: historyBudget,
+      turnId: id,
     );
     // Fitted to the model's context, when it is known (#531): a null
     // [lowered] keeps the campaign's output limit.

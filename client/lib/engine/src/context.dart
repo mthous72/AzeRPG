@@ -18,6 +18,7 @@ import 'relationship_status.dart';
 import 'py_text.dart';
 import 'schema.dart';
 import 'speaker_tags.dart';
+import 'starting_prompts.dart' show startingPromptsText;
 import 'turn_history.dart';
 import 'turn_output.dart';
 
@@ -441,6 +442,10 @@ ModelOverrides effectiveModelSettings(
 /// thoughts, parentheses for notes to the narrator. Both follow the
 /// engine's own instructions, in either play style. They are the device's
 /// own, so they are off unless asked for.
+///
+/// [startingPrompts], dealt for the turn (see `dealStartingPrompts`, #834),
+/// are offered to the model in the turn text. [npcRules] false leaves the
+/// NPC behaviour rules out of [narrationStyleContract].
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -471,6 +476,8 @@ LoadedCampaignContext loadCampaignContext({
   bool relationship = false,
   String relationshipStart = RelationshipBand.uncertain,
   bool narrationStyle = false,
+  bool npcRules = true,
+  List<String> startingPrompts = const [],
   SpeakerCast? speakerCast,
   EngineEnv env = const EngineEnv(),
 }) {
@@ -513,7 +520,8 @@ LoadedCampaignContext loadCampaignContext({
       gameMaster
           ? gameMasterEngineInstructions(gameMasterStructuredOutputContract)
           : engineInstructions,
-      if (narrationStyle && user != null) narrationStyleContract(user.name),
+      if (narrationStyle && user != null)
+        narrationStyleContract(user.name, npcRules: npcRules),
       if (narrationStyle && user != null) playerInputConventions(user.name),
       if (narrationStyle && gameMaster) gameMasterNarrationContract,
       if (narrationStyle && gameMaster) gameMasterInputConventions,
@@ -563,6 +571,8 @@ LoadedCampaignContext loadCampaignContext({
       if (primary != null && npcPrivateNotes.isNotEmpty) npcPrivateNotes,
       if (locations && hiddenPlaces.isNotEmpty) hiddenPlaces,
       if (locations && scenePlace.isNotEmpty) scenePlace,
+      // Dealt each turn, so after everything that is cached (#834).
+      if (startingPrompts.isNotEmpty) startingPromptsText(startingPrompts),
     ].join('\n\n'),
     sx5: sx5Instructions,
     rules: withHouseRules(
