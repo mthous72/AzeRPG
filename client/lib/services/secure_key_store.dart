@@ -105,7 +105,32 @@ extension OpenRouterKeyPresence on SecureKeyStore {
   }
 }
 
+/// The Android options for every [FlutterSecureStorage] the app creates.
+///
+/// flutter_secure_storage 10.x writes with stronger ciphers than 9.x and
+/// migrates data saved by 9.x on first access. Both migration flags are set
+/// here rather than left to the package defaults, so a later default change
+/// cannot drop them. [migrateWithBackup] keeps the old data until the
+/// migration finishes, so a crash part-way does not lose a key. Remove both
+/// in step B (11.x), which drops the old ciphers (#842).
+///
+/// `resetOnError` stays at the 10.x default (true): an unrecoverable
+/// keystore error wipes storage, and the key reads as missing, so the player
+/// is asked to paste it again.
+const appAndroidOptions = AndroidOptions(
+  migrateOnAlgorithmChange: true,
+  migrateWithBackup: true,
+);
+
+/// The platform secure storage the app uses, with [appAndroidOptions].
+const appSecureStorage = FlutterSecureStorage(aOptions: appAndroidOptions);
+
 /// The [SecureKeyStore] in platform secure storage.
+///
+/// Reads never throw: a key that cannot be read (a wiped keystore, a
+/// missing keyring) reads as missing, so every screen shows its "key
+/// missing" state and asks for the key again instead of failing. Writes
+/// still throw, so a failed save is shown.
 ///
 /// Storage names, which must not change:
 /// - OpenRouter's key stays at `openrouter_api_key`, its name before #444,
@@ -115,7 +140,7 @@ extension OpenRouterKeyPresence on SecureKeyStore {
 /// - a provider's setup values are JSON at `provider_setup_<id>`.
 class FlutterSecureKeyStore extends SecureKeyStore {
   FlutterSecureKeyStore({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? appSecureStorage;
 
   final FlutterSecureStorage _storage;
 
@@ -140,8 +165,14 @@ class FlutterSecureKeyStore extends SecureKeyStore {
   }
 
   @override
-  Future<String?> readProviderKey(String providerId) =>
-      _storage.read(key: keyName(providerId));
+  Future<String?> readProviderKey(String providerId) async {
+    final name = keyName(providerId);
+    try {
+      return await _storage.read(key: name);
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Future<void> deleteProviderKey(String providerId) async {
@@ -153,7 +184,12 @@ class FlutterSecureKeyStore extends SecureKeyStore {
   Future<Set<String>> providersWithKeys(Iterable<String> providerIds) async {
     final found = <String>{};
     for (final id in providerIds) {
-      if (await _storage.containsKey(key: keyName(id))) found.add(id);
+      final name = keyName(id);
+      try {
+        if (await _storage.containsKey(key: name)) found.add(id);
+      } catch (_) {
+        // Unreadable counts as no key.
+      }
     }
     return found;
   }
@@ -174,7 +210,13 @@ class FlutterSecureKeyStore extends SecureKeyStore {
 
   @override
   Future<Map<String, String>> readProviderSetup(String providerId) async {
-    final stored = await _storage.read(key: setupName(providerId));
+    final name = setupName(providerId);
+    final String? stored;
+    try {
+      stored = await _storage.read(key: name);
+    } catch (_) {
+      return {};
+    }
     if (stored == null) return {};
     try {
       final decoded = jsonDecode(stored);
