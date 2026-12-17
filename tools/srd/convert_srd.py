@@ -9,7 +9,8 @@ item text is kept.
 The numbers are cross-checked against the 5e-bits 2024 data (5e-srd-api, MIT code). That
 data is only compared, never written: per class and level the proficiency bonus, spell slots,
 cantrips and prepared spells; per class the saving throws and spellcasting ability; and the
-spell set (name, level, classes). A difference stops the script unless ALLOWED_DIFFERENCES
+spell set (name, level, classes); and, per class, the multiclassing prerequisites and
+proficiencies (#870). A difference stops the script unless ALLOWED_DIFFERENCES
 lists it, with a comment saying how it was checked against the SRD 5.2.1 PDF.
 
 Usage, from the repository root:
@@ -83,6 +84,51 @@ SPELLCASTING_ABILITY = {
     "wizard": "intelligence",
 }
 CASTER_KIND = {"FULL": "full", "HALF": "half", "PACT": "pact", "NONE": None}
+
+# Multiclassing (ADR-021, #870). Prerequisites are read from each class's Primary Ability row
+# ("Strength or Dexterity" is any one, every other row is all of them) and the score needed is the
+# SRD's Multiclassing > Prerequisites rule.
+MULTICLASS_MINIMUM_SCORE = 13
+MULTICLASS_RULE_URL = OPEN5E + "/v2/rules/" + PREFIX + "multiclassing_spellcasting/?format=json"
+
+# What a class gives a character who takes it as a later class: each class's "As a Multiclass
+# Character" entry in the SRD 5.2.1, typed in by hand (ADR-021 point 4) and proved by the
+# 5e-bits cross-check. Names and counts only. "skills" is how many skills the character picks and
+# "skill_list" where from: "any" skill, or the class's own skill list ("class").
+MULTICLASS_PROFICIENCIES = {
+    "barbarian": {"armor": ["shield"], "weapons": ["martial"]},
+    "bard": {"armor": ["light"], "skills": 1, "skill_list": "any",
+             "tool_choices": [{"count": 1, "kind": "musical-instrument"}]},
+    "cleric": {"armor": ["light", "medium", "shield"]},
+    "druid": {"armor": ["light", "shield"]},
+    "fighter": {"armor": ["light", "medium", "shield"], "weapons": ["martial"]},
+    "monk": {},
+    "paladin": {"armor": ["light", "medium", "shield"], "weapons": ["martial"]},
+    "ranger": {"armor": ["light", "medium", "shield"], "weapons": ["martial"],
+               "skills": 1, "skill_list": "class"},
+    "rogue": {"armor": ["light"], "tools": ["thieves-tools"], "skills": 1, "skill_list": "class"},
+    "sorcerer": {},
+    "warlock": {"armor": ["light"]},
+    "wizard": {},
+}
+
+# Which classes add to the Multiclass Spellcaster level (Multiclassing > Spellcasting): every
+# level of a "full" class, half the levels (rounded up) of a "half" class. Warlock's Pact Magic
+# is a separate pool and adds nothing. Checked against the SRD text by the converter.
+MULTICLASS_CONTRIBUTION = {
+    "bard": "full", "cleric": "full", "druid": "full", "sorcerer": "full", "wizard": "full",
+    "paladin": "half", "ranger": "half",
+    "barbarian": "none", "fighter": "none", "monk": "none", "rogue": "none",
+    "warlock": "none",
+}
+
+BITS_PROFICIENCIES = {
+    "light-armor": ("armor", "light"),
+    "medium-armor": ("armor", "medium"),
+    "shields": ("armor", "shield"),
+    "martial-weapons": ("weapons", "martial"),
+    "tool-thieves-tools": ("tools", "thieves-tools"),
+}
 
 # Words the Open5e core traits tables split in two (PDF extraction). Each fix is printed.
 TEXT_FIXES = {
@@ -316,6 +362,54 @@ def column(feature):
     return {row["level"]: row["column_value"] for row in feature["data_for_class_table"]}
 
 
+def convert_multiclass(key, primary_text, skill_choices, where):
+    """A class's multiclassing data: prerequisites, proficiencies gained, caster contribution."""
+    if key not in MULTICLASS_PROFICIENCIES or key not in MULTICLASS_CONTRIBUTION:
+        fail(f"{where}: no multiclass proficiencies or caster contribution typed in")
+    given = MULTICLASS_PROFICIENCIES[key]
+    abilities = ability_list(primary_text, where)
+    if len(abilities) == 1:
+        mode = "all"
+    elif " or " in primary_text:
+        mode = "any"
+    elif " and " in primary_text:
+        mode = "all"
+    else:
+        fail(f"{where}: cannot tell whether {primary_text!r} needs one ability or all")
+    skills = given.get("skills", 0)
+    from_list = []
+    if skills and given["skill_list"] == "class":
+        from_list = list(skill_choices["from"])
+        if not from_list:
+            fail(f"{where}: the class skill list is empty")
+    return {
+        "prerequisites": {"minimum": MULTICLASS_MINIMUM_SCORE, "mode": mode, "abilities": abilities},
+        "proficiencies": {
+            "armor": list(given.get("armor", [])),
+            "weapons": list(given.get("weapons", [])),
+            "tools": list(given.get("tools", [])),
+            "tool_choices": [dict(c) for c in given.get("tool_choices", [])],
+            "skill_choices": {"count": skills, "from": from_list},
+        },
+        "caster_contribution": MULTICLASS_CONTRIBUTION[key],
+    }
+
+
+def convert_multiclass_slots(source):
+    """The SRD's Multiclass Spellcaster table: nine slot counts for each caster level 1 to 20."""
+    text = source.get(MULTICLASS_RULE_URL)["desc"]
+    rows = []
+    for line in text.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == 10 and cells[0].isdigit():
+            # The table leaves a level with no slot as a dash; that is 0.
+            rows.append({"caster_level": int(cells[0]),
+                         "spell_slots": [int(c) if c.isdigit() else 0 for c in cells[1:]]})
+    if [r["caster_level"] for r in rows] != list(range(1, 21)):
+        fail("the Multiclass Spellcaster table does not have caster levels 1 to 20")
+    return rows, text
+
+
 def convert_class(raw, subclass_raw, index):
     key = strip_key(raw["key"])
     where = f"class {key}"
@@ -378,6 +472,7 @@ def convert_class(raw, subclass_raw, index):
         key=lambda x: (x["level"], x["name"]),
     )
     tools = table.get("Tool Proficiencies")
+    skill_choices = parse_skill_choices(table["Skill Proficiencies"], where)
     return {
         "key": key,
         "name": raw["name"],
@@ -386,12 +481,13 @@ def convert_class(raw, subclass_raw, index):
         # The core traits table, not the class's saving_throws field: that field lists the
         # primary abilities for Fighter and Monk (the 5e-bits cross-check catches this).
         "saving_throws": ability_list(table["Saving Throw Proficiencies"], where),
-        "skill_choices": parse_skill_choices(table["Skill Proficiencies"], where),
+        "skill_choices": skill_choices,
         "weapon_proficiencies": table["Weapon Proficiencies"],
         "armor_training": table["Armor Training"],
         "tool_proficiencies": tools,
         "starting_equipment": parse_equipment(table["Starting Equipment"], index, where),
         "spellcasting": {"kind": caster, "ability": SPELLCASTING_ABILITY[key]} if caster else None,
+        "multiclass": convert_multiclass(key, table["Primary Ability"], skill_choices, where),
         "subclass": {"key": sub_key, "name": subclass_raw["name"], "features": sub_features},
         "levels": levels,
     }
@@ -559,6 +655,92 @@ def cross_check(data, source, ref):
     return diffs
 
 
+def bits_multiclass(entry):
+    """A 5e-bits multi_classing record: prerequisites and the proficiencies it gives."""
+    if "prerequisite_options" in entry:
+        mode, picks = "any", entry["prerequisite_options"]["from"]["options"]
+    else:
+        mode, picks = "all", entry.get("prerequisites", [])
+    minimums = {p["minimum_score"] for p in picks}
+    abilities = sorted(BITS_ABILITIES[p["ability_score"]["index"]] for p in picks)
+    prof = {"armor": set(), "weapons": set(), "tools": set(), "skills": set(), "skill_count": 0, "tool_choices": []}
+    for p in entry.get("proficiencies", []):
+        group, name = BITS_PROFICIENCIES[p["index"]]
+        prof[group].add(name)
+    for choice in entry.get("proficiency_choices", []):
+        names = [o["item"]["index"] for o in choice["from"]["options"]]
+        if all(n.startswith("skill-") for n in names):
+            prof["skills"] = {n[len("skill-"):] for n in names}
+            prof["skill_count"] = choice["choose"]
+        else:
+            prof["tool_choices"].append(choice["choose"])
+    return mode, minimums, abilities, prof
+
+
+def cross_check_multiclass(data, source, ref, rule_text):
+    """Differences between the multiclassing data and 5e-bits and the SRD's own tables."""
+    classes = source.get(BITS.format(ref=ref, name="5e-SRD-Classes.json"))
+    ours = {c["key"]: c for c in data["classes"]}
+    all_skills = {key for key, _, _ in SKILLS}
+    diffs = []
+    for c in classes:
+        cls = ours.get(c["index"])
+        if cls is None or "multi_classing" not in c:
+            diffs.append(f"{c['index']}: no multiclass data to compare")
+            continue
+        mine = cls["multiclass"]
+        mode, minimums, abilities, prof = bits_multiclass(c["multi_classing"])
+        pre = mine["prerequisites"]
+        where = cls["key"]
+        if (pre["mode"], {pre["minimum"]}, sorted(pre["abilities"])) != (mode, minimums, abilities):
+            diffs.append(f"{where}: prerequisites {pre} != {mode} {sorted(minimums)} {abilities}")
+        mp = mine["proficiencies"]
+        for group in ("armor", "weapons", "tools"):
+            if set(mp[group]) != prof[group]:
+                diffs.append(f"{where}: multiclass {group} {sorted(mp[group])} != {sorted(prof[group])}")
+        choice = mp["skill_choices"]
+        resolved = set(choice["from"]) or (all_skills if choice["count"] else set())
+        if (choice["count"], resolved) != (prof["skill_count"], prof["skills"]):
+            diffs.append(f"{where}: multiclass skill picks {choice['count']} of {sorted(resolved)} != "
+                         f"{prof['skill_count']} of {sorted(prof['skills'])}")
+        if [t["count"] for t in mp["tool_choices"]] != prof["tool_choices"]:
+            diffs.append(f"{where}: multiclass tool picks {mp['tool_choices']} != {prof['tool_choices']}")
+    if {c["index"] for c in classes} != set(ours):
+        diffs.append("5e-bits and the asset do not have the same classes")
+
+    # The Multiclass Spellcaster table is the full caster progression, so each row must equal
+    # the slots of every full caster at that level (themselves checked against 5e-bits above).
+    full = [c for c in data["classes"] if c["spellcasting"] and c["spellcasting"]["kind"] == "full"]
+    for row in data["multiclass_spell_slots"]:
+        for c in full:
+            theirs = c["levels"][row["caster_level"] - 1]["spell_slots"]
+            if theirs != row["spell_slots"]:
+                diffs.append(f"multiclass slots level {row['caster_level']}: {row['spell_slots']} != {c['key']} {theirs}")
+    # Who adds to the caster level, read from the SRD sentences and compared with the class kinds.
+    names = {c["name"].lower(): c["key"] for c in data["classes"]}
+    stated = {}
+    for kind, pattern in (("full", r"All your levels in the ([^\n]*?) classes"),
+                          ("half", r"Half your levels \(round up\) in the ([^\n]*?) classes")):
+        found = re.search(pattern, rule_text)
+        if not found:
+            diffs.append(f"the SRD spellcasting rule has no {kind} caster sentence")
+            continue
+        for word in re.split(r",\s*(?:and\s+)?|\s+and\s+", found.group(1)):
+            word = word.strip().lower()
+            if word not in names:
+                diffs.append(f"the SRD names an unknown class {word!r}")
+                continue
+            stated[names[word]] = kind
+    for c in data["classes"]:
+        contribution = c["multiclass"]["caster_contribution"]
+        if contribution != stated.get(c["key"], "none"):
+            diffs.append(f"{c['key']}: caster contribution {contribution} != SRD {stated.get(c['key'], 'none')}")
+        kind = c["spellcasting"]["kind"] if c["spellcasting"] else None
+        if contribution != (kind if kind in ("full", "half") else "none"):
+            diffs.append(f"{c['key']}: caster contribution {contribution} does not match spellcasting kind {kind}")
+    return diffs
+
+
 def check_counts(data, armor_count):
     actual = {
         "classes": len(data["classes"]),
@@ -601,6 +783,7 @@ def convert(source, bits_ref):
                 fail(f"class {parent} has more than one subclass")
             subs[parent] = c
     classes = [convert_class(c, subs[strip_key(c["key"])], index) for c in base]
+    multiclass_slots, multiclass_text = convert_multiclass_slots(source)
 
     data = {
         "meta": {
@@ -615,6 +798,7 @@ def convert(source, bits_ref):
         "abilities": ABILITIES,
         "skills": [{"key": k, "name": n, "ability": a} for k, n, a in SKILLS],
         "classes": classes,
+        "multiclass_spell_slots": multiclass_slots,
         "species": [convert_species(s) for s in source.open5e("species")],
         "backgrounds": [convert_background(b, index) for b in source.open5e("backgrounds")],
         "feats": [{
@@ -640,6 +824,7 @@ def convert(source, bits_ref):
             print(f"  {name}")
 
     diffs = cross_check(data, source, bits_ref)
+    diffs += cross_check_multiclass(data, source, bits_ref, multiclass_text)
     unexpected = [d for d in diffs if d not in ALLOWED_DIFFERENCES]
     for d in diffs:
         print(("  allowed: " if d in ALLOWED_DIFFERENCES else "  MISMATCH: ") + d)

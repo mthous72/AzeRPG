@@ -658,6 +658,30 @@
      ]
     }
    ],
+   "multiclass": {
+    "caster_contribution": "none",
+    "prerequisites": {
+     "abilities": [
+      "strength"
+     ],
+     "minimum": 13,
+     "mode": "all"
+    },
+    "proficiencies": {
+     "armor": [
+      "shield"
+     ],
+     "skill_choices": {
+      "count": 0,
+      "from": []
+     },
+     "tool_choices": [],
+     "tools": [],
+     "weapons": [
+      "martial"
+     ]
+    }
+   },
    "name": "Barbarian",
    "primary_abilities": [
     "strength"
@@ -1143,6 +1167,33 @@
      ]
     }
    ],
+   "multiclass": {
+    "caster_contribution": "full",
+    "prerequisites": {
+     "abilities": [
+      "charisma"
+     ],
+     "minimum": 13,
+     "mode": "all"
+    },
+    "proficiencies": {
+     "armor": [
+      "light"
+     ],
+     "skill_choices": {
+      "count": 1,
+      "from": []
+     },
+     "tool_choices": [
+      {
+       "count": 1,
+       "kind": "musical-instrument"
+      }
+     ],
+     "tools": [],
+     "weapons": []
+    }
+   },
    "name": "Bard",
    "primary_abilities": [
     "charisma"
@@ -1630,6 +1681,30 @@
      ]
     }
    ],
+   "multiclass": {
+    "caster_contribution": "full",
+    "prerequisites": {
+     "abilities": [
+      "wisdom"
+     ],
+     "minimum": 13,
+     "mode": "all"
+    },
+    "proficiencies": {
+     "armor": [
+      "light",
+      "medium",
+      "shield"
+     ],
+     "skill_choices": {
+      "count": 0,
+      "from": []
+     },
+     "tool_choices": [],
+     "tools": [],
+     "weapons": []
+    }
+   },
    "name": "Cleric",
    "primary_abilities": [
     "wisdom"
@@ -2134,6 +2209,29 @@
      ]
     }
    ],
+   "multiclass": {
+    "caster_contribution": "full",
+    "prerequisites": {
+     "abilities": [
+      "wisdom"
+     ],
+     "minimum": 13,
+     "mode": "all"
+    },
+    "proficiencies": {
+     "armor": [
+      "light",
+      "shield"
+     ],
+     "skill_choices": {
+      "count": 0,
+      "from": []
+     },
+     "tool_choices": [],
+     "tools": [],
+     "weapons": []
+    }
+   },
    "name": "Druid",
    "primary_abilities": [
     "wisdom"
@@ -2656,6 +2754,33 @@
      ]
     }
    ],
+   "multiclass": {
+    "caster_contribution": "none",
+    "prerequisites": {
+     "abilities": [
+      "strength",
+      "dexterity"
+     ],
+     "minimum": 13,
+     "mode": "any"
+    },
+    "proficiencies": {
+     "armor": [
+      "light",
+      "medium",
+      "shield"
+     ],
+     "skill_choices": {
+      "count": 0,
+      "from": []
+     },
+     "tool_choices": [],
+     "tools": [],
+     "weapons": [
+      "martial"
+     ]
+    }
+   },
    "name": "Fighter",
    "primary_abilities": [
     "strength",
@@ -3221,6 +3346,27 @@
      ]
     }
    ],
+   "multiclass": {
+    "caster_contribution": "none",
+    "prerequisites": {
+     "abilities": [
+      "dexterity",
+      "wisdom"
+     ],
+     "minimum": 13,
+     "mode": "all"
+    },
+    "proficiencies": {
+     "armor": [],
+     "skill_choices": {
+      "count": 0,
+      "from": []
+     },
+     "tool_choices": [],
+     "tools": [],
+     "weapons": []
+    }
+   },
    "name": "Monk",
    "primary_abilities": [
     "dexterity",
@@ -3721,6 +3867,33 @@
      ]
     }
    ],
+   "multiclass": {
+    "caster_contribution": "half",
+    "prerequisites": {
+     "abilities": [
+      "strength",
+      "charisma"
+     ],
+     "minimum": 13,
+     "mode": "all"
+    },
+    "proficiencies": {
+     "armor": [
+      "light",
+      "medium",
+      "shield"
+     ],
+     "skill_choices": {
+      "count": 0,
+      "from": []
+     },
+     "tool_choices": [],
+     "tools": [],
+     "weapons": [
+      "martial"
+     ]
+    }
+   },
    "name": "Paladin",
    "primary_abilities": [
     "strength",
@@ -4240,6 +4413,42 @@
      ]
     }
    ],
+   "multiclass": {
+    "caster_contribution": "half",
+    "prerequisites": {
+     "abilities": [
+      "dexterity",
+      "wisdom"
+     ],
+     "minimum": 13,
+     "mode": "all"
+    },
+    "proficiencies": {
+     "armor": [
+      "light",
+      "medium",
+      "shield"
+     ],
+     "skill_choices": {
+      "count": 1,
+      "from": [
+       "animal-handling",
+       "athletics",
+       "insight",
+       "investigation",
+       "nature",
+       "perception",
+       "stealth",
+       "survival"
+      ]
+     },
+     "tool_choices": [],
+     "tools": [],
+     "weapons": [
+      "martial"
+     ]
+    }
+   },
    "name": "Ranger",
    "primary_abilities": [
     "dexterity",
@@ -4774,6 +4983,41 @@
      ]
     }
    ],
+   "multiclass": {
+    "caster_contribution": "none",
+    "prerequisites": {
+     "abilities": [
+      "dexterity"
+     ],
+     "minimum": 13,
+     "mode": "all"
+    },
+    "proficiencies": {
+     "armor": [
+      "light"
+     ],
+     "skill_choices": {
+      "count": 1,
+      "from": [
+       "acrobatics",
+       "athletics",
+       "deception",
+       "insight",
+       "intimidation",
+       "investigation",
+       "perception",
+       "persuasion",
+       "sleight-of-hand",
+       "stealth"
+      ]
+     },
+     "tool_choices": [],
+     "tools": [
+      "thieves-tools"
+     ],
+     "weapons": []
+    }
+   },
    "name": "Rogue",
    "primary_abilities": [
     "dexterity"
@@ -5292,6 +5536,26 @@
      ]
     }
    ],
+   "multiclass": {
+    "caster_contribution": "full",
+    "prerequisites": {
+     "abilities": [
+      "charisma"
+     ],
+     "minimum": 13,
+     "mode": "all"
+    },
+    "proficiencies": {
+     "armor": [],
+     "skill_choices": {
+      "count": 0,
+      "from": []
+     },
+     "tool_choices": [],
+     "tools": [],
+     "weapons": []
+    }
+   },
    "name": "Sorcerer",
    "primary_abilities": [
     "charisma"
@@ -5792,6 +6056,28 @@
      ]
     }
    ],
+   "multiclass": {
+    "caster_contribution": "none",
+    "prerequisites": {
+     "abilities": [
+      "charisma"
+     ],
+     "minimum": 13,
+     "mode": "all"
+    },
+    "proficiencies": {
+     "armor": [
+      "light"
+     ],
+     "skill_choices": {
+      "count": 0,
+      "from": []
+     },
+     "tool_choices": [],
+     "tools": [],
+     "weapons": []
+    }
+   },
    "name": "Warlock",
    "primary_abilities": [
     "charisma"
@@ -6298,6 +6584,26 @@
      ]
     }
    ],
+   "multiclass": {
+    "caster_contribution": "full",
+    "prerequisites": {
+     "abilities": [
+      "intelligence"
+     ],
+     "minimum": 13,
+     "mode": "all"
+    },
+    "proficiencies": {
+     "armor": [],
+     "skill_choices": {
+      "count": 0,
+      "from": []
+     },
+     "tool_choices": [],
+     "tools": [],
+     "weapons": []
+    }
+   },
    "name": "Wizard",
    "primary_abilities": [
     "intelligence"
@@ -6991,7 +7297,7 @@
     "ranged": true,
     "simple": true
    },
-   "weight": 1
+   "weight": 0.25
   },
   {
    "armor": null,
@@ -7063,7 +7369,7 @@
    "key": "entertainers-pack",
    "name": "Entertainer's Pack",
    "weapon": null,
-   "weight": 58
+   "weight": 58.5
   },
   {
    "armor": null,
@@ -7141,7 +7447,7 @@
    "key": "gaming-set-dragonchess",
    "name": "Gaming Set, Dragonchess",
    "weapon": null,
-   "weight": 1
+   "weight": 0
   },
   {
    "armor": null,
@@ -8689,11 +8995,293 @@
   "cross_check": "5e-bits/5e-srd-api main packages/5e-database/src/2024/en",
   "format": 1,
   "license": "cc-by-40",
-  "retrieved": "2026-12-11",
+  "retrieved": "2026-12-17",
   "ruleset": "srd-5.2.1",
   "source": "Open5e API v2, document srd-2024 (CC-BY-4.0)",
   "source_url": "https://api.open5e.com/v2/documents/srd-2024/"
  },
+ "multiclass_spell_slots": [
+  {
+   "caster_level": 1,
+   "spell_slots": [
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "caster_level": 2,
+   "spell_slots": [
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "caster_level": 3,
+   "spell_slots": [
+    4,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "caster_level": 4,
+   "spell_slots": [
+    4,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "caster_level": 5,
+   "spell_slots": [
+    4,
+    3,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "caster_level": 6,
+   "spell_slots": [
+    4,
+    3,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "caster_level": 7,
+   "spell_slots": [
+    4,
+    3,
+    3,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "caster_level": 8,
+   "spell_slots": [
+    4,
+    3,
+    3,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "caster_level": 9,
+   "spell_slots": [
+    4,
+    3,
+    3,
+    3,
+    1,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "caster_level": 10,
+   "spell_slots": [
+    4,
+    3,
+    3,
+    3,
+    2,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "caster_level": 11,
+   "spell_slots": [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "caster_level": 12,
+   "spell_slots": [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "caster_level": 13,
+   "spell_slots": [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "caster_level": 14,
+   "spell_slots": [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "caster_level": 15,
+   "spell_slots": [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  {
+   "caster_level": 16,
+   "spell_slots": [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  {
+   "caster_level": 17,
+   "spell_slots": [
+    4,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "caster_level": 18,
+   "spell_slots": [
+    4,
+    3,
+    3,
+    3,
+    3,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "caster_level": 19,
+   "spell_slots": [
+    4,
+    3,
+    3,
+    3,
+    3,
+    2,
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "caster_level": 20,
+   "spell_slots": [
+    4,
+    3,
+    3,
+    3,
+    3,
+    2,
+    2,
+    1,
+    1
+   ]
+  }
+ ],
  "skills": [
   {
    "ability": "dexterity",

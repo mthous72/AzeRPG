@@ -70,6 +70,30 @@ class lists) agreed, after two corrections made in the script:
 Equipment names that match no item (packs of choice, holy symbols, arcane and druidic foci, the
 spellbook) are kept as names, and the script prints them for review.
 
+## Multiclass fields (#870)
+
+[ADR-021](../decisions/ADR-021-multiclass-sheets.md) needs three things the asset did not carry. They
+are additive, so `meta.format` stays 1 and an older reader ignores them. Names and numbers only, as
+before.
+
+- **Per class, `multiclass`**:
+  - `prerequisites`: `{minimum: 13, mode: "all" | "any", abilities}`. Read from the class's Primary
+    Ability row; only Fighter (Strength or Dexterity) is `any`.
+  - `proficiencies`: what the class gives as a later class (`armor`, `weapons`, `tools`,
+    `tool_choices`, `skill_choices`). Typed into the converter from each class's "As a Multiclass
+    Character" entry (ADR-021 point 4). Open5e's class records do not carry this entry, so the
+    converter proves the table against 5e-bits `multi_classing` instead.
+  - `caster_contribution`: `full`, `half` (rounded up) or `none`. Warlock is `none`: Pact Magic is a
+    separate pool and its `levels[].spell_slots` stays the Pact table.
+- **Top level, `multiclass_spell_slots`**: the SRD's Multiclass Spellcaster table, 20 rows of nine
+  slot counts, parsed from the Open5e `srd-2024` rule "Multiclassing > Spellcasting".
+
+The converter stops on any disagreement: prerequisites, proficiencies and skill and tool picks
+against 5e-bits; each pooled row against every full caster's slots at that level (the table is the
+full caster progression, and those rows are already checked against 5e-bits); and which classes add
+to the caster level against the SRD's two sentences naming them. `SrdRules` reads them as
+`SrdClass.multiclass` and `SrdRules.multiclassSpellSlots`.
+
 ## Decision
 
 Convert Open5e `srd-2024` (CC-BY-4.0) with a reproducible Python script, cross-check it against
