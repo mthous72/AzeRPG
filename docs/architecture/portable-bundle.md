@@ -53,6 +53,12 @@ is too large to export as a file that can be imported …", or for Export all "T
 - **Characters** are only those each campaign uses: its two characters and (format 4) its other
   NPCs, listed by ID in the campaign's `additional_npc_ids`. Other characters on the device are
   left out, and so is an ID in `additional_npc_ids` that no longer names a stored NPC.
+  The cards they were extracted from (#785) are listed too: each member whose
+  `extensions.source_card.id` names a card still on the device brings that card, which is not a
+  member and is not added to `additional_npc_ids`. On import the link is rewritten to the card's
+  imported ID, so a card imported under a new ID keeps its characters' links. The format version
+  is unchanged: validation checks only the members, and an older app writes the extra card and
+  keeps the link under its old ID, which is harmless.
 - **`primary_npc_id`** may be absent: a campaign made from cards with no NPC has no primary NPC
   (#432), and then only its player character and any other NPCs are bundled. A campaign that
   names a primary NPC must include it. The format version is unchanged; an older app refuses

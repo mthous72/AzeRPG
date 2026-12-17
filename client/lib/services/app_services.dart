@@ -16,6 +16,8 @@ import 'campaigns/level_up_service.dart';
 import 'campaigns/play_style_service.dart';
 import 'campaigns/campaign_store.dart';
 import 'campaigns/local_campaign_store.dart';
+import 'characters/card_character_service.dart';
+import 'characters/card_character_suggester.dart';
 import 'characters/character_library_service.dart';
 import 'character_generator.dart';
 import 'crash/crash_reports.dart';
@@ -416,6 +418,7 @@ class AppServices {
         ? null
         : OpenRouterCardRepairer.routed(modelRouter, campaignId: campaignId),
     lorebookSuggester: lorebookSuggester,
+    cardCharacters: cardCharacters,
     campaignLorebookSuggester: (campaignId) => mode == ProviderMode.direct
         ? ModelLorebookSuggester.routed(
             modelRouter,
@@ -534,6 +537,19 @@ class AppServices {
           logger: DiagnosticLogger(sink: turnEvents.sink),
         )
       : null;
+
+  /// Pulls the characters one card describes out into the library (#785).
+  /// The model finds them in direct mode only, like [lorebookSuggester];
+  /// otherwise the player adds them by hand.
+  late final CardCharacterService cardCharacters = CardCharacterService(
+    database,
+    suggester: mode == ProviderMode.direct
+        ? ModelCardCharacterSuggester.routed(
+            modelRouter,
+            logger: DiagnosticLogger(sink: turnEvents.sink),
+          )
+        : null,
+  );
 
   /// Suggests the campaign type and where a relationship starts from an
   /// imported main NPC card in simple creation (#667), with the default

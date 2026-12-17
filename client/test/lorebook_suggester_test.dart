@@ -106,7 +106,66 @@ void main() {
       'entries',
       'places',
       'lore',
+      'characters',
       'failed',
+    });
+    expect(event['characters'], 0);
+  });
+
+  group('characters (#785)', () {
+    const reply =
+        '{"entries": [{"index": 0, "choice": "place"}, '
+        '{"index": 1, "choice": "character"}, {"index": 2, "choice": "lore"}]}';
+
+    test('with characters, a character choice is kept and counted', () async {
+      final client = _ReplyClient(reply);
+      final logs = <DiagnosticRecord>[];
+      final choices = await ModelLorebookSuggester.routed(
+        _Models(client),
+        logger: DiagnosticLogger(sink: logs.add),
+      ).suggest(_entries, characterName: 'Wren', characters: true);
+
+      expect(
+        client.requests.single.system,
+        lorebookSuggestInstructionsWithCharacters,
+      );
+      expect(choices, {
+        0: LorebookChoice.place,
+        1: LorebookChoice.character,
+        2: LorebookChoice.lore,
+      });
+      expect(logs.single.fields['characters'], 1);
+      expect(logs.single.fields['lore'], 1);
+    });
+
+    test('without characters, a character choice is lore', () async {
+      final client = _ReplyClient(reply);
+      final choices = await ModelLorebookSuggester.routed(_Models(client))
+          .suggest(_entries, characterName: 'Wren');
+
+      expect(client.requests.single.system, lorebookSuggestInstructions);
+      expect(choices[1], LorebookChoice.lore);
+      expect(
+        parseLorebookSuggestions(reply, {0, 1, 2}, characters: true)[1],
+        LorebookChoice.character,
+      );
+      expect(
+        parseLorebookSuggestions(reply, {0, 1, 2})[1],
+        LorebookChoice.lore,
+      );
+    });
+
+    test('the instructions with characters name all four choices', () {
+      for (final word in [
+        '"place"',
+        '"lore"',
+        '"character"',
+        '"skip"',
+        'named person',
+      ]) {
+        expect(lorebookSuggestInstructionsWithCharacters, contains(word));
+      }
+      expect(lorebookSuggestInstructions, isNot(contains('"character"')));
     });
   });
 

@@ -222,7 +222,101 @@ void main() {
     });
   });
 
+  group('characters (#785)', () {
+    test('from keeps entries marked character, and they round-trip', () {
+      final read = _read();
+      final stored = StoredLorebookReview.from(
+        read,
+        const LorebookReview(
+          choices: {
+            0: LorebookChoice.place,
+            1: LorebookChoice.character,
+            3: LorebookChoice.lore,
+          },
+          showAll: false,
+        ),
+        now: '2026-12-12T10:00:00Z',
+      );
+      expect(stored.characters, hasLength(1));
+      final json = stored.toJson();
+      expect(json['characters'], [
+        {
+          'name': 'Captain Ilsa Brand',
+          'aliases': ['Ilsa'],
+          'description': 'Harbor master.',
+        },
+      ]);
+      expect(json['places'], hasLength(1));
+      expect(json['lore'], hasLength(1));
+
+      final back = StoredLorebookReview.of({
+        'extensions': {lorebookReviewKey: json},
+      })!;
+      expect(back.toJson(), json);
+      expect(back.choicesFor(read), {
+        0: LorebookChoice.place,
+        1: LorebookChoice.character,
+        3: LorebookChoice.lore,
+      });
+    });
+
+    test('characters alone leave the review empty to copy', () {
+      const stored = StoredLorebookReview(
+        reviewedAt: '',
+        showAll: false,
+        places: [],
+        lore: [],
+        characters: [CardPlace(name: 'Captain Ilsa Brand')],
+      );
+      expect(stored.isEmpty, isTrue);
+    });
+
+    test('a review saved without the key reads as before', () {
+      final json = {
+        'version': 1,
+        'reviewed_at': '',
+        'show_all': false,
+        'places': [
+          {'name': 'Ashford Market'},
+        ],
+        'lore': [
+          {'name': 'Captain Ilsa Brand'},
+        ],
+      };
+      final stored = StoredLorebookReview.of({
+        'extensions': {lorebookReviewKey: json},
+      })!;
+      expect(stored.characters, isEmpty);
+      expect(stored.toJson().containsKey('characters'), isFalse);
+      expect(stored.choicesFor(_read()), {
+        0: LorebookChoice.place,
+        1: LorebookChoice.lore,
+        3: LorebookChoice.skip,
+      });
+    });
+
+    test('unreadable character items are left out', () {
+      final stored = StoredLorebookReview.of({
+        'extensions': {
+          lorebookReviewKey: {
+            'version': 1,
+            'places': <Object>[],
+            'characters': [
+              'junk',
+              {'name': '  '},
+              {'name': ' Mara ', 'aliases': 'the smith', 'description': 3},
+            ],
+          },
+        },
+      })!;
+      expect(stored.characters.single.name, 'Mara');
+      expect(stored.characters.single.aliases, ['the smith']);
+      expect(stored.characters.single.description, '');
+    });
+  });
+
   test('choices read their wire values', () {
+    expect(LorebookChoice.fromWire('character'), LorebookChoice.character);
     expect(LorebookChoice.fromWire('place'), LorebookChoice.place);
     expect(LorebookChoice.fromWire('lore'), LorebookChoice.lore);
     expect(LorebookChoice.fromWire('skip'), LorebookChoice.skip);

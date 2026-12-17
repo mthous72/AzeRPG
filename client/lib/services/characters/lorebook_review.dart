@@ -7,10 +7,12 @@ import '../json_coerce.dart';
 const lorebookReviewKey = 'lorebook_review';
 
 /// What the player does with one lorebook entry: a place on the map (#356),
-/// lore the story gets when its keywords come up (#474), or nothing.
+/// lore the story gets when its keywords come up (#474), a library character
+/// of its own (#785), or nothing.
 enum LorebookChoice {
   place('place'),
   lore('lore'),
+  character('character'),
   skip('skip');
 
   const LorebookChoice(this.wire);
@@ -87,15 +89,20 @@ class CardLore {
 /// "places": [{"name": "...", "aliases": ["..."], "description": "..."}],
 /// "lore": [{"name": "...", "keys": ["..."], "content": "...",
 /// "constant": false}]}`. A review saved before #474 has no `lore`.
+/// Entries marked Character (#785) are kept as `"characters": [{"name": ...,
+/// "aliases": [...], "description": ...}]`, in the same version; a review
+/// saved before has no such key, and an older build ignores it.
 class StoredLorebookReview {
   const StoredLorebookReview({
     required this.reviewedAt,
     required this.showAll,
     required this.places,
     this.lore = const [],
+    this.characters = const [],
   });
 
-  /// Built from the entries of [read] that [review] marks place or lore.
+  /// Built from the entries of [read] that [review] marks place, lore or
+  /// character.
   factory StoredLorebookReview.from(
     LorebookRead read,
     LorebookReview review, {
@@ -122,6 +129,15 @@ class StoredLorebookReview {
             constant: entry.constant,
           ),
     ],
+    characters: [
+      for (final entry in read.reviewable)
+        if (review.choices[entry.index] == LorebookChoice.character)
+          CardPlace(
+            name: entry.name,
+            aliases: entry.keys,
+            description: entry.content,
+          ),
+    ],
   );
 
   /// The stored shape's version.
@@ -135,7 +151,12 @@ class StoredLorebookReview {
   /// offered lore.
   final List<CardLore>? lore;
 
-  /// Whether the review keeps nothing to copy.
+  /// The entries marked Character (#785), saved to the library as
+  /// characters of their own. Never copied as places or lore.
+  final List<CardPlace> characters;
+
+  /// Whether the review keeps nothing to copy: [characters] are not copied,
+  /// so they do not count.
   bool get isEmpty => places.isEmpty && (lore?.isEmpty ?? true);
 
   /// The stored review of [character], or null when it has none or it
@@ -177,6 +198,20 @@ class StoredLorebookReview {
                   ),
             ]
           : null,
+      characters: [
+        if (raw['characters'] is List)
+          for (final item in raw['characters'] as List)
+            if (item is Map &&
+                item['name'] is String &&
+                (item['name'] as String).trim().isNotEmpty)
+              CardPlace(
+                name: (item['name'] as String).trim(),
+                aliases: jsonStrings(item['aliases']),
+                description: item['description'] is String
+                    ? item['description'] as String
+                    : '',
+              ),
+      ],
     );
   }
 
@@ -186,11 +221,14 @@ class StoredLorebookReview {
     'show_all': showAll,
     'places': [for (final place in places) place.toJson()],
     'lore': [for (final entry in lore ?? const <CardLore>[]) entry.toJson()],
+    if (characters.isNotEmpty)
+      'characters': [for (final entry in characters) entry.toJson()],
   };
 
   /// The initial choice for each reviewable entry of [read] when the review
   /// is opened again: place where a stored place has its name (by
-  /// `locationKey`), lore where a stored lore entry has it, else skip. A
+  /// `locationKey`), character where a stored character has it (#785), lore
+  /// where a stored lore entry has it, else skip. A
   /// review saved before #474 ([lore] null) never offered lore, so its
   /// unplaced entries start as lore.
   Map<int, LorebookChoice> choicesFor(LorebookRead read) {
@@ -199,10 +237,14 @@ class StoredLorebookReview {
     final loreNames = {
       for (final entry in lore ?? const <CardLore>[]) locationKey(entry.name),
     };
+    final characters = {
+      for (final entry in this.characters) locationKey(entry.name),
+    };
     return {
       for (final entry in read.reviewable)
         entry.index: switch (locationKey(entry.name)) {
           final key when places.contains(key) => LorebookChoice.place,
+          final key when characters.contains(key) => LorebookChoice.character,
           final key when lore == null || loreNames.contains(key) =>
             LorebookChoice.lore,
           _ => LorebookChoice.skip,

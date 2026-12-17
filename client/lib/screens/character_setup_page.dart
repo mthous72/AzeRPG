@@ -8,6 +8,8 @@ import '../engine/engine.dart' show MechanicalState, SrdRules, formatTimestamp;
 import '../services/campaigns/campaign_store.dart';
 import '../services/card_import/lorebook_reader.dart';
 import '../services/character_generator.dart';
+import '../services/characters/card_character_service.dart';
+import '../services/characters/card_characters.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_card_editor.dart';
@@ -21,6 +23,7 @@ import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'character_card_editor_view.dart';
 import 'character_sheet_builder_page.dart';
+import 'widgets/card_characters_review_dialog.dart';
 import 'widgets/card_import_review.dart';
 import 'widgets/discard_changes_dialog.dart';
 import 'widgets/lorebook_review_dialog.dart';
@@ -44,6 +47,11 @@ import 'widgets/confirm_dialog.dart';
 /// followed by the review of its lorebook in both modes: each entry is a
 /// place (#356), lore (#474) or skipped. The card details' Lorebook section
 /// opens it again.
+///
+/// With [cardCharacters], a card imported here offers **Find characters in
+/// this card** (#785): the people it describes are saved to the library as
+/// characters of their own. Lorebook entries marked Character open that
+/// review at once.
 class CharacterSetupPage extends StatefulWidget {
   const CharacterSetupPage({
     required this.campaignStore,
@@ -59,6 +67,7 @@ class CharacterSetupPage extends StatefulWidget {
     this.rulesLoader,
     this.advancedFeatures = true,
     this.lorebookSuggester,
+    this.cardCharacters,
     this.levelUp = false,
     super.key,
   });
@@ -106,6 +115,11 @@ class CharacterSetupPage extends StatefulWidget {
   /// places.
   final LorebookSuggester? lorebookSuggester;
 
+  /// Saves the characters an imported card describes to the library (#785).
+  /// Null hides **Find characters in this card** and the lorebook's
+  /// Character choice.
+  final CardCharacterService? cardCharacters;
+
   /// Opens the sheet builder at the next level as the page appears, for a
   /// level-up earned in play (#572). Ignored without a sheet.
   final bool levelUp;
@@ -147,6 +161,10 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
 
   /// Whether a usable card is shown for review, in import-only mode.
   bool _reviewing = false;
+
+  /// Whether a card was imported in this visit, which offers **Find
+  /// characters in this card** (#785).
+  bool _imported = false;
 
   @override
   void initState() {
@@ -213,6 +231,8 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       ),
     );
     _error = null;
+    // A generated character is not a card to find characters in.
+    _imported = false;
   }
 
   /// What the player has described so far, for the generators.
@@ -365,6 +385,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         if (mounted) {
           _editor.replace(card);
           imported = true;
+          _imported = true;
         }
       },
       'Could not import this file',
@@ -418,6 +439,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         initial = await widget.lorebookSuggester!.suggest(
           entries,
           characterName: _editor.card.name,
+          characters: widget.cardCharacters != null,
         );
       } catch (_) {
         initial = StoredLorebookReview.defaultChoices(read);
@@ -445,6 +467,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         showAll: stored?.showAll ?? false,
         compact: compact,
         note: notes.isEmpty ? null : notes.join(' '),
+        allowCharacters: widget.cardCharacters != null,
       ),
     );
     if (result == null || !mounted) return;
@@ -457,7 +480,52 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     );
     // The import-only review shows the lorebook line.
     if (_importOnly) setState(() {});
+    // Entries marked Character open the characters' review at once, without
+    // asking the model; the button asks it.
+    final seeds = [
+      for (final entry in entries)
+        if (result.choices[entry.index] == LorebookChoice.character)
+          characterFromLorebookEntry(entry),
+    ];
+    if (seeds.isNotEmpty && widget.cardCharacters != null) {
+      await _findCharacters(seeds: seeds);
+    }
   }
+
+  /// Finds the characters the imported card describes and saves the ones
+  /// the player keeps to the library (#785).
+  Future<void> _findCharacters({
+    List<ExtractedCharacter> seeds = const [],
+  }) async {
+    final service = widget.cardCharacters;
+    if (service == null || !mounted) return;
+    setState(() => _error = null);
+    await findCardCharacters(
+      context,
+      service,
+      Map<String, dynamic>.from(_editor.card.character),
+      seeds: seeds,
+      portrait: _portrait,
+      onBusy: (busy) {
+        if (!mounted) return;
+        setState(() {
+          _busy = busy;
+          _busyLabel = busy ? 'Finding characters' : null;
+        });
+      },
+    );
+  }
+
+  /// **Find characters in this card**, shown for a card imported in this
+  /// visit when [CharacterSetupPage.cardCharacters] is given.
+  Widget? get _findButton => widget.cardCharacters == null || !_imported
+      ? null
+      : OutlinedButton.icon(
+          key: const Key('find-card-characters'),
+          onPressed: _busy ? null : () => _findCharacters(),
+          icon: const Icon(Icons.group_add_outlined),
+          label: const Text('Find characters in this card'),
+        );
 
   /// The import-only review's line about the places and lore kept, or null
   /// when the review keeps nothing.
@@ -528,6 +596,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     }
     if (!mounted) return;
     _editor.replace(card);
+    _imported = true;
     final problem = CharacterImportService.problemWith(
       card: _editor.card,
       role: widget.role,
@@ -640,6 +709,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
                     child: const Text('Use this character'),
                   ),
                 chooseAnother,
+                if (_reviewing) ?_findButton,
               ],
             ),
         ],
@@ -690,6 +760,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
                     onPressed: _busy ? null : () => _suggestFixes(repairer),
                     child: const Text('Suggest fixes'),
                   ),
+                ?_findButton,
               ],
             ),
             if (_rulesError case final message? when !widget.narrative)

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:azerpg_client/screens/character_library_page.dart';
 import 'package:azerpg_client/services/card_import/local_card_parser.dart';
+import 'package:azerpg_client/services/characters/card_character_service.dart';
 import 'package:azerpg_client/services/characters/character_library_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,15 +34,20 @@ void main() {
     accept = true;
   });
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(
+    WidgetTester tester, {
+    CardCharacterService? cardCharacters,
+    Size size = const Size(1200, 1600),
+  }) async {
     tester.view
-      ..physicalSize = const Size(1200, 1600)
+      ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         home: CharacterLibraryPage(
           library: CharacterLibraryService(database),
+          cardCharacters: cardCharacters,
           saveFile: (name, bytes) async {
             if (!accept) return false;
             saved.add((name, bytes));
@@ -171,5 +177,65 @@ void main() {
 
     expect(saved, isEmpty);
     expect(find.byType(SnackBar), findsNothing);
+  });
+
+  group('characters from a card (#785)', () {
+    testWidgets('find by hand, save, and the new row says where it is from', (
+      tester,
+    ) async {
+      await seed(tester);
+      await open(tester, cardCharacters: CardCharacterService(database));
+
+      expect(find.byKey(const Key('library-find-bram')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('library-find-bram')));
+      await tester.pumpAndSettle();
+      expect(find.text('Characters in Bram'), findsOneWidget);
+      expect(
+        find.text('Add the characters this card describes.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('card-character-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('card-character-name')),
+        'Young Bram',
+      );
+      await tester.tap(find.byKey(const Key('card-character-form-save')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('card-character-save')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Saved 1 character to your library.'), findsOneWidget);
+      final added = database.tables['characters']!.values.singleWhere(
+        (row) => row['name'] == 'Young Bram',
+      );
+      final id = added['id'] as String;
+      expect(find.byKey(Key('library-$id')), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(Key('library-source-$id'))).data,
+        'From Bram',
+      );
+      // A character from a card offers no find of its own.
+      expect(find.byKey(Key('library-find-$id')), findsNothing);
+      expect(find.byKey(const Key('library-source-bram')), findsNothing);
+    });
+
+    testWidgets('without the service there is no find button', (tester) async {
+      await seed(tester);
+      await open(tester);
+      expect(find.byKey(const Key('library-find-bram')), findsNothing);
+    });
+
+    testWidgets('a row with every button fits 360 dp', (tester) async {
+      await seed(tester);
+      await open(
+        tester,
+        cardCharacters: CardCharacterService(database),
+        size: const Size(360, 800),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('library-find-bram')), findsOneWidget);
+    });
   });
 }

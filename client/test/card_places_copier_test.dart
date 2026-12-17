@@ -61,6 +61,31 @@ void main() {
     for (final row in rows) ?LocationRows.read(row.payload),
   ];
 
+  test('entries kept as characters (#785) add no places or lore', () async {
+    final row = (await database.get('characters', 'npc-c'))!;
+    await database.put('characters', 'npc-c', {
+      ...row,
+      'extensions': {
+        lorebookReviewKey: const StoredLorebookReview(
+          reviewedAt: '2026-12-12T10:00:00Z',
+          showAll: true,
+          places: [],
+          lore: [],
+          characters: [CardPlace(name: 'Mara', description: 'A smith.')],
+        ).toJson(),
+      },
+    });
+
+    final rows = await copier.rowsFor(
+      campaignId,
+      ['npc-c'],
+      userName: 'Ari',
+      newCampaign: true,
+    );
+
+    expect(rows, isEmpty);
+  });
+
   test('fills the card macros and cuts the result to fit', () async {
     await give('npc-c', [
       CardPlace(

@@ -255,6 +255,39 @@ entries that are not places start as lore. `{{char}}` and `{{user}}` are kept as
 when the places and lore are copied into a campaign. No table or schema version changed for the
 review itself.
 
+## Characters from one card (#785)
+
+One card can describe a family, a crew or a party. Each person the player pulls out of it (found by
+the model chosen for character cards, added by hand, or a lorebook entry marked **Character**) is an
+ordinary `characters` row, linked to the card it came from:
+
+```json
+{"id": "<new local id>", "name": "Mara", "role": "npc", "description": "...",
+ "aliases": ["the smith's daughter"], "goals": ["..."], "personality": ["..."],
+ "extensions": {
+   "source_card": {"id": "<library id of the card>", "name": "The Ashford Family",
+                   "fingerprint": "sha256:<hex>"},
+   "first_mes": "<copied from the card>", "alternate_greetings": ["<copied from the card>"]},
+ "provenance": {"source_format": "card_split", "source_name": "<the card's source_name>",
+                "imported_at": "<now>", "repair_status": "original"}}
+```
+
+`source_format` is `card_lorebook` for a character made from a lorebook entry. The card itself is
+saved to the library too, unless it is there already. The greetings are copies, so the existing
+readers fill `{{char}}` with the extracted character's name.
+
+`fingerprint` is `'sha256:' + sha256(canonicalJson([name, description, personality, scenario,
+first message]))`, read as `relationshipSuggestFields` reads them (from `extensions` or
+`extensions.unmapped_fields`). Every import gives a card a new ID, so a character counts as already
+saved when a row links to a card with the same fingerprint or the same ID and has the same name
+(trimmed, lower-case, whitespace collapsed). A re-imported card reuses the row its earlier
+characters link to. Deleting the card leaves the link; the library shows its stored name.
+
+Entries marked Character are kept in the card's `extensions.lorebook_review` as
+`"characters": [{"name": "...", "aliases": ["..."], "description": "..."}]`, in the same version 1.
+A review saved before has no such key, an older build ignores it, and they are never copied as
+places or lore. No table, schema version or bundle format changed.
+
 ## Locations
 
 A `Location` is a place in a campaign ([ADR-011](../decisions/ADR-011-locations-and-map.md)). The

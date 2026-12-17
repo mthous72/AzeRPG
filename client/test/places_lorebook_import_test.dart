@@ -32,6 +32,7 @@ class _Suggester implements LorebookSuggester {
   Future<Map<int, LorebookChoice>> suggest(
     List<LorebookEntry> entries, {
     required String characterName,
+    bool characters = false,
   }) async {
     requests.add(entries.length);
     names.add(characterName);

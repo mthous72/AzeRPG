@@ -1,6 +1,7 @@
 // The review of a character card's lorebook, or of a lorebook file imported
 // into a campaign (#357): the player sets each entry to Place (#356), Lore
-// (#474) or Skip. Pops a LorebookReview, or null on Skip.
+// (#474), Character (#785, a card's only) or Skip. Pops a LorebookReview, or
+// null on Skip.
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/card_import/lorebook_reader.dart';
@@ -19,6 +20,7 @@ class LorebookReviewDialog extends StatefulWidget {
     this.showAll = false,
     this.compact = false,
     this.note,
+    this.allowCharacters = false,
     super.key,
   });
 
@@ -46,6 +48,11 @@ class LorebookReviewDialog extends StatefulWidget {
   /// not sorted.
   final String? note;
 
+  /// Offers a Character choice (#785): the entry is saved to the library as
+  /// a character of its own. Off, an initial character choice shows as
+  /// lore.
+  final bool allowCharacters;
+
   @override
   State<LorebookReviewDialog> createState() => _LorebookReviewDialogState();
 }
@@ -53,7 +60,12 @@ class LorebookReviewDialog extends StatefulWidget {
 class _LorebookReviewDialogState extends State<LorebookReviewDialog> {
   late final Map<int, LorebookChoice> _choices = {
     for (final entry in widget.entries)
-      entry.index: widget.initial[entry.index] ?? LorebookChoice.lore,
+      entry.index: switch (widget.initial[entry.index]) {
+        null => LorebookChoice.lore,
+        LorebookChoice.character when !widget.allowCharacters =>
+          LorebookChoice.lore,
+        final choice => choice,
+      },
   };
   late bool _showAll = widget.showAll;
 
@@ -88,7 +100,10 @@ class _LorebookReviewDialogState extends State<LorebookReviewDialog> {
                     ? 'Choose what each entry is. Places go on the map. '
                           'Lore is what the character knows: the story gets it '
                           'when its keywords come up, without showing it to the '
-                          'player. Both join every campaign this character is in.'
+                          'player. Both join every campaign this character is '
+                          'in.${widget.allowCharacters ? ' Characters are saved '
+                                    'to your library as characters of their '
+                                    'own.' : ''}'
                     : 'Choose what each entry is. Places go on this '
                           "campaign's map. Lore is what the story knows: it gets "
                           'it when its keywords come up, without showing it to '
@@ -133,16 +148,17 @@ class _LorebookReviewDialogState extends State<LorebookReviewDialog> {
     );
   }
 
-  /// The Place / Lore / Skip control of [entry].
+  /// The Place / Lore / (Character) / Skip control of [entry].
   Widget _choice(LorebookEntry entry) => SegmentedButton<LorebookChoice>(
     showSelectedIcon: false,
     style: widget.compact
         ? const ButtonStyle(visualDensity: VisualDensity.compact)
         : null,
     segments: [
-      for (final (choice, label) in const [
+      for (final (choice, label) in [
         (LorebookChoice.place, 'Place'),
         (LorebookChoice.lore, 'Lore'),
+        if (widget.allowCharacters) (LorebookChoice.character, 'Character'),
         (LorebookChoice.skip, 'Skip'),
       ])
         ButtonSegment(
@@ -160,19 +176,15 @@ class _LorebookReviewDialogState extends State<LorebookReviewDialog> {
 
   Widget _tile(LorebookEntry entry, TextStyle? small) {
     if (widget.compact) {
+      // A Wrap, so four segments fit beside or under the name at 360 dp.
       return Padding(
         key: Key('lorebook-entry-${entry.index}'),
         padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
+        child: Wrap(
+          spacing: StorybookSpacing.small,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Expanded(
-              child: Text(
-                entry.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: StorybookSpacing.small),
+            Text(entry.name, maxLines: 1, overflow: TextOverflow.ellipsis),
             _choice(entry),
           ],
         ),
