@@ -97,16 +97,23 @@ What it changes:
    `synthesizeWithProgress(request, {onProgress(done, total), ClipCancel cancel})`.
    `ClipSpeechEngine` uses it when the source has it, reports `onProgress`, and cancels it on
    `stop()` or a new `speak`. Other sources are unchanged.
-10. **Pieces and the whole-reply rule.** `SpeechService` keeps `speechChunks` (3,500 characters)
-    for Kokoro. Most narration replies are one piece, so the whole reply is prepared and then
-    played, as the issue asks. A longer reply is read piece by piece, with a wait before each
-    piece. It does not fall back to the device voice because of length. Inside a piece, the source
-    makes it sentence by sentence (for progress and cancel) and joins the samples into one WAV.
+10. **Pieces: 1,000 characters (owner decision, 2026-12-17).** For Kokoro, `SpeechService` calls
+    `speechChunks` with a maximum of 1,000 characters instead of 3,500. A 1,000-character piece
+    is about 65 to 70 s of audio, so at the measured 1.1 to 1.5 seconds of work per second of
+    audio it takes about 75 to 105 s to prepare, instead of 5 to 6 minutes. A reply of up to
+    1,000 characters is still prepared whole and then played, as the issue asks. A longer reply is
+    read piece by piece, with a "Preparing voice" wait before each piece (prefetching the next
+    piece while one plays is #816, not this issue). Each piece is cached on its own, so a replay
+    is instant. It does not fall back to the device voice because of length. Inside a piece, the
+    source makes it sentence by sentence (for progress and cancel) and joins the samples into one
+    WAV. The size is a constant (`kokoroPieceChars = 1000`) so it can change after the phone
+    check.
 11. **When preparing starts:** on tap, or automatically for a new reply only when **Read new
     replies aloud** is on (that reply will be played anyway). Replies the player may never play
     are not prepared, to save battery and heat.
-12. **Timeouts:** the 2-minute `prepareTimeout` cannot hold a 3,500-character piece at a
-    real-time factor of 1.5 (about 6 minutes). For Kokoro the timer is a **stall watchdog**
+12. **Timeouts:** the 2-minute `prepareTimeout` is too tight for a 1,000-character piece on a
+    slow or hot phone (about 105 s at a real-time factor of 1.5, with model load on top). For
+    Kokoro the timer is a **stall watchdog**
     instead: the passage fails if no progress arrives for 90 s of **foreground time** (model load
     included). On Android the work freezes while the app is in the background or the screen is
     off, and resumes with nothing lost (#898 phone test), so the watchdog pauses while the app
@@ -319,7 +326,7 @@ Success criteria:
   downloading with cancel, installed, failed); the choice is not saved before install; the
   metered warning appears only when metered; remove asks, then returns to device voices; the
   voice list order; **Try it**.
-- `kokoro_service_test.dart` (fake engine and store): chosen and installed uses Kokoro;
+- `kokoro_service_test.dart` (fake engine and store): a 2,500-character reply is split into three pieces of at most 1,000 characters at sentence ends, each prepared in turn and cached on its own, and a replay makes no worker call; chosen and installed uses Kokoro;
   chosen but not installed uses the device voice and prepares nothing; progress reaches the
   button; tap to stop cancels; the stall watchdog fails the passage; the failure offers **Use
   device voice**; a replay is a cache hit with no worker call; auto-read prepares only when it
