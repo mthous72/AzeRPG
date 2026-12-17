@@ -361,6 +361,7 @@ class DeviceTurnEngine {
         beat: position?.beat,
         beatProgress: true,
         narrationStyle: true,
+        speakerCast: context.speakerCast,
         // A campaign with no primary NPC (#432) keeps its mechanics; one
         // whose named NPC is gone fails in loadCampaignContext.
         // A game master story (#784) has no player: under the rules its
@@ -629,7 +630,9 @@ class DeviceTurnEngine {
           'Scene: ${scene.title}\nObjective: ${scene.objective}',
         if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
       ].join('\n'),
-      lastNarration: existing.isEmpty ? '' : _text(existing.last['narration']),
+      lastNarration: existing.isEmpty
+          ? ''
+          : stripSpeakerTags(_text(existing.last['narration'])),
       houseRules: houseRulesText(context.houseRules),
       rules: rules,
       gameMaster: gameMaster,

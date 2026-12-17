@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../../engine/engine.dart' show gameMasterContinueDirection;
+import '../../engine/engine.dart'
+    show gameMasterContinueDirection, stripSpeakerTags;
 import '../ids.dart';
 import '../turn_stream_client.dart';
 import '../turns/current_scene.dart';
@@ -163,11 +164,13 @@ class ConversationController extends ChangeNotifier {
   String? get recapNotice => _recapNotice;
 
   /// The narration streamed so far for the turn being played.
-  String get partial => _partial;
+  ///
+  /// Without its speaker tags (#895), including one still arriving.
+  String get partial => stripSpeakerTags(_partial, streaming: true);
 
   /// Whether the turn being played is working, such as a model reasoning,
   /// but has no narration yet (#520). The play screen shows "Thinking…".
-  bool get thinking => _active && busy && _partial.isEmpty;
+  bool get thinking => _active && busy && partial.isEmpty;
 
   /// The player's action for the turn being played, until the saved turn
   /// is in [messages] (#748), so the transcript does not shift when the
@@ -362,7 +365,7 @@ class ConversationController extends ChangeNotifier {
         for (final check in turn.checks)
           ConversationMessage(text: check, isPlayer: false, isCheck: true),
         if (turn.narration.isNotEmpty)
-          ConversationMessage(text: turn.narration, isPlayer: false),
+          ConversationMessage.story(turn.narration),
         for (final warning in turn.warnings)
           ConversationMessage(text: warning, isPlayer: false, isWarning: true),
       ],

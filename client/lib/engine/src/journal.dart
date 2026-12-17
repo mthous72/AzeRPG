@@ -10,6 +10,7 @@ library;
 import 'models.dart';
 import 'outline_position.dart';
 import 'py_text.dart';
+import 'speaker_tags.dart';
 import 'schema.dart';
 
 /// The kinds of journal entry, least to most notable. An entry has the
@@ -54,7 +55,7 @@ JournalEntry turnJournalEntry(
   String? beatId,
   EngineEnv env = const EngineEnv(),
 }) {
-  var narration = pyStrip(turn.narration);
+  var narration = pyStrip(stripSpeakerTags(turn.narration));
   if (narration.isEmpty) narration = journalNoNarration;
   var eventType = JournalEventType.narrative;
   if ((turn.json['rules_results'] as List).isNotEmpty) {

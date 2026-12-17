@@ -2,7 +2,7 @@
 /// play screen shows as styling, cut into pieces a speech engine accepts.
 library;
 
-import '../../engine/engine.dart' show cutText;
+import '../../engine/engine.dart' show cutText, stripSpeakerTags;
 import '../conversation/roleplay_markup.dart';
 
 final _heading = RegExp(r'^[ \t]{0,3}#{1,6}[ \t]+', multiLine: true);
@@ -21,7 +21,7 @@ final _underscores = RegExp(
 /// links (their text is kept), backticks and `_emphasis_` go. Dialogue
 /// quotes and parentheses stay: in narration they are prose.
 String speechText(String narration) {
-  var text = narration.replaceAll('\r\n', '\n');
+  var text = stripSpeakerTags(narration).replaceAll('\r\n', '\n');
   text = text
       .replaceAll(_rule, '')
       .replaceAll(_heading, '')

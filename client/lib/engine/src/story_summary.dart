@@ -16,6 +16,7 @@ import 'py_json.dart';
 import 'py_text.dart';
 import 'turn_history.dart' show historyTurnLimit;
 import 'turn_output.dart' show stripCodeFence;
+import 'speaker_tags.dart';
 
 /// A summary is due once this many older turns (outside the latest
 /// [historyTurnLimit]) are not covered by one.
@@ -77,7 +78,11 @@ class StorySummary {
 String _item(int number, Turn turn, {bool gameMaster = false}) => jsonEncode({
   'turn': number,
   gameMaster ? 'direction' : 'player': turn.playerInput,
-  'narration': pySlice(turn.narration, 0, journalSummaryMaxLength),
+  'narration': pySlice(
+    stripSpeakerTags(turn.narration),
+    0,
+    journalSummaryMaxLength,
+  ),
 });
 
 /// The turns the next summary request should cover, oldest first, or null

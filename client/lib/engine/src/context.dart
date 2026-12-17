@@ -17,6 +17,7 @@ import 'play_style.dart';
 import 'relationship_status.dart';
 import 'py_text.dart';
 import 'schema.dart';
+import 'speaker_tags.dart';
 import 'turn_history.dart';
 import 'turn_output.dart';
 
@@ -470,6 +471,7 @@ LoadedCampaignContext loadCampaignContext({
   bool relationship = false,
   String relationshipStart = RelationshipBand.uncertain,
   bool narrationStyle = false,
+  SpeakerCast? speakerCast,
   EngineEnv env = const EngineEnv(),
 }) {
   final gameMaster = campaign.isGameMaster;
@@ -501,6 +503,9 @@ LoadedCampaignContext loadCampaignContext({
     if (locations && knownPlaces.isNotEmpty) knownPlaces,
   ].join('\n');
   final activeBeat = beatProgress && beat?.status == BeatStatus.active;
+  final speakers = speakerCast == null || speakerCast.isEmpty
+      ? null
+      : speakerCast;
   final pair = gameMaster && relationship && primary != null && partner != null;
   final protected = ProtectedInstructions(
     // The same on every turn of the campaign (#532).
@@ -512,6 +517,8 @@ LoadedCampaignContext loadCampaignContext({
       if (narrationStyle && user != null) playerInputConventions(user.name),
       if (narrationStyle && gameMaster) gameMasterNarrationContract,
       if (narrationStyle && gameMaster) gameMasterInputConventions,
+      // Hidden tags saying who speaks each quoted line (#895).
+      if (speakers != null) speakerTagContract,
       if (relationship && !gameMaster) relationshipInstructions,
       if (pair) gameMasterRelationshipInstructions(primary.name, partner.name),
       if (pair) relationshipScoreContract(primary.name, partner.name),
@@ -537,6 +544,7 @@ LoadedCampaignContext loadCampaignContext({
     // so the text before it can be cached (#532). The mechanics hold the
     // characters' current hit points and the cast in the scene.
     turn: [
+      if (speakers != null) speakerListText(speakers),
       if (activeBeat) beatProgressContract,
       if (relationship && activeBeat) relationshipBeatContract,
       // The status the player set during play (#648), until a turn moves

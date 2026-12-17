@@ -2,6 +2,7 @@ import '../campaign_setting_keys.dart';
 
 import 'dart:convert';
 
+import '../../engine/engine.dart' show stripSpeakerTags;
 import '../local_cache.dart';
 
 /// One line of a conversation: the player's action, the narration, the
@@ -13,8 +14,22 @@ class ConversationMessage {
     required this.isPlayer,
     this.isCheck = false,
     this.isWarning = false,
-  });
+    String? source,
+  }) : source = source ?? text;
+
+  /// Story text as stored, with its hidden speaker tags (#895): shown
+  /// without them, and kept whole for attribution.
+  factory ConversationMessage.story(String stored) => ConversationMessage(
+    text: stripSpeakerTags(stored),
+    isPlayer: false,
+    source: stored,
+  );
+
+  /// What the player reads, copies, hears and exports. Never holds a tag.
   final String text;
+
+  /// [text] as stored: with the speaker tags, for narration.
+  final String source;
   final bool isPlayer;
 
   /// Whether this is the result of a check, not story text.
@@ -25,7 +40,8 @@ class ConversationMessage {
 
   factory ConversationMessage.fromJson(Map<String, dynamic> json) =>
       ConversationMessage(
-        text: json['text'] as String,
+        text: stripSpeakerTags(json['text'] as String),
+        source: json['source'] as String?,
         isPlayer: json['player'] as bool,
         isCheck: json['check'] == true,
         isWarning: json['warning'] == true,
@@ -33,6 +49,7 @@ class ConversationMessage {
 
   Map<String, dynamic> toJson() => {
     'text': text,
+    if (source != text) 'source': source,
     'player': isPlayer,
     if (isCheck) 'check': true,
     if (isWarning) 'warning': true,

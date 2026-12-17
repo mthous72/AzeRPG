@@ -189,3 +189,22 @@ explicit attribution.
   patched.
 - Still to do by the follow-up: test short handles, real story-length turns, multiple paragraphs
   and the player's line.
+
+## Update (#895, 2026-12-17): the real-model run
+
+The follow-up built the prompt layer, the parser and the readers' stripping, and ran the harness with
+the app's rule text, short handles (`c1`, `c2`, ...) and 1, 2, 4 and 6 NPCs on the speaker list. Full numbers:
+[the run's write-up](../../thoughts/shared/research/2026-12-17-issue-895-real-model-run.md).
+
+- Claude Haiku 5.5: 0 wrong lines, 2 unresolved of 114. Gemma4 26B: 0 wrong, 0 unresolved of 135.
+  Both meet the bar. Qwen4 35B A3B: 5 wrong and 9 unresolved of 128, with 13 omitted tags (mostly at
+  4 NPCs) and 7 handles not on the list. It misses the bar.
+- The decision stands: tags stay the default, a missing or unknown tag is the narrator. The second call
+  (Decision 3) is **not adopted** by this update; whether Qwen4 35B A3B is a supported voice model, or gets
+  a second call, is for the project to decide (an explicit cost and privacy decision, see Decision 3).
+- The rule's wording matters: without "every quoted line gets a tag, with no exception", Haiku left tags out in
+  most runs. Changing `speakerTagContract` needs a rerun of `run_handles.py`.
+- Turns stored before tags are all narrator: the conservative local matcher (Decision 2) is **not built** in
+  #895. A turn without a tag reads in the narrator voice.
+- History sent back to the story model keeps its tags (they reinforce the format); only the summary,
+  check-decision and journal prompts, and everything shown, copied, spoken or exported, are stripped.
