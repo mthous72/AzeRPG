@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:azerpg_client/services/legacy_data_migrator.dart';
 import 'package:azerpg_client/services/local_database_io.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -68,7 +69,7 @@ void main() {
 
     test('lists the com.example folders on Windows, newest first', () {
       expect(
-        LocalDatabase.legacySupportFolders(
+        LegacyDataMigrator.legacySupportFolders(
           os: 'windows',
           environment: windowsEnvironment,
           supportFolder: windowsSupport,
@@ -82,7 +83,7 @@ void main() {
 
     test('uses XDG_DATA_HOME on Linux, or ~/.local/share without it', () {
       expect(
-        LocalDatabase.legacySupportFolders(
+        LegacyDataMigrator.legacySupportFolders(
           os: 'linux',
           environment: {'XDG_DATA_HOME': '/data'},
           supportFolder: '/data/io.github.mthous72.azerpg',
@@ -90,7 +91,7 @@ void main() {
         ['/data/com.example.azerpg_client'],
       );
       expect(
-        LocalDatabase.legacySupportFolders(
+        LegacyDataMigrator.legacySupportFolders(
           os: 'linux',
           environment: {'HOME': '/home/p'},
           supportFolder: '/home/p/.local/share/io.github.mthous72.azerpg',
@@ -101,7 +102,7 @@ void main() {
 
     test('lists nothing without the environment or on other platforms', () {
       expect(
-        LocalDatabase.legacySupportFolders(
+        LegacyDataMigrator.legacySupportFolders(
           os: 'windows',
           environment: {},
           supportFolder: windowsSupport,
@@ -109,7 +110,7 @@ void main() {
         isEmpty,
       );
       expect(
-        LocalDatabase.legacySupportFolders(
+        LegacyDataMigrator.legacySupportFolders(
           os: 'linux',
           environment: {},
           supportFolder: '/home/p/.local/share/io.github.mthous72.azerpg',
@@ -117,7 +118,7 @@ void main() {
         isEmpty,
       );
       expect(
-        LocalDatabase.legacySupportFolders(
+        LegacyDataMigrator.legacySupportFolders(
           os: 'macos',
           environment: {'HOME': '/Users/p'},
           supportFolder: '/Users/p/Library/Application Support/AzeRPG',
@@ -132,7 +133,7 @@ void main() {
         r'C:\Users\p\AppData\Local\Temp\azerpg-location123\Support\AzeRPG',
       ]) {
         expect(
-          LocalDatabase.legacySupportFolders(
+          LegacyDataMigrator.legacySupportFolders(
             os: 'windows',
             environment: windowsEnvironment,
             supportFolder: folder,
@@ -145,7 +146,7 @@ void main() {
 
     test('ignores case when the Windows support folder is under APPDATA', () {
       expect(
-        LocalDatabase.legacySupportFolders(
+        LegacyDataMigrator.legacySupportFolders(
           os: 'windows',
           environment: windowsEnvironment,
           supportFolder:
@@ -158,7 +159,7 @@ void main() {
 
     test('lists nothing on Linux for a folder outside the data root', () {
       expect(
-        LocalDatabase.legacySupportFolders(
+        LegacyDataMigrator.legacySupportFolders(
           os: 'linux',
           environment: {'HOME': '/home/p'},
           supportFolder: '/tmp/azerpg-desktop-smoke',
@@ -170,7 +171,7 @@ void main() {
     test('an isolated test folder never reaches the real legacy folders', () {
       // Reads the real environment only; touches no files.
       expect(
-        LocalDatabase.legacySupportFolders(
+        LegacyDataMigrator.legacySupportFolders(
           os: Platform.operatingSystem,
           environment: Platform.environment,
           supportFolder: storage.dir.path,
@@ -260,7 +261,7 @@ void main() {
       File('${old.path}/flutter_secure_storage.dat').writeAsStringSync('keys');
 
       expect(
-        await LocalDatabase.migrateLegacyFolder(
+        await LegacyDataMigrator.migrateLegacyFolder(
           from: old.path,
           to: support.path,
         ),
@@ -285,7 +286,7 @@ void main() {
       File('${support.path}/azerpg.sqlite3').writeAsStringSync('current');
 
       expect(
-        await LocalDatabase.migrateLegacyFolder(
+        await LegacyDataMigrator.migrateLegacyFolder(
           from: old.path,
           to: support.path,
         ),
@@ -308,7 +309,7 @@ void main() {
           .writeAsStringSync('current');
 
       expect(
-        await LocalDatabase.migrateLegacyFolder(
+        await LegacyDataMigrator.migrateLegacyFolder(
           from: old.path,
           to: support.path,
         ),
@@ -324,7 +325,7 @@ void main() {
       File('${old.path}/flutter_secure_storage.dat').writeAsStringSync('keys');
 
       expect(
-        await LocalDatabase.migrateLegacyFolder(
+        await LegacyDataMigrator.migrateLegacyFolder(
           from: old.path,
           to: support.path,
         ),
@@ -338,7 +339,7 @@ void main() {
 
     test('does nothing when the old folder is missing', () async {
       expect(
-        await LocalDatabase.migrateLegacyFolder(
+        await LegacyDataMigrator.migrateLegacyFolder(
           from: '${root.path}/missing',
           to: support.path,
         ),
@@ -357,7 +358,10 @@ void main() {
         Directory('${support.path}/azerpg.sqlite3').createSync();
 
         await expectLater(
-          LocalDatabase.migrateLegacyFolder(from: old.path, to: support.path),
+          LegacyDataMigrator.migrateLegacyFolder(
+            from: old.path,
+            to: support.path,
+          ),
           throwsA(isA<FileSystemException>()),
         );
 
@@ -379,7 +383,10 @@ void main() {
       Directory('${support.path}/azerpg.sqlite3').createSync();
 
       await expectLater(
-        LocalDatabase.migrateLegacyFolder(from: old.path, to: support.path),
+        LegacyDataMigrator.migrateLegacyFolder(
+          from: old.path,
+          to: support.path,
+        ),
         throwsA(isA<FileSystemException>()),
       );
 
@@ -400,7 +407,10 @@ void main() {
       await held.insert('t', {'v': 'kept'});
 
       await expectLater(
-        LocalDatabase.migrateLegacyFolder(from: old.path, to: support.path),
+        LegacyDataMigrator.migrateLegacyFolder(
+          from: old.path,
+          to: support.path,
+        ),
         throwsA(isA<FileSystemException>()),
       );
 
@@ -433,7 +443,7 @@ void main() {
           .writeAsStringSync('keys');
 
       expect(
-        await LocalDatabase.migrateLegacyKeys(
+        await LegacyDataMigrator.migrateLegacyKeys(
           from: [old.path, older.path],
           to: support.path,
         ),
@@ -456,7 +466,7 @@ void main() {
           .writeAsStringSync('current');
 
       expect(
-        await LocalDatabase.migrateLegacyKeys(
+        await LegacyDataMigrator.migrateLegacyKeys(
           from: [old.path],
           to: support.path,
         ),
@@ -470,7 +480,7 @@ void main() {
 
     test('does nothing without an old key', () async {
       expect(
-        await LocalDatabase.migrateLegacyKeys(
+        await LegacyDataMigrator.migrateLegacyKeys(
           from: [old.path, older.path],
           to: support.path,
         ),
@@ -499,7 +509,7 @@ void main() {
       }
 
       expect(
-        await LocalDatabase.migrateLegacyDatabase(from: from, to: to),
+        await LegacyDataMigrator.migrateLegacyDatabase(from: from, to: to),
         isTrue,
       );
 
@@ -514,7 +524,7 @@ void main() {
       File(to).writeAsStringSync('current');
 
       expect(
-        await LocalDatabase.migrateLegacyDatabase(from: from, to: to),
+        await LegacyDataMigrator.migrateLegacyDatabase(from: from, to: to),
         isFalse,
       );
       expect(File(to).readAsStringSync(), 'current');
@@ -527,7 +537,7 @@ void main() {
       File('$to-wal').writeAsStringSync('data-wal');
 
       expect(
-        await LocalDatabase.migrateLegacyDatabase(from: from, to: to),
+        await LegacyDataMigrator.migrateLegacyDatabase(from: from, to: to),
         isTrue,
       );
       expect(File(to).readAsStringSync(), 'data');
@@ -536,7 +546,7 @@ void main() {
 
     test('does nothing when there is no old database', () async {
       expect(
-        await LocalDatabase.migrateLegacyDatabase(from: from, to: to),
+        await LegacyDataMigrator.migrateLegacyDatabase(from: from, to: to),
         isFalse,
       );
       expect(File(to).existsSync(), isFalse);
@@ -545,7 +555,7 @@ void main() {
     test('does nothing when both paths are the same', () async {
       File(from).writeAsStringSync('data');
       expect(
-        await LocalDatabase.migrateLegacyDatabase(from: from, to: from),
+        await LegacyDataMigrator.migrateLegacyDatabase(from: from, to: from),
         isFalse,
       );
       expect(File(from).readAsStringSync(), 'data');
@@ -560,7 +570,7 @@ void main() {
 
     test('lists no folders to move from', () {
       expect(
-        LocalDatabase.migrationSources(
+        LegacyDataMigrator.migrationSources(
           os: 'windows',
           environment: {
             'FLUTTER_TEST': 'true',
@@ -572,7 +582,7 @@ void main() {
         isEmpty,
       );
       expect(
-        LocalDatabase.migrationSources(
+        LegacyDataMigrator.migrationSources(
           os: 'linux',
           environment: {'FLUTTER_TEST': 'true', 'HOME': '/home/p'},
           supportFolder: '/home/p/.local/share/azerpg',
@@ -583,7 +593,7 @@ void main() {
 
     test('a release build still lists the folders to move from', () {
       expect(
-        LocalDatabase.migrationSources(
+        LegacyDataMigrator.migrationSources(
           os: 'windows',
           environment: {'APPDATA': r'C:\Users\p\AppData\Roaming'},
           supportFolder:
@@ -597,7 +607,7 @@ void main() {
       final temp = Directory.systemTemp.path;
       final env = {'FLUTTER_TEST': 'true'};
       expect(
-        () => LocalDatabase.checkTestFolder(
+        () => LegacyDataMigrator.checkTestFolder(
           '$temp/azerpg-test-1',
           environment: env,
           tempRoot: temp,
@@ -605,7 +615,7 @@ void main() {
         returnsNormally,
       );
       expect(
-        () => LocalDatabase.checkTestFolder(
+        () => LegacyDataMigrator.checkTestFolder(
           '${Directory.current.path}/RealAppData',
           environment: env,
           tempRoot: temp,
@@ -613,7 +623,7 @@ void main() {
         throwsStateError,
       );
       expect(
-        () => LocalDatabase.checkTestFolder(
+        () => LegacyDataMigrator.checkTestFolder(
           '/anywhere',
           environment: const {},
           tempRoot: temp,
