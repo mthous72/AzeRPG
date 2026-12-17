@@ -28,8 +28,8 @@
 /// - The model's own call, when it asks for advantage or disadvantage
 ///   because of the situation (see `CheckDecision.advantage`).
 ///
-/// Conditions are matched by the words they start with, in any case, so
-/// `Poisoned` and `frightened of the dragon` count. Any advantage and any
+/// Conditions are found by `parseCondition` (#876), by the words they start
+/// with, in any case, so `Poisoned` and `frightened of the dragon` count. Any advantage and any
 /// disadvantage cancel to a normal roll; several of one kind still give one.
 /// A penalty counts whatever the roll.
 ///
@@ -42,6 +42,7 @@
 library;
 
 import 'check_stats.dart';
+import 'conditions.dart';
 import 'engine_rules.dart';
 import 'models.dart';
 import 'py_text.dart';
@@ -62,14 +63,6 @@ const stealthDisadvantageArmor = {
 
 /// The source the model's own call is shown as.
 const situationAdvantageSource = 'the situation';
-
-final _poisoned = RegExp(r'^poisoned\b');
-final _frightened = RegExp(r'^frightened\b');
-final _exhaustion = RegExp(r'^exhaust(?:ion|ed)\b');
-final _number = RegExp(r'\d+');
-
-/// The highest exhaustion level.
-const maxExhaustionLevel = 6;
 
 /// What one exhaustion level takes from a d20 test.
 const exhaustionPenaltyPerLevel = 2;
@@ -265,23 +258,17 @@ CheckAdvantage checkAdvantage({
   }
 
   for (final condition in stats.conditions) {
-    final named = pyStrip(condition);
-    final key = named.toLowerCase();
-    if (_poisoned.hasMatch(key) || _frightened.hasMatch(key)) {
+    final parsed = parseCondition(condition);
+    if (parsed == null) continue;
+    if (parsed.rule.disadvantageOnChecks) {
       if (save) continue;
       if (rules.conditionDisadvantage) {
-        disadvantage(named);
+        disadvantage(pyStrip(condition));
       } else {
         conditionsIgnored = true;
       }
-    } else if (_exhaustion.hasMatch(key)) {
-      final number = _number.firstMatch(key)?.group(0);
-      final level = number == null
-          ? 1
-          : number.length > 2
-          ? maxExhaustionLevel
-          : int.parse(number);
-      if (level > exhaustion) exhaustion = level;
+    } else if (parsed.level case final level? when level > exhaustion) {
+      exhaustion = level;
     }
   }
   if (conditionsIgnored) changed.add(noConditionDisadvantageRule);

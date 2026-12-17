@@ -160,6 +160,47 @@ EXPECTED = {
     "armor": 13,
 }
 
+# The 15 SRD 5.2.1 conditions (#876): a key, a name and flags only, no rules text (ADR-012
+# point 2). Written from the SRD 5.2.1 "Rules Glossary"; the flags say what the engine may ask:
+#   checks   - disadvantage on ability checks
+#   attacks  - disadvantage on the creature's own attack rolls, and not on checks
+#   fails    - the ability saving throws it fails automatically
+#   speed0   - its Speed becomes 0
+#   implies  - the conditions it includes
+#   levels   - it has levels (Exhaustion)
+CONDITIONS = [
+    # key, name, checks, attacks, fails, speed0, implies, levels
+    ("blinded", "Blinded", False, True, [], False, [], False),
+    ("charmed", "Charmed", False, False, [], False, [], False),
+    ("deafened", "Deafened", False, False, [], False, [], False),
+    ("exhaustion", "Exhaustion", False, False, [], False, [], True),
+    ("frightened", "Frightened", True, False, [], False, [], False),
+    ("grappled", "Grappled", False, False, [], True, [], False),
+    ("incapacitated", "Incapacitated", False, False, [], False, [], False),
+    ("invisible", "Invisible", False, False, [], False, [], False),
+    ("paralyzed", "Paralyzed", False, False, ["strength", "dexterity"], True, ["incapacitated"], False),
+    ("petrified", "Petrified", False, False, ["strength", "dexterity"], True, ["incapacitated"], False),
+    ("poisoned", "Poisoned", True, False, [], False, [], False),
+    ("prone", "Prone", False, True, [], False, [], False),
+    ("restrained", "Restrained", False, True, [], True, [], False),
+    ("stunned", "Stunned", False, False, ["strength", "dexterity"], False, ["incapacitated"], False),
+    ("unconscious", "Unconscious", False, False, ["strength", "dexterity"], True, ["incapacitated", "prone"], False),
+]
+
+
+def convert_conditions():
+    return [{
+        "key": key,
+        "name": name,
+        "disadvantage_on_checks": checks,
+        "disadvantage_on_attacks_only": attacks,
+        "auto_fail_saves": fails,
+        "speed_zero": speed0,
+        "implies": implies,
+        "has_levels": levels,
+    } for key, name, checks, attacks, fails, speed0, implies, levels in CONDITIONS]
+
+
 ORDINALS = {"1st": 1, "2nd": 2, "3rd": 3, "4th": 4, "5th": 5, "6th": 6, "7th": 7, "8th": 8, "9th": 9}
 
 
@@ -798,6 +839,7 @@ def convert(source, bits_ref):
         "abilities": ABILITIES,
         "skills": [{"key": k, "name": n, "ability": a} for k, n, a in SKILLS],
         "classes": classes,
+        "conditions": convert_conditions(),
         "multiclass_spell_slots": multiclass_slots,
         "species": [convert_species(s) for s in source.open5e("species")],
         "backgrounds": [convert_background(b, index) for b in source.open5e("backgrounds")],
