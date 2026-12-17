@@ -17,6 +17,7 @@ import 'place_details_page.dart';
 import 'widgets/director_mode.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/lorebook_review_dialog.dart';
+import 'widgets/loader.dart';
 import 'widgets/messages.dart';
 import 'widgets/new_places_field.dart';
 import 'widgets/place_edit_dialogs.dart';
@@ -59,12 +60,13 @@ class PlacesPage extends StatefulWidget {
   State<PlacesPage> createState() => _PlacesPageState();
 }
 
-class _PlacesPageState extends State<PlacesPage> {
-  PlacesView? _view;
+class _PlacesPageState extends State<PlacesPage>
+    with LoaderState<PlacesPage, PlacesView> {
+  PlacesView? get _view => loaded;
   bool _director = false;
-  bool _loading = true;
+  bool get _loading => loading;
   bool _saving = false;
-  String? _error;
+  String? get _error => loadError;
   List<Location> _suggested = const [];
   List<Location> _skipped = const [];
   String _newPlaces = NewPlaces.auto;
@@ -127,46 +129,39 @@ class _PlacesPageState extends State<PlacesPage> {
     if (mounted) await _load();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    try {
-      final director = await widget.places.directorMode.isOn(widget.campaignId);
-      final view = await widget.places.load(
-        widget.campaignId,
-        director: director,
-      );
-      var suggested = const <Location>[];
-      var skipped = const <Location>[];
-      var newPlaces = NewPlaces.auto;
-      if (widget.newPlacesSetting) {
-        // Extra to the page: places that cannot be read here give none.
-        try {
-          final service = widget.places.suggestions;
-          suggested = await service.suggested(widget.campaignId);
-          skipped = await service.skipped(widget.campaignId);
-          newPlaces = await service.newPlaces(widget.campaignId);
-        } catch (_) {}
-      }
-      if (!mounted) return;
-      setState(() {
-        _view = view;
+  Future<void> _load() {
+    var director = false;
+    var suggested = const <Location>[];
+    var skipped = const <Location>[];
+    var newPlaces = NewPlaces.auto;
+    return runLoad(
+      () async {
+        director = await widget.places.directorMode.isOn(widget.campaignId);
+        final view = await widget.places.load(
+          widget.campaignId,
+          director: director,
+        );
+        if (widget.newPlacesSetting) {
+          // Extra to the page: places that cannot be read here give none.
+          try {
+            final service = widget.places.suggestions;
+            suggested = await service.suggested(widget.campaignId);
+            skipped = await service.skipped(widget.campaignId);
+            newPlaces = await service.newPlaces(widget.campaignId);
+          } catch (_) {}
+        }
+        return view;
+      },
+      describe: (error) => error is PlacesException
+          ? error.message
+          : describeFailure('That did not work', error),
+      onLoaded: (_) {
         _director = director;
         _suggested = suggested;
         _skipped = skipped;
         _newPlaces = newPlaces;
-        _error = null;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _view = null;
-        _error = error is PlacesException
-            ? error.message
-            : describeFailure('That did not work', error);
-      });
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
+      },
+    );
   }
 
   Future<void> _setDirector(bool on) async {
@@ -695,20 +690,14 @@ class _PlacesPageState extends State<PlacesPage> {
         const SizedBox(height: StorybookSpacing.page),
       ],
       right: _loading
-          ? const [Center(child: CircularProgressIndicator())]
+          ? const [LoadingSpinner()]
           : view == null
           ? [
-              ErrorText(
-                _error ?? 'The places could not be loaded.',
-                key: const Key('places-error'),
-              ),
-              const SizedBox(height: StorybookSpacing.medium),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: FilledButton(
-                  onPressed: _load,
-                  child: const Text('Try again'),
-                ),
+              LoadFailure(
+                message: _error ?? 'The places could not be loaded.',
+                errorKey: const Key('places-error'),
+                alignStart: true,
+                onRetry: _load,
               ),
             ]
           : [

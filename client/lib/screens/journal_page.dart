@@ -8,6 +8,7 @@ import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'widgets/director_mode.dart';
+import 'widgets/loader.dart';
 import 'widgets/messages.dart';
 
 /// A campaign's journal, in order: its timeline. Each turn is one entry,
@@ -40,11 +41,12 @@ class JournalPage extends StatefulWidget {
   State<JournalPage> createState() => _JournalPageState();
 }
 
-class _JournalPageState extends State<JournalPage> {
-  List<JournalItem>? _items;
+class _JournalPageState extends State<JournalPage>
+    with LoaderState<JournalPage, List<JournalItem>> {
+  List<JournalItem>? get _items => loaded;
   bool _director = false;
-  bool _loading = true;
-  String? _error;
+  bool get _loading => loading;
+  String? get _error => loadError;
 
   @override
   void initState() {
@@ -52,33 +54,18 @@ class _JournalPageState extends State<JournalPage> {
     unawaited(_load());
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    try {
-      final director = await widget.journal.directorMode.isOn(
-        widget.campaignId,
-      );
-      final items = await widget.journal.load(
-        widget.campaignId,
-        director: director,
-      );
-      if (!mounted) return;
-      setState(() {
-        _items = items;
-        _director = director;
-        _error = null;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _items = null;
-        _error = error is JournalException
-            ? error.message
-            : describeFailure('That did not work', error);
-      });
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
+  Future<void> _load() {
+    var director = false;
+    return runLoad(
+      () async {
+        director = await widget.journal.directorMode.isOn(widget.campaignId);
+        return widget.journal.load(widget.campaignId, director: director);
+      },
+      describe: (error) => error is JournalException
+          ? error.message
+          : describeFailure('That did not work', error),
+      onLoaded: (_) => _director = director,
+    );
   }
 
   Future<void> _setDirector(bool on) async {
@@ -96,23 +83,14 @@ class _JournalPageState extends State<JournalPage> {
   Widget build(BuildContext context) {
     final items = _items;
     final (left, right) = _loading
-        ? (const [Center(child: CircularProgressIndicator())], const <Widget>[])
+        ? (const [LoadingSpinner()], const <Widget>[])
         : items == null
         ? (
             [
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ErrorText(
-                    _error ?? 'The journal could not be loaded.',
-                    key: const Key('journal-error'),
-                  ),
-                  const SizedBox(height: StorybookSpacing.medium),
-                  FilledButton(
-                    onPressed: _load,
-                    child: const Text('Try again'),
-                  ),
-                ],
+              LoadFailure(
+                message: _error ?? 'The journal could not be loaded.',
+                errorKey: const Key('journal-error'),
+                onRetry: _load,
               ),
             ],
             const <Widget>[],

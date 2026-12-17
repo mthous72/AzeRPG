@@ -9,6 +9,7 @@ import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'place_details_page.dart';
 import 'widgets/director_mode.dart';
+import 'widgets/loader.dart';
 import 'widgets/map_view.dart';
 import 'widgets/messages.dart';
 import 'widgets/places_view_switch.dart';
@@ -37,11 +38,12 @@ class MapPage extends StatefulWidget {
   State<MapPage> createState() => _MapPageState();
 }
 
-class _MapPageState extends State<MapPage> {
+class _MapPageState extends State<MapPage>
+    with LoaderState<MapPage, PlacesMap> {
   final _mapKey = GlobalKey<MapViewState>();
-  PlacesMap? _map;
-  bool _loading = true;
-  String? _error;
+  PlacesMap? get _map => loaded;
+  bool get _loading => loading;
+  String? get _error => loadError;
 
   @override
   void initState() {
@@ -49,31 +51,15 @@ class _MapPageState extends State<MapPage> {
     unawaited(_load());
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    try {
+  Future<void> _load() => runLoad(
+    () async {
       final director = await widget.places.directorMode.isOn(widget.campaignId);
-      final map = await widget.places.map(
-        widget.campaignId,
-        director: director,
-      );
-      if (!mounted) return;
-      setState(() {
-        _map = map;
-        _error = null;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _map = null;
-        _error = error is PlacesException
-            ? error.message
-            : describeFailure('That did not work', error);
-      });
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
+      return widget.places.map(widget.campaignId, director: director);
+    },
+    describe: (error) => error is PlacesException
+        ? error.message
+        : describeFailure('That did not work', error),
+  );
 
   Future<void> _open(String placeId) async {
     await Navigator.of(context).push(
@@ -181,23 +167,17 @@ class _MapPageState extends State<MapPage> {
   Widget _canvas(PlacesMap? map) {
     // A reload keeps the map shown, so its view is kept.
     if (map == null && _loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const LoadingSpinner();
     }
     if (map == null) {
       return ListView(
         primary: false,
         children: [
-          ErrorText(
-            _error ?? 'The map could not be loaded.',
-            key: const Key('map-error'),
-          ),
-          const SizedBox(height: StorybookSpacing.medium),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton(
-              onPressed: _load,
-              child: const Text('Try again'),
-            ),
+          LoadFailure(
+            message: _error ?? 'The map could not be loaded.',
+            errorKey: const Key('map-error'),
+            alignStart: true,
+            onRetry: _load,
           ),
         ],
       );
