@@ -210,7 +210,10 @@ void main() {
 
     test('the identity names every class', () {
       final s = multi([e('fighter', 5, 'champion'), e('wizard', 3, 'evoker')]);
-      expect(sheetIdentity(s), 'level 8 human fighter 5 / wizard 3');
+      expect(
+        sheetIdentity(s),
+        'level 8 human fighter 5 (Champion) / wizard 3 (Evoker)',
+      );
       expect(sheetIdentity(sheet()), 'level 1 human fighter');
     });
   });

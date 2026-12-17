@@ -16,7 +16,9 @@ import 'check_stats.dart';
 import 'context.dart' show charsPerToken, estimateTokens;
 import 'models.dart';
 import 'py_text.dart';
-import 'sheet_derivation.dart' show spellSlotResourcePrefix;
+import 'sheet_derivation.dart'
+    show pactSlotResourcePrefix, spellSlotResourcePrefix;
+import 'srd_rules.dart';
 
 /// The most tokens (as [estimateTokens] counts them) one character's sheet
 /// summary may take. Over it, the summary lists fewer items, then fewer
@@ -32,7 +34,15 @@ final _slotLevel = RegExp(r'^[1-9]$');
 /// Quarterstaff, Spellbook`. A part the state has no value for is left out;
 /// a character with no gold or items is said to have none. At most
 /// [sheetSummaryTokenBudget] tokens.
-String sheetSummary(MechanicalState state, CharacterSheet sheet) {
+///
+/// [rules], when given, lets a sheet with two casting classes name the class
+/// whose list each spell is on (#874); without it, or for any other sheet,
+/// the spells are listed bare.
+String sheetSummary(
+  MechanicalState state,
+  CharacterSheet sheet, {
+  SrdRules? rules,
+}) {
   final stats = CheckStats.of(state, sheet: sheet);
   final armorClass = state.armorClass;
 
@@ -54,9 +64,29 @@ String sheetSummary(MechanicalState state, CharacterSheet sheet) {
     for (final key in skillKeys) '${_title(key)} ${_signed(stats.skill(key)!)}',
   ];
 
+  // With two casting classes, a spell on one class's list only is named
+  // after that class; one on both lists is left bare (#874).
+  final casters = rules == null || !sheet.isMulticlass
+      ? const <String>[]
+      : [
+          for (final c in sheet.classes)
+            if (rules.classNamed(c.classKey)?.spellcasting != null) c.classKey,
+        ];
+  String? caster(String spellKey) {
+    if (casters.length < 2) return null;
+    final on = rules?.spell(spellKey)?.classes;
+    if (on == null) return null;
+    final owners = [
+      for (final key in casters)
+        if (on.contains(key)) key,
+    ];
+    return owners.length == 1 ? owners.first : null;
+  }
+
   final spells = [
     for (final spell in sheet.spells)
-      if (spell.prepared) _title(spell.spell),
+      if (spell.prepared)
+        '${_title(spell.spell)}${caster(spell.spell) == null ? '' : ' (${caster(spell.spell)!.replaceAll('-', ' ')})'}',
   ];
 
   // What is left of each, after what the story spent (#569).
@@ -67,6 +97,14 @@ String sheetSummary(MechanicalState state, CharacterSheet sheet) {
         int.parse(key.substring(spellSlotResourcePrefix.length)): value,
   };
   final slotLevels = slots.keys.toList()..sort();
+  // Pact Magic slots are a pool of their own with two or more classes.
+  final pact = <int, int>{
+    for (final MapEntry(:key, :value) in state.remainingResources.entries)
+      if (key.startsWith(pactSlotResourcePrefix) &&
+          _slotLevel.hasMatch(key.substring(pactSlotResourcePrefix.length)))
+        int.parse(key.substring(pactSlotResourcePrefix.length)): value,
+  };
+  final pactLevels = pact.keys.toList()..sort();
 
   var gold = 0;
   final items = <String>[];
@@ -91,8 +129,13 @@ String sheetSummary(MechanicalState state, CharacterSheet sheet) {
     if (armorClass != null) 'AC $armorClass',
     if (skills.isNotEmpty) list('skills', shownSkills, skills.length),
     if (spells.isNotEmpty) list('spells', shownSpells, spells.length),
-    if (slotLevels.isNotEmpty)
-      'spell slots left ${[for (final level in slotLevels) '${slots[level]} of level $level'].join(', ')}',
+    if (slotLevels.isNotEmpty || pactLevels.isNotEmpty)
+      [
+        if (slotLevels.isNotEmpty)
+          'spell slots left ${[for (final level in slotLevels) '${slots[level]} of level $level'].join(', ')}',
+        if (pactLevels.isNotEmpty)
+          'pact slots ${[for (final level in pactLevels) '${pact[level]} of level $level'].join(', ')}',
+      ].join(slotLevels.isNotEmpty ? '; ' : ''),
     gold > 0 ? '$gold GP' : 'no gold',
     items.isEmpty
         ? 'carries nothing'

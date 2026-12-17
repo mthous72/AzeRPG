@@ -8,6 +8,7 @@ import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
+import '../srd_rules_loader.dart';
 import '../settings/explicit_mode_store.dart';
 import 'campaign_opening.dart';
 import 'current_place.dart';
@@ -1401,12 +1402,22 @@ class DeviceTurnEngine {
   ) async {
     final state = await _mechanicalState(context, character.id);
     final sheet = characterSheetOf(context.card(character.id));
+    // Only a multiclass sheet needs the rules, to name the class that casts
+    // each spell (#874); a one-class sheet reads as before.
+    SrdRules? rules;
+    if (sheet != null && sheet.isMulticlass) {
+      try {
+        rules = await SrdRulesLoader.shared.load();
+      } on Object {
+        rules = null;
+      }
+    }
     return MechanicalCharacter(
       characterId: character.id,
       name: character.name,
       state: state,
       identity: sheet == null ? null : sheetIdentity(sheet),
-      sheet: sheet == null ? null : sheetSummary(state, sheet),
+      sheet: sheet == null ? null : sheetSummary(state, sheet, rules: rules),
       // Pact Magic slots return on a short rest (#569, #872).
       shortRestResources: shortRestResourcesOf(
         sheet?.classKey,
