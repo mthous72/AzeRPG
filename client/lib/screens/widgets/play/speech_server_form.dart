@@ -22,10 +22,15 @@ class SpeechServerForm extends StatefulWidget {
     super.key,
     required this.speech,
     required this.settings,
+    this.onDirtyChanged,
   });
 
   final SpeechService speech;
   final ReadAloudSettingsStore settings;
+
+  /// Told when the typed values start or stop differing from the saved
+  /// profile, so the dialog can ask for a save before Try it or closing.
+  final ValueChanged<bool>? onDirtyChanged;
 
   @override
   State<SpeechServerForm> createState() => _SpeechServerFormState();
@@ -48,6 +53,30 @@ class _SpeechServerFormState extends State<SpeechServerForm> {
 
   SpeechServerProfile? get _saved => widget.settings.speechServer;
 
+  bool _reportedDirty = false;
+
+  /// Whether what is typed differs from the saved profile, or a new key is
+  /// typed and not saved.
+  bool get _dirty {
+    if (_key.text.trim().isNotEmpty) return true;
+    final saved = _saved;
+    if (saved == null) {
+      return [_url, _model, _voice].any((c) => c.text.trim().isNotEmpty);
+    }
+    final typed = _typed;
+    return typed.name != saved.name ||
+        typed.baseUrl != saved.baseUrl ||
+        typed.model != saved.model ||
+        typed.voice != saved.voice;
+  }
+
+  void _reportDirty(bool dirty) {
+    if (dirty == _reportedDirty) return;
+    _reportedDirty = dirty;
+    final callback = widget.onDirtyChanged;
+    WidgetsBinding.instance.addPostFrameCallback((_) => callback?.call(dirty));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -64,6 +93,7 @@ class _SpeechServerFormState extends State<SpeechServerForm> {
 
   @override
   void dispose() {
+    _reportDirty(false);
     for (final controller in [_name, _url, _model, _voice, _key]) {
       controller.dispose();
     }
@@ -213,6 +243,8 @@ class _SpeechServerFormState extends State<SpeechServerForm> {
 
   @override
   Widget build(BuildContext context) {
+    final dirty = _dirty;
+    _reportDirty(dirty);
     final address = _typed.address;
     final saved = _saved;
     final notReady =
@@ -340,6 +372,15 @@ class _SpeechServerFormState extends State<SpeechServerForm> {
             ),
           ],
         ),
+        if (dirty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'You have unsaved changes. Press Save to use them.',
+              key: const Key('speech-server-unsaved'),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
         if (!_canFind)
           const Padding(
             padding: EdgeInsets.only(top: 4),

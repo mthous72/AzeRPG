@@ -643,6 +643,98 @@ void main() {
       },
     );
 
+    group('unsaved changes', () {
+      Future<void> openFromButton(WidgetTester tester) async {
+        tester.view.physicalSize = const Size(700, 3000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        addTearDown(speech.stop);
+        addTearDown(() => debugPrint = originalDebugPrint!);
+        await speech.ensureReady();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) => TextButton(
+                key: const Key('open'),
+                onPressed: () => showReadAloudDialog(
+                  context,
+                  speech: speech,
+                  settings: settings,
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.byKey(const Key('open')));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> editVoice(WidgetTester tester) async {
+        await tester.enterText(
+          find.byKey(const Key('speech-server-voice')),
+          'nope',
+        );
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('a changed field says so, and Save clears it', (
+        tester,
+      ) async {
+        await setUpConfirmed();
+        await pumpDialog(tester);
+        expect(find.byKey(const Key('speech-server-unsaved')), findsNothing);
+        await editVoice(tester);
+        expect(find.byKey(const Key('speech-server-unsaved')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('speech-server-save')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('speech-server-unsaved')), findsNothing);
+        expect(settings.speechServer!.voice, 'nope');
+      });
+
+      testWidgets('Try it with unsaved changes asks for a save and sends '
+          'nothing', (tester) async {
+        await setUpConfirmed();
+        await pumpDialog(tester);
+        await editVoice(tester);
+        await tester.tap(find.byKey(const Key('read-aloud-try')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('read-aloud-save-first')), findsOneWidget);
+        expect(requests, isEmpty);
+        // Saving removes the request to save.
+        await tester.tap(find.byKey(const Key('speech-server-save')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('read-aloud-save-first')), findsNothing);
+      });
+
+      testWidgets('Close with unsaved changes asks first', (tester) async {
+        await setUpConfirmed();
+        await openFromButton(tester);
+        await editVoice(tester);
+        await tester.tap(find.byKey(const Key('read-aloud-close')));
+        await tester.pumpAndSettle();
+        expect(find.text('Unsaved changes'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('read-aloud-keep-editing')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('speech-server-form')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('read-aloud-close')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('read-aloud-discard')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('speech-server-form')), findsNothing);
+        expect(settings.speechServer!.voice, 'af_heart');
+      });
+
+      testWidgets('Close with nothing unsaved closes at once', (tester) async {
+        await setUpConfirmed();
+        await openFromButton(tester);
+        await tester.tap(find.byKey(const Key('read-aloud-close')));
+        await tester.pumpAndSettle();
+        expect(find.text('Unsaved changes'), findsNothing);
+        expect(find.byKey(const Key('speech-server-form')), findsNothing);
+      });
+    });
+
     testWidgets('an unconfirmed server is not asked by Try it', (tester) async {
       await settings.saveSpeechServer(
         const SpeechServerProfile(

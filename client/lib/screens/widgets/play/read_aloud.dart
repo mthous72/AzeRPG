@@ -159,6 +159,53 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
   /// server and has not finished saving it (#815).
   bool _serverFormOpen = false;
 
+  /// Whether the speech server form holds changes that are not saved.
+  bool _serverDirty = false;
+
+  /// Set when Try it was pressed with unsaved changes.
+  bool _tryNeedsSave = false;
+
+  bool get _unsaved => _serverShown && _serverDirty;
+
+  void _setServerDirty(bool dirty) {
+    if (!mounted || dirty == _serverDirty) return;
+    setState(() {
+      _serverDirty = dirty;
+      if (!dirty) _tryNeedsSave = false;
+    });
+  }
+
+  /// Closes the dialog, asking first when the speech server form holds
+  /// unsaved changes.
+  Future<void> _close() async {
+    if (_unsaved) {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Unsaved changes'),
+          content: const Text(
+            'Your speech server changes are not saved, so they will not be '
+            'used. Leave without saving?',
+          ),
+          actions: [
+            TextButton(
+              key: const Key('read-aloud-keep-editing'),
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Keep editing'),
+            ),
+            TextButton(
+              key: const Key('read-aloud-discard'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Leave without saving'),
+            ),
+          ],
+        ),
+      );
+      if (leave != true || !mounted) return;
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
   bool get _cloudSupported => _speech.cloud != null;
 
   /// Whether the provider control is offered at all.
@@ -340,7 +387,11 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
         ),
         if (_serverShown) ...[
           const SizedBox(height: StorybookSpacing.small),
-          SpeechServerForm(speech: _speech, settings: _settings),
+          SpeechServerForm(
+            speech: _speech,
+            settings: _settings,
+            onDirtyChanged: _setServerDirty,
+          ),
         ],
         if (note != null) ...[
           const SizedBox(height: StorybookSpacing.small),
@@ -480,103 +531,124 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
       final tryProblem = problem != null && problem.passageKey == 'preview'
           ? problem
           : null;
-      return AlertDialog(
-        title: const Text('Read aloud'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Flexible(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(_intro, key: const Key('read-aloud-intro')),
-                    const SizedBox(height: StorybookSpacing.medium),
-                    if (_providerOffered) _providerControl(context),
-                    Text(
-                      'Voice',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    _voiceControl(context),
-                    const SizedBox(height: StorybookSpacing.medium),
-                    Text(
-                      'Speed',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: StorybookSpacing.small),
-                    SegmentedButton<int>(
-                      key: const Key('read-aloud-speed'),
-                      showSelectedIcon: false,
-                      segments: [
-                        for (final step in ReadAloudSpeed.steps)
-                          ButtonSegment(
-                            value: step,
-                            label: Text('${_speedLabel(step)}×'),
-                          ),
-                      ],
-                      selected: {_settings.speedPercent},
-                      onSelectionChanged: (chosen) => unawaited(
-                        _settings
-                            .setSpeed(chosen.single)
-                            .catchError((Object _) {}),
+      return PopScope(
+        canPop: !_unsaved,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) unawaited(_close());
+        },
+        child: AlertDialog(
+          title: const Text('Read aloud'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_intro, key: const Key('read-aloud-intro')),
+                      const SizedBox(height: StorybookSpacing.medium),
+                      if (_providerOffered) _providerControl(context),
+                      Text(
+                        'Voice',
+                        style: Theme.of(context).textTheme.titleSmall,
                       ),
-                    ),
-                    const SizedBox(height: StorybookSpacing.small),
-                    SwitchListTile(
-                      key: const Key('read-aloud-auto'),
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Read new replies aloud'),
-                      subtitle: const Text(
-                        'Each reply is read once it has '
-                        'finished. Off while a screen reader is on.',
+                      _voiceControl(context),
+                      const SizedBox(height: StorybookSpacing.medium),
+                      Text(
+                        'Speed',
+                        style: Theme.of(context).textTheme.titleSmall,
                       ),
-                      value: _settings.autoRead,
-                      onChanged: (on) => unawaited(
-                        _settings.setAutoRead(on).catchError((Object _) {}),
+                      const SizedBox(height: StorybookSpacing.small),
+                      SegmentedButton<int>(
+                        key: const Key('read-aloud-speed'),
+                        showSelectedIcon: false,
+                        segments: [
+                          for (final step in ReadAloudSpeed.steps)
+                            ButtonSegment(
+                              value: step,
+                              label: Text('${_speedLabel(step)}×'),
+                            ),
+                        ],
+                        selected: {_settings.speedPercent},
+                        onSelectionChanged: (chosen) => unawaited(
+                          _settings
+                              .setSpeed(chosen.single)
+                              .catchError((Object _) {}),
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: StorybookSpacing.small),
+                      SwitchListTile(
+                        key: const Key('read-aloud-auto'),
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Read new replies aloud'),
+                        subtitle: const Text(
+                          'Each reply is read once it has '
+                          'finished. Off while a screen reader is on.',
+                        ),
+                        value: _settings.autoRead,
+                        onChanged: (on) => unawaited(
+                          _settings.setAutoRead(on).catchError((Object _) {}),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            if (tryProblem != null) ...[
-              const SizedBox(height: StorybookSpacing.small),
-              Text(
-                tryProblem.message,
-                key: const Key('read-aloud-problem'),
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-              if (_speech.available)
-                TextButton(
-                  key: const Key('read-aloud-use-device'),
-                  onPressed: () =>
-                      unawaited(_speech.useDeviceVoice(tryProblem)),
-                  child: const Text('Use device voice'),
+              if (_tryNeedsSave && _unsaved) ...[
+                const SizedBox(height: StorybookSpacing.small),
+                Text(
+                  'Save your speech server changes first. Try it uses the '
+                  'saved settings.',
+                  key: const Key('read-aloud-save-first'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
+              ],
+              if (tryProblem != null) ...[
+                const SizedBox(height: StorybookSpacing.small),
+                Text(
+                  tryProblem.message,
+                  key: const Key('read-aloud-problem'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+                if (_speech.available)
+                  TextButton(
+                    key: const Key('read-aloud-use-device'),
+                    onPressed: () =>
+                        unawaited(_speech.useDeviceVoice(tryProblem)),
+                    child: const Text('Use device voice'),
+                  ),
+              ],
             ],
+          ),
+          actions: [
+            TextButton.icon(
+              key: const Key('read-aloud-try'),
+              onPressed: !trying && !_speech.canRead
+                  ? null
+                  : () {
+                      if (!trying && _unsaved) {
+                        setState(() => _tryNeedsSave = true);
+                        return;
+                      }
+                      unawaited(
+                        trying
+                            ? _speech.stop()
+                            : _speech.preview(ReadAloudDialog.sample),
+                      );
+                    },
+              icon: Icon(trying ? Icons.stop : Icons.play_arrow),
+              label: Text(trying ? 'Stop' : 'Try it'),
+            ),
+            TextButton(
+              key: const Key('read-aloud-close'),
+              onPressed: () => unawaited(_close()),
+              child: const Text('Close'),
+            ),
           ],
         ),
-        actions: [
-          TextButton.icon(
-            key: const Key('read-aloud-try'),
-            onPressed: !trying && !_speech.canRead
-                ? null
-                : () => unawaited(
-                    trying
-                        ? _speech.stop()
-                        : _speech.preview(ReadAloudDialog.sample),
-                  ),
-            icon: Icon(trying ? Icons.stop : Icons.play_arrow),
-            label: Text(trying ? 'Stop' : 'Try it'),
-          ),
-          TextButton(
-            key: const Key('read-aloud-close'),
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
-          ),
-        ],
       );
     },
   );
