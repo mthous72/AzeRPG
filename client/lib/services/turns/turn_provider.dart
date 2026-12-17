@@ -410,6 +410,17 @@ class TurnTrace {
   /// sorted and joined with `'; '`, or null. Never model text.
   String? locationRejectionReasons;
 
+  /// Why mechanical proposals were refused, each as the change type and the
+  /// fixed problem (`hp_change: it names no character of the campaign`),
+  /// the same way (#916).
+  String? mechanicalRejectionReasons;
+
+  /// Why NPC state proposals were refused, the same way (#916).
+  String? npcRejectionReasons;
+
+  /// Why fact proposals were refused, the same way (#916).
+  String? factRejectionReasons;
+
   /// Why parts of applied location proposals were left out, the same way.
   String? locationDropReasons;
 

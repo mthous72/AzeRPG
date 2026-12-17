@@ -907,7 +907,7 @@ class DeviceTurnEngine {
     }
     final AppliedTurn applied;
     var envelopesRejected = 0;
-    var npcRejected = 0;
+    final npcRejections = <String>[];
     try {
       applied = applyTurn(
         buildTurn(
@@ -924,7 +924,7 @@ class DeviceTurnEngine {
         // Seeded, so this is the roll the narration was given.
         ruleChecks: [if (check != null) check.request],
         env: env,
-        onRejected: (_) => npcRejected++,
+        onRejected: (_, rejection) => npcRejections.add(rejection.problem),
       );
     } on TurnGenerationError catch (error) {
       throw TurnStreamException(
@@ -1080,7 +1080,12 @@ class DeviceTurnEngine {
     if (opening != null) trace.opening = opening;
     trace.beatAdvanced = advance?.changed ?? false;
     trace.proposalEnvelopesRejected = envelopesRejected;
-    trace.npcProposalsRejected = npcRejected;
+    trace.npcProposalsRejected = npcRejections.length;
+    // Fixed words only, never the model's text (#916).
+    trace.npcRejectionReasons = TurnTrace.joinedWords(
+      npcRejections,
+      separator: '; ',
+    );
     trace.mechanicalApplied = mechanics?.appliedIds.length ?? 0;
     trace.mechanicalRejected = mechanics?.rejected.length ?? 0;
     trace.beatProposalsRejected = advance?.rejected.length ?? 0;
@@ -1102,6 +1107,13 @@ class DeviceTurnEngine {
     ], separator: '; ');
     trace.moveRejectionReasons = TurnTrace.joinedWords([
       for (final rejected in move.rejected) rejected.problem,
+    ], separator: '; ');
+    trace.mechanicalRejectionReasons = TurnTrace.joinedWords([
+      for (final rejected in mechanics?.rejected ?? const [])
+        '${mechanicalChangeWord(rejected)}: ${rejected.problem}',
+    ], separator: '; ');
+    trace.factRejectionReasons = TurnTrace.joinedWords([
+      for (final rejected in facts.rejected) rejected.problem,
     ], separator: '; ');
     trace.locationRepairs = TurnTrace.joinedWords(places.repairs);
     trace.moveRepairs = TurnTrace.joinedWords(move.repairs);

@@ -81,3 +81,5 @@ Filed as sub-issues of #868.
 - Estimates in the table are judgments from the code, not measurements.
 - The prompt text was read in the source constants. I did not run a model.
 - Declined items can be reopened once recommendation 1 gives numbers.
+
+> **Update (#916):** mechanical, NPC and fact rejections now log fixed-word reasons (`mechanical_rejection_reasons`, `npc_rejection_reasons`, `fact_rejection_reasons`), so the "Count only" cells in the table above can be filled from the trace. See `docs/operations/observability.md`.

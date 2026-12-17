@@ -882,7 +882,7 @@ void main() {
       final applied = applyTurn(
         built,
         campaign(),
-        onRejected: (proposal) => rejected.add(proposal.id),
+        onRejected: (proposal, _) => rejected.add(proposal.id),
       );
 
       // The score outside -1 to 1 is dropped whole, not clamped (#519).
