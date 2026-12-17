@@ -4,11 +4,11 @@ Research for issue #812. It changes no AzeRPG code. Date: 2026-12-17. Machine: R
 
 All results below are live: real servers, real requests, on this machine. Nothing is mocked. Two tests use a stand-in and are marked "substitute".
 
-**Nobody has listened to the audio yet.** Every claim about voice, intelligibility and quality is open. The checks here are numbers only: duration, sample rate, peak, RMS, silence ratio and header validity. See [Still needs a human](#still-needs-a-human).
+**Listening result (2026-12-17, one listener, headphones):** `orpheus_cuda_long_tara.wav` and `orpheus_cuda_warm0_tara.wav` sound muffled. Every other sample was good and clear. The numbers elsewhere in this page (duration, sample rate, peak, RMS, silence ratio, header validity) did not predict this. See [Listening result](#listening-result).
 
-## Short answer (provisional)
+## Short answer
 
-This is provisional until a person has listened to the samples.
+The listening check is done (see [Listening result](#listening-result)). The recommendation below is final for Kokoro and for Orpheus's request shape. Orpheus's audio quality has one open question: the two muffled clips were both made with the CUDA decoder.
 
 - **Kokoro-FastAPI works by configuration alone.** The app only has to send `response_format: "wav"` and read the voice list. The app's WAV check already accepts Kokoro's placeholder header.
 - **Orpheus through LM Studio needs configuration plus care, not an adapter.** The request shape matches. But it is slower than real time, it ignores `speed`, `model` and bad voices, and it keeps working after the client leaves. A long timeout and a "no audio" check are needed. The app's WAV check already covers "no audio".
@@ -157,27 +157,33 @@ No adapter per server is needed for the request itself. The differences are in l
 - **Kokoro download script.** It printed a digest warning for the optional "inno tuner" config. The main model downloaded fine and is unaffected.
 - **Bash `nohup`.** Starting the server with `nohup ... &` in the Bash tool produced a second, hidden copy a minute later. Start servers once, from PowerShell, and record the PID.
 
-## Still needs a human
+## Listening result
 
-Listen to the files and fill in the blanks.
+One listener, on headphones, 2026-12-17. The listener named two files as muffled and said every other file was good and clear.
 
-| Item | Files | Needs a human listener |
-|---|---|---|
-| Voice character, `af_heart` | `kokoro_warm0_af_heart.wav`, `kokoro_long_af_heart.wav` | Yes |
-| Voice character, other Kokoro voices | `kokoro_bm_george.wav`, `kokoro_am_adam.wav`, `kokoro_af_bella.wav`, `kokoro_alloy.wav` | Yes |
-| Voice character, Orpheus `tara`, `leo`, `zac` | `orpheus_cuda_warm0_tara.wav`, `orpheus_leo.wav`, `orpheus_zac.wav` | Yes |
-| Intelligibility of the test sentence | all of the above | Yes |
-| Pacing and pauses (quiet share is about half of each clip) | `kokoro_long_af_heart.wav`, `orpheus_cuda_long_tara.wav` | Yes |
-| Clicks, cut-offs and glitches, especially in the Orpheus clips | `orpheus_*` | Yes |
-| Kokoro `speed: 1.5` sounds natural | `kokoro_speed15.wav` | Yes |
+| Item | Result |
+|---|---|
+| Kokoro `af_heart` (`kokoro_warm0_af_heart.wav`, `kokoro_long_af_heart.wav`) | Good and clear |
+| Other Kokoro voices (`bm_george`, `am_adam`, `af_bella`, `alloy`) | Good and clear |
+| Kokoro `speed: 1.5` (`kokoro_speed15.wav`) | Good and clear |
+| Orpheus `leo` and `zac` | Good and clear |
+| Orpheus `tara`, CPU decoder (`orpheus_warm0_tara.wav`) | Good and clear |
+| **Orpheus `tara`, CUDA decoder (`orpheus_cuda_warm0_tara.wav`, `orpheus_cuda_long_tara.wav`)** | **Muffled** |
 
-Checklist for the person:
+What this suggests, and what it does not prove:
 
-- [ ] Listen to the Kokoro and Orpheus samples. Record voice, intelligibility and quality for each.
-- [ ] Decide if either is good enough for narration. If neither is, try Chatterbox then.
-- [ ] Optional: repeat the outage test with `lms server stop` and `lms server start`, on a day LM Studio's settings are known.
-- [ ] Optional: confirm Orpheus's speed on a quiet machine with other GPU programs closed.
-- [ ] After listening, turn the provisional recommendation into a final one and close #812.
+- Kokoro sounds fine in every sample, so Kokoro is good enough for narration.
+- Orpheus can sound clear. The muffled files are the two made with the CUDA decoder. The CPU-decoder `tara` clip was clear. The cause may be the decoder path and not the voice, but only one pair was heard, so this is a lead and not a finding.
+- The `leo` and `zac` clips were clear. This page does not record which decoder made them. Check before relying on it.
+- Orpheus is still slower than real time (1.9 to 2.8 s per audio second warm), ignores `speed`, falls back to `tara` for bad voices, and cannot be cancelled. So Kokoro stays the easier first server.
+- Chatterbox was not tried. Neither server failed the listening check badly enough to need it.
+
+Still open, and not required to close #812:
+
+- [ ] Re-make one `tara` clip with the CPU decoder and one with the CUDA decoder from the same text, and A/B them, to confirm the decoder is the cause.
+- [ ] Repeat the outage test with `lms server stop` and `lms server start`, on a day LM Studio's settings are known.
+- [ ] Confirm Orpheus's speed on a quiet machine with other GPU programs closed.
+- [ ] Try the profile switch (URL, model, voice) once the speech source in #815 exists. That is tracked on #815.
 
 ## Criteria status
 
@@ -188,5 +194,5 @@ Checklist for the person:
 | With LM Studio stopped, an uncached Orpheus phrase fails clearly. After restart it works | Partly met, by a substitute (dead port). The phrase did not fail clearly at HTTP level (HTTP 200, empty WAV). Restored phrase worked |
 | Changing only the profile switches servers, with needed code changes written down | Written down. It cannot be tried until #815 exists |
 | Mock and live results labeled apart | Met. All live. Two substitutes marked |
-| Recommendation | Provisional, pending listening |
-| Listening for voice, intelligibility and quality | Not done. Needs a human |
+| Recommendation | Final: Kokoro by configuration alone. Orpheus by configuration plus the four handling points above, with a decoder question open |
+| Listening for voice, intelligibility and quality | Done 2026-12-17. Two Orpheus CUDA-decoder clips muffled, the rest clear |
