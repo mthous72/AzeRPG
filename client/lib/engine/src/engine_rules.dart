@@ -64,6 +64,7 @@ class EngineRules {
     this.dcAdjustment = 0,
     this.levelUpBy = LevelUpBy.milestones,
     this.newPlaces = NewPlaces.auto,
+    this.ignoreMulticlassPrerequisites = false,
   });
 
   /// The rules as written: every rule on, and no change to the target.
@@ -94,6 +95,7 @@ class EngineRules {
       newPlaces: json[_newPlaces] == NewPlaces.ask
           ? NewPlaces.ask
           : NewPlaces.auto,
+      ignoreMulticlassPrerequisites: json[_ignorePrerequisites] == true,
     );
   }
 
@@ -104,6 +106,7 @@ class EngineRules {
   static const _dcAdjustment = 'dc_adjustment';
   static const _levelUpBy = 'level_up_by';
   static const _newPlaces = 'new_places';
+  static const _ignorePrerequisites = 'ignore_multiclass_prerequisites';
 
   /// Whether poisoned and frightened give disadvantage on ability checks.
   final bool conditionDisadvantage;
@@ -128,6 +131,10 @@ class EngineRules {
   /// What a turn's new places do: a [NewPlaces] value (#804).
   final String newPlaces;
 
+  /// Whether a sheet may take a level in a class without the 13 in the
+  /// primary abilities the SRD asks for (ADR-021 point 3). Off by default.
+  final bool ignoreMulticlassPrerequisites;
+
   /// Whether a turn's new places ask the player first (#804).
   bool get asksAboutPlaces => newPlaces == NewPlaces.ask;
 
@@ -146,6 +153,7 @@ class EngineRules {
     if (dcAdjustment != 0) _dcAdjustment: dcAdjustment,
     if (usesExperience) _levelUpBy: levelUpBy,
     if (asksAboutPlaces) _newPlaces: newPlaces,
+    if (ignoreMulticlassPrerequisites) _ignorePrerequisites: true,
   };
 
   EngineRules copyWith({
@@ -156,6 +164,7 @@ class EngineRules {
     int? dcAdjustment,
     String? levelUpBy,
     String? newPlaces,
+    bool? ignoreMulticlassPrerequisites,
   }) => EngineRules(
     conditionDisadvantage: conditionDisadvantage ?? this.conditionDisadvantage,
     armorStealthDisadvantage:
@@ -172,6 +181,8 @@ class EngineRules {
     newPlaces: NewPlaces.values.contains(newPlaces)
         ? newPlaces!
         : this.newPlaces,
+    ignoreMulticlassPrerequisites:
+        ignoreMulticlassPrerequisites ?? this.ignoreMulticlassPrerequisites,
   );
 
   @override
@@ -183,7 +194,8 @@ class EngineRules {
       other.situationalAdvantage == situationalAdvantage &&
       other.dcAdjustment == dcAdjustment &&
       other.levelUpBy == levelUpBy &&
-      other.newPlaces == newPlaces;
+      other.newPlaces == newPlaces &&
+      other.ignoreMulticlassPrerequisites == ignoreMulticlassPrerequisites;
 
   @override
   int get hashCode => Object.hash(
@@ -194,6 +206,7 @@ class EngineRules {
     dcAdjustment,
     levelUpBy,
     newPlaces,
+    ignoreMulticlassPrerequisites,
   );
 
   @override

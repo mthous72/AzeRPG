@@ -1,0 +1,191 @@
+{
+  "_about": "Golden cases for multiclass sheets (#871, ADR-021). Worked by hand from the SRD 5.2.1 tables, not copied from another engine. Scores are in order STR DEX CON INT WIS CHA, used as written (method manual, no background bonus). Hit points: the starting class's level 1 is the die's maximum, every other level is die/2+1, each plus the Constitution modifier (at least 1). Slots are the nine counts of spell levels 1 to 9.",
+  "cases": [
+    {
+      "name": "fighter-5-wizard-3",
+      "note": "One slot-casting class: the Wizard's own level 3 slots, no pooling. HP: 12 + 4x8 (Fighter) + 3x6 (Wizard) = 62.",
+      "scores": [15, 10, 14, 14, 10, 8],
+      "classes": [
+        { "class": "fighter", "subclass": "champion", "level": 5 },
+        { "class": "wizard", "subclass": "evoker", "level": 3 }
+      ],
+      "expected": {
+        "level": 8,
+        "proficiency_bonus": 3,
+        "hit_points_maximum": 62,
+        "hit_dice": "5d10+3d6",
+        "spell_slots": [4, 2, 0, 0, 0, 0, 0, 0, 0],
+        "pact_slots": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "caster_level": 0,
+        "armor_class": 10,
+        "armor_class_source": "unarmored",
+        "saving_throws": {
+          "strength": 5,
+          "dexterity": 0,
+          "constitution": 5,
+          "intelligence": 2,
+          "wisdom": 0,
+          "charisma": -1
+        },
+        "casting": [{ "class": "wizard", "save_dc": 13, "attack_bonus": 5 }]
+      }
+    },
+    {
+      "name": "cleric-3-wizard-2",
+      "note": "Caster level 3 + 2 = 5. HP: 10 + 2x7 (Cleric) + 2x6 (Wizard) = 36.",
+      "scores": [10, 10, 14, 16, 14, 10],
+      "classes": [
+        { "class": "cleric", "subclass": "life-domain", "level": 3 },
+        { "class": "wizard", "subclass": null, "level": 2 }
+      ],
+      "expected": {
+        "level": 5,
+        "proficiency_bonus": 3,
+        "hit_points_maximum": 36,
+        "hit_dice": "3d8+2d6",
+        "spell_slots": [4, 3, 2, 0, 0, 0, 0, 0, 0],
+        "pact_slots": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "caster_level": 5,
+        "armor_class": 10,
+        "armor_class_source": "unarmored",
+        "saving_throws": {
+          "strength": 0,
+          "dexterity": 0,
+          "constitution": 2,
+          "intelligence": 3,
+          "wisdom": 5,
+          "charisma": 3
+        },
+        "casting": [
+          { "class": "cleric", "save_dc": 13, "attack_bonus": 5 },
+          { "class": "wizard", "save_dc": 14, "attack_bonus": 6 }
+        ]
+      }
+    },
+    {
+      "name": "paladin-4-sorcerer-3",
+      "note": "Paladin is a half caster: 4 rounds up to 2; 2 + 3 = caster level 5. Draconic Resilience counts the 3 Sorcerer levels only. HP: 12 + 3x8 (Paladin) + 3x6 (Sorcerer) + 3 = 57. No armor: Draconic Sorcery gives 10 + DEX 0 + CHA 3.",
+      "scores": [14, 10, 14, 8, 10, 16],
+      "classes": [
+        { "class": "paladin", "subclass": "oath-of-devotion", "level": 4 },
+        { "class": "sorcerer", "subclass": "draconic-sorcery", "level": 3 }
+      ],
+      "expected": {
+        "level": 7,
+        "proficiency_bonus": 3,
+        "hit_points_maximum": 57,
+        "hit_dice": "4d10+3d6",
+        "spell_slots": [4, 3, 2, 0, 0, 0, 0, 0, 0],
+        "pact_slots": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "caster_level": 5,
+        "armor_class": 13,
+        "armor_class_source": "draconic-sorcery",
+        "saving_throws": {
+          "strength": 2,
+          "dexterity": 0,
+          "constitution": 2,
+          "intelligence": -1,
+          "wisdom": 3,
+          "charisma": 6
+        },
+        "casting": [
+          { "class": "paladin", "save_dc": 14, "attack_bonus": 6 },
+          { "class": "sorcerer", "save_dc": 14, "attack_bonus": 6 }
+        ]
+      }
+    },
+    {
+      "name": "warlock-3-wizard-3",
+      "note": "Wizard slots at level 3 (4, 2), and two level 2 Pact slots, kept apart. HP: 10 + 2x7 (Warlock) + 3x6 (Wizard) = 42.",
+      "scores": [8, 14, 14, 14, 10, 16],
+      "classes": [
+        { "class": "warlock", "subclass": "fiend-patron", "level": 3 },
+        { "class": "wizard", "subclass": "evoker", "level": 3 }
+      ],
+      "expected": {
+        "level": 6,
+        "proficiency_bonus": 3,
+        "hit_points_maximum": 42,
+        "hit_dice": "3d8+3d6",
+        "spell_slots": [4, 2, 0, 0, 0, 0, 0, 0, 0],
+        "pact_slots": [0, 2, 0, 0, 0, 0, 0, 0, 0],
+        "caster_level": 0,
+        "armor_class": 12,
+        "armor_class_source": "unarmored",
+        "saving_throws": {
+          "strength": -1,
+          "dexterity": 2,
+          "constitution": 2,
+          "intelligence": 2,
+          "wisdom": 3,
+          "charisma": 6
+        },
+        "casting": [
+          { "class": "warlock", "save_dc": 14, "attack_bonus": 6 },
+          { "class": "wizard", "save_dc": 13, "attack_bonus": 5 }
+        ]
+      }
+    },
+    {
+      "name": "barbarian-1-monk-1",
+      "note": "One Unarmored Defense, the higher: Barbarian 10+3+2 = 15, Monk 10+3+3 = 16. Not both (18). HP: 14 + 7 = 21.",
+      "scores": [14, 16, 14, 10, 16, 8],
+      "classes": [
+        { "class": "barbarian", "subclass": null, "level": 1 },
+        { "class": "monk", "subclass": null, "level": 1 }
+      ],
+      "expected": {
+        "level": 2,
+        "proficiency_bonus": 2,
+        "hit_points_maximum": 21,
+        "hit_dice": "1d12+1d8",
+        "spell_slots": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "pact_slots": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "caster_level": 0,
+        "armor_class": 16,
+        "armor_class_source": "monk-unarmored-defense",
+        "saving_throws": {
+          "strength": 4,
+          "dexterity": 3,
+          "constitution": 4,
+          "intelligence": 0,
+          "wisdom": 3,
+          "charisma": -1
+        },
+        "casting": []
+      }
+    },
+    {
+      "name": "cleric-10-wizard-10",
+      "note": "Total level 20: proficiency bonus +6, caster level 20. HP: 11 + 9x8 (Cleric) + 10x7 (Wizard) = 153.",
+      "scores": [10, 10, 16, 16, 16, 10],
+      "classes": [
+        { "class": "cleric", "subclass": "life-domain", "level": 10 },
+        { "class": "wizard", "subclass": "evoker", "level": 10 }
+      ],
+      "expected": {
+        "level": 20,
+        "proficiency_bonus": 6,
+        "hit_points_maximum": 153,
+        "hit_dice": "10d8+10d6",
+        "spell_slots": [4, 3, 3, 3, 3, 2, 2, 1, 1],
+        "pact_slots": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "caster_level": 20,
+        "armor_class": 10,
+        "armor_class_source": "unarmored",
+        "saving_throws": {
+          "strength": 0,
+          "dexterity": 0,
+          "constitution": 3,
+          "intelligence": 3,
+          "wisdom": 9,
+          "charisma": 6
+        },
+        "casting": [
+          { "class": "cleric", "save_dc": 17, "attack_bonus": 9 },
+          { "class": "wizard", "save_dc": 17, "attack_bonus": 9 }
+        ]
+      }
+    }
+  ]
+}

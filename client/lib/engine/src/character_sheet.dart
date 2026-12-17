@@ -13,6 +13,7 @@
 library;
 
 import 'ability_generation.dart';
+import 'engine_rules.dart';
 import 'history_cap.dart';
 import 'models.dart';
 import 'schema.dart';
@@ -136,6 +137,46 @@ class SheetOverride extends EngineModel {
 
 const _key = StrType(min: 1, max: 50);
 
+/// One class of a multiclass sheet: its key, its subclass key (from level 3,
+/// none below) and the levels taken in it (ADR-021 point 1).
+class SheetClass extends EngineModel {
+  const SheetClass.raw(super.json);
+  factory SheetClass.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => SheetClass.raw(schema.validate(input, env));
+
+  static final schema = Schema(
+    'SheetClass',
+    [
+      Field('class', _key),
+      _nullable('subclass', const StrType(max: 50)),
+      Field('level', const IntType(ge: 1, le: 20)),
+    ],
+    after: (value) =>
+        _subclassProblem(value['level'] as int, value['subclass'] as String?),
+  );
+
+  String get classKey => json['class'] as String;
+  String? get subclass => json['subclass'] as String?;
+  int get level => json['level'] as int;
+}
+
+/// The subclass rule for one class: from level 3 it has one, below it none.
+String? _subclassProblem(int level, String? subclass) {
+  final hasSubclass = subclass != null && subclass.isNotEmpty;
+  if (level >= 3 && !hasSubclass) {
+    return 'a character of level 3 or higher has a subclass';
+  }
+  if (level < 3 && hasSubclass) {
+    return 'a character below level 3 has no subclass';
+  }
+  return null;
+}
+
+/// The most levels a character has in all classes together.
+const maxSheetLevel = 20;
+
 class CharacterSheet extends EngineModel {
   const CharacterSheet.raw(super.json);
   factory CharacterSheet.validate(
@@ -148,9 +189,12 @@ class CharacterSheet extends EngineModel {
     [
       Field('schema_version', const IntType(), orElse: (_) => 1),
       Field('ruleset', const EnumType([characterSheetRuleset])),
-      Field('class', _key),
+      // One class: `class`, `subclass` and `level`, as before multiclassing.
+      // Two or more: `classes` instead, with schema_version 2 (ADR-021).
+      _nullable('class', _key),
       _nullable('subclass', const StrType(max: 50)),
-      Field('level', const IntType(ge: 1, le: 20)),
+      _nullable('level', const IntType(ge: 1, le: maxSheetLevel)),
+      _nullable('classes', ListType(ModelType(() => SheetClass.schema))),
       Field('species', _key),
       Field('species_detail', const StrType(max: 100), orElse: (_) => ''),
       Field('background', _key),
@@ -170,15 +214,37 @@ class CharacterSheet extends EngineModel {
       _map('overrides', const IntType()),
       _list('override_history', ModelType(() => SheetOverride.schema)),
     ],
+    omittedWhenNull: const {'class', 'level', 'classes'},
     after: (value) {
-      final level = value['level'] as int;
-      final subclass = value['subclass'] as String?;
-      final hasSubclass = subclass != null && subclass.isNotEmpty;
-      if (level >= 3 && !hasSubclass) {
-        return 'a character of level 3 or higher has a subclass';
-      }
-      if (level < 3 && hasSubclass) {
-        return 'a character below level 3 has no subclass';
+      final classes = value['classes'] as List?;
+      if (classes != null) {
+        if (classes.isEmpty) return 'a sheet has at least one class';
+        if (value['class'] != null || value['level'] != null) {
+          return 'a sheet gives class and level, or a list of classes, '
+              'not both';
+        }
+        final seen = <String>{};
+        var total = 0;
+        for (final entry in classes) {
+          final c = entry as Map;
+          if (!seen.add(c['class'] as String)) {
+            return 'a class appears once in a sheet';
+          }
+          total += c['level'] as int;
+        }
+        if (total > maxSheetLevel) {
+          return 'a character has at most $maxSheetLevel levels in all '
+              'classes together';
+        }
+      } else {
+        if (value['class'] == null || value['level'] == null) {
+          return 'a sheet has a class and a level';
+        }
+        final problem = _subclassProblem(
+          value['level'] as int,
+          value['subclass'] as String?,
+        );
+        if (problem != null) return problem;
       }
       for (final key in (value['background_bonuses'] as Map).keys) {
         if (!abilityKeys.contains(key)) return 'unknown ability $key';
@@ -200,9 +266,68 @@ class CharacterSheet extends EngineModel {
 
   int get schemaVersion => json['schema_version'] as int;
   String get ruleset => json['ruleset'] as String;
-  String get classKey => json['class'] as String;
-  String? get subclass => json['subclass'] as String?;
-  int get level => json['level'] as int;
+
+  /// Every class, the starting class first. A one-class sheet has one.
+  List<({String classKey, String? subclass, int level})> get classes {
+    final list = json['classes'] as List?;
+    if (list == null) {
+      return [
+        (
+          classKey: json['class'] as String,
+          subclass: json['subclass'] as String?,
+          level: json['level'] as int,
+        ),
+      ];
+    }
+    return [
+      for (final c in list)
+        (
+          classKey: (c as Map)['class'] as String,
+          subclass: c['subclass'] as String?,
+          level: c['level'] as int,
+        ),
+    ];
+  }
+
+  /// Whether the sheet holds two or more classes.
+  bool get isMulticlass => classes.length > 1;
+
+  /// The starting class's key (ADR-021 point 1).
+  String get classKey => classes.first.classKey;
+
+  /// The starting class's subclass key.
+  String? get subclass => classes.first.subclass;
+
+  /// The total level in all classes, 1 to 20.
+  int get level => classes.fold(0, (sum, c) => sum + c.level);
+
+  /// [sheet] with its classes replaced by [list], in the form ADR-021 point
+  /// 1 gives: one class in today's form, two or more as `classes` with
+  /// schema version 2. Throws a [ValidationError] when the result is not a
+  /// sheet.
+  CharacterSheet withClasses(
+    List<({String classKey, String? subclass, int level})> list,
+  ) {
+    final next = Map<String, dynamic>.of(json)
+      ..remove('class')
+      ..remove('subclass')
+      ..remove('level')
+      ..remove('classes');
+    if (list.length == 1) {
+      next['schema_version'] = 1;
+      next['class'] = list.first.classKey;
+      next['subclass'] = list.first.subclass;
+      next['level'] = list.first.level;
+    } else {
+      next['schema_version'] = 2;
+      next['classes'] = [
+        for (final c in list)
+          {'class': c.classKey, 'subclass': c.subclass, 'level': c.level},
+      ];
+    }
+    return CharacterSheet.validate(next);
+  }
+
   String get species => json['species'] as String;
   String get speciesDetail => json['species_detail'] as String;
   String get background => json['background'] as String;
@@ -307,6 +432,11 @@ String sheetIdentity(CharacterSheet sheet) {
     for (final word in key.split('-'))
       if (word.isNotEmpty) '${word[0].toUpperCase()}${word.substring(1)}',
   ].join(' ');
+  if (sheet.isMulticlass) {
+    // Each class with its own level; subclasses are left to the prompt (#874).
+    return 'level ${sheet.level} ${words(sheet.species)} '
+        '${[for (final c in sheet.classes) '${words(c.classKey)} ${c.level}'].join(' / ')}';
+  }
   final subclass = sheet.subclass;
   return [
     'level ${sheet.level} ${words(sheet.species)} ${words(sheet.classKey)}',
@@ -331,20 +461,59 @@ int speciesSkillCount(String species) =>
 
 /// What is wrong with [sheet]'s choices under [rules], in words a player can
 /// act on. Empty when the sheet is complete.
-List<String> checkSheet(CharacterSheet sheet, SrdRules rules) {
+///
+/// A level in a class after the first needs a score of 13 in the primary
+/// abilities of the new class and of each class before it (ADR-021 point 3);
+/// [engineRules] may turn that off.
+List<String> checkSheet(
+  CharacterSheet sheet,
+  SrdRules rules, {
+  EngineRules engineRules = EngineRules.standard,
+}) {
   final problems = <String>[];
-  final cls = rules.classNamed(sheet.classKey);
+  final entries = sheet.classes;
+  final multi = entries.length > 1;
+  final taken = <({SrdClass cls, String? subclass, int level})>[];
+  for (final entry in entries) {
+    final found = rules.classNamed(entry.classKey);
+    if (found == null) {
+      problems.add('Unknown class "${entry.classKey}".');
+    } else {
+      taken.add((cls: found, subclass: entry.subclass, level: entry.level));
+    }
+  }
+  final allKnown = taken.length == entries.length;
+  final cls = allKnown ? taken.first.cls : null;
   final species = rules.speciesNamed(sheet.species);
   final background = rules.backgroundNamed(sheet.background);
-  if (cls == null) problems.add('Unknown class "${sheet.classKey}".');
   if (species == null) problems.add('Unknown species "${sheet.species}".');
   if (background == null) {
     problems.add('Unknown background "${sheet.background}".');
   }
-  if (cls != null &&
-      sheet.subclass != null &&
-      sheet.subclass != cls.subclass.key) {
-    problems.add('${cls.name} has no subclass "${sheet.subclass}".');
+  for (final c in taken) {
+    if (c.subclass != null && c.subclass != c.cls.subclass.key) {
+      problems.add('${c.cls.name} has no subclass "${c.subclass}".');
+    }
+  }
+
+  // Multiclass prerequisites: 13 in the primary abilities of the new class
+  // and of every class the character already has.
+  if (multi && allKnown && !engineRules.ignoreMulticlassPrerequisites) {
+    final scores = finalScores(sheet);
+    int score(String ability) => scores[ability] ?? 0;
+    for (var i = 1; i < taken.length; i++) {
+      for (var j = 0; j <= i; j++) {
+        final need = taken[j].cls.multiclass.prerequisites;
+        if (!need.met(score)) {
+          problems.add(
+            'Taking ${taken[i].cls.name} needs a score of '
+            '${need.minimum} in '
+            '${need.abilities.map(_title).join(need.any ? ' or ' : ' and ')}'
+            ' for ${taken[j].cls.name}.',
+          );
+        }
+      }
+    }
   }
 
   // Background ability bonuses.
@@ -405,7 +574,10 @@ List<String> checkSheet(CharacterSheet sheet, SrdRules rules) {
 
   // Ability Score Improvements.
   if (cls != null) {
-    final allowed = improvementPoints(cls, sheet.level);
+    final allowed = taken.fold(
+      0,
+      (sum, c) => sum + improvementPoints(c.cls, c.level),
+    );
     final spent = sheet.improvements.values.fold(0, (a, b) => a + b);
     if (spent > allowed) {
       problems.add(
@@ -430,16 +602,35 @@ List<String> checkSheet(CharacterSheet sheet, SrdRules rules) {
     }
     final extra = chosen.difference(background.skills.toSet());
     final speciesCount = speciesSkillCount(sheet.species);
-    final expected = cls.skillChoices.count + speciesCount;
+    final laterSkills = taken
+        .skip(1)
+        .fold<int>(
+          0,
+          (sum, c) => sum + c.cls.multiclass.proficiencies.skillChoices.count,
+        );
+    final expected = cls.skillChoices.count + laterSkills + speciesCount;
     if (extra.length != expected ||
         chosen.length != sheet.skillProficiencies.length) {
       problems.add(
-        'Choose ${cls.skillChoices.count} ${cls.name} '
-        'skill${cls.skillChoices.count == 1 ? '' : 's'}'
-        '${speciesCount == 0 ? '' : ' and 1 ${species?.name ?? sheet.species} skill'}.',
+        multi
+            ? 'Choose $expected class skills in all (the starting class '
+                  'and each later class give theirs)'
+                  '${speciesCount == 0 ? '' : ' and 1 ${species?.name ?? sheet.species} skill'}.'
+            : 'Choose ${cls.skillChoices.count} ${cls.name} '
+                  'skill${cls.skillChoices.count == 1 ? '' : 's'}'
+                  '${speciesCount == 0 ? '' : ' and 1 ${species?.name ?? sheet.species} skill'}.',
       );
     } else {
-      final from = cls.skillChoices.from;
+      // A class that lets any skill be chosen (empty list) allows all.
+      final lists = [
+        cls.skillChoices.from,
+        for (final c in taken.skip(1))
+          if (c.cls.multiclass.proficiencies.skillChoices.count > 0)
+            c.cls.multiclass.proficiencies.skillChoices.from,
+      ];
+      final from = lists.any((l) => l.isEmpty)
+          ? <String>[]
+          : {for (final l in lists) ...l}.toList();
       final offList = from.isEmpty
           ? <String>[]
           : extra.where((k) => !from.contains(k)).toList();
@@ -455,11 +646,16 @@ List<String> checkSheet(CharacterSheet sheet, SrdRules rules) {
 
   // Spells.
   if (cls != null) {
-    final row = cls.level(sheet.level);
+    final casters = [
+      for (final c in taken)
+        if (c.cls.spellcasting != null) c,
+    ];
     final spells = sheet.spells;
-    if (cls.spellcasting == null && spells.isNotEmpty) {
-      problems.add('${cls.name} does not cast spells.');
+    final names = multi ? 'Your classes do' : '${cls.name} does';
+    if (casters.isEmpty && spells.isNotEmpty) {
+      problems.add('$names not cast spells.');
     } else if (spells.isNotEmpty) {
+      final highest = _highestSlotLevel(taken, rules);
       var cantrips = 0;
       var prepared = 0;
       for (final chosen in spells) {
@@ -468,31 +664,46 @@ List<String> checkSheet(CharacterSheet sheet, SrdRules rules) {
           problems.add('Unknown spell "${chosen.spell}".');
           continue;
         }
-        if (!spell.classes.contains(cls.key)) {
-          problems.add('${spell.name} is not on the ${cls.name} list.');
+        if (!casters.any((c) => spell.classes.contains(c.cls.key))) {
+          problems.add(
+            multi
+                ? '${spell.name} is on none of your classes\' spell lists.'
+                : '${spell.name} is not on the ${cls.name} list.',
+          );
         }
         if (spell.level == 0) {
           cantrips++;
         } else {
           prepared++;
-          if (spell.level > row.highestSlotLevel) {
+          if (spell.level > highest) {
             problems.add(
-              '${spell.name} is level ${spell.level}; a level '
-              '${sheet.level} ${cls.name} casts up to level '
-              '${row.highestSlotLevel}.',
+              multi
+                  ? '${spell.name} is level ${spell.level}; your classes '
+                        'cast up to level $highest.'
+                  : '${spell.name} is level ${spell.level}; a level '
+                        '${sheet.level} ${cls.name} casts up to level '
+                        '$highest.',
             );
           }
         }
       }
-      if (cantrips > row.cantrips) {
+      final cantripLimit = casters.fold(
+        0,
+        (sum, c) => sum + c.cls.level(c.level).cantrips,
+      );
+      final preparedLimit = casters.fold(
+        0,
+        (sum, c) => sum + c.cls.level(c.level).preparedSpells,
+      );
+      if (cantrips > cantripLimit) {
         problems.add(
-          'Choose at most ${row.cantrips} cantrips '
+          'Choose at most $cantripLimit cantrips '
           '($cantrips chosen).',
         );
       }
-      if (prepared > row.preparedSpells) {
+      if (prepared > preparedLimit) {
         problems.add(
-          'Prepare at most ${row.preparedSpells} spells '
+          'Prepare at most $preparedLimit spells '
           '($prepared chosen).',
         );
       }
@@ -517,6 +728,46 @@ List<String> checkSheet(CharacterSheet sheet, SrdRules rules) {
     );
   }
   return problems;
+}
+
+/// The highest spell level a character with [taken] classes has a slot for:
+/// a lone slot-casting class's own table, the Multiclass Spellcaster table
+/// for two or more, and Pact Magic's slots apart (ADR-021 point 5).
+int _highestSlotLevel(
+  List<({SrdClass cls, String? subclass, int level})> taken,
+  SrdRules rules,
+) {
+  int highestOf(List<int> slots) {
+    for (var i = slots.length - 1; i >= 0; i--) {
+      if (slots[i] > 0) return i + 1;
+    }
+    return 0;
+  }
+
+  if (taken.length == 1) {
+    return taken.first.cls.level(taken.first.level).highestSlotLevel;
+  }
+  var highest = 0;
+  final slotCasters = [
+    for (final c in taken)
+      if (c.cls.spellcasting != null && c.cls.spellcasting!.kind != 'pact') c,
+  ];
+  if (slotCasters.length == 1) {
+    final c = slotCasters.first;
+    highest = c.cls.level(c.level).highestSlotLevel;
+  } else if (slotCasters.length > 1) {
+    final level = slotCasters
+        .fold(0, (sum, c) => sum + c.cls.multiclass.casterLevelFor(c.level))
+        .clamp(1, 20);
+    highest = highestOf(rules.multiclassSlotsFor(level));
+  }
+  for (final c in taken) {
+    if (c.cls.spellcasting?.kind == 'pact') {
+      final pact = c.cls.level(c.level).highestSlotLevel;
+      if (pact > highest) highest = pact;
+    }
+  }
+  return highest;
 }
 
 String _title(String key) =>
