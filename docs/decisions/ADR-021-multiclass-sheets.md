@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (2026-12-17); accepted when its pull request merges. Issue
+Accepted (2026-12-17). Issue
 [#869](https://github.com/mthous72/AzeRPG/issues/869), part of epic
 [#866](https://github.com/mthous72/AzeRPG/issues/866). Amends
 [ADR-012](ADR-012-srd-character-sheets.md) (points 3 and 5).
@@ -163,3 +163,25 @@ What the code does today, and what the decisions have to keep working:
 
 - #870 rules data, #871 sheet model and derivation, #872 rests, #873 builder and level-up,
   #874 prompt and summary, #875 compatibility and docs.
+
+## Compatibility, as built (#875)
+
+Tests in `client/test/multiclass_compat_test.dart` hold these to what is written above:
+
+- A one-class sheet from before the epic (`fixtures/multiclass/one_class_sheet.json`) loads and
+  saves with identical JSON, uses only the keys it always had, and derives one hit-dice pool. A
+  one-class Warlock keeps `spell_slots_<n>`. A sheet taken back to one class is written in the old
+  form again.
+- A multiclass sheet has no top-level `class` or `level`, so an older build keeps it as data and the
+  numbers last written to the card stay.
+- A bundle carries the sheet inside the character, so no bundle format was added: a plain campaign
+  is still written in the oldest format that holds it, and a multiclass sheet imports unchanged.
+- A campaign copy that takes a class keeps the story's hit points, conditions, resources spent and
+  experience, and takes the new level, hit dice and slots. One gap was found and fixed: hit dice
+  spent when the character had one die size would have come back once a class with another die size
+  was added, so `campaignMechanicalState` now moves that count to the old size's
+  `hit_dice_d<size>` key.
+- An imported card's own `extensions` land under `extensions.extensions`, so a card whose data looks
+  like a multiclass sheet is never read as one (ADR-012 point 7).
+- Not covered: taking a class **away** inside a campaign that had spent dice of two sizes. The
+  per-size counts of the size that is gone are then ignored, so those dice read as unspent.

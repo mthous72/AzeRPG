@@ -34,6 +34,7 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 - **Places, selection and cards:** ask before a turn adds a place to the map (#788), select and delete several characters, campaigns or places at once (#786), favorite characters (#787), choose Simple or Advanced at start-up (#789), XP or milestone levelling (#801), and several characters pulled from one card (#785).
 - **NPC memories are campaign facts (#600, #839):** one memory system instead of two. The code-health refactors that went with it: one loader for load, error and retry (#833), and split large files (#837, #838).
 - **Refusing models:** a refused turn can replay on an NSFW fallback provider (#699), and models that refuse Explicit mode turns are flagged (#700).
+- **Multiclass characters on the 5e sheet (epic #866, [ADR-021](decisions/ADR-021-multiclass-sheets.md)):** a sheet may have two or more classes. Rules data (#870), the sheet model with derived statistics and golden cases worked from the SRD tables (#871), rests with mixed hit dice and Pact Magic (#872), adding a class and choosing the class at level-up in the builder (#873), the prompt and sheet summary naming every class (#874), and compatibility tests with these docs (#875). A one-class sheet is stored as before, so old cards, campaigns, bundles and builds are unaffected.
 - **A campaign's own copies of its characters** ([ADR-016](decisions/ADR-016-campaign-character-copies.md), #515): editing a character in a campaign changes that campaign's turns.
 
 ## Next up
@@ -44,9 +45,8 @@ Work in this order. Each item names what it waits for.
 2. **Read aloud through your own speech server (#815),** after #812 (the clip player, #813, is done). Then **long replies without skipped text (#816),** after #815.
 3. **Separate narrator and NPC voices (#772),** after the #814 decision and #815.
 4. **Cloud voices (#770).** Its `on hold` label was removed on 2026-12-17, but its hold comment still stands: there is no Gemini or ElevenLabs key to test with, and OpenAI's text-to-speech models shut down 2027-01-06. It sits on #813, which is done.
-5. **Three rules-engine epics,** filed 2026-12-17. They do not depend on each other, so take them in any order; inside each, in this order:
+5. **Two rules-engine epics left,** filed 2026-12-17. They do not depend on each other, so take them in any order; inside each, in this order:
    - **Conditions as rules data (#867):** a conditions table and one condition parser that changes no behaviour (#876); then auto-failed saves, implied conditions and a warning for unknown names (#877), a long rest that lowers exhaustion by one level (#878), and every modifier of a check listed with its source (#879).
-   - **Multiclass characters on the 5e sheet (#866):** the decision, ADR-021 (#869); then the rules data (#870) and the sheet model with derived statistics (#871); then rests with mixed hit dice and Pact Magic (#872), adding a class and choosing the class at level-up (#873) and the prompt naming every class (#874), in parallel; then compatibility, golden cases and docs (#875).
    - **The engine offers the legal options and the model picks (#868):** the audit of what the model may propose and what the engine rejects (#880) comes first. Its follow-ups are filed after it, and a closed list of condition names waits for the conditions table (#876).
 6. **NPC behaviour:** narration rules and a random starting prompt (#834), then current activity and pursuit in NPC state (#836), then the weighted-draw experiment (#835), only if the cheaper steps don't fix predictable NPCs.
 7. **More rule systems (#669),** an epic to split into child issues first.

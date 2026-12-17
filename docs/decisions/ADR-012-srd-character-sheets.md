@@ -3,8 +3,8 @@
 ## Status
 
 Accepted (2026-12-10). Issue [#406](https://github.com/mthous72/AzeRPG/issues/406). Amended by
-[ADR-021](ADR-021-multiclass-sheets.md) (proposed): points 3 and 5 no longer hold for a sheet with
-more than one class.
+[ADR-021](ADR-021-multiclass-sheets.md) (accepted 2026-12-17, built in epic #866): points 3 and 5 no
+longer hold for a sheet with more than one class.
 
 ## Context
 
@@ -43,13 +43,16 @@ The rules content must be redistributable offline, with its license. The researc
    and recorded in its `override_history` (stat, derived value, new value or null when removed,
    source `player`, reason, time), not in `MechanicalState.audit_history`: adding an `override`
    change type would also let the model propose overrides.
-5. **What is modelled.** One class per character. Ability scores: standard array, point buy (27
+5. **What is modelled.** One class per character, or from ADR-021 two or more (up to a total level of
+   20, with hit dice by size, a pooled set of spell slots, a separate Pact Magic pool and a spell save
+   DC and attack bonus for each casting class); a sheet with one class is stored as it always was.
+   Ability scores: standard array, point buy (27
    points), 4d6 drop lowest (the dice are kept in the sheet), or typed in; background bonuses (+2/+1
    or +1/+1/+1 to its three abilities) and Ability Score Improvement points, capped at 20. Hit points
    by the fixed average per level, with Dwarven Toughness and Draconic Resilience. Armor class from
    worn armor and shield, or Barbarian, Monk or Draconic Sorcery Unarmored Defense. Proficiency bonus,
    saves, skills, spell slots, spell save DC and attack bonus. Human Skillful and Elf Keen Senses add
-   a skill. Not modelled: multiclassing, feat choices beyond the background's origin feat by name,
+   a skill. Not modelled: third-caster subclasses, feat choices beyond the background's origin feat by name,
    Epic Boons, Fighting Styles, Metamagic, Eldritch Invocations, Weapon Mastery, Expertise, speed
    bonuses, species lineages (kept as text), weapon attacks, encumbrance, spell text, slot spending,
    and always-prepared subclass spells. The player overrides any value these change.

@@ -269,5 +269,34 @@ MechanicalState campaignMechanicalState({
   if (current is int && maximum is int && current > maximum) {
     json['hit_points_current'] = maximum;
   }
+  _moveSpentHitDiceToSize(json: json, card: card, story: story);
   return MechanicalState.validate(json, env);
+}
+
+/// A character that had one die size when the story last kept its state, and
+/// has several on the card now (a class with another die was added in the
+/// campaign, ADR-021 point 7), counts its spent dice by size. The story's one
+/// `hit_dice_spent` count is the old size's, so it moves to that size's
+/// `hit_dice_d<size>` in `resources_spent` and is capped at the dice the card
+/// gives it. Without this the dice spent before the change would come back.
+void _moveSpentHitDiceToSize({
+  required Map<String, dynamic> json,
+  required MechanicalState card,
+  required MechanicalState story,
+}) {
+  final spent = story.hitDiceSpent;
+  final before = story.hitDiceBySize;
+  final now = card.hitDiceBySize;
+  if (spent < 1 || before.length != 1 || now.length < 2) return;
+  final size = before.keys.single;
+  final available = now[size];
+  if (available == null) return;
+  final key = '$hitDiceKeyPrefix$size';
+  final bySize = <String, dynamic>{
+    ...?(json['resources_spent'] as Map?)?.cast<String, dynamic>(),
+  };
+  if (bySize.containsKey(key)) return;
+  bySize[key] = spent > available ? available : spent;
+  json['resources_spent'] = bySize;
+  json['hit_dice_spent'] = null;
 }
