@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:azerpg_client/services/speech/clip_speech_engine.dart';
 import 'package:azerpg_client/services/speech/kokoro/kokoro_engine.dart';
+import 'package:azerpg_client/services/speech/kokoro/kokoro_errors.dart';
 import 'package:azerpg_client/services/speech/kokoro/kokoro_runtime.dart';
 import 'package:azerpg_client/services/speech/kokoro/kokoro_worker.dart';
 
@@ -143,6 +144,62 @@ class FakeKokoroSynth implements KokoroSynth {
     }
     await gate?.future;
     return KokoroAudio(pcm: Uint8List(4800), sampleRate: 24000);
+  }
+
+  @override
+  Future<void> free() async => freed++;
+}
+
+/// A [KokoroSynth] that makes 0.1 s of tone per sentence without an engine,
+/// records its jobs, and can be held with [gate] to show progress, a stall
+/// or a cancel.
+class GatedKokoroSynth implements KokoroSynth {
+  final jobs = <KokoroJob>[];
+
+  /// The progress callback of the latest job, so a test can report more.
+  void Function(int done, int total)? progress;
+  final cancels = <ClipCancel>[];
+  int freed = 0;
+
+  /// While set, a job waits for it (after reporting [reportProgress]).
+  Completer<void>? gate;
+
+  /// Progress reported at the start of a job, as (done, total).
+  final reportProgress = <(int, int)>[];
+
+  /// Makes the next job throw this.
+  Object? failWith;
+
+  @override
+  Future<KokoroAudio> synthesize(
+    KokoroJob job, {
+    required ClipCancel cancel,
+    void Function(int done, int total)? onProgress,
+  }) async {
+    jobs.add(job);
+    progress = onProgress;
+    cancels.add(cancel);
+    if (failWith case final error?) throw error;
+    for (final (done, total) in reportProgress) {
+      onProgress?.call(done, total);
+    }
+    final wait = gate;
+    if (wait != null) {
+      final stopped = Completer<void>();
+      cancel.onCancel(stopped.complete);
+      await Future.any([wait.future, stopped.future]);
+      if (cancel.isCancelled) {
+        throw const KokoroException(KokoroProblem.cancelled);
+      }
+    }
+    final samples = 2400 * job.sentences.length;
+    final pcm = Uint8List(samples * 2);
+    final view = ByteData.sublistView(pcm);
+    for (var i = 0; i < samples; i++) {
+      view.setInt16(i * 2, i.isEven ? 8000 : -8000, Endian.little);
+    }
+    onProgress?.call(job.sentences.length, job.sentences.length);
+    return KokoroAudio(pcm: pcm, sampleRate: 24000);
   }
 
   @override

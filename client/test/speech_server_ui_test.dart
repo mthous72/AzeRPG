@@ -112,12 +112,9 @@ void main() {
   }
 
   Future<void> chooseServer(WidgetTester tester) async {
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const Key('read-aloud-provider')),
-        matching: find.text('Speech server'),
-      ),
-    );
+    await tester.tap(find.byKey(const Key('read-aloud-provider')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Speech server').last);
     await tester.pumpAndSettle();
   }
 
@@ -170,7 +167,11 @@ void main() {
       await pumpDialog(tester);
       expect(speech.available, isFalse);
       expect(find.byKey(const Key('read-aloud-provider')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('read-aloud-provider')));
+      await tester.pumpAndSettle();
       expect(find.text('Speech server'), findsOneWidget);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('read-aloud-no-device-voice')),
         findsOneWidget,
@@ -362,12 +363,9 @@ void main() {
     testWidgets('choosing Device again stops using the server', (tester) async {
       await setUpConfirmed();
       await pumpDialog(tester);
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(const Key('read-aloud-provider')),
-          matching: find.text('Device'),
-        ),
-      );
+      await tester.tap(find.byKey(const Key('read-aloud-provider')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Device').last);
       await tester.pumpAndSettle();
       expect(settings.serverSelected, isFalse);
       expect(find.byKey(const Key('speech-server-form')), findsNothing);

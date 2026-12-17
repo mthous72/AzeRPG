@@ -14,14 +14,15 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../legacy_data_migrator.dart';
+import 'kokoro_runtime.dart' show KokoroFiles;
 import 'kokoro_voice_manifest.dart';
 
 /// Why an install or the start-up check failed. The message is fit to show
 /// the player: no URL, path or response body.
 enum KokoroInstallProblem {
-  network('The download failed. Check the connection and try again.'),
+  network('The download failed. Check your connection and try again.'),
   badFile('A downloaded file did not match what was expected. Try again.'),
-  noRoom('The voice could not be saved. Check the free space and try again.'),
+  noRoom('There is not enough free space for the Kokoro voice.'),
   broken('The installed voice is damaged. Install it again.');
 
   const KokoroInstallProblem(this.message);
@@ -116,6 +117,24 @@ class KokoroVoiceStore extends ChangeNotifier {
     return _folder();
   }
 
+  /// Where the voice is (or will be), or null where there is no storage.
+  Future<String?> location() => _folder();
+
+  /// Whether the last load did not finish (the marker is there). Removes
+  /// the marker, so the next start does not report it again.
+  Future<bool> takeLoadingMarker() async {
+    final folder = await _folder();
+    if (folder == null) return false;
+    final marker = File(p.join(folder, KokoroFiles.loadingMarker));
+    try {
+      if (!await marker.exists()) return false;
+      await marker.delete();
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
   Future<String?> _folder() async {
     final root = await _root();
     if (root == null) return null;
@@ -127,7 +146,7 @@ class KokoroVoiceStore extends ChangeNotifier {
   /// that, not installed when the folder is empty or missing. The hashes
   /// were checked at install, so this stays fast.
   Future<void> refresh() async {
-    if (_busy || _state is KokoroUnavailable) return;
+    if (_busy) return;
     final folder = await _folder();
     if (folder == null || !await Directory(folder).exists()) {
       _set(const KokoroNotInstalled());

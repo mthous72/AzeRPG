@@ -492,3 +492,26 @@ What changed from the plan, and why:
    control the server and cancel never closes a client the caller owns.
 5. **Not built here:** the Kotlin method channel is not compiled by `check.ps1`; it needs an
    Android build (Phase 4 device checks). The Windows FFI path ran for real in the test.
+
+### Phase 3 (2026-12-17)
+
+1. **`KokoroSetup`** (new, `kokoro/kokoro_setup.dart`) holds the store, the device check, the synth
+   and the engine, so `SpeechService`, the dialog and `AppServices` share one object. A
+   `KokoroSynthHost` finds the installed folder when first asked and starts the worker then
+   (the worker needs the folder at construction, which is unknown until install).
+2. **`refresh()` no longer keeps "unavailable"**: it reads the disk again and the device check
+   runs each time, so a player who frees space is not stuck on the old reason.
+3. **Stall watchdog uses `_timer`** (the same slot as the safety timer). It is restarted by each
+   progress report, cancelled when the app is not `resumed` and restarted from 90 s when it
+   returns (`appLifecycleChanged`, forwarded by the play screen). `kokoroStall` is a
+   constructor argument for tests.
+4. **"Auto-read prepares only when it is on"** is the existing caller's rule (`playAuto` is only
+   called when the setting is on); the service has no second gate, so it has no test of its own.
+5. **Freeing the worker:** the play screen's `dispose()` calls `releaseKokoro()`. Stopping a
+   passage does not free it (the worker's 3-minute idle timer does), so a second tap does not
+   reload the model.
+6. **Start-up check** (`AppServices.checkKokoroAtStart`) runs once when `speech` is first made. A
+   found `loading.marker` switches to device voices and sets `SpeechService.notice`, shown once
+   as a message on the play screen.
+7. **Dropdown:** existing tests changed only in how they pick a provider (open the dropdown, tap
+   the item), as the plan allowed.

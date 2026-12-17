@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../services/settings/read_aloud_settings_store.dart';
+import '../../../services/speech/kokoro/kokoro_clip_source.dart';
 import '../../../services/speech/cloud_voice_provider.dart';
 import '../../../services/speech/speech_engine.dart';
 import '../../../services/speech/speech_service.dart';
 import '../../../theme/storybook_theme.dart';
 import '../link_opener.dart';
 import 'cloud_voice_confirm.dart';
+import 'kokoro_panel.dart';
 import 'speech_server_form.dart';
 
 /// The passage key [SpeechService] reads a narration under (#769): its
@@ -39,7 +41,14 @@ class ReadAloudButton extends StatelessWidget {
       final playing = speech.playingKey == passageKey;
       // A cloud voice is loading until its audio begins (#770).
       final loading = speech.loadingKey == passageKey;
-      final label = loading
+      // The on-device voice reports how far it is (#898).
+      final progress = loading ? speech.preparingProgress : null;
+      final label = progress != null
+          ? 'Preparing voice (${progress.done} of ${progress.total} '
+                'sentences), tap to stop'
+          : loading && speech.preparingKokoro
+          ? 'Preparing voice, tap to stop'
+          : loading
           ? 'Loading voice, tap to stop'
           : playing
           ? 'Stop reading'
@@ -56,11 +65,16 @@ class ReadAloudButton extends StatelessWidget {
         icon: loading
             ? Semantics(
                 label: label,
-                child: const SizedBox(
-                  key: Key('read-aloud-loading'),
+                child: SizedBox(
+                  key: const Key('read-aloud-loading'),
                   height: 18,
                   width: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    value: progress == null || progress.total == 0
+                        ? null
+                        : progress.done / progress.total,
+                  ),
                 ),
               )
             : Icon(
@@ -159,6 +173,10 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
   /// server and has not finished saving it (#815).
   bool _serverFormOpen = false;
 
+  /// Whether the Kokoro panel is open: the player chose it and it is not
+  /// yet saved as the provider, as when it still has to be downloaded.
+  bool _kokoroOpen = false;
+
   /// Whether the speech server form holds changes that are not saved.
   bool _serverDirty = false;
 
@@ -209,14 +227,22 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
   bool get _cloudSupported => _speech.cloud != null;
 
   /// Whether the provider control is offered at all.
-  bool get _providerOffered => _cloudSupported || _speech.serverOffered;
+  bool get _providerOffered =>
+      _cloudSupported || _speech.serverOffered || _kokoroOffered;
+
+  bool get _kokoroOffered => _speech.kokoro != null;
 
   bool get _serverShown => _serverFormOpen || _settings.serverSelected;
+
+  bool get _kokoroShown =>
+      !_serverShown && (_kokoroOpen || _settings.kokoroSelected);
 
   @override
   void initState() {
     super.initState();
     _settings.addListener(_settingsChanged);
+    _speech.kokoro?.store.addListener(_kokoroChanged);
+    unawaited(_speech.kokoro?.refresh());
     unawaited(_refresh());
   }
 
@@ -224,10 +250,38 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
   void dispose() {
     _disposed = true;
     _settings.removeListener(_settingsChanged);
+    _speech.kokoro?.store.removeListener(_kokoroChanged);
     super.dispose();
   }
 
   void _settingsChanged() => unawaited(_loadCloudVoices());
+
+  /// The choice is saved only once the voice is installed (#898).
+  void _kokoroChanged() {
+    final setup = _speech.kokoro;
+    if (setup == null || _disposed) return;
+    if (_kokoroOpen && setup.installed && !_settings.kokoroSelected) {
+      unawaited(_settings.selectKokoro().catchError((Object _) {}));
+    }
+    if (mounted) setState(() {});
+  }
+
+  /// Chooses Kokoro (#898): at once when it is installed, otherwise the
+  /// panel opens to download it, and the choice follows the install.
+  Future<void> _chooseKokoro() async {
+    final setup = _speech.kokoro;
+    if (setup == null) return;
+    setState(() {
+      _needsKey = null;
+      _serverFormOpen = false;
+      _kokoroOpen = true;
+    });
+    await setup.refresh();
+    if (!mounted) return;
+    if (setup.installed) {
+      await _settings.selectKokoro().catchError((Object _) {});
+    }
+  }
 
   /// Checks which providers have a key, then loads the voices.
   Future<void> _refresh() async {
@@ -294,7 +348,10 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
   /// Applies the player's choice of voice provider (#770): Device at once,
   /// a cloud provider only with a key and a confirmation.
   Future<void> _choose(CloudVoiceProvider? provider) async {
-    setState(() => _serverFormOpen = false);
+    setState(() {
+      _serverFormOpen = false;
+      _kokoroOpen = false;
+    });
     if (provider == null) {
       setState(() => _needsKey = null);
       await _settings.setProvider(null).catchError((Object _) {});
@@ -329,6 +386,7 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
     setState(() {
       _needsKey = null;
       _serverFormOpen = true;
+      _kokoroOpen = false;
     });
     final saved = _settings.speechServer;
     if (saved != null &&
@@ -339,6 +397,10 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
   }
 
   String get _intro {
+    if (_speech.kokoroUsable) {
+      return 'Narration is read on this device by the Kokoro voice. '
+          'The story text stays on this device.';
+    }
     if (_settings.serverReady) {
       return 'Narration is sent to ${_settings.speechServer!.address.speechUri} '
           'to be read in its voice. The story provider\'s key is not used.';
@@ -361,30 +423,48 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
       children: [
         Text('Voice provider', style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: StorybookSpacing.small),
-        SegmentedButton<String>(
+        DropdownButton<String>(
           key: const Key('read-aloud-provider'),
-          showSelectedIcon: false,
-          segments: [
-            const ButtonSegment(value: 'device', label: Text('Device')),
+          isExpanded: true,
+          value: _serverShown
+              ? 'server'
+              : _kokoroShown
+              ? 'kokoro'
+              : chosen?.id ?? 'device',
+          items: [
+            const DropdownMenuItem(value: 'device', child: Text('Device')),
+            if (_kokoroOffered)
+              const DropdownMenuItem(
+                value: 'kokoro',
+                child: Text('Kokoro (on this device)'),
+              ),
             if (_cloudSupported)
               for (final provider in CloudVoiceProvider.values)
-                ButtonSegment(
+                DropdownMenuItem(
                   value: provider.id,
-                  label: Text(provider.displayName),
+                  child: Text(provider.displayName),
                 ),
             if (_speech.serverOffered)
-              const ButtonSegment(
+              const DropdownMenuItem(
                 value: 'server',
-                label: Text('Speech server'),
+                child: Text('Speech server'),
               ),
           ],
-          selected: {_serverShown ? 'server' : chosen?.id ?? 'device'},
-          onSelectionChanged: (selection) => unawaited(
-            selection.single == 'server'
-                ? _chooseServer()
-                : _choose(CloudVoiceProvider.byId(selection.single)),
-          ),
+          onChanged: (value) {
+            if (value == null) return;
+            unawaited(
+              value == 'server'
+                  ? _chooseServer()
+                  : value == 'kokoro'
+                  ? _chooseKokoro()
+                  : _choose(CloudVoiceProvider.byId(value)),
+            );
+          },
         ),
+        if (_kokoroShown) ...[
+          const SizedBox(height: StorybookSpacing.small),
+          KokoroPanel(setup: _speech.kokoro!),
+        ],
         if (_serverShown) ...[
           const SizedBox(height: StorybookSpacing.small),
           SpeechServerForm(
@@ -443,6 +523,40 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
       return const Text(
         'The voice is set in the speech server profile.',
         key: Key('read-aloud-server-voice'),
+      );
+    }
+    if (_kokoroShown) {
+      if (!_speech.kokoro!.installed) {
+        return const Text(
+          'The voices are listed once the Kokoro voice is installed.',
+          key: Key('read-aloud-kokoro-voice-later'),
+        );
+      }
+      final saved =
+          kokoroEnglishVoices.any(
+            (voice) => voice.name == _settings.kokoroVoice,
+          )
+          ? _settings.kokoroVoice
+          : kokoroDefaultVoice;
+      return DropdownButton<String>(
+        key: const Key('read-aloud-voice'),
+        isExpanded: true,
+        value: saved,
+        onChanged: (name) {
+          if (name != null) {
+            unawaited(_settings.setKokoroVoice(name).catchError((Object _) {}));
+          }
+        },
+        items: [
+          for (final voice in kokoroEnglishVoices)
+            DropdownMenuItem(
+              value: voice.name,
+              child: Text(
+                '${voice.name} (${voice.locale})',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+        ],
       );
     }
     final provider = _cloudInUse;

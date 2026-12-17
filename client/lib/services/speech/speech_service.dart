@@ -1,10 +1,14 @@
 import 'dart:async';
+import 'dart:ui' show AppLifecycleState;
 
 import 'package:flutter/foundation.dart';
 
 import '../settings/read_aloud_settings_store.dart';
 import 'cloud_voice_access.dart';
 import 'cloud_voice_provider.dart';
+import 'clip_speech_engine.dart';
+import 'kokoro/kokoro_clip_source.dart';
+import 'kokoro/kokoro_setup.dart';
 import 'speech_engine.dart';
 import 'speech_server_access.dart';
 import 'speech_server_clip_source.dart';
@@ -36,6 +40,13 @@ import 'speech_text.dart';
 /// complete and confirmed), so Read new replies aloud never sends text to
 /// an unconfirmed server; its passages are cut into sentences, one request
 /// each; and a machine with no device voice can still read with it.
+///
+/// The on-device Kokoro voice (#898) is used when chosen and installed,
+/// and otherwise the device voice reads, silently. It makes each piece of
+/// up to [kokoroPieceChars] characters on this device before it plays, so
+/// the wait shows progress ([preparingProgress]). Its timeout is a stall
+/// watchdog ([kokoroStall]): the passage fails when no progress arrives for
+/// that long, counting only the time the app is in the foreground.
 class SpeechService extends ChangeNotifier {
   SpeechService({
     required this._engine,
@@ -45,11 +56,13 @@ class SpeechService extends ChangeNotifier {
     this.server,
     this.serverEngine,
     this.serverSource,
+    this.kokoro,
     this._supported = true,
     Duration Function(String text, double speed)? timeoutFor,
     this.staleDone = const Duration(milliseconds: 250),
     this.prepareTimeout = const Duration(minutes: 2),
     this.serverPrepareTimeout = const Duration(minutes: 5),
+    this.kokoroStall = const Duration(seconds: 90),
   }) : _timeoutFor = timeoutFor ?? safetyTimeout {
     _wire(_engine);
     _autoRead = _settings.autoRead;
@@ -67,6 +80,13 @@ class SpeechService extends ChangeNotifier {
   /// How long the speech server may take to begin a sentence's audio
   /// (#815): Orpheus took 218 seconds for its first clip (#812).
   final Duration serverPrepareTimeout;
+
+  /// How long the on-device voice may go without progress, in foreground
+  /// time, before the passage fails (#898).
+  final Duration kokoroStall;
+
+  /// The on-device voice (#898); null where it is not offered.
+  final KokoroSetup? kokoro;
 
   /// Whether the speech server may be used (#815); null where it is not
   /// offered.
@@ -127,6 +147,12 @@ class SpeechService extends ChangeNotifier {
 
   /// Whether the passage is read by the speech server.
   bool _activeServer = false;
+
+  /// Whether the passage is read by the on-device voice (#898).
+  bool _activeKokoro = false;
+  bool _foreground = true;
+  ({int done, int total})? _progress;
+  String? _notice;
   final _wired = Set<SpeechEngine>.identity();
   String _narration = '';
   String? _campaignId;
@@ -150,7 +176,81 @@ class SpeechService extends ChangeNotifier {
         if (mine()) _pieceStarted(length);
       };
     }
+    if (engine case final ClipSpeechEngine clips) {
+      clips.onProgress = (done, total) {
+        if (mine()) _progressed(done, total);
+      };
+    }
   }
+
+  /// Sentences made and the total, while the on-device voice prepares a
+  /// piece of the passage being read; null otherwise (#898).
+  ({int done, int total})? get preparingProgress =>
+      _activeKokoro && _playingKey != null && !_started ? _progress : null;
+
+  /// Whether the on-device voice is preparing a piece of the passage being
+  /// read (#898).
+  bool get preparingKokoro => _activeKokoro && _playingKey != null && !_started;
+
+  /// Whether the on-device voice is chosen and installed.
+  bool get kokoroUsable =>
+      kokoro != null && _settings.kokoroSelected && kokoro!.installed;
+
+  /// A message for the player that belongs to no passage, shown once
+  /// (#898: the voice may have stopped the app last time).
+  String? get notice => _notice;
+
+  void setNotice(String message) {
+    _notice = message;
+    if (!_disposed) notifyListeners();
+  }
+
+  void clearNotice() {
+    if (_notice == null) return;
+    _notice = null;
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Tells the service whether the app is in the foreground. The stall
+  /// watchdog counts foreground time only: on Android the work freezes in
+  /// the background and resumes with nothing lost (#898).
+  void appLifecycleChanged(AppLifecycleState state) {
+    final foreground = state == AppLifecycleState.resumed;
+    if (foreground == _foreground) return;
+    _foreground = foreground;
+    if (!(_activeKokoro && _playingKey != null && !_started)) return;
+    if (foreground) {
+      _armStall(_generation);
+    } else {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
+  void _progressed(int done, int total) {
+    if (_playingKey == null) return;
+    _progress = (done: done, total: total);
+    notifyListeners();
+    _armStall(_generation);
+  }
+
+  /// Starts (or restarts) the stall watchdog for the current piece.
+  void _armStall(int generation) {
+    _timer?.cancel();
+    _timer = null;
+    if (!_foreground || _disposed) return;
+    _timer = Timer(kokoroStall, () {
+      if (generation != _generation) return;
+      unawaited(_active?.stop().catchError((Object _) {}));
+      _pieceFailed(
+        'the on-device voice made no progress',
+        shown: 'The Kokoro voice stopped responding.',
+      );
+    });
+  }
+
+  /// Frees the on-device model, as when the play screen is closed (#898).
+  Future<void> releaseKokoro() async => kokoro?.free();
 
   /// The passage being read while its audio has not begun (a cloud voice is
   /// loading), otherwise null.
@@ -196,7 +296,7 @@ class SpeechService extends ChangeNotifier {
 
   /// Whether something can read a passage now: a device voice, or the
   /// speech server (#815). The settings do not wait for this.
-  bool get canRead => _available || (server?.canUse ?? false);
+  bool get canRead => _available || (server?.canUse ?? false) || kokoroUsable;
 
   /// Whether the speech server is offered on this device.
   bool get serverOffered => server != null && serverEngine != null;
@@ -259,7 +359,12 @@ class SpeechService extends ChangeNotifier {
         server != null &&
         serverEngine != null &&
         _settings.serverSelected;
-    if (!deviceReady && !(serverWanted && (server?.canUse ?? false))) return;
+    final kokoroWanted = !forceDevice && !serverWanted && kokoroUsable;
+    if (!deviceReady &&
+        !(serverWanted && (server?.canUse ?? false)) &&
+        !kokoroWanted) {
+      return;
+    }
     final text = speechText(narration);
     var pieces = speechChunks(text);
     if (pieces.isEmpty) return;
@@ -269,6 +374,8 @@ class SpeechService extends ChangeNotifier {
     _active = null;
     _activeCloud = null;
     _activeServer = false;
+    _activeKokoro = false;
+    _progress = null;
     _playingKey = key;
     _wasAuto = auto;
     _pieces = pieces;
@@ -280,6 +387,7 @@ class SpeechService extends ChangeNotifier {
     SpeechEngine? engine;
     CloudVoiceProvider? provider;
     var useServer = false;
+    var useKokoro = false;
     // Only a confirmed server is used; otherwise the device voice reads, or
     // nothing does, and nothing is sent (#815).
     if (serverWanted && (server?.canUse ?? false)) {
@@ -287,10 +395,16 @@ class SpeechService extends ChangeNotifier {
       useServer = true;
       pieces = speechSentences(text);
     }
+    if (!useServer && kokoroWanted && kokoro != null) {
+      engine = kokoro!.engine();
+      useKokoro = true;
+      pieces = speechChunks(text, max: kokoroPieceChars);
+    }
     final chosen = _settings.provider;
     final access = cloud;
     final make = cloudEngineFor;
     if (!useServer &&
+        !useKokoro &&
         !forceDevice &&
         chosen != null &&
         access != null &&
@@ -319,11 +433,14 @@ class SpeechService extends ChangeNotifier {
     _active = engine;
     _activeCloud = provider;
     _activeServer = useServer;
+    _activeKokoro = useKokoro;
     try {
       // The speech server's voice is in its profile.
       await engine.setVoice(
         useServer
             ? null
+            : useKokoro
+            ? (name: _settings.kokoroVoice, locale: '')
             : provider == null
             ? _voiceToUse()
             : _cloudVoiceToUse(provider),
@@ -372,15 +489,23 @@ class SpeechService extends ChangeNotifier {
       // The safety timeout starts when the audio does (_pieceStarted); a
       // piece that never starts fails the passage rather than being skipped.
       _started = false;
+      _progress = null;
       notifyListeners();
-      _timer = Timer(_activeServer ? serverPrepareTimeout : prepareTimeout, () {
-        if (generation != _generation) return;
-        unawaited(_active?.stop().catchError((Object _) {}));
-        _pieceFailed(
-          'the clip was not ready in time',
-          shown: 'The voice took too long to start.',
+      if (_activeKokoro) {
+        _armStall(generation);
+      } else {
+        _timer = Timer(
+          _activeServer ? serverPrepareTimeout : prepareTimeout,
+          () {
+            if (generation != _generation) return;
+            unawaited(_active?.stop().catchError((Object _) {}));
+            _pieceFailed(
+              'the clip was not ready in time',
+              shown: 'The voice took too long to start.',
+            );
+          },
         );
-      });
+      }
     } else {
       _startSafetyTimer(generation, _timeoutFor(piece, _settings.speed));
     }
@@ -439,7 +564,7 @@ class SpeechService extends ChangeNotifier {
     final key = _playingKey;
     if (key == null) return;
     debugPrint('read aloud failed: $message');
-    if (_activeCloud != null || _activeServer) {
+    if (_activeCloud != null || _activeServer || _activeKokoro) {
       _problem = (
         id: ++_problemId,
         message: shown ?? message,
@@ -458,6 +583,7 @@ class SpeechService extends ChangeNotifier {
     _timer = null;
     _pieces = const [];
     _started = false;
+    _progress = null;
     if (_playingKey == null) return;
     _playingKey = null;
     if (!_disposed) notifyListeners();
@@ -519,6 +645,7 @@ class SpeechService extends ChangeNotifier {
       if (engine case final PreparingSpeechEngine preparing) {
         preparing.onStarted = null;
       }
+      if (engine case final ClipSpeechEngine clips) clips.onProgress = null;
     }
     super.dispose();
   }

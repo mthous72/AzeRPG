@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
 
 import 'campaign_prompt_settings.dart';
@@ -66,6 +67,9 @@ import 'speech/cloud_voice_provider.dart';
 import 'speech/elevenlabs_clip_source.dart';
 import 'speech/gemini_clip_source.dart';
 import 'settings/refusal_flag_store.dart';
+import 'device_capacity.dart';
+import 'speech/kokoro/kokoro_setup.dart';
+import 'speech/kokoro/kokoro_voice_store.dart';
 import 'speech/speech_engine.dart';
 import 'speech/speech_server_access.dart';
 import 'speech/speech_server_clip_source.dart';
@@ -200,8 +204,12 @@ class AppServices {
               server: speechServerAccess,
               serverEngine: _speechServerEngine,
               serverSource: _speechServerSource,
+              kokoro: kokoroSetup,
             )
           : null;
+      if (_speech != null) {
+        scheduleMicrotask(() => unawaited(checkKokoroAtStart()));
+      }
     }
     return _speech;
   }
@@ -239,6 +247,53 @@ class AppServices {
         player: JustAudioClipPlayer(),
         freshPreviews: true,
       );
+
+  /// The on-device Kokoro voice (#898): its files, the device check and the
+  /// engine. Nothing loads until the player installs and plays it.
+  late final KokoroSetup kokoroSetup = _makeKokoroSetup();
+
+  KokoroSetup _makeKokoroSetup() {
+    late final KokoroSetup setup;
+    final store = KokoroVoiceStore(
+      client: httpClient,
+      beforeRemove: () => setup.free(),
+      afterRemove: () async {
+        // A removed voice cannot be the chosen one.
+        if (readAloud.kokoroSelected) await readAloud.setProvider(null);
+      },
+    );
+    setup = KokoroSetup(
+      store: store,
+      capacity: deviceCapacityForPlatform(),
+      synth: KokoroSynthHost(folder: store.location),
+      makeEngine: (source) => ClipSpeechEngine(
+        source: source,
+        cache: clipCache,
+        player: JustAudioClipPlayer(),
+      ),
+    );
+    return setup;
+  }
+
+  /// Checks the voice files and whether the last load of the model ended
+  /// the app, once at start-up (#898). The player is told once, and read
+  /// aloud goes back to the device's voices.
+  Future<void> checkKokoroAtStart() async {
+    if (!speechPlatformSupported) return;
+    try {
+      await readAloud.load();
+      await kokoroSetup.refresh();
+      if (await kokoroSetup.store.takeLoadingMarker()) {
+        await readAloud.setProvider(null);
+        speech?.setNotice(
+          'The Kokoro voice stopped the app last time, so read-aloud is '
+          'back on device voices.',
+        );
+      }
+    } on Object catch (error) {
+      debugPrint('kokoro start-up check failed: ${error.runtimeType}');
+    }
+  }
 
   final _cloudEngines = <CloudVoiceProvider, ClipSpeechEngine>{};
 
@@ -674,6 +729,7 @@ class AppServices {
     clearClients();
     if (_ownsHttpClient) httpClient.close();
     _speech?.dispose();
+    unawaited(kokoroSetup.dispose().catchError((Object _) {}));
     for (final engine in _cloudEngines.values) {
       unawaited(engine.dispose().catchError((Object _) {}));
     }
