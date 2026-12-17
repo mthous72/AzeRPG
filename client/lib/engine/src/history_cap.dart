@@ -2,7 +2,6 @@
 /// long campaign's turns validate and store a bounded amount.
 library;
 
-import 'campaign_facts.dart' show pinImportance;
 import 'relationship_status.dart' show RelationshipBand;
 
 /// The most mechanical changes a character's `audit_history` keeps, the
@@ -13,10 +12,6 @@ const maxAuditHistory = 100;
 /// for the relationship (see [capUpdateHistory]), the newest.
 const maxUpdateHistory = 100;
 
-/// The most memories an NPC's own state stores, the newest; pinned ones
-/// ([pinImportance]) are never dropped.
-const maxStoredNpcMemories = 200;
-
 /// The most player stat overrides a sheet's `override_history` keeps, the
 /// newest.
 const maxOverrideHistory = 100;
@@ -24,29 +19,6 @@ const maxOverrideHistory = 100;
 /// The last [max] of [items].
 List<T> capRecent<T>(List<T> items, int max) =>
     items.length <= max ? items : items.sublist(items.length - max);
-
-/// [memories] (raw JSON, oldest first) cut to [maxStoredNpcMemories]:
-/// the pinned ones and the newest others, in their order.
-List<Object?> capMemories(List<Object?> memories) {
-  if (memories.length <= maxStoredNpcMemories) return memories;
-  bool pinned(Object? memory) =>
-      memory is Map &&
-      memory['importance'] is num &&
-      (memory['importance'] as num) >= pinImportance;
-  final pins = memories.where(pinned).length;
-  var room = maxStoredNpcMemories - pins;
-  if (room < 0) room = 0;
-  final keep = <Object?>[];
-  for (var i = memories.length - 1; i >= 0; i--) {
-    if (pinned(memories[i])) {
-      keep.add(memories[i]);
-    } else if (room > 0) {
-      keep.add(memories[i]);
-      room--;
-    }
-  }
-  return keep.reversed.toList();
-}
 
 /// [history] (raw JSON proposals, oldest first) cut to the newest
 /// [maxUpdateHistory] plus, from the older ones, what is read from the

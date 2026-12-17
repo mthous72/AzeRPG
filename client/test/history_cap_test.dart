@@ -144,21 +144,22 @@ void main() {
     });
   });
 
-  group('NPC memories', () {
-    test('keep the newest and every pinned one', () {
+  group('NPC memories (#600)', () {
+    test('an update is not kept in the state, nor in its history', () {
       final state = play(fresh, [
         {
-          'memory': {'content': 'pinned', 'importance': 0.95},
+          'goals': ['Find the key'],
+          'memory': {'content': 'Saw the fire', 'importance': 0.95},
         },
-        for (var i = 0; i < maxStoredNpcMemories + 30; i++)
-          {
-            'memory': {'content': 'memory $i', 'importance': 0.3},
-          },
       ]);
-      final memories = state.memories;
-      expect(memories, hasLength(maxStoredNpcMemories));
-      expect(memories.first.content, 'pinned');
-      expect(memories.last.content, 'memory ${maxStoredNpcMemories + 29}');
+
+      // The memory is a campaign fact, recorded by the turn (see
+      // `applyFactProposals`); the state keeps the rest of the update.
+      expect(state.memories, isEmpty);
+      expect(state.goals, ['Find the key']);
+      expect(state.updateHistory.single.updates, {
+        'goals': ['Find the key'],
+      });
     });
   });
 

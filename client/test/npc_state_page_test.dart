@@ -71,11 +71,28 @@ NpcState fullState() => NpcState.validate({
     },
   ],
   'private_notes': ['Plans to sell the key'],
-  'memories': [
-    {'content': 'Ari asked about the gate.', 'visibility': 'player'},
-    {'content': 'Took a bribe last winter.', 'visibility': 'director'},
-  ],
 });
+
+/// The NPC's memories, public and not: campaign facts it owns (#600).
+List<CampaignFact> fullMemories() => [
+  for (final (content, visibility) in [
+    ('Ari asked about the gate.', 'player'),
+    ('Took a bribe last winter.', 'director'),
+  ])
+    CampaignFact.memory(
+      campaignId,
+      npcId,
+      Memory.validate({'content': content, 'visibility': visibility}),
+    ),
+];
+
+/// Saves [fullState] and [fullMemories].
+Future<void> saveFullState(EngineStateStore state) async {
+  await state.saveNpcState(campaignId, fullState());
+  for (final fact in fullMemories()) {
+    await state.saveCampaignFact(fact);
+  }
+}
 
 const hidden = ['uncle', 'lighthouse', 'ledger', 'sell the key', 'bribe'];
 
@@ -104,7 +121,7 @@ void main() {
     });
 
     test('gives what the player may know, and nothing else', () async {
-      await state.saveNpcState(campaignId, fullState());
+      await saveFullState(state);
 
       final view = await service.load(campaignId);
 
@@ -130,10 +147,17 @@ void main() {
         NpcState.validate({
           'character_id': npcId,
           'private_notes': ['Plans to sell the key'],
-          'memories': [
-            {'content': 'Took a bribe.', 'visibility': 'director'},
-          ],
         }),
+      );
+      await state.saveCampaignFact(
+        CampaignFact.memory(
+          campaignId,
+          npcId,
+          Memory.validate({
+            'content': 'Took a bribe.',
+            'visibility': 'director',
+          }),
+        ),
       );
 
       expect((await service.load(campaignId)).isEmpty, isTrue);
@@ -284,7 +308,7 @@ void main() {
     testWidgets('shows each part of the state the player may know', (
       tester,
     ) async {
-      await state.saveNpcState(campaignId, fullState());
+      await saveFullState(state);
 
       await open(tester);
 
@@ -312,7 +336,7 @@ void main() {
     testWidgets('never shows private notes or director-only entries', (
       tester,
     ) async {
-      await state.saveNpcState(campaignId, fullState());
+      await saveFullState(state);
 
       await open(tester);
 
@@ -553,16 +577,37 @@ void main() {
       );
     });
 
-    testWidgets('an entry of the NPC state is not a fact and has no button', (
+    testWidgets('an NPC memory is a campaign fact, with a pin button (#600)', (
       tester,
     ) async {
-      await state.saveNpcState(campaignId, fullState());
+      await saveFullState(state);
+      final remembered = (await state.campaignFacts(campaignId))
+          .singleWhere((fact) => fact.visibility == 'player');
 
       await open(tester);
 
       expect(find.textContaining('Ari asked about the gate.'), findsOneWidget);
-      expect(find.byTooltip('Pin'), findsNothing);
-      expect(find.byTooltip('Unpin'), findsNothing);
+      expect(find.byKey(Key('pin-${remembered.id}')), findsOneWidget);
+      // The state's own entries are not facts and have none.
+      expect(find.byTooltip('Pin'), findsOneWidget);
+    });
+
+    testWidgets('a memory an old state still holds is not listed (#600)', (
+      tester,
+    ) async {
+      await state.saveNpcState(
+        campaignId,
+        NpcState.validate({
+          'character_id': npcId,
+          'memories': [
+            {'content': 'A memory the upgrade missed.', 'visibility': 'player'},
+          ],
+        }),
+      );
+
+      await open(tester);
+
+      expect(find.textContaining('upgrade missed'), findsNothing);
     });
 
     test('the service refuses a hidden fact with director mode off', () async {
@@ -602,7 +647,7 @@ void main() {
       'a wide window shows the player page left, the director right',
       (tester) async {
         useSize(tester, const Size(1280, 800));
-        await state.saveNpcState(campaignId, fullState());
+        await saveFullState(state);
         await service.directorMode.set(campaignId, on: true);
         await tester.pumpWidget(
           MaterialApp(
@@ -629,7 +674,7 @@ void main() {
       useSize(tester, const Size(412, 915));
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await state.saveNpcState(campaignId, fullState());
+      await saveFullState(state);
       await service.directorMode.set(campaignId, on: true);
       await tester.pumpWidget(
         MaterialApp(

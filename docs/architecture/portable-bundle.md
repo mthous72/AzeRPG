@@ -178,6 +178,14 @@ step in `CampaignBundle.upgrade` for each format change.
 | 11 | Snapshots as changes (#757): all but each campaign's latest snapshot may keep `changes` and `changes_from` instead of `state`, as the device keeps them (see [Snapshots as changes](data-model.md#snapshots-as-changes)). Only safety copies are written as 11, with every snapshot when they fit; nothing is upgraded for older versions, whose snapshots are whole. |
 | 12 | Game master stories (#779, [ADR-018](../decisions/ADR-018-game-master-stories.md)): a campaign may have `story_kind: "game_master"` and no `user_character_id`. A player story must have one, a game master story must not, and it plays Story (no dice) as an adventure. Only a file with a game master story is written as 12. |
 
+An NPC's memories (#600) are `campaign_facts` rows owned by the NPC, no longer part of its row in
+`engine_state.npc_states`. This was added without a new format version: a file written now is read
+by every earlier version, which shows the memories as facts. A file written before schema 14, in
+any format, still keeps them in `state.memories` of its NPC states and in its snapshots' NPC
+states; decoding moves them into `campaign_facts` (`moveNpcMemories`), keeping their IDs,
+visibility, importance and times, in the campaign and in each snapshot, so they import and restore
+as facts. Both the campaigns-only and the full-backup formats are read this way.
+
 A character's chosen places (#356) travel in its row, at `extensions.lorebook_review`, and the
 places copied from them into a campaign travel in its `engine_state.locations`, so no format
 change was needed. Its lore entries (#474) travel in the same review; the lore facts copied from

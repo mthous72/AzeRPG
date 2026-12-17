@@ -128,14 +128,6 @@ Future<void> seedEngineState(
     engine.NpcState.validate({
       'character_id': '$id-npc',
       'goals': [goal],
-      'memories': [
-        {
-          'id': _uuid(900),
-          'content': 'Met Mara at the causeway.',
-          'source_turn_id': '$id-${prefix}1',
-          'created_at': '2026-12-01T00:00:01Z',
-        },
-      ],
     }),
   );
   await store.saveMechanicalState(
@@ -422,7 +414,7 @@ void main() {
       final document = jsonDecode(utf8.decode(first)) as Map<String, dynamic>;
       expect(document['format'], 'azerpg-campaign-bundle');
       expect(document['format_version'], 9);
-      expect(document['database_schema'], 13);
+      expect(document['database_schema'], native.LocalDatabase.schemaVersion);
       expect(document['exported_at'], '2026-12-09T12:00:00.000Z');
       expect(
         document['checksum'],
@@ -970,7 +962,6 @@ void main() {
         expect([for (final o in state['outlines']) o['campaign_id']], [id, id]);
         expect(state['npc']['character_id'], npc);
         expect(state['npc']['goals'], ['Guard the marsh']);
-        expect(state['npc']['memories'][0]['source_turn_id'], turnIds[0]);
         expect(state['mechanical'], source['mechanical']);
         final facts = (state['facts'] as List).cast<Map<String, dynamic>>();
         expect([for (final f in facts) f['owner_id']], [npc, npc]);

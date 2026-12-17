@@ -25,7 +25,7 @@ between devices with its engine state.
 
 ## The device database
 
-The device database (`client/lib/services/local_database_io.dart`) is at schema version 9. Every
+The device database (`client/lib/services/local_database_io.dart`) is at schema version 14. Every
 table but `settings` and `schema_meta` holds one JSON `payload` per row, with an `id` and an
 `updated_at`; the tables of a campaign's own rows also have an indexed `campaign_id`.
 
@@ -63,8 +63,9 @@ A `campaign_facts` row holds one of the engine's `Memory`, `Relationship` or `Wo
 to in `owner_id`: the character who remembers a memory, the subject of a relationship, and null
 for a world fact. Its `id` is `<campaign>:<record id>`. A relationship between two characters
 is one row, which later turns update. Facts are campaign-level, so they can belong to any
-character or to the world; the primary NPC's own `NPCState` keeps its memories, relationship
-records and world facts as before. A row that cannot be read is left out when facts are read.
+character or to the world. The primary NPC's memories are facts it owns (#600): its own
+`NPCState` keeps no memory (`memories` is read only to upgrade older rows), and keeps its
+relationship records and world facts as before. A row that cannot be read is left out when facts are read.
 
 A turn row holds its `sequence`, `player_input`, `narration` and `recap`. A turn played since #266
 also holds what the engine recorded for it: `proposed_updates` (the model's proposals, each with
@@ -191,6 +192,30 @@ before schema 13. A player story has a `user_character_id`; a game master story 
 absent), plays the Story (no dice) style (`play_style: narrative`) and is an adventure. The engine's
 `Campaign.user_character_id` is therefore optional on the device, and `story_kind` is a device-only
 field. The schema 13 upgrade changes no rows.
+
+## NPC memories as campaign facts
+
+Before schema 14 (#600) the memory of an `npc_state` proposal was appended to the primary NPC's
+`NPCState.memories`, in its `npc_states` row, beside the campaign facts of #241. Now it is a
+`campaign_facts` memory row owned by the NPC, so the prompt, pinning, the NPC state screen and
+every copy of a campaign read one list. The upgrade moves what is stored:
+
+- **Schema 14 (database).** Each `npc_states` row's `state.memories` becomes `memory` rows in
+  `campaign_facts`, owned by the row's `character_id`, with the memory's own `id` (the row ID is
+  `<campaign>:<id>`), visibility, importance, `confidence`, `source_turn_id` and `created_at`.
+  The fact is not pinned: the memory could not be. A memory that is already a fact row is not
+  made twice, and one the engine cannot read stays in the state. The step runs inside the
+  database upgrade's transaction and does nothing the second time.
+- **Snapshots.** Existing snapshots are not rewritten (the ones kept as changes, #564, would
+  need their chain rebuilt). Every read of a snapshot's state moves the memories of its
+  `npc_states` into its `campaign_facts` the same way (`moveNpcMemoriesInSnapshotState`, used by
+  `SnapshotState.of`), so a restore of an older snapshot puts them back as facts, and the
+  player's pins on the facts that remain are kept (#554).
+- **Bundles.** The format is unchanged: a file written now holds the memories as fact rows, which
+  every earlier version reads; and a file written by an earlier build, in any format (the
+  campaigns-only and full-backup ones, snapshots whole or as changes), is read the same way when
+  it is decoded: the memories of its `engine_state.npc_states` and of each snapshot's state become
+  facts. So an older file imports with its NPC memories intact and visible, and restores them.
 
 ## Character sheets
 

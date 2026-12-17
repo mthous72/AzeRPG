@@ -5,6 +5,7 @@ import '../engine/engine.dart'
         EngineRules,
         LocationSource,
         cleanHouseRules,
+        moveNpcMemoriesInSnapshotState,
         withoutMissingReferences;
 import 'campaign_setting_keys.dart';
 import 'diagnostic_logger.dart';
@@ -353,9 +354,16 @@ class SnapshotState {
   /// snapshot taken before schema v4 is, holds no engine state: there was
   /// none when it was taken. Likewise one taken before schema v5 holds no
   /// campaign facts, and one taken before v6 no places.
+  ///
+  /// A snapshot taken before schema v14 keeps an NPC's memories in its NPC
+  /// state; they are read as the campaign facts they became (#600), with
+  /// their IDs, visibility and times, so a restore puts them back as facts.
   factory SnapshotState.of(Map<String, dynamic>? snapshot) {
-    final state = snapshot?['state'];
-    if (state is! Map) return const SnapshotState();
+    final stored = snapshot?['state'];
+    if (stored is! Map) return const SnapshotState();
+    final state = moveNpcMemoriesInSnapshotState(
+      Map<String, dynamic>.from(stored),
+    );
     List<Map<String, dynamic>> rows(Object? value) => [
       if (value is List)
         for (final row in value)

@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:azerpg_client/engine/engine.dart' show FactKind;
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/campaigns/campaign_model_settings_service.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
@@ -105,6 +106,38 @@ Future<Map<String, dynamic>> _engineState(
   ],
 };
 
+/// The IDs of the memories [campaignId]'s primary NPC owns as campaign
+/// facts, sorted. A fixture written before schema v14 (#600) kept them in
+/// the NPC's own state; the upgrade moves them, with their IDs.
+Future<List<String>> _npcMemoryIds(
+  EngineStateStore engine,
+  String campaignId,
+  Map<String, dynamic> manifest,
+) async => [
+  for (final fact in await engine.campaignFacts(campaignId))
+    if (fact.kind == FactKind.memory &&
+        fact.ownerId == manifest['npc_character_id'])
+      fact.id,
+]..sort();
+
+/// Checks what [manifest] says the NPC remembered (`npc_memory_ids`, when a
+/// fixture records it): [ids] are those memories as campaign facts, and the
+/// NPC's state keeps none of its own.
+Future<void> _expectNpcMemories(
+  EngineStateStore engine,
+  String campaignId,
+  Map<String, dynamic> manifest,
+  List<dynamic>? ids,
+) async {
+  if (ids == null) return;
+  expect(await _npcMemoryIds(engine, campaignId, manifest), [...ids]..sort());
+  final state = await engine.npcState(
+    campaignId,
+    manifest['npc_character_id'] as String,
+  );
+  expect(state!.memories, isEmpty);
+}
+
 void main() {
   final storage = useIsolatedAppStorage(perTest: true);
   final databases = _files('client', '.sqlite3');
@@ -181,6 +214,12 @@ void main() {
           for (final outline in await engine.outlines(campaignId))
             outline.version,
         ], expected['outline_versions']);
+        await _expectNpcMemories(
+          engine,
+          campaignId,
+          expected,
+          expected['npc_memory_ids'] as List?,
+        );
         // Written before places were stored (schema v6): it has none.
         if ((manifest['schema_version'] as int) < 6) {
           expect(await engine.locations(campaignId), isEmpty);
@@ -219,7 +258,16 @@ void main() {
             .singleWhere((step) => step['sequence'] == first.sequence);
         expect(
           await _engineState(engine, campaignId, expected),
-          {...kept}..remove('sequence'),
+          {...kept}
+            ..remove('sequence')
+            ..remove('npc_memory_ids'),
+        );
+        // The memories the snapshot's NPC state kept are facts again.
+        await _expectNpcMemories(
+          engine,
+          campaignId,
+          expected,
+          kept['npc_memory_ids'] as List?,
         );
       });
 
@@ -287,6 +335,12 @@ void main() {
           for (final outline in await engine.outlines(campaignId))
             outline.version,
         ], expected['outline_versions']);
+        await _expectNpcMemories(
+          engine,
+          campaignId,
+          expected,
+          expected['npc_memory_ids'] as List?,
+        );
         // Exported before places were (format 5): it has none.
         if ((manifest['bundle_format_version'] as int? ?? 1) < 5) {
           expect(await engine.locations(campaignId), isEmpty);
@@ -303,7 +357,15 @@ void main() {
             .singleWhere((step) => step['sequence'] == first.sequence);
         expect(
           await _engineState(engine, campaignId, expected),
-          {...kept}..remove('sequence'),
+          {...kept}
+            ..remove('sequence')
+            ..remove('npc_memory_ids'),
+        );
+        await _expectNpcMemories(
+          engine,
+          campaignId,
+          expected,
+          kept['npc_memory_ids'] as List?,
         );
       } finally {
         await database.close();

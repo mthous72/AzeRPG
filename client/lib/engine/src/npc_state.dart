@@ -22,6 +22,20 @@ String _describe(ValidationError error) {
 String _field(ValidationIssue issue) =>
     issue.loc.isEmpty ? 'updates' : issue.loc.join('.');
 
+/// [proposal] (JSON) without the memory of its updates, which is recorded
+/// as a campaign fact and not kept twice (#600).
+Map<String, dynamic> _withoutMemory(Map<String, dynamic> proposal) {
+  final updates = proposal['updates'];
+  if (updates is! Map || !updates.containsKey('memory')) return proposal;
+  return {
+    ...proposal,
+    'updates': {
+      for (final entry in updates.entries)
+        if (entry.key != 'memory') entry.key: entry.value,
+    },
+  };
+}
+
 class NpcStateEngine {
   const NpcStateEngine({this.env = const EngineEnv()});
 
@@ -43,23 +57,21 @@ class NpcStateEngine {
     } on ValidationError catch (error) {
       throw InvalidInputError(_describe(error));
     }
-    // Every field but memory replaces the state field of the same name.
+    // Every field but memory replaces the state field of the same name. A
+    // memory is not part of the NPC's state (#600): the turn records it as a
+    // campaign fact owned by the NPC (see `applyFactProposals`), so it is
+    // neither stored here nor kept in the history.
     final values = <String, dynamic>{
       ...state.json,
       for (final entry in updates.json.entries)
         if (entry.value != null && entry.key != 'memory')
           entry.key: entry.value,
     };
-    final memory = updates.json['memory'];
-    // The stored lists are capped (#577), so a long campaign's row stays
-    // bounded; rows saved before the caps are cut on their next update.
-    values['memories'] = capMemories([
-      ...state.json['memories'] as List,
-      ?memory,
-    ]);
+    // The stored history is capped (#577), so a long campaign's row stays
+    // bounded.
     values['update_history'] = capUpdateHistory([
       ...state.json['update_history'] as List,
-      proposal.json,
+      _withoutMemory(proposal.json),
     ]);
     return NpcState.validate(values, env);
   }

@@ -875,7 +875,17 @@ void main() {
           .npcState(campaignId, npcId);
       expect(state!.emotions, {'trust': 0.5});
       expect(state.goals, ['Keep the gate shut']);
-      expect(state.memories.single.content, 'Ari asked about the gate.');
+      // The memory is stored once, as a campaign fact the NPC owns (#600),
+      // not in its state.
+      expect(state.memories, isEmpty);
+      expect(state.updateHistory.single.updates.containsKey('memory'), isFalse);
+      final facts = await EngineStateStore(database).campaignFacts(campaignId);
+      final fact = facts.single;
+      expect(fact.ownerId, npcId);
+      expect(fact.kind, FactKind.memory);
+      expect(fact.visibility, 'player');
+      expect((fact.record as Memory).content, 'Ari asked about the gate.');
+      expect(fact.record.json['source_turn_id'], 't1');
       final turn = table('turns')['t1']!;
       final proposed = turn['proposed_updates'] as List<dynamic>;
       expect(proposed.single['type'], 'npc_state');
@@ -898,9 +908,15 @@ void main() {
         final second = await play(provider, 'wait');
 
         expect(contents()[1], contains('NPC public goals: Keep the gate shut'));
+        // The memory is one of the known facts, listed once, and the
+        // character layer has no memory section of its own (#600).
+        final prompt = contents()[1];
+        expect(prompt, contains('Known memories:'));
+        expect(prompt, isNot(contains('NPC memories')));
         expect(
-          contents()[1],
-          contains('NPC memories: Ari asked about the gate.'),
+          'Ari asked about the gate.'.allMatches(prompt),
+          hasLength(1),
+          reason: 'the memory is sent once',
         );
         expect(second.outcomes, isEmpty);
         // A turn that changes nothing leaves the state as it was.
