@@ -51,6 +51,13 @@ android {
         versionName = flutter.versionName
     }
 
+    packaging {
+        jniLibs {
+            excludes += "**/libsherpa-onnx-cxx-api.so"
+            useLegacyPackaging = true
+        }
+    }
+
     signingConfigs {
         if (releaseKey != null) {
             create("release") {
