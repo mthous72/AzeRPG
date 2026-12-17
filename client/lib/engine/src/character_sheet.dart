@@ -457,9 +457,11 @@ String sheetIdentity(CharacterSheet sheet) {
       if (word.isNotEmpty) '${word[0].toUpperCase()}${word.substring(1)}',
   ].join(' ');
   if (sheet.isMulticlass) {
-    // Each class with its own level; subclasses are left to the prompt (#874).
+    // Each class with its own level and subclass, then the total level
+    // (#874): `level 5 elf fighter 3 (Champion) / wizard 2`.
     return 'level ${sheet.level} ${words(sheet.species)} '
-        '${[for (final c in sheet.classes) '${words(c.classKey)} ${c.level}'].join(' / ')}';
+        '${[for (final c in sheet.classes) '${words(c.classKey)} ${c.level}'
+              '${c.subclass != null && c.subclass!.isNotEmpty ? ' (${title(c.subclass!)})' : ''}'].join(' / ')}';
   }
   final subclass = sheet.subclass;
   return [
