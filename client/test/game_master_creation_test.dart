@@ -8,7 +8,7 @@ import 'package:azerpg_client/screens/resume_campaign_page.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,7 +23,7 @@ LocalCampaignStore _storeOn(MemoryDatabase db) => LocalCampaignStore(
   database: db,
 );
 
-PlatformFile _card(String name, {List<String> alternates = const []}) {
+PickedFile _card(String name, {List<String> alternates = const []}) {
   final bytes = utf8.encode(
     jsonEncode(
       charaCardV2(
@@ -35,7 +35,7 @@ PlatformFile _card(String name, {List<String> alternates = const []}) {
       ),
     ),
   );
-  return PlatformFile(
+  return PickedFile(
     name: '${name.toLowerCase().trim()}.json',
     size: bytes.length,
     bytes: bytes,
@@ -45,7 +45,7 @@ PlatformFile _card(String name, {List<String> alternates = const []}) {
 void main() {
   late MemoryDatabase database;
   late LocalCampaignStore store;
-  late List<PlatformFile> files;
+  late List<PickedFile> files;
   CampaignSummary? created;
 
   setUp(() {
@@ -79,7 +79,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> addNpc(WidgetTester tester, PlatformFile file) async {
+  Future<void> addNpc(WidgetTester tester, PickedFile file) async {
     files.add(file);
     await tapKey(tester, const Key('gm-add-npc'));
     final use = find.text('Use this character');

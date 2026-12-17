@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart' show PlatformFile;
+import '../services/picked_file.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart' show maxCampaignNpcs;
@@ -47,7 +48,7 @@ class CampaignCastPage extends StatefulWidget {
 
   /// Picks a card file for **Add NPC card** with Advanced features off;
   /// null uses the platform's file picker. Tests pass their own.
-  final Future<PlatformFile?> Function()? pickFile;
+  final Future<PickedFile?> Function()? pickFile;
 
   @override
   State<CampaignCastPage> createState() => _CampaignCastPageState();

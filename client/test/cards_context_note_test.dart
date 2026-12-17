@@ -9,7 +9,7 @@ import 'package:azerpg_client/services/campaigns/campaign_model_settings_service
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
 import 'package:azerpg_client/services/model_router.dart' show ModelContext;
-import 'package:file_picker/file_picker.dart';
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -123,13 +123,13 @@ void main() {
   });
 
   group('creating a campaign', () {
-    PlatformFile card(String description) {
+    PickedFile card(String description) {
       final bytes = utf8.encode(
         jsonEncode(
           charaCardV2(name: 'Aria', data: {'description': description}),
         ),
       );
-      return PlatformFile(name: 'aria.json', size: bytes.length, bytes: bytes);
+      return PickedFile(name: 'aria.json', size: bytes.length, bytes: bytes);
     }
 
     Future<void> importCharacter(

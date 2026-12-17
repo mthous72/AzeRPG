@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/theme/open_book.dart';
@@ -223,7 +223,7 @@ void main() {
           home: CharacterSetupPage(
             campaignStore: client,
             role: CharacterRole.user,
-            pickFile: () async => PlatformFile(
+            pickFile: () async => PickedFile(
               name: 'card.json',
               size: 2,
               bytes: Uint8List.fromList(utf8.encode('{}')),

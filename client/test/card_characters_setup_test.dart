@@ -12,7 +12,7 @@ import 'package:azerpg_client/services/characters/card_characters.dart';
 import 'package:azerpg_client/services/characters/character_card.dart';
 import 'package:azerpg_client/services/characters/lorebook_review.dart';
 import 'package:azerpg_client/services/characters/lorebook_suggester.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -43,19 +43,19 @@ class _LorebookSuggester implements LorebookSuggester {
 void main() {
   late MemoryDatabase memory;
 
-  PlatformFile familyFile() {
+  PickedFile familyFile() {
     final bytes = utf8.encode(familyCardJson);
-    return PlatformFile(name: 'ashford.json', size: bytes.length, bytes: bytes);
+    return PickedFile(name: 'ashford.json', size: bytes.length, bytes: bytes);
   }
 
-  PlatformFile fixture(String name) {
+  PickedFile fixture(String name) {
     final bytes = File('../fixtures/character_cards/$name').readAsBytesSync();
-    return PlatformFile(name: name, size: bytes.length, bytes: bytes);
+    return PickedFile(name: name, size: bytes.length, bytes: bytes);
   }
 
   Future<void> openSetup(
     WidgetTester tester, {
-    required PlatformFile file,
+    required PickedFile file,
     CardCharacterService? Function(MemoryDatabase)? service,
     LorebookSuggester? lorebookSuggester,
     Map<String, dynamic>? initial,

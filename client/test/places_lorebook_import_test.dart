@@ -12,7 +12,7 @@ import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/places/lorebook_importer.dart';
 import 'package:azerpg_client/services/places/places_service.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,10 +46,10 @@ class _Suggester implements LorebookSuggester {
   }
 }
 
-PlatformFile fileOf(String name, Uint8List bytes) =>
-    PlatformFile(name: name, size: bytes.length, bytes: bytes);
+PickedFile fileOf(String name, Uint8List bytes) =>
+    PickedFile(name: name, size: bytes.length, bytes: bytes);
 
-PlatformFile saltmere() => fileOf(
+PickedFile saltmere() => fileOf(
   'world_info_saltmere.json',
   File('../fixtures/lorebooks/world_info_saltmere.json').readAsBytesSync(),
 );
@@ -67,7 +67,7 @@ void main() {
   Future<void> open(
     WidgetTester tester,
     PlacesService places,
-    Future<PlatformFile?> Function() pick,
+    Future<PickedFile?> Function() pick,
   ) async {
     tester.view.physicalSize = const Size(900, 2400);
     tester.view.devicePixelRatio = 1;
@@ -149,8 +149,7 @@ void main() {
     await open(
       tester,
       PlacesService(database),
-      () async =>
-          PlatformFile(name: 'huge.json', size: maxLorebookFileBytes + 1),
+      () async => PickedFile(name: 'huge.json', size: maxLorebookFileBytes + 1),
     );
     await import(tester);
 
