@@ -8,6 +8,7 @@ import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'widgets/director_mode.dart';
+import 'widgets/loader.dart';
 import 'widgets/messages.dart';
 import 'widgets/relationship_start_choice.dart';
 
@@ -51,12 +52,13 @@ class NpcStatePage extends StatefulWidget {
   State<NpcStatePage> createState() => _NpcStatePageState();
 }
 
-class _NpcStatePageState extends State<NpcStatePage> {
-  NpcStateView? _view;
-  bool _loading = true;
+class _NpcStatePageState extends State<NpcStatePage>
+    with LoaderState<NpcStatePage, NpcStateView> {
+  NpcStateView? get _view => loaded;
+  bool get _loading => loading;
   bool _pinning = false;
   bool _setting = false;
-  String? _error;
+  String? get _error => loadError;
 
   @override
   void initState() {
@@ -64,27 +66,12 @@ class _NpcStatePageState extends State<NpcStatePage> {
     unawaited(_load());
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    try {
-      final view = await widget.npcState.load(widget.campaignId);
-      if (!mounted) return;
-      setState(() {
-        _view = view;
-        _error = null;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _view = null;
-        _error = error is NpcStateException
-            ? error.message
-            : describeFailure('That did not work', error);
-      });
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
+  Future<void> _load() => runLoad(
+    () => widget.npcState.load(widget.campaignId),
+    describe: (error) => error is NpcStateException
+        ? error.message
+        : describeFailure('That did not work', error),
+  );
 
   Future<void> _setDirector(bool on) async {
     try {
@@ -147,23 +134,14 @@ class _NpcStatePageState extends State<NpcStatePage> {
   Widget build(BuildContext context) {
     final view = _view;
     final (left, right) = _loading
-        ? (const [Center(child: CircularProgressIndicator())], const <Widget>[])
+        ? (const [LoadingSpinner()], const <Widget>[])
         : view == null
         ? (
             [
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ErrorText(
-                    _error ?? 'The NPC state could not be loaded.',
-                    key: const Key('npc-error'),
-                  ),
-                  const SizedBox(height: StorybookSpacing.medium),
-                  FilledButton(
-                    onPressed: _load,
-                    child: const Text('Try again'),
-                  ),
-                ],
+              LoadFailure(
+                message: _error ?? 'The NPC state could not be loaded.',
+                errorKey: const Key('npc-error'),
+                onRetry: _load,
               ),
             ],
             const <Widget>[],

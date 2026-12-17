@@ -12,6 +12,7 @@ import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'campaign_character_editing.dart';
 import 'character_setup_page.dart';
+import 'widgets/loader.dart';
 import 'widgets/messages.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/favorite_star.dart';
@@ -52,10 +53,11 @@ class CampaignCastPage extends StatefulWidget {
   State<CampaignCastPage> createState() => _CampaignCastPageState();
 }
 
-class _CampaignCastPageState extends State<CampaignCastPage> {
-  CampaignCast? _view;
-  bool _loading = true;
-  String? _error;
+class _CampaignCastPageState extends State<CampaignCastPage>
+    with LoaderState<CampaignCastPage, CampaignCast> {
+  CampaignCast? get _view => loaded;
+  bool get _loading => loading;
+  String? get _error => loadError;
 
   @override
   void initState() {
@@ -63,25 +65,8 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
     unawaited(_load());
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    try {
-      final view = await widget.cast.load(widget.campaignId);
-      if (!mounted) return;
-      setState(() {
-        _view = view;
-        _error = null;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _view = null;
-        _error = _describe(error);
-      });
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
+  Future<void> _load() =>
+      runLoad(() => widget.cast.load(widget.campaignId), describe: _describe);
 
   String _describe(Object error) => switch (error) {
     // Simple mode cannot rename a character, so it says what #432 says.
@@ -242,23 +227,14 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
   Widget build(BuildContext context) {
     final view = _view;
     final (left, right) = _loading
-        ? (const [Center(child: CircularProgressIndicator())], const <Widget>[])
+        ? (const [LoadingSpinner()], const <Widget>[])
         : view == null
         ? (
             [
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ErrorText(
-                    _error ?? 'The NPCs could not be loaded.',
-                    key: const Key('cast-error'),
-                  ),
-                  const SizedBox(height: StorybookSpacing.medium),
-                  FilledButton(
-                    onPressed: _load,
-                    child: const Text('Try again'),
-                  ),
-                ],
+              LoadFailure(
+                message: _error ?? 'The NPCs could not be loaded.',
+                errorKey: const Key('cast-error'),
+                onRetry: _load,
               ),
             ],
             const <Widget>[],
