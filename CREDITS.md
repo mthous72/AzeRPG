@@ -48,3 +48,7 @@ The app bundles a modified copy, the list of free providers and their free chat 
 - **Left out**: providers flagged `not-chat` or `base-url-unconfirmed`, providers without a usable free chat model, non-chat models, the local runtimes (custom providers, #447) and Anthropic-API URLs.
 - **Regenerate**: `python tools/providers/refresh_catalog.py --out client/assets/providers/free-providers.json` (needs the network; `--ref REF` picks the source commit, `--cache DIR` keeps the downloads and `--offline` rebuilds from them). The output is sorted, so a refresh shows only what changed.
 - **Size budget**: the JSON file may be at most 300 KiB; it is about 116 KB today. `client/test/provider_catalog_test.dart` enforces the budget and the data's integrity.
+
+## Android audio player
+
+On Android, read-aloud clips (#813, [ADR-020](docs/decisions/ADR-020-audio-clip-player.md)) play through ExoPlayer from AndroidX Media3 (Apache-2.0, https://github.com/androidx/media), a Gradle dependency of the `just_audio` plugin. Flutter does not collect licenses for Gradle dependencies, so `client/assets/android_player/LICENSE.txt` carries the notice and the license text, shown under **Tools › Credits and licenses**. The Dart packages (`just_audio`, `just_audio_windows`) are MIT and are collected by Flutter as usual.

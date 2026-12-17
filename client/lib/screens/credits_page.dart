@@ -167,11 +167,22 @@ class _CreditsPageState extends State<CreditsPage> {
       ],
       right: [
         if (others.isNotEmpty) ...[
-          Semantics(
-            header: true,
-            child: Text('Packages', style: textTheme.titleMedium),
+          // Collapsed until asked: the list is long (every package the app
+          // uses), and the bundled licences are already on the left page.
+          ExpansionTile(
+            key: const Key('credits-packages'),
+            title: Semantics(
+              header: true,
+              child: Text('Packages', style: textTheme.titleMedium),
+            ),
+            subtitle: Text('${others.length} packages'),
+            tilePadding: EdgeInsets.zero,
+            shape: const Border(),
+            collapsedShape: const Border(),
+            children: [
+              for (final (name, entries) in others) _PackageTile(name, entries),
+            ],
           ),
-          for (final (name, entries) in others) _PackageTile(name, entries),
         ],
       ],
     );

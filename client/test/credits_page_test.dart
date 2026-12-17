@@ -70,6 +70,14 @@ Finder _scrollableOf(Key page) => find
     .descendant(of: find.byKey(page), matching: find.byType(Scrollable))
     .first;
 
+/// Opens the collapsed Packages section.
+Future<void> _openPackages(WidgetTester tester) async {
+  final header = find.byKey(const Key('credits-packages'));
+  await tester.ensureVisible(header);
+  await tester.tap(header);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   // Under flutter test the binding registers no licences, so the registry
   // holds only the fakes added here.
@@ -119,6 +127,9 @@ void main() {
         expect(_onPage(_page0, finder), findsOneWidget);
       }
       expect(_onPage(_page1, find.text('Packages')), findsOneWidget);
+      // Collapsed by default: no package is listed until it is opened.
+      expect(find.byKey(const Key('credits-package-alpha')), findsNothing);
+      await _openPackages(tester);
       final alpha = _onPage(
         _page1,
         find.byKey(const Key('credits-package-alpha')),
@@ -141,6 +152,7 @@ void main() {
       tester,
     ) async {
       await pumpBook(tester, const Size(1280, 800), _credits);
+      await _openPackages(tester);
 
       await tester.tap(find.byKey(const Key('credits-package-alpha')));
       await tester.pumpAndSettle();
@@ -160,6 +172,7 @@ void main() {
       tester,
     ) async {
       await pumpBook(tester, const Size(1280, 800), _credits);
+      await _openPackages(tester);
 
       await tester.tap(find.byKey(const Key('credits-package-big')));
       await tester.pumpAndSettle();
@@ -195,6 +208,13 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byKey(_page1), findsNothing);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('credits-packages')),
+        200,
+        maxScrolls: 500,
+        scrollable: _scrollableOf(_page0),
+      );
+      await _openPackages(tester);
       await tester.scrollUntilVisible(
         find.byKey(const Key('credits-package-Zeta')),
         200,
