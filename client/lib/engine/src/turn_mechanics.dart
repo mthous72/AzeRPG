@@ -16,7 +16,8 @@ import 'proposal_applier.dart';
 import 'py_text.dart';
 import 'rests.dart';
 import 'schema.dart';
-import 'sheet_derivation.dart' show spellSlotResourcePrefix;
+import 'sheet_derivation.dart'
+    show hitDiceResourcePrefix, pactSlotResourcePrefix, spellSlotResourcePrefix;
 
 /// The proposal type that changes a character's hit points or conditions.
 const mechanicalChangeProposal = 'mechanical_change';
@@ -112,14 +113,24 @@ class MechanicalCharacter {
     final remaining = state.remainingResources;
     final shown = [
       for (final MapEntry(:key, :value) in state.resources.entries)
-        if (!_hasSheet || !key.startsWith(spellSlotResourcePrefix))
+        if (!key.startsWith(hitDiceResourcePrefix) &&
+            (!_hasSheet || !key.startsWith(spellSlotResourcePrefix)) &&
+            (!_hasSheet || !key.startsWith(pactSlotResourcePrefix)))
           '${key.replaceAll('_', ' ')} ${remaining[key]} of $value',
     ];
     final dice = state.hitDiceRemaining;
+    final sizes = state.hitDiceBySize;
+    final left = state.hitDiceRemainingBySize;
+    final several = sizes.length > 1;
+    final spent = several
+        ? left.entries.any((e) => e.value < sizes[e.key]!)
+        : state.hitDiceSpent > 0;
     return [
       if (shown.isNotEmpty) '; resources: ${shown.join(', ')}',
-      if (state.hitDiceSpent > 0 && dice != null)
-        '; hit dice $dice of ${state.hitDiceTotal}',
+      if (spent && dice != null)
+        several
+            ? '; hit dice ${[for (final e in left.entries) '${e.value} of ${sizes[e.key]}d${e.key}'].join(', ')}'
+            : '; hit dice $dice of ${state.hitDiceTotal}',
     ].join();
   }
 
@@ -246,7 +257,7 @@ String experienceInstruction(MechanicalCharacter player) {
 const restInstruction =
     'Resources and rests: when a character casts a spell of level 1 or higher or uses a limited resource, add a "mechanical_change" with "change": "resource_spent", "resource": the resource\'s name as listed (a spell slot is "spell_slots_<level>") and "amount". '
     'Use "resource_restored" with "resource" and "amount" when a feature gives some back. '
-    'When the characters rest, add "short_rest" with "amount": the hit dice the character spends to heal (0 for none), or "long_rest", which restores hit points, hit dice, spell slots and resources. '
+    'When the characters rest, add "short_rest" with "amount": the hit dice the character spends to heal (0 for none; with dice of several sizes, "hit_die" names the size, such as 6, and the largest left is spent without it), or "long_rest", which restores hit points, hit dice, spell slots and resources. '
     'The engine rolls the hit dice and keeps the counts: never state a number of slots, uses or hit points it has not given.';
 
 /// Added to [mechanicsInstructions] when a character has a Sheet line
@@ -731,6 +742,7 @@ typedef _RestChange = ({
   String change,
   String? resource,
   int amount,
+  int? dieSize,
   String source,
   String reason,
 });
@@ -744,7 +756,7 @@ _RestChange _readRest(
   final allowed = switch (change) {
     resourceSpentChange ||
     resourceRestoredChange => {'character', 'change', 'resource', 'amount'},
-    shortRestChange => {'character', 'change', 'amount'},
+    shortRestChange => {'character', 'change', 'amount', 'hit_die'},
     _ => {'character', 'change'},
   };
   if (payload.keys.any((key) => !allowed.contains(key))) {
@@ -760,6 +772,7 @@ _RestChange _readRest(
       : proposal.reason;
   final amount = payload['amount'];
   String? resource;
+  int? dieSize;
   int count;
   switch (change) {
     case resourceSpentChange || resourceRestoredChange:
@@ -785,6 +798,22 @@ _RestChange _readRest(
         );
       }
       count = amount as int? ?? 0;
+      final picked = payload['hit_die'];
+      if (picked != null) {
+        // A die size the character has (ADR-021 point 7): 8 or "d8".
+        final size = picked is int
+            ? picked
+            : picked is String
+            ? int.tryParse(pyStrip(picked).toLowerCase().replaceFirst('d', ''))
+            : null;
+        if (size == null ||
+            !characters[target]!.state.hitDiceBySize.containsKey(size)) {
+          throw const ProposalRejection(
+            'the character has no hit dice of that size',
+          );
+        }
+        dieSize = size;
+      }
     default:
       count = 0;
   }
@@ -793,6 +822,7 @@ _RestChange _readRest(
     change: change,
     resource: resource,
     amount: count,
+    dieSize: dieSize,
     source: proposal.source,
     reason: reason,
   );
@@ -836,6 +866,7 @@ _RestChange _readRest(
         state,
         hitDice: rest.amount,
         seed: seed,
+        dieSize: rest.dieSize,
         restores: before.shortRestResources,
         source: rest.source,
         reason: 'short rest',
@@ -851,11 +882,15 @@ _RestChange _readRest(
         state: result.state,
         summary: [
           result.dice > 0
-              ? '$name takes a short rest and spends ${result.dice} '
-                    '${result.dice == 1 ? 'hit die' : 'hit dice'}: '
+              ? '$name takes a short rest and spends ${_diceWords(result)}: '
                     '${result.healed} hit points ($hitPoints/$maximum).'
               : '$name takes a short rest.',
-          if (slots) 'Spell slots restored.',
+          if (slots)
+            before.shortRestResources.any(
+                  (key) => key.startsWith(pactSlotResourcePrefix),
+                )
+                ? 'Pact slots restored.'
+                : 'Spell slots restored.',
         ].join(' '),
       );
     default:
@@ -873,6 +908,15 @@ _RestChange _readRest(
             'slots and resources restored.',
       );
   }
+}
+
+/// The hit dice a short rest spent, in words: `2 hit dice`, and with
+/// several die sizes `3 hit dice (2d10, 1d6)`.
+String _diceWords(ShortRest result) {
+  final words = '${result.dice} ${result.dice == 1 ? 'hit die' : 'hit dice'}';
+  return result.sizes.length < 2 && result.state.hitDiceBySize.length < 2
+      ? words
+      : '$words (${[for (final e in result.sizes.entries) '${e.value}d${e.key}'].join(', ')})';
 }
 
 /// Whether [a] and [b] hold the same hit points, spent resources and hit

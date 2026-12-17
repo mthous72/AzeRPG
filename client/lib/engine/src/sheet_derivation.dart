@@ -479,7 +479,7 @@ const pactSlotResourcePrefix = 'pact_slots_';
 
 /// The prefix of the resource keys that hold hit dice by size when a sheet
 /// has more than one size: `hit_dice_d10` (ADR-021 point 7).
-const hitDiceResourcePrefix = 'hit_dice_d';
+const hitDiceResourcePrefix = hitDiceKeyPrefix;
 
 /// A card's new `mechanical` state from [stats], starting from [existing]
 /// (which may be empty). Conditions, languages, the audit history, other
