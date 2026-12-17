@@ -1,6 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'local_database.dart';
+import 'secure_key_store.dart' show appSecureStorage;
 
 /// Small values the app keeps on the device so it can show something while
 /// offline: a pending turn, crash reports and the model list. None
@@ -31,7 +32,9 @@ class DatabaseCacheStore implements LocalCacheStore {
 
 /// Keeps cached values in secure storage. The app keeps its cache in the
 /// database ([DatabaseCacheStore]); this one keeps a cache in memory-backed
-/// storage for tests and tools.
+/// storage for tests and tools. It never creates the plugin itself: the
+/// storage is passed in (the app's own is [appSecureStorage]), so the app
+/// keeps nothing in the platform keystore but the keys (#842).
 class SecureStorageCacheStore implements LocalCacheStore {
   SecureStorageCacheStore(this._storage);
 

@@ -1,4 +1,6 @@
 import 'package:azerpg_client/services/secure_key_store.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';
@@ -47,4 +49,122 @@ void main() {
       expect(store.reads, 1);
     });
   });
+
+  // Names a key saved by an older build is read at (#389, #842). Changing
+  // one loses every saved key.
+  group('FlutterSecureKeyStore names', () {
+    test('OpenRouter keeps its name from before #444', () {
+      expect(FlutterSecureKeyStore.keyName('openrouter'), 'openrouter_api_key');
+    });
+
+    test('other providers use provider_api_key_<id>', () {
+      expect(FlutterSecureKeyStore.keyName('groq'), 'provider_api_key_groq');
+      expect(
+        FlutterSecureKeyStore.keyName('custom-abc'),
+        'provider_api_key_custom-abc',
+      );
+    });
+
+    test('setup values use provider_setup_<id>', () {
+      expect(
+        FlutterSecureKeyStore.setupName('cloudflare'),
+        'provider_setup_cloudflare',
+      );
+    });
+
+    test('a value saved at the old names is read back', () async {
+      final storage = MemoryStorage()
+        ..values['openrouter_api_key'] = 'sk-or'
+        ..values['provider_api_key_groq'] = 'gsk'
+        ..values['provider_setup_cloudflare'] = '{"account_id":"abc123"}';
+      final store = FlutterSecureKeyStore(storage: storage);
+
+      expect(await store.readOpenRouterKey(), 'sk-or');
+      expect(await store.readProviderKey('groq'), 'gsk');
+      expect(await store.readProviderSetup('cloudflare'), {
+        'account_id': 'abc123',
+      });
+      expect(await store.providersWithKeys(['groq', 'nope']), {'groq'});
+    });
+  });
+
+  test('the Android options migrate 9.x data and keep a backup', () {
+    final options = appAndroidOptions.toMap();
+
+    expect(options['migrateOnAlgorithmChange'], 'true');
+    expect(options['migrateWithBackup'], 'true');
+    expect(identical(appSecureStorage.aOptions, appAndroidOptions), isTrue);
+  });
+
+  // After a keystore wipe or an unreadable store, every read path says
+  // "missing" (#842, resetOnError). None throws, so each screen shows its
+  // key-missing state. Fakes only: the real plugin is never touched.
+  group('FlutterSecureKeyStore after a keystore failure', () {
+    late FlutterSecureKeyStore store;
+
+    setUp(() {
+      store = FlutterSecureKeyStore(storage: _FailingStorage());
+    });
+
+    test('reads no key', () async {
+      expect(await store.readOpenRouterKey(), isNull);
+      expect(await store.readProviderKey('groq'), isNull);
+      expect(await store.hasOpenRouterKey(), isFalse);
+    });
+
+    test('lists no provider as having a key', () async {
+      expect(await store.providersWithKeys(['openrouter', 'groq']), isEmpty);
+    });
+
+    test('reads no setup values', () async {
+      expect(await store.readProviderSetup('cloudflare'), isEmpty);
+    });
+
+    test('a failed save is still reported', () {
+      expect(() => store.writeOpenRouterKey('sk-or'), throwsA(isA<Object>()));
+    });
+
+    test('a bad provider ID is still refused', () {
+      expect(() => store.readProviderKey('Bad Id!'), throwsArgumentError);
+    });
+  });
+}
+
+/// Secure storage whose every call fails, as after a keystore wipe.
+class _FailingStorage extends MemoryStorage {
+  static final _error = PlatformException(code: 'keystore', message: 'wiped');
+
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => throw _error;
+
+  @override
+  Future<bool> containsKey({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => throw _error;
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => throw _error;
 }
