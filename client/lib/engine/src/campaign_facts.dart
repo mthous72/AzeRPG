@@ -717,8 +717,9 @@ CampaignFact _fact(Turn turn, TurnProposal proposal, List<Character> characters,
   final pinWanted = payload['pinned'] == true;
   Character character(String key) {
     final reference = payload[key];
-    if (reference is! String)
+    if (reference is! String) {
       throw ProposalRejection('it names no "$key" character');
+    }
     final wanted = pyStrip(reference).toLowerCase();
     for (final candidate in characters) {
       if (candidate.id == reference ||
