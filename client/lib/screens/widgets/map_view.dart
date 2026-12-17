@@ -99,15 +99,24 @@ class MapWorld {
 /// between them. Drag to pan; pinch or scroll to zoom. Markers keep their
 /// size at every zoom, so only the space between them changes.
 ///
+/// Touch and hold a place, then drag it, to move it (#353): [onMove] is
+/// given its new position. A place can be moved from its page too.
+///
 /// The page calls [MapViewState.zoomIn], [MapViewState.zoomOut] and
 /// [MapViewState.resetView] through a `GlobalKey<MapViewState>`.
 class MapView extends StatefulWidget {
-  const MapView({required this.map, required this.onOpen, super.key});
+  const MapView(
+      {required this.map, required this.onOpen, this.onMove, super.key});
 
   final PlacesMap map;
 
   /// Opens the place with the given ID.
   final ValueChanged<String> onOpen;
+
+  /// Called with a place's ID and its new position, in map units, when the
+  /// player lets go of a place they dragged. Null: places cannot be
+  /// dragged.
+  final void Function(String id, double x, double y)? onMove;
 
   @override
   State<MapView> createState() => MapViewState();
@@ -124,6 +133,13 @@ class MapViewState extends State<MapView> {
   late List<MapPlace> _ordered;
   late List<Offset> _points;
   late List<MapRouteLine> _lines;
+
+  /// Each route's two place IDs, in the order of [_lines].
+  late List<(String, String)> _routeEnds;
+
+  /// The place being dragged and how far it has moved, in world pixels at
+  /// zoom 1 (#353). Null when none is.
+  final _drag = ValueNotifier<({String id, Offset delta})?>(null);
 
   /// One marker per place in [_ordered], built once per map, so a zoom
   /// changes only where they are put.
@@ -155,6 +171,8 @@ class MapViewState extends State<MapView> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.map == widget.map) return;
     final before = _world;
+    // The moved place is where the new map has it.
+    _drag.value = null;
     _prepare();
     // A reload keeps the view unless the map's extent changed.
     if (_world != before) _needsOpening = true;
@@ -164,6 +182,7 @@ class MapViewState extends State<MapView> {
   void dispose() {
     _controller.dispose();
     _scale.dispose();
+    _drag.dispose();
     super.dispose();
   }
 
@@ -183,6 +202,7 @@ class MapViewState extends State<MapView> {
     ];
     _points = [for (final place in _ordered) _world.at(place)];
     final byId = {for (final place in places) place.place.id: place};
+    _routeEnds = [];
     _lines = [
       for (final route in widget.map.routes)
         if ((byId[route.from], byId[route.to]) case (final from?, final to?))
@@ -193,12 +213,59 @@ class MapViewState extends State<MapView> {
             bendLeft: route.from.compareTo(route.to) < 0,
           ),
     ];
+    for (final route in widget.map.routes) {
+      if (byId.containsKey(route.from) && byId.containsKey(route.to)) {
+        _routeEnds.add((route.from, route.to));
+      }
+    }
+    final movable = widget.onMove != null;
     _markers = [
       for (final place in _ordered)
         MapMarker(
           key: ValueKey(place.place.id),
           place: place,
           onOpen: () => widget.onOpen(place.place.id),
+          onDragStart: movable
+              ? () => _drag.value = (id: place.place.id, delta: Offset.zero)
+              : null,
+          onDragUpdate: movable
+              ? (offset) => _drag.value = (
+                    id: place.place.id,
+                    delta: offset / _controller.value.getMaxScaleOnAxis(),
+                  )
+              : null,
+          onDragEnd: movable ? () => _endDrag(place) : null,
+          onDragCancel: movable ? () => _drag.value = null : null,
+        ),
+    ];
+  }
+
+  /// Lets go of [place]: where it was dropped is its new position.
+  void _endDrag(MapPlace place) {
+    final drag = _drag.value;
+    if (drag == null || drag.id != place.place.id) return;
+    final delta = drag.delta;
+    if (delta.distance < 1) {
+      _drag.value = null;
+      return;
+    }
+    // The marker stays where it was dropped until the map is loaded again.
+    widget.onMove?.call(place.place.id, place.x + delta.dx / mapUnitPixels,
+        place.y + delta.dy / mapUnitPixels);
+  }
+
+  /// The routes with the dragged place's ends moved by [drag].
+  List<MapRouteLine> _linesFor(({String id, Offset delta})? drag) {
+    if (drag == null) return _lines;
+    return [
+      for (final (index, line) in _lines.indexed)
+        MapRouteLine(
+          from: _routeEnds[index].$1 == drag.id
+              ? line.from + drag.delta
+              : line.from,
+          to: _routeEnds[index].$2 == drag.id ? line.to + drag.delta : line.to,
+          faded: line.faded,
+          bendLeft: line.bendLeft,
         ),
     ];
   }
@@ -207,6 +274,13 @@ class MapViewState extends State<MapView> {
     final scale = _controller.value.getMaxScaleOnAxis();
     if ((scale - _scale.value).abs() > 0.001) _scale.value = scale;
   }
+
+  /// [base], the point of the place at [index] in [_ordered], moved when
+  /// that place is the one being dragged.
+  Offset _shifted(Offset base, int index, ({String id, Offset delta})? drag) =>
+      drag != null && _ordered[index].place.id == drag.id
+          ? base + drag.delta
+          : base;
 
   /// The current place's point, or null when it is not on the map.
   Offset? get _focus {
@@ -284,29 +358,37 @@ class MapViewState extends State<MapView> {
             key: const Key('map-world'),
             child: SizedBox.fromSize(
               size: _world.size,
-              child: ValueListenableBuilder<double>(
-                valueListenable: _scale,
-                builder: (context, scale, _) => Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter: MapRoutesPainter(
-                            lines: _lines, color: colors.outline, scale: scale),
-                      ),
-                    ),
-                    for (final (index, point) in _points.indexed)
-                      Positioned(
-                        left: point.dx - MapMarker.anchor.dx / scale,
-                        top: point.dy - MapMarker.anchor.dy / scale,
-                        child: Transform.scale(
-                          scale: 1 / scale,
-                          alignment: Alignment.topLeft,
-                          child: _markers[index],
+              child: ListenableBuilder(
+                listenable: Listenable.merge([_scale, _drag]),
+                builder: (context, _) {
+                  final scale = _scale.value;
+                  final drag = _drag.value;
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: MapRoutesPainter(
+                              lines: _linesFor(drag),
+                              color: colors.outline,
+                              scale: scale),
                         ),
                       ),
-                  ],
-                ),
+                      for (final (index, base) in _points.indexed)
+                        Positioned(
+                          left: _shifted(base, index, drag).dx -
+                              MapMarker.anchor.dx / scale,
+                          top: _shifted(base, index, drag).dy -
+                              MapMarker.anchor.dy / scale,
+                          child: Transform.scale(
+                            scale: 1 / scale,
+                            alignment: Alignment.topLeft,
+                            child: _markers[index],
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -390,10 +472,26 @@ class MapRoutesPainter extends CustomPainter {
 /// One place on the map: its glyph, its name on a plaque, and what state it
 /// is in. Tapping it, or Enter on it, opens the place.
 class MapMarker extends StatelessWidget {
-  const MapMarker({required this.place, required this.onOpen, super.key});
+  const MapMarker({
+    required this.place,
+    required this.onOpen,
+    this.onDragStart,
+    this.onDragUpdate,
+    this.onDragEnd,
+    this.onDragCancel,
+    super.key,
+  });
 
   final MapPlace place;
   final VoidCallback onOpen;
+
+  /// Touch and hold, then drag, moves the place (#353). [onDragUpdate] is
+  /// given how far the finger is from where it began, in screen pixels.
+  /// All null: the marker cannot be dragged.
+  final VoidCallback? onDragStart;
+  final ValueChanged<Offset>? onDragUpdate;
+  final VoidCallback? onDragEnd;
+  final VoidCallback? onDragCancel;
 
   /// The marker's width.
   static const double width = 128;
@@ -439,84 +537,94 @@ class MapMarker extends StatelessWidget {
           child: Semantics(
             button: true,
             label: label,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                onTap: onOpen,
-                borderRadius: const BorderRadius.all(StorybookRadii.small),
-                child: ExcludeSemantics(
-                  child: ConstrainedBox(
-                    constraints:
-                        const BoxConstraints(minWidth: 48, minHeight: 48),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox.square(
-                          dimension: 48,
-                          child: Stack(alignment: Alignment.center, children: [
-                            if (place.current)
-                              Container(
-                                width: 46,
-                                height: 46,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                      color: colors.onSurface, width: 2),
+            child: GestureDetector(
+              onLongPressStart:
+                  onDragStart == null ? null : (_) => onDragStart!(),
+              onLongPressMoveUpdate: onDragUpdate == null
+                  ? null
+                  : (details) => onDragUpdate!(details.offsetFromOrigin),
+              onLongPressEnd: onDragEnd == null ? null : (_) => onDragEnd!(),
+              onLongPressCancel: onDragCancel,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: onOpen,
+                  borderRadius: const BorderRadius.all(StorybookRadii.small),
+                  child: ExcludeSemantics(
+                    child: ConstrainedBox(
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox.square(
+                            dimension: 48,
+                            child:
+                                Stack(alignment: Alignment.center, children: [
+                              if (place.current)
+                                Container(
+                                  width: 46,
+                                  height: 46,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                        color: colors.onSurface, width: 2),
+                                  ),
                                 ),
-                              ),
-                            glyph,
-                          ]),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: colors.surfaceContainerLowest,
-                            border: Border.all(color: colors.outline),
-                            borderRadius:
-                                const BorderRadius.all(StorybookRadii.small),
+                              glyph,
+                            ]),
                           ),
-                          child: Text(
-                            location.name,
-                            textAlign: TextAlign.center,
-                            style: text.labelLarge
-                                ?.copyWith(color: colors.onSurface),
-                          ),
-                        ),
-                        if (place.current)
                           Container(
-                            margin: const EdgeInsets.only(top: 2),
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 1),
+                                horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: colors.inverseSurface,
+                              color: colors.surfaceContainerLowest,
+                              border: Border.all(color: colors.outline),
                               borderRadius:
                                   const BorderRadius.all(StorybookRadii.small),
                             ),
                             child: Text(
-                              'You are here',
-                              style: text.labelMedium?.copyWith(
-                                  color: colors.onInverseSurface,
-                                  fontStyle: FontStyle.italic),
+                              location.name,
+                              textAlign: TextAlign.center,
+                              style: text.labelLarge
+                                  ?.copyWith(color: colors.onSurface),
                             ),
                           ),
-                        if (heardOf)
-                          Text(
-                            'Heard of',
-                            style: text.labelMedium?.copyWith(
-                                color: colors.onSurfaceVariant,
-                                fontStyle: FontStyle.italic),
-                          ),
-                        if (hidden)
-                          Row(mainAxisSize: MainAxisSize.min, children: [
-                            Icon(Icons.visibility_off_outlined,
-                                size: 14, color: colors.tertiary),
-                            const SizedBox(width: 4),
-                            Text('Hidden',
-                                style: text.labelMedium
-                                    ?.copyWith(color: colors.tertiary)),
-                          ]),
-                      ],
+                          if (place.current)
+                            Container(
+                              margin: const EdgeInsets.only(top: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: colors.inverseSurface,
+                                borderRadius: const BorderRadius.all(
+                                    StorybookRadii.small),
+                              ),
+                              child: Text(
+                                'You are here',
+                                style: text.labelMedium?.copyWith(
+                                    color: colors.onInverseSurface,
+                                    fontStyle: FontStyle.italic),
+                              ),
+                            ),
+                          if (heardOf)
+                            Text(
+                              'Heard of',
+                              style: text.labelMedium?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                  fontStyle: FontStyle.italic),
+                            ),
+                          if (hidden)
+                            Row(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(Icons.visibility_off_outlined,
+                                  size: 14, color: colors.tertiary),
+                              const SizedBox(width: 4),
+                              Text('Hidden',
+                                  style: text.labelMedium
+                                      ?.copyWith(color: colors.tertiary)),
+                            ]),
+                        ],
+                      ),
                     ),
                   ),
                 ),

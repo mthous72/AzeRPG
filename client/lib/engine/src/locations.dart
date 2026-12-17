@@ -202,6 +202,9 @@ class Location extends EngineModel {
       Field('discovery', const EnumType(LocationDiscovery.values),
           orElse: (_) => LocationDiscovery.heardOf),
       _nullable('position', ModelType(() => MapPosition.schema)),
+      // Set when the player put the place where it is (#353): the layout
+      // never moves it.
+      Field('pinned', const BoolType(), orElse: (_) => false),
       Field('links', ListType(ModelType(() => LocationLink.schema)),
           orElse: (_) => <dynamic>[]),
       // Required: the source decides whether a snapshot restore removes the
@@ -272,6 +275,11 @@ class Location extends EngineModel {
 
   /// Where the place is drawn, or null until the layout has placed it.
   MapPosition? get position => _maybe('position', MapPosition.raw);
+
+  /// Whether the player put the place where it is on the map (#353). The
+  /// layout leaves a pinned place where it is, and arranges new places
+  /// around it.
+  bool get pinned => json['pinned'] as bool;
 
   /// The links this location holds. Links that other locations hold to
   /// this one are not here: read both with [LocationMap.routesOf].

@@ -60,6 +60,25 @@ class PlaceEditor {
       _save(campaignId,
           (places) => editLocation(places, placeId, fields, env: _env));
 
+  /// Puts the place [placeId] at ([x], [y]) on the map and pins it there
+  /// (#353).
+  Future<void> move(String campaignId, String placeId, double x, double y) =>
+      _save(campaignId,
+          (places) => moveLocation(places, placeId, x, y, env: _env));
+
+  /// Moves the place [placeId] [dx] east and [dy] south, in map units, and
+  /// pins it there (#353): the move the Places pages offer without
+  /// dragging.
+  Future<void> nudge(String campaignId, String placeId, double dx, double dy) =>
+      _save(
+          campaignId,
+          (places) =>
+              moveLocation(places, placeId, dx, dy, relative: true, env: _env));
+
+  /// Returns the place [placeId] to the automatic layout (#353).
+  Future<void> unpin(String campaignId, String placeId) =>
+      _save(campaignId, (places) => unpinLocation(places, placeId, env: _env));
+
   /// Adds a route from [fromId] to [toId], or changes the one they have.
   Future<void> connect(String campaignId, String fromId, String toId,
           {String? direction, String? distance}) =>

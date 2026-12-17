@@ -81,6 +81,33 @@ double _distanceSquared(_Point a, _Point b) {
   return dx * dx + dy * dy;
 }
 
+/// The spot nearest to ([x], [y]) that is [mapMinimumGap] or more from every
+/// place of [map] but [exceptId]: ([x], [y]) itself when it is free, then
+/// the points of each ring round it, from north clockwise (#353).
+(double, double) nearestFreeSpot(
+    LocationMap map, String exceptId, double x, double y) {
+  final taken = [
+    for (final location in map.locations)
+      if (location.id != exceptId)
+        if (location.position case final position?) (position.x, position.y),
+  ];
+  const reach = (mapMinimumGap - 1e-6) * (mapMinimumGap - 1e-6);
+  bool free(_Point point) =>
+      taken.every((other) => _distanceSquared(point, other) >= reach);
+  final ideal = _at(x, y);
+  if (free(ideal)) return ideal;
+  for (var ring = 1;; ring++) {
+    final count = 8 * ring;
+    final radius = ring * mapMinimumGap;
+    for (var slot = 0; slot < count; slot++) {
+      final angle = 2 * pi * slot / count;
+      final point =
+          _at(ideal.$1 + radius * sin(angle), ideal.$2 - radius * cos(angle));
+      if (free(point)) return point;
+    }
+  }
+}
+
 /// [map] with a position for every place that had none.
 ///
 /// A place that already has a position keeps it, so adding a place moves

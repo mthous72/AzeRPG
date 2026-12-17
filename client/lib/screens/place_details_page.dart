@@ -12,6 +12,7 @@ import 'widgets/director_mode.dart';
 import 'widgets/messages.dart';
 import 'widgets/place_edit_dialogs.dart';
 import 'widgets/place_labels.dart';
+import 'widgets/place_move_dialog.dart';
 
 /// What is known of one place (#349): its kind and description, what it is
 /// inside and contains, its routes, its visits and the turns played there.
@@ -176,6 +177,22 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
       () => _editor.disconnect(widget.campaignId, place.id, route.to.id),
       'Route removed.');
 
+  /// Moves the place on the map without dragging (#353), or returns it to
+  /// the automatic layout.
+  Future<void> _moveOnMap(Location place) async {
+    final result = await showDialog<PlaceMoveResult>(
+        context: context, builder: (_) => PlaceMoveDialog(place: place));
+    if (result == null || !mounted) return;
+    if (result.unpin) {
+      await _save(() => _editor.unpin(widget.campaignId, place.id),
+          '${place.name} is back in the automatic layout.');
+      return;
+    }
+    await _save(
+        () => _editor.nudge(widget.campaignId, place.id, result.dx, result.dy),
+        '${place.name} moved.');
+  }
+
   Future<void> _merge(Location place) async {
     final shown = await _shownPlaces();
     if (shown == null || !mounted) return;
@@ -227,6 +244,8 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
           switch (chosen) {
             case 'route':
               _addRoute(place);
+            case 'move':
+              _moveOnMap(place);
             case 'merge':
               _merge(place);
             case 'remove':
@@ -238,6 +257,10 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
               key: Key('place-add-route'),
               value: 'route',
               child: Text('Add route')),
+          PopupMenuItem(
+              key: Key('place-move'),
+              value: 'move',
+              child: Text('Move on the map')),
           PopupMenuItem(
               key: Key('place-merge'),
               value: 'merge',

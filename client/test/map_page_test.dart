@@ -10,6 +10,7 @@ import 'package:azerpg_client/screens/widgets/map_view.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/places/places_service.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -412,5 +413,76 @@ void main() {
     expect(rebuilt, 0);
     expect(find.byType(MapMarker), findsNWidgets(100));
     expect(tester.takeException(), isNull);
+  });
+
+  group('moving a place (#353)', () {
+    Future<Location> storedPlace(Location place) async =>
+        (await state.locations(campaignId)).firstWhere((p) => p.id == place.id);
+
+    testWidgets('touch and hold, then drag, moves a place and pins it',
+        (tester) async {
+      final (mill, _, _) = await threePlaces().then((p) => (p[0], p[1], p[2]));
+      await openMap(tester);
+      final scale = scaleOf(tester);
+
+      final gesture = await tester.startGesture(tester.getCenter(marker(mill)));
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await gesture.moveBy(const Offset(96, 0));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      final moved = await storedPlace(mill);
+      expect(moved.pinned, isTrue);
+      expect(moved.position!.x, closeTo(4 + 96 / scale / mapUnitPixels, 0.05));
+      expect(moved.position!.y, closeTo(0, 0.05));
+      // Not opened by the drag.
+      expect(find.byType(PlaceDetailsPage), findsNothing);
+    });
+
+    testWidgets('a place held but not dragged is not moved', (tester) async {
+      final (mill, _, _) = await threePlaces().then((p) => (p[0], p[1], p[2]));
+      await openMap(tester);
+
+      final gesture = await tester.startGesture(tester.getCenter(marker(mill)));
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect((await storedPlace(mill)).pinned, isFalse);
+    });
+
+    testWidgets('a place moves, and goes back, from its page without dragging',
+        (tester) async {
+      final places3 = await threePlaces();
+      final mill = places3[0];
+      await pump(
+          tester,
+          PlaceDetailsPage(
+              campaignId: campaignId, placeId: mill.id, places: places));
+
+      await tester.tap(find.byKey(const Key('place-more')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('place-move')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('place-unpin')), findsNothing,
+          reason: 'only a pinned place can be returned');
+      await tester.tap(find.byKey(const Key('place-move-east')));
+      await tester.pumpAndSettle();
+
+      final moved = await storedPlace(mill);
+      expect(moved.pinned, isTrue);
+      expect(moved.position!.x, 6);
+      expect(find.text('Mill moved.'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('place-more')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('place-move')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('place-unpin')));
+      await tester.pumpAndSettle();
+
+      expect((await storedPlace(mill)).pinned, isFalse);
+    });
   });
 }
