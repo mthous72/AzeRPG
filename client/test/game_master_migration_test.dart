@@ -18,7 +18,7 @@ void main() {
   test(
     'a schema 12 database upgrades with its campaigns as player stories',
     () async {
-      expect(LocalDatabase.schemaVersion, 13);
+      expect(LocalDatabase.schemaVersion, greaterThanOrEqualTo(13));
       final first = await LocalDatabase.open();
       await first.put('characters', 'pc', {'id': 'pc', 'name': 'Mara'});
       await first.put('campaigns', 'c1', {
@@ -51,7 +51,7 @@ void main() {
 
       final check = await databaseFactoryFfi.openDatabase(file);
       addTearDown(check.close);
-      expect(await check.getVersion(), 13);
+      expect(await check.getVersion(), LocalDatabase.schemaVersion);
     },
   );
 }

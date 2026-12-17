@@ -221,7 +221,9 @@ class Memory extends EngineModel {
 /// The changes an NPC state proposal may make. Any other field is rejected.
 ///
 /// Each entry of [fieldDescriptions] is what the turn prompt tells the
-/// model it may send.
+/// model it may send. `memory` is not offered (#600): an NPC's memory is a
+/// campaign fact, proposed as a `memory` proposal. It is still accepted, as
+/// an alias the engine records as such a fact (see `isNpcMemoryAlias`).
 class NpcStateUpdates extends EngineModel {
   const NpcStateUpdates.raw(super.json);
   factory NpcStateUpdates.validate(
@@ -238,9 +240,6 @@ class NpcStateUpdates extends EngineModel {
     'goals': _texts_,
     'knowledge': _texts_,
     'private_notes': _texts_,
-    'memory':
-        '{"content": "<what the NPC remembers>", '
-        '"visibility": "player" or "director"}',
   };
 
   static final schema = Schema(

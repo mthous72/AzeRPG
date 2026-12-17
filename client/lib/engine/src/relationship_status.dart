@@ -7,6 +7,7 @@
 /// features are built here), so this has no parity fixtures.
 library;
 
+import 'campaign_facts.dart' show CampaignFact;
 import 'models.dart';
 import 'npc_state.dart';
 import 'py_text.dart';
@@ -394,7 +395,9 @@ String relationshipStatusLine(
 /// What a turn that changed [npcName]'s state from [before] to [after]
 /// changed that the player may know, in plain words: how the relationship
 /// with the player character moved, the memories the player may see that
-/// the NPC gained, and emotions that changed by at least
+/// the NPC gained (the memory facts the turn recorded, [recorded], #600:
+/// an NPC's memories are campaign facts, not part of its state), and
+/// emotions that changed by at least
 /// [relationshipEmotionStep]. Private notes, goals and memories only the
 /// director may see are never told. Empty when nothing the player may
 /// know changed.
@@ -402,8 +405,9 @@ List<String> relationshipChanges(
   NpcState? before,
   NpcState? after,
   String npcName,
-  String playerName,
-) {
+  String playerName, {
+  List<CampaignFact> recorded = const [],
+}) {
   if (after == null) return const [];
   double? score(NpcState? state) => state == null
       ? null
@@ -412,7 +416,6 @@ List<String> relationshipChanges(
           playerName,
         );
   final move = RelationshipMove(score(before), score(after));
-  final known = {for (final memory in before?.memories ?? const []) memory.id};
   final emotionsBefore = before?.emotions ?? const <String, double>{};
   return [
     if (move.direction == 1) '$npcName trusts you more.',
@@ -420,9 +423,11 @@ List<String> relationshipChanges(
     if (move.direction != 0 &&
         RelationshipBand.of(move.before) != RelationshipBand.of(move.after))
       '$npcName ${RelationshipBand.phrase(move.band).replaceFirst('is ', 'is now ')}.',
-    for (final memory in after.memories)
-      if (!known.contains(memory.id) && memory.visibility == Visibility.player)
-        '$npcName remembers: ${_cut(memory.content)}',
+    for (final fact in recorded)
+      if (fact.ownerId == after.characterId &&
+          fact.record is Memory &&
+          fact.playerVisible)
+        '$npcName remembers: ${_cut((fact.record as Memory).content)}',
     for (final name in after.emotions.keys.toList()..sort())
       if (_emotionChange(emotionsBefore[name], after.emotions[name]!)
           case final change?)

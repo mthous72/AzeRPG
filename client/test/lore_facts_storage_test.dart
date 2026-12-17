@@ -101,7 +101,7 @@ void main() {
     final database = await LocalDatabase.open();
     addTearDown(database.close);
     expect(await database.database.getVersion(), LocalDatabase.schemaVersion);
-    expect(LocalDatabase.schemaVersion, 13);
+    expect(LocalDatabase.schemaVersion, greaterThanOrEqualTo(13));
     final after = await everything(database.database);
     expect({...after}..remove('snapshots'), {...before}..remove('snapshots'));
     expect(await snapshotStates(database.database), snapshotsBefore);

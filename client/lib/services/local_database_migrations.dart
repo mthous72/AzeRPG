@@ -2,8 +2,9 @@ import 'dart:convert';
 
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import '../engine/engine.dart' show pinnedOnUpgrade;
+import '../engine/engine.dart' show moveNpcMemories, pinnedOnUpgrade;
 import 'local_database_api.dart';
+import 'local_database_io.dart' show LocalDatabase;
 import 'snapshot_chain.dart';
 
 /// One step of the local database's schema history. [run] brings a database
@@ -74,6 +75,7 @@ abstract final class LocalDatabaseSchema {
     LocalDatabaseMigration(11, _noRowChanges),
     LocalDatabaseMigration(12, _noRowChanges),
     LocalDatabaseMigration(13, _noRowChanges),
+    LocalDatabaseMigration(14, _npcMemoriesAsFacts),
   ];
 
   /// Version 2 adds snapshots and the schema table.
@@ -100,6 +102,56 @@ abstract final class LocalDatabaseSchema {
   /// bump only makes an older build refuse the database rather than strip
   /// or fail on what it cannot read.
   static Future<void> _noRowChanges(Database db) async {}
+
+  /// The schema v14 upgrade (#600): the memories of each NPC state move into
+  /// the campaign's facts, as memory facts owned by the NPC, keeping their
+  /// IDs, visibility, importance and created times (see `moveNpcMemories`).
+  /// Snapshots are left as they are: a restore reads their NPC memories as
+  /// facts (`SnapshotState.of`). A row whose JSON cannot be read is left as
+  /// it is, and a memory the engine cannot read stays in its state.
+  static Future<void> _npcMemoriesAsFacts(Database db) async {
+    for (final row in await db.query(
+      EngineTables.npcStates,
+      columns: ['id', 'payload'],
+    )) {
+      final Map<String, dynamic> state;
+      try {
+        final value = jsonDecode(row['payload']! as String);
+        if (value is! Map<String, dynamic>) continue;
+        state = value;
+      } on FormatException {
+        continue;
+      }
+      final campaignId = state['campaign_id'];
+      if (campaignId is! String) continue;
+      final known = {
+        for (final fact in await db.query(
+          EngineTables.campaignFacts,
+          columns: ['id'],
+          where: 'campaign_id = ?',
+          whereArgs: [campaignId],
+        ))
+          fact['id']! as String,
+      };
+      final moved = moveNpcMemories(state, knownFactIds: known);
+      if (identical(moved.npcState, state)) continue;
+      // The upgrade runs in one transaction, so the facts and the state
+      // change together or not at all.
+      for (final fact in moved.facts) {
+        await db.insert(
+          EngineTables.campaignFacts,
+          LocalDatabase.rowFor(fact['id'] as String, fact),
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+      }
+      await db.update(
+        EngineTables.npcStates,
+        {'payload': jsonEncode(moved.npcState)},
+        where: 'id = ?',
+        whereArgs: [row['id']],
+      );
+    }
+  }
 
   /// The schema v8 upgrade (#487): pins each stored memory with an
   /// importance of at least 0.9 (see `pinnedOnUpgrade`), in

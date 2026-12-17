@@ -64,11 +64,28 @@ NpcState fullState() => NpcState.validate({
     },
   ],
   'private_notes': ['Plans to sell the key'],
-  'memories': [
-    {'content': 'Ari asked about the gate.', 'visibility': 'player'},
-    {'content': 'Took a bribe last winter.', 'visibility': 'director'},
-  ],
 });
+
+/// The NPC's memories, public and not: campaign facts it owns (#600).
+List<CampaignFact> fullMemories() => [
+  for (final (content, visibility) in [
+    ('Ari asked about the gate.', 'player'),
+    ('Took a bribe last winter.', 'director'),
+  ])
+    CampaignFact.memory(
+      campaignId,
+      npcId,
+      Memory.validate({'content': content, 'visibility': visibility}),
+    ),
+];
+
+/// Saves [fullState] and [fullMemories].
+Future<void> saveFullState(EngineStateStore state) async {
+  await state.saveNpcState(campaignId, fullState());
+  for (final fact in fullMemories()) {
+    await state.saveCampaignFact(fact);
+  }
+}
 
 const hiddenNpc = ['uncle', 'lighthouse', 'ledger', 'sell the key', 'bribe'];
 
@@ -158,7 +175,7 @@ void main() {
     setUp(() async {
       state = EngineStateStore(database);
       service = NpcStateService(database);
-      await state.saveNpcState(campaignId, fullState());
+      await saveFullState(state);
     });
 
     test('off: the view holds no director-only part', () async {
@@ -198,6 +215,8 @@ void main() {
     );
 
     test('on: a state with only director parts is not empty', () async {
+      // Only the state's private notes: no memories either.
+      database.tables[EngineTables.campaignFacts]?.clear();
       await state.saveNpcState(
         campaignId,
         NpcState.validate({

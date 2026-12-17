@@ -260,6 +260,12 @@ class CampaignBundle {
   /// and older have no game master stories (#779): a campaign with no
   /// `story_kind` is a player story, and nothing is added.
   ///
+  /// Every version up to 12 may keep a primary NPC's memories in its NPC
+  /// state, in the campaign and in each snapshot (#600). The format number
+  /// does not change (a file written now is read by every earlier version):
+  /// the memories are moved into the campaign facts when the campaign is
+  /// read, as the database upgrade to schema 14 does.
+  ///
   /// However a file keeps its snapshots, [decode] returns each whole, as
   /// every version before 11 wrote them.
   ///
@@ -452,6 +458,38 @@ class BundledEngineState {
   ];
 
   bool get isEmpty => rows.isEmpty;
+
+  /// This state with the memories of its NPC states moved into its campaign
+  /// facts (#600; see `moveNpcMemories`): a bundle from before schema v14
+  /// keeps them in the NPC state. The same state when there are none.
+  BundledEngineState _withNpcMemoriesAsFacts() {
+    final known = {for (final fact in campaignFacts) fact['id'] as String};
+    final rows = <Map<String, dynamic>>[];
+    final added = <Map<String, dynamic>>[];
+    var changed = false;
+    for (final row in npcStates) {
+      final moved = engine.moveNpcMemories(row, knownFactIds: known);
+      if (identical(moved.npcState, row)) {
+        rows.add(row);
+        continue;
+      }
+      changed = true;
+      rows.add(moved.npcState);
+      added.addAll(moved.facts);
+      known.addAll([for (final fact in moved.facts) fact['id'] as String]);
+    }
+    if (!changed) return this;
+    return BundledEngineState(
+      outlines: outlines,
+      npcStates: rows,
+      mechanicalStates: mechanicalStates,
+      journalEntries: journalEntries,
+      campaignFacts: [...campaignFacts, ...added]
+        ..sort((a, b) => '${a['id']}'.compareTo('${b['id']}')),
+      locations: locations,
+      storySummaries: storySummaries,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     'outlines': outlines,
@@ -939,13 +977,27 @@ class BundledCampaign {
       problem,
     );
     if (problems.length > before) return null;
+    // A bundle from before schema v14 keeps an NPC's memories in its NPC
+    // state, in the campaign and in each snapshot; they are read as the
+    // campaign facts they became (#600). A bundle written now has none left
+    // there, so this changes nothing for it.
     return BundledCampaign(
       campaign: campaign,
       characters: characters,
       turns: turns,
-      snapshots: snapshots,
+      snapshots: [
+        for (final snapshot in snapshots)
+          if (snapshot['state'] case final Map<String, dynamic> state)
+            if (engine.moveNpcMemoriesInSnapshotState(state) case final moved
+                when !identical(moved, state))
+              {...snapshot, 'state': moved}
+            else
+              snapshot
+          else
+            snapshot,
+      ],
       recap: recap as Map<String, dynamic>?,
-      engineState: engineState,
+      engineState: engineState._withNpcMemoriesAsFacts(),
     );
   }
 

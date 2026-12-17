@@ -157,8 +157,11 @@ void main() {
   );
 
   test('the NPC update fields are described as the turn prompt lists them', () {
+    // `memory` is still read but not offered (#600): an NPC's memory is a
+    // campaign fact.
     expect(NpcStateUpdates.fieldDescriptions.keys, [
-      for (final field in NpcStateUpdates.schema.fields) field.name,
+      for (final field in NpcStateUpdates.schema.fields)
+        if (field.name != 'memory') field.name,
     ]);
     final listed = [
       for (final entry in NpcStateUpdates.fieldDescriptions.entries)

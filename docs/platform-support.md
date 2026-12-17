@@ -194,14 +194,18 @@ are applied, and a proposal whose envelope is malformed or holds a number that c
 stored, such as `1e999`, is dropped. The player is not told; the `turn_stream` event counts
 the drops. A reply in plain text is still accepted as narration with no proposals.
 
-An NPC state proposal's `memory` is added to the primary NPC's memories and kept there. The
-prompt's character layer lists the ones whose visibility is `player` under `NPC memories:`, at
-most 8 (`maxNpcMemoriesInPrompt`, #518), picked as known facts are: first those whose text names
-another NPC or a known place in play in the action or the last two turns, then those named so on
-one of the last three turns, then the newest (`npcMemoryLines` in
-`client/lib/engine/src/campaign_facts.dart`). They are listed oldest first, each on one line and
-cut to 300 characters. A memory whose visibility is `director` is never sent. Every memory stays
-stored, and the NPC state screen and the relationship milestones still read all of them.
+The primary NPC's memories are campaign facts (#600), the same as any character's: one memory
+system, not two. The turn contract no longer offers `memory` among an `npc_state` proposal's
+fields; the model records what the NPC remembers with a `memory` proposal. A reply that still
+sends `memory` in an `npc_state` proposal (an older model, or a reply saved by an older build) is
+read as that proposal: the engine records a memory fact owned by the primary NPC, with the visibility
+and importance the proposal gives (`isNpcMemoryAlias` in `client/lib/engine/src/campaign_facts.dart`).
+The NPC's own state keeps nothing of it, neither in its memories nor in its update history, so the
+memory is stored once; the proposal's other fields apply as before, and its ID is listed once in the
+turn's applied updates. The character layer has no `NPC memories:` section (`npcMemoryLines` is
+gone): the memories reach the prompt as known facts, pinned facts, the primary NPC's hidden-facts
+tier and the director-only rules, under the caps of #476. The player can pin them on the NPC state
+screen like any other fact, and the screen and the relationship milestones read only the facts.
 
 When the campaign's approved outline has an active beat, the engine instructions also ask the
 model to say when the turn's narration finishes that beat: a `beat_transition` proposal with the

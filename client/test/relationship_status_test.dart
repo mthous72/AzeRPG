@@ -91,13 +91,11 @@ void main() {
   group('what a turn changed', () {
     NpcState state({
       double? score,
-      List<Map<String, dynamic>> memories = const [],
       Map<String, double> emotions = const {},
       List<String> notes = const [],
     }) => NpcState.validate({
       'character_id': 'npc',
       'relationships': {'Ari': ?score},
-      'memories': memories,
       'emotions': emotions,
       'private_notes': notes,
     });
@@ -137,25 +135,29 @@ void main() {
     });
 
     test('tells memories the player may see, and never hidden ones', () {
+      // An NPC's memories are the memory facts the turn recorded (#600).
+      CampaignFact memory(String content, String visibility, [String? owner]) =>
+          CampaignFact.memory(
+            'c',
+            owner ?? 'npc',
+            Memory.validate({'content': content, 'visibility': visibility}),
+          );
       final changes = relationshipChanges(
         state(),
-        state(
-          memories: [
-            {
-              'content': 'What you said about the harbour.',
-              'visibility': 'player',
-            },
-            {'content': 'She is the heir.', 'visibility': 'director'},
-          ],
-          notes: ['Plans to leave town.'],
-        ),
+        state(notes: ['Plans to leave town.']),
         'Mara',
         'Ari',
+        recorded: [
+          memory('What you said about the harbour.', 'player'),
+          memory('She is the heir.', 'director'),
+          memory('Brann saw you.', 'player', 'brann'),
+        ],
       );
 
       expect(changes, ['Mara remembers: What you said about the harbour.']);
       expect(changes.join(), isNot(contains('heir')));
       expect(changes.join(), isNot(contains('leave town')));
+      expect(changes.join(), isNot(contains('Brann')));
     });
 
     test('tells emotions that moved enough, with no numbers', () {

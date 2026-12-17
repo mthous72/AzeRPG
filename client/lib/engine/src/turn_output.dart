@@ -17,9 +17,7 @@ const _updateFields =
     '- "relationships": an object mapping a name to a number from -1.0 to 1.0\n'
     '- "goals": a list of non-empty strings\n'
     '- "knowledge": a list of non-empty strings\n'
-    '- "private_notes": a list of non-empty strings\n'
-    '- "memory": {"content": "<what the NPC remembers>", '
-    '"visibility": "player" or "director"}';
+    '- "private_notes": a list of non-empty strings';
 
 /// Added to every turn prompt so models know how to return state proposals.
 const structuredOutputContract =

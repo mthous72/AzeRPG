@@ -45,6 +45,7 @@ import 'proposal_applier.dart';
 import 'py_text.dart';
 import 'schema.dart';
 import 'timestamp.dart';
+import 'turn_resolution.dart' show npcStateProposal;
 
 /// The proposal type that records a character's memory.
 const memoryProposal = 'memory';
@@ -54,6 +55,15 @@ const relationshipProposal = 'relationship';
 
 /// The proposal type that records a fact about the world.
 const worldFactProposal = 'world_fact';
+
+/// Whether [proposal] is an NPC state proposal that carries a memory (#600).
+/// The turn contract no longer offers the field, but a model may still send
+/// it (an older model, or an older saved reply), and the engine records it
+/// as a memory fact owned by the primary NPC, as a [memoryProposal] is. The
+/// NPC's own state does not keep it, so it is stored once.
+bool isNpcMemoryAlias(TurnProposal proposal) =>
+    proposal.type == npcStateProposal &&
+    proposal.payload['memory'] is Map<String, dynamic>;
 
 /// The proposal types this file applies.
 const factProposalTypes = {
@@ -102,11 +112,6 @@ const reservedPrimaryNpcHiddenFacts = 2;
 /// (#522).
 const maxPrivateNotesInPrompt = 5;
 
-/// The most player-visible memories of the primary NPC's own state (not
-/// campaign facts) a prompt lists under `NPC memories:` (#518), picked in
-/// the same tiers as [maxFactsInPrompt] (see [npcMemoryLines]).
-const maxNpcMemoriesInPrompt = 8;
-
 /// The longest text an outcome summary quotes from a fact.
 const _summaryLength = 120;
 
@@ -129,6 +134,7 @@ const campaignFactsContract =
     '{"type": "memory", "updates": {"character": "<name of the character who remembers>", "content": "<what they remember>", "visibility": "player" or "director", "importance": <0.0 to 1.0>, "pinned": true or false}, "reason": "<why>"}\n'
     '{"type": "relationship", "updates": {"from": "<character name>", "to": "<another character name>", "value": <-1.0 hostile to 1.0 close>, "label": "<a few words>", "visibility": "player" or "director", "pinned": true or false}, "reason": "<why>"}\n'
     '{"type": "world_fact", "updates": {"statement": "<the fact>", "status": "known", "unknown" or "private", "visibility": "player" or "director", "pinned": true or false}, "reason": "<why>"}\n'
+    'Record what the primary NPC remembers the same way, with a "memory" proposal, never inside an "npc_state" proposal. '
     'Characters are named as the character context names them, and only those characters may be named. '
     'Use "player" visibility only for what the player character saw or was told; use "director" for anything the player must not learn yet. '
     'Pin a fact only when the story depends on it later, such as who the villain is, an oath, a promise or a secret the player learned: '
@@ -687,6 +693,7 @@ class FactChanges {
     this.recorded = const [],
     this.appliedIds = const [],
     this.rejected = const [],
+    this.unannounced = const {},
   });
 
   /// The facts to store: new ones, and relationships the turn changed.
@@ -697,11 +704,18 @@ class FactChanges {
 
   final List<RejectedFactProposal> rejected;
 
+  /// The IDs of the [recorded] facts that are not told to the player: the
+  /// memories of an `npc_state` proposal (see [isNpcMemoryAlias], #600),
+  /// which were never listed below the story, as the NPC's other state
+  /// changes are not (#479).
+  final Set<String> unannounced;
+
   /// What the player is told the turn changed, one line a fact. A fact the
   /// player may not know is not mentioned.
   List<String> summaries(Map<String, String> names) => [
     for (final fact in recorded)
-      if (fact.playerVisible) ?describeFact(fact, names),
+      if (fact.playerVisible && !unannounced.contains(fact.id))
+        ?describeFact(fact, names),
   ];
 }
 
@@ -727,23 +741,28 @@ class FactChanges {
 FactChanges applyFactProposals(
   Turn turn, {
   required List<Character> characters,
+  String? primaryNpcId,
   List<CampaignFact> existing = const [],
   EngineEnv env = const EngineEnv(),
 }) {
   final known = [...existing];
   final recorded = <String, CampaignFact>{};
+  final unannounced = <String>{};
   final rejected = <RejectedFactProposal>[];
   final appliedIds = applyProposals(
     turn.proposedUpdates,
-    accepts: (proposal) => factProposalTypes.contains(proposal.type),
+    accepts: (proposal) =>
+        factProposalTypes.contains(proposal.type) ||
+        (primaryNpcId != null && isNpcMemoryAlias(proposal)),
     cap: maxFactsPerTurn,
     overCap: 'more than $maxFactsPerTurn in a turn',
     apply: (proposal, _) {
-      final fact = _fact(turn, proposal, characters, known, env);
+      final fact = _fact(turn, proposal, characters, known, env, primaryNpcId);
       known
         ..removeWhere((other) => other.id == fact.id)
         ..add(fact);
       recorded[fact.id] = fact;
+      if (isNpcMemoryAlias(proposal)) unannounced.add(fact.id);
       return true;
     },
     onRejected: (proposal, rejection) =>
@@ -753,6 +772,7 @@ FactChanges applyFactProposals(
     recorded: recorded.values.toList(),
     appliedIds: appliedIds,
     rejected: rejected,
+    unannounced: unannounced,
   );
 }
 
@@ -762,7 +782,11 @@ CampaignFact _fact(
   List<Character> characters,
   List<CampaignFact> known,
   EngineEnv env,
+  String? primaryNpcId,
 ) {
+  if (isNpcMemoryAlias(proposal)) {
+    return _npcMemory(turn, proposal, characters, known, env, primaryNpcId);
+  }
   final payload = proposal.payload;
   final allowed = switch (proposal.type) {
     memoryProposal => const {
@@ -882,6 +906,49 @@ CampaignFact _fact(
         null,
       );
   }
+}
+
+/// The memory fact an NPC state proposal's `memory` stands for (#600): owned
+/// by the primary NPC, with the visibility and importance the proposal gives
+/// (the model's defaults otherwise), pinned as a memory proposal is. The
+/// memory gets an ID and time of its own, and is rejected when the NPC
+/// already has it.
+CampaignFact _npcMemory(
+  Turn turn,
+  TurnProposal proposal,
+  List<Character> characters,
+  List<CampaignFact> known,
+  EngineEnv env,
+  String? primaryNpcId,
+) {
+  final owner = [
+    for (final character in characters)
+      if (character.id == primaryNpcId) character,
+  ];
+  if (owner.isEmpty) {
+    throw const ProposalRejection('the campaign has no primary NPC');
+  }
+  final given = proposal.payload['memory'] as Map<String, dynamic>;
+  final memory = Memory.validate({
+    for (final entry in given.entries)
+      if (!const {'id', 'created_at', 'source_turn_id'}.contains(entry.key))
+        entry.key: entry.value,
+    'source_turn_id': turn.id,
+  }, env);
+  final same = _same(memory.content);
+  if (known.any(
+    (fact) =>
+        fact.ownerId == owner.single.id &&
+        fact.record is Memory &&
+        _same((fact.record as Memory).content) == same,
+  )) {
+    throw const ProposalRejection('it is already recorded');
+  }
+  return _pinned(
+    CampaignFact.memory(turn.campaignId, owner.single.id, memory),
+    memory.importance >= pinImportance,
+    null,
+  );
 }
 
 /// [fact], a fact a proposal built, with its pin (#487). [earlier] is the
@@ -1278,39 +1345,6 @@ Set<int> _ranked<T>(
     }
   }
   return keep;
-}
-
-/// The lines the prompt's `NPC memories:` gives for the primary NPC's own
-/// [memories] (#518), stored oldest first: up to [maxNpcMemoriesInPrompt]
-/// whose visibility is `player`, kept in the same tiers as
-/// [knownFactsText] and listed oldest first. A memory is in play, or
-/// sticky, when its full text names something [inPlay] or [sticky], as a
-/// memory fact's text is matched in [_inPlay]; the primary NPC, who owns
-/// them all, is never a name in play. Each is on one line and cut to
-/// [_promptLength] characters; one with no text left is left out. The
-/// stored memories are not changed.
-List<String> npcMemoryLines(
-  List<Memory> memories, {
-  NamesInPlay inPlay = NamesInPlay.none,
-  NamesInPlay sticky = NamesInPlay.none,
-}) {
-  final visible = [
-    for (final memory in memories)
-      if (memory.visibility == Visibility.player &&
-          pyStrip(memory.content).isNotEmpty)
-        memory,
-  ];
-  final keep = _ranked(
-    visible,
-    maxNpcMemoriesInPrompt,
-    (memory, names) => names.mentionedIn(memory.content),
-    inPlay: inPlay,
-    sticky: sticky,
-  );
-  return [
-    for (final (index, memory) in visible.indexed)
-      if (keep.contains(index)) pyPromptLine(memory.content, _promptLength),
-  ];
 }
 
 /// [text] trimmed and cut to [length] characters.

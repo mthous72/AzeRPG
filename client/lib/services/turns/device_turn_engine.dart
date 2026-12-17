@@ -438,8 +438,6 @@ class DeviceTurnEngine {
         relationship: relationship,
         relationshipStart: context.relationshipStart,
         partner: context.partner,
-        inPlay: inPlay,
-        sticky: sticky,
         // The device's own settings: house rules (#670), content limits.
         houseRules: houseRulesText(context.houseRules),
         contentLimits: contentLimitsText(
@@ -789,14 +787,16 @@ class DeviceTurnEngine {
       for (final warning in shownWarnings) warning.outcome(env: env).json,
       if (deathSave != null && !narrative) deathSave.turnOutcome(env: env).json,
     ];
-    final appliedIds = [
+    // An NPC state proposal that also carries a memory is applied twice, as
+    // the state change and as the memory fact (#600); its ID is listed once.
+    final appliedIds = {
       ...npcIds,
       ?advance?.appliedId,
       ...?mechanics?.appliedIds,
       ...facts.appliedIds,
       ...places.appliedIds,
       ...move.appliedIds,
-    ];
+    }.toList();
     // The move's version of a place wins: it ran on the places after the
     // location proposals.
     final placeRows = {
@@ -990,7 +990,9 @@ class DeviceTurnEngine {
   ) async {
     if (!context.charactersReadable ||
         !turn.proposedUpdates.any(
-          (proposal) => factProposalTypes.contains(proposal.type),
+          (proposal) =>
+              factProposalTypes.contains(proposal.type) ||
+              isNpcMemoryAlias(proposal),
         )) {
       return (const FactChanges(), const <String, String>{});
     }
@@ -1002,6 +1004,7 @@ class DeviceTurnEngine {
     final changes = applyFactProposals(
       turn,
       characters: characters,
+      primaryNpcId: context.campaign.primaryNpcId,
       existing: await _store.engineState.campaignFacts(context.id, env: env),
       env: env,
     );

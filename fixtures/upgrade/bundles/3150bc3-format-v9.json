@@ -1,0 +1,121 @@
+{
+  "commit": "3150bc3",
+  "schema_version": 13,
+  "campaign_id": "1797485494408354",
+  "title": "The Sea Gate",
+  "character_ids": [
+    "1797485494390345",
+    "1797485494400361"
+  ],
+  "turns": [
+    {
+      "id": "hp5lfppepk-1s3p3mj",
+      "player_input": "I climb the lighthouse."
+    },
+    {
+      "id": "hp5lfpqshn-1nogt7r",
+      "player_input": "I ask Edrin about the ship."
+    },
+    {
+      "id": "hp5lfprkuj-jxt5fu",
+      "player_input": "I row out past the sea gate."
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "snapshot-hp5lfppepk-1s3p3mj",
+      "sequence": 1
+    },
+    {
+      "id": "snapshot-hp5lfpqshn-1nogt7r",
+      "sequence": 2
+    },
+    {
+      "id": "snapshot-hp5lfprkuj-jxt5fu",
+      "sequence": 3
+    }
+  ],
+  "engine_state": {
+    "npc_character_id": "1797485494400361",
+    "mechanical_character_id": "1797485494390345",
+    "outline_versions": [
+      1
+    ],
+    "npc_goals": [
+      "Keep the harbor calm",
+      "Goal after turn 3"
+    ],
+    "npc_memory_ids": [
+      "00000000-0000-4000-8000-000000000700",
+      "00000000-0000-4000-8000-000000000701",
+      "00000000-0000-4000-8000-000000000702",
+      "00000000-0000-4000-8000-000000000703"
+    ],
+    "hit_points_current": 7,
+    "journal_titles": [
+      "Turn: I climb the lighthouse.",
+      "Turn 1",
+      "Turn: I ask Edrin about the ship.",
+      "Turn 2",
+      "Turn: I row out past the sea gate.",
+      "Turn 3"
+    ],
+    "at_snapshot": [
+      {
+        "sequence": 1,
+        "npc_goals": [
+          "Keep the harbor calm",
+          "Goal after turn 0"
+        ],
+        "npc_memory_ids": [
+          "00000000-0000-4000-8000-000000000700"
+        ],
+        "hit_points_current": 10,
+        "journal_titles": [
+          "Turn: I climb the lighthouse.",
+          "Turn 1"
+        ]
+      },
+      {
+        "sequence": 2,
+        "npc_goals": [
+          "Keep the harbor calm",
+          "Goal after turn 1"
+        ],
+        "npc_memory_ids": [
+          "00000000-0000-4000-8000-000000000700",
+          "00000000-0000-4000-8000-000000000701"
+        ],
+        "hit_points_current": 9,
+        "journal_titles": [
+          "Turn: I climb the lighthouse.",
+          "Turn 1",
+          "Turn: I ask Edrin about the ship.",
+          "Turn 2"
+        ]
+      },
+      {
+        "sequence": 3,
+        "npc_goals": [
+          "Keep the harbor calm",
+          "Goal after turn 2"
+        ],
+        "npc_memory_ids": [
+          "00000000-0000-4000-8000-000000000700",
+          "00000000-0000-4000-8000-000000000701",
+          "00000000-0000-4000-8000-000000000702"
+        ],
+        "hit_points_current": 8,
+        "journal_titles": [
+          "Turn: I climb the lighthouse.",
+          "Turn 1",
+          "Turn: I ask Edrin about the ship.",
+          "Turn 2",
+          "Turn: I row out past the sea gate.",
+          "Turn 3"
+        ]
+      }
+    ]
+  },
+  "bundle_format_version": 9
+}

@@ -487,7 +487,8 @@ class NpcStateService {
   /// belong to it added, each keeping its visibility: the NPC's memories,
   /// its relationships, labelled with the other character's name from
   /// [names], and every world fact. Null when there is neither a state nor
-  /// such a fact.
+  /// such a fact. The NPC's memories are only the campaign facts (#600),
+  /// whatever the stored state still holds of its own.
   NpcState? withCampaignFacts(
     String npcId,
     NpcState? state,
@@ -514,13 +515,15 @@ class NpcStateService {
       }
     }
     if (memories.isEmpty && relationships.isEmpty && worldFacts.isEmpty) {
-      return state;
+      return state == null || state.memories.isEmpty
+          ? state
+          : NpcState.raw({...state.json, 'memories': const []});
     }
     final base =
         (state ?? NpcState.validate({'character_id': npcId}, env)).json;
     return NpcState.raw({
       ...base,
-      'memories': [...base['memories'] as List, ...memories],
+      'memories': memories,
       'relationship_records': [
         ...base['relationship_records'] as List,
         ...relationships,
