@@ -397,11 +397,11 @@ MechanicalResult applyMechanicalProposals(
       final before = current[target]!;
       final player = dying.contains(target);
       final named = change.condition?.toLowerCase();
-      // The dead stay dead (#568): Undo is the way back.
+      // The dead stay dead (#568): Undo is the way back. No condition is
+      // removed from them either, so `unconscious` cannot be cleared (#857).
       if (isDead(before.state) &&
           (change.changeType == MechanicalChangeType.healing ||
-              (change.changeType == MechanicalChangeType.conditionRemoved &&
-                  named == deadCondition))) {
+              change.changeType == MechanicalChangeType.conditionRemoved)) {
         throw const ProposalRejection('the character is dead');
       }
       // Only a dying character can be stabilized.
