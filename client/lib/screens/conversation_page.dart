@@ -32,6 +32,7 @@ import '../services/portable/story_exporter.dart';
 import '../services/provider_mode.dart';
 import '../services/secure_key_store.dart';
 import '../services/settings/director_mode_store.dart';
+import '../services/settings/npc_intent_store.dart';
 import '../services/settings/read_aloud_settings_store.dart';
 import '../services/settings/story_text_size_store.dart';
 import '../services/speech/speech_service.dart';
@@ -49,6 +50,7 @@ import 'places_page.dart';
 import 'widgets/campaign_model_dialog.dart';
 import 'widgets/characters_view.dart';
 import 'widgets/house_rules_field.dart';
+import 'widgets/npc_intent_dialog.dart';
 import 'widgets/messages.dart';
 import 'widgets/play/composer.dart';
 import 'widgets/play/margin_note.dart';
@@ -92,6 +94,7 @@ class ConversationPage extends StatefulWidget {
     this.readAloud,
     this.speech,
     this.directorMode,
+    this.npcIntent,
     this.defaultModels,
     this.story,
     this.saveStory,
@@ -179,6 +182,10 @@ class ConversationPage extends StatefulWidget {
   /// Each campaign's director mode. The Last prompt view (#471) shows the
   /// prompt only with it on. Null hides Last prompt.
   final DirectorModeStore? directorMode;
+
+  /// Each campaign's NPC action draw (#835), offered with Advanced
+  /// features. Null hides the action.
+  final NpcIntentStore? npcIntent;
 
   /// The default models (#510): in direct mode the screen says when the
   /// campaign's models differ from them, and the Model dialog can make the
@@ -864,6 +871,28 @@ class _ConversationPageState extends State<ConversationPage>
     }
   }
 
+  /// Lets the player turn the NPC action draw on or off (#835). It applies
+  /// from the next turn.
+  Future<void> _changeNpcIntent(NpcIntentStore store) async {
+    final bool current;
+    try {
+      current = await store.isOn(widget.campaignId);
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    final chosen = await showDialog<bool>(
+      context: context,
+      builder: (context) => NpcIntentDialog(current: current),
+    );
+    if (chosen == null || chosen == current || !mounted) return;
+    try {
+      await store.set(widget.campaignId, on: chosen);
+    } catch (_) {
+      if (mounted) context.showMessage('The setting could not be saved.');
+    }
+  }
+
   /// Lets the player change the campaign's model. It applies from the next
   /// turn, so nothing is reloaded.
   Future<void> _changeModel(CampaignModelSettingsService service) async {
@@ -1267,6 +1296,15 @@ class _ConversationPageState extends State<ConversationPage>
             () => _openLastPrompt(controller, directorMode),
             key: const Key('last-prompt'),
           );
+    final npcIntent = widget.npcIntent;
+    final npcActions = npcIntent == null || !widget.advancedFeatures
+        ? null
+        : PlayAction(
+            'NPC actions',
+            Icons.casino_outlined,
+            unlessBusy(() => _changeNpcIntent(npcIntent)),
+            key: const Key('npc-actions'),
+          );
     final recap = RecapButton(controller: controller);
     // It only reads, so a turn playing is fine (#514).
     final characters = _characters == null
@@ -1298,6 +1336,7 @@ class _ConversationPageState extends State<ConversationPage>
       rules,
       limits,
       model,
+      npcActions,
       lastPrompt,
     ].nonNulls.toList();
     final after = [
@@ -1343,7 +1382,14 @@ class _ConversationPageState extends State<ConversationPage>
             readAloud,
           ].nonNulls.toList(),
           [outline, npc, npcs].nonNulls.toList(),
-          [style, rules, limits, model, lastPrompt].nonNulls.toList(),
+          [
+            style,
+            rules,
+            limits,
+            model,
+            npcActions,
+            lastPrompt,
+          ].nonNulls.toList(),
         ],
       ),
     ];

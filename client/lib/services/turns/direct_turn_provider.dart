@@ -411,6 +411,50 @@ class DirectTurnProvider implements TurnProvider {
       // Shown before the narration that follows from it.
       if (check != null) yield TurnEvent.stateOutcome(check.summary);
     }
+    // What the NPCs do this turn, drawn before the narration (#835): off
+    // unless the campaign turned it on, and never blocks the turn.
+    var intents = const <NpcIntentDraw>[];
+    if (!deathSaves.any((roll) => roll.outcome == DeathSaveOutcome.dead) &&
+        await store.npcIntentOn(campaignId)) {
+      final watch = Stopwatch()..start();
+      try {
+        intents = await engine.decideIntents(
+          context: context,
+          existing: existing,
+          playerInput: playerInput,
+          turnId: id,
+          defaults: defaults,
+          trace: trace,
+          complete: (messages, model) async {
+            final intentModel = route.model ?? model.model;
+            final text = StringBuffer();
+            await for (final chunk in route.client.streamChat(
+              messages: [for (final message in messages) message.toJson()],
+              model: intentModel,
+              temperature: model.temperature,
+              maxOutputTokens: model.maxOutputTokens,
+              onUsage: recordUsage(intentModel),
+              lightReasoning: true,
+              onActivity: activity.mark,
+              abortTrigger: abortTrigger,
+            )) {
+              text.write(chunk);
+              activity.mark();
+            }
+            return text.toString();
+          },
+        );
+      } on InferenceException catch (error) {
+        if (error.code == ChatClient.abortedCode) throw _aborted(trace);
+        // The turn is narrated without a draw.
+        trace.npcIntentFailed = true;
+        intents = const [];
+      }
+      trace.npcIntentMilliseconds = watch.elapsedMilliseconds;
+      for (final used in takeUsage()) {
+        yield used;
+      }
+    }
     Future<DeviceTurnPrompt> build(int historyBudget) => engine.prompt(
       context: context,
       existing: existing,
@@ -426,6 +470,7 @@ class DirectTurnProvider implements TurnProvider {
       openingGreeting: openingParts,
       historyBudget: historyBudget,
       turnId: id,
+      intents: intents,
     );
     // Fitted to the model's context, when it is known (#531): a null
     // [lowered] keeps the campaign's output limit.
@@ -601,6 +646,7 @@ class DirectTurnProvider implements TurnProvider {
       beatId: prompt.beatId,
       check: check,
       deathSaves: deathSaves,
+      intents: intents,
       opening: !opening
           ? null
           : openingParts?.cardGreeting != null

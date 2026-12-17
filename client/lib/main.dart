@@ -543,6 +543,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
     readAloud: services.readAloud,
     speech: services.speech,
     directorMode: services.directorMode,
+    npcIntent: services.npcIntent,
     defaultModels: services.defaultModels,
     story: services.storyExporter,
     saveStory: widget.saveBundle,

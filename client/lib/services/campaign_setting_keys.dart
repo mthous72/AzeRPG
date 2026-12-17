@@ -77,6 +77,13 @@ abstract final class CampaignSettingKeys {
     effects: _preferenceEffects,
   );
 
+  /// Whether the campaign draws what its NPCs do before each turn (#835),
+  /// a preference: only a delete clears it.
+  static final npcIntent = CampaignSettingKey(
+    of: (id) => 'npc_intent:$id',
+    effects: _preferenceEffects,
+  );
+
   /// The "Don't ask" dismissal of the default models, a preference.
   static final defaultsDismissed = CampaignSettingKey(
     of: (id) => 'model_defaults_dismissed:$id',
@@ -100,6 +107,7 @@ abstract final class CampaignSettingKeys {
     history,
     pending,
     directorMode,
+    npcIntent,
     defaultsDismissed,
     startState,
   ];
