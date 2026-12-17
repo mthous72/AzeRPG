@@ -8,6 +8,7 @@ import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/screens/widgets/backup_restore.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/campaigns/default_models_service.dart';
+import 'package:azerpg_client/services/characters/card_characters.dart';
 import 'package:azerpg_client/services/campaign_setting_keys.dart';
 import 'package:azerpg_client/services/conversation/conversation_cache.dart';
 import 'package:azerpg_client/services/custom_providers.dart';
@@ -108,6 +109,46 @@ void main() {
         ReadAloudSettingsStore.autoKey: true,
       });
     });
+
+    test(
+      'restores an extracted character, its card and the link (#785)',
+      () async {
+        final phone = await _phone();
+        // Mara, a library character no campaign uses, and c1's NPC were both
+        // pulled out of the card lib-card.
+        await phone.put(
+          'characters',
+          'lib-card',
+          character('lib-card', 'npc', 'The Marsh Family'),
+        );
+        const link = {
+          'id': 'lib-card',
+          'name': 'The Marsh Family',
+          'fingerprint': 'sha256:abc',
+        };
+        await phone.put('characters', 'lib-mara', {
+          ...character('lib-mara', 'npc', 'Mara'),
+          'extensions': {sourceCardKey: link},
+        });
+        final npc = (await phone.get('characters', 'c1-npc'))!;
+        await phone.put('characters', 'c1-npc', {
+          ...npc,
+          'extensions': {...npc['extensions'] as Map, sourceCardKey: link},
+        });
+        final laptop = MemoryDatabase();
+
+        await _restore(
+          laptop,
+          (await CampaignPorter(phone).backupFile()).bytes,
+        );
+
+        final characters = laptop.tables['characters']!;
+        expect(characters['lib-card'], phone.tables['characters']!['lib-card']);
+        expect(SourceCardLink.of(characters['lib-mara']!)!.id, 'lib-card');
+        expect(SourceCardLink.of(characters['c1-npc']!)!.id, 'lib-card');
+        expect(characters['c1-npc'], phone.tables['characters']!['c1-npc']);
+      },
+    );
 
     test('is format 10, marked as a backup', () async {
       final phone = await _phone();

@@ -452,6 +452,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
         direct: (_) => GameMasterCreationPage(
           campaignStore: services.campaignStore,
           lorebookSuggester: services.lorebookSuggester,
+          cardCharacters: services.cardCharacters,
           library: services.characterLibrary,
           onCreated: (campaign) {
             _openConversation(
@@ -474,6 +475,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
             characterGenerator: services.characterGenerator,
             cardRepairer: services.cardRepairer,
             lorebookSuggester: services.lorebookSuggester,
+            cardCharacters: services.cardCharacters,
             relationshipSuggester: services.relationshipSuggester,
             playStyles: true,
             contentLimits: true,
@@ -601,6 +603,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
       MaterialPageRoute<void>(
         builder: (_) => CharacterLibraryPage(
           library: services.characterLibrary,
+          cardCharacters: services.cardCharacters,
           saveFile: widget.saveBundle,
         ),
       ),

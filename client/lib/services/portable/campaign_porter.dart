@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import '../../engine/engine.dart' show maxCampaignNpcs;
 import '../campaign_prompt_settings.dart';
 import '../campaigns/campaign_cards.dart' show characterCopiesKey;
+import '../characters/card_characters.dart' show SourceCardLink, sourceCardKey;
 import '../custom_providers.dart';
 import '../engine_campaign.dart';
 import '../ids.dart';
@@ -329,6 +330,17 @@ class CampaignPorter {
         ?stored['primary_npc_id'],
         ...others,
       };
+      // The cards its characters were pulled out of (#785) travel with
+      // them, so the link survives an import. They are not members; a card
+      // no longer on this device is left out.
+      final sourceCardIds = {
+        for (final characterId in characterIds)
+          if (characters[characterId] case final row?)
+            if (SourceCardLink.of(row)?.id case final cardId?
+                when characters.containsKey(cardId) &&
+                    !characterIds.contains(cardId))
+              cardId,
+      };
       // Only the copies of the characters exported (#515): a removed other
       // NPC's copy stays on this device.
       final copies = {
@@ -359,6 +371,7 @@ class CampaignPorter {
                     '"${campaign['title']}" cannot be '
                     'exported: one of its characters is missing.',
                   )),
+            for (final cardId in sourceCardIds) characters[cardId]!,
           ]..sort(_compareIds),
           turns: await _database.listCampaignItems('turns', id),
           snapshots: snapshots,
@@ -558,6 +571,29 @@ class CampaignPorter {
     Map<String, ImportChoice> choices = const {},
   }) => _apply(plan, choices: choices);
 
+  /// [row] with its link to a source card (#785) naming the card's ID in
+  /// [characterIds] (old ID to imported ID). A row without a link, or whose
+  /// card keeps its ID, is returned as it is.
+  static Map<String, dynamic> _withSourceCard(
+    Map<String, dynamic> row,
+    Map<String, String> characterIds,
+  ) {
+    final link = SourceCardLink.of(row);
+    final cardId = link == null ? null : characterIds[link.id];
+    if (link == null || cardId == null || cardId == link.id) return row;
+    final extensions = Map<String, dynamic>.from(row['extensions'] as Map);
+    return {
+      ...row,
+      'extensions': {
+        ...extensions,
+        sourceCardKey: {
+          ...Map<String, dynamic>.from(extensions[sourceCardKey] as Map),
+          'id': cardId,
+        },
+      },
+    };
+  }
+
   /// [apply], and for [duplicate]: a Keep both copy is titled by
   /// [copyTitles] (by campaign ID) instead of "(imported)", and with
   /// [keepCharacters] it keeps its characters' IDs and adds none.
@@ -622,8 +658,11 @@ class CampaignPorter {
       }
 
       // Characters: a replace overwrites them; otherwise a character that
-      // differs from the device's copy is imported under a new ID.
+      // differs from the device's copy is imported under a new ID. The IDs
+      // are decided first, then the rows are written with each link to a
+      // source card (#785) under the card's imported ID.
       final characterIds = <String, String>{};
+      final characterRows = <(String, Map<String, dynamic>)>[];
       for (final character in source.characters) {
         final id = character['id'] as String;
         final existing = localCharacters[id];
@@ -647,10 +686,13 @@ class CampaignPorter {
           newId = _newId();
         }
         characterIds[id] = newId;
+        characterRows.add((newId, character));
+      }
+      for (final (newId, character) in characterRows) {
         rows.add((
           table: 'characters',
           id: newId,
-          payload: {...character, 'id': newId},
+          payload: _withSourceCard({...character, 'id': newId}, characterIds),
         ));
       }
 

@@ -19,6 +19,7 @@ import '../services/campaigns/play_style_service.dart';
 import '../services/character_generator.dart';
 import '../services/characters/lorebook_suggester.dart';
 import '../services/characters/relationship_suggester.dart';
+import '../services/characters/card_character_service.dart';
 import '../services/characters/card_greetings.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
@@ -87,6 +88,7 @@ class CampaignCreationPage extends StatefulWidget {
     this.advancedFeatures = true,
     this.pickFile,
     this.lorebookSuggester,
+    this.cardCharacters,
     this.relationshipSuggester,
     this.storyModel,
     this.defaultHouseRules,
@@ -131,6 +133,10 @@ class CampaignCreationPage extends StatefulWidget {
   /// Passed to each [CharacterSetupPage]; null ticks no lorebook places
   /// (#356), as in offline mode.
   final LorebookSuggester? lorebookSuggester;
+
+  /// Passed to each [CharacterSetupPage] that imports a card: saves the
+  /// characters the card describes to the library (#785). Null hides it.
+  final CardCharacterService? cardCharacters;
 
   /// With Advanced features off: suggests how the main NPC feels about the
   /// player from their imported card (#667), which pre-fills the
@@ -394,6 +400,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
                 generator: widget.characterGenerator,
                 repairer: widget.cardRepairer,
                 lorebookSuggester: widget.lorebookSuggester,
+                cardCharacters: widget.cardCharacters,
                 narrative: _playStyle == PlayStyle.narrative,
                 advancedFeatures: widget.advancedFeatures,
               ),
@@ -1083,6 +1090,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
           narrative: true,
           advancedFeatures: false,
           lorebookSuggester: widget.lorebookSuggester,
+          cardCharacters: widget.cardCharacters,
           pickFile: widget.pickFile,
         ),
       ),

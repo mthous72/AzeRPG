@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart' show maxCampaignNpcs;
 import '../services/campaigns/campaign_store.dart';
+import '../services/characters/card_character_service.dart';
 import '../services/characters/card_greetings.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_import_service.dart';
@@ -102,6 +103,7 @@ class GameMasterCreationPage extends StatefulWidget {
     required this.onCreated,
     this.library,
     this.lorebookSuggester,
+    this.cardCharacters,
     this.pickFile,
     super.key,
   });
@@ -116,6 +118,10 @@ class GameMasterCreationPage extends StatefulWidget {
 
   /// Passed to each card import.
   final LorebookSuggester? lorebookSuggester;
+
+  /// Passed to each card import: saves the characters a card describes to
+  /// the library (#785). Null hides it.
+  final CardCharacterService? cardCharacters;
 
   /// Picks a card file for an import; the platform's picker by default.
   final Future<PlatformFile?> Function()? pickFile;
@@ -295,6 +301,7 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
                 narrative: true,
                 advancedFeatures: false,
                 lorebookSuggester: widget.lorebookSuggester,
+                cardCharacters: widget.cardCharacters,
                 pickFile: widget.pickFile,
               ),
             ),

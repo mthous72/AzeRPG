@@ -8,14 +8,17 @@ import 'lorebook_review.dart';
 /// The longest part of an entry's content sent to the model.
 const maxSuggestContentLength = 300;
 
-/// Suggests a choice for each lorebook entry: place (#356), lore (#474) or
-/// skip.
+/// Suggests a choice for each lorebook entry: place (#356), lore (#474),
+/// character (#785) or skip.
 abstract interface class LorebookSuggester {
-  /// Choices by entry index for [entries] of [characterName]'s card. Throws
-  /// when the model cannot be asked or its reply cannot be read.
+  /// Choices by entry index for [entries] of [characterName]'s card. With
+  /// [characters], a named person or creature may be suggested as a
+  /// character; without, it is lore. Throws when the model cannot be asked
+  /// or its reply cannot be read.
   Future<Map<int, LorebookChoice>> suggest(
     List<LorebookEntry> entries, {
     required String characterName,
+    bool characters = false,
   });
 }
 
@@ -39,6 +42,7 @@ class ModelLorebookSuggester implements LorebookSuggester {
   Future<Map<int, LorebookChoice>> suggest(
     List<LorebookEntry> entries, {
     required String characterName,
+    bool characters = false,
   }) async {
     final shown = entries.take(maxLorebookEntries).toList();
     try {
@@ -50,7 +54,9 @@ class ModelLorebookSuggester implements LorebookSuggester {
       try {
         reply = await task.client.generate(
           model: task.modelOrDefault,
-          systemPrompt: lorebookSuggestInstructions,
+          systemPrompt: characters
+              ? lorebookSuggestInstructionsWithCharacters
+              : lorebookSuggestInstructions,
           userMessage: lorebookSuggestMessage(shown, characterName),
         );
       } on InferenceException catch (error) {
@@ -59,16 +65,23 @@ class ModelLorebookSuggester implements LorebookSuggester {
       }
       final choices = parseLorebookSuggestions(reply, {
         for (final entry in shown) entry.index,
-      });
+      }, characters: characters);
       _log(
         entries: shown.length,
         places: _count(choices, LorebookChoice.place),
         lore: _count(choices, LorebookChoice.lore),
+        characters: _count(choices, LorebookChoice.character),
         failed: false,
       );
       return choices;
     } catch (_) {
-      _log(entries: shown.length, places: 0, lore: 0, failed: true);
+      _log(
+        entries: shown.length,
+        places: 0,
+        lore: 0,
+        characters: 0,
+        failed: true,
+      );
       rethrow;
     }
   }
@@ -80,11 +93,13 @@ class ModelLorebookSuggester implements LorebookSuggester {
     required int entries,
     required int places,
     required int lore,
+    required int characters,
     required bool failed,
   }) => _logger.event('lorebook_places_suggested', {
     'entries': entries,
     'places': places,
     'lore': lore,
+    'characters': characters,
     'failed': failed,
   });
 }
@@ -99,6 +114,20 @@ const lorebookSuggestInstructions =
     'formatting rules or an empty note. Return only JSON: '
     '{"entries": [{"index": <n>, "choice": "place", "lore" or "skip"}]}. '
     'List every entry once.';
+
+/// The system message when the review offers a Character choice (#785): the
+/// same as [lorebookSuggestInstructions], but a named person moves from lore
+/// to character.
+const lorebookSuggestInstructionsWithCharacters =
+    "You sort the entries of a character card's lorebook. A place is a "
+    'location someone could be in or travel to: a region, settlement, '
+    'building, room or wild area. A character is one named person or '
+    'creature the story could meet. Lore is anything else the story could '
+    'use: factions, items, events, history, customs. Skip an entry that is '
+    "not about the story's world, such as instructions to the writer, "
+    'formatting rules or an empty note. Return only JSON: '
+    '{"entries": [{"index": <n>, "choice": "place", "lore", "character" or '
+    '"skip"}]}. List every entry once.';
 
 String _line(String value) => pyPromptLine(value, value.length);
 
@@ -127,11 +156,13 @@ String lorebookSuggestMessage(
 /// The choices in the model's [reply] for the entries with [indexes]. Text
 /// or a code fence around the object is ignored; items with an unknown
 /// index or choice are left out, and an entry the reply does not mention is
-/// lore (#474). Throws a [FormatException] when the reply holds no object.
+/// lore (#474). Without [characters], a `character` choice is lore (#785).
+/// Throws a [FormatException] when the reply holds no object.
 Map<int, LorebookChoice> parseLorebookSuggestions(
   String reply,
-  Set<int> indexes,
-) {
+  Set<int> indexes, {
+  bool characters = false,
+}) {
   final object = readReplyObject(reply);
   final choices = {for (final index in indexes) index: LorebookChoice.lore};
   final items = object['entries'];
@@ -149,7 +180,9 @@ Map<int, LorebookChoice> parseLorebookSuggestions(
       item['choice'] is String ? (item['choice'] as String).trim() : null,
     );
     if (index == null || choice == null || !indexes.contains(index)) continue;
-    choices[index] = choice;
+    choices[index] = choice == LorebookChoice.character && !characters
+        ? LorebookChoice.lore
+        : choice;
   }
   return choices;
 }

@@ -508,6 +508,7 @@ class _FakeSuggester implements LorebookSuggester {
   Future<Map<int, LorebookChoice>> suggest(
     List<LorebookEntry> entries, {
     required String characterName,
+    bool characters = false,
   }) async {
     asked.add(characterName);
     if (fails) throw StateError('no model');

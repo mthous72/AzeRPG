@@ -6,6 +6,7 @@ import '../engine_campaign.dart' show additionalNpcIds;
 import '../json_coerce.dart';
 import '../local_database_api.dart';
 import '../settings/favorite_characters_store.dart';
+import 'card_characters.dart';
 import 'character_card.dart';
 
 /// A character cannot be deleted because campaigns still use it. [message]
@@ -29,12 +30,20 @@ String characterInUseMessage(List<String> titles) =>
 
 /// A saved character and the campaigns that use it.
 class LibraryCharacter {
-  const LibraryCharacter(this.character, this.usedBy);
+  const LibraryCharacter(this.character, this.usedBy, {this.sourceName});
 
   final SavedCharacter character;
 
   /// Titles of the campaigns that reference the character, sorted.
   final List<String> usedBy;
+
+  /// The name of the card the character was pulled out of (#785): the
+  /// card's row's current name, else the name its link stored when the card
+  /// was deleted. Null for a character with no card link.
+  final String? sourceName;
+
+  /// The character's link to the card it was pulled out of (#785), or null.
+  SourceCardLink? get sourceCard => SourceCardLink.of(character.json);
 
   String get id => character.id;
 
@@ -60,20 +69,37 @@ class CharacterLibraryService {
   /// Every saved character, by lower-case name then ID.
   Future<List<LibraryCharacter>> list() async {
     final used = await _usedBy();
+    final rows = await _database.list('characters');
+    final names = {
+      for (final row in rows)
+        if (row['id'] case final String id when id.isNotEmpty)
+          id: jsonText(row['name']),
+    };
     final characters =
         [
-          for (final row in await _database.list('characters'))
+          for (final row in rows)
             if (row['id'] case final String id when id.isNotEmpty)
               LibraryCharacter(
                 SavedCharacter(row),
                 (used[id] ?? const <String>{}).toList()
                   ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())),
+                sourceName: sourceName(SourceCardLink.of(row), names),
               ),
         ]..sort((a, b) {
           final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
           return byName != 0 ? byName : a.id.compareTo(b.id);
         });
     return characters;
+  }
+
+  /// The name of the card [link] points to (#785): the current name of its
+  /// row in [names] (names by ID) when it has one, else the name the link
+  /// stored. Null without a link.
+  static String? sourceName(SourceCardLink? link, Map<String, String> names) {
+    if (link == null) return null;
+    final current = names[link.id];
+    if (current != null && current.isNotEmpty) return current;
+    return link.name.isEmpty ? unnamedCharacter : link.name;
   }
 
   /// Deletes the character [id] from this device. Throws a [CharacterInUse]

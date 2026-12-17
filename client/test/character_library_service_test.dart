@@ -1,6 +1,7 @@
 // The character library service (#561): list, delete, and what blocks it.
 import 'package:azerpg_client/services/campaigns/campaign_cast_service.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
+import 'package:azerpg_client/services/characters/card_characters.dart';
 import 'package:azerpg_client/services/characters/character_library_service.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -127,5 +128,35 @@ void main() {
     await library.delete('cora');
 
     expect((await cast.load('a')).candidates, isEmpty);
+  });
+
+  test('a character from a card names its card, or the link when it is gone '
+      '(#785)', () async {
+    await save('card', 'The Ashford Family');
+    await database.put('characters', 'mara', {
+      ..._npc('mara', 'Mara'),
+      'extensions': {
+        sourceCardKey: {
+          'id': 'card',
+          'name': 'Ashford Family (old name)',
+          'fingerprint': 'sha256:1',
+        },
+      },
+    });
+
+    var listed = await library.list();
+    final mara = listed.firstWhere((c) => c.id == 'mara');
+    expect(mara.sourceCard!.id, 'card');
+    expect(mara.sourceCard!.fingerprint, 'sha256:1');
+    expect(mara.sourceName, 'The Ashford Family');
+    final card = listed.firstWhere((c) => c.id == 'card');
+    expect(card.sourceCard, isNull);
+    expect(card.sourceName, isNull);
+
+    // Deleting the card keeps the link and its stored name.
+    await library.delete('card');
+    listed = await library.list();
+    expect(listed.single.sourceName, 'Ashford Family (old name)');
+    expect(listed.single.sourceCard!.id, 'card');
   });
 }

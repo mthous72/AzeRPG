@@ -3,12 +3,14 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../services/characters/card_character_service.dart';
 import '../services/characters/character_card_png.dart';
 import '../services/characters/character_library_service.dart';
 import '../services/settings/favorite_characters_store.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
+import 'widgets/card_characters_review_dialog.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/favorite_star.dart';
 import 'widgets/messages.dart';
@@ -16,11 +18,22 @@ import 'widgets/save_file.dart';
 import 'widgets/selection_mode.dart';
 
 /// The characters saved on this device (#561): search them, delete one no
-/// campaign uses, and export one as a JSON or PNG card.
+/// campaign uses, and export one as a JSON or PNG card. With
+/// [cardCharacters], find the characters a saved card describes and save
+/// them as characters of their own (#785).
 class CharacterLibraryPage extends StatefulWidget {
-  const CharacterLibraryPage({required this.library, this.saveFile, super.key});
+  const CharacterLibraryPage({
+    required this.library,
+    this.cardCharacters,
+    this.saveFile,
+    super.key,
+  });
 
   final CharacterLibraryService library;
+
+  /// Pulls the characters a card describes into the library (#785); null
+  /// hides the find button.
+  final CardCharacterService? cardCharacters;
 
   /// Saves an exported card; null uses the platform's save dialog. Tests
   /// pass their own.
@@ -158,6 +171,20 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
         context.showMessage(describeFailure('Could not export', error));
       }
     }
+  }
+
+  /// Finds the characters [character]'s card describes and saves the kept
+  /// ones (#785), then lists the library again.
+  Future<void> _findCharacters(
+    CardCharacterService service,
+    LibraryCharacter character,
+  ) async {
+    final saved = await findCardCharacters(
+      context,
+      service,
+      Map<String, dynamic>.from(character.character.json),
+    );
+    if (saved != null && mounted) await _load();
   }
 
   static String _roleLabel(LibraryCharacter character) =>
@@ -307,6 +334,13 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(lines, maxLines: 1, overflow: TextOverflow.ellipsis),
+          if (character.sourceName case final source?)
+            Text(
+              'From $source',
+              key: Key('library-source-${character.id}'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           if (character.inUse)
             Text(
               'In use: ${character.usedBy.join(', ')}',
@@ -324,6 +358,14 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
                     favorites: favorites,
                     characterId: character.id,
                     name: character.name,
+                  ),
+                if (widget.cardCharacters case final service?
+                    when character.sourceCard == null)
+                  IconButton(
+                    key: Key('library-find-${character.id}'),
+                    tooltip: 'Find characters in ${character.name}',
+                    icon: const Icon(Icons.group_add_outlined),
+                    onPressed: () => _findCharacters(service, character),
                   ),
                 PopupMenuButton<_ExportFormat>(
                   key: Key('library-export-${character.id}'),

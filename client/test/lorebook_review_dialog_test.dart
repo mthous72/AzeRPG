@@ -29,11 +29,13 @@ void main() {
     bool showAll = false,
     bool compact = false,
     String? note,
+    bool allowCharacters = false,
+    double width = 1000,
   }) async {
     closed = false;
     result = null;
     tester.view
-      ..physicalSize = const Size(1000, 2000)
+      ..physicalSize = Size(width, 2000)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -51,6 +53,7 @@ void main() {
                     showAll: showAll,
                     compact: compact,
                     note: note,
+                    allowCharacters: allowCharacters,
                   ),
                 );
                 closed = true;
@@ -99,13 +102,62 @@ void main() {
       for (final choice in LorebookChoice.values) {
         expect(
           find.byKey(Key('lorebook-entry-${entry.index}-${choice.wire}')),
-          findsOneWidget,
+          choice == LorebookChoice.character ? findsNothing : findsOneWidget,
         );
       }
     }
     expect(find.text('Place'), findsNWidgets(_entries.length));
     expect(find.text('Lore'), findsNWidgets(_entries.length));
     expect(find.text('Skip'), findsNWidgets(_entries.length + 1));
+    expect(find.text('Character'), findsNothing);
+    expect(find.textContaining('characters of their own'), findsNothing);
+  });
+
+  group('characters (#785)', () {
+    testWidgets('Character shows only when allowed; choosing it pops it', (
+      tester,
+    ) async {
+      await open(tester, allowCharacters: true);
+
+      expect(find.text('Character'), findsNWidgets(_entries.length));
+      expect(
+        find.textContaining(
+          'Characters are saved to your library as characters of their own.',
+        ),
+        findsOneWidget,
+      );
+      await choose(tester, 1, LorebookChoice.character);
+      expect(choiceOf(tester, 1), LorebookChoice.character);
+      await tester.tap(find.byKey(const Key('lorebook-keep')));
+      await tester.pumpAndSettle();
+
+      expect(result!.choices[1], LorebookChoice.character);
+    });
+
+    testWidgets('without it, an initial character choice shows as lore', (
+      tester,
+    ) async {
+      await open(tester, initial: {1: LorebookChoice.character});
+
+      expect(choiceOf(tester, 1), LorebookChoice.lore);
+      await tester.tap(find.byKey(const Key('lorebook-keep')));
+      await tester.pumpAndSettle();
+      expect(result!.choices[1], LorebookChoice.lore);
+    });
+
+    testWidgets('compact rows fit four choices at 360 dp', (tester) async {
+      await open(
+        tester,
+        compact: true,
+        allowCharacters: true,
+        width: 360,
+        initial: {1: LorebookChoice.character},
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(choiceOf(tester, 1), LorebookChoice.character);
+      expect(find.text('Character'), findsNWidgets(_entries.length));
+    });
   });
 
   testWidgets('starts from the initial choices, missing ones as lore', (

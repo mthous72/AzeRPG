@@ -5,6 +5,9 @@ import 'package:azerpg_client/engine/engine.dart' as engine;
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cards.dart';
 import 'package:azerpg_client/services/campaigns/campaign_model_settings_service.dart';
+import 'package:azerpg_client/services/characters/card_characters.dart';
+import 'package:azerpg_client/services/engine_campaign.dart'
+    show additionalNpcIdsKey;
 import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_database.dart';
@@ -2362,6 +2365,97 @@ void main() {
       expect(
         await database.listCampaignItems(EngineTables.campaignFacts, 'c1'),
         hasLength(2),
+      );
+    });
+  });
+
+  group('characters extracted from a card (#785)', () {
+    const cardId = 'family-card';
+
+    /// Makes c1's NPC a character pulled out of a card saved on the phone.
+    Future<void> extractNpc(MemoryDatabase db) async {
+      await db.put(
+        'characters',
+        cardId,
+        character(cardId, 'npc', 'The Marsh Family'),
+      );
+      final npc = (await db.get('characters', 'c1-npc'))!;
+      await db.put('characters', 'c1-npc', {
+        ...npc,
+        'extensions': {
+          ...npc['extensions'] as Map,
+          sourceCardKey: {
+            'id': cardId,
+            'name': 'The Marsh Family',
+            'fingerprint': 'sha256:abc',
+          },
+        },
+      });
+    }
+
+    String? linkOf(MemoryDatabase db, Object? id) =>
+        SourceCardLink.of(db.tables['characters']![id]!)?.id;
+
+    test('the export carries the source card, not as a member', () async {
+      await extractNpc(phone);
+
+      final bundle = CampaignBundle.decode(await exportPhone());
+      final bundled = bundle.campaigns.single;
+      expect(
+        [for (final c in bundled.characters) c['id']],
+        ['c1-npc', 'c1-pc', cardId],
+      );
+      expect(bundled.campaign.containsKey(additionalNpcIdsKey), isFalse);
+      expect(bundled.campaign['primary_npc_id'], 'c1-npc');
+    });
+
+    test('a missing source card is left out', () async {
+      await extractNpc(phone);
+      await phone.applyChanges(
+        const LocalChanges(deletedRows: [(table: 'characters', id: cardId)]),
+      );
+
+      final bundle = CampaignBundle.decode(await exportPhone());
+      expect(
+        [for (final c in bundle.campaigns.single.characters) c['id']],
+        ['c1-npc', 'c1-pc'],
+      );
+    });
+
+    test('an empty device keeps the IDs and the link', () async {
+      await extractNpc(phone);
+
+      await importTo(desktop, await exportPhone());
+
+      expect(
+        desktop.tables['characters']![cardId]!['name'],
+        'The Marsh Family',
+      );
+      expect(linkOf(desktop, 'c1-npc'), cardId);
+    });
+
+    test('keep both links the copy to the imported card', () async {
+      await extractNpc(phone);
+      await seedCampaign(desktop, 'c1', turns: 3, prefix: 'desk');
+
+      await importTo(
+        desktop,
+        await exportPhone(),
+        choices: {'c1': ImportChoice.newCopy},
+      );
+
+      final copy = desktop.tables['campaigns']!.values.singleWhere(
+        (c) => c['id'] != 'c1',
+      );
+      final npcId = copy['primary_npc_id'];
+      expect(npcId, isNot('c1-npc'));
+      final link = linkOf(desktop, npcId);
+      expect(link, isNot(cardId));
+      expect(desktop.tables['characters']![link]!['name'], 'The Marsh Family');
+      expect(
+        (desktop.tables['characters']![npcId]!['extensions']
+            as Map)[sourceCardKey]['name'],
+        'The Marsh Family',
       );
     });
   });

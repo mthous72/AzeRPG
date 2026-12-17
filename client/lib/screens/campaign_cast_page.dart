@@ -148,6 +148,7 @@ class _CampaignCastPageState extends State<CampaignCastPage>
                 lorebookSuggester: widget.cast.lorebookSuggesterFor(
                   widget.campaignId,
                 ),
+                cardCharacters: widget.cast.cardCharacters,
                 narrative: _view?.narrative ?? false,
                 title: 'New NPC',
                 attachLabel: 'Add to campaign',
@@ -176,6 +177,7 @@ class _CampaignCastPageState extends State<CampaignCastPage>
           lorebookSuggester: widget.cast.lorebookSuggesterFor(
             widget.campaignId,
           ),
+          cardCharacters: widget.cast.cardCharacters,
           pickFile: widget.pickFile,
         ),
       ),

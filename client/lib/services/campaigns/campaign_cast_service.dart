@@ -6,6 +6,7 @@ import '../../engine/engine.dart'
         campaignMechanicalState,
         maxCampaignNpcs;
 import '../character_generator.dart';
+import '../characters/card_character_service.dart';
 import '../characters/card_repair.dart';
 import '../characters/character_card.dart';
 import '../characters/lorebook_suggester.dart';
@@ -111,6 +112,7 @@ class CampaignCastService {
     this.generator,
     this.repairer,
     this.lorebookSuggester,
+    this.cardCharacters,
     this.favorites,
     this._campaignGenerator,
     this._campaignRepairer,
@@ -149,6 +151,10 @@ class CampaignCastService {
   /// Pre-ticks the places in an NPC card's lorebook (#356); null ticks
   /// none.
   final LorebookSuggester? lorebookSuggester;
+
+  /// Pulls the characters an imported card describes into the library
+  /// (#785); null hides **Find characters in this card**.
+  final CardCharacterService? cardCharacters;
 
   final CharacterGenerator? Function(String campaignId)? _campaignGenerator;
   final CardRepairer? Function(String campaignId)? _campaignRepairer;

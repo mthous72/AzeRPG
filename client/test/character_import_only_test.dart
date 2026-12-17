@@ -649,7 +649,7 @@ void main() {
               ),
             ),
           ))
-            ((row.child as Row).children.first as Expanded).child,
+            (row.child as Wrap).children.first,
         ].map((text) => (text as Text).data).toList();
         expect(names, [
           'Ashford Market',
@@ -704,6 +704,7 @@ class _PlacesSuggester implements LorebookSuggester {
   Future<Map<int, LorebookChoice>> suggest(
     List<LorebookEntry> entries, {
     required String characterName,
+    bool characters = false,
   }) async => {
     0: LorebookChoice.place,
     5: LorebookChoice.place,
