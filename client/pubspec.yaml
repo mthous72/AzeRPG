@@ -59,6 +59,9 @@ flutter:
     - assets/providers/free-providers.json
     # ExoPlayer's Apache-2.0 notice (#813): Gradle deps are not collected.
     - assets/android_player/LICENSE.txt
+    # The on-device voice's notices (#898): native libraries and downloaded
+    # files are not collected either.
+    - assets/kokoro/NOTICE.txt
     # The open-book frame (#335). 2.0x/ and 3.0x/ variants are picked up
     # automatically. Placement: docs/art/README.md. Covers are declared by
     # the screens that draw them (#337, #338).

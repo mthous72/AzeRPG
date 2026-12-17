@@ -898,6 +898,51 @@ Addresses, by platform:
 - **Which servers work.** Only servers that have been tried are named in the release notes, with
   their version. Others may work; none is claimed.
 
+#### On-device voice (#898)
+
+Narration can be read by **Kokoro**, a voice that runs on the device itself, on Android and
+Windows ([ADR-023](decisions/ADR-023-on-device-kokoro.md), plan:
+[issue-898](plans/issue-898-on-device-kokoro.md)). It needs no server, key or account, and the
+story text never leaves the device. Device voices stay the default.
+
+- **Set up.** In Read-aloud settings, choose **Kokoro (on this device)** in the **Voice provider**
+  list. The panel shows the size (about 148 MB to download and to keep), says that nothing else
+  has to be installed, and on Android on mobile data warns that the download uses data. **Download**
+  fetches the files. The choice is saved only once they are installed. **Cancel** stops a download
+  and removes what it wrote. **Remove voice** (after a confirm) deletes the files and goes back to
+  the device voices.
+- **Voices.** 28 English voices, American then British, default `af_heart`. The voice list shows
+  once the voice is installed.
+- **Who can use it.** A device with at least 4 GB of memory and free space for the download plus 50
+  MB. Otherwise the panel says why, and nothing is downloaded.
+- **Where the files are.** `voices/kokoro-v1_0-int8/` under the app's support folder
+  (`%APPDATA%\io.github.mthous72\AzeRPG` on Windows, which the uninstaller keeps; the app's files
+  folder on Android). `installed.json` is written last, so a folder without it is never used, and
+  every file is checked against a fixed size and SHA-256 at install. At start-up only the marker
+  and the sizes are checked; a damaged install says **Install again**.
+- **What is downloaded.** Six files from the sherpa-onnx maintainer's Hugging Face repository at a
+  pinned commit. Only those addresses are asked for, nothing else is sent, and a file that does not
+  match is deleted.
+- **How it reads.** Kokoro makes the audio on this device first, then plays it, so a passage
+  starts after a wait that can be about as long as the passage itself, or longer on a slower
+  device. The read-aloud button shows a progress ring and "Preparing voice (2 of 5 sentences), tap
+  to stop"; a tap stops at once. A reply longer than 1,000 characters is read piece by piece, each
+  with its own wait. Each piece is cached, so a replay is instant. Numbers, dice (`2d6+3`), times
+  and game abbreviations are spoken as words, and names the dictionary lacks get a generated
+  pronunciation.
+- **Leaving.** Leaving the play screen stops reading and frees the model's memory. Putting the app
+  in the background pauses the work, and the 90 second stall limit does not count that time.
+- **Failure.** A failed or stalled passage ends, skips nothing, caches nothing, and offers **Use
+  device voice**. If the last model load never finished (the system may have ended the app for
+  memory), the app says so once and goes back to the device voices; the voice stays installed.
+- **Not in exports or backups:** the files, the provider choice (`kokoro`) and the voice
+  (`read_aloud_kokoro_voice`).
+- **Cost to everyone.** The engine's native libraries are in every build, opted in or not:
+  `sherpa-onnx-c-api.dll` and `onnxruntime.dll` on Windows, and one set per ABI on Android
+  (`arm64-v8a`, `armeabi-v7a`, `x86_64`).
+- **Check before release.** `pwsh tools/check_kokoro_voice.ps1` downloads each file and compares its
+  size and SHA-256 with the manifest.
+
 #### Returned audio clips (groundwork)
 
 A clip player and a disk cache are in place for voices that return audio rather than speaking

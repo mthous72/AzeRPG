@@ -41,6 +41,12 @@ android {
         applicationId = "io.github.mthous72.azerpg"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // The on-device voice's native libraries (sherpa_onnx, #898) ship in every build, one set
+        // per ABI, so only the ABIs the platform table names are packaged: the 32-bit x86 set is
+        // dropped.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
