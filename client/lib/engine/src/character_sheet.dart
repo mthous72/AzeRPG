@@ -195,6 +195,9 @@ class CharacterSheet extends EngineModel {
       _nullable('subclass', const StrType(max: 50)),
       _nullable('level', const IntType(ge: 1, le: maxSheetLevel)),
       _nullable('classes', ListType(ModelType(() => SheetClass.schema))),
+      // The class the player last took a level in (#873), so a level-up
+      // offers it first. Only a multiclass sheet has one.
+      _nullable('last_levelled_class', _key),
       Field('species', _key),
       Field('species_detail', const StrType(max: 100), orElse: (_) => ''),
       Field('background', _key),
@@ -214,7 +217,7 @@ class CharacterSheet extends EngineModel {
       _map('overrides', const IntType()),
       _list('override_history', ModelType(() => SheetOverride.schema)),
     ],
-    omittedWhenNull: const {'class', 'level', 'classes'},
+    omittedWhenNull: const {'class', 'level', 'classes', 'last_levelled_class'},
     after: (value) {
       final classes = value['classes'] as List?;
       if (classes != null) {
@@ -232,11 +235,19 @@ class CharacterSheet extends EngineModel {
           }
           total += c['level'] as int;
         }
+        final last = value['last_levelled_class'];
+        if (last != null && !seen.contains(last)) {
+          return 'the class last levelled is one of the sheet\'s classes';
+        }
         if (total > maxSheetLevel) {
           return 'a character has at most $maxSheetLevel levels in all '
               'classes together';
         }
       } else {
+        if (value['last_levelled_class'] != null) {
+          return 'only a sheet with a list of classes has a class last '
+              'levelled';
+        }
         if (value['class'] == null || value['level'] == null) {
           return 'a sheet has a class and a level';
         }
@@ -289,6 +300,10 @@ class CharacterSheet extends EngineModel {
     ];
   }
 
+  /// The class the player last took a level in, or null when unknown or in
+  /// a one-class sheet (#873).
+  String? get lastLevelledClass => json['last_levelled_class'] as String?;
+
   /// Whether the sheet holds two or more classes.
   bool get isMulticlass => classes.length > 1;
 
@@ -305,14 +320,23 @@ class CharacterSheet extends EngineModel {
   /// 1 gives: one class in today's form, two or more as `classes` with
   /// schema version 2. Throws a [ValidationError] when the result is not a
   /// sheet.
+  ///
+  /// [lastLevelled] names the class the player last took a level in; the
+  /// sheet keeps the one it had when it is null and still a class.
   CharacterSheet withClasses(
-    List<({String classKey, String? subclass, int level})> list,
-  ) {
+    List<({String classKey, String? subclass, int level})> list, {
+    String? lastLevelled,
+  }) {
     final next = Map<String, dynamic>.of(json)
       ..remove('class')
       ..remove('subclass')
       ..remove('level')
       ..remove('classes');
+    if (lastLevelled != null) next['last_levelled_class'] = lastLevelled;
+    if (list.length == 1 ||
+        !list.any((c) => c.classKey == next['last_levelled_class'])) {
+      next.remove('last_levelled_class');
+    }
     if (list.length == 1) {
       next['schema_version'] = 1;
       next['class'] = list.first.classKey;

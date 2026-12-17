@@ -5,7 +5,8 @@ import '../services/picked_file.dart';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/engine.dart' show MechanicalState, SrdRules, formatTimestamp;
+import '../engine/engine.dart'
+    show EngineRules, MechanicalState, SrdRules, formatTimestamp;
 import '../services/campaigns/campaign_store.dart';
 import '../services/card_import/lorebook_reader.dart';
 import '../services/character_generator.dart';
@@ -70,6 +71,7 @@ class CharacterSetupPage extends StatefulWidget {
     this.lorebookSuggester,
     this.cardCharacters,
     this.levelUp = false,
+    this.engineRules = EngineRules.standard,
     super.key,
   });
   final CampaignStore campaignStore;
@@ -124,6 +126,9 @@ class CharacterSetupPage extends StatefulWidget {
   /// Opens the sheet builder at the next level as the page appears, for a
   /// level-up earned in play (#572). Ignored without a sheet.
   final bool levelUp;
+
+  /// The campaign's rule switches, for the sheet builder (#873).
+  final EngineRules engineRules;
 
   @override
   State<CharacterSetupPage> createState() => _CharacterSetupPageState();
@@ -214,6 +219,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
           initial: _editor.sheet,
           existing: existing,
           raiseLevel: raise,
+          engineRules: widget.engineRules,
         ),
       ),
     );
