@@ -34,7 +34,8 @@ class NpcStateEngine {
   NpcState apply(NpcState state, NpcStateUpdateProposal proposal) {
     if (proposal.status != NpcProposalStatus.approved) {
       throw const InvalidInputError(
-          'NPC proposal must be approved before application');
+        'NPC proposal must be approved before application',
+      );
     }
     final NpcStateUpdates updates;
     try {
@@ -54,7 +55,7 @@ class NpcStateEngine {
     // bounded; rows saved before the caps are cut on their next update.
     values['memories'] = capMemories([
       ...state.json['memories'] as List,
-      if (memory != null) memory,
+      ?memory,
     ]);
     values['update_history'] = capUpdateHistory([
       ...state.json['update_history'] as List,

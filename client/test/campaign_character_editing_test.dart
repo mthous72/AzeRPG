@@ -37,11 +37,13 @@ const _id = 'c';
 const _user = 'user-c';
 const _npc = 'npc-c';
 
-CampaignCastService castOn(MemoryDatabase db) => CampaignCastService(db,
-    characters: LocalCampaignStore(
-      campaigns: LocalCampaignRepository(db),
-      characters: LocalCharacterRepository(db),
-    ));
+CampaignCastService castOn(MemoryDatabase db) => CampaignCastService(
+  db,
+  characters: LocalCampaignStore(
+    campaigns: LocalCampaignRepository(db),
+    characters: LocalCharacterRepository(db),
+  ),
+);
 
 /// Pumps frames for a second and a half: not pumpAndSettle, which does not
 /// return while a turn's bar animates.
@@ -55,31 +57,39 @@ void main() {
   late MemoryDatabase db;
 
   Future<void> seed(WidgetTester tester) => tester.runAsync(() async {
-        db = MemoryDatabase();
-        await saveCampaignRows(db, _id);
-        await addNpc(db, 'bram', 'Bram');
-        await listNpcs(db, ['bram']);
-      });
+    db = MemoryDatabase();
+    await saveCampaignRows(db, _id);
+    await addNpc(db, 'bram', 'Bram');
+    await listNpcs(db, ['bram']);
+  });
 
-  Future<HangingProvider> pumpPlay(WidgetTester tester,
-      {required Size size, bool advanced = true, bool cast = true}) async {
+  Future<HangingProvider> pumpPlay(
+    WidgetTester tester, {
+    required Size size,
+    bool advanced = true,
+    bool cast = true,
+  }) async {
     await seed(tester);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final provider = HangingProvider.gated();
-    await tester.pumpWidget(MaterialApp(
-      theme: storybookTheme(),
-      home: ConversationPage(
-        campaignId: _id,
-        cache: SecureStorageCacheStore(MemoryStorage()),
-        streamClient: provider.client,
-        cast: cast ? castOn(db) : null,
-        characters:
-            CampaignCharactersService(db, rules: () async => loadSrdRules()),
-        advancedFeatures: advanced,
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: storybookTheme(),
+        home: ConversationPage(
+          campaignId: _id,
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          streamClient: provider.client,
+          cast: cast ? castOn(db) : null,
+          characters: CampaignCharactersService(
+            db,
+            rules: () async => loadSrdRules(),
+          ),
+          advancedFeatures: advanced,
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
     return provider;
   }
@@ -92,16 +102,19 @@ void main() {
       tester.widget<TextField>(find.byType(TextField).first).controller!.text;
 
   Future<Map<String, dynamic>> row(
-          WidgetTester tester, String table, String id) async =>
-      (await tester.runAsync(() => db.get(table, id)))!;
+    WidgetTester tester,
+    String table,
+    String id,
+  ) async => (await tester.runAsync(() => db.get(table, id)))!;
 
   Future<String> library(WidgetTester tester) async =>
       jsonEncode(await tester.runAsync(() => db.list('characters')));
 
   Future<Map<String, dynamic>> copies(WidgetTester tester) async =>
       Map<String, dynamic>.from(
-          (await row(tester, 'campaigns', _id))[characterCopiesKey] as Map? ??
-              const {});
+        (await row(tester, 'campaigns', _id))[characterCopiesKey] as Map? ??
+            const {},
+      );
 
   Future<void> openEditor(WidgetTester tester, String id) async {
     await tester.tap(open);
@@ -125,8 +138,9 @@ void main() {
   }
 
   group('play screen (#515)', () {
-    testWidgets('a phone edits over the bottom sheet and keeps the draft',
-        (tester) async {
+    testWidgets('a phone edits over the bottom sheet and keeps the draft', (
+      tester,
+    ) async {
       await pumpPlay(tester, size: const Size(412, 915));
       final before = await library(tester);
       await tester.enterText(find.byType(TextField), 'my draft');
@@ -146,8 +160,9 @@ void main() {
       expect(storyText(tester), 'my draft');
     });
 
-    testWidgets('a wide window edits over the docked panel, keeping focus',
-        (tester) async {
+    testWidgets('a wide window edits over the docked panel, keeping focus', (
+      tester,
+    ) async {
       await pumpPlay(tester, size: const Size(1280, 800));
       final before = await library(tester);
       await tester.enterText(find.byType(TextField), 'my draft');
@@ -159,15 +174,18 @@ void main() {
       expect(find.byKey(const Key('characters-view')), findsOneWidget);
       expect(find.text('The new harbor master.'), findsOneWidget);
       expect(await library(tester), before);
-      expect((await copies(tester))[_npc]['description'],
-          'The new harbor master.');
+      expect(
+        (await copies(tester))[_npc]['description'],
+        'The new harbor master.',
+      );
       expect(storyText(tester), 'my draft');
       expect(
-          tester
-              .widget<EditableText>(find.byType(EditableText).first)
-              .focusNode
-              .hasFocus,
-          isTrue);
+        tester
+            .widget<EditableText>(find.byType(EditableText).first)
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
     });
 
     testWidgets('cancel, then discard, writes nothing', (tester) async {
@@ -198,23 +216,29 @@ void main() {
       await tester.tap(find.byTooltip('Send'));
       await _pumpFrames(tester);
       for (final id in [_user, _npc, 'bram']) {
-        expect(tester.widget<IconButton>(edit(id)).onPressed, isNull,
-            reason: id);
+        expect(
+          tester.widget<IconButton>(edit(id)).onPressed,
+          isNull,
+          reason: id,
+        );
       }
 
       provider.end.complete();
       await tester.pumpAndSettle();
       // The reload after the turn saves the history through the cache,
       // which needs real time to finish.
-      await waitFor(tester,
-          () => tester.widget<IconButton>(edit(_user)).onPressed != null,
-          reason: 'Edit to be enabled again');
+      await waitFor(
+        tester,
+        () => tester.widget<IconButton>(edit(_user)).onPressed != null,
+        reason: 'Edit to be enabled again',
+      );
       await tester.pumpAndSettle();
       expect(tester.widget<IconButton>(edit(_user)).onPressed, isNotNull);
     });
 
-    testWidgets('the main NPC and an other NPC are edited in this campaign',
-        (tester) async {
+    testWidgets('the main NPC and an other NPC are edited in this campaign', (
+      tester,
+    ) async {
       await pumpPlay(tester, size: const Size(1280, 800));
       final before = await library(tester);
 
@@ -237,8 +261,9 @@ void main() {
       expect(await library(tester), before);
     });
 
-    testWidgets('a name another character has is refused, saving nothing',
-        (tester) async {
+    testWidgets('a name another character has is refused, saving nothing', (
+      tester,
+    ) async {
       await pumpPlay(tester, size: const Size(1280, 800));
       final before = jsonEncode(db.tables);
 
@@ -275,63 +300,68 @@ void main() {
   });
 
   group('the next turn (#515)', () {
-    test("uses the copy's sheet identity; the saved character is unchanged",
-        () async {
-      final db = MemoryDatabase();
-      await saveCampaignRows(db, _id);
-      final before = jsonEncode(await db.get('characters', _user));
-      final requests = <Map<String, dynamic>>[];
-      final provider = DirectTurnProvider(
-        store: LocalTurnStore(db, recapLabel: 'Recap'),
-        sx5: Sx5Loader(sourceUrl: ''),
-        openRouter: OpenRouterClient(
-          keyStore: FakeKeyStore(key: 'sk-test'),
-          httpClient: MockClient.streaming((request, body) async {
-            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-                as Map<String, dynamic>);
-            return sseResponse([
-              openRouterDelta(
-                  jsonEncode({'narration': 'You wait.', 'proposals': []})),
-              openRouterDone,
-            ]);
-          }),
-        ),
-      );
-      final cards = CampaignCards(db);
-      final card = await cards.editable(_id, _user);
-      await cards.save(
-          _id,
-          _user,
-          {
-            ...card,
-            'extensions': {
-              characterSheetKey: sheetJson(
-                cls: 'wizard',
-                subclass: 'evoker',
-                level: 4,
-                species: 'elf',
-                background: 'sage',
-                base: const [8, 13, 14, 15, 12, 10],
-                bonuses: const {'intelligence': 2, 'wisdom': 1},
-                skills: const [
-                  'arcana',
-                  'history',
-                  'investigation',
-                  'medicine',
-                  'perception',
-                ],
-              ),
-            },
-            'mechanical': {'hit_points_current': 20, 'hit_points_maximum': 20},
+    test(
+      "uses the copy's sheet identity; the saved character is unchanged",
+      () async {
+        final db = MemoryDatabase();
+        await saveCampaignRows(db, _id);
+        final before = jsonEncode(await db.get('characters', _user));
+        final requests = <Map<String, dynamic>>[];
+        final provider = DirectTurnProvider(
+          store: LocalTurnStore(db, recapLabel: 'Recap'),
+          sx5: Sx5Loader(sourceUrl: ''),
+          openRouter: OpenRouterClient(
+            keyStore: FakeKeyStore(key: 'sk-test'),
+            httpClient: MockClient.streaming((request, body) async {
+              requests.add(
+                jsonDecode(await utf8.decoder.bind(body).join())
+                    as Map<String, dynamic>,
+              );
+              return sseResponse([
+                openRouterDelta(
+                  jsonEncode({'narration': 'You wait.', 'proposals': []}),
+                ),
+                openRouterDone,
+              ]);
+            }),
+          ),
+        );
+        final cards = CampaignCards(db);
+        final card = await cards.editable(_id, _user);
+        await cards.save(_id, _user, {
+          ...card,
+          'extensions': {
+            characterSheetKey: sheetJson(
+              cls: 'wizard',
+              subclass: 'evoker',
+              level: 4,
+              species: 'elf',
+              background: 'sage',
+              base: const [8, 13, 14, 15, 12, 10],
+              bonuses: const {'intelligence': 2, 'wisdom': 1},
+              skills: const [
+                'arcana',
+                'history',
+                'investigation',
+                'medicine',
+                'perception',
+              ],
+            ),
           },
-          expectedRole: 'user');
+          'mechanical': {'hit_points_current': 20, 'hit_points_maximum': 20},
+        }, expectedRole: 'user');
 
-      await for (final _ in provider.stream(TurnTrace('r'),
-          campaignId: _id, playerInput: 'wait', turnId: 't1')) {}
+        await for (final _ in provider.stream(
+          TurnTrace('r'),
+          campaignId: _id,
+          playerInput: 'wait',
+          turnId: 't1',
+        )) {}
 
-      final system = messageText((requests.single['messages'] as List).first);
-      expect(system, contains('level 4 elf wizard (Evoker); 20 of 20'));
-      expect(jsonEncode(await db.get('characters', _user)), before);
-    });
+        final system = messageText((requests.single['messages'] as List).first);
+        expect(system, contains('level 4 elf wizard (Evoker); 20 of 20'));
+        expect(jsonEncode(await db.get('characters', _user)), before);
+      },
+    );
   });
 }

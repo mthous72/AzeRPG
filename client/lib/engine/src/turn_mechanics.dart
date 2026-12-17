@@ -84,12 +84,13 @@ class MechanicalCharacter {
   final Set<String> shortRestResources;
 
   MechanicalCharacter withState(MechanicalState state) => MechanicalCharacter(
-      characterId: characterId,
-      name: name,
-      state: state,
-      identity: identity,
-      sheet: sheet,
-      shortRestResources: shortRestResources);
+    characterId: characterId,
+    name: name,
+    state: state,
+    identity: identity,
+    sheet: sheet,
+    shortRestResources: shortRestResources,
+  );
 
   /// [summary], after [identity] when there is one, then [sheet] on a line
   /// of its own when there is one.
@@ -133,8 +134,8 @@ class MechanicalCharacter {
     final hitPoints = current == null
         ? 'no hit points recorded'
         : maximum == null
-            ? '$current hit points'
-            : '$current of $maximum hit points';
+        ? '$current hit points'
+        : '$current of $maximum hit points';
     final conditions = state.conditions;
     final saves = _deathSaves(state);
     return conditions.isEmpty
@@ -185,30 +186,15 @@ String mechanicsInstructions({
   return 'Current state, kept by the engine:\n'
       '- ${player.name} (the player character): ${player._line}\n'
       '${npc == null ? '' : '- ${npc.name} (the NPC): ${npc._line}\n'}'
-      '${[
-    for (final other in others)
-      '- ${other.name} (another NPC): ${other._line}\n'
-  ].join()}'
+      '${[for (final other in others) '- ${other.name} (another NPC): ${other._line}\n'].join()}'
       'When this turn\'s narration hurts, heals or changes the condition of ${listed == 2 ? 'either' : 'any'} of them, add one proposal for each change:\n'
       '{"type": "mechanical_change", "updates": {"character": $targets, "change": "<change>", "amount": <whole number>, "condition": "<condition>"}, "reason": "<what happened>"}\n'
       '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition", such as "poisoned", "prone" or "frightened".\n'
       'Only propose damage or healing for a character whose hit points are recorded. A character at 0 hit points is unconscious until healed.\n'
       'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.'
-      '${[
-    player,
-    if (npc != null) npc,
-    ...others
-  ].any((character) => character._atZeroHitPoints) ? '\n$deathSaveInstruction' : ''}'
-      '${[
-    player,
-    if (npc != null) npc,
-    ...others
-  ].any((character) => character._spends) ? '\n$restInstruction' : ''}'
-      '${[
-    player,
-    if (npc != null) npc,
-    ...others
-  ].any((character) => character._hasSheet) ? '\n$sheetSummaryInstruction\n$inventoryInstruction' : ''}'
+      '${[player, ?npc, ...others].any((character) => character._atZeroHitPoints) ? '\n$deathSaveInstruction' : ''}'
+      '${[player, ?npc, ...others].any((character) => character._spends) ? '\n$restInstruction' : ''}'
+      '${[player, ?npc, ...others].any((character) => character._hasSheet) ? '\n$sheetSummaryInstruction\n$inventoryInstruction' : ''}'
       '${experience ? '\n${experienceInstruction(player)}' : ''}';
 }
 
@@ -333,8 +319,12 @@ MechanicalResult applyMechanicalProposals(
         final after = awardExperience(before.state, award);
         current[MechanicalTarget.player] = before.withState(after);
         changed.add(MechanicalTarget.player);
-        outcomes.add(MechanicalOutcome(MechanicalTarget.player,
-            '${before.name} gains $award XP (${experienceOf(after)} XP).'));
+        outcomes.add(
+          MechanicalOutcome(
+            MechanicalTarget.player,
+            '${before.name} gains $award XP (${experienceOf(after)} XP).',
+          ),
+        );
         return true;
       }
       // Items and gold (#570).
@@ -351,8 +341,12 @@ MechanicalResult applyMechanicalProposals(
       if (restChangeTypes.contains(proposal.payload['change'])) {
         final rest = _readRest(proposal, current);
         final before = current[rest.target]!;
-        final result = _applyRest(before, rest,
-            seed: hitDiceSeed(turn.id, index), env: env);
+        final result = _applyRest(
+          before,
+          rest,
+          seed: hitDiceSeed(turn.id, index),
+          env: env,
+        );
         if (result == null) return false;
         current[rest.target] = before.withState(result.state);
         changed.add(rest.target);
@@ -385,8 +379,12 @@ MechanicalResult applyMechanicalProposals(
         if (after == null) return false;
         current[target] = before.withState(after);
         changed.add(target);
-        outcomes.add(MechanicalOutcome(
-            target, _describeAtZero(before.name, change, after)));
+        outcomes.add(
+          MechanicalOutcome(
+            target,
+            _describeAtZero(before.name, change, after),
+          ),
+        );
         return true;
       }
       var after = MechanicalStateEngine(env: env).apply(before.state, change);
@@ -404,13 +402,19 @@ MechanicalResult applyMechanicalProposals(
         return false;
       }
       final woke = _wakes(before.state, after);
-      after = _atZero(before.state, after, env,
-          player: player, amount: change.amount);
+      after = _atZero(
+        before.state,
+        after,
+        env,
+        player: player,
+        amount: change.amount,
+      );
       if (woke) woken.add(target);
       current[target] = before.withState(after);
       changed.add(target);
       outcomes.add(
-          MechanicalOutcome(target, _describe(before, after, change, woke)));
+        MechanicalOutcome(target, _describe(before, after, change, woke)),
+      );
       return true;
     },
   );
@@ -451,16 +455,24 @@ bool _wakes(MechanicalState before, MechanicalState after) =>
 /// hit points, which kills them. Healing from 0 also clears the saves and
 /// [stableCondition].
 MechanicalState _atZero(
-    MechanicalState before, MechanicalState after, EngineEnv env,
-    {bool player = false, int? amount}) {
+  MechanicalState before,
+  MechanicalState after,
+  EngineEnv env, {
+  bool player = false,
+  int? amount,
+}) {
   final was = before.hitPointsCurrent;
   final now = after.hitPointsCurrent;
   if (was == null || now == null) return after;
   final engine = MechanicalStateEngine(env: env);
   if (was > 0 && now == 0) {
     var fallen = _unconscious(after) == null
-        ? engine.addCondition(after, unconsciousCondition,
-            source: engineMechanicalSource, reason: 'fell to 0 hit points')
+        ? engine.addCondition(
+            after,
+            unconsciousCondition,
+            source: engineMechanicalSource,
+            reason: 'fell to 0 hit points',
+          )
         : after;
     if (!player) return fallen;
     final maximum = before.hitPointsMaximum;
@@ -472,14 +484,22 @@ MechanicalState _atZero(
   }
   final stored = _unconscious(after);
   if (was == 0 && now > 0 && stored != null) {
-    var woken = engine.removeCondition(after, stored,
-        source: engineMechanicalSource, reason: 'healed from 0 hit points');
+    var woken = engine.removeCondition(
+      after,
+      stored,
+      source: engineMechanicalSource,
+      reason: 'healed from 0 hit points',
+    );
     final stable = woken.conditions
         .where((item) => item.toLowerCase() == stableCondition)
         .firstOrNull;
     if (stable != null) {
-      woken = engine.removeCondition(woken, stable,
-          source: engineMechanicalSource, reason: 'healed from 0 hit points');
+      woken = engine.removeCondition(
+        woken,
+        stable,
+        source: engineMechanicalSource,
+        reason: 'healed from 0 hit points',
+      );
     }
     return clearDeathSaves(woken);
   }
@@ -492,7 +512,10 @@ MechanicalState _atZero(
 /// death save, and a stable one is dying again with one failure. The dead
 /// and the conscious are unchanged.
 MechanicalState? _damageAtZero(
-    MechanicalState before, MechanicalChange change, EngineEnv env) {
+  MechanicalState before,
+  MechanicalChange change,
+  EngineEnv env,
+) {
   if (isDead(before) || !hasCondition(before, unconsciousCondition)) {
     return null;
   }
@@ -505,16 +528,28 @@ MechanicalState? _damageAtZero(
       .where((item) => item.toLowerCase() == stableCondition)
       .firstOrNull;
   if (stable != null) {
-    state = startDeathSaves(MechanicalStateEngine(env: env).removeCondition(
-        state, stable,
-        source: engineMechanicalSource, reason: 'damaged while stable'));
+    state = startDeathSaves(
+      MechanicalStateEngine(env: env).removeCondition(
+        state,
+        stable,
+        source: engineMechanicalSource,
+        reason: 'damaged while stable',
+      ),
+    );
   }
-  return addDeathSaveFailures(state, 1,
-      reason: 'damaged while dying', env: env);
+  return addDeathSaveFailures(
+    state,
+    1,
+    reason: 'damaged while dying',
+    env: env,
+  );
 }
 
 String _describeAtZero(
-    String name, MechanicalChange change, MechanicalState after) {
+  String name,
+  MechanicalChange change,
+  MechanicalState after,
+) {
   if (isDead(after)) return '$name takes ${change.amount} damage and dies.';
   final failures = after.deathSaveFailures ?? 0;
   return '$name takes ${change.amount} damage while dying: a failed death '
@@ -537,11 +572,13 @@ typedef _InventoryChange = ({
 int _readExperience(TurnProposal proposal, bool experience) {
   if (!experience) {
     throw const ProposalRejection(
-        'this campaign levels up by milestones, not XP');
+      'this campaign levels up by milestones, not XP',
+    );
   }
   final payload = proposal.payload;
-  if (payload.keys
-      .any((key) => !{'character', 'change', 'amount'}.contains(key))) {
+  if (payload.keys.any(
+    (key) => !{'character', 'change', 'amount'}.contains(key),
+  )) {
     throw const ProposalRejection('it has fields a change does not have');
   }
   final named = payload['character'];
@@ -556,7 +593,9 @@ int _readExperience(TurnProposal proposal, bool experience) {
 }
 
 _InventoryChange _readInventory(
-    TurnProposal proposal, Map<String, MechanicalCharacter> characters) {
+  TurnProposal proposal,
+  Map<String, MechanicalCharacter> characters,
+) {
   final payload = proposal.payload;
   final change = payload['change'] as String;
   final allowed = change == goldChangedChange
@@ -574,14 +613,16 @@ _InventoryChange _readInventory(
   if (change == goldChangedChange) {
     if (amount is! int || amount == 0 || amount.abs() > maxGoldChange) {
       throw const ProposalRejection(
-          'its amount is not a whole number in range');
+        'its amount is not a whole number in range',
+      );
     }
     return (target: target, change: change, item: null, amount: amount);
   }
   final item = payload['item'];
   if (item is! String || !isItemName(item)) {
     throw const ProposalRejection(
-        'its item is missing, too long or not an item');
+      'its item is missing, too long or not an item',
+    );
   }
   if (amount != null &&
       (amount is! int || amount < 1 || amount > maxItemChange)) {
@@ -598,17 +639,16 @@ _InventoryChange _readInventory(
 /// What [item] does to [before], and what the player is told. Throws an
 /// [InventoryRejection] when it may not be applied.
 ({MechanicalState state, String summary}) _applyInventory(
-    MechanicalCharacter before, _InventoryChange item) {
+  MechanicalCharacter before,
+  _InventoryChange item,
+) {
   final state = before.state;
   final name = before.name;
   final many = item.amount > 1 ? '${item.amount} ' : '';
   switch (item.change) {
     case itemGainedChange:
       final after = addItem(state, item.item!, item.amount);
-      return (
-        state: after,
-        summary: '$name gets $many${item.item}.',
-      );
+      return (state: after, summary: '$name gets $many${item.item}.');
     case goldChangedChange:
       final after = changeGold(state, item.amount);
       final gold = goldOf(after);
@@ -643,16 +683,14 @@ typedef _RestChange = ({
 });
 
 _RestChange _readRest(
-    TurnProposal proposal, Map<String, MechanicalCharacter> characters) {
+  TurnProposal proposal,
+  Map<String, MechanicalCharacter> characters,
+) {
   final payload = proposal.payload;
   final change = payload['change'] as String;
   final allowed = switch (change) {
-    resourceSpentChange || resourceRestoredChange => {
-        'character',
-        'change',
-        'resource',
-        'amount'
-      },
+    resourceSpentChange ||
+    resourceRestoredChange => {'character', 'change', 'resource', 'amount'},
     shortRestChange => {'character', 'change', 'amount'},
     _ => {'character', 'change'},
   };
@@ -673,22 +711,25 @@ _RestChange _readRest(
   switch (change) {
     case resourceSpentChange || resourceRestoredChange:
       final name = payload['resource'];
-      resource =
-          name is String ? resourceKey(characters[target]!.state, name) : null;
+      resource = name is String
+          ? resourceKey(characters[target]!.state, name)
+          : null;
       if (resource == null) {
         throw const ProposalRejection('the character has no such resource');
       }
       if (amount != null &&
           (amount is! int || amount < 1 || amount > maxResourceChange)) {
         throw const ProposalRejection(
-            'its amount is not a whole number in range');
+          'its amount is not a whole number in range',
+        );
       }
       count = amount as int? ?? 1;
     case shortRestChange:
       if (amount != null &&
           (amount is! int || amount < 0 || amount > maxHitDiceSpent)) {
         throw const ProposalRejection(
-            'its amount is not a whole number in range');
+          'its amount is not a whole number in range',
+        );
       }
       count = amount as int? ?? 0;
     default:
@@ -707,8 +748,11 @@ _RestChange _readRest(
 /// What [rest] does to [before], and what the player is told; null when it
 /// changes nothing. Throws a [RestRejection] when it may not be applied.
 ({MechanicalState state, String summary})? _applyRest(
-    MechanicalCharacter before, _RestChange rest,
-    {required int seed, required EngineEnv env}) {
+  MechanicalCharacter before,
+  _RestChange rest, {
+  required int seed,
+  required EngineEnv env,
+}) {
   final state = before.state;
   final name = before.name;
   if (isDead(state)) throw const RestRejection('the character is dead');
@@ -718,7 +762,8 @@ _RestChange _readRest(
       final after = spendResource(state, key, rest.amount);
       return (
         state: after,
-        summary: '$name spends ${resourceWords(key, rest.amount)} '
+        summary:
+            '$name spends ${resourceWords(key, rest.amount)} '
             '(${after.remainingResources[key]} of ${after.resources[key]} left).',
       );
     case resourceRestoredChange:
@@ -729,40 +774,49 @@ _RestChange _readRest(
       if (regained == 0) return null;
       return (
         state: after,
-        summary: '$name regains ${resourceWords(key, regained)} '
+        summary:
+            '$name regains ${resourceWords(key, regained)} '
             '(${after.remainingResources[key]} of ${after.resources[key]}).',
       );
     case shortRestChange:
-      final result = shortRest(state,
-          hitDice: rest.amount,
-          seed: seed,
-          restores: before.shortRestResources,
-          source: rest.source,
-          reason: 'short rest',
-          env: env);
+      final result = shortRest(
+        state,
+        hitDice: rest.amount,
+        seed: seed,
+        restores: before.shortRestResources,
+        source: rest.source,
+        reason: 'short rest',
+        env: env,
+      );
       if (_same(state, result.state)) return null;
       final hitPoints = result.state.hitPointsCurrent;
       final maximum = result.state.hitPointsMaximum;
-      final slots = before.shortRestResources
-          .any((key) => (state.resourcesSpent[key] ?? 0) > 0);
+      final slots = before.shortRestResources.any(
+        (key) => (state.resourcesSpent[key] ?? 0) > 0,
+      );
       return (
         state: result.state,
         summary: [
           result.dice > 0
               ? '$name takes a short rest and spends ${result.dice} '
-                  '${result.dice == 1 ? 'hit die' : 'hit dice'}: '
-                  '${result.healed} hit points ($hitPoints/$maximum).'
+                    '${result.dice == 1 ? 'hit die' : 'hit dice'}: '
+                    '${result.healed} hit points ($hitPoints/$maximum).'
               : '$name takes a short rest.',
           if (slots) 'Spell slots restored.',
         ].join(' '),
       );
     default:
-      final after =
-          longRest(state, source: rest.source, reason: 'long rest', env: env);
+      final after = longRest(
+        state,
+        source: rest.source,
+        reason: 'long rest',
+        env: env,
+      );
       if (_same(state, after)) return null;
       return (
         state: after,
-        summary: '$name takes a long rest: hit points, hit dice, spell '
+        summary:
+            '$name takes a long rest: hit points, hit dice, spell '
             'slots and resources restored.',
       );
   }
@@ -780,7 +834,9 @@ bool _sameSpent(Map<String, int> a, Map<String, int> b) =>
     a.entries.every((entry) => b[entry.key] == entry.value);
 
 (String, MechanicalChange) _read(
-    TurnProposal proposal, Map<String, MechanicalCharacter> characters) {
+  TurnProposal proposal,
+  Map<String, MechanicalCharacter> characters,
+) {
   final payload = proposal.payload;
   if (payload.keys.any((key) => !_allowedKeys.contains(key))) {
     throw const ProposalRejection('it has fields a change does not have');
@@ -806,18 +862,24 @@ bool _sameSpent(Map<String, int> a, Map<String, int> b) =>
           amount < 1 ||
           amount > maxHitPointChange) {
         throw const ProposalRejection(
-            'its amount is not a whole number in range');
+          'its amount is not a whole number in range',
+        );
       }
       if (state.hitPointsCurrent == null ||
           (type == MechanicalChangeType.healing &&
               state.hitPointsMaximum == null)) {
         throw const ProposalRejection(
-            'the character has no hit points recorded');
+          'the character has no hit points recorded',
+        );
       }
       return (
         target,
-        MechanicalChange(type,
-            source: proposal.source, reason: reason, amount: amount)
+        MechanicalChange(
+          type,
+          source: proposal.source,
+          reason: reason,
+          amount: amount,
+        ),
       );
     default:
       final named = payload['condition'];
@@ -835,10 +897,12 @@ bool _sameSpent(Map<String, int> a, Map<String, int> b) =>
           .firstOrNull;
       return (
         target,
-        MechanicalChange(type,
-            source: proposal.source,
-            reason: reason,
-            condition: stored ?? condition)
+        MechanicalChange(
+          type,
+          source: proposal.source,
+          reason: reason,
+          condition: stored ?? condition,
+        ),
       );
   }
 }
@@ -857,18 +921,23 @@ String? _target(Map<String, MechanicalCharacter> characters, String named) {
   return null;
 }
 
-String _describe(MechanicalCharacter before, MechanicalState after,
-    MechanicalChange change, bool woke) {
+String _describe(
+  MechanicalCharacter before,
+  MechanicalState after,
+  MechanicalChange change,
+  bool woke,
+) {
   final name = before.name;
   final current = after.hitPointsCurrent;
   final maximum = after.hitPointsMaximum;
   final now = maximum == null ? '$current' : '$current/$maximum';
   return switch (change.changeType) {
-    MechanicalChangeType.damage => current == 0
-        ? isDead(after)
-            ? '$name takes ${change.amount} damage and dies.'
-            : '$name takes ${change.amount} damage and falls unconscious (0/${maximum ?? 0} hit points)${after.deathSaveFailures != null ? ', dying' : ''}.'
-        : '$name takes ${change.amount} damage ($now hit points).',
+    MechanicalChangeType.damage =>
+      current == 0
+          ? isDead(after)
+                ? '$name takes ${change.amount} damage and dies.'
+                : '$name takes ${change.amount} damage and falls unconscious (0/${maximum ?? 0} hit points)${after.deathSaveFailures != null ? ', dying' : ''}.'
+          : '$name takes ${change.amount} damage ($now hit points).',
     MechanicalChangeType.healing =>
       '$name recovers ${(current ?? 0) - (before.state.hitPointsCurrent ?? 0)} hit points ($now)'
           '${woke ? ' and is no longer unconscious' : ''}.',

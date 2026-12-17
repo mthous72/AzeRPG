@@ -52,15 +52,14 @@ OpenRouterClient modelsClient({
   required List<http.Request> requests,
   String body = modelsReply,
   int status = 200,
-}) =>
-    OpenRouterClient(
-      keyStore: FakeKeyStore(key: key),
-      baseUrl: 'https://example.test/api/v1',
-      httpClient: MockClient((request) async {
-        requests.add(request);
-        return http.Response(body, status);
-      }),
-    );
+}) => OpenRouterClient(
+  keyStore: FakeKeyStore(key: key),
+  baseUrl: 'https://example.test/api/v1',
+  httpClient: MockClient((request) async {
+    requests.add(request);
+    return http.Response(body, status);
+  }),
+);
 
 void main() {
   group('OpenRouterModel', () {
@@ -97,25 +96,36 @@ void main() {
 
     test('estimates a turn from a typical prompt and the output limit', () {
       const mini = OpenRouterModel(
-          id: 'm',
-          name: 'm',
-          promptPrice: 0.00000015,
-          completionPrice: 0.0000006);
+        id: 'm',
+        name: 'm',
+        promptPrice: 0.00000015,
+        completionPrice: 0.0000006,
+      );
       // 4,000 x $0.15/M + 2,048 x $0.60/M.
-      expect(mini.estimatedTurnCost(outputTokens: 2048),
-          closeTo(0.0006 + 0.0012288, 1e-12));
+      expect(
+        mini.estimatedTurnCost(outputTokens: 2048),
+        closeTo(0.0006 + 0.0012288, 1e-12),
+      );
       expect(mini.isExpensive(outputTokens: 2048), isFalse);
     });
 
     test('flags a model at five cents a turn or more as expensive', () {
       const opus = OpenRouterModel(
-          id: 'o', name: 'o', promptPrice: 0.000015, completionPrice: 0.000075);
+        id: 'o',
+        name: 'o',
+        promptPrice: 0.000015,
+        completionPrice: 0.000075,
+      );
       expect(opus.isExpensive(outputTokens: 128), isTrue);
 
       // $3/M in and $15/M out: about $0.043 a turn at 2,048 output tokens,
       // and over the line once the output limit is raised.
       const sonnet = OpenRouterModel(
-          id: 's', name: 's', promptPrice: 0.000003, completionPrice: 0.000015);
+        id: 's',
+        name: 's',
+        promptPrice: 0.000003,
+        completionPrice: 0.000015,
+      );
       expect(sonnet.isExpensive(outputTokens: 2048), isFalse);
       expect(sonnet.isExpensive(outputTokens: 8192), isTrue);
     });
@@ -132,10 +142,12 @@ void main() {
 
     test('searches names and IDs by every word, ignoring case', () {
       expect(list.search('').length, 2);
-      expect(
-          list.search('OPENAI mini').map((m) => m.id), ['openai/gpt-4o-mini']);
-      expect(list.search('anthropic/claude').map((m) => m.id),
-          ['anthropic/claude-opus']);
+      expect(list.search('OPENAI mini').map((m) => m.id), [
+        'openai/gpt-4o-mini',
+      ]);
+      expect(list.search('anthropic/claude').map((m) => m.id), [
+        'anthropic/claude-opus',
+      ]);
       expect(list.search('opus mini'), isEmpty);
     });
 
@@ -144,16 +156,18 @@ void main() {
         fetchedAt: DateTime.utc(2026, 12, 10, 9),
         models: const [
           OpenRouterModel(
-              id: 'a/b',
-              name: 'A B',
-              promptPrice: 0.00000015,
-              completionPrice: 0.0000006,
-              contextLength: 128000),
+            id: 'a/b',
+            name: 'A B',
+            promptPrice: 0.00000015,
+            completionPrice: 0.0000006,
+            contextLength: 128000,
+          ),
           OpenRouterModel(id: 'r/auto', name: 'Auto'),
         ],
       );
       final restored = OpenRouterModelList.fromJson(
-          jsonDecode(jsonEncode(priced.toJson())) as Map<String, dynamic>);
+        jsonDecode(jsonEncode(priced.toJson())) as Map<String, dynamic>,
+      );
       expect(restored.fetchedAt, priced.fetchedAt);
       final model = restored.find('a/b')!;
       expect(model.promptPrice, closeTo(0.00000015, 1e-15));
@@ -185,7 +199,9 @@ void main() {
       final models = await modelsClient(requests: requests).listModels();
 
       expect(
-          requests.single.url.toString(), 'https://example.test/api/v1/models');
+        requests.single.url.toString(),
+        'https://example.test/api/v1/models',
+      );
       expect(requests.single.headers['authorization'], 'Bearer sk-or-v1-test');
       expect(models.map((m) => m.name), [
         'Anthropic: Claude Haiku 5.5',
@@ -200,8 +216,13 @@ void main() {
       final requests = <http.Request>[];
       await expectLater(
         modelsClient(key: null, requests: requests).listModels(),
-        throwsA(isA<OpenRouterException>()
-            .having((e) => e.code, 'code', OpenRouterException.keyMissing)),
+        throwsA(
+          isA<OpenRouterException>().having(
+            (e) => e.code,
+            'code',
+            OpenRouterException.keyMissing,
+          ),
+        ),
       );
       expect(requests, isEmpty);
     });
@@ -209,13 +230,23 @@ void main() {
     test('reports a rejected key and an unreadable reply', () async {
       await expectLater(
         modelsClient(requests: [], status: 401, body: '{}').listModels(),
-        throwsA(isA<OpenRouterException>()
-            .having((e) => e.code, 'code', 'provider_auth')),
+        throwsA(
+          isA<OpenRouterException>().having(
+            (e) => e.code,
+            'code',
+            'provider_auth',
+          ),
+        ),
       );
       await expectLater(
         modelsClient(requests: [], body: '{"data": "nope"}').listModels(),
-        throwsA(isA<OpenRouterException>()
-            .having((e) => e.code, 'code', 'provider_malformed_response')),
+        throwsA(
+          isA<OpenRouterException>().having(
+            (e) => e.code,
+            'code',
+            'provider_malformed_response',
+          ),
+        ),
       );
     });
   });
@@ -256,7 +287,9 @@ void main() {
       final cache = MemoryCache()
         ..values[OpenRouterModelCatalog.cacheKey] = '{"broken": true}';
       final catalog = OpenRouterModelCatalog(
-          client: modelsClient(requests: []), cache: cache);
+        client: modelsClient(requests: []),
+        cache: cache,
+      );
       expect(await catalog.cached(), isNull);
     });
   });

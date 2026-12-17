@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,7 +26,7 @@ class _CrashReportsPageState extends State<CrashReportsPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -65,10 +67,12 @@ class _CrashReportsPageState extends State<CrashReportsPage> {
         ),
       ],
       left: const [
-        Text('AzeRPG keeps a report on this device when something goes '
-            'wrong. A report holds the kind of error and where in the '
-            'app it happened, never your keys, characters or story. '
-            'Nothing is sent: copy a report to share it.'),
+        Text(
+          'AzeRPG keeps a report on this device when something goes '
+          'wrong. A report holds the kind of error and where in the '
+          'app it happened, never your keys, characters or story. '
+          'Nothing is sent: copy a report to share it.',
+        ),
         // Separates the intro from the reports when they share one page.
         SizedBox(height: StorybookSpacing.page),
       ],
@@ -83,12 +87,15 @@ class _CrashReportsPageState extends State<CrashReportsPage> {
                     key: Key('crash-report-$index'),
                     title: Text(report.errorType),
                     subtitle: Text('${report.time} · ${report.kind}'),
-                    childrenPadding:
-                        const EdgeInsets.all(StorybookSpacing.medium),
+                    childrenPadding: const EdgeInsets.all(
+                      StorybookSpacing.medium,
+                    ),
                     expandedCrossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SelectableText(report.text,
-                          style: Theme.of(context).textTheme.code),
+                      SelectableText(
+                        report.text,
+                        style: Theme.of(context).textTheme.code,
+                      ),
                       const SizedBox(height: StorybookSpacing.small),
                       TextButton.icon(
                         key: Key('crash-report-copy-$index'),

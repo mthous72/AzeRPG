@@ -73,8 +73,9 @@ class _Parser {
     return number();
   }
 
-  static final _number =
-      RegExp(r'-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?');
+  static final _number = RegExp(
+    r'-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?',
+  );
 
   Object number() {
     final match = _number.matchAsPrefix(text, at);

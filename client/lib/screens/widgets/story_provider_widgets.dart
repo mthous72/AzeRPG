@@ -40,8 +40,10 @@ class UseForStoriesButton extends StatelessWidget {
 
   Future<void> _use(BuildContext context) async {
     if (await controller.useForStories(providerId) && context.mounted) {
-      context.showMessage('New campaigns now tell their story with '
-          '$providerName');
+      context.showMessage(
+        'New campaigns now tell their story with '
+        '$providerName',
+      );
     }
   }
 
@@ -49,8 +51,10 @@ class UseForStoriesButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!controller.supportsStoryChoice) return const SizedBox.shrink();
     if (controller.isStoryProvider(providerId)) {
-      return Text('New campaigns tell their story with $providerName.',
-          key: Key('provider-story-note-$providerId'));
+      return Text(
+        'New campaigns tell their story with $providerName.',
+        key: Key('provider-story-note-$providerId'),
+      );
     }
     final ready = controller.canPlay(providerId);
     return Column(
@@ -65,8 +69,10 @@ class UseForStoriesButton extends StatelessWidget {
         if (!ready)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text('Save a key first.',
-                style: Theme.of(context).textTheme.bodySmall),
+            child: Text(
+              'Save a key first.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
       ],
     );

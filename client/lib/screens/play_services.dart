@@ -57,9 +57,9 @@ class PlayServices {
     this.defaultModels,
     this.story,
     this.saveStory,
-    bool advancedFeatures = true,
+    this._advancedFeatures = true,
     this.advancedSettings,
-  }) : _advancedFeatures = advancedFeatures;
+  });
 
   final TurnStreamClient streamClient;
   final LocalCacheStore cache;
@@ -98,38 +98,40 @@ class PlayServices {
   /// The play screen for [campaignId], named [title] in the app bar (#549).
   /// It plays the campaign's opening turn when the campaign has none yet
   /// (#325). The one place the app builds a [ConversationPage].
-  ConversationPage page(String campaignId,
-          {String? title, bool gameMaster = false}) =>
-      ConversationPage(
-        campaignId: campaignId,
-        title: title,
-        streamClient: streamClient,
-        cache: cache,
-        outlines: outlines,
-        npcState: npcState,
-        journal: journal,
-        places: places,
-        cast: cast,
-        characters: characters,
-        playStyle: playStyle,
-        levelUps: levelUps,
-        contentLimits: contentLimits,
-        houseRules: houseRules,
-        modelSettings: modelSettings,
-        models: models,
-        providers: providers,
-        keyStore: keyStore,
-        textSize: textSize,
-        readAloud: readAloud,
-        speech: speech,
-        directorMode: directorMode,
-        defaultModels: defaultModels,
-        story: story,
-        saveStory: saveStory,
-        playOpening: true,
-        advancedFeatures: advancedFeatures,
-        gameMaster: gameMaster,
-      );
+  ConversationPage page(
+    String campaignId, {
+    String? title,
+    bool gameMaster = false,
+  }) => ConversationPage(
+    campaignId: campaignId,
+    title: title,
+    streamClient: streamClient,
+    cache: cache,
+    outlines: outlines,
+    npcState: npcState,
+    journal: journal,
+    places: places,
+    cast: cast,
+    characters: characters,
+    playStyle: playStyle,
+    levelUps: levelUps,
+    contentLimits: contentLimits,
+    houseRules: houseRules,
+    modelSettings: modelSettings,
+    models: models,
+    providers: providers,
+    keyStore: keyStore,
+    textSize: textSize,
+    readAloud: readAloud,
+    speech: speech,
+    directorMode: directorMode,
+    defaultModels: defaultModels,
+    story: story,
+    saveStory: saveStory,
+    playOpening: true,
+    advancedFeatures: advancedFeatures,
+    gameMaster: gameMaster,
+  );
 
   Future<bool> _isGameMaster(String campaignId) async {
     try {
@@ -141,20 +143,29 @@ class PlayServices {
 
   /// Opens play for [campaignId]. With [replace], it takes the place of the
   /// screen on top. Completes when play is closed.
-  Future<void> open(BuildContext context, String campaignId,
-      {String? title, bool replace = false}) async {
+  Future<void> open(
+    BuildContext context,
+    String campaignId, {
+    String? title,
+    bool replace = false,
+  }) async {
     final navigator = Navigator.of(context);
     // A story the player directs has its own composer and notes (#782).
     final gameMaster = await _isGameMaster(campaignId);
     // Turning Advanced on or off rebuilds the open play screen (#578).
-    final route = MaterialPageRoute<void>(builder: (_) {
-      Widget build() => page(campaignId, title: title, gameMaster: gameMaster);
-      final settings = advancedSettings;
-      return settings == null
-          ? build()
-          : ListenableBuilder(
-              listenable: settings, builder: (_, __) => build());
-    });
+    final route = MaterialPageRoute<void>(
+      builder: (_) {
+        Widget build() =>
+            page(campaignId, title: title, gameMaster: gameMaster);
+        final settings = advancedSettings;
+        return settings == null
+            ? build()
+            : ListenableBuilder(
+                listenable: settings,
+                builder: (_, _) => build(),
+              );
+      },
+    );
     await (replace
         ? navigator.pushReplacement<void, void>(route)
         : navigator.push(route));

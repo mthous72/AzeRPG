@@ -13,10 +13,9 @@ import '../../engine/engine.dart'
 /// Held only in memory: it can name hidden places, so it is never saved,
 /// cached, exported, logged or put in a crash report.
 class LastPrompt {
-  factory LastPrompt.of(TurnPrompt prompt) => LastPrompt._(
-        [for (final message in prompt.messages) PromptMessage.of(message)],
-        prompt.text,
-      );
+  factory LastPrompt.of(TurnPrompt prompt) => LastPrompt._([
+    for (final message in prompt.messages) PromptMessage.of(message),
+  ], prompt.text);
 
   const LastPrompt._(this.messages, this.text);
 
@@ -36,13 +35,11 @@ class LastPrompt {
 /// One message of a [LastPrompt]: its role, its layers and its size.
 class PromptMessage {
   PromptMessage.of(ChatMessage message)
-      : role = message.role,
-        tokens = estimateTokens(message.content),
-        // Each part on its own (#527): the user message's context, earlier
-        // turns and action, and the system message's check result.
-        layers = [
-          for (final part in message.parts) ...promptLayers(part),
-        ];
+    : role = message.role,
+      tokens = estimateTokens(message.content),
+      // Each part on its own (#527): the user message's context, earlier
+      // turns and action, and the system message's check result.
+      layers = [for (final part in message.parts) ...promptLayers(part)];
 
   /// `system` or `user`.
   final String role;
@@ -137,8 +134,10 @@ List<PromptLayerPart> promptLayers(String content) {
     for (var i = 0; i < found.length; i++)
       PromptLayerPart(
         found[i].name,
-        content.substring(found[i].text,
-            i + 1 < found.length ? found[i + 1].at - 2 : content.length),
+        content.substring(
+          found[i].text,
+          i + 1 < found.length ? found[i + 1].at - 2 : content.length,
+        ),
       ),
   ];
 }

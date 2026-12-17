@@ -4,31 +4,31 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// An outline with play started: its first beat is active.
 OutlineDraft started({int acts = 1}) => startOutline(
-      const DeterministicOutlineProvider().build(
-        OutlineRequest.validate({
-          'mode': 'guided',
-          'brief': 'Reach the harbour.',
-          'campaign_id': 'c',
-          'act_count': acts,
-        }),
-      ),
-      source: 'review',
-      reason: 'Approved.',
-    );
+  const DeterministicOutlineProvider().build(
+    OutlineRequest.validate({
+      'mode': 'guided',
+      'brief': 'Reach the harbour.',
+      'campaign_id': 'c',
+      'act_count': acts,
+    }),
+  ),
+  source: 'review',
+  reason: 'Approved.',
+);
 
 Map<String, dynamic> finish(String status, {String? reason = 'It is done.'}) =>
     {
       'type': 'beat_transition',
       'updates': {'status': status},
-      if (reason != null) 'reason': reason,
+      'reason': ?reason,
     };
 
 Turn turn(List<Map<String, dynamic>> proposals) => Turn.validate({
-      'campaign_id': 'c',
-      'player_input': 'open the gate',
-      'narration': 'The gate opens.',
-      'proposed_updates': proposals,
-    });
+  'campaign_id': 'c',
+  'player_input': 'open the gate',
+  'narration': 'The gate opens.',
+  'proposed_updates': proposals,
+});
 
 Beat beatTitled(OutlineDraft outline, String title) =>
     outline.beats.singleWhere((beat) => beat.title == title);
@@ -42,10 +42,15 @@ void main() {
     activeId = outlinePosition(outline)!.beat.id;
   });
 
-  OutlineAdvance advance(List<Map<String, dynamic>> proposals,
-          {OutlineDraft? of, String? offered}) =>
-      advanceOutline(of ?? outline, turn(proposals),
-          offeredBeatId: offered ?? activeId);
+  OutlineAdvance advance(
+    List<Map<String, dynamic>> proposals, {
+    OutlineDraft? of,
+    String? offered,
+  }) => advanceOutline(
+    of ?? outline,
+    turn(proposals),
+    offeredBeatId: offered ?? activeId,
+  );
 
   group('a beat proposal', () {
     test('finishes the active beat and activates the next one', () {
@@ -76,8 +81,10 @@ void main() {
       final change = result.outline.changeHistory.last;
       expect(change.source, 'llm');
       expect(change.reason, 'It is done.');
-      expect(result.outline.changeHistory,
-          hasLength(outline.changeHistory.length + 1));
+      expect(
+        result.outline.changeHistory,
+        hasLength(outline.changeHistory.length + 1),
+      );
       expect(result.outline.version, outline.version);
       // The outline given is not changed in place.
       expect(beatTitled(outline, 'Beat 1.1.1').status, BeatStatus.active);
@@ -97,15 +104,20 @@ void main() {
         final result = advance([finish('completed', reason: reason)]);
 
         expect(
-            result.finished!.transitionHistory.last.reason, defaultBeatReason);
+          result.finished!.transitionHistory.last.reason,
+          defaultBeatReason,
+        );
       }
     });
 
     test('moves to the next scene when the scene\'s beats are finished', () {
       var current = outline;
       for (var count = 0; count < 3; count++) {
-        final result = advance([finish('completed')],
-            of: current, offered: outlinePosition(current)!.beat.id);
+        final result = advance(
+          [finish('completed')],
+          of: current,
+          offered: outlinePosition(current)!.beat.id,
+        );
         expect(result.changed, isTrue);
         current = result.outline;
       }
@@ -114,9 +126,11 @@ void main() {
       expect(position.beat.title, 'Beat 1.2.1');
       expect(position.beat.status, BeatStatus.active);
       expect(position.scene.activeBeatId, position.beat.id);
-      final firstScene = current.scenes.singleWhere((scene) =>
-          scene.id != position.scene.id &&
-          scene.beatIds.contains(beatTitled(current, 'Beat 1.1.1').id));
+      final firstScene = current.scenes.singleWhere(
+        (scene) =>
+            scene.id != position.scene.id &&
+            scene.beatIds.contains(beatTitled(current, 'Beat 1.1.1').id),
+      );
       expect(firstScene.activeBeatId, isNull);
     });
 
@@ -124,56 +138,71 @@ void main() {
       var current = outline;
       OutlineAdvance? last;
       for (var count = 0; count < outline.beats.length; count++) {
-        last = advance([finish('completed')],
-            of: current, offered: outlinePosition(current)!.beat.id);
+        last = advance(
+          [finish('completed')],
+          of: current,
+          offered: outlinePosition(current)!.beat.id,
+        );
         current = last.outline;
       }
 
       expect(last!.changed, isTrue);
       expect(last.next, isNull);
       expect(outlinePosition(current), isNull);
-      expect({for (final beat in current.beats) beat.status},
-          {BeatStatus.completed});
+      expect(
+        {for (final beat in current.beats) beat.status},
+        {BeatStatus.completed},
+      );
       expect({for (final scene in current.scenes) scene.activeBeatId}, {null});
       // Every version of the outline along the way was a valid one.
       expect(OutlineDraft.validate(current.json).json, current.json);
     });
 
-    test('an outline saved with more than 3 acts still loads and plays (#410)',
-        () {
-      // A request for 4 acts is refused now; `raw` builds the kind of
-      // outline saved before the limit was lowered.
-      final draft = const DeterministicOutlineProvider().build(
-        OutlineRequest.raw({
-          'mode': 'guided',
-          'brief': 'Reach the harbour.',
-          'campaign_id': 'c',
-          'act_count': 4,
-          'scenes_per_act': 1,
-          'beats_per_scene': 1,
-          'constraints': <String>[],
-        }),
-      );
-      final saved = OutlineDraft.validate(draft.json);
-      expect(saved.json, draft.json);
-      expect(saved.acts, hasLength(4));
+    test(
+      'an outline saved with more than 3 acts still loads and plays (#410)',
+      () {
+        // A request for 4 acts is refused now; `raw` builds the kind of
+        // outline saved before the limit was lowered.
+        final draft = const DeterministicOutlineProvider().build(
+          OutlineRequest.raw({
+            'mode': 'guided',
+            'brief': 'Reach the harbour.',
+            'campaign_id': 'c',
+            'act_count': 4,
+            'scenes_per_act': 1,
+            'beats_per_scene': 1,
+            'constraints': <String>[],
+          }),
+        );
+        final saved = OutlineDraft.validate(draft.json);
+        expect(saved.json, draft.json);
+        expect(saved.acts, hasLength(4));
 
-      var current = startOutline(saved, source: 'review', reason: 'Approved.');
-      String? lastActive;
-      for (var count = 0; count < current.beats.length; count++) {
-        final beat = outlinePosition(current)!.beat;
-        lastActive = beat.title;
-        current = advanceOutline(current, turn([finish('completed')]),
-                offeredBeatId: beat.id)
-            .outline;
-      }
+        var current = startOutline(
+          saved,
+          source: 'review',
+          reason: 'Approved.',
+        );
+        String? lastActive;
+        for (var count = 0; count < current.beats.length; count++) {
+          final beat = outlinePosition(current)!.beat;
+          lastActive = beat.title;
+          current = advanceOutline(
+            current,
+            turn([finish('completed')]),
+            offeredBeatId: beat.id,
+          ).outline;
+        }
 
-      expect(lastActive, 'Beat 4.1.1');
-      expect(outlinePosition(current), isNull);
-      expect({for (final beat in current.beats) beat.status},
-          {BeatStatus.completed});
-      expect(OutlineDraft.validate(current.json).json, current.json);
-    });
+        expect(lastActive, 'Beat 4.1.1');
+        expect(outlinePosition(current), isNull);
+        expect(
+          {for (final beat in current.beats) beat.status},
+          {BeatStatus.completed},
+        );
+        expect(OutlineDraft.validate(current.json).json, current.json);
+      },
+    );
   });
 
   group('a beat proposal is rejected', () {
@@ -200,15 +229,20 @@ void main() {
         {'status': 'completed', 'beat_id': 'x'},
         {'state': 'completed'},
       ]) {
-        expectRejected(advance([
-          {'type': 'beat_transition', 'updates': updates, 'reason': 'Done.'},
-        ]));
+        expectRejected(
+          advance([
+            {'type': 'beat_transition', 'updates': updates, 'reason': 'Done.'},
+          ]),
+        );
       }
     });
 
     test('when the turn was not asked for one', () {
-      final result = advanceOutline(outline, turn([finish('completed')]),
-          offeredBeatId: null);
+      final result = advanceOutline(
+        outline,
+        turn([finish('completed')]),
+        offeredBeatId: null,
+      );
 
       expectRejected(result);
     });
@@ -217,8 +251,9 @@ void main() {
       final moved = advance([finish('completed')]).outline;
 
       expectRejected(
-          advance([finish('completed')], of: moved, offered: activeId),
-          from: moved);
+        advance([finish('completed')], of: moved, offered: activeId),
+        from: moved,
+      );
     });
 
     test('when no beat is active', () {
@@ -233,8 +268,9 @@ void main() {
       final first = outlinePosition(planned)!.beat.id;
 
       expectRejected(
-          advance([finish('completed')], of: planned, offered: first),
-          from: planned);
+        advance([finish('completed')], of: planned, offered: first),
+        from: planned,
+      );
     });
 
     test('when the outline it would leave is not a valid one', () {
@@ -252,8 +288,10 @@ void main() {
         ],
       });
 
-      expectRejected(advance([finish('completed')], of: damaged),
-          from: damaged);
+      expectRejected(
+        advance([finish('completed')], of: damaged),
+        from: damaged,
+      );
     });
 
     test('when it is the second of a turn', () {
@@ -289,10 +327,18 @@ void main() {
   });
 
   group('the prompt', () {
-    final user = Character.validate(
-        {'id': 'u', 'name': 'Ari', 'role': 'user', 'description': 'A scout.'});
-    final npc = Character.validate(
-        {'id': 'n', 'name': 'Bo', 'role': 'npc', 'description': 'A guard.'});
+    final user = Character.validate({
+      'id': 'u',
+      'name': 'Ari',
+      'role': 'user',
+      'description': 'A scout.',
+    });
+    final npc = Character.validate({
+      'id': 'n',
+      'name': 'Bo',
+      'role': 'npc',
+      'description': 'A guard.',
+    });
     final campaign = Campaign.validate({
       'id': 'c',
       'title': 'Ash Coast',
@@ -329,8 +375,10 @@ void main() {
       final planned = beatTitled(outline, 'Beat 1.1.2');
 
       expect(system(beatProgress: true), isNot(contains('beat_transition')));
-      expect(system(beat: planned, beatProgress: true),
-          isNot(contains('beat_transition')));
+      expect(
+        system(beat: planned, beatProgress: true),
+        isNot(contains('beat_transition')),
+      );
       expect(system(beat: active), isNot(contains('beat_transition')));
     });
   });

@@ -16,47 +16,47 @@ Map<String, dynamic> _provider({
   String tier = 'permanent',
   List<String> flags = const [],
   List<Map<String, dynamic>>? models,
-}) =>
-    {
-      'id': id,
-      'name': 'Free $id',
-      'tier': tier,
-      'website': 'https://free.example',
-      'key_url': 'https://free.example/keys',
-      'base_url': baseUrl,
-      'extra_setup': '',
-      'free_offer': '',
-      'rate_limit': '30 requests/minute',
-      'quota': '1,000 requests/day',
-      'signup': 'Free account, no card',
-      'card': false,
-      'phone': true,
-      'notes': 'A test provider.',
-      'verified': '2026-12-10',
-      'flags': flags,
-      'models': models ??
-          [
-            {
-              'id': 'small-model',
-              'name': 'Small',
-              'context': 8000,
-              'vision': false
-            },
-          ],
-    };
+}) => {
+  'id': id,
+  'name': 'Free $id',
+  'tier': tier,
+  'website': 'https://free.example',
+  'key_url': 'https://free.example/keys',
+  'base_url': baseUrl,
+  'extra_setup': '',
+  'free_offer': '',
+  'rate_limit': '30 requests/minute',
+  'quota': '1,000 requests/day',
+  'signup': 'Free account, no card',
+  'card': false,
+  'phone': true,
+  'notes': 'A test provider.',
+  'verified': '2026-12-10',
+  'flags': flags,
+  'models':
+      models ??
+      [
+        {
+          'id': 'small-model',
+          'name': 'Small',
+          'context': 8000,
+          'vision': false,
+        },
+      ],
+};
 
 Map<String, dynamic> _catalog(List<Map<String, dynamic>> providers) => {
-      'format': 1,
-      'verified': '2026-12-10',
-      'source': {
-        'attribution': 'Awesome Free AI APIs by @RitOnchain, CC BY 4.0',
-        'url': 'https://github.com/RitOnchain/awesome-free-ai-apis',
-        'license_url': 'https://creativecommons.org/licenses/by/4.0/',
-        'changes': 'Modified by AzeRPG.',
-        'commit': '0' * 40,
-      },
-      'providers': providers,
-    };
+  'format': 1,
+  'verified': '2026-12-10',
+  'source': {
+    'attribution': 'Awesome Free AI APIs by @RitOnchain, CC BY 4.0',
+    'url': 'https://github.com/RitOnchain/awesome-free-ai-apis',
+    'license_url': 'https://creativecommons.org/licenses/by/4.0/',
+    'changes': 'Modified by AzeRPG.',
+    'commit': '0' * 40,
+  },
+  'providers': providers,
+};
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -71,20 +71,28 @@ void main() {
     });
 
     test('loads from the asset bundle and is declared in pubspec', () {
-      expect(File('pubspec.yaml').readAsStringSync(),
-          contains('- ${ProviderCatalogLoader.asset}'));
+      expect(
+        File('pubspec.yaml').readAsStringSync(),
+        contains('- ${ProviderCatalogLoader.asset}'),
+      );
       expect(catalog.providers.length, greaterThan(20));
       expect(catalog.verified.year, greaterThanOrEqualTo(2026));
       expect(catalog.sourceCommit, matches(RegExp(r'^[0-9a-f]{40}$')));
     });
 
     test('carries the CC BY 4.0 attribution and a changes note', () {
-      expect(catalog.attribution,
-          'Awesome Free AI APIs by @RitOnchain, CC BY 4.0');
-      expect(catalog.sourceUrl,
-          'https://github.com/RitOnchain/awesome-free-ai-apis');
       expect(
-          catalog.licenseUrl, contains('creativecommons.org/licenses/by/4.0'));
+        catalog.attribution,
+        'Awesome Free AI APIs by @RitOnchain, CC BY 4.0',
+      );
+      expect(
+        catalog.sourceUrl,
+        'https://github.com/RitOnchain/awesome-free-ai-apis',
+      );
+      expect(
+        catalog.licenseUrl,
+        contains('creativecommons.org/licenses/by/4.0'),
+      );
       expect(catalog.changes, startsWith('Modified by AzeRPG'));
     });
 
@@ -100,8 +108,11 @@ void main() {
         expect(provider.signUpUrl, startsWith('https://'), reason: provider.id);
         final modelIds = [for (final model in provider.models) model.id];
         expect(modelIds, [...modelIds]..sort(), reason: provider.id);
-        expect(modelIds.toSet(), hasLength(modelIds.length),
-            reason: provider.id);
+        expect(
+          modelIds.toSet(),
+          hasLength(modelIds.length),
+          reason: provider.id,
+        );
       }
     });
 
@@ -117,8 +128,10 @@ void main() {
     test('OpenRouter keeps its built-in description', () {
       final openRouter = catalog.provider('openrouter');
       expect(openRouter, isNotNull);
-      expect(openRouter!.toInferenceProvider(),
-          same(InferenceProvider.openRouter));
+      expect(
+        openRouter!.toInferenceProvider(),
+        same(InferenceProvider.openRouter),
+      );
       expect(openRouter.signUpUrl, startsWith('https://openrouter.ai'));
     });
 
@@ -129,9 +142,11 @@ void main() {
       expect(cloudflare.extraSetup, isNotEmpty);
       expect(cloudflare.toInferenceProvider, throwsArgumentError);
       expect(
-          cloudflare
-              .toInferenceProvider(setup: {'account_id': '0123abcd'}).baseUrl,
-          'https://api.cloudflare.com/client/v4/accounts/0123abcd/ai/v1');
+        cloudflare
+            .toInferenceProvider(setup: {'account_id': '0123abcd'})
+            .baseUrl,
+        'https://api.cloudflare.com/client/v4/accounts/0123abcd/ai/v1',
+      );
     });
 
     test('stays within its size budget', () {
@@ -145,9 +160,11 @@ void main() {
 
   group('parsing', () {
     test('reads every field', () {
-      final catalog = ProviderCatalog.fromJson(_catalog([
-        _provider(flags: ['logs-prompts', 'limited-time']),
-      ]));
+      final catalog = ProviderCatalog.fromJson(
+        _catalog([
+          _provider(flags: ['logs-prompts', 'limited-time']),
+        ]),
+      );
       final provider = catalog.providers.single;
       expect(provider.name, 'Free free');
       expect(provider.tier, ProviderTier.permanent);
@@ -168,8 +185,8 @@ void main() {
     });
 
     test('a plain provider is OpenAI-compatible with no cost', () {
-      final description =
-          CatalogProvider.fromJson(_provider()).toInferenceProvider();
+      final description = CatalogProvider.fromJson(_provider())
+          .toInferenceProvider();
       expect(description.baseUrl, 'https://free.example/v1');
       expect(description.name, 'Free free');
       expect(description.keyCheck, KeyCheck.modelList);
@@ -184,9 +201,13 @@ void main() {
     });
 
     test('a model without a name is shown by its ID', () {
-      final provider = CatalogProvider.fromJson(_provider(models: [
-        {'id': 'm-1', 'name': '', 'context': null, 'vision': true},
-      ]));
+      final provider = CatalogProvider.fromJson(
+        _provider(
+          models: [
+            {'id': 'm-1', 'name': '', 'context': null, 'vision': true},
+          ],
+        ),
+      );
       expect(provider.models.single.name, 'm-1');
       expect(provider.models.single.contextLength, isNull);
       expect(provider.models.single.vision, isTrue);
@@ -194,16 +215,20 @@ void main() {
 
     test('a setup value cannot change the host or path', () {
       final provider = CatalogProvider.fromJson(
-          _provider(baseUrl: 'https://api.example/accounts/{account_id}/v1'));
+        _provider(baseUrl: 'https://api.example/accounts/{account_id}/v1'),
+      );
       expect(provider.setupFields, ['account_id']);
       for (final bad in ['', 'evil.example/x', '../..', 'a?b', 'a b']) {
-        expect(() => provider.toInferenceProvider(setup: {'account_id': bad}),
-            throwsArgumentError,
-            reason: bad);
+        expect(
+          () => provider.toInferenceProvider(setup: {'account_id': bad}),
+          throwsArgumentError,
+          reason: bad,
+        );
       }
       expect(
-          provider.toInferenceProvider(setup: {'account_id': 'id_1'}).baseUrl,
-          'https://api.example/accounts/id_1/v1');
+        provider.toInferenceProvider(setup: {'account_id': 'id_1'}).baseUrl,
+        'https://api.example/accounts/id_1/v1',
+      );
     });
 
     test('rejects data the app cannot use', () {
@@ -213,27 +238,37 @@ void main() {
         _provider(id: 'Bad ID'),
         _provider(tier: 'forever'),
         _provider(models: []),
-        _provider(models: [
-          {'id': '', 'name': 'No ID'},
-        ]),
-        _provider(models: [
-          {'id': 'has space'},
-        ]),
+        _provider(
+          models: [
+            {'id': '', 'name': 'No ID'},
+          ],
+        ),
+        _provider(
+          models: [
+            {'id': 'has space'},
+          ],
+        ),
         _provider()..['website'] = 'javascript:alert(1)',
         _provider()..['verified'] = 'yesterday',
         _provider()..['card'] = 'no',
       ]) {
-        expect(() => CatalogProvider.fromJson(bad), throwsFormatException,
-            reason: '$bad');
+        expect(
+          () => CatalogProvider.fromJson(bad),
+          throwsFormatException,
+          reason: '$bad',
+        );
       }
     });
 
     test('rejects an unknown format and duplicate providers', () {
-      expect(() => ProviderCatalog.fromJson(_catalog([])..['format'] = 2),
-          throwsFormatException);
       expect(
-          () => ProviderCatalog.fromJson(_catalog([_provider(), _provider()])),
-          throwsFormatException);
+        () => ProviderCatalog.fromJson(_catalog([])..['format'] = 2),
+        throwsFormatException,
+      );
+      expect(
+        () => ProviderCatalog.fromJson(_catalog([_provider(), _provider()])),
+        throwsFormatException,
+      );
     });
   });
 }

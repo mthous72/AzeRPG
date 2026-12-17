@@ -50,7 +50,7 @@ int _daysFromCivil(int year, int month, int day) {
   final dayOfEra = z - era * 146097;
   final yearOfEra =
       (dayOfEra - dayOfEra ~/ 1460 + dayOfEra ~/ 36524 - dayOfEra ~/ 146096) ~/
-          365;
+      365;
   final dayOfYear =
       dayOfEra - (365 * yearOfEra + yearOfEra ~/ 4 - yearOfEra ~/ 100);
   final shifted = (5 * dayOfYear + 2) ~/ 153;
@@ -84,15 +84,17 @@ String formatTimestamp(DateTime time) {
   final utc = time.toUtc();
   final seconds =
       _daysFromCivil(utc.year, utc.month, utc.day) * _secondsPerDay +
-          utc.hour * 3600 +
-          utc.minute * 60 +
-          utc.second;
+      utc.hour * 3600 +
+      utc.minute * 60 +
+      utc.second;
   return _format(seconds, utc.millisecond * 1000 + utc.microsecond);
 }
 
-final _dateTime = RegExp(r'^(\d{4})-(\d{2})-(\d{2})'
-    r'(?:[Tt _](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?'
-    r'(?:([Zz])|([+\-\u2212])(\d{2}):?(\d{2}))?)?$');
+final _dateTime = RegExp(
+  r'^(\d{4})-(\d{2})-(\d{2})'
+  r'(?:[Tt _](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?'
+  r'(?:([Zz])|([+\-\u2212])(\d{2}):?(\d{2}))?)?$',
+);
 final _wholeNumber = RegExp(r'^[+-]?\d+$');
 // A number with a point, and perhaps an exponent: `1.5`, `.5`, `2.e3`.
 final _decimalNumber = RegExp(r'^([+-]?)(\d*)\.(\d*)((?:[eE][+-]?\d+)?)$');
@@ -191,8 +193,9 @@ String normalizeTimestamp(Object? value) {
 }
 
 // The engine's own form, as [normalizeTimestamp] returns it.
-final _engineForm =
-    RegExp(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{6})?Z$');
+final _engineForm = RegExp(
+  r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{6})?Z$',
+);
 
 /// [text] with six fraction digits, so that two keys compare as their
 /// instants do (#528). Text that is not a timestamp is its own key.

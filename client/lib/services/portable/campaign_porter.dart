@@ -1,4 +1,5 @@
 import '../campaign_setting_keys.dart';
+
 import 'dart:typed_data';
 
 import '../../engine/engine.dart' show maxCampaignNpcs;
@@ -55,19 +56,19 @@ class PlannedCampaign {
 
   /// The choices for a campaign on the device; none for a new one.
   List<ImportChoice> get choices => [
-        if (onDevice) ...[
-          if (canMerge) ImportChoice.merge,
-          ImportChoice.newCopy,
-          ImportChoice.replace,
-        ],
-      ];
+    if (onDevice) ...[
+      if (canMerge) ImportChoice.merge,
+      ImportChoice.newCopy,
+      ImportChoice.replace,
+    ],
+  ];
 
   /// The suggested choice: merge when it is safe, otherwise keep both.
   ImportChoice? get suggested => !onDevice
       ? null
       : canMerge
-          ? ImportChoice.merge
-          : ImportChoice.newCopy;
+      ? ImportChoice.merge
+      : ImportChoice.newCopy;
 }
 
 /// A checked bundle, ready to import.
@@ -79,9 +80,9 @@ class ImportPlan {
 
   /// The campaigns that are already on this device and need a choice.
   List<PlannedCampaign> get conflicts => [
-        for (final c in campaigns)
-          if (c.onDevice) c
-      ];
+    for (final c in campaigns)
+      if (c.onDevice) c,
+  ];
 }
 
 /// What an import did.
@@ -110,8 +111,8 @@ class ImportResult {
   String? get explicitModeMessage => explicitModeOff.isEmpty
       ? null
       : 'Explicit mode was turned off for '
-          '${explicitModeOff.map((title) => '"$title"').join(', ')}: this '
-          'device has not confirmed that you are 18 or older.';
+            '${explicitModeOff.map((title) => '"$title"').join(', ')}: this '
+            'device has not confirmed that you are 18 or older.';
 
   /// Whether the file was a full backup (#560).
   final bool backup;
@@ -135,8 +136,12 @@ class ImportResult {
 
 /// An export file, ready to save (#552).
 class CampaignExport {
-  const CampaignExport(this.bytes,
-      {this.snapshotsLeftOut = 0, this.campaigns = 0, this.characters = 0});
+  const CampaignExport(
+    this.bytes, {
+    this.snapshotsLeftOut = 0,
+    this.campaigns = 0,
+    this.characters = 0,
+  });
 
   /// How many campaigns the file holds.
   final int campaigns;
@@ -166,11 +171,14 @@ class CampaignPorter {
   /// [maxBytes] is the largest file [exportFile] returns: by default the
   /// largest the import accepts, [CampaignBundle.maxBytes]. Tests set a
   /// smaller one.
-  CampaignPorter(this._database,
-      {DateTime Function()? clock, String Function()? newId, int? maxBytes})
-      : _clock = clock ?? DateTime.now,
-        _newId = newId ?? newUuid,
-        _maxBytes = maxBytes ?? CampaignBundle.maxBytes;
+  CampaignPorter(
+    this._database, {
+    DateTime Function()? clock,
+    String Function()? newId,
+    int? maxBytes,
+  }) : _clock = clock ?? DateTime.now,
+       _newId = newId ?? newUuid,
+       _maxBytes = maxBytes ?? CampaignBundle.maxBytes;
 
   final LocalDatabaseApi _database;
   final DateTime Function() _clock;
@@ -211,20 +219,31 @@ class CampaignPorter {
   /// Throws a [BundleException] when one is not on this device, or when the
   /// file would be larger than the import accepts (#552): a file the import
   /// would refuse is never returned, so it is never saved.
-  Future<CampaignExport> exportFile(List<String> campaignIds,
-      {bool allSnapshots = false, bool compactSnapshots = false}) async {
-    final (bundle, leftOut) = await _bundle(campaignIds,
-        allSnapshots: allSnapshots, compactSnapshots: compactSnapshots);
+  Future<CampaignExport> exportFile(
+    List<String> campaignIds, {
+    bool allSnapshots = false,
+    bool compactSnapshots = false,
+  }) async {
+    final (bundle, leftOut) = await _bundle(
+      campaignIds,
+      allSnapshots: allSnapshots,
+      compactSnapshots: compactSnapshots,
+    );
     final bytes = bundle.encode(databaseSchema: databaseSchema);
     if (bytes.length > _maxBytes) {
       final one = campaignIds.length == 1;
       final which = one ? 'This campaign is' : 'These campaigns are';
-      throw BundleException('$which too large to export as a file that can '
-          'be imported (${_size(bytes.length)}; the limit is '
-          '${_size(_maxBytes)}).${one ? '' : ' Export them one at a time.'}');
+      throw BundleException(
+        '$which too large to export as a file that can '
+        'be imported (${_size(bytes.length)}; the limit is '
+        '${_size(_maxBytes)}).${one ? '' : ' Export them one at a time.'}',
+      );
     }
-    return CampaignExport(bytes,
-        snapshotsLeftOut: leftOut, campaigns: bundle.campaigns.length);
+    return CampaignExport(
+      bytes,
+      snapshotsLeftOut: leftOut,
+      campaigns: bundle.campaigns.length,
+    );
   }
 
   /// A full backup of this device (#560): every campaign, as [exportFile]
@@ -246,22 +265,27 @@ class CampaignPorter {
     final (bundle, leftOut) = await _bundle(ids, backup: true);
     final bytes = bundle.encode(databaseSchema: databaseSchema);
     if (bytes.length > _maxBytes) {
-      throw BundleException('Everything on this device is too large to back '
-          'up as one file that can be restored (${_size(bytes.length)}; the '
-          'limit is ${_size(_maxBytes)}). With Advanced features on, export '
-          'your campaigns one at a time from Resume campaign.');
+      throw BundleException(
+        'Everything on this device is too large to back '
+        'up as one file that can be restored (${_size(bytes.length)}; the '
+        'limit is ${_size(_maxBytes)}). With Advanced features on, export '
+        'your campaigns one at a time from Resume campaign.',
+      );
     }
-    return CampaignExport(bytes,
-        snapshotsLeftOut: leftOut,
-        campaigns: bundle.campaigns.length,
-        characters: bundle.characters.length);
+    return CampaignExport(
+      bytes,
+      snapshotsLeftOut: leftOut,
+      campaigns: bundle.campaigns.length,
+      characters: bundle.characters.length,
+    );
   }
 
   /// The bundle [export] writes, or with [backup] the one [backupFile]
   /// writes.
-  Future<CampaignBundle> bundle(List<String> campaignIds,
-          {bool backup = false}) async =>
-      (await _bundle(campaignIds, backup: backup)).$1;
+  Future<CampaignBundle> bundle(
+    List<String> campaignIds, {
+    bool backup = false,
+  }) async => (await _bundle(campaignIds, backup: backup)).$1;
 
   /// [bytes] for a message: in MB, rounded up, or in KB below 1 MB.
   static String _size(int bytes) {
@@ -275,16 +299,19 @@ class CampaignPorter {
   /// [backup], the full backup of [backupFile]; with [allSnapshots], none
   /// is left out; with [compactSnapshots], they keep their changes
   /// ([exportFile]).
-  Future<(CampaignBundle, int)> _bundle(List<String> campaignIds,
-      {bool backup = false,
-      bool allSnapshots = false,
-      bool compactSnapshots = false}) async {
+  Future<(CampaignBundle, int)> _bundle(
+    List<String> campaignIds, {
+    bool backup = false,
+    bool allSnapshots = false,
+    bool compactSnapshots = false,
+  }) async {
     var leftOut = 0;
     final campaigns = _byId(await _database.list('campaigns'));
     final characters = _byId(await _database.list('characters'));
     final bundled = <BundledCampaign>[];
     for (final id in campaignIds) {
-      final stored = campaigns[id] ??
+      final stored =
+          campaigns[id] ??
           (throw BundleException('Campaign $id is not on this device.'));
       // An other NPC that is no longer a stored NPC is not exported, so
       // the import does not refuse the file for it.
@@ -297,9 +324,9 @@ class CampaignPorter {
       ];
       final characterIds = {
         // A game master story has no player character (#779).
-        if (stored['user_character_id'] case final player?) player,
+        ?stored['user_character_id'],
         // A simple-mode campaign may have no primary NPC (#432).
-        if (stored['primary_npc_id'] case final primary?) primary,
+        ?stored['primary_npc_id'],
         ...others,
       };
       // Only the copies of the characters exported (#515): a removed other
@@ -307,13 +334,13 @@ class CampaignPorter {
       final copies = {
         if (stored[characterCopiesKey] case final Map saved)
           for (final MapEntry(:key, :value) in saved.entries)
-            if (characterIds.contains(key) && value is Map) key: value
+            if (characterIds.contains(key) && value is Map) key: value,
       };
       final campaign = {
         ...stored,
         if (stored.containsKey(additionalNpcIdsKey))
           additionalNpcIdsKey: others,
-        if (copies.isNotEmpty) characterCopiesKey: copies
+        if (copies.isNotEmpty) characterCopiesKey: copies,
       }..removeWhere((key, _) => key == characterCopiesKey && copies.isEmpty);
       final (whole, older) = await _latestSnapshots(id, all: allSnapshots);
       // The latest stays whole; each older one keeps its changes from the
@@ -321,25 +348,29 @@ class CampaignPorter {
       final snapshots = compactSnapshots ? compactedSnapshots(whole) : whole;
       leftOut += older;
       final recaps = await _database.listCampaignItems('recaps', id);
-      bundled.add(BundledCampaign(
-        campaign: campaign,
-        characters: [
-          // A file the import would refuse is not written.
-          for (final characterId in characterIds)
-            characters[characterId] ??
-                (throw BundleException('"${campaign['title']}" cannot be '
-                    'exported: one of its characters is missing.')),
-        ]..sort(_compareIds),
-        turns: await _database.listCampaignItems('turns', id),
-        snapshots: snapshots,
-        recap: recaps.isEmpty
-            ? null
-            : {
-                'summary': recaps.first['summary'],
-                'through_sequence': recaps.first['through_sequence'],
-              },
-        engineState: await _engineState(id),
-      ));
+      bundled.add(
+        BundledCampaign(
+          campaign: campaign,
+          characters: [
+            // A file the import would refuse is not written.
+            for (final characterId in characterIds)
+              characters[characterId] ??
+                  (throw BundleException(
+                    '"${campaign['title']}" cannot be '
+                    'exported: one of its characters is missing.',
+                  )),
+          ]..sort(_compareIds),
+          turns: await _database.listCampaignItems('turns', id),
+          snapshots: snapshots,
+          recap: recaps.isEmpty
+              ? null
+              : {
+                  'summary': recaps.first['summary'],
+                  'through_sequence': recaps.first['through_sequence'],
+                },
+          engineState: await _engineState(id),
+        ),
+      );
     }
     // A backup's library characters: those no bundled campaign uses (#560).
     final used = {
@@ -358,8 +389,9 @@ class CampaignPorter {
         // setting of this device. A campaign's own still travel with it. A
         // full backup keeps them (#560).
         if (await _defaultSettings() case final settings?)
-          defaultCampaignPromptSettingsKey:
-              backup ? settings : _withoutModels(settings),
+          defaultCampaignPromptSettingsKey: backup
+              ? settings
+              : _withoutModels(settings),
         // The custom providers, as a backup and for campaigns that use
         // them (#447). Left out when there are none, so such an export is
         // what it was before.
@@ -402,11 +434,16 @@ class CampaignPorter {
   ///
   /// Each is exported with its whole state, rebuilt from the later ones
   /// when it keeps only its changes (#564), so a file is read as before.
-  Future<(List<Map<String, dynamic>>, int)> _latestSnapshots(String campaignId,
-      {bool all = false}) async {
-    final entries = await _database
-        .listCampaignFields('snapshots', campaignId, const ['id', 'sequence'])
-      ..sort(compareSnapshots);
+  Future<(List<Map<String, dynamic>>, int)> _latestSnapshots(
+    String campaignId, {
+    bool all = false,
+  }) async {
+    final entries =
+        await _database.listCampaignFields('snapshots', campaignId, const [
+            'id',
+            'sequence',
+          ])
+          ..sort(compareSnapshots);
     final older = !all && entries.length > exportedSnapshots
         ? entries.length - exportedSnapshots
         : 0;
@@ -429,9 +466,9 @@ class CampaignPorter {
   /// on when the rows were saved.
   Future<BundledEngineState> _engineState(String campaignId) async {
     Future<List<Map<String, dynamic>>> rows(
-            String table,
-            int Function(Map<String, dynamic>, Map<String, dynamic>)
-                order) async =>
+      String table,
+      int Function(Map<String, dynamic>, Map<String, dynamic>) order,
+    ) async =>
         (await _database.listCampaignItems(table, campaignId))..sort(order);
     int byKey(String key, Map<String, dynamic> a, Map<String, dynamic> b) {
       final first = a[key], second = b[key];
@@ -442,19 +479,22 @@ class CampaignPorter {
     }
 
     return BundledEngineState(
-      outlines:
-          await rows(EngineTables.outlines, (a, b) => byKey('version', a, b)),
+      outlines: await rows(
+        EngineTables.outlines,
+        (a, b) => byKey('version', a, b),
+      ),
       npcStates: await rows(EngineTables.npcStates, _compareIds),
       mechanicalStates: await rows(EngineTables.mechanicalStates, _compareIds),
       journalEntries: await rows(
-          EngineTables.journalEntries, (a, b) => byKey('created_at', a, b)),
+        EngineTables.journalEntries,
+        (a, b) => byKey('created_at', a, b),
+      ),
       campaignFacts: await rows(EngineTables.campaignFacts, _compareIds),
       locations: await rows(EngineTables.locations, _compareIds),
       // The summary only: failed attempts (#500) stay on this device.
       storySummaries: [
         for (final row in await rows(EngineTables.storySummaries, _compareIds))
-          if (EngineStateStore.bundledStorySummary(row) case final summary?)
-            summary,
+          ?EngineStateStore.bundledStorySummary(row),
       ],
     );
   }
@@ -495,10 +535,12 @@ class CampaignPorter {
   /// original changes. One transaction: all of it is saved, or none.
   Future<String> duplicate(String campaignId, {required String title}) async {
     final (bundle, _) = await _bundle([campaignId], allSnapshots: true);
-    final result = await _apply(await plan(bundle),
-        choices: {campaignId: ImportChoice.newCopy},
-        copyTitles: {campaignId: title},
-        keepCharacters: true);
+    final result = await _apply(
+      await plan(bundle),
+      choices: {campaignId: ImportChoice.newCopy},
+      copyTitles: {campaignId: title},
+      keepCharacters: true,
+    );
     return result.campaignIds.single;
   }
 
@@ -511,36 +553,41 @@ class CampaignPorter {
   /// library characters is here (#560), and of its turns, snapshots and
   /// journal entries only which campaign each ID is used by. No other row
   /// of this device is read, however many campaigns it has.
-  Future<ImportResult> apply(ImportPlan plan,
-          {Map<String, ImportChoice> choices = const {}}) =>
-      _apply(plan, choices: choices);
+  Future<ImportResult> apply(
+    ImportPlan plan, {
+    Map<String, ImportChoice> choices = const {},
+  }) => _apply(plan, choices: choices);
 
   /// [apply], and for [duplicate]: a Keep both copy is titled by
   /// [copyTitles] (by campaign ID) instead of "(imported)", and with
   /// [keepCharacters] it keeps its characters' IDs and adds none.
-  Future<ImportResult> _apply(ImportPlan plan,
-      {Map<String, ImportChoice> choices = const {},
-      Map<String, String> copyTitles = const {},
-      bool keepCharacters = false}) async {
+  Future<ImportResult> _apply(
+    ImportPlan plan, {
+    Map<String, ImportChoice> choices = const {},
+    Map<String, String> copyTitles = const {},
+    bool keepCharacters = false,
+  }) async {
     final bundled = plan.bundle.campaigns;
-    Future<Map<String, String>> owners(String table,
-            List<Map<String, dynamic>> Function(BundledCampaign) rows) =>
-        _database.campaignIdsOf(table, [
-          for (final campaign in bundled)
-            for (final row in rows(campaign)) row['id'] as String,
-        ]);
+    Future<Map<String, String>> owners(
+      String table,
+      List<Map<String, dynamic>> Function(BundledCampaign) rows,
+    ) => _database.campaignIdsOf(table, [
+      for (final campaign in bundled)
+        for (final row in rows(campaign)) row['id'] as String,
+    ]);
     final turnOwners = await owners('turns', (c) => c.turns);
     final snapshotOwners = await owners('snapshots', (c) => c.snapshots);
     final journalOwners = await owners(
-        EngineTables.journalEntries, (c) => c.engineState.journalEntries);
+      EngineTables.journalEntries,
+      (c) => c.engineState.journalEntries,
+    );
     final localCharacters = <String, Map<String, dynamic>>{
       for (final id in {
         for (final campaign in bundled)
           for (final character in campaign.characters)
             character['id'] as String,
       })
-        if (await _database.get('characters', id) case final character?)
-          id: character,
+        id: ?await _database.get('characters', id),
     };
     final cleared = <String>{};
     final rows = <LocalRow>[];
@@ -616,8 +663,8 @@ class CampaignPorter {
             if (value is Map)
               importedId(key): {
                 ...Map<String, dynamic>.from(value),
-                'id': importedId(key)
-              }
+                'id': importedId(key),
+              },
       };
       final merge = choice == ImportChoice.merge;
       final firstTurn = merge ? planned.localTurns : 0;
@@ -630,13 +677,10 @@ class CampaignPorter {
                 ? await _database.get('campaigns', campaignId)
                 : null
             case final device?) {
-          final merged = _mergedCampaign(
-              device,
-              [
-                for (final id in additionalNpcIds(source.campaign))
-                  characterIds[id] ?? id,
-              ],
-              importedCopies);
+          final merged = _mergedCampaign(device, [
+            for (final id in additionalNpcIds(source.campaign))
+              characterIds[id] ?? id,
+          ], importedCopies);
           rows.add((table: 'campaigns', id: campaignId, payload: merged));
         }
       } else {
@@ -656,11 +700,14 @@ class CampaignPorter {
           if (source.campaign[characterCopiesKey] is Map)
             characterCopiesKey: importedCopies,
         };
-        final limits =
-            campaignContentLimits(campaign, explicitModeAllowed: true);
+        final limits = campaignContentLimits(
+          campaign,
+          explicitModeAllowed: true,
+        );
         if (!adult && limits != null && limits.explicitMode) {
-          campaign[contentLimitsKey] =
-              limits.copyWith(explicitMode: false).toJson();
+          campaign[contentLimitsKey] = limits
+              .copyWith(explicitMode: false)
+              .toJson();
           explicitModeOff.add(title);
         }
         rows.add((table: 'campaigns', id: campaignId, payload: campaign));
@@ -700,8 +747,11 @@ class CampaignPorter {
         if (merge && (snapshot['sequence'] as int) <= firstTurn) continue;
         final id = rowId(snapshotOwners, snapshot['id']);
         // The engine state a snapshot keeps is renamed with the rest.
-        snapshots
-            .add({...renamed(snapshot), 'id': id, 'campaign_id': campaignId});
+        snapshots.add({
+          ...renamed(snapshot),
+          'id': id,
+          'campaign_id': campaignId,
+        });
       }
       // A file's snapshots are whole; all but the latest are kept as
       // changes, as the device keeps them (#564). After a merge, the
@@ -726,8 +776,11 @@ class CampaignPorter {
       ]) {
         for (final row in engineRows) {
           final payload = renamed(row);
-          rows.add(
-              (table: table, id: payload['id'] as String, payload: payload));
+          rows.add((
+            table: table,
+            id: payload['id'] as String,
+            payload: payload,
+          ));
         }
       }
       // A merge that adds no turns keeps the device's recap.
@@ -764,8 +817,9 @@ class CampaignPorter {
         // An older bundle's model choices are not imported (#510): the
         // default models are a setting of this device. A full backup's are
         // the default models of the device it came from (#560).
-        settings[defaultCampaignPromptSettingsKey] =
-            backup ? defaults : _withoutModels(defaults);
+        settings[defaultCampaignPromptSettingsKey] = backup
+            ? defaults
+            : _withoutModels(defaults);
       }
     }
     final settingsImported = settings.isNotEmpty;
@@ -782,25 +836,32 @@ class CampaignPorter {
     final onDevice = await _customProviders();
     final added = [
       for (final provider in CustomProviderStore.parse(
-          plan.bundle.settings[CustomProviderStore.key]))
+        plan.bundle.settings[CustomProviderStore.key],
+      ))
         if (onDevice.every((p) => p.id != provider.id)) provider,
     ];
     if (added.isNotEmpty) {
-      settings[CustomProviderStore.key] =
-          CustomProviderStore.encode([...onDevice, ...added]);
+      settings[CustomProviderStore.key] = CustomProviderStore.encode([
+        ...onDevice,
+        ...added,
+      ]);
     }
-    await _database.applyChanges(LocalChanges(
-      clearedCampaigns: cleared,
-      rows: rows,
-      // A replaced campaign's old history and pending turn go with its
-      // turns; its preferences stay. A merge keeps them (#555).
-      deletedSettings: {
-        for (final campaignId in cleared)
-          ...CampaignSettingKeys.clearedBy(
-              CampaignKeyOperation.replace, campaignId),
-      },
-      settings: settings,
-    ));
+    await _database.applyChanges(
+      LocalChanges(
+        clearedCampaigns: cleared,
+        rows: rows,
+        // A replaced campaign's old history and pending turn go with its
+        // turns; its preferences stay. A merge keeps them (#555).
+        deletedSettings: {
+          for (final campaignId in cleared)
+            ...CampaignSettingKeys.clearedBy(
+              CampaignKeyOperation.replace,
+              campaignId,
+            ),
+        },
+        settings: settings,
+      ),
+    );
     return ImportResult(
       titles: titles,
       settingsImported: settingsImported,
@@ -819,8 +880,11 @@ class CampaignPorter {
   /// cannot be told from one never added. Its copies are the file's
   /// [fileCopies], and the device's for the characters the file has none
   /// for. Every other field is the device's.
-  static Map<String, dynamic> _mergedCampaign(Map<String, dynamic> device,
-      List<String> fileNpcs, Map<String, Map<String, dynamic>> fileCopies) {
+  static Map<String, dynamic> _mergedCampaign(
+    Map<String, dynamic> device,
+    List<String> fileNpcs,
+    Map<String, Map<String, dynamic>> fileCopies,
+  ) {
     final main = {device['user_character_id'], device['primary_npc_id']};
     final npcs = <String>[];
     for (final id in [...fileNpcs, ...additionalNpcIds(device)]) {
@@ -843,17 +907,22 @@ class CampaignPorter {
 
   /// The device's custom providers (#447).
   Future<List<CustomProvider>> _customProviders() async =>
-      CustomProviderStore.parse(await _database
-          .getSetting<Map<String, dynamic>>(CustomProviderStore.key));
+      CustomProviderStore.parse(
+        await _database.getSetting<Map<String, dynamic>>(
+          CustomProviderStore.key,
+        ),
+      );
 
   /// The device's default campaign settings, read as campaign creation
   /// reads them.
   Future<Map<String, dynamic>?> _defaultSettings() async {
-    final current = await _database
-        .getSetting<Map<String, dynamic>>(defaultCampaignPromptSettingsKey);
+    final current = await _database.getSetting<Map<String, dynamic>>(
+      defaultCampaignPromptSettingsKey,
+    );
     if (current != null) return current;
-    final legacy = await _database
-        .getSetting<Map<String, dynamic>>(legacyCampaignPromptSettingsKey);
+    final legacy = await _database.getSetting<Map<String, dynamic>>(
+      legacyCampaignPromptSettingsKey,
+    );
     return legacy == null ? null : unsetLegacyModelDefaults(legacy);
   }
 
@@ -869,9 +938,9 @@ class CampaignPorter {
       switch (value) {
         String() => _withId(value, ids),
         Map() => <String, dynamic>{
-            for (final MapEntry(:key, value: item) in value.entries)
-              _withId('$key', ids): _withIds(item, ids),
-          },
+          for (final MapEntry(:key, value: item) in value.entries)
+            _withId('$key', ids): _withIds(item, ids),
+        },
         List() => [for (final item in value) _withIds(item, ids)],
         _ => value,
       };
@@ -887,8 +956,8 @@ class CampaignPorter {
   }
 
   static Map<String, Map<String, dynamic>> _byId(
-          List<Map<String, dynamic>> rows) =>
-      {for (final row in rows) '${row['id']}': row};
+    List<Map<String, dynamic>> rows,
+  ) => {for (final row in rows) '${row['id']}': row};
 
   static int _compareIds(Map<String, dynamic> a, Map<String, dynamic> b) =>
       '${a['id']}'.compareTo('${b['id']}');

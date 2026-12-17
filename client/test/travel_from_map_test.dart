@@ -36,8 +36,11 @@ void main() {
     await saveCampaignRows(database, _campaignId);
   });
 
-  Future<Location> savePlace(String name,
-      {bool visible = true, (double, double) at = (0, 0)}) async {
+  Future<Location> savePlace(
+    String name, {
+    bool visible = true,
+    (double, double) at = (0, 0),
+  }) async {
     saved++;
     final place = Location.validate({
       'id': _placeId(saved),
@@ -56,13 +59,13 @@ void main() {
 
   /// Ends turn 1 at [place], which makes it where the player is.
   Future<void> endTurnAt(Location place) => database.put('turns', 't1', {
-        'id': 't1',
-        'campaign_id': _campaignId,
-        'sequence': 1,
-        'player_input': 'walk',
-        'narration': 'You arrive.',
-        'location_id': place.id,
-      });
+    'id': 't1',
+    'campaign_id': _campaignId,
+    'sequence': 1,
+    'player_input': 'walk',
+    'narration': 'You arrive.',
+    'location_id': place.id,
+  });
 
   Future<void> pump(WidgetTester tester, Widget home) async {
     tester.view.physicalSize = _spread;
@@ -76,48 +79,54 @@ void main() {
   final goHere = find.byKey(const Key('place-go-here'));
 
   testWidgets(
-      'from play, a place on the map and Go here fill in the next action '
-      'in two taps, and send nothing', (tester) async {
-    final harbour = await savePlace('Harbour');
-    final anchor = await savePlace('Rusty Anchor', at: (4, 0));
-    await endTurnAt(harbour);
-    final provider = FakeTurnProvider();
-    await pump(
+    'from play, a place on the map and Go here fill in the next action '
+    'in two taps, and send nothing',
+    (tester) async {
+      final harbour = await savePlace('Harbour');
+      final anchor = await savePlace('Rusty Anchor', at: (4, 0));
+      await endTurnAt(harbour);
+      final provider = FakeTurnProvider();
+      await pump(
         tester,
         ConversationPage(
           campaignId: _campaignId,
           cache: SecureStorageCacheStore(MemoryStorage()),
           streamClient: provider.client,
           places: places,
-        ));
-    await tester.tap(find.byTooltip('Map'));
-    await tester.pumpAndSettle();
-    expect(find.byType(MapPage), findsOneWidget);
+        ),
+      );
+      await tester.tap(find.byTooltip('Map'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MapPage), findsOneWidget);
 
-    await tester.tap(marker(anchor));
-    await tester.pumpAndSettle();
-    await tester.tap(goHere);
-    await tester.pumpAndSettle();
+      await tester.tap(marker(anchor));
+      await tester.pumpAndSettle();
+      await tester.tap(goHere);
+      await tester.pumpAndSettle();
 
-    expect(find.byType(MapPage), findsNothing);
-    expect(find.byType(PlaceDetailsPage), findsNothing);
-    final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.controller!.text, 'I travel to Rusty Anchor.');
-    expect(field.controller!.selection.baseOffset,
-        'I travel to Rusty Anchor.'.length);
-    expect(provider.turnIds, isEmpty);
-  });
+      expect(find.byType(MapPage), findsNothing);
+      expect(find.byType(PlaceDetailsPage), findsNothing);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, 'I travel to Rusty Anchor.');
+      expect(
+        field.controller!.selection.baseOffset,
+        'I travel to Rusty Anchor.'.length,
+      );
+      expect(provider.turnIds, isEmpty);
+    },
+  );
 
   testWidgets('Go here replaces an action already typed', (tester) async {
     final anchor = await savePlace('Rusty Anchor');
     await pump(
-        tester,
-        ConversationPage(
-          campaignId: _campaignId,
-          cache: SecureStorageCacheStore(MemoryStorage()),
-          streamClient: FakeTurnProvider().client,
-          places: places,
-        ));
+      tester,
+      ConversationPage(
+        campaignId: _campaignId,
+        cache: SecureStorageCacheStore(MemoryStorage()),
+        streamClient: FakeTurnProvider().client,
+        places: places,
+      ),
+    );
     await tester.enterText(find.byType(TextField), 'look around');
     await tester.tap(find.byTooltip('Map'));
     await tester.pumpAndSettle();
@@ -134,15 +143,19 @@ void main() {
     Location? travelled;
     setUp(() => travelled = null);
 
-    Future<void> openDetails(WidgetTester tester, Location place,
-            {bool fromPlay = true}) =>
-        pump(
-            tester,
-            PlaceDetailsPage(
-                campaignId: _campaignId,
-                placeId: place.id,
-                places: places,
-                onTravel: fromPlay ? (to) => travelled = to : null));
+    Future<void> openDetails(
+      WidgetTester tester,
+      Location place, {
+      bool fromPlay = true,
+    }) => pump(
+      tester,
+      PlaceDetailsPage(
+        campaignId: _campaignId,
+        placeId: place.id,
+        places: places,
+        onTravel: fromPlay ? (to) => travelled = to : null,
+      ),
+    );
 
     testWidgets('on a place opened from play', (tester) async {
       final anchor = await savePlace('Rusty Anchor');
@@ -181,11 +194,13 @@ void main() {
     testWidgets('after switching to the Places list', (tester) async {
       final anchor = await savePlace('Rusty Anchor');
       await pump(
-          tester,
-          MapPage(
-              campaignId: _campaignId,
-              places: places,
-              onTravel: (to) => travelled = to));
+        tester,
+        MapPage(
+          campaignId: _campaignId,
+          places: places,
+          onTravel: (to) => travelled = to,
+        ),
+      );
       await tester.tap(find.text('Places'));
       await tester.pumpAndSettle();
       expect(find.byType(PlacesPage), findsOneWidget);

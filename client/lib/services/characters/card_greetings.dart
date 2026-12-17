@@ -69,11 +69,9 @@ String fillGreetingMacros(
   required bool fromUser,
   required String userName,
   required String? npcName,
-}) =>
-    fromUser
-        ? fillCardMacros(text, npcName: userName, userName: npcName ?? 'you')
-        : fillCardMacros(text,
-            npcName: npcName ?? 'the NPC', userName: userName);
+}) => fromUser
+    ? fillCardMacros(text, npcName: userName, userName: npcName ?? 'you')
+    : fillCardMacros(text, npcName: npcName ?? 'the NPC', userName: userName);
 
 /// A greeting a campaign may open with (#477): the one at [index] of
 /// `cardGreetings` of the player character's card when [fromUser], else of

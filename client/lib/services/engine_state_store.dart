@@ -66,27 +66,34 @@ class EngineStateStore {
 
   /// The row of an NPC's state in a campaign.
   static LocalRow npcStateRow(String campaignId, NpcState state) => _stateRow(
-      EngineTables.npcStates, campaignId, state.characterId, state.json);
+    EngineTables.npcStates,
+    campaignId,
+    state.characterId,
+    state.json,
+  );
 
   /// The row of a character's mechanical state in a campaign.
   static LocalRow mechanicalStateRow(
-          String campaignId, String characterId, MechanicalState state) =>
-      _stateRow(
-          EngineTables.mechanicalStates, campaignId, characterId, state.json);
+    String campaignId,
+    String characterId,
+    MechanicalState state,
+  ) => _stateRow(
+    EngineTables.mechanicalStates,
+    campaignId,
+    characterId,
+    state.json,
+  );
 
   /// The row of a journal entry: the entry itself.
-  static LocalRow journalEntryRow(JournalEntry entry) => (
-        table: EngineTables.journalEntries,
-        id: entry.id,
-        payload: entry.json,
-      );
+  static LocalRow journalEntryRow(JournalEntry entry) =>
+      (table: EngineTables.journalEntries, id: entry.id, payload: entry.json);
 
   /// The row of a campaign fact: the fact itself.
   static LocalRow campaignFactRow(CampaignFact fact) => (
-        table: EngineTables.campaignFacts,
-        id: fact.rowId,
-        payload: fact.toJson(),
-      );
+    table: EngineTables.campaignFacts,
+    id: fact.rowId,
+    payload: fact.toJson(),
+  );
 
   /// The row of a place in a campaign (see [LocationRows]).
   static LocalRow locationRow(String campaignId, Location location) =>
@@ -99,7 +106,9 @@ class EngineStateStore {
   /// The row of a campaign's story summary. It is not part of a
   /// [SnapshotState]: a restore drops it by its sequence instead.
   static LocalRow storySummaryRow(
-      String campaignId, StoredStorySummary summary) {
+    String campaignId,
+    StoredStorySummary summary,
+  ) {
     final id = storySummaryId(campaignId);
     return (
       table: EngineTables.storySummaries,
@@ -130,8 +139,12 @@ class EngineStateStore {
     };
   }
 
-  static LocalRow _stateRow(String table, String campaignId, String characterId,
-      Map<String, dynamic> state) {
+  static LocalRow _stateRow(
+    String table,
+    String campaignId,
+    String characterId,
+    Map<String, dynamic> state,
+  ) {
     final id = '$campaignId:$characterId';
     return (
       table: table,
@@ -153,11 +166,12 @@ class EngineStateStore {
 
   /// Every version of a campaign's outline, oldest first.
   Future<List<OutlineDraft>> outlines(String campaignId) async {
-    final rows =
-        await _database.listCampaignItems(EngineTables.outlines, campaignId);
-    return [
-      for (final row in rows) OutlineDraft.validate(row['outline']),
-    ]..sort((a, b) => a.version.compareTo(b.version));
+    final rows = await _database.listCampaignItems(
+      EngineTables.outlines,
+      campaignId,
+    );
+    return [for (final row in rows) OutlineDraft.validate(row['outline'])]
+      ..sort((a, b) => a.version.compareTo(b.version));
   }
 
   /// The latest version of a campaign's outline, or null when it has none.
@@ -183,21 +197,29 @@ class EngineStateStore {
   /// The state of NPC [characterId] in a campaign, or null when it has
   /// none yet.
   Future<NpcState?> npcState(String campaignId, String characterId) async {
-    final row =
-        await _database.get(EngineTables.npcStates, '$campaignId:$characterId');
+    final row = await _database.get(
+      EngineTables.npcStates,
+      '$campaignId:$characterId',
+    );
     return row == null ? null : NpcState.validate(row['state']);
   }
 
   Future<void> saveMechanicalState(
-          String campaignId, String characterId, MechanicalState state) =>
-      _put(mechanicalStateRow(campaignId, characterId, state));
+    String campaignId,
+    String characterId,
+    MechanicalState state,
+  ) => _put(mechanicalStateRow(campaignId, characterId, state));
 
   /// The mechanical state of [characterId] in a campaign, or null when it
   /// has none yet.
   Future<MechanicalState?> mechanicalState(
-      String campaignId, String characterId) async {
+    String campaignId,
+    String characterId,
+  ) async {
     final row = await _database.get(
-        EngineTables.mechanicalStates, '$campaignId:$characterId');
+      EngineTables.mechanicalStates,
+      '$campaignId:$characterId',
+    );
     return row == null ? null : MechanicalState.validate(row['state']);
   }
 
@@ -207,11 +229,13 @@ class EngineStateStore {
   /// A campaign's journal, oldest entry first.
   Future<List<JournalEntry>> journal(String campaignId) async {
     final rows = await _database.listCampaignItems(
-        EngineTables.journalEntries, campaignId);
+      EngineTables.journalEntries,
+      campaignId,
+    );
     return [for (final row in rows) JournalEntry.validate(row)]..sort((a, b) {
-        final byTime = compareTimestamps(a.createdAt, b.createdAt);
-        return byTime != 0 ? byTime : a.id.compareTo(b.id);
-      });
+      final byTime = compareTimestamps(a.createdAt, b.createdAt);
+      return byTime != 0 ? byTime : a.id.compareTo(b.id);
+    });
   }
 
   Future<void> saveCampaignFact(CampaignFact fact) =>
@@ -220,16 +244,17 @@ class EngineStateStore {
   /// A campaign's memories, relationships and world facts, in the order of
   /// their row IDs. A row that cannot be read is left out: facts add to
   /// play, so one damaged row does not stop it.
-  Future<List<CampaignFact>> campaignFacts(String campaignId,
-      {EngineEnv env = const EngineEnv()}) async {
+  Future<List<CampaignFact>> campaignFacts(
+    String campaignId, {
+    EngineEnv env = const EngineEnv(),
+  }) async {
     final rows = [
       ...await _database.listCampaignItems(
-          EngineTables.campaignFacts, campaignId),
+        EngineTables.campaignFacts,
+        campaignId,
+      ),
     ]..sort((a, b) => '${a['id']}'.compareTo('${b['id']}'));
-    return [
-      for (final row in rows)
-        if (_fact(row, env) case final fact?) fact,
-    ];
+    return [for (final row in rows) ?_fact(row, env)];
   }
 
   static CampaignFact? _fact(Map<String, dynamic> row, EngineEnv env) {
@@ -255,57 +280,62 @@ class EngineStateStore {
   /// The places are not checked against each other here: build a
   /// `LocationMap` from them for that.
   Future<List<Location>> locations(String campaignId) async => [
-        for (final place in await _allLocations(campaignId))
-          if (place.onMap) place,
-      ];
+    for (final place in await _allLocations(campaignId))
+      if (place.onMap) place,
+  ];
 
   /// The places a turn found that the player has not added to the map
   /// (#804): those still suggested and those skipped, oldest first.
   Future<List<Location>> suggestedLocations(String campaignId) async => [
-        for (final place in await _allLocations(campaignId))
-          if (!place.onMap) place,
-      ];
+    for (final place in await _allLocations(campaignId))
+      if (!place.onMap) place,
+  ];
 
   Future<List<Location>> _allLocations(String campaignId) async {
-    final rows =
-        await _database.listCampaignItems(EngineTables.locations, campaignId);
+    final rows = await _database.listCampaignItems(
+      EngineTables.locations,
+      campaignId,
+    );
     // Places found in one turn share a creation time, so ties keep the order
     // the rows came back in (the order they were written) instead of falling
     // to their random IDs, which put them in a different order on each run.
-    final read = [
-      for (final row in rows)
-        if (LocationRows.read(row) case final location?) location,
-    ];
+    final read = [for (final row in rows) ?LocationRows.read(row)];
     final order = {
       for (final (index, location) in read.indexed) location: index,
     };
-    return read
-      ..sort((a, b) {
-        final byTime = compareTimestamps(a.createdAt, b.createdAt);
-        return byTime != 0 ? byTime : order[a]!.compareTo(order[b]!);
-      });
+    return read..sort((a, b) {
+      final byTime = compareTimestamps(a.createdAt, b.createdAt);
+      return byTime != 0 ? byTime : order[a]!.compareTo(order[b]!);
+    });
   }
 
   /// Saves [summary] as the campaign's story summary, in place of the one
   /// before.
   Future<void> saveStorySummary(
-          String campaignId, StoredStorySummary summary) =>
-      _put(storySummaryRow(campaignId, summary));
+    String campaignId,
+    StoredStorySummary summary,
+  ) => _put(storySummaryRow(campaignId, summary));
 
   /// A campaign's saved story summary, or null when there is none or it
   /// cannot be read.
   Future<StoredStorySummary?> storySummary(String campaignId) async {
     final row = await _database.get(
-        EngineTables.storySummaries, storySummaryId(campaignId));
+      EngineTables.storySummaries,
+      storySummaryId(campaignId),
+    );
     if (row
         case {
           'campaign_id': final String rowCampaign,
           'summary': final String summary,
           'through_sequence': final int sequence,
           'through_turn_id': final String turnId,
-        } when rowCampaign == campaignId && summary.isNotEmpty) {
+        }
+        when rowCampaign == campaignId && summary.isNotEmpty) {
       return StoredStorySummary(
-          summary: summary, throughSequence: sequence, throughTurnId: turnId);
+        summary: summary,
+        throughSequence: sequence,
+        throughTurnId: turnId,
+      );
     }
     return null;
   }
@@ -316,15 +346,20 @@ class EngineStateStore {
   /// read.
   Future<StorySummaryAttempts> storySummaryAttempts(String campaignId) async {
     final row = await _database.get(
-        EngineTables.storySummaries, storySummaryId(campaignId));
+      EngineTables.storySummaries,
+      storySummaryId(campaignId),
+    );
     if (row
         case {
           'campaign_id': final String rowCampaign,
           'failures': final int failures,
           'last_attempt_sequence': final int sequence,
-        } when rowCampaign == campaignId && failures > 0) {
+        }
+        when rowCampaign == campaignId && failures > 0) {
       return StorySummaryAttempts(
-          failures: failures, lastAttemptSequence: sequence);
+        failures: failures,
+        lastAttemptSequence: sequence,
+      );
     }
     return StorySummaryAttempts.none;
   }
@@ -334,13 +369,19 @@ class EngineStateStore {
   /// (`through_sequence` 0), which the summary's readers ignore. Saving a
   /// summary ([saveStorySummary]) clears them.
   Future<void> saveStorySummaryAttempts(
-      String campaignId, StorySummaryAttempts attempts) async {
+    String campaignId,
+    StorySummaryAttempts attempts,
+  ) async {
     final summary = await storySummary(campaignId);
     final row = storySummaryRow(
-        campaignId,
-        summary ??
-            const StoredStorySummary(
-                summary: '', throughSequence: 0, throughTurnId: ''));
+      campaignId,
+      summary ??
+          const StoredStorySummary(
+            summary: '',
+            throughSequence: 0,
+            throughTurnId: '',
+          ),
+    );
     await _database.put(row.table, row.id, {
       ...row.payload,
       'failures': attempts.failures,
@@ -352,9 +393,11 @@ class EngineStateStore {
   /// about to be written with the snapshot; each replaces the stored row
   /// with its ID. [campaign] is the campaign row already read for it, if
   /// any (#575); without it the row is read.
-  Future<SnapshotState> snapshotState(String campaignId,
-      {List<LocalRow> pending = const [],
-      ({Map<String, dynamic>? row})? campaign}) async {
+  Future<SnapshotState> snapshotState(
+    String campaignId, {
+    List<LocalRow> pending = const [],
+    ({Map<String, dynamic>? row})? campaign,
+  }) async {
     Future<List<Map<String, dynamic>>> rows(String table) async {
       final byId = {
         for (final row in await _database.listCampaignItems(table, campaignId))
@@ -370,8 +413,9 @@ class EngineStateStore {
         ? campaign.row
         : await _database.get('campaigns', campaignId);
     final outlines = await rows(EngineTables.outlines);
-    outlines
-        .sort((a, b) => (a['version'] as int).compareTo(b['version'] as int));
+    outlines.sort(
+      (a, b) => (a['version'] as int).compareTo(b['version'] as int),
+    );
     final latest = outlines.isEmpty ? null : outlines.last;
     final accepted = [
       for (final row in outlines)

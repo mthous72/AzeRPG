@@ -13,23 +13,33 @@ void main() {
 
   /// Opens the builder from a first route; [onResult] gets what it pops.
   Future<void> open(
-      WidgetTester tester, void Function(CharacterSheet?) onResult,
-      {CharacterSheet? initial, bool raiseLevel = false}) async {
+    WidgetTester tester,
+    void Function(CharacterSheet?) onResult, {
+    CharacterSheet? initial,
+    bool raiseLevel = false,
+  }) async {
     useTallView(tester);
-    await tester.pumpWidget(MaterialApp(
-      home: Builder(
-        builder: (context) => TextButton(
-          onPressed: () async => onResult(await Navigator.of(context)
-              .push<CharacterSheet>(MaterialPageRoute(
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => onResult(
+              await Navigator.of(context).push<CharacterSheet>(
+                MaterialPageRoute(
                   builder: (_) => CharacterSheetBuilderPage(
-                      rules: rules,
-                      initial: initial,
-                      raiseLevel: raiseLevel,
-                      seed: () => 406)))),
-          child: const Text('open'),
+                    rules: rules,
+                    initial: initial,
+                    raiseLevel: raiseLevel,
+                    seed: () => 406,
+                  ),
+                ),
+              ),
+            ),
+            child: const Text('open'),
+          ),
         ),
       ),
-    ));
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
   }
@@ -56,13 +66,19 @@ void main() {
     expect(checkSheet(result!, rules), isEmpty);
   });
 
-  testWidgets('a level-up opens at the next level and returns that sheet',
-      (tester) async {
+  testWidgets('a level-up opens at the next level and returns that sheet', (
+    tester,
+  ) async {
     CharacterSheet? result;
-    final initial =
-        CharacterSheet.validate(sheetJson(level: 3, subclass: 'champion'));
-    await open(tester, (sheet) => result = sheet,
-        initial: initial, raiseLevel: true);
+    final initial = CharacterSheet.validate(
+      sheetJson(level: 3, subclass: 'champion'),
+    );
+    await open(
+      tester,
+      (sheet) => result = sheet,
+      initial: initial,
+      raiseLevel: true,
+    );
 
     await tester.tap(find.byKey(const Key('use-sheet')));
     await tester.pumpAndSettle();
@@ -101,11 +117,15 @@ void main() {
     await tapKey(tester, 'override-armor_class');
     await tester.enterText(find.byKey(const Key('override-value')), '19');
     await tester.enterText(
-        find.byKey(const Key('override-reason')), 'a magic cloak');
+      find.byKey(const Key('override-reason')),
+      'a magic cloak',
+    );
     await tester.tap(find.byKey(const Key('override-save')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Armor class: 19 (overridden; derived 13)'),
-        findsOneWidget);
+    expect(
+      find.textContaining('Armor class: 19 (overridden; derived 13)'),
+      findsOneWidget,
+    );
 
     await tapKey(tester, 'override-armor_class');
     await tester.tap(find.byKey(const Key('override-derived')));
@@ -113,8 +133,9 @@ void main() {
     expect(find.text('Armor class: 13'), findsOneWidget);
   });
 
-  testWidgets('a caster shows the Spells section, a fighter does not',
-      (tester) async {
+  testWidgets('a caster shows the Spells section, a fighter does not', (
+    tester,
+  ) async {
     await open(tester, (_) {});
     await pick(tester, 'sheet-class', 'Fighter');
     expect(find.byKey(const Key('spells-section')), findsNothing);
@@ -127,8 +148,9 @@ void main() {
   group('leaving with unsaved changes (#537)', () {
     const discardTitle = 'Discard unsaved changes?';
 
-    testWidgets('Back after changing the class asks; Keep editing stays',
-        (tester) async {
+    testWidgets('Back after changing the class asks; Keep editing stays', (
+      tester,
+    ) async {
       var returned = false;
       CharacterSheet? result;
       await open(tester, (sheet) {
@@ -145,11 +167,13 @@ void main() {
       expect(returned, isFalse);
       expect(find.byType(CharacterSheetBuilderPage), findsOneWidget);
       expect(
-          tester
-              .widget<DropdownButton<String>>(
-                  find.byKey(const Key('sheet-class')))
-              .value,
-          'fighter');
+        tester
+            .widget<DropdownButton<String>>(
+              find.byKey(const Key('sheet-class')),
+            )
+            .value,
+        'fighter',
+      );
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -180,8 +204,9 @@ void main() {
       expect(returned, isTrue);
     });
 
-    testWidgets('an existing sheet opened and left untouched does not ask',
-        (tester) async {
+    testWidgets('an existing sheet opened and left untouched does not ask', (
+      tester,
+    ) async {
       CharacterSheet? built;
       await open(tester, (sheet) => built = sheet);
       await buildFighter(tester);

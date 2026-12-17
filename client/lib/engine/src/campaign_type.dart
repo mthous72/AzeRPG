@@ -112,7 +112,8 @@ const List<_Stage> _arc = [
   (
     title: 'Meeting',
     purpose: 'The two characters meet and form a first impression.',
-    objective: 'Let the characters notice each other and decide what they '
+    objective:
+        'Let the characters notice each other and decide what they '
         'make of each other.',
     place: 'The meeting place',
     beats: [
@@ -130,7 +131,8 @@ const List<_Stage> _arc = [
   ),
   (
     title: 'Growing trust',
-    purpose: 'The characters spend time together and begin to trust each '
+    purpose:
+        'The characters spend time together and begin to trust each '
         'other.',
     objective: 'Give the characters time together and room to open up.',
     place: 'A quiet corner',
@@ -150,13 +152,15 @@ const List<_Stage> _arc = [
   (
     title: 'A test',
     purpose: 'Something strains the relationship.',
-    objective: 'Let a disagreement, a secret or an outside pressure test '
+    objective:
+        'Let a disagreement, a secret or an outside pressure test '
         'the relationship.',
     place: 'The crossroads',
     beats: [
       (
         title: 'A disagreement',
-        objective: 'The characters disagree about something that matters to '
+        objective:
+            'The characters disagree about something that matters to '
             'them.',
         summary: 'Not everything is easy between you.',
       ),
@@ -170,7 +174,8 @@ const List<_Stage> _arc = [
   (
     title: 'A turning point',
     purpose: 'The relationship changes for good or for ill.',
-    objective: 'Bring the characters to a moment where the relationship '
+    objective:
+        'Bring the characters to a moment where the relationship '
         'must change.',
     place: 'The high place',
     beats: [
@@ -194,13 +199,15 @@ const List<_Stage> _arc = [
     beats: [
       (
         title: 'A reconciliation',
-        objective: 'The characters make peace with what happened between '
+        objective:
+            'The characters make peace with what happened between '
             'them.',
         summary: 'There is a chance to set things right.',
       ),
       (
         title: 'What comes next',
-        objective: 'The characters look ahead to their future, together or '
+        objective:
+            'The characters look ahead to their future, together or '
             'apart.',
         summary: 'You look ahead.',
       ),
@@ -212,21 +219,25 @@ const List<_Stage> _arc = [
 /// of "Meeting": the characters already know each other.
 const _Stage _sharedHistory = (
   title: 'Shared history',
-  purpose: 'The characters already know each other, and their history '
+  purpose:
+      'The characters already know each other, and their history '
       'stands between them.',
-  objective: 'Bring up what happened between the characters before the '
+  objective:
+      'Bring up what happened between the characters before the '
       'story began.',
   place: 'The old ground',
   beats: [
     (
       title: 'An old wound',
-      objective: 'Something from their past comes up between the '
+      objective:
+          'Something from their past comes up between the '
           'characters.',
       summary: 'The past is not done with you.',
     ),
     (
       title: 'A reason to stay',
-      objective: 'Something keeps the characters together despite their '
+      objective:
+          'Something keeps the characters together despite their '
           'history.',
       summary: 'Something keeps you in each other\'s way.',
     ),
@@ -243,22 +254,20 @@ const _Stage _sharedHistory = (
 /// | Close | A test, A turning point, Resolution |
 /// | Hostile, Wary | Shared history, Growing trust, A test, A turning point, Resolution |
 List<_Stage> _arcFrom(String band) => switch (band) {
-      RelationshipBand.warming => _arc.sublist(1),
-      RelationshipBand.close => _arc.sublist(2),
-      RelationshipBand.hostile || RelationshipBand.wary => [
-          _sharedHistory,
-          ..._arc.sublist(1)
-        ],
-      _ => _arc,
-    };
+  RelationshipBand.warming => _arc.sublist(1),
+  RelationshipBand.close => _arc.sublist(2),
+  RelationshipBand.hostile ||
+  RelationshipBand.wary => [_sharedHistory, ..._arc.sublist(1)],
+  _ => _arc,
+};
 
 /// Which stage of [arc] the [index]th of [count] parts belongs to. The
 /// last of several parts is always the resolution, so even a short outline
 /// runs from the arc's first stage to resolution.
 _Stage _stageAt(List<_Stage> arc, int index, int count) =>
     count > 1 && index == count - 1
-        ? arc.last
-        : arc[index * arc.length ~/ count];
+    ? arc.last
+    : arc[index * arc.length ~/ count];
 
 /// Writes the same template relationship arc for every request: meeting,
 /// growing trust, a test, a turning point and a resolution, spread across
@@ -267,10 +276,11 @@ _Stage _stageAt(List<_Stage> arc, int index, int count) =>
 /// characters' shared history (#648). It needs no model, so it works
 /// offline.
 class RelationshipOutlineProvider implements OutlineProvider {
-  const RelationshipOutlineProvider(
-      {this.env = const EngineEnv(),
-      this.start = RelationshipBand.uncertain,
-      this.pair});
+  const RelationshipOutlineProvider({
+    this.env = const EngineEnv(),
+    this.start = RelationshipBand.uncertain,
+    this.pair,
+  });
 
   final EngineEnv env;
 
@@ -287,17 +297,22 @@ class RelationshipOutlineProvider implements OutlineProvider {
   /// The template arc, with each scene set at its stage's generic place.
   @override
   Future<GeneratedOutline> generate(
-      String prompt, OutlineRequest request) async {
+    String prompt,
+    OutlineRequest request,
+  ) async {
     final draft = build(request);
     final sceneCount = draft.scenes.length;
     final arc = _stages;
-    return GeneratedOutline(draft, scenePlaces: {
-      for (final (i, scene) in draft.scenes.indexed)
-        scene.id: {
-          'name': _stageAt(arc, i, sceneCount).place,
-          'kind': LocationKind.other,
-        },
-    });
+    return GeneratedOutline(
+      draft,
+      scenePlaces: {
+        for (final (i, scene) in draft.scenes.indexed)
+          scene.id: {
+            'name': _stageAt(arc, i, sceneCount).place,
+            'kind': LocationKind.other,
+          },
+      },
+    );
   }
 
   /// The template relationship arc for [request], which must name its
@@ -324,21 +339,26 @@ class RelationshipOutlineProvider implements OutlineProvider {
         'purpose': actStage.purpose,
       }, env);
       acts.add(act);
-      for (var sceneNumber = 1;
-          sceneNumber <= request.scenesPerAct;
-          sceneNumber++) {
+      for (
+        var sceneNumber = 1;
+        sceneNumber <= request.scenesPerAct;
+        sceneNumber++
+      ) {
         final sceneStage = _stageAt(arc, sceneIndex++, sceneCount);
         final scene = Scene.schema.validate({
           'title': '${sceneStage.title}, scene $sceneNumber',
           'objective': sceneStage.objective,
-          'director_notes': 'Let the relationship change slowly, through '
+          'director_notes':
+              'Let the relationship change slowly, through '
               'what the characters say and do.',
         }, env);
         scenes.add(scene);
         (act['scene_ids'] as List).add(scene['id']);
-        for (var beatNumber = 1;
-            beatNumber <= request.beatsPerScene;
-            beatNumber++) {
+        for (
+          var beatNumber = 1;
+          beatNumber <= request.beatsPerScene;
+          beatNumber++
+        ) {
           final index = beatIndex++;
           final beatStage = _stageAt(arc, index, beatCount);
           final occurrence = used[beatStage] ?? 0;
@@ -349,13 +369,14 @@ class RelationshipOutlineProvider implements OutlineProvider {
             'title': milestone.title,
             'objective': milestone.objective,
             'status': BeatStatus.planned,
-            'player_summary':
-                pair == null ? milestone.summary : milestone.objective,
+            'player_summary': pair == null
+                ? milestone.summary
+                : milestone.objective,
             'director_notes': pair == null
                 ? 'Play the NPC as a person with their own '
-                    'feelings; never force the milestone.'
+                      'feelings; never force the milestone.'
                 : 'Play both as people with their own feelings; '
-                    'never force the milestone.',
+                      'never force the milestone.',
             'possible_outcomes': [
               {
                 'label': 'Closer',
@@ -406,7 +427,8 @@ PacingSuggestion? stalledRelationshipSuggestion(
   if (beat.status != BeatStatus.active) return null;
   if (turnsOnBeat(beat, turnTimes) < stalledTurnCount) return null;
   return PacingSuggestion.validate({
-    'message': 'In scene "${position.scene.title}", give the relationship a '
+    'message':
+        'In scene "${position.scene.title}", give the relationship a '
         'chance to move: ask a question, share something or let time pass, '
         'toward "${beat.title}": ${beat.objective}',
     'scene_id': position.scene.id,

@@ -15,7 +15,8 @@ import 'support/app_storage.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 
-const _card = '{"name": "Mara", "description": "A cartographer.", '
+const _card =
+    '{"name": "Mara", "description": "A cartographer.", '
     '"role": "user"}';
 
 class _MemoryCharacters implements CharacterRepository {
@@ -37,36 +38,40 @@ void main() {
       final database = MemoryDatabase();
       final client = LocalCampaignStore.fromDatabase(database);
       final npc = await client.saveCharacter(
-          character: {'name': 'Mara', 'role': 'npc', 'description': 'A guide.'},
-          expectedRole: 'npc');
+        character: {'name': 'Mara', 'role': 'npc', 'description': 'A guide.'},
+        expectedRole: 'npc',
+      );
 
       final campaign = await client.createCampaign(
-          title: 'Mara',
-          premise: '',
-          userCharacterId: npc.json['id'] as String);
+        title: 'Mara',
+        premise: '',
+        userCharacterId: npc.json['id'] as String,
+      );
       final row = await database.get('campaigns', campaign.id);
       final copies = row!['character_copies'] as Map;
       final copy = copies[npc.json['id']] as Map;
       expect(copy['role'], 'user');
       expect(row.containsKey('primary_npc_id'), isFalse);
-      final card =
-          await CampaignCards(database).card(campaign.id, npc.json['id']);
+      final card = await CampaignCards(database)
+          .card(campaign.id, npc.json['id']);
       expect(card?['role'], 'user');
     });
 
     test('a campaign repository alone keeps every call local', () async {
       final campaigns = MemoryCampaignRepository();
-      final client = LocalCampaignStore(
-        campaigns: campaigns,
-      );
+      final client = LocalCampaignStore(campaigns: campaigns);
 
       final card = await client.previewCharacter(
-          format: 'json', content: _card, sourceName: 'mara.json');
+        format: 'json',
+        content: _card,
+        sourceName: 'mara.json',
+      );
       await client.createCampaign(
-          title: 'Ash Coast',
-          premise: '',
-          userCharacterId: 'u',
-          primaryNpcId: 'n');
+        title: 'Ash Coast',
+        premise: '',
+        userCharacterId: 'u',
+        primaryNpcId: 'n',
+      );
 
       expect(card.name, 'Mara');
       expect(campaigns.saved, hasLength(1));
@@ -76,11 +81,16 @@ void main() {
       final campaigns = MemoryCampaignRepository();
       final characters = _MemoryCharacters()
         ..rows.add({'id': 'npc', 'name': 'Mara', 'role': 'npc'});
-      final client =
-          LocalCampaignStore(campaigns: campaigns, characters: characters);
+      final client = LocalCampaignStore(
+        campaigns: campaigns,
+        characters: characters,
+      );
 
       await client.createCampaign(
-          title: 'Mara', premise: '', userCharacterId: 'npc');
+        title: 'Mara',
+        premise: '',
+        userCharacterId: 'npc',
+      );
 
       final copies = campaigns.saved.single['character_copies'] as Map;
       expect((copies['npc'] as Map)['role'], 'user');
@@ -91,69 +101,77 @@ void main() {
       final client = LocalCampaignStore(campaigns: campaigns);
 
       await client.createCampaign(
-          title: 'Chosen',
-          premise: '',
-          userCharacterId: 'u',
-          primaryNpcId: 'n',
-          openingGreeting: 2);
+        title: 'Chosen',
+        premise: '',
+        userCharacterId: 'u',
+        primaryNpcId: 'n',
+        openingGreeting: 2,
+      );
       await client.createCampaign(
-          title: 'Default',
-          premise: '',
-          userCharacterId: 'u',
-          primaryNpcId: 'n');
+        title: 'Default',
+        premise: '',
+        userCharacterId: 'u',
+        primaryNpcId: 'n',
+      );
 
       expect(campaigns.saved.first['opening_greeting'], 2);
       expect(campaigns.saved.last.containsKey('opening_greeting'), isFalse);
     });
 
-    test('a greeting from the player card is stored on its own (#477)',
-        () async {
-      final campaigns = MemoryCampaignRepository();
-      final client = LocalCampaignStore(campaigns: campaigns);
+    test(
+      'a greeting from the player card is stored on its own (#477)',
+      () async {
+        final campaigns = MemoryCampaignRepository();
+        final client = LocalCampaignStore(campaigns: campaigns);
 
-      await client.createCampaign(
+        await client.createCampaign(
           title: 'Mine',
           premise: '',
           userCharacterId: 'u',
           primaryNpcId: 'n',
           openingGreeting: 2,
-          openingUserGreeting: 1);
+          openingUserGreeting: 1,
+        );
 
-      expect(campaigns.saved.single['opening_user_greeting'], 1);
-      expect(campaigns.saved.single.containsKey('opening_greeting'), isFalse);
-    });
+        expect(campaigns.saved.single['opening_user_greeting'], 1);
+        expect(campaigns.saved.single.containsKey('opening_greeting'), isFalse);
+      },
+    );
 
-    test(
-        'the opening story and tone and world rules go in the prompt settings '
+    test('the opening story and tone and world rules go in the prompt settings '
         '(#718)', () async {
       final database = MemoryDatabase();
       final settings = LocalSettingsRepository(database);
       await DefaultPromptSettingsStore(settings).save(
-          const CampaignPromptSettings(
-              storyTone: 'Default tone',
-              worldRules: 'Default rules',
-              customInstructions: 'Be brief',
-              modelSettings:
-                  CampaignModelSettings(model: 'm1', temperature: 0.4)));
+        const CampaignPromptSettings(
+          storyTone: 'Default tone',
+          worldRules: 'Default rules',
+          customInstructions: 'Be brief',
+          modelSettings: CampaignModelSettings(model: 'm1', temperature: 0.4),
+        ),
+      );
       final client = LocalCampaignStore.fromDatabase(database);
 
       final both = await client.createCampaign(
-          title: 'Both',
-          premise: '',
-          userCharacterId: 'u',
-          storyTone: '  Grim  ',
-          worldRules: ' No magic ');
+        title: 'Both',
+        premise: '',
+        userCharacterId: 'u',
+        storyTone: '  Grim  ',
+        worldRules: ' No magic ',
+      );
       final toneOnly = await client.createCampaign(
-          title: 'Tone',
-          premise: '',
-          userCharacterId: 'u',
-          storyTone: 'Hopeful');
+        title: 'Tone',
+        premise: '',
+        userCharacterId: 'u',
+        storyTone: 'Hopeful',
+      );
       final blank = await client.createCampaign(
-          title: 'Blank',
-          premise: '',
-          userCharacterId: 'u',
-          storyTone: ' ',
-          worldRules: '');
+        title: 'Blank',
+        premise: '',
+        userCharacterId: 'u',
+        storyTone: ' ',
+        worldRules: '',
+      );
 
       Map<String, dynamic> promptOf(CampaignSummary campaign) =>
           (database.tables['campaigns']![campaign.id]!['prompt_settings']
@@ -162,34 +180,41 @@ void main() {
       expect(promptOf(both)['story_tone'], 'Grim');
       expect(promptOf(both)['world_rules'], 'No magic');
       expect(promptOf(both)['custom_instructions'], 'Be brief');
-      expect(promptOf(both)['model_settings'],
-          const CampaignModelSettings(model: 'm1', temperature: 0.4).toJson());
+      expect(
+        promptOf(both)['model_settings'],
+        const CampaignModelSettings(model: 'm1', temperature: 0.4).toJson(),
+      );
       expect(promptOf(toneOnly)['story_tone'], 'Hopeful');
       expect(promptOf(toneOnly)['world_rules'], 'Default rules');
       expect(promptOf(blank)['story_tone'], 'Default tone');
       expect(promptOf(blank)['world_rules'], 'Default rules');
     });
 
-    test(
-        'without defaults the opening text is stored over the engine defaults '
+    test('without defaults the opening text is stored over the engine defaults '
         '(#718)', () async {
       final database = MemoryDatabase();
       final client = LocalCampaignStore.fromDatabase(database);
 
       final campaign = await client.createCampaign(
-          title: 'Plain',
-          premise: '',
-          userCharacterId: 'u',
-          worldRules: 'Rules');
+        title: 'Plain',
+        premise: '',
+        userCharacterId: 'u',
+        worldRules: 'Rules',
+      );
       final blank = await client.createCampaign(
-          title: 'Blank', premise: '', userCharacterId: 'u');
+        title: 'Blank',
+        premise: '',
+        userCharacterId: 'u',
+      );
 
       final prompt =
           database.tables['campaigns']![campaign.id]!['prompt_settings'] as Map;
       expect(prompt['world_rules'], 'Rules');
       expect(prompt['story_tone'], '');
       expect(
-          database.tables['campaigns']![blank.id]!['prompt_settings'], isNull);
+        database.tables['campaigns']![blank.id]!['prompt_settings'],
+        isNull,
+      );
     });
 
     test('the NPCs are stored only when given (#432)', () async {
@@ -197,13 +222,17 @@ void main() {
       final client = LocalCampaignStore(campaigns: campaigns);
 
       await client.createCampaign(
-          title: 'Alone', premise: '', userCharacterId: 'u');
+        title: 'Alone',
+        premise: '',
+        userCharacterId: 'u',
+      );
       await client.createCampaign(
-          title: 'Cast',
-          premise: '',
-          userCharacterId: 'u',
-          primaryNpcId: 'n1',
-          additionalNpcIds: ['n2', 'n3']);
+        title: 'Cast',
+        premise: '',
+        userCharacterId: 'u',
+        primaryNpcId: 'n1',
+        additionalNpcIds: ['n2', 'n3'],
+      );
 
       final alone = campaigns.saved.first;
       expect(alone.containsKey('primary_npc_id'), isFalse);
@@ -218,40 +247,52 @@ void main() {
       final client = LocalCampaignStore(campaigns: campaigns);
 
       await expectLater(
-          client.createCampaign(
-              title: 'x',
-              premise: '',
-              userCharacterId: 'u',
-              additionalNpcIds: ['n2']),
-          throwsA(isA<CampaignApiException>()));
+        client.createCampaign(
+          title: 'x',
+          premise: '',
+          userCharacterId: 'u',
+          additionalNpcIds: ['n2'],
+        ),
+        throwsA(isA<CampaignApiException>()),
+      );
       await expectLater(
-          client.createCampaign(
-              title: 'x',
-              premise: '',
-              userCharacterId: 'u',
-              primaryNpcId: 'n1',
-              additionalNpcIds: [for (var i = 2; i <= 7; i++) 'n$i']),
-          throwsA(isA<CampaignApiException>()));
-      expect(campaigns.saved, isEmpty);
-
-      await client.createCampaign(
-          title: 'Full',
+        client.createCampaign(
+          title: 'x',
           premise: '',
           userCharacterId: 'u',
           primaryNpcId: 'n1',
-          additionalNpcIds: [for (var i = 2; i <= 6; i++) 'n$i']);
+          additionalNpcIds: [for (var i = 2; i <= 7; i++) 'n$i'],
+        ),
+        throwsA(isA<CampaignApiException>()),
+      );
+      expect(campaigns.saved, isEmpty);
+
+      await client.createCampaign(
+        title: 'Full',
+        premise: '',
+        userCharacterId: 'u',
+        primaryNpcId: 'n1',
+        additionalNpcIds: [for (var i = 2; i <= 6; i++) 'n$i'],
+      );
       expect(campaigns.saved.single['additional_npc_ids'], hasLength(5));
     });
 
-    test('a local call that needs a repository it was not given fails',
-        () async {
-      final client = LocalCampaignStore(campaigns: MemoryCampaignRepository());
+    test(
+      'a local call that needs a repository it was not given fails',
+      () async {
+        final client = LocalCampaignStore(
+          campaigns: MemoryCampaignRepository(),
+        );
 
-      await expectLater(
-          client
-              .saveCharacter(character: {'name': 'Mara'}, expectedRole: 'user'),
-          throwsStateError);
-    });
+        await expectLater(
+          client.saveCharacter(
+            character: {'name': 'Mara'},
+            expectedRole: 'user',
+          ),
+          throwsStateError,
+        );
+      },
+    );
   });
 
   group('json_http', () {
@@ -274,32 +315,59 @@ void main() {
           CampaignApiException(failure.name);
 
       await expectLater(
-          sendWithTimeout(() => Completer<int>().future,
-              timeout: const Duration(milliseconds: 10), onFailure: onFailure),
-          throwsA(isA<CampaignApiException>()
-              .having((e) => e.message, 'message', 'timeout')));
+        sendWithTimeout(
+          () => Completer<int>().future,
+          timeout: const Duration(milliseconds: 10),
+          onFailure: onFailure,
+        ),
+        throwsA(
+          isA<CampaignApiException>().having(
+            (e) => e.message,
+            'message',
+            'timeout',
+          ),
+        ),
+      );
       await expectLater(
-          sendWithTimeout<int>(() => throw http.ClientException('refused'),
-              timeout: const Duration(seconds: 1), onFailure: onFailure),
-          throwsA(isA<CampaignApiException>()
-              .having((e) => e.message, 'message', 'unreachable')));
+        sendWithTimeout<int>(
+          () => throw http.ClientException('refused'),
+          timeout: const Duration(seconds: 1),
+          onFailure: onFailure,
+        ),
+        throwsA(
+          isA<CampaignApiException>().having(
+            (e) => e.message,
+            'message',
+            'unreachable',
+          ),
+        ),
+      );
     });
 
-    test('sendWithTimeout passes other errors on unless anyError is set',
-        () async {
-      Exception onFailure(HttpFailure failure) =>
-          CampaignApiException(failure.name);
+    test(
+      'sendWithTimeout passes other errors on unless anyError is set',
+      () async {
+        Exception onFailure(HttpFailure failure) =>
+            CampaignApiException(failure.name);
 
-      await expectLater(
-          sendWithTimeout<int>(() => throw const FormatException('odd'),
-              timeout: const Duration(seconds: 1), onFailure: onFailure),
-          throwsFormatException);
-      await expectLater(
-          sendWithTimeout<int>(() => throw const FormatException('odd'),
-              timeout: const Duration(seconds: 1),
-              onFailure: onFailure,
-              anyError: true),
-          throwsA(isA<CampaignApiException>()));
-    });
+        await expectLater(
+          sendWithTimeout<int>(
+            () => throw const FormatException('odd'),
+            timeout: const Duration(seconds: 1),
+            onFailure: onFailure,
+          ),
+          throwsFormatException,
+        );
+        await expectLater(
+          sendWithTimeout<int>(
+            () => throw const FormatException('odd'),
+            timeout: const Duration(seconds: 1),
+            onFailure: onFailure,
+            anyError: true,
+          ),
+          throwsA(isA<CampaignApiException>()),
+        );
+      },
+    );
   });
 }

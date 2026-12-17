@@ -52,8 +52,10 @@ Object? tryDecodeJson(String body) {
 
 /// The readable message in an error value: a non-empty string, or the first
 /// non-empty string under [keys] in an object.
-String? errorDetail(Object? value,
-    {List<String> keys = const ['message', 'detail']}) {
+String? errorDetail(
+  Object? value, {
+  List<String> keys = const ['message', 'detail'],
+}) {
   if (value is String && value.trim().isNotEmpty) return value;
   if (value is Map) {
     for (final key in keys) {
@@ -110,10 +112,12 @@ Future<http.Response> sendChecked(
     request,
     timeout: timeout,
     anyError: anyError,
-    onFailure: (failure) => onFailure(FailedRequest(switch (failure) {
-      HttpFailure.timeout => RequestFailure.timeout,
-      HttpFailure.unreachable => RequestFailure.unreachable,
-    })),
+    onFailure: (failure) => onFailure(
+      FailedRequest(switch (failure) {
+        HttpFailure.timeout => RequestFailure.timeout,
+        HttpFailure.unreachable => RequestFailure.unreachable,
+      }),
+    ),
   );
   if (!accept(response.statusCode)) {
     throw onFailure(FailedRequest(RequestFailure.status, response));
@@ -152,12 +156,12 @@ Future<T> requestJson<T>(
 
 /// [json] as an object, or a [FormatException].
 Map<String, dynamic> jsonObject(Object? json) => switch (json) {
-      final Map<String, dynamic> object => object,
-      _ => throw const FormatException('Expected a JSON object'),
-    };
+  final Map<String, dynamic> object => object,
+  _ => throw const FormatException('Expected a JSON object'),
+};
 
 /// [json] as a list of objects, or a [FormatException].
 List<Map<String, dynamic>> jsonObjectList(Object? json) => switch (json) {
-      final List<dynamic> list => [for (final item in list) jsonObject(item)],
-      _ => throw const FormatException('Expected a JSON list'),
-    };
+  final List<dynamic> list => [for (final item in list) jsonObject(item)],
+  _ => throw const FormatException('Expected a JSON list'),
+};

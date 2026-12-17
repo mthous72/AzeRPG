@@ -27,8 +27,10 @@ void main() {
 
   /// The plain assets pubspec.yaml lists (not fonts).
   final declared = [
-    for (final match in RegExp(r'^\s*- (assets/\S+)\s*$', multiLine: true)
-        .allMatches(pubspec))
+    for (final match in RegExp(
+      r'^\s*- (assets/\S+)\s*$',
+      multiLine: true,
+    ).allMatches(pubspec))
       match.group(1)!,
   ];
 
@@ -36,8 +38,11 @@ void main() {
     expect(MapArt.all, hasLength(11));
     expect(MapArt.all.toSet(), hasLength(11));
     for (final asset in MapArt.all) {
-      expect(declared, contains(asset),
-          reason: '$asset is not listed under assets: in pubspec.yaml');
+      expect(
+        declared,
+        contains(asset),
+        reason: '$asset is not listed under assets: in pubspec.yaml',
+      );
       for (final density in _densities) {
         final path = _atDensity(asset, density);
         expect(File(path).existsSync(), isTrue, reason: '$path is missing');
@@ -55,15 +60,20 @@ void main() {
 
   test('the map art stays inside the size budget', () {
     final files = [
-      for (final file
-          in Directory(_mapDir).listSync(recursive: true).whereType<File>())
+      for (final file in Directory(
+        _mapDir,
+      ).listSync(recursive: true).whereType<File>())
         file.lengthSync(),
     ];
     expect(files, isNotEmpty);
     final total = files.fold<int>(0, (sum, size) => sum + size);
-    expect(total, lessThanOrEqualTo(mapArtBudgetBytes),
-        reason: 'The map art totals $total bytes; the budget is '
-            '$mapArtBudgetBytes.');
+    expect(
+      total,
+      lessThanOrEqualTo(mapArtBudgetBytes),
+      reason:
+          'The map art totals $total bytes; the budget is '
+          '$mapArtBudgetBytes.',
+    );
   });
 
   test('each kind of place gets its glyph', () {

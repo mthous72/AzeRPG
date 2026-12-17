@@ -13,51 +13,51 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/memory_database.dart';
 
 Map<String, dynamic> _rich() => {
-      'id': 'c1',
-      'name': 'Mära Ünder',
-      'role': 'npc',
-      'description': 'A wandering cartographer.\nShe trusts few.',
-      'aliases': ['The Mapper', 'Old Mär'],
-      'goals': ['Chart the marsh'],
-      'personality': ['Curious', 'Guarded'],
-      'mechanical': {
-        'level': 3,
-        'armor_class': 14,
-        'hit_points_current': 10,
-        'hit_points_maximum': 20,
-        'speed': 30,
-        'ability_scores': {
-          'strength': 8,
-          'dexterity': 14,
-          'constitution': 12,
-          'intelligence': 15,
-          'wisdom': 13,
-          'charisma': 10,
+  'id': 'c1',
+  'name': 'Mära Ünder',
+  'role': 'npc',
+  'description': 'A wandering cartographer.\nShe trusts few.',
+  'aliases': ['The Mapper', 'Old Mär'],
+  'goals': ['Chart the marsh'],
+  'personality': ['Curious', 'Guarded'],
+  'mechanical': {
+    'level': 3,
+    'armor_class': 14,
+    'hit_points_current': 10,
+    'hit_points_maximum': 20,
+    'speed': 30,
+    'ability_scores': {
+      'strength': 8,
+      'dexterity': 14,
+      'constitution': 12,
+      'intelligence': 15,
+      'wisdom': 13,
+      'charisma': 10,
+    },
+  },
+  'extensions': <String, dynamic>{
+    'character_sheet': {
+      'class': 'Rogue',
+      'skills': ['Stealth'],
+    },
+    'character_book': {
+      'entries': [
+        {
+          'name': 'Net Shed',
+          'keys': ['shed'],
+          'content': 'Where {{char}} keeps maps.',
         },
-      },
-      'extensions': <String, dynamic>{
-        'character_sheet': {
-          'class': 'Rogue',
-          'skills': ['Stealth']
-        },
-        'character_book': {
-          'entries': [
-            {
-              'name': 'Net Shed',
-              'keys': ['shed'],
-              'content': 'Where {{char}} keeps maps.',
-            },
-          ],
-        },
-        'my_unknown_key': {'a': 1},
-      },
-      'provenance': {
-        'source_format': 'json',
-        'source_name': 'old.json',
-        'imported_at': '2026-01-01T00:00:00Z',
-        'repair_status': 'original',
-      },
-    };
+      ],
+    },
+    'my_unknown_key': {'a': 1},
+  },
+  'provenance': {
+    'source_format': 'json',
+    'source_name': 'old.json',
+    'imported_at': '2026-01-01T00:00:00Z',
+    'repair_status': 'original',
+  },
+};
 
 /// What a round trip must keep: everything but the id and provenance.
 Map<String, dynamic> _content(Map<String, dynamic> character) => {...character}
@@ -65,7 +65,10 @@ Map<String, dynamic> _content(Map<String, dynamic> character) => {...character}
   ..remove('provenance');
 
 void _expectRoundTrip(
-    Map<String, dynamic> parsed, Map<String, dynamic> original, String format) {
+  Map<String, dynamic> parsed,
+  Map<String, dynamic> original,
+  String format,
+) {
   final card = CharacterCard.fromJson(parsed);
   expect(card.diagnostics, isEmpty);
   expect(_content(card.character), _content(original));
@@ -80,8 +83,10 @@ void main() {
     test('is flat, with extensions at the top and no id or provenance', () {
       final card = CharacterLibraryService.cardJson(_rich());
 
-      expect(card.keys,
-          containsAll(['name', 'character_sheet', 'my_unknown_key']));
+      expect(
+        card.keys,
+        containsAll(['name', 'character_sheet', 'my_unknown_key']),
+      );
       expect(card.keys, isNot(contains('id')));
       expect(card.keys, isNot(contains('provenance')));
       expect(card.keys, isNot(contains('extensions')));
@@ -99,7 +104,8 @@ void main() {
       expect(card['name'], 'Mära Ünder');
       expect(card.containsKey('data'), isFalse);
       final parsed = CharacterCard.fromJson(
-          parser.parseJson(jsonEncode(card), sourceName: 'x.json'));
+        parser.parseJson(jsonEncode(card), sourceName: 'x.json'),
+      );
       final expected = _rich();
       expect(_content(parsed.character), _content(expected));
     });
@@ -109,8 +115,10 @@ void main() {
 
       final card = CharacterLibraryService.cardJson(character);
       expect(card.containsKey('mechanical'), isFalse);
-      final parsed =
-          parser.parseJson(jsonEncode(card), sourceName: 'mara.json');
+      final parsed = parser.parseJson(
+        jsonEncode(card),
+        sourceName: 'mara.json',
+      );
 
       _expectRoundTrip(parsed, character, 'json');
     });
@@ -119,8 +127,10 @@ void main() {
   test('JSON: export then import gives the same character', () {
     final bytes = CharacterLibraryService.cardJsonBytes(_rich());
 
-    final parsed =
-        parser.parseJson(utf8.decode(bytes), sourceName: 'mara.json');
+    final parsed = parser.parseJson(
+      utf8.decode(bytes),
+      sourceName: 'mara.json',
+    );
 
     _expectRoundTrip(parsed, _rich(), 'json');
   });
@@ -144,11 +154,15 @@ void main() {
     final card = CharacterLibraryService.cardJson(_rich());
 
     final fromJson = await store.previewCharacter(
-        format: 'json', content: jsonEncode(card), sourceName: 'mara.json');
+      format: 'json',
+      content: jsonEncode(card),
+      sourceName: 'mara.json',
+    );
     final fromPng = await store.previewCharacter(
-        format: 'png',
-        content: base64Encode(cardPng(card)),
-        sourceName: 'm.png');
+      format: 'png',
+      content: base64Encode(cardPng(card)),
+      sourceName: 'm.png',
+    );
 
     expect(fromJson.diagnostics, isEmpty);
     expect(fromPng.diagnostics, isEmpty);

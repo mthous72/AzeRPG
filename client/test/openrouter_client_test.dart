@@ -45,46 +45,66 @@ void main() {
           }),
         );
 
-    test('sends the one-request output limit, else the client default',
-        () async {
-      final sent = <Map<String, dynamic>>[];
-      const reply = '{"choices":[{"message":{"content":"Hi"}}]}';
-      await client(reply, sent)
-          .generate(systemPrompt: 's', userMessage: 'u', maxOutputTokens: 8192);
-      await client(reply, sent).generate(systemPrompt: 's', userMessage: 'u');
-      expect(sent[0]['max_tokens'], 8192);
-      expect(sent[1]['max_tokens'], 2048);
-    });
+    test(
+      'sends the one-request output limit, else the client default',
+      () async {
+        final sent = <Map<String, dynamic>>[];
+        const reply = '{"choices":[{"message":{"content":"Hi"}}]}';
+        await client(
+          reply,
+          sent,
+        ).generate(systemPrompt: 's', userMessage: 'u', maxOutputTokens: 8192);
+        await client(reply, sent).generate(systemPrompt: 's', userMessage: 'u');
+        expect(sent[0]['max_tokens'], 8192);
+        expect(sent[1]['max_tokens'], 2048);
+      },
+    );
 
     test('an empty reply stopped at the limit is truncated', () async {
       await expectLater(
-          client(
-              '{"choices":[{"message":{"content":""},'
-              '"finish_reason":"length"}]}',
-              []).generate(systemPrompt: 's', userMessage: 'u'),
-          throwsA(isA<InferenceException>()
-              .having((e) => e.code, 'code', ChatClient.truncatedCode)));
+        client(
+          '{"choices":[{"message":{"content":""},'
+          '"finish_reason":"length"}]}',
+          [],
+        ).generate(systemPrompt: 's', userMessage: 'u'),
+        throwsA(
+          isA<InferenceException>().having(
+            (e) => e.code,
+            'code',
+            ChatClient.truncatedCode,
+          ),
+        ),
+      );
     });
 
     test('an empty reply for another reason says no content', () async {
       await expectLater(
-          client(
-              '{"choices":[{"message":{"content":""},'
-              '"finish_reason":"stop"}]}',
-              []).generate(systemPrompt: 's', userMessage: 'u'),
-          throwsA(isA<InferenceException>()
+        client(
+          '{"choices":[{"message":{"content":""},'
+          '"finish_reason":"stop"}]}',
+          [],
+        ).generate(systemPrompt: 's', userMessage: 'u'),
+        throwsA(
+          isA<InferenceException>()
               .having((e) => e.code, 'code', isNot(ChatClient.truncatedCode))
-              .having((e) => e.message, 'message',
-                  contains('no generated content'))));
+              .having(
+                (e) => e.message,
+                'message',
+                contains('no generated content'),
+              ),
+        ),
+      );
     });
 
     test('text stopped at the limit is still returned', () async {
       expect(
-          await client(
-              '{"choices":[{"message":{"content":"partial"},'
-              '"finish_reason":"length"}]}',
-              []).generate(systemPrompt: 's', userMessage: 'u'),
-          'partial');
+        await client(
+          '{"choices":[{"message":{"content":"partial"},'
+          '"finish_reason":"length"}]}',
+          [],
+        ).generate(systemPrompt: 's', userMessage: 'u'),
+        'partial',
+      );
     });
   });
 
@@ -94,10 +114,7 @@ void main() {
       httpClient: MockClient((_) async => http.Response('{}', 200)),
     );
 
-    expect(
-      () => client.testConnection(),
-      throwsA(isA<OpenRouterException>()),
-    );
+    expect(() => client.testConnection(), throwsA(isA<OpenRouterException>()));
   });
 
   test('streams SSE deltas with campaign generation settings', () async {
@@ -140,23 +157,29 @@ void main() {
   test('reports the usage OpenRouter sends at the end of a stream', () async {
     final client = OpenRouterClient(
       keyStore: FakeKeyStore(key: 'sk-or-v1-test'),
-      httpClient: MockClient((_) async => http.Response(
-            sseBody([
-              openRouterDelta('Hello'),
-              openRouterUsage(
-                  promptTokens: 300, completionTokens: 20, cost: 0.00125),
-              openRouterDone,
-            ]),
-            200,
-          )),
+      httpClient: MockClient(
+        (_) async => http.Response(
+          sseBody([
+            openRouterDelta('Hello'),
+            openRouterUsage(
+              promptTokens: 300,
+              completionTokens: 20,
+              cost: 0.00125,
+            ),
+            openRouterDone,
+          ]),
+          200,
+        ),
+      ),
     );
     final reported = <OpenRouterUsage>[];
 
     final chunks = await client
         .streamGenerate(
-            systemPrompt: 'Narrate.',
-            userMessage: 'Look.',
-            onUsage: reported.add)
+          systemPrompt: 'Narrate.',
+          userMessage: 'Look.',
+          onUsage: reported.add,
+        )
         .toList();
 
     expect(chunks, ['Hello']);
@@ -167,36 +190,41 @@ void main() {
   });
 
   test('usage without a cost is reported with no cost', () {
-    final usage = OpenRouterUsage.fromJson(
-        {'prompt_tokens': 5, 'completion_tokens': 2, 'total_tokens': 7});
+    final usage = OpenRouterUsage.fromJson({
+      'prompt_tokens': 5,
+      'completion_tokens': 2,
+      'total_tokens': 7,
+    });
     expect(usage?.cost, isNull);
     expect(usage?.promptTokens, 5);
     expect(OpenRouterUsage.fromJson({'total_tokens': 7}), isNull);
     expect(OpenRouterUsage.fromJson('nope'), isNull);
   });
 
-  test('normalizes malformed SSE data without leaking provider details',
-      () async {
-    final client = OpenRouterClient(
-      keyStore: FakeKeyStore(key: 'sk-or-v1-test'),
-      httpClient: MockClient(
-        (_) async => http.Response('data: nope\n\n', 200),
-      ),
-    );
-
-    expect(
-      () => client
-          .streamGenerate(systemPrompt: 'Narrate.', userMessage: 'Look.')
-          .toList(),
-      throwsA(
-        predicate(
-          (error) =>
-              error is OpenRouterException &&
-              error.message == 'OpenRouter returned malformed streaming data',
+  test(
+    'normalizes malformed SSE data without leaking provider details',
+    () async {
+      final client = OpenRouterClient(
+        keyStore: FakeKeyStore(key: 'sk-or-v1-test'),
+        httpClient: MockClient(
+          (_) async => http.Response('data: nope\n\n', 200),
         ),
-      ),
-    );
-  });
+      );
+
+      expect(
+        () => client
+            .streamGenerate(systemPrompt: 'Narrate.', userMessage: 'Look.')
+            .toList(),
+        throwsA(
+          predicate(
+            (error) =>
+                error is OpenRouterException &&
+                error.message == 'OpenRouter returned malformed streaming data',
+          ),
+        ),
+      );
+    },
+  );
 
   test('redacts provider failures from user-facing errors', () async {
     final client = OpenRouterClient(
@@ -271,9 +299,6 @@ void main() {
       httpClient: MockClient((_) => Completer<http.Response>().future),
     );
 
-    expect(
-      () => client.testConnection(),
-      throwsA(isA<OpenRouterException>()),
-    );
+    expect(() => client.testConnection(), throwsA(isA<OpenRouterException>()));
   });
 }

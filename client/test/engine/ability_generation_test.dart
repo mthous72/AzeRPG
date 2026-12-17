@@ -30,29 +30,30 @@ void main() {
     expect(pointBuyCost(scores([15, 14, 13, 12, 10, 8])), 27);
     expect(pointBuyCost(scores([14, 14, 14, 12, 12, 8])), 29);
     expect(
-        () => pointBuyCost(scores([16, 8, 8, 8, 8, 8])), throwsArgumentError);
+      () => pointBuyCost(scores([16, 8, 8, 8, 8, 8])),
+      throwsArgumentError,
+    );
   });
 
   test('final scores add bonuses and improvements, capped at 20', () {
-    final final1 = finalScores(sheet(
-      improvements: {'strength': 2},
-      level: 4,
-      subclass: 'champion',
-    ));
+    final final1 = finalScores(
+      sheet(improvements: {'strength': 2}, level: 4, subclass: 'champion'),
+    );
     // 15 + 2 (background) + 2 (improvement), under the cap.
     expect(final1['strength'], 19);
     expect(final1['constitution'], 15);
     expect(final1['charisma'], 8);
-    final capped = finalScores(sheet(
-      method: AbilityMethod.manual,
-      base: [19, 10, 10, 10, 10, 10],
-      bonuses: {'strength': 2, 'constitution': 1},
-    ));
+    final capped = finalScores(
+      sheet(
+        method: AbilityMethod.manual,
+        base: [19, 10, 10, 10, 10, 10],
+        bonuses: {'strength': 2, 'constitution': 1},
+      ),
+    );
     expect(capped['strength'], 20);
-    final typed = finalScores(sheet(
-      method: AbilityMethod.manual,
-      base: [24, 10, 10, 10, 10, 10],
-    ));
+    final typed = finalScores(
+      sheet(method: AbilityMethod.manual, base: [24, 10, 10, 10, 10, 10]),
+    );
     expect(typed['strength'], 24);
   });
 

@@ -20,7 +20,7 @@ class OpenRouterCharacterGenerator implements CharacterGenerator {
   /// Every character through [client] with its default model, as before
   /// #446.
   OpenRouterCharacterGenerator(ChatClient client)
-      : this.routed(SingleClientModels(client));
+    : this.routed(SingleClientModels(client));
 
   /// Characters with [models]' choice for character cards: [campaignId]'s,
   /// or the default campaign settings' when it is null.
@@ -44,8 +44,7 @@ class OpenRouterCharacterGenerator implements CharacterGenerator {
     try {
       raw = await task.client.generate(
         model: task.modelOrDefault,
-        systemPrompt:
-            'Return only valid JSON with name, description, aliases, goals, personality, and role. Role must be user or npc.',
+        systemPrompt: 'Return only valid JSON with name, description, aliases, goals, personality, and role. Role must be user or npc.',
         userMessage:
             'Create a $role character from this concept: ${concept.trim()}',
       );
@@ -53,8 +52,9 @@ class OpenRouterCharacterGenerator implements CharacterGenerator {
       // A free limit's message names the provider's limits (#448).
       throw await task.explain(error);
     }
-    final generated = jsonDecode(CharacterImportService.stripCodeFence(raw))
-        as Map<String, dynamic>;
+    final generated = jsonDecode(
+      CharacterImportService.stripCodeFence(raw),
+    ) as Map<String, dynamic>;
     generated['role'] = role;
     generated['provenance'] = {
       'source_format': 'generated',

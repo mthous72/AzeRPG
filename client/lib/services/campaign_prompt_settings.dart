@@ -31,8 +31,9 @@ Map<String, dynamic> unsetLegacyModelDefaults(Map<String, dynamic> settings) {
     ...settings,
     'model_settings': {
       for (final entry in model.entries)
-        entry.key:
-            _legacyModelDefaults[entry.key] == entry.value ? null : entry.value,
+        entry.key: _legacyModelDefaults[entry.key] == entry.value
+            ? null
+            : entry.value,
     },
   };
 }
@@ -107,8 +108,8 @@ class ModelChoice {
 /// provider can have (the rule of `InferenceProvider.idPattern`).
 String providerIdOf(Object? stored) =>
     stored is String && _providerId.hasMatch(stored)
-        ? stored
-        : openRouterProviderId;
+    ? stored
+    : openRouterProviderId;
 
 final _providerId = RegExp(r'^[a-z0-9][a-z0-9-]{0,63}$');
 
@@ -153,8 +154,7 @@ class CampaignModelSettings {
       tasks: {
         if (tasks is Map)
           for (final task in ModelTask.separate)
-            if (ModelChoice.tryParse(tasks[task.name]) case final choice?)
-              task: choice,
+            task: ?ModelChoice.tryParse(tasks[task.name]),
       },
       backup: ModelChoice.tryParse(json['backup']),
       nsfwFallback: ModelChoice.tryParse(json['nsfw_fallback']),
@@ -203,19 +203,18 @@ class CampaignModelSettings {
     Object? backup = _keep,
     Object? nsfwFallback = _keep,
     bool? reasoning,
-  }) =>
-      CampaignModelSettings(
-        model: model,
-        temperature: temperature,
-        maxOutputTokens: maxOutputTokens,
-        provider: provider ?? this.provider,
-        tasks: tasks ?? this.tasks,
-        backup: identical(backup, _keep) ? this.backup : backup as ModelChoice?,
-        nsfwFallback: identical(nsfwFallback, _keep)
-            ? this.nsfwFallback
-            : nsfwFallback as ModelChoice?,
-        reasoning: reasoning ?? this.reasoning,
-      );
+  }) => CampaignModelSettings(
+    model: model,
+    temperature: temperature,
+    maxOutputTokens: maxOutputTokens,
+    provider: provider ?? this.provider,
+    tasks: tasks ?? this.tasks,
+    backup: identical(backup, _keep) ? this.backup : backup as ModelChoice?,
+    nsfwFallback: identical(nsfwFallback, _keep)
+        ? this.nsfwFallback
+        : nsfwFallback as ModelChoice?,
+    reasoning: reasoning ?? this.reasoning,
+  );
 
   static const _keep = Object();
 
@@ -238,29 +237,28 @@ class CampaignModelSettings {
   /// The model choices alone, as JSON with a stable key order: what "Don't
   /// ask for this campaign" remembers (#510).
   String get modelsFingerprint => jsonEncode({
-        'provider': provider,
-        'model': model,
-        'tasks': {
-          for (final task in ModelTask.separate)
-            if (tasks[task] case final choice?) task.name: choice.toJson(),
-        },
-      });
+    'provider': provider,
+    'model': model,
+    'tasks': {
+      for (final task in ModelTask.separate)
+        if (tasks[task] case final choice?) task.name: choice.toJson(),
+    },
+  });
 
   Map<String, dynamic> toJson() => {
-        'model': model,
-        'temperature': temperature,
-        'max_output_tokens': maxOutputTokens,
-        if (provider != openRouterProviderId) 'provider': provider,
-        if (tasks.isNotEmpty)
-          'tasks': {
-            for (final task in ModelTask.separate)
-              if (tasks[task] case final choice?) task.name: choice.toJson(),
-          },
-        if (backup case final backup?) 'backup': backup.toJson(),
-        if (nsfwFallback case final fallback?)
-          'nsfw_fallback': fallback.toJson(),
-        if (reasoning) 'reasoning': true,
-      };
+    'model': model,
+    'temperature': temperature,
+    'max_output_tokens': maxOutputTokens,
+    if (provider != openRouterProviderId) 'provider': provider,
+    if (tasks.isNotEmpty)
+      'tasks': {
+        for (final task in ModelTask.separate)
+          if (tasks[task] case final choice?) task.name: choice.toJson(),
+      },
+    if (backup case final backup?) 'backup': backup.toJson(),
+    if (nsfwFallback case final fallback?) 'nsfw_fallback': fallback.toJson(),
+    if (reasoning) 'reasoning': true,
+  };
 }
 
 class CampaignPromptSettings {
@@ -295,11 +293,11 @@ class CampaignPromptSettings {
   final int promptVersion;
 
   Map<String, dynamic> toJson() => {
-        'story_tone': storyTone,
-        'world_rules': worldRules,
-        'custom_instructions': customInstructions,
-        'content_boundaries': contentBoundaries,
-        'model_settings': modelSettings.toJson(),
-        'prompt_version': promptVersion,
-      };
+    'story_tone': storyTone,
+    'world_rules': worldRules,
+    'custom_instructions': customInstructions,
+    'content_boundaries': contentBoundaries,
+    'model_settings': modelSettings.toJson(),
+    'prompt_version': promptVersion,
+  };
 }

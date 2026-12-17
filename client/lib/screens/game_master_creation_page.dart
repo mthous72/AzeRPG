@@ -36,8 +36,11 @@ enum GameMasterOpening {
 /// The first choice of New campaign (#781): play a character, or direct a
 /// story between NPCs as the game master. Shown in simple mode too.
 class NewCampaignKindPage extends StatelessWidget {
-  const NewCampaignKindPage(
-      {required this.play, required this.direct, super.key});
+  const NewCampaignKindPage({
+    required this.play,
+    required this.direct,
+    super.key,
+  });
 
   /// Opens the page that makes a campaign with a player character.
   final WidgetBuilder play;
@@ -45,9 +48,10 @@ class NewCampaignKindPage extends StatelessWidget {
   /// Opens the page that makes a story the player directs.
   final WidgetBuilder direct;
 
-  void _choose(BuildContext context, WidgetBuilder page) =>
-      unawaited(Navigator.of(context)
-          .pushReplacement(MaterialPageRoute<void>(builder: page)));
+  void _choose(BuildContext context, WidgetBuilder page) => unawaited(
+    Navigator.of(context)
+        .pushReplacement(MaterialPageRoute<void>(builder: page)),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -68,19 +72,21 @@ class NewCampaignKindPage extends StatelessWidget {
         Text('How do you want to play?', style: theme.textTheme.titleMedium),
         const SizedBox(height: StorybookSpacing.medium),
         choice(
-            const Key('new-campaign-play'),
-            'Play a character',
-            'You play one character in the story. The narrator plays everyone '
-                'else.',
-            play),
+          const Key('new-campaign-play'),
+          'Play a character',
+          'You play one character in the story. The narrator plays everyone '
+              'else.',
+          play,
+        ),
       ],
       right: [
         choice(
-            const Key('new-campaign-direct'),
-            'Direct a story',
-            'You are the game master. Choose the characters and direct what '
-                'happens. You do not play a character.',
-            direct),
+          const Key('new-campaign-direct'),
+          'Direct a story',
+          'You are the game master. Choose the characters and direct what '
+              'happens. You do not play a character.',
+          direct,
+        ),
       ],
     );
   }
@@ -91,13 +97,14 @@ class NewCampaignKindPage extends StatelessWidget {
 /// player's own, and no choice of rules or type: it is played as a story
 /// with no dice, as an adventure.
 class GameMasterCreationPage extends StatefulWidget {
-  const GameMasterCreationPage(
-      {required this.campaignStore,
-      required this.onCreated,
-      this.library,
-      this.lorebookSuggester,
-      this.pickFile,
-      super.key});
+  const GameMasterCreationPage({
+    required this.campaignStore,
+    required this.onCreated,
+    this.library,
+    this.lorebookSuggester,
+    this.pickFile,
+    super.key,
+  });
 
   /// Must be a [GameMasterStoryStore] to create the story.
   final CampaignStore campaignStore;
@@ -194,12 +201,14 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
     final other = _relationship
         ? _pairSecond
         : _npcs.length > 1
-            ? _npcs[1]
-            : null;
-    return fillGreetingMacros(cards[index],
-        fromUser: false,
-        userName: other?.name ?? 'someone',
-        npcName: lead.name);
+        ? _npcs[1]
+        : null;
+    return fillGreetingMacros(
+      cards[index],
+      fromUser: false,
+      userName: other?.name ?? 'someone',
+      npcName: lead.name,
+    );
   }
 
   /// Why the story cannot start yet, or null.
@@ -278,19 +287,25 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
     if (choice == null || !mounted) return;
     final npc = choice is SavedCharacter
         ? choice
-        : await Navigator.of(context).push<SavedCharacter>(MaterialPageRoute(
-            builder: (_) => CharacterSetupPage(
+        : await Navigator.of(context).push<SavedCharacter>(
+            MaterialPageRoute(
+              builder: (_) => CharacterSetupPage(
                 campaignStore: widget.campaignStore,
                 role: CharacterRole.npc,
                 narrative: true,
                 advancedFeatures: false,
                 lorebookSuggester: widget.lorebookSuggester,
-                pickFile: widget.pickFile)));
+                pickFile: widget.pickFile,
+              ),
+            ),
+          );
     if (npc == null || !mounted) return;
     setState(() {
-      final clash = _npcs.any((other) =>
-          other.id == npc.id ||
-          other.name.trim().toLowerCase() == npc.name.trim().toLowerCase());
+      final clash = _npcs.any(
+        (other) =>
+            other.id == npc.id ||
+            other.name.trim().toLowerCase() == npc.name.trim().toLowerCase(),
+      );
       if (clash) {
         _error = CharacterImportService.nameTaken(npc.name.trim());
       } else if (_npcs.length < maxCampaignNpcs) {
@@ -302,22 +317,27 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
   }
 
   void _remove(int index) => setState(() {
-        _npcs.removeAt(index);
-        _error = null;
-        _greeting = null;
-        // The pair is the first two again, and none with fewer than two.
-        _firstId = null;
-        _secondId = null;
-        if (_npcs.length < minGameMasterNpcs) _relationship = false;
-        if (_greetings.isEmpty && _opening == GameMasterOpening.greeting) {
-          _opening = GameMasterOpening.model;
-        }
-      });
+    _npcs.removeAt(index);
+    _error = null;
+    _greeting = null;
+    // The pair is the first two again, and none with fewer than two.
+    _firstId = null;
+    _secondId = null;
+    if (_npcs.length < minGameMasterNpcs) _relationship = false;
+    if (_greetings.isEmpty && _opening == GameMasterOpening.greeting) {
+      _opening = GameMasterOpening.model;
+    }
+  });
 
   /// A choice of one NPC of the relationship: [value], from the NPCs other
   /// than [other].
-  Widget _pairChoice(Key key, String label, SavedCharacter? value,
-      SavedCharacter? other, ValueChanged<String> onChanged) {
+  Widget _pairChoice(
+    Key key,
+    String label,
+    SavedCharacter? value,
+    SavedCharacter? other,
+    ValueChanged<String> onChanged,
+  ) {
     return Padding(
       padding: const EdgeInsets.only(top: StorybookSpacing.small),
       child: Row(
@@ -358,26 +378,27 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
     });
     try {
       final typed = _title.text.trim();
-      final campaign =
-          await (store as GameMasterStoryStore).createGameMasterStory(
-        title: typed.isEmpty ? _defaultTitle : typed,
-        premise: _opening == GameMasterOpening.premise ? _premise.text : '',
-        primaryNpcId: lead.id,
-        additionalNpcIds: [
-          for (final npc in _npcs)
-            if (npc.id != lead.id) npc.id
-        ],
-        relationshipPartnerId: _relationship ? _pairSecond?.id : null,
-        openingGreeting: byCard && greetings.isNotEmpty
-            ? (greetings.contains(_greeting) ? _greeting : greetings.first)
-            : null,
-        characterCopies: const {},
-      );
+      final campaign = await (store as GameMasterStoryStore)
+          .createGameMasterStory(
+            title: typed.isEmpty ? _defaultTitle : typed,
+            premise: _opening == GameMasterOpening.premise ? _premise.text : '',
+            primaryNpcId: lead.id,
+            additionalNpcIds: [
+              for (final npc in _npcs)
+                if (npc.id != lead.id) npc.id,
+            ],
+            relationshipPartnerId: _relationship ? _pairSecond?.id : null,
+            openingGreeting: byCard && greetings.isNotEmpty
+                ? (greetings.contains(_greeting) ? _greeting : greetings.first)
+                : null,
+            characterCopies: const {},
+          );
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
       if (mounted) {
-        setState(() =>
-            _error = describeFailure('Could not create the story', error));
+        setState(
+          () => _error = describeFailure('Could not create the story', error),
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -390,15 +411,17 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
     final full = _npcs.length >= maxCampaignNpcs;
     final problem = _problem;
     final greetings = _greetings;
-    final chosen =
-        greetings.contains(_greeting) ? _greeting : greetings.firstOrNull;
+    final chosen = greetings.contains(_greeting)
+        ? _greeting
+        : greetings.firstOrNull;
     return OpenBook.pages(
       title: 'Direct a story',
       left: [
         Text(
-            'Choose the characters. You are the game master: you direct the '
-            'story and do not play one of them. The first NPC leads.',
-            style: theme.textTheme.bodyMedium),
+          'Choose the characters. You are the game master: you direct the '
+          'story and do not play one of them. The first NPC leads.',
+          style: theme.textTheme.bodyMedium,
+        ),
         const SizedBox(height: StorybookSpacing.medium),
         Text('NPCs', style: theme.textTheme.titleMedium),
         for (final (index, npc) in _npcs.indexed)
@@ -406,29 +429,35 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
             key: Key('gm-npc-$index'),
             contentPadding: EdgeInsets.zero,
             title: Text(npc.name),
-            subtitle: Text(_relationship
-                ? (npc.id == _pairFirst?.id || npc.id == _pairSecond?.id
-                    ? 'In the relationship'
-                    : 'Joins the cast')
-                : index == 0
-                    ? 'Leads the story'
-                    : 'Joins the cast'),
+            subtitle: Text(
+              _relationship
+                  ? (npc.id == _pairFirst?.id || npc.id == _pairSecond?.id
+                        ? 'In the relationship'
+                        : 'Joins the cast')
+                  : index == 0
+                  ? 'Leads the story'
+                  : 'Joins the cast',
+            ),
             trailing: TextButton(
-                key: Key('gm-npc-remove-$index'),
-                onPressed: _saving ? null : () => _remove(index),
-                child: Text('Remove ${npc.name}')),
+              key: Key('gm-npc-remove-$index'),
+              onPressed: _saving ? null : () => _remove(index),
+              child: Text('Remove ${npc.name}'),
+            ),
           ),
         const SizedBox(height: StorybookSpacing.small),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: OutlinedButton(
-              key: const Key('gm-add-npc'),
-              onPressed: _saving || full ? null : _addNpc,
-              child: Text(_npcs.isEmpty ? 'Add an NPC' : 'Add another NPC')),
+            key: const Key('gm-add-npc'),
+            onPressed: _saving || full ? null : _addNpc,
+            child: Text(_npcs.isEmpty ? 'Add an NPC' : 'Add another NPC'),
+          ),
         ),
         if (full)
-          const Text('A story can start with up to $maxCampaignNpcs NPCs.',
-              key: Key('gm-npcs-full')),
+          const Text(
+            'A story can start with up to $maxCampaignNpcs NPCs.',
+            key: Key('gm-npcs-full'),
+          ),
         if (_npcs.length >= minGameMasterNpcs) ...[
           const SizedBox(height: StorybookSpacing.small),
           SwitchListTile(
@@ -436,27 +465,38 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
             contentPadding: EdgeInsets.zero,
             title: const Text('Follow a relationship'),
             subtitle: const Text(
-                'The story is the arc of the relationship between two of '
-                'the NPCs, not a quest.'),
+              'The story is the arc of the relationship between two of '
+              'the NPCs, not a quest.',
+            ),
             value: _relationship,
             onChanged: _saving
                 ? null
                 : (on) => setState(() {
-                      _relationship = on;
-                      _pairChanged();
-                    }),
+                    _relationship = on;
+                    _pairChanged();
+                  }),
           ),
           if (_relationship) ...[
-            _pairChoice(const Key('gm-pair-first'), 'First NPC', _pairFirst,
-                _pairSecond, (id) {
-              _firstId = id;
-              _pairChanged();
-            }),
-            _pairChoice(const Key('gm-pair-second'), 'Second NPC', _pairSecond,
-                _pairFirst, (id) {
-              _secondId = id;
-              _pairChanged();
-            }),
+            _pairChoice(
+              const Key('gm-pair-first'),
+              'First NPC',
+              _pairFirst,
+              _pairSecond,
+              (id) {
+                _firstId = id;
+                _pairChanged();
+              },
+            ),
+            _pairChoice(
+              const Key('gm-pair-second'),
+              'Second NPC',
+              _pairSecond,
+              _pairFirst,
+              (id) {
+                _secondId = id;
+                _pairChanged();
+              },
+            ),
           ],
         ],
         const SizedBox(height: StorybookSpacing.medium),
@@ -465,8 +505,9 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
           controller: _title,
           enabled: !_saving,
           decoration: InputDecoration(
-              labelText: 'Title (optional)',
-              hintText: _npcs.length >= 2 ? _defaultTitle : null),
+            labelText: 'Title (optional)',
+            hintText: _npcs.length >= 2 ? _defaultTitle : null,
+          ),
         ),
       ],
       right: [
@@ -484,8 +525,9 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
                 contentPadding: EdgeInsets.zero,
                 value: GameMasterOpening.model,
                 title: Text('Let the model open'),
-                subtitle:
-                    Text('It writes the first scene from the characters.'),
+                subtitle: Text(
+                  'It writes the first scene from the characters.',
+                ),
               ),
               const RadioListTile<GameMasterOpening>(
                 key: Key('gm-opening-premise'),
@@ -515,7 +557,9 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
               minLines: 3,
               maxLines: 6,
               decoration: const InputDecoration(
-                  labelText: 'Opening', alignLabelWithHint: true),
+                labelText: 'Opening',
+                alignLabelWithHint: true,
+              ),
             ),
           ),
         if (_opening == GameMasterOpening.greeting && _npcs.isNotEmpty)
@@ -532,22 +576,28 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
                     contentPadding: EdgeInsets.zero,
                     value: index,
                     title: Text(index == 0 ? 'Greeting' : 'Alternate $index'),
-                    subtitle: Text(_greetingText(index),
-                        maxLines: 4, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(
+                      _greetingText(index),
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
               ],
             ),
           ),
         const SizedBox(height: StorybookSpacing.medium),
-        Text('Played as a story with no dice.',
-            style: theme.textTheme.bodySmall),
+        Text(
+          'Played as a story with no dice.',
+          style: theme.textTheme.bodySmall,
+        ),
         const SizedBox(height: StorybookSpacing.small),
         if (problem != null) Text(problem, key: const Key('gm-problem')),
         if (_error case final error?) ErrorText(error),
         FilledButton(
-            key: const Key('gm-start'),
-            onPressed: _saving || problem != null ? null : _start,
-            child: Text(_saving ? 'Starting…' : 'Start the story')),
+          key: const Key('gm-start'),
+          onPressed: _saving || problem != null ? null : _start,
+          child: Text(_saving ? 'Starting…' : 'Start the story'),
+        ),
       ],
     );
   }

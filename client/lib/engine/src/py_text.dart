@@ -27,8 +27,12 @@ bool isRustSpace(int rune) =>
 
 // Every whitespace character is in the Basic Multilingual Plane, so these
 // can step through UTF-16 code units: half of a surrogate pair never matches.
-String _trim(String text, bool Function(int) isSpace,
-    {bool left = true, bool right = true}) {
+String _trim(
+  String text,
+  bool Function(int) isSpace, {
+  bool left = true,
+  bool right = true,
+}) {
   var start = 0;
   var end = text.length;
   if (left) {
@@ -119,7 +123,8 @@ bool _isLowSurrogate(int unit) => (unit & 0xfc00) == 0xdc00;
 String cutText(String text, int max) {
   if (text.length <= max) return text;
   if (max <= 0) return '';
-  final end = _isHighSurrogate(text.codeUnitAt(max - 1)) &&
+  final end =
+      _isHighSurrogate(text.codeUnitAt(max - 1)) &&
           _isLowSurrogate(text.codeUnitAt(max))
       ? max - 1
       : max;
@@ -133,10 +138,12 @@ String cutTextStart(String text, int max) {
   if (text.length <= max) return text;
   if (max <= 0) return '';
   final start = text.length - max;
-  return text.substring(_isLowSurrogate(text.codeUnitAt(start)) &&
-          _isHighSurrogate(text.codeUnitAt(start - 1))
-      ? start + 1
-      : start);
+  return text.substring(
+    _isLowSurrogate(text.codeUnitAt(start)) &&
+            _isHighSurrogate(text.codeUnitAt(start - 1))
+        ? start + 1
+        : start,
+  );
 }
 
 /// Python's `repr(value)` of a float, which is also its `str`.
@@ -157,8 +164,9 @@ String pyFloatRepr(double value) {
     }
     return '$sign${digits.substring(0, point)}.${digits.substring(point)}';
   }
-  final mantissa =
-      digits.length == 1 ? digits : '${digits[0]}.${digits.substring(1)}';
+  final mantissa = digits.length == 1
+      ? digits
+      : '${digits[0]}.${digits.substring(1)}';
   final magnitude = exponent.abs().toString().padLeft(2, '0');
   return '$sign${mantissa}e${exponent < 0 ? '-' : '+'}$magnitude';
 }

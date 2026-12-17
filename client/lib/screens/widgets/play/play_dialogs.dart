@@ -19,38 +19,47 @@ class _PlayStyleDialogState extends State<PlayStyleDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Play style'),
-        // Scrolls on a phone or at large text (#424), as Content limits does.
-        content: SingleChildScrollView(
-          child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                PlayStyleChoice(
-                    value: _style,
-                    onChanged: (style) => setState(() => _style = style)),
-                const SizedBox(height: 12),
-                const Text('Applies from the next turn. Hit points, conditions '
-                    'and checks already recorded are kept, and hidden while '
-                    'the campaign is Story (no dice).'),
-              ]),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel')),
-          TextButton(
-              key: const Key('play-style-save'),
-              onPressed: () => Navigator.of(context).pop(_style),
-              child: const Text('Save')),
+    title: const Text('Play style'),
+    // Scrolls on a phone or at large text (#424), as Content limits does.
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PlayStyleChoice(
+            value: _style,
+            onChanged: (style) => setState(() => _style = style),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Applies from the next turn. Hit points, conditions '
+            'and checks already recorded are kept, and hidden while '
+            'the campaign is Story (no dice).',
+          ),
         ],
-      );
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      TextButton(
+        key: const Key('play-style-save'),
+        onPressed: () => Navigator.of(context).pop(_style),
+        child: const Text('Save'),
+      ),
+    ],
+  );
 }
 
 /// Changes the campaign's content limits. Pops the limits chosen, or null.
 class ContentLimitsDialog extends StatefulWidget {
-  const ContentLimitsDialog(
-      {super.key, required this.current, this.explicitMode});
+  const ContentLimitsDialog({
+    super.key,
+    required this.current,
+    this.explicitMode,
+  });
 
   final ContentLimits current;
 
@@ -66,28 +75,32 @@ class _ContentLimitsDialogState extends State<ContentLimitsDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Content limits'),
-        content: SingleChildScrollView(
-          child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ContentLimitsEditor(
-                    value: _limits,
-                    explicitMode: widget.explicitMode,
-                    onChanged: (limits) => setState(() => _limits = limits)),
-                const SizedBox(height: 12),
-                const Text('Applies from the next turn.'),
-              ]),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel')),
-          TextButton(
-              key: const Key('content-limits-save'),
-              onPressed: () => Navigator.of(context).pop(_limits),
-              child: const Text('Save')),
+    title: const Text('Content limits'),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ContentLimitsEditor(
+            value: _limits,
+            explicitMode: widget.explicitMode,
+            onChanged: (limits) => setState(() => _limits = limits),
+          ),
+          const SizedBox(height: 12),
+          const Text('Applies from the next turn.'),
         ],
-      );
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      TextButton(
+        key: const Key('content-limits-save'),
+        onPressed: () => Navigator.of(context).pop(_limits),
+        child: const Text('Save'),
+      ),
+    ],
+  );
 }

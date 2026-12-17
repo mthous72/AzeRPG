@@ -76,13 +76,16 @@ const _deniedExtensions = {
 };
 
 /// Keys that hold image data.
-final _imageKey = RegExp(r'avatar|image|img|portrait|picture|icon|thumbnail',
-    caseSensitive: false);
+final _imageKey = RegExp(
+  r'avatar|image|img|portrait|picture|icon|thumbnail',
+  caseSensitive: false,
+);
 
 /// A link to an image.
 final _imageUrl = RegExp(
-    r'^https?://\S+\.(png|jpe?g|gif|webp|bmp|avif)(\?\S*)?$',
-    caseSensitive: false);
+  r'^https?://\S+\.(png|jpe?g|gif|webp|bmp|avif)(\?\S*)?$',
+  caseSensitive: false,
+);
 
 /// Top-level keys never removed to bring a card under the size limit.
 const _requiredKeys = {'name', 'role', 'description'};
@@ -172,9 +175,9 @@ Object? _prune(Object? value, {bool limited = true}) {
     if (!value.isFinite) return _drop;
     kept = value;
   } else if (value is List) {
-    final items = [
-      for (final item in value) _prune(item),
-    ].where((item) => !identical(item, _drop)).toList();
+    final items = [for (final item in value) _prune(item)]
+        .where((item) => !identical(item, _drop))
+        .toList();
     if (items.isEmpty) return _drop;
     kept = items;
   } else if (value is Map) {

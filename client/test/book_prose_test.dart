@@ -12,6 +12,7 @@ import 'support/settle.dart';
 
 /// Streams the narration it is fed, and saves it when the stream closes.
 class _StreamingProvider extends FakeTurnProvider {
+  // ignore: close_sinks - the fake's stream, ended by the tests that drive it
   final narration = StreamController<String>();
   final _streamed = StringBuffer();
 
@@ -24,26 +25,35 @@ class _StreamingProvider extends FakeTurnProvider {
     turns = [
       ...turns,
       TurnRecord(
-          id: turnId!, playerInput: playerInput, narration: '$_streamed'),
+        id: turnId!,
+        playerInput: playerInput,
+        narration: '$_streamed',
+      ),
     ];
   }
 }
 
 const _first = TurnRecord(
-    id: 't1',
-    playerInput: 'read the letter',
-    narration: '"Trust him," the letter says.');
-const _second =
-    TurnRecord(id: 't2', playerInput: 'burn it', narration: 'Ash drifts down.');
+  id: 't1',
+  playerInput: 'read the letter',
+  narration: '"Trust him," the letter says.',
+);
+const _second = TurnRecord(
+  id: 't2',
+  playerInput: 'burn it',
+  narration: 'Ash drifts down.',
+);
 
 Future<void> _pump(WidgetTester tester, FakeTurnProvider provider) async {
-  await tester.pumpWidget(MaterialApp(
-    home: ConversationPage(
-      campaignId: 'campaign',
-      cache: SecureStorageCacheStore(MemoryStorage()),
-      streamClient: provider.client,
+  await tester.pumpWidget(
+    MaterialApp(
+      home: ConversationPage(
+        campaignId: 'campaign',
+        cache: SecureStorageCacheStore(MemoryStorage()),
+        streamClient: provider.client,
+      ),
     ),
-  ));
+  );
   await tester.pumpAndSettle();
 }
 
@@ -60,14 +70,18 @@ void main() {
     testWidgets('has no cards', (tester) async {
       await _pump(tester, FakeTurnProvider(turns: [_first, _second]));
 
-      expect(find.descendant(of: _transcript, matching: find.byType(Card)),
-          findsNothing);
+      expect(
+        find.descendant(of: _transcript, matching: find.byType(Card)),
+        findsNothing,
+      );
       expect(find.byType(StoryPassage), findsNWidgets(4));
       final actions = tester
           .widgetList<StoryPassage>(find.byType(StoryPassage))
           .where((passage) => passage.player);
-      expect(actions.map((passage) => passage.text),
-          ['read the letter', 'burn it']);
+      expect(actions.map((passage) => passage.text), [
+        'read the letter',
+        'burn it',
+      ]);
     });
 
     testWidgets('the drop cap opens the first narration only', (tester) async {
@@ -78,22 +92,26 @@ void main() {
       expect(capped, hasLength(1));
       expect(capped.single.text, _first.narration);
       // The opening quote and the first letter are the drop cap.
-      final spans = (tester.widget<Text>(find.text(_first.narration)).textSpan!
-              as TextSpan)
-          .children!
-          .cast<TextSpan>();
+      final spans =
+          (tester.widget<Text>(find.text(_first.narration)).textSpan!
+                  as TextSpan)
+              .children!
+              .cast<TextSpan>();
       expect(spans.first.text, '"T');
       expect(spans.first.style?.fontFamily, 'IM Fell English');
       // The narration still reads, matches and selects as one text.
       expect(find.text(_first.narration), findsOneWidget);
       expect(find.text(_second.narration), findsOneWidget);
-      expect(find.bySemanticsLabel('Narrator: ${_first.narration}'),
-          findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Narrator: ${_first.narration}'),
+        findsOneWidget,
+      );
       semantics.dispose();
     });
 
-    testWidgets('a narration does not move when its turn finishes streaming',
-        (tester) async {
+    testWidgets('a narration does not move when its turn finishes streaming', (
+      tester,
+    ) async {
       final provider = _StreamingProvider();
       await _pump(tester, provider);
 

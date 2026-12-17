@@ -48,7 +48,7 @@ http.StreamedResponse _timed(List<_Part> parts) {
   var next = 0;
   void sendNext() {
     if (next == parts.length) {
-      body.close();
+      unawaited(body.close());
       return;
     }
     final part = parts[next++];
@@ -61,38 +61,42 @@ http.StreamedResponse _timed(List<_Part> parts) {
   // An async onCancel: its future belongs to the fake clock's zone, so the
   // cancel completes in fake time.
   body = StreamController(
-      onListen: sendNext, onCancel: () async => timer?.cancel());
+    onListen: sendNext,
+    onCancel: () async => timer?.cancel(),
+  );
   return http.StreamedResponse(body.stream, 200);
 }
 
 /// [count] parts made by [part], one every [every].
-List<_Part> _every(Duration every, int count, String Function(int) part) =>
-    [for (var i = 0; i < count; i++) (after: every, text: part(i))];
+List<_Part> _every(Duration every, int count, String Function(int) part) => [
+  for (var i = 0; i < count; i++) (after: every, text: part(i)),
+];
 
 /// An OpenRouter chunk with reasoning and no reply text.
-String _reasoning(String text) => 'data: ${jsonEncode({
-          'choices': [
-            {
-              'delta': {'content': '', 'reasoning': text},
-            }
-          ],
-        })}\n\n';
+String _reasoning(String text) =>
+    'data: ${jsonEncode({
+      'choices': [
+        {
+          'delta': {'content': '', 'reasoning': text},
+        },
+      ],
+    })}\n\n';
 
 String _event(String line) => '$line\n\n';
 
 /// An OpenRouter reply that reasons for 60 seconds, a chunk every 2
 /// seconds, then answers [answer].
 List<_Part> _reasonsThenAnswers(String answer) => [
-      ..._every(const Duration(seconds: 2), 30, (_) => _reasoning(_secret)),
-      (after: Duration.zero, text: _event(openRouterDelta(answer))),
-      (after: Duration.zero, text: _event(openRouterDone)),
-    ];
+  ..._every(const Duration(seconds: 2), 30, (_) => _reasoning(_secret)),
+  (after: Duration.zero, text: _event(openRouterDelta(answer))),
+  (after: Duration.zero, text: _event(openRouterDone)),
+];
 
 /// An OpenRouter reply that answers [answer] at once.
 List<_Part> _answers(String answer) => [
-      (after: Duration.zero, text: _event(openRouterDelta(answer))),
-      (after: Duration.zero, text: _event(openRouterDone)),
-    ];
+  (after: Duration.zero, text: _event(openRouterDelta(answer))),
+  (after: Duration.zero, text: _event(openRouterDone)),
+];
 
 /// A direct turn played on [client] in fake time, under the play screen's
 /// silence limit as `ConversationController` applies it: the limit ends the
@@ -102,7 +106,7 @@ List<_Part> _answers(String answer) => [
 /// a timed-out turn's cancel would wait on the fake connection.
 class _Play {
   _Play(this.async, ChatClient client, {bool checks = false}) {
-    saveCampaignRows(database, _campaignId);
+    unawaited(saveCampaignRows(database, _campaignId));
     async.flushMicrotasks();
     provider = DirectTurnProvider(
       store: LocalTurnStore(database, recapLabel: 'Recap'),
@@ -127,15 +131,18 @@ class _Play {
   void start() {
     TurnStreamClient.withProvider(provider, mode: ProviderMode.direct)
         .streamTurnEvents(
-            campaignId: _campaignId,
-            playerInput: 'Look around',
-            turnId: 'turn-1')
+          campaignId: _campaignId,
+          playerInput: 'Look around',
+          turnId: 'turn-1',
+        )
         .timeout(NetworkTimeouts.standard.turnSilence)
-        .listen((event) => events.add((async.elapsed, event)),
-            onError: (Object caught) {
-      error ??= caught;
-      failedAt ??= async.elapsed;
-    });
+        .listen(
+          (event) => events.add((async.elapsed, event)),
+          onError: (Object caught) {
+            error ??= caught;
+            failedAt ??= async.elapsed;
+          },
+        );
     async.flushMicrotasks();
   }
 
@@ -146,15 +153,15 @@ class _Play {
 
   /// The story text the turn showed.
   String get story => [
-        for (final (_, event) in events)
-          if (event is TurnNarration) event.text
-      ].join();
+    for (final (_, event) in events)
+      if (event is TurnNarration) event.text,
+  ].join();
 
   /// When each activity event arrived.
   List<Duration> get activity => [
-        for (final (at, event) in events)
-          if (event is TurnActivity) at
-      ];
+    for (final (at, event) in events)
+      if (event is TurnActivity) at,
+  ];
 
   /// Everything the database holds, as JSON.
   String saved() => jsonEncode(database.tables);
@@ -167,8 +174,10 @@ class _Play {
 
 /// An OpenRouter client whose requests are answered by [replies] in turn.
 /// Its network limit is [timeout].
-InferenceClient _openRouter(List<List<_Part>> replies,
-    {Duration timeout = const Duration(seconds: 30)}) {
+InferenceClient _openRouter(
+  List<List<_Part>> replies, {
+  Duration timeout = const Duration(seconds: 30),
+}) {
   var next = 0;
   return InferenceClient(
     provider: InferenceProvider.openRouter,
@@ -185,67 +194,80 @@ void main() {
   group('the clients report activity', () {
     test('the SSE parser hands comments to its listener', () async {
       final comments = <String>[];
-      final events = await Stream<List<int>>.value(utf8
-              .encode(': OPENROUTER PROCESSING\n\ndata: {"a":1}\n\n:ping\n\n'))
-          .transform(SseParser(onComment: comments.add))
-          .toList();
+      final events = await Stream<List<int>>.value(
+        utf8.encode(': OPENROUTER PROCESSING\n\ndata: {"a":1}\n\n:ping\n\n'),
+      ).transform(SseParser(onComment: comments.add)).toList();
 
       expect(comments, [' OPENROUTER PROCESSING', 'ping']);
       expect(events.single.data, '{"a":1}');
     });
 
-    test('reasoning chunks and keep-alive comments are activity, never text',
-        () async {
-      var activity = 0;
-      final client = InferenceClient(
-        provider: InferenceProvider.openRouter,
-        readKey: () async => 'sk-test',
-        httpClient: MockClient.streaming((request, body) async => sseResponse([
+    test(
+      'reasoning chunks and keep-alive comments are activity, never text',
+      () async {
+        var activity = 0;
+        final client = InferenceClient(
+          provider: InferenceProvider.openRouter,
+          readKey: () async => 'sk-test',
+          httpClient: MockClient.streaming(
+            (request, body) async => sseResponse([
               ': OPENROUTER PROCESSING',
               _reasoning(_secret).trim(),
               'data: ${jsonEncode({
-                    'choices': [
-                      {
-                        'delta': {'reasoning_content': _secret}
-                      }
-                    ],
-                  })}',
+                'choices': [
+                  {
+                    'delta': {'reasoning_content': _secret},
+                  },
+                ],
+              })}',
               openRouterDelta('Rain.'),
               openRouterDone,
-            ])),
-      );
+            ]),
+          ),
+        );
 
-      final text = await client
-          .streamChat(messages: const [], onActivity: () => activity++).join();
+        final text = await client
+            .streamChat(messages: const [], onActivity: () => activity++)
+            .join();
 
-      expect(text, 'Rain.');
-      expect(activity, 3, reason: 'one comment and two reasoning chunks');
-    });
+        expect(text, 'Rain.');
+        expect(activity, 3, reason: 'one comment and two reasoning chunks');
+      },
+    );
 
-    test('Anthropic thinking deltas and pings are activity, never text',
-        () async {
-      var activity = 0;
-      final client = AnthropicClient(
-        provider: InferenceProvider.anthropic,
-        readKey: () async => 'sk-ant-test',
-        httpClient: MockClient.streaming((request, body) async => sseResponse([
+    test(
+      'Anthropic thinking deltas and pings are activity, never text',
+      () async {
+        var activity = 0;
+        final client = AnthropicClient(
+          provider: InferenceProvider.anthropic,
+          readKey: () async => 'sk-ant-test',
+          httpClient: MockClient.streaming(
+            (request, body) async => sseResponse([
               anthropicEvent('ping'),
               anthropicEvent('content_block_delta', {
                 'index': 0,
                 'delta': {'type': 'thinking_delta', 'thinking': _secret},
               }),
               ...anthropicStream(['Rain.']),
-            ])),
-      );
+            ]),
+          ),
+        );
 
-      final text = await client.streamChat(messages: const [
-        {'role': 'user', 'content': 'Hi'}
-      ], onActivity: () => activity++).join();
+        final text = await client
+            .streamChat(
+              messages: const [
+                {'role': 'user', 'content': 'Hi'},
+              ],
+              onActivity: () => activity++,
+            )
+            .join();
 
-      expect(text, 'Rain.');
-      // The ping and thinking above, and the ping inside anthropicStream.
-      expect(activity, 3);
-    });
+        expect(text, 'Rain.');
+        // The ping and thinking above, and the ping inside anthropicStream.
+        expect(activity, 3);
+      },
+    );
   });
 
   group('a turn', () {
@@ -266,12 +288,15 @@ void main() {
     test('60 seconds of Anthropic thinking, then text, completes the turn', () {
       fakeAsync((async) {
         final thinking = _every(
-            const Duration(seconds: 2),
-            30,
-            (_) => _event(anthropicEvent('content_block_delta', {
-                  'index': 0,
-                  'delta': {'type': 'thinking_delta', 'thinking': _secret},
-                })));
+          const Duration(seconds: 2),
+          30,
+          (_) => _event(
+            anthropicEvent('content_block_delta', {
+              'index': 0,
+              'delta': {'type': 'thinking_delta', 'thinking': _secret},
+            }),
+          ),
+        );
         final client = AnthropicClient(
           provider: InferenceProvider.anthropic,
           readKey: () async => 'sk-ant-test',
@@ -300,15 +325,18 @@ void main() {
         // OpenRouter with the reasoning hidden: nothing but comments for a
         // minute, as measured with DeepSeek-R1.
         final play = _Play(
-            async,
-            _openRouter([
-              [
-                ..._every(const Duration(seconds: 1), 60,
-                    (_) => ': OPENROUTER PROCESSING\n\n'),
-                ..._answers(_story),
-              ]
-            ]))
-          ..start();
+          async,
+          _openRouter([
+            [
+              ..._every(
+                const Duration(seconds: 1),
+                60,
+                (_) => ': OPENROUTER PROCESSING\n\n',
+              ),
+              ..._answers(_story),
+            ],
+          ]),
+        )..start();
 
         play.wait(const Duration(seconds: 70));
 
@@ -321,19 +349,22 @@ void main() {
     test('a check request that reasons for 60 seconds does not time out', () {
       fakeAsync((async) {
         final play = _Play(
-            async,
-            _openRouter([
-              _reasonsThenAnswers('{"check": null}'),
-              _answers(_story),
-            ]),
-            checks: true)
-          ..start();
+          async,
+          _openRouter([
+            _reasonsThenAnswers('{"check": null}'),
+            _answers(_story),
+          ]),
+          checks: true,
+        )..start();
 
         play.wait(const Duration(seconds: 50));
         expect(play.error, isNull);
         expect(play.story, isEmpty, reason: 'still deciding');
-        expect(play.activity, isNotEmpty,
-            reason: 'activity from the check request itself');
+        expect(
+          play.activity,
+          isNotEmpty,
+          reason: 'activity from the check request itself',
+        );
         play.wait(const Duration(seconds: 20));
 
         expect(play.error, isNull, reason: 'not timed out');
@@ -346,11 +377,11 @@ void main() {
         // The network limit is set far off, so only the play screen's
         // silence limit can end the turn.
         final play = _Play(
-            async,
-            _openRouter([
-              [(after: const Duration(minutes: 10), text: '')]
-            ], timeout: const Duration(minutes: 20)))
-          ..start();
+          async,
+          _openRouter([
+            [(after: const Duration(minutes: 10), text: '')],
+          ], timeout: const Duration(minutes: 20)),
+        )..start();
 
         play.wait(const Duration(seconds: 44));
         expect(play.error, isNull);
@@ -362,30 +393,35 @@ void main() {
       });
     });
 
-    test('a turn that reasons, then goes silent, times out 45 seconds later',
-        () {
-      fakeAsync((async) {
-        final play = _Play(
+    test(
+      'a turn that reasons, then goes silent, times out 45 seconds later',
+      () {
+        fakeAsync((async) {
+          final play = _Play(
             async,
             _openRouter([
               [
                 ..._every(
-                    const Duration(seconds: 2), 10, (_) => _reasoning(_secret)),
+                  const Duration(seconds: 2),
+                  10,
+                  (_) => _reasoning(_secret),
+                ),
                 (after: const Duration(minutes: 10), text: ''),
-              ]
-            ], timeout: const Duration(minutes: 20)))
-          ..start();
+              ],
+            ], timeout: const Duration(minutes: 20)),
+          )..start();
 
-        play.wait(const Duration(seconds: 90));
+          play.wait(const Duration(seconds: 90));
 
-        expect(play.error, isA<TimeoutException>());
-        // The last activity event is sent by 20 seconds, when the last
-        // reasoning arrives.
-        final last = play.activity.last;
-        expect(last, lessThanOrEqualTo(const Duration(seconds: 20)));
-        expect(play.failedAt, last + const Duration(seconds: 45));
-      });
-    });
+          expect(play.error, isA<TimeoutException>());
+          // The last activity event is sent by 20 seconds, when the last
+          // reasoning arrives.
+          final last = play.activity.last;
+          expect(last, lessThanOrEqualTo(const Duration(seconds: 20)));
+          expect(play.failedAt, last + const Duration(seconds: 45));
+        });
+      },
+    );
 
     test('activity is never saved and never in the story text', () {
       fakeAsync((async) {
@@ -402,20 +438,22 @@ void main() {
       });
     });
 
-    test(
-        'activity is sent only after five quiet seconds, then at most every '
+    test('activity is sent only after five quiet seconds, then at most every '
         'five', () {
       fakeAsync((async) {
         final play = _Play(
-            async,
-            _openRouter([
-              [
-                ..._every(const Duration(milliseconds: 500), 60,
-                    (_) => _reasoning(_secret)),
-                ..._answers(_story),
-              ]
-            ]))
-          ..start();
+          async,
+          _openRouter([
+            [
+              ..._every(
+                const Duration(milliseconds: 500),
+                60,
+                (_) => _reasoning(_secret),
+              ),
+              ..._answers(_story),
+            ],
+          ]),
+        )..start();
         play.wait(const Duration(seconds: 40));
 
         // 30 seconds of reasoning every half second: one event at most
@@ -424,8 +462,10 @@ void main() {
         expect(times.length, inInclusiveRange(4, 6));
         expect(times.first, greaterThanOrEqualTo(TurnActivity.interval));
         for (var i = 1; i < times.length; i++) {
-          expect(times[i] - times[i - 1],
-              greaterThanOrEqualTo(TurnActivity.interval));
+          expect(
+            times[i] - times[i - 1],
+            greaterThanOrEqualTo(TurnActivity.interval),
+          );
         }
       });
     });
@@ -434,21 +474,24 @@ void main() {
   group('the conversation', () {
     /// A conversation playing [script] in fake time.
     ConversationController conversation(
-        FakeAsync async, List<(Duration, TurnEvent?)> script) {
+      FakeAsync async,
+      List<(Duration, TurnEvent?)> script,
+    ) {
       final provider = _ScriptedProvider(script);
       final controller = ConversationController(
         campaignId: _campaignId,
         streamClient: provider.client,
         cache: ConversationCache(
-            SecureStorageCacheStore(MemoryStorage()), _campaignId),
+          SecureStorageCacheStore(MemoryStorage()),
+          _campaignId,
+        ),
       );
-      controller.reload();
+      unawaited(controller.reload());
       async.flushMicrotasks();
       return controller;
     }
 
-    test(
-        'activity resets the silence limit and shows thinking until the '
+    test('activity resets the silence limit and shows thinking until the '
         'narration', () {
       fakeAsync((async) {
         final controller = conversation(async, [
@@ -469,59 +512,67 @@ void main() {
 
         async.elapse(const Duration(seconds: 15));
         expect(controller.partial, 'Rain.');
-        expect(controller.thinking, isFalse,
-            reason: 'the narration replaced it');
+        expect(
+          controller.thinking,
+          isFalse,
+          reason: 'the narration replaced it',
+        );
         expect(controller.status, TurnStatus.streaming);
         expect(controller.errorMessage, isNull);
       });
     });
 
-    test('true silence still times out 45 seconds after the last event',
-        () async {
-      final async = FakeAsync();
-      late final ConversationController controller;
-      async.run((async) {
-        controller = conversation(async, [
-          (const Duration(seconds: 10), const TurnActivity()),
-          // The turn would end at 70 seconds, as a request does when the
-          // network limit stops it.
-          (const Duration(seconds: 60), null),
-        ]);
-        controller.send('Look around');
-        async.flushMicrotasks();
+    test(
+      'true silence still times out 45 seconds after the last event',
+      () async {
+        final async = FakeAsync();
+        late final ConversationController controller;
+        async.run((async) {
+          controller = conversation(async, [
+            (const Duration(seconds: 10), const TurnActivity()),
+            // The turn would end at 70 seconds, as a request does when the
+            // network limit stops it.
+            (const Duration(seconds: 60), null),
+          ]);
+          controller.send('Look around');
+          async.flushMicrotasks();
 
-        async.elapse(const Duration(seconds: 54));
-        expect(controller.busy, isTrue);
-        expect(controller.thinking, isTrue);
-        async.elapse(const Duration(seconds: 20));
-      });
-      addTearDown(controller.dispose);
-      // The timed-out turn is cancelled before the error is shown, and the
-      // cancel finishes partly outside the fake clock's zone: let it, with
-      // no time passing.
-      for (var i = 0; i < 20 && controller.busy; i++) {
-        await Future<void>.delayed(Duration.zero);
-        async.flushMicrotasks();
-      }
+          async.elapse(const Duration(seconds: 54));
+          expect(controller.busy, isTrue);
+          expect(controller.thinking, isTrue);
+          async.elapse(const Duration(seconds: 20));
+        });
+        addTearDown(controller.dispose);
+        // The timed-out turn is cancelled before the error is shown, and the
+        // cancel finishes partly outside the fake clock's zone: let it, with
+        // no time passing.
+        for (var i = 0; i < 20 && controller.busy; i++) {
+          await Future<void>.delayed(Duration.zero);
+          async.flushMicrotasks();
+        }
 
-      // Timed out at 55 seconds, before the turn's own end at 70.
-      expect(controller.status, TurnStatus.timedOut);
-      expect(controller.thinking, isFalse);
-      expect(controller.errorMessage, startsWith('The turn timed out.'));
-    });
+        // Timed out at 55 seconds, before the turn's own end at 70.
+        expect(controller.status, TurnStatus.timedOut);
+        expect(controller.thinking, isFalse);
+        expect(controller.errorMessage, startsWith('The turn timed out.'));
+      },
+    );
   });
 
   group('the play screen', () {
-    testWidgets('shows "Thinking…" during activity, then the narration',
-        (tester) async {
+    testWidgets('shows "Thinking…" during activity, then the narration', (
+      tester,
+    ) async {
       final provider = _EventsProvider();
-      await tester.pumpWidget(MaterialApp(
-        home: ConversationPage(
-          campaignId: 'campaign',
-          cache: SecureStorageCacheStore(MemoryStorage()),
-          streamClient: provider.client,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConversationPage(
+            campaignId: 'campaign',
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            streamClient: provider.client,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'look');
       await tester.tap(find.byTooltip('Send'));
@@ -540,8 +591,11 @@ void main() {
 
       provider.events.add(const TurnActivity());
       await tester.pump();
-      expect(find.text('Thinking…'), findsNothing,
-          reason: 'the narration stays once it began');
+      expect(
+        find.text('Thinking…'),
+        findsNothing,
+        reason: 'the narration stays once it began',
+      );
       await provider.events.close();
       await tester.pump();
     });
@@ -565,7 +619,7 @@ class _ScriptedProvider extends FakeTurnProvider {
       final (after, event) = script[next++];
       timer = Timer(after, () {
         if (event == null) {
-          events.close();
+          unawaited(events.close());
         } else {
           events.add(event);
           sendNext();
@@ -574,13 +628,16 @@ class _ScriptedProvider extends FakeTurnProvider {
     }
 
     events = StreamController(
-        onListen: sendNext, onCancel: () async => timer?.cancel());
+      onListen: sendNext,
+      onCancel: () async => timer?.cancel(),
+    );
     return events.stream;
   }
 }
 
 /// Plays each turn from [events].
 class _EventsProvider extends FakeTurnProvider {
+  // ignore: close_sinks - the fake's stream, ended by the tests that drive it
   final events = StreamController<TurnEvent>();
 
   @override

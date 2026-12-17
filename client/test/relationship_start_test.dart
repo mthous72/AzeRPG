@@ -35,29 +35,31 @@ String reply(String narration, [List<Object?> proposals = const []]) =>
     jsonEncode({'narration': narration, 'proposals': proposals});
 
 Map<String, dynamic> score(double value) => {
-      'type': 'npc_state',
-      'updates': {
-        'relationships': {'Ari': value},
-      },
-      'reason': 'The scene.',
-    };
+  'type': 'npc_state',
+  'updates': {
+    'relationships': {'Ari': value},
+  },
+  'reason': 'The scene.',
+};
 
 /// A state whose update history set the player's score to each of
 /// [scores] in turn, after [seed]: the start a campaign was created with.
 NpcState played(String seed, List<double> scores) {
-  var state = seedRelationshipStart(null, 'npc', seed) ??
+  var state =
+      seedRelationshipStart(null, 'npc', seed) ??
       NpcState.validate({'character_id': 'npc'});
   for (final value in scores) {
     state = const NpcStateEngine().apply(
-        state,
-        NpcStateUpdateProposal.validate({
-          'updates': {
-            'relationships': {'Ari': value},
-          },
-          'source': 'model',
-          'reason': 'A turn.',
-          'status': NpcProposalStatus.approved,
-        }));
+      state,
+      NpcStateUpdateProposal.validate({
+        'updates': {
+          'relationships': {'Ari': value},
+        },
+        'source': 'model',
+        'reason': 'A turn.',
+        'status': NpcProposalStatus.approved,
+      }),
+    );
   }
   return state;
 }
@@ -81,11 +83,10 @@ class _CreationStore extends FakeCharacterStore {
   Future<SavedCharacter> saveCharacter({
     required Map<String, dynamic> character,
     required String expectedRole,
-  }) async =>
-      SavedCharacter({
-        ...character,
-        'id': expectedRole == 'user' ? 'player-id' : 'npc-id',
-      });
+  }) async => SavedCharacter({
+    ...character,
+    'id': expectedRole == 'user' ? 'player-id' : 'npc-id',
+  });
 
   @override
   Future<CampaignSummary> createCampaign({
@@ -125,11 +126,19 @@ void main() {
       tester.view.physicalSize = const Size(1400, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           home: CampaignCreationPage(
-              campaignStore: store, onCreated: (_) {}, playStyles: true)));
+            campaignStore: store,
+            onCreated: (_) {},
+            playStyles: true,
+          ),
+        ),
+      );
       await tester.enterText(
-          find.widgetWithText(TextField, 'Campaign title'), 'Old Friends');
+        find.widgetWithText(TextField, 'Campaign title'),
+        'Old Friends',
+      );
     }
 
     Future<void> tap(WidgetTester tester, Finder finder) async {
@@ -149,8 +158,9 @@ void main() {
         .widget<ListTile>(find.byKey(Key('relationship-start-$band')))
         .selected;
 
-    testWidgets('offers where a relationship starts, Strangers first chosen',
-        (tester) async {
+    testWidgets('offers where a relationship starts, Strangers first chosen', (
+      tester,
+    ) async {
       await open(tester);
       expect(find.byType(RelationshipStartChoice), findsNothing);
 
@@ -164,8 +174,10 @@ void main() {
       }
       expect(find.byKey(const Key('relationship-start-off')), findsNothing);
       expect(selected(tester, RelationshipBand.uncertain), isTrue);
-      expect(find.text('Already close: old friends, partners or family.'),
-          findsOneWidget);
+      expect(
+        find.text('Already close: old friends, partners or family.'),
+        findsOneWidget,
+      );
 
       await tap(tester, find.text('Adventure'));
       expect(find.byType(RelationshipStartChoice), findsNothing);
@@ -188,8 +200,9 @@ void main() {
       });
     });
 
-    testWidgets('an adventure sends no start, even after one was chosen',
-        (tester) async {
+    testWidgets('an adventure sends no start, even after one was chosen', (
+      tester,
+    ) async {
       await open(tester);
       await attach(tester, 'Ari');
       await attach(tester, 'Edrin');
@@ -201,7 +214,9 @@ void main() {
 
       expect(store.calls.single['campaignType'], CampaignType.adventure);
       expect(
-          store.calls.single['relationshipStart'], RelationshipBand.uncertain);
+        store.calls.single['relationshipStart'],
+        RelationshipBand.uncertain,
+      );
     });
   });
 
@@ -226,11 +241,16 @@ void main() {
       expect(state.characterId, 'npc');
       expect(state.relationships, {'player': 0.75});
       expect(
-          playerScore(state.json['relationships'] as Map<String, Object?>,
-              'Someone Renamed'),
-          0.75);
-      expect(seedRelationshipStart(null, 'npc', RelationshipBand.uncertain),
-          isNull);
+        playerScore(
+          state.json['relationships'] as Map<String, Object?>,
+          'Someone Renamed',
+        ),
+        0.75,
+      );
+      expect(
+        seedRelationshipStart(null, 'npc', RelationshipBand.uncertain),
+        isNull,
+      );
     });
 
     test('keeps the relationships the state already has', () {
@@ -240,78 +260,114 @@ void main() {
       });
 
       expect(
-          seedRelationshipStart(before, 'npc', RelationshipBand.wary)!
-              .relationships,
-          {'Bram': 0.2, 'player': -0.325});
+        seedRelationshipStart(
+          before,
+          'npc',
+          RelationshipBand.wary,
+        )!.relationships,
+        {'Bram': 0.2, 'player': -0.325},
+      );
     });
 
     test('is read from a campaign row, Strangers when there is none', () {
-      Map<String, dynamic> row(Object? start,
-              [String type = CampaignType.relationship]) =>
-          {
-            campaignTypeKey: type,
-            relationshipStartKey: start,
-            'primary_npc_id': 'n',
-          };
+      Map<String, dynamic> row(
+        Object? start, [
+        String type = CampaignType.relationship,
+      ]) => {
+        campaignTypeKey: type,
+        relationshipStartKey: start,
+        'primary_npc_id': 'n',
+      };
 
-      expect(campaignRelationshipStart(row(RelationshipBand.close)),
-          RelationshipBand.close);
-      expect(campaignRelationshipStart(row(null)), RelationshipBand.uncertain);
-      expect(campaignRelationshipStart(row('besties')),
-          RelationshipBand.uncertain);
       expect(
-          campaignRelationshipStart(
-              row(RelationshipBand.close, CampaignType.adventure)),
-          RelationshipBand.uncertain);
+        campaignRelationshipStart(row(RelationshipBand.close)),
+        RelationshipBand.close,
+      );
+      expect(campaignRelationshipStart(row(null)), RelationshipBand.uncertain);
+      expect(
+        campaignRelationshipStart(row('besties')),
+        RelationshipBand.uncertain,
+      );
+      expect(
+        campaignRelationshipStart(
+          row(RelationshipBand.close, CampaignType.adventure),
+        ),
+        RelationshipBand.uncertain,
+      );
       expect(campaignRelationshipStart(null), RelationshipBand.uncertain);
       // A relationship is with the primary NPC (#729): with none, the band
       // is not read.
       expect(
-          campaignRelationshipStart({
-            campaignTypeKey: CampaignType.relationship,
-            relationshipStartKey: RelationshipBand.close,
-          }),
-          RelationshipBand.uncertain);
+        campaignRelationshipStart({
+          campaignTypeKey: CampaignType.relationship,
+          relationshipStartKey: RelationshipBand.close,
+        }),
+        RelationshipBand.uncertain,
+      );
     });
   });
 
   group('no false milestone', () {
     test('a seeded band counts as already reached', () {
-      expect(warmestBand(played(RelationshipBand.close, []), 'Ari'),
-          RelationshipBand.close);
-      expect(warmestBand(played(RelationshipBand.uncertain, []), 'Ari'),
-          RelationshipBand.uncertain);
+      expect(
+        warmestBand(played(RelationshipBand.close, []), 'Ari'),
+        RelationshipBand.close,
+      );
+      expect(
+        warmestBand(played(RelationshipBand.uncertain, []), 'Ari'),
+        RelationshipBand.uncertain,
+      );
     });
 
     test('turn 1 of a Close start is no milestone', () {
       final before = played(RelationshipBand.close, []);
 
       expect(
-          isRelationshipMilestone(
-              before, played(RelationshipBand.close, [0.8]), 'Ari'),
-          isFalse);
+        isRelationshipMilestone(
+          before,
+          played(RelationshipBand.close, [0.8]),
+          'Ari',
+        ),
+        isFalse,
+      );
       expect(
-          isRelationshipMilestone(
-              before, played(RelationshipBand.close, [0.75]), 'Ari'),
-          isFalse);
+        isRelationshipMilestone(
+          before,
+          played(RelationshipBand.close, [0.75]),
+          'Ari',
+        ),
+        isFalse,
+      );
     });
 
     test('returning to the seeded band after cooling is no milestone', () {
       expect(
-          isRelationshipMilestone(played(RelationshipBand.close, [0.3]),
-              played(RelationshipBand.close, [0.3, 0.8]), 'Ari'),
-          isFalse);
+        isRelationshipMilestone(
+          played(RelationshipBand.close, [0.3]),
+          played(RelationshipBand.close, [0.3, 0.8]),
+          'Ari',
+        ),
+        isFalse,
+      );
     });
 
     test('a band warmer than the seed still is', () {
       expect(
-          isRelationshipMilestone(played(RelationshipBand.warming, []),
-              played(RelationshipBand.warming, [0.6]), 'Ari'),
-          isTrue);
+        isRelationshipMilestone(
+          played(RelationshipBand.warming, []),
+          played(RelationshipBand.warming, [0.6]),
+          'Ari',
+        ),
+        isTrue,
+      );
       expect(
-          isRelationshipMilestone(played(RelationshipBand.wary, []),
-              played(RelationshipBand.wary, [0.3]), 'Ari'),
-          isTrue);
+        isRelationshipMilestone(
+          played(RelationshipBand.wary, []),
+          played(RelationshipBand.wary, [0.3]),
+          'Ari',
+        ),
+        isTrue,
+      );
     });
   });
 
@@ -335,52 +391,67 @@ void main() {
       final text = system(start: RelationshipBand.close);
 
       expect(
-          text,
-          contains(relationshipStartInstructions(
-              'Mara', 'Ari', RelationshipBand.close)));
-      expect(text,
-          contains('Mara is close to Ari (a relationship score of 0.75)'));
+        text,
+        contains(
+          relationshipStartInstructions('Mara', 'Ari', RelationshipBand.close),
+        ),
+      );
+      expect(
+        text,
+        contains('Mara is close to Ari (a relationship score of 0.75)'),
+      );
       expect(text, contains('never a first meeting'));
       expect(
-          system(start: RelationshipBand.hostile),
-          contains(
-              'Mara is hostile toward Ari (a relationship score of -0.75)'));
+        system(start: RelationshipBand.hostile),
+        contains('Mara is hostile toward Ari (a relationship score of -0.75)'),
+      );
     });
 
     test('of a Strangers start is exactly as before', () {
       expect(system(start: RelationshipBand.uncertain), system());
       expect(system(), isNot(contains('are not strangers')));
       expect(
-          relationshipStartInstructions(
-              'Mara', 'Ari', RelationshipBand.uncertain),
-          isEmpty);
+        relationshipStartInstructions(
+          'Mara',
+          'Ari',
+          RelationshipBand.uncertain,
+        ),
+        isEmpty,
+      );
     });
 
     test('of an adventure is exactly as before', () {
-      expect(system(relationship: false, start: RelationshipBand.close),
-          system(relationship: false));
+      expect(
+        system(relationship: false, start: RelationshipBand.close),
+        system(relationship: false),
+      );
     });
   });
 
   group('the outline', () {
     List<String> titles(String start, {int acts = 1}) => [
-          for (final act in RelationshipOutlineProvider(start: start)
-              .build(request(acts: acts))
-              .acts)
-            act.title,
-        ];
+      for (final act in RelationshipOutlineProvider(
+        start: start,
+      ).build(request(acts: acts)).acts)
+        act.title,
+    ];
 
     test('of a Strangers start still begins with Meeting', () {
       expect(titles(RelationshipBand.uncertain), ['Act 1: Meeting']);
-      final draft =
-          RelationshipOutlineProvider(start: RelationshipBand.uncertain)
-              .build(request(acts: 3, scenes: 2));
-      final before = const RelationshipOutlineProvider()
-          .build(request(acts: 3, scenes: 2));
-      expect([for (final beat in draft.beats) beat.title],
-          [for (final beat in before.beats) beat.title]);
-      expect([for (final act in draft.acts) act.title],
-          [for (final act in before.acts) act.title]);
+      final draft = RelationshipOutlineProvider(
+        start: RelationshipBand.uncertain,
+      ).build(request(acts: 3, scenes: 2));
+      final before = const RelationshipOutlineProvider().build(
+        request(acts: 3, scenes: 2),
+      );
+      expect(
+        [for (final beat in draft.beats) beat.title],
+        [for (final beat in before.beats) beat.title],
+      );
+      expect(
+        [for (final act in draft.acts) act.title],
+        [for (final act in before.acts) act.title],
+      );
     });
 
     test('of a Close start skips Meeting', () {
@@ -390,10 +461,9 @@ void main() {
         'Act 3: Resolution',
       ]);
       final beats = [
-        for (final beat
-            in RelationshipOutlineProvider(start: RelationshipBand.close)
-                .build(request(acts: 3))
-                .beats)
+        for (final beat in RelationshipOutlineProvider(
+          start: RelationshipBand.close,
+        ).build(request(acts: 3)).beats)
           beat.title,
       ];
       expect(beats, isNot(contains('A first impression')));
@@ -420,24 +490,37 @@ void main() {
         'title': 'Quiet Street',
         'user_character_id': 'u',
       });
-      final close = outlineSystemPrompt(campaign,
-          relationship: true, relationshipStart: RelationshipBand.close);
+      final close = outlineSystemPrompt(
+        campaign,
+        relationship: true,
+        relationshipStart: RelationshipBand.close,
+      );
 
       expect(
-          close,
-          contains(
-              '$relationshipOutlineInstructions\n\n${relationshipOutlineStart(RelationshipBand.close)}'));
+        close,
+        contains(
+          '$relationshipOutlineInstructions\n\n${relationshipOutlineStart(RelationshipBand.close)}',
+        ),
+      );
       expect(
-          close, contains('the primary NPC is close to the player character'));
+        close,
+        contains('the primary NPC is close to the player character'),
+      );
       expect(
-          outlineSystemPrompt(campaign,
-              relationship: true,
-              relationshipStart: RelationshipBand.uncertain),
-          outlineSystemPrompt(campaign, relationship: true));
+        outlineSystemPrompt(
+          campaign,
+          relationship: true,
+          relationshipStart: RelationshipBand.uncertain,
+        ),
+        outlineSystemPrompt(campaign, relationship: true),
+      );
       expect(
-          outlineSystemPrompt(campaign,
-              relationshipStart: RelationshipBand.close),
-          outlineSystemPrompt(campaign));
+        outlineSystemPrompt(
+          campaign,
+          relationshipStart: RelationshipBand.close,
+        ),
+        outlineSystemPrompt(campaign),
+      );
     });
   });
 
@@ -454,7 +537,7 @@ void main() {
         'id': 'u',
         'name': 'Ari',
         'role': 'user',
-        'description': 'A courier.'
+        'description': 'A courier.',
       });
       await database.put('characters', 'n', {
         'id': 'n',
@@ -464,19 +547,18 @@ void main() {
       });
     });
 
-    Future<String> create(
-            {String type = CampaignType.relationship,
-            String start = RelationshipBand.uncertain}) async =>
-        (await campaigns.createCampaign(
-          title: 'Ash Coast',
-          premise: 'A storm is coming.',
-          userCharacterId: 'u',
-          primaryNpcId: 'n',
-          playStyle: PlayStyle.narrative,
-          campaignType: type,
-          relationshipStart: start,
-        ))
-            .id;
+    Future<String> create({
+      String type = CampaignType.relationship,
+      String start = RelationshipBand.uncertain,
+    }) async => (await campaigns.createCampaign(
+      title: 'Ash Coast',
+      premise: 'A storm is coming.',
+      userCharacterId: 'u',
+      primaryNpcId: 'n',
+      playStyle: PlayStyle.narrative,
+      campaignType: type,
+      relationshipStart: start,
+    )).id;
 
     DirectTurnProvider direct(List<String> replies) {
       var next = 0;
@@ -486,10 +568,14 @@ void main() {
         openRouter: OpenRouterClient(
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
-            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-                as Map<String, dynamic>);
-            return sseResponse(
-                [openRouterDelta(replies[next++]), openRouterDone]);
+            requests.add(
+              jsonDecode(await utf8.decoder.bind(body).join())
+                  as Map<String, dynamic>,
+            );
+            return sseResponse([
+              openRouterDelta(replies[next++]),
+              openRouterDone,
+            ]);
           }),
         ),
       );
@@ -497,8 +583,12 @@ void main() {
 
     Future<void> play(TurnProvider provider, String id, String turnId) =>
         provider
-            .stream(TurnTrace('r'),
-                campaignId: id, playerInput: 'talk', turnId: turnId)
+            .stream(
+              TurnTrace('r'),
+              campaignId: id,
+              playerInput: 'talk',
+              turnId: turnId,
+            )
             .drain<void>();
 
     String systemOf(Map<String, dynamic> request) =>
@@ -507,29 +597,33 @@ void main() {
     test('Close shows "close to you" before the first turn', () async {
       final id = await create(start: RelationshipBand.close);
 
-      expect((await database.get('campaigns', id))![relationshipStartKey],
-          RelationshipBand.close);
+      expect(
+        (await database.get('campaigns', id))![relationshipStartKey],
+        RelationshipBand.close,
+      );
       final state = await EngineStateStore(database).npcState(id, 'n');
       expect(state!.relationships, {'player': 0.75});
       expect(await direct(const []).loadStatus(id), ['Edrin is close to you']);
     });
 
-    test(
-        'Close puts the seeded score in the first prompt, and turn 1 writes '
+    test('Close puts the seeded score in the first prompt, and turn 1 writes '
         'no milestone', () async {
       final id = await create(start: RelationshipBand.close);
       final provider = direct([
-        reply('Edrin grins.', [score(0.8)])
+        reply('Edrin grins.', [score(0.8)]),
       ]);
 
       await play(provider, id, 't1');
 
-      expect(systemOf(requests.single),
-          contains('Edrin is close to Ari (a relationship score of 0.75)'));
+      expect(
+        systemOf(requests.single),
+        contains('Edrin is close to Ari (a relationship score of 0.75)'),
+      );
       final entry = (await EngineStateStore(database).journal(id)).single;
       expect(entry.eventType, isNot(JournalEventType.relationshipMilestone));
-      expect(await provider.loadStatus(id),
-          ['Edrin is close to you (closer this turn)']);
+      expect(await provider.loadStatus(id), [
+        'Edrin is close to you (closer this turn)',
+      ]);
     });
 
     test('Strangers is stored and played exactly as before', () async {
@@ -538,20 +632,26 @@ void main() {
 
       expect(row!.containsKey(relationshipStartKey), isFalse);
       expect(await EngineStateStore(database).npcState(id, 'n'), isNull);
-      expect(
-          await direct(const []).loadStatus(id), ['Edrin is unsure about you']);
+      expect(await direct(const []).loadStatus(id), [
+        'Edrin is unsure about you',
+      ]);
       await play(direct([reply('Edrin nods.')]), id, 't1');
       expect(systemOf(requests.single), isNot(contains('are not strangers')));
     });
 
     test('an adventure ignores the start', () async {
       final id = await create(
-          type: CampaignType.adventure, start: RelationshipBand.close);
+        type: CampaignType.adventure,
+        start: RelationshipBand.close,
+      );
 
       expect(
-          (await database.get('campaigns', id))!
-              .containsKey(relationshipStartKey),
-          isFalse);
+        (await database.get(
+          'campaigns',
+          id,
+        ))!.containsKey(relationshipStartKey),
+        isFalse,
+      );
       expect(await EngineStateStore(database).npcState(id, 'n'), isNull);
     });
 
@@ -561,8 +661,10 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       final strangers = await create();
       expect(strangers, isNot(close));
-      final outlines =
-          OutlineService(database: database, mode: ProviderMode.offline);
+      final outlines = OutlineService(
+        database: database,
+        mode: ProviderMode.offline,
+      );
       const parameters = <String, dynamic>{
         'mode': 'guided',
         'brief': 'Two old friends.',
@@ -571,10 +673,14 @@ void main() {
         'beats_per_scene': 2,
       };
 
-      expect((await outlines.generate(close, parameters)).acts.single.title,
-          'Act 1: A test');
-      expect((await outlines.generate(strangers, parameters)).acts.single.title,
-          'Act 1: Meeting');
+      expect(
+        (await outlines.generate(close, parameters)).acts.single.title,
+        'Act 1: A test',
+      );
+      expect(
+        (await outlines.generate(strangers, parameters)).acts.single.title,
+        'Act 1: Meeting',
+      );
     });
 
     test('export and import carry the seeded score', () async {
@@ -582,8 +688,11 @@ void main() {
       final other = MemoryDatabase();
       final porter = CampaignPorter(other);
 
-      await porter.apply(await porter.plan(
-          CampaignBundle.decode(await CampaignPorter(database).export([id]))));
+      await porter.apply(
+        await porter.plan(
+          CampaignBundle.decode(await CampaignPorter(database).export([id])),
+        ),
+      );
 
       final imported = await other.get('campaigns', id);
       expect(imported![relationshipStartKey], RelationshipBand.close);

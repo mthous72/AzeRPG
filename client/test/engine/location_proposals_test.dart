@@ -30,28 +30,33 @@ Location place(
   (double, double)? at = (0, 0),
   String time = '2001-01-01T00:00:00Z',
   String? created,
-}) =>
-    Location.validate({
-      'id': id,
-      'name': name,
-      'aliases': aliases,
-      'parent_id': parent,
-      'links': links,
-      'source': source,
-      'visibility': visibility,
-      'kind': kind,
-      'building_type': buildingType,
-      'description': description,
-      if (at != null) 'position': {'x': at.$1, 'y': at.$2},
-      'created_at': created ?? time,
-      'updated_at': time,
-    });
+}) => Location.validate({
+  'id': id,
+  'name': name,
+  'aliases': aliases,
+  'parent_id': parent,
+  'links': links,
+  'source': source,
+  'visibility': visibility,
+  'kind': kind,
+  'building_type': buildingType,
+  'description': description,
+  if (at != null) 'position': {'x': at.$1, 'y': at.$2},
+  'created_at': created ?? time,
+  'updated_at': time,
+});
 
-Map<String, dynamic> link(String to, {String? direction, String? distance}) =>
-    {'to': to, 'direction': direction, 'distance': distance};
+Map<String, dynamic> link(String to, {String? direction, String? distance}) => {
+  'to': to,
+  'direction': direction,
+  'distance': distance,
+};
 
-Map<String, dynamic> locate(Map<String, dynamic> updates) =>
-    {'type': 'location', 'updates': updates, 'reason': 'It is there.'};
+Map<String, dynamic> locate(Map<String, dynamic> updates) => {
+  'type': 'location',
+  'updates': updates,
+  'reason': 'It is there.',
+};
 
 Turn turn(List<Map<String, dynamic>> proposals, {String id = 'turn-1'}) =>
     Turn.validate({
@@ -62,14 +67,19 @@ Turn turn(List<Map<String, dynamic>> proposals, {String id = 'turn-1'}) =>
       'proposed_updates': proposals,
     });
 
-LocationChanges apply(List<Map<String, dynamic>> proposals,
-        {List<Location> existing = const [], EngineEnv? env}) =>
-    applyLocationProposals(turn(proposals),
-        existing: existing, env: env ?? TestEnv());
+LocationChanges apply(
+  List<Map<String, dynamic>> proposals, {
+  List<Location> existing = const [],
+  EngineEnv? env,
+}) => applyLocationProposals(
+  turn(proposals),
+  existing: existing,
+  env: env ?? TestEnv(),
+);
 
 List<String> problems(LocationChanges changes) => [
-      for (final rejected in changes.rejected) rejected.problem,
-    ];
+  for (final rejected in changes.rejected) rejected.problem,
+];
 
 void main() {
   group('a new place', () {
@@ -78,7 +88,7 @@ void main() {
         locate({'name': ' The Rusty Anchor '}),
         {
           'type': 'memory',
-          'updates': {'content': 'x'}
+          'updates': {'content': 'x'},
         },
       ]);
 
@@ -116,8 +126,10 @@ void main() {
       expect(cellar.kind, LocationKind.room);
       expect(cellar.buildingType, isNull);
       expect(changes.rejected, isEmpty);
-      expect([for (final part in changes.dropped) part.problem],
-          ['only a building has a building type']);
+      expect(
+        [for (final part in changes.dropped) part.problem],
+        ['only a building has a building type'],
+      );
       expect(changes.summaries, ['New place: The Rusty Anchor']);
     });
 
@@ -125,7 +137,7 @@ void main() {
       final changes = apply([
         {
           'type': 'memory',
-          'updates': {'content': 'x'}
+          'updates': {'content': 'x'},
         },
       ]);
       expect(changes.appliedIds, isEmpty);
@@ -137,11 +149,12 @@ void main() {
   group('a known place', () {
     test('is found by its name without case or a leading article', () {
       final saltmarsh = place(village, 'Saltmarsh', at: (3, 4));
-      final changes = apply([
-        locate({'name': 'the  SALTMARSH', 'description': 'A fishing town.'}),
-      ], existing: [
-        saltmarsh
-      ]);
+      final changes = apply(
+        [
+          locate({'name': 'the  SALTMARSH', 'description': 'A fishing town.'}),
+        ],
+        existing: [saltmarsh],
+      );
 
       expect(changes.created, isEmpty);
       final updated = changes.updated.single;
@@ -154,26 +167,38 @@ void main() {
     });
 
     test('is found by an alias', () {
-      final changes = apply([
-        locate({'name': 'The tavern', 'kind': 'building'}),
-      ], existing: [
-        place(anchor, 'The Rusty Anchor', aliases: ['the tavern']),
-      ]);
+      final changes = apply(
+        [
+          locate({'name': 'The tavern', 'kind': 'building'}),
+        ],
+        existing: [
+          place(anchor, 'The Rusty Anchor', aliases: ['the tavern']),
+        ],
+      );
 
       expect(changes.updated.single.id, anchor);
       expect(changes.updated.single.kind, LocationKind.building);
     });
 
     test('from play takes a new kind, and loses a building type with it', () {
-      final changes = apply([
-        locate(
-            {'name': 'The Rusty Anchor', 'kind': 'room', 'description': ' '}),
-      ], existing: [
-        place(anchor, 'The Rusty Anchor',
+      final changes = apply(
+        [
+          locate({
+            'name': 'The Rusty Anchor',
+            'kind': 'room',
+            'description': ' ',
+          }),
+        ],
+        existing: [
+          place(
+            anchor,
+            'The Rusty Anchor',
             kind: LocationKind.building,
             buildingType: BuildingType.tavern,
-            description: 'Smoky.'),
-      ]);
+            description: 'Smoky.',
+          ),
+        ],
+      );
 
       final updated = changes.updated.single;
       expect(updated.kind, LocationKind.room);
@@ -183,42 +208,53 @@ void main() {
     });
 
     test('from play gets a parent only when it has none', () {
-      final changes = apply([
-        locate({'name': 'Cellar', 'parent': 'The Rusty Anchor'}),
-        locate({'name': 'The Rusty Anchor', 'parent': 'The Mill'}),
-      ], existing: [
-        place(village, 'Saltmarsh'),
-        place(mill, 'The Mill', at: (5, 5)),
-        place(anchor, 'The Rusty Anchor', parent: village, at: (1, 1)),
-        place(cellar, 'Cellar', at: (2, 2)),
-      ]);
+      final changes = apply(
+        [
+          locate({'name': 'Cellar', 'parent': 'The Rusty Anchor'}),
+          locate({'name': 'The Rusty Anchor', 'parent': 'The Mill'}),
+        ],
+        existing: [
+          place(village, 'Saltmarsh'),
+          place(mill, 'The Mill', at: (5, 5)),
+          place(anchor, 'The Rusty Anchor', parent: village, at: (1, 1)),
+          place(cellar, 'Cellar', at: (2, 2)),
+        ],
+      );
 
       expect(changes.updated.single.parentId, anchor);
       expect(problems(changes), ['it changes nothing']);
-      expect([for (final part in changes.dropped) part.problem],
-          ['it already has a parent']);
+      expect(
+        [for (final part in changes.dropped) part.problem],
+        ['it already has a parent'],
+      );
     });
 
     test('not from play keeps its details, but is revealed and given more', () {
-      final changes = apply([
-        locate({
-          'name': 'The Rusty Anchor',
-          'description': 'Rebuilt.',
-          'kind': 'room',
-          'parent': 'Saltmarsh',
-          'visibility': 'player',
-          'discovery': 'visited',
-          'aliases': ['the inn'],
-          'links': [link('Saltmarsh', direction: 'north')],
-        }),
-      ], existing: [
-        place(village, 'Saltmarsh', source: LocationSource.card, at: (9, 9)),
-        place(anchor, 'The Rusty Anchor',
+      final changes = apply(
+        [
+          locate({
+            'name': 'The Rusty Anchor',
+            'description': 'Rebuilt.',
+            'kind': 'room',
+            'parent': 'Saltmarsh',
+            'visibility': 'player',
+            'discovery': 'visited',
+            'aliases': ['the inn'],
+            'links': [link('Saltmarsh', direction: 'north')],
+          }),
+        ],
+        existing: [
+          place(village, 'Saltmarsh', source: LocationSource.card, at: (9, 9)),
+          place(
+            anchor,
+            'The Rusty Anchor',
             source: LocationSource.card,
             visibility: Visibility.director,
             kind: LocationKind.building,
-            description: 'An old inn.'),
-      ]);
+            description: 'An old inn.',
+          ),
+        ],
+      );
 
       final updated = changes.updated.single;
       expect(updated.source, LocationSource.card);
@@ -232,8 +268,10 @@ void main() {
       // the link.
       expect(updated.links.single.to, village);
       expect(updated.links.single.direction, CompassDirection.north);
-      expect([for (final part in changes.dropped) part.problem],
-          ['the place is not from play']);
+      expect(
+        [for (final part in changes.dropped) part.problem],
+        ['the place is not from play'],
+      );
       expect(changes.revealedIds, {anchor});
       expect(changes.summaries, ['Place revealed: The Rusty Anchor']);
     });
@@ -272,14 +310,17 @@ void main() {
 
   group('an alias', () {
     test('another place has is left out, and the place is kept', () {
-      final changes = apply([
-        locate({
-          'name': 'The Gull',
-          'aliases': ['the tavern', 'Gull Inn', 'the gull', 'gull inn'],
-        }),
-      ], existing: [
-        place(anchor, 'The Rusty Anchor', aliases: ['the tavern']),
-      ]);
+      final changes = apply(
+        [
+          locate({
+            'name': 'The Gull',
+            'aliases': ['the tavern', 'Gull Inn', 'the gull', 'gull inn'],
+          }),
+        ],
+        existing: [
+          place(anchor, 'The Rusty Anchor', aliases: ['the tavern']),
+        ],
+      );
 
       expect(changes.created.single.aliases, ['Gull Inn']);
       final dropped = changes.dropped.single;
@@ -297,9 +338,7 @@ void main() {
         locate({
           'name': 'The Mill',
           'parent': 'Nowhere',
-          'links': [
-            link('saltmarsh', direction: 'south', distance: 'near'),
-          ],
+          'links': [link('saltmarsh', direction: 'south', distance: 'near')],
         }),
         locate({
           'name': 'The Rusty Anchor',
@@ -316,25 +355,33 @@ void main() {
       expect(theMill.links.single.distance, LinkDistance.near);
       expect(theAnchor.parentId, saltmarsh.id);
       expect(theAnchor.links, isEmpty);
-      expect([for (final part in changes.dropped) part.part],
-          [LocationPart.parent, LocationPart.link]);
-      expect({for (final part in changes.dropped) part.problem},
-          {'no known place has that name'});
+      expect(
+        [for (final part in changes.dropped) part.part],
+        [LocationPart.parent, LocationPart.link],
+      );
+      expect(
+        {for (final part in changes.dropped) part.problem},
+        {'no known place has that name'},
+      );
       // All three are laid out.
-      expect([for (final row in changes.rows) row.position],
-          everyElement(isNotNull));
+      expect([
+        for (final row in changes.rows) row.position,
+      ], everyElement(isNotNull));
     });
 
     test('from a place not from play is held by the place from play', () {
-      final changes = apply([
-        locate({
-          'name': 'Old Keep',
-          'links': [link('Saltmarsh', direction: 'north', distance: 'far')],
-        }),
-      ], existing: [
-        place(village, 'Saltmarsh', at: (0, 0)),
-        place(mill, 'Old Keep', source: LocationSource.card, at: (0, 9)),
-      ]);
+      final changes = apply(
+        [
+          locate({
+            'name': 'Old Keep',
+            'links': [link('Saltmarsh', direction: 'north', distance: 'far')],
+          }),
+        ],
+        existing: [
+          place(village, 'Saltmarsh', at: (0, 0)),
+          place(mill, 'Old Keep', source: LocationSource.card, at: (0, 9)),
+        ],
+      );
 
       final updated = changes.updated.single;
       expect(updated.id, village);
@@ -342,38 +389,52 @@ void main() {
       expect(held.to, mill);
       expect(held.direction, CompassDirection.south);
       expect(held.distance, LinkDistance.far);
-      expect(changes.map!.routeBetween(mill, village)!.direction,
-          CompassDirection.north);
+      expect(
+        changes.map!.routeBetween(mill, village)!.direction,
+        CompassDirection.north,
+      );
     });
 
-    test('fills in the direction the map lacks, on the place that holds it',
-        () {
-      final changes = apply([
-        locate({
-          'name': 'The Mill',
-          'links': [link('Saltmarsh', direction: 'south', distance: 'near')],
-        }),
-      ], existing: [
-        place(village, 'Saltmarsh', links: [link(mill)]),
-        place(mill, 'The Mill', at: (4, 0)),
-      ]);
+    test(
+      'fills in the direction the map lacks, on the place that holds it',
+      () {
+        final changes = apply(
+          [
+            locate({
+              'name': 'The Mill',
+              'links': [
+                link('Saltmarsh', direction: 'south', distance: 'near'),
+              ],
+            }),
+          ],
+          existing: [
+            place(village, 'Saltmarsh', links: [link(mill)]),
+            place(mill, 'The Mill', at: (4, 0)),
+          ],
+        );
 
-      final updated = changes.updated.single;
-      expect(updated.id, village);
-      expect(updated.links.single.direction, CompassDirection.north);
-      expect(updated.links.single.distance, LinkDistance.near);
-    });
+        final updated = changes.updated.single;
+        expect(updated.id, village);
+        expect(updated.links.single.direction, CompassDirection.north);
+        expect(updated.links.single.distance, LinkDistance.near);
+      },
+    );
   });
 
   group('a link that contradicts the map', () {
     List<Location> map({bool millVisible = true}) => [
-          place(village, 'Saltmarsh',
-              links: [link(mill, direction: 'north', distance: 'near')]),
-          place(mill, 'The Mill',
-              at: (0, -4),
-              visibility:
-                  millVisible ? Visibility.player : Visibility.director),
-        ];
+      place(
+        village,
+        'Saltmarsh',
+        links: [link(mill, direction: 'north', distance: 'near')],
+      ),
+      place(
+        mill,
+        'The Mill',
+        at: (0, -4),
+        visibility: millVisible ? Visibility.player : Visibility.director,
+      ),
+    ];
 
     test('is left out with a warning naming both places', () {
       for (final (way, words) in [('south', 'south'), ('east', 'east')]) {
@@ -394,9 +455,10 @@ void main() {
         expect(changes.dropped.single.problem, 'it contradicts the map');
         expect(changes.warnings, [
           ContinuityWarning(
-              'The story put The Mill $words of Saltmarsh, but the map has '
-              'it north; the map was kept.',
-              source: WarningSource.engine),
+            'The story put The Mill $words of Saltmarsh, but the map has '
+            'it north; the map was kept.',
+            source: WarningSource.engine,
+          ),
         ]);
       }
     });
@@ -426,8 +488,10 @@ void main() {
       expect(changes.contradictions, isEmpty);
       expect(changes.warnings, isEmpty);
       expect(changes.dropped.single.problem, 'it is already on the map');
-      expect(changes.updated.single.links.single.direction,
-          CompassDirection.north);
+      expect(
+        changes.updated.single.links.single.direction,
+        CompassDirection.north,
+      );
     });
   });
 
@@ -442,13 +506,16 @@ void main() {
     });
 
     test('on places that do not fit together applies none', () {
-      final changes = apply([
-        locate({'name': 'A'}),
-        locate({'name': 'B'}),
-      ], existing: [
-        place(village, 'Saltmarsh'),
-        place(mill, 'saltmarsh', at: (4, 4)),
-      ]);
+      final changes = apply(
+        [
+          locate({'name': 'A'}),
+          locate({'name': 'B'}),
+        ],
+        existing: [
+          place(village, 'Saltmarsh'),
+          place(mill, 'saltmarsh', at: (4, 4)),
+        ],
+      );
 
       expect(changes.appliedIds, isEmpty);
       expect(problems(changes), [
@@ -458,36 +525,42 @@ void main() {
     });
 
     test('never quotes the proposals in a problem', () {
-      final changes = apply([
-        locate({'name': 'Zzq Keep', 'zzq_field': 'zzq'}),
-        locate({
-          'name': 'Zzq Tower',
-          'aliases': ['Zzq Saltmarsh'],
-          'parent': 'Zzq Nowhere',
-          'links': [link('Zzq Elsewhere')],
-        }),
-        // Before the third place, so the cap does not refuse it first.
-        locate({'name': ''}),
-        locate({'name': 'Zzq Hall', 'kind': 'zzq'}),
-        locate({'name': 'Zzq Gate', 'links': 'zzq'}),
-      ], existing: [
-        place(village, 'Saltmarsh', aliases: ['Zzq Saltmarsh']),
-      ]);
+      final changes = apply(
+        [
+          locate({'name': 'Zzq Keep', 'zzq_field': 'zzq'}),
+          locate({
+            'name': 'Zzq Tower',
+            'aliases': ['Zzq Saltmarsh'],
+            'parent': 'Zzq Nowhere',
+            'links': [link('Zzq Elsewhere')],
+          }),
+          // Before the third place, so the cap does not refuse it first.
+          locate({'name': ''}),
+          locate({'name': 'Zzq Hall', 'kind': 'zzq'}),
+          locate({'name': 'Zzq Gate', 'links': 'zzq'}),
+        ],
+        existing: [
+          place(village, 'Saltmarsh', aliases: ['Zzq Saltmarsh']),
+        ],
+      );
 
       // The stray field and the unknown kind are left out, and their places
       // kept (#407).
-      expect([for (final place in changes.created) place.name],
-          ['Zzq Keep', 'Zzq Tower', 'Zzq Hall']);
+      expect(
+        [for (final place in changes.created) place.name],
+        ['Zzq Keep', 'Zzq Tower', 'Zzq Hall'],
+      );
       expect(problems(changes), ['it names no place', 'more than 3 in a turn']);
-      expect([
-        for (final part in changes.dropped) part.part
-      ], [
-        LocationPart.field,
-        LocationPart.alias,
-        LocationPart.parent,
-        LocationPart.link,
-        LocationPart.value,
-      ]);
+      expect(
+        [for (final part in changes.dropped) part.part],
+        [
+          LocationPart.field,
+          LocationPart.alias,
+          LocationPart.parent,
+          LocationPart.link,
+          LocationPart.value,
+        ],
+      );
       for (final problem in [
         ...problems(changes),
         for (final part in changes.dropped) part.problem,
@@ -497,17 +570,26 @@ void main() {
     });
 
     test('never moves a place, and saves those the layout placed', () {
-      final unplaced =
-          place(mill, 'Old Keep', source: LocationSource.card, at: null);
-      final changes = apply([
-        locate({'name': 'The Rusty Anchor', 'visibility': 'player'}),
-      ], existing: [
-        place(village, 'Saltmarsh', at: (2, 3)),
-        unplaced,
-      ]);
+      final unplaced = place(
+        mill,
+        'Old Keep',
+        source: LocationSource.card,
+        at: null,
+      );
+      final changes = apply(
+        [
+          locate({'name': 'The Rusty Anchor', 'visibility': 'player'}),
+        ],
+        existing: [
+          place(village, 'Saltmarsh', at: (2, 3)),
+          unplaced,
+        ],
+      );
 
-      expect([for (final row in changes.rows) row.id],
-          [mill, changes.created.single.id]);
+      expect(
+        [for (final row in changes.rows) row.id],
+        [mill, changes.created.single.id],
+      );
       expect(changes.updated, isEmpty);
       final saltmarsh = changes.map![village]!;
       expect((saltmarsh.position!.x, saltmarsh.position!.y), (2.0, 3.0));
@@ -516,16 +598,21 @@ void main() {
     });
 
     test('tells only of places the player may know', () {
-      final changes = apply([
-        locate({'name': 'Saltmarsh', 'visibility': 'player'}),
-        locate({'name': 'The Vault'}),
-        locate({'name': 'The Rusty Anchor', 'visibility': 'player'}),
-      ], existing: [
-        place(anchor, 'The Rusty Anchor', visibility: Visibility.director),
-      ]);
+      final changes = apply(
+        [
+          locate({'name': 'Saltmarsh', 'visibility': 'player'}),
+          locate({'name': 'The Vault'}),
+          locate({'name': 'The Rusty Anchor', 'visibility': 'player'}),
+        ],
+        existing: [
+          place(anchor, 'The Rusty Anchor', visibility: Visibility.director),
+        ],
+      );
 
-      expect(changes.summaries,
-          ['New place: Saltmarsh', 'Place revealed: The Rusty Anchor']);
+      expect(changes.summaries, [
+        'New place: Saltmarsh',
+        'Place revealed: The Rusty Anchor',
+      ]);
     });
   });
 
@@ -611,37 +698,44 @@ void main() {
         ('northeast', CompassDirection.northEast),
         ('South West', CompassDirection.southWest),
       ]) {
-        final changes = apply([
-          locate({
-            'name': 'The Mill',
-            'links': {'to': 'Saltmarsh', 'direction': way, 'distance': 'Near'},
-          }),
-        ], existing: [
-          place(village, 'Saltmarsh')
-        ]);
+        final changes = apply(
+          [
+            locate({
+              'name': 'The Mill',
+              'links': {
+                'to': 'Saltmarsh',
+                'direction': way,
+                'distance': 'Near',
+              },
+            }),
+          ],
+          existing: [place(village, 'Saltmarsh')],
+        );
 
         final held = changes.created.single.links.single;
         expect(held.to, village, reason: way);
         expect(held.direction, expected, reason: way);
         expect(held.distance, LinkDistance.near, reason: way);
         expect(changes.dropped, isEmpty, reason: way);
-        expect(changes.repairs,
-            {LocationRepair.linksWrapped, LocationRepair.valueCaseFixed},
-            reason: way);
+        expect(changes.repairs, {
+          LocationRepair.linksWrapped,
+          LocationRepair.valueCaseFixed,
+        }, reason: way);
       }
     });
 
     test('keeps a link without a distance it does not know', () {
-      final changes = apply([
-        locate({
-          'name': 'The Mill',
-          'links': [
-            {'to': 'Saltmarsh', 'direction': 'north', 'distance': 'close'},
-          ],
-        }),
-      ], existing: [
-        place(village, 'Saltmarsh')
-      ]);
+      final changes = apply(
+        [
+          locate({
+            'name': 'The Mill',
+            'links': [
+              {'to': 'Saltmarsh', 'direction': 'north', 'distance': 'close'},
+            ],
+          }),
+        ],
+        existing: [place(village, 'Saltmarsh')],
+      );
 
       final held = changes.created.single.links.single;
       expect(held.direction, CompassDirection.north);
@@ -686,20 +780,21 @@ void main() {
     });
 
     test('records only repairs it lists', () {
-      final changes = apply([
-        locate({
-          'Name': 'The Rusty Anchor',
-          'Kind': 'Building',
-          'building-type': 'Tavern',
-          'aliases': 'the tavern',
-          'parent': '',
-          'links': {'to': 'Saltmarsh', 'direction': 'NE', 'way': 'road'},
-          'reason': 'x',
-        }),
-        locate({'name': 'Cellar', 'building_type': 'inn'}),
-      ], existing: [
-        place(village, 'Saltmarsh')
-      ]);
+      final changes = apply(
+        [
+          locate({
+            'Name': 'The Rusty Anchor',
+            'Kind': 'Building',
+            'building-type': 'Tavern',
+            'aliases': 'the tavern',
+            'parent': '',
+            'links': {'to': 'Saltmarsh', 'direction': 'NE', 'way': 'road'},
+            'reason': 'x',
+          }),
+          locate({'name': 'Cellar', 'building_type': 'inn'}),
+        ],
+        existing: [place(village, 'Saltmarsh')],
+      );
 
       expect(changes.rejected, isEmpty);
       expect(changes.repairs, isNotEmpty);
@@ -725,23 +820,28 @@ void main() {
     });
 
     test('never reveals a place for a visibility it does not know', () {
-      final changes = apply([
-        locate({'name': 'The Vault', 'visibility': 'everyone'}),
-        locate({
-          'name': 'The Rusty Anchor',
-          'visibility': 'everyone',
-          'description': 'Smoky.',
-        }),
-      ], existing: [
-        place(anchor, 'The Rusty Anchor', visibility: Visibility.director),
-      ]);
+      final changes = apply(
+        [
+          locate({'name': 'The Vault', 'visibility': 'everyone'}),
+          locate({
+            'name': 'The Rusty Anchor',
+            'visibility': 'everyone',
+            'description': 'Smoky.',
+          }),
+        ],
+        existing: [
+          place(anchor, 'The Rusty Anchor', visibility: Visibility.director),
+        ],
+      );
 
       expect(changes.created.single.playerVisible, isFalse);
       expect(changes.updated.single.playerVisible, isFalse);
       expect(changes.revealedIds, isEmpty);
       expect(changes.summaries, isEmpty);
-      expect({for (final part in changes.dropped) part.problem},
-          {'visibility is not one the engine knows'});
+      expect(
+        {for (final part in changes.dropped) part.problem},
+        {'visibility is not one the engine knows'},
+      );
     });
   });
 
@@ -759,8 +859,11 @@ void main() {
 
     test('give their examples as valid JSON', () {
       for (final contract in [locationContract, moveContract]) {
-        expect(example(contract), isA<Map<String, dynamic>>(),
-            reason: contract);
+        expect(
+          example(contract),
+          isA<Map<String, dynamic>>(),
+          reason: contract,
+        );
       }
     });
 
@@ -778,28 +881,42 @@ void main() {
   });
 
   group('the prompt', () {
-    final saltmarsh = place(village, 'Saltmarsh',
-        kind: LocationKind.settlement, time: '2001-01-01T00:00:01Z');
-    final theMill =
-        place(mill, 'The Mill', at: (0, -4), time: '2001-01-01T00:00:02Z');
-    final theAnchor = place(anchor, 'The Rusty Anchor',
-        parent: village,
-        aliases: ['the tavern'],
-        kind: LocationKind.building,
-        buildingType: BuildingType.tavern,
-        description: 'A smoky\n\n  tavern.',
-        links: [
-          link(mill, direction: 'north', distance: 'near'),
-          link(cellar, direction: 'south'),
-        ],
-        at: (1, 1),
-        time: '2001-01-01T00:00:00Z');
-    final vault = place(cellar, 'Vault of Ashes',
-        parent: anchor,
-        visibility: Visibility.director,
-        description: 'Sealed beneath the chapel.',
-        at: (2, 2),
-        time: '2001-01-01T00:00:03Z');
+    final saltmarsh = place(
+      village,
+      'Saltmarsh',
+      kind: LocationKind.settlement,
+      time: '2001-01-01T00:00:01Z',
+    );
+    final theMill = place(
+      mill,
+      'The Mill',
+      at: (0, -4),
+      time: '2001-01-01T00:00:02Z',
+    );
+    final theAnchor = place(
+      anchor,
+      'The Rusty Anchor',
+      parent: village,
+      aliases: ['the tavern'],
+      kind: LocationKind.building,
+      buildingType: BuildingType.tavern,
+      description: 'A smoky\n\n  tavern.',
+      links: [
+        link(mill, direction: 'north', distance: 'near'),
+        link(cellar, direction: 'south'),
+      ],
+      at: (1, 1),
+      time: '2001-01-01T00:00:00Z',
+    );
+    final vault = place(
+      cellar,
+      'Vault of Ashes',
+      parent: anchor,
+      visibility: Visibility.director,
+      description: 'Sealed beneath the chapel.',
+      at: (2, 2),
+      time: '2001-01-01T00:00:03Z',
+    );
     final map = LocationMap([saltmarsh, theMill, theAnchor, vault]);
 
     test('lists the places the player knows, by relevance', () {
@@ -844,10 +961,13 @@ void main() {
       final long = 'x' * 300;
       final many = LocationMap([
         for (var i = 1; i <= 20; i++)
-          place(id(i), 'Place $i\nline',
-              at: (i * 2.0, 0),
-              description: long,
-              visibility: i.isEven ? Visibility.player : Visibility.director),
+          place(
+            id(i),
+            'Place $i\nline',
+            at: (i * 2.0, 0),
+            description: long,
+            visibility: i.isEven ? Visibility.player : Visibility.director,
+          ),
       ]);
 
       final known = knownPlacesText(many).split('\n');
@@ -864,33 +984,38 @@ void main() {
         for (var i = 1; i <= 15; i++)
           place(id(i), 'Place $i', at: (i * 2.0, 0)),
       ]);
-      expect(knownPlacesText(many).split('\n'),
-          hasLength(maxKnownPlacesInPrompt + 1));
+      expect(
+        knownPlacesText(many).split('\n'),
+        hasLength(maxKnownPlacesInPrompt + 1),
+      );
     });
 
     test('focuses on the place changed last', () {
       expect(latestChangedPlaceId(const []), isNull);
       expect(latestChangedPlaceId(map.locations), cellar);
       expect(
-          latestChangedPlaceId([
-            place(id(7), 'A', created: '2001-01-01T00:00:01Z'),
-            place(id(8), 'B'),
-            place(id(6), 'C', created: '2001-01-01T00:00:01Z'),
-          ]),
-          id(7));
+        latestChangedPlaceId([
+          place(id(7), 'A', created: '2001-01-01T00:00:01Z'),
+          place(id(8), 'B'),
+          place(id(6), 'C', created: '2001-01-01T00:00:01Z'),
+        ]),
+        id(7),
+      );
       // A whole second is before a fraction of it (#528).
       expect(
-          latestChangedPlaceId([
-            place(id(7), 'A', time: '2001-01-01T00:00:00.250000Z'),
-            place(id(8), 'B', time: '2001-01-01T00:00:00Z'),
-          ]),
-          id(7));
+        latestChangedPlaceId([
+          place(id(7), 'A', time: '2001-01-01T00:00:00.250000Z'),
+          place(id(8), 'B', time: '2001-01-01T00:00:00Z'),
+        ]),
+        id(7),
+      );
       expect(
-          latestChangedPlaceId([
-            place(id(7), 'A', created: '2001-01-01T00:00:00.250000Z'),
-            place(id(8), 'B'),
-          ]),
-          id(7));
+        latestChangedPlaceId([
+          place(id(7), 'A', created: '2001-01-01T00:00:00.250000Z'),
+          place(id(8), 'B'),
+        ]),
+        id(7),
+      );
     });
 
     group('in the turn context', () {
@@ -899,51 +1024,72 @@ void main() {
         'user_character_id': 'pc',
         'primary_npc_id': 'npc',
       });
-      final ari = Character.validate(
-          {'id': 'pc', 'name': 'Ari', 'role': 'user', 'description': ''});
-      final edrin = Character.validate(
-          {'id': 'npc', 'name': 'Edrin', 'role': 'npc', 'description': ''});
-      LoadedCampaignContext load(
-              {bool locations = false,
-              String known = '',
-              String hidden = ''}) =>
-          loadCampaignContext(
-            campaign: campaign,
-            user: ari,
-            npc: edrin,
-            sx5Instructions: 'SX-5',
-            campaignFacts: true,
-            knownFacts: 'Known world facts:\n- Rain.',
-            locations: locations,
-            knownPlaces: known,
-            hiddenPlaces: hidden,
-          );
+      final ari = Character.validate({
+        'id': 'pc',
+        'name': 'Ari',
+        'role': 'user',
+        'description': '',
+      });
+      final edrin = Character.validate({
+        'id': 'npc',
+        'name': 'Edrin',
+        'role': 'npc',
+        'description': '',
+      });
+      LoadedCampaignContext load({
+        bool locations = false,
+        String known = '',
+        String hidden = '',
+      }) => loadCampaignContext(
+        campaign: campaign,
+        user: ari,
+        npc: edrin,
+        sx5Instructions: 'SX-5',
+        campaignFacts: true,
+        knownFacts: 'Known world facts:\n- Rain.',
+        locations: locations,
+        knownPlaces: known,
+        hiddenPlaces: hidden,
+      );
 
       test('is unchanged unless the device asks for places', () {
-        expect(load(known: 'Known places:\n- A', hidden: 'B').assembly.text,
-            load().assembly.text);
-        expect(load().assembly.protectedText,
-            isNot(contains('"type": "location"')));
+        expect(
+          load(known: 'Known places:\n- A', hidden: 'B').assembly.text,
+          load().assembly.text,
+        );
+        expect(
+          load().assembly.protectedText,
+          isNot(contains('"type": "location"')),
+        );
       });
 
       test('ends the scene with the known places, and hides the rest', () {
         final known = knownPlacesText(map);
         final hidden = hiddenPlacesText(map);
-        final assembly =
-            load(locations: true, known: known, hidden: hidden).assembly;
+        final assembly = load(
+          locations: true,
+          known: known,
+          hidden: hidden,
+        ).assembly;
 
         // The contracts are fixed text; the hidden places change from
         // turn to turn, so they follow the fixed text (#532).
         expect(
-            assembly.fixedText,
-            contains('$campaignFactsContract\n\n$locationContract\n\n'
-                '$moveContract'));
+          assembly.fixedText,
+          contains(
+            '$campaignFactsContract\n\n$locationContract\n\n'
+            '$moveContract',
+          ),
+        );
         expect(assembly.fixedText, isNot(contains(hidden)));
         expect(assembly.turnText, hidden);
-        expect(assembly.protectedText,
-            endsWith('[${ContextAssembly.turnHeading}]\n$hidden'));
-        final scene = assembly.layers
-            .singleWhere((layer) => layer.name == PromptLayerName.scene);
+        expect(
+          assembly.protectedText,
+          endsWith('[${ContextAssembly.turnHeading}]\n$hidden'),
+        );
+        final scene = assembly.layers.singleWhere(
+          (layer) => layer.name == PromptLayerName.scene,
+        );
         expect(scene.content, 'Known world facts:\n- Rain.\n$known');
         expect(assembly.contextText, isNot(contains('Vault')));
       });
@@ -951,8 +1097,8 @@ void main() {
   });
 
   test('the location proposals file imports no Flutter', () {
-    final source =
-        File('lib/engine/src/location_proposals.dart').readAsStringSync();
+    final source = File('lib/engine/src/location_proposals.dart')
+        .readAsStringSync();
     expect(source, isNot(contains('package:flutter')));
     expect(source, isNot(contains('dart:ui')));
     expect(source, isNot(contains('dart:io')));

@@ -19,10 +19,10 @@ class LocalTurnStore {
     required this.recapLabel,
     this.recapSeed = 0,
     DiagnosticLogger? logger,
-  })  : _database = database,
-        _turns = LocalTurnRepository(database),
-        _recaps = LocalRecapRepository(database),
-        _logger = logger ?? const DiagnosticLogger();
+  }) : _database = database,
+       _turns = LocalTurnRepository(database),
+       _recaps = LocalRecapRepository(database),
+       _logger = logger ?? const DiagnosticLogger();
 
   /// Starts each recap, such as "Offline recap".
   final String recapLabel;
@@ -55,15 +55,18 @@ class LocalTurnStore {
 
   /// The campaign as the engine reads it (see [loadEngineCampaign]), or
   /// null when it is not stored.
-  Future<Campaign?> engineCampaign(String campaignId,
-          {EngineEnv env = const EngineEnv()}) =>
-      loadEngineCampaign(_database, campaignId, env: env);
+  Future<Campaign?> engineCampaign(
+    String campaignId, {
+    EngineEnv env = const EngineEnv(),
+  }) => loadEngineCampaign(_database, campaignId, env: env);
 
   /// The campaign as the engine reads it from its [row], already read (see
   /// [engineCampaignOf]).
-  Future<Campaign> engineCampaignOf(String campaignId, Map<String, dynamic> row,
-          {EngineEnv env = const EngineEnv()}) =>
-      engine_campaign.engineCampaignOf(_database, campaignId, row, env: env);
+  Future<Campaign> engineCampaignOf(
+    String campaignId,
+    Map<String, dynamic> row, {
+    EngineEnv env = const EngineEnv(),
+  }) => engine_campaign.engineCampaignOf(_database, campaignId, row, env: env);
 
   /// The card [campaignId] plays the character [id] with (see
   /// [CampaignCards]): the campaign's own copy when it has one (#515), else
@@ -74,15 +77,19 @@ class LocalTurnStore {
   /// As [character], with the campaign row already read (#575): null plays
   /// the saved characters.
   Future<Map<String, dynamic>?> characterIn(
-          Map<String, dynamic>? campaign, Object? id) =>
-      CampaignCards(_database).cardIn(campaign, id);
+    Map<String, dynamic>? campaign,
+    Object? id,
+  ) => CampaignCards(_database).cardIn(campaign, id);
 
   /// The narration of the turn in [existing] already saved as [turnId], as
   /// the event to replay, or null when there is none. A retry of a turn
   /// that finished replays it rather than playing (and saving) it again;
   /// [trace] records that.
   TurnEvent? replay(
-      TurnTrace trace, List<Map<String, dynamic>> existing, String? turnId) {
+    TurnTrace trace,
+    List<Map<String, dynamic>> existing,
+    String? turnId,
+  ) {
     if (turnId == null) return null;
     for (final saved in existing) {
       if (saved['id'] != turnId) continue;
@@ -129,57 +136,83 @@ class LocalTurnStore {
       'player_input': playerInput,
       'narration': narration,
     };
-    final recap = LocalRecap.build([...existing, turn],
-        label: recapLabel, seed: recapSeed);
+    final recap = LocalRecap.build(
+      [...existing, turn],
+      label: recapLabel,
+      seed: recapSeed,
+    );
     // Read fresh, so an edit made while the turn played is kept, and once
     // for both snapshots (#575).
     final campaign = (row: await this.campaign(campaignId));
-    final state = plainState((await engineState.snapshotState(campaignId,
-            pending: engineRows, campaign: campaign))
-        .toJson());
+    final state = plainState(
+      (await engineState.snapshotState(
+        campaignId,
+        pending: engineRows,
+        campaign: campaign,
+      )).toJson(),
+    );
     final before = sequence == 1
         ? await engineState.snapshotState(campaignId, campaign: campaign)
         : null;
-    final previous = await _previousAsChanges(campaignId, sequence,
-        newerId: 'snapshot-$id', newerState: state);
-    await _database.applyChanges(LocalChanges(rows: [
-      ...engineRows,
-      if (previous != null) previous,
-      (table: 'turns', id: id, payload: {...turn, 'recap': recap}),
-      (
-        table: 'snapshots',
-        id: 'snapshot-$id',
-        payload: {
-          'id': 'snapshot-$id',
-          'campaign_id': campaignId,
-          'sequence': sequence,
-          'created_at': DateTime.now().toUtc().toIso8601String(),
-          'state': state,
+    final previous = await _previousAsChanges(
+      campaignId,
+      sequence,
+      newerId: 'snapshot-$id',
+      newerState: state,
+    );
+    await _database.applyChanges(
+      LocalChanges(
+        rows: [
+          ...engineRows,
+          ?previous,
+          (table: 'turns', id: id, payload: {...turn, 'recap': recap}),
+          (
+            table: 'snapshots',
+            id: 'snapshot-$id',
+            payload: {
+              'id': 'snapshot-$id',
+              'campaign_id': campaignId,
+              'sequence': sequence,
+              'created_at': DateTime.now().toUtc().toIso8601String(),
+              'state': state,
+            },
+          ),
+          (
+            table: 'recaps',
+            id: campaignId,
+            payload: LocalRecapRepository.payload(
+              campaignId,
+              StoredRecap(summary: recap, throughSequence: sequence),
+            ),
+          ),
+        ],
+        settings: {
+          if (before != null)
+            CampaignStartState.key(campaignId): CampaignStartState.value(
+              firstTurnId: id,
+              state: before,
+            ),
         },
       ),
-      (
-        table: 'recaps',
-        id: campaignId,
-        payload: LocalRecapRepository.payload(
-            campaignId, StoredRecap(summary: recap, throughSequence: sequence)),
-      ),
-    ], settings: {
-      if (before != null)
-        CampaignStartState.key(campaignId):
-            CampaignStartState.value(firstTurnId: id, state: before),
-    }));
+    );
   }
 
   /// The campaign's latest snapshot before [sequence], rewritten to keep
   /// only its changes from [newerState], the state of the snapshot
   /// [newerId] saved after it; or null when it is not whole, or no changes
   /// give it back exactly (then it stays whole).
-  Future<LocalRow?> _previousAsChanges(String campaignId, int sequence,
-      {required String newerId,
-      required Map<String, dynamic> newerState}) async {
+  Future<LocalRow?> _previousAsChanges(
+    String campaignId,
+    int sequence, {
+    required String newerId,
+    required Map<String, dynamic> newerState,
+  }) async {
     final entries = [
       for (final entry in await _database.listCampaignFields(
-          'snapshots', campaignId, const ['id', 'sequence']))
+        'snapshots',
+        campaignId,
+        const ['id', 'sequence'],
+      ))
         if (entry['sequence'] case final int at when at < sequence) entry,
     ]..sort(compareSnapshots);
     if (entries.isEmpty) return null;
@@ -188,8 +221,11 @@ class LocalTurnStore {
     final olderState = row?['state'];
     if (row == null || olderState is! Map) return null;
     final compact = snapshotAfter(
-        row, plainState(Map<String, dynamic>.from(olderState)),
-        newerId: newerId, newerState: newerState);
+      row,
+      plainState(Map<String, dynamic>.from(olderState)),
+      newerId: newerId,
+      newerState: newerState,
+    );
     if (compact['changes'] == null) return null;
     return (table: 'snapshots', id: id, payload: compact);
   }
@@ -200,20 +236,28 @@ class LocalTurnStore {
   /// with it. Otherwise null, as for the first turn of a campaign played
   /// before #546. Reads only the fields it needs (#550).
   Future<({Map<String, dynamic> turn, int before})?> _undoPoint(
-      String campaignId) async {
+    String campaignId,
+  ) async {
     final turns = await _database.listCampaignFields(
-        'turns', campaignId, const ['id', 'sequence', 'player_input']);
+      'turns',
+      campaignId,
+      const ['id', 'sequence', 'player_input'],
+    );
     if (turns.isEmpty) return null;
     final turn = turns.last;
     final sequence = turn['sequence'];
     if (sequence is! int || sequence < 1) return null;
     if (sequence == 1) {
-      final start = await _database
-          .getSetting<Object>(CampaignStartState.key(campaignId));
+      final start = await _database.getSetting<Object>(
+        CampaignStartState.key(campaignId),
+      );
       if (CampaignStartState.matching(start, turn['id']) == null) return null;
     } else {
-      final snapshots = await _database
-          .listCampaignFields('snapshots', campaignId, const ['sequence']);
+      final snapshots = await _database.listCampaignFields(
+        'snapshots',
+        campaignId,
+        const ['sequence'],
+      );
       if (!snapshots.any((snapshot) => snapshot['sequence'] == sequence - 1)) {
         return null;
       }
@@ -258,13 +302,17 @@ class LocalTurnStore {
   /// Builds the recap of [turns] and stores it. A recap that cannot be stored
   /// is still returned: it is rebuilt next time.
   Future<String> _storeRecap(
-      String campaignId, List<Map<String, dynamic>> turns) async {
+    String campaignId,
+    List<Map<String, dynamic>> turns,
+  ) async {
     final summary = LocalRecap.build(turns, label: recapLabel, seed: recapSeed);
     final latest = turns.last['sequence'];
     if (latest is int) {
       try {
         await _recaps.save(
-            campaignId, StoredRecap(summary: summary, throughSequence: latest));
+          campaignId,
+          StoredRecap(summary: summary, throughSequence: latest),
+        );
       } catch (error) {
         _logger.error('recap could not be stored: $error');
       }

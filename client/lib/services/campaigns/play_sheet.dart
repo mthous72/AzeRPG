@@ -32,11 +32,12 @@ class PlaySheetSection {
 
 /// A character's sheet as the Characters view shows it.
 class PlaySheet {
-  const PlaySheet(
-      {required this.roleLabel,
-      this.identity,
-      this.note,
-      required this.sections});
+  const PlaySheet({
+    required this.roleLabel,
+    this.identity,
+    this.note,
+    required this.sections,
+  });
 
   /// Your character, Main NPC or NPC.
   final String roleLabel;
@@ -60,15 +61,20 @@ class PlaySheet {
 }
 
 /// Shown in a narrative campaign.
-const narrativeSheetNote = 'This campaign is played without game mechanics, '
+const narrativeSheetNote =
+    'This campaign is played without game mechanics, '
     'so hit points and conditions are not tracked.';
 
 /// [character]'s sheet for the Characters view. HP and conditions come from
 /// the story; a [narrative] sheet shows only the HP maximum and no
 /// conditions (#544). Every other number comes from the sheet's derived
 /// stats, or, without them, from the story or card state.
-PlaySheet playSheetOf(PlayCharacter character,
-    {SrdRules? rules, bool narrative = false, bool experience = false}) {
+PlaySheet playSheetOf(
+  PlayCharacter character, {
+  SrdRules? rules,
+  bool narrative = false,
+  bool experience = false,
+}) {
   final sheet = character.sheet;
   final stats = character.stats;
   final story = narrative ? null : character.story;
@@ -85,7 +91,8 @@ PlaySheet playSheetOf(PlayCharacter character,
     final subclassName = subclass == null || subclass.isEmpty
         ? ''
         : ' (${cls?.subclass.key == subclass ? cls!.subclass.name : _words(subclass)})';
-    identity = 'Level ${sheet.level} $species '
+    identity =
+        'Level ${sheet.level} $species '
         '${cls?.name ?? _words(sheet.classKey)}$subclassName';
   } else if (state?.level case final level?) {
     identity = 'Level $level';
@@ -95,18 +102,23 @@ PlaySheet playSheetOf(PlayCharacter character,
   final vitals = <String>[];
   if (narrative) {
     // Current HP is not tracked, so only the build's maximum shows (#544).
-    final maximum = character.stats?.hitPointsMaximum ??
+    final maximum =
+        character.stats?.hitPointsMaximum ??
         character.cardState?.hitPointsMaximum;
     if (maximum != null) vitals.add('Hit point maximum: $maximum');
   } else {
     final hp = _hitPoints(character, story);
     if (hp != null) vitals.add('Hit points: $hp');
     // While dying (#568); stable and dead show as conditions.
-    if ((story?.deathSaveSuccesses, story?.deathSaveFailures)
-        case (final int successes, final int failures)) {
-      vitals.add('Death saves: $successes '
-          '${successes == 1 ? 'success' : 'successes'}, $failures '
-          '${failures == 1 ? 'failure' : 'failures'}');
+    if ((story?.deathSaveSuccesses, story?.deathSaveFailures) case (
+      final int successes,
+      final int failures,
+    )) {
+      vitals.add(
+        'Death saves: $successes '
+        '${successes == 1 ? 'success' : 'successes'}, $failures '
+        '${failures == 1 ? 'failure' : 'failures'}',
+      );
     }
   }
   // The player character's XP and the next level's threshold (#801).
@@ -117,9 +129,11 @@ PlaySheet playSheetOf(PlayCharacter character,
     final xp = story == null
         ? experienceForLevel(sheet.level)
         : experienceOf(story.copyWith({'level': sheet.level}));
-    vitals.add(sheet.level >= 20
-        ? 'Experience: $xp XP'
-        : 'Experience: $xp of ${experienceForLevel(sheet.level + 1)} XP');
+    vitals.add(
+      sheet.level >= 20
+          ? 'Experience: $xp XP'
+          : 'Experience: $xp of ${experienceForLevel(sheet.level + 1)} XP',
+    );
   }
   final armorClass = stats?.armorClass ?? state?.armorClass;
   if (armorClass != null) vitals.add('Armor class $armorClass');
@@ -129,7 +143,8 @@ PlaySheet playSheetOf(PlayCharacter character,
   if (proficiency != null) {
     vitals.add('Proficiency bonus ${_signed(proficiency)}');
   }
-  final initiative = stats?.initiative ??
+  final initiative =
+      stats?.initiative ??
       switch (state?.abilityScores) {
         final scores? => abilityModifier(scores.dexterity),
         null => null,
@@ -138,8 +153,9 @@ PlaySheet playSheetOf(PlayCharacter character,
   final hitDice = stats?.hitDice ?? state?.hitDice;
   if (hitDice != null && hitDice.isNotEmpty) {
     // With what is left once the story has spent some (#569).
-    final left =
-        state != null && state.hitDiceSpent > 0 ? state.hitDiceRemaining : null;
+    final left = state != null && state.hitDiceSpent > 0
+        ? state.hitDiceRemaining
+        : null;
     vitals.add('Hit dice $hitDice${left == null ? '' : ', $left left'}');
   }
 
@@ -147,7 +163,7 @@ PlaySheet playSheetOf(PlayCharacter character,
   final conditions = narrative
       ? const <String>[]
       : (story ?? (sheet == null ? character.cardState : null))?.conditions ??
-          const <String>[];
+            const <String>[];
 
   // Ability scores.
   final scores = stats?.abilityScores.json ?? state?.abilityScores?.json;
@@ -165,8 +181,10 @@ PlaySheet playSheetOf(PlayCharacter character,
     for (final ability in abilityKeys) {
       final bonus = stats.savingThrows[ability];
       if (bonus == null) continue;
-      saves.add('${_words(ability)} ${_signed(bonus)}'
-          '${proficient.contains(ability) ? ' (proficient)' : ''}');
+      saves.add(
+        '${_words(ability)} ${_signed(bonus)}'
+        '${proficient.contains(ability) ? ' (proficient)' : ''}',
+      );
     }
   } else if (state != null) {
     for (final MapEntry(:key, :value) in state.savingThrows.entries) {
@@ -184,8 +202,10 @@ PlaySheet playSheetOf(PlayCharacter character,
     for (final (key, name) in ordered) {
       final bonus = stats.skills[key];
       if (bonus == null) continue;
-      skills.add('$name ${_signed(bonus)}'
-          '${proficient.contains(key) ? ' (proficient)' : ''}');
+      skills.add(
+        '$name ${_signed(bonus)}'
+        '${proficient.contains(key) ? ' (proficient)' : ''}',
+      );
     }
   } else if (state != null) {
     for (final MapEntry(:key, :value) in state.skills.entries) {
@@ -219,8 +239,9 @@ PlaySheet playSheetOf(PlayCharacter character,
       } else if (known.level == 0) {
         (byLevel[0] ??= []).add(name);
       } else {
-        (byLevel[known.level] ??= [])
-            .add(chosen.prepared ? name : '$name (not prepared)');
+        (byLevel[known.level] ??= []).add(
+          chosen.prepared ? name : '$name (not prepared)',
+        );
       }
     }
     for (final level in byLevel.keys.toList()..sort()) {
@@ -242,7 +263,8 @@ PlaySheet playSheetOf(PlayCharacter character,
   // Equipment. Once the story has picked up, used or lost items or gold
   // (#570), what the sheet lists is shown as the story left it.
   final equipment = <String>[];
-  final carried = story != null &&
+  final carried =
+      story != null &&
           stats != null &&
           !_sameEntries(story.inventory, stats.inventory)
       ? _carriedByName(story)
@@ -320,8 +342,11 @@ PlaySheet playSheetOf(PlayCharacter character,
   final sections = [
     if (sheet == null) aboutSection,
     PlaySheetSection('vitals', 'Vitals', vitals),
-    PlaySheetSection('conditions', 'Conditions',
-        conditions.isEmpty ? const [] : [conditions.join(', ')]),
+    PlaySheetSection(
+      'conditions',
+      'Conditions',
+      conditions.isEmpty ? const [] : [conditions.join(', ')],
+    ),
     PlaySheetSection('abilities', 'Ability scores', abilities),
     PlaySheetSection('saves', 'Saving throws', saves),
     PlaySheetSection('skills', 'Skills', skills),
@@ -333,10 +358,7 @@ PlaySheet playSheetOf(PlayCharacter character,
     if (sheet != null) aboutSection,
   ].where((section) => section.lines.isNotEmpty).toList();
 
-  final notes = [
-    if (character.sheetNote case final note?) note,
-    if (narrative) narrativeSheetNote,
-  ];
+  final notes = [?character.sheetNote, if (narrative) narrativeSheetNote];
   return PlaySheet(
     roleLabel: switch (character.role) {
       PlayCharacterRole.player => 'Your character',
@@ -356,7 +378,8 @@ String? _hitPoints(PlayCharacter character, MechanicalState? story) {
   final card = character.cardState;
   final storyCurrent = story?.hitPointsCurrent;
   if (storyCurrent != null) {
-    final maximum = story!.hitPointsMaximum ??
+    final maximum =
+        story!.hitPointsMaximum ??
         stats?.hitPointsMaximum ??
         card?.hitPointsMaximum;
     return maximum == null ? '$storyCurrent' : '$storyCurrent/$maximum';
@@ -382,11 +405,11 @@ String _words(String key) => key
     .join(' ');
 
 String _ordinal(int n) => switch (n) {
-      1 => '1st',
-      2 => '2nd',
-      3 => '3rd',
-      _ => '${n}th',
-    };
+  1 => '1st',
+  2 => '2nd',
+  3 => '3rd',
+  _ => '${n}th',
+};
 
 /// [maximum] of [key], or what is left of it once the story has spent
 /// some (#569), such as "3 of 4".
@@ -409,8 +432,8 @@ String _plainName(String name) =>
 
 /// The items [state] carries (not its gold), by plain name, in order.
 Map<String, ({String name, int quantity})> _carriedByName(
-        MechanicalState state) =>
-    {
-      for (final entry in itemsOf(state))
-        _plainName(parseItem(entry).name): parseItem(entry),
-    };
+  MechanicalState state,
+) => {
+  for (final entry in itemsOf(state))
+    _plainName(parseItem(entry).name): parseItem(entry),
+};

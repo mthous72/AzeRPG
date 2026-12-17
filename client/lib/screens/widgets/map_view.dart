@@ -37,7 +37,10 @@ class MapWorld {
   factory MapWorld.of(List<MapPlace> places) {
     if (places.isEmpty) {
       return const MapWorld._(
-          Size(2 * mapWorldPadding, 2 * mapWorldPadding), 0, 0);
+        Size(2 * mapWorldPadding, 2 * mapWorldPadding),
+        0,
+        0,
+      );
     }
     var left = places.first.x, right = left;
     var top = places.first.y, bottom = top;
@@ -48,8 +51,10 @@ class MapWorld {
       bottom = math.max(bottom, place.y);
     }
     return MapWorld._(
-      Size((right - left) * mapUnitPixels + 2 * mapWorldPadding,
-          (bottom - top) * mapUnitPixels + 2 * mapWorldPadding),
+      Size(
+        (right - left) * mapUnitPixels + 2 * mapWorldPadding,
+        (bottom - top) * mapUnitPixels + 2 * mapWorldPadding,
+      ),
       left,
       top,
     );
@@ -63,8 +68,9 @@ class MapWorld {
 
   /// Where [place] is drawn in the world.
   Offset at(MapPlace place) => Offset(
-      (place.x - _left) * mapUnitPixels + mapWorldPadding,
-      (place.y - _top) * mapUnitPixels + mapWorldPadding);
+    (place.x - _left) * mapUnitPixels + mapWorldPadding,
+    (place.y - _top) * mapUnitPixels + mapWorldPadding,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -82,15 +88,21 @@ class MapWorld {
 /// place, else the world centre). Also gives `minScale`: the fit scale, or
 /// less, so the whole map can always be seen.
 ({Matrix4 matrix, double minScale}) openingView(
-    Size world, Size viewport, Offset? focus) {
+  Size world,
+  Size viewport,
+  Offset? focus,
+) {
   final fit = world.isEmpty || viewport.isEmpty
       ? 1.0
       : math.min(viewport.width / world.width, viewport.height / world.height);
   final scale = fit.clamp(mapOpeningFloor, 1.0);
   final centre = focus ?? world.center(Offset.zero);
   final matrix = Matrix4.diagonal3Values(scale, scale, scale)
-    ..setTranslationRaw(viewport.width / 2 - centre.dx * scale,
-        viewport.height / 2 - centre.dy * scale, 0);
+    ..setTranslationRaw(
+      viewport.width / 2 - centre.dx * scale,
+      viewport.height / 2 - centre.dy * scale,
+      0,
+    );
   // Never 0: InteractiveViewer needs a positive scale.
   return (matrix: matrix, minScale: math.max(0.01, math.min(fit, scale)));
 }
@@ -105,8 +117,12 @@ class MapWorld {
 /// The page calls [MapViewState.zoomIn], [MapViewState.zoomOut] and
 /// [MapViewState.resetView] through a `GlobalKey<MapViewState>`.
 class MapView extends StatefulWidget {
-  const MapView(
-      {required this.map, required this.onOpen, this.onMove, super.key});
+  const MapView({
+    required this.map,
+    required this.onOpen,
+    this.onMove,
+    super.key,
+  });
 
   final PlacesMap map;
 
@@ -230,9 +246,9 @@ class MapViewState extends State<MapView> {
               : null,
           onDragUpdate: movable
               ? (offset) => _drag.value = (
-                    id: place.place.id,
-                    delta: offset / _controller.value.getMaxScaleOnAxis(),
-                  )
+                  id: place.place.id,
+                  delta: offset / _controller.value.getMaxScaleOnAxis(),
+                )
               : null,
           onDragEnd: movable ? () => _endDrag(place) : null,
           onDragCancel: movable ? () => _drag.value = null : null,
@@ -250,8 +266,11 @@ class MapViewState extends State<MapView> {
       return;
     }
     // The marker stays where it was dropped until the map is loaded again.
-    widget.onMove?.call(place.place.id, place.x + delta.dx / mapUnitPixels,
-        place.y + delta.dy / mapUnitPixels);
+    widget.onMove?.call(
+      place.place.id,
+      place.x + delta.dx / mapUnitPixels,
+      place.y + delta.dy / mapUnitPixels,
+    );
   }
 
   /// The routes with the dragged place's ends moved by [drag].
@@ -279,8 +298,8 @@ class MapViewState extends State<MapView> {
   /// that place is the one being dragged.
   Offset _shifted(Offset base, int index, ({String id, Offset delta})? drag) =>
       drag != null && _ordered[index].place.id == drag.id
-          ? base + drag.delta
-          : base;
+      ? base + drag.delta
+      : base;
 
   /// The current place's point, or null when it is not on the map.
   Offset? get _focus {
@@ -334,66 +353,72 @@ class MapViewState extends State<MapView> {
     final colors = Theme.of(context).colorScheme;
     return Semantics(
       container: true,
-      label: 'Map of $count ${count == 1 ? 'place' : 'places'}. '
+      label:
+          'Map of $count ${count == 1 ? 'place' : 'places'}. '
           'The Places list has the same places.',
-      child: LayoutBuilder(builder: (context, constraints) {
-        final viewport = constraints.biggest;
-        if (_needsOpening || viewport != _viewport) {
-          _viewport = viewport;
-          _needsOpening = true;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (_needsOpening) _setOpening();
-          });
-        }
-        // Not painted until the opening view is set, so it never shows
-        // unfitted.
-        if (!_ready) return const SizedBox.expand();
-        return InteractiveViewer(
-          transformationController: _controller,
-          constrained: false,
-          minScale: _minScale,
-          maxScale: mapMaxScale,
-          boundaryMargin: EdgeInsets.all(viewport.longestSide),
-          child: RepaintBoundary(
-            key: const Key('map-world'),
-            child: SizedBox.fromSize(
-              size: _world.size,
-              child: ListenableBuilder(
-                listenable: Listenable.merge([_scale, _drag]),
-                builder: (context, _) {
-                  final scale = _scale.value;
-                  final drag = _drag.value;
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned.fill(
-                        child: CustomPaint(
-                          painter: MapRoutesPainter(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final viewport = constraints.biggest;
+          if (_needsOpening || viewport != _viewport) {
+            _viewport = viewport;
+            _needsOpening = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (_needsOpening) _setOpening();
+            });
+          }
+          // Not painted until the opening view is set, so it never shows
+          // unfitted.
+          if (!_ready) return const SizedBox.expand();
+          return InteractiveViewer(
+            transformationController: _controller,
+            constrained: false,
+            minScale: _minScale,
+            maxScale: mapMaxScale,
+            boundaryMargin: EdgeInsets.all(viewport.longestSide),
+            child: RepaintBoundary(
+              key: const Key('map-world'),
+              child: SizedBox.fromSize(
+                size: _world.size,
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([_scale, _drag]),
+                  builder: (context, _) {
+                    final scale = _scale.value;
+                    final drag = _drag.value;
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: MapRoutesPainter(
                               lines: _linesFor(drag),
                               color: colors.outline,
-                              scale: scale),
-                        ),
-                      ),
-                      for (final (index, base) in _points.indexed)
-                        Positioned(
-                          left: _shifted(base, index, drag).dx -
-                              MapMarker.anchor.dx / scale,
-                          top: _shifted(base, index, drag).dy -
-                              MapMarker.anchor.dy / scale,
-                          child: Transform.scale(
-                            scale: 1 / scale,
-                            alignment: Alignment.topLeft,
-                            child: _markers[index],
+                              scale: scale,
+                            ),
                           ),
                         ),
-                    ],
-                  );
-                },
+                        for (final (index, base) in _points.indexed)
+                          Positioned(
+                            left:
+                                _shifted(base, index, drag).dx -
+                                MapMarker.anchor.dx / scale,
+                            top:
+                                _shifted(base, index, drag).dy -
+                                MapMarker.anchor.dy / scale,
+                            child: Transform.scale(
+                              scale: 1 / scale,
+                              alignment: Alignment.topLeft,
+                              child: _markers[index],
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
-          ),
-        );
-      }),
+          );
+        },
+      ),
     );
   }
 }
@@ -446,15 +471,17 @@ class MapRoutesPainter extends CustomPainter {
       final length = delta.distance;
       if (length == 0) continue;
       final normal = Offset(-delta.dy, delta.dx) / length;
-      final control = line.from +
+      final control =
+          line.from +
           delta / 2 +
           normal * (length * bend * (line.bendLeft ? 1 : -1));
       paint.color = line.faded ? color.withValues(alpha: color.a * 0.5) : color;
       canvas.drawPath(
-          Path()
-            ..moveTo(line.from.dx, line.from.dy)
-            ..quadraticBezierTo(control.dx, control.dy, line.to.dx, line.to.dy),
-          paint);
+        Path()
+          ..moveTo(line.from.dx, line.from.dy)
+          ..quadraticBezierTo(control.dx, control.dy, line.to.dx, line.to.dy),
+        paint,
+      );
     }
   }
 
@@ -538,8 +565,9 @@ class MapMarker extends StatelessWidget {
             button: true,
             label: label,
             child: GestureDetector(
-              onLongPressStart:
-                  onDragStart == null ? null : (_) => onDragStart!(),
+              onLongPressStart: onDragStart == null
+                  ? null
+                  : (_) => onDragStart!(),
               onLongPressMoveUpdate: onDragUpdate == null
                   ? null
                   : (details) => onDragUpdate!(details.offsetFromOrigin),
@@ -552,77 +580,101 @@ class MapMarker extends StatelessWidget {
                   borderRadius: const BorderRadius.all(StorybookRadii.small),
                   child: ExcludeSemantics(
                     child: ConstrainedBox(
-                      constraints:
-                          const BoxConstraints(minWidth: 48, minHeight: 48),
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           SizedBox.square(
                             dimension: 48,
-                            child:
-                                Stack(alignment: Alignment.center, children: [
-                              if (place.current)
-                                Container(
-                                  width: 46,
-                                  height: 46,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                        color: colors.onSurface, width: 2),
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                if (place.current)
+                                  Container(
+                                    width: 46,
+                                    height: 46,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: colors.onSurface,
+                                        width: 2,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              glyph,
-                            ]),
+                                glyph,
+                              ],
+                            ),
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: colors.surfaceContainerLowest,
                               border: Border.all(color: colors.outline),
-                              borderRadius:
-                                  const BorderRadius.all(StorybookRadii.small),
+                              borderRadius: const BorderRadius.all(
+                                StorybookRadii.small,
+                              ),
                             ),
                             child: Text(
                               location.name,
                               textAlign: TextAlign.center,
-                              style: text.labelLarge
-                                  ?.copyWith(color: colors.onSurface),
+                              style: text.labelLarge?.copyWith(
+                                color: colors.onSurface,
+                              ),
                             ),
                           ),
                           if (place.current)
                             Container(
                               margin: const EdgeInsets.only(top: 2),
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 1),
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
                               decoration: BoxDecoration(
                                 color: colors.inverseSurface,
                                 borderRadius: const BorderRadius.all(
-                                    StorybookRadii.small),
+                                  StorybookRadii.small,
+                                ),
                               ),
                               child: Text(
                                 'You are here',
                                 style: text.labelMedium?.copyWith(
-                                    color: colors.onInverseSurface,
-                                    fontStyle: FontStyle.italic),
+                                  color: colors.onInverseSurface,
+                                  fontStyle: FontStyle.italic,
+                                ),
                               ),
                             ),
                           if (heardOf)
                             Text(
                               'Heard of',
                               style: text.labelMedium?.copyWith(
-                                  color: colors.onSurfaceVariant,
-                                  fontStyle: FontStyle.italic),
+                                color: colors.onSurfaceVariant,
+                                fontStyle: FontStyle.italic,
+                              ),
                             ),
                           if (hidden)
-                            Row(mainAxisSize: MainAxisSize.min, children: [
-                              Icon(Icons.visibility_off_outlined,
-                                  size: 14, color: colors.tertiary),
-                              const SizedBox(width: 4),
-                              Text('Hidden',
-                                  style: text.labelMedium
-                                      ?.copyWith(color: colors.tertiary)),
-                            ]),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.visibility_off_outlined,
+                                  size: 14,
+                                  color: colors.tertiary,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Hidden',
+                                  style: text.labelMedium?.copyWith(
+                                    color: colors.tertiary,
+                                  ),
+                                ),
+                              ],
+                            ),
                         ],
                       ),
                     ),

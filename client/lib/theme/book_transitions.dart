@@ -112,7 +112,9 @@ class BookPageTransitionsBuilder extends PageTransitionsBuilder {
 
   /// What [route] does as it comes in, from what it sits on.
   static BookTransition transitionOf(
-      PageRoute<dynamic> route, BuildContext context) {
+    PageRoute<dynamic> route,
+    BuildContext context,
+  ) {
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
       return BookTransition.fade;
     }
@@ -143,7 +145,8 @@ class BookPageTransitionsBuilder extends PageTransitionsBuilder {
 
     // Covered by a page that turns: this page is the leaf that lifts.
     final above = _observerOf(route)?.above(route);
-    final coveredByTurn = above is PageRoute &&
+    final coveredByTurn =
+        above is PageRoute &&
         !route.isFirst &&
         transitionOf(above, context) == BookTransition.turn;
     if (coveredByTurn) {
@@ -153,11 +156,13 @@ class BookPageTransitionsBuilder extends PageTransitionsBuilder {
     if (route.isFirst) return result;
     return switch (kind) {
       BookTransition.fade => FadeTransition(
-          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-          child: result,
-        ),
-      BookTransition.turn =>
-        _UnderTurningLeaf(animation: animation, child: result),
+        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+        child: result,
+      ),
+      BookTransition.turn => _UnderTurningLeaf(
+        animation: animation,
+        child: result,
+      ),
       BookTransition.open => _OpeningCover(animation: animation, child: result),
     };
   }
@@ -169,12 +174,19 @@ BookGeometry _geometryOf(BuildContext context, Size size) {
   final padding = MediaQuery.paddingOf(context);
   final keyboard = MediaQuery.viewInsetsOf(context).bottom;
   final available = Rect.fromLTRB(
-      padding.left,
-      padding.top,
-      size.width - padding.right,
-      size.height - math.max(padding.bottom, keyboard));
-  return BookGeometry.of(Rect.fromLTWH(available.left, available.top,
-      math.max(0, available.width), math.max(0, available.height)));
+    padding.left,
+    padding.top,
+    size.width - padding.right,
+    size.height - math.max(padding.bottom, keyboard),
+  );
+  return BookGeometry.of(
+    Rect.fromLTWH(
+      available.left,
+      available.top,
+      math.max(0, available.width),
+      math.max(0, available.height),
+    ),
+  );
 }
 
 /// The page that turns: from the spine (or the left edge on one page) to
@@ -183,8 +195,12 @@ Rect _leafOf(BookGeometry geometry) {
   final spread = geometry.layout == BookLayout.spread;
   final book = geometry.book;
   final hinge = spread ? geometry.spine.center.dx : geometry.spine.left;
-  return Rect.fromLTRB(hinge, book.top + BookArt.border,
-      math.max(hinge, book.right - BookArt.side), book.bottom - BookArt.border);
+  return Rect.fromLTRB(
+    hinge,
+    book.top + BookArt.border,
+    math.max(hinge, book.right - BookArt.side),
+    book.bottom - BookArt.border,
+  );
 }
 
 /// The transform of a leaf hinged on the left edge of [leaf], lifted toward
@@ -207,7 +223,7 @@ Path _liftedOutline(Rect leaf, double t) {
     leaf.topLeft,
     leaf.topRight,
     leaf.bottomRight,
-    leaf.bottomLeft
+    leaf.bottomLeft,
   ].map((corner) => MatrixUtils.transformPoint(matrix, corner)).toList();
   return Path()..addPolygon(corners, true);
 }
@@ -224,39 +240,45 @@ class _LiftingLeaf extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          final leaf = _leafOf(_geometryOf(context, constraints.biggest));
-          return AnimatedBuilder(
-            animation: animation,
-            child: RepaintBoundary(child: child),
-            builder: (context, page) {
-              final t = animation.value;
-              final lifting = t > 0;
-              return IgnorePointer(
-                ignoring: lifting,
-                child: Transform(
-                  transform:
-                      lifting ? _liftMatrix(leaf, t) : Matrix4.identity(),
-                  child: ClipRect(
-                    clipper: _RectClipper(leaf),
-                    clipBehavior: lifting ? Clip.hardEdge : Clip.none,
-                    child: Stack(fit: StackFit.expand, children: [
-                      page!,
-                      Positioned.fromRect(
-                        rect: leaf,
-                        child: ColoredBox(
-                          color: Color.fromRGBO(
-                              0, 0, 0, 0.28 * Curves.easeIn.transform(t)),
+    builder: (context, constraints) {
+      final leaf = _leafOf(_geometryOf(context, constraints.biggest));
+      return AnimatedBuilder(
+        animation: animation,
+        child: RepaintBoundary(child: child),
+        builder: (context, page) {
+          final t = animation.value;
+          final lifting = t > 0;
+          return IgnorePointer(
+            ignoring: lifting,
+            child: Transform(
+              transform: lifting ? _liftMatrix(leaf, t) : Matrix4.identity(),
+              child: ClipRect(
+                clipper: _RectClipper(leaf),
+                clipBehavior: lifting ? Clip.hardEdge : Clip.none,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    page!,
+                    Positioned.fromRect(
+                      rect: leaf,
+                      child: ColoredBox(
+                        color: Color.fromRGBO(
+                          0,
+                          0,
+                          0,
+                          0.28 * Curves.easeIn.transform(t),
                         ),
                       ),
-                    ]),
-                  ),
+                    ),
+                  ],
                 ),
-              );
-            },
+              ),
+            ),
           );
         },
       );
+    },
+  );
 }
 
 /// The new page under a turning leaf: shown everywhere the leaf no longer
@@ -269,28 +291,35 @@ class _UnderTurningLeaf extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          final leaf = _leafOf(_geometryOf(context, constraints.biggest));
-          return ClipPath(
-            clipper: _OutsideLiftedLeaf(leaf, animation),
-            child: Stack(fit: StackFit.expand, children: [
-              RepaintBoundary(child: child),
-              Positioned.fromRect(
-                rect: leaf,
-                child: IgnorePointer(
-                  child: AnimatedBuilder(
-                    animation: animation,
-                    builder: (context, _) => ColoredBox(
-                      color:
-                          Color.fromRGBO(0, 0, 0, 0.22 * (1 - animation.value)),
+    builder: (context, constraints) {
+      final leaf = _leafOf(_geometryOf(context, constraints.biggest));
+      return ClipPath(
+        clipper: _OutsideLiftedLeaf(leaf, animation),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            RepaintBoundary(child: child),
+            Positioned.fromRect(
+              rect: leaf,
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: animation,
+                  builder: (context, _) => ColoredBox(
+                    color: Color.fromRGBO(
+                      0,
+                      0,
+                      0,
+                      0.22 * (1 - animation.value),
                     ),
                   ),
                 ),
               ),
-            ]),
-          );
-        },
+            ),
+          ],
+        ),
       );
+    },
+  );
 }
 
 /// The book screen opening from the menu: the closed book fades in over the
@@ -305,41 +334,49 @@ class _OpeningCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          final book = _geometryOf(context, constraints.biggest).book;
-          final opacity = CurvedAnimation(
-            parent: animation,
-            curve: const Interval(0, _fadeShare, curve: Curves.easeOut),
-          );
-          return FadeTransition(
-            opacity: opacity,
-            child: Stack(fit: StackFit.expand, children: [
-              RepaintBoundary(child: child),
-              IgnorePointer(
-                child: AnimatedBuilder(
-                  animation: animation,
-                  builder: (context, _) {
-                    final swing =
-                        ((animation.value - _fadeShare) / (1 - _fadeShare))
-                            .clamp(0.0, 1.0);
-                    if (swing >= 1) return const SizedBox.shrink();
-                    return Transform(
-                      transform: _liftMatrix(book, swing),
-                      child: Stack(children: [
+    builder: (context, constraints) {
+      final book = _geometryOf(context, constraints.biggest).book;
+      final opacity = CurvedAnimation(
+        parent: animation,
+        curve: const Interval(0, _fadeShare, curve: Curves.easeOut),
+      );
+      return FadeTransition(
+        opacity: opacity,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            RepaintBoundary(child: child),
+            IgnorePointer(
+              child: AnimatedBuilder(
+                animation: animation,
+                builder: (context, _) {
+                  final swing =
+                      ((animation.value - _fadeShare) / (1 - _fadeShare)).clamp(
+                        0.0,
+                        1.0,
+                      );
+                  if (swing >= 1) return const SizedBox.shrink();
+                  return Transform(
+                    transform: _liftMatrix(book, swing),
+                    child: Stack(
+                      children: [
                         Positioned.fromRect(
                           rect: book,
                           child: _Cover(
-                              shade: 0.35 * Curves.easeIn.transform(swing)),
+                            shade: 0.35 * Curves.easeIn.transform(swing),
+                          ),
                         ),
-                      ]),
-                    );
-                  },
-                ),
+                      ],
+                    ),
+                  );
+                },
               ),
-            ]),
-          );
-        },
+            ),
+          ],
+        ),
       );
+    },
+  );
 }
 
 /// The oxblood front cover, stretched as a nine-patch that keeps its
@@ -353,16 +390,16 @@ class _Cover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        key: const Key('book-cover'),
-        decoration: const BoxDecoration(
-          image: DecorationImage(
-            image: AssetImage(BookArt.cover),
-            centerSlice: _slice,
-            fit: BoxFit.fill,
-          ),
-        ),
-        child: ColoredBox(color: Color.fromRGBO(0, 0, 0, shade)),
-      );
+    key: const Key('book-cover'),
+    decoration: const BoxDecoration(
+      image: DecorationImage(
+        image: AssetImage(BookArt.cover),
+        centerSlice: _slice,
+        fit: BoxFit.fill,
+      ),
+    ),
+    child: ColoredBox(color: Color.fromRGBO(0, 0, 0, shade)),
+  );
 }
 
 /// Exactly [rect].

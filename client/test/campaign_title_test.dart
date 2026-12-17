@@ -7,17 +7,25 @@ void main() {
     expect(defaultCampaignTitle('Aria', []), "Aria's story");
     expect(defaultCampaignTitle('Aria', ['Brann']), 'Aria & Brann');
     expect(
-        defaultCampaignTitle('Aria', ['Brann', 'Cora']), 'Aria, Brann & Cora');
-    expect(defaultCampaignTitle('Aria', ['Brann', 'Cora', 'Dov']),
-        'Aria, Brann & 2 more');
-    expect(defaultCampaignTitle('Aria', ['Brann', 'Cora', 'Dov', 'Eli', 'Fen']),
-        'Aria, Brann & 4 more');
+      defaultCampaignTitle('Aria', ['Brann', 'Cora']),
+      'Aria, Brann & Cora',
+    );
+    expect(
+      defaultCampaignTitle('Aria', ['Brann', 'Cora', 'Dov']),
+      'Aria, Brann & 2 more',
+    );
+    expect(
+      defaultCampaignTitle('Aria', ['Brann', 'Cora', 'Dov', 'Eli', 'Fen']),
+      'Aria, Brann & 4 more',
+    );
   });
 
   test('trims the names', () {
     expect(defaultCampaignTitle('  Aria ', []), "Aria's story");
-    expect(defaultCampaignTitle(' Aria', [' Brann  ', 'Cora ']),
-        'Aria, Brann & Cora');
+    expect(
+      defaultCampaignTitle(' Aria', [' Brann  ', 'Cora ']),
+      'Aria, Brann & Cora',
+    );
   });
 
   test('a long name is cut to 200 characters', () {

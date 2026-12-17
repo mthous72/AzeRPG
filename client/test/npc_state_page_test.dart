@@ -34,56 +34,50 @@ const npcId = 'npc-c';
 
 /// A state with something of every kind, public and not.
 NpcState fullState() => NpcState.validate({
-      'character_id': npcId,
-      'goals': ['Keep the gate shut'],
-      'knowledge': ['The tide turns at dusk'],
-      'emotions': {'trust': 0.5, 'fear': -0.25},
-      'relationships': {'Ari': 0.4},
-      'relationship_records': [
-        {
-          'subject_id': npcId,
-          'object_id': 'user-c',
-          'value': -0.6,
-          'label': 'Rival of the pilot',
-          'visibility': 'player',
-        },
-        {
-          'subject_id': npcId,
-          'object_id': 'user-c',
-          'value': 0.2,
-          'visibility': 'player',
-        },
-        {
-          'subject_id': npcId,
-          'object_id': 'user-c',
-          'value': 0.9,
-          'label': 'Secretly Ari\'s uncle',
-          'visibility': 'director',
-        },
-      ],
-      'world_facts': [
-        {'statement': 'The harbour chain is down.', 'visibility': 'player'},
-        {'statement': 'The lighthouse is a trap.', 'visibility': 'director'},
-        {
-          'statement': 'The ledger is forged.',
-          'visibility': 'player',
-          'status': 'private',
-        },
-      ],
-      'private_notes': ['Plans to sell the key'],
-      'memories': [
-        {'content': 'Ari asked about the gate.', 'visibility': 'player'},
-        {'content': 'Took a bribe last winter.', 'visibility': 'director'},
-      ],
-    });
+  'character_id': npcId,
+  'goals': ['Keep the gate shut'],
+  'knowledge': ['The tide turns at dusk'],
+  'emotions': {'trust': 0.5, 'fear': -0.25},
+  'relationships': {'Ari': 0.4},
+  'relationship_records': [
+    {
+      'subject_id': npcId,
+      'object_id': 'user-c',
+      'value': -0.6,
+      'label': 'Rival of the pilot',
+      'visibility': 'player',
+    },
+    {
+      'subject_id': npcId,
+      'object_id': 'user-c',
+      'value': 0.2,
+      'visibility': 'player',
+    },
+    {
+      'subject_id': npcId,
+      'object_id': 'user-c',
+      'value': 0.9,
+      'label': 'Secretly Ari\'s uncle',
+      'visibility': 'director',
+    },
+  ],
+  'world_facts': [
+    {'statement': 'The harbour chain is down.', 'visibility': 'player'},
+    {'statement': 'The lighthouse is a trap.', 'visibility': 'director'},
+    {
+      'statement': 'The ledger is forged.',
+      'visibility': 'player',
+      'status': 'private',
+    },
+  ],
+  'private_notes': ['Plans to sell the key'],
+  'memories': [
+    {'content': 'Ari asked about the gate.', 'visibility': 'player'},
+    {'content': 'Took a bribe last winter.', 'visibility': 'director'},
+  ],
+});
 
-const hidden = [
-  'uncle',
-  'lighthouse',
-  'ledger',
-  'sell the key',
-  'bribe',
-];
+const hidden = ['uncle', 'lighthouse', 'ledger', 'sell the key', 'bribe'];
 
 void main() {
   late MemoryDatabase database;
@@ -98,7 +92,8 @@ void main() {
   });
 
   Matcher failsWith(String code) => throwsA(
-      isA<NpcStateException>().having((error) => error.code, 'code', code));
+    isA<NpcStateException>().having((error) => error.code, 'code', code),
+  );
 
   group('service', () {
     test('an NPC nothing has happened to has an empty state', () async {
@@ -131,14 +126,15 @@ void main() {
 
     test('a state with only director parts is empty to the player', () async {
       await state.saveNpcState(
-          campaignId,
-          NpcState.validate({
-            'character_id': npcId,
-            'private_notes': ['Plans to sell the key'],
-            'memories': [
-              {'content': 'Took a bribe.', 'visibility': 'director'},
-            ],
-          }));
+        campaignId,
+        NpcState.validate({
+          'character_id': npcId,
+          'private_notes': ['Plans to sell the key'],
+          'memories': [
+            {'content': 'Took a bribe.', 'visibility': 'director'},
+          ],
+        }),
+      );
 
       expect((await service.load(campaignId)).isEmpty, isTrue);
     });
@@ -147,76 +143,117 @@ void main() {
       expect((await service.load(campaignId)).goals, isEmpty);
 
       await state.saveNpcState(
-          campaignId,
-          NpcState.validate({
-            'character_id': npcId,
-            'goals': ['Wait']
-          }));
+        campaignId,
+        NpcState.validate({
+          'character_id': npcId,
+          'goals': ['Wait'],
+        }),
+      );
 
       expect((await service.load(campaignId)).goals, ['Wait']);
     });
 
-    test('an NPC with no name, or no character, still has a name to show',
-        () async {
-      await database.put('characters', npcId, {'id': npcId, 'name': '  '});
-      expect((await service.load(campaignId)).name, NpcStateService.unnamedNpc);
+    test(
+      'an NPC with no name, or no character, still has a name to show',
+      () async {
+        await database.put('characters', npcId, {'id': npcId, 'name': '  '});
+        expect(
+          (await service.load(campaignId)).name,
+          NpcStateService.unnamedNpc,
+        );
 
-      database.tables['characters']!.remove(npcId);
-      expect((await service.load(campaignId)).name, NpcStateService.unnamedNpc);
-    });
+        database.tables['characters']!.remove(npcId);
+        expect(
+          (await service.load(campaignId)).name,
+          NpcStateService.unnamedNpc,
+        );
+      },
+    );
 
     test('does not show another campaign\'s NPC', () async {
       await saveCampaignRows(database, 'other');
       await state.saveNpcState(
-          'other',
-          NpcState.validate({
-            'character_id': 'npc-other',
-            'goals': ['Leave'],
-          }));
+        'other',
+        NpcState.validate({
+          'character_id': 'npc-other',
+          'goals': ['Leave'],
+        }),
+      );
 
       expect((await service.load(campaignId)).isEmpty, isTrue);
     });
 
     test('a campaign that is not on the device is reported', () async {
-      await expectLater(service.load('missing'),
-          failsWith(NpcStateException.campaignNotFound));
-    });
-
-    test('a campaign with no NPC, or an unreadable state, is reported',
-        () async {
-      await database.put(EngineTables.npcStates, '$campaignId:$npcId', {
-        'id': '$campaignId:$npcId',
-        'campaign_id': campaignId,
-        'character_id': npcId,
-        'state': {'character_id': npcId, 'goals': 'not a list'},
-      });
-      await expectLater(service.load(campaignId),
-          failsWith(NpcStateException.campaignInvalid));
-
-      await saveCampaignRows(database, campaignId,
-          campaign: {'primary_npc_id': null});
-      await expectLater(service.load(campaignId),
-          failsWith(NpcStateException.campaignInvalid));
-    });
-
-    test('a campaign with no main NPC says so in a plain sentence (#432)',
-        () async {
-      for (final none in [null, '']) {
-        await saveCampaignRows(database, campaignId,
-            campaign: {'primary_npc_id': none});
-        await expectLater(
-            service.load(campaignId),
-            throwsA(isA<NpcStateException>().having((error) => error.message,
-                'message', 'This campaign has no main NPC.')));
-      }
-      // A malformed ID is still unreadable data.
-      await saveCampaignRows(database, campaignId,
-          campaign: {'primary_npc_id': 7});
       await expectLater(
-          service.load(campaignId),
-          throwsA(isA<NpcStateException>().having((error) => error.message,
-              'message', "This campaign's saved data could not be read.")));
+        service.load('missing'),
+        failsWith(NpcStateException.campaignNotFound),
+      );
     });
+
+    test(
+      'a campaign with no NPC, or an unreadable state, is reported',
+      () async {
+        await database.put(EngineTables.npcStates, '$campaignId:$npcId', {
+          'id': '$campaignId:$npcId',
+          'campaign_id': campaignId,
+          'character_id': npcId,
+          'state': {'character_id': npcId, 'goals': 'not a list'},
+        });
+        await expectLater(
+          service.load(campaignId),
+          failsWith(NpcStateException.campaignInvalid),
+        );
+
+        await saveCampaignRows(
+          database,
+          campaignId,
+          campaign: {'primary_npc_id': null},
+        );
+        await expectLater(
+          service.load(campaignId),
+          failsWith(NpcStateException.campaignInvalid),
+        );
+      },
+    );
+
+    test(
+      'a campaign with no main NPC says so in a plain sentence (#432)',
+      () async {
+        for (final none in [null, '']) {
+          await saveCampaignRows(
+            database,
+            campaignId,
+            campaign: {'primary_npc_id': none},
+          );
+          await expectLater(
+            service.load(campaignId),
+            throwsA(
+              isA<NpcStateException>().having(
+                (error) => error.message,
+                'message',
+                'This campaign has no main NPC.',
+              ),
+            ),
+          );
+        }
+        // A malformed ID is still unreadable data.
+        await saveCampaignRows(
+          database,
+          campaignId,
+          campaign: {'primary_npc_id': 7},
+        );
+        await expectLater(
+          service.load(campaignId),
+          throwsA(
+            isA<NpcStateException>().having(
+              (error) => error.message,
+              'message',
+              "This campaign's saved data could not be read.",
+            ),
+          ),
+        );
+      },
+    );
   });
 
   test('scores are shown signed, to two places', () {
@@ -231,38 +268,50 @@ void main() {
     Future<void> open(WidgetTester tester, {NpcStateService? from}) async {
       await tester.binding.setSurfaceSize(const Size(900, 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(MaterialApp(
-        home: NpcStatePage(campaignId: campaignId, npcState: from ?? service),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NpcStatePage(campaignId: campaignId, npcState: from ?? service),
+        ),
+      );
       await tester.pumpAndSettle();
     }
 
     Finder within(String key, String text) => find.descendant(
-        of: find.byKey(Key(key)), matching: find.textContaining(text));
+      of: find.byKey(Key(key)),
+      matching: find.textContaining(text),
+    );
 
-    testWidgets('shows each part of the state the player may know',
-        (tester) async {
+    testWidgets('shows each part of the state the player may know', (
+      tester,
+    ) async {
       await state.saveNpcState(campaignId, fullState());
 
       await open(tester);
 
       expect(
-          tester.widget<Text>(find.byKey(const Key('npc-name'))).data, 'Edrin');
+        tester.widget<Text>(find.byKey(const Key('npc-name'))).data,
+        'Edrin',
+      );
       expect(find.byKey(const Key('npc-empty')), findsNothing);
       expect(within('npc-goals', 'Keep the gate shut'), findsOneWidget);
       expect(within('npc-knowledge', 'The tide turns at dusk'), findsOneWidget);
       expect(within('npc-emotions', 'trust: +0.50'), findsOneWidget);
       expect(within('npc-emotions', 'fear: -0.25'), findsOneWidget);
       expect(within('npc-relationships', 'Ari: +0.40'), findsOneWidget);
-      expect(within('npc-relationships', 'Rival of the pilot: -0.60'),
-          findsOneWidget);
       expect(
-          within('npc-memories', 'Ari asked about the gate.'), findsOneWidget);
+        within('npc-relationships', 'Rival of the pilot: -0.60'),
+        findsOneWidget,
+      );
+      expect(
+        within('npc-memories', 'Ari asked about the gate.'),
+        findsOneWidget,
+      );
       expect(within('npc-facts', 'The harbour chain is down.'), findsOneWidget);
     });
 
-    testWidgets('never shows private notes or director-only entries',
-        (tester) async {
+    testWidgets('never shows private notes or director-only entries', (
+      tester,
+    ) async {
       await state.saveNpcState(campaignId, fullState());
 
       await open(tester);
@@ -274,11 +323,12 @@ void main() {
 
     testWidgets('leaves out the parts that have nothing', (tester) async {
       await state.saveNpcState(
-          campaignId,
-          NpcState.validate({
-            'character_id': npcId,
-            'goals': ['Wait']
-          }));
+        campaignId,
+        NpcState.validate({
+          'character_id': npcId,
+          'goals': ['Wait'],
+        }),
+      );
 
       await open(tester);
 
@@ -303,8 +353,9 @@ void main() {
       expect(find.byKey(const Key('npc-error')), findsNothing);
     });
 
-    testWidgets('reports a state it cannot read, and tries again',
-        (tester) async {
+    testWidgets('reports a state it cannot read, and tries again', (
+      tester,
+    ) async {
       final row = {
         'id': '$campaignId:$npcId',
         'campaign_id': campaignId,
@@ -316,16 +367,19 @@ void main() {
       await open(tester);
 
       expect(find.byKey(const Key('npc-error')), findsOneWidget);
-      expect(find.text("This campaign's saved data could not be read."),
-          findsOneWidget);
+      expect(
+        find.text("This campaign's saved data could not be read."),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('npc-name')), findsNothing);
 
       await state.saveNpcState(
-          campaignId,
-          NpcState.validate({
-            'character_id': npcId,
-            'goals': ['Wait']
-          }));
+        campaignId,
+        NpcState.validate({
+          'character_id': npcId,
+          'goals': ['Wait'],
+        }),
+      );
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
 
@@ -338,11 +392,12 @@ void main() {
       expect(find.byKey(const Key('npc-empty')), findsOneWidget);
 
       await state.saveNpcState(
-          campaignId,
-          NpcState.validate({
-            'character_id': npcId,
-            'goals': ['Wait']
-          }));
+        campaignId,
+        NpcState.validate({
+          'character_id': npcId,
+          'goals': ['Wait'],
+        }),
+      );
       await tester.tap(find.byTooltip('Reload NPC state'));
       await tester.pumpAndSettle();
 
@@ -354,36 +409,42 @@ void main() {
     String uuid(int i) =>
         '00000000-0000-4000-8000-${i.toString().padLeft(12, '0')}';
 
-    CampaignFact worldFact(int i,
-            {String visibility = 'player', String? pinnedAt}) =>
-        switch (CampaignFact.worldFact(
-            campaignId,
-            WorldFact.validate({
-              'id': uuid(i),
-              'statement': 'Fact $i.',
-              'visibility': visibility,
-              'created_at': '2026-01-01T00:00:${i.toString().padLeft(2, '0')}Z',
-            }))) {
-          final fact when pinnedAt != null => fact.pinnedByPlayer(pinnedAt),
-          final fact => fact,
-        };
+    CampaignFact worldFact(
+      int i, {
+      String visibility = 'player',
+      String? pinnedAt,
+    }) => switch (CampaignFact.worldFact(
+      campaignId,
+      WorldFact.validate({
+        'id': uuid(i),
+        'statement': 'Fact $i.',
+        'visibility': visibility,
+        'created_at': '2026-01-01T00:00:${i.toString().padLeft(2, '0')}Z',
+      }),
+    )) {
+      final fact when pinnedAt != null => fact.pinnedByPlayer(pinnedAt),
+      final fact => fact,
+    };
 
     final memory = CampaignFact.memory(
-        campaignId,
-        npcId,
-        Memory.validate({
-          'id': uuid(50),
-          'content': 'Ari swore an oath.',
-          'visibility': 'player',
-          'created_at': '2026-01-01T00:00:00Z',
-        }));
+      campaignId,
+      npcId,
+      Memory.validate({
+        'id': uuid(50),
+        'content': 'Ari swore an oath.',
+        'visibility': 'player',
+        'created_at': '2026-01-01T00:00:00Z',
+      }),
+    );
 
     Future<void> open(WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(900, 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(MaterialApp(
-        home: NpcStatePage(campaignId: campaignId, npcState: service),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NpcStatePage(campaignId: campaignId, npcState: service),
+        ),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -394,25 +455,31 @@ void main() {
       await open(tester);
       expect(find.byKey(const Key('npc-pins')), findsNothing);
       expect(
-          find.descendant(
-              of: pinOf(memory.id),
-              matching: find.byIcon(Icons.push_pin_outlined)),
-          findsOneWidget);
+        find.descendant(
+          of: pinOf(memory.id),
+          matching: find.byIcon(Icons.push_pin_outlined),
+        ),
+        findsOneWidget,
+      );
 
       await tester.tap(pinOf(memory.id));
       await tester.pumpAndSettle();
 
       expect((await state.campaignFacts(campaignId)).single.pinned, isTrue);
       expect(
-          find.descendant(
-              of: pinOf(memory.id), matching: find.byIcon(Icons.push_pin)),
-          findsOneWidget);
+        find.descendant(
+          of: pinOf(memory.id),
+          matching: find.byIcon(Icons.push_pin),
+        ),
+        findsOneWidget,
+      );
       expect(find.byTooltip('Unpin'), findsOneWidget);
       expect(find.text('• Ari swore an oath. · pinned'), findsOneWidget);
       expect(
-          tester.widget<Text>(find.byKey(const Key('npc-pins'))).data,
-          'Pinned facts are sent to the story in every turn, the latest '
-          '$maxPinnedFacts at most. 1 of 1 pinned are sent.');
+        tester.widget<Text>(find.byKey(const Key('npc-pins'))).data,
+        'Pinned facts are sent to the story in every turn, the latest '
+        '$maxPinnedFacts at most. 1 of 1 pinned are sent.',
+      );
 
       await tester.tap(pinOf(memory.id));
       await tester.pumpAndSettle();
@@ -424,8 +491,9 @@ void main() {
       expect(find.byKey(const Key('npc-pins')), findsNothing);
     });
 
-    testWidgets('a hidden fact has a button only with director mode on',
-        (tester) async {
+    testWidgets('a hidden fact has a button only with director mode on', (
+      tester,
+    ) async {
       final hiddenFact = worldFact(1, visibility: 'director');
       await state.saveCampaignFact(hiddenFact);
       await state.saveCampaignFact(worldFact(2));
@@ -442,38 +510,52 @@ void main() {
       await tester.tap(pinOf(hiddenFact.id));
       await tester.pumpAndSettle();
       expect(
-          (await state.campaignFacts(campaignId))
-              .singleWhere((fact) => fact.id == hiddenFact.id)
-              .pinned,
-          isTrue);
+        (await state.campaignFacts(campaignId))
+            .singleWhere((fact) => fact.id == hiddenFact.id)
+            .pinned,
+        isTrue,
+      );
       expect(find.textContaining('Fact 1. · pinned'), findsOneWidget);
     });
 
-    testWidgets('pinned facts over the limit are marked not sent',
-        (tester) async {
+    testWidgets('pinned facts over the limit are marked not sent', (
+      tester,
+    ) async {
       for (var i = 1; i <= maxPinnedFacts + 2; i++) {
-        await state.saveCampaignFact(worldFact(i,
-            pinnedAt: '2026-02-01T00:00:${i.toString().padLeft(2, '0')}Z'));
+        await state.saveCampaignFact(
+          worldFact(
+            i,
+            pinnedAt: '2026-02-01T00:00:${i.toString().padLeft(2, '0')}Z',
+          ),
+        );
       }
 
       await open(tester);
 
       expect(
-          find.textContaining('not sent (over the limit of $maxPinnedFacts)'),
-          findsNWidgets(2));
+        find.textContaining('not sent (over the limit of $maxPinnedFacts)'),
+        findsNWidgets(2),
+      );
       expect(
-          find.text('• Fact 1. · pinned, not sent '
-              '(over the limit of $maxPinnedFacts)'),
-          findsOneWidget);
+        find.text(
+          '• Fact 1. · pinned, not sent '
+          '(over the limit of $maxPinnedFacts)',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('• Fact 3. · pinned'), findsOneWidget);
       expect(
-          tester.widget<Text>(find.byKey(const Key('npc-pins'))).data,
-          endsWith('$maxPinnedFacts of ${maxPinnedFacts + 2} pinned are '
-              'sent.'));
+        tester.widget<Text>(find.byKey(const Key('npc-pins'))).data,
+        endsWith(
+          '$maxPinnedFacts of ${maxPinnedFacts + 2} pinned are '
+          'sent.',
+        ),
+      );
     });
 
-    testWidgets('an entry of the NPC state is not a fact and has no button',
-        (tester) async {
+    testWidgets('an entry of the NPC state is not a fact and has no button', (
+      tester,
+    ) async {
       await state.saveNpcState(campaignId, fullState());
 
       await open(tester);
@@ -488,10 +570,13 @@ void main() {
       await state.saveCampaignFact(hiddenFact);
 
       await expectLater(
-          service.setPinned(campaignId, hiddenFact.id, pinned: true),
-          throwsA(same(NpcStateService.hiddenFact)));
-      await expectLater(service.setPinned(campaignId, uuid(9), pinned: true),
-          throwsA(same(NpcStateService.unknownFact)));
+        service.setPinned(campaignId, hiddenFact.id, pinned: true),
+        throwsA(same(NpcStateService.hiddenFact)),
+      );
+      await expectLater(
+        service.setPinned(campaignId, uuid(9), pinned: true),
+        throwsA(same(NpcStateService.unknownFact)),
+      );
       expect((await state.campaignFacts(campaignId)).single.pinned, isFalse);
 
       await service.directorMode.set(campaignId, on: true);
@@ -513,22 +598,32 @@ void main() {
     Finder on(Key page, Finder finder) =>
         find.descendant(of: find.byKey(page), matching: finder);
 
-    testWidgets('a wide window shows the player page left, the director right',
-        (tester) async {
-      useSize(tester, const Size(1280, 800));
-      await state.saveNpcState(campaignId, fullState());
-      await service.directorMode.set(campaignId, on: true);
-      await tester.pumpWidget(MaterialApp(
-          home: NpcStatePage(campaignId: campaignId, npcState: service)));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'a wide window shows the player page left, the director right',
+      (tester) async {
+        useSize(tester, const Size(1280, 800));
+        await state.saveNpcState(campaignId, fullState());
+        await service.directorMode.set(campaignId, on: true);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: NpcStatePage(campaignId: campaignId, npcState: service),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(on(page0, find.byKey(const Key('npc-goals'))), findsOneWidget);
-      expect(on(page1, find.byKey(const Key('director-mode'))), findsOneWidget);
-      expect(on(page1, find.byKey(const Key('npc-private-notes'))),
-          findsOneWidget);
-      expect(find.byType(AppBar), findsNothing);
-      expect(find.text('NPC state'), findsOneWidget);
-    });
+        expect(on(page0, find.byKey(const Key('npc-goals'))), findsOneWidget);
+        expect(
+          on(page1, find.byKey(const Key('director-mode'))),
+          findsOneWidget,
+        );
+        expect(
+          on(page1, find.byKey(const Key('npc-private-notes'))),
+          findsOneWidget,
+        );
+        expect(find.byType(AppBar), findsNothing);
+        expect(find.text('NPC state'), findsOneWidget);
+      },
+    );
 
     testWidgets('a phone at large text shows one page', (tester) async {
       useSize(tester, const Size(412, 915));
@@ -536,30 +631,37 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await state.saveNpcState(campaignId, fullState());
       await service.directorMode.set(campaignId, on: true);
-      await tester.pumpWidget(MaterialApp(
-        theme: storybookTheme(),
-        home: NpcStatePage(campaignId: campaignId, npcState: service),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: storybookTheme(),
+          home: NpcStatePage(campaignId: campaignId, npcState: service),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
       expect(find.byKey(page1), findsNothing);
       final relationships = find.descendant(
-          of: find.byKey(const Key('npc-relationships')),
-          matching: find.byType(LinearProgressIndicator));
+        of: find.byKey(const Key('npc-relationships')),
+        matching: find.byType(LinearProgressIndicator),
+      );
       await tester.scrollUntilVisible(
-          find.byKey(const Key('npc-relationships')), 200,
-          maxScrolls: 200,
-          scrollable: on(page0, find.byType(Scrollable)).first);
+        find.byKey(const Key('npc-relationships')),
+        200,
+        maxScrolls: 200,
+        scrollable: on(page0, find.byType(Scrollable)).first,
+      );
       await tester.pumpAndSettle();
       expect(relationships, findsWidgets);
       for (final bar in tester.renderObjectList<RenderBox>(relationships)) {
         expect(bar.size.width, greaterThan(0));
       }
       await tester.scrollUntilVisible(
-          find.byKey(const Key('npc-director-facts')), 200,
-          maxScrolls: 200,
-          scrollable: on(page0, find.byType(Scrollable)).first);
+        find.byKey(const Key('npc-director-facts')),
+        200,
+        maxScrolls: 200,
+        scrollable: on(page0, find.byType(Scrollable)).first,
+      );
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('npc-director-facts')), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -567,19 +669,28 @@ void main() {
 
     testWidgets('shows a spinner in the book while loading', (tester) async {
       final gate = Completer<void>();
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           home: NpcStatePage(
-              campaignId: campaignId,
-              npcState: _GatedNpcState(database, gate))));
+            campaignId: campaignId,
+            npcState: _GatedNpcState(database, gate),
+          ),
+        ),
+      );
       await tester.pump();
 
       final book = find.byType(OpenBook);
-      expect(find.descendant(of: book, matching: find.text('NPC state')),
-          findsOneWidget);
       expect(
-          find.descendant(
-              of: book, matching: find.byType(CircularProgressIndicator)),
-          findsOneWidget);
+        find.descendant(of: book, matching: find.text('NPC state')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: book,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
 
       gate.complete();
       await tester.pumpAndSettle();
@@ -591,28 +702,36 @@ void main() {
   group('from the play screen', () {
     /// A direct provider whose model sends [reply].
     DirectTurnProvider direct(String reply) => DirectTurnProvider(
-          store: LocalTurnStore(database, recapLabel: 'Recap'),
-          sx5: Sx5Loader(sourceUrl: ''),
-          openRouter: OpenRouterClient(
-            keyStore: FakeKeyStore(key: 'sk-test'),
-            httpClient: MockClient.streaming((request, body) async =>
-                sseResponse([openRouterDelta(reply), openRouterDone])),
-          ),
-        );
+      store: LocalTurnStore(database, recapLabel: 'Recap'),
+      sx5: Sx5Loader(sourceUrl: ''),
+      openRouter: OpenRouterClient(
+        keyStore: FakeKeyStore(key: 'sk-test'),
+        httpClient: MockClient.streaming(
+          (request, body) async =>
+              sseResponse([openRouterDelta(reply), openRouterDone]),
+        ),
+      ),
+    );
 
-    Future<void> openPlay(WidgetTester tester,
-        {NpcStateService? npcState}) async {
+    Future<void> openPlay(
+      WidgetTester tester, {
+      NpcStateService? npcState,
+    }) async {
       await tester.binding.setSurfaceSize(const Size(900, 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(MaterialApp(
-        home: ConversationPage(
-          campaignId: campaignId,
-          cache: SecureStorageCacheStore(MemoryStorage()),
-          streamClient: TurnStreamClient.withProvider(direct('Unused.'),
-              mode: ProviderMode.direct),
-          npcState: npcState,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConversationPage(
+            campaignId: campaignId,
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            streamClient: TurnStreamClient.withProvider(
+              direct('Unused.'),
+              mode: ProviderMode.direct,
+            ),
+            npcState: npcState,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
     }
 
@@ -642,10 +761,15 @@ void main() {
           },
         ],
       });
-      await tester.runAsync(() => direct(reply)
-          .stream(TurnTrace('r'),
-              campaignId: campaignId, playerInput: 'ask about the gate')
-          .drain<void>());
+      await tester.runAsync(
+        () => direct(reply)
+            .stream(
+              TurnTrace('r'),
+              campaignId: campaignId,
+              playerInput: 'ask about the gate',
+            )
+            .drain<void>(),
+      );
 
       await tester.tap(find.byTooltip('NPC state'));
       await tester.pumpAndSettle();
@@ -656,27 +780,36 @@ void main() {
     });
 
     testWidgets(
-        'setting the relationship there shows on the status line at once '
-        '(#648)', (tester) async {
-      await saveCampaignRows(database, campaignId,
-          campaign: {'campaign_type': CampaignType.relationship});
-      await openPlay(tester, npcState: service);
-      expect(find.textContaining('Edrin is unsure about you'), findsOneWidget);
+      'setting the relationship there shows on the status line at once '
+      '(#648)',
+      (tester) async {
+        await saveCampaignRows(
+          database,
+          campaignId,
+          campaign: {'campaign_type': CampaignType.relationship},
+        );
+        await openPlay(tester, npcState: service);
+        expect(
+          find.textContaining('Edrin is unsure about you'),
+          findsOneWidget,
+        );
 
-      await tester.tap(find.byTooltip('NPC state'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('relationship-start-wary')));
-      await tester.pumpAndSettle();
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('NPC state'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('relationship-start-wary')));
+        await tester.pumpAndSettle();
+        await tester.pageBack();
+        await tester.pumpAndSettle();
 
-      expect(find.byType(NpcStatePage), findsNothing);
-      expect(find.textContaining('Edrin is wary of you'), findsOneWidget);
-      expect(find.textContaining('unsure about you'), findsNothing);
-    });
+        expect(find.byType(NpcStatePage), findsNothing);
+        expect(find.textContaining('Edrin is wary of you'), findsOneWidget);
+        expect(find.textContaining('unsure about you'), findsNothing);
+      },
+    );
 
-    testWidgets('without an NPC state service there is no way in',
-        (tester) async {
+    testWidgets('without an NPC state service there is no way in', (
+      tester,
+    ) async {
       await openPlay(tester);
 
       expect(find.byTooltip('NPC state'), findsNothing);

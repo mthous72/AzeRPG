@@ -38,11 +38,11 @@ enum UpdatePlatform {
 
   /// The platform the app is running on.
   static UpdatePlatform get current => switch (defaultTargetPlatform) {
-        TargetPlatform.android => UpdatePlatform.android,
-        TargetPlatform.windows => UpdatePlatform.windows,
-        TargetPlatform.linux => UpdatePlatform.linux,
-        _ => UpdatePlatform.other,
-      };
+    TargetPlatform.android => UpdatePlatform.android,
+    TargetPlatform.windows => UpdatePlatform.windows,
+    TargetPlatform.linux => UpdatePlatform.linux,
+    _ => UpdatePlatform.other,
+  };
 }
 
 /// What a check found. Every result carries [releasesPage], the link to all
@@ -115,8 +115,8 @@ class UpdateChecker {
     this.releasesPage = releasesPageUrl,
     this.timeout = const Duration(seconds: 10),
     this.apiBase = _apiBase,
-  })  : _client = client ?? http.Client(),
-        platform = platform ?? UpdatePlatform.current;
+  }) : _client = client ?? http.Client(),
+       platform = platform ?? UpdatePlatform.current;
 
   final http.Client _client;
 
@@ -252,13 +252,15 @@ class UpdateChecker {
   }
 
   Future<Object?> _getJson(String url) async {
-    final response = await _client.get(
-      Uri.parse(url),
-      headers: const {
-        'User-Agent': 'AzeRPG',
-        'Accept': 'application/vnd.github+json',
-      },
-    ).timeout(timeout);
+    final response = await _client
+        .get(
+          Uri.parse(url),
+          headers: const {
+            'User-Agent': 'AzeRPG',
+            'Accept': 'application/vnd.github+json',
+          },
+        )
+        .timeout(timeout);
     final code = response.statusCode;
     if (code == 403 || code == 429) {
       throw const _CheckFailure(

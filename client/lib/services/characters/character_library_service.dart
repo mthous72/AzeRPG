@@ -60,17 +60,19 @@ class CharacterLibraryService {
   /// Every saved character, by lower-case name then ID.
   Future<List<LibraryCharacter>> list() async {
     final used = await _usedBy();
-    final characters = [
-      for (final row in await _database.list('characters'))
-        if (row['id'] case final String id when id.isNotEmpty)
-          LibraryCharacter(
-              SavedCharacter(row),
-              (used[id] ?? const <String>{}).toList()
-                ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()))),
-    ]..sort((a, b) {
-        final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
-        return byName != 0 ? byName : a.id.compareTo(b.id);
-      });
+    final characters =
+        [
+          for (final row in await _database.list('characters'))
+            if (row['id'] case final String id when id.isNotEmpty)
+              LibraryCharacter(
+                SavedCharacter(row),
+                (used[id] ?? const <String>{}).toList()
+                  ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())),
+              ),
+        ]..sort((a, b) {
+          final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+          return byName != 0 ? byName : a.id.compareTo(b.id);
+        });
     return characters;
   }
 
@@ -80,9 +82,9 @@ class CharacterLibraryService {
     final titles = ((await _usedBy())[id] ?? const <String>{}).toList()
       ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     if (titles.isNotEmpty) throw CharacterInUse(titles);
-    await _database.applyChanges(LocalChanges(deletedRows: [
-      (table: 'characters', id: id),
-    ]));
+    await _database.applyChanges(
+      LocalChanges(deletedRows: [(table: 'characters', id: id)]),
+    );
     await favorites?.remove(id);
   }
 
@@ -95,14 +97,14 @@ class CharacterLibraryService {
     final wanted = ids.toSet();
     if (wanted.isEmpty) return;
     final used = await _usedBy();
-    final titles = {
-      for (final id in wanted) ...?used[id],
-    }.toList()
+    final titles = {for (final id in wanted) ...?used[id]}.toList()
       ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     if (titles.isNotEmpty) throw CharacterInUse(titles);
-    await _database.applyChanges(LocalChanges(deletedRows: [
-      for (final id in wanted) (table: 'characters', id: id),
-    ]));
+    await _database.applyChanges(
+      LocalChanges(
+        deletedRows: [for (final id in wanted) (table: 'characters', id: id)],
+      ),
+    );
     await favorites?.removeAll(wanted);
   }
 
@@ -156,6 +158,9 @@ class CharacterLibraryService {
 
   /// [cardJson] as pretty-printed UTF-8.
   static Uint8List cardJsonBytes(Map<String, dynamic> character) =>
-      Uint8List.fromList(utf8.encode(
-          const JsonEncoder.withIndent('  ').convert(cardJson(character))));
+      Uint8List.fromList(
+        utf8.encode(
+          const JsonEncoder.withIndent('  ').convert(cardJson(character)),
+        ),
+      );
 }

@@ -36,33 +36,85 @@ enum CardField {
   speechStyle('Speech style', 'speech_style', storyExtra: true),
   level('Level', 'level', kind: CardFieldKind.number, min: 1, max: 20),
   armorClass('Armor class', 'armor_class', kind: CardFieldKind.number, min: 0),
-  hitPointsCurrent('Current hit points', 'hit_points_current',
-      kind: CardFieldKind.number, min: 0),
-  hitPointsMaximum('Maximum hit points', 'hit_points_maximum',
-      kind: CardFieldKind.number, min: 0),
-  proficiencyBonus('Proficiency bonus', 'proficiency_bonus',
-      kind: CardFieldKind.number, min: 2, max: 6),
+  hitPointsCurrent(
+    'Current hit points',
+    'hit_points_current',
+    kind: CardFieldKind.number,
+    min: 0,
+  ),
+  hitPointsMaximum(
+    'Maximum hit points',
+    'hit_points_maximum',
+    kind: CardFieldKind.number,
+    min: 0,
+  ),
+  proficiencyBonus(
+    'Proficiency bonus',
+    'proficiency_bonus',
+    kind: CardFieldKind.number,
+    min: 2,
+    max: 6,
+  ),
   speed('Speed', 'speed', kind: CardFieldKind.number, min: 0),
   hitDice('Hit dice', 'hit_dice'),
-  strength('Strength', 'strength',
-      kind: CardFieldKind.number, min: 1, max: 30, ability: true),
-  dexterity('Dexterity', 'dexterity',
-      kind: CardFieldKind.number, min: 1, max: 30, ability: true),
-  constitution('Constitution', 'constitution',
-      kind: CardFieldKind.number, min: 1, max: 30, ability: true),
-  intelligence('Intelligence', 'intelligence',
-      kind: CardFieldKind.number, min: 1, max: 30, ability: true),
-  wisdom('Wisdom', 'wisdom',
-      kind: CardFieldKind.number, min: 1, max: 30, ability: true),
-  charisma('Charisma', 'charisma',
-      kind: CardFieldKind.number, min: 1, max: 30, ability: true);
+  strength(
+    'Strength',
+    'strength',
+    kind: CardFieldKind.number,
+    min: 1,
+    max: 30,
+    ability: true,
+  ),
+  dexterity(
+    'Dexterity',
+    'dexterity',
+    kind: CardFieldKind.number,
+    min: 1,
+    max: 30,
+    ability: true,
+  ),
+  constitution(
+    'Constitution',
+    'constitution',
+    kind: CardFieldKind.number,
+    min: 1,
+    max: 30,
+    ability: true,
+  ),
+  intelligence(
+    'Intelligence',
+    'intelligence',
+    kind: CardFieldKind.number,
+    min: 1,
+    max: 30,
+    ability: true,
+  ),
+  wisdom(
+    'Wisdom',
+    'wisdom',
+    kind: CardFieldKind.number,
+    min: 1,
+    max: 30,
+    ability: true,
+  ),
+  charisma(
+    'Charisma',
+    'charisma',
+    kind: CardFieldKind.number,
+    min: 1,
+    max: 30,
+    ability: true,
+  );
 
-  const CardField(this.label, this.key,
-      {this.kind = CardFieldKind.text,
-      this.min,
-      this.max,
-      this.ability = false,
-      this.storyExtra = false});
+  const CardField(
+    this.label,
+    this.key, {
+    this.kind = CardFieldKind.text,
+    this.min,
+    this.max,
+    this.ability = false,
+    this.storyExtra = false,
+  });
 
   /// The label shown to the player.
   final String label;
@@ -87,11 +139,11 @@ enum CardField {
   /// The diagnostic `field_path` this field answers to.
   String get path => isMechanical
       ? ability
-          ? 'character.mechanical.ability_scores.$key'
-          : 'character.mechanical.$key'
+            ? 'character.mechanical.ability_scores.$key'
+            : 'character.mechanical.$key'
       : storyExtra
-          ? 'character.extensions.story.$key'
-          : 'character.$key';
+      ? 'character.extensions.story.$key'
+      : 'character.$key';
 
   /// The longest story field kept, in characters.
   static const maxStoryLength = 2000;
@@ -151,35 +203,34 @@ enum CardField {
 /// `extensions.lorebook_review`. Choosing places does not mark an imported
 /// card repaired.
 class CharacterCardEditor extends ChangeNotifier {
-  CharacterCardEditor(
-      {required CharacterCard card,
-      required this.slot,
-      this.narrative = false,
-      SrdRules? rules,
-      DateTime Function()? clock})
-      : _original = _forSlot(card, slot),
-        cardRole = _declaredRole(card),
-        _rules = rules,
-        _clock = clock ?? (() => DateTime.now().toUtc()) {
+  CharacterCardEditor({
+    required CharacterCard card,
+    required this.slot,
+    this.narrative = false,
+    this._rules,
+    DateTime Function()? clock,
+  }) : _original = _forSlot(card, slot),
+       cardRole = _declaredRole(card),
+       _clock = clock ?? (() => DateTime.now().toUtc()) {
     _saved = _original;
     _loadDraft(_saved);
   }
 
   /// A new, blank character for [slot], for a player who types one in.
-  factory CharacterCardEditor.blank(CharacterRole slot,
-          {bool narrative = false,
-          SrdRules? rules,
-          DateTime Function()? clock}) =>
-      CharacterCardEditor(
-          card: CharacterCard(character: {
-            'name': '',
-            'role': slot.wire,
-            'description': '',
-          }),
-          slot: slot,
-          narrative: narrative,
-          rules: rules,
-          clock: clock);
+  factory CharacterCardEditor.blank(
+    CharacterRole slot, {
+    bool narrative = false,
+    SrdRules? rules,
+    DateTime Function()? clock,
+  }) => CharacterCardEditor(
+    card: CharacterCard(
+      character: {'name': '', 'role': slot.wire, 'description': ''},
+    ),
+    slot: slot,
+    narrative: narrative,
+    rules: rules,
+    clock: clock,
+  );
 
   /// The slot the character is for. It sets the character's role (#326):
   /// a card made for another role, or one that did not say, takes it.
@@ -202,9 +253,9 @@ class CharacterCardEditor extends ChangeNotifier {
   /// The saved card's diagnostics the player is shown: in a [narrative]
   /// editor, none about the mechanics, which the campaign does not use.
   List<CardDiagnostic> get diagnostics => [
-        for (final diagnostic in _saved.diagnostics)
-          if (!narrative || !diagnostic.isMechanical) diagnostic,
-      ];
+    for (final diagnostic in _saved.diagnostics)
+      if (!narrative || !diagnostic.isMechanical) diagnostic,
+  ];
 
   CharacterCard _original;
   late CharacterCard _saved;
@@ -225,8 +276,9 @@ class CharacterCardEditor extends ChangeNotifier {
 
   /// Whether the draft's lorebook review differs from [card]'s.
   bool _reviewChangedFrom(CharacterCard card) => !_sameJson(
-      _reviewDraft?.toJson(),
-      StoredLorebookReview.of(card.character)?.toJson());
+    _reviewDraft?.toJson(),
+    StoredLorebookReview.of(card.character)?.toJson(),
+  );
 
   /// The SRD rules a sheet is derived with, or null until they are loaded.
   /// Without them a sheet is kept on the card but not derived or checked.
@@ -339,8 +391,9 @@ class CharacterCardEditor extends ChangeNotifier {
   String text(CardField field) => _draft[field] ?? '';
 
   /// The draft value of every field.
-  Map<CardField, String> get fields =>
-      {for (final field in CardField.values) field: text(field)};
+  Map<CardField, String> get fields => {
+    for (final field in CardField.values) field: text(field),
+  };
 
   /// The fixes a language model proposed that the player has neither used
   /// nor dismissed (see `CardRepairer`).
@@ -405,7 +458,8 @@ class CharacterCardEditor extends ChangeNotifier {
   bool hasEditsExcept(Set<CardField> except) {
     final original = _draftOf(_original).fields;
     return CardField.values.any(
-            (f) => !except.contains(f) && text(f) != (original[f] ?? '')) ||
+          (f) => !except.contains(f) && text(f) != (original[f] ?? ''),
+        ) ||
         _sheetChangedFrom(_original) ||
         _reviewChangedFrom(_original);
   }
@@ -458,8 +512,9 @@ class CharacterCardEditor extends ChangeNotifier {
       result[CardField.hitPointsCurrent] =
           'Current hit points cannot exceed the maximum.';
     }
-    final filled =
-        CardField.abilities.where((f) => text(f).trim().isNotEmpty).toList();
+    final filled = CardField.abilities
+        .where((f) => text(f).trim().isNotEmpty)
+        .toList();
     if (filled.isNotEmpty && filled.length < CardField.abilities.length) {
       for (final field in CardField.abilities) {
         if (text(field).trim().isEmpty) {
@@ -472,13 +527,13 @@ class CharacterCardEditor extends ChangeNotifier {
 
   /// Advice that does not stop saving, by field.
   Map<CardField, String> get warnings => {
-        if (text(CardField.description).trim().isEmpty)
-          CardField.description:
-              'Add a description so the narrator can portray this character.',
-        if (slot == CharacterRole.npc &&
-            _list(text(CardField.goals), CardField.goals).isEmpty)
-          CardField.goals: 'A primary NPC works best with at least one goal.',
-      };
+    if (text(CardField.description).trim().isEmpty)
+      CardField.description:
+          'Add a description so the narrator can portray this character.',
+    if (slot == CharacterRole.npc &&
+        _list(text(CardField.goals), CardField.goals).isEmpty)
+      CardField.goals: 'A primary NPC works best with at least one goal.',
+  };
 
   /// The error to show under [field]: once it has been edited, or after a
   /// save was attempted.
@@ -501,7 +556,9 @@ class CharacterCardEditor extends ChangeNotifier {
     // Choosing places from its lorebook does not change the card itself.
     if (_original.provenance case final provenance?
         when !_sameJson(
-            _withoutReview(character), _withoutReview(_original.character))) {
+          _withoutReview(character),
+          _withoutReview(_original.character),
+        )) {
       character['provenance'] = {...provenance, 'repair_status': 'repaired'};
     }
     final edited = CharacterCard.fromJson({
@@ -567,7 +624,7 @@ class CharacterCardEditor extends ChangeNotifier {
         for (final field in [
           CardField.aliases,
           CardField.goals,
-          CardField.personality
+          CardField.personality,
         ])
           field: jsonStrings(character[field.key])
               .join(field == CardField.aliases ? ', ' : '\n'),
@@ -592,7 +649,7 @@ class CharacterCardEditor extends ChangeNotifier {
     for (final field in [
       CardField.aliases,
       CardField.goals,
-      CardField.personality
+      CardField.personality,
     ]) {
       character[field.key] = _list(text(field), field);
     }
@@ -613,15 +670,17 @@ class CharacterCardEditor extends ChangeNotifier {
       _removeSheet(character);
     }
     final hadMechanics = character['mechanical'] is Map;
-    final mechanical =
-        Map<String, dynamic>.from(jsonMap(character['mechanical']));
+    final mechanical = Map<String, dynamic>.from(
+      jsonMap(character['mechanical']),
+    );
     for (final field in CardField.mechanics) {
       final raw = text(field).trim();
       if (raw.isEmpty) {
         mechanical.remove(field.key);
       } else {
-        mechanical[field.key] =
-            field.kind == CardFieldKind.number ? int.parse(raw) : raw;
+        mechanical[field.key] = field.kind == CardFieldKind.number
+            ? int.parse(raw)
+            : raw;
       }
     }
     if (CardField.abilities.every((f) => text(f).trim().isEmpty)) {
@@ -643,7 +702,10 @@ class CharacterCardEditor extends ChangeNotifier {
   /// changed armor class, maximum hit points or speed becomes an override
   /// of the sheet; a blank one, or the derived value, removes it.
   void _writeSheet(
-      Map<String, dynamic> character, CharacterSheet sheet, SrdRules rules) {
+    Map<String, dynamic> character,
+    CharacterSheet sheet,
+    SrdRules rules,
+  ) {
     final now = formatTimestamp(_clock());
     var stats = deriveSheet(sheet, rules);
     for (final (field, stat) in const [
@@ -654,16 +716,23 @@ class CharacterCardEditor extends ChangeNotifier {
       final derived = stats.derived[stat]!;
       final raw = text(field).trim();
       sheet = withOverride(
-          sheet, stat, raw.isEmpty ? null : int.parse(raw), derived,
-          now: now);
+        sheet,
+        stat,
+        raw.isEmpty ? null : int.parse(raw),
+        derived,
+        now: now,
+      );
     }
     stats = deriveSheet(sheet, rules);
-    final mechanical =
-        sheetMechanical(stats, Map.of(jsonMap(character['mechanical'])));
+    final mechanical = sheetMechanical(
+      stats,
+      Map.of(jsonMap(character['mechanical'])),
+    );
     final current = int.tryParse(text(CardField.hitPointsCurrent).trim());
     final maximum = mechanical['hit_points_maximum'] as int;
-    mechanical['hit_points_current'] =
-        current == null || current > maximum ? maximum : current;
+    mechanical['hit_points_current'] = current == null || current > maximum
+        ? maximum
+        : current;
     character['mechanical'] = mechanical;
     character['extensions'] = {
       ...jsonMap(character['extensions']),
@@ -674,9 +743,9 @@ class CharacterCardEditor extends ChangeNotifier {
   /// Deletes the sheet from [character]'s extensions, and the extensions
   /// when nothing else is left in them.
   void _removeSheet(Map<String, dynamic> character) {
-    final extensions =
-        Map<String, dynamic>.from(jsonMap(character['extensions']))
-          ..remove(characterSheetKey);
+    final extensions = Map<String, dynamic>.from(
+      jsonMap(character['extensions']),
+    )..remove(characterSheetKey);
     if (extensions.isEmpty) {
       character.remove('extensions');
     } else {
@@ -688,8 +757,9 @@ class CharacterCardEditor extends ChangeNotifier {
   /// leaving out the empty ones, and the rest of its extensions as they are.
   void _writeStory(Map<String, dynamic> character) {
     final hadExtensions = character['extensions'] is Map;
-    final extensions =
-        Map<String, dynamic>.from(jsonMap(character['extensions']));
+    final extensions = Map<String, dynamic>.from(
+      jsonMap(character['extensions']),
+    );
     final story = Map<String, dynamic>.from(jsonMap(extensions['story']));
     for (final field in CardField.storyExtras) {
       final value = text(field).trim();
@@ -756,18 +826,19 @@ class CharacterCardEditor extends ChangeNotifier {
   }
 
   static List<String> _list(String text, CardField field) => [
-        for (final item
-            in text.split(field == CardField.aliases ? RegExp('[,\n]') : '\n'))
-          if (item.trim().isNotEmpty) item.trim(),
-      ];
+    for (final item in text.split(
+      field == CardField.aliases ? RegExp('[,\n]') : '\n',
+    ))
+      if (item.trim().isNotEmpty) item.trim(),
+  ];
 
   static bool _sameJson(Object? a, Object? b) => jsonEncode(a) == jsonEncode(b);
 
   /// The role [card] names, or null when it is missing or unclear.
   static CharacterRole? _declaredRole(CharacterCard card) =>
       card.hasAmbiguousRole
-          ? null
-          : CharacterRole.values.where((r) => r.wire == card.role).firstOrNull;
+      ? null
+      : CharacterRole.values.where((r) => r.wire == card.role).firstOrNull;
 
   /// A copy of [card] with [slot]'s role. A diagnostic saying its role was
   /// unclear no longer applies.
@@ -784,5 +855,6 @@ class CharacterCardEditor extends ChangeNotifier {
   }
 
   static CharacterCard _copy(CharacterCard card) => CharacterCard.fromJson(
-      jsonDecode(jsonEncode(card.toJson())) as Map<String, dynamic>);
+    jsonDecode(jsonEncode(card.toJson())) as Map<String, dynamic>,
+  );
 }

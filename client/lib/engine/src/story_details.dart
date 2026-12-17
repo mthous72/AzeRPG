@@ -36,12 +36,7 @@ String storyDetailsText(Iterable<StoryDetails?> characters) {
   final lines = [
     for (final character in characters)
       if (character != null)
-        '- ${pyPromptLine(character.name, character.name.length)}: ${[
-          if (character.background.isNotEmpty)
-            'background: ${pyPromptLine(character.background, maxStoryDetailLength)}',
-          if (character.speechStyle.isNotEmpty)
-            'speech style: ${pyPromptLine(character.speechStyle, maxStoryDetailLength)}',
-        ].join('; ')}',
+        '- ${pyPromptLine(character.name, character.name.length)}: ${[if (character.background.isNotEmpty) 'background: ${pyPromptLine(character.background, maxStoryDetailLength)}', if (character.speechStyle.isNotEmpty) 'speech style: ${pyPromptLine(character.speechStyle, maxStoryDetailLength)}'].join('; ')}',
   ];
   return lines.isEmpty ? '' : 'Character details:\n${lines.join('\n')}';
 }

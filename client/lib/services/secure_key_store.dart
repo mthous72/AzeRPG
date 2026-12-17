@@ -115,7 +115,7 @@ extension OpenRouterKeyPresence on SecureKeyStore {
 /// - a provider's setup values are JSON at `provider_setup_<id>`.
 class FlutterSecureKeyStore extends SecureKeyStore {
   FlutterSecureKeyStore({FlutterSecureStorage? storage})
-      : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _storage;
 
@@ -160,7 +160,9 @@ class FlutterSecureKeyStore extends SecureKeyStore {
 
   @override
   Future<void> writeProviderSetup(
-      String providerId, Map<String, String> setup) async {
+    String providerId,
+    Map<String, String> setup,
+  ) async {
     final name = setupName(providerId);
     final normalized = SecureKeyStore.normalizeSetup(setup);
     if (normalized.isEmpty) {
@@ -179,8 +181,9 @@ class FlutterSecureKeyStore extends SecureKeyStore {
       if (decoded is! Map) return {};
       // Saved values were checked when written; a damaged entry is dropped
       // rather than trusted, and the provider then asks for it again.
-      return SecureKeyStore.normalizeSetup(
-          {for (final e in decoded.entries) '${e.key}': '${e.value}'});
+      return SecureKeyStore.normalizeSetup({
+        for (final e in decoded.entries) '${e.key}': '${e.value}',
+      });
     } on FormatException {
       return {};
     } on ArgumentError {

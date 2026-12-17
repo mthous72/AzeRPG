@@ -85,7 +85,8 @@ const _warning = 'Ari has no rope.';
 
 const _outcome = 'Ari takes 1 damage (11/12 hit points).';
 
-const _long = 'The storm rolls in off the grey water and the harbor bells '
+const _long =
+    'The storm rolls in off the grey water and the harbor bells '
     'ring out across the docks while gulls wheel overhead.';
 
 void main() {
@@ -98,8 +99,11 @@ void main() {
         await _pumpPlay(tester, size: size);
 
         for (final label in _labels) {
-          expect(_within(tester.getRect(find.byTooltip(label)), size), isTrue,
-              reason: label);
+          expect(
+            _within(tester.getRect(find.byTooltip(label)), size),
+            isTrue,
+            reason: label,
+          );
         }
         expect(find.byKey(const Key('play-more')), findsNothing);
       });
@@ -108,47 +112,62 @@ void main() {
     testWidgets('says Play without a title (#549)', (tester) async {
       await _pumpPlay(tester, size: _phones.first);
 
-      expect(tester.widget<Text>(find.byKey(const Key('play-title'))).data,
-          'Play');
+      expect(
+        tester.widget<Text>(find.byKey(const Key('play-title'))).data,
+        'Play',
+      );
     });
 
     for (final size in _phones) {
       testWidgets(
-          'cuts a long title short and keeps the icons on ${_name(size)} '
-          '(#549)', (tester) async {
-        final semantics = tester.ensureSemantics();
-        await _pumpPlay(tester, size: size, title: _long);
+        'cuts a long title short and keeps the icons on ${_name(size)} '
+        '(#549)',
+        (tester) async {
+          final semantics = tester.ensureSemantics();
+          await _pumpPlay(tester, size: size, title: _long);
 
-        final title = find.byKey(const Key('play-title'));
-        final text = tester.widget<Text>(title);
-        expect(text.data, _long);
-        expect(text.maxLines, 1);
-        expect(text.overflow, TextOverflow.ellipsis);
-        expect(tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
-            isTrue);
-        final titleRect = tester.getRect(title);
-        expect(_within(titleRect, size), isTrue);
-        for (final label in _phoneIcons) {
-          final icon = tester.getRect(find.byTooltip(label));
-          expect(_within(icon, size), isTrue, reason: label);
-          expect(titleRect.right, lessThanOrEqualTo(icon.left), reason: label);
-        }
-        final more = tester.getRect(find.byKey(const Key('play-more')));
-        expect(_within(more, size), isTrue);
-        expect(titleRect.right, lessThanOrEqualTo(more.left));
-        // Screen readers hear the whole title, as the heading.
-        expect(tester.getSemantics(title),
-            matchesSemantics(label: _long, isHeader: true, namesRoute: true));
-        expect(tester.takeException(), isNull);
-        semantics.dispose();
-      });
+          final title = find.byKey(const Key('play-title'));
+          final text = tester.widget<Text>(title);
+          expect(text.data, _long);
+          expect(text.maxLines, 1);
+          expect(text.overflow, TextOverflow.ellipsis);
+          expect(
+            tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
+            isTrue,
+          );
+          final titleRect = tester.getRect(title);
+          expect(_within(titleRect, size), isTrue);
+          for (final label in _phoneIcons) {
+            final icon = tester.getRect(find.byTooltip(label));
+            expect(_within(icon, size), isTrue, reason: label);
+            expect(
+              titleRect.right,
+              lessThanOrEqualTo(icon.left),
+              reason: label,
+            );
+          }
+          final more = tester.getRect(find.byKey(const Key('play-more')));
+          expect(_within(more, size), isTrue);
+          expect(titleRect.right, lessThanOrEqualTo(more.left));
+          // Screen readers hear the whole title, as the heading.
+          expect(
+            tester.getSemantics(title),
+            matchesSemantics(label: _long, isHeader: true, namesRoute: true),
+          );
+          expect(tester.takeException(), isNull);
+          semantics.dispose();
+        },
+      );
 
       testWidgets('puts the rest under More on ${_name(size)}', (tester) async {
         await _pumpPlay(tester, size: size);
 
         for (final label in _phoneIcons) {
-          expect(_within(tester.getRect(find.byTooltip(label)), size), isTrue,
-              reason: label);
+          expect(
+            _within(tester.getRect(find.byTooltip(label)), size),
+            isTrue,
+            reason: label,
+          );
         }
         final more = find.byKey(const Key('play-more'));
         expect(_within(tester.getRect(more), size), isTrue);
@@ -167,8 +186,9 @@ void main() {
       });
     }
 
-    testWidgets('leaves Model out of the menu without the service',
-        (tester) async {
+    testWidgets('leaves Model out of the menu without the service', (
+      tester,
+    ) async {
       await _pumpPlay(tester, size: _phones.last, modelSettings: false);
 
       await _openMore(tester);
@@ -178,46 +198,54 @@ void main() {
     });
 
     testWidgets(
-        'disables the menu items but not Recap, Characters or Last prompt '
-        'while a turn plays', (tester) async {
-      final provider = _Provider(recap: 'Recap: So far.', hang: true);
-      await _pumpPlay(tester, size: _phones.first, provider: provider);
-      await tester.enterText(find.byType(TextField), 'open the door');
-      await tester.tap(find.byTooltip('Send'));
-      await tester.pump();
+      'disables the menu items but not Recap, Characters or Last prompt '
+      'while a turn plays',
+      (tester) async {
+        final provider = _Provider(recap: 'Recap: So far.', hang: true);
+        await _pumpPlay(tester, size: _phones.first, provider: provider);
+        await tester.enterText(find.byType(TextField), 'open the door');
+        await tester.tap(find.byTooltip('Send'));
+        await tester.pump();
 
-      await _openMore(tester);
-      for (final label in _menuLabels) {
-        if (label == 'Last prompt' || label == 'Characters') continue;
-        expect(
+        await _openMore(tester);
+        for (final label in _menuLabels) {
+          if (label == 'Last prompt' || label == 'Characters') continue;
+          expect(
             tester
                 .widget<MenuItemButton>(
-                    find.widgetWithText(MenuItemButton, label))
+                  find.widgetWithText(MenuItemButton, label),
+                )
                 .onPressed,
             isNull,
-            reason: label);
-      }
-      expect(
+            reason: label,
+          );
+        }
+        expect(
           tester
               .widget<IconButton>(find.byKey(const Key('open-recap')))
               .onPressed,
-          isNotNull);
-      expect(
+          isNotNull,
+        );
+        expect(
           tester
               .widget<IconButton>(find.byKey(const Key('open-characters')))
               .onPressed,
           isNotNull,
-          reason: 'it only reads (#514)');
-      expect(
+          reason: 'it only reads (#514)',
+        );
+        expect(
           tester
               .widget<MenuItemButton>(
-                  find.widgetWithText(MenuItemButton, 'Last prompt'))
+                find.widgetWithText(MenuItemButton, 'Last prompt'),
+              )
               .onPressed,
           isNotNull,
-          reason: 'it only reads what the play screen holds (#471)');
-      await provider.never.close();
-      await tester.pumpAndSettle();
-    });
+          reason: 'it only reads what the play screen holds (#471)',
+        );
+        await provider.never.close();
+        await tester.pumpAndSettle();
+      },
+    );
   });
 
   group('body', () {
@@ -230,13 +258,18 @@ void main() {
 
           expect(tester.takeException(), isNull);
           final body = size.height - tester.getSize(find.byType(AppBar)).height;
-          expect(tester.getSize(find.byType(ListView)).height,
-              greaterThanOrEqualTo(body * 0.25));
+          expect(
+            tester.getSize(find.byType(ListView)).height,
+            greaterThanOrEqualTo(body * 0.25),
+          );
         });
 
         testWidgets('reaches Retry on $config', (tester) async {
-          final provider =
-              await _pumpStalledAndFailed(tester, size: size, system: system);
+          final provider = await _pumpStalledAndFailed(
+            tester,
+            size: size,
+            system: system,
+          );
           final retry = find.widgetWithText(TextButton, 'Retry');
 
           await tester.ensureVisible(retry);
@@ -249,8 +282,9 @@ void main() {
           expect(tester.takeException(), isNull);
         });
 
-        testWidgets('reaches Dismiss on the suggestion on $config',
-            (tester) async {
+        testWidgets('reaches Dismiss on the suggestion on $config', (
+          tester,
+        ) async {
           await _pumpStalledAndFailed(tester, size: size, system: system);
           final dismiss = find.byKey(const Key('pacing-dismiss'));
 
@@ -266,55 +300,70 @@ void main() {
     }
 
     testWidgets(
-        'fits five typed lines at story text 200% on 320x568 with system '
-        'text size 2.0', (tester) async {
-      final database = MemoryDatabase()..settings[StoryTextSizeStore.key] = 200;
-      await _pumpPlay(tester,
+      'fits five typed lines at story text 200% on 320x568 with system '
+      'text size 2.0',
+      (tester) async {
+        final database = MemoryDatabase()
+          ..settings[StoryTextSizeStore.key] = 200;
+        await _pumpPlay(
+          tester,
           size: _phones.last,
           system: 2,
           database: database,
-          provider: _stalledProvider());
-      await tester.enterText(
-          find.byType(TextField), 'one\ntwo\nthree\nfour\nfive');
-      await tester.pumpAndSettle();
+          provider: _stalledProvider(),
+        );
+        await tester.enterText(
+          find.byType(TextField),
+          'one\ntwo\nthree\nfour\nfive',
+        );
+        await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-      final body =
-          _phones.last.height - tester.getSize(find.byType(AppBar)).height;
-      expect(tester.getSize(find.byType(TextField)).height,
-          lessThanOrEqualTo(body * 0.25));
-    });
+        expect(tester.takeException(), isNull);
+        final body =
+            _phones.last.height - tester.getSize(find.byType(AppBar)).height;
+        expect(
+          tester.getSize(find.byType(TextField)).height,
+          lessThanOrEqualTo(body * 0.25),
+        );
+      },
+    );
   });
 
   group('every action opens', () {
     for (final size in _phones) {
       for (final system in const [1.0, 2.0]) {
         for (final label in _labels) {
-          testWidgets('$label on ${_name(size)} with system text size $system',
-              (tester) async {
-            final provider = _Provider(recap: 'Recap: So far.');
-            await _pumpPlay(tester,
-                size: size, system: system, provider: provider);
-            final loads = provider.loads;
+          testWidgets(
+            '$label on ${_name(size)} with system text size $system',
+            (tester) async {
+              final provider = _Provider(recap: 'Recap: So far.');
+              await _pumpPlay(
+                tester,
+                size: size,
+                system: system,
+                provider: provider,
+              );
+              final loads = provider.loads;
 
-            if (_phoneIcons.contains(label)) {
-              await tester.tap(find.byTooltip(label));
-            } else {
-              await _openMore(tester);
-              await tester.tap(find.widgetWithText(MenuItemButton, label));
-            }
-            await _pumpFrames(tester);
+              if (_phoneIcons.contains(label)) {
+                await tester.tap(find.byTooltip(label));
+              } else {
+                await _openMore(tester);
+                await tester.tap(find.widgetWithText(MenuItemButton, label));
+              }
+              await _pumpFrames(tester);
 
-            expect(_target(label), findsOneWidget, reason: label);
-            if (label == 'Reload campaign') {
-              expect(provider.loads, greaterThan(loads));
-              return;
-            }
-            await tester.binding.handlePopRoute();
-            await _pumpFrames(tester);
-            expect(_target(label), findsNothing, reason: label);
-            expect(find.byType(ConversationPage), findsOneWidget);
-          });
+              expect(_target(label), findsOneWidget, reason: label);
+              if (label == 'Reload campaign') {
+                expect(provider.loads, greaterThan(loads));
+                return;
+              }
+              await tester.binding.handlePopRoute();
+              await _pumpFrames(tester);
+              expect(_target(label), findsNothing, reason: label);
+              expect(find.byType(ConversationPage), findsOneWidget);
+            },
+          );
         }
       }
     }
@@ -324,13 +373,17 @@ void main() {
     for (final size in [..._wide, ..._phones]) {
       final name = _name(size);
 
-      testWidgets('shows only Recap, Characters and More on $name',
-          (tester) async {
+      testWidgets('shows only Recap, Characters and More on $name', (
+        tester,
+      ) async {
         await _pumpPlay(tester, size: size, advancedFeatures: false);
 
         for (final label in _simpleIcons) {
-          expect(_within(tester.getRect(find.byTooltip(label)), size), isTrue,
-              reason: label);
+          expect(
+            _within(tester.getRect(find.byTooltip(label)), size),
+            isTrue,
+            reason: label,
+          );
         }
         final more = find.byKey(const Key('play-more'));
         expect(_within(tester.getRect(more), size), isTrue);
@@ -353,8 +406,12 @@ void main() {
       });
 
       testWidgets('hides the developer rows on $name', (tester) async {
-        await _pumpPlay(tester,
-            size: size, advancedFeatures: false, provider: _fullProvider());
+        await _pumpPlay(
+          tester,
+          size: size,
+          advancedFeatures: false,
+          provider: _fullProvider(),
+        );
 
         for (final key in _developerKeys) {
           expect(find.byKey(Key(key)), findsNothing, reason: key);
@@ -373,8 +430,9 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('shows the developer rows with Advanced on on $name',
-          (tester) async {
+      testWidgets('shows the developer rows with Advanced on on $name', (
+        tester,
+      ) async {
         await _pumpPlay(tester, size: size, provider: _fullProvider());
 
         for (final key in _developerKeys) {
@@ -386,31 +444,47 @@ void main() {
 
       for (final advanced in const [false, true]) {
         testWidgets(
-            '${advanced ? 'shows' : 'hides'} state outcomes with Advanced '
-            '${advanced ? 'on' : 'off'} on $name', (tester) async {
-          await _pumpPlay(tester,
+          '${advanced ? 'shows' : 'hides'} state outcomes with Advanced '
+          '${advanced ? 'on' : 'off'} on $name',
+          (tester) async {
+            await _pumpPlay(
+              tester,
               size: size,
               advancedFeatures: advanced,
-              provider:
-                  _Provider(recap: 'Recap: So far.', outcomes: [_outcome]));
-          await tester.enterText(find.byType(TextField), 'open the door');
-          await tester.tap(find.byTooltip('Send'));
-          // Checked while the turn streams, as in turn_providers_test.dart:
-          // not pumpAndSettle, which does not return while the bar shows.
-          await tester.pump();
-          await tester.pump();
+              provider: _Provider(
+                recap: 'Recap: So far.',
+                outcomes: [_outcome],
+              ),
+            );
+            await tester.enterText(find.byType(TextField), 'open the door');
+            await tester.tap(find.byTooltip('Send'));
+            // Checked while the turn streams, as in turn_providers_test.dart:
+            // not pumpAndSettle, which does not return while the bar shows.
+            await tester.pump();
+            await tester.pump();
 
-          expect(find.text(_outcome), advanced ? findsOneWidget : findsNothing);
-          expect(find.byKey(const Key('turn-progress')),
-              advanced ? findsNothing : findsOneWidget);
-        });
+            expect(
+              find.text(_outcome),
+              advanced ? findsOneWidget : findsNothing,
+            );
+            expect(
+              find.byKey(const Key('turn-progress')),
+              advanced ? findsNothing : findsOneWidget,
+            );
+          },
+        );
       }
 
-      testWidgets('shows a progress bar while a turn plays on $name',
-          (tester) async {
+      testWidgets('shows a progress bar while a turn plays on $name', (
+        tester,
+      ) async {
         final provider = _Provider(recap: 'Recap: So far.', hang: true);
-        await _pumpPlay(tester,
-            size: size, advancedFeatures: false, provider: provider);
+        await _pumpPlay(
+          tester,
+          size: size,
+          advancedFeatures: false,
+          provider: provider,
+        );
         expect(find.byKey(const Key('turn-progress')), findsNothing);
 
         await tester.enterText(find.byType(TextField), 'open the door');
@@ -438,8 +512,12 @@ void main() {
       for (final label in _simpleMenu) {
         testWidgets('More opens $label on $name', (tester) async {
           final provider = _Provider(recap: 'Recap: So far.');
-          await _pumpPlay(tester,
-              size: size, advancedFeatures: false, provider: provider);
+          await _pumpPlay(
+            tester,
+            size: size,
+            advancedFeatures: false,
+            provider: provider,
+          );
           final loads = provider.loads;
 
           await _openMore(tester);
@@ -452,10 +530,11 @@ void main() {
             return;
           }
           expect(
-              tester
-                  .widget<CampaignCastPage>(find.byType(CampaignCastPage))
-                  .advancedFeatures,
-              isFalse);
+            tester
+                .widget<CampaignCastPage>(find.byType(CampaignCastPage))
+                .advancedFeatures,
+            isFalse,
+          );
           await tester.binding.handlePopRoute();
           await _pumpFrames(tester);
           expect(find.byType(CampaignCastPage), findsNothing);
@@ -469,8 +548,12 @@ void main() {
         final config = '${_name(size)} with system text size $system';
 
         testWidgets('reaches Retry on $config', (tester) async {
-          final provider = await _pumpStalledAndFailed(tester,
-              size: size, system: system, advancedFeatures: false);
+          final provider = await _pumpStalledAndFailed(
+            tester,
+            size: size,
+            system: system,
+            advancedFeatures: false,
+          );
           final retry = find.widgetWithText(TextButton, 'Retry');
 
           await tester.ensureVisible(retry);
@@ -483,10 +566,15 @@ void main() {
           expect(tester.takeException(), isNull);
         });
 
-        testWidgets('reaches Dismiss on the suggestion on $config',
-            (tester) async {
-          await _pumpStalledAndFailed(tester,
-              size: size, system: system, advancedFeatures: false);
+        testWidgets('reaches Dismiss on the suggestion on $config', (
+          tester,
+        ) async {
+          await _pumpStalledAndFailed(
+            tester,
+            size: size,
+            system: system,
+            advancedFeatures: false,
+          );
           final dismiss = find.byKey(const Key('pacing-dismiss'));
 
           await tester.ensureVisible(dismiss);
@@ -501,25 +589,34 @@ void main() {
     }
 
     for (final size in [_phones.first, _wide.first]) {
-      testWidgets('says play needs OpenRouter on ${_name(size)}',
-          (tester) async {
-        await _pumpPlay(tester,
-            size: size,
-            advancedFeatures: false,
-            keyStore: InMemorySecureKeyStore());
+      testWidgets('says play needs OpenRouter on ${_name(size)}', (
+        tester,
+      ) async {
+        await _pumpPlay(
+          tester,
+          size: size,
+          advancedFeatures: false,
+          keyStore: InMemorySecureKeyStore(),
+        );
 
         expect(find.byKey(const Key('connect-openrouter')), findsOneWidget);
         expect(
-            tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+          tester.widget<TextField>(find.byType(TextField)).enabled,
+          isFalse,
+        );
       });
     }
 
     testWidgets('keeps the offline notice', (tester) async {
-      await _pumpPlay(tester,
-          size: _phones.first,
-          advancedFeatures: false,
-          provider:
-              _Provider(recap: 'Recap: So far.', mode: ProviderMode.offline));
+      await _pumpPlay(
+        tester,
+        size: _phones.first,
+        advancedFeatures: false,
+        provider: _Provider(
+          recap: 'Recap: So far.',
+          mode: ProviderMode.offline,
+        ),
+      );
 
       expect(find.byKey(const Key('offline-notice')), findsOneWidget);
       expect(find.byKey(const Key('session-cost')), findsNothing);
@@ -533,8 +630,9 @@ void main() {
     Finder on(Key page, Finder finder) =>
         find.descendant(of: find.byKey(page), matching: finder);
 
-    testWidgets('has no app bar and shows the title once, as the heading',
-        (tester) async {
+    testWidgets('has no app bar and shows the title once, as the heading', (
+      tester,
+    ) async {
       await _pumpPlay(tester, size: const Size(1280, 800), title: 'Ash Coast');
 
       expect(find.byType(AppBar), findsNothing);
@@ -543,24 +641,32 @@ void main() {
     });
 
     testWidgets(
-        'puts the panels on the left page and the story on the right, at '
-        'system text size 2.0', (tester) async {
-      await _pumpPlay(tester,
-          size: const Size(1280, 800), system: 2, provider: _fullProvider());
+      'puts the panels on the left page and the story on the right, at '
+      'system text size 2.0',
+      (tester) async {
+        await _pumpPlay(
+          tester,
+          size: const Size(1280, 800),
+          system: 2,
+          provider: _fullProvider(),
+        );
 
-      expect(tester.takeException(), isNull);
-      for (final key in panels) {
-        expect(on(page0, find.byKey(Key(key))), findsOneWidget, reason: key);
-      }
-      expect(on(page1, find.byType(PlayMessageList)), findsOneWidget);
-      expect(on(page1, find.byType(TextField)), findsNothing,
-          reason: 'the composer is the book footer, under the page');
-      expect(find.byType(TextField), findsOneWidget);
-    });
+        expect(tester.takeException(), isNull);
+        for (final key in panels) {
+          expect(on(page0, find.byKey(Key(key))), findsOneWidget, reason: key);
+        }
+        expect(on(page1, find.byType(PlayMessageList)), findsOneWidget);
+        expect(
+          on(page1, find.byType(TextField)),
+          findsNothing,
+          reason: 'the composer is the book footer, under the page',
+        );
+        expect(find.byType(TextField), findsOneWidget);
+      },
+    );
 
     for (final size in const [Size(999, 800), Size(412, 915)]) {
-      testWidgets(
-          'below 1000 px play fills the window under an app bar on '
+      testWidgets('below 1000 px play fills the window under an app bar on '
           '${_name(size)}', (tester) async {
         await _pumpPlay(tester, size: size, title: 'Ash Coast');
 
@@ -583,26 +689,26 @@ const _developerKeys = [
 /// The actions under More on a narrow window.
 final _menuLabels = [
   for (final label in _labels)
-    if (!_phoneIcons.contains(label)) label
+    if (!_phoneIcons.contains(label)) label,
 ];
 
 /// What opening [label] shows.
 Finder _target(String label) => switch (label) {
-      'Campaign outline' => find.byType(OutlineReviewPage),
-      'NPC state' => find.byType(NpcStatePage),
-      'Campaign NPCs' => find.byType(CampaignCastPage),
-      'Play style' => find.byKey(const Key('play-style-save')),
-      'Content limits' => find.byKey(const Key('content-limits-save')),
-      'Model' => find.byType(CampaignModelDialog),
-      'Last prompt' => find.byType(LastPromptPage),
-      'Recap' => find.byKey(const Key('recap')),
-      'Characters' => find.byKey(const Key('characters-view')),
-      'Journal' => find.byType(JournalPage),
-      'Places' => find.byType(PlacesPage),
-      'Map' => find.byType(MapPage),
-      'Reload campaign' => find.byType(ConversationPage),
-      _ => throw ArgumentError(label),
-    };
+  'Campaign outline' => find.byType(OutlineReviewPage),
+  'NPC state' => find.byType(NpcStatePage),
+  'Campaign NPCs' => find.byType(CampaignCastPage),
+  'Play style' => find.byKey(const Key('play-style-save')),
+  'Content limits' => find.byKey(const Key('content-limits-save')),
+  'Model' => find.byType(CampaignModelDialog),
+  'Last prompt' => find.byType(LastPromptPage),
+  'Recap' => find.byKey(const Key('recap')),
+  'Characters' => find.byKey(const Key('characters-view')),
+  'Journal' => find.byType(JournalPage),
+  'Places' => find.byType(PlacesPage),
+  'Map' => find.byType(MapPage),
+  'Reload campaign' => find.byType(ConversationPage),
+  _ => throw ArgumentError(label),
+};
 
 String _name(Size size) => '${size.width.toInt()}x${size.height.toInt()}';
 
@@ -631,17 +737,19 @@ Future<void> _pumpFrames(WidgetTester tester) async {
 /// stream that never ends when [hang], otherwise [outcomes] as state
 /// outcomes.
 class _Provider extends FakeTurnProvider {
-  _Provider(
-      {super.turns,
-      super.recap,
-      super.mode,
-      this.fail = false,
-      this.hang = false,
-      this.outcomes = const []});
+  _Provider({
+    super.turns,
+    super.recap,
+    super.mode,
+    this.fail = false,
+    this.hang = false,
+    this.outcomes = const [],
+  });
 
   final bool fail;
   final bool hang;
   final List<String> outcomes;
+  // ignore: close_sinks - a turn that never ends, on purpose
   final never = StreamController<TurnEvent>();
   int loads = 0;
 
@@ -655,24 +763,30 @@ class _Provider extends FakeTurnProvider {
   Stream<TurnEvent> play(String playerInput, String? turnId) {
     if (fail) return Stream.error(const TurnStreamException('Busy.'));
     if (hang) return never.stream;
-    return Stream.fromIterable(
-        [for (final outcome in outcomes) TurnEvent.stateOutcome(outcome)]);
+    return Stream.fromIterable([
+      for (final outcome in outcomes) TurnEvent.stateOutcome(outcome),
+    ]);
   }
 }
 
 /// Three long turns, a stalled scene and two status lines.
 _Provider _stalledProvider({bool fail = false}) =>
-    _Provider(fail: fail, recap: 'Recap: So far.', turns: [
-      for (var i = 0; i < 3; i++)
-        TurnRecord(id: 't$i', playerInput: _long, narration: _long),
-    ])
+    _Provider(
+        fail: fail,
+        recap: 'Recap: So far.',
+        turns: [
+          for (var i = 0; i < 3; i++)
+            TurnRecord(id: 't$i', playerInput: _long, narration: _long),
+        ],
+      )
       ..scene = const CurrentScene(
-          title: 'The Harbour Gate',
-          objective:
-              'Get past the guard before the storm breaks over the docks.',
-          pacing: PacingPrompt(
-              beatId: 'beat-1',
-              message: 'Talk to the guard, or look for another way in.'))
+        title: 'The Harbour Gate',
+        objective: 'Get past the guard before the storm breaks over the docks.',
+        pacing: PacingPrompt(
+          beatId: 'beat-1',
+          message: 'Talk to the guard, or look for another way in.',
+        ),
+      )
       ..status = const ['Ari: 12/12 HP', 'Edrin: 8/10 HP, poisoned'];
 
 /// A stalled scene and two status lines as in [_stalledProvider], with a
@@ -684,27 +798,32 @@ _Provider _fullProvider() {
   provider.turns = [
     ...provider.turns,
     const TurnRecord(
-        id: 'checked',
-        playerInput: 'climb the wall',
-        narration: 'You climb the harbour wall.',
-        checks: [_check],
-        warnings: [_warning]),
+      id: 'checked',
+      playerInput: 'climb the wall',
+      narration: 'You climb the harbour wall.',
+      checks: [_check],
+      warnings: [_warning],
+    ),
   ];
   return provider;
 }
 
 /// Pumps the play screen with every row shown: a stalled scene, two status
 /// lines and the banner of a failed turn.
-Future<_Provider> _pumpStalledAndFailed(WidgetTester tester,
-    {required Size size,
-    required double system,
-    bool advancedFeatures = true}) async {
+Future<_Provider> _pumpStalledAndFailed(
+  WidgetTester tester, {
+  required Size size,
+  required double system,
+  bool advancedFeatures = true,
+}) async {
   final provider = _stalledProvider(fail: true);
-  await _pumpPlay(tester,
-      size: size,
-      system: system,
-      provider: provider,
-      advancedFeatures: advancedFeatures);
+  await _pumpPlay(
+    tester,
+    size: size,
+    system: system,
+    provider: provider,
+    advancedFeatures: advancedFeatures,
+  );
   await tester.enterText(find.byType(TextField), 'open the door');
   await tester.tap(find.byTooltip('Send'));
   await tester.pumpAndSettle();
@@ -716,15 +835,17 @@ Future<_Provider> _pumpStalledAndFailed(WidgetTester tester,
 /// Pumps the play screen in a [size] window at [system] text size, with
 /// every service on one [database] and the storybook theme, with Advanced
 /// features as given (#431).
-Future<void> _pumpPlay(WidgetTester tester,
-    {required Size size,
-    double system = 1,
-    bool modelSettings = true,
-    bool advancedFeatures = true,
-    String? title,
-    MemoryDatabase? database,
-    SecureKeyStore? keyStore,
-    _Provider? provider}) async {
+Future<void> _pumpPlay(
+  WidgetTester tester, {
+  required Size size,
+  double system = 1,
+  bool modelSettings = true,
+  bool advancedFeatures = true,
+  String? title,
+  MemoryDatabase? database,
+  SecureKeyStore? keyStore,
+  _Provider? provider,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -732,35 +853,48 @@ Future<void> _pumpPlay(WidgetTester tester,
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final db = database ?? MemoryDatabase();
   await tester.runAsync(() => saveCampaignRows(db, _campaignId));
-  provider ??= _Provider(recap: 'Recap: So far.', turns: [
-    const TurnRecord(
-        id: 't1', playerInput: 'open the door', narration: 'The door opens.'),
-  ]);
-  await tester.pumpWidget(MaterialApp(
-    theme: storybookTheme(),
-    home: ConversationPage(
-      campaignId: _campaignId,
-      title: title,
-      cache: SecureStorageCacheStore(MemoryStorage()),
-      streamClient: provider.client,
-      outlines: OutlineService(database: db, mode: ProviderMode.offline),
-      npcState: NpcStateService(db),
-      journal: JournalService(db),
-      places: PlacesService(db),
-      cast: CampaignCastService(db,
+  provider ??= _Provider(
+    recap: 'Recap: So far.',
+    turns: [
+      const TurnRecord(
+        id: 't1',
+        playerInput: 'open the door',
+        narration: 'The door opens.',
+      ),
+    ],
+  );
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: storybookTheme(),
+      home: ConversationPage(
+        campaignId: _campaignId,
+        title: title,
+        cache: SecureStorageCacheStore(MemoryStorage()),
+        streamClient: provider.client,
+        outlines: OutlineService(database: db, mode: ProviderMode.offline),
+        npcState: NpcStateService(db),
+        journal: JournalService(db),
+        places: PlacesService(db),
+        cast: CampaignCastService(
+          db,
           characters: LocalCampaignStore(
-              campaigns: LocalCampaignRepository(db),
-              characters: LocalCharacterRepository(db))),
-      characters:
-          CampaignCharactersService(db, rules: () async => loadSrdRules()),
-      playStyle: PlayStyleService(db),
-      contentLimits: ContentLimitsService(db),
-      modelSettings: modelSettings ? CampaignModelSettingsService(db) : null,
-      textSize: StoryTextSizeStore(db),
-      directorMode: DirectorModeStore(db),
-      keyStore: keyStore,
-      advancedFeatures: advancedFeatures,
+            campaigns: LocalCampaignRepository(db),
+            characters: LocalCharacterRepository(db),
+          ),
+        ),
+        characters: CampaignCharactersService(
+          db,
+          rules: () async => loadSrdRules(),
+        ),
+        playStyle: PlayStyleService(db),
+        contentLimits: ContentLimitsService(db),
+        modelSettings: modelSettings ? CampaignModelSettingsService(db) : null,
+        textSize: StoryTextSizeStore(db),
+        directorMode: DirectorModeStore(db),
+        keyStore: keyStore,
+        advancedFeatures: advancedFeatures,
+      ),
     ),
-  ));
+  );
   await tester.pumpAndSettle();
 }

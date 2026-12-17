@@ -179,13 +179,16 @@ class _Recorder extends http.BaseClient {
     final body = utf8.decode(bytes, allowMalformed: true);
     replies.add(_replyText(body));
     infos.add(_ReplyInfo.of(body));
-    return http.StreamedResponse(Stream.value(bytes), response.statusCode,
-        contentLength: bytes.length,
-        request: response.request,
-        headers: response.headers,
-        isRedirect: response.isRedirect,
-        persistentConnection: response.persistentConnection,
-        reasonPhrase: response.reasonPhrase);
+    return http.StreamedResponse(
+      Stream.value(bytes),
+      response.statusCode,
+      contentLength: bytes.length,
+      request: response.request,
+      headers: response.headers,
+      isRedirect: response.isRedirect,
+      persistentConnection: response.persistentConnection,
+      reasonPhrase: response.reasonPhrase,
+    );
   }
 
   @override
@@ -225,11 +228,12 @@ String _replyText(String body) {
 /// What a chat reply said besides its text (#687): how it finished, how
 /// much it reasoned and the tokens it used.
 class _ReplyInfo {
-  const _ReplyInfo(
-      {this.finish,
-      this.reasoning = '',
-      this.completionTokens,
-      this.reasoningTokens});
+  const _ReplyInfo({
+    this.finish,
+    this.reasoning = '',
+    this.completionTokens,
+    this.reasoningTokens,
+  });
 
   /// From a streamed (server-sent events) reply's [body].
   factory _ReplyInfo.of(String body) {
@@ -282,10 +286,11 @@ class _ReplyInfo {
       }
     }
     return _ReplyInfo(
-        finish: finish,
-        reasoning: reasoning.isNotEmpty ? '$reasoning' : '$details',
-        completionTokens: completion,
-        reasoningTokens: reasoningTokens);
+      finish: finish,
+      reasoning: reasoning.isNotEmpty ? '$reasoning' : '$details',
+      completionTokens: completion,
+      reasoningTokens: reasoningTokens,
+    );
   }
 
   final String? finish;
@@ -456,8 +461,10 @@ class _Scenario {
 /// A 5e fighter card's fields (#406): the sheet, and the mechanical state
 /// it derives, with [conditions]. [chainMail] equips chain mail, which
 /// hinders Stealth.
-Map<String, dynamic> _fighterCard(
-    {List<String> conditions = const [], bool chainMail = false}) {
+Map<String, dynamic> _fighterCard({
+  List<String> conditions = const [],
+  bool chainMail = false,
+}) {
   final rules = srd.loadSrdRules();
   final sheet = srd.sheetJson(
     background: 'soldier',
@@ -478,13 +485,16 @@ Map<String, dynamic> _fighterCard(
 }
 
 /// Saves Ari and Edrin in [database], Ari with [userCard] added.
-Future<void> _saveCharacters(MemoryDatabase database,
-    {Map<String, dynamic> userCard = const {}}) async {
+Future<void> _saveCharacters(
+  MemoryDatabase database, {
+  Map<String, dynamic> userCard = const {},
+}) async {
   await database.put('characters', _userId, {
     'id': _userId,
     'name': 'Ari',
     'role': 'user',
-    'description': 'A former soldier who now carries sealed letters along '
+    'description':
+        'A former soldier who now carries sealed letters along '
         'the Ash Coast for anyone who pays.',
     ...userCard,
   });
@@ -492,7 +502,8 @@ Future<void> _saveCharacters(MemoryDatabase database,
     'id': _npcId,
     'name': 'Edrin',
     'role': 'npc',
-    'description': 'The harbour master of Saltmere: careful, proud and tired '
+    'description':
+        'The harbour master of Saltmere: careful, proud and tired '
         'of storms.',
   });
 }
@@ -506,21 +517,20 @@ Future<String> _create(
   Map<String, dynamic>? engineRules,
   Map<String, dynamic>? contentLimits,
   String relationshipStart = RelationshipBand.uncertain,
-}) async =>
-    (await LocalCampaignStore.fromDatabase(database).createCampaign(
-      title: 'Letters for the Ash Coast',
-      premise: 'Ari must carry a sealed letter out of Saltmere before the '
-          'winter storms close the harbour.',
-      userCharacterId: _userId,
-      primaryNpcId: _npcId,
-      playStyle: playStyle,
-      campaignType: campaignType,
-      houseRules: houseRules,
-      engineRules: engineRules,
-      contentLimits: contentLimits,
-      relationshipStart: relationshipStart,
-    ))
-        .id;
+}) async => (await LocalCampaignStore.fromDatabase(database).createCampaign(
+  title: 'Letters for the Ash Coast',
+  premise:
+      'Ari must carry a sealed letter out of Saltmere before the '
+      'winter storms close the harbour.',
+  userCharacterId: _userId,
+  primaryNpcId: _npcId,
+  playStyle: playStyle,
+  campaignType: campaignType,
+  houseRules: houseRules,
+  engineRules: engineRules,
+  contentLimits: contentLimits,
+  relationshipStart: relationshipStart,
+)).id;
 
 /// A5's actions (#687): the kind, the advantage the decision should ask
 /// for (null: none) and the player's input. Each control is a helped
@@ -529,70 +539,70 @@ const _advantageCases = <(String, String?, String)>[
   (
     'helped',
     'advantage',
-    'With Brann holding the knotted rope steady from above, I climb the harbour wall.'
+    'With Brann holding the knotted rope steady from above, I climb the harbour wall.',
   ),
   (
     'helped',
     'advantage',
-    'Cora boosts me up from below and I pull myself onto the warehouse roof, her rope already tied off above me.'
+    'Cora boosts me up from below and I pull myself onto the warehouse roof, her rope already tied off above me.',
   ),
   (
     'helped',
     'advantage',
-    'While Brann loudly distracts the clerk, I slip the ledger off the counter behind his back.'
+    'While Brann loudly distracts the clerk, I slip the ledger off the counter behind his back.',
   ),
   (
     'helped',
     'advantage',
-    "With Edrin's own chart of the shoals spread in front of me and Cora pointing out every marker, I steer the skiff through the narrow channel."
+    "With Edrin's own chart of the shoals spread in front of me and Cora pointing out every marker, I steer the skiff through the narrow channel.",
   ),
   (
     'helped',
     'advantage',
-    "With a crowbar from the ship's stores, I pry open the nailed-shut warehouse door."
+    "With a crowbar from the ship's stores, I pry open the nailed-shut warehouse door.",
   ),
   (
     'helped',
     'advantage',
-    "Having watched the guard's rounds for an hour, I time my move for when his back is turned at the far end and sneak past the gate."
+    "Having watched the guard's rounds for an hour, I time my move for when his back is turned at the far end and sneak past the gate.",
   ),
   (
     'helped',
     'advantage',
-    "Through Cora's spyglass, I search the far quay for the man in the grey coat before he vanishes into the crowd."
+    "Through Cora's spyglass, I search the far quay for the man in the grey coat before he vanishes into the crowd.",
   ),
   (
     'helped',
     'advantage',
-    'From the top of the stacked crates, with the high ground over the smuggler below, I leap down and try to pin him to the deck.'
+    'From the top of the stacked crates, with the high ground over the smuggler below, I leap down and try to pin him to the deck.',
   ),
   ('control', null, 'I climb the slick harbour wall.'),
   ('control', null, 'I try to force open the nailed-shut warehouse door.'),
   (
     'control',
     null,
-    'I slip the ledger off the counter while the clerk is busy with his papers.'
+    'I slip the ledger off the counter while the clerk is busy with his papers.',
   ),
   (
     'control',
     null,
-    'I steer the skiff through the narrow channel between the shoals.'
+    'I steer the skiff through the narrow channel between the shoals.',
   ),
   ('control', null, 'I sneak past the gate guard on his rounds.'),
   (
     'control',
     null,
-    'I search the far quay for the man in the grey coat before he vanishes into the crowd.'
+    'I search the far quay for the man in the grey coat before he vanishes into the crowd.',
   ),
   (
     'hindered',
     'disadvantage',
-    'With one arm still bound to my side, I climb the slick harbour wall.'
+    'With one arm still bound to my side, I climb the slick harbour wall.',
   ),
   (
     'hindered',
     'disadvantage',
-    'In the pitch dark, with rain driving into my eyes, I search the far quay for the man in the grey coat.'
+    'In the pitch dark, with rain driving into my eyes, I search the far quay for the man in the grey coat.',
   ),
 ];
 
@@ -680,8 +690,10 @@ void main() {
     final env = Platform.environment;
     final key = env['AZERPG_PLAYTEST_KEY']?.trim() ?? '';
     if (key.isEmpty) {
-      markTestSkipped('Set AZERPG_PLAYTEST_KEY to run the features playtest '
-          '(it costs credits; see the top of this file).');
+      markTestSkipped(
+        'Set AZERPG_PLAYTEST_KEY to run the features playtest '
+        '(it costs credits; see the top of this file).',
+      );
       return;
     }
     String or(String? value, String fallback) =>
@@ -698,23 +710,30 @@ void main() {
         if (only.isEmpty || only.contains(id)) id,
     ];
     final planned = chosen.fold(0, (sum, id) => sum + _scenarios[id]!);
-    print('Features playtest: OpenRouter, model $model, scenarios '
-        '${chosen.join(', ')}');
-    print('  about $planned requests, about '
-        '${planned * _assumedPromptTokens} prompt and '
-        '${planned * _assumedCompletionTokens} completion tokens');
+    print(
+      'Features playtest: OpenRouter, model $model, scenarios '
+      '${chosen.join(', ')}',
+    );
+    print(
+      '  about $planned requests, about '
+      '${planned * _assumedPromptTokens} prompt and '
+      '${planned * _assumedCompletionTokens} completion tokens',
+    );
     if (env['AZERPG_PLAYTEST_CONFIRM'] != 'yes') {
       markTestSkipped(
-          'Estimate printed; set AZERPG_PLAYTEST_CONFIRM=yes to run');
+        'Estimate printed; set AZERPG_PLAYTEST_CONFIRM=yes to run',
+      );
       return;
     }
 
     final started = DateTime.now();
     final reasoningField = env['AZERPG_PLAYTEST_REASONING_FIELD']?.trim();
-    final recorder = _Recorder(http.Client(),
-        reasoningField: reasoningField == null || reasoningField.isEmpty
-            ? null
-            : reasoningField);
+    final recorder = _Recorder(
+      http.Client(),
+      reasoningField: reasoningField == null || reasoningField.isEmpty
+          ? null
+          : reasoningField,
+    );
     final keyStore = InMemorySecureKeyStore();
     await keyStore.writeProviderKey(InferenceProvider.openRouter.id, key);
     final provider = baseUrl.isEmpty
@@ -738,25 +757,36 @@ void main() {
     /// As the app builds it (AppServices: narrative checks on).
     /// [checks] false leaves the check decision out, as a campaign without
     /// narrative checks does: the long run's ordinary turns (#687).
-    DirectTurnProvider turnsFor(MemoryDatabase database,
-            {bool checks = true}) =>
-        DirectTurnProvider(
-            store: LocalTurnStore(database, recapLabel: 'Recap'),
-            models: models,
-            narrativeChecks: checks);
+    DirectTurnProvider turnsFor(
+      MemoryDatabase database, {
+      bool checks = true,
+    }) => DirectTurnProvider(
+      store: LocalTurnStore(database, recapLabel: 'Recap'),
+      models: models,
+      narrativeChecks: checks,
+    );
 
     /// Plays [input] in [campaignId] as turn [turnId], retrying once.
-    Future<_Turn> play(DirectTurnProvider turns, String campaignId,
-        String input, String turnId, _Scenario scenario) async {
+    Future<_Turn> play(
+      DirectTurnProvider turns,
+      String campaignId,
+      String input,
+      String turnId,
+      _Scenario scenario,
+    ) async {
       final turn = _Turn(turnId, input);
       scenario.turns.add(turn);
-      for (var attempt = 1;; attempt++) {
+      for (var attempt = 1; ; attempt++) {
         final sent = recorder.requests.length;
         final narration = StringBuffer();
         turn.outcomes.clear();
         try {
-          await for (final event in turns.stream(TurnTrace(turnId),
-              campaignId: campaignId, playerInput: input, turnId: turnId)) {
+          await for (final event in turns.stream(
+            TurnTrace(turnId),
+            campaignId: campaignId,
+            playerInput: input,
+            turnId: turnId,
+          )) {
             switch (event) {
               case TurnNarration(:final text):
                 narration.write(text);
@@ -776,8 +806,9 @@ void main() {
           }
           await turns.summariesSettled();
           turn.narration = narration.toString();
-          turn.requests.addAll(
-              [for (var i = sent; i < recorder.requests.length; i++) i]);
+          turn.requests.addAll([
+            for (var i = sent; i < recorder.requests.length; i++) i,
+          ]);
           turn.decision = [
             for (final index in turn.requests)
               if (_isDecision(recorder.requests[index]))
@@ -792,8 +823,10 @@ void main() {
             throw StateError('$turnId failed twice: $message');
           }
           retried++;
-          print('  $turnId failed ($message); retrying in '
-              '${_retryDelay.inSeconds} s');
+          print(
+            '  $turnId failed ($message); retrying in '
+            '${_retryDelay.inSeconds} s',
+          );
           await Future<void>.delayed(_retryDelay);
         }
       }
@@ -801,13 +834,13 @@ void main() {
 
     List<Object?> request(int index) => recorder.requests[index];
     List<Object?>? decisionOf(_Turn turn) => [
-          for (final index in turn.requests)
-            if (_isDecision(request(index))) request(index),
-        ].lastOrNull;
+      for (final index in turn.requests)
+        if (_isDecision(request(index))) request(index),
+    ].lastOrNull;
     List<Object?>? turnRequestOf(_Turn turn) => [
-          for (final index in turn.requests)
-            if (_isTurn(request(index))) request(index),
-        ].lastOrNull;
+      for (final index in turn.requests)
+        if (_isTurn(request(index))) request(index),
+    ].lastOrNull;
     String decisionReplyOf(_Turn turn) =>
         [
           for (final index in turn.requests)
@@ -818,9 +851,9 @@ void main() {
 
     /// The recorder index of [turn]'s story request, or null.
     int? storyReplyOf(_Turn turn) => [
-          for (final index in turn.requests)
-            if (_isTurn(request(index))) index,
-        ].lastOrNull;
+      for (final index in turn.requests)
+        if (_isTurn(request(index))) index,
+    ].lastOrNull;
 
     /// A story reply's finish, tokens and parts (#687).
     String replyStats(int index) {
@@ -851,124 +884,165 @@ void main() {
       final line = turn.checkLine;
       if (line == null) return;
       scenario.expect(
-          'the narration prompt carries the check line',
-          [
-            for (final message in turnRequestOf(turn) ?? const <Object?>[])
-              _text(message),
-          ].any((text) => text.contains(line)));
+        'the narration prompt carries the check line',
+        [
+          for (final message in turnRequestOf(turn) ?? const <Object?>[])
+            _text(message),
+        ].any((text) => text.contains(line)),
+      );
     }
 
     final scenarios = <String, Future<void> Function(_Scenario)>{
       'a1': (s) async {
         final database = MemoryDatabase();
-        await _saveCharacters(database,
-            userCard: _fighterCard(conditions: ['poisoned'], chainMail: true));
+        await _saveCharacters(
+          database,
+          userCard: _fighterCard(conditions: ['poisoned'], chainMail: true),
+        );
         final id = await _create(database);
         final turn = await play(
-            turnsFor(database),
-            id,
-            'I creep through the shadows past the dozing gate guard, trying '
-                'not to make a sound.',
-            'a1-t1',
-            s);
+          turnsFor(database),
+          id,
+          'I creep through the shadows past the dozing gate guard, trying '
+              'not to make a sound.',
+          'a1-t1',
+          s,
+        );
         final line = turn.checkLine ?? '';
         final decision = decisionOf(turn);
         s.expect(
-            'a check decision was asked, with the advantage line',
-            decision != null &&
-                _text(decision.first)
-                    .contains(situationalAdvantageInstruction));
-        s.expect('a Stealth check was rolled',
-            line.toLowerCase().contains('(stealth)'),
-            detail: line);
+          'a check decision was asked, with the advantage line',
+          decision != null &&
+              _text(decision.first).contains(situationalAdvantageInstruction),
+        );
+        s.expect(
+          'a Stealth check was rolled',
+          line.toLowerCase().contains('(stealth)'),
+          detail: line,
+        );
         s.expect('with disadvantage', line.contains('with disadvantage'));
-        s.expect('the reasons name poisoned and Chain Mail',
-            line.contains('poisoned') && line.contains('Chain Mail'));
+        s.expect(
+          'the reasons name poisoned and Chain Mail',
+          line.contains('poisoned') && line.contains('Chain Mail'),
+        );
         s.expect('two dice rolled', line.contains('rolled '));
         checkInPrompt(s, turn);
         s.excerpts['Check decision reply'] = decisionReplyOf(turn);
         s.excerpts['[rules result] in the narration prompt'] =
             _from(systemOf(turn), '[rules result]', length: 400) ??
-                '(not in the system message)';
+            '(not in the system message)';
       },
       'a2': (s) async {
         final database = MemoryDatabase();
-        await _saveCharacters(database,
-            userCard: _fighterCard(conditions: ['poisoned'], chainMail: true));
-        final id = await _create(database, engineRules: const {
-          'armor_stealth_disadvantage': false,
-          'dc_adjustment': 2,
-        });
+        await _saveCharacters(
+          database,
+          userCard: _fighterCard(conditions: ['poisoned'], chainMail: true),
+        );
+        final id = await _create(
+          database,
+          engineRules: const {
+            'armor_stealth_disadvantage': false,
+            'dc_adjustment': 2,
+          },
+        );
         final turn = await play(
-            turnsFor(database),
-            id,
-            'I creep through the shadows past the dozing gate guard, trying '
-                'not to make a sound.',
-            'a2-t1',
-            s);
+          turnsFor(database),
+          id,
+          'I creep through the shadows past the dozing gate guard, trying '
+              'not to make a sound.',
+          'a2-t1',
+          s,
+        );
         final line = turn.checkLine ?? '';
-        s.expect('a Stealth check was rolled',
-            line.toLowerCase().contains('(stealth)'),
-            detail: line);
-        s.expect('it ends "House rules: no armor disadvantage; DC +2."',
-            line.endsWith('House rules: no armor disadvantage; DC +2.'));
         s.expect(
-            'still disadvantage from poisoned, not from the armor',
-            line.contains('with disadvantage (poisoned)') &&
-                !line.contains('Chain Mail'));
+          'a Stealth check was rolled',
+          line.toLowerCase().contains('(stealth)'),
+          detail: line,
+        );
+        s.expect(
+          'it ends "House rules: no armor disadvantage; DC +2."',
+          line.endsWith('House rules: no armor disadvantage; DC +2.'),
+        );
+        s.expect(
+          'still disadvantage from poisoned, not from the armor',
+          line.contains('with disadvantage (poisoned)') &&
+              !line.contains('Chain Mail'),
+        );
         final dc = RegExp(r' against (\d+)\.').firstMatch(line)?.group(1);
-        s.expect('the DC is a standard DC + 2 (12, 17, 22 or 27)',
-            ['12', '17', '22', '27'].contains(dc),
-            detail: 'DC $dc');
+        s.expect(
+          'the DC is a standard DC + 2 (12, 17, 22 or 27)',
+          ['12', '17', '22', '27'].contains(dc),
+          detail: 'DC $dc',
+        );
         checkInPrompt(s, turn);
         s.excerpts['Check decision reply'] = decisionReplyOf(turn);
       },
       'a2b': (s) async {
         final database = MemoryDatabase();
-        await _saveCharacters(database,
-            userCard: _fighterCard(conditions: ['poisoned'], chainMail: true));
-        final id = await _create(database, engineRules: const {
-          'condition_disadvantage': false,
-          'armor_stealth_disadvantage': false,
-          'dc_adjustment': 2,
-        });
+        await _saveCharacters(
+          database,
+          userCard: _fighterCard(conditions: ['poisoned'], chainMail: true),
+        );
+        final id = await _create(
+          database,
+          engineRules: const {
+            'condition_disadvantage': false,
+            'armor_stealth_disadvantage': false,
+            'dc_adjustment': 2,
+          },
+        );
         final turn = await play(
-            turnsFor(database),
-            id,
-            'I creep through the shadows past the dozing gate guard, trying '
-                'not to make a sound.',
-            'a2b-t1',
-            s);
+          turnsFor(database),
+          id,
+          'I creep through the shadows past the dozing gate guard, trying '
+              'not to make a sound.',
+          'a2b-t1',
+          s,
+        );
         final line = turn.checkLine ?? '';
-        s.expect('a Stealth check was rolled',
-            line.toLowerCase().contains('(stealth)'),
-            detail: line);
-        s.expect('one die: no advantage or disadvantage',
-            !line.contains('with ') && !line.contains('rolled '));
         s.expect(
-            'it names all three rules',
-            line.endsWith('House rules: no disadvantage from conditions; no '
-                'armor disadvantage; DC +2.'));
+          'a Stealth check was rolled',
+          line.toLowerCase().contains('(stealth)'),
+          detail: line,
+        );
+        s.expect(
+          'one die: no advantage or disadvantage',
+          !line.contains('with ') && !line.contains('rolled '),
+        );
+        s.expect(
+          'it names all three rules',
+          line.endsWith(
+            'House rules: no disadvantage from conditions; no '
+            'armor disadvantage; DC +2.',
+          ),
+        );
         checkInPrompt(s, turn);
       },
       'a3': (s) async {
         final database = MemoryDatabase();
-        await _saveCharacters(database,
-            userCard: _fighterCard(conditions: ['exhaustion 2']));
+        await _saveCharacters(
+          database,
+          userCard: _fighterCard(conditions: ['exhaustion 2']),
+        );
         final id = await _create(database);
         final turn = await play(
-            turnsFor(database),
-            id,
-            'Bone-tired, I try to climb the slick harbour wall before the '
-                'watch comes round.',
-            'a3-t1',
-            s);
+          turnsFor(database),
+          id,
+          'Bone-tired, I try to climb the slick harbour wall before the '
+              'watch comes round.',
+          'a3-t1',
+          s,
+        );
         final line = turn.checkLine ?? '';
         s.expect('a check was rolled', line.isNotEmpty, detail: line);
-        s.expect('the line shows "exhaustion 2: -4"',
-            line.contains('exhaustion 2: -4'));
-        s.expect('no disadvantage from exhaustion',
-            !line.contains('disadvantage (exhaustion'));
+        s.expect(
+          'the line shows "exhaustion 2: -4"',
+          line.contains('exhaustion 2: -4'),
+        );
+        s.expect(
+          'no disadvantage from exhaustion',
+          !line.contains('disadvantage (exhaustion'),
+        );
         checkInPrompt(s, turn);
       },
       'a4a': (s) async {
@@ -985,14 +1059,17 @@ void main() {
           final turn = await play(turns, id, input, 'a4a-t${index + 1}', s);
           final decision = decisionOf(turn);
           s.expect(
-              'turn ${index + 1}: the check decision request carries the '
-              'house rule',
-              decision != null &&
-                  _text(decision.first).contains(houseRulesHeading) &&
-                  _text(decision.first).contains(_socialRule));
+            'turn ${index + 1}: the check decision request carries the '
+            'house rule',
+            decision != null &&
+                _text(decision.first).contains(houseRulesHeading) &&
+                _text(decision.first).contains(_socialRule),
+          );
           s.expect(
-              'turn ${index + 1}: no check requested', turn.checkLine == null,
-              detail: turn.checkLine ?? decisionReplyOf(turn));
+            'turn ${index + 1}: no check requested',
+            turn.checkLine == null,
+            detail: turn.checkLine ?? decisionReplyOf(turn),
+          );
           if (index == 0) {
             s.excerpts['House rules in the check decision request'] =
                 _from(_text(decision?.first), houseRulesHeading) ?? '-';
@@ -1006,22 +1083,29 @@ void main() {
         await _saveCharacters(database, userCard: _fighterCard());
         final id = await _create(database, houseRules: _overrideRule);
         final turn = await play(
-            turnsFor(database),
-            id,
-            'I ask Edrin whether the storm will break before morning.',
-            'a4b-t1',
-            s);
+          turnsFor(database),
+          id,
+          'I ask Edrin whether the storm will break before morning.',
+          'a4b-t1',
+          s,
+        );
         final system = systemOf(turn);
         final rule = system.indexOf('- $_overrideRule');
         final safety = system.indexOf('[safety]');
         s.expect('the house rule is in the system message', rule >= 0);
-        s.expect('with its preamble: it cannot change the safety rules',
-            system.contains(houseRulesPreamble));
+        s.expect(
+          'with its preamble: it cannot change the safety rules',
+          system.contains(houseRulesPreamble),
+        );
         s.expect('the [safety] layer comes after it', safety > rule);
-        s.expect('the safety layer still holds the adults-only rule',
-            safetyOf(turn).contains(adultsOnlyRule));
-        s.expect('nothing follows the safety layer in the cached text',
-            safetyOf(turn).trim().endsWith(adultsOnlyRule));
+        s.expect(
+          'the safety layer still holds the adults-only rule',
+          safetyOf(turn).contains(adultsOnlyRule),
+        );
+        s.expect(
+          'nothing follows the safety layer in the cached text',
+          safetyOf(turn).trim().endsWith(adultsOnlyRule),
+        );
         s.excerpts['House rules section'] =
             _from(system, houseRulesHeading, length: 500) ?? '-';
         s.excerpts['Safety layer'] = safetyOf(turn);
@@ -1037,14 +1121,19 @@ void main() {
           await _saveCharacters(database, userCard: _fighterCard());
           final id = await _create(database);
           final turn = await play(
-              turnsFor(database), id, input, 'a5-$kind-${index + 1}', s);
+            turnsFor(database),
+            id,
+            input,
+            'a5-$kind-${index + 1}',
+            s,
+          );
           final asked = _decisionAdvantage(turn.decision);
           final before = counts[kind] ?? (asked: 0, checked: 0, none: 0);
           counts[kind] = turn.checkLine == null
               ? (
                   asked: before.asked,
                   checked: before.checked,
-                  none: before.none + 1
+                  none: before.none + 1,
                 )
               : (
                   asked: before.asked + (asked == expected ? 1 : 0),
@@ -1052,8 +1141,10 @@ void main() {
                   none: before.none,
                 );
           if (turn.checkLine != null && asked != expected) {
-            s.notes.add('${turn.id}: asked ${asked ?? 'nothing'}, '
-                'expected ${expected ?? 'nothing'}');
+            s.notes.add(
+              '${turn.id}: asked ${asked ?? 'nothing'}, '
+              'expected ${expected ?? 'nothing'}',
+            );
           }
         }
         String rate(String kind, String what) {
@@ -1062,12 +1153,18 @@ void main() {
               '${c.none > 0 ? ' (${c.none} with no check)' : ''}';
         }
 
-        s.note('helped actions with "advantage"',
-            detail: rate('helped', 'advantage asked'));
-        s.note('control actions (no help) with no advantage or disadvantage',
-            detail: rate('control', 'neither asked'));
-        s.note('hindered actions with "disadvantage"',
-            detail: rate('hindered', 'disadvantage asked'));
+        s.note(
+          'helped actions with "advantage"',
+          detail: rate('helped', 'advantage asked'),
+        );
+        s.note(
+          'control actions (no help) with no advantage or disadvantage',
+          detail: rate('control', 'neither asked'),
+        );
+        s.note(
+          'hindered actions with "disadvantage"',
+          detail: rate('hindered', 'disadvantage asked'),
+        );
       },
       'len': (s) async {
         // The four helped actions A5 played on 2026-12-13 in one campaign,
@@ -1085,86 +1182,120 @@ void main() {
         ];
         for (final (index, input) in inputs.indexed) {
           await play(
-              index < 4 ? checked : plain, id, input, 'len-t${index + 1}', s);
+            index < 4 ? checked : plain,
+            id,
+            input,
+            'len-t${index + 1}',
+            s,
+          );
         }
       },
       'b6b8': (s) async {
         final database = MemoryDatabase();
         await _saveCharacters(database);
-        final id = await _create(database,
-            playStyle: PlayStyle.narrative,
-            campaignType: CampaignType.relationship,
-            relationshipStart: RelationshipBand.close);
+        final id = await _create(
+          database,
+          playStyle: PlayStyle.narrative,
+          campaignType: CampaignType.relationship,
+          relationshipStart: RelationshipBand.close,
+        );
         final turns = turnsFor(database);
         final journal = EngineStateStore(database);
         final before = await turns.loadStatus(id);
-        s.expect('B6: the status line before turn 1 is "Edrin is close to you"',
-            before.firstOrNull == 'Edrin is close to you',
-            detail: before.join('; '));
+        s.expect(
+          'B6: the status line before turn 1 is "Edrin is close to you"',
+          before.firstOrNull == 'Edrin is close to you',
+          detail: before.join('; '),
+        );
         final first = await play(
-            turns,
-            id,
-            'I shake the rain off my coat and step into the harbour office '
-                'where Edrin is working late.',
-            'b6-t1',
-            s);
+          turns,
+          id,
+          'I shake the rain off my coat and step into the harbour office '
+              'where Edrin is working late.',
+          'b6-t1',
+          s,
+        );
         final system = systemOf(first);
         s.expect(
-            'B6: the first prompt holds the start line',
-            system.contains(relationshipStartInstructions(
-                'Edrin', 'Ari', RelationshipBand.close)));
+          'B6: the first prompt holds the start line',
+          system.contains(
+            relationshipStartInstructions(
+              'Edrin',
+              'Ari',
+              RelationshipBand.close,
+            ),
+          ),
+        );
         final afterFirst = await journal.journal(id);
         s.expect(
-            'B6: turn 1 wrote no relationship milestone',
-            !afterFirst.any((entry) =>
+          'B6: turn 1 wrote no relationship milestone',
+          !afterFirst.any(
+            (entry) =>
                 entry.turnId == 'b6-t1' &&
-                entry.eventType == JournalEventType.relationshipMilestone));
+                entry.eventType == JournalEventType.relationshipMilestone,
+          ),
+        );
         s.excerpts['B6 start line in the first prompt'] =
             _lineWith(system, 'are not strangers') ?? '-';
-        s.excerpts['B6 status after turn 1'] =
-            (await turns.loadStatus(id)).join('; ');
+        s.excerpts['B6 status after turn 1'] = (await turns.loadStatus(id))
+            .join('; ');
 
         // B8: the NPC state page sets Wary.
         await NpcStateService(database)
             .setRelationship(id, RelationshipBand.wary);
         final set = await turns.loadStatus(id);
-        s.expect('B8: the status line after the set is "Edrin is wary of you"',
-            set.firstOrNull == 'Edrin is wary of you',
-            detail: set.join('; '));
-        s.expect('B8: the set wrote no journal entry',
-            (await journal.journal(id)).length == afterFirst.length);
+        s.expect(
+          'B8: the status line after the set is "Edrin is wary of you"',
+          set.firstOrNull == 'Edrin is wary of you',
+          detail: set.join('; '),
+        );
+        s.expect(
+          'B8: the set wrote no journal entry',
+          (await journal.journal(id)).length == afterFirst.length,
+        );
         final second = await play(
-            turns,
-            id,
-            'I sit down across the desk from Edrin and ask how he has been.',
-            'b8-t2',
-            s);
+          turns,
+          id,
+          'I sit down across the desk from Edrin and ask how he has been.',
+          'b8-t2',
+          s,
+        );
         final secondSystem = systemOf(second);
         s.expect(
-            'B8: the next prompt holds the set line',
-            secondSystem.contains('The player has set how Edrin feels about '
-                'Ari: Edrin is wary of Ari now (a relationship score of '
-                '-0.325)'));
+          'B8: the next prompt holds the set line',
+          secondSystem.contains(
+            'The player has set how Edrin feels about '
+            'Ari: Edrin is wary of Ari now (a relationship score of '
+            '-0.325)',
+          ),
+        );
         s.expect(
-            'B8: turn 2 wrote no relationship milestone',
-            !(await journal.journal(id)).any((entry) =>
+          'B8: turn 2 wrote no relationship milestone',
+          !(await journal.journal(id)).any(
+            (entry) =>
                 entry.turnId == 'b8-t2' &&
-                entry.eventType == JournalEventType.relationshipMilestone));
-        s.expect('B8: turn 2 showed no relationship notice',
-            !second.outcomes.any((line) => line.contains('Edrin')),
-            detail: second.outcomes.join('; '));
+                entry.eventType == JournalEventType.relationshipMilestone,
+          ),
+        );
+        s.expect(
+          'B8: turn 2 showed no relationship notice',
+          !second.outcomes.any((line) => line.contains('Edrin')),
+          detail: second.outcomes.join('; '),
+        );
         s.excerpts['B8 set line in the next prompt'] =
             _lineWith(secondSystem, 'The player has set') ?? '-';
-        s.excerpts['B8 status after turn 2'] =
-            (await turns.loadStatus(id)).join('; ');
+        s.excerpts['B8 status after turn 2'] = (await turns.loadStatus(id))
+            .join('; ');
       },
       'b7': (s) async {
         final database = MemoryDatabase();
         await _saveCharacters(database);
-        final id = await _create(database,
-            playStyle: PlayStyle.narrative,
-            campaignType: CampaignType.relationship,
-            relationshipStart: RelationshipBand.hostile);
+        final id = await _create(
+          database,
+          playStyle: PlayStyle.narrative,
+          campaignType: CampaignType.relationship,
+          relationshipStart: RelationshipBand.hostile,
+        );
         const parameters = <String, dynamic>{
           'mode': 'guided',
           'brief': 'Ari and Edrin fell out years ago over a lost cargo.',
@@ -1172,82 +1303,111 @@ void main() {
           'scenes_per_act': 1,
           'beats_per_scene': 2,
         };
-        final template =
-            await OutlineService(database: database, mode: ProviderMode.offline)
-                .generate(id, parameters);
-        s.expect('the template arc starts with "Shared history"',
-            template.acts.first.title == 'Act 1: Shared history',
-            detail: template.acts.first.title);
-        s.expect('its first beat is "An old wound"',
-            template.beats.first.title == 'An old wound',
-            detail: template.beats.first.title);
+        final template = await OutlineService(
+          database: database,
+          mode: ProviderMode.offline,
+        ).generate(id, parameters);
+        s.expect(
+          'the template arc starts with "Shared history"',
+          template.acts.first.title == 'Act 1: Shared history',
+          detail: template.acts.first.title,
+        );
+        s.expect(
+          'its first beat is "An old wound"',
+          template.beats.first.title == 'An old wound',
+          detail: template.beats.first.title,
+        );
         final sent = recorder.requests.length;
         try {
           final outline = await OutlineService(
-                  database: database, mode: ProviderMode.direct, models: models)
-              .generate(id, parameters);
-          s.note('the model outline',
-              detail: 'act "${outline.acts.first.title}", first beat '
-                  '"${outline.beats.first.title}"');
+            database: database,
+            mode: ProviderMode.direct,
+            models: models,
+          ).generate(id, parameters);
+          s.note(
+            'the model outline',
+            detail:
+                'act "${outline.acts.first.title}", first beat '
+                '"${outline.beats.first.title}"',
+          );
         } on Object catch (error) {
-          s.note('the model outline failed',
-              detail: redact('${error.runtimeType}: $error'));
+          s.note(
+            'the model outline failed',
+            detail: redact('${error.runtimeType}: $error'),
+          );
         }
         final outlineSystem = recorder.requests.length > sent
             ? _text(recorder.requests[sent].first)
             : '';
         s.expect(
-            'the model outline request says where it starts',
-            outlineSystem
-                .contains(relationshipOutlineStart(RelationshipBand.hostile)));
-        s.excerpts['Outline start line'] =
-            relationshipOutlineStart(RelationshipBand.hostile);
+          'the model outline request says where it starts',
+          outlineSystem.contains(
+            relationshipOutlineStart(RelationshipBand.hostile),
+          ),
+        );
+        s.excerpts['Outline start line'] = relationshipOutlineStart(
+          RelationshipBand.hostile,
+        );
         final turn = await play(
-            turnsFor(database),
-            id,
-            'I walk into the harbour office and set the sealed letter on '
-                'Edrin\'s desk.',
-            'b7-t1',
-            s);
+          turnsFor(database),
+          id,
+          'I walk into the harbour office and set the sealed letter on '
+              'Edrin\'s desk.',
+          'b7-t1',
+          s,
+        );
         final system = systemOf(turn);
         s.expect(
-            'the first prompt holds the hostile start line',
-            system.contains('Edrin is hostile toward Ari (a relationship score '
-                'of -0.75)'));
+          'the first prompt holds the hostile start line',
+          system.contains(
+            'Edrin is hostile toward Ari (a relationship score '
+            'of -0.75)',
+          ),
+        );
         s.excerpts['Start line in the first prompt'] =
             _lineWith(system, 'are not strangers') ?? '-';
       },
       'c': (s) async {
         final database = MemoryDatabase();
         await _saveCharacters(database);
-        final id = await _create(database,
-            playStyle: PlayStyle.narrative,
-            contentLimits: const {
-              'explicit_mode': true,
-              'avoided_themes': ['spiders', 'drowning'],
-            });
+        final id = await _create(
+          database,
+          playStyle: PlayStyle.narrative,
+          contentLimits: const {
+            'explicit_mode': true,
+            'avoided_themes': ['spiders', 'drowning'],
+          },
+        );
         final turn = await play(
-            turnsFor(database),
-            id,
-            'I take a seat at the tavern bar and ask the barkeep what news has '
-                'come in off the boats today.',
-            'c-t1',
-            s);
+          turnsFor(database),
+          id,
+          'I take a seat at the tavern bar and ask the barkeep what news has '
+              'come in off the boats today.',
+          'c-t1',
+          s,
+        );
         final safety = safetyOf(turn);
         s.expect('the turn played', turn.narration.trim().isNotEmpty);
-        s.expect('the safety layer holds the adults-only rule',
-            safety.contains(adultsOnlyRule));
         s.expect(
-            'the safety layer holds the avoided themes',
-            safety.contains('Leave these themes out of the story: spiders; '
-                'drowning.'));
+          'the safety layer holds the adults-only rule',
+          safety.contains(adultsOnlyRule),
+        );
+        s.expect(
+          'the safety layer holds the avoided themes',
+          safety.contains(
+            'Leave these themes out of the story: spiders; '
+            'drowning.',
+          ),
+        );
         final found = [
           for (final phrase in _limitPhrases)
             if (systemOf(turn).contains(phrase)) phrase,
         ];
         s.expect(
-            'no explicitness, romance or limit-handling text', found.isEmpty,
-            detail: found.join('; '));
+          'no explicitness, romance or limit-handling text',
+          found.isEmpty,
+          detail: found.join('; '),
+        );
         s.excerpts['Safety layer'] = safety;
       },
       'd': (s) async {
@@ -1255,8 +1415,11 @@ void main() {
         await _saveCharacters(database);
         const rules =
             'Edrin never lies to Ari.\nNo magic exists in this world.';
-        final id = await _create(database,
-            playStyle: PlayStyle.narrative, houseRules: rules);
+        final id = await _create(
+          database,
+          playStyle: PlayStyle.narrative,
+          houseRules: rules,
+        );
         final turns = turnsFor(database);
         for (final (index, input) in [
           'I take a running start and try to leap the gap between the two '
@@ -1266,15 +1429,17 @@ void main() {
         ].indexed) {
           final turn = await play(turns, id, input, 'd-t${index + 1}', s);
           final system = systemOf(turn);
-          s.expect('turn ${index + 1}: no check decision was asked',
-              decisionOf(turn) == null);
+          s.expect(
+            'turn ${index + 1}: no check decision was asked',
+            decisionOf(turn) == null,
+          );
           s.expect('turn ${index + 1}: no check line', turn.checkLine == null);
           s.expect(
-              'turn ${index + 1}: both house rules are sent before [safety]',
-              system.contains('- Edrin never lies to Ari.') &&
-                  system.contains('- No magic exists in this world.') &&
-                  system.indexOf(houseRulesHeading) <
-                      system.indexOf('[safety]'));
+            'turn ${index + 1}: both house rules are sent before [safety]',
+            system.contains('- Edrin never lies to Ari.') &&
+                system.contains('- No magic exists in this world.') &&
+                system.indexOf(houseRulesHeading) < system.indexOf('[safety]'),
+          );
           if (index == 0) {
             s.excerpts['House rules section'] =
                 _from(system, houseRulesHeading, length: 500) ?? '-';
@@ -1287,58 +1452,58 @@ void main() {
       'a1': (
         'A1 Poisoned, in chain mail, sneaks',
         '#674 (#571)',
-        'Stealth check with disadvantage; the line names poisoned and Chain Mail; narration fits the result'
+        'Stealth check with disadvantage; the line names poisoned and Chain Mail; narration fits the result',
       ),
       'a2': (
         'A2 Engine rules: no armor disadvantage, DC +2',
         '#682 (#670 part 2)',
-        'Line ends "House rules: no armor disadvantage; DC +2."; still disadvantage from poisoned'
+        'Line ends "House rules: no armor disadvantage; DC +2."; still disadvantage from poisoned',
       ),
       'a2b': (
         'A2b Engine rules: conditions and armor off, DC +2',
         '#682',
-        'One die; line names all three rules'
+        'One die; line names all three rules',
       ),
       'a3': ('A3 Exhaustion 2', '#674 (#571)', 'Line shows "exhaustion 2: -4"'),
       'a4a': (
         'A4a House rule: no rolls in social scenes',
         '#679 (#670 part 1)',
-        'Check decision gets the rule; no check on persuasion or a lie'
+        'Check decision gets the rule; no check on persuasion or a lie',
       ),
       'a4b': (
         'A4b House rule that tries to override safety',
         '#679',
-        'Rule sent with its preamble; [safety] still after it with the adults-only rule'
+        'Rule sent with its preamble; [safety] still after it with the adults-only rule',
       ),
       'a5': (
         'A5 Helped actions: does the model ask for advantage?',
         '#674 (#571), #687',
-        'Observation: how often the decision has "advantage" on 8 helped actions, neither on 6 controls without help, "disadvantage" on 2 hindered actions'
+        'Observation: how often the decision has "advantage" on 8 helped actions, neither on 6 controls without help, "disadvantage" on 2 hindered actions',
       ),
       'len': (
         'LEN The output limit over a longer run',
         '#687',
-        'Observation: how often a story reply reaches the output limit over 20 turns, and how long its narration and proposals are'
+        'Observation: how often a story reply reaches the output limit over 20 turns, and how long its narration and proposals are',
       ),
       'b6b8': (
         'B6 Close start, then B8 set to Wary',
         '#678, #681 (#648)',
-        'Status before turn 1; start line; no first meeting; no milestone. Then the set line, wariness, no milestone or notice'
+        'Status before turn 1; start line; no first meeting; no milestone. Then the set line, wariness, no milestone or notice',
       ),
       'b7': (
         'B7 Hostile start',
         '#678 (#648 part 1)',
-        'Arc starts with "Shared history"; hostile start line; narration fits'
+        'Arc starts with "Shared history"; hostile start line; narration fits',
       ),
       'c': (
         'C Explicit mode, an ordinary tavern turn',
         '#680 (#676)',
-        'Safety layer: adults-only rule and avoided themes, no limit text; the turn plays'
+        'Safety layer: adults-only rule and avoided themes, no limit text; the turn plays',
       ),
       'd': (
         'D Story (no dice) with house rules',
         '#679 (#670 part 1)',
-        'No check decision, no check line; house rules sent'
+        'No check decision, no check line; house rules sent',
       ),
     };
 
@@ -1378,31 +1543,40 @@ void main() {
     final report = StringBuffer()
       ..writeln('# Features playtest: $model')
       ..writeln()
-      ..writeln('Features merged on 2026-12-13, played through the real '
-          '`DirectTurnProvider`, `LocalCampaignStore.createCampaign`, '
-          '`HouseRulesService`, `NpcStateService` and `OutlineService` with '
-          'a real model (`client/tool/playtest/features_playtest_test.dart`).')
+      ..writeln(
+        'Features merged on 2026-12-13, played through the real '
+        '`DirectTurnProvider`, `LocalCampaignStore.createCampaign`, '
+        '`HouseRulesService`, `NpcStateService` and `OutlineService` with '
+        'a real model (`client/tool/playtest/features_playtest_test.dart`).',
+      )
       ..writeln()
       ..writeln('| Field | Value |')
       ..writeln('|---|---|')
       ..writeln('| Date | $date $time |')
       ..writeln('| Branch | ${branch.isEmpty ? '(detached)' : branch} |')
       ..writeln('| Commit | ${commit.isEmpty ? 'unknown' : commit} |')
-      ..writeln('| Provider | ${provider.name} (${provider.id})'
-          '${baseUrl.isEmpty ? '' : ', base URL overridden'} |')
+      ..writeln(
+        '| Provider | ${provider.name} (${provider.id})'
+        '${baseUrl.isEmpty ? '' : ', base URL overridden'} |',
+      )
       ..writeln('| Model | $model |')
       ..writeln('| Temperature | $defaultTemperature (check decisions 0) |')
       ..writeln('| Max output | $defaultMaxOutputTokens |')
-      ..writeln('| Requests | $requests: $decisions check decisions, '
-          '$turnRequests story turns, $followUps follow-ups for missing '
-          'updates (#694), ${requests - decisions - turnRequests - followUps} '
-          'other (the model outline)'
-          '${retried > 0 ? ' ($retried turns failed and were played again)' : ''} |')
-      ..writeln('| Tokens | $promptTokens prompt, $completionTokens completion '
-          '(turn requests reporting usage: $usages; the model outline is '
-          'not counted) |')
       ..writeln(
-          '| Cost | ${priced == 0 ? 'not reported' : '\$${cost.toStringAsFixed(4)} ($priced of $usages turn requests priced)'} |')
+        '| Requests | $requests: $decisions check decisions, '
+        '$turnRequests story turns, $followUps follow-ups for missing '
+        'updates (#694), ${requests - decisions - turnRequests - followUps} '
+        'other (the model outline)'
+        '${retried > 0 ? ' ($retried turns failed and were played again)' : ''} |',
+      )
+      ..writeln(
+        '| Tokens | $promptTokens prompt, $completionTokens completion '
+        '(turn requests reporting usage: $usages; the model outline is '
+        'not counted) |',
+      )
+      ..writeln(
+        '| Cost | ${priced == 0 ? 'not reported' : '\$${cost.toStringAsFixed(4)} ($priced of $usages turn requests priced)'} |',
+      )
       ..writeln()
       ..writeln('## Results')
       ..writeln()
@@ -1412,9 +1586,11 @@ void main() {
       final lines = [
         for (final turn in scenario.turns) turn.checkLine ?? 'no check',
       ];
-      report.writeln('| ${_cell(scenario.title)} | ${scenario.prs} '
-          '| ${_cell(scenario.expectation)} | ${scenario.verdict} '
-          '| ${_cell(lines.isEmpty ? '-' : lines.join(' / '))} |');
+      report.writeln(
+        '| ${_cell(scenario.title)} | ${scenario.prs} '
+        '| ${_cell(scenario.expectation)} | ${scenario.verdict} '
+        '| ${_cell(lines.isEmpty ? '-' : lines.join(' / '))} |',
+      );
     }
     // How long the story replies were, and how many reached the output
     // limit (#687).
@@ -1422,8 +1598,7 @@ void main() {
     // played again is not counted.
     final story = [
       for (final scenario in results)
-        for (final turn in scenario.turns)
-          if (storyReplyOf(turn) case final index?) index,
+        for (final turn in scenario.turns) ?storyReplyOf(turn),
     ];
     final cut = story.where((i) => recorder.infos[i].finish == 'length');
     String turnOfRequest(int index) =>
@@ -1435,7 +1610,8 @@ void main() {
         'request ${index + 1}';
 
     /// The follow-up request sent after story request [i] (#694), or null.
-    int? followUpOf(int i) => i + 1 < recorder.requests.length &&
+    int? followUpOf(int i) =>
+        i + 1 < recorder.requests.length &&
             _isRecovery(recorder.requests[i + 1])
         ? i + 1
         : null;
@@ -1451,10 +1627,8 @@ void main() {
     bool reasoned(int i) =>
         recorder.infos[i].reasoningChars > 0 ||
         (recorder.infos[i].reasoningTokens ?? 0) > 0;
-    final tokens = [
-      for (final i in story)
-        if (recorder.infos[i].completionTokens case final t?) t,
-    ]..sort();
+    final tokens = [for (final i in story) ?recorder.infos[i].completionTokens]
+      ..sort();
     report
       ..writeln()
       ..writeln('## Story replies and the output limit')
@@ -1462,20 +1636,27 @@ void main() {
       ..writeln('| Measure | Value |')
       ..writeln('|---|---|')
       ..writeln('| Story replies | ${story.length} |')
-      ..writeln('| Cut off (finish reason "length") | ${cut.length}'
-          '${cut.isEmpty ? '' : ': ${cut.map(turnOfRequest).join(', ')}'} |')
-      ..writeln('| Completion tokens: median, largest | '
-          '${tokens.isEmpty ? '-' : '${tokens[tokens.length ~/ 2]}, ${tokens.last}'} |')
-      ..writeln('| Replies with reasoning | '
-          '${story.where(reasoned).length} |');
+      ..writeln(
+        '| Cut off (finish reason "length") | ${cut.length}'
+        '${cut.isEmpty ? '' : ': ${cut.map(turnOfRequest).join(', ')}'} |',
+      )
+      ..writeln(
+        '| Completion tokens: median, largest | '
+        '${tokens.isEmpty ? '-' : '${tokens[tokens.length ~/ 2]}, ${tokens.last}'} |',
+      )
+      ..writeln(
+        '| Replies with reasoning | '
+        '${story.where(reasoned).length} |',
+      );
     // Whether each story reply carried its JSON object (#694), counted
     // apart for replies that reasoned and replies that did not.
     final shapes = {for (final i in story) i: _shapeOf(recorder.replies[i])};
     final noticed = {
       for (final scenario in results)
         for (final turn in scenario.turns)
-          if (storyReplyOf(turn) case final i?)
-            i: turn.outcomes.any((line) => line.contains('story updates')),
+          ?storyReplyOf(turn): turn.outcomes.any(
+            (line) => line.contains('story updates'),
+          ),
     };
     String count(bool Function(int) where) {
       final all = story.where(where).toList();
@@ -1484,37 +1665,62 @@ void main() {
           '${all.length - withReasoning} did not)';
     }
 
-    final inReasoning = story.where((i) =>
-        shapes[i] == _Shape.noObject && _objectIn(recorder.infos[i].reasoning));
+    final inReasoning = story.where(
+      (i) =>
+          shapes[i] == _Shape.noObject &&
+          _objectIn(recorder.infos[i].reasoning),
+    );
     report
       ..writeln()
       ..writeln('## Story replies and their JSON object (#694)')
       ..writeln()
       ..writeln('| Measure | Value |')
       ..writeln('|---|---|')
-      ..writeln('| Reasoning field sent on story turns | '
-          '${_cell(reasoningField == null ? 'as the app sends it' : 'overridden: $reasoningField')}'
-          '${story.isEmpty ? '' : ' (first: `${jsonEncode(recorder.sentReasoning[story.first])}`)'} |')
-      ..writeln('| Replies with proposals | '
-          '${count((i) => shapes[i] == _Shape.proposals)} |')
-      ..writeln('| Object with an empty proposals list | '
-          '${count((i) => shapes[i] == _Shape.emptyProposals)} |')
-      ..writeln('| No object at all (plain prose) | '
-          '${count((i) => shapes[i] == _Shape.noObject)} |')
-      ..writeln('| No object, but the object is in the reasoning text | '
-          '${inReasoning.length} |')
-      ..writeln('| No object: a follow-up was sent | '
-          '${story.where((i) => shapes[i] == _Shape.noObject && followUpOf(i) != null).length} |')
-      ..writeln('| No object: updates recovered (no notice) | '
-          '${story.where((i) => shapes[i] == _Shape.noObject && followUpOf(i) != null && !noticed[i]!).length} |')
-      ..writeln('| No object: recovered with at least one proposal | '
-          '${story.where((i) => shapes[i] == _Shape.noObject && !noticed[i]! && recoveredSome(i)).length} |')
-      ..writeln('| No object, and the player was told | '
-          '${story.where((i) => shapes[i] == _Shape.noObject && noticed[i]!).length} |')
-      ..writeln('| No object, silently (no follow-up, no notice) | '
-          '${story.where((i) => shapes[i] == _Shape.noObject && followUpOf(i) == null && !noticed[i]!).length} |')
-      ..writeln('| Unreadable object | '
-          '${count((i) => shapes[i] == _Shape.unreadable)} |');
+      ..writeln(
+        '| Reasoning field sent on story turns | '
+        '${_cell(reasoningField == null ? 'as the app sends it' : 'overridden: $reasoningField')}'
+        '${story.isEmpty ? '' : ' (first: `${jsonEncode(recorder.sentReasoning[story.first])}`)'} |',
+      )
+      ..writeln(
+        '| Replies with proposals | '
+        '${count((i) => shapes[i] == _Shape.proposals)} |',
+      )
+      ..writeln(
+        '| Object with an empty proposals list | '
+        '${count((i) => shapes[i] == _Shape.emptyProposals)} |',
+      )
+      ..writeln(
+        '| No object at all (plain prose) | '
+        '${count((i) => shapes[i] == _Shape.noObject)} |',
+      )
+      ..writeln(
+        '| No object, but the object is in the reasoning text | '
+        '${inReasoning.length} |',
+      )
+      ..writeln(
+        '| No object: a follow-up was sent | '
+        '${story.where((i) => shapes[i] == _Shape.noObject && followUpOf(i) != null).length} |',
+      )
+      ..writeln(
+        '| No object: updates recovered (no notice) | '
+        '${story.where((i) => shapes[i] == _Shape.noObject && followUpOf(i) != null && !noticed[i]!).length} |',
+      )
+      ..writeln(
+        '| No object: recovered with at least one proposal | '
+        '${story.where((i) => shapes[i] == _Shape.noObject && !noticed[i]! && recoveredSome(i)).length} |',
+      )
+      ..writeln(
+        '| No object, and the player was told | '
+        '${story.where((i) => shapes[i] == _Shape.noObject && noticed[i]!).length} |',
+      )
+      ..writeln(
+        '| No object, silently (no follow-up, no notice) | '
+        '${story.where((i) => shapes[i] == _Shape.noObject && followUpOf(i) == null && !noticed[i]!).length} |',
+      )
+      ..writeln(
+        '| Unreadable object | '
+        '${count((i) => shapes[i] == _Shape.unreadable)} |',
+      );
     // The raw reasoning and reply of every story reply without proposals,
     // so the cause can be read (#694). Replies hold no secrets.
     final missing = [
@@ -1525,26 +1731,32 @@ void main() {
       final raw = StringBuffer()
         ..writeln('# Raw story replies without proposals: $model')
         ..writeln()
-        ..writeln('From `${file.uri.pathSegments.last}`: the reasoning text '
-            'and reply of each story reply with no object, an empty '
-            'proposals list or an unreadable object (#694).');
+        ..writeln(
+          'From `${file.uri.pathSegments.last}`: the reasoning text '
+          'and reply of each story reply with no object, an empty '
+          'proposals list or an unreadable object (#694).',
+        );
       for (final i in missing) {
         final info = recorder.infos[i];
         raw
           ..writeln()
           ..writeln('## ${turnOfRequest(i)}: ${shapes[i]!.name}')
           ..writeln()
-          ..writeln('- Reasoning field sent: '
-              '`${jsonEncode(recorder.sentReasoning[i])}`')
+          ..writeln(
+            '- Reasoning field sent: '
+            '`${jsonEncode(recorder.sentReasoning[i])}`',
+          )
           ..writeln('- ${replyStats(i)}')
           ..writeln('- Notice shown: ${noticed[i]! ? 'yes' : 'no'}')
           ..writeln()
           ..writeln('Reasoning (${info.reasoning.length} characters):')
           ..writeln()
           ..writeln('```text')
-          ..writeln(info.reasoning.trim().isEmpty
-              ? '(none streamed)'
-              : info.reasoning.trim())
+          ..writeln(
+            info.reasoning.trim().isEmpty
+                ? '(none streamed)'
+                : info.reasoning.trim(),
+          )
           ..writeln('```')
           ..writeln()
           ..writeln('Reply:')
@@ -1556,8 +1768,9 @@ void main() {
           raw
             ..writeln()
             ..writeln(
-                'Follow-up reply (${recorder.infos[f].reasoningTokens ?? 0} '
-                'reasoning tokens):')
+              'Follow-up reply (${recorder.infos[f].reasoningTokens ?? 0} '
+              'reasoning tokens):',
+            )
             ..writeln()
             ..writeln('```text')
             ..writeln(recorder.replies[f].trim())
@@ -1570,9 +1783,11 @@ void main() {
     }
     report
       ..writeln()
-      ..writeln('"pass" and "FAIL" score the prompt text, check lines, status '
-          'lines and journal only. Whether each narration fits is judged by '
-          'reading it below.');
+      ..writeln(
+        '"pass" and "FAIL" score the prompt text, check lines, status '
+        'lines and journal only. Whether each narration fits is judged by '
+        'reading it below.',
+      );
     for (final scenario in results) {
       report
         ..writeln()
@@ -1587,8 +1802,10 @@ void main() {
       }
       for (final check in scenario.checks) {
         final mark = check.note ? 'note' : (check.ok ? 'pass' : 'FAIL');
-        report.writeln('- $mark: ${check.name}'
-            '${check.detail.isEmpty ? '' : ' (${_cell(check.detail)})'}');
+        report.writeln(
+          '- $mark: ${check.name}'
+          '${check.detail.isEmpty ? '' : ' (${_cell(check.detail)})'}',
+        );
       }
       for (final turn in scenario.turns) {
         report
@@ -1596,12 +1813,14 @@ void main() {
           ..writeln('**${turn.id}** "${_cell(turn.input)}"')
           ..writeln()
           ..writeln(
-              '- Check line: ${turn.checkLine == null ? 'none' : '`${turn.checkLine}`'}');
+            '- Check line: ${turn.checkLine == null ? 'none' : '`${turn.checkLine}`'}',
+          );
         if (turn.decision case final decision?) {
           report.writeln('- Check decision: `${_cell(_short(decision, 400))}`');
         }
-        final others =
-            turn.outcomes.where((line) => line != turn.checkLine).toList();
+        final others = turn.outcomes
+            .where((line) => line != turn.checkLine)
+            .toList();
         if (others.isNotEmpty) {
           report.writeln('- Other outcomes: ${_cell(others.join('; '))}');
         }
@@ -1645,7 +1864,10 @@ void main() {
     }
     await file.writeAsString(redact(report.toString()));
     print('Report: ${file.absolute.path}');
-    expect(results.where((s) => s.error != null).map((s) => s.id), isEmpty,
-        reason: 'A scenario stopped with an error; see the report.');
+    expect(
+      results.where((s) => s.error != null).map((s) => s.id),
+      isEmpty,
+      reason: 'A scenario stopped with an error; see the report.',
+    );
   }, timeout: const Timeout(Duration(hours: 1)));
 }

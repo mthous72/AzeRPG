@@ -28,15 +28,14 @@ const _openRouterKey = 'sk-or-v1-picker0123456789abcdef';
 const _campaignId = 'campaign';
 
 OpenRouterModelCatalog _openRouterModels() => OpenRouterModelCatalog(
-      client: OpenRouterClient(
-        keyStore: FakeKeyStore(key: _openRouterKey),
-        baseUrl: 'https://example.test/api/v1',
-        httpClient:
-            MockClient((request) async => http.Response(modelsReply, 200)),
-      ),
-      cache: SecureStorageCacheStore(MemoryStorage()),
-      now: () => DateTime.utc(2026, 12, 10, 9),
-    );
+  client: OpenRouterClient(
+    keyStore: FakeKeyStore(key: _openRouterKey),
+    baseUrl: 'https://example.test/api/v1',
+    httpClient: MockClient((request) async => http.Response(modelsReply, 200)),
+  ),
+  cache: SecureStorageCacheStore(MemoryStorage()),
+  now: () => DateTime.utc(2026, 12, 10, 9),
+);
 
 String _text(WidgetTester tester, String key) =>
     tester.widget<Text>(find.byKey(Key(key))).data!;
@@ -67,44 +66,51 @@ void main() {
   // The fields as the Model dialog lays them out, with every picker; the
   // Campaign settings page shows only the backup's since #510.
   group('model fields', () {
-    Future<void> open(WidgetTester tester,
-        {required ValueChanged<CampaignPromptSettings> onSave,
-        http.Client? network}) async {
+    Future<void> open(
+      WidgetTester tester, {
+      required ValueChanged<CampaignPromptSettings> onSave,
+      http.Client? network,
+    }) async {
       tester.view.physicalSize = const Size(800, 3000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final form = CampaignSettingsForm();
       addTearDown(form.dispose);
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: Column(children: [
-              CampaignModelFields(
-                form: form,
-                catalog: _openRouterModels(),
-                router: testRouter(keys, httpClient: network),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Column(
+                children: [
+                  CampaignModelFields(
+                    form: form,
+                    catalog: _openRouterModels(),
+                    router: testRouter(keys, httpClient: network),
+                  ),
+                  TextButton(
+                    onPressed: () => onSave(form.settings),
+                    child: const Text('Save settings'),
+                  ),
+                ],
               ),
-              TextButton(
-                onPressed: () => onSave(form.settings),
-                child: const Text('Save settings'),
-              ),
-            ]),
+            ),
           ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
     }
 
-    testWidgets(
-        'chooses Groq for story turns and OpenRouter for the outline, '
+    testWidgets('chooses Groq for story turns and OpenRouter for the outline, '
         'and saves both', (tester) async {
       await keys.writeProviderKey('groq', 'gsk-picker');
       CampaignPromptSettings? saved;
       await open(tester, onSave: (settings) => saved = settings);
 
       // OpenRouter, as before, with its priced list.
-      expect(_text(tester, 'model-chosen'),
-          'Default: Anthropic: Claude Haiku 5.5');
+      expect(
+        _text(tester, 'model-chosen'),
+        'Default: Anthropic: Claude Haiku 5.5',
+      );
 
       await _tap(tester, find.byKey(const Key('turns-provider')));
       // Only providers with a key: Mistral and Cloudflare have none.
@@ -121,8 +127,10 @@ void main() {
       await _tap(tester, find.byKey(const Key('provider-model-vision-1')));
 
       expect(_text(tester, 'turns-model-chosen'), 'Vision One');
-      expect(_text(tester, 'turns-model-details'),
-          'Free · 8K context · Reads images');
+      expect(
+        _text(tester, 'turns-model-details'),
+        'Free · 8K context · Reads images',
+      );
 
       await _pickProvider(tester, 'outline', 'OpenRouter');
       expect(find.byKey(const ValueKey('outline-openrouter')), findsOneWidget);
@@ -133,49 +141,63 @@ void main() {
       expect(model.provider, 'groq');
       expect(model.model, 'vision-1');
       expect(model.tasks, {ModelTask.outline: const ModelChoice()});
-      expect(model.choiceFor(ModelTask.characters), model.turns,
-          reason: 'character cards keep the campaign\'s provider');
+      expect(
+        model.choiceFor(ModelTask.characters),
+        model.turns,
+        reason: 'character cards keep the campaign\'s provider',
+      );
     });
 
     testWidgets(
-        'a paid provider lists the suggested models first, as paid (#508)',
-        (tester) async {
-      await keys.writeProviderKey('openai', 'sk-proj-picker');
-      CampaignPromptSettings? saved;
-      await open(tester, onSave: (settings) => saved = settings);
+      'a paid provider lists the suggested models first, as paid (#508)',
+      (tester) async {
+        await keys.writeProviderKey('openai', 'sk-proj-picker');
+        CampaignPromptSettings? saved;
+        await open(tester, onSave: (settings) => saved = settings);
 
-      await _pickProvider(tester, 'turns', 'OpenAI');
+        await _pickProvider(tester, 'turns', 'OpenAI');
 
-      expect(_text(tester, 'turns-model-chosen'), 'Default: GPT-5.4 mini');
-      expect(_text(tester, 'turns-model-details'), 'Paid (your account)');
-      // The fake network lists no models: the suggested ones only.
-      await _tap(tester, find.byKey(const Key('turns-choose-model')));
-      await _tap(tester, find.byKey(const Key('provider-model-gpt-5.6-terra')));
-      expect(_text(tester, 'turns-model-chosen'), 'GPT-5.6 Terra');
+        expect(_text(tester, 'turns-model-chosen'), 'Default: GPT-5.4 mini');
+        expect(_text(tester, 'turns-model-details'), 'Paid (your account)');
+        // The fake network lists no models: the suggested ones only.
+        await _tap(tester, find.byKey(const Key('turns-choose-model')));
+        await _tap(
+          tester,
+          find.byKey(const Key('provider-model-gpt-5.6-terra')),
+        );
+        expect(_text(tester, 'turns-model-chosen'), 'GPT-5.6 Terra');
 
-      await _tap(tester, find.text('Save settings'));
-      expect(saved!.modelSettings.provider, 'openai');
-      expect(saved!.modelSettings.model, 'gpt-5.6-terra');
-    });
+        await _tap(tester, find.text('Save settings'));
+        expect(saved!.modelSettings.provider, 'openai');
+        expect(saved!.modelSettings.model, 'gpt-5.6-terra');
+      },
+    );
 
-    testWidgets("a paid provider's live list error keeps the suggestions",
-        (tester) async {
+    testWidgets("a paid provider's live list error keeps the suggestions", (
+      tester,
+    ) async {
       await keys.writeProviderKey('xai', 'xai-picker');
-      await open(tester,
-          onSave: (_) {},
-          network: MockClient((_) async => http.Response('', 503)));
+      await open(
+        tester,
+        onSave: (_) {},
+        network: MockClient((_) async => http.Response('', 503)),
+      );
 
       await _pickProvider(tester, 'turns', 'xAI (Grok)');
 
       expect(_text(tester, 'turns-model-chosen'), 'Default: Grok 4.3');
       expect(
-          find.textContaining('Showing the models AzeRPG suggests. '
-              'xAI (Grok) is unavailable'),
-          findsOneWidget);
+        find.textContaining(
+          'Showing the models AzeRPG suggests. '
+          'xAI (Grok) is unavailable',
+        ),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('chooses a backup for story turns, and clears it (#448)',
-        (tester) async {
+    testWidgets('chooses a backup for story turns, and clears it (#448)', (
+      tester,
+    ) async {
       await keys.writeProviderKey('groq', 'gsk-picker');
       CampaignPromptSettings? saved;
       await open(tester, onSave: (settings) => saved = settings);
@@ -188,8 +210,10 @@ void main() {
 
       expect(saved!.modelSettings.provider, 'groq');
       expect(saved!.modelSettings.backup, const ModelChoice());
-      expect(saved!.modelSettings.toJson()['backup'],
-          {'provider': openRouterProviderId, 'model': null});
+      expect(saved!.modelSettings.toJson()['backup'], {
+        'provider': openRouterProviderId,
+        'model': null,
+      });
 
       await _pickProvider(tester, 'backup', 'No backup');
       await _tap(tester, find.text('Save settings'));
@@ -198,17 +222,20 @@ void main() {
       expect(saved!.modelSettings.toJson(), isNot(contains('backup')));
     });
 
-    testWidgets('without the provider pickers there is no backup field',
-        (tester) async {
+    testWidgets('without the provider pickers there is no backup field', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(800, 3000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
-        home: CampaignSettingsPage(
-          models: _openRouterModels(),
-          onSave: (_) {},
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CampaignSettingsPage(
+            models: _openRouterModels(),
+            onSave: (_) {},
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('backup-provider')), findsNothing);
@@ -247,88 +274,107 @@ void main() {
 
     bool sendEnabled(WidgetTester tester) =>
         tester
-            .widget<IconButton>(find.ancestor(
-                of: find.byTooltip('Send'), matching: find.byType(IconButton)))
+            .widget<IconButton>(
+              find.ancestor(
+                of: find.byTooltip('Send'),
+                matching: find.byType(IconButton),
+              ),
+            )
             .onPressed !=
         null;
 
     /// Opens the play screen; with [turns] it plays the opening, and with
     /// [withDefaults] the Model dialog offers Make these my defaults.
-    Future<void> open(WidgetTester tester,
-        {bool advancedFeatures = true,
-        FakeTurnProvider? turns,
-        bool withDefaults = false}) async {
+    Future<void> open(
+      WidgetTester tester, {
+      bool advancedFeatures = true,
+      FakeTurnProvider? turns,
+      bool withDefaults = false,
+    }) async {
       tester.view.physicalSize = const Size(1200, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
-        routes: {
-          // Stands in for the Providers page: saves a Mistral key.
-          '/providers': (context) => Scaffold(
-                body: TextButton(
-                  onPressed: () async {
-                    await keys.writeProviderKey('mistral', 'mistral-key');
-                    if (context.mounted) Navigator.of(context).pop();
-                  },
-                  child: const Text('Done'),
-                ),
+      await tester.pumpWidget(
+        MaterialApp(
+          routes: {
+            // Stands in for the Providers page: saves a Mistral key.
+            '/providers': (context) => Scaffold(
+              body: TextButton(
+                onPressed: () async {
+                  await keys.writeProviderKey('mistral', 'mistral-key');
+                  if (context.mounted) Navigator.of(context).pop();
+                },
+                child: const Text('Done'),
               ),
-        },
-        home: ConversationPage(
-          campaignId: _campaignId,
-          cache: SecureStorageCacheStore(MemoryStorage()),
-          streamClient: (turns ?? FakeTurnProvider()).client,
-          keyStore: keys,
-          modelSettings: service,
-          providers: testRouter(keys),
-          defaultModels: withDefaults
-              ? DefaultModelsService(
-                  defaults: DefaultPromptSettingsStore(
-                      LocalSettingsRepository(database)),
-                  campaigns: service,
-                  router: testRouter(keys),
-                  database: database,
-                )
-              : null,
-          playOpening: turns != null,
-          advancedFeatures: advancedFeatures,
+            ),
+          },
+          home: ConversationPage(
+            campaignId: _campaignId,
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            streamClient: (turns ?? FakeTurnProvider()).client,
+            keyStore: keys,
+            modelSettings: service,
+            providers: testRouter(keys),
+            defaultModels: withDefaults
+                ? DefaultModelsService(
+                    defaults: DefaultPromptSettingsStore(
+                      LocalSettingsRepository(database),
+                    ),
+                    campaigns: service,
+                    router: testRouter(keys),
+                    database: database,
+                  )
+                : null,
+            playOpening: turns != null,
+            advancedFeatures: advancedFeatures,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
     }
 
-    Future<void> mistralCampaign() =>
-        saveCampaignRows(database, _campaignId, campaign: {
-          'prompt_settings': {
-            'model_settings': {'provider': 'mistral', 'model': null},
-          },
-        });
+    Future<void> mistralCampaign() => saveCampaignRows(
+      database,
+      _campaignId,
+      campaign: {
+        'prompt_settings': {
+          'model_settings': {'provider': 'mistral', 'model': null},
+        },
+      },
+    );
 
     testWidgets(
-        'says the provider has no key before play, and plays once another '
-        'provider is chosen', (tester) async {
-      await mistralCampaign();
-      await open(tester);
+      'says the provider has no key before play, and plays once another '
+      'provider is chosen',
+      (tester) async {
+        await mistralCampaign();
+        await open(tester);
 
-      expect(find.byKey(const Key('connect-provider')), findsOneWidget);
-      expect(
+        expect(find.byKey(const Key('connect-provider')), findsOneWidget);
+        expect(
           find.textContaining(
-              'This campaign plays through Mistral, and no Mistral key is '
-              'saved.'),
-          findsOneWidget);
-      expect(find.byKey(const Key('connect-openrouter')), findsNothing);
-      expect(sendEnabled(tester), isFalse);
+            'This campaign plays through Mistral, and no Mistral key is '
+            'saved.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('connect-openrouter')), findsNothing);
+        expect(sendEnabled(tester), isFalse);
 
-      await _tap(tester, find.byKey(const Key('connect-provider-choose')));
-      expect(find.text('Mistral (no key saved)'), findsWidgets);
-      expect(find.byKey(const Key('turns-no-key')), findsOneWidget);
-      await _pickProvider(tester, 'turns', 'OpenRouter');
-      await _tap(tester, find.byKey(const Key('campaign-model-save')));
+        await _tap(tester, find.byKey(const Key('connect-provider-choose')));
+        expect(find.text('Mistral (no key saved)'), findsWidgets);
+        expect(find.byKey(const Key('turns-no-key')), findsOneWidget);
+        await _pickProvider(tester, 'turns', 'OpenRouter');
+        await _tap(tester, find.byKey(const Key('campaign-model-save')));
 
-      expect(find.byKey(const Key('connect-provider')), findsNothing);
-      expect(sendEnabled(tester), isTrue);
-      expect((await service.load(_campaignId)).provider, openRouterProviderId);
-    });
+        expect(find.byKey(const Key('connect-provider')), findsNothing);
+        expect(sendEnabled(tester), isTrue);
+        expect(
+          (await service.load(_campaignId)).provider,
+          openRouterProviderId,
+        );
+      },
+    );
 
     /// A Mistral campaign with a choice in every field the simple-mode
     /// Model dialog leaves out (#535).
@@ -344,10 +390,13 @@ void main() {
       reasoning: true,
     );
 
-    Future<void> everyFieldCampaign() =>
-        saveCampaignRows(database, _campaignId, campaign: {
-          'prompt_settings': {'model_settings': everyField.toJson()},
-        });
+    Future<void> everyFieldCampaign() => saveCampaignRows(
+      database,
+      _campaignId,
+      campaign: {
+        'prompt_settings': {'model_settings': everyField.toJson()},
+      },
+    );
 
     /// The Model dialog's fields beyond the story turns' provider and model.
     const advancedKeys = [
@@ -357,12 +406,13 @@ void main() {
       Key('campaign-model-reasoning'),
       Key('campaign-model-make-defaults'),
     ];
-    final temperature =
-        find.widgetWithText(TextField, CampaignSettingsForm.temperatureLabel);
+    final temperature = find.widgetWithText(
+      TextField,
+      CampaignSettingsForm.temperatureLabel,
+    );
     final tokens = find.widgetWithText(TextField, 'Maximum output tokens');
 
-    testWidgets(
-        "simple mode: the banner's dialog offers only the story turns' "
+    testWidgets("simple mode: the banner's dialog offers only the story turns' "
         'provider and model (#535)', (tester) async {
       await everyFieldCampaign();
       await open(tester, advancedFeatures: false, withDefaults: true);
@@ -378,35 +428,38 @@ void main() {
     });
 
     testWidgets(
-        'simple mode: saving keeps every hidden value, clears the banner '
-        'and plays the opening (#535)', (tester) async {
-      await everyFieldCampaign();
-      final turns = FakeTurnProvider();
-      await open(tester, advancedFeatures: false, turns: turns);
-      expect(find.byKey(const Key('connect-provider')), findsOneWidget);
-      expect(turns.openings, isEmpty);
+      'simple mode: saving keeps every hidden value, clears the banner '
+      'and plays the opening (#535)',
+      (tester) async {
+        await everyFieldCampaign();
+        final turns = FakeTurnProvider();
+        await open(tester, advancedFeatures: false, turns: turns);
+        expect(find.byKey(const Key('connect-provider')), findsOneWidget);
+        expect(turns.openings, isEmpty);
 
-      await _tap(tester, find.byKey(const Key('connect-provider-choose')));
-      await _pickProvider(tester, 'turns', 'OpenRouter');
-      // Not settled: the opening shows its progress while it plays.
-      await tester.tap(find.byKey(const Key('campaign-model-save')));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
+        await _tap(tester, find.byKey(const Key('connect-provider-choose')));
+        await _pickProvider(tester, 'turns', 'OpenRouter');
+        // Not settled: the opening shows its progress while it plays.
+        await tester.tap(find.byKey(const Key('campaign-model-save')));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
 
-      final saved = await service.load(_campaignId);
-      expect(saved.provider, openRouterProviderId);
-      expect(saved.temperature, everyField.temperature);
-      expect(saved.maxOutputTokens, everyField.maxOutputTokens);
-      expect(saved.tasks, everyField.tasks);
-      expect(saved.backup, everyField.backup);
-      expect(saved.reasoning, isTrue);
+        final saved = await service.load(_campaignId);
+        expect(saved.provider, openRouterProviderId);
+        expect(saved.temperature, everyField.temperature);
+        expect(saved.maxOutputTokens, everyField.maxOutputTokens);
+        expect(saved.tasks, everyField.tasks);
+        expect(saved.backup, everyField.backup);
+        expect(saved.reasoning, isTrue);
 
-      expect(find.byKey(const Key('connect-provider')), findsNothing);
-      expect(turns.openings, [true]);
-    });
+        expect(find.byKey(const Key('connect-provider')), findsNothing);
+        expect(turns.openings, [true]);
+      },
+    );
 
-    testWidgets("advanced mode: the banner's dialog offers every field",
-        (tester) async {
+    testWidgets("advanced mode: the banner's dialog offers every field", (
+      tester,
+    ) async {
       await everyFieldCampaign();
       await open(tester, withDefaults: true);
 
@@ -420,16 +473,19 @@ void main() {
       expect(tokens, findsOneWidget);
     });
 
-    testWidgets('a provider with a key plays, showing tokens, not cost',
-        (tester) async {
+    testWidgets('a provider with a key plays, showing tokens, not cost', (
+      tester,
+    ) async {
       await keys.writeProviderKey('mistral', 'mistral-key');
       await mistralCampaign();
       await open(tester);
 
       expect(find.byKey(const Key('connect-provider')), findsNothing);
       expect(sendEnabled(tester), isTrue);
-      expect(find.textContaining('Session usage: no requests yet'),
-          findsOneWidget);
+      expect(
+        find.textContaining('Session usage: no requests yet'),
+        findsOneWidget,
+      );
       expect(find.textContaining(r'$0.00'), findsNothing);
     });
 
@@ -444,8 +500,7 @@ void main() {
       expect(sendEnabled(tester), isTrue);
     });
 
-    testWidgets(
-        'simple mode: an OpenRouter campaign with no key shows the '
+    testWidgets('simple mode: an OpenRouter campaign with no key shows the '
         'OpenRouter banner as before', (tester) async {
       await keys.deleteOpenRouterKey();
       await saveCampaignRows(database, _campaignId);
@@ -457,8 +512,9 @@ void main() {
       expect(sendEnabled(tester), isFalse);
     });
 
-    testWidgets('simple mode: an OpenRouter campaign with a key plays',
-        (tester) async {
+    testWidgets('simple mode: an OpenRouter campaign with a key plays', (
+      tester,
+    ) async {
       await saveCampaignRows(database, _campaignId);
       await open(tester, advancedFeatures: false);
 

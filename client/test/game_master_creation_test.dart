@@ -16,22 +16,30 @@ import 'support/memory_database.dart';
 import 'support/png_fixtures.dart';
 
 LocalCampaignStore _storeOn(MemoryDatabase db) => LocalCampaignStore(
-      campaigns: LocalCampaignRepository(db),
-      characters: LocalCharacterRepository(db),
-      snapshots: LocalSnapshotRepository(db),
-      settings: LocalSettingsRepository(db),
-      database: db,
-    );
+  campaigns: LocalCampaignRepository(db),
+  characters: LocalCharacterRepository(db),
+  snapshots: LocalSnapshotRepository(db),
+  settings: LocalSettingsRepository(db),
+  database: db,
+);
 
 PlatformFile _card(String name, {List<String> alternates = const []}) {
-  final bytes = utf8.encode(jsonEncode(charaCardV2(name: name, data: {
-    'first_mes': '{{char}} greets {{user}}.',
-    if (alternates.isNotEmpty) 'alternate_greetings': alternates,
-  })));
+  final bytes = utf8.encode(
+    jsonEncode(
+      charaCardV2(
+        name: name,
+        data: {
+          'first_mes': '{{char}} greets {{user}}.',
+          if (alternates.isNotEmpty) 'alternate_greetings': alternates,
+        },
+      ),
+    ),
+  );
   return PlatformFile(
-      name: '${name.toLowerCase().trim()}.json',
-      size: bytes.length,
-      bytes: bytes);
+    name: '${name.toLowerCase().trim()}.json',
+    size: bytes.length,
+    bytes: bytes,
+  );
 }
 
 void main() {
@@ -51,13 +59,15 @@ void main() {
     tester.view.physicalSize = const Size(1400, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      home: GameMasterCreationPage(
-        campaignStore: store,
-        onCreated: (campaign) => created = campaign,
-        pickFile: () async => files.isEmpty ? null : files.removeAt(0),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameMasterCreationPage(
+          campaignStore: store,
+          onCreated: (campaign) => created = campaign,
+          pickFile: () async => files.isEmpty ? null : files.removeAt(0),
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
   }
 
@@ -94,12 +104,14 @@ void main() {
 
   group('the first choice', () {
     Future<void> openChoice(WidgetTester tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: NewCampaignKindPage(
-          play: (_) => const Scaffold(body: Text('play page')),
-          direct: (_) => const Scaffold(body: Text('direct page')),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NewCampaignKindPage(
+            play: (_) => const Scaffold(body: Text('play page')),
+            direct: (_) => const Scaffold(body: Text('direct page')),
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
     }
 
@@ -127,25 +139,29 @@ void main() {
       final handle = tester.ensureSemantics();
       await openChoice(tester);
       expect(
-          tester.getSemantics(find.byKey(const Key('new-campaign-direct'))),
-          matchesSemantics(
-              label: 'Direct a story\nYou are the game master. Choose the '
-                  'characters and direct what happens. You do not play a '
-                  'character.',
-              hasTapAction: true,
-              hasFocusAction: true,
-              isButton: true,
-              isFocusable: true,
-              hasEnabledState: true,
-              hasSelectedState: true,
-              isEnabled: true));
+        tester.getSemantics(find.byKey(const Key('new-campaign-direct'))),
+        matchesSemantics(
+          label:
+              'Direct a story\nYou are the game master. Choose the '
+              'characters and direct what happens. You do not play a '
+              'character.',
+          hasTapAction: true,
+          hasFocusAction: true,
+          isButton: true,
+          isFocusable: true,
+          hasEnabledState: true,
+          hasSelectedState: true,
+          isEnabled: true,
+        ),
+      );
       handle.dispose();
     });
   });
 
   group('Direct a story', () {
-    testWidgets('has no character of your own and no rules choices',
-        (tester) async {
+    testWidgets('has no character of your own and no rules choices', (
+      tester,
+    ) async {
       await open(tester);
       expect(find.text('Your character'), findsNothing);
       expect(find.text('Add an NPC'), findsOneWidget);
@@ -176,10 +192,11 @@ void main() {
       }
       expect(find.byKey(const Key('gm-npcs-full')), findsOneWidget);
       expect(
-          tester
-              .widget<ButtonStyleButton>(find.byKey(const Key('gm-add-npc')))
-              .onPressed,
-          isNull);
+        tester
+            .widget<ButtonStyleButton>(find.byKey(const Key('gm-add-npc')))
+            .onPressed,
+        isNull,
+      );
     });
 
     testWidgets('does not take two NPCs with one name', (tester) async {
@@ -198,8 +215,9 @@ void main() {
       expect(startEnabled(tester), isFalse);
     });
 
-    testWidgets('saves a game master story with the cast and no player',
-        (tester) async {
+    testWidgets('saves a game master story with the cast and no player', (
+      tester,
+    ) async {
       await open(tester);
       await addNpc(tester, _card('Brann'));
       await addNpc(tester, _card('Cora'));
@@ -210,18 +228,22 @@ void main() {
       expect(row['play_style'], 'narrative');
       expect(row['campaign_type'] ?? 'adventure', 'adventure');
       expect(created!.title, 'Brann and Cora');
-      final primary =
-          (await database.get('characters', row['primary_npc_id'] as String))!;
+      final primary = (await database.get(
+        'characters',
+        row['primary_npc_id'] as String,
+      ))!;
       expect(primary['name'], 'Brann');
       final others = row['additional_npc_ids'] as List;
       expect(others, hasLength(1));
       expect(
-          (await database.get('characters', others.single as String))!['name'],
-          'Cora');
+        (await database.get('characters', others.single as String))!['name'],
+        'Cora',
+      );
     });
 
-    testWidgets('follows a relationship between the first two by default',
-        (tester) async {
+    testWidgets('follows a relationship between the first two by default', (
+      tester,
+    ) async {
       await open(tester);
       await addNpc(tester, _card('Brann'));
       expect(find.byKey(const Key('gm-relationship')), findsNothing);
@@ -238,7 +260,7 @@ void main() {
       final names = <String, String>{
         for (final id in [
           row['primary_npc_id'],
-          ...row['additional_npc_ids'] as List
+          ...row['additional_npc_ids'] as List,
         ])
           id as String:
               (await database.get('characters', id))!['name'] as String,
@@ -248,8 +270,9 @@ void main() {
       expect(row['additional_npc_ids'], hasLength(2));
     });
 
-    testWidgets('follows the pair that was chosen, led by the first',
-        (tester) async {
+    testWidgets('follows the pair that was chosen, led by the first', (
+      tester,
+    ) async {
       await open(tester);
       await addNpc(tester, _card('Brann'));
       await addNpc(tester, _card('Cora'));
@@ -270,15 +293,19 @@ void main() {
       expect(await nameOf(row['primary_npc_id']), 'Dax');
       expect(await nameOf(row['relationship_partner_id']), 'Cora');
       expect(
-          row['additional_npc_ids'], contains(row['relationship_partner_id']));
+        row['additional_npc_ids'],
+        contains(row['relationship_partner_id']),
+      );
       expect(
-          [for (final id in row['additional_npc_ids'] as List) await nameOf(id)]
-            ..sort(),
-          ['Brann', 'Cora']);
+        [for (final id in row['additional_npc_ids'] as List) await nameOf(id)]
+          ..sort(),
+        ['Brann', 'Cora'],
+      );
     });
 
-    testWidgets('removing an NPC puts the pair back to the first two',
-        (tester) async {
+    testWidgets('removing an NPC puts the pair back to the first two', (
+      tester,
+    ) async {
       await open(tester);
       await addNpc(tester, _card('Brann'));
       await addNpc(tester, _card('Cora'));
@@ -312,8 +339,9 @@ void main() {
       expect(row.containsKey('opening_greeting'), isFalse);
     });
 
-    testWidgets('write the opening: needs text, saved as the premise',
-        (tester) async {
+    testWidgets('write the opening: needs text, saved as the premise', (
+      tester,
+    ) async {
       await open(tester);
       await addNpc(tester, _card('Brann'));
       await addNpc(tester, _card('Cora'));
@@ -322,7 +350,9 @@ void main() {
       expect(find.textContaining('Write how the story opens'), findsOneWidget);
 
       await tester.enterText(
-          find.byKey(const Key('gm-premise')), 'A storm closes the harbor.');
+        find.byKey(const Key('gm-premise')),
+        'A storm closes the harbor.',
+      );
       await tester.pumpAndSettle();
       expect(startEnabled(tester), isTrue);
       final row = await start(tester);
@@ -331,24 +361,28 @@ void main() {
     });
 
     testWidgets(
-        'use a card greeting: the first NPC\'s, with another NPC in {{user}}',
-        (tester) async {
-      await open(tester);
-      await addNpc(
-          tester, _card('Brann', alternates: ['Brann waves at {{user}}.']));
-      await addNpc(tester, _card('Cora'));
-      await tapKey(tester, const Key('gm-opening-greeting'));
+      'use a card greeting: the first NPC\'s, with another NPC in {{user}}',
+      (tester) async {
+        await open(tester);
+        await addNpc(
+          tester,
+          _card('Brann', alternates: ['Brann waves at {{user}}.']),
+        );
+        await addNpc(tester, _card('Cora'));
+        await tapKey(tester, const Key('gm-opening-greeting'));
 
-      expect(find.text('Brann greets Cora.'), findsOneWidget);
-      expect(find.text('Brann waves at Cora.'), findsOneWidget);
-      await tapKey(tester, const Key('gm-greeting-1'));
-      final row = await start(tester);
-      expect(row['premise'], '');
-      expect(row['opening_greeting'], 1);
-    });
+        expect(find.text('Brann greets Cora.'), findsOneWidget);
+        expect(find.text('Brann waves at Cora.'), findsOneWidget);
+        await tapKey(tester, const Key('gm-greeting-1'));
+        final row = await start(tester);
+        expect(row['premise'], '');
+        expect(row['opening_greeting'], 1);
+      },
+    );
 
-    testWidgets('the card greeting is offered only when there is one',
-        (tester) async {
+    testWidgets('the card greeting is offered only when there is one', (
+      tester,
+    ) async {
       await open(tester);
       expect(find.byKey(const Key('gm-opening-greeting')), findsNothing);
       await addNpc(tester, _card('Brann'));
@@ -357,24 +391,30 @@ void main() {
   });
 
   group('on a narrow screen', () {
-    testWidgets('fits a phone at large text, and Start is reachable',
-        (tester) async {
+    testWidgets('fits a phone at large text, and Start is reachable', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(360, 740);
       tester.view.devicePixelRatio = 1;
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearAllTestValues);
-      await tester.pumpWidget(MaterialApp(
-        home: GameMasterCreationPage(
-          campaignStore: store,
-          onCreated: (campaign) => created = campaign,
-          pickFile: () async => files.isEmpty ? null : files.removeAt(0),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GameMasterCreationPage(
+            campaignStore: store,
+            onCreated: (campaign) => created = campaign,
+            pickFile: () async => files.isEmpty ? null : files.removeAt(0),
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await tester.scrollUntilVisible(find.byKey(const Key('gm-start')), 300,
-          scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('gm-start')),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('gm-start')), findsOneWidget);
       expect(find.byKey(const Key('gm-problem')), findsOneWidget);
@@ -385,7 +425,11 @@ void main() {
   group('the list of campaigns', () {
     test('marks a directed story', () {
       const directed = CampaignSummary(
-          id: 'a', title: 'A', storyKind: 'game_master', cast: ['Brann']);
+        id: 'a',
+        title: 'A',
+        storyKind: 'game_master',
+        cast: ['Brann'],
+      );
       const played = CampaignSummary(id: 'b', title: 'B', cast: ['Ari']);
       final now = DateTime.utc(2026, 12, 16);
       expect(campaignDetails(directed, now), 'Directed story · Brann');
@@ -407,9 +451,14 @@ void main() {
         'description': 'x',
       });
       final summary = await _storeOn(db).createGameMasterStory(
-          title: 'T', premise: '', primaryNpcId: 'a', additionalNpcIds: ['b']);
-      final listed = (await _storeOn(db).listCampaigns())
-          .singleWhere((c) => c.id == summary.id);
+        title: 'T',
+        premise: '',
+        primaryNpcId: 'a',
+        additionalNpcIds: ['b'],
+      );
+      final listed = (await _storeOn(
+        db,
+      ).listCampaigns()).singleWhere((c) => c.id == summary.id);
       expect(listed.isGameMaster, isTrue);
       expect(listed.cast, ['Brann', 'Cora']);
     });

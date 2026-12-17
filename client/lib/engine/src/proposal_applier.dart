@@ -45,7 +45,7 @@ List<String> applyProposals(
   required bool Function(TurnProposal proposal) accepts,
   required bool Function(TurnProposal proposal, int index) apply,
   required void Function(TurnProposal proposal, ProposalRejection rejection)
-      onRejected,
+  onRejected,
   int? cap,
   String overCap = 'too many in a turn',
   void Function(TurnProposal proposal)? onSkipped,

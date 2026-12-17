@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:azerpg_client/services/settings/read_aloud_settings_store.dart';
 import 'package:azerpg_client/services/speech/speech_engine.dart';
 import 'package:azerpg_client/services/speech/speech_service.dart';
@@ -19,11 +21,12 @@ void main() {
   }) {
     engine = with_ ?? FakeSpeechEngine();
     return SpeechService(
-        engine: engine,
-        settings: settings,
-        supported: supported,
-        timeoutFor: (_, __) => timeout,
-        staleDone: Duration.zero);
+      engine: engine,
+      settings: settings,
+      supported: supported,
+      timeoutFor: (_, _) => timeout,
+      staleDone: Duration.zero,
+    );
   }
 
   setUp(() {
@@ -117,9 +120,10 @@ void main() {
     test('an end reported straight after a piece starts is ignored', () async {
       engine = FakeSpeechEngine();
       final speech = SpeechService(
-          engine: engine,
-          settings: settings,
-          staleDone: const Duration(hours: 1));
+        engine: engine,
+        settings: settings,
+        staleDone: const Duration(hours: 1),
+      );
       await speech.play('a', 'Hello.');
       engine.finish();
       await pumpEventQueue();
@@ -130,7 +134,7 @@ void main() {
     test('a piece whose end is never reported times out', () {
       fakeAsync((async) {
         final speech = service(timeout: const Duration(seconds: 10));
-        speech.play('a', 'One. ${'x' * 3600}');
+        unawaited(speech.play('a', 'One. ${'x' * 3600}'));
         async.flushMicrotasks();
         expect(engine.spoken, hasLength(1));
         // "One.", then the long word cut into 3500 and 100 characters.
@@ -161,13 +165,15 @@ void main() {
       expect(engine.speedsSet.last, 1.25);
     });
 
-    test('a saved voice the engine no longer offers uses the default',
-        () async {
-      final speech = service();
-      await settings.setVoice((name: 'Gone', locale: 'en-GB'));
-      await speech.play('a', 'Hello.');
-      expect(engine.voicesSet.last, isNull);
-    });
+    test(
+      'a saved voice the engine no longer offers uses the default',
+      () async {
+        final speech = service();
+        await settings.setVoice((name: 'Gone', locale: 'en-GB'));
+        await speech.play('a', 'Hello.');
+        expect(engine.voicesSet.last, isNull);
+      },
+    );
 
     test('turning Read new replies aloud off stops reading', () async {
       final speech = service();
@@ -203,10 +209,14 @@ void main() {
   group('safety timeout', () {
     test('twice the time at 150 words a minute, plus five seconds', () {
       final words = List.filled(150, 'word').join(' ');
-      expect(SpeechService.safetyTimeout(words, 1.0),
-          const Duration(seconds: 125));
       expect(
-          SpeechService.safetyTimeout(words, 1.5), const Duration(seconds: 85));
+        SpeechService.safetyTimeout(words, 1.0),
+        const Duration(seconds: 125),
+      );
+      expect(
+        SpeechService.safetyTimeout(words, 1.5),
+        const Duration(seconds: 85),
+      );
     });
   });
 

@@ -132,9 +132,12 @@ void main() {
       expect(b.sheet.rolledSets.first, expected.last);
     }
     expect(
-        checkSheet(CharacterSheet.validate(b.sheet.json), rules)
-            .where((p) => p.contains('highest three')),
-        isEmpty);
+      checkSheet(
+        CharacterSheet.validate(b.sheet.json),
+        rules,
+      ).where((p) => p.contains('highest three')),
+      isEmpty,
+    );
   });
 
   test('background bonus shapes are checked', () {
@@ -169,9 +172,7 @@ void main() {
 
   test('spell limits: cantrips, prepared spells and slot level', () {
     final b = builder()..setClass('wizard');
-    final cantrips = [
-      for (final s in b.availableSpells(0)) s.key,
-    ];
+    final cantrips = [for (final s in b.availableSpells(0)) s.key];
     for (final k in cantrips.take(4)) {
       b.toggleSpell(k);
     }
@@ -235,8 +236,9 @@ void main() {
     fresh.setClass('fighter');
     expect(fresh.isDirty, isTrue);
 
-    final reopened =
-        builder(initial: CharacterSheet.validate(fighter().sheet.json));
+    final reopened = builder(
+      initial: CharacterSheet.validate(fighter().sheet.json),
+    );
     expect(reopened.isDirty, isFalse);
     reopened.setSpecies('elf');
     expect(reopened.isDirty, isTrue);

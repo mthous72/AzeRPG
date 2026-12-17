@@ -16,21 +16,25 @@ const campaignId = 'c';
 
 String id(int n) => '00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}';
 
-Location place(int n,
-        {List<Map<String, dynamic>> links = const [],
-        (double, double)? at,
-        String source = LocationSource.play}) =>
-    Location.validate({
-      'id': id(n),
-      'name': 'Place $n',
-      'links': links,
-      'visibility': Visibility.player,
-      'position': at == null ? null : {'x': at.$1, 'y': at.$2},
-      'source': source,
-    });
+Location place(
+  int n, {
+  List<Map<String, dynamic>> links = const [],
+  (double, double)? at,
+  String source = LocationSource.play,
+}) => Location.validate({
+  'id': id(n),
+  'name': 'Place $n',
+  'links': links,
+  'visibility': Visibility.player,
+  'position': at == null ? null : {'x': at.$1, 'y': at.$2},
+  'source': source,
+});
 
-Map<String, dynamic> link(int to, String direction) =>
-    {'to': id(to), 'direction': direction, 'distance': 'near'};
+Map<String, dynamic> link(int to, String direction) => {
+  'to': id(to),
+  'direction': direction,
+  'distance': 'near',
+};
 
 (double, double) where(LocationEdit edit, int n) {
   final position = edit.places.firstWhere((p) => p.id == id(n)).position!;
@@ -48,8 +52,11 @@ void main() {
       expect(where(edit, 2), (9, 3));
       final moved = edit.places.firstWhere((p) => p.id == id(2));
       expect(moved.pinned, isTrue);
-      expect(moved.source, LocationSource.player,
-          reason: 'a restore must not put it back');
+      expect(
+        moved.source,
+        LocationSource.player,
+        reason: 'a restore must not put it back',
+      );
       expect([for (final p in edit.saved) p.id], [id(2)]);
       expect(edit.struckIds, {id(2)});
     });
@@ -76,10 +83,14 @@ void main() {
     });
 
     test('a move to somewhere that is not a place is refused', () {
-      expect(() => moveLocation([village], id(1), double.nan, 0),
-          throwsA(isA<InvalidInputError>()));
-      expect(() => moveLocation([village], id(9), 1, 1),
-          throwsA(isA<LocationNotFoundError>()));
+      expect(
+        () => moveLocation([village], id(1), double.nan, 0),
+        throwsA(isA<InvalidInputError>()),
+      );
+      expect(
+        () => moveLocation([village], id(9), 1, 1),
+        throwsA(isA<LocationNotFoundError>()),
+      );
     });
 
     test('a new place is arranged around a pinned one, which stays', () {
@@ -88,20 +99,31 @@ void main() {
         pinned,
         const PlaceFields(name: 'Bridge'),
         route: PlaceRouteFields(
-            toId: id(2), direction: CompassDirection.north, distance: 'near'),
+          toId: id(2),
+          direction: CompassDirection.north,
+          distance: 'near',
+        ),
       );
 
       expect(where(added, 2), (9, 3));
       final bridge = added.places.firstWhere((p) => p.name == 'Bridge');
       expect(bridge.position!.x, closeTo(9, 0.01));
-      expect(bridge.position!.y, greaterThan(3),
-          reason: 'south of the pinned place, since it is north of the bridge');
+      expect(
+        bridge.position!.y,
+        greaterThan(3),
+        reason: 'south of the pinned place, since it is north of the bridge',
+      );
     });
 
     test('joining a pinned place to another leaves it where it is', () {
       final pinned = moveLocation([village, mill], id(2), 9, 3).places;
-      final joined = connectLocations(pinned, id(2), id(1),
-          direction: CompassDirection.east, distance: 'near');
+      final joined = connectLocations(
+        pinned,
+        id(2),
+        id(1),
+        direction: CompassDirection.east,
+        distance: 'near',
+      );
 
       expect(where(joined, 2), (9, 3));
     });
@@ -113,8 +135,11 @@ void main() {
       final freed = edit.places.firstWhere((p) => p.id == id(2));
       expect(freed.pinned, isFalse);
       expect(freed.position, isNotNull, reason: 'laid out again at once');
-      expect(unpinLocation(edit.places, id(2)).saved, isEmpty,
-          reason: 'nothing to undo for a place that is not pinned');
+      expect(
+        unpinLocation(edit.places, id(2)).saved,
+        isEmpty,
+        reason: 'nothing to undo for a place that is not pinned',
+      );
     });
   });
 
@@ -128,31 +153,41 @@ void main() {
       state = EngineStateStore(database);
       places = PlacesService(database);
       await saveCampaignRows(database, campaignId);
-      await database.applyChanges(LocalChanges(rows: [
-        EngineStateStore.locationRow(campaignId, place(1, at: (0, 0))),
-        EngineStateStore.locationRow(campaignId, place(2, at: (4, 0))),
-      ]));
+      await database.applyChanges(
+        LocalChanges(
+          rows: [
+            EngineStateStore.locationRow(campaignId, place(1, at: (0, 0))),
+            EngineStateStore.locationRow(campaignId, place(2, at: (4, 0))),
+          ],
+        ),
+      );
     });
 
     Future<Location> stored(int n) async =>
         (await state.locations(campaignId)).firstWhere((p) => p.id == id(n));
 
-    test('a dragged place stays where it was put when others are added',
-        () async {
-      await places.editor.move(campaignId, id(2), 9, 3);
-      await places.editor.add(campaignId, const PlaceFields(name: 'Bridge'),
+    test(
+      'a dragged place stays where it was put when others are added',
+      () async {
+        await places.editor.move(campaignId, id(2), 9, 3);
+        await places.editor.add(
+          campaignId,
+          const PlaceFields(name: 'Bridge'),
           route: PlaceRouteFields(
-              toId: id(2),
-              direction: CompassDirection.north,
-              distance: 'near'));
+            toId: id(2),
+            direction: CompassDirection.north,
+            distance: 'near',
+          ),
+        );
 
-      final mill = await stored(2);
-      expect((mill.position!.x, mill.position!.y), (9, 3));
-      expect(mill.pinned, isTrue);
-      final map = await places.map(campaignId);
-      final shown = map.places.firstWhere((p) => p.place.id == id(2));
-      expect((shown.x, shown.y), (9, 3));
-    });
+        final mill = await stored(2);
+        expect((mill.position!.x, mill.position!.y), (9, 3));
+        expect(mill.pinned, isTrue);
+        final map = await places.map(campaignId);
+        final shown = map.places.firstWhere((p) => p.place.id == id(2));
+        expect((shown.x, shown.y), (9, 3));
+      },
+    );
 
     test('a nudge and a return to the automatic layout are saved', () async {
       await places.editor.nudge(campaignId, id(2), 0, 2);

@@ -53,8 +53,10 @@ class ValidationIssue {
 /// the backend reports them.
 class ValidationError extends EngineValueError {
   ValidationError(this.model, this.issues)
-      : super('${issues.length} validation error'
-            '${issues.length == 1 ? '' : 's'} for $model');
+    : super(
+        '${issues.length} validation error'
+        '${issues.length == 1 ? '' : 's'} for $model',
+      );
 
   final String model;
   final List<ValidationIssue> issues;

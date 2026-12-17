@@ -35,8 +35,12 @@ void main() {
 
   Future<List<String>> play(String input, {String? turnId, TurnTrace? trace}) =>
       provider
-          .stream(trace ?? TurnTrace('r'),
-              campaignId: 'c', playerInput: input, turnId: turnId)
+          .stream(
+            trace ?? TurnTrace('r'),
+            campaignId: 'c',
+            playerInput: input,
+            turnId: turnId,
+          )
           .map((event) => (event as TurnNarration).text)
           .toList();
 
@@ -51,19 +55,21 @@ void main() {
       expect(recap['summary'], database.tables['turns']!['t1']!['recap']);
     });
 
-    test('saves nothing when the transaction fails, and a retry plays it once',
-        () async {
-      database.failNextChanges = true;
+    test(
+      'saves nothing when the transaction fails, and a retry plays it once',
+      () async {
+        database.failNextChanges = true;
 
-      await expectLater(play('look', turnId: 't1'), throwsStateError);
-      expect(database.tables['turns'], isNull);
-      expect(database.tables['snapshots'], isNull, reason: 'no orphan');
-      expect(database.tables['recaps'], isNull);
+        await expectLater(play('look', turnId: 't1'), throwsStateError);
+        expect(database.tables['turns'], isNull);
+        expect(database.tables['snapshots'], isNull, reason: 'no orphan');
+        expect(database.tables['recaps'], isNull);
 
-      await play('look', turnId: 't1');
-      expect(database.tables['turns']!.keys, ['t1']);
-      expect(database.tables['snapshots']!.keys, ['snapshot-t1']);
-    });
+        await play('look', turnId: 't1');
+        expect(database.tables['turns']!.keys, ['t1']);
+        expect(database.tables['snapshots']!.keys, ['snapshot-t1']);
+      },
+    );
   });
 
   group('replay', () {
@@ -94,17 +100,19 @@ void main() {
     });
   });
 
-  test('campaigns and characters are read by ID, not by listing the table',
-      () async {
-    await database.put('campaigns', 'c', {'id': 'c', 'title': 'Ash Coast'});
-    await database.put('characters', 'u', {'id': 'u', 'name': 'Mara'});
+  test(
+    'campaigns and characters are read by ID, not by listing the table',
+    () async {
+      await database.put('campaigns', 'c', {'id': 'c', 'title': 'Ash Coast'});
+      await database.put('characters', 'u', {'id': 'u', 'name': 'Mara'});
 
-    expect((await store.campaign('c'))?['title'], 'Ash Coast');
-    expect((await store.character('c', 'u'))?['name'], 'Mara');
-    expect(await store.character('c', 'missing'), isNull);
-    expect(await store.character('c', null), isNull);
-    expect(database.lists, 0);
-  });
+      expect((await store.campaign('c'))?['title'], 'Ash Coast');
+      expect((await store.character('c', 'u'))?['name'], 'Mara');
+      expect(await store.character('c', 'missing'), isNull);
+      expect(await store.character('c', null), isNull);
+      expect(database.lists, 0);
+    },
+  );
 
   group('the device database', () {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -122,7 +130,8 @@ void main() {
       final local = await LocalDatabase.open();
       await saveCampaignRows(local, 'c');
       final offline = OfflineTurnProvider(
-          store: LocalTurnStore(local, recapLabel: 'Offline recap'));
+        store: LocalTurnStore(local, recapLabel: 'Offline recap'),
+      );
 
       await offline
           .stream(TurnTrace('r'), campaignId: 'c', playerInput: 'look')

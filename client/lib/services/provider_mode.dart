@@ -24,13 +24,15 @@ enum ProviderMode {
   /// for a [debugBuild] and direct for a release or profile build (#438).
   static ProviderMode resolve(String defined, {required bool debugBuild}) =>
       defined.trim().isEmpty
-          ? (debugBuild ? ProviderMode.offline : ProviderMode.direct)
-          : parse(defined);
+      ? (debugBuild ? ProviderMode.offline : ProviderMode.direct)
+      : parse(defined);
 }
 
 /// `--dart-define=AZERPG_PROVIDER_MODE`, empty when the build did not set it.
 const configuredProviderMode = String.fromEnvironment('AZERPG_PROVIDER_MODE');
 
 /// The mode this build runs in.
-final configuredMode =
-    ProviderMode.resolve(configuredProviderMode, debugBuild: kDebugMode);
+final configuredMode = ProviderMode.resolve(
+  configuredProviderMode,
+  debugBuild: kDebugMode,
+);

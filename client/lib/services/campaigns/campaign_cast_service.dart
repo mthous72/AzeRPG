@@ -112,15 +112,12 @@ class CampaignCastService {
     this.repairer,
     this.lorebookSuggester,
     this.favorites,
-    CharacterGenerator? Function(String campaignId)? campaignGenerator,
-    CardRepairer? Function(String campaignId)? campaignRepairer,
-    LorebookSuggester? Function(String campaignId)? campaignLorebookSuggester,
+    this._campaignGenerator,
+    this._campaignRepairer,
+    this._campaignLorebookSuggester,
     DiagnosticLogger logger = const DiagnosticLogger(),
-  })  : _campaignGenerator = campaignGenerator,
-        _campaignRepairer = campaignRepairer,
-        _campaignLorebookSuggester = campaignLorebookSuggester,
-        _cardPlaces = CardPlacesCopier(_database, logger: logger),
-        cards = CampaignCards(_database, logger: logger);
+  }) : _cardPlaces = CardPlacesCopier(_database, logger: logger),
+       cards = CampaignCards(_database, logger: logger);
 
   final LocalDatabaseApi _database;
   late final _rows = CampaignRowRepository(_database);
@@ -156,7 +153,7 @@ class CampaignCastService {
   final CharacterGenerator? Function(String campaignId)? _campaignGenerator;
   final CardRepairer? Function(String campaignId)? _campaignRepairer;
   final LorebookSuggester? Function(String campaignId)?
-      _campaignLorebookSuggester;
+  _campaignLorebookSuggester;
 
   /// [generator] for [campaignId]'s NPCs: with the campaign's choice for
   /// character cards (#446) when one is given.
@@ -197,23 +194,26 @@ class CampaignCastService {
       campaign['primary_npc_id'],
       for (final member in members) member.id,
     };
-    final candidates = [
-      for (final row in byId.values)
-        if (row['role'] == CharacterRole.npc.wire &&
-            !taken.contains(row['id']) &&
-            !isUnnamedCharacter(jsonText(row['name'])))
-          SavedCharacter(row),
-    ]..sort(
-        (a, b) => jsonText(a.json['name'])
-            .toLowerCase()
-            .compareTo(jsonText(b.json['name']).toLowerCase()),
-      );
+    final candidates =
+        [
+          for (final row in byId.values)
+            if (row['role'] == CharacterRole.npc.wire &&
+                !taken.contains(row['id']) &&
+                !isUnnamedCharacter(jsonText(row['name'])))
+              SavedCharacter(row),
+        ]..sort(
+          (a, b) =>
+              jsonText(a.json['name'])
+                  .toLowerCase()
+                  .compareTo(jsonText(b.json['name']).toLowerCase()),
+        );
     return CampaignCast(
       primaryNpcName: jsonText(primary?['name']),
       members: members,
       candidates: candidates,
       narrative: narrative,
-      hasPrimaryNpc: campaign['primary_npc_id'] != null &&
+      hasPrimaryNpc:
+          campaign['primary_npc_id'] != null &&
           campaign['primary_npc_id'] != '',
     );
   }
@@ -252,7 +252,8 @@ class CampaignCastService {
           );
         }
         if (countMainNpc) {
-          final hasPrimary = campaign['primary_npc_id'] != null &&
+          final hasPrimary =
+              campaign['primary_npc_id'] != null &&
               campaign['primary_npc_id'] != '';
           if (ids.length + (hasPrimary ? 1 : 0) >= maxCampaignNpcs) {
             throw const CastException(
@@ -282,12 +283,9 @@ class CampaignCastService {
             );
           }
         }
-        places = await _cardPlaces.rowsFor(
-            campaignId,
-            [
-              characterId,
-            ],
-            userName: await _userName(campaign));
+        places = await _cardPlaces.rowsFor(campaignId, [
+          characterId,
+        ], userName: await _userName(campaign));
         return {
           ...campaign,
           additionalNpcIdsKey: [...ids, characterId],
@@ -310,8 +308,8 @@ class CampaignCastService {
   /// The name of [campaign]'s player character, as the campaign plays
   /// them, or ''.
   Future<String> _userName(Map<String, dynamic> campaign) async => jsonText(
-        (await cards.cardIn(campaign, campaign['user_character_id']))?['name'],
-      );
+    (await cards.cardIn(campaign, campaign['user_character_id']))?['name'],
+  );
 
   /// Removes [characterId] from [campaignId]'s other NPCs. The character
   /// stays on the device, and what the campaign recorded about them, such

@@ -31,56 +31,69 @@ const campaignId = 'c';
 const userId = 'user-c';
 const npcId = 'npc-c';
 
-Map<String, dynamic> change(String character, String type,
-        {int? amount, String? condition, String reason = 'The blade bit.'}) =>
-    {
-      'type': 'mechanical_change',
-      'updates': {
-        'character': character,
-        'change': type,
-        if (amount != null) 'amount': amount,
-        if (condition != null) 'condition': condition,
-      },
-      'reason': reason,
-    };
+Map<String, dynamic> change(
+  String character,
+  String type, {
+  int? amount,
+  String? condition,
+  String reason = 'The blade bit.',
+}) => {
+  'type': 'mechanical_change',
+  'updates': {
+    'character': character,
+    'change': type,
+    'amount': ?amount,
+    'condition': ?condition,
+  },
+  'reason': reason,
+};
 
 String reply(String narration, [List<Object?> proposals = const []]) =>
     jsonEncode({'narration': narration, 'proposals': proposals});
 
-MechanicalState hp(int current, int maximum,
-        {List<String> conditions = const []}) =>
-    MechanicalState.validate({
-      'hit_points_current': current,
-      'hit_points_maximum': maximum,
-      'conditions': conditions,
-    });
+MechanicalState hp(
+  int current,
+  int maximum, {
+  List<String> conditions = const [],
+}) => MechanicalState.validate({
+  'hit_points_current': current,
+  'hit_points_maximum': maximum,
+  'conditions': conditions,
+});
 
 Turn turnWith(List<Map<String, dynamic>> proposals) => Turn.validate({
-      'campaign_id': campaignId,
-      'player_input': 'fight',
-      'narration': 'Steel rings.',
-      'proposed_updates': proposals,
-    });
+  'campaign_id': campaignId,
+  'player_input': 'fight',
+  'narration': 'Steel rings.',
+  'proposed_updates': proposals,
+});
 
 void main() {
   group('engine', () {
     Map<String, MechanicalCharacter> characters({
       MechanicalState? player,
       MechanicalState? npc,
-    }) =>
-        {
-          MechanicalTarget.player: MechanicalCharacter(
-              characterId: userId, name: 'Ari', state: player ?? hp(10, 10)),
-          MechanicalTarget.npc: MechanicalCharacter(
-              characterId: npcId,
-              name: 'Edrin',
-              state: npc ?? MechanicalState.validate(const {})),
-        };
+    }) => {
+      MechanicalTarget.player: MechanicalCharacter(
+        characterId: userId,
+        name: 'Ari',
+        state: player ?? hp(10, 10),
+      ),
+      MechanicalTarget.npc: MechanicalCharacter(
+        characterId: npcId,
+        name: 'Edrin',
+        state: npc ?? MechanicalState.validate(const {}),
+      ),
+    };
 
-    MechanicalResult apply(List<Map<String, dynamic>> proposals,
-            {MechanicalState? player, MechanicalState? npc}) =>
-        applyMechanicalProposals(
-            turnWith(proposals), characters(player: player, npc: npc));
+    MechanicalResult apply(
+      List<Map<String, dynamic>> proposals, {
+      MechanicalState? player,
+      MechanicalState? npc,
+    }) => applyMechanicalProposals(
+      turnWith(proposals),
+      characters(player: player, npc: npc),
+    );
 
     test('damage and healing change hit points, with an audit record', () {
       final played = turnWith([
@@ -93,15 +106,17 @@ void main() {
       final state = result.characters['player']!.state;
       expect(state.hitPointsCurrent, 7);
       expect(result.changed, {'player'});
-      expect(result.appliedIds,
-          [for (final proposal in played.proposedUpdates) proposal.id]);
-      expect(result.rejected, isEmpty);
-      expect([
-        for (final outcome in result.outcomes) outcome.summary
-      ], [
-        'Ari takes 4 damage (6/10 hit points).',
-        'Ari recovers 1 hit points (7/10).',
+      expect(result.appliedIds, [
+        for (final proposal in played.proposedUpdates) proposal.id,
       ]);
+      expect(result.rejected, isEmpty);
+      expect(
+        [for (final outcome in result.outcomes) outcome.summary],
+        [
+          'Ari takes 4 damage (6/10 hit points).',
+          'Ari recovers 1 hit points (7/10).',
+        ],
+      );
       final audit = state.json['audit_history'] as List;
       expect(audit, hasLength(2));
       expect((audit.first as Map)['change_type'], 'damage');
@@ -118,14 +133,19 @@ void main() {
       // 40 left over after 0 is at least 10, the maximum: massive damage
       // kills (#568).
       expect(down.outcomes.single.summary, 'Ari takes 50 damage and dies.');
-      expect(
-          down.characters['player']!.state.conditions, ['unconscious', 'dead']);
+      expect(down.characters['player']!.state.conditions, [
+        'unconscious',
+        'dead',
+      ]);
 
-      final healed =
-          apply([change('player', 'healing', amount: 50)], player: hp(3, 10));
+      final healed = apply([
+        change('player', 'healing', amount: 50),
+      ], player: hp(3, 10));
       expect(healed.characters['player']!.state.hitPointsCurrent, 10);
       expect(
-          healed.outcomes.single.summary, 'Ari recovers 7 hit points (10/10).');
+        healed.outcomes.single.summary,
+        'Ari recovers 7 hit points (10/10).',
+      );
     });
 
     test('falling to 0 hit points adds unconscious (#567)', () {
@@ -145,13 +165,14 @@ void main() {
       expect(added['condition'], 'unconscious');
       expect(added['source'], engineMechanicalSource);
       expect(down.characters['npc']!.state.conditions, ['unconscious']);
-      expect([
-        for (final outcome in down.outcomes) outcome.summary
-      ], [
-        // The player character is dying (#568); an NPC is not.
-        'Ari takes 12 damage and falls unconscious (0/10 hit points), dying.',
-        'Edrin takes 9 damage and falls unconscious (0/8 hit points).',
-      ]);
+      expect(
+        [for (final outcome in down.outcomes) outcome.summary],
+        [
+          // The player character is dying (#568); an NPC is not.
+          'Ari takes 12 damage and falls unconscious (0/10 hit points), dying.',
+          'Edrin takes 9 damage and falls unconscious (0/8 hit points).',
+        ],
+      );
     });
 
     test('healing from 0 removes unconscious, whoever added it (#567)', () {
@@ -168,8 +189,10 @@ void main() {
       final removed = (ari.json['audit_history'] as List).last as Map;
       expect(removed['change_type'], 'condition_removed');
       expect(removed['source'], engineMechanicalSource);
-      expect(woke.outcomes.single.summary,
-          'Ari recovers 3 hit points (3/10) and is no longer unconscious.');
+      expect(
+        woke.outcomes.single.summary,
+        'Ari recovers 3 hit points (3/10) and is no longer unconscious.',
+      );
     });
 
     test('unconscious is left alone above 0 hit points (#567)', () {
@@ -187,7 +210,7 @@ void main() {
         (change('player', 'damage', amount: 3), hp(0, 10)),
         (
           change('player', 'condition_added', condition: 'Poisoned'),
-          hp(10, 10, conditions: ['poisoned'])
+          hp(10, 10, conditions: ['poisoned']),
         ),
         (change('player', 'condition_removed', condition: 'prone'), hp(10, 10)),
       ]) {
@@ -207,9 +230,9 @@ void main() {
       expect(added.outcomes.single.summary, 'Edrin is now frightened.');
       expect(added.changed, {'npc'});
 
-      final removed = apply(
-          [change('player', 'condition_removed', condition: 'POISONED')],
-          player: hp(10, 10, conditions: ['Poisoned']));
+      final removed = apply([
+        change('player', 'condition_removed', condition: 'POISONED'),
+      ], player: hp(10, 10, conditions: ['Poisoned']));
       expect(removed.characters['player']!.state.conditions, isEmpty);
       expect(removed.outcomes.single.summary, 'Ari is no longer Poisoned.');
     });
@@ -222,7 +245,8 @@ void main() {
         change('player', 'damage', amount: 0),
         change('player', 'damage', amount: -3),
         change('player', 'damage', amount: 1001),
-        {...change('player', 'damage', amount: 2)}..['updates'] = {
+        {...change('player', 'damage', amount: 2)}
+          ..['updates'] = {
             'character': 'player',
             'change': 'damage',
             'amount': 2,
@@ -247,8 +271,10 @@ void main() {
       }
       expect(result.appliedIds, hasLength(1));
       expect(result.characters['player']!.state.hitPointsCurrent, 8);
-      expect(result.characters['npc']!.state.json,
-          MechanicalState.validate(const {}).json);
+      expect(
+        result.characters['npc']!.state.json,
+        MechanicalState.validate(const {}).json,
+      );
     });
 
     test('a turn applies at most a few changes', () {
@@ -259,8 +285,10 @@ void main() {
 
       expect(result.appliedIds, hasLength(maxMechanicalChanges));
       expect(result.rejected, hasLength(2));
-      expect(result.characters['player']!.state.hitPointsCurrent,
-          10 - maxMechanicalChanges);
+      expect(
+        result.characters['player']!.state.hitPointsCurrent,
+        10 - maxMechanicalChanges,
+      );
     });
 
     test('other proposals are ignored', () {
@@ -280,21 +308,25 @@ void main() {
     test('the instructions give each character\'s state and the format', () {
       final text = mechanicsInstructions(
         player: MechanicalCharacter(
-            characterId: userId,
-            name: 'Ari',
-            state: hp(6, 10, conditions: ['poisoned'])),
+          characterId: userId,
+          name: 'Ari',
+          state: hp(6, 10, conditions: ['poisoned']),
+        ),
         npc: MechanicalCharacter(
-            characterId: npcId,
-            name: 'Edrin',
-            state: MechanicalState.validate(const {})),
+          characterId: npcId,
+          name: 'Edrin',
+          state: MechanicalState.validate(const {}),
+        ),
       );
 
       expect(
-          text,
-          contains(
-              '- Ari (the player character): 6 of 10 hit points; poisoned'));
-      expect(text,
-          contains('- Edrin (the NPC): no hit points recorded; no conditions'));
+        text,
+        contains('- Ari (the player character): 6 of 10 hit points; poisoned'),
+      );
+      expect(
+        text,
+        contains('- Edrin (the NPC): no hit points recorded; no conditions'),
+      );
       expect(text, contains('"type": "mechanical_change"'));
       for (final type in MechanicalChangeType.values) {
         expect(text, contains('"$type"'));
@@ -303,28 +335,40 @@ void main() {
 
     test('a character sheet adds an identity to the line (#406)', () {
       final player = MechanicalCharacter(
+        characterId: userId,
+        name: 'Ari',
+        state: hp(6, 10),
+        identity: 'level 3 elf wizard (Evoker)',
+      );
+      final npc = MechanicalCharacter(
+        characterId: npcId,
+        name: 'Edrin',
+        state: MechanicalState.validate(const {}),
+      );
+      final text = mechanicsInstructions(player: player, npc: npc);
+      expect(
+        text,
+        contains(
+          '- Ari (the player character): level 3 elf wizard '
+          '(Evoker); 6 of 10 hit points; no conditions\n',
+        ),
+      );
+      // Without an identity, the line is as it always was.
+      final plain = mechanicsInstructions(
+        player: MechanicalCharacter(
           characterId: userId,
           name: 'Ari',
           state: hp(6, 10),
-          identity: 'level 3 elf wizard (Evoker)');
-      final npc = MechanicalCharacter(
-          characterId: npcId,
-          name: 'Edrin',
-          state: MechanicalState.validate(const {}));
-      final text = mechanicsInstructions(player: player, npc: npc);
+        ),
+        npc: npc,
+      );
       expect(
-          text,
-          contains('- Ari (the player character): level 3 elf wizard '
-              '(Evoker); 6 of 10 hit points; no conditions\n'));
-      // Without an identity, the line is as it always was.
-      final plain = mechanicsInstructions(
-          player: MechanicalCharacter(
-              characterId: userId, name: 'Ari', state: hp(6, 10)),
-          npc: npc);
-      expect(
-          plain,
-          contains('- Ari (the player character): '
-              '6 of 10 hit points; no conditions\n'));
+        plain,
+        contains(
+          '- Ari (the player character): '
+          '6 of 10 hit points; no conditions\n',
+        ),
+      );
       expect(player.withState(hp(5, 10)).identity, player.identity);
     });
   });
@@ -350,44 +394,51 @@ void main() {
         });
 
     MechanicalState story() => const MechanicalStateEngine().addCondition(
-        MechanicalState.validate({
-          'hit_points_current': 7,
-          'hit_points_maximum': 12,
-          'armor_class': 12,
-          'level': 3,
-          'proficiency_bonus': 2,
-          'inventory': ['torch'],
-          'resources': {'slots': 1},
-          'resources_spent': {'slots': 2},
-        }),
-        'poisoned',
-        source: 'test',
-        reason: 'A dart.');
+      MechanicalState.validate({
+        'hit_points_current': 7,
+        'hit_points_maximum': 12,
+        'armor_class': 12,
+        'level': 3,
+        'proficiency_bonus': 2,
+        'inventory': ['torch'],
+        'resources': {'slots': 1},
+        'resources_spent': {'slots': 2},
+      }),
+      'poisoned',
+      source: 'test',
+      reason: 'A dart.',
+    );
 
     test('without a story it is the card; without a card, the story', () {
       expect(campaignMechanicalState(card: sheet()).json, sheet().json);
       final stored = story();
       expect(campaignMechanicalState(story: stored).json, stored.json);
-      expect(campaignMechanicalState().json,
-          MechanicalState.validate(const <String, dynamic>{}).json);
+      expect(
+        campaignMechanicalState().json,
+        MechanicalState.validate(const <String, dynamic>{}).json,
+      );
     });
 
-    test('the story keeps HP, conditions, audit, inventory and what was spent',
-        () {
-      final state = campaignMechanicalState(card: sheet(), story: story());
-      expect(state.hitPointsCurrent, 7);
-      expect(state.conditions, ['poisoned']);
-      expect(state.auditHistory, hasLength(1));
-      expect(state.inventory, ['torch']);
-      // The card's maximums, less what the story spent (#569).
-      expect(state.resources, {'slots': 3});
-      expect(state.resourcesSpent, {'slots': 2});
-      expect(state.remainingResources, {'slots': 1});
-    });
+    test(
+      'the story keeps HP, conditions, audit, inventory and what was spent',
+      () {
+        final state = campaignMechanicalState(card: sheet(), story: story());
+        expect(state.hitPointsCurrent, 7);
+        expect(state.conditions, ['poisoned']);
+        expect(state.auditHistory, hasLength(1));
+        expect(state.inventory, ['torch']);
+        // The card's maximums, less what the story spent (#569).
+        expect(state.resources, {'slots': 3});
+        expect(state.resourcesSpent, {'slots': 2});
+        expect(state.remainingResources, {'slots': 1});
+      },
+    );
 
     test('the card gives the sheet values', () {
-      final state =
-          campaignMechanicalState(card: sheet(maximum: 18), story: story());
+      final state = campaignMechanicalState(
+        card: sheet(maximum: 18),
+        story: story(),
+      );
       expect(state.hitPointsMaximum, 18);
       expect(state.armorClass, 15);
       expect(state.level, 4);
@@ -397,7 +448,9 @@ void main() {
 
     test('current HP above a lowered maximum is clamped and validates', () {
       final state = campaignMechanicalState(
-          card: sheet(current: 5, maximum: 5), story: story());
+        card: sheet(current: 5, maximum: 5),
+        story: story(),
+      );
       expect(state.hitPointsCurrent, 5);
       expect(state.hitPointsMaximum, 5);
       expect(MechanicalState.validate(state.json).hitPointsCurrent, 5);
@@ -443,21 +496,32 @@ void main() {
         openRouter: OpenRouterClient(
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
-            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-                as Map<String, dynamic>);
-            return sseResponse(
-                [openRouterDelta(replies[next++]), openRouterDone]);
+            requests.add(
+              jsonDecode(await utf8.decoder.bind(body).join())
+                  as Map<String, dynamic>,
+            );
+            return sseResponse([
+              openRouterDelta(replies[next++]),
+              openRouterDone,
+            ]);
           }),
         ),
       );
     }
 
-    Future<(List<String>, TurnTrace)> play(TurnProvider provider, String input,
-        {String turnId = 't1'}) async {
+    Future<(List<String>, TurnTrace)> play(
+      TurnProvider provider,
+      String input, {
+      String turnId = 't1',
+    }) async {
       final trace = TurnTrace('r');
       final outcomes = <String>[];
-      await for (final event in provider.stream(trace,
-          campaignId: campaignId, playerInput: input, turnId: turnId)) {
+      await for (final event in provider.stream(
+        trace,
+        campaignId: campaignId,
+        playerInput: input,
+        turnId: turnId,
+      )) {
         if (event case TurnStateOutcome(:final summary)) outcomes.add(summary);
       }
       return (outcomes, trace);
@@ -471,38 +535,32 @@ void main() {
         ...(await database.get('characters', userId))!,
         'extensions': {
           characterSheetKey: srd.sheetJson(
-              cls: 'wizard',
-              subclass: 'evoker',
-              level: 3,
-              species: 'elf',
-              background: 'sage',
-              base: [
-                8,
-                13,
-                14,
-                15,
-                12,
-                10
-              ],
-              bonuses: {
-                'intelligence': 2,
-                'wisdom': 1
-              },
-              skills: [
-                'arcana',
-                'history',
-                'investigation',
-                'medicine',
-                'perception',
-              ]),
+            cls: 'wizard',
+            subclass: 'evoker',
+            level: 3,
+            species: 'elf',
+            background: 'sage',
+            base: [8, 13, 14, 15, 12, 10],
+            bonuses: {'intelligence': 2, 'wisdom': 1},
+            skills: [
+              'arcana',
+              'history',
+              'investigation',
+              'medicine',
+              'perception',
+            ],
+          ),
         },
       });
       await play(direct([reply('You wait.')]), 'wait');
 
       expect(
-          system(0),
-          contains('- Ari (the player character): level 3 elf wizard '
-              '(Evoker); 12 of 12 hit points; no conditions'));
+        system(0),
+        contains(
+          '- Ari (the player character): level 3 elf wizard '
+          '(Evoker); 12 of 12 hit points; no conditions',
+        ),
+      );
     });
 
     test('tells the model the state, starting from the card', () async {
@@ -510,11 +568,15 @@ void main() {
 
       expect(system(0), contains(engineInstructions));
       expect(
-          system(0),
-          contains(
-              '- Ari (the player character): 12 of 12 hit points; no conditions'));
-      expect(system(0),
-          contains('- Edrin (the NPC): no hit points recorded; no conditions'));
+        system(0),
+        contains(
+          '- Ari (the player character): 12 of 12 hit points; no conditions',
+        ),
+      );
+      expect(
+        system(0),
+        contains('- Edrin (the NPC): no hit points recorded; no conditions'),
+      );
       // The campaign's own copy is made only when something changes.
       expect(await state.mechanicalState(campaignId, userId), isNull);
     });
@@ -542,15 +604,17 @@ void main() {
       expect(ari.conditions, ['poisoned']);
       expect(ari.abilityScores!.dexterity, 16);
       expect(ari.json['audit_history'], hasLength(2));
-      expect((await state.mechanicalState(campaignId, npcId))!.conditions,
-          ['frightened']);
+      expect((await state.mechanicalState(campaignId, npcId))!.conditions, [
+        'frightened',
+      ]);
       final turn = database.tables['turns']!.values.single;
       expect(turn['applied_update_ids'], hasLength(3));
       // The card itself is not changed.
       expect(
-          ((await database.get('characters', userId))!['mechanical']
-              as Map)['hit_points_current'],
-          12);
+        ((await database.get('characters', userId))!['mechanical']
+            as Map)['hit_points_current'],
+        12,
+      );
 
       expect(await provider.loadStatus(campaignId), [
         'Ari: 7/12 hit points · poisoned',
@@ -567,19 +631,22 @@ void main() {
       await play(provider, 'charge');
       await play(provider, 'rest', turnId: 't2');
 
-      expect(system(1),
-          contains('- Ari (the player character): 7 of 12 hit points'));
+      expect(
+        system(1),
+        contains('- Ari (the player character): 7 of 12 hit points'),
+      );
     });
 
     test('a refused change is left out and the turn is saved', () async {
       final (outcomes, trace) = await play(
-          direct([
-            reply('Edrin staggers.', [
-              change('npc', 'damage', amount: 3),
-              change('player', 'damage', amount: 1),
-            ]),
+        direct([
+          reply('Edrin staggers.', [
+            change('npc', 'damage', amount: 3),
+            change('player', 'damage', amount: 1),
           ]),
-          'push him');
+        ]),
+        'push him',
+      );
 
       expect(outcomes, ['Ari takes 1 damage (11/12 hit points).']);
       expect(trace.mechanicalRejected, 1);
@@ -591,101 +658,112 @@ void main() {
       database.failNextChanges = true;
 
       await expectLater(
-          play(
-              direct([
-                reply('Ouch.', [change('player', 'damage', amount: 5)])
-              ]),
-              'charge'),
-          throwsA(anything));
+        play(
+          direct([
+            reply('Ouch.', [change('player', 'damage', amount: 5)]),
+          ]),
+          'charge',
+        ),
+        throwsA(anything),
+      );
 
       expect(await state.mechanicalState(campaignId, userId), isNull);
     });
 
-    test('a restore puts hit points back where the kept turn left them',
-        () async {
-      final provider = direct([
-        reply('Ouch.', [change('player', 'damage', amount: 2)]),
-        reply('Ouch again.', [change('player', 'damage', amount: 3)]),
-      ]);
-      await play(provider, 'one');
-      await play(provider, 'two', turnId: 't2');
-      expect(
+    test(
+      'a restore puts hit points back where the kept turn left them',
+      () async {
+        final provider = direct([
+          reply('Ouch.', [change('player', 'damage', amount: 2)]),
+          reply('Ouch again.', [change('player', 'damage', amount: 3)]),
+        ]);
+        await play(provider, 'one');
+        await play(provider, 'two', turnId: 't2');
+        expect(
           (await state.mechanicalState(campaignId, userId))!.hitPointsCurrent,
-          7);
+          7,
+        );
 
-      await database.restoreCampaignTo(campaignId, 1);
+        await database.restoreCampaignTo(campaignId, 1);
 
-      expect(
+        expect(
           (await state.mechanicalState(campaignId, userId))!.hitPointsCurrent,
-          10);
-    });
+          10,
+        );
+      },
+    );
 
     test('checks use the ability scores on the card', () async {
       final (outcomes, _) = await play(
-          direct([
-            '{"check": {"kind": "skill", "ability": "dexterity", '
-                '"skill": "stealth", "difficulty": "moderate"}}',
-            reply('You slip by.'),
-          ], checks: true),
-          'slip past');
+        direct([
+          '{"check": {"kind": "skill", "ability": "dexterity", '
+              '"skill": "stealth", "difficulty": "moderate"}}',
+          reply('You slip by.'),
+        ], checks: true),
+        'slip past',
+      );
 
       expect(outcomes.first, contains('ability +3'));
     });
 
-    test('an offline turn changes nothing, and the status shows the card',
-        () async {
-      await state.saveMechanicalState(
-          campaignId, userId, hp(4, 12, conditions: ['prone']));
-      final provider = OfflineTurnProvider(store: store);
+    test(
+      'an offline turn changes nothing, and the status shows the card',
+      () async {
+        await state.saveMechanicalState(
+          campaignId,
+          userId,
+          hp(4, 12, conditions: ['prone']),
+        );
+        final provider = OfflineTurnProvider(store: store);
 
-      await play(provider, 'stand up');
+        await play(provider, 'stand up');
 
-      expect(
+        expect(
           (await state.mechanicalState(campaignId, userId))!.hitPointsCurrent,
-          4);
-      expect(await provider.loadStatus(campaignId),
-          ['Ari: 4/12 hit points · prone']);
-    });
+          4,
+        );
+        expect(await provider.loadStatus(campaignId), [
+          'Ari: 4/12 hit points · prone',
+        ]);
+      },
+    );
 
     group('an edited campaign copy (#515)', () {
       Future<void> edit(Map<String, dynamic> mechanical) async {
         final cards = CampaignCards(database);
         final card = await cards.editable(campaignId, userId);
-        await cards.save(
-            campaignId,
-            userId,
-            {
-              ...card,
-              'mechanical': {...card['mechanical'] as Map, ...mechanical},
-            },
-            expectedRole: 'user');
+        await cards.save(campaignId, userId, {
+          ...card,
+          'mechanical': {...card['mechanical'] as Map, ...mechanical},
+        }, expectedRole: 'user');
       }
 
       DirectTurnProvider hurting(String second) => direct([
-            reply('Ouch.', [
-              change('player', 'damage', amount: 5),
-              change('player', 'condition_added', condition: 'poisoned'),
-            ]),
-            second,
-          ]);
+        reply('Ouch.', [
+          change('player', 'damage', amount: 5),
+          change('player', 'condition_added', condition: 'poisoned'),
+        ]),
+        second,
+      ]);
 
       test(
-          'a new maximum and level reach the next turn, HP and conditions kept',
-          () async {
-        final library = jsonEncode(await database.get('characters', userId));
-        final provider = hurting(reply('You rest.'));
-        await play(provider, 'charge');
+        'a new maximum and level reach the next turn, HP and conditions kept',
+        () async {
+          final library = jsonEncode(await database.get('characters', userId));
+          final provider = hurting(reply('You rest.'));
+          await play(provider, 'charge');
 
-        await edit({'hit_points_maximum': 18, 'level': 4});
-        await play(provider, 'rest', turnId: 't2');
+          await edit({'hit_points_maximum': 18, 'level': 4});
+          await play(provider, 'rest', turnId: 't2');
 
-        expect(system(1), contains('7 of 18 hit points'));
-        expect(system(1), contains('poisoned'));
-        final ari = (await state.mechanicalState(campaignId, userId))!;
-        expect(ari.hitPointsCurrent, 7);
-        expect(ari.conditions, ['poisoned']);
-        expect(jsonEncode(await database.get('characters', userId)), library);
-      });
+          expect(system(1), contains('7 of 18 hit points'));
+          expect(system(1), contains('poisoned'));
+          final ari = (await state.mechanicalState(campaignId, userId))!;
+          expect(ari.hitPointsCurrent, 7);
+          expect(ari.conditions, ['poisoned']);
+          expect(jsonEncode(await database.get('characters', userId)), library);
+        },
+      );
 
       test('a lower maximum clamps current hit points', () async {
         final library = jsonEncode(await database.get('characters', userId));
@@ -699,23 +777,30 @@ void main() {
         expect(jsonEncode(await database.get('characters', userId)), library);
       });
 
-      test('a restore after the edit puts HP back and keeps the maximum',
-          () async {
-        final library = jsonEncode(await database.get('characters', userId));
-        final provider = hurting(
-            reply('Ouch again.', [change('player', 'damage', amount: 2)]));
-        await play(provider, 'charge');
-        await edit({'hit_points_maximum': 18, 'level': 4});
-        await play(provider, 'again', turnId: 't2');
-        expect(await provider.loadStatus(campaignId),
-            contains('Ari: 5/18 hit points · poisoned'));
+      test(
+        'a restore after the edit puts HP back and keeps the maximum',
+        () async {
+          final library = jsonEncode(await database.get('characters', userId));
+          final provider = hurting(
+            reply('Ouch again.', [change('player', 'damage', amount: 2)]),
+          );
+          await play(provider, 'charge');
+          await edit({'hit_points_maximum': 18, 'level': 4});
+          await play(provider, 'again', turnId: 't2');
+          expect(
+            await provider.loadStatus(campaignId),
+            contains('Ari: 5/18 hit points · poisoned'),
+          );
 
-        await database.restoreCampaignTo(campaignId, 1);
+          await database.restoreCampaignTo(campaignId, 1);
 
-        expect(await provider.loadStatus(campaignId),
-            contains('Ari: 7/18 hit points · poisoned'));
-        expect(jsonEncode(await database.get('characters', userId)), library);
-      });
+          expect(
+            await provider.loadStatus(campaignId),
+            contains('Ari: 7/18 hit points · poisoned'),
+          );
+          expect(jsonEncode(await database.get('characters', userId)), library);
+        },
+      );
     });
 
     test('the status shows only what matters', () async {
@@ -729,24 +814,30 @@ void main() {
         ...(await database.get('characters', userId))!,
         'mechanical': {'hit_points_current': 'lots'},
       });
-      expect(await engine.status(campaignId), isEmpty,
-          reason: 'a card that cannot be read counts as none');
+      expect(
+        await engine.status(campaignId),
+        isEmpty,
+        reason: 'a card that cannot be read counts as none',
+      );
       expect(await engine.status('no-such-campaign'), isEmpty);
     });
   });
 
   group('conversation screen', () {
-    testWidgets('shows each status line, and none when there are none',
-        (tester) async {
+    testWidgets('shows each status line, and none when there are none', (
+      tester,
+    ) async {
       final provider = FakeTurnProvider()
         ..status = ['Ari: 7/12 hit points · poisoned', 'Edrin: frightened'];
-      await tester.pumpWidget(MaterialApp(
-        home: ConversationPage(
-          campaignId: 'campaign',
-          cache: SecureStorageCacheStore(MemoryStorage()),
-          streamClient: provider.client,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConversationPage(
+            campaignId: 'campaign',
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            streamClient: provider.client,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('Ari: 7/12 hit points · poisoned'), findsOneWidget);

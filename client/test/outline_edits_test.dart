@@ -24,8 +24,8 @@ const parameters = <String, dynamic>{
 };
 
 OutlineDraft draft() => const DeterministicOutlineProvider().build(
-      OutlineRequest.validate({...parameters, 'campaign_id': campaignId}),
-    );
+  OutlineRequest.validate({...parameters, 'campaign_id': campaignId}),
+);
 
 /// An outline with play started: its first beat is active.
 OutlineDraft started() =>
@@ -62,8 +62,12 @@ void main() {
       expect(edits('Beat 1.1.3').moveLater, isFalse);
 
       final none = beatEdits(outline, 'no-such-beat');
-      expect([none.split, none.replace, none.moveEarlier, none.moveLater],
-          everyElement(isFalse));
+      expect([
+        none.split,
+        none.replace,
+        none.moveEarlier,
+        none.moveLater,
+      ], everyElement(isFalse));
     });
 
     test('nothing may be done to a finished beat', () {
@@ -86,47 +90,73 @@ void main() {
       final id = titled(outline, 'Beat 1.1.1').id;
 
       final edits = beatEdits(outline, id);
-      expect([edits.split, edits.replace, edits.moveEarlier, edits.moveLater],
-          everyElement(isFalse));
+      expect([
+        edits.split,
+        edits.replace,
+        edits.moveEarlier,
+        edits.moveLater,
+      ], everyElement(isFalse));
       expect(
-          () => splitOutlineBeat(outline, id,
-              title: 'x',
-              objective: 'y',
-              version: 2,
-              source: 'user',
-              reason: 'r'),
-          throwsA(isA<ConflictError>()));
+        () => splitOutlineBeat(
+          outline,
+          id,
+          title: 'x',
+          objective: 'y',
+          version: 2,
+          source: 'user',
+          reason: 'r',
+        ),
+        throwsA(isA<ConflictError>()),
+      );
       expect(
-          () => replaceOutlineBeat(outline, id,
-              title: 'x',
-              objective: 'y',
-              version: 2,
-              source: 'user',
-              reason: 'r'),
-          throwsA(isA<ConflictError>()));
+        () => replaceOutlineBeat(
+          outline,
+          id,
+          title: 'x',
+          objective: 'y',
+          version: 2,
+          source: 'user',
+          reason: 'r',
+        ),
+        throwsA(isA<ConflictError>()),
+      );
       expect(
-          () => moveOutlineBeat(outline, id,
-              earlier: false, version: 2, source: 'user', reason: 'r'),
-          throwsA(isA<ConflictError>()));
+        () => moveOutlineBeat(
+          outline,
+          id,
+          earlier: false,
+          version: 2,
+          source: 'user',
+          reason: 'r',
+        ),
+        throwsA(isA<ConflictError>()),
+      );
     });
 
     test('a split adds a planned beat after the beat, as a new version', () {
       final outline = started();
       final beat = titled(outline, 'Beat 1.1.1');
 
-      final split = splitOutlineBeat(outline, beat.id,
-          title: 'The toll',
-          objective: 'Pay or refuse.',
-          playerSummary: 'A toll is asked.',
-          version: 2,
-          source: 'user',
-          reason: 'Too much for one beat.');
+      final split = splitOutlineBeat(
+        outline,
+        beat.id,
+        title: 'The toll',
+        objective: 'Pay or refuse.',
+        playerSummary: 'A toll is asked.',
+        version: 2,
+        source: 'user',
+        reason: 'Too much for one beat.',
+      );
 
       expect(split.version, 2);
       expect(split.previousVersion, 1);
       expect(split.reviewStatus, outline.reviewStatus);
-      expect(sceneTitles(split, 'Beat 1.1.1'),
-          ['Beat 1.1.1', 'The toll', 'Beat 1.1.2', 'Beat 1.1.3']);
+      expect(sceneTitles(split, 'Beat 1.1.1'), [
+        'Beat 1.1.1',
+        'The toll',
+        'Beat 1.1.2',
+        'Beat 1.1.3',
+      ]);
       expect(titled(split, 'Beat 1.1.1').json, beat.json);
       final added = titled(split, 'The toll');
       expect(added.status, BeatStatus.planned);
@@ -149,15 +179,22 @@ void main() {
       final outline = started();
       final beat = titled(outline, 'Beat 1.1.2');
 
-      final replaced = replaceOutlineBeat(outline, beat.id,
-          title: 'The storm',
-          objective: 'Find shelter.',
-          version: 2,
-          source: 'user',
-          reason: 'The weather turned.');
+      final replaced = replaceOutlineBeat(
+        outline,
+        beat.id,
+        title: 'The storm',
+        objective: 'Find shelter.',
+        version: 2,
+        source: 'user',
+        reason: 'The weather turned.',
+      );
 
-      expect(sceneTitles(replaced, 'The storm'),
-          ['Beat 1.1.1', 'Beat 1.1.2', 'The storm', 'Beat 1.1.3']);
+      expect(sceneTitles(replaced, 'The storm'), [
+        'Beat 1.1.1',
+        'Beat 1.1.2',
+        'The storm',
+        'Beat 1.1.3',
+      ]);
       final old = titled(replaced, 'Beat 1.1.2');
       final added = titled(replaced, 'The storm');
       expect(old.status, BeatStatus.replaced);
@@ -177,59 +214,93 @@ void main() {
       final outline = started();
       final beat = outlinePosition(outline)!.beat;
 
-      final replaced = replaceOutlineBeat(outline, beat.id,
-          title: 'The storm',
-          objective: 'Find shelter.',
-          version: 2,
-          source: 'user',
-          reason: 'The weather turned.');
+      final replaced = replaceOutlineBeat(
+        outline,
+        beat.id,
+        title: 'The storm',
+        objective: 'Find shelter.',
+        version: 2,
+        source: 'user',
+        reason: 'The weather turned.',
+      );
 
       final position = outlinePosition(replaced)!;
       expect(position.beat.title, 'The storm');
       expect(position.beat.status, BeatStatus.active);
       expect(position.scene.activeBeatId, position.beat.id);
-      expect(position.beat.transitionHistory.single.json['related_beat_id'],
-          beat.id);
+      expect(
+        position.beat.transitionHistory.single.json['related_beat_id'],
+        beat.id,
+      );
       expect(titled(replaced, 'Beat 1.1.1').status, BeatStatus.replaced);
-      expect([
-        for (final other in replaced.beats)
-          if (other.status == BeatStatus.active) other.title,
-      ], [
-        'The storm'
-      ]);
+      expect(
+        [
+          for (final other in replaced.beats)
+            if (other.status == BeatStatus.active) other.title,
+        ],
+        ['The storm'],
+      );
     });
 
     test('a move swaps two planned beats within their scene', () {
       final outline = started();
       final beat = titled(outline, 'Beat 1.1.2');
 
-      final later = moveOutlineBeat(outline, beat.id,
-          earlier: false, version: 2, source: 'user', reason: 'Better order.');
+      final later = moveOutlineBeat(
+        outline,
+        beat.id,
+        earlier: false,
+        version: 2,
+        source: 'user',
+        reason: 'Better order.',
+      );
 
-      expect(sceneTitles(later, 'Beat 1.1.2'),
-          ['Beat 1.1.1', 'Beat 1.1.3', 'Beat 1.1.2']);
+      expect(sceneTitles(later, 'Beat 1.1.2'), [
+        'Beat 1.1.1',
+        'Beat 1.1.3',
+        'Beat 1.1.2',
+      ]);
       expect(later.version, 2);
       expect(later.changeHistory.last.reason, 'Better order.');
-      expect([for (final b in later.beats) b.json],
-          [for (final b in outline.beats) b.json]);
       expect(
-          [for (final position in outlineStoryOrder(later)) position.beat.title]
-              .take(3),
-          ['Beat 1.1.1', 'Beat 1.1.3', 'Beat 1.1.2']);
+        [for (final b in later.beats) b.json],
+        [for (final b in outline.beats) b.json],
+      );
+      expect(
+        [for (final position in outlineStoryOrder(later)) position.beat.title]
+            .take(3),
+        ['Beat 1.1.1', 'Beat 1.1.3', 'Beat 1.1.2'],
+      );
 
-      final back = moveOutlineBeat(later, beat.id,
-          earlier: true, version: 3, source: 'user', reason: 'Back again.');
-      expect(sceneTitles(back, 'Beat 1.1.2'),
-          ['Beat 1.1.1', 'Beat 1.1.2', 'Beat 1.1.3']);
+      final back = moveOutlineBeat(
+        later,
+        beat.id,
+        earlier: true,
+        version: 3,
+        source: 'user',
+        reason: 'Back again.',
+      );
+      expect(sceneTitles(back, 'Beat 1.1.2'), [
+        'Beat 1.1.1',
+        'Beat 1.1.2',
+        'Beat 1.1.3',
+      ]);
     });
 
     test('a move the beat may not make is refused', () {
       final outline = started();
       void refused(String title, {required bool earlier}) => expect(
-          () => moveOutlineBeat(outline, titled(outline, title).id,
-              earlier: earlier, version: 2, source: 'user', reason: 'r'),
-          throwsA(isA<ConflictError>()),
-          reason: '$title, earlier: $earlier');
+        () => moveOutlineBeat(
+          outline,
+          titled(outline, title).id,
+          earlier: earlier,
+          version: 2,
+          source: 'user',
+          reason: 'r',
+        ),
+        throwsA(isA<ConflictError>()),
+        reason: '$title, earlier: $earlier',
+      );
 
       refused('Beat 1.1.1', earlier: false);
       refused('Beat 1.1.2', earlier: true);
@@ -244,37 +315,56 @@ void main() {
       for (final (title, objective) in [
         ('', 'y'),
         ('x', ''),
-        ('x' * 201, 'y')
+        ('x' * 201, 'y'),
       ]) {
         expect(
-            () => splitOutlineBeat(outline, id,
-                title: title,
-                objective: objective,
-                version: 2,
-                source: 'user',
-                reason: 'r'),
-            throwsA(isA<EngineValueError>()));
+          () => splitOutlineBeat(
+            outline,
+            id,
+            title: title,
+            objective: objective,
+            version: 2,
+            source: 'user',
+            reason: 'r',
+          ),
+          throwsA(isA<EngineValueError>()),
+        );
       }
       expect(
-          () => replaceOutlineBeat(outline, id,
-              title: 'x',
-              objective: 'y',
-              version: 2,
-              source: 'user',
-              reason: '  '),
-          throwsA(isA<EngineValueError>()));
+        () => replaceOutlineBeat(
+          outline,
+          id,
+          title: 'x',
+          objective: 'y',
+          version: 2,
+          source: 'user',
+          reason: '  ',
+        ),
+        throwsA(isA<EngineValueError>()),
+      );
       expect(
-          () => splitOutlineBeat(outline, 'no-such-beat',
-              title: 'x',
-              objective: 'y',
-              version: 2,
-              source: 'user',
-              reason: 'r'),
-          throwsA(isA<ConflictError>()));
+        () => splitOutlineBeat(
+          outline,
+          'no-such-beat',
+          title: 'x',
+          objective: 'y',
+          version: 2,
+          source: 'user',
+          reason: 'r',
+        ),
+        throwsA(isA<ConflictError>()),
+      );
       expect(
-          () => moveOutlineBeat(outline, id,
-              earlier: false, version: 1, source: 'user', reason: 'r'),
-          throwsA(isA<ConflictError>()));
+        () => moveOutlineBeat(
+          outline,
+          id,
+          earlier: false,
+          version: 1,
+          source: 'user',
+          reason: 'r',
+        ),
+        throwsA(isA<ConflictError>()),
+      );
     });
   });
 
@@ -291,7 +381,8 @@ void main() {
     });
 
     Matcher failsWith(String code) => throwsA(
-        isA<OutlineException>().having((error) => error.code, 'code', code));
+      isA<OutlineException>().having((error) => error.code, 'code', code),
+    );
 
     String idOf(OutlineDraft outline, String title) =>
         titled(outline, title).id;
@@ -300,8 +391,12 @@ void main() {
       final first = await service.generate(campaignId, parameters);
 
       final split = await service.splitBeat(
-          campaignId, 1, idOf(first, 'Beat 1.1.1'),
-          title: '  The toll ', objective: ' Pay or refuse. ');
+        campaignId,
+        1,
+        idOf(first, 'Beat 1.1.1'),
+        title: '  The toll ',
+        objective: ' Pay or refuse. ',
+      );
 
       expect(split.version, 2);
       expect(split.reviewStatus, OutlineReviewStatus.draft);
@@ -317,12 +412,20 @@ void main() {
 
     test('a change to the outline in play is the outline in play', () async {
       await service.generate(campaignId, parameters);
-      final approved =
-          await service.review(campaignId, 1, accept: true, reason: 'Good.');
+      final approved = await service.review(
+        campaignId,
+        1,
+        accept: true,
+        reason: 'Good.',
+      );
 
       final replaced = await service.replaceBeat(
-          campaignId, 1, idOf(approved, 'Beat 1.1.1'),
-          title: 'The storm', objective: 'Find shelter.');
+        campaignId,
+        1,
+        idOf(approved, 'Beat 1.1.1'),
+        title: 'The storm',
+        objective: 'Find shelter.',
+      );
 
       expect(replaced.version, 2);
       expect(replaced.reviewStatus, OutlineReviewStatus.accepted);
@@ -330,15 +433,24 @@ void main() {
       expect(inPlay.version, 2);
       expect(outlinePosition(inPlay)!.beat.title, 'The storm');
       expect((await service.load(campaignId)).approvedVersion, 2);
-      expect(replaced.changeHistory.last.reason,
-          OutlineService.beatReplacedReason);
+      expect(
+        replaced.changeHistory.last.reason,
+        OutlineService.beatReplacedReason,
+      );
 
       final moved = await service.moveBeat(
-          campaignId, 2, idOf(replaced, 'Beat 1.1.2'),
-          earlier: false);
+        campaignId,
+        2,
+        idOf(replaced, 'Beat 1.1.2'),
+        earlier: false,
+      );
       expect(moved.version, 3);
-      expect(sceneTitles(moved, 'Beat 1.1.2'),
-          ['Beat 1.1.1', 'The storm', 'Beat 1.1.3', 'Beat 1.1.2']);
+      expect(sceneTitles(moved, 'Beat 1.1.2'), [
+        'Beat 1.1.1',
+        'The storm',
+        'Beat 1.1.3',
+        'Beat 1.1.2',
+      ]);
       expect(moved.changeHistory.last.reason, OutlineService.beatMovedReason);
     });
 
@@ -347,8 +459,12 @@ void main() {
       await service.generate(campaignId, parameters);
 
       final split = await service.splitBeat(
-          campaignId, 1, idOf(first, 'Beat 1.1.1'),
-          title: 'The toll', objective: 'Pay or refuse.');
+        campaignId,
+        1,
+        idOf(first, 'Beat 1.1.1'),
+        title: 'The toll',
+        objective: 'Pay or refuse.',
+      );
 
       expect(split.version, 3);
       expect(split.previousVersion, 2);
@@ -357,27 +473,46 @@ void main() {
 
     test('what cannot be done is refused and nothing is saved', () async {
       final first = await service.generate(campaignId, parameters);
-      final approved =
-          await service.review(campaignId, 1, accept: true, reason: 'Good.');
+      final approved = await service.review(
+        campaignId,
+        1,
+        accept: true,
+        reason: 'Good.',
+      );
       final active = idOf(approved, 'Beat 1.1.1');
 
-      await expectLater(service.moveBeat(campaignId, 1, active, earlier: false),
-          failsWith(OutlineException.editRefused));
       await expectLater(
-          service.splitBeat(campaignId, 1, active, title: ' ', objective: 'y'),
-          failsWith(OutlineException.requestInvalid));
+        service.moveBeat(campaignId, 1, active, earlier: false),
+        failsWith(OutlineException.editRefused),
+      );
       await expectLater(
-          service.replaceBeat(campaignId, 1, active,
-              title: 'x', objective: '  '),
-          failsWith(OutlineException.requestInvalid));
+        service.splitBeat(campaignId, 1, active, title: ' ', objective: 'y'),
+        failsWith(OutlineException.requestInvalid),
+      );
       await expectLater(
-          service.splitBeat(campaignId, 1, 'no-such-beat',
-              title: 'x', objective: 'y'),
-          failsWith(OutlineException.outlineNotFound));
+        service.replaceBeat(campaignId, 1, active, title: 'x', objective: '  '),
+        failsWith(OutlineException.requestInvalid),
+      );
       await expectLater(
-          service.splitBeat(campaignId, 7, idOf(first, 'Beat 1.1.1'),
-              title: 'x', objective: 'y'),
-          failsWith(OutlineException.outlineNotFound));
+        service.splitBeat(
+          campaignId,
+          1,
+          'no-such-beat',
+          title: 'x',
+          objective: 'y',
+        ),
+        failsWith(OutlineException.outlineNotFound),
+      );
+      await expectLater(
+        service.splitBeat(
+          campaignId,
+          7,
+          idOf(first, 'Beat 1.1.1'),
+          title: 'x',
+          objective: 'y',
+        ),
+        failsWith(OutlineException.outlineNotFound),
+      );
 
       expect(await state.outlines(campaignId), hasLength(1));
     });
@@ -385,9 +520,11 @@ void main() {
     Future<void> open(WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(900, 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(MaterialApp(
-        home: OutlineReviewPage(campaignId: campaignId, outlines: service),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: OutlineReviewPage(campaignId: campaignId, outlines: service),
+        ),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -403,9 +540,9 @@ void main() {
 
     /// The beat titles on the screen, top to bottom.
     List<String> shown(WidgetTester tester) => [
-          for (final tile in tester.widgetList<ListTile>(find.byType(ListTile)))
-            (tile.title! as Text).data!,
-        ];
+      for (final tile in tester.widgetList<ListTile>(find.byType(ListTile)))
+        (tile.title! as Text).data!,
+    ];
 
     testWidgets('a beat can be split', (tester) async {
       await service.generate(campaignId, parameters);
@@ -419,20 +556,30 @@ void main() {
       expect(find.text('Say what the beat is for.'), findsOneWidget);
 
       await tester.enterText(
-          find.byKey(const Key('new-beat-title')), 'The toll');
+        find.byKey(const Key('new-beat-title')),
+        'The toll',
+      );
       await tester.enterText(
-          find.byKey(const Key('new-beat-objective')), 'Pay or refuse.');
+        find.byKey(const Key('new-beat-objective')),
+        'Pay or refuse.',
+      );
       await tester.enterText(
-          find.byKey(const Key('new-beat-summary')), 'A toll is asked.');
+        find.byKey(const Key('new-beat-summary')),
+        'A toll is asked.',
+      );
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
       expect(shown(tester).take(3), ['Beat 1.1.1', 'The toll', 'Beat 1.1.2']);
       expect(find.textContaining('A toll is asked.'), findsOneWidget);
       expect(
-          text(tester, 'outline-status'), 'Version 2: draft, not yet approved');
-      expect(find.text('Beat split. Saved as version 2; version 1 is kept.'),
-          findsOneWidget);
+        text(tester, 'outline-status'),
+        'Version 2: draft, not yet approved',
+      );
+      expect(
+        find.text('Beat split. Saved as version 2; version 1 is kept.'),
+        findsOneWidget,
+      );
       expect(await state.outlines(campaignId), hasLength(2));
     });
 
@@ -442,7 +589,9 @@ void main() {
 
       await choose(tester, 'Beat 1.1.1', 'Replace');
       await tester.enterText(
-          find.byKey(const Key('new-beat-title')), 'The storm');
+        find.byKey(const Key('new-beat-title')),
+        'The storm',
+      );
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
@@ -450,8 +599,9 @@ void main() {
       expect(await state.outlines(campaignId), hasLength(1));
     });
 
-    testWidgets('replacing the current beat keeps the outline in play',
-        (tester) async {
+    testWidgets('replacing the current beat keeps the outline in play', (
+      tester,
+    ) async {
       await service.generate(campaignId, parameters);
       await service.review(campaignId, 1, accept: true, reason: 'Good.');
       await open(tester);
@@ -459,29 +609,40 @@ void main() {
       await choose(tester, 'Beat 1.1.1', 'Replace');
       expect(text(tester, 'new-beat-note'), contains('is the current beat'));
       await tester.enterText(
-          find.byKey(const Key('new-beat-title')), 'The storm');
+        find.byKey(const Key('new-beat-title')),
+        'The storm',
+      );
       await tester.enterText(
-          find.byKey(const Key('new-beat-objective')), 'Find shelter.');
+        find.byKey(const Key('new-beat-objective')),
+        'Find shelter.',
+      );
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
       expect(text(tester, 'outline-status'), 'Version 2: approved');
-      expect(text(tester, 'outline-play-note'),
-          'The campaign is played by this outline.');
-      expect(shown(tester).take(2), ['Beat 1.1.1', 'The storm']);
-      final old = find.byKey(Key(
-          'beat-${titled((await state.approvedOutline(campaignId))!, 'Beat 1.1.1').id}'));
       expect(
-          find.descendant(of: old, matching: find.textContaining('Replaced')),
-          findsOneWidget);
+        text(tester, 'outline-play-note'),
+        'The campaign is played by this outline.',
+      );
+      expect(shown(tester).take(2), ['Beat 1.1.1', 'The storm']);
+      final old = find.byKey(
+        Key(
+          'beat-${titled((await state.approvedOutline(campaignId))!, 'Beat 1.1.1').id}',
+        ),
+      );
+      expect(
+        find.descendant(of: old, matching: find.textContaining('Replaced')),
+        findsOneWidget,
+      );
       expect(find.textContaining('Current beat'), findsOneWidget);
       // A replaced beat is history: it has no menu.
       expect(find.byTooltip('More for Beat 1.1.1'), findsNothing);
       expect(find.byTooltip('More for The storm'), findsOneWidget);
     });
 
-    testWidgets('a planned beat can be moved, within what is allowed',
-        (tester) async {
+    testWidgets('a planned beat can be moved, within what is allowed', (
+      tester,
+    ) async {
       await service.generate(campaignId, parameters);
       await open(tester);
 
@@ -493,16 +654,19 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(shown(tester).take(3), ['Beat 1.1.2', 'Beat 1.1.1', 'Beat 1.1.3']);
-      expect(find.text('Beat moved. Saved as version 2; version 1 is kept.'),
-          findsOneWidget);
+      expect(
+        find.text('Beat moved. Saved as version 2; version 1 is kept.'),
+        findsOneWidget,
+      );
 
       await choose(tester, 'Beat 1.1.1', 'Move earlier');
       expect(shown(tester).take(3), ['Beat 1.1.1', 'Beat 1.1.2', 'Beat 1.1.3']);
       expect(text(tester, 'outline-status'), startsWith('Version 3'));
     });
 
-    testWidgets('an outline that is gone reloads what is there',
-        (tester) async {
+    testWidgets('an outline that is gone reloads what is there', (
+      tester,
+    ) async {
       await service.generate(campaignId, parameters);
       await open(tester);
       database.tables[EngineTables.outlines]!.clear();

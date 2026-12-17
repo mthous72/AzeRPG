@@ -6,7 +6,8 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 /// file in, so the second launch finds what the first one saved. It is not
 /// the app's real data folder.
 final smokeDirectory = Directory(
-    '${Directory.systemTemp.path}${Platform.pathSeparator}azerpg-desktop-smoke');
+  '${Directory.systemTemp.path}${Platform.pathSeparator}azerpg-desktop-smoke',
+);
 
 /// The campaign the first launch creates and the second resumes.
 const smokeCampaignTitle = 'Desktop smoke campaign';

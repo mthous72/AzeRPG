@@ -89,8 +89,9 @@ void main() {
     });
 
     test('are matched when no candidate was found', () {
-      final inPlay = NamesInPlay.find('I ask about the flood.',
-          [const PlayName('Brann', characterId: 'brann')]);
+      final inPlay = NamesInPlay.find('I ask about the flood.', [
+        const PlayName('Brann', characterId: 'brann'),
+      ]);
       expect(inPlay.isEmpty, isTrue);
       expect(inPlay.hasText, isTrue);
       expect(inPlay.namesAny(['The Great Flood', 'flood']), isTrue);
@@ -105,7 +106,8 @@ void main() {
     });
 
     test('give the same answers with their patterns compiled once (#588)', () {
-      const text = 'At the Silver-Gate, Ælfric asks the WARDENS about '
+      const text =
+          'At the Silver-Gate, Ælfric asks the WARDENS about '
           "the flood and Brann's forge.";
       final inPlay = NamesInPlay.find(text, []);
       const asked = [
@@ -143,7 +145,7 @@ void main() {
   group('names put in play whatever the text (#658)', () {
     test('hold their IDs and names, and scan no text', () {
       final npc = NamesInPlay.of([
-        const PlayName('Mara Vell', aliases: ['Mara'], characterId: 'npc')
+        const PlayName('Mara Vell', aliases: ['Mara'], characterId: 'npc'),
       ]);
       expect(npc.characterIds, {'npc'});
       expect(npc.mentionedIn("Mara's brother is the smuggler."), isTrue);

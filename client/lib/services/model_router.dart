@@ -43,10 +43,9 @@ class TaskModel {
     required this.client,
     required this.defaultModel,
     this.model,
-    Future<ProviderLimits> Function()? limits,
-    Future<ModelContext?> Function(String model)? context,
-  })  : _limits = limits,
-        _context = context;
+    this._limits,
+    this._context,
+  });
 
   /// A client that reads and sends only its provider's key.
   final ChatClient client;
@@ -88,14 +87,17 @@ class TaskModel {
   /// [error] with the provider's free limits in its message when it is a
   /// free limit, or with [model]'s name and context when the prompt was
   /// too long for it (#531); otherwise [error].
-  Future<InferenceException> explain(InferenceException error,
-      {String? model}) async {
+  Future<InferenceException> explain(
+    InferenceException error, {
+    String? model,
+  }) async {
     if (error.isContextExceeded && model != null) {
       final known = await contextOf(model);
       return InferenceException.contextTooLong(
-          model: known?.name ?? model,
-          contextLength: known?.contextLength,
-          httpStatus: error.httpStatus);
+        model: known?.name ?? model,
+        contextLength: known?.contextLength,
+        httpStatus: error.httpStatus,
+      );
     }
     final limits = _limits;
     if (!error.isLimit || limits == null) return error;
@@ -124,11 +126,11 @@ enum BackupState {
 
   /// The word turn events record.
   String get word => switch (this) {
-        none => 'none',
-        same => 'same_as_turns',
-        notReady => 'not_ready',
-        ready => 'ready',
-      };
+    none => 'none',
+    same => 'same_as_turns',
+    notReady => 'not_ready',
+    ready => 'ready',
+  };
 }
 
 /// A campaign's backup for story turns, resolved when the turns' provider
@@ -248,11 +250,12 @@ class ModelOption {
 /// A provider's models for the picker, with the reason its live list could
 /// not be read, if it could not.
 class ProviderModelList {
-  const ProviderModelList(
-      {required this.models,
-      this.liveError,
-      this.custom = false,
-      this.paid = false});
+  const ProviderModelList({
+    required this.models,
+    this.liveError,
+    this.custom = false,
+    this.paid = false,
+  });
 
   final List<ModelOption> models;
   final String? liveError;
@@ -289,35 +292,24 @@ enum ProviderReadiness {
 /// Resolves stored choices to clients, and lists what the picker offers.
 class ModelRouter implements TaskModels {
   ModelRouter({
-    required SecureKeyStore keyStore,
-    required Future<ProviderCatalog> Function() loadCatalog,
-    required ChatClient openRouter,
-    required Future<ChatClient> Function(CatalogProvider provider)
-        clientForCatalog,
-    required Future<CampaignModelSettings?> Function(String campaignId)
-        campaignSettings,
-    required Future<CampaignModelSettings?> Function() defaultSettings,
+    required this._keyStore,
+    required this._loadCatalog,
+    required this._openRouter,
+    required this._clientForCatalog,
+    required this._campaignSettings,
+    required this._defaultSettings,
     Future<List<CustomProvider>> Function()? customProviders,
-    ChatClient Function(CustomProvider provider)? clientForCustom,
-    ChatClient Function(PaidProvider provider)? clientForPaid,
-    Future<OpenRouterModelList?> Function()? openRouterModels,
-  })  : _keyStore = keyStore,
-        _openRouterModels = openRouterModels,
-        _clientForPaid = clientForPaid,
-        _customProviders = customProviders ?? (() async => const []),
-        _clientForCustom = clientForCustom,
-        _loadCatalog = loadCatalog,
-        _openRouter = openRouter,
-        _clientForCatalog = clientForCatalog,
-        _campaignSettings = campaignSettings,
-        _defaultSettings = defaultSettings;
+    this._clientForCustom,
+    this._clientForPaid,
+    this._openRouterModels,
+  }) : _customProviders = customProviders ?? (() async => const []);
 
   final SecureKeyStore _keyStore;
   final Future<ProviderCatalog> Function() _loadCatalog;
   final ChatClient _openRouter;
   final Future<ChatClient> Function(CatalogProvider provider) _clientForCatalog;
   final Future<CampaignModelSettings?> Function(String campaignId)
-      _campaignSettings;
+  _campaignSettings;
   final Future<CampaignModelSettings?> Function() _defaultSettings;
   final Future<List<CustomProvider>> Function() _customProviders;
   final ChatClient Function(CustomProvider provider)? _clientForCustom;
@@ -350,8 +342,9 @@ class ModelRouter implements TaskModels {
     final build = _clientForCustom;
     if (build == null) {
       throw InferenceException(
-          '${provider.name} cannot be used here. Choose another provider.',
-          code: InferenceException.unknownProvider);
+        '${provider.name} cannot be used here. Choose another provider.',
+        code: InferenceException.unknownProvider,
+      );
     }
     return build(provider);
   }
@@ -359,8 +352,9 @@ class ModelRouter implements TaskModels {
   @override
   Future<TaskModel> forCampaign(String campaignId, ModelTask task) async =>
       resolve(
-          await _campaignSettings(campaignId) ?? const CampaignModelSettings(),
-          task);
+        await _campaignSettings(campaignId) ?? const CampaignModelSettings(),
+        task,
+      );
 
   @override
   Future<TaskModel> forDefaults(ModelTask task) async =>
@@ -384,9 +378,12 @@ class ModelRouter implements TaskModels {
   /// provider with that provider's default model, as they used OpenRouter's
   /// default model before #446.
   Future<TaskModel> resolve(
-      CampaignModelSettings settings, ModelTask task) async {
+    CampaignModelSettings settings,
+    ModelTask task,
+  ) async {
     final own = task == ModelTask.turns ? null : settings.tasks[task];
-    final choice = own ??
+    final choice =
+        own ??
         (task == ModelTask.characters
             ? ModelChoice(provider: settings.provider)
             : settings.turns);
@@ -400,7 +397,9 @@ class ModelRouter implements TaskModels {
         ? await _readDefaults()
         : await _campaignSettings(campaignId);
     return _resolveChoice(
-        (settings ?? const CampaignModelSettings()).turns, true);
+      (settings ?? const CampaignModelSettings()).turns,
+      true,
+    );
   }
 
   Future<TaskModel> _resolveChoice(ModelChoice choice, bool separate) async {
@@ -416,7 +415,8 @@ class ModelRouter implements TaskModels {
 
   @override
   Future<TurnBackup> backupFor(String campaignId) async => backupOf(
-      await _campaignSettings(campaignId) ?? const CampaignModelSettings());
+    await _campaignSettings(campaignId) ?? const CampaignModelSettings(),
+  );
 
   /// The backup [settings] name for story turns, and whether it can play:
   /// never the turns' own provider and model, and only when it is ready
@@ -426,13 +426,16 @@ class ModelRouter implements TaskModels {
 
   @override
   Future<TurnBackup> nsfwFallbackFor(String campaignId) async => _fallbackOf(
-      await _campaignSettings(campaignId) ?? const CampaignModelSettings(),
-      (await _campaignSettings(campaignId))?.nsfwFallback);
+    await _campaignSettings(campaignId) ?? const CampaignModelSettings(),
+    (await _campaignSettings(campaignId))?.nsfwFallback,
+  );
 
   /// [backup], a backup or fallback [settings] name for story turns, and
   /// whether it can play (see [backupOf]).
   Future<TurnBackup> _fallbackOf(
-      CampaignModelSettings settings, ModelChoice? backup) async {
+    CampaignModelSettings settings,
+    ModelChoice? backup,
+  ) async {
     if (backup == null) return TurnBackup.none;
     final id = backup.provider;
     final name = await providerName(id);
@@ -523,8 +526,9 @@ class ModelRouter implements TaskModels {
       return modelId;
     }
     try {
-      for (final model in (await _loadCatalog()).provider(providerId)?.models ??
-          const <CatalogModel>[]) {
+      for (final model
+          in (await _loadCatalog()).provider(providerId)?.models ??
+              const <CatalogModel>[]) {
         if (model.id == modelId) return model.name;
       }
     } catch (_) {
@@ -547,13 +551,17 @@ class ModelRouter implements TaskModels {
         // Unknown: the turn is sent as before.
       }
       return ModelContext(
-          name: listed?.name ?? modelId, contextLength: listed?.contextLength);
+        name: listed?.name ?? modelId,
+        contextLength: listed?.contextLength,
+      );
     }
     if (_paid(providerId) case final paid?) {
       for (final model in paid.suggested) {
         if (model.id == modelId) {
           return ModelContext(
-              name: model.name, contextLength: model.contextLength);
+            name: model.name,
+            contextLength: model.contextLength,
+          );
         }
       }
       return ModelContext(name: modelId);
@@ -562,11 +570,14 @@ class ModelRouter implements TaskModels {
       return ModelContext(name: modelId);
     }
     try {
-      for (final model in (await _loadCatalog()).provider(providerId)?.models ??
-          const <CatalogModel>[]) {
+      for (final model
+          in (await _loadCatalog()).provider(providerId)?.models ??
+              const <CatalogModel>[]) {
         if (model.id == modelId) {
           return ModelContext(
-              name: model.name, contextLength: model.contextLength);
+            name: model.name,
+            contextLength: model.contextLength,
+          );
         }
       }
     } catch (_) {
@@ -579,7 +590,8 @@ class ModelRouter implements TaskModels {
   /// none), with its name and context as [modelContextOf] finds them
   /// (#531); null when the provider has no default model here.
   Future<ModelContext?> turnsModelContext(
-      CampaignModelSettings settings) async {
+    CampaignModelSettings settings,
+  ) async {
     final model = settings.model ?? await defaultModelOf(settings.provider);
     if (model == null) return null;
     return modelContextOf(settings.provider, model);
@@ -598,33 +610,37 @@ class ModelRouter implements TaskModels {
       if (custom == null) {
         // Removed from this device, or never imported (#447).
         throw InferenceException(
-            'This campaign uses a custom provider that is not on this '
-            'device ($providerId). Add it again on the Providers page, or '
-            'choose another provider.',
-            code: InferenceException.unknownProvider);
+          'This campaign uses a custom provider that is not on this '
+          'device ($providerId). Add it again on the Providers page, or '
+          'choose another provider.',
+          code: InferenceException.unknownProvider,
+        );
       }
       if (custom.models.isEmpty) {
         throw InferenceException(
-            '${custom.name} has no model saved. Add a model ID on the '
-            'Providers page, or choose another provider.',
-            code: InferenceException.setupMissing);
+          '${custom.name} has no model saved. Add a model ID on the '
+          'Providers page, or choose another provider.',
+          code: InferenceException.setupMissing,
+        );
       }
       return (_customClient(custom), custom.defaultModelId);
     }
     final provider = (await _loadCatalog()).provider(providerId);
     if (provider == null) {
       throw InferenceException(
-          'This choice names a provider AzeRPG does not know '
-          '($providerId). Choose another provider.',
-          code: InferenceException.unknownProvider);
+        'This choice names a provider AzeRPG does not know '
+        '($providerId). Choose another provider.',
+        code: InferenceException.unknownProvider,
+      );
     }
     try {
       return (await _clientForCatalog(provider), provider.models.first.id);
     } on ArgumentError {
       throw InferenceException(
-          '${provider.name} needs its account details. Save them on the '
-          'Providers page, or choose another provider.',
-          code: InferenceException.setupMissing);
+        '${provider.name} needs its account details. Save them on the '
+        'Providers page, or choose another provider.',
+        code: InferenceException.setupMissing,
+      );
     }
   }
 
@@ -708,12 +724,11 @@ class ModelRouter implements TaskModels {
         if (withKeys.contains(id) || keyless.contains(id))
           ProviderOption(id: id, name: name, hasKey: withKeys.contains(id)),
     ];
-    return options
-      ..sort((a, b) {
-        if (a.id == openRouterProviderId) return -1;
-        if (b.id == openRouterProviderId) return 1;
-        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-      });
+    return options..sort((a, b) {
+      if (a.id == openRouterProviderId) return -1;
+      if (b.id == openRouterProviderId) return 1;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
   }
 
   /// [providerId]'s models: the catalog's free models, then those only its
@@ -744,11 +759,13 @@ class ModelRouter implements TaskModels {
           final known = {for (final model in models) model.id};
           for (final live in await client.listModels()) {
             if (known.add(live.id)) {
-              models.add(ModelOption(
-                id: live.id,
-                name: live.name,
-                contextLength: live.contextLength,
-              ));
+              models.add(
+                ModelOption(
+                  id: live.id,
+                  name: live.name,
+                  contextLength: live.contextLength,
+                ),
+              );
             }
           }
         }
@@ -782,12 +799,14 @@ class ModelRouter implements TaskModels {
         final known = {for (final model in models) model.id};
         for (final live in await client.listModels()) {
           if (provider.offers(live.id) && known.add(live.id)) {
-            models.add(ModelOption(
-              id: live.id,
-              name: live.name,
-              contextLength: live.contextLength,
-              paid: true,
-            ));
+            models.add(
+              ModelOption(
+                id: live.id,
+                name: live.name,
+                contextLength: live.contextLength,
+                paid: true,
+              ),
+            );
           }
         }
       } on InferenceException catch (error) {
@@ -814,12 +833,14 @@ class ModelRouter implements TaskModels {
         final known = {...provider.models};
         for (final live in await _customClient(provider).listModels()) {
           if (known.add(live.id)) {
-            models.add(ModelOption(
-              id: live.id,
-              name: live.name,
-              contextLength: live.contextLength,
-              custom: true,
-            ));
+            models.add(
+              ModelOption(
+                id: live.id,
+                name: live.name,
+                contextLength: live.contextLength,
+                custom: true,
+              ),
+            );
           }
         }
       } on InferenceException catch (error) {
@@ -829,6 +850,9 @@ class ModelRouter implements TaskModels {
       }
     }
     return ProviderModelList(
-        models: models, liveError: liveError, custom: true);
+      models: models,
+      liveError: liveError,
+      custom: true,
+    );
   }
 }

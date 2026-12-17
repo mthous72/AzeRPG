@@ -11,16 +11,20 @@ import 'support/fakes.dart';
 import 'support/sheet_builder_driver.dart';
 
 void main() {
-  testWidgets('a rules campaign builds and attaches a sheet character',
-      (tester) async {
+  testWidgets('a rules campaign builds and attaches a sheet character', (
+    tester,
+  ) async {
     useTallView(tester);
     final store = FakeCharacterStore();
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(
+      MaterialApp(
         home: CharacterSetupPage(
-      campaignStore: store,
-      role: CharacterRole.user,
-      rulesLoader: fileRulesLoader(),
-    )));
+          campaignStore: store,
+          role: CharacterRole.user,
+          rulesLoader: fileRulesLoader(),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('build-sheet')), findsOneWidget);
 
@@ -31,8 +35,10 @@ void main() {
 
     // Back on the setup page, with the sheet's numbers in the form.
     expect(find.byKey(const Key('sheet-summary')), findsOneWidget);
-    expect(find.textContaining('Level 1 Dragonborn Fighter, Acolyte'),
-        findsOneWidget);
+    expect(
+      find.textContaining('Level 1 Dragonborn Fighter, Acolyte'),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('edit-sheet')), findsOneWidget);
 
     await tester.ensureVisible(find.text('Attach character'));
@@ -53,13 +59,16 @@ void main() {
   });
 
   testWidgets('a narrative campaign shows no sheet controls', (tester) async {
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(
+      MaterialApp(
         home: CharacterSetupPage(
-      campaignStore: FakeCharacterStore(),
-      role: CharacterRole.user,
-      narrative: true,
-      rulesLoader: fileRulesLoader(),
-    )));
+          campaignStore: FakeCharacterStore(),
+          role: CharacterRole.user,
+          narrative: true,
+          rulesLoader: fileRulesLoader(),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('build-sheet')), findsNothing);
     expect(find.text('Character sheet'), findsNothing);

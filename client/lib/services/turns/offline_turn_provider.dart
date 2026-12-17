@@ -20,7 +20,7 @@ import 'turn_provider.dart';
 /// template built from the premise, the opening hook and the characters'
 /// names (see `templateOpening`).
 class OfflineTurnProvider implements TurnProvider {
-  OfflineTurnProvider({LocalTurnStore? store, this.seed = 0}) : _store = store;
+  OfflineTurnProvider({this._store, this.seed = 0});
 
   final LocalTurnStore? _store;
 
@@ -44,8 +44,10 @@ class OfflineTurnProvider implements TurnProvider {
   }) async* {
     final store = _store;
     if (store == null) {
-      throw const TurnStreamException('Offline storage is not available',
-          code: 'storage_unavailable');
+      throw const TurnStreamException(
+        'Offline storage is not available',
+        code: 'storage_unavailable',
+      );
     }
     final existing = await store.listTurns(campaignId);
     // The turn is saved before it streams, so a retry after an interruption
@@ -65,7 +67,8 @@ class OfflineTurnProvider implements TurnProvider {
     if (opening) {
       final parts = await engine.openingContext(context, trace);
       final greeting = parts.cardGreeting;
-      narration = greeting ??
+      narration =
+          greeting ??
           (parts.gameMaster
               ? gameMasterTemplateOpening(
                   npcName: parts.npcName,
@@ -91,7 +94,8 @@ class OfflineTurnProvider implements TurnProvider {
       );
     } else {
       final random = Random(seed + existing.length);
-      narration = 'Offline turn ${existing.length + 1}: '
+      narration =
+          'Offline turn ${existing.length + 1}: '
           '${_responses[random.nextInt(_responses.length)]} to "$playerInput".';
       await engine.save(
         context: context,
@@ -120,7 +124,7 @@ class OfflineTurnProvider implements TurnProvider {
     final checks = !await DeviceTurnEngine(store).isNarrative(campaignId);
     return [
       for (final turn in await store.listTurns(campaignId))
-        TurnRecord.fromJson(turn, checks: checks)
+        TurnRecord.fromJson(turn, checks: checks),
     ];
   }
 
@@ -130,21 +134,21 @@ class OfflineTurnProvider implements TurnProvider {
 
   @override
   Future<CurrentScene?> loadScene(String campaignId) async => switch (_store) {
-        final store? => DeviceTurnEngine(store).currentScene(campaignId),
-        null => null,
-      };
+    final store? => DeviceTurnEngine(store).currentScene(campaignId),
+    null => null,
+  };
 
   @override
   Future<String?> loadPlace(String campaignId) async => switch (_store) {
-        final store? => DeviceTurnEngine(store).currentPlace(campaignId),
-        null => null,
-      };
+    final store? => DeviceTurnEngine(store).currentPlace(campaignId),
+    null => null,
+  };
 
   @override
   Future<List<String>> loadStatus(String campaignId) async => switch (_store) {
-        final store? => DeviceTurnEngine(store).status(campaignId),
-        null => const [],
-      };
+    final store? => DeviceTurnEngine(store).status(campaignId),
+    null => const [],
+  };
 
   @override
   Future<bool> canUndoLastTurn(String campaignId) async =>

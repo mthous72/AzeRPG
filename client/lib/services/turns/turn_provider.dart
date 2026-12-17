@@ -111,11 +111,19 @@ final class TurnUsage extends TurnEvent {
       other.cacheWriteTokens == cacheWriteTokens;
 
   @override
-  int get hashCode => Object.hash(TurnUsage, model, promptTokens,
-      completionTokens, cost, cachedTokens, cacheWriteTokens);
+  int get hashCode => Object.hash(
+    TurnUsage,
+    model,
+    promptTokens,
+    completionTokens,
+    cost,
+    cachedTokens,
+    cacheWriteTokens,
+  );
 
   @override
-  String toString() => 'TurnUsage($model, $promptTokens + $completionTokens '
+  String toString() =>
+      'TurnUsage($model, $promptTokens + $completionTokens '
       'tokens, $cachedTokens cached, $cacheWriteTokens written, \$$cost)';
 }
 
@@ -143,8 +151,7 @@ final class TurnPromptSent extends TurnEvent {
   // Identity equality: prompts are not compared.
 
   @override
-  String toString() =>
-      'TurnPromptSent(${prompt.messages.length} messages)'; // never the text
+  String toString() => 'TurnPromptSent(${prompt.messages.length} messages)'; // never the text
 }
 
 /// The model is still working on the turn but has sent no story text yet
@@ -176,8 +183,12 @@ final class TurnActivity extends TurnEvent {
 const turnAbortedCode = 'turn_aborted';
 
 class TurnStreamException implements Exception {
-  const TurnStreamException(this.message,
-      {this.requestId, this.code = 'turn_failed', this.httpStatus});
+  const TurnStreamException(
+    this.message, {
+    this.requestId,
+    this.code = 'turn_failed',
+    this.httpStatus,
+  });
 
   /// Safe to show the player.
   final String message;
@@ -404,8 +415,9 @@ class TurnTrace {
     replyProblem = reply.problem;
     final types = [for (final proposal in reply.proposals) proposal['type']];
     proposalsRead = types.length;
-    locationProposalsRead =
-        types.where((type) => type == locationProposal).length;
+    locationProposalsRead = types
+        .where((type) => type == locationProposal)
+        .length;
     moveProposalsRead = types.where((type) => type == moveProposal).length;
     unknownProposalTypes = sanitizedProposalTypes(types);
   }
@@ -427,8 +439,7 @@ class TurnTrace {
       for (final type in types)
         if (type is String && !knownTurnProposalTypes.contains(type))
           _typeWord.hasMatch(type.toLowerCase()) ? type.toLowerCase() : 'other',
-    }.toList()
-      ..sort();
+    }.toList()..sort();
     return words.isEmpty ? null : words.take(5).join(',');
   }
 }

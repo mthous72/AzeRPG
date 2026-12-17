@@ -56,9 +56,9 @@ enum DiagnosticCode {
 class CardDiagnostic {
   const CardDiagnostic(this.json);
 
-  factory CardDiagnostic.fromJson(Object? json) => CardDiagnostic(json is Map
-      ? Map<String, dynamic>.from(json)
-      : const <String, dynamic>{});
+  factory CardDiagnostic.fromJson(Object? json) => CardDiagnostic(
+    json is Map ? Map<String, dynamic>.from(json) : const <String, dynamic>{},
+  );
 
   /// The diagnostic as the parser gave it, kept whole so it goes
   /// back unchanged when the card is repaired.
@@ -97,27 +97,28 @@ class CardDiagnostic {
 
 /// A character with the problems found while reading it.
 class CharacterCard {
-  CharacterCard(
-      {required this.character,
-      this.diagnostics = const [],
-      Map<String, dynamic> extra = const {}})
-      : _extra = extra;
+  CharacterCard({
+    required this.character,
+    this.diagnostics = const [],
+    this._extra = const {},
+  });
 
   /// A card read from `{'character': …, 'diagnostics': […]}`. Other fields
   /// are kept and given back by [toJson].
   factory CharacterCard.fromJson(Map<String, dynamic> json) => CharacterCard(
-        character: Map<String, dynamic>.from(
-            json['character'] as Map? ?? const <String, dynamic>{}),
-        diagnostics: [
-          for (final item in json['diagnostics'] as List<dynamic>? ?? const [])
-            CardDiagnostic.fromJson(item),
-        ],
-        extra: {
-          for (final entry in json.entries)
-            if (entry.key != 'character' && entry.key != 'diagnostics')
-              entry.key: entry.value,
-        },
-      );
+    character: Map<String, dynamic>.from(
+      json['character'] as Map? ?? const <String, dynamic>{},
+    ),
+    diagnostics: [
+      for (final item in json['diagnostics'] as List<dynamic>? ?? const [])
+        CardDiagnostic.fromJson(item),
+    ],
+    extra: {
+      for (final entry in json.entries)
+        if (entry.key != 'character' && entry.key != 'diagnostics')
+          entry.key: entry.value,
+    },
+  );
 
   final Map<String, dynamic> character;
   final List<CardDiagnostic> diagnostics;
@@ -133,10 +134,10 @@ class CharacterCard {
   bool get hasAmbiguousRole => diagnostics.any((d) => d.isAmbiguousRole);
 
   Map<String, dynamic> toJson() => {
-        ..._extra,
-        'character': character,
-        'diagnostics': [for (final d in diagnostics) d.json],
-      };
+    ..._extra,
+    'character': character,
+    'diagnostics': [for (final d in diagnostics) d.json],
+  };
 }
 
 /// A character saved on the device.

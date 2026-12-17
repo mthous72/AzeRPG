@@ -53,25 +53,31 @@ class _PlayingProvider extends FakeTurnProvider {
 
 const _t1 = TurnRecord(id: 't1', playerInput: 'Look', narration: 'A hall.');
 const _t2 = TurnRecord(
-    id: 't2',
-    playerInput: 'Open the door',
-    narration: 'It creaks.',
-    checks: ['Strength check: 15, a success.']);
+  id: 't2',
+  playerInput: 'Open the door',
+  narration: 'It creaks.',
+  checks: ['Strength check: 15, a success.'],
+);
 
 final _undo = find.byKey(const Key('undo-turn'));
 final _regenerate = find.byKey(const Key('regenerate-turn'));
 
-Future<void> _pumpPlay(WidgetTester tester, FakeTurnProvider provider,
-    {bool advanced = false}) async {
-  await tester.pumpWidget(MaterialApp(
-    theme: storybookTheme(),
-    home: ConversationPage(
-      campaignId: 'c',
-      cache: SecureStorageCacheStore(MemoryStorage()),
-      streamClient: provider.client,
-      advancedFeatures: advanced,
+Future<void> _pumpPlay(
+  WidgetTester tester,
+  FakeTurnProvider provider, {
+  bool advanced = false,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: storybookTheme(),
+      home: ConversationPage(
+        campaignId: 'c',
+        cache: SecureStorageCacheStore(MemoryStorage()),
+        streamClient: provider.client,
+        advancedFeatures: advanced,
+      ),
     ),
-  ));
+  );
   await _settle(tester);
 }
 
@@ -94,8 +100,7 @@ void main() {
   for (final advanced in [false, true]) {
     final mode = advanced ? 'Advanced' : 'simple';
 
-    testWidgets(
-        '$mode mode: Undo and Regenerate are on the latest narration '
+    testWidgets('$mode mode: Undo and Regenerate are on the latest narration '
         'only', (tester) async {
       await _pumpPlay(tester, _PlayingProvider([_t1, _t2]), advanced: advanced);
 
@@ -104,8 +109,10 @@ void main() {
       // Under the latest narration, below its check.
       final latest = tester.getRect(find.text('It creaks.'));
       expect(tester.getTopLeft(_undo).dy, greaterThan(latest.bottom));
-      expect(tester.getTopLeft(_undo).dy,
-          greaterThan(tester.getRect(find.text('A hall.')).bottom));
+      expect(
+        tester.getTopLeft(_undo).dy,
+        greaterThan(tester.getRect(find.text('A hall.')).bottom),
+      );
     });
   }
 
@@ -135,8 +142,7 @@ void main() {
     expect(find.text('Reply 1.'), findsOneWidget);
   });
 
-  testWidgets(
-      'Undo asks first, then removes the turn and puts the action '
+  testWidgets('Undo asks first, then removes the turn and puts the action '
       'back in the box', (tester) async {
     final provider = _PlayingProvider([_t1, _t2]);
     await _pumpPlay(tester, provider);
@@ -145,11 +151,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Undo this turn?'), findsOneWidget);
     expect(
-        find.textContaining(
-            'The reply is removed and your action goes back in the box.'),
-        findsOneWidget);
+      find.textContaining(
+        'The reply is removed and your action goes back in the box.',
+      ),
+      findsOneWidget,
+    );
     expect(
-        find.textContaining('hit points edited in Characters'), findsOneWidget);
+      find.textContaining('hit points edited in Characters'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -184,8 +194,7 @@ void main() {
     expect(_field(tester), 'my draft');
   });
 
-  testWidgets(
-      'Regenerate plays the same action again with a new turn ID, '
+  testWidgets('Regenerate plays the same action again with a new turn ID, '
       'without asking, and announces the new reply once', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
@@ -205,8 +214,10 @@ void main() {
       expect(find.text('It creaks.'), findsNothing);
       expect(find.text('Reply 1.'), findsOneWidget);
       expect(_field(tester), isEmpty);
-      expect([for (final said in tester.takeAnnouncements()) said.message],
-          ['Reply 1.']);
+      expect(
+        [for (final said in tester.takeAnnouncements()) said.message],
+        ['Reply 1.'],
+      );
       expect(_undo, findsOneWidget);
       semantics.dispose();
     } finally {
@@ -214,10 +225,12 @@ void main() {
     }
   });
 
-  testWidgets('the opening scene can be undone and regenerated',
-      (tester) async {
-    final provider = _PlayingProvider(
-        [const TurnRecord(id: 'o1', narration: 'The tide is out.')]);
+  testWidgets('the opening scene can be undone and regenerated', (
+    tester,
+  ) async {
+    final provider = _PlayingProvider([
+      const TurnRecord(id: 'o1', narration: 'The tide is out.'),
+    ]);
     await _pumpPlay(tester, provider);
 
     await tester.tap(_regenerate);
@@ -238,8 +251,9 @@ void main() {
     expect(_field(tester), isEmpty);
   });
 
-  testWidgets('the docked Characters panel shows the restored HP after Undo',
-      (tester) async {
+  testWidgets('the docked Characters panel shows the restored HP after Undo', (
+    tester,
+  ) async {
     final db = MemoryDatabase();
     final store = LocalTurnStore(db, recapLabel: 'Recap');
     await tester.runAsync(() async {
@@ -247,40 +261,52 @@ void main() {
       await giveSheet(db, 'user-c', wizardSheet());
       final state = EngineStateStore(db);
       await state.saveMechanicalState(
-          'c',
-          'npc-c',
-          MechanicalState.validate(
-              {'hit_points_current': 10, 'hit_points_maximum': 10}));
+        'c',
+        'npc-c',
+        MechanicalState.validate({
+          'hit_points_current': 10,
+          'hit_points_maximum': 10,
+        }),
+      );
       for (final (id, input) in [('t1', 'Look'), ('t2', 'Rest')]) {
         await store.saveTurn(
-            campaignId: 'c',
-            existing: await store.listTurns('c'),
-            id: id,
-            playerInput: input,
-            narration: 'Reply to $input.');
+          campaignId: 'c',
+          existing: await store.listTurns('c'),
+          id: id,
+          playerInput: input,
+          narration: 'Reply to $input.',
+        );
       }
       // Edited in Characters since the last turn (#515).
       await state.saveMechanicalState(
-          'c',
-          'npc-c',
-          MechanicalState.validate(
-              {'hit_points_current': 3, 'hit_points_maximum': 10}));
+        'c',
+        'npc-c',
+        MechanicalState.validate({
+          'hit_points_current': 3,
+          'hit_points_maximum': 10,
+        }),
+      );
     });
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      theme: storybookTheme(),
-      home: ConversationPage(
-        campaignId: 'c',
-        cache: SecureStorageCacheStore(MemoryStorage()),
-        streamClient: TurnStreamClient.withProvider(
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: storybookTheme(),
+        home: ConversationPage(
+          campaignId: 'c',
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          streamClient: TurnStreamClient.withProvider(
             OfflineTurnProvider(store: store),
-            mode: ProviderMode.offline),
-        characters:
-            CampaignCharactersService(db, rules: () async => loadSrdRules()),
+            mode: ProviderMode.offline,
+          ),
+          characters: CampaignCharactersService(
+            db,
+            rules: () async => loadSrdRules(),
+          ),
+        ),
       ),
-    ));
+    );
     await _settle(tester);
     await tester.tap(find.byKey(const Key('open-characters')));
     await _settle(tester);
@@ -300,16 +326,19 @@ void main() {
 
   group('roleplay markup (#745)', () {
     const marked = TurnRecord(
-        id: 't2',
-        playerInput: '*draws her sword* (make it tense) Stand back!',
-        narration: 'The guard *flinches*.');
+      id: 't2',
+      playerInput: '*draws her sword* (make it tense) Stand back!',
+      narration: 'The guard *flinches*.',
+    );
     const notesOnly = TurnRecord(
-        id: 't2', playerInput: '(skip to morning)', narration: 'Dawn comes.');
+      id: 't2',
+      playerInput: '(skip to morning)',
+      narration: 'Dawn comes.',
+    );
 
     /// The spans of the story text that reads [plain].
     List<TextSpan> spans(WidgetTester tester, String plain) =>
-        (tester.widget<Text>(find.text(plain)).textSpan! as TextSpan)
-            .children!
+        (tester.widget<Text>(find.text(plain)).textSpan! as TextSpan).children!
             .cast<TextSpan>();
 
     testWidgets('asterisk text is italic and notes are hidden', (tester) async {
@@ -325,8 +354,10 @@ void main() {
       expect(narration[1].text, 'flinches');
       expect(narration[1].style?.fontStyle, FontStyle.italic);
       // A screen reader hears neither the note nor the asterisks.
-      expect(find.bySemanticsLabel('You: draws her sword Stand back!'),
-          findsOneWidget);
+      expect(
+        find.bySemanticsLabel('You: draws her sword Stand back!'),
+        findsOneWidget,
+      );
       expect(find.bySemanticsLabel(RegExp('make it tense|\\*')), findsNothing);
       semantics.dispose();
     });
@@ -351,8 +382,9 @@ void main() {
       expect(_field(tester), '*draws her sword* (make it tense) Stand back!');
     });
 
-    testWidgets('Undo of a notes-only action puts the notes back',
-        (tester) async {
+    testWidgets('Undo of a notes-only action puts the notes back', (
+      tester,
+    ) async {
       await _pumpPlay(tester, _PlayingProvider([_t1, notesOnly]));
 
       await tester.tap(_undo);
@@ -363,12 +395,15 @@ void main() {
       expect(_field(tester), '(skip to morning)');
     });
 
-    testWidgets('the notes are sent to the model, and again on Regenerate',
-        (tester) async {
+    testWidgets('the notes are sent to the model, and again on Regenerate', (
+      tester,
+    ) async {
       final provider = _PlayingProvider([_t1]);
       await _pumpPlay(tester, provider);
       await tester.enterText(
-          find.byType(TextField), '(skip to morning) *yawns*');
+        find.byType(TextField),
+        '(skip to morning) *yawns*',
+      );
       await tester.tap(find.byTooltip('Send'));
       await _settle(tester);
       expect(find.textContaining('skip to morning'), findsNothing);

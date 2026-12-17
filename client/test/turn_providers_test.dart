@@ -29,12 +29,14 @@ class _ScriptedProvider implements TurnProvider {
   final String? savedId;
 
   @override
-  Stream<TurnEvent> stream(TurnTrace trace,
-      {required String campaignId,
-      required String playerInput,
-      String? turnId,
-      bool opening = false,
-      Future<void>? abortTrigger}) async* {
+  Stream<TurnEvent> stream(
+    TurnTrace trace, {
+    required String campaignId,
+    required String playerInput,
+    String? turnId,
+    bool opening = false,
+    Future<void>? abortTrigger,
+  }) async* {
     for (final event in events) {
       yield event;
     }
@@ -66,71 +68,89 @@ class _ScriptedProvider implements TurnProvider {
 void main() {
   useIsolatedAppStorage();
 
-  test('a client logs its provider mode and reports the saved turn ID',
-      () async {
-    final records = <DiagnosticRecord>[];
-    final client = TurnStreamClient.withProvider(
-      _ScriptedProvider(const [TurnEvent.narration('Hello')],
-          savedId: 'turn-9'),
-      mode: ProviderMode.direct,
-      logger: DiagnosticLogger(sink: records.add),
-    );
+  test(
+    'a client logs its provider mode and reports the saved turn ID',
+    () async {
+      final records = <DiagnosticRecord>[];
+      final client = TurnStreamClient.withProvider(
+        _ScriptedProvider(const [
+          TurnEvent.narration('Hello'),
+        ], savedId: 'turn-9'),
+        mode: ProviderMode.direct,
+        logger: DiagnosticLogger(sink: records.add),
+      );
 
-    await client.streamTurn(campaignId: 'c', playerInput: 'hi').drain<void>();
+      await client.streamTurn(campaignId: 'c', playerInput: 'hi').drain<void>();
 
-    expect(client.lastRequestId, 'turn-9');
-    final event = records.single.fields;
-    expect(event['provider_mode'], 'direct');
-    expect(event['outcome'], 'ok');
-    expect(event['chunks'], 1);
-  });
+      expect(client.lastRequestId, 'turn-9');
+      final event = records.single.fields;
+      expect(event['provider_mode'], 'direct');
+      expect(event['outcome'], 'ok');
+      expect(event['chunks'], 1);
+    },
+  );
 
-  test('a direct turn logs the model it asked for, read each turn (#334)',
-      () async {
-    final database = await LocalDatabase.open();
-    addTearDown(database.close);
-    final keyStore = InMemorySecureKeyStore();
-    await keyStore.writeOpenRouterKey('sk-direct');
-    final requested = <Object?>[];
-    final records = <DiagnosticRecord>[];
-    final client = TurnStreamClient(
-      mode: ProviderMode.direct,
-      localDatabase: database,
-      logger: DiagnosticLogger(sink: records.add),
-      openRouterClient: OpenRouterClient(
-        keyStore: keyStore,
-        httpClient: MockClient.streaming((request, body) async {
-          final json = jsonDecode(await utf8.decoder.bind(body).join());
-          requested.add((json as Map)['model']);
-          return sseResponse([
-            openRouterDelta(storyReply('The tide turns.'),
-                finishReason: 'stop'),
-            openRouterDone,
-          ]);
-        }),
-      ),
-    );
-    final campaignId = await seedLocalCampaign(database);
-    Future<void> play(String turnId) => client
-        .streamTurn(campaignId: campaignId, playerInput: 'wait', turnId: turnId)
-        .drain<void>();
-    List<Object?> logged() => [
-          for (final record in records)
-            if (record.fields['event'] == 'turn_stream') record.fields['model'],
-        ];
+  test(
+    'a direct turn logs the model it asked for, read each turn (#334)',
+    () async {
+      final database = await LocalDatabase.open();
+      addTearDown(database.close);
+      final keyStore = InMemorySecureKeyStore();
+      await keyStore.writeOpenRouterKey('sk-direct');
+      final requested = <Object?>[];
+      final records = <DiagnosticRecord>[];
+      final client = TurnStreamClient(
+        mode: ProviderMode.direct,
+        localDatabase: database,
+        logger: DiagnosticLogger(sink: records.add),
+        openRouterClient: OpenRouterClient(
+          keyStore: keyStore,
+          httpClient: MockClient.streaming((request, body) async {
+            final json = jsonDecode(await utf8.decoder.bind(body).join());
+            requested.add((json as Map)['model']);
+            return sseResponse([
+              openRouterDelta(
+                storyReply('The tide turns.'),
+                finishReason: 'stop',
+              ),
+              openRouterDone,
+            ]);
+          }),
+        ),
+      );
+      final campaignId = await seedLocalCampaign(database);
+      Future<void> play(String turnId) => client
+          .streamTurn(
+            campaignId: campaignId,
+            playerInput: 'wait',
+            turnId: turnId,
+          )
+          .drain<void>();
+      List<Object?> logged() => [
+        for (final record in records)
+          if (record.fields['event'] == 'turn_stream') record.fields['model'],
+      ];
 
-    await play('t-1');
-    await CampaignModelSettingsService(database).set(campaignId,
-        const CampaignModelSettings(model: 'anthropic/claude-3.5-sonnet'));
-    await play('t-2');
-    // A replayed turn sends no request, so it names no model.
-    await play('t-1');
+      await play('t-1');
+      await CampaignModelSettingsService(database).set(
+        campaignId,
+        const CampaignModelSettings(model: 'anthropic/claude-3.5-sonnet'),
+      );
+      await play('t-2');
+      // A replayed turn sends no request, so it names no model.
+      await play('t-1');
 
-    expect(requested,
-        ['anthropic/claude-haiku-5.5', 'anthropic/claude-3.5-sonnet']);
-    expect(logged(),
-        ['anthropic/claude-haiku-5.5', 'anthropic/claude-3.5-sonnet', null]);
-  });
+      expect(requested, [
+        'anthropic/claude-haiku-5.5',
+        'anthropic/claude-3.5-sonnet',
+      ]);
+      expect(logged(), [
+        'anthropic/claude-haiku-5.5',
+        'anthropic/claude-3.5-sonnet',
+        null,
+      ]);
+    },
+  );
 
   test('an offline retry of a saved turn is logged as replayed', () async {
     final database = await LocalDatabase.open();
@@ -161,8 +181,9 @@ void main() {
     expect(await client.loadTurns(campaignId), hasLength(1));
   });
 
-  testWidgets('the conversation shows a turn\'s state outcomes',
-      (tester) async {
+  testWidgets('the conversation shows a turn\'s state outcomes', (
+    tester,
+  ) async {
     final client = TurnStreamClient.withProvider(
       _ScriptedProvider(const [
         TurnEvent.narration('The gate opens.'),
@@ -170,11 +191,15 @@ void main() {
       ]),
       mode: ProviderMode.direct,
     );
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(
+      MaterialApp(
         home: ConversationPage(
-            campaignId: 'c',
-            streamClient: client,
-            cache: SecureStorageCacheStore(MemoryStorage()))));
+          campaignId: 'c',
+          streamClient: client,
+          cache: SecureStorageCacheStore(MemoryStorage()),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'open the gate');

@@ -45,11 +45,17 @@ void main() {
     setUp(() async {
       final database = MemoryDatabase();
       await saveCampaignRows(database, _id);
-      final outlines =
-          OutlineService(database: database, mode: ProviderMode.offline);
+      final outlines = OutlineService(
+        database: database,
+        mode: ProviderMode.offline,
+      );
       final draft = await outlines.generate(_id, _parameters);
-      outline = await outlines.review(_id, draft.version,
-          accept: true, reason: 'Good.');
+      outline = await outlines.review(
+        _id,
+        draft.version,
+        accept: true,
+        reason: 'Good.',
+      );
     });
 
     test('no act is finished while its beats are open', () {
@@ -61,15 +67,17 @@ void main() {
     test('an act whose beats are all played out is finished', () {
       final played = withStatus(outline, {0}, BeatStatus.completed);
 
-      expect([for (final act in finishedActs(played)) act.id],
-          [outline.acts[0].id]);
+      expect(
+        [for (final act in finishedActs(played)) act.id],
+        [outline.acts[0].id],
+      );
     });
 
     test('skipped, invalidated and replaced beats count as played out', () {
       for (final status in [
         BeatStatus.skipped,
         BeatStatus.invalidated,
-        BeatStatus.replaced
+        BeatStatus.replaced,
       ]) {
         final played = withStatus(outline, {0}, status);
         expect(finishedActs(played), hasLength(1), reason: status);
@@ -95,11 +103,14 @@ void main() {
       final played = withStatus(outline, {0, 1}, BeatStatus.completed);
 
       expect(pendingLevelUpAct(played, {})!.id, outline.acts[0].id);
-      expect(pendingLevelUpAct(played, {outline.acts[0].id})!.id,
-          outline.acts[1].id);
       expect(
-          pendingLevelUpAct(played, {outline.acts[0].id, outline.acts[1].id}),
-          isNull);
+        pendingLevelUpAct(played, {outline.acts[0].id})!.id,
+        outline.acts[1].id,
+      );
+      expect(
+        pendingLevelUpAct(played, {outline.acts[0].id, outline.acts[1].id}),
+        isNull,
+      );
     });
 
     test('no outline earns nothing', () {
@@ -109,10 +120,11 @@ void main() {
     test('rewarded acts are read from the campaign row', () {
       expect(rewardedActIds(null), isEmpty);
       expect(
-          rewardedActIds({
-            rewardedActsKey: ['a', 2, 'b']
-          }),
-          {'a', 'b'});
+        rewardedActIds({
+          rewardedActsKey: ['a', 2, 'b'],
+        }),
+        {'a', 'b'},
+      );
     });
   });
 
@@ -127,8 +139,10 @@ void main() {
       await database.put('characters', 'user-$_id', {
         ...row,
         'extensions': {
-          characterSheetKey:
-              sheetJson(level: level, subclass: level >= 3 ? 'champion' : null),
+          characterSheetKey: sheetJson(
+            level: level,
+            subclass: level >= 3 ? 'champion' : null,
+          ),
         },
       });
     }
@@ -136,7 +150,8 @@ void main() {
     Future<void> finishActs(Set<int> acts) async {
       final played = withStatus(approved, acts, BeatStatus.completed);
       await database.applyChanges(
-          LocalChanges(rows: [EngineStateStore.outlineRow(played)]));
+        LocalChanges(rows: [EngineStateStore.outlineRow(played)]),
+      );
     }
 
     setUp(() async {
@@ -144,13 +159,17 @@ void main() {
       await saveCampaignRows(database, _id);
       outlines = OutlineService(database: database, mode: ProviderMode.offline);
       final draft = await outlines.generate(_id, _parameters);
-      approved = await outlines.review(_id, draft.version,
-          accept: true, reason: 'Good.');
+      approved = await outlines.review(
+        _id,
+        draft.version,
+        accept: true,
+        reason: 'Good.',
+      );
       service = LevelUpService(
-          database,
-          outlines,
-          CampaignCharactersService(database,
-              rules: () async => loadSrdRules()));
+        database,
+        outlines,
+        CampaignCharactersService(database, rules: () async => loadSrdRules()),
+      );
       await givePlayerSheet(1);
     });
 
@@ -170,20 +189,22 @@ void main() {
       expect(offer.newLevel, 2);
     });
 
-    test('skipping an act drops its offer, and the next act offers again',
-        () async {
-      await finishActs({0, 1});
+    test(
+      'skipping an act drops its offer, and the next act offers again',
+      () async {
+        await finishActs({0, 1});
 
-      final first = (await service.offer(_id))!;
-      await service.settle(first, _id);
-      final second = (await service.offer(_id))!;
-      await service.settle(second, _id);
+        final first = (await service.offer(_id))!;
+        await service.settle(first, _id);
+        final second = (await service.offer(_id))!;
+        await service.settle(second, _id);
 
-      expect(second.actId, approved.acts[1].id);
-      expect(await service.offer(_id), isNull);
-      final row = (await database.get('campaigns', _id))!;
-      expect(rewardedActIds(row), {approved.acts[0].id, approved.acts[1].id});
-    });
+        expect(second.actId, approved.acts[1].id);
+        expect(await service.offer(_id), isNull);
+        final row = (await database.get('campaigns', _id))!;
+        expect(rewardedActIds(row), {approved.acts[0].id, approved.acts[1].id});
+      },
+    );
 
     test('settling keeps the rest of the campaign row', () async {
       await finishActs({0});
@@ -218,7 +239,10 @@ void main() {
     test('offers nothing without a sheet', () async {
       final row = (await database.get('characters', 'user-$_id'))!;
       await database.put(
-          'characters', 'user-$_id', {...row}..remove('extensions'));
+        'characters',
+        'user-$_id',
+        {...row}..remove('extensions'),
+      );
       await finishActs({0});
 
       expect(await service.offer(_id), isNull);
@@ -227,8 +251,10 @@ void main() {
     test('offers nothing in a narrative campaign', () async {
       await finishActs({0});
       final row = (await database.get('campaigns', _id))!;
-      await database
-          .put('campaigns', _id, {...row, playStyleKey: PlayStyle.narrative});
+      await database.put('campaigns', _id, {
+        ...row,
+        playStyleKey: PlayStyle.narrative,
+      });
 
       expect(await service.offer(_id), isNull);
     });

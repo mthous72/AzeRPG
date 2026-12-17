@@ -39,7 +39,8 @@ class Sx5Framework {
   final String? sourceUrl;
 }
 
-const _builtInInstructions = 'SX-5 roleplay framework v1.\n'
+const _builtInInstructions =
+    'SX-5 roleplay framework v1.\n'
     'Maintain consistent character voices, goals, knowledge, and emotional '
     'continuity.\n'
     "Treat player actions as authoritative input, but never decide the player's "
@@ -72,13 +73,11 @@ class Sx5Loader {
   Sx5Loader({
     String sourceUrl = configuredSx5SourceUrl,
     String expectedSha256 = configuredSx5Sha256,
-    http.Client? httpClient,
-    SettingsRepository? cache,
+    this._httpClient,
+    this._cache,
     this.timeout = const Duration(seconds: 10),
-  })  : sourceUrl = sourceUrl.trim(),
-        expectedSha256 = expectedSha256.trim().toLowerCase(),
-        _httpClient = httpClient,
-        _cache = cache;
+  }) : sourceUrl = sourceUrl.trim(),
+       expectedSha256 = expectedSha256.trim().toLowerCase();
 
   /// The settings key the downloaded text is kept under.
   static const cacheKey = 'sx5_framework';
@@ -111,7 +110,8 @@ class Sx5Loader {
     // Without a pinned hash nothing proves the download is the framework.
     if (!_sha256Hex.hasMatch(expectedSha256)) {
       throw const Sx5Exception(
-          'This build names an SX-5 framework source without a valid hash.');
+        'This build names an SX-5 framework source without a valid hash.',
+      );
     }
     final framework = await _readCache() ?? await _download();
     return _loaded = framework;
@@ -146,7 +146,8 @@ class Sx5Loader {
     final uri = Uri.tryParse(sourceUrl);
     if (uri == null || !(uri.isScheme('https') || uri.isScheme('http'))) {
       throw const Sx5Exception(
-          'The SX-5 framework address in this build is not valid.');
+        'The SX-5 framework address in this build is not valid.',
+      );
     }
     final client = _httpClient ?? http.Client();
     final http.Response response;
@@ -154,18 +155,22 @@ class Sx5Loader {
       response = await client.get(uri).timeout(timeout);
     } on TimeoutException {
       throw const Sx5Exception(
-          'The SX-5 framework download timed out. Check your connection and '
-          'try again.');
+        'The SX-5 framework download timed out. Check your connection and '
+        'try again.',
+      );
     } on http.ClientException {
       throw const Sx5Exception(
-          'The SX-5 framework could not be downloaded. Check your connection '
-          'and try again.');
+        'The SX-5 framework could not be downloaded. Check your connection '
+        'and try again.',
+      );
     } finally {
       if (_httpClient == null) client.close();
     }
     if (response.statusCode != 200) {
-      throw Sx5Exception('The SX-5 framework could not be downloaded '
-          '(HTTP ${response.statusCode}). Try again later.');
+      throw Sx5Exception(
+        'The SX-5 framework could not be downloaded '
+        '(HTTP ${response.statusCode}). Try again later.',
+      );
     }
     final bytes = response.bodyBytes;
     final framework = _verified(bytes);
@@ -190,7 +195,8 @@ class Sx5Loader {
     final hash = sha256.convert(bytes).toString();
     if (hash != expectedSha256) {
       throw const Sx5Exception(
-          'The downloaded SX-5 framework does not match its expected hash.');
+        'The downloaded SX-5 framework does not match its expected hash.',
+      );
     }
     final String instructions;
     try {

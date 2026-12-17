@@ -62,13 +62,13 @@ class PlaceFields {
 
   /// The fields [place] has now.
   factory PlaceFields.of(Location place) => PlaceFields(
-        name: place.name,
-        aliases: place.aliases,
-        kind: place.kind,
-        buildingType: place.buildingType,
-        description: place.description,
-        parentId: place.parentId,
-      );
+    name: place.name,
+    aliases: place.aliases,
+    kind: place.kind,
+    buildingType: place.buildingType,
+    description: place.description,
+    parentId: place.parentId,
+  );
 }
 
 /// A route a new place starts with.
@@ -140,8 +140,9 @@ LocationEdit addLocation(
     'name': name,
     'aliases': aliases,
     'kind': fields.kind,
-    'building_type':
-        fields.kind == LocationKind.building ? fields.buildingType : null,
+    'building_type': fields.kind == LocationKind.building
+        ? fields.buildingType
+        : null,
     'description': _description(fields.description),
     'parent_id': parentId,
     'visibility': Visibility.player,
@@ -192,8 +193,9 @@ LocationEdit editLocation(
     'name': name,
     'aliases': aliases,
     'kind': fields.kind,
-    'building_type':
-        fields.kind == LocationKind.building ? fields.buildingType : null,
+    'building_type': fields.kind == LocationKind.building
+        ? fields.buildingType
+        : null,
     'description': _description(fields.description),
     'parent_id': parentId,
   };
@@ -254,8 +256,12 @@ LocationEdit moveLocation(
     // Places that do not fit together have no layout to move from.
     throw const InvalidInputError('This place is not on the map yet.');
   }
-  final (spotX, spotY) = nearestFreeSpot(LocationMap(laid.places), id,
-      relative ? here!.x + x : x, relative ? here!.y + y : y);
+  final (spotX, spotY) = nearestFreeSpot(
+    LocationMap(laid.places),
+    id,
+    relative ? here!.x + x : x,
+    relative ? here!.y + y : y,
+  );
   final moved = Location.validate({
     ...laid.places.firstWhere((place) => place.id == id).json,
     'position': {'x': spotX, 'y': spotY},
@@ -264,7 +270,7 @@ LocationEdit moveLocation(
     'updated_at': env.now(),
   }, env);
   final after = [
-    for (final place in laid.places) place.id == id ? moved : place
+    for (final place in laid.places) place.id == id ? moved : place,
   ];
   return LocationEdit(
     places: after,
@@ -331,7 +337,8 @@ LocationEdit connectLocations(
     );
   }
   final held = _heldBy(places, fromId, toId);
-  final holder = held ??
+  final holder =
+      held ??
       (from.source != LocationSource.play || to.source == LocationSource.play
           ? from
           : to);
@@ -384,7 +391,8 @@ LocationEdit disconnectLocations(
   if (!byId.containsKey(fromId) || !byId.containsKey(toId)) {
     throw const LocationNotFoundError();
   }
-  final holder = _heldBy(places, fromId, toId) ??
+  final holder =
+      _heldBy(places, fromId, toId) ??
       (throw const InvalidInputError('Those places have no route.'));
   final other = holder.id == fromId ? toId : fromId;
   final edited = Location.validate({
@@ -465,7 +473,8 @@ LocationEdit mergeLocations(
     'visibility': keep.playerVisible || merge.playerVisible
         ? Visibility.player
         : keep.visibility,
-    'discovery': keep.discovery == LocationDiscovery.visited ||
+    'discovery':
+        keep.discovery == LocationDiscovery.visited ||
             merge.discovery == LocationDiscovery.visited
         ? LocationDiscovery.visited
         : keep.discovery,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -90,7 +92,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
   void initState() {
     super.initState();
     _controller.addListener(_onChanged);
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -115,8 +117,9 @@ class _ProvidersPageState extends State<ProvidersPage> {
     await Clipboard.setData(ClipboardData(text: url));
     if (mounted) {
       context.showMessage(
-          'The link could not be opened. It was copied: paste it in your '
-          'browser.');
+        'The link could not be opened. It was copied: paste it in your '
+        'browser.',
+      );
     }
   }
 
@@ -150,19 +153,18 @@ class _ProvidersPageState extends State<ProvidersPage> {
     // their tiers.
     final easy = [
       for (final id in recommendedProviderIds)
-        if (shown.where((p) => p.id == id).firstOrNull case final provider?)
-          provider,
+        ?shown.where((p) => p.id == id).firstOrNull,
     ];
     final rest = [
       for (final provider in shown)
         if (!easy.contains(provider)) provider,
     ];
     Widget tile(CatalogProvider provider) => _ProviderTile(
-          key: ValueKey('provider-${provider.id}'),
-          provider: provider,
-          controller: _controller,
-          open: _open,
-        );
+      key: ValueKey('provider-${provider.id}'),
+      provider: provider,
+      controller: _controller,
+      open: _open,
+    );
 
     return OpenBook.pages(
       title: title,
@@ -175,13 +177,15 @@ class _ProvidersPageState extends State<ProvidersPage> {
           ),
           const SizedBox(height: StorybookSpacing.small),
           _ContinueButton(
-              controller: _controller, onContinue: widget.onContinue!),
+            controller: _controller,
+            onContinue: widget.onContinue!,
+          ),
           const SizedBox(height: StorybookSpacing.medium),
         ],
         Text(
           _controller.supportsStoryChoice
               ? 'Save a key for any provider below. Stories use the '
-                  "provider marked 'Used for stories'."
+                    "provider marked 'Used for stories'."
               : 'Save a key for any provider below.',
           key: const Key('providers-where-keys'),
           style: textTheme.titleSmall,
@@ -195,8 +199,10 @@ class _ProvidersPageState extends State<ProvidersPage> {
         ),
         if (kIsWeb) ...[
           const SizedBox(height: StorybookSpacing.small),
-          const Text('Browser storage provides weaker protection than '
-              'Android Keystore or native credential vaults.'),
+          const Text(
+            'Browser storage provides weaker protection than '
+            'Android Keystore or native credential vaults.',
+          ),
         ],
         if (widget.advanced) ...[
           const SizedBox(height: StorybookSpacing.small),
@@ -263,8 +269,11 @@ class _ProvidersPageState extends State<ProvidersPage> {
         if (easy.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.only(bottom: StorybookSpacing.small),
-            child: Text('Easy to start (free, no card)',
-                key: const Key('providers-easy'), style: textTheme.titleMedium),
+            child: Text(
+              'Easy to start (free, no card)',
+              key: const Key('providers-easy'),
+              style: textTheme.titleMedium,
+            ),
           ),
           for (final provider in easy) tile(provider),
         ],
@@ -284,10 +293,14 @@ class _ProvidersPageState extends State<ProvidersPage> {
               when providers.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.only(
-                  top: StorybookSpacing.medium, bottom: StorybookSpacing.small),
-              child: Text(tierHeadings[tier]!,
-                  key: Key('providers-tier-${tier.name}'),
-                  style: textTheme.titleMedium),
+                top: StorybookSpacing.medium,
+                bottom: StorybookSpacing.small,
+              ),
+              child: Text(
+                tierHeadings[tier]!,
+                key: Key('providers-tier-${tier.name}'),
+                style: textTheme.titleMedium,
+              ),
             ),
             for (final provider in providers) tile(provider),
           ],
@@ -309,11 +322,15 @@ class _CatalogSource extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Provider list last checked ${longDate(catalog.verified)}.',
-            key: const Key('providers-verified')),
+        Text(
+          'Provider list last checked ${longDate(catalog.verified)}.',
+          key: const Key('providers-verified'),
+        ),
         const SizedBox(height: StorybookSpacing.small),
-        Text('From ${catalog.attribution}.',
-            key: const Key('providers-attribution')),
+        Text(
+          'From ${catalog.attribution}.',
+          key: const Key('providers-attribution'),
+        ),
         if (catalog.changes.isNotEmpty) Text(catalog.changes, style: small),
         Wrap(
           spacing: StorybookSpacing.small,
@@ -360,7 +377,8 @@ class _ProviderTileState extends State<_ProviderTile> {
   late final Map<String, TextEditingController> _setupFields = {
     for (final field in widget.provider.setupFields)
       field: TextEditingController(
-          text: widget.controller.setup(widget.provider.id)[field] ?? ''),
+        text: widget.controller.setup(widget.provider.id)[field] ?? '',
+      ),
   };
   CatalogProvider get _provider => widget.provider;
   ProvidersController get _controller => widget.controller;
@@ -393,8 +411,8 @@ class _ProviderTileState extends State<_ProviderTile> {
     final summary = _provider.freeOffer.isNotEmpty
         ? _provider.freeOffer
         : _provider.quota.isNotEmpty
-            ? _provider.quota
-            : _provider.rateLimit;
+        ? _provider.quota
+        : _provider.rateLimit;
 
     return Card(
       child: ExpansionTile(
@@ -404,8 +422,11 @@ class _ProviderTileState extends State<_ProviderTile> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (summary.isNotEmpty)
-              Text(plainWording(summary),
-                  maxLines: 2, overflow: TextOverflow.ellipsis),
+              Text(
+                plainWording(summary),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
             const SizedBox(height: 4),
             Wrap(
               spacing: 6,
@@ -417,14 +438,20 @@ class _ProviderTileState extends State<_ProviderTile> {
                 for (final badge in signUpBadges(_provider))
                   ProviderBadge(badge),
                 if (_provider.flags.isNotEmpty)
-                  ProviderBadge(flagWarning(_provider.flags.first),
-                      icon: Icons.warning_amber),
+                  ProviderBadge(
+                    flagWarning(_provider.flags.first),
+                    icon: Icons.warning_amber,
+                  ),
               ],
             ),
           ],
         ),
-        childrenPadding: const EdgeInsets.fromLTRB(StorybookSpacing.medium, 0,
-            StorybookSpacing.medium, StorybookSpacing.medium),
+        childrenPadding: const EdgeInsets.fromLTRB(
+          StorybookSpacing.medium,
+          0,
+          StorybookSpacing.medium,
+          StorybookSpacing.medium,
+        ),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (_provider.freeOffer.isNotEmpty)
@@ -444,8 +471,10 @@ class _ProviderTileState extends State<_ProviderTile> {
                   const Icon(Icons.warning_amber, size: 18),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(flagWarning(flag),
-                        key: Key('provider-flag-$_id-$flag')),
+                    child: Text(
+                      flagWarning(flag),
+                      key: Key('provider-flag-$_id-$flag'),
+                    ),
                   ),
                 ],
               ),
@@ -488,8 +517,9 @@ class _ProviderTileState extends State<_ProviderTile> {
               enableSuggestions: false,
               decoration: InputDecoration(
                 labelText: _capitalized(setupLabel(field)),
-                helperText:
-                    _provider.extraSetup.isEmpty ? null : _provider.extraSetup,
+                helperText: _provider.extraSetup.isEmpty
+                    ? null
+                    : _provider.extraSetup,
                 helperMaxLines: 3,
               ),
             ),
@@ -556,20 +586,20 @@ class _ContinueButton extends StatelessWidget {
 
 /// What signing up for [provider] needs, as badges.
 List<String> signUpBadges(CatalogProvider provider) => [
-      if (!provider.needsCard) 'No card',
-      if (provider.needsCard) 'Card needed',
-      if (provider.needsPhone) 'Phone needed',
-    ];
+  if (!provider.needsCard) 'No card',
+  if (provider.needsCard) 'Card needed',
+  if (provider.needsPhone) 'Phone needed',
+];
 
 /// A catalog flag as a warning a player reads.
 String flagWarning(String flag) => switch (flag) {
-      'logs-prompts' => 'Logs your prompts',
-      'limited-time' => 'Limited time offer',
-      'models-unconfirmed' => 'Free models not confirmed',
-      'amount-unpublished' => 'Free amount not published',
-      'terms-unpublished' => 'Terms not published',
-      _ => _capitalized(flag.replaceAll('-', ' ')),
-    };
+  'logs-prompts' => 'Logs your prompts',
+  'limited-time' => 'Limited time offer',
+  'models-unconfirmed' => 'Free models not confirmed',
+  'amount-unpublished' => 'Free amount not published',
+  'terms-unpublished' => 'Terms not published',
+  _ => _capitalized(flag.replaceAll('-', ' ')),
+};
 
 String _capitalized(String text) =>
     text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);

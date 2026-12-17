@@ -21,7 +21,7 @@ enum TurnStatus {
   cancelled,
   timedOut,
   failed,
-  offline
+  offline,
 }
 
 /// The state of one campaign's conversation and the turn being played:
@@ -32,21 +32,20 @@ class ConversationController extends ChangeNotifier {
   ConversationController({
     required this.campaignId,
     required TurnStreamClient streamClient,
-    required ConversationCache cache,
+    required this._cache,
     Duration? silenceTimeout,
     String Function()? newTurnId,
-  })  : silenceTimeout = silenceTimeout ?? streamClient.timeouts.turnSilence,
-        _client = streamClient,
-        _cache = cache,
-        _newTurnId = newTurnId ?? _defaultTurnId {
+  }) : silenceTimeout = silenceTimeout ?? streamClient.timeouts.turnSilence,
+       _client = streamClient,
+       _newTurnId = newTurnId ?? _defaultTurnId {
     // The story summary (#475) is requested after a turn, apart from it.
     _summaryUsage = streamClient.storySummaryUsage
         .where((used) => used.campaignId == campaignId)
         .listen((used) {
-      if (_disposed) return;
-      _sessionCost = _sessionCost.add(used.usage);
-      _notify();
-    });
+          if (_disposed) return;
+          _sessionCost = _sessionCost.add(used.usage);
+          _notify();
+        });
   }
 
   static String _defaultTurnId() => newUuid();
@@ -330,7 +329,7 @@ class ConversationController extends ChangeNotifier {
       if (_turnId != null) {
         _errorMessage = _pendingOpening
             ? 'The opening scene was interrupted. Retry, or type your first '
-                'action.'
+                  'action.'
             : 'A previous turn was interrupted. Retry to recover it.';
       }
       _notify();
@@ -346,7 +345,8 @@ class ConversationController extends ChangeNotifier {
       _loadingHistory = false;
       _partial = '';
       _status = TurnStatus.offline;
-      final reason = playerMessage(error) ??
+      final reason =
+          playerMessage(error) ??
           'Unable to load this campaign from the device';
       _errorMessage = '$reason.';
       _notify();
@@ -470,7 +470,8 @@ class ConversationController extends ChangeNotifier {
     if (action.isEmpty) return startOpening();
     // A continued turn is continued again (#782).
     return send(
-        gameMaster && action == gameMasterContinueDirection ? '' : action);
+      gameMaster && action == gameMasterContinueDirection ? '' : action,
+    );
   }
 
   /// Closes the running turn's model request, if any (#526).
@@ -489,13 +490,14 @@ class ConversationController extends ChangeNotifier {
     _partial = '';
     _active = false;
     _stateOutcomes.clear();
-    final saved =
-        await _cache.savePending((turnId: _turnId, input: _lastInput));
+    final saved = await _cache.savePending((
+      turnId: _turnId,
+      input: _lastInput,
+    ));
     if (_disposed || _cancelRequested || run != _runVersion) return;
     if (!saved) {
       _status = TurnStatus.failed;
-      _errorMessage =
-          'Unable to save recovery information. Retry after storage is available.';
+      _errorMessage = 'Unable to save recovery information. Retry after storage is available.';
       _notify();
       return;
     }
@@ -512,79 +514,87 @@ class ConversationController extends ChangeNotifier {
 
     subscription = _subscription = _client
         .streamTurnEvents(
-            campaignId: campaignId,
-            playerInput: input,
-            turnId: _turnId,
-            opening: input.isEmpty,
-            abortTrigger: abort.future)
+          campaignId: campaignId,
+          playerInput: input,
+          turnId: _turnId,
+          opening: input.isEmpty,
+          abortTrigger: abort.future,
+        )
         .timeout(silenceTimeout)
-        .listen((event) {
-      if (_disposed) return;
-      // Counted even for a turn no longer shown: it was paid for.
-      if (event is TurnUsage) {
-        _sessionCost = _sessionCost.add(event);
-        _notify();
-        return;
-      }
-      if (event is TurnPromptSent) {
-        // Not story progress: the status stays as it is.
-        if (run == _runVersion) {
-          _lastPrompt = LastPrompt.of(event.prompt);
-          _notify();
-        }
-        return;
-      }
-      if (run != _runVersion) return;
-      switch (event) {
-        case TurnActivity():
-          // Only resets the silence limit above, and shows "Thinking…"
-          // until narration arrives: never story text, never saved (#520).
-          if (!_active) {
-            _active = true;
+        .listen(
+          (event) {
+            if (_disposed) return;
+            // Counted even for a turn no longer shown: it was paid for.
+            if (event is TurnUsage) {
+              _sessionCost = _sessionCost.add(event);
+              _notify();
+              return;
+            }
+            if (event is TurnPromptSent) {
+              // Not story progress: the status stays as it is.
+              if (run == _runVersion) {
+                _lastPrompt = LastPrompt.of(event.prompt);
+                _notify();
+              }
+              return;
+            }
+            if (run != _runVersion) return;
+            switch (event) {
+              case TurnActivity():
+                // Only resets the silence limit above, and shows "Thinking…"
+                // until narration arrives: never story text, never saved (#520).
+                if (!_active) {
+                  _active = true;
+                  _notify();
+                }
+                return;
+              case TurnNarration(:final text):
+                partial += text;
+              case TurnStateOutcome(:final summary):
+                _stateOutcomes.add(summary);
+              case TurnRestart():
+                // A refused reply is discarded; the turn plays again (#699).
+                partial = '';
+              case TurnUsage():
+              case TurnPromptSent():
+                break;
+            }
+            _status = TurnStatus.streaming;
+            _partial = partial;
             _notify();
-          }
-          return;
-        case TurnNarration(:final text):
-          partial += text;
-        case TurnStateOutcome(:final summary):
-          _stateOutcomes.add(summary);
-        case TurnRestart():
-          // A refused reply is discarded; the turn plays again (#699).
-          partial = '';
-        case TurnUsage():
-        case TurnPromptSent():
-          break;
-      }
-      _status = TurnStatus.streaming;
-      _partial = partial;
-      _notify();
-    }, onError: (Object error) {
-      finished = true;
-      ended();
-      if (_disposed || run != _runVersion) return;
-      final failure = error is TurnStreamException ? error : null;
-      _status =
-          error is TimeoutException ? TurnStatus.timedOut : TurnStatus.failed;
-      _stateOutcomes.clear();
-      var message = failure?.message ??
-          (error is TimeoutException
-              ? 'The turn timed out.'
-              : 'The turn stream disconnected.');
-      final requestId = failure?.requestId ?? _client.lastRequestId;
-      if (requestId != null) message = '$message (Request $requestId)';
-      _errorMessage = message;
-      _notify();
-    }, onDone: () async {
-      ended();
-      if (finished || _disposed || run != _runVersion) return;
-      // The narration stays on screen until reload shows the saved turn
-      // in its place (#748).
-      await reload();
-      if (!_disposed && _turnId == null && _status == TurnStatus.ready) {
-        _status = TurnStatus.completed;
-        _notify();
-      }
-    }, cancelOnError: true);
+          },
+          onError: (Object error) {
+            finished = true;
+            ended();
+            if (_disposed || run != _runVersion) return;
+            final failure = error is TurnStreamException ? error : null;
+            _status = error is TimeoutException
+                ? TurnStatus.timedOut
+                : TurnStatus.failed;
+            _stateOutcomes.clear();
+            var message =
+                failure?.message ??
+                (error is TimeoutException
+                    ? 'The turn timed out.'
+                    : 'The turn stream disconnected.');
+            final requestId = failure?.requestId ?? _client.lastRequestId;
+            if (requestId != null) message = '$message (Request $requestId)';
+            _errorMessage = message;
+            _notify();
+          },
+          onDone: () async {
+            ended();
+            if (finished || _disposed || run != _runVersion) return;
+            // The narration stays on screen until reload shows the saved turn
+            // in its place (#748).
+            await reload();
+            if (!_disposed && _turnId == null && _status == TurnStatus.ready) {
+              _status = TurnStatus.completed;
+              _notify();
+            }
+          },
+          cancelOnError: true,
+        );
   }
 
   /// Stops the turn being played, and closes its model request at once,

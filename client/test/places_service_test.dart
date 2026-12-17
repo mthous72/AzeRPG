@@ -70,8 +70,8 @@ void main() {
       });
 
   List<String> names(PlacesView view) => [
-        for (final item in view.places) item.place.name,
-      ];
+    for (final item in view.places) item.place.name,
+  ];
 
   group('list', () {
     test('an unknown campaign is reported', () async {
@@ -201,9 +201,7 @@ void main() {
             campaignId,
             vault.id,
             director: true,
-          ))!
-              .place
-              .name,
+          ))!.place.name,
           'Vault',
         );
         expect(
@@ -350,11 +348,11 @@ void main() {
 
   group('map', () {
     List<String> drawn(PlacesMap map) => [
-          for (final item in map.places) item.place.name,
-        ];
+      for (final item in map.places) item.place.name,
+    ];
     List<(String, String)> routes(PlacesMap map) => [
-          for (final route in map.routes) (route.from, route.to),
-        ];
+      for (final route in map.routes) (route.from, route.to),
+    ];
 
     test(
       'an unknown campaign is reported; no places gives an empty map',

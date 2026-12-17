@@ -42,14 +42,14 @@ class SessionCost {
   bool get hasCost => requests == 0 || unpriced < requests;
 
   SessionCost add(TurnUsage usage) => SessionCost(
-        cost: cost + (usage.cost ?? 0),
-        requests: requests + 1,
-        unpriced: unpriced + (usage.cost == null ? 1 : 0),
-        promptTokens: promptTokens + usage.promptTokens,
-        completionTokens: completionTokens + usage.completionTokens,
-        cachedTokens: cachedTokens + usage.cachedTokens,
-        model: usage.model,
-      );
+    cost: cost + (usage.cost ?? 0),
+    requests: requests + 1,
+    unpriced: unpriced + (usage.cost == null ? 1 : 0),
+    promptTokens: promptTokens + usage.promptTokens,
+    completionTokens: completionTokens + usage.completionTokens,
+    cachedTokens: cachedTokens + usage.cachedTokens,
+    model: usage.model,
+  );
 
   /// [dollars] to the precision a small amount needs: four decimals under a
   /// cent, three under a dollar, then cents.
@@ -57,8 +57,8 @@ class SessionCost {
     final digits = dollars < 0.01
         ? 4
         : dollars < 1
-            ? 3
-            : 2;
+        ? 3
+        : 2;
     return '\$${dollars.toStringAsFixed(digits)}';
   }
 
@@ -72,11 +72,11 @@ class SessionCost {
   /// The tokens part of [summary]: the total, and when any were read from
   /// the cache, the prompt tokens and how many of them were (#532).
   String get _tokens => [
-        '${formatTokens(totalTokens)} tokens',
-        if (cachedTokens > 0)
-          '${formatTokens(promptTokens)} in '
-              '(${formatTokens(cachedTokens)} cached)',
-      ].join(', ');
+    '${formatTokens(totalTokens)} tokens',
+    if (cachedTokens > 0)
+      '${formatTokens(promptTokens)} in '
+          '(${formatTokens(cachedTokens)} cached)',
+  ].join(', ');
 
   /// The line the play screen shows.
   String get summary {

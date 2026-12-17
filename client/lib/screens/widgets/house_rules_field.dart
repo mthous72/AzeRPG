@@ -9,11 +9,12 @@ import 'engine_rules_editor.dart';
 /// about how many tokens they add to every prompt, counted as the engine
 /// counts (#589), and stops at [maxHouseRulesLength] characters.
 class HouseRulesField extends StatelessWidget {
-  const HouseRulesField(
-      {required this.controller,
-      this.enabled = true,
-      this.clearable = false,
-      super.key});
+  const HouseRulesField({
+    required this.controller,
+    this.enabled = true,
+    this.clearable = false,
+    super.key,
+  });
 
   final TextEditingController controller;
   final bool enabled;
@@ -31,41 +32,43 @@ class HouseRulesField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            key: const Key('house-rules'),
-            controller: controller,
-            enabled: enabled,
-            minLines: 2,
-            maxLines: 6,
-            maxLength: maxHouseRulesLength,
-            decoration: const InputDecoration(
-              labelText: 'House rules',
-              hintText: 'One rule a line, such as: '
-                  'Never ask for a roll in social scenes.',
-              helperText: 'They replace the play style\'s rules where they '
-                  'conflict. Content limits always apply.',
-              helperMaxLines: 2,
-            ),
-          ),
-          ListenableBuilder(
-            listenable: controller,
-            builder: (context, _) => Text(
-              sizeText(controller.text),
-              key: const Key('house-rules-size'),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-          if (clearable)
-            TextButton(
-              key: const Key('house-rules-clear'),
-              onPressed: enabled ? controller.clear : null,
-              child: const Text('Clear'),
-            ),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      TextField(
+        key: const Key('house-rules'),
+        controller: controller,
+        enabled: enabled,
+        minLines: 2,
+        maxLines: 6,
+        maxLength: maxHouseRulesLength,
+        decoration: const InputDecoration(
+          labelText: 'House rules',
+          hintText:
+              'One rule a line, such as: '
+              'Never ask for a roll in social scenes.',
+          helperText:
+              'They replace the play style\'s rules where they '
+              'conflict. Content limits always apply.',
+          helperMaxLines: 2,
+        ),
+      ),
+      ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => Text(
+          sizeText(controller.text),
+          key: const Key('house-rules-size'),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ),
+      if (clearable)
+        TextButton(
+          key: const Key('house-rules-clear'),
+          onPressed: enabled ? controller.clear : null,
+          child: const Text('Clear'),
+        ),
+    ],
+  );
 }
 
 /// What the House rules dialog saves: the house rules text, and the
@@ -100,37 +103,42 @@ class _HouseRulesDialogState extends State<HouseRulesDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('House rules'),
-        // Scrolls on a phone or at large text (#424), as Content limits does.
-        content: SingleChildScrollView(
-          child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                HouseRulesField(controller: _rules),
-                if (_engineRules case final rules?) ...[
-                  const SizedBox(height: 12),
-                  EngineRulesEditor(
-                      rules: rules,
-                      onChanged: (rules) =>
-                          setState(() => _engineRules = rules)),
-                ],
-                const SizedBox(height: 12),
-                const Text('Applies from the next turn. Undo puts back the '
-                    'rules a turn was played under.'),
-              ]),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel')),
-          TextButton(
-              key: const Key('house-rules-save'),
-              onPressed: () => Navigator.of(context).pop<HouseRulesChoice>((
-                    text: cleanHouseRules(_rules.text),
-                    engineRules: _engineRules,
-                  )),
-              child: const Text('Save')),
+    title: const Text('House rules'),
+    // Scrolls on a phone or at large text (#424), as Content limits does.
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          HouseRulesField(controller: _rules),
+          if (_engineRules case final rules?) ...[
+            const SizedBox(height: 12),
+            EngineRulesEditor(
+              rules: rules,
+              onChanged: (rules) => setState(() => _engineRules = rules),
+            ),
+          ],
+          const SizedBox(height: 12),
+          const Text(
+            'Applies from the next turn. Undo puts back the '
+            'rules a turn was played under.',
+          ),
         ],
-      );
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      TextButton(
+        key: const Key('house-rules-save'),
+        onPressed: () => Navigator.of(context).pop<HouseRulesChoice>((
+          text: cleanHouseRules(_rules.text),
+          engineRules: _engineRules,
+        )),
+        child: const Text('Save'),
+      ),
+    ],
+  );
 }

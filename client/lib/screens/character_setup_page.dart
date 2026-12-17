@@ -45,22 +45,23 @@ import 'widgets/confirm_dialog.dart';
 /// place (#356), lore (#474) or skipped. The card details' Lorebook section
 /// opens it again.
 class CharacterSetupPage extends StatefulWidget {
-  const CharacterSetupPage(
-      {required this.campaignStore,
-      required this.role,
-      this.pickFile,
-      this.generator,
-      this.initial,
-      this.title,
-      this.attachLabel = 'Attach character',
-      this.repairer,
-      this.narrative = false,
-      this.roleLabel,
-      this.rulesLoader,
-      this.advancedFeatures = true,
-      this.lorebookSuggester,
-      this.levelUp = false,
-      super.key});
+  const CharacterSetupPage({
+    required this.campaignStore,
+    required this.role,
+    this.pickFile,
+    this.generator,
+    this.initial,
+    this.title,
+    this.attachLabel = 'Attach character',
+    this.repairer,
+    this.narrative = false,
+    this.roleLabel,
+    this.rulesLoader,
+    this.advancedFeatures = true,
+    this.lorebookSuggester,
+    this.levelUp = false,
+    super.key,
+  });
   final CampaignStore campaignStore;
   final CharacterRole role;
   final Future<PlatformFile?> Function()? pickFile;
@@ -116,9 +117,10 @@ class CharacterSetupPage extends StatefulWidget {
 class _CharacterSetupPageState extends State<CharacterSetupPage> {
   late final CharacterCardEditor _editor = switch (widget.initial) {
     final character? => CharacterCardEditor(
-        card: CharacterCard(character: Map<String, dynamic>.from(character)),
-        slot: widget.role,
-        narrative: widget.narrative),
+      card: CharacterCard(character: Map<String, dynamic>.from(character)),
+      slot: widget.role,
+      narrative: widget.narrative,
+    ),
     null => CharacterCardEditor.blank(widget.role, narrative: widget.narrative),
   };
   bool _busy = false;
@@ -151,10 +153,11 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     super.initState();
     if (_importOnly) {
       // The picker opens as the page appears; nothing else is on it yet.
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) => _chooseCard(first: true));
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _chooseCard(first: true),
+      );
     } else if (!widget.narrative) {
-      _loadRules();
+      unawaited(_loadRules());
     }
   }
 
@@ -185,23 +188,30 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     } catch (_) {
       // A card's mechanics that do not validate seed nothing.
     }
-    final sheet = await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => CharacterSheetBuilderPage(
+    final sheet = await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CharacterSheetBuilderPage(
           rules: rules,
           initial: _editor.sheet,
           existing: existing,
-          raiseLevel: raise),
-    ));
+          raiseLevel: raise,
+        ),
+      ),
+    );
     if (sheet != null && mounted) _editor.applySheet(sheet);
   }
 
   /// Starts editing [character]; a generated or randomized character has
   /// the requested role already.
   void _showDraft(Map<String, dynamic> character) {
-    _editor.replace(CharacterCard(character: {
-      ...character,
-      'name': (character['name'] ?? 'Generated character').toString(),
-    }));
+    _editor.replace(
+      CharacterCard(
+        character: {
+          ...character,
+          'name': (character['name'] ?? 'Generated character').toString(),
+        },
+      ),
+    );
     _error = null;
   }
 
@@ -219,7 +229,8 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     final replace = await confirm(
       context,
       title: 'Replace this character?',
-      message: 'A new character replaces the fields you have edited. '
+      message:
+          'A new character replaces the fields you have edited. '
           'Your description is kept.',
       confirmLabel: 'Replace',
       cancelLabel: 'Keep editing',
@@ -229,8 +240,11 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
 
   /// Runs [action] with the page busy. If it throws, says that [failure]
   /// happened, with the reason or [hint]; see [describeFailure].
-  Future<void> _busyWhile(Future<void> Function() action, String failure,
-      {String hint = 'Try again.'}) async {
+  Future<void> _busyWhile(
+    Future<void> Function() action,
+    String failure, {
+    String hint = 'Try again.',
+  }) async {
     setState(() {
       _busy = true;
       _error = null;
@@ -250,8 +264,10 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     if (!await _confirmReplace()) return;
     await _busyWhile(
       () async {
-        final generated =
-            await generator.generate(role: widget.role.wire, concept: _concept);
+        final generated = await generator.generate(
+          role: widget.role.wire,
+          concept: _concept,
+        );
         if (mounted) setState(() => _showDraft(generated));
       },
       'Could not generate a character',
@@ -297,8 +313,9 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     );
     setState(() {
       _showDraft(draft);
-      _randomDescription =
-          written.trim().isEmpty ? draft['description'] as String : null;
+      _randomDescription = written.trim().isEmpty
+          ? draft['description'] as String
+          : null;
     });
   }
 
@@ -338,16 +355,21 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       return;
     }
     var imported = false;
-    await _busyWhile(() async {
-      final card = await widget.campaignStore.previewCharacter(
+    await _busyWhile(
+      () async {
+        final card = await widget.campaignStore.previewCharacter(
           format: upload.format,
           content: upload.content,
-          sourceName: sourceName);
-      if (mounted) {
-        _editor.replace(card);
-        imported = true;
-      }
-    }, 'Could not import this file', hint: 'Check the file and try again.');
+          sourceName: sourceName,
+        );
+        if (mounted) {
+          _editor.replace(card);
+          imported = true;
+        }
+      },
+      'Could not import this file',
+      hint: 'Check the file and try again.',
+    );
     if (imported && mounted) {
       await _reviewLorebook(compact: false, suggest: true);
     }
@@ -366,14 +388,16 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   /// model request sorts them; otherwise, and when that request fails, as
   /// `StoredLorebookReview.defaultChoices` sets them: a Markdown card's
   /// locations are places, every other entry lore.
-  Future<void> _reviewLorebook(
-      {required bool compact, bool suggest = false}) async {
+  Future<void> _reviewLorebook({
+    required bool compact,
+    bool suggest = false,
+  }) async {
     final read = _lorebook;
     if (read == null) return;
     final entries = read.reviewable;
     final stored = _editor.lorebookReview;
     final notes = <String>[
-      if (lorebookSkippedMessage(read) case final skipped?) skipped,
+      ?lorebookSkippedMessage(read),
       if (read.shortened > 0)
         '${read.shortened} lorebook '
             '${read.shortened == 1 ? 'entry was' : 'entries were'} '
@@ -391,8 +415,10 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         _error = null;
       });
       try {
-        initial = await widget.lorebookSuggester!
-            .suggest(entries, characterName: _editor.card.name);
+        initial = await widget.lorebookSuggester!.suggest(
+          entries,
+          characterName: _editor.card.name,
+        );
       } catch (_) {
         initial = StoredLorebookReview.defaultChoices(read);
         notes.add('Could not sort the entries. Choose them yourself.');
@@ -422,8 +448,13 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       ),
     );
     if (result == null || !mounted) return;
-    _editor.applyLorebookReview(StoredLorebookReview.from(read, result,
-        now: formatTimestamp(DateTime.now().toUtc())));
+    _editor.applyLorebookReview(
+      StoredLorebookReview.from(
+        read,
+        result,
+        now: formatTimestamp(DateTime.now().toUtc()),
+      ),
+    );
     // The import-only review shows the lorebook line.
     if (_importOnly) setState(() {});
   }
@@ -446,7 +477,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     return review.showAll
         ? '$kept from the lorebook. Places are shown from the start.'
         : '$kept from the lorebook. Places are hidden until the story '
-            'reveals them.';
+              'reveals them.';
   }
 
   /// Picks a card and shows its review, or the one sentence that says why
@@ -485,9 +516,10 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     final CharacterCard card;
     try {
       card = await widget.campaignStore.previewCharacter(
-          format: upload.format,
-          content: upload.content,
-          sourceName: file.name);
+        format: upload.format,
+        content: upload.content,
+        sourceName: file.name,
+      );
     } catch (_) {
       if (mounted) _showProblem(ImportProblem.unreadable);
       return;
@@ -497,10 +529,11 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     if (!mounted) return;
     _editor.replace(card);
     final problem = CharacterImportService.problemWith(
-        card: _editor.card,
-        role: widget.role,
-        narrative: widget.narrative,
-        valid: _editor.isValid);
+      card: _editor.card,
+      role: widget.role,
+      narrative: widget.narrative,
+      valid: _editor.isValid,
+    );
     final png = CharacterImportService.formatFor(file.extension) == 'png';
     setState(() {
       _problem = problem;
@@ -524,17 +557,23 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   Future<void> _attach() async {
     if ((_editor.isDirty || !_editor.isValid) && !_editor.save()) {
       setState(
-          () => _error = 'Correct the highlighted fields before attaching.');
+        () => _error = 'Correct the highlighted fields before attaching.',
+      );
       return;
     }
     switch (CharacterImportService.checkAttach(
-        card: _editor.card, role: widget.role, narrative: widget.narrative)) {
+      card: _editor.card,
+      role: widget.role,
+      narrative: widget.narrative,
+    )) {
       case AttachBlocked(:final message):
         setState(() => _error = message);
       case AttachReady(:final character):
         await _busyWhile(() async {
           final saved = await widget.campaignStore.saveCharacter(
-              character: character, expectedRole: widget.role.wire);
+            character: character,
+            expectedRole: widget.role.wire,
+          );
           if (mounted) Navigator.of(context).pop(saved);
         }, 'Could not save this character');
     }
@@ -556,17 +595,19 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     final error = _error;
     final problem = _problem;
     final chooseAnother = OutlinedButton(
-        onPressed: _busy ? null : _chooseCard,
-        child: const Text('Choose another'));
+      onPressed: _busy ? null : _chooseCard,
+      child: const Text('Choose another'),
+    );
     return OpenBook.pages(
       title: widget.title ?? widget.role.label,
       left: [
         if (_reviewing)
           CardImportReview(
-              name: _editor.card.name,
-              description: _editor.card.description,
-              portrait: _portrait,
-              lorebookNote: _lorebookNote)
+            name: _editor.card.name,
+            description: _editor.card.description,
+            portrait: _portrait,
+            lorebookNote: _lorebookNote,
+          )
         else if (problem != null)
           ErrorText(problem.message, key: const Key('import-problem'))
         else
@@ -580,7 +621,8 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
             Padding(
               padding: const EdgeInsets.only(bottom: StorybookSpacing.small),
               child: LinearProgressIndicator(
-                  semanticsLabel: _busyLabel ?? 'Reading the character card'),
+                semanticsLabel: _busyLabel ?? 'Reading the character card',
+              ),
             ),
           if (error != null)
             Padding(
@@ -589,15 +631,17 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
             ),
           if (_reviewing || problem != null)
             Wrap(
-                spacing: StorybookSpacing.small,
-                runSpacing: StorybookSpacing.small,
-                children: [
-                  if (_reviewing)
-                    FilledButton(
-                        onPressed: _busy ? null : _attach,
-                        child: const Text('Use this character')),
-                  chooseAnother,
-                ]),
+              spacing: StorybookSpacing.small,
+              runSpacing: StorybookSpacing.small,
+              children: [
+                if (_reviewing)
+                  FilledButton(
+                    onPressed: _busy ? null : _attach,
+                    child: const Text('Use this character'),
+                  ),
+                chooseAnother,
+              ],
+            ),
         ],
       ),
     );
@@ -612,7 +656,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       builder: (context, _) => PopScope(
         canPop: !_editor.isDirty,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _confirmLeave();
+          if (!didPop) unawaited(_confirmLeave());
         },
         child: OpenBook.pages(
           title: widget.title ?? widget.role.label,
@@ -620,50 +664,58 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
           // right, and follow it on one page.
           left: [
             const Text(
-                'Create a character below or import a JSON, Markdown, or PNG card.'),
+              'Create a character below or import a JSON, Markdown, or PNG card.',
+            ),
             const SizedBox(height: StorybookSpacing.small),
             Wrap(
-                spacing: StorybookSpacing.small,
-                runSpacing: StorybookSpacing.small,
-                children: [
+              spacing: StorybookSpacing.small,
+              runSpacing: StorybookSpacing.small,
+              children: [
+                OutlinedButton(
+                  onPressed: _busy ? null : _import,
+                  child: const Text('Import character card'),
+                ),
+                OutlinedButton(
+                  onPressed: _busy ? null : _randomize,
+                  child: const Text('Randomize'),
+                ),
+                if (widget.generator case final generator?)
                   OutlinedButton(
-                      onPressed: _busy ? null : _import,
-                      child: const Text('Import character card')),
+                    onPressed: _busy ? null : () => _generateWithLlm(generator),
+                    child: const Text('Generate with LLM'),
+                  ),
+                if (widget.repairer case final repairer?)
                   OutlinedButton(
-                      onPressed: _busy ? null : _randomize,
-                      child: const Text('Randomize')),
-                  if (widget.generator case final generator?)
-                    OutlinedButton(
-                        onPressed:
-                            _busy ? null : () => _generateWithLlm(generator),
-                        child: const Text('Generate with LLM')),
-                  if (widget.repairer case final repairer?)
-                    OutlinedButton(
-                        key: const Key('suggest-fixes'),
-                        onPressed: _busy ? null : () => _suggestFixes(repairer),
-                        child: const Text('Suggest fixes')),
-                ]),
+                    key: const Key('suggest-fixes'),
+                    onPressed: _busy ? null : () => _suggestFixes(repairer),
+                    child: const Text('Suggest fixes'),
+                  ),
+              ],
+            ),
             if (_rulesError case final message? when !widget.narrative)
               Padding(
                 padding: const EdgeInsets.only(top: StorybookSpacing.small),
                 child: ErrorText(message),
               ),
             CharacterCardEditorView.form(
-                editor: _editor,
-                enabled: !_busy,
-                roleLabel: widget.roleLabel,
-                onBuildSheet:
-                    widget.narrative || _rules == null ? null : _buildSheet),
+              editor: _editor,
+              enabled: !_busy,
+              roleLabel: widget.roleLabel,
+              onBuildSheet: widget.narrative || _rules == null
+                  ? null
+                  : _buildSheet,
+            ),
             // Sets the details off from the form when they follow it on one
             // page.
             const SizedBox(height: StorybookSpacing.large),
           ],
           right: [
             CharacterCardEditorView.details(
-                editor: _editor,
-                onReviewLorebook: _lorebook == null || _busy
-                    ? null
-                    : () => _reviewLorebook(compact: false))
+              editor: _editor,
+              onReviewLorebook: _lorebook == null || _busy
+                  ? null
+                  : () => _reviewLorebook(compact: false),
+            ),
           ],
           // The error and the actions stay in view while the form scrolls.
           footer: Column(
@@ -672,30 +724,36 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
             children: [
               if (_busy)
                 Padding(
-                  padding:
-                      const EdgeInsets.only(bottom: StorybookSpacing.small),
+                  padding: const EdgeInsets.only(
+                    bottom: StorybookSpacing.small,
+                  ),
                   child: LinearProgressIndicator(
-                      semanticsLabel: _busyLabel ?? 'Working on the character'),
+                    semanticsLabel: _busyLabel ?? 'Working on the character',
+                  ),
                 ),
               if (error != null)
                 Padding(
-                  padding:
-                      const EdgeInsets.only(bottom: StorybookSpacing.small),
+                  padding: const EdgeInsets.only(
+                    bottom: StorybookSpacing.small,
+                  ),
                   child: ErrorText(error),
                 ),
               Wrap(
-                  spacing: StorybookSpacing.small,
-                  runSpacing: StorybookSpacing.small,
-                  children: [
-                    FilledButton(
-                        onPressed: _busy ? null : _attach,
-                        child: Text(_busy ? 'Working…' : widget.attachLabel)),
-                    TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () => Navigator.of(context).maybePop(),
-                        child: const Text('Cancel')),
-                  ]),
+                spacing: StorybookSpacing.small,
+                runSpacing: StorybookSpacing.small,
+                children: [
+                  FilledButton(
+                    onPressed: _busy ? null : _attach,
+                    child: Text(_busy ? 'Working…' : widget.attachLabel),
+                  ),
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => Navigator.of(context).maybePop(),
+                    child: const Text('Cancel'),
+                  ),
+                ],
+              ),
             ],
           ),
         ),

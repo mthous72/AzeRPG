@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart' show PlatformFile;
 import 'package:material_ui/material_ui.dart';
 
@@ -25,12 +27,13 @@ import 'widgets/picker_dialog.dart';
 /// changes only this campaign's copy (#515). The primary NPC is not in the
 /// list, so it cannot be removed.
 class CampaignCastPage extends StatefulWidget {
-  const CampaignCastPage(
-      {required this.campaignId,
-      required this.cast,
-      this.advancedFeatures = true,
-      this.pickFile,
-      super.key});
+  const CampaignCastPage({
+    required this.campaignId,
+    required this.cast,
+    this.advancedFeatures = true,
+    this.pickFile,
+    super.key,
+  });
 
   final String campaignId;
   final CampaignCastService cast;
@@ -57,7 +60,7 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -81,12 +84,12 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
   }
 
   String _describe(Object error) => switch (error) {
-        // Simple mode cannot rename a character, so it says what #432 says.
-        CastNameClash(:final name) when !widget.advancedFeatures =>
-          CharacterImportService.nameTaken(name),
-        CastException(:final message) => message,
-        _ => describeFailure('That did not work', error),
-      };
+    // Simple mode cannot rename a character, so it says what #432 says.
+    CastNameClash(:final name) when !widget.advancedFeatures =>
+      CharacterImportService.nameTaken(name),
+    CastException(:final message) => message,
+    _ => describeFailure('That did not work', error),
+  };
 
   /// Runs [change], then shows what went wrong or reloads.
   Future<void> _change(Future<void> Function() change) async {
@@ -140,7 +143,8 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
               : FavoriteStar(
                   favorites: favorites,
                   characterId: '${candidate.json['id']}',
-                  name: candidate.name),
+                  name: candidate.name,
+                ),
           onTap: () => Navigator.of(context).pop(candidate),
         ),
       ),
@@ -148,57 +152,73 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
     if (!mounted || choice == null) return;
     final SavedCharacter? character = choice is SavedCharacter
         ? choice
-        : await Navigator.of(context).push<SavedCharacter>(MaterialPageRoute(
-            builder: (_) => CharacterSetupPage(
+        : await Navigator.of(context).push<SavedCharacter>(
+            MaterialPageRoute(
+              builder: (_) => CharacterSetupPage(
                 campaignStore: widget.cast.characters,
                 role: CharacterRole.npc,
                 roleLabel: 'NPC',
                 generator: widget.cast.generatorFor(widget.campaignId),
                 repairer: widget.cast.repairerFor(widget.campaignId),
-                lorebookSuggester:
-                    widget.cast.lorebookSuggesterFor(widget.campaignId),
+                lorebookSuggester: widget.cast.lorebookSuggesterFor(
+                  widget.campaignId,
+                ),
                 narrative: _view?.narrative ?? false,
                 title: 'New NPC',
                 attachLabel: 'Add to campaign',
-                advancedFeatures: widget.advancedFeatures)));
+                advancedFeatures: widget.advancedFeatures,
+              ),
+            ),
+          );
     if (character == null || !mounted) return;
-    await _change(() =>
-        widget.cast.add(widget.campaignId, character.json['id'] as String));
+    await _change(
+      () => widget.cast.add(widget.campaignId, character.json['id'] as String),
+    );
   }
 
   /// Imports an NPC card with the import-only step and adds it (Advanced
   /// features off, #436). A card that cannot join stays on the device.
   Future<void> _addCard(CampaignCast view) async {
     final character = await Navigator.of(context).push<SavedCharacter>(
-        MaterialPageRoute(
-            builder: (_) => CharacterSetupPage(
-                campaignStore: widget.cast.characters,
-                role: CharacterRole.npc,
-                roleLabel: 'NPC',
-                narrative: view.narrative,
-                title: 'Add NPC card',
-                advancedFeatures: false,
-                lorebookSuggester:
-                    widget.cast.lorebookSuggesterFor(widget.campaignId),
-                pickFile: widget.pickFile)));
+      MaterialPageRoute(
+        builder: (_) => CharacterSetupPage(
+          campaignStore: widget.cast.characters,
+          role: CharacterRole.npc,
+          roleLabel: 'NPC',
+          narrative: view.narrative,
+          title: 'Add NPC card',
+          advancedFeatures: false,
+          lorebookSuggester: widget.cast.lorebookSuggesterFor(
+            widget.campaignId,
+          ),
+          pickFile: widget.pickFile,
+        ),
+      ),
+    );
     if (character == null || !mounted) return;
-    await _change(() => widget.cast.add(
-        widget.campaignId, character.json['id'] as String,
-        countMainNpc: true));
+    await _change(
+      () => widget.cast.add(
+        widget.campaignId,
+        character.json['id'] as String,
+        countMainNpc: true,
+      ),
+    );
   }
 
   /// Edits [member]: only this campaign's copy changes (#515), never the
   /// saved character or another campaign. A changed review of its
   /// lorebook's places (#356) copies them into this campaign.
   Future<void> _edit(CastNpc member) async {
-    final saved = await editCampaignCharacter(context,
-        campaignId: widget.campaignId,
-        characterId: member.id,
-        role: CharacterRole.npc,
-        roleLabel: 'NPC',
-        narrative: _view?.narrative ?? false,
-        cast: widget.cast,
-        advancedFeatures: widget.advancedFeatures);
+    final saved = await editCampaignCharacter(
+      context,
+      campaignId: widget.campaignId,
+      characterId: member.id,
+      role: CharacterRole.npc,
+      roleLabel: 'NPC',
+      narrative: _view?.narrative ?? false,
+      cast: widget.cast,
+      advancedFeatures: widget.advancedFeatures,
+    );
     if (saved && mounted) await _load();
   }
 
@@ -206,7 +226,8 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
     final remove = await confirm(
       context,
       title: 'Remove ${member.name}?',
-      message: '${member.name} leaves this campaign\'s story. The '
+      message:
+          '${member.name} leaves this campaign\'s story. The '
           'character stays on this device, and what the campaign recorded '
           'about them is kept in case they join again.',
       confirmLabel: 'Remove',
@@ -223,26 +244,34 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
     final (left, right) = _loading
         ? (const [Center(child: CircularProgressIndicator())], const <Widget>[])
         : view == null
-            ? (
-                [
-                  Column(mainAxisSize: MainAxisSize.min, children: [
-                    ErrorText(_error ?? 'The NPCs could not be loaded.',
-                        key: const Key('cast-error')),
-                    const SizedBox(height: StorybookSpacing.medium),
-                    FilledButton(
-                        onPressed: _load, child: const Text('Try again')),
-                  ]),
+        ? (
+            [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ErrorText(
+                    _error ?? 'The NPCs could not be loaded.',
+                    key: const Key('cast-error'),
+                  ),
+                  const SizedBox(height: StorybookSpacing.medium),
+                  FilledButton(
+                    onPressed: _load,
+                    child: const Text('Try again'),
+                  ),
                 ],
-                const <Widget>[],
-              )
-            : _cast(view);
+              ),
+            ],
+            const <Widget>[],
+          )
+        : _cast(view);
     return OpenBook.pages(
       title: 'Campaign NPCs',
       actions: [
         IconButton(
-            onPressed: _loading ? null : _load,
-            tooltip: 'Reload NPCs',
-            icon: const Icon(Icons.refresh)),
+          onPressed: _loading ? null : _load,
+          tooltip: 'Reload NPCs',
+          icon: const Icon(Icons.refresh),
+        ),
       ],
       left: left,
       right: right,
@@ -258,24 +287,28 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
     final primary = view.primaryNpcName.isEmpty
         ? 'The primary NPC'
         : 'The primary NPC, ${view.primaryNpcName},';
-    const others = 'Other NPCs join the story when it calls for them; those '
+    const others =
+        'Other NPCs join the story when it calls for them; those '
         'the current scene names are described to the narrator in more detail.';
     return (
       [
         Text(
-            view.hasPrimaryNpc
-                ? '$primary is in every scene. $others'
-                // A simple-mode campaign may have no primary NPC (#432).
-                : 'This campaign has no main NPC. $others',
-            key: const Key('cast-intro'),
-            style: theme.textTheme.bodyMedium),
+          view.hasPrimaryNpc
+              ? '$primary is in every scene. $others'
+              // A simple-mode campaign may have no primary NPC (#432).
+              : 'This campaign has no main NPC. $others',
+          key: const Key('cast-intro'),
+          style: theme.textTheme.bodyMedium,
+        ),
         // Separates the intro from the NPCs when they share one page.
         const SizedBox(height: StorybookSpacing.medium),
       ],
       [
         if (view.members.isEmpty)
-          const Text('This campaign has no other NPCs yet.',
-              key: Key('cast-empty')),
+          const Text(
+            'This campaign has no other NPCs yet.',
+            key: Key('cast-empty'),
+          ),
         for (final member in view.members)
           ListTile(
             key: Key('cast-member-${member.id}'),
@@ -284,16 +317,21 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
             subtitle: member.status == null ? null : Text(member.status!),
             // Edit (#515) and Remove (#551) show in both modes, so a
             // simple-mode player can take back a card added by mistake.
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              IconButton(
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
                   tooltip: 'Edit ${member.name}',
                   icon: const Icon(Icons.edit_outlined),
-                  onPressed: () => _edit(member)),
-              IconButton(
+                  onPressed: () => _edit(member),
+                ),
+                IconButton(
                   tooltip: 'Remove ${member.name}',
                   icon: const Icon(Icons.person_remove_outlined),
-                  onPressed: () => _remove(member)),
-            ]),
+                  onPressed: () => _remove(member),
+                ),
+              ],
+            ),
           ),
         const SizedBox(height: StorybookSpacing.medium),
         Align(
@@ -303,8 +341,8 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
             onPressed: full
                 ? null
                 : advanced
-                    ? () => _add(view)
-                    : () => _addCard(view),
+                ? () => _add(view)
+                : () => _addCard(view),
             icon: const Icon(Icons.person_add_alt_outlined),
             label: Text(advanced ? 'Add an NPC' : 'Add NPC card'),
           ),
@@ -313,10 +351,11 @@ class _CampaignCastPageState extends State<CampaignCastPage> {
           Padding(
             padding: const EdgeInsets.only(top: StorybookSpacing.small),
             child: Text(
-                advanced
-                    ? 'A campaign can have at most $maxCampaignNpcs other NPCs.'
-                    : 'A campaign can have at most $maxCampaignNpcs NPCs.',
-                style: theme.textTheme.bodySmall),
+              advanced
+                  ? 'A campaign can have at most $maxCampaignNpcs other NPCs.'
+                  : 'A campaign can have at most $maxCampaignNpcs NPCs.',
+              style: theme.textTheme.bodySmall,
+            ),
           ),
       ],
     );

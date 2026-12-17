@@ -27,12 +27,12 @@ import 'support/model_router.dart';
 /// with.
 class _RecordingStore extends LocalCampaignStore {
   _RecordingStore(MemoryDatabase database)
-      : super(
-          campaigns: LocalCampaignRepository(database),
-          characters: LocalCharacterRepository(database),
-          snapshots: LocalSnapshotRepository(database),
-          settings: LocalSettingsRepository(database),
-        );
+    : super(
+        campaigns: LocalCampaignRepository(database),
+        characters: LocalCharacterRepository(database),
+        snapshots: LocalSnapshotRepository(database),
+        settings: LocalSettingsRepository(database),
+      );
 
   final calls = <Map<String, Object?>>[];
 
@@ -115,10 +115,13 @@ void main() {
     await keys.writeProviderKey('groq', 'groq-key');
     store = _RecordingStore(MemoryDatabase());
     generator = CampaignFillGenerator(
-        testRouter(keys,
-            defaults: const CampaignModelSettings(
-                provider: 'groq',
-                model: 'vision-1'), httpClient: MockClient((request) async {
+      testRouter(
+        keys,
+        defaults: const CampaignModelSettings(
+          provider: 'groq',
+          model: 'vision-1',
+        ),
+        httpClient: MockClient((request) async {
           requests.add(request);
           if (failNext > 0) {
             failNext--;
@@ -127,21 +130,25 @@ void main() {
             return http.Response('{}', 503);
           }
           return http.Response(
-              jsonEncode({
-                'choices': [
-                  {
-                    'message': {'content': rawReply ?? jsonEncode(answer)}
-                  }
-                ]
-              }),
-              status);
-        })),
-        retryDelay: Duration.zero);
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {'content': rawReply ?? jsonEncode(answer)},
+                },
+              ],
+            }),
+            status,
+          );
+        }),
+      ),
+      retryDelay: Duration.zero,
+    );
   });
 
   Map<String, dynamic> userMessage(int index) => jsonDecode(
-      (jsonDecode(requests[index].body)['messages'] as List).last['content']
-          as String) as Map<String, dynamic>;
+    (jsonDecode(requests[index].body)['messages'] as List).last['content']
+        as String,
+  ) as Map<String, dynamic>;
 
   List<String> fieldsToWrite(int index) =>
       (userMessage(index)['fields_to_write'] as List).cast<String>();
@@ -153,12 +160,16 @@ void main() {
     tester.view.physicalSize = const Size(1400, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(
+      MaterialApp(
         home: CampaignCreationPage(
-            campaignStore: store,
-            onCreated: (campaign) => created.add(campaign.title),
-            playStyles: true,
-            fillGenerator: offline ? null : generator)));
+          campaignStore: store,
+          onCreated: (campaign) => created.add(campaign.title),
+          playStyles: true,
+          fillGenerator: offline ? null : generator,
+        ),
+      ),
+    );
   }
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
@@ -184,9 +195,13 @@ void main() {
   Finder field(String id) => find.byKey(Key('campaign-field-$id'));
   Finder suggestion(String id) => find.byKey(Key('fill-suggestion-$id'));
   Finder inReview(Finder finder) => find.descendant(
-      of: find.byKey(const Key('campaign-fill-review')), matching: finder);
+    of: find.byKey(const Key('campaign-fill-review')),
+    matching: finder,
+  );
   Finder inTypeBlock(Finder finder) => find.descendant(
-      of: find.byKey(const Key('fill-type-start')), matching: finder);
+    of: find.byKey(const Key('fill-type-start')),
+    matching: finder,
+  );
 
   String textOf(WidgetTester tester, Finder finder) =>
       tester.widget<TextField>(finder).controller!.text;
@@ -197,7 +212,8 @@ void main() {
   /// The type choice's selected segment on the page, outside the review.
   Set<String> typeSelection(WidgetTester tester) => tester
       .widget<SegmentedButton<String>>(
-          find.byKey(const Key('campaign-type-choice')).first)
+        find.byKey(const Key('campaign-type-choice')).first,
+      )
       .selected;
 
   group('Expand and Clear', () {
@@ -209,8 +225,9 @@ void main() {
     };
 
     for (final MapEntry(key: id, value: (key, label)) in fields.entries) {
-      testWidgets('Expand builds on the text in $label; Clear and Undo',
-          (tester) async {
+      testWidgets('Expand builds on the text in $label; Clear and Undo', (
+        tester,
+      ) async {
         await open(tester);
         await enter(tester, field(id), 'my own words');
 
@@ -233,19 +250,22 @@ void main() {
       });
     }
 
-    testWidgets('offline: no Fill in the rest, Expand is off, Clear works',
-        (tester) async {
+    testWidgets('offline: no Fill in the rest, Expand is off, Clear works', (
+      tester,
+    ) async {
       await open(tester, offline: true);
       await enter(tester, field('premise'), 'A letter');
 
       expect(find.byKey(const Key('campaign-fill-rest')), findsNothing);
       expect(find.byKey(const Key('campaign-fill-help')), findsNothing);
       expect(
-          tester
-              .widget<TextButton>(
-                  find.byKey(const Key('campaign-expand-premise')))
-              .onPressed,
-          isNull);
+        tester
+            .widget<TextButton>(
+              find.byKey(const Key('campaign-expand-premise')),
+            )
+            .onPressed,
+        isNull,
+      );
       await tap(tester, find.byKey(const Key('campaign-clear-premise')));
       expect(textOf(tester, field('premise')), isEmpty);
       expect(requests, isEmpty);
@@ -253,69 +273,85 @@ void main() {
   });
 
   group('Fill in the rest', () {
-    testWidgets('a helper line explains it, and Expand and Clear have tips',
-        (tester) async {
+    testWidgets('a helper line explains it, and Expand and Clear have tips', (
+      tester,
+    ) async {
       await open(tester);
       expect(find.byKey(const Key('campaign-fill-help')), findsOneWidget);
       expect(find.text('Add detail to your text'), findsNothing);
       expect(
-          tester
-              .widget<Tooltip>(find.ancestor(
-                  of: find.byKey(const Key('campaign-expand-premise')),
-                  matching: find.byType(Tooltip)))
-              .message,
-          'Add detail to your text');
+        tester
+            .widget<Tooltip>(
+              find.ancestor(
+                of: find.byKey(const Key('campaign-expand-premise')),
+                matching: find.byType(Tooltip),
+              ),
+            )
+            .message,
+        'Add detail to your text',
+      );
       expect(
-          tester
-              .widget<Tooltip>(find.ancestor(
-                  of: find.byKey(const Key('campaign-clear-premise')),
-                  matching: find.byType(Tooltip)))
-              .message,
-          'Empty this field. Undo brings it back.');
+        tester
+            .widget<Tooltip>(
+              find.ancestor(
+                of: find.byKey(const Key('campaign-clear-premise')),
+                matching: find.byType(Tooltip),
+              ),
+            )
+            .message,
+        'Empty this field. Undo brings it back.',
+      );
     });
 
     testWidgets('needs a character', (tester) async {
       await open(tester);
       expect(
-          tester
-              .widget<FilledButton>(find.byKey(const Key('campaign-fill-rest')))
-              .onPressed,
-          isNull);
+        tester
+            .widget<FilledButton>(find.byKey(const Key('campaign-fill-rest')))
+            .onPressed,
+        isNull,
+      );
       await attach(tester, 'Ari');
       expect(
-          tester
-              .widget<FilledButton>(find.byKey(const Key('campaign-fill-rest')))
-              .onPressed,
-          isNotNull);
+        tester
+            .widget<FilledButton>(find.byKey(const Key('campaign-fill-rest')))
+            .onPressed,
+        isNotNull,
+      );
     });
 
     testWidgets(
-        'with one character it fills only the empty fields and keeps the '
-        "player's text", (tester) async {
-      await open(tester);
-      await attach(tester, 'Ari');
-      await enter(tester, field('title'), 'My own title');
+      'with one character it fills only the empty fields and keeps the '
+      "player's text",
+      (tester) async {
+        await open(tester);
+        await attach(tester, 'Ari');
+        await enter(tester, field('title'), 'My own title');
 
-      await fill(tester);
+        await fill(tester);
 
-      expect(requests, hasLength(1));
-      // One character: an adventure, so no type or start, and play style is
-      // never filled.
-      expect(fieldsToWrite(0),
-          unorderedEquals(['premise', 'story_tone', 'world_rules']));
-      expect(sentFields(0)['title'], 'My own title');
-      expect(requests.single.body, contains('Ari'));
-      expect(suggestion('premise'), findsOneWidget);
-      expect(suggestion('story-tone'), findsOneWidget);
-      expect(suggestion('world-rules'), findsOneWidget);
-      expect(suggestion('title'), findsNothing);
-      expect(inReview(find.text('Ari carries a letter.')), findsOneWidget);
-      expect(find.byKey(const Key('fill-type-start')), findsNothing);
-      expect(textOf(tester, field('title')), 'My own title');
-    });
+        expect(requests, hasLength(1));
+        // One character: an adventure, so no type or start, and play style is
+        // never filled.
+        expect(
+          fieldsToWrite(0),
+          unorderedEquals(['premise', 'story_tone', 'world_rules']),
+        );
+        expect(sentFields(0)['title'], 'My own title');
+        expect(requests.single.body, contains('Ari'));
+        expect(suggestion('premise'), findsOneWidget);
+        expect(suggestion('story-tone'), findsOneWidget);
+        expect(suggestion('world-rules'), findsOneWidget);
+        expect(suggestion('title'), findsNothing);
+        expect(inReview(find.text('Ari carries a letter.')), findsOneWidget);
+        expect(find.byKey(const Key('fill-type-start')), findsNothing);
+        expect(textOf(tester, field('title')), 'My own title');
+      },
+    );
 
-    testWidgets('nothing is applied before Accept, and Accept applies it',
-        (tester) async {
+    testWidgets('nothing is applied before Accept, and Accept applies it', (
+      tester,
+    ) async {
       await open(tester);
       await attach(tester, 'Ari');
       await fill(tester);
@@ -351,21 +387,24 @@ void main() {
       expect(store.calls, isEmpty);
     });
 
-    testWidgets('Accept keeps what the player typed while the review was open',
-        (tester) async {
-      await open(tester);
-      await attach(tester, 'Ari');
-      await fill(tester);
-      await enter(tester, field('premise'), 'Typed meanwhile');
+    testWidgets(
+      'Accept keeps what the player typed while the review was open',
+      (tester) async {
+        await open(tester);
+        await attach(tester, 'Ari');
+        await fill(tester);
+        await enter(tester, field('premise'), 'Typed meanwhile');
 
-      await tap(tester, find.byKey(const Key('fill-accept')));
+        await tap(tester, find.byKey(const Key('fill-accept')));
 
-      expect(textOf(tester, field('premise')), 'Typed meanwhile');
-      expect(textOf(tester, field('title')), 'Ash Coast');
-    });
+        expect(textOf(tester, field('premise')), 'Typed meanwhile');
+        expect(textOf(tester, field('title')), 'Ash Coast');
+      },
+    );
 
-    testWidgets('a suggestion can be edited, regenerated and cleared',
-        (tester) async {
+    testWidgets('a suggestion can be edited, regenerated and cleared', (
+      tester,
+    ) async {
       await open(tester);
       await attach(tester, 'Ari');
       await fill(tester);
@@ -422,87 +461,109 @@ void main() {
     });
 
     testWidgets(
-        'an adventure shows the type with "does not apply" and no start choice',
-        (tester) async {
-      await open(tester);
-      await attach(tester, 'Ari');
-      await attach(tester, 'Edrin');
+      'an adventure shows the type with "does not apply" and no start choice',
+      (tester) async {
+        await open(tester);
+        await attach(tester, 'Ari');
+        await attach(tester, 'Edrin');
 
-      await fill(tester);
+        await fill(tester);
 
-      expect(fieldsToWrite(0),
-          containsAll(['campaign_type', 'relationship_start']));
-      expect(fieldsToWrite(0), isNot(contains('play_style')));
-      expect(find.byKey(const Key('fill-type-start')), findsOneWidget);
-      expect(inTypeBlock(find.text('Adventure')), findsWidgets);
-      expect(
-          inTypeBlock(find.byKey(const Key('fill-start-na'))), findsOneWidget);
-      expect(find.text('Relationship start does not apply to an adventure.'),
-          findsOneWidget);
-      expect(inTypeBlock(find.byType(RelationshipStartChoice)), findsNothing);
+        expect(
+          fieldsToWrite(0),
+          containsAll(['campaign_type', 'relationship_start']),
+        );
+        expect(fieldsToWrite(0), isNot(contains('play_style')));
+        expect(find.byKey(const Key('fill-type-start')), findsOneWidget);
+        expect(inTypeBlock(find.text('Adventure')), findsWidgets);
+        expect(
+          inTypeBlock(find.byKey(const Key('fill-start-na'))),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Relationship start does not apply to an adventure.'),
+          findsOneWidget,
+        );
+        expect(inTypeBlock(find.byType(RelationshipStartChoice)), findsNothing);
 
-      await tap(tester, find.byKey(const Key('fill-accept')));
-      expect(typeSelection(tester), {CampaignType.adventure});
-      expect(find.byType(RelationshipStartChoice), findsNothing);
+        await tap(tester, find.byKey(const Key('fill-accept')));
+        expect(typeSelection(tester), {CampaignType.adventure});
+        expect(find.byType(RelationshipStartChoice), findsNothing);
 
-      await tap(tester, find.text('Create and play'));
-      expect(store.calls.single['campaignType'], CampaignType.adventure);
-      expect(
-          store.calls.single['relationshipStart'], RelationshipBand.uncertain);
-      expect(store.calls.single['title'], 'Ash Coast');
-    });
+        await tap(tester, find.text('Create and play'));
+        expect(store.calls.single['campaignType'], CampaignType.adventure);
+        expect(
+          store.calls.single['relationshipStart'],
+          RelationshipBand.uncertain,
+        );
+        expect(store.calls.single['title'], 'Ash Coast');
+      },
+    );
 
     testWidgets(
-        'a relationship shows type and start together, and Create stores them',
-        (tester) async {
-      answer['campaign_type'] = 'relationship';
-      await open(tester);
-      await attach(tester, 'Ari');
-      await attach(tester, 'Edrin');
+      'a relationship shows type and start together, and Create stores them',
+      (tester) async {
+        answer['campaign_type'] = 'relationship';
+        await open(tester);
+        await attach(tester, 'Ari');
+        await attach(tester, 'Edrin');
 
-      await fill(tester);
+        await fill(tester);
 
-      expect(inTypeBlock(find.text('Relationship, starting: Wary')),
-          findsOneWidget);
-      expect(inTypeBlock(find.byType(CampaignTypeChoice)), findsOneWidget);
-      expect(inTypeBlock(find.byType(RelationshipStartChoice)), findsOneWidget);
-      expect(find.byKey(const Key('fill-start-na')), findsNothing);
-      // Not applied yet.
-      expect(typeSelection(tester), {CampaignType.adventure});
+        expect(
+          inTypeBlock(find.text('Relationship, starting: Wary')),
+          findsOneWidget,
+        );
+        expect(inTypeBlock(find.byType(CampaignTypeChoice)), findsOneWidget);
+        expect(
+          inTypeBlock(find.byType(RelationshipStartChoice)),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('fill-start-na')), findsNothing);
+        // Not applied yet.
+        expect(typeSelection(tester), {CampaignType.adventure});
 
-      await tap(tester, find.byKey(const Key('fill-accept')));
+        await tap(tester, find.byKey(const Key('fill-accept')));
 
-      expect(typeSelection(tester), {CampaignType.relationship});
-      expect(
+        expect(typeSelection(tester), {CampaignType.relationship});
+        expect(
           tester
               .widget<ListTile>(
-                  find.byKey(const Key('relationship-start-wary')))
+                find.byKey(const Key('relationship-start-wary')),
+              )
               .selected,
-          isTrue);
-      await tap(tester, find.text('Create and play'));
-      expect(store.calls.single, {
-        'title': 'Ash Coast',
-        'premise': 'Ari carries a letter.',
-        'playStyle': PlayStyle.narrative,
-        'campaignType': CampaignType.relationship,
-        'relationshipStart': RelationshipBand.wary,
-        'storyTone': 'Quiet and salty',
-        'worldRules': 'The tide rises nightly',
-      });
-    });
+          isTrue,
+        );
+        await tap(tester, find.text('Create and play'));
+        expect(store.calls.single, {
+          'title': 'Ash Coast',
+          'premise': 'Ari carries a letter.',
+          'playStyle': PlayStyle.narrative,
+          'campaignType': CampaignType.relationship,
+          'relationshipStart': RelationshipBand.wary,
+          'storyTone': 'Quiet and salty',
+          'worldRules': 'The tide rises nightly',
+        });
+      },
+    );
 
-    testWidgets('the suggested type and start can be edited and regenerated',
-        (tester) async {
+    testWidgets('the suggested type and start can be edited and regenerated', (
+      tester,
+    ) async {
       answer['campaign_type'] = 'relationship';
       await open(tester);
       await attach(tester, 'Ari');
       await attach(tester, 'Edrin');
       await fill(tester);
 
-      await tap(tester,
-          inTypeBlock(find.byKey(const Key('relationship-start-close'))));
-      expect(inTypeBlock(find.text('Relationship, starting: Close')),
-          findsOneWidget);
+      await tap(
+        tester,
+        inTypeBlock(find.byKey(const Key('relationship-start-close'))),
+      );
+      expect(
+        inTypeBlock(find.text('Relationship, starting: Close')),
+        findsOneWidget,
+      );
 
       // A failed start keeps the previous one.
       answer['relationship_start'] = 'not-a-band';
@@ -510,20 +571,26 @@ void main() {
       expect(requests, hasLength(3));
       expect(fieldsToWrite(1), ['campaign_type']);
       expect(fieldsToWrite(2), ['relationship_start']);
-      expect(inTypeBlock(find.text('Relationship, starting: Close')),
-          findsOneWidget);
+      expect(
+        inTypeBlock(find.text('Relationship, starting: Close')),
+        findsOneWidget,
+      );
 
       // The type becomes an adventure: the start is dropped.
       answer['campaign_type'] = 'adventure';
       await tap(tester, find.byKey(const Key('fill-regenerate-type')));
       expect(requests, hasLength(4));
       expect(
-          inTypeBlock(find.byKey(const Key('fill-start-na'))), findsOneWidget);
+        inTypeBlock(find.byKey(const Key('fill-start-na'))),
+        findsOneWidget,
+      );
 
       // Editing it back to a relationship starts at Strangers.
       await tap(tester, inTypeBlock(find.text('Relationship')));
-      expect(inTypeBlock(find.text('Relationship, starting: Strangers')),
-          findsOneWidget);
+      expect(
+        inTypeBlock(find.text('Relationship, starting: Strangers')),
+        findsOneWidget,
+      );
 
       await tap(tester, find.byKey(const Key('fill-clear-type')));
       expect(find.byKey(const Key('fill-type-start')), findsNothing);
@@ -555,29 +622,32 @@ void main() {
     });
 
     testWidgets(
-        'a chosen relationship keeps its type; only its start is suggested',
-        (tester) async {
-      answer['campaign_type'] = 'adventure';
-      answer['relationship_start'] = 'close';
-      await open(tester);
-      await attach(tester, 'Ari');
-      await attach(tester, 'Edrin');
-      await tap(tester, find.text('Relationship'));
+      'a chosen relationship keeps its type; only its start is suggested',
+      (tester) async {
+        answer['campaign_type'] = 'adventure';
+        answer['relationship_start'] = 'close';
+        await open(tester);
+        await attach(tester, 'Ari');
+        await attach(tester, 'Edrin');
+        await tap(tester, find.text('Relationship'));
 
-      await fill(tester);
+        await fill(tester);
 
-      expect(fieldsToWrite(0), isNot(contains('campaign_type')));
-      expect(fieldsToWrite(0), contains('relationship_start'));
-      expect(inTypeBlock(find.byType(CampaignTypeChoice)), findsNothing);
-      expect(inTypeBlock(find.text('Relationship, starting: Close')),
-          findsOneWidget);
+        expect(fieldsToWrite(0), isNot(contains('campaign_type')));
+        expect(fieldsToWrite(0), contains('relationship_start'));
+        expect(inTypeBlock(find.byType(CampaignTypeChoice)), findsNothing);
+        expect(
+          inTypeBlock(find.text('Relationship, starting: Close')),
+          findsOneWidget,
+        );
 
-      await tap(tester, find.byKey(const Key('fill-accept')));
-      expect(typeSelection(tester), {CampaignType.relationship});
-      await tap(tester, find.text('Create and play'));
-      expect(store.calls.single['campaignType'], CampaignType.relationship);
-      expect(store.calls.single['relationshipStart'], RelationshipBand.close);
-    });
+        await tap(tester, find.byKey(const Key('fill-accept')));
+        expect(typeSelection(tester), {CampaignType.relationship});
+        await tap(tester, find.text('Create and play'));
+        expect(store.calls.single['campaignType'], CampaignType.relationship);
+        expect(store.calls.single['relationshipStart'], RelationshipBand.close);
+      },
+    );
 
     testWidgets('a start the player chose is kept', (tester) async {
       answer['campaign_type'] = 'relationship';
@@ -596,8 +666,9 @@ void main() {
       expect(store.calls.single['relationshipStart'], RelationshipBand.hostile);
     });
 
-    testWidgets('a provider failure shows a message and keeps the form',
-        (tester) async {
+    testWidgets('a provider failure shows a message and keeps the form', (
+      tester,
+    ) async {
       await open(tester);
       await attach(tester, 'Ari');
       await enter(tester, field('title'), 'Mine');
@@ -610,10 +681,11 @@ void main() {
       expect(textOf(tester, field('title')), 'Mine');
       // The button works again.
       expect(
-          tester
-              .widget<FilledButton>(find.byKey(const Key('campaign-fill-rest')))
-              .onPressed,
-          isNotNull);
+        tester
+            .widget<FilledButton>(find.byKey(const Key('campaign-fill-rest')))
+            .onPressed,
+        isNotNull,
+      );
     });
 
     testWidgets('a failed regenerate keeps the suggestions', (tester) async {
@@ -632,8 +704,9 @@ void main() {
     group('failures (#720)', () {
       Finder retry() => find.byKey(const Key('campaign-fill-retry'));
 
-      testWidgets('no key keeps the typed title and points to Providers',
-          (tester) async {
+      testWidgets('no key keeps the typed title and points to Providers', (
+        tester,
+      ) async {
         await keys.deleteProviderKey('groq');
         await open(tester);
         await attach(tester, 'Ari');
@@ -648,8 +721,9 @@ void main() {
         expect(requests, isEmpty);
       });
 
-      testWidgets('a refusal is worded for text and has no retry',
-          (tester) async {
+      testWidgets('a refusal is worded for text and has no retry', (
+        tester,
+      ) async {
         rawReply = "I can't continue with this scene.";
         await open(tester);
         await attach(tester, 'Ari');
@@ -663,8 +737,9 @@ void main() {
         expect(retry(), findsNothing);
       });
 
-      testWidgets('a 503 shows Try again, which fills the review',
-          (tester) async {
+      testWidgets('a 503 shows Try again, which fills the review', (
+        tester,
+      ) async {
         failNext = 2;
         await open(tester);
         await attach(tester, 'Ari');
@@ -672,8 +747,10 @@ void main() {
 
         await fill(tester);
 
-        expect(find.textContaining('Your text is kept. Tap again to retry.'),
-            findsOneWidget);
+        expect(
+          find.textContaining('Your text is kept. Tap again to retry.'),
+          findsOneWidget,
+        );
         expect(requests, hasLength(2));
         expect(retry(), findsOneWidget);
         expect(textOf(tester, field('title')), 'Mine');
@@ -695,14 +772,17 @@ void main() {
         await fill(tester);
 
         expect(
-            find.textContaining('Could not fill in the rest'), findsOneWidget);
+          find.textContaining('Could not fill in the rest'),
+          findsOneWidget,
+        );
         expect(retry(), findsOneWidget);
         expect(textOf(tester, field('premise')), 'Mine');
         expect(find.byKey(const Key('campaign-fill-review')), findsNothing);
       });
 
-      testWidgets('bad JSON says it was not readable and can retry',
-          (tester) async {
+      testWidgets('bad JSON says it was not readable and can retry', (
+        tester,
+      ) async {
         rawReply = 'not json at all';
         await open(tester);
         await attach(tester, 'Ari');
@@ -731,8 +811,9 @@ void main() {
         expect(textOf(tester, field('premise')), 'Typed words');
       });
 
-      testWidgets('a failed Regenerate keeps the suggestions and can retry',
-          (tester) async {
+      testWidgets('a failed Regenerate keeps the suggestions and can retry', (
+        tester,
+      ) async {
         await open(tester);
         await attach(tester, 'Ari');
         await fill(tester);
@@ -752,8 +833,9 @@ void main() {
       });
     });
 
-    testWidgets('a partly invalid reply shows the valid fields',
-        (tester) async {
+    testWidgets('a partly invalid reply shows the valid fields', (
+      tester,
+    ) async {
       answer = {'title': '', 'premise': 'Only this', 'story_tone': 7};
       await open(tester);
       await attach(tester, 'Ari');
@@ -773,12 +855,15 @@ void main() {
 
       await fill(tester);
 
-      expect(find.text('No usable suggestions came back. Try again.'),
-          findsOneWidget);
+      expect(
+        find.text('No usable suggestions came back. Try again.'),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('with every field typed there is nothing to ask',
-        (tester) async {
+    testWidgets('with every field typed there is nothing to ask', (
+      tester,
+    ) async {
       await open(tester);
       await attach(tester, 'Ari');
       await enter(tester, field('title'), 'T');
@@ -789,29 +874,34 @@ void main() {
       await fill(tester);
 
       expect(requests, isEmpty);
-      expect(find.text('Nothing to fill in. Every field has text.'),
-          findsOneWidget);
+      expect(
+        find.text('Nothing to fill in. Every field has text.'),
+        findsOneWidget,
+      );
     });
   });
 
   group('leaving with unsaved text (#537)', () {
-    testWidgets('story and tone and world rules count as changes',
-        (tester) async {
+    testWidgets('story and tone and world rules count as changes', (
+      tester,
+    ) async {
       for (final id in ['story-tone', 'world-rules']) {
         await open(tester);
         expect(
-            tester
-                .widget<PopScope>(find.byWidgetPredicate((w) => w is PopScope))
-                .canPop,
-            isTrue);
+          tester
+              .widget<PopScope>(find.byWidgetPredicate((w) => w is PopScope))
+              .canPop,
+          isTrue,
+        );
 
         await enter(tester, field(id), 'typed');
 
         expect(
-            tester
-                .widget<PopScope>(find.byWidgetPredicate((w) => w is PopScope))
-                .canPop,
-            isFalse);
+          tester
+              .widget<PopScope>(find.byWidgetPredicate((w) => w is PopScope))
+              .canPop,
+          isFalse,
+        );
         await tester.pumpWidget(const SizedBox());
       }
     });

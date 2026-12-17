@@ -13,11 +13,12 @@ String passageKey(int index, String text) => '$index:${text.hashCode}';
 
 /// Reads a finished narration aloud, or stops it while it is read (#769).
 class ReadAloudButton extends StatelessWidget {
-  const ReadAloudButton(
-      {super.key,
-      required this.speech,
-      required this.passageKey,
-      required this.text});
+  const ReadAloudButton({
+    super.key,
+    required this.speech,
+    required this.passageKey,
+    required this.text,
+  });
 
   final SpeechService speech;
   final String passageKey;
@@ -25,35 +26,42 @@ class ReadAloudButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: speech,
-        builder: (context, _) {
-          final playing = speech.playingKey == passageKey;
-          final label = playing ? 'Stop reading' : 'Read aloud';
-          return IconButton(
-            key: Key('read-aloud-$passageKey'),
-            tooltip: label,
-            visualDensity: VisualDensity.compact,
-            onPressed: () => unawaited(
-                playing ? speech.stop() : speech.play(passageKey, text)),
-            icon: Icon(playing ? Icons.stop : Icons.volume_up_outlined,
-                semanticLabel: label),
-          );
-        },
+    listenable: speech,
+    builder: (context, _) {
+      final playing = speech.playingKey == passageKey;
+      final label = playing ? 'Stop reading' : 'Read aloud';
+      return IconButton(
+        key: Key('read-aloud-$passageKey'),
+        tooltip: label,
+        visualDensity: VisualDensity.compact,
+        onPressed: () =>
+            unawaited(playing ? speech.stop() : speech.play(passageKey, text)),
+        icon: Icon(
+          playing ? Icons.stop : Icons.volume_up_outlined,
+          semanticLabel: label,
+        ),
       );
+    },
+  );
 }
 
 /// Opens the read-aloud settings (#769): voice, speed, Read new replies
 /// aloud and Try it. Changes apply and are saved at once.
-Future<void> showReadAloudDialog(BuildContext context,
-        {required SpeechService speech,
-        required ReadAloudSettingsStore settings}) =>
-    showDialog<void>(
-        context: context,
-        builder: (_) => ReadAloudDialog(speech: speech, settings: settings));
+Future<void> showReadAloudDialog(
+  BuildContext context, {
+  required SpeechService speech,
+  required ReadAloudSettingsStore settings,
+}) => showDialog<void>(
+  context: context,
+  builder: (_) => ReadAloudDialog(speech: speech, settings: settings),
+);
 
 class ReadAloudDialog extends StatelessWidget {
-  const ReadAloudDialog(
-      {super.key, required this.speech, required this.settings});
+  const ReadAloudDialog({
+    super.key,
+    required this.speech,
+    required this.settings,
+  });
 
   final SpeechService speech;
   final ReadAloudSettingsStore settings;
@@ -65,7 +73,10 @@ class ReadAloudDialog extends StatelessWidget {
   /// when none is, each group by locale and name. The saved voice is kept
   /// in the list even when it is in another language.
   static List<SpeechVoice> offered(
-      List<SpeechVoice> voices, String language, SpeechVoice? saved) {
+    List<SpeechVoice> voices,
+    String language,
+    SpeechVoice? saved,
+  ) {
     String languageOf(SpeechVoice voice) =>
         voice.locale.split(RegExp('[-_]')).first.toLowerCase();
     final matching = voices
@@ -84,85 +95,99 @@ class ReadAloudDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([speech, settings]),
-        builder: (context, _) {
-          final language = Localizations.localeOf(context).languageCode;
-          final voices = offered(speech.voices, language, settings.voice);
-          final saved = voices.contains(settings.voice) ? settings.voice : null;
-          final trying = speech.playingKey == 'preview';
-          return AlertDialog(
-            title: const Text('Read aloud'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Narration is read by your device\'s voices. '
-                      'The story text stays on this device.'),
-                  const SizedBox(height: StorybookSpacing.medium),
-                  Text('Voice', style: Theme.of(context).textTheme.titleSmall),
-                  DropdownButton<SpeechVoice?>(
-                    key: const Key('read-aloud-voice'),
-                    isExpanded: true,
-                    value: saved,
-                    onChanged: (voice) => unawaited(
-                        settings.setVoice(voice).catchError((Object _) {})),
-                    items: [
-                      const DropdownMenuItem<SpeechVoice?>(
-                          value: null, child: Text('Device default')),
-                      for (final voice in voices)
-                        DropdownMenuItem<SpeechVoice?>(
-                            value: voice,
-                            child: Text('${voice.name} (${voice.locale})',
-                                overflow: TextOverflow.ellipsis)),
-                    ],
+    listenable: Listenable.merge([speech, settings]),
+    builder: (context, _) {
+      final language = Localizations.localeOf(context).languageCode;
+      final voices = offered(speech.voices, language, settings.voice);
+      final saved = voices.contains(settings.voice) ? settings.voice : null;
+      final trying = speech.playingKey == 'preview';
+      return AlertDialog(
+        title: const Text('Read aloud'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Narration is read by your device\'s voices. '
+                'The story text stays on this device.',
+              ),
+              const SizedBox(height: StorybookSpacing.medium),
+              Text('Voice', style: Theme.of(context).textTheme.titleSmall),
+              DropdownButton<SpeechVoice?>(
+                key: const Key('read-aloud-voice'),
+                isExpanded: true,
+                value: saved,
+                onChanged: (voice) => unawaited(
+                  settings.setVoice(voice).catchError((Object _) {}),
+                ),
+                items: [
+                  const DropdownMenuItem<SpeechVoice?>(
+                    value: null,
+                    child: Text('Device default'),
                   ),
-                  const SizedBox(height: StorybookSpacing.medium),
-                  Text('Speed', style: Theme.of(context).textTheme.titleSmall),
-                  const SizedBox(height: StorybookSpacing.small),
-                  SegmentedButton<int>(
-                    key: const Key('read-aloud-speed'),
-                    showSelectedIcon: false,
-                    segments: [
-                      for (final step in ReadAloudSpeed.steps)
-                        ButtonSegment(
-                            value: step, label: Text('${_speedLabel(step)}×')),
-                    ],
-                    selected: {settings.speedPercent},
-                    onSelectionChanged: (chosen) => unawaited(settings
-                        .setSpeed(chosen.single)
-                        .catchError((Object _) {})),
-                  ),
-                  const SizedBox(height: StorybookSpacing.small),
-                  SwitchListTile(
-                    key: const Key('read-aloud-auto'),
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Read new replies aloud'),
-                    subtitle: const Text('Each reply is read once it has '
-                        'finished. Off while a screen reader is on.'),
-                    value: settings.autoRead,
-                    onChanged: (on) => unawaited(
-                        settings.setAutoRead(on).catchError((Object _) {})),
-                  ),
+                  for (final voice in voices)
+                    DropdownMenuItem<SpeechVoice?>(
+                      value: voice,
+                      child: Text(
+                        '${voice.name} (${voice.locale})',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                 ],
               ),
-            ),
-            actions: [
-              TextButton.icon(
-                key: const Key('read-aloud-try'),
-                onPressed: () =>
-                    unawaited(trying ? speech.stop() : speech.preview(sample)),
-                icon: Icon(trying ? Icons.stop : Icons.play_arrow),
-                label: Text(trying ? 'Stop' : 'Try it'),
+              const SizedBox(height: StorybookSpacing.medium),
+              Text('Speed', style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: StorybookSpacing.small),
+              SegmentedButton<int>(
+                key: const Key('read-aloud-speed'),
+                showSelectedIcon: false,
+                segments: [
+                  for (final step in ReadAloudSpeed.steps)
+                    ButtonSegment(
+                      value: step,
+                      label: Text('${_speedLabel(step)}×'),
+                    ),
+                ],
+                selected: {settings.speedPercent},
+                onSelectionChanged: (chosen) => unawaited(
+                  settings.setSpeed(chosen.single).catchError((Object _) {}),
+                ),
               ),
-              TextButton(
-                  key: const Key('read-aloud-close'),
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Close')),
+              const SizedBox(height: StorybookSpacing.small),
+              SwitchListTile(
+                key: const Key('read-aloud-auto'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Read new replies aloud'),
+                subtitle: const Text(
+                  'Each reply is read once it has '
+                  'finished. Off while a screen reader is on.',
+                ),
+                value: settings.autoRead,
+                onChanged: (on) => unawaited(
+                  settings.setAutoRead(on).catchError((Object _) {}),
+                ),
+              ),
             ],
-          );
-        },
+          ),
+        ),
+        actions: [
+          TextButton.icon(
+            key: const Key('read-aloud-try'),
+            onPressed: () =>
+                unawaited(trying ? speech.stop() : speech.preview(sample)),
+            icon: Icon(trying ? Icons.stop : Icons.play_arrow),
+            label: Text(trying ? 'Stop' : 'Try it'),
+          ),
+          TextButton(
+            key: const Key('read-aloud-close'),
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+        ],
       );
+    },
+  );
 
   /// 75 as "0.75", 100 as "1.0", 125 as "1.25".
   static String _speedLabel(int percent) {

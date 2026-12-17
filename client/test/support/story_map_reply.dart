@@ -58,15 +58,15 @@ const storyMapReply = '''```json
 /// The place each turn of [saveStoryTurns] ended at, as [storyMapReply]
 /// says: turn 10 at the inn, the inner of its two places.
 String? storyTurnPlace(int sequence) => switch (sequence) {
-      <= 9 => 'Saltmarsh',
-      <= 20 => 'The Rusty Anchor',
-      <= 25 => "The Anchor's Cellar",
-      <= 35 => 'Fenwick',
-      <= 42 => 'Whispering Wood',
-      <= 48 => 'Blackstone Keep',
-      <= 50 => "The King's Road",
-      _ => null,
-    };
+  <= 9 => 'Saltmarsh',
+  <= 20 => 'The Rusty Anchor',
+  <= 25 => "The Anchor's Cellar",
+  <= 35 => 'Fenwick',
+  <= 42 => 'Whispering Wood',
+  <= 48 => 'Blackstone Keep',
+  <= 50 => "The King's Road",
+  _ => null,
+};
 
 /// The journal title and summary of turn [sequence] of [saveStoryTurns].
 String storyTurnInput(int sequence) => 'search the docks $sequence';
@@ -77,7 +77,10 @@ String storyTurnNarration(int sequence) =>
 /// each, and a journal entry for each but the first 10, which were played
 /// before journal entries existed.
 Future<void> saveStoryTurns(
-    LocalDatabaseApi database, String campaignId, int count) async {
+  LocalDatabaseApi database,
+  String campaignId,
+  int count,
+) async {
   final state = EngineStateStore(database);
   for (var n = 1; n <= count; n++) {
     String two(int value) => value.toString().padLeft(2, '0');
@@ -98,13 +101,17 @@ Future<void> saveStoryTurns(
       'created_at': time,
     });
     if (n > 10) {
-      await state.saveJournalEntry(turnJournalEntry(Turn.validate({
-        'id': 't$n',
-        'campaign_id': campaignId,
-        'player_input': storyTurnInput(n),
-        'narration': storyTurnNarration(n),
-        'created_at': time,
-      })));
+      await state.saveJournalEntry(
+        turnJournalEntry(
+          Turn.validate({
+            'id': 't$n',
+            'campaign_id': campaignId,
+            'player_input': storyTurnInput(n),
+            'narration': storyTurnNarration(n),
+            'created_at': time,
+          }),
+        ),
+      );
     }
   }
 }

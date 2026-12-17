@@ -80,15 +80,15 @@ class OutlineService {
     required this.mode,
     ChatClient? openRouter,
     TaskModels? models,
-    DiagnosticLogger logger = const DiagnosticLogger(),
+    this._logger = const DiagnosticLogger(),
     this.env = const EngineEnv(),
     this.explicitModeAllowed = explicitModeBuild,
-  })  : _database = database,
-        _models = models ??
-            (openRouter == null ? null : SingleClientModels(openRouter)),
-        _logger = logger,
-        _state = EngineStateStore(database),
-        directorMode = DirectorModeStore(database);
+  }) : _database = database,
+       _models =
+           models ??
+           (openRouter == null ? null : SingleClientModels(openRouter)),
+       _state = EngineStateStore(database),
+       directorMode = DirectorModeStore(database);
 
   /// Each campaign's director mode: whether the review screen also shows
   /// the outline's director notes.
@@ -165,39 +165,60 @@ class OutlineService {
   ///
   /// Logs one `outline_generated` event (#408).
   Future<OutlineDraft> generate(
-      String campaignId, Map<String, dynamic> parameters,
-      {OutlineActProgress? onProgress}) async {
+    String campaignId,
+    Map<String, dynamic> parameters, {
+    OutlineActProgress? onProgress,
+  }) async {
     final watch = Stopwatch()..start();
     final fields = <String, Object?>{};
     try {
-      final draft = await _generate(campaignId, parameters, fields,
-          onProgress: onProgress);
+      final draft = await _generate(
+        campaignId,
+        parameters,
+        fields,
+        onProgress: onProgress,
+      );
       _logGenerated(fields, watch, outcome: 'ok');
       return draft;
     } on OutlineException catch (error) {
-      _logGenerated(fields, watch,
-          outcome: 'error', category: error.code, httpStatus: error.httpStatus);
+      _logGenerated(
+        fields,
+        watch,
+        outcome: 'error',
+        category: error.code,
+        httpStatus: error.httpStatus,
+      );
       rethrow;
     } catch (_) {
-      _logGenerated(fields, watch,
-          outcome: 'error', category: 'client_unexpected');
+      _logGenerated(
+        fields,
+        watch,
+        outcome: 'error',
+        category: 'client_unexpected',
+      );
       rethrow;
     }
   }
 
-  Future<OutlineDraft> _generate(String campaignId,
-      Map<String, dynamic> parameters, Map<String, Object?> fields,
-      {OutlineActProgress? onProgress}) async {
+  Future<OutlineDraft> _generate(
+    String campaignId,
+    Map<String, dynamic> parameters,
+    Map<String, Object?> fields, {
+    OutlineActProgress? onProgress,
+  }) async {
     fields['provider_mode'] = mode.name;
     final campaign = await _campaign(campaignId);
     final OutlineRequest request;
     try {
-      request = OutlineRequest.validate(
-          {...parameters, 'campaign_id': campaignId}, env);
+      request = OutlineRequest.validate({
+        ...parameters,
+        'campaign_id': campaignId,
+      }, env);
     } on EngineValueError {
       throw const OutlineException(
-          'Check the outline brief and sizes, then try again.',
-          code: OutlineException.requestInvalid);
+        'Check the outline brief and sizes, then try again.',
+        code: OutlineException.requestInvalid,
+      );
     }
     fields['act_count'] = request.actCount;
     fields['scenes_per_act'] = request.scenesPerAct;
@@ -209,8 +230,11 @@ class OutlineService {
       try {
         task = await models.forCampaign(campaignId, ModelTask.outline);
       } on InferenceException catch (error) {
-        throw OutlineException(error.message,
-            code: error.code, httpStatus: error.httpStatus);
+        throw OutlineException(
+          error.message,
+          code: error.code,
+          httpStatus: error.httpStatus,
+        );
       }
       fields['model'] = _modelSettings(campaign, task).model;
     }
@@ -229,7 +253,8 @@ class OutlineService {
           ? campaignRelationshipStart(row)
           : RelationshipBand.uncertain;
       final limits = contentLimitsText(
-          campaignContentLimits(row, explicitModeAllowed: explicitModeAllowed));
+        campaignContentLimits(row, explicitModeAllowed: explicitModeAllowed),
+      );
       final cast = mode == ProviderMode.direct
           ? await _readCast(row)
           : const <OutlineCastCard>[];
@@ -240,10 +265,19 @@ class OutlineService {
       }
 
       final pair = relationship ? await _pairNames(row) : null;
-      generated = await OutlineGenerator(_provider(campaign, task, relationship,
-              start, limits, outlinePlacesText(map), outlineCastText(cast),
-              pair: pair, onAct: onAct))
-          .generate(campaign, request);
+      generated = await OutlineGenerator(
+        _provider(
+          campaign,
+          task,
+          relationship,
+          start,
+          limits,
+          outlinePlacesText(map),
+          outlineCastText(cast),
+          pair: pair,
+          onAct: onAct,
+        ),
+      ).generate(campaign, request);
       if (mode == ProviderMode.direct) {
         fields['acts_written'] = request.actCount;
       }
@@ -253,8 +287,11 @@ class OutlineService {
     } on InferenceException catch (error) {
       // A free limit's message names the provider's limits (#448).
       final explained = await task?.explain(error) ?? error;
-      throw OutlineException(explained.message,
-          code: error.code, httpStatus: error.httpStatus);
+      throw OutlineException(
+        explained.message,
+        code: error.code,
+        httpStatus: error.httpStatus,
+      );
     }
     fields['repairs'] = generated.repairs.isEmpty
         ? null
@@ -283,10 +320,14 @@ class OutlineService {
     );
     // A copy alone does not check its changes.
     final draft = OutlineDraft.validate(changed.json, env);
-    await _database.applyChanges(LocalChanges(rows: [
-      EngineStateStore.outlineRow(draft),
-      for (final place in placed.rows) LocationRows.of(campaignId, place),
-    ]));
+    await _database.applyChanges(
+      LocalChanges(
+        rows: [
+          EngineStateStore.outlineRow(draft),
+          for (final place in placed.rows) LocationRows.of(campaignId, place),
+        ],
+      ),
+    );
     return draft;
   }
 
@@ -297,26 +338,22 @@ class OutlineService {
     String? category,
     int? httpStatus,
   }) {
-    _logger.event(
-      outlineGeneratedEvent,
-      {
-        'outcome': outcome,
-        'category': category,
-        'http_status': httpStatus,
-        'problem': fields['problem'],
-        'provider_mode': fields['provider_mode'],
-        'model': fields['model'],
-        'act_count': fields['act_count'],
-        'scenes_per_act': fields['scenes_per_act'],
-        'beats_per_scene': fields['beats_per_scene'],
-        'acts_written': fields['acts_written'],
-        'repairs': fields['repairs'],
-        'places_named': fields['places_named'],
-        'cast_cards': fields['cast_cards'],
-        'duration_ms': watch.elapsedMilliseconds,
-      },
-      level: outcome == 'ok' ? 'info' : 'warning',
-    );
+    _logger.event(outlineGeneratedEvent, {
+      'outcome': outcome,
+      'category': category,
+      'http_status': httpStatus,
+      'problem': fields['problem'],
+      'provider_mode': fields['provider_mode'],
+      'model': fields['model'],
+      'act_count': fields['act_count'],
+      'scenes_per_act': fields['scenes_per_act'],
+      'beats_per_scene': fields['beats_per_scene'],
+      'acts_written': fields['acts_written'],
+      'repairs': fields['repairs'],
+      'places_named': fields['places_named'],
+      'cast_cards': fields['cast_cards'],
+      'duration_ms': watch.elapsedMilliseconds,
+    }, level: outcome == 'ok' ? 'info' : 'warning');
   }
 
   /// The campaign's newest outline and the version it is played by.
@@ -347,39 +384,50 @@ class OutlineService {
   /// the outline or scene is gone, or [OutlineException.requestInvalid]
   /// when [placeId] names no stored place.
   Future<OutlineDraft> setScenePlace(
-      String campaignId, int version, String sceneId, String? placeId) async {
+    String campaignId,
+    int version,
+    String sceneId,
+    String? placeId,
+  ) async {
     final draft = await _version(campaignId, version);
     if (!draft.scenes.any((scene) => scene.id == sceneId)) {
-      throw const OutlineException(_gone,
-          code: OutlineException.outlineNotFound);
+      throw const OutlineException(
+        _gone,
+        code: OutlineException.outlineNotFound,
+      );
     }
     if (placeId != null &&
         !(await _readPlaces(campaignId)).any((place) => place.id == placeId)) {
-      throw const OutlineException('That place is no longer on the map.',
-          code: OutlineException.requestInvalid);
+      throw const OutlineException(
+        'That place is no longer on the map.',
+        code: OutlineException.requestInvalid,
+      );
     }
     final OutlineDraft changed;
     try {
       changed = OutlineDraft.validate(
-          draft
-              .withChange(
-                source: 'user',
-                reason: scenePlaceChangedReason,
-                changes: {
-                  'scenes': [
-                    for (final scene in draft.scenes)
-                      scene.id == sceneId
-                          ? {...scene.json, 'location_id': placeId}
-                          : scene.json,
-                  ],
-                },
-                env: env,
-              )
-              .json,
-          env);
+        draft
+            .withChange(
+              source: 'user',
+              reason: scenePlaceChangedReason,
+              changes: {
+                'scenes': [
+                  for (final scene in draft.scenes)
+                    scene.id == sceneId
+                        ? {...scene.json, 'location_id': placeId}
+                        : scene.json,
+                ],
+              },
+              env: env,
+            )
+            .json,
+        env,
+      );
     } on EngineValueError {
-      throw const OutlineException('That place is no longer on the map.',
-          code: OutlineException.requestInvalid);
+      throw const OutlineException(
+        'That place is no longer on the map.',
+        code: OutlineException.requestInvalid,
+      );
     }
     await _state.saveOutline(changed);
     return changed;
@@ -413,8 +461,10 @@ class OutlineService {
   }) async {
     final draft = await _version(campaignId, version);
     if (!draft.beats.any((beat) => beat.id == beatId)) {
-      throw const OutlineException(_gone,
-          code: OutlineException.outlineNotFound);
+      throw const OutlineException(
+        _gone,
+        code: OutlineException.outlineNotFound,
+      );
     }
     final OutlineDraft edited;
     try {
@@ -430,8 +480,7 @@ class OutlineService {
                       ...beat.json,
                       'title': title.trim(),
                       'player_summary': playerSummary.trim(),
-                    }, env)
-                      .json
+                    }, env).json
                   : beat.json,
           ],
         },
@@ -439,8 +488,9 @@ class OutlineService {
       );
     } on EngineValueError {
       throw const OutlineException(
-          'Give the beat a title of at most 200 characters.',
-          code: OutlineException.requestInvalid);
+        'Give the beat a title of at most 200 characters.',
+        code: OutlineException.requestInvalid,
+      );
     }
     await _state.saveOutline(edited);
     return edited;
@@ -466,19 +516,22 @@ class OutlineService {
     required String title,
     required String objective,
     String playerSummary = '',
-  }) =>
-      _reshape(
-          campaignId,
-          version,
-          beatId,
-          (draft, next) => splitOutlineBeat(draft, beatId,
-              title: title.trim(),
-              objective: objective.trim(),
-              playerSummary: playerSummary.trim(),
-              version: next,
-              source: 'user',
-              reason: beatSplitReason,
-              env: env));
+  }) => _reshape(
+    campaignId,
+    version,
+    beatId,
+    (draft, next) => splitOutlineBeat(
+      draft,
+      beatId,
+      title: title.trim(),
+      objective: objective.trim(),
+      playerSummary: playerSummary.trim(),
+      version: next,
+      source: 'user',
+      reason: beatSplitReason,
+      env: env,
+    ),
+  );
 
   /// Replaces beat [beatId] of outline [version] with a new beat, [title]
   /// with [objective], in the same place. The old beat is kept, marked as
@@ -492,19 +545,22 @@ class OutlineService {
     required String title,
     required String objective,
     String playerSummary = '',
-  }) =>
-      _reshape(
-          campaignId,
-          version,
-          beatId,
-          (draft, next) => replaceOutlineBeat(draft, beatId,
-              title: title.trim(),
-              objective: objective.trim(),
-              playerSummary: playerSummary.trim(),
-              version: next,
-              source: 'user',
-              reason: beatReplacedReason,
-              env: env));
+  }) => _reshape(
+    campaignId,
+    version,
+    beatId,
+    (draft, next) => replaceOutlineBeat(
+      draft,
+      beatId,
+      title: title.trim(),
+      objective: objective.trim(),
+      playerSummary: playerSummary.trim(),
+      version: next,
+      source: 'user',
+      reason: beatReplacedReason,
+      env: env,
+    ),
+  );
 
   /// Moves the planned beat [beatId] of outline [version] one place in its
   /// scene: earlier when [earlier], or else later.
@@ -516,17 +572,20 @@ class OutlineService {
     int version,
     String beatId, {
     required bool earlier,
-  }) =>
-      _reshape(
-          campaignId,
-          version,
-          beatId,
-          (draft, next) => moveOutlineBeat(draft, beatId,
-              earlier: earlier,
-              version: next,
-              source: 'user',
-              reason: beatMovedReason,
-              env: env));
+  }) => _reshape(
+    campaignId,
+    version,
+    beatId,
+    (draft, next) => moveOutlineBeat(
+      draft,
+      beatId,
+      earlier: earlier,
+      version: next,
+      source: 'user',
+      reason: beatMovedReason,
+      env: env,
+    ),
+  );
 
   /// Saves what [change] makes of outline [version] as the campaign's
   /// next version.
@@ -537,24 +596,29 @@ class OutlineService {
     OutlineDraft Function(OutlineDraft draft, int next) change,
   ) async {
     final versions = await _versions(campaignId);
-    final draft =
-        versions.where((stored) => stored.version == version).firstOrNull;
+    final draft = versions
+        .where((stored) => stored.version == version)
+        .firstOrNull;
     if (draft == null || !draft.beats.any((beat) => beat.id == beatId)) {
-      throw const OutlineException(_gone,
-          code: OutlineException.outlineNotFound);
+      throw const OutlineException(
+        _gone,
+        code: OutlineException.outlineNotFound,
+      );
     }
     final OutlineDraft changed;
     try {
       changed = change(draft, versions.last.version + 1);
     } on ConflictError {
       throw const OutlineException(
-          'This beat can no longer be changed that way.',
-          code: OutlineException.editRefused);
+        'This beat can no longer be changed that way.',
+        code: OutlineException.editRefused,
+      );
     } on EngineValueError {
       throw const OutlineException(
-          'Give the new beat a title of at most 200 characters and an '
-          'objective.',
-          code: OutlineException.requestInvalid);
+        'Give the new beat a title of at most 200 characters and an '
+        'objective.',
+        code: OutlineException.requestInvalid,
+      );
     }
     await _state.saveOutline(changed);
     return changed;
@@ -565,11 +629,15 @@ class OutlineService {
     try {
       return await _state.outlines(campaignId);
     } on EngineValueError {
-      throw const OutlineException(_unreadable,
-          code: OutlineException.campaignInvalid);
+      throw const OutlineException(
+        _unreadable,
+        code: OutlineException.campaignInvalid,
+      );
     } on TypeError {
-      throw const OutlineException(_unreadable,
-          code: OutlineException.campaignInvalid);
+      throw const OutlineException(
+        _unreadable,
+        code: OutlineException.campaignInvalid,
+      );
     }
   }
 
@@ -617,8 +685,10 @@ class OutlineService {
         env: env,
       );
     } on EngineValueError {
-      throw const OutlineException('Give a reason for the review.',
-          code: OutlineException.requestInvalid);
+      throw const OutlineException(
+        'Give a reason for the review.',
+        code: OutlineException.requestInvalid,
+      );
     }
     await _state.saveOutline(reviewed);
     return reviewed;
@@ -629,15 +699,21 @@ class OutlineService {
     try {
       campaign = await loadEngineCampaign(_database, campaignId, env: env);
     } on EngineValueError {
-      throw const OutlineException(_unreadable,
-          code: OutlineException.campaignInvalid);
+      throw const OutlineException(
+        _unreadable,
+        code: OutlineException.campaignInvalid,
+      );
     } on TypeError {
-      throw const OutlineException(_unreadable,
-          code: OutlineException.campaignInvalid);
+      throw const OutlineException(
+        _unreadable,
+        code: OutlineException.campaignInvalid,
+      );
     }
     if (campaign == null) {
-      throw const OutlineException('This campaign is not on this device.',
-          code: OutlineException.campaignNotFound);
+      throw const OutlineException(
+        'This campaign is not on this device.',
+        code: OutlineException.campaignNotFound,
+      );
     }
     return campaign;
   }
@@ -673,10 +749,13 @@ class OutlineService {
   }
 
   Future<List<OutlineCastCard>> _readCast(
-      Map<String, dynamic>? campaign) async {
+    Map<String, dynamic>? campaign,
+  ) async {
     final cards = CampaignCards(_database);
-    Future<Map<String, dynamic>?> card(Object? id,
-        {bool npcOnly = false}) async {
+    Future<Map<String, dynamic>?> card(
+      Object? id, {
+      bool npcOnly = false,
+    }) async {
       if (id is! String || id.isEmpty) return null;
       try {
         final row = await cards.cardIn(campaign, id);
@@ -745,53 +824,62 @@ class OutlineService {
   }
 
   OutlineProvider _provider(
-      Campaign campaign,
-      TaskModel? task,
-      bool relationship,
-      String start,
-      String contentLimits,
-      String places,
-      String cast,
-      {(String, String)? pair,
-      OutlineActProgress? onAct}) {
+    Campaign campaign,
+    TaskModel? task,
+    bool relationship,
+    String start,
+    String contentLimits,
+    String places,
+    String cast, {
+    (String, String)? pair,
+    OutlineActProgress? onAct,
+  }) {
     if (mode != ProviderMode.direct) {
       return relationship
           ? RelationshipOutlineProvider(env: env, start: start, pair: pair)
           : DeterministicOutlineProvider(env: env);
     }
     if (task == null) {
-      throw const OutlineException('Direct mode is not configured',
-          code: OutlineException.directNotConfigured);
+      throw const OutlineException(
+        'Direct mode is not configured',
+        code: OutlineException.directNotConfigured,
+      );
     }
     final client = task.client;
     final settings = _modelSettings(campaign, task);
-    return ModelOutlineProvider((prompt, _) async {
-      // Each act of an outline gets `outlineActOutputTokens` (#412),
-      // whatever the campaign's limit for a turn.
-      // Streamed, so a long reply is held to the idle timeout, not to the
-      // timeout of one whole request, and a cut-off reply is reported.
-      final reply = StringBuffer();
-      await for (final chunk in client.streamChat(
-        messages: [
-          {
-            'role': 'system',
-            'content': outlineSystemPrompt(campaign,
+    return ModelOutlineProvider(
+      (prompt, _) async {
+        // Each act of an outline gets `outlineActOutputTokens` (#412),
+        // whatever the campaign's limit for a turn.
+        // Streamed, so a long reply is held to the idle timeout, not to the
+        // timeout of one whole request, and a cut-off reply is reported.
+        final reply = StringBuffer();
+        await for (final chunk in client.streamChat(
+          messages: [
+            {
+              'role': 'system',
+              'content': outlineSystemPrompt(
+                campaign,
                 relationship: relationship,
                 relationshipStart: start,
                 relationshipPair: pair,
                 contentLimits: contentLimits,
                 places: places,
-                cast: cast),
-          },
-          {'role': 'user', 'content': prompt},
-        ],
-        model: settings.model,
-        temperature: settings.temperature,
-        maxOutputTokens: outlineActOutputTokens,
-      )) {
-        reply.write(chunk);
-      }
-      return reply.toString();
-    }, env: env, onAct: onAct);
+                cast: cast,
+              ),
+            },
+            {'role': 'user', 'content': prompt},
+          ],
+          model: settings.model,
+          temperature: settings.temperature,
+          maxOutputTokens: outlineActOutputTokens,
+        )) {
+          reply.write(chunk);
+        }
+        return reply.toString();
+      },
+      env: env,
+      onAct: onAct,
+    );
   }
 }

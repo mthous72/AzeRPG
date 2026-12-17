@@ -73,9 +73,10 @@ Field _map(String name, FieldType value) =>
 /// null for something the data has no item for.
 class SheetItem extends EngineModel {
   const SheetItem.raw(super.json);
-  factory SheetItem.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      SheetItem.raw(schema.validate(input, env));
+  factory SheetItem.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => SheetItem.raw(schema.validate(input, env));
 
   static final schema = Schema('SheetItem', [
     _nullable('item', const StrType(min: 1, max: 100)),
@@ -93,9 +94,10 @@ class SheetItem extends EngineModel {
 /// A spell a sheet's character has: a cantrip, or a prepared spell.
 class SheetSpell extends EngineModel {
   const SheetSpell.raw(super.json);
-  factory SheetSpell.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      SheetSpell.raw(schema.validate(input, env));
+  factory SheetSpell.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => SheetSpell.raw(schema.validate(input, env));
 
   static final schema = Schema('SheetSpell', [
     Field('spell', const StrType(min: 1, max: 100)),
@@ -110,9 +112,10 @@ class SheetSpell extends EngineModel {
 /// the override was removed), who set it, why and when.
 class SheetOverride extends EngineModel {
   const SheetOverride.raw(super.json);
-  factory SheetOverride.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      SheetOverride.raw(schema.validate(input, env));
+  factory SheetOverride.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => SheetOverride.raw(schema.validate(input, env));
 
   static final schema = Schema('SheetOverride', [
     Field('stat', const StrType(min: 1, max: 60)),
@@ -135,9 +138,10 @@ const _key = StrType(min: 1, max: 50);
 
 class CharacterSheet extends EngineModel {
   const CharacterSheet.raw(super.json);
-  factory CharacterSheet.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      CharacterSheet.raw(schema.validate(input, env));
+  factory CharacterSheet.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => CharacterSheet.raw(schema.validate(input, env));
 
   static final schema = Schema(
     'CharacterSheet',
@@ -206,8 +210,8 @@ class CharacterSheet extends EngineModel {
   Map<String, int> get baseScores =>
       (json['base_scores'] as Map).cast<String, int>();
   List<List<int>> get rolledSets => [
-        for (final set in json['rolled_sets'] as List) (set as List).cast<int>()
-      ];
+    for (final set in json['rolled_sets'] as List) (set as List).cast<int>(),
+  ];
   Map<String, int> get backgroundBonuses =>
       (json['background_bonuses'] as Map).cast<String, int>();
   Map<String, int> get improvements =>
@@ -219,22 +223,22 @@ class CharacterSheet extends EngineModel {
   String? get classEquipment => json['class_equipment'] as String?;
   String? get backgroundEquipment => json['background_equipment'] as String?;
   List<SheetItem> get equipment => [
-        for (final item in json['equipment'] as List)
-          SheetItem.raw(item as Map<String, dynamic>)
-      ];
+    for (final item in json['equipment'] as List)
+      SheetItem.raw(item as Map<String, dynamic>),
+  ];
   int get gold => json['gold'] as int;
   List<SheetSpell> get spells => [
-        for (final spell in json['spells'] as List)
-          SheetSpell.raw(spell as Map<String, dynamic>)
-      ];
+    for (final spell in json['spells'] as List)
+      SheetSpell.raw(spell as Map<String, dynamic>),
+  ];
   List<String> get otherProficiencies =>
       (json['other_proficiencies'] as List).cast<String>();
   Map<String, int> get overrides =>
       (json['overrides'] as Map).cast<String, int>();
   List<SheetOverride> get overrideHistory => [
-        for (final record in json['override_history'] as List)
-          SheetOverride.raw(record as Map<String, dynamic>)
-      ];
+    for (final record in json['override_history'] as List)
+      SheetOverride.raw(record as Map<String, dynamic>),
+  ];
 }
 
 /// The sheet kept on [character] (a card's character as JSON), or null when
@@ -300,9 +304,9 @@ CharacterSheet withOverride(
 String sheetIdentity(CharacterSheet sheet) {
   String words(String key) => key.replaceAll('-', ' ');
   String title(String key) => [
-        for (final word in key.split('-'))
-          if (word.isNotEmpty) '${word[0].toUpperCase()}${word.substring(1)}',
-      ].join(' ');
+    for (final word in key.split('-'))
+      if (word.isNotEmpty) '${word[0].toUpperCase()}${word.substring(1)}',
+  ].join(' ');
   final subclass = sheet.subclass;
   return [
     'level ${sheet.level} ${words(sheet.species)} ${words(sheet.classKey)}',
@@ -347,13 +351,18 @@ List<String> checkSheet(CharacterSheet sheet, SrdRules rules) {
   if (background != null) {
     final bonuses = sheet.backgroundBonuses;
     final outside = bonuses.entries.where(
-        (e) => e.value != 0 && !background.abilityOptions.contains(e.key));
+      (e) => e.value != 0 && !background.abilityOptions.contains(e.key),
+    );
     if (outside.isNotEmpty) {
-      problems.add('${background.name} bonuses may only go to '
-          '${background.abilityOptions.map(_title).join(', ')}.');
+      problems.add(
+        '${background.name} bonuses may only go to '
+        '${background.abilityOptions.map(_title).join(', ')}.',
+      );
     } else if (!isBonusShape(bonuses)) {
-      problems.add('Give the background bonuses as +2 and +1, or +1 to all '
-          'three of its abilities.');
+      problems.add(
+        'Give the background bonuses as +2 and +1, or +1 to all '
+        'three of its abilities.',
+      );
     }
   }
 
@@ -364,26 +373,33 @@ List<String> checkSheet(CharacterSheet sheet, SrdRules rules) {
       if (base.values.any((v) => v < 8 || v > 15)) {
         problems.add('Point buy scores are 8 to 15.');
       } else if (pointBuyCost(base) > pointBuyBudget) {
-        problems.add('Point buy spends at most $pointBuyBudget points '
-            '(${pointBuyCost(base)} spent).');
+        problems.add(
+          'Point buy spends at most $pointBuyBudget points '
+          '(${pointBuyCost(base)} spent).',
+        );
       }
     case AbilityMethod.standardArray:
       final sorted = base.values.toList()..sort((a, b) => b.compareTo(a));
       if (sorted.join(',') != standardArray.join(',')) {
-        problems.add('Assign each standard array score '
-            '(${standardArray.join(', ')}) once.');
+        problems.add(
+          'Assign each standard array score '
+          '(${standardArray.join(', ')}) once.',
+        );
       }
     case AbilityMethod.rolled:
       final sets = sheet.rolledSets;
-      final valid = sets.length == 6 &&
+      final valid =
+          sets.length == 6 &&
           sets.every((s) => s.length == 4) &&
           [
             for (var i = 0; i < 6; i++)
-              keepHighestThree(sets[i]) == base[abilityKeys[i]]
+              keepHighestThree(sets[i]) == base[abilityKeys[i]],
           ].every((ok) => ok);
       if (!valid) {
-        problems.add('Each rolled score is the highest three of its four '
-            'dice.');
+        problems.add(
+          'Each rolled score is the highest three of its four '
+          'dice.',
+        );
       }
   }
 
@@ -392,10 +408,12 @@ List<String> checkSheet(CharacterSheet sheet, SrdRules rules) {
     final allowed = improvementPoints(cls, sheet.level);
     final spent = sheet.improvements.values.fold(0, (a, b) => a + b);
     if (spent > allowed) {
-      problems.add(allowed == 0
-          ? 'Ability Score Improvements start at level 4.'
-          : 'Spend at most $allowed Ability Score Improvement points '
-              '($spent spent).');
+      problems.add(
+        allowed == 0
+            ? 'Ability Score Improvements start at level 4.'
+            : 'Spend at most $allowed Ability Score Improvement points '
+                  '($spent spent).',
+      );
     }
   }
 
@@ -404,8 +422,9 @@ List<String> checkSheet(CharacterSheet sheet, SrdRules rules) {
     final chosen = sheet.skillProficiencies.toSet();
     final unknown = chosen.where((k) => rules.skill(k) == null);
     if (unknown.isNotEmpty) problems.add('Unknown skill "${unknown.first}".');
-    final missing =
-        background.skills.where((k) => !chosen.contains(k)).toList();
+    final missing = background.skills
+        .where((k) => !chosen.contains(k))
+        .toList();
     if (missing.isNotEmpty) {
       problems.add('${background.name} gives ${missing.join(', ')}.');
     }
@@ -414,9 +433,11 @@ List<String> checkSheet(CharacterSheet sheet, SrdRules rules) {
     final expected = cls.skillChoices.count + speciesCount;
     if (extra.length != expected ||
         chosen.length != sheet.skillProficiencies.length) {
-      problems.add('Choose ${cls.skillChoices.count} ${cls.name} '
-          'skill${cls.skillChoices.count == 1 ? '' : 's'}'
-          '${speciesCount == 0 ? '' : ' and 1 ${species?.name ?? sheet.species} skill'}.');
+      problems.add(
+        'Choose ${cls.skillChoices.count} ${cls.name} '
+        'skill${cls.skillChoices.count == 1 ? '' : 's'}'
+        '${speciesCount == 0 ? '' : ' and 1 ${species?.name ?? sheet.species} skill'}.',
+      );
     } else {
       final from = cls.skillChoices.from;
       final offList = from.isEmpty
@@ -455,19 +476,25 @@ List<String> checkSheet(CharacterSheet sheet, SrdRules rules) {
         } else {
           prepared++;
           if (spell.level > row.highestSlotLevel) {
-            problems.add('${spell.name} is level ${spell.level}; a level '
-                '${sheet.level} ${cls.name} casts up to level '
-                '${row.highestSlotLevel}.');
+            problems.add(
+              '${spell.name} is level ${spell.level}; a level '
+              '${sheet.level} ${cls.name} casts up to level '
+              '${row.highestSlotLevel}.',
+            );
           }
         }
       }
       if (cantrips > row.cantrips) {
-        problems.add('Choose at most ${row.cantrips} cantrips '
-            '($cantrips chosen).');
+        problems.add(
+          'Choose at most ${row.cantrips} cantrips '
+          '($cantrips chosen).',
+        );
       }
       if (prepared > row.preparedSpells) {
-        problems.add('Prepare at most ${row.preparedSpells} spells '
-            '($prepared chosen).');
+        problems.add(
+          'Prepare at most ${row.preparedSpells} spells '
+          '($prepared chosen).',
+        );
       }
     }
   }
@@ -476,14 +503,18 @@ List<String> checkSheet(CharacterSheet sheet, SrdRules rules) {
   if (cls != null &&
       sheet.classEquipment != null &&
       cls.equipmentOption(sheet.classEquipment) == null) {
-    problems.add('${cls.name} has no equipment option '
-        '"${sheet.classEquipment}".');
+    problems.add(
+      '${cls.name} has no equipment option '
+      '"${sheet.classEquipment}".',
+    );
   }
   if (background != null &&
       sheet.backgroundEquipment != null &&
       background.equipmentOption(sheet.backgroundEquipment) == null) {
-    problems.add('${background.name} has no equipment option '
-        '"${sheet.backgroundEquipment}".');
+    problems.add(
+      '${background.name} has no equipment option '
+      '"${sheet.backgroundEquipment}".',
+    );
   }
   return problems;
 }

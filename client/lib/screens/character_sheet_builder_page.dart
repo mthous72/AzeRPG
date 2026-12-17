@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart'
@@ -26,13 +28,14 @@ import 'widgets/messages.dart';
 /// Only names and numbers are shown: the bundled data has no spell or
 /// feature text.
 class CharacterSheetBuilderPage extends StatefulWidget {
-  const CharacterSheetBuilderPage(
-      {required this.rules,
-      this.initial,
-      this.existing,
-      this.seed,
-      this.raiseLevel = false,
-      super.key});
+  const CharacterSheetBuilderPage({
+    required this.rules,
+    this.initial,
+    this.existing,
+    this.seed,
+    this.raiseLevel = false,
+    super.key,
+  });
 
   final SrdRules rules;
 
@@ -74,13 +77,15 @@ class _Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(
-            top: StorybookSpacing.page, bottom: StorybookSpacing.small),
-        child: Semantics(
-          header: true,
-          child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-        ),
-      );
+    padding: const EdgeInsets.only(
+      top: StorybookSpacing.page,
+      bottom: StorybookSpacing.small,
+    ),
+    child: Semantics(
+      header: true,
+      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+    ),
+  );
 }
 
 class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
@@ -113,29 +118,31 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
   }
 
   Widget _labelled(String label, Widget control) => Padding(
-        padding: const EdgeInsets.only(bottom: StorybookSpacing.small),
-        child: Row(children: [
-          Expanded(child: Text(label)),
-          control,
-        ]),
-      );
+    padding: const EdgeInsets.only(bottom: StorybookSpacing.small),
+    child: Row(
+      children: [
+        Expanded(child: Text(label)),
+        control,
+      ],
+    ),
+  );
 
-  Widget _dropdown<T>(
-          {required String key,
-          required T value,
-          required List<(T, String)> items,
-          required ValueChanged<T> onChanged}) =>
-      DropdownButton<T>(
-        key: Key(key),
-        value: value,
-        items: [
-          for (final (v, label) in items)
-            DropdownMenuItem(value: v, child: Text(label)),
-        ],
-        onChanged: (chosen) {
-          if (chosen != null) onChanged(chosen);
-        },
-      );
+  Widget _dropdown<T>({
+    required String key,
+    required T value,
+    required List<(T, String)> items,
+    required ValueChanged<T> onChanged,
+  }) => DropdownButton<T>(
+    key: Key(key),
+    value: value,
+    items: [
+      for (final (v, label) in items)
+        DropdownMenuItem(value: v, child: Text(label)),
+    ],
+    onChanged: (chosen) {
+      if (chosen != null) onChanged(chosen);
+    },
+  );
 
   // --- Choices ---------------------------------------------------------------
 
@@ -144,24 +151,32 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
     return [
       const _Heading('Class and level'),
       _labelled(
-          'Class',
-          _dropdown(
-              key: 'sheet-class',
-              value: sheet.classKey,
-              items: [for (final c in _rules.classes) (c.key, c.name)],
-              onChanged: _builder.setClass)),
+        'Class',
+        _dropdown(
+          key: 'sheet-class',
+          value: sheet.classKey,
+          items: [for (final c in _rules.classes) (c.key, c.name)],
+          onChanged: _builder.setClass,
+        ),
+      ),
       _labelled(
-          'Level',
-          _dropdown(
-              key: 'sheet-level',
-              value: sheet.level,
-              items: [for (var n = 1; n <= 20; n++) (n, '$n')],
-              onChanged: _builder.setLevel)),
-      Text(sheet.level >= 3
-          ? 'Subclass: ${cls.subclass.name}'
-          : 'Subclass at level 3: ${cls.subclass.name}'),
-      Text('Hit die: d${cls.hitDie}. Saving throws: '
-          '${cls.savingThrows.map(_title).join(', ')}.'),
+        'Level',
+        _dropdown(
+          key: 'sheet-level',
+          value: sheet.level,
+          items: [for (var n = 1; n <= 20; n++) (n, '$n')],
+          onChanged: _builder.setLevel,
+        ),
+      ),
+      Text(
+        sheet.level >= 3
+            ? 'Subclass: ${cls.subclass.name}'
+            : 'Subclass at level 3: ${cls.subclass.name}',
+      ),
+      Text(
+        'Hit die: d${cls.hitDie}. Saving throws: '
+        '${cls.savingThrows.map(_title).join(', ')}.',
+      ),
     ];
   }
 
@@ -170,19 +185,22 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
     return [
       const _Heading('Species'),
       _labelled(
-          'Species',
-          _dropdown(
-              key: 'sheet-species',
-              value: sheet.species,
-              items: [for (final s in _rules.species) (s.key, s.name)],
-              onChanged: _builder.setSpecies)),
+        'Species',
+        _dropdown(
+          key: 'sheet-species',
+          value: sheet.species,
+          items: [for (final s in _rules.species) (s.key, s.name)],
+          onChanged: _builder.setSpecies,
+        ),
+      ),
       TextFormField(
         key: const Key('sheet-species-detail'),
         initialValue: sheet.speciesDetail,
         maxLength: 100,
         decoration: const InputDecoration(
-            labelText: 'Lineage or ancestry',
-            helperText: 'Recorded as text; it does not change the numbers.'),
+          labelText: 'Lineage or ancestry',
+          helperText: 'Recorded as text; it does not change the numbers.',
+        ),
         onChanged: _builder.setSpeciesDetail,
       ),
       Text('Size: ${species.size}. Speed: ${species.speed} feet.'),
@@ -202,12 +220,14 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
     return [
       const _Heading('Background'),
       _labelled(
-          'Background',
-          _dropdown(
-              key: 'sheet-background',
-              value: sheet.background,
-              items: [for (final b in _rules.backgrounds) (b.key, b.name)],
-              onChanged: _builder.setBackground)),
+        'Background',
+        _dropdown(
+          key: 'sheet-background',
+          value: sheet.background,
+          items: [for (final b in _rules.backgrounds) (b.key, b.name)],
+          onChanged: _builder.setBackground,
+        ),
+      ),
       Text('Ability bonuses go to ${options.map(_title).join(', ')}.'),
       const SizedBox(height: StorybookSpacing.small),
       SegmentedButton<String>(
@@ -228,43 +248,45 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
       ),
       if (!threeOnes) ...[
         _labelled(
-            '+2 to',
-            _dropdown<String?>(
-                key: 'bonus-plus2',
-                value: plus2,
-                items: [
-                  (null, 'Choose'),
-                  for (final a in options) (a, _title(a))
-                ],
-                onChanged: (a) {
-                  if (a == null) return;
-                  setPair(
-                      a,
-                      plus1 == a || plus1 == null
-                          ? options.firstWhere((o) => o != a)
-                          : plus1);
-                })),
+          '+2 to',
+          _dropdown<String?>(
+            key: 'bonus-plus2',
+            value: plus2,
+            items: [(null, 'Choose'), for (final a in options) (a, _title(a))],
+            onChanged: (a) {
+              if (a == null) return;
+              setPair(
+                a,
+                plus1 == a || plus1 == null
+                    ? options.firstWhere((o) => o != a)
+                    : plus1,
+              );
+            },
+          ),
+        ),
         _labelled(
-            '+1 to',
-            _dropdown<String?>(
-                key: 'bonus-plus1',
-                value: plus1,
-                items: [
-                  (null, 'Choose'),
-                  for (final a in options) (a, _title(a))
-                ],
-                onChanged: (a) {
-                  if (a == null) return;
-                  setPair(
-                      plus2 == a || plus2 == null
-                          ? options.firstWhere((o) => o != a)
-                          : plus2,
-                      a);
-                })),
+          '+1 to',
+          _dropdown<String?>(
+            key: 'bonus-plus1',
+            value: plus1,
+            items: [(null, 'Choose'), for (final a in options) (a, _title(a))],
+            onChanged: (a) {
+              if (a == null) return;
+              setPair(
+                plus2 == a || plus2 == null
+                    ? options.firstWhere((o) => o != a)
+                    : plus2,
+                a,
+              );
+            },
+          ),
+        ),
       ],
-      Text('Origin feat: ${background.feat}. Skills: '
-          '${background.skills.map((k) => _rules.skill(k)?.name ?? k).join(', ')}. '
-          'Tool: ${background.tool}.'),
+      Text(
+        'Origin feat: ${background.feat}. Skills: '
+        '${background.skills.map((k) => _rules.skill(k)?.name ?? k).join(', ')}. '
+        'Tool: ${background.tool}.',
+      ),
     ];
   }
 
@@ -277,33 +299,37 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
             ? [for (final a in abilityKeys) sheet.baseScores[a]!]
             : standardArray;
         return _dropdown<int>(
-            key: 'score-$ability',
-            value: base,
-            items: [
-              for (final v in {...pool}.toList()..sort((a, b) => b - a))
-                (v, '$v'),
-            ],
-            onChanged: (v) => _builder.assignScore(ability, v));
+          key: 'score-$ability',
+          value: base,
+          items: [
+            for (final v in {...pool}.toList()..sort((a, b) => b - a))
+              (v, '$v'),
+          ],
+          onChanged: (v) => _builder.assignScore(ability, v),
+        );
       case AbilityMethod.pointBuy:
-        return Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(
-            key: Key('minus-$ability'),
-            tooltip: 'Lower ${_title(ability)}',
-            icon: const Icon(Icons.remove),
-            onPressed: base > 8
-                ? () => _builder.setPointBuyScore(ability, base - 1)
-                : null,
-          ),
-          Text('$base'),
-          IconButton(
-            key: Key('plus-$ability'),
-            tooltip: 'Raise ${_title(ability)}',
-            icon: const Icon(Icons.add),
-            onPressed: base < 15
-                ? () => _builder.setPointBuyScore(ability, base + 1)
-                : null,
-          ),
-        ]);
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              key: Key('minus-$ability'),
+              tooltip: 'Lower ${_title(ability)}',
+              icon: const Icon(Icons.remove),
+              onPressed: base > 8
+                  ? () => _builder.setPointBuyScore(ability, base - 1)
+                  : null,
+            ),
+            Text('$base'),
+            IconButton(
+              key: Key('plus-$ability'),
+              tooltip: 'Raise ${_title(ability)}',
+              icon: const Icon(Icons.add),
+              onPressed: base < 15
+                  ? () => _builder.setPointBuyScore(ability, base + 1)
+                  : null,
+            ),
+          ],
+        );
       default:
         return SizedBox(
           width: 72,
@@ -322,7 +348,8 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
 
   List<Widget> _abilitySection(CharacterSheet sheet) {
     final scores = finalScores(sheet);
-    final asiPoints = _builder.improvementPointsLeft +
+    final asiPoints =
+        _builder.improvementPointsLeft +
         sheet.improvements.values.fold(0, (a, b) => a + b);
     return [
       const _Heading('Ability scores'),
@@ -330,10 +357,13 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
         key: const Key('ability-method'),
         segments: const [
           ButtonSegment(
-              value: AbilityMethod.standardArray,
-              label: Text('Standard array')),
+            value: AbilityMethod.standardArray,
+            label: Text('Standard array'),
+          ),
           ButtonSegment(
-              value: AbilityMethod.pointBuy, label: Text('Point buy')),
+            value: AbilityMethod.pointBuy,
+            label: Text('Point buy'),
+          ),
           ButtonSegment(value: AbilityMethod.rolled, label: Text('Roll 4d6')),
           ButtonSegment(value: AbilityMethod.manual, label: Text('Type in')),
         ],
@@ -342,57 +372,70 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
       ),
       const SizedBox(height: StorybookSpacing.small),
       if (sheet.abilityMethod == AbilityMethod.pointBuy)
-        Text('${_builder.pointsLeft} points left.',
-            key: const Key('points-left')),
+        Text(
+          '${_builder.pointsLeft} points left.',
+          key: const Key('points-left'),
+        ),
       if (sheet.abilityMethod == AbilityMethod.rolled)
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
-              key: const Key('reroll'),
-              onPressed: _builder.reroll,
-              child: const Text('Roll again')),
+            key: const Key('reroll'),
+            onPressed: _builder.reroll,
+            child: const Text('Roll again'),
+          ),
         ),
       for (final (i, ability) in abilityKeys.indexed)
         Padding(
           padding: const EdgeInsets.only(bottom: StorybookSpacing.small),
-          child: Row(children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_title(ability)),
-                  if (sheet.abilityMethod == AbilityMethod.rolled &&
-                      i < sheet.rolledSets.length)
-                    Text(_rolled(sheet.rolledSets[i]),
-                        style: Theme.of(context).textTheme.bodySmall),
-                ],
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_title(ability)),
+                    if (sheet.abilityMethod == AbilityMethod.rolled &&
+                        i < sheet.rolledSets.length)
+                      Text(
+                        _rolled(sheet.rolledSets[i]),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                  ],
+                ),
               ),
-            ),
-            _scoreControl(sheet, ability),
-            SizedBox(
-              width: 96,
-              child: Text(
-                '${scores[ability]} (${_signed(abilityModifier(scores[ability]!))})',
-                key: Key('final-$ability'),
-                textAlign: TextAlign.end,
+              _scoreControl(sheet, ability),
+              SizedBox(
+                width: 96,
+                child: Text(
+                  '${scores[ability]} (${_signed(abilityModifier(scores[ability]!))})',
+                  key: Key('final-$ability'),
+                  textAlign: TextAlign.end,
+                ),
               ),
-            ),
-          ]),
+            ],
+          ),
         ),
       if (asiPoints > 0) ...[
-        Text('Ability Score Improvements: '
-            '${_builder.improvementPointsLeft} of $asiPoints points left.'),
+        Text(
+          'Ability Score Improvements: '
+          '${_builder.improvementPointsLeft} of $asiPoints points left.',
+        ),
         for (final ability in abilityKeys)
           _labelled(
-              '${_title(ability)} improvement',
-              Row(mainAxisSize: MainAxisSize.min, children: [
+            '${_title(ability)} improvement',
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 IconButton(
                   key: Key('asi-minus-$ability'),
                   tooltip: 'Remove a point',
                   icon: const Icon(Icons.remove),
                   onPressed: (sheet.improvements[ability] ?? 0) > 0
                       ? () => _builder.setImprovement(
-                          ability, sheet.improvements[ability]! - 1)
+                          ability,
+                          sheet.improvements[ability]! - 1,
+                        )
                       : null,
                 ),
                 Text('${sheet.improvements[ability] ?? 0}'),
@@ -402,10 +445,14 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
                   icon: const Icon(Icons.add),
                   onPressed: _builder.improvementPointsLeft > 0
                       ? () => _builder.setImprovement(
-                          ability, (sheet.improvements[ability] ?? 0) + 1)
+                          ability,
+                          (sheet.improvements[ability] ?? 0) + 1,
+                        )
                       : null,
                 ),
-              ])),
+              ],
+            ),
+          ),
       ],
     ];
   }
@@ -422,10 +469,12 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
     final chosen = _builder.classSkills;
     return [
       const _Heading('Skills'),
-      Text('Choose ${cls.skillChoices.count} '
-          '(${_builder.skillChoicesLeft} left). '
-          '${background.name} gives '
-          '${background.skills.map((k) => _rules.skill(k)?.name ?? k).join(' and ')}.'),
+      Text(
+        'Choose ${cls.skillChoices.count} '
+        '(${_builder.skillChoicesLeft} left). '
+        '${background.name} gives '
+        '${background.skills.map((k) => _rules.skill(k)?.name ?? k).join(' and ')}.',
+      ),
       for (final skill in _rules.skills)
         if (background.skills.contains(skill.key) ||
             _builder.isClassSkill(skill.key))
@@ -434,9 +483,11 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
             contentPadding: EdgeInsets.zero,
             dense: true,
             title: Text('${skill.name} (${_abilityShort[skill.ability]})'),
-            value: background.skills.contains(skill.key) ||
+            value:
+                background.skills.contains(skill.key) ||
                 chosen.contains(skill.key),
-            onChanged: background.skills.contains(skill.key) ||
+            onChanged:
+                background.skills.contains(skill.key) ||
                     skill.key == _builder.speciesSkill ||
                     (!chosen.contains(skill.key) &&
                         _builder.skillChoicesLeft <= 0)
@@ -445,57 +496,60 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
           ),
       if (_builder.hasSpeciesSkill)
         _labelled(
-            sheet.species == 'elf'
-                ? 'Keen Senses skill'
-                : 'Skillful (any skill)',
-            _dropdown<String?>(
-                key: 'species-skill',
-                value: _builder.speciesSkill,
-                items: [
-                  (null, 'Choose'),
-                  for (final k in _builder.speciesSkillOptions)
-                    if (!chosen.contains(k) && !background.skills.contains(k))
-                      (k, _rules.skill(k)?.name ?? k),
-                  if (_builder.speciesSkill case final s?
-                      when chosen.contains(s) || background.skills.contains(s))
-                    (s, _rules.skill(s)?.name ?? s),
-                ],
-                onChanged: (k) => sheet.species == 'elf'
-                    ? _builder.setKeenSenses(k)
-                    : _builder.setSkillfulSkill(k))),
+          sheet.species == 'elf' ? 'Keen Senses skill' : 'Skillful (any skill)',
+          _dropdown<String?>(
+            key: 'species-skill',
+            value: _builder.speciesSkill,
+            items: [
+              (null, 'Choose'),
+              for (final k in _builder.speciesSkillOptions)
+                if (!chosen.contains(k) && !background.skills.contains(k))
+                  (k, _rules.skill(k)?.name ?? k),
+              if (_builder.speciesSkill case final s?
+                  when chosen.contains(s) || background.skills.contains(s))
+                (s, _rules.skill(s)?.name ?? s),
+            ],
+            onChanged: (k) => sheet.species == 'elf'
+                ? _builder.setKeenSenses(k)
+                : _builder.setSkillfulSkill(k),
+          ),
+        ),
     ];
   }
 
   String _optionText(SrdEquipmentOption option) => [
-        for (final i in option.items)
-          i.quantity > 1 ? '${i.name} (x${i.quantity})' : i.name,
-        if (option.gold > 0) '${option.gold} GP',
-      ].join(', ');
+    for (final i in option.items)
+      i.quantity > 1 ? '${i.name} (x${i.quantity})' : i.name,
+    if (option.gold > 0) '${option.gold} GP',
+  ].join(', ');
 
-  Widget _options(String prefix, List<SrdEquipmentOption> options,
-          String? chosen, ValueChanged<String> onChosen) =>
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final option in options)
-            Padding(
-              padding: const EdgeInsets.only(bottom: StorybookSpacing.small),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ChoiceChip(
-                    key: Key('$prefix-${option.label}'),
-                    label: Text(option.label),
-                    selected: chosen == option.label,
-                    onSelected: (_) => onChosen(option.label),
-                  ),
-                  const SizedBox(width: StorybookSpacing.small),
-                  Expanded(child: Text(_optionText(option))),
-                ],
+  Widget _options(
+    String prefix,
+    List<SrdEquipmentOption> options,
+    String? chosen,
+    ValueChanged<String> onChosen,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final option in options)
+        Padding(
+          padding: const EdgeInsets.only(bottom: StorybookSpacing.small),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ChoiceChip(
+                key: Key('$prefix-${option.label}'),
+                label: Text(option.label),
+                selected: chosen == option.label,
+                onSelected: (_) => onChosen(option.label),
               ),
-            ),
-        ],
-      );
+              const SizedBox(width: StorybookSpacing.small),
+              Expanded(child: Text(_optionText(option))),
+            ],
+          ),
+        ),
+    ],
+  );
 
   List<Widget> _equipmentSection(CharacterSheet sheet) {
     final cls = _rules.classNamed(sheet.classKey)!;
@@ -504,72 +558,86 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
     return [
       const _Heading('Equipment'),
       Text('${cls.name} starting equipment'),
-      _options('class-equipment', cls.startingEquipment, sheet.classEquipment,
-          _builder.chooseClassEquipment),
+      _options(
+        'class-equipment',
+        cls.startingEquipment,
+        sheet.classEquipment,
+        _builder.chooseClassEquipment,
+      ),
       Text('${background.name} equipment'),
-      _options('background-equipment', background.equipment,
-          sheet.backgroundEquipment, _builder.chooseBackgroundEquipment),
+      _options(
+        'background-equipment',
+        background.equipment,
+        sheet.backgroundEquipment,
+        _builder.chooseBackgroundEquipment,
+      ),
       Text('Gold: ${sheet.gold} GP'),
       for (final (i, item) in items.indexed)
         ListTile(
           contentPadding: EdgeInsets.zero,
           dense: true,
-          title: Text(item.quantity > 1
-              ? '${item.name} (x${item.quantity})'
-              : item.name),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(item.equipped ? 'Equipped' : 'Carried'),
-            Switch(
-              key: Key('equip-$i'),
-              value: item.equipped,
-              onChanged: (_) => _builder.toggleEquipped(i),
-            ),
-            IconButton(
-              key: Key('remove-item-$i'),
-              tooltip: 'Remove ${item.name}',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () => _builder.removeItem(i),
-            ),
-          ]),
-        ),
-      Row(children: [
-        Expanded(
-          child: Autocomplete<String>(
-            optionsBuilder: (value) {
-              final text = value.text.trim().toLowerCase();
-              if (text.isEmpty) return const [];
-              return [
-                for (final item in _rules.items)
-                  if (item.name.toLowerCase().contains(text)) item.name,
-              ].take(20);
-            },
-            fieldViewBuilder: (context, controller, focus, onSubmit) =>
-                TextField(
-              key: const Key('add-item-field'),
-              controller: controller,
-              focusNode: focus,
-              decoration: const InputDecoration(
-                  labelText: 'Add item',
-                  helperText: 'An SRD item, or any name.'),
-              onChanged: (text) => _newItem.text = text,
-              onSubmitted: (text) {
-                _builder.addItem(text);
-                controller.clear();
-                _newItem.clear();
-              },
-            ),
-            onSelected: (name) => _newItem.text = name,
+          title: Text(
+            item.quantity > 1 ? '${item.name} (x${item.quantity})' : item.name,
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(item.equipped ? 'Equipped' : 'Carried'),
+              Switch(
+                key: Key('equip-$i'),
+                value: item.equipped,
+                onChanged: (_) => _builder.toggleEquipped(i),
+              ),
+              IconButton(
+                key: Key('remove-item-$i'),
+                tooltip: 'Remove ${item.name}',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => _builder.removeItem(i),
+              ),
+            ],
           ),
         ),
-        TextButton(
-          key: const Key('add-item'),
-          onPressed: () {
-            _builder.addItem(_newItem.text);
-            _newItem.clear();
-          },
-          child: const Text('Add'),
-        ),
-      ]),
+      Row(
+        children: [
+          Expanded(
+            child: Autocomplete<String>(
+              optionsBuilder: (value) {
+                final text = value.text.trim().toLowerCase();
+                if (text.isEmpty) return const [];
+                return [
+                  for (final item in _rules.items)
+                    if (item.name.toLowerCase().contains(text)) item.name,
+                ].take(20);
+              },
+              fieldViewBuilder: (context, controller, focus, onSubmit) =>
+                  TextField(
+                    key: const Key('add-item-field'),
+                    controller: controller,
+                    focusNode: focus,
+                    decoration: const InputDecoration(
+                      labelText: 'Add item',
+                      helperText: 'An SRD item, or any name.',
+                    ),
+                    onChanged: (text) => _newItem.text = text,
+                    onSubmitted: (text) {
+                      _builder.addItem(text);
+                      controller.clear();
+                      _newItem.clear();
+                    },
+                  ),
+              onSelected: (name) => _newItem.text = name,
+            ),
+          ),
+          TextButton(
+            key: const Key('add-item'),
+            onPressed: () {
+              _builder.addItem(_newItem.text);
+              _newItem.clear();
+            },
+            child: const Text('Add'),
+          ),
+        ],
+      ),
     ];
   }
 
@@ -580,9 +648,11 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
     final row = cls.level(sheet.level);
     return [
       const _Heading('Spells', key: Key('spells-section')),
-      Text('Cantrips: ${_builder.cantripsLeft} of ${row.cantrips} left. '
-          'Prepared spells: ${_builder.preparedLeft} of ${row.preparedSpells} '
-          'left. Highest spell level: ${row.highestSlotLevel}.'),
+      Text(
+        'Cantrips: ${_builder.cantripsLeft} of ${row.cantrips} left. '
+        'Prepared spells: ${_builder.preparedLeft} of ${row.preparedSpells} '
+        'left. Highest spell level: ${row.highestSlotLevel}.',
+      ),
       TextField(
         key: const Key('spell-filter'),
         controller: _spellFilter,
@@ -594,8 +664,10 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
             when spells.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.only(top: StorybookSpacing.small),
-            child: Text(level == 0 ? 'Cantrips' : 'Level $level',
-                style: Theme.of(context).textTheme.titleSmall),
+            child: Text(
+              level == 0 ? 'Cantrips' : 'Level $level',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
           ),
           for (final spell in spells)
             if (filter.isEmpty || spell.name.toLowerCase().contains(filter))
@@ -605,7 +677,8 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
                 dense: true,
                 title: Text(spell.name),
                 subtitle: Text(
-                    '${level == 0 ? 'Cantrip' : 'Level $level'}, ${_title(spell.school)}'),
+                  '${level == 0 ? 'Cantrip' : 'Level $level'}, ${_title(spell.school)}',
+                ),
                 value: _builder.hasSpell(spell.key),
                 onChanged: (_) => _builder.toggleSpell(spell.key),
               ),
@@ -627,28 +700,35 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
     _builder.override(stat, result.$1, reason: result.$2);
   }
 
-  Widget _stat(CharacterSheet sheet, String stat, String label, int value,
-      {bool signed = false}) {
+  Widget _stat(
+    CharacterSheet sheet,
+    String stat,
+    String label,
+    int value, {
+    bool signed = false,
+  }) {
     final overridden = sheet.overrides.containsKey(stat);
     final derived = _builder.stats?.derived[stat];
     final shown = signed ? _signed(value) : '$value';
-    return Row(children: [
-      Expanded(
-        child: Text(
-          overridden
-              ? '$label: $shown (overridden; derived '
-                  '${signed && derived != null ? _signed(derived) : derived})'
-              : '$label: $shown',
-          key: Key('review-$stat'),
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            overridden
+                ? '$label: $shown (overridden; derived '
+                      '${signed && derived != null ? _signed(derived) : derived})'
+                : '$label: $shown',
+            key: Key('review-$stat'),
+          ),
         ),
-      ),
-      IconButton(
-        key: Key('override-$stat'),
-        tooltip: 'Override',
-        icon: const Icon(Icons.edit_outlined, size: 18),
-        onPressed: () => _override(stat, label, value),
-      ),
-    ]);
+        IconButton(
+          key: Key('override-$stat'),
+          tooltip: 'Override',
+          icon: const Icon(Icons.edit_outlined, size: 18),
+          onPressed: () => _override(stat, label, value),
+        ),
+      ],
+    );
   }
 
   List<Widget> _review(CharacterSheet sheet, SheetStats? stats) {
@@ -665,34 +745,47 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
     ];
     return [
       const _Heading('Character sheet review'),
-      Text('Proficiency bonus ${_signed(stats.proficiencyBonus)}. '
-          'Initiative ${_signed(stats.initiative)}. '
-          'Hit dice ${stats.hitDice}.'),
+      Text(
+        'Proficiency bonus ${_signed(stats.proficiencyBonus)}. '
+        'Initiative ${_signed(stats.initiative)}. '
+        'Hit dice ${stats.hitDice}.',
+      ),
       _stat(sheet, 'armor_class', 'Armor class', stats.armorClass),
-      _stat(sheet, 'hit_points_maximum', 'Maximum hit points',
-          stats.hitPointsMaximum),
+      _stat(
+        sheet,
+        'hit_points_maximum',
+        'Maximum hit points',
+        stats.hitPointsMaximum,
+      ),
       _stat(sheet, 'speed', 'Speed', stats.speed),
       if (stats.spellSaveDc case final dc?)
         _stat(sheet, 'spell_save_dc', 'Spell save DC', dc),
       if (stats.spellAttackBonus case final attack?)
-        _stat(sheet, 'spell_attack_bonus', 'Spell attack bonus', attack,
-            signed: true),
+        _stat(
+          sheet,
+          'spell_attack_bonus',
+          'Spell attack bonus',
+          attack,
+          signed: true,
+        ),
       const _Heading('Saving throws'),
       for (final a in abilityKeys)
         _stat(
-            sheet,
-            'saving_throws.$a',
-            '${_title(a)}${sheet.savingThrowProficiencies.contains(a) ? ' (proficient)' : ''}',
-            stats.savingThrows[a]!,
-            signed: true),
+          sheet,
+          'saving_throws.$a',
+          '${_title(a)}${sheet.savingThrowProficiencies.contains(a) ? ' (proficient)' : ''}',
+          stats.savingThrows[a]!,
+          signed: true,
+        ),
       const _Heading('Skills'),
       for (final skill in _rules.skills)
         _stat(
-            sheet,
-            'skills.${skill.key}',
-            '${skill.name}${sheet.skillProficiencies.contains(skill.key) ? ' (proficient)' : ''}',
-            stats.skills[skill.key]!,
-            signed: true),
+          sheet,
+          'skills.${skill.key}',
+          '${skill.name}${sheet.skillProficiencies.contains(skill.key) ? ' (proficient)' : ''}',
+          stats.skills[skill.key]!,
+          signed: true,
+        ),
       if (slots.isNotEmpty) ...[
         const _Heading('Spell slots'),
         Text(slots.join(', ')),
@@ -701,9 +794,9 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
       for (final f in stats.levelFeatures) Text('Level ${f.level}: ${f.name}'),
       for (final f in stats.features) Text(f),
       const _Heading('Proficiencies'),
-      Text(stats.proficiencies.isEmpty
-          ? 'None.'
-          : stats.proficiencies.join('; ')),
+      Text(
+        stats.proficiencies.isEmpty ? 'None.' : stats.proficiencies.join('; '),
+      ),
       const _Heading('Inventory'),
       Text(stats.inventory.isEmpty ? 'Nothing.' : stats.inventory.join(', ')),
       if (problems.isNotEmpty) ...[
@@ -729,60 +822,66 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: _builder,
-        builder: (context, _) {
-          final sheet = _builder.sheet;
-          return PopScope(
-            canPop: !_builder.isDirty,
-            onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) _confirmLeave();
-            },
-            child: OpenBook.pages(
-              title: 'Character sheet',
-              left: [
-                const Text('Build a fifth edition character from the SRD 5.2.1 '
-                    'rules. The sheet on the facing page follows your choices.'),
-                ..._classSection(sheet),
-                ..._speciesSection(sheet),
-                ..._backgroundSection(sheet),
-                ..._abilitySection(sheet),
-                ..._skillSection(sheet),
-                ..._equipmentSection(sheet),
-                ..._spellSection(sheet),
-                const SizedBox(height: StorybookSpacing.large),
-              ],
-              right: _review(sheet, _builder.stats),
-              footer: Wrap(
-                spacing: StorybookSpacing.small,
-                runSpacing: StorybookSpacing.small,
-                children: [
-                  FilledButton(
-                    key: const Key('use-sheet'),
-                    onPressed: _builder.isComplete
-                        ? () => Navigator.of(context)
-                            .pop(CharacterSheet.validate(sheet.json))
-                        : null,
-                    child: const Text('Use this sheet'),
-                  ),
-                  // Through the PopScope, so a changed sheet asks (#537).
-                  TextButton(
-                    key: const Key('cancel-sheet'),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    child: const Text('Cancel'),
-                  ),
-                ],
-              ),
-            ),
-          );
+    listenable: _builder,
+    builder: (context, _) {
+      final sheet = _builder.sheet;
+      return PopScope(
+        canPop: !_builder.isDirty,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) unawaited(_confirmLeave());
         },
+        child: OpenBook.pages(
+          title: 'Character sheet',
+          left: [
+            const Text(
+              'Build a fifth edition character from the SRD 5.2.1 '
+              'rules. The sheet on the facing page follows your choices.',
+            ),
+            ..._classSection(sheet),
+            ..._speciesSection(sheet),
+            ..._backgroundSection(sheet),
+            ..._abilitySection(sheet),
+            ..._skillSection(sheet),
+            ..._equipmentSection(sheet),
+            ..._spellSection(sheet),
+            const SizedBox(height: StorybookSpacing.large),
+          ],
+          right: _review(sheet, _builder.stats),
+          footer: Wrap(
+            spacing: StorybookSpacing.small,
+            runSpacing: StorybookSpacing.small,
+            children: [
+              FilledButton(
+                key: const Key('use-sheet'),
+                onPressed: _builder.isComplete
+                    ? () =>
+                          Navigator.of(context)
+                              .pop(CharacterSheet.validate(sheet.json))
+                    : null,
+                child: const Text('Use this sheet'),
+              ),
+              // Through the PopScope, so a changed sheet asks (#537).
+              TextButton(
+                key: const Key('cancel-sheet'),
+                onPressed: () => Navigator.of(context).maybePop(),
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+        ),
       );
+    },
+  );
 }
 
 /// Asks for an override's value and reason. Returns (null, reason) to use
 /// the derived value, (value, reason) to override, or null on Cancel.
 class _OverrideDialog extends StatefulWidget {
-  const _OverrideDialog(
-      {required this.label, required this.value, required this.derived});
+  const _OverrideDialog({
+    required this.label,
+    required this.value,
+    required this.derived,
+  });
   final String label;
   final int value;
   final int derived;
@@ -805,47 +904,48 @@ class _OverrideDialogState extends State<_OverrideDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text('Override ${widget.label.toLowerCase()}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('The sheet gives ${widget.derived}.'),
-            TextField(
-              key: const Key('override-value'),
-              controller: _value,
-              keyboardType: TextInputType.number,
-              decoration:
-                  InputDecoration(labelText: 'Value', errorText: _error),
-            ),
-            TextField(
-              key: const Key('override-reason'),
-              controller: _reason,
-              maxLength: 2000,
-              decoration: const InputDecoration(labelText: 'Reason (optional)'),
-            ),
-          ],
+    title: Text('Override ${widget.label.toLowerCase()}'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('The sheet gives ${widget.derived}.'),
+        TextField(
+          key: const Key('override-value'),
+          controller: _value,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: 'Value', errorText: _error),
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel')),
-          TextButton(
-              key: const Key('override-derived'),
-              onPressed: () =>
-                  Navigator.of(context).pop((null, _reason.text.trim())),
-              child: const Text('Use derived value')),
-          FilledButton(
-              key: const Key('override-save'),
-              onPressed: () {
-                final value = int.tryParse(_value.text.trim());
-                if (value == null) {
-                  setState(() => _error = 'Enter a whole number.');
-                  return;
-                }
-                Navigator.of(context).pop((value, _reason.text.trim()));
-              },
-              child: const Text('Save override')),
-        ],
-      );
+        TextField(
+          key: const Key('override-reason'),
+          controller: _reason,
+          maxLength: 2000,
+          decoration: const InputDecoration(labelText: 'Reason (optional)'),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      TextButton(
+        key: const Key('override-derived'),
+        onPressed: () => Navigator.of(context).pop((null, _reason.text.trim())),
+        child: const Text('Use derived value'),
+      ),
+      FilledButton(
+        key: const Key('override-save'),
+        onPressed: () {
+          final value = int.tryParse(_value.text.trim());
+          if (value == null) {
+            setState(() => _error = 'Enter a whole number.');
+            return;
+          }
+          Navigator.of(context).pop((value, _reason.text.trim()));
+        },
+        child: const Text('Save override'),
+      ),
+    ],
+  );
 }

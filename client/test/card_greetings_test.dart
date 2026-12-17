@@ -131,41 +131,57 @@ void main() {
       expect(campaignOpeningUserGreeting({'opening_user_greeting': 1}), 1);
       expect(campaignOpeningUserGreeting({'opening_greeting': 1}), isNull);
       expect(
-          campaignOpeningUserGreeting({'opening_user_greeting': -1}), isNull);
+        campaignOpeningUserGreeting({'opening_user_greeting': -1}),
+        isNull,
+      );
     });
 
     test("fillGreetingMacros fills from the card's side", () {
       const text = '{{char}} looks for {{user}}.';
       expect(
-          fillGreetingMacros(text,
-              fromUser: false, userName: 'Ari', npcName: 'Edrin'),
-          'Edrin looks for Ari.');
+        fillGreetingMacros(
+          text,
+          fromUser: false,
+          userName: 'Ari',
+          npcName: 'Edrin',
+        ),
+        'Edrin looks for Ari.',
+      );
       expect(
-          fillGreetingMacros(text,
-              fromUser: true, userName: 'Ari', npcName: 'Edrin'),
-          'Ari looks for Edrin.');
+        fillGreetingMacros(
+          text,
+          fromUser: true,
+          userName: 'Ari',
+          npcName: 'Edrin',
+        ),
+        'Ari looks for Edrin.',
+      );
       expect(
-          fillGreetingMacros(text,
-              fromUser: true, userName: 'Ari', npcName: null),
-          'Ari looks for you.');
+        fillGreetingMacros(
+          text,
+          fromUser: true,
+          userName: 'Ari',
+          npcName: null,
+        ),
+        'Ari looks for you.',
+      );
     });
 
     test('openingGreetingChoices lists the NPC card first, no blanks', () {
       Map<String, dynamic> card(String first, List<String> alternates) => {
-            'extensions': {
-              'first_mes': first,
-              'alternate_greetings': alternates,
-            },
-          };
+        'extensions': {'first_mes': first, 'alternate_greetings': alternates},
+      };
       expect(
-          openingGreetingChoices(
-              user: card('Mine.', ['  ', 'Also mine.']),
-              npc: card('', ['Theirs.'])),
-          [
-            (fromUser: false, index: 1),
-            (fromUser: true, index: 0),
-            (fromUser: true, index: 2),
-          ]);
+        openingGreetingChoices(
+          user: card('Mine.', ['  ', 'Also mine.']),
+          npc: card('', ['Theirs.']),
+        ),
+        [
+          (fromUser: false, index: 1),
+          (fromUser: true, index: 0),
+          (fromUser: true, index: 2),
+        ],
+      );
       expect(openingGreetingChoices(), isEmpty);
     });
   });

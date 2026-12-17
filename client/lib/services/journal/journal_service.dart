@@ -85,17 +85,18 @@ class JournalItem {
 /// from the turn itself, worded the same way, with no scene or beat.
 class JournalService {
   JournalService(LocalDatabaseApi database, {this.env = const EngineEnv()})
-      : _database = database,
-        _state = EngineStateStore(database),
-        directorMode = DirectorModeStore(database);
+    : _database = database,
+      _state = EngineStateStore(database),
+      directorMode = DirectorModeStore(database);
 
   /// Each campaign's director mode: whether the journal screen also shows
   /// the director's notes.
   final DirectorModeStore directorMode;
 
   static const _invalid = JournalException(
-      "This campaign's saved data could not be read.",
-      code: JournalException.campaignInvalid);
+    "This campaign's saved data could not be read.",
+    code: JournalException.campaignInvalid,
+  );
 
   final LocalDatabaseApi _database;
   final EngineStateStore _state;
@@ -112,12 +113,16 @@ class JournalService {
   /// Throws a [JournalException]: `campaign_not_found` when the campaign is
   /// not on this device, `campaign_invalid` when a stored entry cannot be
   /// read.
-  Future<List<JournalItem>> load(String campaignId,
-      {bool director = false}) async {
+  Future<List<JournalItem>> load(
+    String campaignId, {
+    bool director = false,
+  }) async {
     final campaign = await _database.get('campaigns', campaignId);
     if (campaign == null) {
-      throw const JournalException('This campaign is not on this device.',
-          code: JournalException.campaignNotFound);
+      throw const JournalException(
+        'This campaign is not on this device.',
+        code: JournalException.campaignNotFound,
+      );
     }
     // A Narrative campaign shows no checks, even ones rolled before.
     final narrative = campaignPlayStyle(campaign) == PlayStyle.narrative;
@@ -139,8 +144,14 @@ class JournalService {
     ]..sort((a, b) => (a['sequence'] as int).compareTo(b['sequence'] as int));
     return [
       for (final turn in turns)
-        _item(turn, byTurn[turn['id']], outline, places,
-            director: director, narrative: narrative),
+        _item(
+          turn,
+          byTurn[turn['id']],
+          outline,
+          places,
+          director: director,
+          narrative: narrative,
+        ),
     ];
   }
 
@@ -192,9 +203,9 @@ class JournalService {
   }
 
   static List<String> _directorNotes(Scene? scene, Beat? beat) => [
-        for (final notes in [scene?.directorNotes, beat?.directorNotes])
-          if (notes != null && notes.trim().isNotEmpty) notes.trim(),
-      ];
+    for (final notes in [scene?.directorNotes, beat?.directorNotes])
+      if (notes != null && notes.trim().isNotEmpty) notes.trim(),
+  ];
 
   // Worded as `turnJournalEntry` words a stored entry.
   static String _title(String input) {

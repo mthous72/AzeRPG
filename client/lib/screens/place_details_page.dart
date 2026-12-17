@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart' show Location, LocationDiscovery;
@@ -59,7 +61,7 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   PlaceEditor get _editor => widget.places.editor;
@@ -68,8 +70,11 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
     setState(() => _loading = true);
     try {
       final director = await widget.places.directorMode.isOn(widget.campaignId);
-      final details = await widget.places
-          .details(widget.campaignId, widget.placeId, director: director);
+      final details = await widget.places.details(
+        widget.campaignId,
+        widget.placeId,
+        director: director,
+      );
       if (!mounted) return;
       setState(() {
         _details = details;
@@ -90,12 +95,16 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
   }
 
   Future<void> _openPlace(String placeId) async {
-    await Navigator.of(context).push(MaterialPageRoute<bool>(
+    await Navigator.of(context).push(
+      MaterialPageRoute<bool>(
         builder: (_) => PlaceDetailsPage(
-            campaignId: widget.campaignId,
-            placeId: placeId,
-            places: widget.places,
-            onTravel: widget.onTravel)));
+          campaignId: widget.campaignId,
+          placeId: placeId,
+          places: widget.places,
+          onTravel: widget.onTravel,
+        ),
+      ),
+    );
     // That place may have been edited, merged or removed.
     if (mounted) await _load();
   }
@@ -103,8 +112,10 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
   /// The places the player may pick: those this page may show.
   Future<List<Location>?> _shownPlaces() async {
     try {
-      final view =
-          await widget.places.load(widget.campaignId, director: _director);
+      final view = await widget.places.load(
+        widget.campaignId,
+        director: _director,
+      );
       return [for (final item in view.places) item.place];
     } catch (error) {
       if (mounted) _report(error);
@@ -113,10 +124,10 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
   }
 
   void _report(Object error) => context.showMessage(switch (error) {
-        PlaceEditException(:final message) => message,
-        PlacesException(:final message) => message,
-        _ => describeFailure('That did not work', error),
-      });
+    PlaceEditException(:final message) => message,
+    PlacesException(:final message) => message,
+    _ => describeFailure('That did not work', error),
+  });
 
   /// Saves an edit, says so and shows the place again.
   Future<void> _save(Future<void> Function() edit, String done) async {
@@ -138,59 +149,83 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
     final shown = await _shownPlaces();
     if (shown == null || !mounted) return;
     final result = await showDialog<PlaceEditResult>(
-        context: context,
-        builder: (_) => PlaceEditDialog(place: place, places: shown));
+      context: context,
+      builder: (_) => PlaceEditDialog(place: place, places: shown),
+    );
     if (result == null || !mounted) return;
-    await _save(() => _editor.edit(widget.campaignId, place.id, result.fields),
-        'Place saved.');
+    await _save(
+      () => _editor.edit(widget.campaignId, place.id, result.fields),
+      'Place saved.',
+    );
   }
 
   Future<void> _addRoute(Location place) async {
     final shown = await _shownPlaces();
     if (shown == null || !mounted) return;
     final result = await showDialog<RouteEditResult>(
-        context: context,
-        builder: (_) => RouteDialog(from: place, places: shown));
+      context: context,
+      builder: (_) => RouteDialog(from: place, places: shown),
+    );
     if (result == null || !mounted) return;
     await _save(
-        () => _editor.connect(widget.campaignId, place.id, result.toId,
-            direction: result.direction, distance: result.distance),
-        'Route added.');
+      () => _editor.connect(
+        widget.campaignId,
+        place.id,
+        result.toId,
+        direction: result.direction,
+        distance: result.distance,
+      ),
+      'Route added.',
+    );
   }
 
   Future<void> _changeRoute(Location place, PlaceRoute route) async {
     final result = await showDialog<RouteEditResult>(
-        context: context,
-        builder: (_) => RouteDialog(
-            from: place,
-            to: route.to,
-            direction: route.direction,
-            distance: route.distance));
+      context: context,
+      builder: (_) => RouteDialog(
+        from: place,
+        to: route.to,
+        direction: route.direction,
+        distance: route.distance,
+      ),
+    );
     if (result == null || !mounted) return;
     await _save(
-        () => _editor.connect(widget.campaignId, place.id, result.toId,
-            direction: result.direction, distance: result.distance),
-        'Route saved.');
+      () => _editor.connect(
+        widget.campaignId,
+        place.id,
+        result.toId,
+        direction: result.direction,
+        distance: result.distance,
+      ),
+      'Route saved.',
+    );
   }
 
   Future<void> _removeRoute(Location place, PlaceRoute route) => _save(
-      () => _editor.disconnect(widget.campaignId, place.id, route.to.id),
-      'Route removed.');
+    () => _editor.disconnect(widget.campaignId, place.id, route.to.id),
+    'Route removed.',
+  );
 
   /// Moves the place on the map without dragging (#353), or returns it to
   /// the automatic layout.
   Future<void> _moveOnMap(Location place) async {
     final result = await showDialog<PlaceMoveResult>(
-        context: context, builder: (_) => PlaceMoveDialog(place: place));
+      context: context,
+      builder: (_) => PlaceMoveDialog(place: place),
+    );
     if (result == null || !mounted) return;
     if (result.unpin) {
-      await _save(() => _editor.unpin(widget.campaignId, place.id),
-          '${place.name} is back in the automatic layout.');
+      await _save(
+        () => _editor.unpin(widget.campaignId, place.id),
+        '${place.name} is back in the automatic layout.',
+      );
       return;
     }
     await _save(
-        () => _editor.nudge(widget.campaignId, place.id, result.dx, result.dy),
-        '${place.name} moved.');
+      () => _editor.nudge(widget.campaignId, place.id, result.dx, result.dy),
+      '${place.name} moved.',
+    );
   }
 
   Future<void> _merge(Location place) async {
@@ -199,9 +234,13 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
     final merged = await pickPlaceToMerge(context, into: place, places: shown);
     if (merged == null || !mounted) return;
     await _save(
-        () => _editor.merge(widget.campaignId,
-            keepId: place.id, mergeId: merged.id),
-        '${merged.name} merged into ${place.name}.');
+      () => _editor.merge(
+        widget.campaignId,
+        keepId: place.id,
+        mergeId: merged.id,
+      ),
+      '${merged.name} merged into ${place.name}.',
+    );
   }
 
   Future<void> _remove(Location place) async {
@@ -221,7 +260,8 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
 
   void _openEntry(JournalItem item) {
     Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => JournalEntryPage(item: item)));
+      MaterialPageRoute<void>(builder: (_) => JournalEntryPage(item: item)),
+    );
   }
 
   @override
@@ -231,10 +271,11 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
     final editable = !_loading && !_saving && place != null;
     final actions = [
       IconButton(
-          key: const Key('place-edit'),
-          onPressed: editable ? () => _edit(place) : null,
-          tooltip: 'Edit place',
-          icon: const Icon(Icons.edit)),
+        key: const Key('place-edit'),
+        onPressed: editable ? () => _edit(place) : null,
+        tooltip: 'Edit place',
+        icon: const Icon(Icons.edit),
+      ),
       PopupMenuButton<String>(
         key: const Key('place-more'),
         tooltip: 'More place actions',
@@ -243,60 +284,79 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
           if (place == null) return;
           switch (chosen) {
             case 'route':
-              _addRoute(place);
+              unawaited(_addRoute(place));
             case 'move':
-              _moveOnMap(place);
+              unawaited(_moveOnMap(place));
             case 'merge':
-              _merge(place);
+              unawaited(_merge(place));
             case 'remove':
-              _remove(place);
+              unawaited(_remove(place));
           }
         },
         itemBuilder: (_) => const [
           PopupMenuItem(
-              key: Key('place-add-route'),
-              value: 'route',
-              child: Text('Add route')),
+            key: Key('place-add-route'),
+            value: 'route',
+            child: Text('Add route'),
+          ),
           PopupMenuItem(
-              key: Key('place-move'),
-              value: 'move',
-              child: Text('Move on the map')),
+            key: Key('place-move'),
+            value: 'move',
+            child: Text('Move on the map'),
+          ),
           PopupMenuItem(
-              key: Key('place-merge'),
-              value: 'merge',
-              child: Text('Merge another place into this one')),
+            key: Key('place-merge'),
+            value: 'merge',
+            child: Text('Merge another place into this one'),
+          ),
           PopupMenuItem(
-              key: Key('place-remove'),
-              value: 'remove',
-              child: Text('Remove place')),
+            key: Key('place-remove'),
+            value: 'remove',
+            child: Text('Remove place'),
+          ),
         ],
       ),
       IconButton(
-          onPressed: _loading ? null : _load,
-          tooltip: 'Reload place',
-          icon: const Icon(Icons.refresh)),
+        onPressed: _loading ? null : _load,
+        tooltip: 'Reload place',
+        icon: const Icon(Icons.refresh),
+      ),
     ];
     if (_loading) {
       return OpenBook.pages(
-          title: 'Place',
-          actions: actions,
-          left: const [Center(child: CircularProgressIndicator())]);
+        title: 'Place',
+        actions: actions,
+        left: const [Center(child: CircularProgressIndicator())],
+      );
     }
     if (_error case final error?) {
-      return OpenBook.pages(title: 'Place', actions: actions, left: [
-        ErrorText(error, key: const Key('place-error')),
-        const SizedBox(height: StorybookSpacing.medium),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton(onPressed: _load, child: const Text('Try again')),
-        ),
-      ]);
+      return OpenBook.pages(
+        title: 'Place',
+        actions: actions,
+        left: [
+          ErrorText(error, key: const Key('place-error')),
+          const SizedBox(height: StorybookSpacing.medium),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton(
+              onPressed: _load,
+              child: const Text('Try again'),
+            ),
+          ),
+        ],
+      );
     }
     if (details == null) {
-      return OpenBook.pages(title: 'Place', actions: actions, left: const [
-        Text('This place is not known to the player.',
-            key: Key('place-unknown')),
-      ]);
+      return OpenBook.pages(
+        title: 'Place',
+        actions: actions,
+        left: const [
+          Text(
+            'This place is not known to the player.',
+            key: Key('place-unknown'),
+          ),
+        ],
+      );
     }
     return OpenBook.pages(
       title: details.place.name,
@@ -328,10 +388,11 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
         Align(
           alignment: Alignment.centerLeft,
           child: FilledButton.icon(
-              key: const Key('place-go-here'),
-              onPressed: _saving ? null : () => travel(place),
-              icon: const Icon(Icons.directions_walk),
-              label: const Text('Go here')),
+            key: const Key('place-go-here'),
+            onPressed: _saving ? null : () => travel(place),
+            icon: const Icon(Icons.directions_walk),
+            label: const Text('Go here'),
+          ),
         ),
       ],
       const SizedBox(height: StorybookSpacing.medium),
@@ -354,16 +415,14 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
         for (final other in details.contains) _placeTile(other, 'contains'),
       ],
       const _Heading('Visits'),
-      Text(
-        switch ((details.firstVisit, details.lastVisit)) {
-          (final first?, final last?) =>
-            'First visit: turn $first\nLast visit: turn $last',
-          _ => place.discovery == LocationDiscovery.heardOf
+      Text(switch ((details.firstVisit, details.lastVisit)) {
+        (final first?, final last?) =>
+          'First visit: turn $first\nLast visit: turn $last',
+        _ =>
+          place.discovery == LocationDiscovery.heardOf
               ? 'Not visited yet'
               : 'No turn on record ends here',
-        },
-        key: const Key('place-visits'),
-      ),
+      }, key: const Key('place-visits')),
       // Separates the place from its routes when they share one page.
       const SizedBox(height: StorybookSpacing.page),
     ];
@@ -380,8 +439,10 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
           key: Key('place-route-${route.to.id}'),
           contentPadding: EdgeInsets.zero,
           leading: ExcludeSemantics(child: Icon(placeKindIcon(route.to.kind))),
-          title:
-              Text(route.to.name, semanticsLabel: 'Route to ${route.to.name}'),
+          title: Text(
+            route.to.name,
+            semanticsLabel: 'Route to ${route.to.name}',
+          ),
           subtitle: Text(routeLabel(route.direction, route.distance)),
           trailing: PopupMenuButton<String>(
             key: Key('place-route-menu-${route.to.id}'),
@@ -399,15 +460,19 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
         ),
       const _Heading('Journal'),
       if (details.entries.isEmpty)
-        const Text('No turns have been played here yet.',
-            key: Key('place-no-entries')),
+        const Text(
+          'No turns have been played here yet.',
+          key: Key('place-no-entries'),
+        ),
       for (final item in details.entries)
         ListTile(
           key: Key('place-entry-${item.turnId}'),
           contentPadding: EdgeInsets.zero,
-          leading: Text('${item.sequence}',
-              semanticsLabel: 'Turn ${item.sequence}',
-              style: theme.textTheme.titleMedium),
+          leading: Text(
+            '${item.sequence}',
+            semanticsLabel: 'Turn ${item.sequence}',
+            style: theme.textTheme.titleMedium,
+          ),
           title: Text(item.title),
           onTap: () => _openEntry(item),
         ),
@@ -415,13 +480,13 @@ class _PlaceDetailsPageState extends State<PlaceDetailsPage> {
   }
 
   Widget _placeTile(Location other, String section) => ListTile(
-        key: Key('place-$section-${other.id}'),
-        contentPadding: EdgeInsets.zero,
-        leading: ExcludeSemantics(child: Icon(placeKindIcon(other.kind))),
-        title: Text(other.name),
-        subtitle: Text(placeKindLabel(other.kind, other.buildingType)),
-        onTap: () => _openPlace(other.id),
-      );
+    key: Key('place-$section-${other.id}'),
+    contentPadding: EdgeInsets.zero,
+    leading: ExcludeSemantics(child: Icon(placeKindIcon(other.kind))),
+    title: Text(other.name),
+    subtitle: Text(placeKindLabel(other.kind, other.buildingType)),
+    onTap: () => _openPlace(other.id),
+  );
 }
 
 /// A section heading on the place's pages, read as a heading.
@@ -438,12 +503,13 @@ class _Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.only(
-            top: first ? 0 : StorybookSpacing.page,
-            bottom: StorybookSpacing.small / 2),
-        child: Semantics(
-          header: true,
-          child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-        ),
-      );
+    padding: EdgeInsets.only(
+      top: first ? 0 : StorybookSpacing.page,
+      bottom: StorybookSpacing.small / 2,
+    ),
+    child: Semantics(
+      header: true,
+      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+    ),
+  );
 }

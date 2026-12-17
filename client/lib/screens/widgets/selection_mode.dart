@@ -69,8 +69,9 @@ String namesSummary(List<String> names, {int shown = 3}) {
     return switch (names.length) {
       0 => '',
       1 => names.single,
-      _ => '${names.sublist(0, names.length - 1).join(', ')} and '
-          '${names.last}',
+      _ =>
+        '${names.sublist(0, names.length - 1).join(', ')} and '
+            '${names.last}',
     };
   }
   final rest = names.length - shown;
@@ -80,30 +81,33 @@ String namesSummary(List<String> names, {int shown = 3}) {
 /// Makes Back and Esc leave selection mode instead of the page while
 /// [controller] is selecting.
 class SelectionScope extends StatelessWidget {
-  const SelectionScope(
-      {required this.controller, required this.child, super.key});
+  const SelectionScope({
+    required this.controller,
+    required this.child,
+    super.key,
+  });
 
   final SelectionController controller;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: controller,
-        builder: (context, _) => PopScope(
-          canPop: !controller.active,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) controller.exit();
+    listenable: controller,
+    builder: (context, _) => PopScope(
+      canPop: !controller.active,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) controller.exit();
+      },
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () {
+            if (controller.active) controller.exit();
           },
-          child: CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.escape): () {
-                if (controller.active) controller.exit();
-              },
-            },
-            child: Focus(autofocus: true, child: child),
-          ),
-        ),
-      );
+        },
+        child: Focus(autofocus: true, child: child),
+      ),
+    ),
+  );
 }
 
 /// The strip shown while selecting: "N selected" (announced to a screen
@@ -129,44 +133,46 @@ class SelectionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: controller,
-        builder: (context, _) {
-          final count = controller.count;
-          return Material(
-            elevation: 2,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  Semantics(
-                    liveRegion: true,
-                    child: Text('$count selected',
-                        key: const Key('selection-count'),
-                        style: Theme.of(context).textTheme.titleSmall),
-                  ),
-                  TextButton(
-                    key: const Key('selection-all'),
-                    onPressed: () => controller.selectAll(selectable),
-                    child: const Text('Select all'),
-                  ),
-                  FilledButton.icon(
-                    key: const Key('selection-delete'),
-                    onPressed: count == 0 ? null : onDelete,
-                    icon: const Icon(Icons.delete_outline),
-                    label: Text('Delete ${countOf(count, noun)}'),
-                  ),
-                  TextButton(
-                    key: const Key('selection-cancel'),
-                    onPressed: controller.exit,
-                    child: const Text('Cancel'),
-                  ),
-                ],
+    listenable: controller,
+    builder: (context, _) {
+      final count = controller.count;
+      return Material(
+        elevation: 2,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  '$count selected',
+                  key: const Key('selection-count'),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
               ),
-            ),
-          );
-        },
+              TextButton(
+                key: const Key('selection-all'),
+                onPressed: () => controller.selectAll(selectable),
+                child: const Text('Select all'),
+              ),
+              FilledButton.icon(
+                key: const Key('selection-delete'),
+                onPressed: count == 0 ? null : onDelete,
+                icon: const Icon(Icons.delete_outline),
+                label: Text('Delete ${countOf(count, noun)}'),
+              ),
+              TextButton(
+                key: const Key('selection-cancel'),
+                onPressed: controller.exit,
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+        ),
       );
+    },
+  );
 }

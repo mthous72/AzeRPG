@@ -58,8 +58,11 @@ const dusk = {
   'reason': 'Edrin said so.',
 };
 
-Map<String, dynamic> locate(Map<String, dynamic> updates) =>
-    {'type': 'location', 'updates': updates, 'reason': 'It is there.'};
+Map<String, dynamic> locate(Map<String, dynamic> updates) => {
+  'type': 'location',
+  'updates': updates,
+  'reason': 'It is there.',
+};
 
 String reply(String narration, [List<Object?> proposals = const []]) =>
     jsonEncode({'narration': narration, 'proposals': proposals});
@@ -92,8 +95,10 @@ void main() {
       openRouter: OpenRouterClient(
         keyStore: FakeKeyStore(key: 'sk-test'),
         httpClient: MockClient.streaming((request, body) async {
-          requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-              as Map<String, dynamic>);
+          requests.add(
+            jsonDecode(await utf8.decoder.bind(body).join())
+                as Map<String, dynamic>,
+          );
           return sseResponse([
             openRouterDelta(replies[next++]),
             openRouterDone,
@@ -105,8 +110,11 @@ void main() {
 
   Future<Played> play(TurnProvider provider, String input) async {
     final played = Played();
-    await for (final event in provider.stream(played.trace,
-        campaignId: campaignId, playerInput: input)) {
+    await for (final event in provider.stream(
+      played.trace,
+      campaignId: campaignId,
+      playerInput: input,
+    )) {
       if (event case TurnStateOutcome(:final summary)) {
         played.outcomes.add(summary);
       }
@@ -118,57 +126,65 @@ void main() {
       (database.tables['turns'] ?? const {}).values.toList()[index];
 
   List<String> messages() => [
-        for (final item in requests.last['messages'] as List) messageText(item),
-      ];
+    for (final item in requests.last['messages'] as List) messageText(item),
+  ];
 
   Future<Map<String, Location>> places() async => {
-        for (final place in await state.locations(campaignId))
-          place.name: place,
-      };
+    for (final place in await state.locations(campaignId)) place.name: place,
+  };
 
   group('a turn that proposes places', () {
-    test('saves them with the turn and tells the player of the known one',
-        () async {
-      final played = await play(
+    test(
+      'saves them with the turn and tells the player of the known one',
+      () async {
+        final played = await play(
           direct([
             reply('Ari steps into the tavern.', [anchorPlace, vaultPlace]),
           ]),
-          'go inside');
+          'go inside',
+        );
 
-      expect(played.outcomes, ['New place: The Rusty Anchor']);
-      expect(played.trace.placesCreated, 2);
-      expect(played.trace.placesUpdated, 0);
-      expect(played.trace.locationProposalsRejected, 0);
-      final turn = savedTurn(0);
-      final saved = await places();
-      expect(
-          saved.keys, unorderedEquals(['The Rusty Anchor', 'Vault of Ashes']));
-      for (final place in saved.values) {
-        expect(place.source, LocationSource.play);
-        expect(place.sourceTurnId, turn['id']);
-        expect(place.position, isNotNull);
-      }
-      expect(saved['Vault of Ashes']!.playerVisible, isFalse);
-      expect(turn['applied_update_ids'], [
-        for (final proposal in turn['proposed_updates'] as List)
-          (proposal as Map)['id'],
-      ]);
-      // The snapshot taken with the turn keeps them.
-      final snapshot =
-          (await database.listCampaignItems('snapshots', campaignId)).single;
-      expect(SnapshotState.of(snapshot).locations, hasLength(2));
-    });
+        expect(played.outcomes, ['New place: The Rusty Anchor']);
+        expect(played.trace.placesCreated, 2);
+        expect(played.trace.placesUpdated, 0);
+        expect(played.trace.locationProposalsRejected, 0);
+        final turn = savedTurn(0);
+        final saved = await places();
+        expect(
+          saved.keys,
+          unorderedEquals(['The Rusty Anchor', 'Vault of Ashes']),
+        );
+        for (final place in saved.values) {
+          expect(place.source, LocationSource.play);
+          expect(place.sourceTurnId, turn['id']);
+          expect(place.position, isNotNull);
+        }
+        expect(saved['Vault of Ashes']!.playerVisible, isFalse);
+        expect(turn['applied_update_ids'], [
+          for (final proposal in turn['proposed_updates'] as List)
+            (proposal as Map)['id'],
+        ]);
+        // The snapshot taken with the turn keeps them.
+        final snapshot = (await database.listCampaignItems(
+          'snapshots',
+          campaignId,
+        )).single;
+        expect(SnapshotState.of(snapshot).locations, hasLength(2));
+      },
+    );
 
     test('changes nothing when the turn cannot be saved', () async {
       database.failNextChanges = true;
 
       await expectLater(
-          play(
-              direct([
-                reply('Ari steps into the tavern.', [anchorPlace])
-              ]),
-              'go inside'),
-          throwsA(anything));
+        play(
+          direct([
+            reply('Ari steps into the tavern.', [anchorPlace]),
+          ]),
+          'go inside',
+        ),
+        throwsA(anything),
+      );
 
       expect(database.tables['turns'] ?? const {}, isEmpty);
       expect(await places(), isEmpty);
@@ -178,28 +194,30 @@ void main() {
   group('a location proposal the engine refuses', () {
     test('is left out, or loses its bad part, and the turn is saved', () async {
       await state.saveLocation(
-          campaignId,
-          Location.validate({
-            'name': 'The Rusty Anchor',
-            'aliases': ['the tavern'],
-            'source': LocationSource.card,
-            'visibility': 'player',
-          }));
+        campaignId,
+        Location.validate({
+          'name': 'The Rusty Anchor',
+          'aliases': ['the tavern'],
+          'source': LocationSource.card,
+          'visibility': 'player',
+        }),
+      );
 
       final played = await play(
-          direct([
-            reply('Ari looks around the harbour.', [
-              locate({
-                'name': 'The Gull',
-                'aliases': ['the tavern', 'the inn'],
-                'visibility': 'player',
-              }),
-              locate({'name': 'The Mill'}),
-              locate({'name': 'The Chapel'}),
-              locate({'name': 'The Gate'}),
-            ]),
+        direct([
+          reply('Ari looks around the harbour.', [
+            locate({
+              'name': 'The Gull',
+              'aliases': ['the tavern', 'the inn'],
+              'visibility': 'player',
+            }),
+            locate({'name': 'The Mill'}),
+            locate({'name': 'The Chapel'}),
+            locate({'name': 'The Gate'}),
           ]),
-          'look around');
+        ]),
+        'look around',
+      );
 
       expect(played.trace.placesCreated, 3);
       expect(played.trace.locationPartsDropped, 1);
@@ -225,16 +243,17 @@ void main() {
       });
       await state.saveLocation(campaignId, mill);
       await state.saveLocation(
-          campaignId,
-          Location.validate({
-            'name': 'Saltmarsh',
-            'source': LocationSource.card,
-            'visibility': 'player',
-            'position': {'x': 0.0, 'y': 0.0},
-            'links': [
-              {'to': mill.id, 'direction': 'north'},
-            ],
-          }));
+        campaignId,
+        Location.validate({
+          'name': 'Saltmarsh',
+          'source': LocationSource.card,
+          'visibility': 'player',
+          'position': {'x': 0.0, 'y': 0.0},
+          'links': [
+            {'to': mill.id, 'direction': 'north'},
+          ],
+        }),
+      );
     }
 
     final southward = locate({
@@ -247,7 +266,7 @@ void main() {
     test('is saved as a warning when the player knows both places', () async {
       await seed(millVisible: true);
       final provider = direct([
-        reply('The mill lies south.', [southward])
+        reply('The mill lies south.', [southward]),
       ]);
 
       final played = await play(provider, 'walk');
@@ -270,10 +289,11 @@ void main() {
       await seed(millVisible: false);
 
       final played = await play(
-          direct([
-            reply('The road runs on.', [southward])
-          ]),
-          'walk');
+        direct([
+          reply('The road runs on.', [southward]),
+        ]),
+        'walk',
+      );
 
       expect(played.trace.locationContradictions, 1);
       expect(played.trace.continuityWarnings, 0);
@@ -284,71 +304,87 @@ void main() {
 
   group('the prompt', () {
     test(
-        'lists known places in the scene and hidden ones only as the engine\'s',
-        () async {
-      final provider = direct([
-        reply('Ari steps into the tavern.', [anchorPlace, vaultPlace, dusk]),
-        reply('Ari orders a drink.'),
-      ]);
-      await play(provider, 'go inside');
-      expect(messages()[0], contains(locationContract));
+      'lists known places in the scene and hidden ones only as the engine\'s',
+      () async {
+        final provider = direct([
+          reply('Ari steps into the tavern.', [anchorPlace, vaultPlace, dusk]),
+          reply('Ari orders a drink.'),
+        ]);
+        await play(provider, 'go inside');
+        expect(messages()[0], contains(locationContract));
 
-      await play(provider, 'order a drink');
+        await play(provider, 'order a drink');
 
-      final all = messages();
-      expect(all[0], contains(locationContract));
-      expect(
+        final all = messages();
+        expect(all[0], contains(locationContract));
+        expect(
           all[0],
-          contains('$hiddenPlacesHeading\n'
-              '- Vault of Ashes (other; The Rusty Anchor to the south, near): '
-              'Sealed beneath the chapel.'));
-      expect(
+          contains(
+            '$hiddenPlacesHeading\n'
+            '- Vault of Ashes (other; The Rusty Anchor to the south, near): '
+            'Sealed beneath the chapel.',
+          ),
+        );
+        expect(
           all[1],
-          contains('Known world facts:\n'
-              '- The harbour closes at dusk.\n'
-              'Known places:\n'
-              '- The Rusty Anchor (building, tavern): A smoky tavern.'));
-      for (final message in all.skip(1)) {
-        expect(message, isNot(contains('Vault')));
-        expect(message, isNot(contains('Sealed')));
-      }
-    });
+          contains(
+            'Known world facts:\n'
+            '- The harbour closes at dusk.\n'
+            'Known places:\n'
+            '- The Rusty Anchor (building, tavern): A smoky tavern.',
+          ),
+        );
+        for (final message in all.skip(1)) {
+          expect(message, isNot(contains('Vault')));
+          expect(message, isNot(contains('Sealed')));
+        }
+      },
+    );
 
-    test('names the active scene\'s planned place only as the engine\'s (#352)',
-        () async {
-      final vault = Location.validate({
-        'name': 'Vault of Ashes',
-        'source': LocationSource.play,
-        'visibility': 'director',
-      });
-      await state.saveLocation(campaignId, vault);
-      final planned =
-          const DeterministicOutlineProvider().build(OutlineRequest.validate({
-        'mode': 'guided',
-        'brief': 'Reach the harbour.',
-        'campaign_id': campaignId,
-        'act_count': 1,
-      }));
-      final placed = OutlineDraft.validate({
-        ...planned.json,
-        'scenes': [
-          for (final scene in planned.json['scenes'] as List)
-            {...scene as Map, 'location_id': vault.id},
-        ],
-      });
-      await state.saveOutline(
-          startOutline(placed, source: 'review', reason: 'Good.')
-              .copyWith({'review_status': OutlineReviewStatus.accepted}));
+    test(
+      'names the active scene\'s planned place only as the engine\'s (#352)',
+      () async {
+        final vault = Location.validate({
+          'name': 'Vault of Ashes',
+          'source': LocationSource.play,
+          'visibility': 'director',
+        });
+        await state.saveLocation(campaignId, vault);
+        final planned = const DeterministicOutlineProvider().build(
+          OutlineRequest.validate({
+            'mode': 'guided',
+            'brief': 'Reach the harbour.',
+            'campaign_id': campaignId,
+            'act_count': 1,
+          }),
+        );
+        final placed = OutlineDraft.validate({
+          ...planned.json,
+          'scenes': [
+            for (final scene in planned.json['scenes'] as List)
+              {...scene as Map, 'location_id': vault.id},
+          ],
+        });
+        await state.saveOutline(
+          startOutline(
+            placed,
+            source: 'review',
+            reason: 'Good.',
+          ).copyWith({'review_status': OutlineReviewStatus.accepted}),
+        );
 
-      await play(direct([reply('Ari waits.')]), 'wait');
+        await play(direct([reply('Ari waits.')]), 'wait');
 
-      final all = messages();
-      expect(
-          all[0], contains('The outline plans this scene at Vault of Ashes.'));
-      for (final message in all.skip(1)) {
-        expect(message, isNot(contains('Vault')));
-      }
-    });
+        final all = messages();
+        expect(
+          all[0],
+          contains('The outline plans this scene at Vault of Ashes.'),
+        );
+        for (final message in all.skip(1)) {
+          expect(message, isNot(contains('Vault')));
+        }
+      },
+    );
 
     test('lists a place once a later turn reveals it', () async {
       final provider = direct([
@@ -366,42 +402,48 @@ void main() {
 
       await play(provider, 'climb down');
       expect(
-          messages()[1],
-          contains('- Vault of Ashes (other; The Rusty Anchor to the south, '
-              'near): Sealed beneath the chapel.'));
+        messages()[1],
+        contains(
+          '- Vault of Ashes (other; The Rusty Anchor to the south, '
+          'near): Sealed beneath the chapel.',
+        ),
+      );
       expect(messages()[0], isNot(contains('Vault')));
     });
   });
 
-  test('a restore takes away the places of later turns, and keeps the rest',
-      () async {
-    await state.saveLocation(
+  test(
+    'a restore takes away the places of later turns, and keeps the rest',
+    () async {
+      await state.saveLocation(
         campaignId,
         Location.validate({
           'name': 'Old Keep',
           'source': LocationSource.card,
           'visibility': 'player',
-        }));
-    final provider = direct([
-      reply('Ari steps into the tavern.', [anchorPlace]),
-      reply('Ari hears of a vault.', [
-        locate({
-          'name': 'Vault of Ashes',
-          'links': [
-            {'to': 'Old Keep', 'direction': 'east'},
-          ],
         }),
-      ]),
-    ]);
-    await play(provider, 'go inside');
-    await play(provider, 'listen');
-    expect(await places(), hasLength(3));
+      );
+      final provider = direct([
+        reply('Ari steps into the tavern.', [anchorPlace]),
+        reply('Ari hears of a vault.', [
+          locate({
+            'name': 'Vault of Ashes',
+            'links': [
+              {'to': 'Old Keep', 'direction': 'east'},
+            ],
+          }),
+        ]),
+      ]);
+      await play(provider, 'go inside');
+      await play(provider, 'listen');
+      expect(await places(), hasLength(3));
 
-    await database.restoreCampaignTo(campaignId, 1);
+      await database.restoreCampaignTo(campaignId, 1);
 
-    final kept = await places();
-    expect(kept.keys, unorderedEquals(['Old Keep', 'The Rusty Anchor']));
-    expect(kept['Old Keep']!.source, LocationSource.card);
-    expect(LocationMap(kept.values).locations, hasLength(2));
-  });
+      final kept = await places();
+      expect(kept.keys, unorderedEquals(['Old Keep', 'The Rusty Anchor']));
+      expect(kept['Old Keep']!.source, LocationSource.card);
+      expect(LocationMap(kept.values).locations, hasLength(2));
+    },
+  );
 }

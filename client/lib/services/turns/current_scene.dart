@@ -26,8 +26,11 @@ class PacingPrompt {
 
 /// Where a campaign is in its approved outline, as the player is shown it.
 class CurrentScene {
-  const CurrentScene(
-      {required this.title, required this.objective, this.pacing});
+  const CurrentScene({
+    required this.title,
+    required this.objective,
+    this.pacing,
+  });
 
   /// The active scene's title.
   final String title;

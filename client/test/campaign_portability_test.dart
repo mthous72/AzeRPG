@@ -18,31 +18,33 @@ import 'support/app_storage.dart';
 import 'support/memory_database.dart';
 
 Map<String, dynamic> character(String id, String role, String name) => {
-      'id': id,
-      'name': name,
-      'role': role,
-      'description': '$name of the marsh',
-      'provenance': {
-        'source_format': 'png',
-        'source_name': '${name.toLowerCase()}.png',
-        'repair_status': 'repaired',
-      },
-      'extensions': {
-        'unmapped_fields': {'first_mes': 'Hello, traveller.'},
-        'depth_prompt': {'depth': 4},
-      },
-    };
+  'id': id,
+  'name': name,
+  'role': role,
+  'description': '$name of the marsh',
+  'provenance': {
+    'source_format': 'png',
+    'source_name': '${name.toLowerCase()}.png',
+    'repair_status': 'repaired',
+  },
+  'extensions': {
+    'unmapped_fields': {'first_mes': 'Hello, traveller.'},
+    'depth_prompt': {'depth': 4},
+  },
+};
 
-Map<String, dynamic> turn(String campaignId, int sequence,
-        {String prefix = 't'}) =>
-    {
-      'id': '$campaignId-$prefix$sequence',
-      'campaign_id': campaignId,
-      'sequence': sequence,
-      'player_input': 'act $sequence',
-      'narration': 'story $sequence',
-      'recap': 'recap through $sequence',
-    };
+Map<String, dynamic> turn(
+  String campaignId,
+  int sequence, {
+  String prefix = 't',
+}) => {
+  'id': '$campaignId-$prefix$sequence',
+  'campaign_id': campaignId,
+  'sequence': sequence,
+  'player_input': 'act $sequence',
+  'narration': 'story $sequence',
+  'recap': 'recap through $sequence',
+};
 
 /// The time of the snapshot of turn [sequence]: [sequence] seconds into
 /// 1 December 2026.
@@ -54,8 +56,13 @@ String snapshotTime(int sequence) {
 
 /// Saves a campaign [id] with its two characters, [turns] turns with their
 /// snapshots, and a recap of them.
-Future<void> seedCampaign(LocalDatabaseApi db, String id,
-    {int turns = 2, String prefix = 't', String title = 'Marsh Lights'}) async {
+Future<void> seedCampaign(
+  LocalDatabaseApi db,
+  String id, {
+  int turns = 2,
+  String prefix = 't',
+  String title = 'Marsh Lights',
+}) async {
   await db.put('characters', '$id-pc', character('$id-pc', 'user', 'Mara'));
   await db.put('characters', '$id-npc', character('$id-npc', 'npc', 'Oren'));
   await db.put('campaigns', id, {
@@ -91,42 +98,56 @@ Future<void> seedCampaign(LocalDatabaseApi db, String id,
 /// campaign facts that name the NPC, the player character and the first
 /// turn, and a story summary through the last turn (#475). The snapshot of
 /// the last turn keeps the state.
-Future<void> seedEngineState(LocalDatabaseApi db, String id,
-    {int turns = 2,
-    String prefix = 't',
-    String goal = 'Guard the marsh'}) async {
+Future<void> seedEngineState(
+  LocalDatabaseApi db,
+  String id, {
+  int turns = 2,
+  String prefix = 't',
+  String goal = 'Guard the marsh',
+}) async {
   final store = EngineStateStore(db);
-  final first = const engine.DeterministicOutlineProvider()
-      .build(engine.OutlineRequest.validate({
-    'mode': 'guided',
-    'brief': 'Follow the lights.',
-    'campaign_id': id,
-    'act_count': 1,
-  }));
+  final first = const engine.DeterministicOutlineProvider().build(
+    engine.OutlineRequest.validate({
+      'mode': 'guided',
+      'brief': 'Follow the lights.',
+      'campaign_id': id,
+      'act_count': 1,
+    }),
+  );
   // Saved newest first, so an export cannot rely on the order of saving.
-  await store.saveOutline(first.copyWith(
-      {'version': 2, 'previous_version': 1, 'brief': 'Find their source.'}));
+  await store.saveOutline(
+    first.copyWith({
+      'version': 2,
+      'previous_version': 1,
+      'brief': 'Find their source.',
+    }),
+  );
   await store.saveOutline(first);
   await store.saveNpcState(
-      id,
-      engine.NpcState.validate({
-        'character_id': '$id-npc',
-        'goals': [goal],
-        'memories': [
-          {
-            'id': _uuid(900),
-            'content': 'Met Mara at the causeway.',
-            'source_turn_id': '$id-${prefix}1',
-            'created_at': '2026-12-01T00:00:01Z',
-          },
-        ],
-      }));
+    id,
+    engine.NpcState.validate({
+      'character_id': '$id-npc',
+      'goals': [goal],
+      'memories': [
+        {
+          'id': _uuid(900),
+          'content': 'Met Mara at the causeway.',
+          'source_turn_id': '$id-${prefix}1',
+          'created_at': '2026-12-01T00:00:01Z',
+        },
+      ],
+    }),
+  );
   await store.saveMechanicalState(
-      id,
-      '$id-pc',
-      engine.MechanicalState.validate(
-          {'hit_points_current': 7, 'hit_points_maximum': 10}));
-  await store.saveCampaignFact(engine.CampaignFact.memory(
+    id,
+    '$id-pc',
+    engine.MechanicalState.validate({
+      'hit_points_current': 7,
+      'hit_points_maximum': 10,
+    }),
+  );
+  await store.saveCampaignFact(
+    engine.CampaignFact.memory(
       id,
       '$id-npc',
       engine.Memory.validate({
@@ -135,8 +156,11 @@ Future<void> seedEngineState(LocalDatabaseApi db, String id,
         'visibility': 'player',
         'source_turn_id': '$id-${prefix}1',
         'created_at': '2026-12-01T00:00:01Z',
-      })));
-  await store.saveCampaignFact(engine.CampaignFact.relationship(
+      }),
+    ),
+  );
+  await store.saveCampaignFact(
+    engine.CampaignFact.relationship(
       id,
       engine.Relationship.validate({
         'id': _uuid(902),
@@ -146,55 +170,67 @@ Future<void> seedEngineState(LocalDatabaseApi db, String id,
         'label': 'owes a favour',
         'visibility': 'player',
         'updated_at': '2026-12-01T00:00:01Z',
-      })));
+      }),
+    ),
+  );
   // A place from play, and one the player added beside it, which a
   // snapshot does not keep.
   await store.saveLocation(
-      id,
-      engine.Location.validate({
-        'id': _uuid(903),
-        'name': 'The Causeway',
-        'kind': 'wilderness',
-        'visibility': 'player',
-        'discovery': 'visited',
-        'source': 'play',
-        'source_turn_id': '$id-${prefix}1',
-        'created_at': '2026-12-01T00:00:01Z',
-        'updated_at': '2026-12-01T00:00:01Z',
-      }));
+    id,
+    engine.Location.validate({
+      'id': _uuid(903),
+      'name': 'The Causeway',
+      'kind': 'wilderness',
+      'visibility': 'player',
+      'discovery': 'visited',
+      'source': 'play',
+      'source_turn_id': '$id-${prefix}1',
+      'created_at': '2026-12-01T00:00:01Z',
+      'updated_at': '2026-12-01T00:00:01Z',
+    }),
+  );
   await store.saveLocation(
-      id,
-      engine.Location.validate({
-        'id': _uuid(904),
-        'name': 'Ferry Landing',
-        'links': [
-          {'to': _uuid(903), 'direction': 'north', 'distance': 'near'},
-        ],
-        'source': 'player',
-        'created_at': '2026-12-01T00:00:02Z',
-        'updated_at': '2026-12-01T00:00:02Z',
-      }));
+    id,
+    engine.Location.validate({
+      'id': _uuid(904),
+      'name': 'Ferry Landing',
+      'links': [
+        {'to': _uuid(903), 'direction': 'north', 'distance': 'near'},
+      ],
+      'source': 'player',
+      'created_at': '2026-12-01T00:00:02Z',
+      'updated_at': '2026-12-01T00:00:02Z',
+    }),
+  );
   for (var i = turns; i >= 1; i--) {
-    await store.saveJournalEntry(engine.JournalEntry.validate({
-      // Unique to the campaign, as IDs the engine makes are.
-      'id': _uuid(id.hashCode % 100000 * 10 + i),
-      'campaign_id': id,
-      'turn_id': '$id-$prefix$i',
-      'title': 'Entry $i',
-      'summary': 'What happened in turn $i.',
-      'event_type': 'turn',
-      'created_at': snapshotTime(i),
-    }));
+    await store.saveJournalEntry(
+      engine.JournalEntry.validate({
+        // Unique to the campaign, as IDs the engine makes are.
+        'id': _uuid(id.hashCode % 100000 * 10 + i),
+        'campaign_id': id,
+        'turn_id': '$id-$prefix$i',
+        'title': 'Entry $i',
+        'summary': 'What happened in turn $i.',
+        'event_type': 'turn',
+        'created_at': snapshotTime(i),
+      }),
+    );
   }
   if (turns == 0) return;
-  await db.applyChanges(LocalChanges(rows: [
-    EngineStateStore.storySummaryRow(
-        id,
-        StoredStorySummary(
+  await db.applyChanges(
+    LocalChanges(
+      rows: [
+        EngineStateStore.storySummaryRow(
+          id,
+          StoredStorySummary(
             summary: 'Mara followed the lights for $turns turns.',
             throughSequence: turns,
-            throughTurnId: '$id-$prefix$turns')),
-  ]));
+            throughTurnId: '$id-$prefix$turns',
+          ),
+        ),
+      ],
+    ),
+  );
   final snapshotId = 'snapshot-$id-$prefix$turns';
   await db.put('snapshots', snapshotId, {
     'id': snapshotId,
@@ -215,8 +251,12 @@ String Function() _uuids() {
 }
 
 /// What an [EngineStateStore] reads for campaign [id], as JSON.
-Future<Map<String, dynamic>> engineStateOf(LocalDatabaseApi db, String id,
-    {required String pc, required String npc}) async {
+Future<Map<String, dynamic>> engineStateOf(
+  LocalDatabaseApi db,
+  String id, {
+  required String pc,
+  required String npc,
+}) async {
   final store = EngineStateStore(db);
   return {
     'outlines': [for (final o in await store.outlines(id)) o.json],
@@ -226,10 +266,10 @@ Future<Map<String, dynamic>> engineStateOf(LocalDatabaseApi db, String id,
     'facts': [for (final f in await store.campaignFacts(id)) f.toJson()],
     'summary': switch (await store.storySummary(id)) {
       final summary? => {
-          'summary': summary.summary,
-          'through_sequence': summary.throughSequence,
-          'through_turn_id': summary.throughTurnId,
-        },
+        'summary': summary.summary,
+        'through_sequence': summary.throughSequence,
+        'through_turn_id': summary.throughTurnId,
+      },
       null => null,
     },
   };
@@ -242,12 +282,16 @@ final _settings = {
 
 /// A file with [content] and a correct checksum, as if exported.
 Uint8List fileWith(Map<String, dynamic> content, {int version = 1}) =>
-    Uint8List.fromList(utf8.encode(canonicalJson({
-      'format': CampaignBundle.format,
-      'format_version': version,
-      'checksum': CampaignBundle.checksumOf(content),
-      'content': content,
-    })));
+    Uint8List.fromList(
+      utf8.encode(
+        canonicalJson({
+          'format': CampaignBundle.format,
+          'format_version': version,
+          'checksum': CampaignBundle.checksumOf(content),
+          'content': content,
+        }),
+      ),
+    );
 
 Map<String, dynamic> contentOf(Uint8List bytes) =>
     (jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>)['content']
@@ -268,53 +312,69 @@ void main() {
     await phone.putSetting('campaign_pending_c1', '{"input":"secret plan"}');
   });
 
-  CampaignPorter porterOn(LocalDatabaseApi db) => CampaignPorter(db,
-      clock: () => DateTime.utc(2026, 12, 9, 12), newId: _ids());
+  CampaignPorter porterOn(LocalDatabaseApi db) => CampaignPorter(
+    db,
+    clock: () => DateTime.utc(2026, 12, 9, 12),
+    newId: _ids(),
+  );
 
   Future<Uint8List> exportPhone([List<String> ids = const ['c1']]) =>
       porterOn(phone).export(ids);
 
-  Future<ImportResult> importTo(LocalDatabaseApi db, Uint8List bytes,
-      {Map<String, ImportChoice> choices = const {}}) async {
+  Future<ImportResult> importTo(
+    LocalDatabaseApi db,
+    Uint8List bytes, {
+    Map<String, ImportChoice> choices = const {},
+  }) async {
     final porter = porterOn(db);
-    return porter.apply(await porter.plan(CampaignBundle.decode(bytes)),
-        choices: choices);
+    return porter.apply(
+      await porter.plan(CampaignBundle.decode(bytes)),
+      choices: choices,
+    );
   }
 
   group('export', () {
-    test(
-        'includes the campaign, its characters, turns, snapshots, recap '
+    test('includes the campaign, its characters, turns, snapshots, recap '
         'and default settings', () async {
       final content = contentOf(await exportPhone());
       final campaign = (content['campaigns'] as List).single as Map;
 
       expect(campaign['campaign']['prompt_settings'], {'tone': 'eerie'});
-      expect([for (final c in campaign['characters']) c['id']],
-          ['c1-npc', 'c1-pc']);
+      expect(
+        [for (final c in campaign['characters']) c['id']],
+        ['c1-npc', 'c1-pc'],
+      );
       final mara = (campaign['characters'] as List).last as Map;
       expect(mara['provenance']['source_name'], 'mara.png');
-      expect(mara['extensions']['unmapped_fields']['first_mes'],
-          'Hello, traveller.');
+      expect(
+        mara['extensions']['unmapped_fields']['first_mes'],
+        'Hello, traveller.',
+      );
       expect([for (final t in campaign['turns']) t['sequence']], [1, 2]);
       expect([for (final s in campaign['snapshots']) s['sequence']], [1, 2]);
-      expect(campaign['recap'],
-          {'summary': 'Recap of 2 turns', 'through_sequence': 2});
+      expect(campaign['recap'], {
+        'summary': 'Recap of 2 turns',
+        'through_sequence': 2,
+      });
       // Without the default models, a setting of the device (#510).
       expect(content['settings'], {
-        defaultCampaignPromptSettingsKey: {'tone': 'grim'}
+        defaultCampaignPromptSettingsKey: {'tone': 'grim'},
       });
     });
 
     test('leaves out failed story summary attempts (#500)', () async {
       await seedEngineState(phone, 'c1');
       final store = EngineStateStore(phone);
-      const attempts =
-          StorySummaryAttempts(failures: 2, lastAttemptSequence: 2);
+      const attempts = StorySummaryAttempts(
+        failures: 2,
+        lastAttemptSequence: 2,
+      );
       await store.saveStorySummaryAttempts('c1', attempts);
 
       Map<String, dynamic> engineState(Uint8List bytes) =>
           ((contentOf(bytes)['campaigns'] as List).single
-              as Map)['engine_state'] as Map<String, dynamic>;
+                  as Map)['engine_state']
+              as Map<String, dynamic>;
       final summary =
           (engineState(await exportPhone())['story_summaries'] as List).single
               as Map;
@@ -324,12 +384,16 @@ void main() {
 
       // A campaign with failed attempts and no summary exports none, and
       // the file imports.
-      await phone.applyChanges(LocalChanges(deletedRows: [
-        (
-          table: EngineTables.storySummaries,
-          id: EngineStateStore.storySummaryId('c1')
+      await phone.applyChanges(
+        LocalChanges(
+          deletedRows: [
+            (
+              table: EngineTables.storySummaries,
+              id: EngineStateStore.storySummaryId('c1'),
+            ),
+          ],
         ),
-      ]));
+      );
       await store.saveStorySummaryAttempts('c1', attempts);
       final bytes = await exportPhone();
       expect(engineState(bytes)['story_summaries'], isEmpty);
@@ -348,9 +412,11 @@ void main() {
 
     test('is deterministic and verifiable', () async {
       final first = await exportPhone();
-      final second = await CampaignPorter(phone,
-              clock: () => DateTime.utc(2027), newId: _ids())
-          .export(['c1']);
+      final second = await CampaignPorter(
+        phone,
+        clock: () => DateTime.utc(2027),
+        newId: _ids(),
+      ).export(['c1']);
 
       expect(canonicalJson(contentOf(first)), canonicalJson(contentOf(second)));
       final document = jsonDecode(utf8.decode(first)) as Map<String, dynamic>;
@@ -359,7 +425,9 @@ void main() {
       expect(document['database_schema'], 13);
       expect(document['exported_at'], '2026-12-09T12:00:00.000Z');
       expect(
-          document['checksum'], CampaignBundle.checksumOf(document['content']));
+        document['checksum'],
+        CampaignBundle.checksumOf(document['content']),
+      );
       expect(first, await exportPhone(), reason: 'same data, same bytes');
     });
 
@@ -370,9 +438,15 @@ void main() {
     test('refuses a campaign whose character is missing', () async {
       phone.tables['characters']!.remove('c1-npc');
       expect(
-          () => exportPhone(),
-          throwsA(isA<BundleException>().having((e) => e.message, 'message',
-              contains('one of its characters is missing'))));
+        () => exportPhone(),
+        throwsA(
+          isA<BundleException>().having(
+            (e) => e.message,
+            'message',
+            contains('one of its characters is missing'),
+          ),
+        ),
+      );
     });
   });
 
@@ -386,14 +460,19 @@ void main() {
         expect(desktop.tables[table], phone.tables[table], reason: table);
       }
       expect(desktop.tables['characters']!.keys, {'c1-pc', 'c1-npc'});
-      expect(desktop.tables['characters']!['c1-pc'],
-          phone.tables['characters']!['c1-pc']);
       expect(
-          desktop.settings[defaultCampaignPromptSettingsKey], {'tone': 'grim'});
+        desktop.tables['characters']!['c1-pc'],
+        phone.tables['characters']!['c1-pc'],
+      );
+      expect(desktop.settings[defaultCampaignPromptSettingsKey], {
+        'tone': 'grim',
+      });
       expect(desktop.settings, isNot(contains('campaign_pending_c1')));
       // And back again: the export from the new device has the same content.
-      expect(canonicalJson(contentOf(await porterOn(desktop).export(['c1']))),
-          canonicalJson(contentOf(await exportPhone())));
+      expect(
+        canonicalJson(contentOf(await porterOn(desktop).export(['c1']))),
+        canonicalJson(contentOf(await exportPhone())),
+      );
     });
 
     test('a turn keeps the place it ended at (#347)', () async {
@@ -411,8 +490,7 @@ void main() {
       }
     });
 
-    test(
-        "an older bundle's default models are not imported, its other "
+    test("an older bundle's default models are not imported, its other "
         'defaults are (#510)', () async {
       final content = contentOf(await exportPhone());
       content['settings'] = {
@@ -433,11 +511,12 @@ void main() {
       final result = await importTo(desktop, fileWith(content));
 
       expect(result.settingsImported, isTrue);
-      expect(desktop.settings[defaultCampaignPromptSettingsKey],
-          {'story_tone': 'Grim'});
-      final defaults =
-          await DefaultPromptSettingsStore(LocalSettingsRepository(desktop))
-              .load();
+      expect(desktop.settings[defaultCampaignPromptSettingsKey], {
+        'story_tone': 'Grim',
+      });
+      final defaults = await DefaultPromptSettingsStore(
+        LocalSettingsRepository(desktop),
+      ).load();
       expect(defaults!.storyTone, 'Grim');
       expect(defaults.modelSettings.provider, openRouterProviderId);
       expect(defaults.modelSettings.model, isNull);
@@ -457,67 +536,84 @@ void main() {
       expect(desktop.settings[defaultCampaignPromptSettingsKey], {'tone': 'x'});
     });
 
-    test('a character that differs from the device copy gets a new ID',
-        () async {
-      await desktop.put(
-          'characters', 'c1-pc', character('c1-pc', 'user', 'Local Mara'));
+    test(
+      'a character that differs from the device copy gets a new ID',
+      () async {
+        await desktop.put(
+          'characters',
+          'c1-pc',
+          character('c1-pc', 'user', 'Local Mara'),
+        );
 
-      await importTo(desktop, await exportPhone());
+        await importTo(desktop, await exportPhone());
 
-      expect(desktop.tables['characters']!['c1-pc']!['name'], 'Local Mara');
-      final campaign = desktop.tables['campaigns']!['c1']!;
-      expect(campaign['user_character_id'], isNot('c1-pc'));
-      expect(
+        expect(desktop.tables['characters']!['c1-pc']!['name'], 'Local Mara');
+        final campaign = desktop.tables['campaigns']!['c1']!;
+        expect(campaign['user_character_id'], isNot('c1-pc'));
+        expect(
           desktop.tables['characters']![campaign['user_character_id']]!['name'],
-          'Mara');
-    });
+          'Mara',
+        );
+      },
+    );
 
     test('a turn ID used by another campaign is not taken over', () async {
       await seedCampaign(desktop, 'other');
-      await desktop.put('turns', 'c1-t1', {
-        ...turn('other', 3),
-        'id': 'c1-t1',
-      });
+      await desktop.put('turns', 'c1-t1', {...turn('other', 3), 'id': 'c1-t1'});
 
       await importTo(desktop, await exportPhone());
 
       expect(desktop.tables['turns']!['c1-t1']!['campaign_id'], 'other');
       final imported = await desktop.listCampaignItems('turns', 'c1');
       expect(
-          [for (final t in imported) t['narration']], ['story 1', 'story 2']);
+        [for (final t in imported) t['narration']],
+        ['story 1', 'story 2'],
+      );
     });
   });
 
   group('invalid files', () {
     Future<void> expectRefused(List<int> bytes, Matcher message) async {
       await expectLater(
-          () => importTo(desktop, Uint8List.fromList(bytes)),
-          throwsA(isA<BundleException>()
-              .having((e) => e.message, 'message', message)));
+        () => importTo(desktop, Uint8List.fromList(bytes)),
+        throwsA(
+          isA<BundleException>().having((e) => e.message, 'message', message),
+        ),
+      );
       expect(desktop.tables, isEmpty, reason: 'nothing was written');
       expect(desktop.settings, isEmpty);
     }
 
     test('are refused before anything is written', () async {
       await expectRefused(utf8.encode('not json'), contains('damaged'));
-      await expectRefused(utf8.encode('{"format":"other"}'),
-          contains('not an AzeRPG campaign export'));
       await expectRefused(
-          fileWith(contentOf(await exportPhone()),
-              version: CampaignBundle.formatVersion + 1),
-          contains('newer version of AzeRPG'));
+        utf8.encode('{"format":"other"}'),
+        contains('not an AzeRPG campaign export'),
+      );
       await expectRefused(
-          utf8.encode('{"format":"azerpg-campaign-bundle","format_version":1}'),
-          contains('incomplete'));
+        fileWith(
+          contentOf(await exportPhone()),
+          version: CampaignBundle.formatVersion + 1,
+        ),
+        contains('newer version of AzeRPG'),
+      );
+      await expectRefused(
+        utf8.encode('{"format":"azerpg-campaign-bundle","format_version":1}'),
+        contains('incomplete'),
+      );
     });
 
     test('a changed or corrupted export fails its checksum', () async {
       final text = utf8.decode(await exportPhone());
-      await expectRefused(utf8.encode(text.replaceFirst('story 2', 'story X')),
-          contains('checksum'));
+      await expectRefused(
+        utf8.encode(text.replaceFirst('story 2', 'story X')),
+        contains('checksum'),
+      );
       final bytes = await exportPhone();
       await expectRefused(
-          bytes.sublist(0, bytes.length - 40), contains('damaged'));
+        bytes.sublist(0, bytes.length - 40),
+        contains('damaged'),
+      );
     });
 
     test('an incomplete campaign is refused with its problems named', () async {
@@ -527,9 +623,12 @@ void main() {
       (campaign['turns'] as List).removeAt(0);
 
       await expectRefused(
-          fileWith(content),
-          allOf(contains('"Marsh Lights": is missing its primary NPC.'),
-              contains('not numbered 1 to 1')));
+        fileWith(content),
+        allOf(
+          contains('"Marsh Lights": is missing its primary NPC.'),
+          contains('not numbered 1 to 1'),
+        ),
+      );
     });
 
     test('rows that do not belong are refused', () async {
@@ -540,11 +639,13 @@ void main() {
       campaign['recap']['through_sequence'] = 5;
 
       await expectRefused(
-          fileWith(content),
-          allOf(
-              contains('turn 2 belongs to another campaign'),
-              contains('a snapshot of a turn it does not have'),
-              contains('a recap that does not match its turns')));
+        fileWith(content),
+        allOf(
+          contains('turn 2 belongs to another campaign'),
+          contains('a snapshot of a turn it does not have'),
+          contains('a recap that does not match its turns'),
+        ),
+      );
     });
 
     test('a failed write saves nothing', () async {
@@ -557,27 +658,32 @@ void main() {
   });
 
   group('upgrades', () {
-    test('an export from before recaps and #159 settings is upgraded',
-        () async {
-      final content = contentOf(await exportPhone());
-      final campaign = (content['campaigns'] as List).single as Map;
-      campaign.remove('recap');
-      content['settings'] = {
-        legacyCampaignPromptSettingsKey: {
+    test(
+      'an export from before recaps and #159 settings is upgraded',
+      () async {
+        final content = contentOf(await exportPhone());
+        final campaign = (content['campaigns'] as List).single as Map;
+        campaign.remove('recap');
+        content['settings'] = {
+          legacyCampaignPromptSettingsKey: {
+            'tone': 'old',
+            'model_settings': {
+              'model': 'openai/gpt-4o-mini',
+              'temperature': 0.9,
+            },
+          },
+        };
+
+        await importTo(desktop, fileWith(content));
+
+        expect(desktop.tables['recaps'], isNull);
+        expect(desktop.tables['turns']!.length, 2);
+        // The model settings are converted, then left out (#510).
+        expect(desktop.settings[defaultCampaignPromptSettingsKey], {
           'tone': 'old',
-          'model_settings': {'model': 'openai/gpt-4o-mini', 'temperature': 0.9},
-        },
-      };
-
-      await importTo(desktop, fileWith(content));
-
-      expect(desktop.tables['recaps'], isNull);
-      expect(desktop.tables['turns']!.length, 2);
-      // The model settings are converted, then left out (#510).
-      expect(desktop.settings[defaultCampaignPromptSettingsKey], {
-        'tone': 'old',
-      });
-    });
+        });
+      },
+    );
   });
 
   group('conflicts', () {
@@ -591,58 +697,75 @@ void main() {
       expect(plan.campaigns.single.choices, isEmpty);
     });
 
-    test('merge adds the newer turns when the device has the earlier ones',
-        () async {
-      await seedCampaign(desktop, 'c1', turns: 1, title: 'Desktop title');
-      await seedCampaign(phone, 'c1', turns: 3);
-      final bytes = await exportPhone();
+    test(
+      'merge adds the newer turns when the device has the earlier ones',
+      () async {
+        await seedCampaign(desktop, 'c1', turns: 1, title: 'Desktop title');
+        await seedCampaign(phone, 'c1', turns: 3);
+        final bytes = await exportPhone();
 
-      final planned = (await planOn(desktop, bytes)).conflicts.single;
-      expect(planned.canMerge, isTrue);
-      expect(planned.newTurns, 2);
-      expect(planned.suggested, ImportChoice.merge);
-      expect(planned.choices,
-          [ImportChoice.merge, ImportChoice.newCopy, ImportChoice.replace]);
+        final planned = (await planOn(desktop, bytes)).conflicts.single;
+        expect(planned.canMerge, isTrue);
+        expect(planned.newTurns, 2);
+        expect(planned.suggested, ImportChoice.merge);
+        expect(planned.choices, [
+          ImportChoice.merge,
+          ImportChoice.newCopy,
+          ImportChoice.replace,
+        ]);
 
-      await importTo(desktop, bytes);
+        await importTo(desktop, bytes);
 
-      final turns = await desktop.listCampaignItems('turns', 'c1');
-      expect([for (final t in turns) t['id']], ['c1-t1', 'c1-t2', 'c1-t3']);
-      expect((await desktop.listCampaignItems('snapshots', 'c1')).length, 3);
-      expect(desktop.tables['recaps']!['c1']!['through_sequence'], 3);
-      expect(desktop.tables['campaigns']!['c1']!['title'], 'Desktop title');
-    });
+        final turns = await desktop.listCampaignItems('turns', 'c1');
+        expect([for (final t in turns) t['id']], ['c1-t1', 'c1-t2', 'c1-t3']);
+        expect((await desktop.listCampaignItems('snapshots', 'c1')).length, 3);
+        expect(desktop.tables['recaps']!['c1']!['through_sequence'], 3);
+        expect(desktop.tables['campaigns']!['c1']!['title'], 'Desktop title');
+      },
+    );
 
     test('merge is not offered when the turns differ', () async {
       await seedCampaign(desktop, 'c1', turns: 3, prefix: 'desk');
 
-      final planned =
-          (await planOn(desktop, await exportPhone())).conflicts.single;
+      final planned = (await planOn(
+        desktop,
+        await exportPhone(),
+      )).conflicts.single;
 
       expect(planned.canMerge, isFalse);
       expect(planned.choices, [ImportChoice.newCopy, ImportChoice.replace]);
       expect(planned.suggested, ImportChoice.newCopy);
       await expectLater(
-          importTo(desktop, await exportPhone(),
-              choices: {'c1': ImportChoice.merge}),
-          throwsArgumentError);
+        importTo(
+          desktop,
+          await exportPhone(),
+          choices: {'c1': ImportChoice.merge},
+        ),
+        throwsArgumentError,
+      );
     });
 
     test('keep both imports a separate copy with new IDs', () async {
       await seedCampaign(desktop, 'c1', turns: 3, prefix: 'desk');
       final before = jsonEncode(desktop.tables);
 
-      final result = await importTo(desktop, await exportPhone(),
-          choices: {'c1': ImportChoice.newCopy});
+      final result = await importTo(
+        desktop,
+        await exportPhone(),
+        choices: {'c1': ImportChoice.newCopy},
+      );
 
       expect(result.titles, ['Marsh Lights (imported)']);
-      final copy = desktop.tables['campaigns']!.values
-          .singleWhere((c) => c['id'] != 'c1');
+      final copy = desktop.tables['campaigns']!.values.singleWhere(
+        (c) => c['id'] != 'c1',
+      );
       expect(copy['title'], 'Marsh Lights (imported)');
       final turns = await desktop.listCampaignItems('turns', copy['id']);
       expect([for (final t in turns) t['narration']], ['story 1', 'story 2']);
-      expect(desktop.tables['characters']![copy['primary_npc_id']]!['name'],
-          'Oren');
+      expect(
+        desktop.tables['characters']![copy['primary_npc_id']]!['name'],
+        'Oren',
+      );
       expect(desktop.tables['recaps']![copy['id']]!['through_sequence'], 2);
       // The device's campaign and its rows are untouched.
       final original = jsonDecode(before) as Map<String, dynamic>;
@@ -654,11 +777,19 @@ void main() {
     });
 
     test('replace swaps the device campaign for the imported one', () async {
-      await seedCampaign(desktop, 'c1',
-          turns: 3, prefix: 'desk', title: 'Desktop title');
+      await seedCampaign(
+        desktop,
+        'c1',
+        turns: 3,
+        prefix: 'desk',
+        title: 'Desktop title',
+      );
 
-      await importTo(desktop, await exportPhone(),
-          choices: {'c1': ImportChoice.replace});
+      await importTo(
+        desktop,
+        await exportPhone(),
+        choices: {'c1': ImportChoice.replace},
+      );
 
       final turns = await desktop.listCampaignItems('turns', 'c1');
       expect([for (final t in turns) t['id']], ['c1-t1', 'c1-t2']);
@@ -667,48 +798,62 @@ void main() {
       expect(desktop.tables['campaigns']!['c1']!['title'], 'Marsh Lights');
     });
 
-    test('a changed model travels with the campaign; merge keeps the device\'s',
-        () async {
-      const changed = CampaignModelSettings(
+    test(
+      'a changed model travels with the campaign; merge keeps the device\'s',
+      () async {
+        const changed = CampaignModelSettings(
           model: 'anthropic/claude-3.5-sonnet',
           temperature: 1.1,
-          maxOutputTokens: 1024);
-      await CampaignModelSettingsService(phone).set('c1', changed);
-      Map<String, dynamic>? model(Map<String, dynamic> campaign) =>
-          (campaign['prompt_settings'] as Map)['model_settings']
-              as Map<String, dynamic>?;
-      final expected = changed.toJson();
+          maxOutputTokens: 1024,
+        );
+        await CampaignModelSettingsService(phone).set('c1', changed);
+        Map<String, dynamic>? model(Map<String, dynamic> campaign) =>
+            (campaign['prompt_settings'] as Map)['model_settings']
+                as Map<String, dynamic>?;
+        final expected = changed.toJson();
 
-      // Replace.
-      await seedCampaign(desktop, 'c1', turns: 3, prefix: 'desk');
-      await importTo(desktop, await exportPhone(),
-          choices: {'c1': ImportChoice.replace});
-      expect(model(desktop.tables['campaigns']!['c1']!), expected);
-      expect(
+        // Replace.
+        await seedCampaign(desktop, 'c1', turns: 3, prefix: 'desk');
+        await importTo(
+          desktop,
+          await exportPhone(),
+          choices: {'c1': ImportChoice.replace},
+        );
+        expect(model(desktop.tables['campaigns']!['c1']!), expected);
+        expect(
           (desktop.tables['campaigns']!['c1']!['prompt_settings']
               as Map)['tone'],
-          'eerie');
+          'eerie',
+        );
 
-      // Keep both.
-      final other = MemoryDatabase();
-      await seedCampaign(other, 'c1', turns: 3, prefix: 'desk');
-      await importTo(other, await exportPhone(),
-          choices: {'c1': ImportChoice.newCopy});
-      final copy =
-          other.tables['campaigns']!.values.singleWhere((c) => c['id'] != 'c1');
-      expect(model(copy), expected);
-      expect(model(other.tables['campaigns']!['c1']!), isNull);
+        // Keep both.
+        final other = MemoryDatabase();
+        await seedCampaign(other, 'c1', turns: 3, prefix: 'desk');
+        await importTo(
+          other,
+          await exportPhone(),
+          choices: {'c1': ImportChoice.newCopy},
+        );
+        final copy = other.tables['campaigns']!.values.singleWhere(
+          (c) => c['id'] != 'c1',
+        );
+        expect(model(copy), expected);
+        expect(model(other.tables['campaigns']!['c1']!), isNull);
 
-      // Merge keeps the device's campaign details, its model included.
-      final earlier = MemoryDatabase();
-      await seedCampaign(earlier, 'c1', turns: 1);
-      await seedCampaign(phone, 'c1', turns: 3);
-      await CampaignModelSettingsService(phone).set('c1', changed);
-      await importTo(earlier, await exportPhone(),
-          choices: {'c1': ImportChoice.merge});
-      expect(await earlier.listCampaignItems('turns', 'c1'), hasLength(3));
-      expect(model(earlier.tables['campaigns']!['c1']!), isNull);
-    });
+        // Merge keeps the device's campaign details, its model included.
+        final earlier = MemoryDatabase();
+        await seedCampaign(earlier, 'c1', turns: 1);
+        await seedCampaign(phone, 'c1', turns: 3);
+        await CampaignModelSettingsService(phone).set('c1', changed);
+        await importTo(
+          earlier,
+          await exportPhone(),
+          choices: {'c1': ImportChoice.merge},
+        );
+        expect(await earlier.listCampaignItems('turns', 'c1'), hasLength(3));
+        expect(model(earlier.tables['campaigns']!['c1']!), isNull);
+      },
+    );
 
     test('export all moves several campaigns at once', () async {
       await seedCampaign(phone, 'c2', title: 'Second');
@@ -746,19 +891,29 @@ void main() {
         'through_sequence': 2,
         'through_turn_id': 'c1-t2',
       });
-      expect([for (final row in state['locations']) row['location']['name']],
-          ['The Causeway', 'Ferry Landing']);
-      expect([for (final row in state['campaign_facts']) row['kind']],
-          ['memory', 'relationship']);
+      expect(
+        [for (final row in state['locations']) row['location']['name']],
+        ['The Causeway', 'Ferry Landing'],
+      );
+      expect(
+        [for (final row in state['campaign_facts']) row['kind']],
+        ['memory', 'relationship'],
+      );
       expect([for (final row in state['outlines']) row['version']], [1, 2]);
-      expect([for (final row in state['journal_entries']) row['title']],
-          ['Entry 1', 'Entry 2']);
+      expect(
+        [for (final row in state['journal_entries']) row['title']],
+        ['Entry 1', 'Entry 2'],
+      );
       expect((state['npc_states'] as List).single['id'], 'c1:c1-npc');
       expect(
-          (state['mechanical_states'] as List).single['character_id'], 'c1-pc');
+        (state['mechanical_states'] as List).single['character_id'],
+        'c1-pc',
+      );
       // Rows are the database's, unchanged.
-      expect((state['outlines'] as List).first,
-          phone.tables[EngineTables.outlines]!['c1:1']);
+      expect(
+        (state['outlines'] as List).first,
+        phone.tables[EngineTables.outlines]!['c1:1'],
+      );
     });
 
     test('a campaign with none is exported with empty lists', () async {
@@ -785,118 +940,153 @@ void main() {
       expect(desktop.tables['snapshots'], phone.tables['snapshots']);
     });
 
-    test('keep both renames it for the copy and leaves the original alone',
-        () async {
-      await seedCampaign(desktop, 'c1');
-      await seedEngineState(desktop, 'c1', goal: 'Stay on the device');
-      final before = jsonEncode(desktop.tables);
-      final porter = CampaignPorter(desktop, newId: _uuids());
+    test(
+      'keep both renames it for the copy and leaves the original alone',
+      () async {
+        await seedCampaign(desktop, 'c1');
+        await seedEngineState(desktop, 'c1', goal: 'Stay on the device');
+        final before = jsonEncode(desktop.tables);
+        final porter = CampaignPorter(desktop, newId: _uuids());
 
-      await porter.apply(
+        await porter.apply(
           await porter.plan(CampaignBundle.decode(await exportPhone())),
-          choices: {'c1': ImportChoice.newCopy});
+          choices: {'c1': ImportChoice.newCopy},
+        );
 
-      final copy = desktop.tables['campaigns']!.values
-          .singleWhere((c) => c['id'] != 'c1');
-      final id = copy['id'] as String;
-      final npc = copy['primary_npc_id'] as String;
-      final pc = copy['user_character_id'] as String;
-      final turnIds = [
-        for (final t in await desktop.listCampaignItems('turns', id)) t['id']
-      ];
-      final state = await engineStateOf(desktop, id, pc: pc, npc: npc);
-      final source = await stateOf(phone, 'c1');
+        final copy = desktop.tables['campaigns']!.values.singleWhere(
+          (c) => c['id'] != 'c1',
+        );
+        final id = copy['id'] as String;
+        final npc = copy['primary_npc_id'] as String;
+        final pc = copy['user_character_id'] as String;
+        final turnIds = [
+          for (final t in await desktop.listCampaignItems('turns', id)) t['id'],
+        ];
+        final state = await engineStateOf(desktop, id, pc: pc, npc: npc);
+        final source = await stateOf(phone, 'c1');
 
-      // The same state, under the copy's IDs.
-      expect([for (final o in state['outlines']) o['version']], [1, 2]);
-      expect([for (final o in state['outlines']) o['campaign_id']], [id, id]);
-      expect(state['npc']['character_id'], npc);
-      expect(state['npc']['goals'], ['Guard the marsh']);
-      expect(state['npc']['memories'][0]['source_turn_id'], turnIds[0]);
-      expect(state['mechanical'], source['mechanical']);
-      final facts = (state['facts'] as List).cast<Map<String, dynamic>>();
-      expect([for (final f in facts) f['owner_id']], [npc, npc]);
-      expect(facts[0]['record']['source_turn_id'], turnIds[0]);
-      expect(facts[1]['record']['object_id'], pc);
-      final journal = (state['journal'] as List).cast<Map<String, dynamic>>();
-      expect([for (final e in journal) e['turn_id']], turnIds);
-      expect([for (final e in journal) e['campaign_id']], [id, id]);
-      expect({
-        for (final e in journal) e['id']
-      }, isNot(anyElement(isIn([for (final e in source['journal']) e['id']]))));
-      // Nothing in the copy still names the campaign it came from: not `c1`,
-      // nor an ID that starts with it (`c1-npc`, `c1:1`). The two letters
-      // alone would also match the random IDs inside the outline.
-      final oldId = RegExp('[":]c1[":-]');
-      for (final table in [...EngineTables.all, 'snapshots']) {
-        final rows = await desktop.listCampaignItems(table, id);
-        expect(rows, isNotEmpty, reason: table);
-        expect(jsonEncode(rows), isNot(contains(oldId)), reason: table);
-      }
-      expect(jsonEncode(phone.tables[EngineTables.npcStates]), contains(oldId),
-          reason: 'the check finds an old ID where there is one');
-      final kept = SnapshotState.of(
-          (await desktop.listCampaignItems('snapshots', id)).last);
-      expect(kept.npcStates.single['id'], '$id:$npc');
-      expect(kept.outline!['id'], '$id:2');
-      expect(kept.campaignFacts, hasLength(2));
-      // The snapshot keeps the place from play only.
-      expect(
-          [for (final row in kept.locations) row['id']], ['$id:${_uuid(903)}']);
-      final places = await EngineStateStore(desktop).locations(id);
-      expect([for (final place in places) place.name],
-          ['The Causeway', 'Ferry Landing']);
-      expect(places.first.sourceTurnId, turnIds[0]);
-      expect(places.last.links.single.to, places.first.id);
-      expect(state['summary'], {
-        'summary': 'Mara followed the lights for 2 turns.',
-        'through_sequence': 2,
-        'through_turn_id': turnIds.last,
-      });
-      expect(desktop.tables[EngineTables.storySummaries],
-          contains(EngineStateStore.storySummaryId(id)));
-
-      // The device's campaign and its rows are untouched.
-      final original = jsonDecode(before) as Map<String, dynamic>;
-      for (final table in original.keys) {
-        for (final rowId in (original[table] as Map).keys) {
-          expect(desktop.tables[table]![rowId], original[table][rowId],
-              reason: '$table $rowId');
+        // The same state, under the copy's IDs.
+        expect([for (final o in state['outlines']) o['version']], [1, 2]);
+        expect([for (final o in state['outlines']) o['campaign_id']], [id, id]);
+        expect(state['npc']['character_id'], npc);
+        expect(state['npc']['goals'], ['Guard the marsh']);
+        expect(state['npc']['memories'][0]['source_turn_id'], turnIds[0]);
+        expect(state['mechanical'], source['mechanical']);
+        final facts = (state['facts'] as List).cast<Map<String, dynamic>>();
+        expect([for (final f in facts) f['owner_id']], [npc, npc]);
+        expect(facts[0]['record']['source_turn_id'], turnIds[0]);
+        expect(facts[1]['record']['object_id'], pc);
+        final journal = (state['journal'] as List).cast<Map<String, dynamic>>();
+        expect([for (final e in journal) e['turn_id']], turnIds);
+        expect([for (final e in journal) e['campaign_id']], [id, id]);
+        expect(
+          {for (final e in journal) e['id']},
+          isNot(anyElement(isIn([for (final e in source['journal']) e['id']]))),
+        );
+        // Nothing in the copy still names the campaign it came from: not `c1`,
+        // nor an ID that starts with it (`c1-npc`, `c1:1`). The two letters
+        // alone would also match the random IDs inside the outline.
+        final oldId = RegExp('[":]c1[":-]');
+        for (final table in [...EngineTables.all, 'snapshots']) {
+          final rows = await desktop.listCampaignItems(table, id);
+          expect(rows, isNotEmpty, reason: table);
+          expect(jsonEncode(rows), isNot(contains(oldId)), reason: table);
         }
-      }
+        expect(
+          jsonEncode(phone.tables[EngineTables.npcStates]),
+          contains(oldId),
+          reason: 'the check finds an old ID where there is one',
+        );
+        final kept = SnapshotState.of(
+          (await desktop.listCampaignItems('snapshots', id)).last,
+        );
+        expect(kept.npcStates.single['id'], '$id:$npc');
+        expect(kept.outline!['id'], '$id:2');
+        expect(kept.campaignFacts, hasLength(2));
+        // The snapshot keeps the place from play only.
+        expect(
+          [for (final row in kept.locations) row['id']],
+          ['$id:${_uuid(903)}'],
+        );
+        final places = await EngineStateStore(desktop).locations(id);
+        expect(
+          [for (final place in places) place.name],
+          ['The Causeway', 'Ferry Landing'],
+        );
+        expect(places.first.sourceTurnId, turnIds[0]);
+        expect(places.last.links.single.to, places.first.id);
+        expect(state['summary'], {
+          'summary': 'Mara followed the lights for 2 turns.',
+          'through_sequence': 2,
+          'through_turn_id': turnIds.last,
+        });
+        expect(
+          desktop.tables[EngineTables.storySummaries],
+          contains(EngineStateStore.storySummaryId(id)),
+        );
 
-      // Restoring the copy changes only the copy.
-      await desktop.restoreCampaignTo(id, 2);
-      expect(
+        // The device's campaign and its rows are untouched.
+        final original = jsonDecode(before) as Map<String, dynamic>;
+        for (final table in original.keys) {
+          for (final rowId in (original[table] as Map).keys) {
+            expect(
+              desktop.tables[table]![rowId],
+              original[table][rowId],
+              reason: '$table $rowId',
+            );
+          }
+        }
+
+        // Restoring the copy changes only the copy.
+        await desktop.restoreCampaignTo(id, 2);
+        expect(
           (await engineStateOf(desktop, id, pc: pc, npc: npc))['npc']['goals'],
-          ['Guard the marsh']);
-      expect((await stateOf(desktop, 'c1'))['npc']['goals'],
-          ['Stay on the device']);
-    });
+          ['Guard the marsh'],
+        );
+        expect((await stateOf(desktop, 'c1'))['npc']['goals'], [
+          'Stay on the device',
+        ]);
+      },
+    );
 
-    test('replace swaps the device\'s engine state for the imported one',
-        () async {
-      await seedCampaign(desktop, 'c1', turns: 3, prefix: 'desk');
-      await seedEngineState(desktop, 'c1',
-          turns: 3, prefix: 'desk', goal: 'Stay on the device');
-      await EngineStateStore(desktop).saveNpcState(
-          'c1', engine.NpcState.validate({'character_id': 'someone-else'}));
+    test(
+      'replace swaps the device\'s engine state for the imported one',
+      () async {
+        await seedCampaign(desktop, 'c1', turns: 3, prefix: 'desk');
+        await seedEngineState(
+          desktop,
+          'c1',
+          turns: 3,
+          prefix: 'desk',
+          goal: 'Stay on the device',
+        );
+        await EngineStateStore(desktop).saveNpcState(
+          'c1',
+          engine.NpcState.validate({'character_id': 'someone-else'}),
+        );
 
-      await importTo(desktop, await exportPhone(),
-          choices: {'c1': ImportChoice.replace});
+        await importTo(
+          desktop,
+          await exportPhone(),
+          choices: {'c1': ImportChoice.replace},
+        );
 
-      expect(await stateOf(desktop, 'c1'), await stateOf(phone, 'c1'));
-      for (final table in EngineTables.all) {
-        expect(desktop.tables[table], phone.tables[table], reason: table);
-      }
-    });
+        expect(await stateOf(desktop, 'c1'), await stateOf(phone, 'c1'));
+        for (final table in EngineTables.all) {
+          expect(desktop.tables[table], phone.tables[table], reason: table);
+        }
+      },
+    );
 
     test('merge takes the imported state when it adds turns', () async {
       await seedCampaign(desktop, 'c1', turns: 1);
       await seedEngineState(desktop, 'c1', turns: 1, goal: 'An earlier goal');
 
-      await importTo(desktop, await exportPhone(),
-          choices: {'c1': ImportChoice.merge});
+      await importTo(
+        desktop,
+        await exportPhone(),
+        choices: {'c1': ImportChoice.merge},
+      );
 
       expect(await stateOf(desktop, 'c1'), await stateOf(phone, 'c1'));
       expect(await desktop.listCampaignItems('turns', 'c1'), hasLength(2));
@@ -909,8 +1099,11 @@ void main() {
       final campaign = (content['campaigns'] as List).single as Map;
       (campaign['engine_state'] as Map)['story_summaries'] = <Object>[];
 
-      await importTo(desktop, fileWith(content, version: 6),
-          choices: {'c1': ImportChoice.merge});
+      await importTo(
+        desktop,
+        fileWith(content, version: 6),
+        choices: {'c1': ImportChoice.merge},
+      );
 
       expect((await stateOf(desktop, 'c1'))['summary'], {
         'summary': 'Mara followed the lights for 1 turns.',
@@ -924,8 +1117,11 @@ void main() {
       await seedEngineState(desktop, 'c1', goal: 'Stay on the device');
       final before = jsonEncode(desktop.tables);
 
-      await importTo(desktop, await exportPhone(),
-          choices: {'c1': ImportChoice.merge});
+      await importTo(
+        desktop,
+        await exportPhone(),
+        choices: {'c1': ImportChoice.merge},
+      );
 
       expect(jsonEncode(desktop.tables), before);
     });
@@ -941,14 +1137,19 @@ void main() {
       await importTo(desktop, fileWith(content, version: 2));
 
       expect(desktop.tables[EngineTables.campaignFacts], isNull);
-      expect((await stateOf(desktop, 'c1'))['npc'],
-          (await stateOf(phone, 'c1'))['npc']);
+      expect(
+        (await stateOf(desktop, 'c1'))['npc'],
+        (await stateOf(phone, 'c1'))['npc'],
+      );
       // Restoring to a snapshot from before campaign facts leaves none.
       await EngineStateStore(desktop).saveCampaignFact(
-          (await EngineStateStore(phone).campaignFacts('c1')).first);
+        (await EngineStateStore(phone).campaignFacts('c1')).first,
+      );
       await desktop.restoreCampaignTo('c1', 2);
-      expect(await desktop.listCampaignItems(EngineTables.campaignFacts, 'c1'),
-          isEmpty);
+      expect(
+        await desktop.listCampaignItems(EngineTables.campaignFacts, 'c1'),
+        isEmpty,
+      );
     });
 
     test('a format 5 export imports with no story summary', () async {
@@ -959,8 +1160,10 @@ void main() {
       await importTo(desktop, fileWith(content, version: 5));
 
       expect(desktop.tables[EngineTables.storySummaries], isNull);
-      expect((await stateOf(desktop, 'c1'))['npc'],
-          (await stateOf(phone, 'c1'))['npc']);
+      expect(
+        (await stateOf(desktop, 'c1'))['npc'],
+        (await stateOf(phone, 'c1'))['npc'],
+      );
       expect((await stateOf(desktop, 'c1'))['summary'], isNull);
     });
 
@@ -968,26 +1171,31 @@ void main() {
       Future<void> pinOnPhone() async {
         final store = EngineStateStore(phone);
         final [memory, relationship] = await store.campaignFacts('c1');
-        await store
-            .saveCampaignFact(memory.pinnedByPlayer('2026-12-02T00:00:00Z'));
+        await store.saveCampaignFact(
+          memory.pinnedByPlayer('2026-12-02T00:00:00Z'),
+        );
         await store.saveCampaignFact(relationship.unpinnedByPlayer());
       }
 
       test('travels with the campaign', () async {
         await pinOnPhone();
         final content = contentOf(await exportPhone());
-        final facts = (((content['campaigns'] as List).single
-            as Map)['engine_state'] as Map)['campaign_facts'] as List;
+        final facts =
+            (((content['campaigns'] as List).single as Map)['engine_state']
+                    as Map)['campaign_facts']
+                as List;
         expect(facts[0]['pinned'], isTrue);
         expect(facts[0]['pinned_at'], '2026-12-02T00:00:00Z');
         expect(facts[1]['player_unpinned'], isTrue);
 
         await importTo(desktop, await exportPhone());
 
-        expect(desktop.tables[EngineTables.campaignFacts],
-            phone.tables[EngineTables.campaignFacts]);
-        final [memory, relationship] =
-            await EngineStateStore(desktop).campaignFacts('c1');
+        expect(
+          desktop.tables[EngineTables.campaignFacts],
+          phone.tables[EngineTables.campaignFacts],
+        );
+        final [memory, relationship] = await EngineStateStore(desktop)
+            .campaignFacts('c1');
         expect(memory.pinned, isTrue);
         expect(memory.pinnedAt, '2026-12-02T00:00:00Z');
         expect(relationship.playerUnpinned, isTrue);
@@ -998,13 +1206,15 @@ void main() {
         await seedCampaign(desktop, 'c1');
         final porter = CampaignPorter(desktop, newId: _uuids());
         await porter.apply(
-            await porter.plan(CampaignBundle.decode(await exportPhone())),
-            choices: {'c1': ImportChoice.newCopy});
+          await porter.plan(CampaignBundle.decode(await exportPhone())),
+          choices: {'c1': ImportChoice.newCopy},
+        );
 
-        final copy = desktop.tables['campaigns']!.values
-            .singleWhere((c) => c['id'] != 'c1');
-        final [memory, relationship] =
-            await EngineStateStore(desktop).campaignFacts(copy['id'] as String);
+        final copy = desktop.tables['campaigns']!.values.singleWhere(
+          (c) => c['id'] != 'c1',
+        );
+        final [memory, relationship] = await EngineStateStore(desktop)
+            .campaignFacts(copy['id'] as String);
         expect(memory.pinned, isTrue);
         expect(memory.pinnedAt, '2026-12-02T00:00:00Z');
         expect(relationship.playerUnpinned, isTrue);
@@ -1013,17 +1223,19 @@ void main() {
       test('a format 6 export imports with nothing pinned', () async {
         // A memory of high importance, as a format 6 export holds it: no
         // pin state, which an older bundle never gets on import.
-        await EngineStateStore(phone)
-            .saveCampaignFact(engine.CampaignFact.memory(
-                'c1',
-                'c1-npc',
-                engine.Memory.validate({
-                  'id': _uuid(950),
-                  'content': 'Mara swore an oath.',
-                  'visibility': 'player',
-                  'importance': 0.95,
-                  'created_at': '2026-12-01T00:00:03Z',
-                })));
+        await EngineStateStore(phone).saveCampaignFact(
+          engine.CampaignFact.memory(
+            'c1',
+            'c1-npc',
+            engine.Memory.validate({
+              'id': _uuid(950),
+              'content': 'Mara swore an oath.',
+              'visibility': 'player',
+              'importance': 0.95,
+              'created_at': '2026-12-01T00:00:03Z',
+            }),
+          ),
+        );
         final content = contentOf(await exportPhone());
 
         await importTo(desktop, fileWith(content, version: 6));
@@ -1046,36 +1258,48 @@ void main() {
         facts[0]['pinned_at'] = '2026-12-02T00:00:00Z';
 
         await expectLater(
-            () => importTo(desktop,
-                fileWith(content, version: CampaignBundle.formatVersion)),
-            throwsA(isA<BundleException>().having((e) => e.message, 'message',
-                contains('has campaign facts that cannot be read.'))));
+          () => importTo(
+            desktop,
+            fileWith(content, version: CampaignBundle.formatVersion),
+          ),
+          throwsA(
+            isA<BundleException>().having(
+              (e) => e.message,
+              'message',
+              contains('has campaign facts that cannot be read.'),
+            ),
+          ),
+        );
         expect(desktop.tables, isEmpty, reason: 'nothing was written');
       });
     });
 
     group('lore (#474)', () {
-      Future<void> addLoreOnPhone() => EngineStateStore(phone)
-          .saveCampaignFact(engine.CampaignFact.worldFact(
-              'c1',
-              engine.WorldFact.validate({
-                'id': _uuid(960),
-                'statement': 'The Tidewardens: They guard the channel.',
-                'visibility': 'director',
-                'created_at': '2026-12-01T00:00:04Z',
-              }),
-              lore: const engine.FactLore(
-                source: engine.LoreSource.card,
-                entry: 'The Tidewardens',
-                keys: ['wardens'],
-                characterId: 'c1-npc',
-              )));
+      Future<void> addLoreOnPhone() => EngineStateStore(phone).saveCampaignFact(
+        engine.CampaignFact.worldFact(
+          'c1',
+          engine.WorldFact.validate({
+            'id': _uuid(960),
+            'statement': 'The Tidewardens: They guard the channel.',
+            'visibility': 'director',
+            'created_at': '2026-12-01T00:00:04Z',
+          }),
+          lore: const engine.FactLore(
+            source: engine.LoreSource.card,
+            entry: 'The Tidewardens',
+            keys: ['wardens'],
+            characterId: 'c1-npc',
+          ),
+        ),
+      );
 
       test('travels with the campaign', () async {
         await addLoreOnPhone();
         final content = contentOf(await exportPhone());
-        final facts = (((content['campaigns'] as List).single
-            as Map)['engine_state'] as Map)['campaign_facts'] as List;
+        final facts =
+            (((content['campaigns'] as List).single as Map)['engine_state']
+                    as Map)['campaign_facts']
+                as List;
         expect(facts.last['lore'], {
           'source': 'card',
           'entry': 'The Tidewardens',
@@ -1085,8 +1309,10 @@ void main() {
 
         await importTo(desktop, await exportPhone());
 
-        expect(desktop.tables[EngineTables.campaignFacts],
-            phone.tables[EngineTables.campaignFacts]);
+        expect(
+          desktop.tables[EngineTables.campaignFacts],
+          phone.tables[EngineTables.campaignFacts],
+        );
         final lore = (await EngineStateStore(desktop).campaignFacts('c1'))
             .singleWhere((fact) => fact.isLore);
         expect(lore.lore!.keys, ['wardens']);
@@ -1097,16 +1323,18 @@ void main() {
         await seedCampaign(desktop, 'c1');
         final porter = CampaignPorter(desktop, newId: _uuids());
         await porter.apply(
-            await porter.plan(CampaignBundle.decode(await exportPhone())),
-            choices: {'c1': ImportChoice.newCopy});
+          await porter.plan(CampaignBundle.decode(await exportPhone())),
+          choices: {'c1': ImportChoice.newCopy},
+        );
 
-        final copy = desktop.tables['campaigns']!.values
-            .singleWhere((c) => c['id'] != 'c1');
+        final copy = desktop.tables['campaigns']!.values.singleWhere(
+          (c) => c['id'] != 'c1',
+        );
         final npc = copy['primary_npc_id'] as String;
         expect(npc, isNot('c1-npc'));
-        final lore = (await EngineStateStore(desktop)
-                .campaignFacts(copy['id'] as String))
-            .singleWhere((fact) => fact.isLore);
+        final lore = (await EngineStateStore(desktop).campaignFacts(
+          copy['id'] as String,
+        )).singleWhere((fact) => fact.isLore);
         expect(lore.lore!.characterId, npc);
         expect(lore.lore!.entry, 'The Tidewardens');
       });
@@ -1120,10 +1348,18 @@ void main() {
         (facts.last as Map)['lore'] = {'source': 'rumour', 'entry': 'x'};
 
         await expectLater(
-            () => importTo(desktop,
-                fileWith(content, version: CampaignBundle.formatVersion)),
-            throwsA(isA<BundleException>().having((e) => e.message, 'message',
-                contains('has campaign facts that cannot be read.'))));
+          () => importTo(
+            desktop,
+            fileWith(content, version: CampaignBundle.formatVersion),
+          ),
+          throwsA(
+            isA<BundleException>().having(
+              (e) => e.message,
+              'message',
+              contains('has campaign facts that cannot be read.'),
+            ),
+          ),
+        );
         expect(desktop.tables, isEmpty, reason: 'nothing was written');
       });
     });
@@ -1147,15 +1383,22 @@ void main() {
 
     group('that is damaged is refused:', () {
       Future<void> expectRefused(
-          void Function(Map<String, dynamic> state) damage,
-          String message) async {
+        void Function(Map<String, dynamic> state) damage,
+        String message,
+      ) async {
         final content = contentOf(await exportPhone());
         final campaign = (content['campaigns'] as List).single as Map;
         damage(campaign['engine_state'] as Map<String, dynamic>);
         await expectLater(
-            () => importTo(desktop, fileWith(content, version: 2)),
-            throwsA(isA<BundleException>()
-                .having((e) => e.message, 'message', contains(message))));
+          () => importTo(desktop, fileWith(content, version: 2)),
+          throwsA(
+            isA<BundleException>().having(
+              (e) => e.message,
+              'message',
+              contains(message),
+            ),
+          ),
+        );
         expect(desktop.tables, isEmpty, reason: 'nothing was written');
       }
 
@@ -1163,135 +1406,192 @@ void main() {
         final content = contentOf(await exportPhone());
         ((content['campaigns'] as List).single as Map)['engine_state'] = 5;
         await expectLater(
-            () => importTo(desktop, fileWith(content, version: 2)),
-            throwsA(isA<BundleException>().having((e) => e.message, 'message',
-                contains('engine state is not readable'))));
+          () => importTo(desktop, fileWith(content, version: 2)),
+          throwsA(
+            isA<BundleException>().having(
+              (e) => e.message,
+              'message',
+              contains('engine state is not readable'),
+            ),
+          ),
+        );
       });
       test(
-          'a list that is not rows',
-          () => expectRefused((state) => state['outlines'] = ['x'],
-              'outlines are not readable'));
+        'a list that is not rows',
+        () => expectRefused(
+          (state) => state['outlines'] = ['x'],
+          'outlines are not readable',
+        ),
+      );
       test(
-          'a row of another campaign',
-          () => expectRefused(
-              (state) => state['npc_states'][0]['campaign_id'] = 'c9',
-              'NPC states that do not belong to it'));
+        'a row of another campaign',
+        () => expectRefused(
+          (state) => state['npc_states'][0]['campaign_id'] = 'c9',
+          'NPC states that do not belong to it',
+        ),
+      );
       test(
-          'a row listed twice',
-          () => expectRefused(
-              (state) => (state['journal_entries'] as List)
-                  .add(state['journal_entries'][0]),
-              'journal entries more than once'));
+        'a row listed twice',
+        () => expectRefused(
+          (state) => (state['journal_entries'] as List).add(
+            state['journal_entries'][0],
+          ),
+          'journal entries more than once',
+        ),
+      );
       test(
-          'an outline the engine cannot read',
-          () => expectRefused(
-              (state) => state['outlines'][0]['outline']['acts'] = <Object>[],
-              'an outline that cannot be read'));
+        'an outline the engine cannot read',
+        () => expectRefused(
+          (state) => state['outlines'][0]['outline']['acts'] = <Object>[],
+          'an outline that cannot be read',
+        ),
+      );
       test(
-          'an outline under the wrong version',
-          () => expectRefused((state) => state['outlines'][0]['version'] = 7,
-              'an outline that cannot be read'));
+        'an outline under the wrong version',
+        () => expectRefused(
+          (state) => state['outlines'][0]['version'] = 7,
+          'an outline that cannot be read',
+        ),
+      );
       test(
-          'NPC state the engine cannot read',
-          () => expectRefused(
-              (state) => state['npc_states'][0]['state']['goals'] = 'none',
-              'NPC states that cannot be read'));
+        'NPC state the engine cannot read',
+        () => expectRefused(
+          (state) => state['npc_states'][0]['state']['goals'] = 'none',
+          'NPC states that cannot be read',
+        ),
+      );
       test(
-          'NPC state holding a number JSON cannot store (#605)',
-          () => expectRefused(
-              (state) =>
-                  state['npc_states'][0]['state']['emotions'] = {'fear': 'nan'},
-              'NPC states that cannot be read'));
+        'NPC state holding a number JSON cannot store (#605)',
+        () => expectRefused(
+          (state) =>
+              state['npc_states'][0]['state']['emotions'] = {'fear': 'nan'},
+          'NPC states that cannot be read',
+        ),
+      );
       test(
-          'NPC state of another character',
-          () => expectRefused(
-              (state) => state['npc_states'][0]['character_id'] = 'c1-pc',
-              'NPC states that cannot be read'));
+        'NPC state of another character',
+        () => expectRefused(
+          (state) => state['npc_states'][0]['character_id'] = 'c1-pc',
+          'NPC states that cannot be read',
+        ),
+      );
       test(
-          'mechanical state the engine cannot read',
-          () => expectRefused(
-              (state) => state['mechanical_states'][0]['state']
-                  ['hit_points_current'] = -1,
-              'mechanical states that cannot be read'));
+        'mechanical state the engine cannot read',
+        () => expectRefused(
+          (state) =>
+              state['mechanical_states'][0]['state']['hit_points_current'] = -1,
+          'mechanical states that cannot be read',
+        ),
+      );
       test(
-          'a journal entry the engine cannot read',
-          () => expectRefused(
-              (state) => state['journal_entries'][0]['title'] = '',
-              'journal entries that cannot be read'));
+        'a journal entry the engine cannot read',
+        () => expectRefused(
+          (state) => state['journal_entries'][0]['title'] = '',
+          'journal entries that cannot be read',
+        ),
+      );
       test(
-          'a journal entry of a turn the campaign does not have',
-          () => expectRefused(
-              (state) => state['journal_entries'][0]['turn_id'] = 'c1-t9',
-              'a journal entry of a turn it does not have'));
+        'a journal entry of a turn the campaign does not have',
+        () => expectRefused(
+          (state) => state['journal_entries'][0]['turn_id'] = 'c1-t9',
+          'a journal entry of a turn it does not have',
+        ),
+      );
       test(
-          'a campaign fact the engine cannot read',
-          () => expectRefused(
-              (state) => state['campaign_facts'][0]['record']['content'] = '',
-              'campaign facts that cannot be read'));
+        'a campaign fact the engine cannot read',
+        () => expectRefused(
+          (state) => state['campaign_facts'][0]['record']['content'] = '',
+          'campaign facts that cannot be read',
+        ),
+      );
       test(
-          'a campaign fact of an unknown kind',
-          () => expectRefused(
-              (state) => state['campaign_facts'][0]['kind'] = 'rumour',
-              'campaign facts that cannot be read'));
+        'a campaign fact of an unknown kind',
+        () => expectRefused(
+          (state) => state['campaign_facts'][0]['kind'] = 'rumour',
+          'campaign facts that cannot be read',
+        ),
+      );
       test(
-          'a campaign fact under another ID',
-          () => expectRefused(
-              (state) => state['campaign_facts'][0]['id'] = 'c1:other',
-              'campaign facts that cannot be read'));
+        'a campaign fact under another ID',
+        () => expectRefused(
+          (state) => state['campaign_facts'][0]['id'] = 'c1:other',
+          'campaign facts that cannot be read',
+        ),
+      );
       test(
-          'a relationship whose owner is not its subject',
-          () => expectRefused(
-              (state) => state['campaign_facts'][1]['owner_id'] = 'c1-pc',
-              'campaign facts that cannot be read'));
+        'a relationship whose owner is not its subject',
+        () => expectRefused(
+          (state) => state['campaign_facts'][1]['owner_id'] = 'c1-pc',
+          'campaign facts that cannot be read',
+        ),
+      );
       test(
-          'a place the engine cannot read',
-          () => expectRefused(
-              (state) => state['locations'][0]['location']['source'] = 'rumour',
-              'places that cannot be read'));
+        'a place the engine cannot read',
+        () => expectRefused(
+          (state) => state['locations'][0]['location']['source'] = 'rumour',
+          'places that cannot be read',
+        ),
+      );
       test(
-          'a place under another ID',
-          () => expectRefused((state) => state['locations'][0]['id'] = 'c1:x',
-              'places that cannot be read'));
+        'a place under another ID',
+        () => expectRefused(
+          (state) => state['locations'][0]['id'] = 'c1:x',
+          'places that cannot be read',
+        ),
+      );
       test(
-          'a route to a place the file does not have',
-          () => expectRefused(
-              (state) => state['locations'][1]['location']['links'][0]['to'] =
-                  _uuid(999),
-              'places that do not fit together'));
+        'a route to a place the file does not have',
+        () => expectRefused(
+          (state) =>
+              state['locations'][1]['location']['links'][0]['to'] = _uuid(999),
+          'places that do not fit together',
+        ),
+      );
       test(
-          'a story summary of a later turn',
-          () => expectRefused(
-              (state) => state['story_summaries'][0]['through_sequence'] = 3,
-              'a story summary that does not match its turns'));
+        'a story summary of a later turn',
+        () => expectRefused(
+          (state) => state['story_summaries'][0]['through_sequence'] = 3,
+          'a story summary that does not match its turns',
+        ),
+      );
       test(
-          'a story summary of another turn',
-          () => expectRefused(
-              (state) =>
-                  state['story_summaries'][0]['through_turn_id'] = 'c1-t1',
-              'a story summary that does not match its turns'));
+        'a story summary of another turn',
+        () => expectRefused(
+          (state) => state['story_summaries'][0]['through_turn_id'] = 'c1-t1',
+          'a story summary that does not match its turns',
+        ),
+      );
       test(
-          'an empty story summary',
-          () => expectRefused(
-              (state) => state['story_summaries'][0]['summary'] = ' ',
-              'a story summary that does not match its turns'));
+        'an empty story summary',
+        () => expectRefused(
+          (state) => state['story_summaries'][0]['summary'] = ' ',
+          'a story summary that does not match its turns',
+        ),
+      );
       test(
-          'a story summary under another ID',
-          () => expectRefused(
-              (state) => state['story_summaries'][0]['id'] = 'c1:summary',
-              'a story summary that does not match its turns'));
+        'a story summary under another ID',
+        () => expectRefused(
+          (state) => state['story_summaries'][0]['id'] = 'c1:summary',
+          'a story summary that does not match its turns',
+        ),
+      );
       test(
-          'two story summaries',
-          () => expectRefused(
-              (state) => (state['story_summaries'] as List).add({
-                    ...state['story_summaries'][0] as Map,
-                    'id': 'c1:story-summary-2',
-                  }),
-              'more than one story summary'));
+        'two story summaries',
+        () => expectRefused(
+          (state) => (state['story_summaries'] as List).add({
+            ...state['story_summaries'][0] as Map,
+            'id': 'c1:story-summary-2',
+          }),
+          'more than one story summary',
+        ),
+      );
       test(
-          'two places with one name',
-          () => expectRefused(
-              (state) => state['locations'][1]['location']['name'] = 'causeway',
-              'places that do not fit together'));
+        'two places with one name',
+        () => expectRefused(
+          (state) => state['locations'][1]['location']['name'] = 'causeway',
+          'places that do not fit together',
+        ),
+      );
     });
   });
 
@@ -1306,22 +1606,27 @@ void main() {
     }
 
     Future<Map<String, dynamic>> mergeIntoDesktop() async {
-      await importTo(desktop, await exportPhone(),
-          choices: {'c1': ImportChoice.merge});
+      await importTo(
+        desktop,
+        await exportPhone(),
+        choices: {'c1': ImportChoice.merge},
+      );
       return desktop.tables['campaigns']!['c1']!;
     }
 
     setUp(() => seedCampaign(desktop, 'c1', turns: 1));
 
-    test('lists an NPC added on the other device, with its character',
-        () async {
-      await giveNpcs(phone, ['zed']);
+    test(
+      'lists an NPC added on the other device, with its character',
+      () async {
+        await giveNpcs(phone, ['zed']);
 
-      final campaign = await mergeIntoDesktop();
+        final campaign = await mergeIntoDesktop();
 
-      expect(campaign['additional_npc_ids'], ['zed']);
-      expect(desktop.tables['characters']!['zed']!['name'], 'Npc zed');
-    });
+        expect(campaign['additional_npc_ids'], ['zed']);
+        expect(desktop.tables['characters']!['zed']!['name'], 'Npc zed');
+      },
+    );
 
     test("keeps an NPC only the device lists, after the file's", () async {
       await giveNpcs(phone, ['zed', 'both']);
@@ -1356,22 +1661,33 @@ void main() {
 
     test("keeps the device's rename, model settings and play style", () async {
       const deskModel = CampaignModelSettings(
-          model: 'desk/model', temperature: 0.4, maxOutputTokens: 512);
+        model: 'desk/model',
+        temperature: 0.4,
+        maxOutputTokens: 512,
+      );
       const phoneModel = CampaignModelSettings(
-          model: 'phone/model', temperature: 1.2, maxOutputTokens: 2048);
+        model: 'phone/model',
+        temperature: 1.2,
+        maxOutputTokens: 2048,
+      );
       await CampaignModelSettingsService(desktop).set('c1', deskModel);
       await CampaignModelSettingsService(phone).set('c1', phoneModel);
       final row = (await desktop.get('campaigns', 'c1'))!;
-      await desktop.put('campaigns', 'c1',
-          {...row, 'title': 'Desk rename', 'play_style': 'narrative'});
+      await desktop.put('campaigns', 'c1', {
+        ...row,
+        'title': 'Desk rename',
+        'play_style': 'narrative',
+      });
       await giveNpcs(phone, ['zed']);
 
       final campaign = await mergeIntoDesktop();
 
       expect(campaign['title'], 'Desk rename');
       expect(campaign['play_style'], 'narrative');
-      expect((campaign['prompt_settings'] as Map)['model_settings'],
-          deskModel.toJson());
+      expect(
+        (campaign['prompt_settings'] as Map)['model_settings'],
+        deskModel.toJson(),
+      );
       expect(campaign['additional_npc_ids'], ['zed']);
       expect(await desktop.listCampaignItems('turns', 'c1'), hasLength(2));
     });
@@ -1384,18 +1700,25 @@ void main() {
       await mergeIntoDesktop();
 
       expect(jsonEncode(desktop.tables['campaigns']!['c1']), before);
-      expect(desktop.tables['campaigns']!['c1']!,
-          isNot(contains('additional_npc_ids')));
+      expect(
+        desktop.tables['campaigns']!['c1']!,
+        isNot(contains('additional_npc_ids')),
+      );
     });
   });
 
   group('character copies (#515)', () {
     /// Gives campaign c1 on [db] its own copy of [characterId], named [name].
-    Future<void> giveCopy(LocalDatabaseApi db, String characterId, String role,
-        String name) async {
+    Future<void> giveCopy(
+      LocalDatabaseApi db,
+      String characterId,
+      String role,
+      String name,
+    ) async {
       final row = (await db.get('campaigns', 'c1'))!;
       final copies = Map<String, dynamic>.from(
-          (row[characterCopiesKey] as Map?) ?? const <String, dynamic>{});
+        (row[characterCopiesKey] as Map?) ?? const <String, dynamic>{},
+      );
       await db.put('campaigns', 'c1', {
         ...row,
         characterCopiesKey: {
@@ -1409,41 +1732,56 @@ void main() {
         ((content['campaigns'] as List).single as Map)['campaign']
             as Map<String, dynamic>;
 
-    test('travel with the campaign, and the next card read returns them',
-        () async {
-      await giveCopy(phone, 'c1-npc', 'npc', 'Oren the Elder');
+    test(
+      'travel with the campaign, and the next card read returns them',
+      () async {
+        await giveCopy(phone, 'c1-npc', 'npc', 'Oren the Elder');
 
-      await importTo(desktop, await exportPhone());
+        await importTo(desktop, await exportPhone());
 
-      expect((await CampaignCards(desktop).card('c1', 'c1-npc'))?['name'],
-          'Oren the Elder');
-      expect(desktop.tables['characters']!['c1-npc']!['name'], 'Oren');
-    });
+        expect(
+          (await CampaignCards(desktop).card('c1', 'c1-npc'))?['name'],
+          'Oren the Elder',
+        );
+        expect(desktop.tables['characters']!['c1-npc']!['name'], 'Oren');
+      },
+    );
 
     test('import as a new copy renames each copy with its character', () async {
       await giveCopy(phone, 'c1-npc', 'npc', 'Oren the Elder');
       await seedCampaign(desktop, 'c1', turns: 3, prefix: 'desk');
 
-      await importTo(desktop, await exportPhone(),
-          choices: {'c1': ImportChoice.newCopy});
+      await importTo(
+        desktop,
+        await exportPhone(),
+        choices: {'c1': ImportChoice.newCopy},
+      );
 
-      final copy = desktop.tables['campaigns']!.values
-          .singleWhere((c) => c['id'] != 'c1');
+      final copy = desktop.tables['campaigns']!.values.singleWhere(
+        (c) => c['id'] != 'c1',
+      );
       final npcId = copy['primary_npc_id'] as String;
       expect(npcId, isNot('c1-npc'));
       expect((copy[characterCopiesKey] as Map).keys, [npcId]);
       expect(copy[characterCopiesKey][npcId]['id'], npcId);
-      expect((await CampaignCards(desktop).card(copy['id'], npcId))?['name'],
-          'Oren the Elder');
+      expect(
+        (await CampaignCards(desktop).card(copy['id'], npcId))?['name'],
+        'Oren the Elder',
+      );
       // The device's own campaign has no copies.
-      expect(desktop.tables['campaigns']!['c1']!,
-          isNot(contains(characterCopiesKey)));
+      expect(
+        desktop.tables['campaigns']!['c1']!,
+        isNot(contains(characterCopiesKey)),
+      );
     });
 
     test('a character imported under a new ID has its copy renamed', () async {
       await giveCopy(phone, 'c1-pc', 'user', 'Mara the Bold');
       await desktop.put(
-          'characters', 'c1-pc', character('c1-pc', 'user', 'Local Mara'));
+        'characters',
+        'c1-pc',
+        character('c1-pc', 'user', 'Local Mara'),
+      );
 
       await importTo(desktop, await exportPhone());
 
@@ -1451,39 +1789,51 @@ void main() {
       final pcId = campaign['user_character_id'] as String;
       expect(pcId, isNot('c1-pc'));
       expect((campaign[characterCopiesKey] as Map).keys, [pcId]);
-      expect((await CampaignCards(desktop).card('c1', pcId))?['name'],
-          'Mara the Bold');
+      expect(
+        (await CampaignCards(desktop).card('c1', pcId))?['name'],
+        'Mara the Bold',
+      );
       expect(desktop.tables['characters']!['c1-pc']!['name'], 'Local Mara');
     });
 
-    test("a merge takes the file's copies and keeps the device's others (#553)",
-        () async {
-      await seedCampaign(desktop, 'c1', turns: 1);
-      await giveCopy(desktop, 'c1-npc', 'npc', 'Desk Oren');
-      await giveCopy(desktop, 'c1-pc', 'user', 'Desk Mara');
-      await seedCampaign(phone, 'c1', turns: 3);
-      await giveCopy(phone, 'c1-npc', 'npc', 'Phone Oren');
+    test(
+      "a merge takes the file's copies and keeps the device's others (#553)",
+      () async {
+        await seedCampaign(desktop, 'c1', turns: 1);
+        await giveCopy(desktop, 'c1-npc', 'npc', 'Desk Oren');
+        await giveCopy(desktop, 'c1-pc', 'user', 'Desk Mara');
+        await seedCampaign(phone, 'c1', turns: 3);
+        await giveCopy(phone, 'c1-npc', 'npc', 'Phone Oren');
 
-      await importTo(desktop, await exportPhone(),
-          choices: {'c1': ImportChoice.merge});
+        await importTo(
+          desktop,
+          await exportPhone(),
+          choices: {'c1': ImportChoice.merge},
+        );
 
-      final cards = CampaignCards(desktop);
-      expect((await cards.card('c1', 'c1-npc'))?['name'], 'Phone Oren');
-      // The file has no copy of Mara: the device's own edit stays.
-      expect((await cards.card('c1', 'c1-pc'))?['name'], 'Desk Mara');
-      expect(desktop.tables['characters']!['c1-npc']!['name'], 'Oren');
-    });
+        final cards = CampaignCards(desktop);
+        expect((await cards.card('c1', 'c1-npc'))?['name'], 'Phone Oren');
+        // The file has no copy of Mara: the device's own edit stays.
+        expect((await cards.card('c1', 'c1-pc'))?['name'], 'Desk Mara');
+        expect(desktop.tables['characters']!['c1-npc']!['name'], 'Oren');
+      },
+    );
 
     test("a merge that adds no turns keeps the device's copies", () async {
       await seedCampaign(desktop, 'c1', turns: 2);
       await giveCopy(desktop, 'c1-npc', 'npc', 'Desk Oren');
       await giveCopy(phone, 'c1-npc', 'npc', 'Phone Oren');
 
-      await importTo(desktop, await exportPhone(),
-          choices: {'c1': ImportChoice.merge});
+      await importTo(
+        desktop,
+        await exportPhone(),
+        choices: {'c1': ImportChoice.merge},
+      );
 
-      expect((await CampaignCards(desktop).card('c1', 'c1-npc'))?['name'],
-          'Desk Oren');
+      expect(
+        (await CampaignCards(desktop).card('c1', 'c1-npc'))?['name'],
+        'Desk Oren',
+      );
     });
 
     test("a removed other NPC's copy is not exported", () async {
@@ -1505,8 +1855,9 @@ void main() {
       expect(campaign, isNot(contains(characterCopiesKey)));
       // Still kept on this device.
       expect(
-          (phone.tables['campaigns']!['c1']![characterCopiesKey] as Map).keys,
-          containsAll(['other', 'gone']));
+        (phone.tables['campaigns']!['c1']![characterCopiesKey] as Map).keys,
+        containsAll(['other', 'gone']),
+      );
     });
 
     test('an export with no copies has no character_copies key', () async {
@@ -1527,10 +1878,14 @@ void main() {
 
       await importTo(desktop, fileWith(content, version: 8));
 
-      expect(desktop.tables['campaigns']!['c1']!,
-          isNot(contains(characterCopiesKey)));
       expect(
-          (await CampaignCards(desktop).card('c1', 'c1-npc'))?['name'], 'Oren');
+        desktop.tables['campaigns']!['c1']!,
+        isNot(contains(characterCopiesKey)),
+      );
+      expect(
+        (await CampaignCards(desktop).card('c1', 'c1-npc'))?['name'],
+        'Oren',
+      );
     });
 
     group('that cannot be read are refused:', () {
@@ -1538,30 +1893,34 @@ void main() {
         final content = contentOf(await exportPhone());
         campaignIn(content)[characterCopiesKey] = copies;
         expect(
-            () => CampaignBundle.decode(
-                fileWith(content, version: CampaignBundle.formatVersion)),
-            throwsA(isA<BundleException>().having(
-                (e) => e.toString(),
-                'message',
-                contains('has character copies that cannot be read'))));
+          () => CampaignBundle.decode(
+            fileWith(content, version: CampaignBundle.formatVersion),
+          ),
+          throwsA(
+            isA<BundleException>().having(
+              (e) => e.toString(),
+              'message',
+              contains('has character copies that cannot be read'),
+            ),
+          ),
+        );
         expect(desktop.tables, isEmpty);
       }
 
       test(
-          'an unknown ID',
-          () => expectRefused({
-                'stranger': character('stranger', 'npc', 'Stranger'),
-              }));
+        'an unknown ID',
+        () => expectRefused({
+          'stranger': character('stranger', 'npc', 'Stranger'),
+        }),
+      );
       test(
-          'a wrong role',
-          () => expectRefused({
-                'c1-npc': character('c1-npc', 'user', 'Oren'),
-              }));
+        'a wrong role',
+        () => expectRefused({'c1-npc': character('c1-npc', 'user', 'Oren')}),
+      );
       test(
-          'a mismatched id',
-          () => expectRefused({
-                'c1-npc': character('c1-pc', 'npc', 'Oren'),
-              }));
+        'a mismatched id',
+        () => expectRefused({'c1-npc': character('c1-pc', 'npc', 'Oren')}),
+      );
       test('not an object', () => expectRefused({'c1-npc': 'Oren'}));
     });
   });
@@ -1586,12 +1945,14 @@ void main() {
       return fileWith(content, version: CampaignBundle.formatVersion);
     }
 
-    test('is accepted: the saved card is an NPC, the campaign plays a copy',
-        () async {
-      final bundle = CampaignBundle.decode(await npcOnly());
+    test(
+      'is accepted: the saved card is an NPC, the campaign plays a copy',
+      () async {
+        final bundle = CampaignBundle.decode(await npcOnly());
 
-      expect(bundle.campaigns.single.campaign['user_character_id'], 'c1-pc');
-    });
+        expect(bundle.campaigns.single.campaign['user_character_id'], 'c1-pc');
+      },
+    );
 
     for (final (name, copyRole) in [
       ('without the copy', null),
@@ -1600,8 +1961,10 @@ void main() {
       test('is refused $name', () async {
         final bytes = await npcOnly(copyRole: copyRole);
 
-        expect(() => CampaignBundle.decode(bytes),
-            throwsA(isA<BundleException>()));
+        expect(
+          () => CampaignBundle.decode(bytes),
+          throwsA(isA<BundleException>()),
+        );
       });
     }
   });
@@ -1621,11 +1984,19 @@ void main() {
     }
 
     Future<void> expectRefused(
-        Map<String, dynamic> content, String message) async {
+      Map<String, dynamic> content,
+      String message,
+    ) async {
       await expectLater(
-          () => importTo(desktop, fileWith(content, version: 9)),
-          throwsA(isA<BundleException>()
-              .having((e) => e.message, 'message', contains(message))));
+        () => importTo(desktop, fileWith(content, version: 9)),
+        throwsA(
+          isA<BundleException>().having(
+            (e) => e.message,
+            'message',
+            contains(message),
+          ),
+        ),
+      );
       expect(desktop.tables, isEmpty, reason: 'nothing was written');
     }
 
@@ -1639,9 +2010,10 @@ void main() {
       });
 
       await expectRefused(
-          content,
-          '"Marsh Lights": its snapshot of turn 2 is damaged: '
-          'it has campaign facts that do not belong to it.');
+        content,
+        '"Marsh Lights": its snapshot of turn 2 is damaged: '
+        'it has campaign facts that do not belong to it.',
+      );
     });
 
     test('a row the engine cannot read is refused', () async {
@@ -1649,20 +2021,23 @@ void main() {
       snapshot['state']['npc_states'][0]['state']['goals'] = 'none';
 
       await expectRefused(
-          content,
-          '"Marsh Lights": its snapshot of turn 2 is damaged: '
-          'it has NPC states that cannot be read.');
+        content,
+        '"Marsh Lights": its snapshot of turn 2 is damaged: '
+        'it has NPC states that cannot be read.',
+      );
     });
 
     test('a NaN in a row is refused (#605)', () async {
       final (content, snapshot) = await exported();
-      snapshot['state']['npc_states'][0]['state']
-          ['relationships'] = {'trust': 'nan'};
+      snapshot['state']['npc_states'][0]['state']['relationships'] = {
+        'trust': 'nan',
+      };
 
       await expectRefused(
-          content,
-          '"Marsh Lights": its snapshot of turn 2 is damaged: '
-          'it has NPC states that cannot be read.');
+        content,
+        '"Marsh Lights": its snapshot of turn 2 is damaged: '
+        'it has NPC states that cannot be read.',
+      );
     });
 
     test('an outline of another campaign is refused', () async {
@@ -1677,9 +2052,10 @@ void main() {
       snapshot['state']['locations'] = 'none';
 
       await expectRefused(
-          content,
-          'its snapshot of turn 2 is damaged: '
-          'its places are not readable.');
+        content,
+        'its snapshot of turn 2 is damaged: '
+        'its places are not readable.',
+      );
     });
 
     test('a state that is not an object is refused', () async {
@@ -1687,63 +2063,78 @@ void main() {
       snapshot['state'] = 5;
 
       await expectRefused(
-          content, '"Marsh Lights": its snapshot of turn 2 cannot be read.');
+        content,
+        '"Marsh Lights": its snapshot of turn 2 cannot be read.',
+      );
     });
 
     test('two snapshots of one turn are refused', () async {
       final (content, snapshot) = await exported();
       final campaign = (content['campaigns'] as List).single as Map;
-      (campaign['snapshots'] as List)
-          .add({...snapshot, 'id': 'snapshot-c1-t2-again'});
-
-      await expectRefused(
-          content, '"Marsh Lights": has more than one snapshot of turn 2.');
-    });
-
-    test('a snapshot from before the first turn imports and restores',
-        () async {
-      final (content, snapshot) = await exported();
-      final campaign = (content['campaigns'] as List).single as Map;
-      // The state from before turn 1 (#546): the outline and the NPC, no
-      // facts yet.
-      (campaign['snapshots'] as List).insert(0, {
-        'id': 'snapshot-c1-start',
-        'campaign_id': 'c1',
-        'sequence': 0,
-        'created_at': snapshotTime(0),
-        'state': {...snapshot['state'] as Map, 'campaign_facts': <Object>[]},
-      });
-
-      await importTo(desktop, fileWith(content, version: 9));
-
-      expect(desktop.tables['snapshots'], contains('snapshot-c1-start'));
-      await desktop.restoreCampaignTo('c1', 0);
-      expect(await desktop.listCampaignItems('turns', 'c1'), isEmpty);
-      final state =
-          await engineStateOf(desktop, 'c1', pc: 'c1-pc', npc: 'c1-npc');
-      expect(state['npc']['goals'], ['Guard the marsh']);
-      expect(state['facts'], isEmpty);
-    });
-
-    test('a damaged snapshot from before the first turn is named as such',
-        () async {
-      final (content, snapshot) = await exported();
-      final campaign = (content['campaigns'] as List).single as Map;
-      final state = jsonDecode(jsonEncode(snapshot['state'])) as Map;
-      state['mechanical_states'][0]['campaign_id'] = 'c2';
-      (campaign['snapshots'] as List).insert(0, {
-        'id': 'snapshot-c1-start',
-        'campaign_id': 'c1',
-        'sequence': 0,
-        'created_at': snapshotTime(0),
-        'state': state,
+      (campaign['snapshots'] as List).add({
+        ...snapshot,
+        'id': 'snapshot-c1-t2-again',
       });
 
       await expectRefused(
+        content,
+        '"Marsh Lights": has more than one snapshot of turn 2.',
+      );
+    });
+
+    test(
+      'a snapshot from before the first turn imports and restores',
+      () async {
+        final (content, snapshot) = await exported();
+        final campaign = (content['campaigns'] as List).single as Map;
+        // The state from before turn 1 (#546): the outline and the NPC, no
+        // facts yet.
+        (campaign['snapshots'] as List).insert(0, {
+          'id': 'snapshot-c1-start',
+          'campaign_id': 'c1',
+          'sequence': 0,
+          'created_at': snapshotTime(0),
+          'state': {...snapshot['state'] as Map, 'campaign_facts': <Object>[]},
+        });
+
+        await importTo(desktop, fileWith(content, version: 9));
+
+        expect(desktop.tables['snapshots'], contains('snapshot-c1-start'));
+        await desktop.restoreCampaignTo('c1', 0);
+        expect(await desktop.listCampaignItems('turns', 'c1'), isEmpty);
+        final state = await engineStateOf(
+          desktop,
+          'c1',
+          pc: 'c1-pc',
+          npc: 'c1-npc',
+        );
+        expect(state['npc']['goals'], ['Guard the marsh']);
+        expect(state['facts'], isEmpty);
+      },
+    );
+
+    test(
+      'a damaged snapshot from before the first turn is named as such',
+      () async {
+        final (content, snapshot) = await exported();
+        final campaign = (content['campaigns'] as List).single as Map;
+        final state = jsonDecode(jsonEncode(snapshot['state'])) as Map;
+        state['mechanical_states'][0]['campaign_id'] = 'c2';
+        (campaign['snapshots'] as List).insert(0, {
+          'id': 'snapshot-c1-start',
+          'campaign_id': 'c1',
+          'sequence': 0,
+          'created_at': snapshotTime(0),
+          'state': state,
+        });
+
+        await expectRefused(
           content,
           'its snapshot from before the first turn is damaged: '
-          'it has mechanical states that do not belong to it.');
-    });
+          'it has mechanical states that do not belong to it.',
+        );
+      },
+    );
 
     test('a negative sequence is refused', () async {
       final (content, snapshot) = await exported();
@@ -1752,48 +2143,60 @@ void main() {
       await expectRefused(content, 'a snapshot of a turn it does not have');
     });
 
-    test('a restore skips rows of another campaign planted in its snapshot',
-        () async {
-      await seedCampaign(desktop, 'c1');
-      await seedEngineState(desktop, 'c1');
-      await seedCampaign(desktop, 'c2');
-      await seedEngineState(desktop, 'c2');
-      Map<String, Object?> rowsOf(String campaignId) => {
-            for (final table in EngineTables.all)
-              table: {
-                for (final MapEntry(:key, :value)
-                    in (desktop.tables[table] ?? const {}).entries)
-                  if (value['campaign_id'] == campaignId) key: value,
-              },
-          };
-      final otherBefore = jsonEncode(rowsOf('c2'));
-      // A damaged database: c1's snapshot holds c2's rows, changed.
-      final snapshot = desktop.tables['snapshots']!['snapshot-c1-t2']!;
-      final state = snapshot['state'] as Map<String, dynamic>;
-      final fact = jsonDecode(jsonEncode(
-              desktop.tables[EngineTables.campaignFacts]!['c2:${_uuid(901)}']))
-          as Map<String, dynamic>;
-      fact['record']['content'] = 'Planted.';
-      (state['campaign_facts'] as List).add(fact);
-      final npc = jsonDecode(
-              jsonEncode(desktop.tables[EngineTables.npcStates]!['c2:c2-npc']))
-          as Map;
-      npc['state']['goals'] = ['Planted.'];
-      (state['npc_states'] as List).add(npc);
-      await desktop.put('snapshots', 'snapshot-c1-t2', snapshot);
+    test(
+      'a restore skips rows of another campaign planted in its snapshot',
+      () async {
+        await seedCampaign(desktop, 'c1');
+        await seedEngineState(desktop, 'c1');
+        await seedCampaign(desktop, 'c2');
+        await seedEngineState(desktop, 'c2');
+        Map<String, Object?> rowsOf(String campaignId) => {
+          for (final table in EngineTables.all)
+            table: {
+              for (final MapEntry(:key, :value)
+                  in (desktop.tables[table] ?? const {}).entries)
+                if (value['campaign_id'] == campaignId) key: value,
+            },
+        };
+        final otherBefore = jsonEncode(rowsOf('c2'));
+        // A damaged database: c1's snapshot holds c2's rows, changed.
+        final snapshot = desktop.tables['snapshots']!['snapshot-c1-t2']!;
+        final state = snapshot['state'] as Map<String, dynamic>;
+        final fact = jsonDecode(
+          jsonEncode(
+            desktop.tables[EngineTables.campaignFacts]!['c2:${_uuid(901)}'],
+          ),
+        ) as Map<String, dynamic>;
+        fact['record']['content'] = 'Planted.';
+        (state['campaign_facts'] as List).add(fact);
+        final npc = jsonDecode(
+          jsonEncode(desktop.tables[EngineTables.npcStates]!['c2:c2-npc']),
+        ) as Map;
+        npc['state']['goals'] = ['Planted.'];
+        (state['npc_states'] as List).add(npc);
+        await desktop.put('snapshots', 'snapshot-c1-t2', snapshot);
 
-      await desktop.restoreCampaignTo('c1', 2);
+        await desktop.restoreCampaignTo('c1', 2);
 
-      expect(jsonEncode(rowsOf('c2')), otherBefore);
-      expect(jsonEncode(desktop.tables[EngineTables.campaignFacts]),
-          isNot(contains('Planted.')));
-      expect(jsonEncode(desktop.tables[EngineTables.npcStates]),
-          isNot(contains('Planted.')));
-      final restored =
-          await engineStateOf(desktop, 'c1', pc: 'c1-pc', npc: 'c1-npc');
-      expect(restored['facts'], hasLength(2));
-      expect(restored['npc']['goals'], ['Guard the marsh']);
-    });
+        expect(jsonEncode(rowsOf('c2')), otherBefore);
+        expect(
+          jsonEncode(desktop.tables[EngineTables.campaignFacts]),
+          isNot(contains('Planted.')),
+        );
+        expect(
+          jsonEncode(desktop.tables[EngineTables.npcStates]),
+          isNot(contains('Planted.')),
+        );
+        final restored = await engineStateOf(
+          desktop,
+          'c1',
+          pc: 'c1-pc',
+          npc: 'c1-npc',
+        );
+        expect(restored['facts'], hasLength(2));
+        expect(restored['npc']['goals'], ['Guard the marsh']);
+      },
+    );
 
     test('a skipped row is logged by its table only', () {
       final records = <DiagnosticRecord>[];
@@ -1802,39 +2205,54 @@ void main() {
         'campaign_id': 'c1',
         'record': 'Kept.',
       };
-      final restored = SnapshotState.restoring({
-        'state': {
-          'outline': {'id': 'c2:1', 'campaign_id': 'c2', 'version': 1},
-          'campaign_facts': [
-            own,
-            {'id': 'c2:${_uuid(1)}', 'campaign_id': 'c2', 'record': 'Secret.'},
-            {'id': 'c3:${_uuid(1)}', 'campaign_id': 'c3', 'record': 'Secret.'},
-          ],
+      final restored = SnapshotState.restoring(
+        {
+          'state': {
+            'outline': {'id': 'c2:1', 'campaign_id': 'c2', 'version': 1},
+            'campaign_facts': [
+              own,
+              {
+                'id': 'c2:${_uuid(1)}',
+                'campaign_id': 'c2',
+                'record': 'Secret.',
+              },
+              {
+                'id': 'c3:${_uuid(1)}',
+                'campaign_id': 'c3',
+                'record': 'Secret.',
+              },
+            ],
+          },
         },
-      }, 'c1', logger: DiagnosticLogger(sink: records.add));
+        'c1',
+        logger: DiagnosticLogger(sink: records.add),
+      );
 
       expect(restored.campaignFacts, [own]);
       expect(restored.outline, isNull);
       expect(
-          [for (final r in records) r.fields],
-          unorderedEquals([
-            {
-              'level': 'warning',
-              'logger': 'azerpg.client',
-              'event': SnapshotState.snapshotRowsSkippedEvent,
-              'table': EngineTables.campaignFacts,
-              'count': 2,
-            },
-            {
-              'level': 'warning',
-              'logger': 'azerpg.client',
-              'event': SnapshotState.snapshotRowsSkippedEvent,
-              'table': EngineTables.outlines,
-              'count': 1,
-            },
-          ]));
-      expect([for (final r in records) r.toJson()].join(),
-          allOf(isNot(contains('Secret')), isNot(contains('c2'))));
+        [for (final r in records) r.fields],
+        unorderedEquals([
+          {
+            'level': 'warning',
+            'logger': 'azerpg.client',
+            'event': SnapshotState.snapshotRowsSkippedEvent,
+            'table': EngineTables.campaignFacts,
+            'count': 2,
+          },
+          {
+            'level': 'warning',
+            'logger': 'azerpg.client',
+            'event': SnapshotState.snapshotRowsSkippedEvent,
+            'table': EngineTables.outlines,
+            'count': 1,
+          },
+        ]),
+      );
+      expect(
+        [for (final r in records) r.toJson()].join(),
+        allOf(isNot(contains('Secret')), isNot(contains('c2'))),
+      );
     });
   });
 
@@ -1851,14 +2269,17 @@ void main() {
       await database.put('turns', 'keep', turn('c1', 1));
 
       await expectLater(
-          database.applyChanges(LocalChanges(
+        database.applyChanges(
+          LocalChanges(
             clearedCampaigns: {'c1'},
             rows: [
               (table: 'turns', id: 'new', payload: turn('c1', 2)),
               (table: 'no_such_table', id: 'x', payload: const {}),
             ],
-          )),
-          throwsA(anything));
+          ),
+        ),
+        throwsA(anything),
+      );
 
       final turns = await database.list('turns');
       expect([for (final t in turns) t['sequence']], [1]);
@@ -1876,8 +2297,10 @@ void main() {
       await porter.apply(plan, choices: {'c1': ImportChoice.newCopy});
 
       final campaigns = await database.list('campaigns');
-      expect({for (final c in campaigns) c['title']},
-          {'Marsh Lights', 'Marsh Lights (imported)'});
+      expect(
+        {for (final c in campaigns) c['title']},
+        {'Marsh Lights', 'Marsh Lights (imported)'},
+      );
       final copy = campaigns.singleWhere((c) => c['id'] != 'c1');
       expect((await database.listCampaignItems('turns', copy['id'])).length, 2);
       expect((await database.listCampaignItems('turns', 'c1')).length, 2);
@@ -1889,18 +2312,26 @@ void main() {
       await seedEngineState(database, 'c1');
       final porter = CampaignPorter(database);
 
-      final plan =
-          await porter.plan(CampaignBundle.decode(await porter.export(['c1'])));
+      final plan = await porter.plan(
+        CampaignBundle.decode(await porter.export(['c1'])),
+      );
       await porter.apply(plan, choices: {'c1': ImportChoice.newCopy});
 
       final copy = (await database.list('campaigns'))
           .singleWhere((c) => c['id'] != 'c1');
       final id = copy['id'] as String;
-      Future<Map<String, dynamic>> copied() => engineStateOf(database, id,
-          pc: copy['user_character_id'] as String,
-          npc: copy['primary_npc_id'] as String);
-      final original =
-          await engineStateOf(database, 'c1', pc: 'c1-pc', npc: 'c1-npc');
+      Future<Map<String, dynamic>> copied() => engineStateOf(
+        database,
+        id,
+        pc: copy['user_character_id'] as String,
+        npc: copy['primary_npc_id'] as String,
+      );
+      final original = await engineStateOf(
+        database,
+        'c1',
+        pc: 'c1-pc',
+        npc: 'c1-npc',
+      );
       expect((await copied())['outlines'], hasLength(2));
       expect((await copied())['journal'], hasLength(2));
       expect((await copied())['facts'], hasLength(2));
@@ -1913,12 +2344,13 @@ void main() {
       expect((await copied())['npc'], isNull);
       expect((await copied())['facts'], isEmpty);
       expect((await copied())['journal'], hasLength(1));
-      expect(await engineStateOf(database, 'c1', pc: 'c1-pc', npc: 'c1-npc'),
-          original);
+      expect(
+        await engineStateOf(database, 'c1', pc: 'c1-pc', npc: 'c1-npc'),
+        original,
+      );
     });
 
-    test(
-        'a restore skips a row of another campaign planted in its snapshot '
+    test('a restore skips a row of another campaign planted in its snapshot '
         '(#556)', () async {
       final database = await LocalDatabase.open();
       await seedCampaign(database, 'c1');
@@ -1936,8 +2368,10 @@ void main() {
       await database.restoreCampaignTo('c1', 2);
 
       expect(await database.get(EngineTables.campaignFacts, factId), otherFact);
-      expect(await database.listCampaignItems(EngineTables.campaignFacts, 'c1'),
-          hasLength(2));
+      expect(
+        await database.listCampaignItems(EngineTables.campaignFacts, 'c1'),
+        hasLength(2),
+      );
     });
   });
 }

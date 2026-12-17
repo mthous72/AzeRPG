@@ -39,8 +39,8 @@ const rulesInstructions =
 
 class ChatMessage {
   const ChatMessage(this.role, this.content)
-      : _parts = null,
-        cachedPrefixLength = 0;
+    : _parts = null,
+      cachedPrefixLength = 0;
 
   /// One message holding [parts] in order, each one separated from the next
   /// by a blank line; empty parts are left out (#527).
@@ -48,18 +48,28 @@ class ChatMessage {
   /// The first [cachedParts] of [parts] are the message's fixed text, the
   /// same on every turn, which a provider that supports it is asked to
   /// cache (#532): see [cachedPrefix].
-  factory ChatMessage.joined(String role, Iterable<String> parts,
-      {int cachedParts = 0}) {
+  factory ChatMessage.joined(
+    String role,
+    Iterable<String> parts, {
+    int cachedParts = 0,
+  }) {
     final given = parts.toList();
-    final kept =
-        List<String>.unmodifiable(given.where((part) => part.isNotEmpty));
-    final cached =
-        given.take(cachedParts).where((part) => part.isNotEmpty).join('\n\n');
+    final kept = List<String>.unmodifiable(
+      given.where((part) => part.isNotEmpty),
+    );
+    final cached = given
+        .take(cachedParts)
+        .where((part) => part.isNotEmpty)
+        .join('\n\n');
     return ChatMessage._(role, kept.join('\n\n'), kept, cached.length);
   }
 
   const ChatMessage._(
-      this.role, this.content, this._parts, this.cachedPrefixLength);
+    this.role,
+    this.content,
+    this._parts,
+    this.cachedPrefixLength,
+  );
 
   /// `system` or `user`.
   final String role;
@@ -94,9 +104,9 @@ class ChatMessage {
   /// The message as given to a chat client: [toJson], and the length of
   /// its [cachedPrefix] when it has one, under [cachedPrefixKey] (#532).
   Map<String, String> toRequest() => {
-        ...toJson(),
-        if (cachedPrefixLength > 0) cachedPrefixKey: '$cachedPrefixLength',
-      };
+    ...toJson(),
+    if (cachedPrefixLength > 0) cachedPrefixKey: '$cachedPrefixLength',
+  };
 }
 
 /// Model settings for one request.
@@ -123,9 +133,9 @@ class TurnPrompt {
   final List<ChatMessage> messages;
   final ModelOverrides? model;
 
-  String get text => [
-        for (final message in messages) '<${message.role}>\n${message.content}',
-      ].join('\n\n');
+  String get text =>
+      [for (final message in messages) '<${message.role}>\n${message.content}']
+          .join('\n\n');
 }
 
 class ContextAssembly {
@@ -141,9 +151,10 @@ class ContextAssembly {
   /// The heading of [turnText] (#532).
   static const turnHeading = 'this turn';
 
-  String get text => [_join(layers), _turnSection]
-      .where((part) => part.isNotEmpty)
-      .join('\n\n');
+  String get text => [
+    _join(layers),
+    _turnSection,
+  ].where((part) => part.isNotEmpty).join('\n\n');
 
   /// Engine, SX-5, rules and safety layers, then [turnText]: sent as the
   /// system message.
@@ -163,9 +174,9 @@ class ContextAssembly {
       turnText.isEmpty ? '' : '[$turnHeading]\n$turnText';
 
   static String _join(Iterable<PromptLayer> layers) => [
-        for (final layer in layers)
-          if (layer.content.isNotEmpty) '[${layer.name}]\n${layer.content}',
-      ].join('\n\n');
+    for (final layer in layers)
+      if (layer.content.isNotEmpty) '[${layer.name}]\n${layer.content}',
+  ].join('\n\n');
 }
 
 /// The protected layers' text: sent as the system message, never edited by
@@ -213,8 +224,11 @@ class ContextAssembler {
   }) {
     final settings = campaign.promptSettings;
     PromptLayer layer(String name, String content, {bool protected = false}) =>
-        PromptLayer.validate(
-            {'name': name, 'content': content, 'protected': protected}, env);
+        PromptLayer.validate({
+          'name': name,
+          'content': content,
+          'protected': protected,
+        }, env);
     final campaignText = [
       campaign.title,
       campaign.premise,
@@ -227,9 +241,15 @@ class ContextAssembler {
       layer(PromptLayerName.sx5, instructions.sx5, protected: true),
       layer(PromptLayerName.campaign, campaignText),
       layer(
-          PromptLayerName.character,
-          _characterLayer(userCharacter, primaryNpc, campaign.primaryNpcState,
-              inPlay: inPlay, sticky: sticky)),
+        PromptLayerName.character,
+        _characterLayer(
+          userCharacter,
+          primaryNpc,
+          campaign.primaryNpcState,
+          inPlay: inPlay,
+          sticky: sticky,
+        ),
+      ),
       layer(PromptLayerName.scene, sceneContext),
       layer(PromptLayerName.rules, instructions.rules, protected: true),
       layer(PromptLayerName.safety, instructions.safety, protected: true),
@@ -241,21 +261,28 @@ class ContextAssembler {
   /// memories are capped, ranked and put on one line each by
   /// `npcMemoryLines` (#518).
   static String _characterLayer(
-      Character? userCharacter, Character? primaryNpc, NpcState? state,
-      {required NamesInPlay inPlay, required NamesInPlay sticky}) {
+    Character? userCharacter,
+    Character? primaryNpc,
+    NpcState? state, {
+    required NamesInPlay inPlay,
+    required NamesInPlay sticky,
+  }) {
     // A game master story has no user character (#780).
     final user = userCharacter == null
         ? ''
         : 'User character: ${userCharacter.name}\n'
-            '${userCharacter.description}';
+              '${userCharacter.description}';
     if (primaryNpc == null) return user;
-    final text = '${user.isEmpty ? '' : '$user\n'}'
+    final text =
+        '${user.isEmpty ? '' : '$user\n'}'
         'Primary NPC: ${primaryNpc.name}\n'
         '${primaryNpc.description}';
     if (state == null) return text;
-    final memories =
-        npcMemoryLines(state.memories, inPlay: inPlay, sticky: sticky)
-            .join('\n');
+    final memories = npcMemoryLines(
+      state.memories,
+      inPlay: inPlay,
+      sticky: sticky,
+    ).join('\n');
     final relationships = [
       for (final item in state.relationshipRecords)
         if (item.visibility == Visibility.player)
@@ -303,21 +330,20 @@ class LoadedCampaignContext {
   /// ([ContextAssembly.fixedText]), the same on every turn of the campaign,
   /// marked as its cached prefix (#532); the per-turn instructions and the
   /// check result follow it.
-  TurnPrompt turnPrompt(String playerInput,
-      {ModelOverrides? model,
-      TurnHistory? history,
-      String? action,
-      String? checkResult}) {
+  TurnPrompt turnPrompt(
+    String playerInput, {
+    ModelOverrides? model,
+    TurnHistory? history,
+    String? action,
+    String? checkResult,
+  }) {
     return TurnPrompt([
-      ChatMessage.joined(
-          'system',
-          [
-            assembly.fixedText,
-            if (assembly.turnText.isNotEmpty)
-              '[${ContextAssembly.turnHeading}]\n${assembly.turnText}',
-            if (checkResult != null) checkResult,
-          ],
-          cachedParts: 1),
+      ChatMessage.joined('system', [
+        assembly.fixedText,
+        if (assembly.turnText.isNotEmpty)
+          '[${ContextAssembly.turnHeading}]\n${assembly.turnText}',
+        ?checkResult,
+      ], cachedParts: 1),
       ChatMessage.joined('user', [
         assembly.contextText,
         history?.text ?? '',
@@ -329,12 +355,14 @@ class LoadedCampaignContext {
 
 /// The campaign's model settings; a field the campaign leaves unset uses
 /// [defaults].
-ModelOverrides effectiveModelSettings(Campaign campaign,
-    {ModelOverrides defaults = const ModelOverrides(
-      model: defaultModel,
-      temperature: defaultTemperature,
-      maxOutputTokens: defaultMaxOutputTokens,
-    )}) {
+ModelOverrides effectiveModelSettings(
+  Campaign campaign, {
+  ModelOverrides defaults = const ModelOverrides(
+    model: defaultModel,
+    temperature: defaultTemperature,
+    maxOutputTokens: defaultMaxOutputTokens,
+  ),
+}) {
   final chosen = campaign.promptSettings.modelSettings;
   return ModelOverrides(
     model: chosen.model ?? defaults.model,
@@ -474,15 +502,19 @@ LoadedCampaignContext loadCampaignContext({
   if (gameMaster
       ? user != null
       : user == null || user.role != CharacterRole.user) {
-    throw const TurnContextError("The campaign's player character is missing.",
-        code: TurnContextError.characterMissing);
+    throw const TurnContextError(
+      "The campaign's player character is missing.",
+      code: TurnContextError.characterMissing,
+    );
   }
   // A campaign may have no primary NPC (#432); one it names must be there.
   final primary = campaign.primaryNpcId == null ? null : npc;
   if (campaign.primaryNpcId != null &&
       (npc == null || npc.role != CharacterRole.npc)) {
-    throw const TurnContextError("The campaign's primary NPC is missing.",
-        code: TurnContextError.characterMissing);
+    throw const TurnContextError(
+      "The campaign's primary NPC is missing.",
+      code: TurnContextError.characterMissing,
+    );
   }
   final sceneContext = [
     if (scene != null) 'Scene: ${scene.title}\nObjective: ${scene.objective}',
@@ -515,7 +547,10 @@ LoadedCampaignContext loadCampaignContext({
         relationshipScoreContract(primary.name, user.name),
       if (relationship && primary != null && user != null)
         if (relationshipStartInstructions(
-                primary.name, user.name, relationshipStart)
+              primary.name,
+              user.name,
+              relationshipStart,
+            )
             case final start when start.isNotEmpty)
           start,
       if (campaignFacts) campaignFactsContract,
@@ -534,7 +569,10 @@ LoadedCampaignContext loadCampaignContext({
       // it on.
       if (relationship && primary != null && user != null)
         if (relationshipSetInstructions(
-                campaign.primaryNpcState, primary.name, user.name)
+              campaign.primaryNpcState,
+              primary.name,
+              user.name,
+            )
             case final set when set.isNotEmpty)
           set,
       if (mechanics.isNotEmpty) mechanics,
@@ -546,9 +584,13 @@ LoadedCampaignContext loadCampaignContext({
     ].join('\n\n'),
     sx5: sx5Instructions,
     rules: withHouseRules(
-        narrative ? narrativeInstructions : rulesInstructions, houseRules),
+      narrative ? narrativeInstructions : rulesInstructions,
+      houseRules,
+    ),
     safety: withContentLimits(
-        campaign.promptSettings.contentBoundaries, contentLimits),
+      campaign.promptSettings.contentBoundaries,
+      contentLimits,
+    ),
   );
   // A game master story has no player: the protected text written for one
   // says reader, character or game master instead (#780).
@@ -561,7 +603,14 @@ LoadedCampaignContext loadCampaignContext({
           safety: gameMasterWording(protected.safety),
         )
       : protected;
-  return LoadedCampaignContext(ContextAssembler(instructions, env: env)
-      .assemble(campaign, user, primary,
-          sceneContext: sceneContext, inPlay: inPlay, sticky: sticky));
+  return LoadedCampaignContext(
+    ContextAssembler(instructions, env: env).assemble(
+      campaign,
+      user,
+      primary,
+      sceneContext: sceneContext,
+      inPlay: inPlay,
+      sticky: sticky,
+    ),
+  );
 }

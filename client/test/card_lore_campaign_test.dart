@@ -50,18 +50,25 @@ void main() {
       for (final entry in read.reviewable)
         entry.index:
             const {'Ashford Market', 'The Drowned Chapel'}.contains(entry.name)
-                ? LorebookChoice.place
-                : LorebookChoice.lore,
+            ? LorebookChoice.place
+            : LorebookChoice.lore,
     };
-    editor.applyLorebookReview(StoredLorebookReview.from(
-        read, LorebookReview(choices: chosen, showAll: false),
-        now: '2026-12-12T10:00:00Z'));
+    editor.applyLorebookReview(
+      StoredLorebookReview.from(
+        read,
+        LorebookReview(choices: chosen, showAll: false),
+        now: '2026-12-12T10:00:00Z',
+      ),
+    );
     expect(editor.save(), isTrue);
     final npc = await store.saveCharacter(
-        character: editor.card.character, expectedRole: 'npc');
+      character: editor.card.character,
+      expectedRole: 'npc',
+    );
     final user = await store.saveCharacter(
-        character: {'name': 'Ari', 'role': 'user', 'description': 'A courier.'},
-        expectedRole: 'user');
+      character: {'name': 'Ari', 'role': 'user', 'description': 'A courier.'},
+      expectedRole: 'user',
+    );
 
     final campaign = await store.createCampaign(
       title: 'Saltgate',
@@ -92,9 +99,10 @@ void main() {
     }
     final ilsa = facts['Captain Ilsa Brand']!;
     expect(
-        (ilsa.record as WorldFact).statement,
-        "Captain Ilsa Brand: Wren Halloway's old captain, now harbor master. "
-        'She owes Ari a favor.');
+      (ilsa.record as WorldFact).statement,
+      "Captain Ilsa Brand: Wren Halloway's old captain, now harbor master. "
+      'She owes Ari a favor.',
+    );
     expect(ilsa.lore!.keys, ['Ilsa', 'captain']);
     expect(ilsa.playerVisible, isFalse);
     final wardens = facts['The Tidewardens']!;
@@ -108,59 +116,71 @@ void main() {
     expect(flood.pinned, isTrue);
   });
 
-  test('a turn naming the wardens sends their lore to the engine only',
-      () async {
-    final id = await startCampaign();
-    final requests = <Map<String, dynamic>>[];
-    final provider = DirectTurnProvider(
-      store: LocalTurnStore(database, recapLabel: 'Recap'),
-      sx5: Sx5Loader(sourceUrl: ''),
-      openRouter: OpenRouterClient(
-        keyStore: FakeKeyStore(key: 'sk-test'),
-        httpClient: MockClient.streaming((request, body) async {
-          requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-              as Map<String, dynamic>);
-          return sseResponse([
-            openRouterDelta(jsonEncode(
-                {'narration': 'The fog lifts a little.', 'proposals': []})),
-            openRouterDone,
-          ]);
-        }),
-      ),
-    );
-    Future<List<String>> play(String input) async {
-      await provider
-          .stream(TurnTrace('r'), campaignId: id, playerInput: input)
-          .drain<void>();
-      return [
-        for (final item in requests.last['messages'] as List) messageText(item),
-      ];
-    }
+  test(
+    'a turn naming the wardens sends their lore to the engine only',
+    () async {
+      final id = await startCampaign();
+      final requests = <Map<String, dynamic>>[];
+      final provider = DirectTurnProvider(
+        store: LocalTurnStore(database, recapLabel: 'Recap'),
+        sx5: Sx5Loader(sourceUrl: ''),
+        openRouter: OpenRouterClient(
+          keyStore: FakeKeyStore(key: 'sk-test'),
+          httpClient: MockClient.streaming((request, body) async {
+            requests.add(
+              jsonDecode(await utf8.decoder.bind(body).join())
+                  as Map<String, dynamic>,
+            );
+            return sseResponse([
+              openRouterDelta(
+                jsonEncode({
+                  'narration': 'The fog lifts a little.',
+                  'proposals': [],
+                }),
+              ),
+              openRouterDone,
+            ]);
+          }),
+        ),
+      );
+      Future<List<String>> play(String input) async {
+        await provider
+            .stream(TurnTrace('r'), campaignId: id, playerInput: input)
+            .drain<void>();
+        return [
+          for (final item in requests.last['messages'] as List)
+            messageText(item),
+        ];
+      }
 
-    const line = '- The Tidewardens: A guild of pilots and lamp keepers '
-        'sworn to keep the channel open.';
+      const line =
+          '- The Tidewardens: A guild of pilots and lamp keepers '
+          'sworn to keep the channel open.';
 
-    final quiet = await play('I wait on the quay.');
-    expect(quiet.join('\n'), isNot(contains('lamp keepers')));
+      final quiet = await play('I wait on the quay.');
+      expect(quiet.join('\n'), isNot(contains('lamp keepers')));
 
-    final named = await play('I ask the wardens about the channel.');
-    expect(named.first, contains('$hiddenFactsHeading\n'));
-    expect(named.first, contains(line));
-    for (final message in named.skip(1)) {
-      expect(message, isNot(contains('lamp keepers')));
-    }
-    // The Great Flood is always known: pinned in the scene context.
-    expect(named.skip(1).join('\n'), contains('Pinned facts:'));
-    expect(named.skip(1).join('\n'), contains('The Great Flood'));
-  });
+      final named = await play('I ask the wardens about the channel.');
+      expect(named.first, contains('$hiddenFactsHeading\n'));
+      expect(named.first, contains(line));
+      for (final message in named.skip(1)) {
+        expect(message, isNot(contains('lamp keepers')));
+      }
+      // The Great Flood is always known: pinned in the scene context.
+      expect(named.skip(1).join('\n'), contains('Pinned facts:'));
+      expect(named.skip(1).join('\n'), contains('The Great Flood'));
+    },
+  );
 
   test('a card without a lorebook starts a campaign with no facts', () async {
     final npc = await store.saveCharacter(
-        character: {'name': 'Edrin', 'role': 'npc', 'description': 'A pilot.'},
-        expectedRole: 'npc');
+      character: {'name': 'Edrin', 'role': 'npc', 'description': 'A pilot.'},
+      expectedRole: 'npc',
+    );
     final user = await store.saveCharacter(
-        character: {'name': 'Ari', 'role': 'user', 'description': 'A courier.'},
-        expectedRole: 'user');
+      character: {'name': 'Ari', 'role': 'user', 'description': 'A courier.'},
+      expectedRole: 'user',
+    );
 
     final campaign = await store.createCampaign(
       title: 'Plain',
@@ -170,7 +190,9 @@ void main() {
     );
 
     expect(
-        await EngineStateStore(database).campaignFacts(campaign.id), isEmpty);
+      await EngineStateStore(database).campaignFacts(campaign.id),
+      isEmpty,
+    );
     expect(database.tables['campaign_facts'], isNull);
   });
 }

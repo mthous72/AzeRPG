@@ -41,7 +41,9 @@ void main() {
     final armor = items.where((i) => i['armor'] != null).toList();
     expect(armor, hasLength(13));
     expect(
-        armor.where((i) => i['armor']['category'] == 'shield'), hasLength(1));
+      armor.where((i) => i['armor']['category'] == 'shield'),
+      hasLength(1),
+    );
   });
 
   test('every class has one subclass and levels 1 to 20 in order', () {
@@ -50,11 +52,11 @@ void main() {
       final sub = c['subclass'] as Map<String, dynamic>;
       expect(sub['key'], isA<String>());
       subclasses.add(sub['key'] as String);
-      expect([
-        for (final l in c['levels'] as List) l['level']
-      ], [
-        for (var n = 1; n <= 20; n++) n
-      ], reason: c['key'] as String);
+      expect(
+        [for (final l in c['levels'] as List) l['level']],
+        [for (var n = 1; n <= 20; n++) n],
+        reason: c['key'] as String,
+      );
     }
     expect(subclasses, hasLength(12));
   });
@@ -63,7 +65,7 @@ void main() {
     const expected = [2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6];
     for (final c in classes) {
       final bonuses = [
-        for (final l in c['levels'] as List) l['proficiency_bonus'] as int
+        for (final l in c['levels'] as List) l['proficiency_bonus'] as int,
       ];
       expect(bonuses, [...expected, 6, 6], reason: c['key'] as String);
     }
@@ -90,23 +92,32 @@ void main() {
       expect(s['level'], inInclusiveRange(0, 9), reason: s['key']);
     }
     for (final c in classes.where((c) => c['spellcasting'] != null)) {
-      final low = spells.where((s) =>
-          (s['classes'] as List).contains(c['key']) &&
-          (s['level'] as int) <= 1);
+      final low = spells.where(
+        (s) =>
+            (s['classes'] as List).contains(c['key']) &&
+            (s['level'] as int) <= 1,
+      );
       expect(low, isNotEmpty, reason: c['key'] as String);
     }
     for (final key in ['paladin', 'ranger']) {
       expect(
-          spells.where(
-              (s) => (s['classes'] as List).contains(key) && s['level'] == 1),
-          isNotEmpty);
+        spells.where(
+          (s) => (s['classes'] as List).contains(key) && s['level'] == 1,
+        ),
+        isNotEmpty,
+      );
     }
   });
 
   test('no spell record carries text (names and numbers only)', () {
     for (final s in spells) {
-      expect(s.keys.toSet(), {'key', 'name', 'level', 'school', 'classes'},
-          reason: s['key'] as String);
+      expect(s.keys.toSet(), {
+        'key',
+        'name',
+        'level',
+        'school',
+        'classes',
+      }, reason: s['key'] as String);
     }
   });
 

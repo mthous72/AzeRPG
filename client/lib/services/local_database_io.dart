@@ -23,103 +23,119 @@ class LocalDatabase implements LocalDatabaseApi {
       databaseFactory = databaseFactoryFfi;
     }
     final file = await databaseFile();
-    Future<Database> openStore() =>
-        openDatabase(file, version: schemaVersion, onCreate: (db, _) async {
+    Future<Database> openStore() => openDatabase(
+      file,
+      version: schemaVersion,
+      onCreate: (db, _) async {
+        await db.execute(
+          'CREATE TABLE characters (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)',
+        );
+        await db.execute(
+          'CREATE TABLE campaigns (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)',
+        );
+        await db.execute(
+          'CREATE TABLE turns (id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)',
+        );
+        await db.execute(
+          'CREATE TABLE snapshots (id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)',
+        );
+        await db.execute(
+          'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)',
+        );
+        await db.execute(
+          'CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+        );
+        await db.execute(
+          'CREATE INDEX turns_campaign_id ON turns(campaign_id)',
+        );
+        await db.execute(_createRecaps);
+        await _createEngineTables(db);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
           await db.execute(
-              'CREATE TABLE characters (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
+            'CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+          );
           await db.execute(
-              'CREATE TABLE campaigns (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
+            'CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)',
+          );
           await db.execute(
-              'CREATE TABLE turns (id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
-          await db.execute(
-              'CREATE TABLE snapshots (id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
-          await db.execute(
-              'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)');
-          await db.execute(
-              'CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
-          await db
-              .execute('CREATE INDEX turns_campaign_id ON turns(campaign_id)');
+            'CREATE INDEX IF NOT EXISTS turns_campaign_id ON turns(campaign_id)',
+          );
+        }
+        if (oldVersion < 3) {
+          // Version 3 stores each campaign's latest recap. Existing rows are
+          // untouched; recaps are built from the turns when first asked for.
           await db.execute(_createRecaps);
+        }
+        if (oldVersion < 4) {
+          // Version 4 adds the engine's tables, empty. A campaign from an
+          // earlier version has no engine state until it is next played.
           await _createEngineTables(db);
-        }, onUpgrade: (db, oldVersion, newVersion) async {
-          if (oldVersion < 2) {
-            await db.execute(
-                'CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
-            await db.execute(
-                'CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
-            await db.execute(
-                'CREATE INDEX IF NOT EXISTS turns_campaign_id ON turns(campaign_id)');
-          }
-          if (oldVersion < 3) {
-            // Version 3 stores each campaign's latest recap. Existing rows are
-            // untouched; recaps are built from the turns when first asked for.
-            await db.execute(_createRecaps);
-          }
-          if (oldVersion < 4) {
-            // Version 4 adds the engine's tables, empty. A campaign from an
-            // earlier version has no engine state until it is next played.
-            await _createEngineTables(db);
-          }
-          if (oldVersion < 5) {
-            // Version 5 adds campaign facts, empty. The other engine tables
-            // are already there, so only the missing one is made.
-            await _createEngineTables(db);
-          }
-          if (oldVersion < 6) {
-            // Version 6 adds places, empty. No existing row changes.
-            await _createEngineTables(db);
-          }
-          if (oldVersion < 7) {
-            // Version 7 adds story summaries (#475), empty. No existing row
-            // changes.
-            await _createEngineTables(db);
-          }
-          if (oldVersion < 8) {
-            // Version 8 keeps pin state on campaign facts (#487). A stored
-            // memory with importance of at least 0.9 is pinned, as a new one
-            // is; so is its copy in each snapshot, so a restore keeps it. No
-            // other row changes.
-            await _pinImportantMemories(db);
-          }
-          if (oldVersion < 9) {
-            // Version 9 keeps lore on campaign facts (#474). No row changes:
-            // the bump only makes older builds refuse a database whose fact
-            // rows they would strip of `lore` when they rewrite them.
-          }
-          if (oldVersion < 10) {
-            // Version 10 keeps a campaign's older snapshots as changes from
-            // the one after them (#564). Older builds cannot read those, so
-            // they refuse the database.
-            await _snapshotsAsChanges(db);
-          }
-          if (oldVersion < 11) {
-            // Version 11 keeps a dying character's death saves on their
-            // mechanical state (#568). No row changes: the bump only makes
-            // older builds refuse a database with states they cannot read.
-          }
-          if (oldVersion < 12) {
-            // Version 12 keeps what the story spent of a character's
-            // resources and hit dice on their mechanical state (#569). No
-            // row changes, as for version 11.
-          }
-          if (oldVersion < 13) {
-            // Version 13 lets a campaign be a game master story with no
-            // player character (#779). The kind is a key on the campaign's
-            // row, absent meaning a player story, so no row changes: the
-            // bump only makes an older build refuse this database rather
-            // than fail on a story it cannot read.
-          }
-        }, onDowngrade: (db, storedVersion, _) {
-          // A newer build wrote this database. Opening it would lower its
-          // version and let this build save rows without the fields it does
-          // not know, so it is refused and left as it is (#311).
-          throw LocalDatabaseNewerException(storedVersion);
-        }, onOpen: (db) async {
-          final result = await db.rawQuery('PRAGMA integrity_check');
-          if (result.isEmpty || result.first.values.first != 'ok') {
-            throw const LocalDatabaseCorruptException();
-          }
-        });
+        }
+        if (oldVersion < 5) {
+          // Version 5 adds campaign facts, empty. The other engine tables
+          // are already there, so only the missing one is made.
+          await _createEngineTables(db);
+        }
+        if (oldVersion < 6) {
+          // Version 6 adds places, empty. No existing row changes.
+          await _createEngineTables(db);
+        }
+        if (oldVersion < 7) {
+          // Version 7 adds story summaries (#475), empty. No existing row
+          // changes.
+          await _createEngineTables(db);
+        }
+        if (oldVersion < 8) {
+          // Version 8 keeps pin state on campaign facts (#487). A stored
+          // memory with importance of at least 0.9 is pinned, as a new one
+          // is; so is its copy in each snapshot, so a restore keeps it. No
+          // other row changes.
+          await _pinImportantMemories(db);
+        }
+        if (oldVersion < 9) {
+          // Version 9 keeps lore on campaign facts (#474). No row changes:
+          // the bump only makes older builds refuse a database whose fact
+          // rows they would strip of `lore` when they rewrite them.
+        }
+        if (oldVersion < 10) {
+          // Version 10 keeps a campaign's older snapshots as changes from
+          // the one after them (#564). Older builds cannot read those, so
+          // they refuse the database.
+          await _snapshotsAsChanges(db);
+        }
+        if (oldVersion < 11) {
+          // Version 11 keeps a dying character's death saves on their
+          // mechanical state (#568). No row changes: the bump only makes
+          // older builds refuse a database with states they cannot read.
+        }
+        if (oldVersion < 12) {
+          // Version 12 keeps what the story spent of a character's
+          // resources and hit dice on their mechanical state (#569). No
+          // row changes, as for version 11.
+        }
+        if (oldVersion < 13) {
+          // Version 13 lets a campaign be a game master story with no
+          // player character (#779). The kind is a key on the campaign's
+          // row, absent meaning a player story, so no row changes: the
+          // bump only makes an older build refuse this database rather
+          // than fail on a story it cannot read.
+        }
+      },
+      onDowngrade: (db, storedVersion, _) {
+        // A newer build wrote this database. Opening it would lower its
+        // version and let this build save rows without the fields it does
+        // not know, so it is refused and left as it is (#311).
+        throw LocalDatabaseNewerException(storedVersion);
+      },
+      onOpen: (db) async {
+        final result = await db.rawQuery('PRAGMA integrity_check');
+        if (result.isEmpty || result.first.values.first != 'ok') {
+          throw const LocalDatabaseCorruptException();
+        }
+      },
+    );
     Database database;
     try {
       database = await openStore();
@@ -157,14 +173,19 @@ class LocalDatabase implements LocalDatabaseApi {
       }
     }
 
-    for (final row in await db
-        .query(EngineTables.campaignFacts, columns: ['id', 'payload'])) {
+    for (final row in await db.query(
+      EngineTables.campaignFacts,
+      columns: ['id', 'payload'],
+    )) {
       final fact = decoded(row['payload']);
       if (fact == null) continue;
       if (pinnedOnUpgrade(fact) case final pinned?) {
         await db.update(
-            EngineTables.campaignFacts, {'payload': jsonEncode(pinned)},
-            where: 'id = ?', whereArgs: [row['id']]);
+          EngineTables.campaignFacts,
+          {'payload': jsonEncode(pinned)},
+          where: 'id = ?',
+          whereArgs: [row['id']],
+        );
       }
     }
     for (final row in await db.query('snapshots', columns: ['id', 'payload'])) {
@@ -176,22 +197,24 @@ class LocalDatabase implements LocalDatabaseApi {
       var changed = false;
       final upgraded = <Object?>[];
       for (final fact in facts) {
-        final pinned =
-            fact is Map<String, dynamic> ? pinnedOnUpgrade(fact) : null;
+        final pinned = fact is Map<String, dynamic>
+            ? pinnedOnUpgrade(fact)
+            : null;
         changed |= pinned != null;
         upgraded.add(pinned ?? fact);
       }
       if (!changed) continue;
       await db.update(
-          'snapshots',
-          {
-            'payload': jsonEncode({
-              ...snapshot!,
-              'state': {...state, 'campaign_facts': upgraded},
-            }),
-          },
-          where: 'id = ?',
-          whereArgs: [row['id']]);
+        'snapshots',
+        {
+          'payload': jsonEncode({
+            ...snapshot!,
+            'state': {...state, 'campaign_facts': upgraded},
+          }),
+        },
+        where: 'id = ?',
+        whereArgs: [row['id']],
+      );
     }
   }
 
@@ -201,13 +224,16 @@ class LocalDatabase implements LocalDatabaseApi {
   /// first, so a long campaign is never held whole. A snapshot whose JSON
   /// cannot be read, and the one before it, stay as they are.
   static Future<void> _snapshotsAsChanges(Database db) async {
-    final campaigns =
-        await db.rawQuery('SELECT DISTINCT campaign_id FROM snapshots');
+    final campaigns = await db.rawQuery(
+      'SELECT DISTINCT campaign_id FROM snapshots',
+    );
     for (final campaign in campaigns) {
-      final entries = await db.query('snapshots',
-          columns: ['id', "json_extract(payload, '\$.sequence') AS sequence"],
-          where: 'campaign_id = ?',
-          whereArgs: [campaign['campaign_id']]);
+      final entries = await db.query(
+        'snapshots',
+        columns: ['id', "json_extract(payload, '\$.sequence') AS sequence"],
+        where: 'campaign_id = ?',
+        whereArgs: [campaign['campaign_id']],
+      );
       final newestFirst = [
         for (final entry in entries)
           {'id': entry['id'], 'sequence': entry['sequence']},
@@ -216,8 +242,13 @@ class LocalDatabase implements LocalDatabaseApi {
       Map<String, dynamic>? newerState;
       for (final entry in newestFirst) {
         final id = entry['id']! as String;
-        final rows = await db.query('snapshots',
-            columns: ['payload'], where: 'id = ?', whereArgs: [id], limit: 1);
+        final rows = await db.query(
+          'snapshots',
+          columns: ['payload'],
+          where: 'id = ?',
+          whereArgs: [id],
+          limit: 1,
+        );
         Map<String, dynamic>? snapshot;
         try {
           final value = jsonDecode(rows.single['payload']! as String);
@@ -228,14 +259,23 @@ class LocalDatabase implements LocalDatabaseApi {
           snapshot = null;
         }
         final state = snapshot?['state'];
-        final olderState =
-            state is Map ? Map<String, dynamic>.from(state) : null;
+        final olderState = state is Map
+            ? Map<String, dynamic>.from(state)
+            : null;
         if (snapshot != null && newerId != null) {
-          final compact = snapshotAfter(snapshot, olderState,
-              newerId: newerId, newerState: newerState);
+          final compact = snapshotAfter(
+            snapshot,
+            olderState,
+            newerId: newerId,
+            newerState: newerState,
+          );
           if (compact['changes'] != null) {
-            await db.update('snapshots', {'payload': jsonEncode(compact)},
-                where: 'id = ?', whereArgs: [id]);
+            await db.update(
+              'snapshots',
+              {'payload': jsonEncode(compact)},
+              where: 'id = ?',
+              whereArgs: [id],
+            );
           }
         }
         newerId = snapshot == null ? null : id;
@@ -250,15 +290,17 @@ class LocalDatabase implements LocalDatabaseApi {
     'turns',
     'snapshots',
     'recaps',
-    ...EngineTables.all
+    ...EngineTables.all,
   ];
 
   static Future<void> _createEngineTables(Database db) async {
     for (final table in EngineTables.all) {
       await db.execute(
-          'CREATE TABLE IF NOT EXISTS $table (id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
+        'CREATE TABLE IF NOT EXISTS $table (id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)',
+      );
       await db.execute(
-          'CREATE INDEX IF NOT EXISTS ${table}_campaign_id ON $table(campaign_id)');
+        'CREATE INDEX IF NOT EXISTS ${table}_campaign_id ON $table(campaign_id)',
+      );
     }
   }
 
@@ -300,15 +342,18 @@ class LocalDatabase implements LocalDatabaseApi {
     await support.create(recursive: true);
     final file = path.join(support.path, _fileName);
     final legacy = migrationSources(
-        os: Platform.operatingSystem,
-        environment: env,
-        supportFolder: support.path);
+      os: Platform.operatingSystem,
+      environment: env,
+      supportFolder: support.path,
+    );
     for (final folder in legacy) {
       if (await migrateLegacyFolder(from: folder, to: support.path)) break;
     }
     await migrateLegacyKeys(from: legacy, to: support.path);
     await migrateLegacyDatabase(
-        from: path.join(documents.path, _fileName), to: file);
+      from: path.join(documents.path, _fileName),
+      to: file,
+    );
     return file;
   }
 
@@ -325,14 +370,17 @@ class LocalDatabase implements LocalDatabaseApi {
   /// app's data into the test folder, which is then deleted. Tests of the
   /// migration call [legacySupportFolders] and [migrateLegacyFolder] directly.
   @visibleForTesting
-  static List<String> migrationSources(
-          {required String os,
-          required Map<String, String> environment,
-          required String supportFolder}) =>
-      _underTest(environment)
-          ? const []
-          : legacySupportFolders(
-              os: os, environment: environment, supportFolder: supportFolder);
+  static List<String> migrationSources({
+    required String os,
+    required Map<String, String> environment,
+    required String supportFolder,
+  }) => _underTest(environment)
+      ? const []
+      : legacySupportFolders(
+          os: os,
+          environment: environment,
+          supportFolder: supportFolder,
+        );
 
   /// Under `flutter test`, throws unless [folder] is inside [tempRoot].
   ///
@@ -341,14 +389,19 @@ class LocalDatabase implements LocalDatabaseApi {
   /// `useIsolatedAppStorage` would read and move real files. It fails here
   /// instead (#392).
   @visibleForTesting
-  static void checkTestFolder(String folder,
-      {required Map<String, String> environment, required String tempRoot}) {
+  static void checkTestFolder(
+    String folder, {
+    required Map<String, String> environment,
+    required String tempRoot,
+  }) {
     if (!_underTest(environment)) return;
     if (path.equals(folder, tempRoot) || path.isWithin(tempRoot, folder)) {
       return;
     }
-    throw StateError('A test opened the local database in $folder, outside '
-        'the temp folder. Call useIsolatedAppStorage() in the test file.');
+    throw StateError(
+      'A test opened the local database in $folder, outside '
+      'the temp folder. Call useIsolatedAppStorage() in the test file.',
+    );
   }
 
   /// The app-support folders earlier builds used on [os], newest first.
@@ -365,10 +418,11 @@ class LocalDatabase implements LocalDatabaseApi {
   /// nothing to migrate, and the player's old folders must not be touched
   /// (#389).
   @visibleForTesting
-  static List<String> legacySupportFolders(
-      {required String os,
-      required Map<String, String> environment,
-      required String supportFolder}) {
+  static List<String> legacySupportFolders({
+    required String os,
+    required Map<String, String> environment,
+    required String supportFolder,
+  }) {
     switch (os) {
       case 'windows':
         final appData = environment['APPDATA'];
@@ -383,7 +437,8 @@ class LocalDatabase implements LocalDatabaseApi {
         ];
       case 'linux':
         final home = environment['HOME'];
-        final dataHome = environment['XDG_DATA_HOME'] ??
+        final dataHome =
+            environment['XDG_DATA_HOME'] ??
             (home == null ? null : path.posix.join(home, '.local', 'share'));
         if (dataHome == null || dataHome.isEmpty) return const [];
         if (!path.posix.isWithin(dataHome, supportFolder)) return const [];
@@ -406,8 +461,10 @@ class LocalDatabase implements LocalDatabaseApi {
   /// harmless because it is encrypted for the Windows user. Keys already in
   /// [to] are kept.
   @visibleForTesting
-  static Future<bool> migrateLegacyFolder(
-      {required String from, required String to}) async {
+  static Future<bool> migrateLegacyFolder({
+    required String from,
+    required String to,
+  }) async {
     if (path.equals(from, to)) return false;
     final source = path.join(from, _fileName);
     final target = path.join(to, _fileName);
@@ -445,8 +502,10 @@ class LocalDatabase implements LocalDatabaseApi {
   /// This covers an old folder with keys but no database to move. The keys
   /// are copied, not moved, so the older build keeps working.
   @visibleForTesting
-  static Future<bool> migrateLegacyKeys(
-      {required List<String> from, required String to}) async {
+  static Future<bool> migrateLegacyKeys({
+    required List<String> from,
+    required String to,
+  }) async {
     final target = File(path.join(to, _keysFileName));
     if (await target.exists()) return false;
     for (final folder in from) {
@@ -469,8 +528,10 @@ class LocalDatabase implements LocalDatabaseApi {
   /// If a move fails, the side files already moved go back to [from] and the
   /// error is rethrown.
   @visibleForTesting
-  static Future<bool> migrateLegacyDatabase(
-      {required String from, required String to}) async {
+  static Future<bool> migrateLegacyDatabase({
+    required String from,
+    required String to,
+  }) async {
     if (path.equals(from, to)) return false;
     if (await File(to).exists() || !await File(from).exists()) return false;
     final moved = <String>[];
@@ -545,22 +606,24 @@ class LocalDatabase implements LocalDatabaseApi {
 
   @override
   Future<void> put(String table, String id, Map<String, dynamic> payload) =>
-      database.insert(table, _row(id, payload),
-          conflictAlgorithm: ConflictAlgorithm.replace);
+      database.insert(
+        table,
+        _row(id, payload),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
 
   static Map<String, Object?> _row(String id, Map<String, dynamic> payload) => {
-        'id': id,
-        if (payload['campaign_id'] is String)
-          'campaign_id': payload['campaign_id'],
-        'payload': jsonEncode(payload),
-        'updated_at': updatedAtNow(),
-      };
+    'id': id,
+    if (payload['campaign_id'] is String) 'campaign_id': payload['campaign_id'],
+    'payload': jsonEncode(payload),
+    'updated_at': updatedAtNow(),
+  };
 
   static Map<String, Object?> _setting(String key, Object value) => {
-        'key': key,
-        'value': jsonEncode(value),
-        'updated_at': updatedAtNow(),
-      };
+    'key': key,
+    'value': jsonEncode(value),
+    'updated_at': updatedAtNow(),
+  };
 
   /// The `updated_at` of a row written now, always with six fraction
   /// digits. SQL sorts the column as text (`ORDER BY updated_at`,
@@ -579,15 +642,22 @@ class LocalDatabase implements LocalDatabaseApi {
   Future<List<Map<String, dynamic>>> list(String table) async {
     final rows = await database.query(table, orderBy: 'updated_at DESC');
     return rows
-        .map((row) =>
-            jsonDecode(row['payload']! as String) as Map<String, dynamic>)
+        .map(
+          (row) =>
+              jsonDecode(row['payload']! as String) as Map<String, dynamic>,
+        )
         .toList();
   }
 
   @override
   Future<Map<String, dynamic>?> get(String table, String id) async {
-    final rows = await database.query(table,
-        columns: ['payload'], where: 'id = ?', whereArgs: [id], limit: 1);
+    final rows = await database.query(
+      table,
+      columns: ['payload'],
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
     if (rows.isEmpty) return null;
     return jsonDecode(rows.single['payload']! as String)
         as Map<String, dynamic>;
@@ -595,22 +665,31 @@ class LocalDatabase implements LocalDatabaseApi {
 
   @override
   Future<List<Map<String, dynamic>>> listCampaignItems(
-      String table, String campaignId) async {
-    final rows = await database.query(table,
-        where: 'campaign_id = ?',
-        whereArgs: [campaignId],
-        // Turn order is the sequence; a later edit to an early turn must
-        // not move it.
-        orderBy: "json_extract(payload, '\$.sequence') ASC, updated_at ASC");
+    String table,
+    String campaignId,
+  ) async {
+    final rows = await database.query(
+      table,
+      where: 'campaign_id = ?',
+      whereArgs: [campaignId],
+      // Turn order is the sequence; a later edit to an early turn must
+      // not move it.
+      orderBy: "json_extract(payload, '\$.sequence') ASC, updated_at ASC",
+    );
     return rows
-        .map((row) =>
-            jsonDecode(row['payload']! as String) as Map<String, dynamic>)
+        .map(
+          (row) =>
+              jsonDecode(row['payload']! as String) as Map<String, dynamic>,
+        )
         .toList();
   }
 
   @override
   Future<List<Map<String, dynamic>>> listCampaignFields(
-      String table, String campaignId, List<String> fields) async {
+    String table,
+    String campaignId,
+    List<String> fields,
+  ) async {
     checkFieldNames(fields);
     // Each field is read on its own, so the rest of the payload stays in
     // the database (#550). A field the payload lacks is left out of the row.
@@ -621,11 +700,13 @@ class LocalDatabase implements LocalDatabaseApi {
         "json_type(payload, '\$.$field') AS t$index",
       ],
     ];
-    final rows = await database.query(table,
-        columns: columns,
-        where: 'campaign_id = ?',
-        whereArgs: [campaignId],
-        orderBy: "json_extract(payload, '\$.sequence') ASC, updated_at ASC");
+    final rows = await database.query(
+      table,
+      columns: columns,
+      where: 'campaign_id = ?',
+      whereArgs: [campaignId],
+      orderBy: "json_extract(payload, '\$.sequence') ASC, updated_at ASC",
+    );
     return [
       for (final row in rows)
         {
@@ -643,13 +724,17 @@ class LocalDatabase implements LocalDatabaseApi {
 
   @override
   Future<Map<String, String>> campaignIdsOf(
-      String table, Iterable<String> ids) async {
+    String table,
+    Iterable<String> ids,
+  ) async {
     final owners = <String, String>{};
     for (final batch in idBatches(ids)) {
-      final rows = await database.query(table,
-          columns: ['id', 'campaign_id'],
-          where: 'id IN (${List.filled(batch.length, '?').join(', ')})',
-          whereArgs: batch);
+      final rows = await database.query(
+        table,
+        columns: ['id', 'campaign_id'],
+        where: 'id IN (${List.filled(batch.length, '?').join(', ')})',
+        whereArgs: batch,
+      );
       for (final row in rows) {
         owners[row['id']! as String] = row['campaign_id']! as String;
       }
@@ -659,11 +744,14 @@ class LocalDatabase implements LocalDatabaseApi {
 
   @override
   Future<Map<String, CampaignActivity>> campaignActivity() async {
-    final campaigns =
-        await database.query('campaigns', columns: ['id', 'updated_at']);
-    final turns = await database
-        .rawQuery('SELECT campaign_id, MAX(updated_at) AS last_played, '
-            'COUNT(*) AS turn_count FROM turns GROUP BY campaign_id');
+    final campaigns = await database.query(
+      'campaigns',
+      columns: ['id', 'updated_at'],
+    );
+    final turns = await database.rawQuery(
+      'SELECT campaign_id, MAX(updated_at) AS last_played, '
+      'COUNT(*) AS turn_count FROM turns GROUP BY campaign_id',
+    );
     final played = {
       for (final row in turns) row['campaign_id']! as String: row,
     };
@@ -671,26 +759,33 @@ class LocalDatabase implements LocalDatabaseApi {
       for (final row in campaigns)
         row['id']! as String: switch (played[row['id']]) {
           final turn? => (
-              lastPlayed: DateTime.parse(turn['last_played']! as String),
-              turnCount: turn['turn_count']! as int,
-            ),
+            lastPlayed: DateTime.parse(turn['last_played']! as String),
+            turnCount: turn['turn_count']! as int,
+          ),
           null => (
-              lastPlayed: DateTime.parse(row['updated_at']! as String),
-              turnCount: 0,
-            ),
+            lastPlayed: DateTime.parse(row['updated_at']! as String),
+            turnCount: 0,
+          ),
         },
     };
   }
 
   @override
-  Future<void> putSetting(String key, Object value) =>
-      database.insert('settings', _setting(key, value),
-          conflictAlgorithm: ConflictAlgorithm.replace);
+  Future<void> putSetting(String key, Object value) => database.insert(
+    'settings',
+    _setting(key, value),
+    conflictAlgorithm: ConflictAlgorithm.replace,
+  );
 
   @override
   Future<T?> getSetting<T>(String key) async {
-    final rows = await database.query('settings',
-        columns: ['value'], where: 'key = ?', whereArgs: [key], limit: 1);
+    final rows = await database.query(
+      'settings',
+      columns: ['value'],
+      where: 'key = ?',
+      whereArgs: [key],
+      limit: 1,
+    );
     if (rows.isEmpty) return null;
     return jsonDecode(rows.single['value']! as String) as T?;
   }
@@ -703,73 +798,99 @@ class LocalDatabase implements LocalDatabaseApi {
       // The snapshot kept, rebuilt from the later ones when it keeps only
       // its changes (#564).
       final kept = wholeSnapshotAt([
-        for (final row in await txn.query('snapshots',
-            columns: ['payload'],
-            where:
-                "campaign_id = ? AND json_extract(payload, '\$.sequence') >= ?",
-            whereArgs: [campaignId, sequence]))
+        for (final row in await txn.query(
+          'snapshots',
+          columns: ['payload'],
+          where:
+              "campaign_id = ? AND json_extract(payload, '\$.sequence') >= ?",
+          whereArgs: [campaignId, sequence],
+        ))
           jsonDecode(row['payload']! as String) as Map<String, dynamic>,
       ], sequence);
       // A row of another campaign is skipped (#556).
       final state = SnapshotState.restoring(
-          kept ?? (sequence == 0 ? await _startState(txn, campaignId) : null),
-          campaignId);
+        kept ?? (sequence == 0 ? await _startState(txn, campaignId) : null),
+        campaignId,
+      );
       // The house rules and engine rules put back (#670), read before the
       // latest snapshot is removed.
       final campaign = await _restoredCampaign(txn, campaignId, state);
       for (final table in ['turns', 'snapshots']) {
-        await txn.delete(table,
-            where:
-                "campaign_id = ? AND json_extract(payload, '\$.sequence') > ?",
-            whereArgs: [campaignId, sequence]);
+        await txn.delete(
+          table,
+          where: "campaign_id = ? AND json_extract(payload, '\$.sequence') > ?",
+          whereArgs: [campaignId, sequence],
+        );
       }
       // The kept snapshot is now the latest, which keeps its state whole.
       if (kept case {'id': final String id}) {
-        await txn.insert('snapshots', _row(id, kept),
-            conflictAlgorithm: ConflictAlgorithm.replace);
+        await txn.insert(
+          'snapshots',
+          _row(id, kept),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
       // The recap described the removed turns.
-      await txn
-          .delete('recaps', where: 'campaign_id = ?', whereArgs: [campaignId]);
+      await txn.delete(
+        'recaps',
+        where: 'campaign_id = ?',
+        whereArgs: [campaignId],
+      );
       // A summary that covers removed turns is dropped; an earlier one is
       // kept, with its failed attempts (#500). A row that keeps only failed
       // attempts is dropped when the last was made after the kept turns.
-      await txn.delete(EngineTables.storySummaries,
-          where: "campaign_id = ? AND "
-              "(json_extract(payload, '\$.through_sequence') > ? OR "
-              "(json_extract(payload, '\$.summary') = '' AND "
-              "json_extract(payload, '\$.last_attempt_sequence') > ?))",
-          whereArgs: [campaignId, sequence, sequence]);
-      await txn.delete(EngineTables.journalEntries,
-          where: "campaign_id = ? AND json_extract(payload, '\$.turn_id') "
-              'NOT IN (SELECT id FROM turns WHERE campaign_id = ?)',
-          whereArgs: [campaignId, campaignId]);
-      await txn.delete(EngineTables.outlines,
-          where: "campaign_id = ? AND json_extract(payload, '\$.version') > ?",
-          whereArgs: [campaignId, state.outlineVersion]);
+      await txn.delete(
+        EngineTables.storySummaries,
+        where:
+            "campaign_id = ? AND "
+            "(json_extract(payload, '\$.through_sequence') > ? OR "
+            "(json_extract(payload, '\$.summary') = '' AND "
+            "json_extract(payload, '\$.last_attempt_sequence') > ?))",
+        whereArgs: [campaignId, sequence, sequence],
+      );
+      await txn.delete(
+        EngineTables.journalEntries,
+        where:
+            "campaign_id = ? AND json_extract(payload, '\$.turn_id') "
+            'NOT IN (SELECT id FROM turns WHERE campaign_id = ?)',
+        whereArgs: [campaignId, campaignId],
+      );
+      await txn.delete(
+        EngineTables.outlines,
+        where: "campaign_id = ? AND json_extract(payload, '\$.version') > ?",
+        whereArgs: [campaignId, state.outlineVersion],
+      );
       for (final table in [
         EngineTables.npcStates,
         EngineTables.mechanicalStates,
       ]) {
-        await txn
-            .delete(table, where: 'campaign_id = ?', whereArgs: [campaignId]);
+        await txn.delete(
+          table,
+          where: 'campaign_id = ?',
+          whereArgs: [campaignId],
+        );
       }
       // Lore is kept, and the player's pins on the facts put back (#554).
       final liveFacts = [
-        for (final row in await txn.query(EngineTables.campaignFacts,
-            columns: ['payload'],
-            where: 'campaign_id = ?',
-            whereArgs: [campaignId]))
+        for (final row in await txn.query(
+          EngineTables.campaignFacts,
+          columns: ['payload'],
+          where: 'campaign_id = ?',
+          whereArgs: [campaignId],
+        ))
           jsonDecode(row['payload']! as String) as Map<String, dynamic>,
       ];
-      await txn.delete(EngineTables.campaignFacts,
-          where: "campaign_id = ? AND json_extract(payload, '\$.lore') IS NULL",
-          whereArgs: [campaignId]);
+      await txn.delete(
+        EngineTables.campaignFacts,
+        where: "campaign_id = ? AND json_extract(payload, '\$.lore') IS NULL",
+        whereArgs: [campaignId],
+      );
       // Only places from play roll back; the rest are kept as they are.
-      await txn.delete(EngineTables.locations,
-          where:
-              "campaign_id = ? AND json_extract(payload, '\$.location.source') = ?",
-          whereArgs: [campaignId, LocationSource.play]);
+      await txn.delete(
+        EngineTables.locations,
+        where: "campaign_id = ? AND json_extract(payload, '\$.location.source') = ?",
+        whereArgs: [campaignId, LocationSource.play],
+      );
       for (final (table, rows) in [
         (EngineTables.outlines, state.outlines),
         (EngineTables.npcStates, state.npcStates),
@@ -781,29 +902,42 @@ class LocalDatabase implements LocalDatabaseApi {
         (EngineTables.locations, state.locations),
       ]) {
         for (final row in rows) {
-          await txn.insert(table, _row(row['id'] as String, row),
-              conflictAlgorithm: ConflictAlgorithm.replace);
+          await txn.insert(
+            table,
+            _row(row['id'] as String, row),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
         }
       }
       // A kept place may point at one the restore removed.
-      final places = await txn.query(EngineTables.locations,
-          columns: ['payload'],
-          where: 'campaign_id = ?',
-          whereArgs: [campaignId]);
+      final places = await txn.query(
+        EngineTables.locations,
+        columns: ['payload'],
+        where: 'campaign_id = ?',
+        whereArgs: [campaignId],
+      );
       for (final row in LocationRows.repairedAfterRestore([
         for (final place in places)
           jsonDecode(place['payload']! as String) as Map<String, dynamic>,
       ])) {
-        await txn.insert(row.table, _row(row.id, row.payload),
-            conflictAlgorithm: ConflictAlgorithm.replace);
+        await txn.insert(
+          row.table,
+          _row(row.id, row.payload),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
       if (campaign != null) {
-        await txn.insert('campaigns', _row(campaignId, campaign),
-            conflictAlgorithm: ConflictAlgorithm.replace);
+        await txn.insert(
+          'campaigns',
+          _row(campaignId, campaign),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
       // The history and pending turn described the removed turns (#555).
       for (final key in CampaignSettingKeys.clearedBy(
-          CampaignKeyOperation.restore, campaignId)) {
+        CampaignKeyOperation.restore,
+        campaignId,
+      )) {
         await txn.delete('settings', where: 'key = ?', whereArgs: [key]);
       }
     });
@@ -814,56 +948,71 @@ class LocalDatabase implements LocalDatabaseApi {
   /// the latest snapshot's house rules and engine rules are read, not its
   /// whole state.
   static Future<Map<String, dynamic>?> _restoredCampaign(
-      Transaction txn, String campaignId, SnapshotState state) async {
+    Transaction txn,
+    String campaignId,
+    SnapshotState state,
+  ) async {
     if (state.houseRules == null && state.engineRules == null) return null;
-    final rows = await txn.query('campaigns',
-        columns: ['payload'],
-        where: 'id = ?',
-        whereArgs: [campaignId],
-        limit: 1);
+    final rows = await txn.query(
+      'campaigns',
+      columns: ['payload'],
+      where: 'id = ?',
+      whereArgs: [campaignId],
+      limit: 1,
+    );
     if (rows.isEmpty) return null;
-    final latest = await txn.query('snapshots',
-        columns: [
-          "json_type(payload, '\$.state') AS state_type",
-          "json_extract(payload, '\$.state.house_rules') AS house_rules",
-          "json_extract(payload, '\$.state.engine_rules') AS engine_rules",
-        ],
-        where: 'campaign_id = ?',
-        whereArgs: [campaignId],
-        orderBy: "json_extract(payload, '\$.sequence') DESC",
-        limit: 1);
+    final latest = await txn.query(
+      'snapshots',
+      columns: [
+        "json_type(payload, '\$.state') AS state_type",
+        "json_extract(payload, '\$.state.house_rules') AS house_rules",
+        "json_extract(payload, '\$.state.engine_rules') AS engine_rules",
+      ],
+      where: 'campaign_id = ?',
+      whereArgs: [campaignId],
+      orderBy: "json_extract(payload, '\$.sequence') DESC",
+      limit: 1,
+    );
     return state.campaignAfterRestore(
-        jsonDecode(rows.single['payload']! as String) as Map<String, dynamic>,
-        latestState: latest.isEmpty || latest.single['state_type'] != 'object'
-            ? null
-            : {
-                'house_rules': latest.single['house_rules'],
-                // An object is extracted as its JSON text.
-                'engine_rules': switch (latest.single['engine_rules']) {
-                  final String text => jsonDecode(text),
-                  _ => null,
-                },
-              });
+      jsonDecode(rows.single['payload']! as String) as Map<String, dynamic>,
+      latestState: latest.isEmpty || latest.single['state_type'] != 'object'
+          ? null
+          : {
+              'house_rules': latest.single['house_rules'],
+              // An object is extracted as its JSON text.
+              'engine_rules': switch (latest.single['engine_rules']) {
+                final String text => jsonDecode(text),
+                _ => null,
+              },
+            },
+    );
   }
 
   /// The campaign's [CampaignStartState], when it was saved before its
   /// current first turn (#546).
   static Future<Map<String, dynamic>?> _startState(
-      Transaction txn, String campaignId) async {
-    final setting = await txn.query('settings',
-        columns: ['value'],
-        where: 'key = ?',
-        whereArgs: [CampaignStartState.key(campaignId)],
-        limit: 1);
+    Transaction txn,
+    String campaignId,
+  ) async {
+    final setting = await txn.query(
+      'settings',
+      columns: ['value'],
+      where: 'key = ?',
+      whereArgs: [CampaignStartState.key(campaignId)],
+      limit: 1,
+    );
     if (setting.isEmpty) return null;
-    final first = await txn.query('turns',
-        columns: ['id'],
-        where: "campaign_id = ? AND json_extract(payload, '\$.sequence') = 1",
-        whereArgs: [campaignId],
-        limit: 1);
+    final first = await txn.query(
+      'turns',
+      columns: ['id'],
+      where: "campaign_id = ? AND json_extract(payload, '\$.sequence') = 1",
+      whereArgs: [campaignId],
+      limit: 1,
+    );
     return CampaignStartState.matching(
-        jsonDecode(setting.single['value']! as String),
-        first.isEmpty ? null : first.single['id']);
+      jsonDecode(setting.single['value']! as String),
+      first.isEmpty ? null : first.single['id'],
+    );
   }
 
   @override
@@ -872,23 +1021,32 @@ class LocalDatabase implements LocalDatabaseApi {
     await database.transaction((txn) async {
       for (final campaignId in changes.clearedCampaigns) {
         for (final table in _campaignTables) {
-          await txn
-              .delete(table, where: 'campaign_id = ?', whereArgs: [campaignId]);
+          await txn.delete(
+            table,
+            where: 'campaign_id = ?',
+            whereArgs: [campaignId],
+          );
         }
       }
       for (final row in changes.deletedRows) {
         await txn.delete(row.table, where: 'id = ?', whereArgs: [row.id]);
       }
       for (final row in changes.rows) {
-        await txn.insert(row.table, _row(row.id, row.payload),
-            conflictAlgorithm: ConflictAlgorithm.replace);
+        await txn.insert(
+          row.table,
+          _row(row.id, row.payload),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
       for (final key in changes.deletedSettings) {
         await txn.delete('settings', where: 'key = ?', whereArgs: [key]);
       }
       for (final MapEntry(:key, :value) in changes.settings.entries) {
-        await txn.insert('settings', _setting(key, value),
-            conflictAlgorithm: ConflictAlgorithm.replace);
+        await txn.insert(
+          'settings',
+          _setting(key, value),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
     });
   }
@@ -907,7 +1065,8 @@ class LocalDatabaseNewerException implements Exception {
   final int storedVersion;
 
   @override
-  String toString() => 'Local database is at schema version $storedVersion, '
+  String toString() =>
+      'Local database is at schema version $storedVersion, '
       'newer than ${LocalDatabase.schemaVersion}';
 }
 

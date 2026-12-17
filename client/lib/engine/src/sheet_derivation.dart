@@ -127,14 +127,15 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
   final background = rules.backgroundNamed(sheet.background);
   if (cls == null || species == null || background == null) {
     throw const InvalidInputError(
-        'the character sheet names a class, species or background the SRD '
-        'rules do not have');
+      'the character sheet names a class, species or background the SRD '
+      'rules do not have',
+    );
   }
   final row = cls.level(sheet.level);
   final scores = finalScores(sheet);
   final mods = {
     for (final ability in abilityKeys)
-      ability: abilityModifier(scores[ability]!)
+      ability: abilityModifier(scores[ability]!),
   };
   final prof = row.proficiencyBonus;
   final draconic = sheet.subclass == 'draconic-sorcery' && sheet.level >= 3;
@@ -149,16 +150,18 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
   final saveProficient = sheet.savingThrowProficiencies.toSet();
   final savingThrows = {
     for (final ability in abilityKeys)
-      ability: pick('saving_throws.$ability',
-          mods[ability]! + (saveProficient.contains(ability) ? prof : 0)),
+      ability: pick(
+        'saving_throws.$ability',
+        mods[ability]! + (saveProficient.contains(ability) ? prof : 0),
+      ),
   };
   final skillProficient = sheet.skillProficiencies.toSet();
   final skills = {
     for (final skill in rules.skills)
       skill.key: pick(
-          'skills.${skill.key}',
-          mods[skill.ability]! +
-              (skillProficient.contains(skill.key) ? prof : 0)),
+        'skills.${skill.key}',
+        mods[skill.ability]! + (skillProficient.contains(skill.key) ? prof : 0),
+      ),
   };
 
   var hp = hitPointsFor(cls.hitDie, sheet.level, mods['constitution']!);
@@ -228,17 +231,18 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
     spellSlots: List.unmodifiable(row.spellSlots),
     proficiencies: proficiencies,
     inventory: inventory,
-    features: [
-      ...species.traits,
-      'Origin feat: ${background.feat}',
-    ],
+    features: [...species.traits, 'Origin feat: ${background.feat}'],
     levelFeatures: levelFeatures,
     derived: derived,
   );
 }
 
 int _armorClass(
-    CharacterSheet sheet, SrdRules rules, SrdClass cls, Map<String, int> mods) {
+  CharacterSheet sheet,
+  SrdRules rules,
+  SrdClass cls,
+  Map<String, int> mods,
+) {
   SrdArmor? armor;
   SrdArmor? shield;
   for (final item in sheet.equipment) {
@@ -255,7 +259,8 @@ int _armorClass(
   int ac;
   if (armor != null) {
     final cap = armor.dexCap;
-    ac = armor.base +
+    ac =
+        armor.base +
         (armor.addDex ? (cap != null && dex > cap ? cap : dex) : 0);
   } else {
     ac = 10 + dex;
@@ -281,7 +286,9 @@ const spellSlotResourcePrefix = 'spell_slots_';
 /// maximum when they were not set or are above it. The result passes
 /// `MechanicalState.validate`.
 Map<String, dynamic> sheetMechanical(
-    SheetStats stats, Map<String, dynamic> existing) {
+  SheetStats stats,
+  Map<String, dynamic> existing,
+) {
   final resources = <String, dynamic>{
     for (final entry in ((existing['resources'] as Map?) ?? const {}).entries)
       if (!(entry.key as String).startsWith(spellSlotResourcePrefix))

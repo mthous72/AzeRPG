@@ -63,8 +63,12 @@ void main() {
 
     Future<OutlineDraft> approve() async {
       final draft = await outlines.generate(campaignId, parameters);
-      final accepted = await outlines.review(campaignId, draft.version,
-          accept: true, reason: 'Good.');
+      final accepted = await outlines.review(
+        campaignId,
+        draft.version,
+        accept: true,
+        reason: 'Good.',
+      );
       // A turn counts when it is later than the beat's start, and a test
       // plays faster than the clock ticks.
       await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -92,32 +96,38 @@ void main() {
     Future<void> play(TurnProvider provider, int count) async {
       for (var turn = 0; turn < count; turn++) {
         await provider
-            .stream(TurnTrace('r'),
-                campaignId: campaignId, playerInput: 'wait $turn')
+            .stream(
+              TurnTrace('r'),
+              campaignId: campaignId,
+              playerInput: 'wait $turn',
+            )
             .drain<void>();
         // Turns are told apart by their times.
         await Future<void>.delayed(const Duration(milliseconds: 20));
       }
     }
 
-    test('offers nothing until several turns were played on the beat',
-        () async {
-      await approve();
-      final offline = OfflineTurnProvider(store: store);
-      expect((await offline.loadScene(campaignId))!.pacing, isNull);
+    test(
+      'offers nothing until several turns were played on the beat',
+      () async {
+        await approve();
+        final offline = OfflineTurnProvider(store: store);
+        expect((await offline.loadScene(campaignId))!.pacing, isNull);
 
-      await play(offline, stalledTurnCount - 1);
-      expect((await offline.loadScene(campaignId))!.pacing, isNull);
+        await play(offline, stalledTurnCount - 1);
+        expect((await offline.loadScene(campaignId))!.pacing, isNull);
 
-      await play(offline, 1);
-      final scene = (await offline.loadScene(campaignId))!;
-      final position =
-          outlinePosition(await state.approvedOutline(campaignId))!;
-      expect(scene.pacing!.beatId, position.beat.id);
-      expect(scene.pacing!.message, contains(position.beat.title));
-      expect(scene.pacing!.message, contains(position.beat.objective));
-      expect(scene.title, position.scene.title);
-    });
+        await play(offline, 1);
+        final scene = (await offline.loadScene(campaignId))!;
+        final position = outlinePosition(
+          await state.approvedOutline(campaignId),
+        )!;
+        expect(scene.pacing!.beatId, position.beat.id);
+        expect(scene.pacing!.message, contains(position.beat.title));
+        expect(scene.pacing!.message, contains(position.beat.objective));
+        expect(scene.title, position.scene.title);
+      },
+    );
 
     test('offering it changes neither the outline nor the turns', () async {
       final approved = await approve();
@@ -182,8 +192,8 @@ void main() {
         );
       }
 
-      final scene =
-          await OfflineTurnProvider(store: store).loadScene(campaignId);
+      final scene = await OfflineTurnProvider(store: store)
+          .loadScene(campaignId);
 
       expect(scene, isNotNull);
       expect(scene!.pacing, isNull);
@@ -192,13 +202,15 @@ void main() {
 
   group('conversation screen', () {
     Future<void> open(WidgetTester tester, FakeTurnProvider provider) async {
-      await tester.pumpWidget(MaterialApp(
-        home: ConversationPage(
-          campaignId: 'campaign',
-          cache: SecureStorageCacheStore(MemoryStorage()),
-          streamClient: provider.client,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConversationPage(
+            campaignId: 'campaign',
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            streamClient: provider.client,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
     }
 
@@ -214,16 +226,21 @@ void main() {
       // It is advice: nothing is sent, and the player can still write.
       expect(provider.turnIds, isEmpty);
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
-      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
-          isEmpty);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
     });
 
     testWidgets('shows none when the scene is not stalled', (tester) async {
       await open(
-          tester,
-          FakeTurnProvider()
-            ..scene = const CurrentScene(
-                title: 'The Harbour Gate', objective: 'Get past the guard.'));
+        tester,
+        FakeTurnProvider()
+          ..scene = const CurrentScene(
+            title: 'The Harbour Gate',
+            objective: 'Get past the guard.',
+          ),
+      );
 
       expect(prompt, findsNothing);
       expect(find.byKey(const Key('current-scene')), findsOneWidget);
@@ -246,8 +263,9 @@ void main() {
       expect(prompt, findsNothing);
     });
 
-    testWidgets('a dismissed suggestion returns for another beat',
-        (tester) async {
+    testWidgets('a dismissed suggestion returns for another beat', (
+      tester,
+    ) async {
       final provider = FakeTurnProvider()..scene = stalledScene;
       await open(tester, provider);
       await tester.tap(find.byKey(const Key('pacing-dismiss')));
@@ -264,8 +282,9 @@ void main() {
       expect(find.text('Suggestion: Ask a sailor.'), findsOneWidget);
     });
 
-    testWidgets('the player can play on with the suggestion showing',
-        (tester) async {
+    testWidgets('the player can play on with the suggestion showing', (
+      tester,
+    ) async {
       final provider = FakeTurnProvider()..scene = stalledScene;
       await open(tester, provider);
 

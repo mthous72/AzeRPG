@@ -41,7 +41,9 @@ class _SpyDatabase extends MemoryDatabase {
 
   @override
   Future<List<Map<String, dynamic>>> listCampaignItems(
-      String table, String campaignId) async {
+    String table,
+    String campaignId,
+  ) async {
     reads.add('listCampaignItems $table $campaignId');
     return (await super.listCampaignItems(table, campaignId))
       ..forEach(returned.add);
@@ -49,7 +51,10 @@ class _SpyDatabase extends MemoryDatabase {
 
   @override
   Future<List<Map<String, dynamic>>> listCampaignFields(
-      String table, String campaignId, List<String> fields) async {
+    String table,
+    String campaignId,
+    List<String> fields,
+  ) async {
     reads.add('listCampaignFields $table $campaignId');
     return (await super.listCampaignFields(table, campaignId, fields))
       ..forEach(returned.add);
@@ -57,7 +62,9 @@ class _SpyDatabase extends MemoryDatabase {
 
   @override
   Future<Map<String, String>> campaignIdsOf(
-      String table, Iterable<String> ids) async {
+    String table,
+    Iterable<String> ids,
+  ) async {
     reads.add('campaignIdsOf $table');
     return super.campaignIdsOf(table, ids);
   }
@@ -93,13 +100,15 @@ void main() {
 
   /// Plans [bytes] on [desktop], then applies it with [choice] while the
   /// spy records only what the import reads.
-  Future<CampaignBundle> importToDesktop(Uint8List bytes,
-      [ImportChoice? choice]) async {
+  Future<CampaignBundle> importToDesktop(
+    Uint8List bytes, [
+    ImportChoice? choice,
+  ]) async {
     final porter = porterOn(desktop);
     final bundle = CampaignBundle.decode(bytes);
     final plan = await porter.plan(bundle);
     desktop.reset();
-    await porter.apply(plan, choices: {if (choice != null) 'c1': choice});
+    await porter.apply(plan, choices: {'c1': ?choice});
     return bundle;
   }
 
@@ -110,19 +119,26 @@ void main() {
     final characterIds = {
       for (final character in campaign.characters) character['id'],
     };
-    expect(desktop.reads.where((read) => read.startsWith('list')), isEmpty,
-        reason: 'no table is listed: ${desktop.reads}');
+    expect(
+      desktop.reads.where((read) => read.startsWith('list')),
+      isEmpty,
+      reason: 'no table is listed: ${desktop.reads}',
+    );
     for (final read in desktop.reads.where((r) => r.startsWith('get'))) {
       final [_, table, id] = read.split(' ');
       expect(
-          table == 'characters' && characterIds.contains(id) ||
-              table == 'campaigns' && id == 'c1',
-          isTrue,
-          reason: read);
+        table == 'characters' && characterIds.contains(id) ||
+            table == 'campaigns' && id == 'c1',
+        isTrue,
+        reason: read,
+      );
     }
     for (final row in desktop.returned) {
-      expect(row['campaign_id'] == null || row['campaign_id'] == 'c1', isTrue,
-          reason: 'a row of another campaign was read: ${row['id']}');
+      expect(
+        row['campaign_id'] == null || row['campaign_id'] == 'c1',
+        isTrue,
+        reason: 'a row of another campaign was read: ${row['id']}',
+      );
     }
     final bundleIds = {
       'turns': {for (final t in campaign.turns) t['id']},
@@ -134,8 +150,11 @@ void main() {
     expect(desktop.idLookups, isNotEmpty);
     for (final lookup in desktop.idLookups) {
       expect(bundleIds.keys, contains(lookup.table));
-      expect(bundleIds[lookup.table]!.containsAll(lookup.ids), isTrue,
-          reason: 'only the bundle\'s IDs are looked up in ${lookup.table}');
+      expect(
+        bundleIds[lookup.table]!.containsAll(lookup.ids),
+        isTrue,
+        reason: 'only the bundle\'s IDs are looked up in ${lookup.table}',
+      );
     }
   }
 
@@ -152,52 +171,67 @@ void main() {
     test('merge', () async {
       await seedOthers(desktop);
       await seedCampaign(desktop, 'c1', turns: 2, title: 'Desktop title');
-      final bundle =
-          await importToDesktop(await exportPhone(), ImportChoice.merge);
+      final bundle = await importToDesktop(
+        await exportPhone(),
+        ImportChoice.merge,
+      );
 
       expectOnlyBundleRowsRead(bundle);
       expect(desktop.reads, contains('get campaigns c1'));
       final turns = await desktop.listCampaignItems('turns', 'c1');
-      expect([for (final t in turns) t['id']],
-          ['c1-t1', 'c1-t2', 'c1-t3', 'c1-t4']);
+      expect(
+        [for (final t in turns) t['id']],
+        ['c1-t1', 'c1-t2', 'c1-t3', 'c1-t4'],
+      );
       expect(desktop.tables['campaigns']!['c1']!['title'], 'Desktop title');
     });
 
     test('replace', () async {
       await seedOthers(desktop);
       await seedCampaign(desktop, 'c1', turns: 6, prefix: 'desk');
-      final bundle =
-          await importToDesktop(await exportPhone(), ImportChoice.replace);
+      final bundle = await importToDesktop(
+        await exportPhone(),
+        ImportChoice.replace,
+      );
 
       expectOnlyBundleRowsRead(bundle);
       final turns = await desktop.listCampaignItems('turns', 'c1');
-      expect([for (final t in turns) t['id']],
-          ['c1-t1', 'c1-t2', 'c1-t3', 'c1-t4']);
+      expect(
+        [for (final t in turns) t['id']],
+        ['c1-t1', 'c1-t2', 'c1-t3', 'c1-t4'],
+      );
     });
 
     test('keep both', () async {
       await seedOthers(desktop);
       await seedCampaign(desktop, 'c1', turns: 2);
-      final bundle =
-          await importToDesktop(await exportPhone(), ImportChoice.newCopy);
+      final bundle = await importToDesktop(
+        await exportPhone(),
+        ImportChoice.newCopy,
+      );
 
       expectOnlyBundleRowsRead(bundle);
-      final copy = desktop.tables['campaigns']!.values
-          .singleWhere((c) => c['title'] == 'Marsh Lights (imported)');
+      final copy = desktop.tables['campaigns']!.values.singleWhere(
+        (c) => c['title'] == 'Marsh Lights (imported)',
+      );
       expect(
-          await desktop.listCampaignItems('turns', copy['id']), hasLength(4));
+        await desktop.listCampaignItems('turns', copy['id']),
+        hasLength(4),
+      );
       expect(await desktop.listCampaignItems('turns', 'c1'), hasLength(2));
     });
   });
 
   group('the clash rules still hold (#557)', () {
-    test(
-        'a turn, snapshot or journal entry ID another campaign uses gets a '
+    test('a turn, snapshot or journal entry ID another campaign uses gets a '
         'new one; the campaign\'s own IDs are kept', () async {
       await seedOthers(desktop);
       await seedCampaign(desktop, 'c1', turns: 2);
-      final journalId = phone.tables[EngineTables.journalEntries]!.values
-          .firstWhere((e) => e['turn_id'] == 'c1-t3')['id'] as String;
+      final journalId =
+          phone.tables[EngineTables.journalEntries]!.values.firstWhere(
+                (e) => e['turn_id'] == 'c1-t3',
+              )['id']
+              as String;
       final clashes = {
         'turns': ('c1-t3', {...turn('other-0', 9), 'id': 'c1-t3'}),
         'snapshots': (
@@ -219,8 +253,10 @@ void main() {
         expect(desktop.tables[table]![id], row, reason: 'untouched: $id');
       }
       final turns = await desktop.listCampaignItems('turns', 'c1');
-      expect([for (final t in turns) t['narration']],
-          ['story 1', 'story 2', 'story 3', 'story 4']);
+      expect(
+        [for (final t in turns) t['narration']],
+        ['story 1', 'story 2', 'story 3', 'story 4'],
+      );
       final ids = [for (final t in turns) t['id']];
       // The device's own turns, and the file's turn 4, keep their IDs.
       expect(ids.take(2), ['c1-t1', 'c1-t2']);
@@ -230,11 +266,16 @@ void main() {
       expect([for (final s in snapshots) s['sequence']], [1, 2, 3, 4]);
       expect(snapshots[2]['id'], 'snapshot-c1-t3');
       expect(snapshots[3]['id'], isNot('snapshot-c1-t4'));
-      final journal =
-          await desktop.listCampaignItems(EngineTables.journalEntries, 'c1');
+      final journal = await desktop.listCampaignItems(
+        EngineTables.journalEntries,
+        'c1',
+      );
       final renamed = journal.singleWhere((e) => e['turn_id'] == ids[2]);
-      expect(renamed['id'], isNot(journalId),
-          reason: 'its turn is renamed in it too');
+      expect(
+        renamed['id'],
+        isNot(journalId),
+        reason: 'its turn is renamed in it too',
+      );
     });
 
     test('replace keeps the campaign\'s own IDs', () async {
@@ -243,10 +284,13 @@ void main() {
 
       await importToDesktop(await exportPhone(), ImportChoice.replace);
 
-      expect(desktop.tables['turns']!.keys.toSet(),
-          {for (var i = 1; i <= 4; i++) 'c1-t$i'});
-      expect(desktop.tables[EngineTables.journalEntries]!.keys.toSet(),
-          phone.tables[EngineTables.journalEntries]!.keys.toSet());
+      expect(desktop.tables['turns']!.keys.toSet(), {
+        for (var i = 1; i <= 4; i++) 'c1-t$i',
+      });
+      expect(
+        desktop.tables[EngineTables.journalEntries]!.keys.toSet(),
+        phone.tables[EngineTables.journalEntries]!.keys.toSet(),
+      );
     });
   });
 
@@ -255,8 +299,10 @@ void main() {
 
     test('splits the IDs into batches', () {
       final ids = [for (var i = 0; i < turns; i++) 'id-$i', 'id-0'];
-      expect([for (final batch in idBatches(ids)) batch.length],
-          [maxIdsPerQuery, maxIdsPerQuery, 1]);
+      expect(
+        [for (final batch in idBatches(ids)) batch.length],
+        [maxIdsPerQuery, maxIdsPerQuery, 1],
+      );
       expect([...idBatches(ids).expand((batch) => batch)], [...ids.toSet()]);
       expect(idBatches(const []), isEmpty);
     });
@@ -270,14 +316,13 @@ void main() {
 
       await importToDesktop(await exportPhone());
 
-      expect([
-        for (final lookup in desktop.idLookups)
-          if (lookup.table == 'turns') lookup.ids.length
-      ], [
-        maxIdsPerQuery,
-        maxIdsPerQuery,
-        1
-      ]);
+      expect(
+        [
+          for (final lookup in desktop.idLookups)
+            if (lookup.table == 'turns') lookup.ids.length,
+        ],
+        [maxIdsPerQuery, maxIdsPerQuery, 1],
+      );
       final imported = await desktop.listCampaignItems('turns', 'c1');
       expect(imported, hasLength(turns));
       expect(imported.last['id'], isNot(last));
@@ -289,50 +334,61 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     useIsolatedAppStorage(perTest: true, prefix: 'azerpg-import-reads');
 
-    test('campaignIdsOf reads each ID\'s campaign, in batches', () async {
-      final database = await LocalDatabase.open();
-      const count = 2 * maxIdsPerQuery + 1;
-      await database.applyChanges(LocalChanges(rows: [
-        for (var i = 1; i <= count; i++)
-          (
-            table: 'turns',
-            id: 'c${i % 3}-t$i',
-            payload: {...turn('c${i % 3}', i), 'id': 'c${i % 3}-t$i'},
+    test(
+      'campaignIdsOf reads each ID\'s campaign, in batches',
+      () async {
+        final database = await LocalDatabase.open();
+        const count = 2 * maxIdsPerQuery + 1;
+        await database.applyChanges(
+          LocalChanges(
+            rows: [
+              for (var i = 1; i <= count; i++)
+                (
+                  table: 'turns',
+                  id: 'c${i % 3}-t$i',
+                  payload: {...turn('c${i % 3}', i), 'id': 'c${i % 3}-t$i'},
+                ),
+            ],
           ),
-      ]));
+        );
 
-      final owners = await database.campaignIdsOf('turns', [
-        for (var i = 1; i <= count; i++) 'c${i % 3}-t$i',
-        'missing',
-      ]);
+        final owners = await database.campaignIdsOf('turns', [
+          for (var i = 1; i <= count; i++) 'c${i % 3}-t$i',
+          'missing',
+        ]);
 
-      expect(owners, hasLength(count));
-      expect(owners['c1-t1'], 'c1');
-      expect(owners['c${count % 3}-t$count'], 'c${count % 3}');
-      expect(owners, isNot(contains('missing')));
-      expect(await database.campaignIdsOf('turns', const []), isEmpty);
-    },
-        // About a thousand rows written and read back on the real database.
-        timeout: const Timeout(Duration(minutes: 2)));
+        expect(owners, hasLength(count));
+        expect(owners['c1-t1'], 'c1');
+        expect(owners['c${count % 3}-t$count'], 'c${count % 3}');
+        expect(owners, isNot(contains('missing')));
+        expect(await database.campaignIdsOf('turns', const []), isEmpty);
+      },
+      // About a thousand rows written and read back on the real database.
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
 
-    test('imports a bundle of more than $maxIdsPerQuery turns', () async {
-      const turns = 2 * maxIdsPerQuery + 1;
-      await seedCampaign(phone, 'c1', turns: turns);
-      final database = await LocalDatabase.open();
-      final last = 'c1-t$turns';
-      await database.put('turns', last, {...turn('other', 1), 'id': last});
-      final porter = CampaignPorter(database);
+    test(
+      'imports a bundle of more than $maxIdsPerQuery turns',
+      () async {
+        const turns = 2 * maxIdsPerQuery + 1;
+        await seedCampaign(phone, 'c1', turns: turns);
+        final database = await LocalDatabase.open();
+        final last = 'c1-t$turns';
+        await database.put('turns', last, {...turn('other', 1), 'id': last});
+        final porter = CampaignPorter(database);
 
-      await porter
-          .apply(await porter.plan(CampaignBundle.decode(await exportPhone())));
+        await porter.apply(
+          await porter.plan(CampaignBundle.decode(await exportPhone())),
+        );
 
-      final imported = await database.listCampaignItems('turns', 'c1');
-      expect(imported, hasLength(turns));
-      expect(imported.first['id'], 'c1-t1');
-      expect(imported.last['id'], isNot(last));
-      expect((await database.get('turns', last))!['campaign_id'], 'other');
-    },
-        // About a thousand turns imported into the real database.
-        timeout: const Timeout(Duration(minutes: 2)));
+        final imported = await database.listCampaignItems('turns', 'c1');
+        expect(imported, hasLength(turns));
+        expect(imported.first['id'], 'c1-t1');
+        expect(imported.last['id'], isNot(last));
+        expect((await database.get('turns', last))!['campaign_id'], 'other');
+      },
+      // About a thousand turns imported into the real database.
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
   });
 }

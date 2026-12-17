@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/campaign_prompt_settings.dart';
@@ -44,7 +46,7 @@ class _ModelPickerFieldState extends State<ModelPickerField> {
     super.initState();
     widget.model.addListener(_changed);
     widget.maxOutputTokens.addListener(_changed);
-    _fetch(widget.catalog.load);
+    unawaited(_fetch(widget.catalog.load));
   }
 
   @override
@@ -214,8 +216,10 @@ class _ModelPickerDialogState extends State<ModelPickerDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final fetched =
-        _list.fetchedAt.toLocal().toIso8601String().substring(0, 10);
+    final fetched = _list.fetchedAt.toLocal().toIso8601String().substring(
+      0,
+      10,
+    );
     return SearchablePickerDialog<OpenRouterModel>(
       title: 'Choose a model',
       searchKey: const Key('model-search'),
@@ -279,8 +283,8 @@ class _ModelTile extends StatelessWidget {
     final tag = model.isFree
         ? _Tag('Free', color: colors.primary)
         : expensive
-            ? _Tag('Expensive', color: colors.error, icon: Icons.warning_amber)
-            : null;
+        ? _Tag('Expensive', color: colors.error, icon: Icons.warning_amber)
+        : null;
     return ListTile(
       key: Key('model-${model.id}'),
       title: Text(model.name),
@@ -310,17 +314,19 @@ class _Tag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon case final icon?) ...[
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 4),
-          ],
-          // Flexible lets the label wrap at large text sizes instead of
-          // running past the row.
-          Flexible(child: Text(label, style: TextStyle(color: color))),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (icon case final icon?) ...[
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 4),
+      ],
+      // Flexible lets the label wrap at large text sizes instead of
+      // running past the row.
+      Flexible(
+        child: Text(label, style: TextStyle(color: color)),
+      ),
+    ],
+  );
 }
 
 /// The rough cost of a turn with the chosen model, flagged when it is
@@ -336,13 +342,16 @@ class _CostEstimate extends StatelessWidget {
     final theme = Theme.of(context);
     final cost = model.estimatedTurnCost(outputTokens: outputTokens);
     if (cost == null || model.isFree) return const SizedBox.shrink();
-    final basis = 'Estimate for about ${formatTokens(typicalPromptTokens)} '
+    final basis =
+        'Estimate for about ${formatTokens(typicalPromptTokens)} '
         'prompt tokens and up to ${formatTokens(outputTokens)} output tokens.';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Estimated cost per turn: about ${formatUsd(cost)}',
-            key: const Key('model-turn-cost')),
+        Text(
+          'Estimated cost per turn: about ${formatUsd(cost)}',
+          key: const Key('model-turn-cost'),
+        ),
         Text(basis, style: theme.textTheme.bodySmall),
         if (model.isExpensive(outputTokens: outputTokens))
           Padding(
@@ -350,8 +359,11 @@ class _CostEstimate extends StatelessWidget {
             padding: const EdgeInsets.only(top: 4),
             child: Row(
               children: [
-                Icon(Icons.warning_amber,
-                    size: 18, color: theme.colorScheme.error),
+                Icon(
+                  Icons.warning_amber,
+                  size: 18,
+                  color: theme.colorScheme.error,
+                ),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
@@ -373,10 +385,10 @@ String priceLine(OpenRouterModel model) {
   final price = model.isFree
       ? 'Free'
       : model.hasPrice
-          ? '${formatPerMillion(model.promptPrice!)} in, '
-              '${formatPerMillion(model.completionPrice!)} out per million '
-              'tokens'
-          : 'Price varies by request';
+      ? '${formatPerMillion(model.promptPrice!)} in, '
+            '${formatPerMillion(model.completionPrice!)} out per million '
+            'tokens'
+      : 'Price varies by request';
   final context = model.contextLength;
   return context == null
       ? price
@@ -386,8 +398,8 @@ String priceLine(OpenRouterModel model) {
 /// The message for a model list that could not be loaded.
 String listErrorMessage(InferenceException error) =>
     error.code == InferenceException.keyMissing
-        ? _noKeyMessage
-        : 'Could not load the model list: ${error.message}';
+    ? _noKeyMessage
+    : 'Could not load the model list: ${error.message}';
 
 /// The message for any error from loading the model list, shared by the
 /// field and the dialog so they cannot drift apart (#540).

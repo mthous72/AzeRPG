@@ -9,7 +9,10 @@ extension NarrationStream on TurnStreamClient {
     String? turnId,
   }) =>
       streamTurnEvents(
-              campaignId: campaignId, playerInput: playerInput, turnId: turnId)
+            campaignId: campaignId,
+            playerInput: playerInput,
+            turnId: turnId,
+          )
           .where((event) => event is TurnNarration)
           .map((event) => (event as TurnNarration).text);
 }

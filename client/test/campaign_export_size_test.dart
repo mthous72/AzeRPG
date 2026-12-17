@@ -20,15 +20,21 @@ import 'support/memory_database.dart';
 const _limit = CampaignPorter.exportedSnapshots;
 
 /// The snapshot sequences of [campaign] in a bundle.
-List<int> _sequences(BundledCampaign campaign) =>
-    [for (final snapshot in campaign.snapshots) snapshot['sequence'] as int];
+List<int> _sequences(BundledCampaign campaign) => [
+  for (final snapshot in campaign.snapshots) snapshot['sequence'] as int,
+];
 
 /// Imports [bytes] into [db] with the suggested choices, or [choices].
-Future<void> _import(LocalDatabaseApi db, Uint8List bytes,
-    {Map<String, ImportChoice> choices = const {}}) async {
+Future<void> _import(
+  LocalDatabaseApi db,
+  Uint8List bytes, {
+  Map<String, ImportChoice> choices = const {},
+}) async {
   final porter = CampaignPorter(db);
-  await porter.apply(await porter.plan(CampaignBundle.decode(bytes)),
-      choices: choices);
+  await porter.apply(
+    await porter.plan(CampaignBundle.decode(bytes)),
+    choices: choices,
+  );
 }
 
 /// Gives each snapshot of campaign [id], as [seedCampaign] saved it, the
@@ -39,21 +45,30 @@ Future<void> _giveSnapshotsHitPoints(MemoryDatabase db, String id) async {
     final sequence = snapshot['sequence'] as int;
     await db.put('snapshots', snapshot['id'] as String, {
       ...snapshot,
-      'state': SnapshotState(mechanicalStates: [
-        EngineStateStore.mechanicalStateRow(id, '$id-pc', _hitPoints(sequence))
-            .payload,
-      ]).toJson(),
+      'state': SnapshotState(
+        mechanicalStates: [
+          EngineStateStore.mechanicalStateRow(
+            id,
+            '$id-pc',
+            _hitPoints(sequence),
+          ).payload,
+        ],
+      ).toJson(),
     });
   }
 }
 
 engine.MechanicalState _hitPoints(int current) =>
-    engine.MechanicalState.validate(
-        {'hit_points_current': current, 'hit_points_maximum': 500});
+    engine.MechanicalState.validate({
+      'hit_points_current': current,
+      'hit_points_maximum': 500,
+    });
 
 Future<int?> _hitPointsOf(LocalDatabaseApi db, String id) async =>
-    (await EngineStateStore(db).mechanicalState(id, '$id-pc'))
-        ?.json['hit_points_current'] as int?;
+    (await EngineStateStore(
+          db,
+        ).mechanicalState(id, '$id-pc'))?.json['hit_points_current']
+        as int?;
 
 void main() {
   useIsolatedAppStorage();
@@ -67,8 +82,7 @@ void main() {
   });
 
   group('latest snapshots', () {
-    test(
-        'a campaign with more than the limit exports every turn and only '
+    test('a campaign with more than the limit exports every turn and only '
         'its latest snapshots', () async {
       await seedCampaign(phone, 'c1', turns: _limit + 5);
 
@@ -112,22 +126,28 @@ void main() {
       // as changes (#564).
       final stored = await desktop.listCampaignItems('snapshots', 'c1')
         ..sort(
-            (a, b) => (a['sequence'] as int).compareTo(b['sequence'] as int));
-      expect([for (final s in stored) s.containsKey('changes')],
-          [for (var i = 0; i < stored.length; i++) i < stored.length - 1]);
+          (a, b) => (a['sequence'] as int).compareTo(b['sequence'] as int),
+        );
+      expect(
+        [for (final s in stored) s.containsKey('changes')],
+        [for (var i = 0; i < stored.length; i++) i < stored.length - 1],
+      );
 
       final offered = await store.listSnapshots('c1');
       final sequences = [for (final s in offered) s.sequence];
-      expect(sequences, [for (var i = 6; i <= _limit + 5; i++) i],
-          reason: 'restore offers only the snapshots the file had');
+      expect(sequences, [
+        for (var i = 6; i <= _limit + 5; i++) i,
+      ], reason: 'restore offers only the snapshots the file had');
       // Newest first, so each restore leaves the earlier ones to try.
       for (final snapshot in offered.reversed) {
         await store.restoreSnapshot(campaignId: 'c1', snapshotId: snapshot.id);
         final turns = await desktop.listCampaignItems('turns', 'c1');
         expect(turns, hasLength(snapshot.sequence));
         expect(await _hitPointsOf(desktop, 'c1'), snapshot.sequence);
-        expect([for (final s in await store.listSnapshots('c1')) s.sequence],
-            [for (var i = 6; i <= snapshot.sequence; i++) i]);
+        expect(
+          [for (final s in await store.listSnapshots('c1')) s.sequence],
+          [for (var i = 6; i <= snapshot.sequence; i++) i],
+        );
       }
     });
 
@@ -135,32 +155,42 @@ void main() {
       await seedCampaign(phone, 'c1', turns: _limit + 5);
       await seedCampaign(desktop, 'c1', turns: 10);
 
-      await _import(desktop, await CampaignPorter(phone).export(['c1']),
-          choices: {'c1': ImportChoice.merge});
+      await _import(
+        desktop,
+        await CampaignPorter(phone).export(['c1']),
+        choices: {'c1': ImportChoice.merge},
+      );
 
-      expect(await desktop.listCampaignItems('turns', 'c1'),
-          hasLength(_limit + 5));
-      expect([
-        for (final s in await desktop.listCampaignItems('snapshots', 'c1'))
-          s['sequence']
-      ], [
-        for (var i = 1; i <= _limit + 5; i++) i
-      ]);
+      expect(
+        await desktop.listCampaignItems('turns', 'c1'),
+        hasLength(_limit + 5),
+      );
+      expect(
+        [
+          for (final s in await desktop.listCampaignItems('snapshots', 'c1'))
+            s['sequence'],
+        ],
+        [for (var i = 1; i <= _limit + 5; i++) i],
+      );
     });
 
     test('a replace keeps only the imported snapshots', () async {
       await seedCampaign(phone, 'c1', turns: _limit + 5);
       await seedCampaign(desktop, 'c1', turns: 10);
 
-      await _import(desktop, await CampaignPorter(phone).export(['c1']),
-          choices: {'c1': ImportChoice.replace});
+      await _import(
+        desktop,
+        await CampaignPorter(phone).export(['c1']),
+        choices: {'c1': ImportChoice.replace},
+      );
 
-      expect([
-        for (final s in await desktop.listCampaignItems('snapshots', 'c1'))
-          s['sequence']
-      ], [
-        for (var i = 6; i <= _limit + 5; i++) i
-      ]);
+      expect(
+        [
+          for (final s in await desktop.listCampaignItems('snapshots', 'c1'))
+            s['sequence'],
+        ],
+        [for (var i = 6; i <= _limit + 5; i++) i],
+      );
     });
   });
 
@@ -170,15 +200,23 @@ void main() {
       final size = (await CampaignPorter(phone).export(['c1'])).length;
 
       // At the limit it is written; one byte over, it is not.
-      expect(await CampaignPorter(phone, maxBytes: size).export(['c1']),
-          hasLength(size));
+      expect(
+        await CampaignPorter(phone, maxBytes: size).export(['c1']),
+        hasLength(size),
+      );
       await expectLater(
-          CampaignPorter(phone, maxBytes: size - 1).exportFile(['c1']),
-          throwsA(isA<BundleException>().having(
-              (e) => e.message,
-              'message',
-              allOf(startsWith('This campaign is too large to export'),
-                  isNot(contains('one at a time'))))));
+        CampaignPorter(phone, maxBytes: size - 1).exportFile(['c1']),
+        throwsA(
+          isA<BundleException>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              startsWith('This campaign is too large to export'),
+              isNot(contains('one at a time')),
+            ),
+          ),
+        ),
+      );
     });
 
     test('export all over the limit suggests one campaign at a time', () async {
@@ -186,61 +224,78 @@ void main() {
       await seedCampaign(phone, 'c2', prefix: 'u', title: 'Second');
 
       await expectLater(
-          CampaignPorter(phone, maxBytes: 1000).exportFile(['c1', 'c2']),
-          throwsA(isA<BundleException>().having(
-              (e) => e.message,
-              'message',
-              allOf(
-                  startsWith('These campaigns are too large to export'),
-                  contains('the limit is 1 KB'),
-                  endsWith('Export them one at a time.')))));
+        CampaignPorter(phone, maxBytes: 1000).exportFile(['c1', 'c2']),
+        throwsA(
+          isA<BundleException>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              startsWith('These campaigns are too large to export'),
+              contains('the limit is 1 KB'),
+              endsWith('Export them one at a time.'),
+            ),
+          ),
+        ),
+      );
     });
   });
 
   group('a long campaign', () {
     test(
-        'of about 400 turns exports a file that imports back with every '
-        'turn, its current state and its latest snapshots', () async {
-      const turns = 400;
-      final generated = _LongGeneratedCampaign(turns);
-      generated.seed(phone);
-      // Every snapshot, as exports before #552 wrote them, would make a file
-      // the import refuses.
-      expect(generated.allSnapshotBytes(phone),
-          greaterThan(CampaignBundle.maxBytes));
+      'of about 400 turns exports a file that imports back with every '
+      'turn, its current state and its latest snapshots',
+      () async {
+        const turns = 400;
+        final generated = _LongGeneratedCampaign(turns);
+        generated.seed(phone);
+        // Every snapshot, as exports before #552 wrote them, would make a file
+        // the import refuses.
+        expect(
+          generated.allSnapshotBytes(phone),
+          greaterThan(CampaignBundle.maxBytes),
+        );
 
-      final export = await CampaignPorter(phone).exportFile(['c1']);
+        final export = await CampaignPorter(phone).exportFile(['c1']);
 
-      expect(export.bytes.length, lessThanOrEqualTo(CampaignBundle.maxBytes));
-      expect(export.snapshotsLeftOut, turns - _limit);
-      final campaign = CampaignBundle.decode(export.bytes).campaigns.single;
-      expect(_sequences(campaign),
-          [for (var i = turns - _limit + 1; i <= turns; i++) i]);
+        expect(export.bytes.length, lessThanOrEqualTo(CampaignBundle.maxBytes));
+        expect(export.snapshotsLeftOut, turns - _limit);
+        final campaign = CampaignBundle.decode(export.bytes).campaigns.single;
+        expect(_sequences(campaign), [
+          for (var i = turns - _limit + 1; i <= turns; i++) i,
+        ]);
 
-      await _import(desktop, export.bytes);
-      expect(await desktop.listCampaignItems('turns', 'c1'), hasLength(turns));
-      final facts = await EngineStateStore(desktop).campaignFacts('c1');
-      expect(facts, hasLength(turns), reason: 'the current state');
-      expect(await _hitPointsOf(desktop, 'c1'), turns);
-      // The earliest snapshot the file has restores.
-      final store = LocalCampaignStore.fromDatabase(desktop);
-      final earliest = (await store.listSnapshots('c1')).first;
-      expect(earliest.sequence, turns - _limit + 1);
-      await store.restoreSnapshot(campaignId: 'c1', snapshotId: earliest.id);
-      expect(await desktop.listCampaignItems('turns', 'c1'),
-          hasLength(earliest.sequence));
-      expect(await EngineStateStore(desktop).campaignFacts('c1'),
-          hasLength(earliest.sequence));
-      expect(await _hitPointsOf(desktop, 'c1'), earliest.sequence);
-    },
-        // About 90 MB of snapshot JSON is measured and a 10 MB file built,
-        // read and imported: slower than most tests on a loaded machine.
-        timeout: const Timeout(Duration(minutes: 3)));
+        await _import(desktop, export.bytes);
+        expect(
+          await desktop.listCampaignItems('turns', 'c1'),
+          hasLength(turns),
+        );
+        final facts = await EngineStateStore(desktop).campaignFacts('c1');
+        expect(facts, hasLength(turns), reason: 'the current state');
+        expect(await _hitPointsOf(desktop, 'c1'), turns);
+        // The earliest snapshot the file has restores.
+        final store = LocalCampaignStore.fromDatabase(desktop);
+        final earliest = (await store.listSnapshots('c1')).first;
+        expect(earliest.sequence, turns - _limit + 1);
+        await store.restoreSnapshot(campaignId: 'c1', snapshotId: earliest.id);
+        expect(
+          await desktop.listCampaignItems('turns', 'c1'),
+          hasLength(earliest.sequence),
+        );
+        expect(
+          await EngineStateStore(desktop).campaignFacts('c1'),
+          hasLength(earliest.sequence),
+        );
+        expect(await _hitPointsOf(desktop, 'c1'), earliest.sequence);
+      },
+      // About 90 MB of snapshot JSON is measured and a 10 MB file built,
+      // read and imported: slower than most tests on a loaded machine.
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
 
     test('the fixture bundle still round-trips', () async {
-      final bytes =
-          File('${LongCampaign.directory.path}/long-campaign.azerpg.json')
-              .readAsBytesSync();
+      final bytes = File(
+        '${LongCampaign.directory.path}/long-campaign.azerpg.json',
+      ).readAsBytesSync();
       final fixture = CampaignBundle.decode(bytes).campaigns.single;
       // Written before #552, with a snapshot of every turn.
       expect(_sequences(fixture), [
@@ -253,20 +308,28 @@ void main() {
 
       expect(canonicalJson(again.campaign), canonicalJson(fixture.campaign));
       expect(
-          canonicalJson(again.characters), canonicalJson(fixture.characters));
+        canonicalJson(again.characters),
+        canonicalJson(fixture.characters),
+      );
       expect(canonicalJson(again.turns), canonicalJson(fixture.turns));
       expect(canonicalJson(again.recap), canonicalJson(fixture.recap));
-      expect(canonicalJson(again.engineState.toJson()),
-          canonicalJson(fixture.engineState.toJson()));
       expect(
-          canonicalJson(again.snapshots),
-          canonicalJson(
-              fixture.snapshots.sublist(fixture.snapshots.length - _limit)));
+        canonicalJson(again.engineState.toJson()),
+        canonicalJson(fixture.engineState.toJson()),
+      );
+      expect(
+        canonicalJson(again.snapshots),
+        canonicalJson(
+          fixture.snapshots.sublist(fixture.snapshots.length - _limit),
+        ),
+      );
       expect(export.snapshotsLeftOut, fixture.snapshots.length - _limit);
 
       await _import(desktop, export.bytes);
-      expect(await desktop.listCampaignItems('turns', fixture.id),
-          hasLength(fixture.turns.length));
+      expect(
+        await desktop.listCampaignItems('turns', fixture.id),
+        hasLength(fixture.turns.length),
+      );
     });
   });
 }
@@ -317,7 +380,8 @@ class _LongGeneratedCampaign {
         'player_input': 'I take step $sequence of the road.',
         'narration': 'Step $sequence. ${'The road goes on. ' * 40}',
       });
-      final fact = EngineStateStore.campaignFactRow(engine.CampaignFact.memory(
+      final fact = EngineStateStore.campaignFactRow(
+        engine.CampaignFact.memory(
           id,
           '$id-npc',
           engine.Memory.validate({
@@ -326,12 +390,16 @@ class _LongGeneratedCampaign {
             'visibility': 'player',
             'source_turn_id': turnId,
             'created_at': snapshotTime(sequence),
-          }))).payload;
+          }),
+        ),
+      ).payload;
       facts.add(fact);
       put(EngineTables.campaignFacts, fact['id'] as String, fact);
       final hitPoints = EngineStateStore.mechanicalStateRow(
-              id, '$id-pc', _hitPoints(sequence))
-          .payload;
+        id,
+        '$id-pc',
+        _hitPoints(sequence),
+      ).payload;
       put(EngineTables.mechanicalStates, hitPoints['id'] as String, hitPoints);
       put('snapshots', 'snapshot-$turnId', {
         'id': 'snapshot-$turnId',
@@ -348,7 +416,7 @@ class _LongGeneratedCampaign {
 
   /// The JSON size of every snapshot [seed] wrote, encoded one at a time.
   int allSnapshotBytes(MemoryDatabase db) => [
-        for (final snapshot in db.tables['snapshots']!.values)
-          utf8.encode(jsonEncode(snapshot)).length,
-      ].fold(0, (sum, size) => sum + size);
+    for (final snapshot in db.tables['snapshots']!.values)
+      utf8.encode(jsonEncode(snapshot)).length,
+  ].fold(0, (sum, size) => sum + size);
 }

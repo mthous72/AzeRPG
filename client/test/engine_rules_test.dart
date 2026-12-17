@@ -45,21 +45,21 @@ const userId = 'user-c';
 const noArmor = EngineRules(armorStealthDisadvantage: false);
 
 /// A model reply that asks for a check.
-String asks(
-        {String kind = 'skill',
-        Object? skill = 'Stealth',
-        String difficulty = 'moderate',
-        String? advantage}) =>
-    jsonEncode({
-      'check': {
-        'kind': kind,
-        'ability': 'dexterity',
-        'skill': skill,
-        'difficulty': difficulty,
-        'reason': 'The guard is watching.',
-        if (advantage != null) 'advantage': advantage,
-      },
-    });
+String asks({
+  String kind = 'skill',
+  Object? skill = 'Stealth',
+  String difficulty = 'moderate',
+  String? advantage,
+}) => jsonEncode({
+  'check': {
+    'kind': kind,
+    'ability': 'dexterity',
+    'skill': skill,
+    'difficulty': difficulty,
+    'reason': 'The guard is watching.',
+    'advantage': ?advantage,
+  },
+});
 
 CheckDecision decide(String reply) => parseCheckDecision(reply).decision!;
 
@@ -69,24 +69,34 @@ CheckStats withConditions(List<String> conditions) =>
 /// A level 1 fighter's numbers, wearing plate armor.
 CheckStats inPlate() {
   final rules = srd.loadSrdRules();
-  return CheckStats.of(MechanicalState.validate(const {}),
-      sheet: CharacterSheet.validate(srd.sheetJson(equipment: [
-        {
-          'item': 'plate-armor',
-          'name': rules.item('plate-armor')!.name,
-          'equipped': true,
-        },
-      ])));
+  return CheckStats.of(
+    MechanicalState.validate(const {}),
+    sheet: CharacterSheet.validate(
+      srd.sheetJson(
+        equipment: [
+          {
+            'item': 'plate-armor',
+            'name': rules.item('plate-armor')!.name,
+            'equipped': true,
+          },
+        ],
+      ),
+    ),
+  );
 }
 
 /// [decision]'s check under [rules], rolled with seed 4, as the player is
 /// shown it.
-String shown(CheckDecision decision,
-    {CheckStats stats = CheckStats.none,
-    EngineRules rules = EngineRules.standard}) {
+String shown(
+  CheckDecision decision, {
+  CheckStats stats = CheckStats.none,
+  EngineRules rules = EngineRules.standard,
+}) {
   final request = checkRequest(decision, stats: stats, rules: rules, seed: 4);
-  return describeCheck(const NarrativeCheckEngine().resolve(request),
-      advantage: checkAdvantageOf(decision, stats: stats, rules: rules));
+  return describeCheck(
+    const NarrativeCheckEngine().resolve(request),
+    advantage: checkAdvantageOf(decision, stats: stats, rules: rules),
+  );
 }
 
 void main() {
@@ -107,11 +117,12 @@ void main() {
 
     test('keep only what differs, and read back', () {
       const rules = EngineRules(
-          conditionDisadvantage: false,
-          armorStealthDisadvantage: false,
-          exhaustionPenalty: false,
-          situationalAdvantage: false,
-          dcAdjustment: -3);
+        conditionDisadvantage: false,
+        armorStealthDisadvantage: false,
+        exhaustionPenalty: false,
+        situationalAdvantage: false,
+        dcAdjustment: -3,
+      );
       expect(rules.toJson(), {
         'condition_disadvantage': false,
         'armor_stealth_disadvantage': false,
@@ -125,38 +136,48 @@ void main() {
 
     test('ignore unknown keys and bad values, and clamp the difficulty', () {
       expect(
-          EngineRules.fromJson({
-            'armor_stealth_disadvantage': false,
-            'exhaustion_penalty': 'no',
-            'death_saves': false,
-            'dc_adjustment': 40,
-          }),
-          const EngineRules(armorStealthDisadvantage: false, dcAdjustment: 5));
-      expect(EngineRules.fromJson({'dc_adjustment': -9}).dcAdjustment,
-          minDcAdjustment);
+        EngineRules.fromJson({
+          'armor_stealth_disadvantage': false,
+          'exhaustion_penalty': 'no',
+          'death_saves': false,
+          'dc_adjustment': 40,
+        }),
+        const EngineRules(armorStealthDisadvantage: false, dcAdjustment: 5),
+      );
+      expect(
+        EngineRules.fromJson({'dc_adjustment': -9}).dcAdjustment,
+        minDcAdjustment,
+      );
       expect(EngineRules.fromJson({'dc_adjustment': 2.4}).dcAdjustment, 2);
       expect(EngineRules.fromJson({'dc_adjustment': '3'}).dcAdjustment, 0);
       expect(
-          EngineRules.fromJson({'dc_adjustment': double.nan}).dcAdjustment, 0);
+        EngineRules.fromJson({'dc_adjustment': double.nan}).dcAdjustment,
+        0,
+      );
       expect(EngineRules.fromJson(['not', 'a', 'map']), EngineRules.standard);
-      expect(const EngineRules().copyWith(dcAdjustment: 12).dcAdjustment,
-          maxDcAdjustment);
+      expect(
+        const EngineRules().copyWith(dcAdjustment: 12).dcAdjustment,
+        maxDcAdjustment,
+      );
     });
   });
 
   group('a check', () {
-    test(
-        'turning off armor disadvantage makes Stealth in heavy armor roll '
+    test('turning off armor disadvantage makes Stealth in heavy armor roll '
         'normally, and the check says why', () {
       final stealth = decide(asks());
       final plate = inPlate();
       expect(plate.stealthArmor, 'Plate Armor');
 
       // The 5e rules: disadvantage, and no house rule.
-      expect(checkRequest(stealth, stats: plate).advantage,
-          AdvantageState.disadvantage);
-      expect(shown(stealth, stats: plate),
-          startsWith('Dexterity (Stealth) check with disadvantage (Plate '));
+      expect(
+        checkRequest(stealth, stats: plate).advantage,
+        AdvantageState.disadvantage,
+      );
+      expect(
+        shown(stealth, stats: plate),
+        startsWith('Dexterity (Stealth) check with disadvantage (Plate '),
+      );
       expect(shown(stealth, stats: plate), isNot(contains('House rule')));
 
       // The house rule: one die, and the check says why.
@@ -169,40 +190,55 @@ void main() {
 
       // A check the armor does not touch names no house rule.
       final acrobatics = decide(asks(skill: 'Acrobatics'));
-      expect(shown(acrobatics, stats: plate, rules: noArmor),
-          isNot(contains('House rule')));
+      expect(
+        shown(acrobatics, stats: plate, rules: noArmor),
+        isNot(contains('House rule')),
+      );
     });
 
-    test(
-        'an ability check of Dexterity naming Stealth is a Stealth check, '
+    test('an ability check of Dexterity naming Stealth is a Stealth check, '
         'with armor disadvantage (#686)', () {
       final plate = inPlate();
       final stealth = decide(asks(kind: 'ability', skill: 'stealth'));
       expect(stealth.kind, CheckKind.skill);
       expect(stealth.skill, 'Stealth');
-      expect(checkRequest(stealth, stats: plate).advantage,
-          AdvantageState.disadvantage);
-      expect(shown(stealth, stats: plate),
-          startsWith('Dexterity (Stealth) check with disadvantage (Plate '));
-      expect(shown(stealth, stats: plate, rules: noArmor),
-          endsWith('. House rule: no armor disadvantage.'));
+      expect(
+        checkRequest(stealth, stats: plate).advantage,
+        AdvantageState.disadvantage,
+      );
+      expect(
+        shown(stealth, stats: plate),
+        startsWith('Dexterity (Stealth) check with disadvantage (Plate '),
+      );
+      expect(
+        shown(stealth, stats: plate, rules: noArmor),
+        endsWith('. House rule: no armor disadvantage.'),
+      );
     });
 
     test('conditions can give no disadvantage', () {
       const rules = EngineRules(conditionDisadvantage: false);
       final stealth = decide(asks());
       final poisoned = withConditions(['poisoned', 'frightened']);
-      expect(checkRequest(stealth, stats: poisoned, rules: rules).advantage,
-          AdvantageState.normal);
-      expect(shown(stealth, stats: poisoned, rules: rules),
-          endsWith('House rule: no disadvantage from conditions.'));
+      expect(
+        checkRequest(stealth, stats: poisoned, rules: rules).advantage,
+        AdvantageState.normal,
+      );
+      expect(
+        shown(stealth, stats: poisoned, rules: rules),
+        endsWith('House rule: no disadvantage from conditions.'),
+      );
       // A saving throw never had it, so names no house rule.
       final save = decide(asks(kind: 'saving_throw', skill: null));
-      expect(shown(save, stats: poisoned, rules: rules),
-          isNot(contains('House rule')));
+      expect(
+        shown(save, stats: poisoned, rules: rules),
+        isNot(contains('House rule')),
+      );
       // Nor does a character with no such condition.
-      expect(shown(stealth, stats: withConditions(['prone']), rules: rules),
-          isNot(contains('House rule')));
+      expect(
+        shown(stealth, stats: withConditions(['prone']), rules: rules),
+        isNot(contains('House rule')),
+      );
     });
 
     test('exhaustion can take nothing', () {
@@ -221,101 +257,138 @@ void main() {
       const rules = EngineRules(situationalAdvantage: false);
       for (final asked in [
         AdvantageState.advantage,
-        AdvantageState.disadvantage
+        AdvantageState.disadvantage,
       ]) {
         final decision = decide(asks(advantage: asked));
         expect(checkRequest(decision).advantage, asked);
-        expect(checkRequest(decision, rules: rules).advantage,
-            AdvantageState.normal);
-        expect(shown(decision, rules: rules),
-            endsWith('House rule: no $asked from the situation.'));
+        expect(
+          checkRequest(decision, rules: rules).advantage,
+          AdvantageState.normal,
+        );
+        expect(
+          shown(decision, rules: rules),
+          endsWith('House rule: no $asked from the situation.'),
+        );
       }
       expect(
-          shown(decide(asks()), rules: rules), isNot(contains('House rule')));
+        shown(decide(asks()), rules: rules),
+        isNot(contains('House rule')),
+      );
 
       // Nor is the model asked for it.
       final instructions = checkDecisionInstructionsFor(rules);
       expect(instructions, isNot(contains('"advantage"')));
       expect(instructions, isNot(contains(situationalAdvantageInstruction)));
       expect(
-          checkDecisionMessages(playerInput: 'hide', rules: rules)
-              .first
-              .content,
-          instructions);
+        checkDecisionMessages(playerInput: 'hide', rules: rules).first.content,
+        instructions,
+      );
     });
 
     test('a difficulty change moves every target, and says so', () {
       final stealth = decide(asks());
       const harder = EngineRules(dcAdjustment: 2);
       expect(checkRequest(stealth, rules: harder).dc, 17);
-      expect(shown(stealth, rules: harder),
-          contains(' against 17. ')); // moderate 15, +2
+      expect(
+        shown(stealth, rules: harder),
+        contains(' against 17. '),
+      ); // moderate 15, +2
       expect(shown(stealth, rules: harder), endsWith(' House rule: DC +2.'));
 
       const easier = EngineRules(dcAdjustment: -5);
       expect(
-          checkRequest(decide(asks(difficulty: 'easy')), rules: easier).dc, 5);
+        checkRequest(decide(asks(difficulty: 'easy')), rules: easier).dc,
+        5,
+      );
       expect(
-          checkRequest(decide(asks(difficulty: 'very_hard')), rules: easier).dc,
-          20);
+        checkRequest(decide(asks(difficulty: 'very_hard')), rules: easier).dc,
+        20,
+      );
       expect(shown(stealth, rules: easier), endsWith(' House rule: DC -5.'));
       expect(checkDc('moderate'), 15);
     });
 
     test('several changed rules are named together', () {
-      const rules =
-          EngineRules(armorStealthDisadvantage: false, dcAdjustment: 2);
-      expect(shown(decide(asks()), stats: inPlate(), rules: rules),
-          endsWith(' House rules: no armor disadvantage; DC +2.'));
+      const rules = EngineRules(
+        armorStealthDisadvantage: false,
+        dcAdjustment: 2,
+      );
+      expect(
+        shown(decide(asks()), stats: inPlate(), rules: rules),
+        endsWith(' House rules: no armor disadvantage; DC +2.'),
+      );
     });
 
     test('the standard rules change nothing', () {
       final plate = inPlate();
-      final tired = CheckStats.of(MechanicalState.validate({
-        'conditions': ['poisoned', 'exhaustion 2']
-      }));
+      final tired = CheckStats.of(
+        MechanicalState.validate({
+          'conditions': ['poisoned', 'exhaustion 2'],
+        }),
+      );
       for (final (decision, stats) in [
         (decide(asks()), plate),
         (decide(asks(advantage: 'advantage')), tired),
         (decide(asks(kind: 'ability', skill: null)), tired),
       ]) {
         expect(
-            checkRequest(decision,
-                    stats: stats, rules: EngineRules.standard, seed: 9)
-                .json,
-            checkRequest(decision, stats: stats, seed: 9).json);
+          checkRequest(
+            decision,
+            stats: stats,
+            rules: EngineRules.standard,
+            seed: 9,
+          ).json,
+          checkRequest(decision, stats: stats, seed: 9).json,
+        );
         expect(
-            checkAdvantageOf(decision,
-                    stats: stats, rules: EngineRules.standard)
-                .json,
-            checkAdvantageOf(decision, stats: stats).json);
-        expect(checkAdvantageOf(decision, stats: stats).json,
-            isNot(contains('house_rules')));
+          checkAdvantageOf(
+            decision,
+            stats: stats,
+            rules: EngineRules.standard,
+          ).json,
+          checkAdvantageOf(decision, stats: stats).json,
+        );
+        expect(
+          checkAdvantageOf(decision, stats: stats).json,
+          isNot(contains('house_rules')),
+        );
       }
-      expect(checkDecisionInstructionsFor(EngineRules.standard),
-          same(checkDecisionInstructions));
-      expect([
-        for (final message
-            in checkDecisionMessages(playerInput: 'hide', houseRules: ''))
-          message.content
-      ], [
-        for (final message in checkDecisionMessages(
-            playerInput: 'hide', rules: EngineRules.standard))
-          message.content
-      ]);
+      expect(
+        checkDecisionInstructionsFor(EngineRules.standard),
+        same(checkDecisionInstructions),
+      );
+      expect(
+        [
+          for (final message in checkDecisionMessages(
+            playerInput: 'hide',
+            houseRules: '',
+          ))
+            message.content,
+        ],
+        [
+          for (final message in checkDecisionMessages(
+            playerInput: 'hide',
+            rules: EngineRules.standard,
+          ))
+            message.content,
+        ],
+      );
     });
 
     test('a stored check keeps the rules that changed it', () {
-      const advantage =
-          CheckAdvantage([], [], ['no armor disadvantage', 'DC +2']);
+      const advantage = CheckAdvantage([], [], [
+        'no armor disadvantage',
+        'DC +2',
+      ]);
       expect(advantage.isEmpty, isFalse);
       final read = CheckAdvantage.fromJson(advantage.json);
       expect(read.houseRules, advantage.houseRules);
       expect(
-          CheckAdvantage.fromJson({
-            'house_rules': ['DC +1', 3, '', 'x' * 101],
-          }).houseRules,
-          ['DC +1']);
+        CheckAdvantage.fromJson({
+          'house_rules': ['DC +1', 3, '', 'x' * 101],
+        }).houseRules,
+        ['DC +1'],
+      );
     });
   });
 
@@ -328,11 +401,15 @@ void main() {
       requests = [];
       await saveCampaignRows(database, campaignId);
       // A fighter in plate armor.
-      final sheet = srd.sheetJson(equipment: [
-        {'item': 'plate-armor', 'name': 'Plate Armor', 'equipped': true},
-      ]);
-      final derived =
-          deriveSheet(CharacterSheet.validate(sheet), srd.loadSrdRules());
+      final sheet = srd.sheetJson(
+        equipment: [
+          {'item': 'plate-armor', 'name': 'Plate Armor', 'equipped': true},
+        ],
+      );
+      final derived = deriveSheet(
+        CharacterSheet.validate(sheet),
+        srd.loadSrdRules(),
+      );
       final card = (await database.get('characters', userId))!;
       await database.put('characters', userId, {
         ...card,
@@ -350,10 +427,14 @@ void main() {
         openRouter: OpenRouterClient(
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
-            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-                as Map<String, dynamic>);
-            return sseResponse(
-                [openRouterDelta(replies[next++]), openRouterDone]);
+            requests.add(
+              jsonDecode(await utf8.decoder.bind(body).join())
+                  as Map<String, dynamic>,
+            );
+            return sseResponse([
+              openRouterDelta(replies[next++]),
+              openRouterDone,
+            ]);
           }),
         ),
       );
@@ -361,16 +442,19 @@ void main() {
 
     Future<List<TurnEvent>> play(DirectTurnProvider provider, String turnId) =>
         provider
-            .stream(TurnTrace('r'),
-                campaignId: campaignId, playerInput: 'sneak', turnId: turnId)
+            .stream(
+              TurnTrace('r'),
+              campaignId: campaignId,
+              playerInput: 'sneak',
+              turnId: turnId,
+            )
             .where((event) => event is! TurnPromptSent)
             .toList();
 
     String narrates(String text) =>
         jsonEncode({'narration': text, 'proposals': <Object>[]});
 
-    test(
-        'Stealth in plate rolls normally under the house rule, and the check '
+    test('Stealth in plate rolls normally under the house rule, and the check '
         'says why in play, in the prompt and when loaded', () async {
       await HouseRulesService(database).setEngineRules(campaignId, noArmor);
       final provider = direct([asks(), narrates('You slip by.')]);
@@ -390,11 +474,15 @@ void main() {
       final provider = direct([asks(), narrates('You stumble.')]);
       await play(provider, 'turn-1');
       final check = (await provider.loadTurns(campaignId)).single.checks.single;
-      expect(check,
-          startsWith('Dexterity (Stealth) check with disadvantage (Plate '));
+      expect(
+        check,
+        startsWith('Dexterity (Stealth) check with disadvantage (Plate '),
+      );
       expect(check, isNot(contains('House rule')));
-      expect(messageText((requests[0]['messages'] as List).first),
-          checkDecisionInstructions);
+      expect(
+        messageText((requests[0]['messages'] as List).first),
+        checkDecisionInstructions,
+      );
     });
 
     test('a change applies from the next turn', () async {
@@ -406,20 +494,28 @@ void main() {
       ]);
       await play(provider, 'turn-1');
       await HouseRulesService(database).setEngineRules(
-          campaignId, const EngineRules(situationalAdvantage: false));
+        campaignId,
+        const EngineRules(situationalAdvantage: false),
+      );
       await play(provider, 'turn-2');
 
-      expect(messageText((requests[0]['messages'] as List).first),
-          checkDecisionInstructions);
-      expect(messageText((requests[2]['messages'] as List).first),
-          isNot(contains(situationalAdvantageInstruction)));
+      expect(
+        messageText((requests[0]['messages'] as List).first),
+        checkDecisionInstructions,
+      );
+      expect(
+        messageText((requests[2]['messages'] as List).first),
+        isNot(contains(situationalAdvantageInstruction)),
+      );
       final checks = [
         for (final turn in await provider.loadTurns(campaignId))
-          turn.checks.single
+          turn.checks.single,
       ];
       expect(checks.first, isNot(contains('House rule')));
-      expect(checks.last,
-          contains('House rule: no advantage from the situation.'));
+      expect(
+        checks.last,
+        contains('House rule: no advantage from the situation.'),
+      );
     });
   });
 
@@ -435,82 +531,108 @@ void main() {
 
     test('a campaign made before engine rules plays by the 5e rules', () async {
       expect(await service.loadEngineRules(campaignId), EngineRules.standard);
-      expect((await service.loadAll(campaignId)).engineRules,
-          EngineRules.standard);
+      expect(
+        (await service.loadAll(campaignId)).engineRules,
+        EngineRules.standard,
+      );
     });
 
-    test('stores only a change, and the standard rules remove the key',
-        () async {
-      await service.setEngineRules(campaignId, noArmor);
-      final row = (await database.get('campaigns', campaignId))!;
-      expect(row[engineRulesKey], {'armor_stealth_disadvantage': false});
-      expect(row['title'], 'Ash Coast');
-      expect(await service.loadEngineRules(campaignId), noArmor);
+    test(
+      'stores only a change, and the standard rules remove the key',
+      () async {
+        await service.setEngineRules(campaignId, noArmor);
+        final row = (await database.get('campaigns', campaignId))!;
+        expect(row[engineRulesKey], {'armor_stealth_disadvantage': false});
+        expect(row['title'], 'Ash Coast');
+        expect(await service.loadEngineRules(campaignId), noArmor);
 
-      await service.setEngineRules(campaignId, EngineRules.standard);
-      expect((await database.get('campaigns', campaignId))!,
-          isNot(contains(engineRulesKey)));
-      expect(() => service.setEngineRules('gone', noArmor),
-          throwsA(isA<HouseRulesException>()));
-    });
+        await service.setEngineRules(campaignId, EngineRules.standard);
+        expect(
+          (await database.get('campaigns', campaignId))!,
+          isNot(contains(engineRulesKey)),
+        );
+        expect(
+          () => service.setEngineRules('gone', noArmor),
+          throwsA(isA<HouseRulesException>()),
+        );
+      },
+    );
 
     test('a Story (no dice) campaign has none to change', () async {
       await PlayStyleService(database).set(campaignId, PlayStyle.narrative);
       expect((await service.loadAll(campaignId)).engineRules, isNull);
     });
 
-    test('are stored when the campaign is created, and only when changed',
-        () async {
-      final campaigns = MemoryCampaignRepository();
-      final store = LocalCampaignStore(
-          campaigns: campaigns, settings: MemorySettingsRepository());
-      for (final rules in [noArmor.toJson(), <String, dynamic>{}, null]) {
-        await store.createCampaign(
+    test(
+      'are stored when the campaign is created, and only when changed',
+      () async {
+        final campaigns = MemoryCampaignRepository();
+        final store = LocalCampaignStore(
+          campaigns: campaigns,
+          settings: MemorySettingsRepository(),
+        );
+        for (final rules in [noArmor.toJson(), <String, dynamic>{}, null]) {
+          await store.createCampaign(
             title: 'Ash Coast',
             premise: '',
             userCharacterId: 'u',
             primaryNpcId: 'n',
-            engineRules: rules);
-      }
-      expect(campaignEngineRules(campaigns.saved[0]), noArmor);
-      expect(campaigns.saved[1], isNot(contains(engineRulesKey)));
-      expect(campaigns.saved[2], isNot(contains(engineRulesKey)));
-    });
+            engineRules: rules,
+          );
+        }
+        expect(campaignEngineRules(campaigns.saved[0]), noArmor);
+        expect(campaigns.saved[1], isNot(contains(engineRulesKey)));
+        expect(campaigns.saved[2], isNot(contains(engineRulesKey)));
+      },
+    );
 
-    test(
-        'travel in an export; unknown keys are ignored, and unreadable '
+    test('travel in an export; unknown keys are ignored, and unreadable '
         'rules refused', () async {
       await service.setEngineRules(
-          campaignId, const EngineRules(dcAdjustment: 3));
+        campaignId,
+        const EngineRules(dcAdjustment: 3),
+      );
       final porter = CampaignPorter(database);
 
       final read = CampaignBundle.decode(await porter.export([campaignId]));
       final other = MemoryDatabase();
       final importer = CampaignPorter(other);
       await importer.apply(await importer.plan(read));
-      expect(await HouseRulesService(other).loadEngineRules(campaignId),
-          const EngineRules(dcAdjustment: 3));
+      expect(
+        await HouseRulesService(other).loadEngineRules(campaignId),
+        const EngineRules(dcAdjustment: 3),
+      );
 
       Future<List<int>> withRules(Object rules) async {
         final content = (await porter.bundle([campaignId])).content;
-        ((content['campaigns'] as List).single as Map)['campaign']
-            [engineRulesKey] = rules;
-        return utf8.encode(canonicalJson({
-          'format': CampaignBundle.format,
-          'format_version': CampaignBundle.formatVersion,
-          'checksum': CampaignBundle.checksumOf(content),
-          'content': content,
-        }));
+        ((content['campaigns'] as List).single
+                as Map)['campaign'][engineRulesKey] =
+            rules;
+        return utf8.encode(
+          canonicalJson({
+            'format': CampaignBundle.format,
+            'format_version': CampaignBundle.formatVersion,
+            'checksum': CampaignBundle.checksumOf(content),
+            'content': content,
+          }),
+        );
       }
 
       final odd = CampaignBundle.decode(
-          await withRules({'armor_stealth_disadvantage': false, 'later': 1}));
+        await withRules({'armor_stealth_disadvantage': false, 'later': 1}),
+      );
       expect(campaignEngineRules(odd.campaigns.single.campaign), noArmor);
       final loud = await withRules('loud');
       expect(
-          () => CampaignBundle.decode(loud),
-          throwsA(isA<BundleException>()
-              .having((e) => e.message, 'message', contains('engine rules'))));
+        () => CampaignBundle.decode(loud),
+        throwsA(
+          isA<BundleException>().having(
+            (e) => e.message,
+            'message',
+            contains('engine rules'),
+          ),
+        ),
+      );
     });
   });
 
@@ -536,43 +658,51 @@ void main() {
         tearDown(() => database.close());
 
         Future<void> save(String id) async => turns.saveTurn(
-              campaignId: campaignId,
-              existing: await turns.listTurns(campaignId),
-              id: id,
-              playerInput: 'Act $id',
-              narration: 'Reply to $id.',
-            );
-
-        test('Undo of a turn played under a change puts the old rules back',
-            () async {
-          await rules.setEngineRules(campaignId, noArmor);
-          await save('t1');
-          await rules.setEngineRules(
-              campaignId, const EngineRules(dcAdjustment: 2));
-          await save('t2');
-          final state = SnapshotState.of(
-              (await database.listCampaignItems('snapshots', campaignId))
-                  .firstWhere((row) => row['sequence'] == 2));
-          expect(state.toJson()['engine_rules'], {'dc_adjustment': 2});
-
-          await turns.undoLastTurn(campaignId);
-          expect(await rules.loadEngineRules(campaignId), noArmor);
-        });
-
-        test('a change not yet played is kept, so Regenerate uses it',
-            () async {
-          await save('t1');
-          await save('t2');
-          await rules.setEngineRules(campaignId, noArmor);
-          await rules.set(campaignId, 'No rolls for chat.');
-
-          await turns.undoLastTurn(campaignId);
-          expect(await rules.loadEngineRules(campaignId), noArmor);
-          expect(await rules.load(campaignId), 'No rolls for chat.');
-        });
+          campaignId: campaignId,
+          existing: await turns.listTurns(campaignId),
+          id: id,
+          playerInput: 'Act $id',
+          narration: 'Reply to $id.',
+        );
 
         test(
-            'a restore point puts back the rules it was taken with, and '
+          'Undo of a turn played under a change puts the old rules back',
+          () async {
+            await rules.setEngineRules(campaignId, noArmor);
+            await save('t1');
+            await rules.setEngineRules(
+              campaignId,
+              const EngineRules(dcAdjustment: 2),
+            );
+            await save('t2');
+            final state = SnapshotState.of(
+              (await database.listCampaignItems(
+                'snapshots',
+                campaignId,
+              )).firstWhere((row) => row['sequence'] == 2),
+            );
+            expect(state.toJson()['engine_rules'], {'dc_adjustment': 2});
+
+            await turns.undoLastTurn(campaignId);
+            expect(await rules.loadEngineRules(campaignId), noArmor);
+          },
+        );
+
+        test(
+          'a change not yet played is kept, so Regenerate uses it',
+          () async {
+            await save('t1');
+            await save('t2');
+            await rules.setEngineRules(campaignId, noArmor);
+            await rules.set(campaignId, 'No rolls for chat.');
+
+            await turns.undoLastTurn(campaignId);
+            expect(await rules.loadEngineRules(campaignId), noArmor);
+            expect(await rules.load(campaignId), 'No rolls for chat.');
+          },
+        );
+
+        test('a restore point puts back the rules it was taken with, and '
             'leaves the house rules text alone', () async {
           await rules.set(campaignId, 'No rolls for chat.');
           await save('t1');
@@ -582,16 +712,18 @@ void main() {
 
           await database.restoreCampaignTo(campaignId, 1);
           expect(await rules.loadEngineRules(campaignId), EngineRules.standard);
-          expect((await database.get('campaigns', campaignId))!,
-              isNot(contains(engineRulesKey)));
+          expect(
+            (await database.get('campaigns', campaignId))!,
+            isNot(contains(engineRulesKey)),
+          );
           expect(await rules.load(campaignId), 'No rolls for chat.');
         });
 
         test('the standard rules keep snapshots as before', () async {
           await save('t1');
           final state = SnapshotState.of(
-              (await database.listCampaignItems('snapshots', campaignId))
-                  .single);
+            (await database.listCampaignItems('snapshots', campaignId)).single,
+          );
           expect(state.engineRules, EngineRules.standard);
           expect(state.toJson(), isNot(contains('engine_rules')));
         });
@@ -602,14 +734,20 @@ void main() {
   group('screens', () {
     testWidgets('the editor changes each rule', (tester) async {
       var rules = EngineRules.standard;
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           home: Scaffold(
-              body: SingleChildScrollView(
-                  child: StatefulBuilder(
-                      builder: (context, setState) => EngineRulesEditor(
-                          rules: rules,
-                          onChanged: (changed) =>
-                              setState(() => rules = changed)))))));
+            body: SingleChildScrollView(
+              child: StatefulBuilder(
+                builder: (context, setState) => EngineRulesEditor(
+                  rules: rules,
+                  onChanged: (changed) => setState(() => rules = changed),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 
       expect(find.byKey(const Key('engine-rules-reset')), findsNothing);
       for (final key in [
@@ -631,14 +769,16 @@ void main() {
       await tester.tap(find.text('Experience points').last);
       await tester.pumpAndSettle();
       expect(
-          rules,
-          const EngineRules(
-              conditionDisadvantage: false,
-              armorStealthDisadvantage: false,
-              exhaustionPenalty: false,
-              situationalAdvantage: false,
-              dcAdjustment: 2,
-              levelUpBy: LevelUpBy.experience));
+        rules,
+        const EngineRules(
+          conditionDisadvantage: false,
+          armorStealthDisadvantage: false,
+          exhaustionPenalty: false,
+          situationalAdvantage: false,
+          dcAdjustment: 2,
+          levelUpBy: LevelUpBy.experience,
+        ),
+      );
 
       await tester.ensureVisible(find.byKey(const Key('engine-rules-reset')));
       await tester.tap(find.byKey(const Key('engine-rules-reset')));
@@ -647,83 +787,101 @@ void main() {
     });
 
     testWidgets(
-        'the new campaign page offers them for D&D 5e only, and saves them',
-        (tester) async {
-      final store = _RulesStore();
-      tester.view.physicalSize = const Size(1600, 2400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
-          home: CampaignCreationPage(
-              campaignStore: store, onCreated: (_) {}, playStyles: true)));
-      await tester.enterText(
-          find.widgetWithText(TextField, 'Campaign title'), 'Ash Coast');
-
-      // Under the House rules box, closed at first.
-      const section = Key('engine-rules-section');
-      final box = tester.getTopLeft(find.byKey(const Key('house-rules')));
-      expect(tester.getTopLeft(find.byKey(section)).dy, greaterThan(box.dy));
-      expect(find.text('The 5e rules as written'), findsOneWidget);
-      await tester.tap(find.text('Story (no dice)'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(section), findsNothing);
-      await tester.tap(find.text('D&D 5e'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Engine rules'));
-      await tester.tap(find.text('Engine rules'));
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.byKey(const Key('engine-rule-armor')));
-      await tester.tap(find.byKey(const Key('engine-rule-armor')));
-      await tester.pumpAndSettle();
-      expect(find.text('Changed'), findsOneWidget);
-      for (final name in ['Ari', 'Edrin']) {
-        final button = find.text('Set up').first;
-        await tester.ensureVisible(button);
-        await tester.tap(button);
-        await tester.pumpAndSettle();
-        await tester.enterText(find.widgetWithText(TextField, 'Name'), name);
-        await tester.ensureVisible(find.text('Attach character'));
-        await tester.tap(find.text('Attach character'));
-        await tester.pumpAndSettle();
-      }
-      await tester.ensureVisible(find.text('Create and play'));
-      await tester.tap(find.text('Create and play'));
-      await tester.pumpAndSettle();
-
-      // New campaigns also ask about new places (#806).
-      expect(store.engineRules, {...noArmor.toJson(), 'new_places': 'ask'});
-    });
-
-    testWidgets('simple mode does not show them', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-          home: CampaignCreationPage(
-              campaignStore: FakeCampaignStore(),
+      'the new campaign page offers them for D&D 5e only, and saves them',
+      (tester) async {
+        final store = _RulesStore();
+        tester.view.physicalSize = const Size(1600, 2400);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: CampaignCreationPage(
+              campaignStore: store,
               onCreated: (_) {},
               playStyles: true,
-              advancedFeatures: false)));
+            ),
+          ),
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Campaign title'),
+          'Ash Coast',
+        );
+
+        // Under the House rules box, closed at first.
+        const section = Key('engine-rules-section');
+        final box = tester.getTopLeft(find.byKey(const Key('house-rules')));
+        expect(tester.getTopLeft(find.byKey(section)).dy, greaterThan(box.dy));
+        expect(find.text('The 5e rules as written'), findsOneWidget);
+        await tester.tap(find.text('Story (no dice)'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(section), findsNothing);
+        await tester.tap(find.text('D&D 5e'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Engine rules'));
+        await tester.tap(find.text('Engine rules'));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.byKey(const Key('engine-rule-armor')));
+        await tester.tap(find.byKey(const Key('engine-rule-armor')));
+        await tester.pumpAndSettle();
+        expect(find.text('Changed'), findsOneWidget);
+        for (final name in ['Ari', 'Edrin']) {
+          final button = find.text('Set up').first;
+          await tester.ensureVisible(button);
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+          await tester.enterText(find.widgetWithText(TextField, 'Name'), name);
+          await tester.ensureVisible(find.text('Attach character'));
+          await tester.tap(find.text('Attach character'));
+          await tester.pumpAndSettle();
+        }
+        await tester.ensureVisible(find.text('Create and play'));
+        await tester.tap(find.text('Create and play'));
+        await tester.pumpAndSettle();
+
+        // New campaigns also ask about new places (#806).
+        expect(store.engineRules, {...noArmor.toJson(), 'new_places': 'ask'});
+      },
+    );
+
+    testWidgets('simple mode does not show them', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CampaignCreationPage(
+            campaignStore: FakeCampaignStore(),
+            onCreated: (_) {},
+            playStyles: true,
+            advancedFeatures: false,
+          ),
+        ),
+      );
       expect(find.byKey(const Key('engine-rules-section')), findsNothing);
     });
 
     Future<HouseRulesService> openPlay(
-        WidgetTester tester, MemoryDatabase database) async {
+      WidgetTester tester,
+      MemoryDatabase database,
+    ) async {
       final service = HouseRulesService(database);
-      await tester.pumpWidget(MaterialApp(
-        home: ConversationPage(
-          campaignId: campaignId,
-          cache: SecureStorageCacheStore(MemoryStorage()),
-          streamClient: FakeTurnProvider().client,
-          houseRules: service,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConversationPage(
+            campaignId: campaignId,
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            streamClient: FakeTurnProvider().client,
+            houseRules: service,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('open-house-rules')));
       await tester.pumpAndSettle();
       return service;
     }
 
-    testWidgets('the play screen changes them for a D&D 5e campaign',
-        (tester) async {
+    testWidgets('the play screen changes them for a D&D 5e campaign', (
+      tester,
+    ) async {
       final database = MemoryDatabase();
       await tester.runAsync(() => saveCampaignRows(database, campaignId));
       final service = await openPlay(tester, database);
@@ -735,8 +893,10 @@ void main() {
       await tester.tap(find.byKey(const Key('house-rules-save')));
       await tester.pumpAndSettle();
 
-      expect(await tester.runAsync(() => service.loadEngineRules(campaignId)),
-          noArmor);
+      expect(
+        await tester.runAsync(() => service.loadEngineRules(campaignId)),
+        noArmor,
+      );
       // The text was not touched.
       expect(await tester.runAsync(() => service.load(campaignId)), '');
     });
@@ -747,11 +907,17 @@ void main() {
       addTearDown(tester.view.reset);
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           theme: storybookTheme(),
           home: const Scaffold(
-              body: HouseRulesDialog(
-                  current: '', engineRules: EngineRules.standard))));
+            body: HouseRulesDialog(
+              current: '',
+              engineRules: EngineRules.standard,
+            ),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
@@ -761,11 +927,17 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a Story (no dice) campaign shows no engine rules',
-        (tester) async {
+    testWidgets('a Story (no dice) campaign shows no engine rules', (
+      tester,
+    ) async {
       final database = MemoryDatabase();
-      await tester.runAsync(() => saveCampaignRows(database, campaignId,
-          campaign: {playStyleKey: PlayStyle.narrative}));
+      await tester.runAsync(
+        () => saveCampaignRows(
+          database,
+          campaignId,
+          campaign: {playStyleKey: PlayStyle.narrative},
+        ),
+      );
       await openPlay(tester, database);
 
       expect(find.byKey(const Key('house-rules')), findsOneWidget);
@@ -783,11 +955,10 @@ class _RulesStore extends FakeCharacterStore {
   Future<SavedCharacter> saveCharacter({
     required Map<String, dynamic> character,
     required String expectedRole,
-  }) async =>
-      SavedCharacter({
-        ...character,
-        'id': expectedRole == 'user' ? 'player-id' : 'npc-id',
-      });
+  }) async => SavedCharacter({
+    ...character,
+    'id': expectedRole == 'user' ? 'player-id' : 'npc-id',
+  });
 
   @override
   Future<CampaignSummary> createCampaign({

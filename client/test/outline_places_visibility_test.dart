@@ -33,57 +33,65 @@ void main() {
   });
 
   DirectTurnProvider direct(String reply) => DirectTurnProvider(
-        store: LocalTurnStore(database, recapLabel: 'Recap'),
-        sx5: Sx5Loader(sourceUrl: ''),
-        openRouter: OpenRouterClient(
-          keyStore: FakeKeyStore(key: 'sk-test'),
-          httpClient: MockClient.streaming((request, body) async {
-            await utf8.decoder.bind(body).join();
-            return sseResponse([openRouterDelta(reply), openRouterDone]);
-          }),
-        ),
-      );
+    store: LocalTurnStore(database, recapLabel: 'Recap'),
+    sx5: Sx5Loader(sourceUrl: ''),
+    openRouter: OpenRouterClient(
+      keyStore: FakeKeyStore(key: 'sk-test'),
+      httpClient: MockClient.streaming((request, body) async {
+        await utf8.decoder.bind(body).join();
+        return sseResponse([openRouterDelta(reply), openRouterDone]);
+      }),
+    ),
+  );
 
   Future<List<String>> shown({bool director = false}) async => [
-        for (final item
-            in (await places.map(campaignId, director: director)).places)
-          item.place.name,
-      ];
+    for (final item in (await places.map(
+      campaignId,
+      director: director,
+    )).places)
+      item.place.name,
+  ];
 
   test('outline places are hidden until a turn moves to one', () async {
-    final draft = await OutlineService(
-      database: database,
-      mode: ProviderMode.offline,
-    ).generate(campaignId, {
-      'mode': 'guided',
-      'brief': 'Reach the harbour.',
-      'act_count': 1,
-      'scenes_per_act': 3,
-    });
+    final draft =
+        await OutlineService(
+          database: database,
+          mode: ProviderMode.offline,
+        ).generate(campaignId, {
+          'mode': 'guided',
+          'brief': 'Reach the harbour.',
+          'act_count': 1,
+          'scenes_per_act': 3,
+        });
     final stored = {
-      for (final place
-          in await EngineStateStore(database).locations(campaignId))
+      for (final place in await EngineStateStore(
+        database,
+      ).locations(campaignId))
         place.id: place.name,
     };
     expect(stored, hasLength(3));
-    expect(stored.keys,
-        containsAll([for (final scene in draft.scenes) scene.locationId]));
+    expect(
+      stored.keys,
+      containsAll([for (final scene in draft.scenes) scene.locationId]),
+    );
 
     expect(await shown(), isEmpty);
     expect((await places.load(campaignId)).places, isEmpty);
     expect(await shown(director: true), unorderedEquals(stored.values));
 
     final target = stored[draft.scenes.first.locationId]!;
-    await for (final _ in direct(jsonEncode({
-      'narration': 'Ari reaches the crossroads.',
-      'proposals': [
-        {
-          'type': 'move',
-          'updates': {'name': target},
-          'reason': 'Ari goes there.',
-        },
-      ],
-    })).stream(TurnTrace('r'), campaignId: campaignId, playerInput: 'walk')) {}
+    await for (final _ in direct(
+      jsonEncode({
+        'narration': 'Ari reaches the crossroads.',
+        'proposals': [
+          {
+            'type': 'move',
+            'updates': {'name': target},
+            'reason': 'Ari goes there.',
+          },
+        ],
+      }),
+    ).stream(TurnTrace('r'), campaignId: campaignId, playerInput: 'walk')) {}
 
     expect(await shown(), [target]);
     expect(await shown(director: true), unorderedEquals(stored.values));

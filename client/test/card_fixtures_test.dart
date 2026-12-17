@@ -35,9 +35,9 @@ Object? _prune(Object? value) {
       (item is Map && item.isEmpty);
   return switch (value) {
     final Map<dynamic, dynamic> map => {
-        for (final MapEntry(:key, :value) in map.entries)
-          if (_prune(value) case final item when !empty(item)) key: item,
-      },
+      for (final MapEntry(:key, :value) in map.entries)
+        if (_prune(value) case final item when !empty(item)) key: item,
+    },
     final List<dynamic> list => [for (final item in list) _prune(item)],
     _ => value,
   };
@@ -47,29 +47,41 @@ Object? _prune(Object? value) {
 Map<String, dynamic> normalize(Map<String, dynamic> card) {
   final character = card['character'] as Map<String, dynamic>;
   final provenance = character['provenance'] as Map<String, dynamic>;
-  return jsonDecode(jsonEncode(_prune({
-    'character': {
-      for (final key in _characterKeys) key: character[key],
-      'provenance': {for (final key in _provenanceKeys) key: provenance[key]},
-    },
-    'diagnostics': [
-      for (final diagnostic in card['diagnostics'] as List)
-        {for (final key in _diagnosticKeys) key: diagnostic[key]},
-    ],
-  }))) as Map<String, dynamic>;
+  return jsonDecode(
+    jsonEncode(
+      _prune({
+        'character': {
+          for (final key in _characterKeys) key: character[key],
+          'provenance': {
+            for (final key in _provenanceKeys) key: provenance[key],
+          },
+        },
+        'diagnostics': [
+          for (final diagnostic in card['diagnostics'] as List)
+            {for (final key in _diagnosticKeys) key: diagnostic[key]},
+        ],
+      }),
+    ),
+  ) as Map<String, dynamic>;
 }
 
 void main() {
   final fixtures = Directory('../fixtures/character_cards');
-  final cards = fixtures
-      .listSync()
-      .whereType<File>()
-      .where((file) => !file.path.endsWith('.expected.json'))
-      .where((file) => file.uri.pathSegments.last != 'README.md')
-      .where((file) => const ['.json', '.md', '.png']
-          .any((suffix) => file.path.endsWith(suffix)))
-      .toList()
-    ..sort((a, b) => a.path.compareTo(b.path));
+  final cards =
+      fixtures
+          .listSync()
+          .whereType<File>()
+          .where((file) => !file.path.endsWith('.expected.json'))
+          .where((file) => file.uri.pathSegments.last != 'README.md')
+          .where(
+            (file) => const [
+              '.json',
+              '.md',
+              '.png',
+            ].any((suffix) => file.path.endsWith(suffix)),
+          )
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
   final parser = LocalCardParser();
 
   test('the fixtures are found', () {
@@ -84,9 +96,9 @@ void main() {
         'md' => parser.parseMarkdown(card.readAsStringSync(), sourceName: name),
         _ => parser.parseJson(card.readAsStringSync(), sourceName: name),
       };
-      final expected =
-          jsonDecode(File('${card.path}.expected.json').readAsStringSync())
-              as Map<String, dynamic>;
+      final expected = jsonDecode(
+        File('${card.path}.expected.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
       final actual = normalize(parsed);
       // A message that differs by platform (such as a JSON syntax error) is
       // left out of the expected result and not compared.

@@ -47,8 +47,12 @@ RegExp? namePattern(String name) {
 
 /// The names a turn's prompt counts as in play (#472).
 class NamesInPlay {
-  const NamesInPlay._(this.characterIds, this._patterns,
-      [this._text = '', this._namePatterns = const {}]);
+  const NamesInPlay._(
+    this.characterIds,
+    this._patterns, [
+    this._text = '',
+    this._namePatterns = const {},
+  ]);
 
   /// Nothing in play: facts are picked by recency alone.
   static const none = NamesInPlay._({}, []);
@@ -64,7 +68,7 @@ class NamesInPlay {
     for (final candidate in candidates) {
       final own = [
         for (final name in [candidate.name, ...candidate.aliases])
-          if (namePattern(name) case final pattern?) pattern,
+          ?namePattern(name),
       ];
       if (!own.any((pattern) => pattern.hasMatch(text))) continue;
       patterns.addAll(own);

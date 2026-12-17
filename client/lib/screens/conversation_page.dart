@@ -68,36 +68,37 @@ export '../services/conversation/conversation_controller.dart' show TurnStatus;
 /// Plays one campaign: its history, recap and the turn being played. The
 /// state lives in a [ConversationController].
 class ConversationPage extends StatefulWidget {
-  const ConversationPage(
-      {required this.campaignId,
-      required this.streamClient,
-      this.title,
-      required this.cache,
-      this.outlines,
-      this.npcState,
-      this.journal,
-      this.places,
-      this.cast,
-      this.characters,
-      this.playStyle,
-      this.levelUps,
-      this.contentLimits,
-      this.houseRules,
-      this.modelSettings,
-      this.models,
-      this.providers,
-      this.keyStore,
-      this.textSize,
-      this.readAloud,
-      this.speech,
-      this.directorMode,
-      this.defaultModels,
-      this.story,
-      this.saveStory,
-      this.playOpening = false,
-      this.advancedFeatures = true,
-      this.gameMaster = false,
-      super.key});
+  const ConversationPage({
+    required this.campaignId,
+    required this.streamClient,
+    this.title,
+    required this.cache,
+    this.outlines,
+    this.npcState,
+    this.journal,
+    this.places,
+    this.cast,
+    this.characters,
+    this.playStyle,
+    this.levelUps,
+    this.contentLimits,
+    this.houseRules,
+    this.modelSettings,
+    this.models,
+    this.providers,
+    this.keyStore,
+    this.textSize,
+    this.readAloud,
+    this.speech,
+    this.directorMode,
+    this.defaultModels,
+    this.story,
+    this.saveStory,
+    this.playOpening = false,
+    this.advancedFeatures = true,
+    this.gameMaster = false,
+    super.key,
+  });
   final String campaignId;
   final TurnStreamClient streamClient;
 
@@ -311,26 +312,32 @@ class _ConversationPageState extends State<ConversationPage> {
   void initState() {
     super.initState();
     if (widget.characters case final service?) {
-      _characters =
-          CharactersController(campaignId: widget.campaignId, service: service);
+      _characters = CharactersController(
+        campaignId: widget.campaignId,
+        service: service,
+      );
     }
     _controller.addListener(_recheckAfterFailure);
     _controller.addListener(_refreshAfterTurn);
-    _start();
+    unawaited(_start());
     if (_speech case final speech?) {
       unawaited(widget.readAloud!.load());
-      speech.ensureReady().then((_) {
-        if (mounted) setState(() {});
-      }, onError: (Object _) {});
+      unawaited(
+        speech.ensureReady().then((_) {
+          if (mounted) setState(() {});
+        }, onError: (Object _) {}),
+      );
     }
     if (widget.textSize case final store?) {
       HardwareKeyboard.instance.addHandler(_handleKey);
-      store.load().then((percent) {
-        if (mounted && !_textSizeChanged) {
-          setState(() => _textPercent = percent);
-        }
-        // Unreadable: keep the system size.
-      }, onError: (Object _) {});
+      unawaited(
+        store.load().then((percent) {
+          if (mounted && !_textSizeChanged) {
+            setState(() => _textPercent = percent);
+          }
+          // Unreadable: keep the system size.
+        }, onError: (Object _) {}),
+      );
     }
   }
 
@@ -342,7 +349,8 @@ class _ConversationPageState extends State<ConversationPage> {
     if (percent != _textPercent) {
       setState(() => _textPercent = percent);
       unawaited(
-          widget.textSize!.save(percent).then((_) {}, onError: (Object _) {}));
+        widget.textSize!.save(percent).then((_) {}, onError: (Object _) {}),
+      );
     }
     _announceTextSize();
   }
@@ -352,8 +360,13 @@ class _ConversationPageState extends State<ConversationPage> {
   /// deprecated announcement events.
   void _announceTextSize() {
     if (defaultTargetPlatform == TargetPlatform.android) return;
-    unawaited(SemanticsService.sendAnnouncement(View.of(context),
-        'Text size $_textPercent%', Directionality.of(context)));
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        'Text size $_textPercent%',
+        Directionality.of(context),
+      ),
+    );
   }
 
   /// Ctrl + / Ctrl = larger, Ctrl - smaller, Ctrl 0 reset (#418), while this
@@ -412,8 +425,10 @@ class _ConversationPageState extends State<ConversationPage> {
       return;
     }
     if (!mounted) return;
-    _showSnack('This campaign now uses your default models from its next '
-        'turn.');
+    _showSnack(
+      'This campaign now uses your default models from its next '
+      'turn.',
+    );
     // The provider may have changed, and may have a key where the last
     // had none.
     await _recheckConnection();
@@ -479,7 +494,8 @@ class _ConversationPageState extends State<ConversationPage> {
       found = const [];
     }
     if (!mounted) return;
-    final same = found.length == _suggestions.length &&
+    final same =
+        found.length == _suggestions.length &&
         [for (final s in found) s.place.id].join() ==
             [for (final s in _suggestions) s.place.id].join();
     var count = 0;
@@ -496,8 +512,10 @@ class _ConversationPageState extends State<ConversationPage> {
   }
 
   /// Puts a suggested place on the map, or skips it, and says so (#805).
-  Future<void> _decideSuggestion(PlaceSuggestion suggestion,
-      {required bool add}) async {
+  Future<void> _decideSuggestion(
+    PlaceSuggestion suggestion, {
+    required bool add,
+  }) async {
     final places = widget.places;
     if (places == null) return;
     final name = suggestion.place.name;
@@ -508,9 +526,11 @@ class _ConversationPageState extends State<ConversationPage> {
         await places.suggestions.skip(widget.campaignId, suggestion.place.id);
       }
       if (mounted) {
-        context.showMessage(add
-            ? 'Added $name to the map${suggestion.alsoAdds.isEmpty ? '' : ', with ${suggestion.alsoAdds.map((p) => p.name).join(', ')}'}.'
-            : 'Skipped $name.');
+        context.showMessage(
+          add
+              ? 'Added $name to the map${suggestion.alsoAdds.isEmpty ? '' : ', with ${suggestion.alsoAdds.map((p) => p.name).join(', ')}'}.'
+              : 'Skipped $name.',
+        );
       }
     } on PlaceEditException catch (error) {
       if (mounted) context.showMessage(error.message);
@@ -541,15 +561,17 @@ class _ConversationPageState extends State<ConversationPage> {
     final cast = widget.cast;
     final service = widget.levelUps;
     if (cast == null || service == null) return;
-    final saved = await editCampaignCharacter(context,
-        campaignId: widget.campaignId,
-        characterId: offer.characterId,
-        role: editorRoleOf(PlayCharacterRole.player).$1,
-        roleLabel: 'Your character',
-        narrative: false,
-        cast: cast,
-        advancedFeatures: widget.advancedFeatures,
-        levelUp: true);
+    final saved = await editCampaignCharacter(
+      context,
+      campaignId: widget.campaignId,
+      characterId: offer.characterId,
+      role: editorRoleOf(PlayCharacterRole.player).$1,
+      roleLabel: 'Your character',
+      narrative: false,
+      cast: cast,
+      advancedFeatures: widget.advancedFeatures,
+      levelUp: true,
+    );
     if (!mounted) return;
     if (_characters case final characters?) unawaited(characters.refresh());
     if (!saved) return;
@@ -586,14 +608,15 @@ class _ConversationPageState extends State<ConversationPage> {
     if (widget.cast == null) return null;
     final name = character.name.isEmpty ? 'Unnamed' : character.name;
     return ListenableBuilder(
-        listenable: _controller,
-        builder: (context, _) => IconButton(
-            key: Key('edit-character-${character.id}'),
-            tooltip: 'Edit $name',
-            icon: const Icon(Icons.edit_outlined),
-            // It changes what the next turn sends, so not while one plays.
-            onPressed:
-                _controller.busy ? null : () => _editCharacter(character)));
+      listenable: _controller,
+      builder: (context, _) => IconButton(
+        key: Key('edit-character-${character.id}'),
+        tooltip: 'Edit $name',
+        icon: const Icon(Icons.edit_outlined),
+        // It changes what the next turn sends, so not while one plays.
+        onPressed: _controller.busy ? null : () => _editCharacter(character),
+      ),
+    );
   }
 
   /// Opens the editor for [character] over the Characters view, which stays
@@ -604,14 +627,16 @@ class _ConversationPageState extends State<ConversationPage> {
     final cast = widget.cast;
     if (cast == null) return;
     final (role, label) = editorRoleOf(character.role);
-    final saved = await editCampaignCharacter(context,
-        campaignId: widget.campaignId,
-        characterId: character.id,
-        role: role,
-        roleLabel: label,
-        narrative: _characters?.characters?.narrative ?? false,
-        cast: cast,
-        advancedFeatures: widget.advancedFeatures);
+    final saved = await editCampaignCharacter(
+      context,
+      campaignId: widget.campaignId,
+      characterId: character.id,
+      role: role,
+      roleLabel: label,
+      narrative: _characters?.characters?.narrative ?? false,
+      cast: cast,
+      advancedFeatures: widget.advancedFeatures,
+    );
     if (!mounted) return;
     if (_characters case final characters?) unawaited(characters.refresh());
     if (saved && !_controller.busy) await _controller.reload();
@@ -643,18 +668,26 @@ class _ConversationPageState extends State<ConversationPage> {
 
   /// Opens the outline, then reloads: approving one changes the scene.
   Future<void> _openOutline(OutlineService outlines) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
         builder: (_) => OutlineReviewPage(
-            campaignId: widget.campaignId, outlines: outlines)));
+          campaignId: widget.campaignId,
+          outlines: outlines,
+        ),
+      ),
+    );
     if (mounted && !_controller.busy) await _controller.reload();
   }
 
   /// Opens the NPC state, then reloads: the player may have set the
   /// relationship there (#648), which the status line shows.
   Future<void> _openNpcState(NpcStateService npcState) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
         builder: (_) =>
-            NpcStatePage(campaignId: widget.campaignId, npcState: npcState)));
+            NpcStatePage(campaignId: widget.campaignId, npcState: npcState),
+      ),
+    );
     if (mounted && !_controller.busy) await _controller.reload();
   }
 
@@ -662,11 +695,15 @@ class _ConversationPageState extends State<ConversationPage> {
   /// conditions may be shown, and the Characters view (#514) may have NPCs
   /// added or edited.
   Future<void> _openCast(CampaignCastService cast) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
         builder: (_) => CampaignCastPage(
-            campaignId: widget.campaignId,
-            cast: cast,
-            advancedFeatures: widget.advancedFeatures)));
+          campaignId: widget.campaignId,
+          cast: cast,
+          advancedFeatures: widget.advancedFeatures,
+        ),
+      ),
+    );
     if (mounted && (_characters?.hasLoaded ?? false)) {
       unawaited(_characters!.refresh());
     }
@@ -684,8 +721,9 @@ class _ConversationPageState extends State<ConversationPage> {
     }
     if (!mounted) return;
     final chosen = await showDialog<String>(
-        context: context,
-        builder: (context) => PlayStyleDialog(current: current));
+      context: context,
+      builder: (context) => PlayStyleDialog(current: current),
+    );
     if (chosen == null || chosen == current || !mounted) return;
     try {
       await service.set(widget.campaignId, chosen);
@@ -709,10 +747,12 @@ class _ConversationPageState extends State<ConversationPage> {
     }
     if (!mounted) return;
     final chosen = await showDialog<ContentLimits>(
-        context: context,
-        builder: (context) => ContentLimitsDialog(
-            current: current ?? const ContentLimits(),
-            explicitMode: service.explicitMode));
+      context: context,
+      builder: (context) => ContentLimitsDialog(
+        current: current ?? const ContentLimits(),
+        explicitMode: service.explicitMode,
+      ),
+    );
     if (chosen == null || chosen == current || !mounted) return;
     try {
       await service.set(widget.campaignId, chosen);
@@ -735,9 +775,12 @@ class _ConversationPageState extends State<ConversationPage> {
     }
     if (!mounted) return;
     final chosen = await showDialog<HouseRulesChoice>(
-        context: context,
-        builder: (context) => HouseRulesDialog(
-            current: current.text, engineRules: current.engineRules));
+      context: context,
+      builder: (context) => HouseRulesDialog(
+        current: current.text,
+        engineRules: current.engineRules,
+      ),
+    );
     if (chosen == null || !mounted) return;
     try {
       if (chosen.text != current.text) {
@@ -771,18 +814,20 @@ class _ConversationPageState extends State<ConversationPage> {
     if (!mounted) return;
     final defaults = widget.defaultModels;
     final chosen = await showDialog<CampaignModelSettings>(
-        context: context,
-        builder: (context) => CampaignModelDialog(
-            current: current,
-            catalog: widget.models,
-            router: widget.providers,
-            advanced: widget.advancedFeatures,
-            cardTokens: cardTokens,
-            onMakeDefaults: defaults == null
-                ? null
-                : (models) async {
-                    await defaults.makeDefaults(models);
-                  }));
+      context: context,
+      builder: (context) => CampaignModelDialog(
+        current: current,
+        catalog: widget.models,
+        router: widget.providers,
+        advanced: widget.advancedFeatures,
+        cardTokens: cardTokens,
+        onMakeDefaults: defaults == null
+            ? null
+            : (models) async {
+                await defaults.makeDefaults(models);
+              },
+      ),
+    );
     // Make these my defaults may have changed the default models.
     if (chosen == null) unawaited(_readiness.checkDefaults());
     if (chosen == null || !mounted) return;
@@ -806,34 +851,48 @@ class _ConversationPageState extends State<ConversationPage> {
   /// Exports the story as Markdown (#548). A cancelled save shows no
   /// message.
   Future<void> _exportStory(StoryExporter story) async {
-    final message =
-        await exportStory(story, widget.campaignId, save: widget.saveStory);
+    final message = await exportStory(
+      story,
+      widget.campaignId,
+      save: widget.saveStory,
+    );
     if (message != null && mounted) context.showMessage(message);
   }
 
   void _openJournal(JournalService journal) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
         builder: (_) =>
-            JournalPage(campaignId: widget.campaignId, journal: journal)));
+            JournalPage(campaignId: widget.campaignId, journal: journal),
+      ),
+    );
   }
 
   Future<void> _openPlaces(PlacesService places) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
         builder: (_) => PlacesPage(
-            campaignId: widget.campaignId,
-            places: places,
-            newPlacesSetting: widget.advancedFeatures,
-            onTravel: _travelTo)));
+          campaignId: widget.campaignId,
+          places: places,
+          newPlacesSetting: widget.advancedFeatures,
+          onTravel: _travelTo,
+        ),
+      ),
+    );
     // A place may have been decided there (#805).
     if (mounted) await _checkSuggestions();
   }
 
   void _openMap(PlacesService places) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
         builder: (_) => MapPage(
-            campaignId: widget.campaignId,
-            places: places,
-            onTravel: _travelTo)));
+          campaignId: widget.campaignId,
+          places: places,
+          onTravel: _travelTo,
+        ),
+      ),
+    );
   }
 
   /// Go here on a place (#354): back to play, with the journey there in
@@ -850,17 +909,24 @@ class _ConversationPageState extends State<ConversationPage> {
   /// the cursor at its end.
   void _prefillAction(String action) {
     _input.value = TextEditingValue(
-        text: action,
-        selection: TextSelection.collapsed(offset: action.length));
+      text: action,
+      selection: TextSelection.collapsed(offset: action.length),
+    );
   }
 
   void _openLastPrompt(
-      ConversationController controller, DirectorModeStore directorMode) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
+    ConversationController controller,
+    DirectorModeStore directorMode,
+  ) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
         builder: (_) => LastPromptPage(
-            campaignId: widget.campaignId,
-            controller: controller,
-            directorMode: directorMode)));
+          campaignId: widget.campaignId,
+          controller: controller,
+          directorMode: directorMode,
+        ),
+      ),
+    );
   }
 
   /// Whether the leave dialog is showing, so a second Back does not open
@@ -883,19 +949,25 @@ class _ConversationPageState extends State<ConversationPage> {
       final leave = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(opening
-              ? 'Stop the opening scene and leave?'
-              : 'Stop this turn and leave?'),
-          content: const Text('The story is still being written. Stopping '
-              'it now may lose this turn.'),
+          title: Text(
+            opening
+                ? 'Stop the opening scene and leave?'
+                : 'Stop this turn and leave?',
+          ),
+          content: const Text(
+            'The story is still being written. Stopping '
+            'it now may lose this turn.',
+          ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Stop and leave')),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Stop and leave'),
+            ),
             FilledButton(
-                autofocus: true,
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Keep playing')),
+              autofocus: true,
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Keep playing'),
+            ),
           ],
         ),
       );
@@ -928,12 +1000,12 @@ class _ConversationPageState extends State<ConversationPage> {
       title: opening ? 'Undo the opening scene?' : 'Undo this turn?',
       message: opening
           ? 'The opening scene is removed. Changes made since the story '
-              'began, such as hit points edited in Characters, are undone '
-              'too. Places, lore and the facts you pinned are kept.'
+                'began, such as hit points edited in Characters, are undone '
+                'too. Places, lore and the facts you pinned are kept.'
           : 'The reply is removed and ${directed ? 'your direction' : 'your action'} goes back in the box. '
-              'Changes made since the turn before it, such as hit points '
-              'edited in Characters, are undone too. Places, lore and the '
-              'facts you pinned are kept.',
+                'Changes made since the turn before it, such as hit points '
+                'edited in Characters, are undone too. Places, lore and the '
+                'facts you pinned are kept.',
       confirmLabel: 'Undo',
       confirmKey: const Key('confirm-undo'),
       filledConfirm: true,
@@ -951,8 +1023,9 @@ class _ConversationPageState extends State<ConversationPage> {
       return;
     }
     _input.value = TextEditingValue(
-        text: action,
-        selection: TextSelection.collapsed(offset: action.length));
+      text: action,
+      selection: TextSelection.collapsed(offset: action.length),
+    );
   }
 
   /// Plays the latest turn again, with no confirmation (#546).
@@ -970,8 +1043,9 @@ class _ConversationPageState extends State<ConversationPage> {
     final action = await _controller.dismissError();
     if (!mounted || action == null || _input.text.trim().isNotEmpty) return;
     _input.value = TextEditingValue(
-        text: action,
-        selection: TextSelection.collapsed(offset: action.length));
+      text: action,
+      selection: TextSelection.collapsed(offset: action.length),
+    );
   }
 
   /// The actions, in the app bar or in the book's strip (#747), for icons
@@ -990,8 +1064,12 @@ class _ConversationPageState extends State<ConversationPage> {
   /// facing page instead of opening a bottom sheet. With [ConversationPage.cast], each
   /// character in Characters has an Edit button (#515), disabled while a
   /// turn plays.
-  List<Widget> _actions(ConversationController controller,
-      {required double width, required bool narrow, required bool wide}) {
+  List<Widget> _actions(
+    ConversationController controller, {
+    required double width,
+    required bool narrow,
+    required bool wide,
+  }) {
     VoidCallback? unlessBusy(VoidCallback action) =>
         controller.busy ? null : action;
     bool fits(int icons) => icons * _iconWidth <= width;
@@ -1006,51 +1084,84 @@ class _ConversationPageState extends State<ConversationPage> {
     final places = widget.places;
     final outline = outlines == null
         ? null
-        : PlayAction('Campaign outline', Icons.account_tree_outlined,
-            unlessBusy(() => _openOutline(outlines)));
+        : PlayAction(
+            'Campaign outline',
+            Icons.account_tree_outlined,
+            unlessBusy(() => _openOutline(outlines)),
+          );
     final npc = npcState == null
         ? null
-        : PlayAction('NPC state', Icons.psychology_outlined,
-            unlessBusy(() => _openNpcState(npcState)));
+        : PlayAction(
+            'NPC state',
+            Icons.psychology_outlined,
+            unlessBusy(() => _openNpcState(npcState)),
+          );
     final npcs = cast == null
         ? null
-        : PlayAction('Campaign NPCs', Icons.groups_outlined,
-            unlessBusy(() => _openCast(cast)));
+        : PlayAction(
+            'Campaign NPCs',
+            Icons.groups_outlined,
+            unlessBusy(() => _openCast(cast)),
+          );
     final style = playStyle == null
         ? null
-        : PlayAction('Play style', Icons.tune,
+        : PlayAction(
+            'Play style',
+            Icons.tune,
             unlessBusy(() => _changePlayStyle(playStyle)),
-            key: const Key('play-style'));
+            key: const Key('play-style'),
+          );
     final limits = contentLimits == null
         ? null
-        : PlayAction('Content limits', Icons.shield_outlined,
+        : PlayAction(
+            'Content limits',
+            Icons.shield_outlined,
             unlessBusy(() => _changeContentLimits(contentLimits)),
-            key: const Key('content-limits'));
+            key: const Key('content-limits'),
+          );
     final rules = houseRules == null
         ? null
-        : PlayAction('House rules', Icons.gavel_outlined,
+        : PlayAction(
+            'House rules',
+            Icons.gavel_outlined,
             unlessBusy(() => _changeHouseRules(houseRules)),
-            key: const Key('open-house-rules'));
+            key: const Key('open-house-rules'),
+          );
     final model = modelSettings == null
         ? null
-        : PlayAction('Model', Icons.smart_toy_outlined,
+        : PlayAction(
+            'Model',
+            Icons.smart_toy_outlined,
             unlessBusy(() => _changeModel(modelSettings)),
-            key: const Key('campaign-model'));
+            key: const Key('campaign-model'),
+          );
     final journalAction = journal == null
         ? null
-        : PlayAction('Journal', Icons.menu_book_outlined,
-            unlessBusy(() => _openJournal(journal)));
+        : PlayAction(
+            'Journal',
+            Icons.menu_book_outlined,
+            unlessBusy(() => _openJournal(journal)),
+          );
     final placesAction = places == null
         ? null
-        : PlayAction('Places', Icons.place_outlined,
+        : PlayAction(
+            'Places',
+            Icons.place_outlined,
             unlessBusy(() => _openPlaces(places)),
-            waiting: widget.advancedFeatures ? _suggestedCount : 0);
+            waiting: widget.advancedFeatures ? _suggestedCount : 0,
+          );
     final map = places == null
         ? null
         : PlayAction(
-            'Map', Icons.map_outlined, unlessBusy(() => _openMap(places)));
+            'Map',
+            Icons.map_outlined,
+            unlessBusy(() => _openMap(places)),
+          );
     final reload = PlayAction(
-        'Reload campaign', Icons.refresh, unlessBusy(controller.reload));
+      'Reload campaign',
+      Icons.refresh,
+      unlessBusy(controller.reload),
+    );
     final speech = _availableSpeech;
     // Only settings, so a turn playing is fine (#769).
     final readAloud = speech == null
@@ -1058,43 +1169,65 @@ class _ConversationPageState extends State<ConversationPage> {
         : PlayAction(
             'Read-aloud settings',
             Icons.record_voice_over_outlined,
-            () => showReadAloudDialog(context,
-                speech: speech, settings: widget.readAloud!),
-            key: const Key('read-aloud-settings'));
+            () => showReadAloudDialog(
+              context,
+              speech: speech,
+              settings: widget.readAloud!,
+            ),
+            key: const Key('read-aloud-settings'),
+          );
     final story = widget.story;
     final exportStory = story == null
         ? null
-        : PlayAction('Export story', Icons.article_outlined,
+        : PlayAction(
+            'Export story',
+            Icons.article_outlined,
             unlessBusy(() => _exportStory(story)),
-            key: const Key('export-story'));
+            key: const Key('export-story'),
+          );
     final directorMode = widget.directorMode;
     // It only reads what the controller holds, so a turn playing is fine.
     final lastPrompt = !_direct || directorMode == null
         ? null
-        : PlayAction('Last prompt', Icons.receipt_long_outlined,
+        : PlayAction(
+            'Last prompt',
+            Icons.receipt_long_outlined,
             () => _openLastPrompt(controller, directorMode),
-            key: const Key('last-prompt'));
+            key: const Key('last-prompt'),
+          );
     final recap = RecapButton(controller: controller);
     // It only reads, so a turn playing is fine (#514).
     final characters = _characters == null
         ? null
-        : PlayAction('Characters', Icons.assignment_ind_outlined,
+        : PlayAction(
+            'Characters',
+            Icons.assignment_ind_outlined,
             () => _openCharacters(dock: wide),
-            key: const Key('open-characters'));
+            key: const Key('open-characters'),
+          );
     if (!widget.advancedFeatures) {
       // Simple mode (#431): Recap and Characters, and the rest under More
       // at every width.
       return [
         recap,
         if (characters != null) characters.asIcon(),
-        MoreActions(groups: [
-          [npcs, reload, exportStory, readAloud].nonNulls.toList(),
-        ]),
+        MoreActions(
+          groups: [
+            [npcs, reload, exportStory, readAloud].nonNulls.toList(),
+          ],
+        ),
       ];
     }
-    final before = [outline, npc, npcs, style, rules, limits, model, lastPrompt]
-        .nonNulls
-        .toList();
+    final before = [
+      outline,
+      npc,
+      npcs,
+      style,
+      rules,
+      limits,
+      model,
+      lastPrompt,
+    ].nonNulls.toList();
     final after = [
       characters,
       journalAction,
@@ -1102,7 +1235,7 @@ class _ConversationPageState extends State<ConversationPage> {
       map,
       reload,
       exportStory,
-      readAloud
+      readAloud,
     ].nonNulls.toList();
     if (!narrow && fits(before.length + 1 + after.length)) {
       return [
@@ -1127,18 +1260,20 @@ class _ConversationPageState extends State<ConversationPage> {
       if (characters != null) characters.asIcon(),
       if (journalIcon != null) journalIcon.asIcon(),
       if (mapIcon != null) mapIcon.asIcon(),
-      MoreActions(groups: [
-        [
-          if (journalIcon == null) journalAction,
-          placesAction,
-          if (mapIcon == null) map,
-          reload,
-          exportStory,
-          readAloud
-        ].nonNulls.toList(),
-        [outline, npc, npcs].nonNulls.toList(),
-        [style, rules, limits, model, lastPrompt].nonNulls.toList(),
-      ]),
+      MoreActions(
+        groups: [
+          [
+            if (journalIcon == null) journalAction,
+            placesAction,
+            if (mapIcon == null) map,
+            reload,
+            exportStory,
+            readAloud,
+          ].nonNulls.toList(),
+          [outline, npc, npcs].nonNulls.toList(),
+          [style, rules, limits, model, lastPrompt].nonNulls.toList(),
+        ],
+      ),
     ];
   }
 
@@ -1147,14 +1282,17 @@ class _ConversationPageState extends State<ConversationPage> {
   /// default models notice. On the book's facing page (#747), or above the
   /// story without the book. [compact] puts each notice's buttons under its
   /// text (#424).
-  List<Widget> _panels(ConversationController controller,
-      {required bool compact}) {
+  List<Widget> _panels(
+    ConversationController controller, {
+    required bool compact,
+  }) {
     final advanced = widget.advancedFeatures;
     return [
       if (_direct && advanced)
         SessionCostBar(
-            cost: controller.sessionCost,
-            costReported: _readiness.providerName == null),
+          cost: controller.sessionCost,
+          costReported: _readiness.providerName == null,
+        ),
       if (!_direct) const OfflineNotice(),
       if (controller.place case final place? when advanced)
         Padding(
@@ -1168,7 +1306,7 @@ class _ConversationPageState extends State<ConversationPage> {
             scene.objective.isEmpty
                 ? 'Scene: ${scene.title}'
                 : 'Scene: ${scene.title}\n'
-                    'Objective: ${scene.objective}',
+                      'Objective: ${scene.objective}',
             key: const Key('current-scene'),
           ),
         ),
@@ -1176,136 +1314,154 @@ class _ConversationPageState extends State<ConversationPage> {
         // Hit points, conditions and how a relationship stands, as notes
         // in the margin (#750).
         for (final line in controller.characterStatus)
-          MarginNote(line,
-              icon: Icons.favorite_border,
-              speaker: 'Status',
-              indent: StorybookSpacing.medium),
+          MarginNote(
+            line,
+            icon: Icons.favorite_border,
+            speaker: 'Status',
+            indent: StorybookSpacing.medium,
+          ),
       if (controller.pacingPrompt case final prompt?)
         PacingPromptCard(
-            message: prompt.message,
-            compact: compact,
-            onDismiss: controller.dismissPacingPrompt),
+          message: prompt.message,
+          compact: compact,
+          onDismiss: controller.dismissPacingPrompt,
+        ),
       if ((_readiness.defaultsCheck, widget.defaultModels)
           case (final check?, _?) when _direct)
         DefaultModelsNotice(
-            check: check,
-            compact: compact,
-            onUse: _useDefaults,
-            onKeep: _readiness.keepModels,
-            onDontAsk: () => _readiness.dontAskDefaults(check)),
+          check: check,
+          compact: compact,
+          onUse: _useDefaults,
+          onKeep: _readiness.keepModels,
+          onDontAsk: () => _readiness.dontAskDefaults(check),
+        ),
     ];
   }
 
   /// The rows under the story: outcomes and status with Advanced features
   /// on, a progress bar without (#431), Stop, and the key or error
   /// banner. At most [maxHeight] tall; they scroll past it (#424).
-  Widget _belowRows(ConversationController controller,
-          {required double maxHeight}) =>
-      CappedRows(maxHeight: maxHeight, children: [
-        if (widget.advancedFeatures) ...[
-          for (final outcome in controller.stateOutcomes)
-            MarginNote(outcome,
-                icon: Icons.auto_stories_outlined,
-                speaker: 'Change',
-                indent: StorybookSpacing.medium),
-          Text(
-              'Status: ${controller.status == TurnStatus.timedOut ? 'timed out' : controller.status.name}'),
-        ] else if (controller.busy)
-          TurnProgress(loading: controller.loadingHistory),
-        // Stop, as the leave dialog says (#749).
-        if (controller.canCancel)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-                key: const Key('stop-turn'),
-                onPressed: controller.cancel,
-                icon: const Icon(Icons.stop_circle_outlined),
-                label: const Text('Stop')),
+  Widget _belowRows(
+    ConversationController controller, {
+    required double maxHeight,
+  }) => CappedRows(
+    maxHeight: maxHeight,
+    children: [
+      if (widget.advancedFeatures) ...[
+        for (final outcome in controller.stateOutcomes)
+          MarginNote(
+            outcome,
+            icon: Icons.auto_stories_outlined,
+            speaker: 'Change',
+            indent: StorybookSpacing.medium,
           ),
-        for (final suggestion in _suggestions)
-          NewPlaceNote(
-              key: Key('new-place-${suggestion.place.id}'),
-              name: suggestion.place.name,
-              alsoAdds: [for (final p in suggestion.alsoAdds) p.name],
-              busy: controller.busy,
-              onAdd: () => _decideSuggestion(suggestion, add: true),
-              onSkip: () => _decideSuggestion(suggestion, add: false)),
-        if (_levelUp case final offer?)
-          LevelUpNote(
-              offer: offer,
-              busy: controller.busy,
-              onLevelUp: () => _takeLevelUp(offer),
-              onSkip: () => _skipLevelUp(offer)),
-        if (_readiness.connected == false)
-          if (_readiness.providerName case final name?)
-            ProviderKeyBanner(
-              provider: name,
-              unknown: _readiness.providerUnknown,
-              onOpenProviders: _openProviders,
-              onChooseModel: switch (widget.modelSettings) {
-                final service? => () => _changeModel(service),
-                null => null,
-              },
-            )
-          else
-            ConnectBanner(onOpenProviders: _openProviders)
-        else if (controller.errorMessage != null)
-          TurnErrorBanner(controller: controller, onDismiss: _dismissError),
-      ]);
+        Text(
+          'Status: ${controller.status == TurnStatus.timedOut ? 'timed out' : controller.status.name}',
+        ),
+      ] else if (controller.busy)
+        TurnProgress(loading: controller.loadingHistory),
+      // Stop, as the leave dialog says (#749).
+      if (controller.canCancel)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const Key('stop-turn'),
+            onPressed: controller.cancel,
+            icon: const Icon(Icons.stop_circle_outlined),
+            label: const Text('Stop'),
+          ),
+        ),
+      for (final suggestion in _suggestions)
+        NewPlaceNote(
+          key: Key('new-place-${suggestion.place.id}'),
+          name: suggestion.place.name,
+          alsoAdds: [for (final p in suggestion.alsoAdds) p.name],
+          busy: controller.busy,
+          onAdd: () => _decideSuggestion(suggestion, add: true),
+          onSkip: () => _decideSuggestion(suggestion, add: false),
+        ),
+      if (_levelUp case final offer?)
+        LevelUpNote(
+          offer: offer,
+          busy: controller.busy,
+          onLevelUp: () => _takeLevelUp(offer),
+          onSkip: () => _skipLevelUp(offer),
+        ),
+      if (_readiness.connected == false)
+        if (_readiness.providerName case final name?)
+          ProviderKeyBanner(
+            provider: name,
+            unknown: _readiness.providerUnknown,
+            onOpenProviders: _openProviders,
+            onChooseModel: switch (widget.modelSettings) {
+              final service? => () => _changeModel(service),
+              null => null,
+            },
+          )
+        else
+          ConnectBanner(onOpenProviders: _openProviders)
+      else if (controller.errorMessage != null)
+        TurnErrorBanner(controller: controller, onDismiss: _dismissError),
+    ],
+  );
 
   /// The story, at the story text size. Always wrapped, also at 100%, so
   /// the tree keeps its shape and the list its scroll position (#418).
   Widget _story(ConversationController controller) => StoryTextScale(
-      percent: _textPercent,
-      child: PlayMessageList(
-          key: _messageList,
-          controller: controller,
-          showWarnings: widget.advancedFeatures,
-          speech: _availableSpeech,
-          readAloud: widget.readAloud,
-          onUndo: _undo,
-          onRegenerate: _readiness.connected == false ? null : _regenerate));
+    percent: _textPercent,
+    child: PlayMessageList(
+      key: _messageList,
+      controller: controller,
+      showWarnings: widget.advancedFeatures,
+      speech: _availableSpeech,
+      readAloud: widget.readAloud,
+      onUndo: _undo,
+      onRegenerate: _readiness.connected == false ? null : _regenerate,
+    ),
+  );
 
   /// The action field, Send and the Text size button, the field at most
   /// [maxInputHeight] tall (#424).
-  Widget _composer(ConversationController controller,
-          {required double maxInputHeight}) =>
-      Composer(
-          input: _input,
-          enabled: controller.canSend && _readiness.connected != false,
-          gameMaster: widget.gameMaster,
-          onSend: _send,
-          textPercent: _textPercent,
-          maxInputHeight: maxInputHeight,
-          textSizeButton: widget.textSize == null
-              ? null
-              : StoryTextSizeButton(
-                  percent: _textPercent, onChanged: _setTextSize));
+  Widget _composer(
+    ConversationController controller, {
+    required double maxInputHeight,
+  }) => Composer(
+    input: _input,
+    enabled: controller.canSend && _readiness.connected != false,
+    gameMaster: widget.gameMaster,
+    onSend: _send,
+    textPercent: _textPercent,
+    maxInputHeight: maxInputHeight,
+    textSizeButton: widget.textSize == null
+        ? null
+        : StoryTextSizeButton(percent: _textPercent, onChanged: _setTextSize),
+  );
 
   /// The play screen, asking before it is left while a turn is playing
   /// (#536). Rebuilt on each notify, so canPop follows the turn.
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: _controller,
-        builder: (context, child) => PopScope(
-            canPop: !_controller.canCancel,
-            onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) _confirmLeave();
-            },
-            child: child!),
-        child: _buildPlay(context),
-      );
+    listenable: _controller,
+    builder: (context, child) => PopScope(
+      canPop: !_controller.canCancel,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_confirmLeave());
+      },
+      child: child!,
+    ),
+    child: _buildPlay(context),
+  );
 
   /// An open book from [_bookWidth] (#747), the window under an app bar
   /// below it.
   Widget _buildPlay(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([_controller, _readiness]),
-        builder: (context, _) => LayoutBuilder(
-            builder: (context, constraints) =>
-                constraints.maxWidth >= _bookWidth
-                    ? _buildBook(context, constraints)
-                    : _buildWindow(context, constraints)),
-      );
+    listenable: Listenable.merge([_controller, _readiness]),
+    builder: (context, _) => LayoutBuilder(
+      builder: (context, constraints) => constraints.maxWidth >= _bookWidth
+          ? _buildBook(context, constraints)
+          : _buildWindow(context, constraints),
+    ),
+  );
 
   /// Play in the open book (#747): the campaign's title as the book's
   /// heading, the actions in its strip, the panels on the facing page and
@@ -1315,7 +1471,8 @@ class _ConversationPageState extends State<ConversationPage> {
     final controller = _controller;
     final size = Size(constraints.maxWidth, constraints.maxHeight);
     final geometry = BookGeometry.of(
-        MediaQuery.paddingOf(context).deflateRect(Offset.zero & size));
+      MediaQuery.paddingOf(context).deflateRect(Offset.zero & size),
+    );
     final pageHeight = geometry.text.last.height;
     final wide = constraints.maxWidth >= _dockWidth;
     final characters = _characters;
@@ -1328,14 +1485,18 @@ class _ConversationPageState extends State<ConversationPage> {
           ? KeyedSubtree(
               key: const Key('characters-view'),
               child: CharactersView(
-                  controller: characters,
-                  onClose: () => setState(() => _charactersDocked = false),
-                  actionFor: _editAction))
+                controller: characters,
+                onClose: () => setState(() => _charactersDocked = false),
+                actionFor: _editAction,
+              ),
+            )
           : null,
-      canvas: Column(children: [
-        Expanded(child: _story(controller)),
-        _belowRows(controller, maxHeight: pageHeight * _belowShareBook),
-      ]),
+      canvas: Column(
+        children: [
+          Expanded(child: _story(controller)),
+          _belowRows(controller, maxHeight: pageHeight * _belowShareBook),
+        ],
+      ),
       footer: _composer(controller, maxInputHeight: pageHeight * _inputShare),
     );
   }
@@ -1349,26 +1510,38 @@ class _ConversationPageState extends State<ConversationPage> {
     final compact = constraints.maxWidth < _compactWidth;
     return Scaffold(
       appBar: AppBar(
-          title: Text(widget.title ?? 'Play',
-              key: const Key('play-title'),
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.ellipsis),
-          actions: _actions(controller,
-              width: double.infinity, narrow: compact, wide: false)),
+        title: Text(
+          widget.title ?? 'Play',
+          key: const Key('play-title'),
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: _actions(
+          controller,
+          width: double.infinity,
+          narrow: compact,
+          wide: false,
+        ),
+      ),
       body: LayoutBuilder(
-          builder: (context, box) => Column(children: [
-                CappedRows(
-                    maxHeight: box.maxHeight *
-                        (compact ? _aboveShareCompact : _aboveShare),
-                    children: _panels(controller, compact: compact)),
-                Expanded(child: _story(controller)),
-                _belowRows(controller,
-                    maxHeight: box.maxHeight *
-                        (compact ? _belowShareCompact : _belowShare)),
-                _composer(controller,
-                    maxInputHeight: box.maxHeight * _inputShare),
-              ])),
+        builder: (context, box) => Column(
+          children: [
+            CappedRows(
+              maxHeight:
+                  box.maxHeight * (compact ? _aboveShareCompact : _aboveShare),
+              children: _panels(controller, compact: compact),
+            ),
+            Expanded(child: _story(controller)),
+            _belowRows(
+              controller,
+              maxHeight:
+                  box.maxHeight * (compact ? _belowShareCompact : _belowShare),
+            ),
+            _composer(controller, maxInputHeight: box.maxHeight * _inputShare),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -42,61 +42,87 @@ class PlaceEditException implements Exception {
 ///   the latest included, brings back an old copy of it (ADR-011).
 class PlaceEditor {
   PlaceEditor(LocalDatabaseApi database)
-      : _database = database,
-        _state = EngineStateStore(database);
+    : _database = database,
+      _state = EngineStateStore(database);
 
   final LocalDatabaseApi _database;
   final EngineStateStore _state;
   final EngineEnv _env = const EngineEnv();
 
   /// Adds a place, and returns its ID.
-  Future<String> add(String campaignId, PlaceFields fields,
-          {PlaceRouteFields? route}) =>
-      _save(campaignId,
-          (places) => addLocation(places, fields, route: route, env: _env));
+  Future<String> add(
+    String campaignId,
+    PlaceFields fields, {
+    PlaceRouteFields? route,
+  }) => _save(
+    campaignId,
+    (places) => addLocation(places, fields, route: route, env: _env),
+  );
 
   /// Sets the fields of the place [placeId].
   Future<void> edit(String campaignId, String placeId, PlaceFields fields) =>
-      _save(campaignId,
-          (places) => editLocation(places, placeId, fields, env: _env));
+      _save(
+        campaignId,
+        (places) => editLocation(places, placeId, fields, env: _env),
+      );
 
   /// Puts the place [placeId] at ([x], [y]) on the map and pins it there
   /// (#353).
   Future<void> move(String campaignId, String placeId, double x, double y) =>
-      _save(campaignId,
-          (places) => moveLocation(places, placeId, x, y, env: _env));
+      _save(
+        campaignId,
+        (places) => moveLocation(places, placeId, x, y, env: _env),
+      );
 
   /// Moves the place [placeId] [dx] east and [dy] south, in map units, and
   /// pins it there (#353): the move the Places pages offer without
   /// dragging.
   Future<void> nudge(String campaignId, String placeId, double dx, double dy) =>
       _save(
-          campaignId,
-          (places) =>
-              moveLocation(places, placeId, dx, dy, relative: true, env: _env));
+        campaignId,
+        (places) =>
+            moveLocation(places, placeId, dx, dy, relative: true, env: _env),
+      );
 
   /// Returns the place [placeId] to the automatic layout (#353).
   Future<void> unpin(String campaignId, String placeId) =>
       _save(campaignId, (places) => unpinLocation(places, placeId, env: _env));
 
   /// Adds a route from [fromId] to [toId], or changes the one they have.
-  Future<void> connect(String campaignId, String fromId, String toId,
-          {String? direction, String? distance}) =>
-      _save(
-          campaignId,
-          (places) => connectLocations(places, fromId, toId,
-              direction: direction, distance: distance, env: _env));
+  Future<void> connect(
+    String campaignId,
+    String fromId,
+    String toId, {
+    String? direction,
+    String? distance,
+  }) => _save(
+    campaignId,
+    (places) => connectLocations(
+      places,
+      fromId,
+      toId,
+      direction: direction,
+      distance: distance,
+      env: _env,
+    ),
+  );
 
   /// Removes the route between [fromId] and [toId].
   Future<void> disconnect(String campaignId, String fromId, String toId) =>
-      _save(campaignId,
-          (places) => disconnectLocations(places, fromId, toId, env: _env));
+      _save(
+        campaignId,
+        (places) => disconnectLocations(places, fromId, toId, env: _env),
+      );
 
   /// Merges the place [mergeId] into the place [keepId].
-  Future<void> merge(String campaignId,
-          {required String keepId, required String mergeId}) =>
-      _save(campaignId,
-          (places) => mergeLocations(places, keepId, mergeId, env: _env));
+  Future<void> merge(
+    String campaignId, {
+    required String keepId,
+    required String mergeId,
+  }) => _save(
+    campaignId,
+    (places) => mergeLocations(places, keepId, mergeId, env: _env),
+  );
 
   /// Removes the place [placeId].
   Future<void> remove(String campaignId, String placeId) =>
@@ -105,12 +131,16 @@ class PlaceEditor {
   /// Removes the places [placeIds] in one transaction (#811): all of them,
   /// or none. Routes to and from them go, as for [remove].
   Future<void> removeAll(String campaignId, Iterable<String> placeIds) => _save(
-      campaignId, (places) => removeLocations(places, placeIds, env: _env));
+    campaignId,
+    (places) => removeLocations(places, placeIds, env: _env),
+  );
 
   /// Reads the places, makes the edit and saves it. Returns the ID of the
   /// place the edit is about.
-  Future<String> _save(String campaignId,
-      LocationEdit Function(List<Location> places) make) async {
+  Future<String> _save(
+    String campaignId,
+    LocationEdit Function(List<Location> places) make,
+  ) async {
     if (await _database.get('campaigns', campaignId) == null) {
       throw const PlaceEditException(
         'This campaign is not on this device.',
@@ -129,11 +159,15 @@ class PlaceEditor {
     try {
       edit = make(places);
     } on LocationNotFoundError catch (error) {
-      throw PlaceEditException(error.message,
-          code: PlaceEditException.placeNotFound);
+      throw PlaceEditException(
+        error.message,
+        code: PlaceEditException.placeNotFound,
+      );
     } on EngineValueError catch (error) {
-      throw PlaceEditException(error.message,
-          code: PlaceEditException.notValid);
+      throw PlaceEditException(
+        error.message,
+        code: PlaceEditException.notValid,
+      );
     }
     final changes = LocalChanges(
       deletedRows: [
@@ -163,7 +197,9 @@ class PlaceEditor {
   /// The turns that ended at a place in [moves], pointed at its new place,
   /// or with no place.
   Future<List<LocalRow>> _turnRows(
-      String campaignId, Map<String, String?> moves) async {
+    String campaignId,
+    Map<String, String?> moves,
+  ) async {
     if (moves.isEmpty) return const [];
     return [
       for (final turn in await _database.listCampaignItems('turns', campaignId))
@@ -185,7 +221,9 @@ class PlaceEditor {
   /// merged or removed place moved to the kept one, or to no place (#352).
   /// An outline that cannot be read is left as it is.
   Future<List<LocalRow>> _outlineRows(
-      String campaignId, Map<String, String?> moves) async {
+    String campaignId,
+    Map<String, String?> moves,
+  ) async {
     if (moves.isEmpty) return const [];
     final List<OutlineDraft?> outlines;
     try {
@@ -219,13 +257,17 @@ class PlaceEditor {
   /// places from the rows it puts back. With the places gone from every
   /// later snapshot too, its rebuilt state has them no more.
   Future<List<LocalRow>> _snapshotRows(
-      String campaignId, Set<String> struckIds) async {
+    String campaignId,
+    Set<String> struckIds,
+  ) async {
     if (struckIds.isEmpty) return const [];
     final rowIds = {for (final id in struckIds) _rowId(campaignId, id)};
     bool struck(Object? row) => row is Map && rowIds.contains(row['id']);
     final rows = <LocalRow>[];
-    for (final snapshot
-        in await _database.listCampaignItems('snapshots', campaignId)) {
+    for (final snapshot in await _database.listCampaignItems(
+      'snapshots',
+      campaignId,
+    )) {
       final id = snapshot['id'];
       if (id is! String) continue;
       final state = snapshot['state'];
@@ -251,11 +293,11 @@ class PlaceEditor {
         // Places put back row by row, or, rarely, as a whole list.
         List<Object?>? without(Object? places) =>
             places is List && places.any(struck)
-                ? [
-                    for (final row in places)
-                      if (!struck(row)) row,
-                  ]
-                : null;
+            ? [
+                for (final row in places)
+                  if (!struck(row)) row,
+              ]
+            : null;
         final byTable = changes['rows'];
         final places = byTable is Map ? byTable['locations'] : null;
         final put = without(places is Map ? places['put'] : null);

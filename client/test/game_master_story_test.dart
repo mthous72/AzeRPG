@@ -21,11 +21,11 @@ import 'support/app_storage.dart';
 import 'support/memory_database.dart';
 
 LocalCampaignStore _storeOn(MemoryDatabase db) => LocalCampaignStore(
-      campaigns: LocalCampaignRepository(db),
-      characters: LocalCharacterRepository(db),
-      snapshots: LocalSnapshotRepository(db),
-      settings: LocalSettingsRepository(db),
-    );
+  campaigns: LocalCampaignRepository(db),
+  characters: LocalCharacterRepository(db),
+  snapshots: LocalSnapshotRepository(db),
+  settings: LocalSettingsRepository(db),
+);
 
 /// A game master story with an NPC, as the store saves one.
 Future<String> _saveGameMaster(MemoryDatabase db) async {
@@ -36,9 +36,10 @@ Future<String> _saveGameMaster(MemoryDatabase db) async {
     'description': 'Oren of the marsh',
   });
   final summary = await _storeOn(db).createGameMasterStory(
-      title: 'Marsh Lights',
-      premise: 'Lights over the marsh.',
-      primaryNpcId: 'gm-npc');
+    title: 'Marsh Lights',
+    premise: 'Lights over the marsh.',
+    primaryNpcId: 'gm-npc',
+  );
   return summary.id;
 }
 
@@ -51,13 +52,12 @@ void main() {
       Object? player,
       Object? type,
       Object? style = 'narrative',
-    }) =>
-        {
-          if (kind != null) 'story_kind': kind,
-          if (player != null) 'user_character_id': player,
-          if (type != null) 'campaign_type': type,
-          if (style != null) 'play_style': style,
-        };
+    }) => {
+      'story_kind': ?kind,
+      'user_character_id': ?player,
+      'campaign_type': ?type,
+      'play_style': ?style,
+    };
 
     test('a row with no kind is a player story', () {
       expect(campaignStoryKind({'user_character_id': 'a'}), 'player');
@@ -67,25 +67,39 @@ void main() {
 
     test('a player story needs a player character', () {
       expect(storyKindProblem(row(player: 'a', style: 'rules')), isNull);
-      expect(storyKindProblem(row(kind: 'player', style: 'rules')),
-          contains('needs a player character'));
-      expect(storyKindProblem(row(style: 'rules')),
-          contains('needs a player character'));
+      expect(
+        storyKindProblem(row(kind: 'player', style: 'rules')),
+        contains('needs a player character'),
+      );
+      expect(
+        storyKindProblem(row(style: 'rules')),
+        contains('needs a player character'),
+      );
       expect(storyKindProblem(row(player: '', style: 'rules')), isNotNull);
     });
 
     test('a game master story has none, and is a Story adventure', () {
       expect(storyKindProblem(row(kind: 'game_master')), isNull);
-      expect(storyKindProblem(row(kind: 'game_master', type: 'adventure')),
-          isNull);
-      expect(storyKindProblem(row(kind: 'game_master', player: 'a')),
-          contains('no player character'));
-      expect(storyKindProblem(row(kind: 'game_master', type: 'romance')),
-          contains('not known'));
-      expect(storyKindProblem(row(kind: 'game_master', style: 'rules')),
-          contains('Story (no dice)'));
-      expect(storyKindProblem(row(kind: 'ghost', player: 'a')),
-          contains('not known'));
+      expect(
+        storyKindProblem(row(kind: 'game_master', type: 'adventure')),
+        isNull,
+      );
+      expect(
+        storyKindProblem(row(kind: 'game_master', player: 'a')),
+        contains('no player character'),
+      );
+      expect(
+        storyKindProblem(row(kind: 'game_master', type: 'romance')),
+        contains('not known'),
+      );
+      expect(
+        storyKindProblem(row(kind: 'game_master', style: 'rules')),
+        contains('Story (no dice)'),
+      );
+      expect(
+        storyKindProblem(row(kind: 'ghost', player: 'a')),
+        contains('not known'),
+      );
     });
 
     test('the engine campaign reads both kinds and checks them', () {
@@ -105,12 +119,13 @@ void main() {
       expect(master.userCharacterId, isNull);
 
       expect(
-          () => engine.Campaign.validate({
-                ...base,
-                'story_kind': 'game_master',
-                'user_character_id': 'a',
-              }),
-          throwsA(anything));
+        () => engine.Campaign.validate({
+          ...base,
+          'story_kind': 'game_master',
+          'user_character_id': 'a',
+        }),
+        throwsA(anything),
+      );
       expect(() => engine.Campaign.validate(base), throwsA(anything));
     });
   });
@@ -171,13 +186,16 @@ void main() {
       final export = await CampaignPorter(phone).exportFile([id]);
       final document = jsonDecode(utf8.decode(export.bytes)) as Map;
       expect(
-          document['format_version'], CampaignBundle.gameMasterFormatVersion);
+        document['format_version'],
+        CampaignBundle.gameMasterFormatVersion,
+      );
       expect(CampaignBundle.formatVersion, 12);
 
       final tablet = MemoryDatabase();
       final porter = CampaignPorter(tablet);
-      await porter
-          .apply(await porter.plan(CampaignBundle.decode(export.bytes)));
+      await porter.apply(
+        await porter.plan(CampaignBundle.decode(export.bytes)),
+      );
       final imported = (await tablet.list('campaigns')).single;
       expect(imported['story_kind'], 'game_master');
       expect(imported.containsKey('user_character_id'), isFalse);
@@ -194,13 +212,23 @@ void main() {
     test('an older build refuses a game master file as a newer one', () {
       // What an app from before #779 does with any version it does not know.
       expect(
-          () => CampaignBundle.decode(utf8.encode(jsonEncode({
-                'format': CampaignBundle.format,
-                'format_version': CampaignBundle.formatVersion + 1,
-                'content': <String, dynamic>{},
-              }))),
-          throwsA(isA<BundleException>().having((e) => e.toString(), 'message',
-              contains('newer version of AzeRPG'))));
+        () => CampaignBundle.decode(
+          utf8.encode(
+            jsonEncode({
+              'format': CampaignBundle.format,
+              'format_version': CampaignBundle.formatVersion + 1,
+              'content': <String, dynamic>{},
+            }),
+          ),
+        ),
+        throwsA(
+          isA<BundleException>().having(
+            (e) => e.toString(),
+            'message',
+            contains('newer version of AzeRPG'),
+          ),
+        ),
+      );
     });
 
     test('a file whose game master story has a player is refused', () async {
@@ -212,8 +240,10 @@ void main() {
           (content['campaigns'] as List).single as Map<String, dynamic>;
       (entry['campaign'] as Map<String, dynamic>)['user_character_id'] = 'x';
       document['checksum'] = CampaignBundle.checksumOf(content);
-      expect(() => CampaignBundle.decode(utf8.encode(jsonEncode(document))),
-          throwsA(isA<BundleException>()));
+      expect(
+        () => CampaignBundle.decode(utf8.encode(jsonEncode(document))),
+        throwsA(isA<BundleException>()),
+      );
     });
   });
 
@@ -221,8 +251,8 @@ void main() {
     test('duplicate and branch keep the story a game master story', () async {
       final db = MemoryDatabase();
       final id = await _saveGameMaster(db);
-      final copy =
-          await CampaignPorter(db).duplicate(id, title: 'Marsh Lights 2');
+      final copy = await CampaignPorter(db)
+          .duplicate(id, title: 'Marsh Lights 2');
       final row = (await db.get('campaigns', copy))!;
       expect(row['story_kind'], 'game_master');
       expect(row.containsKey('user_character_id'), isFalse);

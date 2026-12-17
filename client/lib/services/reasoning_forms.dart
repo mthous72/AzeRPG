@@ -20,22 +20,26 @@ import 'inference_provider.dart';
 ///
 /// [offRefused] is for OpenRouter only: the model refused reasoning turned
 /// off (#705), so it is asked for the lowest effort instead.
-Map<String, Object> lightReasoningFields(ReasoningControl control, String model,
-        {bool offRefused = false}) =>
-    switch (control) {
-      ReasoningControl.none => const {},
-      ReasoningControl.openRouter =>
-        openRouterLightReasoning(model, offRefused: offRefused),
-      ReasoningControl.openAiEffort => switch (openAiLightestEffort(model)) {
-          final effort? => {'reasoning_effort': effort},
-          null => const {},
-        },
-      ReasoningControl.xaiEffort => switch (xaiLightestEffort(model)) {
-          final effort? => {'reasoning_effort': effort},
-          null => const {},
-        },
-      ReasoningControl.anthropicThinking => anthropicLightThinking(model),
-    };
+Map<String, Object> lightReasoningFields(
+  ReasoningControl control,
+  String model, {
+  bool offRefused = false,
+}) => switch (control) {
+  ReasoningControl.none => const {},
+  ReasoningControl.openRouter => openRouterLightReasoning(
+    model,
+    offRefused: offRefused,
+  ),
+  ReasoningControl.openAiEffort => switch (openAiLightestEffort(model)) {
+    final effort? => {'reasoning_effort': effort},
+    null => const {},
+  },
+  ReasoningControl.xaiEffort => switch (xaiLightestEffort(model)) {
+    final effort? => {'reasoning_effort': effort},
+    null => const {},
+  },
+  ReasoningControl.anthropicThinking => anthropicLightThinking(model),
+};
 
 /// OpenRouter's light-reasoning field for [model] (#705).
 ///
@@ -47,15 +51,16 @@ Map<String, Object> lightReasoningFields(ReasoningControl control, String model,
 /// to that; the client then asks again with [offRefused], which is the
 /// lowest effort, not "none", and remembers the model
 /// (`ProviderRequests.sendWithLightReasoning`).
-Map<String, Object> openRouterLightReasoning(String model,
-        {bool offRefused = false}) =>
-    offRefused
-        ? const {
-            'reasoning': {'effort': 'minimal'},
-          }
-        : const {
-            'reasoning': {'enabled': false},
-          };
+Map<String, Object> openRouterLightReasoning(
+  String model, {
+  bool offRefused = false,
+}) => offRefused
+    ? const {
+        'reasoning': {'effort': 'minimal'},
+      }
+    : const {
+        'reasoning': {'enabled': false},
+      };
 
 /// [model] lower-case and without any `provider/` prefix.
 String _bare(String model) {

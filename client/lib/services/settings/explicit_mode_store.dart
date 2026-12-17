@@ -6,8 +6,10 @@ import '../local_database_api.dart';
 ///
 /// Read only where the app is put together ([AppServices] and the services'
 /// defaults); screens and the engine are given it, so tests can set it.
-const explicitModeBuild =
-    bool.fromEnvironment('AZERPG_EXPLICIT_MODE', defaultValue: true);
+const explicitModeBuild = bool.fromEnvironment(
+  'AZERPG_EXPLICIT_MODE',
+  defaultValue: true,
+);
 
 /// This device's answer to Explicit mode's 18+ confirmation (#676).
 ///

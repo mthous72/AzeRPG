@@ -49,8 +49,8 @@ double flutterTtsRate(double multiplier, {required bool android}) =>
 /// [SpeechEngine] on the device's voices through `flutter_tts`.
 class FlutterTtsEngine implements SpeechEngine {
   FlutterTtsEngine({FlutterTts? tts, bool? android})
-      : _tts = tts ?? FlutterTts(),
-        _android = android ?? (!kIsWeb && Platform.isAndroid) {
+    : _tts = tts ?? FlutterTts(),
+      _android = android ?? (!kIsWeb && Platform.isAndroid) {
     _tts.setCompletionHandler(() => _onDone?.call());
     _tts.setCancelHandler(() {});
     _tts.setErrorHandler((message) => _onError?.call('$message'));

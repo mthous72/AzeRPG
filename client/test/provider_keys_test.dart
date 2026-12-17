@@ -34,15 +34,16 @@ const _groq = InferenceProvider(
 );
 
 http.Response _chatReply(String content) => http.Response(
-    jsonEncode({
-      'choices': [
-        {
-          'message': {'content': content}
-        }
-      ],
-    }),
-    200,
-    headers: {'content-type': 'application/json'});
+  jsonEncode({
+    'choices': [
+      {
+        'message': {'content': content},
+      },
+    ],
+  }),
+  200,
+  headers: {'content-type': 'application/json'},
+);
 
 /// Every byte the local database at [base] has on disk, with its side files.
 Future<String> _everythingStored(String base) async {
@@ -76,27 +77,33 @@ void main() {
       expect(await store.readOpenRouterKey(), _openRouterKey);
       expect(await store.readProviderKey('groq'), _groqKey);
       expect(await store.readProviderKey('cerebras'), isNull);
-      expect(await store.providersWithKeys(['openrouter', 'groq', 'cerebras']),
-          {'openrouter', 'groq'});
+      expect(
+        await store.providersWithKeys(['openrouter', 'groq', 'cerebras']),
+        {'openrouter', 'groq'},
+      );
     });
 
-    test('an upgrade keeps the OpenRouter key saved by an older version',
-        () async {
-      // What a version before #444 left in secure storage.
-      FlutterSecureStorage.setMockInitialValues(
-          {'openrouter_api_key': _openRouterKey});
-      final store = FlutterSecureKeyStore();
+    test(
+      'an upgrade keeps the OpenRouter key saved by an older version',
+      () async {
+        // What a version before #444 left in secure storage.
+        FlutterSecureStorage.setMockInitialValues({
+          'openrouter_api_key': _openRouterKey,
+        });
+        final store = FlutterSecureKeyStore();
 
-      expect(await store.readProviderKey('openrouter'), _openRouterKey);
-      expect(await store.hasOpenRouterKey(), isTrue);
-      expect(await store.providersWithKeys(['openrouter']), {'openrouter'});
+        expect(await store.readProviderKey('openrouter'), _openRouterKey);
+        expect(await store.hasOpenRouterKey(), isTrue);
+        expect(await store.providersWithKeys(['openrouter']), {'openrouter'});
 
-      await store.writeProviderKey('groq', _groqKey);
-      await store.deleteProviderKey('groq');
+        await store.writeProviderKey('groq', _groqKey);
+        await store.deleteProviderKey('groq');
 
-      expect(await const FlutterSecureStorage().readAll(),
-          {'openrouter_api_key': _openRouterKey});
-    });
+        expect(await const FlutterSecureStorage().readAll(), {
+          'openrouter_api_key': _openRouterKey,
+        });
+      },
+    );
 
     test('replaces a key', () async {
       final store = FlutterSecureKeyStore();
@@ -112,8 +119,9 @@ void main() {
       await store.writeOpenRouterKey(_openRouterKey);
       await store.writeProviderKey('groq', _groqKey);
       await store.writeProviderKey('cloudflare-workers-ai', 'cf-key');
-      await store.writeProviderSetup(
-          'cloudflare-workers-ai', {'account_id': '0123abcd'});
+      await store.writeProviderSetup('cloudflare-workers-ai', {
+        'account_id': '0123abcd',
+      });
 
       await store.deleteProviderKey('cloudflare-workers-ai');
 
@@ -126,32 +134,39 @@ void main() {
 
       expect(await store.readOpenRouterKey(), isNull);
       expect(await store.readProviderKey('groq'), _groqKey);
-      expect(await const FlutterSecureStorage().readAll(),
-          {'provider_api_key_groq': _groqKey});
+      expect(await const FlutterSecureStorage().readAll(), {
+        'provider_api_key_groq': _groqKey,
+      });
     });
 
-    test('keeps setup values next to the key, checked as the catalog does',
-        () async {
-      final store = FlutterSecureKeyStore();
-      const id = 'cloudflare-workers-ai';
+    test(
+      'keeps setup values next to the key, checked as the catalog does',
+      () async {
+        final store = FlutterSecureKeyStore();
+        const id = 'cloudflare-workers-ai';
 
-      await store.writeProviderSetup(id, {'account_id': ' 0123abcd '});
+        await store.writeProviderSetup(id, {'account_id': ' 0123abcd '});
 
-      expect(await store.readProviderSetup(id), {'account_id': '0123abcd'});
-      expect(await store.readProviderSetup('groq'), isEmpty);
-      for (final bad in ['evil.example/x', 'a b', '', '../x', 'id?x=1']) {
-        expect(() => store.writeProviderSetup(id, {'account_id': bad}),
+        expect(await store.readProviderSetup(id), {'account_id': '0123abcd'});
+        expect(await store.readProviderSetup('groq'), isEmpty);
+        for (final bad in ['evil.example/x', 'a b', '', '../x', 'id?x=1']) {
+          expect(
+            () => store.writeProviderSetup(id, {'account_id': bad}),
             throwsArgumentError,
-            reason: bad);
-      }
-      expect(() => store.writeProviderSetup(id, {'Account ID': 'abc'}),
-          throwsArgumentError);
-      expect(await store.readProviderSetup(id), {'account_id': '0123abcd'});
+            reason: bad,
+          );
+        }
+        expect(
+          () => store.writeProviderSetup(id, {'Account ID': 'abc'}),
+          throwsArgumentError,
+        );
+        expect(await store.readProviderSetup(id), {'account_id': '0123abcd'});
 
-      await store.writeProviderSetup(id, {});
+        await store.writeProviderSetup(id, {});
 
-      expect(await store.readProviderSetup(id), isEmpty);
-    });
+        expect(await store.readProviderSetup(id), isEmpty);
+      },
+    );
 
     test('drops damaged setup values instead of trusting them', () async {
       FlutterSecureStorage.setMockInitialValues({
@@ -170,8 +185,10 @@ void main() {
       final store = FlutterSecureKeyStore();
 
       for (final blank in ['', '   ']) {
-        await expectLater(store.writeProviderKey('groq', blank),
-            throwsA(isA<ArgumentError>()));
+        await expectLater(
+          store.writeProviderKey('groq', blank),
+          throwsA(isA<ArgumentError>()),
+        );
       }
       expect(await store.readProviderKey('groq'), isNull);
     });
@@ -180,10 +197,16 @@ void main() {
       final store = FlutterSecureKeyStore();
 
       for (final bad in ['', 'Groq', '../groq', 'groq key', 'a/b']) {
-        expect(() => store.writeProviderKey(bad, _groqKey), throwsArgumentError,
-            reason: bad);
-        expect(() => store.readProviderKey(bad), throwsArgumentError,
-            reason: bad);
+        expect(
+          () => store.writeProviderKey(bad, _groqKey),
+          throwsArgumentError,
+          reason: bad,
+        );
+        expect(
+          () => store.readProviderKey(bad),
+          throwsArgumentError,
+          reason: bad,
+        );
         expect(() => store.keyReaderFor(bad), throwsArgumentError, reason: bad);
       }
       expect(await const FlutterSecureStorage().readAll(), isEmpty);
@@ -201,40 +224,51 @@ void main() {
     });
 
     AppServices servicesWith(http.Client httpClient) => services = AppServices(
-        mode: ProviderMode.direct,
-        database: MemoryDatabase(),
-        keyStore: store,
-        httpClient: httpClient);
+      mode: ProviderMode.direct,
+      database: MemoryDatabase(),
+      keyStore: store,
+      httpClient: httpClient,
+    );
 
     tearDown(() => services.close());
 
     test('reads only its own key and sends it only to its base URL', () async {
       final requests = <http.Request>[];
-      final client = servicesWith(MockClient((request) async {
-        requests.add(request);
-        return _chatReply('Hello.');
-      })).clientFor(_groq);
+      final client = servicesWith(
+        MockClient((request) async {
+          requests.add(request);
+          return _chatReply('Hello.');
+        }),
+      ).clientFor(_groq);
 
       expect(store.readIds, isEmpty, reason: 'read only at request time');
       expect(
-          await client.generate(systemPrompt: 's', userMessage: 'u'), 'Hello.');
+        await client.generate(systemPrompt: 's', userMessage: 'u'),
+        'Hello.',
+      );
 
       expect(store.readIds, ['groq']);
       final request = requests.single;
-      expect(request.url.toString(),
-          'https://api.groq.com/openai/v1/chat/completions');
+      expect(
+        request.url.toString(),
+        'https://api.groq.com/openai/v1/chat/completions',
+      );
       expect(request.headers['Authorization'], 'Bearer $_groqKey');
       expect(request.body, isNot(contains(_groqKey)));
       expect(
-          '${request.headers}${request.body}', isNot(contains(_openRouterKey)));
+        '${request.headers}${request.body}',
+        isNot(contains(_openRouterKey)),
+      );
     });
 
     test('OpenRouter keeps its own client and key', () async {
       final requests = <http.Request>[];
-      final services = servicesWith(MockClient((request) async {
-        requests.add(request);
-        return _chatReply('Hi.');
-      }));
+      final services = servicesWith(
+        MockClient((request) async {
+          requests.add(request);
+          return _chatReply('Hi.');
+        }),
+      );
 
       final client = services.clientFor(InferenceProvider.openRouter);
       expect(client, same(services.openRouterClient));
@@ -243,50 +277,74 @@ void main() {
       expect(store.readIds, ['openrouter']);
       expect(requests.single.url.host, 'openrouter.ai');
       expect(
-          requests.single.headers['Authorization'], 'Bearer $_openRouterKey');
+        requests.single.headers['Authorization'],
+        'Bearer $_openRouterKey',
+      );
     });
 
     test('a provider with no saved key sends nothing', () async {
       var sent = 0;
-      final client = servicesWith(MockClient((_) async {
-        sent++;
-        return _chatReply('no');
-      })).clientFor(const InferenceProvider(
-          id: 'cerebras',
-          name: 'Cerebras',
-          baseUrl: 'https://api.cerebras.ai/v1'));
+      final client =
+          servicesWith(
+            MockClient((_) async {
+              sent++;
+              return _chatReply('no');
+            }),
+          ).clientFor(
+            const InferenceProvider(
+              id: 'cerebras',
+              name: 'Cerebras',
+              baseUrl: 'https://api.cerebras.ai/v1',
+            ),
+          );
 
       await expectLater(
-          client.generate(systemPrompt: 's', userMessage: 'u'),
-          throwsA(isA<InferenceException>()
-              .having((e) => e.code, 'code', InferenceException.keyMissing)));
+        client.generate(systemPrompt: 's', userMessage: 'u'),
+        throwsA(
+          isA<InferenceException>().having(
+            (e) => e.code,
+            'code',
+            InferenceException.keyMissing,
+          ),
+        ),
+      );
       expect(sent, 0);
       expect(store.readIds, ['cerebras']);
     });
 
-    test('a catalog provider uses the setup values saved next to its key',
-        () async {
-      final catalog = await ProviderCatalogLoader().load();
-      final cloudflare = catalog.provider('cloudflare-workers-ai')!;
-      final requests = <http.Request>[];
-      final services = servicesWith(MockClient((request) async {
-        requests.add(request);
-        return _chatReply('Hi.');
-      }));
-      await store.writeProviderKey(cloudflare.id, 'cf-key');
+    test(
+      'a catalog provider uses the setup values saved next to its key',
+      () async {
+        final catalog = await ProviderCatalogLoader().load();
+        final cloudflare = catalog.provider('cloudflare-workers-ai')!;
+        final requests = <http.Request>[];
+        final services = servicesWith(
+          MockClient((request) async {
+            requests.add(request);
+            return _chatReply('Hi.');
+          }),
+        );
+        await store.writeProviderKey(cloudflare.id, 'cf-key');
 
-      await expectLater(
-          services.clientForCatalog(cloudflare), throwsArgumentError);
+        await expectLater(
+          services.clientForCatalog(cloudflare),
+          throwsArgumentError,
+        );
 
-      await store.writeProviderSetup(cloudflare.id, {'account_id': '0123abcd'});
-      final client = await services.clientForCatalog(cloudflare);
-      await client.generate(systemPrompt: 's', userMessage: 'u');
+        await store.writeProviderSetup(cloudflare.id, {
+          'account_id': '0123abcd',
+        });
+        final client = await services.clientForCatalog(cloudflare);
+        await client.generate(systemPrompt: 's', userMessage: 'u');
 
-      expect(requests.single.url.toString(),
-          'https://api.cloudflare.com/client/v4/accounts/0123abcd/ai/v1/chat/completions');
-      expect(requests.single.headers['Authorization'], 'Bearer cf-key');
-      expect(store.readIds, [cloudflare.id]);
-    });
+        expect(
+          requests.single.url.toString(),
+          'https://api.cloudflare.com/client/v4/accounts/0123abcd/ai/v1/chat/completions',
+        );
+        expect(requests.single.headers['Authorization'], 'Bearer cf-key');
+        expect(store.readIds, [cloudflare.id]);
+      },
+    );
   });
 
   group('logs', () {
@@ -314,9 +372,13 @@ void main() {
             // First a rejection that quotes both keys, then a reply.
             return calls == 1
                 ? http.StreamedResponse(
-                    Stream.value(utf8.encode(
-                        '{"error": "bad key $_groqKey or $_openRouterKey"}')),
-                    401)
+                    Stream.value(
+                      utf8.encode(
+                        '{"error": "bad key $_groqKey or $_openRouterKey"}',
+                      ),
+                    ),
+                    401,
+                  )
                 : sseResponse([openRouterDelta('Calm.'), openRouterDone]);
           }),
         ),

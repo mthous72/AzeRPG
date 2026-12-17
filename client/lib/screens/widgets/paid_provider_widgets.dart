@@ -35,9 +35,14 @@ class PaidProvidersSection extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(
-              top: StorybookSpacing.medium, bottom: StorybookSpacing.small),
-          child: Text('Paid providers',
-              key: const Key('providers-paid'), style: textTheme.titleMedium),
+            top: StorybookSpacing.medium,
+            bottom: StorybookSpacing.small,
+          ),
+          child: Text(
+            'Paid providers',
+            key: const Key('providers-paid'),
+            style: textTheme.titleMedium,
+          ),
         ),
         const Padding(
           padding: EdgeInsets.only(bottom: StorybookSpacing.small),
@@ -97,20 +102,30 @@ class PaidProviderTile extends StatelessWidget {
             ),
           ],
         ),
-        childrenPadding: const EdgeInsets.fromLTRB(StorybookSpacing.medium, 0,
-            StorybookSpacing.medium, StorybookSpacing.medium),
+        childrenPadding: const EdgeInsets.fromLTRB(
+          StorybookSpacing.medium,
+          0,
+          StorybookSpacing.medium,
+          StorybookSpacing.medium,
+        ),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ProviderFact(
-              'Story model', '$defaultName (${provider.defaultModel})'),
+            'Story model',
+            '$defaultName (${provider.defaultModel})',
+          ),
           if (!provider.provider.sendsTemperature)
             const ProviderFact(
-                'Temperature', 'not sent; the model uses its own'),
+              'Temperature',
+              'not sent; the model uses its own',
+            ),
           const ProviderFact('Cost', 'tokens only; see your bill on its site'),
           const SizedBox(height: StorybookSpacing.small),
-          Text(provider.notes,
-              key: Key('provider-notes-$_id'),
-              style: Theme.of(context).textTheme.bodySmall),
+          Text(
+            provider.notes,
+            key: Key('provider-notes-$_id'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
           const SizedBox(height: StorybookSpacing.small),
           Wrap(
             spacing: StorybookSpacing.small,

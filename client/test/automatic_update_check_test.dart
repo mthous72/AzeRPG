@@ -19,12 +19,12 @@ const _releases = 'https://github.com/mthous72/AzeRPG/releases';
 /// An [UpdateChecker] answering with [result], counting its requests.
 class _FakeChecker extends UpdateChecker {
   _FakeChecker(this.result, {bool enabled = true})
-      : super(
-          client: MockClient((_) async => http.Response('', 500)),
-          build: enabled ? 'aaaaaaa' : '',
-          channel: 'main-pre',
-          platform: UpdatePlatform.android,
-        );
+    : super(
+        client: MockClient((_) async => http.Response('', 500)),
+        build: enabled ? 'aaaaaaa' : '',
+        channel: 'main-pre',
+        platform: UpdatePlatform.android,
+      );
 
   UpdateResult result;
   int calls = 0;
@@ -54,8 +54,10 @@ class _Clock {
 
 /// One launch: a new [AutomaticUpdateCheck] on the same database.
 AutomaticUpdateCheck _launch(
-        MemoryDatabase database, _FakeChecker checker, _Clock clock) =>
-    AutomaticUpdateCheck(database, checker, now: clock.call);
+  MemoryDatabase database,
+  _FakeChecker checker,
+  _Clock clock,
+) => AutomaticUpdateCheck(database, checker, now: clock.call);
 
 void main() {
   group('the schedule', () {
@@ -140,33 +142,41 @@ void main() {
 
   group('the setting', () {
     test('is on by default', () async {
-      final check =
-          _launch(MemoryDatabase(), _FakeChecker(_update()), _Clock());
+      final check = _launch(
+        MemoryDatabase(),
+        _FakeChecker(_update()),
+        _Clock(),
+      );
       await check.load();
       expect(check.automatic, isTrue);
     });
 
-    test('off, no automatic request is ever made, also after a restart',
-        () async {
-      final database = MemoryDatabase();
-      final clock = _Clock();
-      final checker = _FakeChecker(_update());
-      final check = _launch(database, checker, clock);
-      await check.load();
-      await check.setAutomatic(on: false);
+    test(
+      'off, no automatic request is ever made, also after a restart',
+      () async {
+        final database = MemoryDatabase();
+        final clock = _Clock();
+        final checker = _FakeChecker(_update());
+        final check = _launch(database, checker, clock);
+        await check.load();
+        await check.setAutomatic(on: false);
 
-      await check.runIfDue();
-      clock.now = clock.now.add(const Duration(days: 30));
-      final restarted = _launch(database, checker, clock);
-      await restarted.runIfDue();
+        await check.runIfDue();
+        clock.now = clock.now.add(const Duration(days: 30));
+        final restarted = _launch(database, checker, clock);
+        await restarted.runIfDue();
 
-      expect(restarted.automatic, isFalse);
-      expect(checker.calls, 0);
-    });
+        expect(restarted.automatic, isFalse);
+        expect(checker.calls, 0);
+      },
+    );
 
     test('turning it off takes the banner away', () async {
-      final check =
-          _launch(MemoryDatabase(), _FakeChecker(_update()), _Clock());
+      final check = _launch(
+        MemoryDatabase(),
+        _FakeChecker(_update()),
+        _Clock(),
+      );
       await check.runIfDue();
       expect(check.offered, isNotNull);
 
@@ -229,24 +239,30 @@ void main() {
   });
 
   group('the banner', () {
-    Future<(AutomaticUpdateCheck, List<String>)> pumpBanner(WidgetTester tester,
-        {UpdateAvailable? update}) async {
+    Future<(AutomaticUpdateCheck, List<String>)> pumpBanner(
+      WidgetTester tester, {
+      UpdateAvailable? update,
+    }) async {
       final check = AutomaticUpdateCheck(
-          MemoryDatabase(), _FakeChecker(update ?? _update()));
+        MemoryDatabase(),
+        _FakeChecker(update ?? _update()),
+      );
       await tester.runAsync(check.runIfDue);
       final opened = <String>[];
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: UpdateBanner(
-            check: check,
-            platform: UpdatePlatform.android,
-            openLink: (uri) async {
-              opened.add('$uri');
-              return true;
-            },
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UpdateBanner(
+              check: check,
+              platform: UpdatePlatform.android,
+              openLink: (uri) async {
+                opened.add('$uri');
+                return true;
+              },
+            ),
           ),
         ),
-      ));
+      );
       return (check, opened);
     }
 
@@ -263,8 +279,9 @@ void main() {
       expect(opened, [_update().downloadUrl]);
     });
 
-    testWidgets("See what's new opens the dialog with the releases link",
-        (tester) async {
+    testWidgets("See what's new opens the dialog with the releases link", (
+      tester,
+    ) async {
       await pumpBanner(tester);
       await tester.tap(find.byKey(const Key('banner-whats-new')));
       await tester.pumpAndSettle();
@@ -274,8 +291,9 @@ void main() {
       expect(find.text('Release main-pre.3'), findsWidgets);
     });
 
-    testWidgets('Skip this version removes it and saves the tag',
-        (tester) async {
+    testWidgets('Skip this version removes it and saves the tag', (
+      tester,
+    ) async {
       final (check, _) = await pumpBanner(tester);
       await tester.tap(find.byKey(const Key('banner-skip')));
       await tester.pumpAndSettle();
@@ -294,20 +312,26 @@ void main() {
     });
 
     testWidgets('shows nothing when there is no update', (tester) async {
-      final check =
-          AutomaticUpdateCheck(MemoryDatabase(), _FakeChecker(_update()));
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: UpdateBanner(check: check, platform: UpdatePlatform.android),
+      final check = AutomaticUpdateCheck(
+        MemoryDatabase(),
+        _FakeChecker(_update()),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UpdateBanner(check: check, platform: UpdatePlatform.android),
+          ),
         ),
-      ));
+      );
       expect(find.byKey(const Key('update-banner')), findsNothing);
     });
   });
 
   group('on the home screen', () {
     Future<AppServices> pumpHome(
-        WidgetTester tester, _FakeChecker checker) async {
+      WidgetTester tester,
+      _FakeChecker checker,
+    ) async {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -350,8 +374,9 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     });
 
-    testWidgets('a development build makes no request and shows no banner',
-        (tester) async {
+    testWidgets('a development build makes no request and shows no banner', (
+      tester,
+    ) async {
       final checker = _FakeChecker(_update(), enabled: false);
       await pumpHome(tester, checker);
 
@@ -369,15 +394,21 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Check for updates automatically'), findsOneWidget);
-      await tester.tap(find.widgetWithText(
-          CheckboxMenuButton, 'Check for updates automatically'));
+      await tester.tap(
+        find.widgetWithText(
+          CheckboxMenuButton,
+          'Check for updates automatically',
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(services.automaticUpdateCheck.automatic, isFalse);
       expect(
-          await services.database
-              .getSetting<Object>(AutomaticUpdateCheck.automaticKey),
-          false);
+        await services.database.getSetting<Object>(
+          AutomaticUpdateCheck.automaticKey,
+        ),
+        false,
+      );
     });
   });
 }

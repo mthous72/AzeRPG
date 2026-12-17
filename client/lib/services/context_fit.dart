@@ -56,10 +56,11 @@ int estimatePromptTokens(List<ChatMessage> messages) {
 /// [requested] when both fit; otherwise the most that fits, but not below
 /// [minFittedOutputTokens] (or [requested], when that is lower); null when
 /// not even that fits.
-int? fitOutputTokens(
-    {required int promptTokens,
-    required int requested,
-    required int contextLength}) {
+int? fitOutputTokens({
+  required int promptTokens,
+  required int requested,
+  required int contextLength,
+}) {
   final room = contextLength - promptTokens;
   if (requested <= room) return requested;
   final floor = min(requested, minFittedOutputTokens);
@@ -70,20 +71,21 @@ int? fitOutputTokens(
 /// a context of [contextLength] even with an output limit of
 /// [outputTokens] (#531): the [historyTokens] the history took, less what
 /// is over, and never below 0.
-int shrunkHistoryBudget(
-        {required int historyTokens,
-        required int promptTokens,
-        required int outputTokens,
-        required int contextLength}) =>
-    max(0, historyTokens - (promptTokens + outputTokens - contextLength));
+int shrunkHistoryBudget({
+  required int historyTokens,
+  required int promptTokens,
+  required int outputTokens,
+  required int contextLength,
+}) => max(0, historyTokens - (promptTokens + outputTokens - contextLength));
 
 /// The note when the character cards, of about [cardTokens] tokens, take
 /// more than half of [modelName]'s context of [contextLength] tokens (#531),
 /// or null when they do not, or the context is unknown.
-String? cardsContextNote(
-    {required int cardTokens,
-    required String modelName,
-    required int? contextLength}) {
+String? cardsContextNote({
+  required int cardTokens,
+  required String modelName,
+  required int? contextLength,
+}) {
   if (contextLength == null || cardTokens * 2 <= contextLength) return null;
   return 'The character cards take about ${formatTokens(cardTokens)} tokens, '
       "more than half of $modelName's ${formatTokens(contextLength)}-token "

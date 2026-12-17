@@ -48,14 +48,13 @@ class CrashReport {
     required String kind,
     required DateTime time,
     String? library,
-  }) =>
-      CrashReport(
-        time: time.toUtc().toIso8601String(),
-        kind: kind,
-        errorType: _clean(error.runtimeType.toString()),
-        library: library == null ? null : _clean(library),
-        frames: crashFrames(stack),
-      );
+  }) => CrashReport(
+    time: time.toUtc().toIso8601String(),
+    kind: kind,
+    errorType: _clean(error.runtimeType.toString()),
+    library: library == null ? null : _clean(library),
+    frames: crashFrames(stack),
+  );
 
   /// A stored report, or null when it cannot be read.
   static CrashReport? fromJson(Object? json) {
@@ -95,21 +94,21 @@ class CrashReport {
   final List<String> frames;
 
   Map<String, Object?> toJson() => {
-        'time': time,
-        'kind': kind,
-        'error_type': errorType,
-        if (library != null) 'library': library,
-        'frames': frames,
-      };
+    'time': time,
+    'kind': kind,
+    'error_type': errorType,
+    if (library != null) 'library': library,
+    'frames': frames,
+  };
 
   /// The report as the player copies it.
   String get text => [
-        'AzeRPG crash report',
-        'Time: $time',
-        'Caught: $kind${library == null ? '' : ' ($library)'}',
-        'Error: $errorType',
-        if (frames.isNotEmpty) ...['Stack:', ...frames],
-      ].join('\n');
+    'AzeRPG crash report',
+    'Time: $time',
+    'Caught: $kind${library == null ? '' : ' ($library)'}',
+    'Error: $errorType',
+    if (frames.isNotEmpty) ...['Stack:', ...frames],
+  ].join('\n');
 }
 
 /// The first frames of [stack], each with file paths cut to the file name
@@ -125,7 +124,8 @@ List<String> crashFrames(StackTrace? stack) {
 /// A `file:` URI or an absolute path, which may name the player's account,
 /// such as `file:///C:/Users/ana/app/lib/main.dart` or `/home/ana/x.dart`.
 final _path = RegExp(
-    r'(?:file:///?|[A-Za-z]:[\\/]|(?<![\w.:])/(?=[^\s/]+/))[^\s():]*[\\/]');
+  r'(?:file:///?|[A-Za-z]:[\\/]|(?<![\w.:])/(?=[^\s/]+/))[^\s():]*[\\/]',
+);
 
 String _clean(String text) {
   final cleaned = DiagnosticLogger.redact(text.replaceAll(_path, ''));
@@ -153,10 +153,7 @@ class CrashReportStore {
       if (stored == null) return const [];
       final decoded = jsonDecode(stored);
       if (decoded is! List) return const [];
-      return [
-        for (final item in decoded)
-          if (CrashReport.fromJson(item) case final report?) report,
-      ];
+      return [for (final item in decoded) ?CrashReport.fromJson(item)];
     } catch (_) {
       return const [];
     }
@@ -165,10 +162,12 @@ class CrashReportStore {
   /// Keeps [report] as the newest. Never throws: a crash that cannot be
   /// recorded is not recorded.
   Future<void> record(CrashReport report) => _queue(() async {
-        final reports = [report, ...await load()].take(maxCrashReports);
-        await _cache.write(
-            key, jsonEncode([for (final item in reports) item.toJson()]));
-      });
+    final reports = [report, ...await load()].take(maxCrashReports);
+    await _cache.write(
+      key,
+      jsonEncode([for (final item in reports) item.toJson()]),
+    );
+  });
 
   /// Removes every report.
   Future<void> clear() => _queue(() => _cache.write(key, '[]'));
@@ -183,27 +182,35 @@ class CrashReportStore {
 
 /// Records uncaught errors in a [CrashReportStore].
 class CrashReporter {
-  CrashReporter(this.store,
-      {this.logger = const DiagnosticLogger(), DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now;
+  CrashReporter(
+    this.store, {
+    this.logger = const DiagnosticLogger(),
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
 
   final CrashReportStore store;
   final DiagnosticLogger logger;
   final DateTime Function() _clock;
 
   /// Records [error] and logs its type.
-  Future<void> record(Object error, StackTrace? stack,
-      {required String kind, String? library}) {
-    final report = CrashReport.of(error, stack,
-        kind: kind, time: _clock(), library: library);
-    logger.event(
-        'crash',
-        {
-          'kind': report.kind,
-          'error_type': report.errorType,
-          if (report.library != null) 'library': report.library,
-        },
-        level: 'error');
+  Future<void> record(
+    Object error,
+    StackTrace? stack, {
+    required String kind,
+    String? library,
+  }) {
+    final report = CrashReport.of(
+      error,
+      stack,
+      kind: kind,
+      time: _clock(),
+      library: library,
+    );
+    logger.event('crash', {
+      'kind': report.kind,
+      'error_type': report.errorType,
+      if (report.library != null) 'library': report.library,
+    }, level: 'error');
     return store.record(report);
   }
 
@@ -211,8 +218,14 @@ class CrashReporter {
   /// does, then records it.
   void handleFlutterError(FlutterErrorDetails details) {
     FlutterError.presentError(details);
-    unawaited(record(details.exception, details.stack,
-        kind: CrashKind.flutter, library: details.library));
+    unawaited(
+      record(
+        details.exception,
+        details.stack,
+        kind: CrashKind.flutter,
+        library: details.library,
+      ),
+    );
   }
 
   /// Handles an error nothing else caught. Returns true: it was handled,

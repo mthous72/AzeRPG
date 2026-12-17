@@ -52,32 +52,32 @@ class TurnStreamClient {
     bool explicitModeAllowed = explicitModeBuild,
     NetworkTimeouts timeouts = NetworkTimeouts.standard,
   }) : this.withProvider(
-          switch (mode) {
-            ProviderMode.direct => DirectTurnProvider(
-                store: _store(localDatabase, 'Recap', offlineSeed, logger),
-                openRouter: openRouterClient,
-                models: models,
-                sx5: sx5Loader ??
-                    Sx5Loader(
-                      httpClient: httpClient,
-                      cache: localDatabase == null
-                          ? null
-                          : LocalSettingsRepository(localDatabase),
-                    ),
-                narrativeChecks: narrativeChecks,
-                explicitModeAllowed: explicitModeAllowed,
-                logger: logger,
-              ),
-            ProviderMode.offline => OfflineTurnProvider(
-                store:
-                    _store(localDatabase, 'Offline recap', offlineSeed, logger),
-                seed: offlineSeed ?? 0,
-              ),
-          },
-          mode: mode,
-          logger: logger,
-          timeouts: timeouts,
-        );
+         switch (mode) {
+           ProviderMode.direct => DirectTurnProvider(
+             store: _store(localDatabase, 'Recap', offlineSeed, logger),
+             openRouter: openRouterClient,
+             models: models,
+             sx5:
+                 sx5Loader ??
+                 Sx5Loader(
+                   httpClient: httpClient,
+                   cache: localDatabase == null
+                       ? null
+                       : LocalSettingsRepository(localDatabase),
+                 ),
+             narrativeChecks: narrativeChecks,
+             explicitModeAllowed: explicitModeAllowed,
+             logger: logger,
+           ),
+           ProviderMode.offline => OfflineTurnProvider(
+             store: _store(localDatabase, 'Offline recap', offlineSeed, logger),
+             seed: offlineSeed ?? 0,
+           ),
+         },
+         mode: mode,
+         logger: logger,
+         timeouts: timeouts,
+       );
 
   /// A client that plays turns through [provider]; [mode] is what its
   /// diagnostic events report.
@@ -86,15 +86,22 @@ class TurnStreamClient {
     required this.mode,
     DiagnosticLogger? logger,
     this.timeouts = NetworkTimeouts.standard,
-  })  : _provider = provider,
-        _logger = logger ?? const DiagnosticLogger();
+  }) : _provider = provider,
+       _logger = logger ?? const DiagnosticLogger();
 
-  static LocalTurnStore? _store(LocalDatabaseApi? database, String recapLabel,
-          int? seed, DiagnosticLogger? logger) =>
-      database == null
-          ? null
-          : LocalTurnStore(database,
-              recapLabel: recapLabel, recapSeed: seed ?? 0, logger: logger);
+  static LocalTurnStore? _store(
+    LocalDatabaseApi? database,
+    String recapLabel,
+    int? seed,
+    DiagnosticLogger? logger,
+  ) => database == null
+      ? null
+      : LocalTurnStore(
+          database,
+          recapLabel: recapLabel,
+          recapSeed: seed ?? 0,
+          logger: logger,
+        );
 
   final ProviderMode mode;
 
@@ -139,12 +146,14 @@ class TurnStreamClient {
     // reports this turn's reference, not the previous one's.
     lastRequestId = trace.requestId;
     try {
-      await for (final event in _provider.stream(trace,
-          campaignId: campaignId,
-          playerInput: playerInput,
-          turnId: turnId,
-          opening: opening,
-          abortTrigger: abortTrigger)) {
+      await for (final event in _provider.stream(
+        trace,
+        campaignId: campaignId,
+        playerInput: playerInput,
+        turnId: turnId,
+        opening: opening,
+        abortTrigger: abortTrigger,
+      )) {
         if (event is TurnActivity) {
           trace.activity++;
         } else {
@@ -171,107 +180,103 @@ class TurnStreamClient {
       rethrow;
     } finally {
       lastRequestId = trace.savedTurnId ?? trace.requestId;
-      _logger.event(
-        'turn_stream',
-        {
-          'request_id': trace.requestId,
-          'operation': 'turn',
-          'provider_mode': mode.name,
-          'model': trace.model,
-          'provider': trace.provider,
-          'outcome': outcome,
-          'category': category,
-          'http_status': trace.httpStatus,
-          'attempt': attempt,
-          'retry': attempt > 1,
-          'replayed': trace.replayed,
-          'chunks': trace.events,
-          'activity_events': trace.activity,
-          'beat_advanced': trace.beatAdvanced,
-          'beat_proposals_rejected': trace.beatProposalsRejected,
-          'proposal_envelopes_rejected': trace.proposalEnvelopesRejected,
-          'npc_proposals_rejected': trace.npcProposalsRejected,
-          'facts_recorded': trace.factsRecorded,
-          'fact_proposals_rejected': trace.factProposalsRejected,
-          'continuity_warnings': trace.continuityWarnings,
-          'continuity_warnings_rejected': trace.continuityWarningsRejected,
-          // Counts and fixed words only: a place's name may come from the
-          // model. A proposal type is logged only as a short sanitised word.
-          'places_created': trace.placesCreated,
-          'places_updated': trace.placesUpdated,
-          'location_proposals_rejected': trace.locationProposalsRejected,
-          'location_parts_dropped': trace.locationPartsDropped,
-          'location_contradictions': trace.locationContradictions,
-          'moved': trace.moved,
-          'move_proposals_rejected': trace.moveProposalsRejected,
-          'reply_format': trace.replyFormat,
-          'reply_repairs': trace.replyRepairs,
-          'reply_problem': trace.replyProblem,
-          'proposals_read': trace.proposalsRead,
-          'location_proposals_read': trace.locationProposalsRead,
-          'move_proposals_read': trace.moveProposalsRead,
-          'unknown_proposal_types': trace.unknownProposalTypes,
-          'location_rejection_reasons': trace.locationRejectionReasons,
-          'location_drop_reasons': trace.locationDropReasons,
-          'location_repairs': trace.locationRepairs,
-          'move_rejection_reasons': trace.moveRejectionReasons,
-          'move_repairs': trace.moveRepairs,
-          'check_rolled': trace.checkRolled,
-          'mechanical_applied': trace.mechanicalApplied,
-          'mechanical_rejected': trace.mechanicalRejected,
-          'check_decision_unreadable': trace.checkDecisionUnreadable,
-          'check_cut_off': trace.checkCutOff,
-          'check_retried': trace.checkRetried,
-          'duration_ms': stopwatch.elapsedMilliseconds,
-          if (errorType != null) 'error_type': errorType,
-          if (trace.opening != null) 'opening': trace.opening,
-          if (trace.cutOff) 'cut_off': true,
-          // A reply with no JSON object, and whether its updates were
-          // recovered (#694).
-          if (trace.objectMissing) ...{
-            'object_missing': true,
-            'updates_recovered': trace.updatesRecovered,
-          },
-          // Provider IDs and fixed words only (#448): never a key or text.
-          'transient_retries': trace.transientRetries,
-          if (trace.limit != null) ...{
-            'limit': trace.limit,
-            'limit_provider': trace.limitProvider,
-            'retry_after_s': trace.retryAfterSeconds,
-          },
-          // Fitting the prompt to the model's context (#531): token counts
-          // only.
-          if (trace.contextLength != null) ...{
-            'context_length': trace.contextLength,
-            'prompt_tokens_estimate': trace.promptTokensEstimate,
-          },
-          if (trace.outputTokensLowered != null)
-            'output_tokens_lowered': trace.outputTokensLowered,
-          if (trace.historyBudgetShrunk != null)
-            'history_budget_shrunk': trace.historyBudgetShrunk,
-          // A limit (#448), or a failure that may clear (#530).
-          if (trace.backup != null) ...{
-            'backup': trace.backup,
-            'backup_reason': trace.backupReason,
-            'backup_provider': trace.backupProvider,
-          },
-          // A model refused the turn (#699).
-          if (trace.refusedProvider != null) ...{
-            'refused_provider': trace.refusedProvider,
-            'refused_model': trace.refusedModel,
-          },
+      _logger.event('turn_stream', {
+        'request_id': trace.requestId,
+        'operation': 'turn',
+        'provider_mode': mode.name,
+        'model': trace.model,
+        'provider': trace.provider,
+        'outcome': outcome,
+        'category': category,
+        'http_status': trace.httpStatus,
+        'attempt': attempt,
+        'retry': attempt > 1,
+        'replayed': trace.replayed,
+        'chunks': trace.events,
+        'activity_events': trace.activity,
+        'beat_advanced': trace.beatAdvanced,
+        'beat_proposals_rejected': trace.beatProposalsRejected,
+        'proposal_envelopes_rejected': trace.proposalEnvelopesRejected,
+        'npc_proposals_rejected': trace.npcProposalsRejected,
+        'facts_recorded': trace.factsRecorded,
+        'fact_proposals_rejected': trace.factProposalsRejected,
+        'continuity_warnings': trace.continuityWarnings,
+        'continuity_warnings_rejected': trace.continuityWarningsRejected,
+        // Counts and fixed words only: a place's name may come from the
+        // model. A proposal type is logged only as a short sanitised word.
+        'places_created': trace.placesCreated,
+        'places_updated': trace.placesUpdated,
+        'location_proposals_rejected': trace.locationProposalsRejected,
+        'location_parts_dropped': trace.locationPartsDropped,
+        'location_contradictions': trace.locationContradictions,
+        'moved': trace.moved,
+        'move_proposals_rejected': trace.moveProposalsRejected,
+        'reply_format': trace.replyFormat,
+        'reply_repairs': trace.replyRepairs,
+        'reply_problem': trace.replyProblem,
+        'proposals_read': trace.proposalsRead,
+        'location_proposals_read': trace.locationProposalsRead,
+        'move_proposals_read': trace.moveProposalsRead,
+        'unknown_proposal_types': trace.unknownProposalTypes,
+        'location_rejection_reasons': trace.locationRejectionReasons,
+        'location_drop_reasons': trace.locationDropReasons,
+        'location_repairs': trace.locationRepairs,
+        'move_rejection_reasons': trace.moveRejectionReasons,
+        'move_repairs': trace.moveRepairs,
+        'check_rolled': trace.checkRolled,
+        'mechanical_applied': trace.mechanicalApplied,
+        'mechanical_rejected': trace.mechanicalRejected,
+        'check_decision_unreadable': trace.checkDecisionUnreadable,
+        'check_cut_off': trace.checkCutOff,
+        'check_retried': trace.checkRetried,
+        'duration_ms': stopwatch.elapsedMilliseconds,
+        'error_type': ?errorType,
+        if (trace.opening != null) 'opening': trace.opening,
+        if (trace.cutOff) 'cut_off': true,
+        // A reply with no JSON object, and whether its updates were
+        // recovered (#694).
+        if (trace.objectMissing) ...{
+          'object_missing': true,
+          'updates_recovered': trace.updatesRecovered,
         },
-        level: outcome == 'ok' ? 'info' : 'warning',
-      );
+        // Provider IDs and fixed words only (#448): never a key or text.
+        'transient_retries': trace.transientRetries,
+        if (trace.limit != null) ...{
+          'limit': trace.limit,
+          'limit_provider': trace.limitProvider,
+          'retry_after_s': trace.retryAfterSeconds,
+        },
+        // Fitting the prompt to the model's context (#531): token counts
+        // only.
+        if (trace.contextLength != null) ...{
+          'context_length': trace.contextLength,
+          'prompt_tokens_estimate': trace.promptTokensEstimate,
+        },
+        if (trace.outputTokensLowered != null)
+          'output_tokens_lowered': trace.outputTokensLowered,
+        if (trace.historyBudgetShrunk != null)
+          'history_budget_shrunk': trace.historyBudgetShrunk,
+        // A limit (#448), or a failure that may clear (#530).
+        if (trace.backup != null) ...{
+          'backup': trace.backup,
+          'backup_reason': trace.backupReason,
+          'backup_provider': trace.backupProvider,
+        },
+        // A model refused the turn (#699).
+        if (trace.refusedProvider != null) ...{
+          'refused_provider': trace.refusedProvider,
+          'refused_model': trace.refusedModel,
+        },
+      }, level: outcome == 'ok' ? 'info' : 'warning');
     }
   }
 
   /// What each story summary request (#475) used, for the session cost.
   /// Only direct mode makes them.
   Stream<StorySummaryUsage> get storySummaryUsage => switch (_provider) {
-        final DirectTurnProvider direct => direct.storySummaryUsage,
-        _ => const Stream.empty(),
-      };
+    final DirectTurnProvider direct => direct.storySummaryUsage,
+    _ => const Stream.empty(),
+  };
 
   Future<List<TurnRecord>> loadTurns(String campaignId) =>
       _provider.loadTurns(campaignId);

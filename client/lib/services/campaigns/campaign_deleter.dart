@@ -10,8 +10,7 @@ import '../portable/safety_copies.dart';
 /// With [SafetyCopies], a safety copy of the campaign is kept in the same
 /// transaction (#562), so it can be brought back.
 class CampaignDeleter {
-  CampaignDeleter(this._database, {SafetyCopies? safetyCopies})
-      : _safetyCopies = safetyCopies;
+  CampaignDeleter(this._database, {this._safetyCopies});
 
   final LocalDatabaseApi _database;
   final SafetyCopies? _safetyCopies;
@@ -27,14 +26,17 @@ class CampaignDeleter {
     final changes = changesFor(campaignId);
     final safety = withoutCopy ? null : _safetyCopies;
     if (safety == null) return _database.applyChanges(changes);
-    final copy =
-        await safety.changesToKeep([campaignId], SafetyCopyReason.delete);
-    await _database.applyChanges(LocalChanges(
-      clearedCampaigns: changes.clearedCampaigns,
-      deletedRows: changes.deletedRows,
-      deletedSettings: {...changes.deletedSettings, ...copy.deletedSettings},
-      settings: copy.settings,
-    ));
+    final copy = await safety.changesToKeep([
+      campaignId,
+    ], SafetyCopyReason.delete);
+    await _database.applyChanges(
+      LocalChanges(
+        clearedCampaigns: changes.clearedCampaigns,
+        deletedRows: changes.deletedRows,
+        deletedSettings: {...changes.deletedSettings, ...copy.deletedSettings},
+        settings: copy.settings,
+      ),
+    );
   }
 
   /// Deletes the campaigns [campaignIds] (#786, #810): all of them, or, if
@@ -42,8 +44,10 @@ class CampaignDeleter {
   /// holds every one of them, unless [withoutCopy]; throws a
   /// [SafetyCopyException], having changed nothing, when the copy cannot be
   /// made. A missing campaign is not an error.
-  Future<void> deleteAll(Iterable<String> campaignIds,
-      {bool withoutCopy = false}) async {
+  Future<void> deleteAll(
+    Iterable<String> campaignIds, {
+    bool withoutCopy = false,
+  }) async {
     final ids = campaignIds.toSet().toList();
     if (ids.isEmpty) return;
     final all = [for (final id in ids) changesFor(id)];
@@ -55,19 +59,23 @@ class CampaignDeleter {
     final safety = withoutCopy ? null : _safetyCopies;
     if (safety == null) return _database.applyChanges(changes);
     final copy = await safety.changesToKeep(ids, SafetyCopyReason.delete);
-    await _database.applyChanges(LocalChanges(
-      clearedCampaigns: changes.clearedCampaigns,
-      deletedRows: changes.deletedRows,
-      deletedSettings: {...changes.deletedSettings, ...copy.deletedSettings},
-      settings: copy.settings,
-    ));
+    await _database.applyChanges(
+      LocalChanges(
+        clearedCampaigns: changes.clearedCampaigns,
+        deletedRows: changes.deletedRows,
+        deletedSettings: {...changes.deletedSettings, ...copy.deletedSettings},
+        settings: copy.settings,
+      ),
+    );
   }
 
   /// The changes that delete campaign [campaignId].
   static LocalChanges changesFor(String campaignId) => LocalChanges(
-        clearedCampaigns: {campaignId},
-        deletedRows: [(table: 'campaigns', id: campaignId)],
-        deletedSettings: CampaignSettingKeys.clearedBy(
-            CampaignKeyOperation.delete, campaignId),
-      );
+    clearedCampaigns: {campaignId},
+    deletedRows: [(table: 'campaigns', id: campaignId)],
+    deletedSettings: CampaignSettingKeys.clearedBy(
+      CampaignKeyOperation.delete,
+      campaignId,
+    ),
+  );
 }

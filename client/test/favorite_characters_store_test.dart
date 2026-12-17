@@ -26,8 +26,10 @@ void main() {
     final reopened = FavoriteCharactersStore(database);
     await reopened.load();
     expect(reopened.ids, {'a', 'b'});
-    expect(await database.getSetting<Object>(FavoriteCharactersStore.key),
-        ['a', 'b']);
+    expect(await database.getSetting<Object>(FavoriteCharactersStore.key), [
+      'a',
+      'b',
+    ]);
 
     await reopened.toggle('a');
     final again = FavoriteCharactersStore(database);
@@ -75,18 +77,27 @@ void main() {
     await library.delete('a');
 
     expect(store.ids, {'b'});
-    expect(
-        await database.getSetting<Object>(FavoriteCharactersStore.key), ['b']);
+    expect(await database.getSetting<Object>(FavoriteCharactersStore.key), [
+      'b',
+    ]);
   });
 
   test('a full backup carries the favorites', () {
     expect(
-        CampaignBundle.backupSettings, contains(FavoriteCharactersStore.key));
-    expect(CampaignBundle.readsSetting(FavoriteCharactersStore.key, ['a']),
-        isTrue);
+      CampaignBundle.backupSettings,
+      contains(FavoriteCharactersStore.key),
+    );
     expect(
-        CampaignBundle.readsSetting(FavoriteCharactersStore.key, [1]), isFalse);
+      CampaignBundle.readsSetting(FavoriteCharactersStore.key, ['a']),
+      isTrue,
+    );
     expect(
-        CampaignBundle.readsSetting(FavoriteCharactersStore.key, 'a'), isFalse);
+      CampaignBundle.readsSetting(FavoriteCharactersStore.key, [1]),
+      isFalse,
+    );
+    expect(
+      CampaignBundle.readsSetting(FavoriteCharactersStore.key, 'a'),
+      isFalse,
+    );
   });
 }

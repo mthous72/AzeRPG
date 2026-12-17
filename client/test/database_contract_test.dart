@@ -28,58 +28,60 @@ String _uuid(int number) =>
 /// version [n], an NPC's mood and the player character's hit points at
 /// [n], a world fact for each turn so far, and house rules of turn [n].
 SnapshotState _stateAt(String campaign, int n) => SnapshotState(
-      outline: _outline(campaign, n),
-      npcStates: [
-        {
-          'id': '$campaign:npc',
-          'campaign_id': campaign,
-          'character_id': '$campaign-npc',
-          'state': {'mood': n},
-        },
-      ],
-      mechanicalStates: [
-        {
-          'id': '$campaign:pc',
-          'campaign_id': campaign,
-          'character_id': '$campaign-pc',
-          'state': {'hit_points_current': n},
-        },
-      ],
-      campaignFacts: [
-        for (var i = 1; i <= n; i++) _fact(campaign, i),
-      ],
-      houseRules: 'Rule $n.',
-    );
+  outline: _outline(campaign, n),
+  npcStates: [
+    {
+      'id': '$campaign:npc',
+      'campaign_id': campaign,
+      'character_id': '$campaign-npc',
+      'state': {'mood': n},
+    },
+  ],
+  mechanicalStates: [
+    {
+      'id': '$campaign:pc',
+      'campaign_id': campaign,
+      'character_id': '$campaign-pc',
+      'state': {'hit_points_current': n},
+    },
+  ],
+  campaignFacts: [for (var i = 1; i <= n; i++) _fact(campaign, i)],
+  houseRules: 'Rule $n.',
+);
 
 Map<String, dynamic> _outline(String campaign, int version) => {
-      'id': '$campaign:outline:$version',
-      'campaign_id': campaign,
-      'version': version,
-      'outline': {'title': 'Version $version'},
-    };
+  'id': '$campaign:outline:$version',
+  'campaign_id': campaign,
+  'version': version,
+  'outline': {'title': 'Version $version'},
+};
 
 Map<String, dynamic> _fact(String campaign, int i) => {
-      'id': '$campaign:fact$i',
-      'campaign_id': campaign,
-      'kind': 'world_fact',
-      'owner_id': null,
-      'record': {'statement': 'Fact $i.'},
-    };
+  'id': '$campaign:fact$i',
+  'campaign_id': campaign,
+  'kind': 'world_fact',
+  'owner_id': null,
+  'record': {'statement': 'Fact $i.'},
+};
 
 /// Writes campaign [campaign] as it is after turn [turns]: its rows, each
 /// turn's snapshot (all but the latest kept as changes, #564), a journal
 /// entry per turn, a recap, a story summary through the last turn, a lore
 /// fact, and its settings.
-Future<void> _seed(LocalDatabaseApi db, String campaign,
-    {int turns = 3}) async {
+Future<void> _seed(
+  LocalDatabaseApi db,
+  String campaign, {
+  int turns = 3,
+}) async {
   await db.put(
-      'campaigns',
-      campaign,
-      campaignWithHouseRules({
-        'id': campaign,
-        'title': 'Campaign $campaign',
-        'user_character_id': '$campaign-pc',
-      }, 'Rule $turns.'));
+    'campaigns',
+    campaign,
+    campaignWithHouseRules({
+      'id': campaign,
+      'title': 'Campaign $campaign',
+      'user_character_id': '$campaign-pc',
+    }, 'Rule $turns.'),
+  );
   final snapshots = <Map<String, dynamic>>[];
   for (var n = 1; n <= turns; n++) {
     await db.put('turns', '$campaign-t$n', {
@@ -103,7 +105,10 @@ Future<void> _seed(LocalDatabaseApi db, String campaign,
       'text': 'Entry $n.',
     });
     await db.put(
-        EngineTables.outlines, '$campaign:outline:$n', _outline(campaign, n));
+      EngineTables.outlines,
+      '$campaign:outline:$n',
+      _outline(campaign, n),
+    );
   }
   for (final snapshot in compactedSnapshots(snapshots)) {
     await db.put('snapshots', snapshot['id'] as String, snapshot);
@@ -155,7 +160,10 @@ Future<Map<String, Object?>> _dump(LocalDatabaseApi db, String campaign) async {
 }
 
 Future<List<Object?>> _ids(
-        LocalDatabaseApi db, String table, String campaign) async =>
+  LocalDatabaseApi db,
+  String table,
+  String campaign,
+) async =>
     [for (final row in await db.listCampaignItems(table, campaign)) row['id']]
       ..sort((a, b) => '$a'.compareTo('$b'));
 
@@ -182,106 +190,145 @@ void main() {
           await _seed(db, _c2);
         });
 
-        test('removes later turns and snapshots; the kept one is whole',
-            () async {
-          await db.restoreCampaignTo(_c1, 2);
+        test(
+          'removes later turns and snapshots; the kept one is whole',
+          () async {
+            await db.restoreCampaignTo(_c1, 2);
 
-          expect(await _ids(db, 'turns', _c1), ['$_c1-t1', '$_c1-t2']);
-          final snapshots = await db.listCampaignItems('snapshots', _c1);
-          expect([for (final s in snapshots) s['sequence']], [1, 2]);
-          // Snapshot 2 kept only its changes (#564); as the latest, it is
-          // whole again, with the state it kept.
-          final kept = snapshots.last;
-          expect(kept.containsKey('changes'), isFalse);
-          expect(kept['state'], _stateAt(_c1, 2).toJson());
-          expect(snapshots.first.containsKey('changes'), isTrue);
-        });
+            expect(await _ids(db, 'turns', _c1), ['$_c1-t1', '$_c1-t2']);
+            final snapshots = await db.listCampaignItems('snapshots', _c1);
+            expect([for (final s in snapshots) s['sequence']], [1, 2]);
+            // Snapshot 2 kept only its changes (#564); as the latest, it is
+            // whole again, with the state it kept.
+            final kept = snapshots.last;
+            expect(kept.containsKey('changes'), isFalse);
+            expect(kept['state'], _stateAt(_c1, 2).toJson());
+            expect(snapshots.first.containsKey('changes'), isTrue);
+          },
+        );
 
         test('puts back the engine state the snapshot kept', () async {
           await db.restoreCampaignTo(_c1, 2);
 
           expect(
-              (await _row(db, EngineTables.npcStates, '$_c1:npc')
-                  as Map)['state'],
-              {'mood': 2});
+            (await _row(db, EngineTables.npcStates, '$_c1:npc')
+                as Map)['state'],
+            {'mood': 2},
+          );
           expect(
-              (await _row(db, EngineTables.mechanicalStates, '$_c1:pc')
-                  as Map)['state'],
-              {'hit_points_current': 2});
-          expect(await _ids(db, EngineTables.outlines, _c1),
-              ['$_c1:outline:1', '$_c1:outline:2']);
+            (await _row(db, EngineTables.mechanicalStates, '$_c1:pc')
+                as Map)['state'],
+            {'hit_points_current': 2},
+          );
+          expect(await _ids(db, EngineTables.outlines, _c1), [
+            '$_c1:outline:1',
+            '$_c1:outline:2',
+          ]);
           // A fact play made later goes; lore stays (#554).
-          expect(await _ids(db, EngineTables.campaignFacts, _c1),
-              ['$_c1:fact1', '$_c1:fact2', '$_c1:lore']);
+          expect(await _ids(db, EngineTables.campaignFacts, _c1), [
+            '$_c1:fact1',
+            '$_c1:fact2',
+            '$_c1:lore',
+          ]);
         });
 
-        test('drops the removed turns\' journal entries and the recap',
-            () async {
-          await db.restoreCampaignTo(_c1, 2);
+        test(
+          'drops the removed turns\' journal entries and the recap',
+          () async {
+            await db.restoreCampaignTo(_c1, 2);
 
-          expect(await _ids(db, EngineTables.journalEntries, _c1),
-              ['$_c1-j1', '$_c1-j2']);
-          expect(await db.listCampaignItems('recaps', _c1), isEmpty);
-        });
+            expect(await _ids(db, EngineTables.journalEntries, _c1), [
+              '$_c1-j1',
+              '$_c1-j2',
+            ]);
+            expect(await db.listCampaignItems('recaps', _c1), isEmpty);
+          },
+        );
 
         test('drops a story summary that covers removed turns', () async {
           await db.restoreCampaignTo(_c1, 2);
-          expect(await db.listCampaignItems(EngineTables.storySummaries, _c1),
-              isEmpty);
-        });
-
-        test('keeps an earlier story summary, with its failed attempts',
-            () async {
-          final summary = {
-            'id': '$_c1:story-summary',
-            'campaign_id': _c1,
-            'summary': 'Summary through 1.',
-            'through_sequence': 1,
-            'through_turn_id': '$_c1-t1',
-            'failures': 1,
-            'last_attempt_sequence': 3,
-          };
-          await db.put(
-              EngineTables.storySummaries, '$_c1:story-summary', summary);
-          await db.restoreCampaignTo(_c1, 2);
-          expect(await db.listCampaignItems(EngineTables.storySummaries, _c1),
-              [summary]);
-        });
-
-        test('drops failed attempts made after the kept turns (#500)',
-            () async {
-          Map<String, dynamic> failed(int last) => {
-                'id': '$_c1:story-summary',
-                'campaign_id': _c1,
-                'summary': '',
-                'through_sequence': 0,
-                'through_turn_id': '',
-                'failures': 2,
-                'last_attempt_sequence': last,
-              };
-          await db.put(
-              EngineTables.storySummaries, '$_c1:story-summary', failed(3));
-          await db.restoreCampaignTo(_c1, 2);
-          expect(await db.listCampaignItems(EngineTables.storySummaries, _c1),
-              isEmpty);
-
-          await db.put(
-              EngineTables.storySummaries, '$_c1:story-summary', failed(1));
-          await db.restoreCampaignTo(_c1, 1);
-          expect(await db.listCampaignItems(EngineTables.storySummaries, _c1),
-              [failed(1)]);
-        });
-
-        test('keeps the player\'s own pin choices on the facts (#554)',
-            () async {
-          await db.put(EngineTables.campaignFacts, '$_c1:fact1',
-              {..._fact(_c1, 1), 'player_unpinned': true});
-          await db.restoreCampaignTo(_c1, 2);
           expect(
+            await db.listCampaignItems(EngineTables.storySummaries, _c1),
+            isEmpty,
+          );
+        });
+
+        test(
+          'keeps an earlier story summary, with its failed attempts',
+          () async {
+            final summary = {
+              'id': '$_c1:story-summary',
+              'campaign_id': _c1,
+              'summary': 'Summary through 1.',
+              'through_sequence': 1,
+              'through_turn_id': '$_c1-t1',
+              'failures': 1,
+              'last_attempt_sequence': 3,
+            };
+            await db.put(
+              EngineTables.storySummaries,
+              '$_c1:story-summary',
+              summary,
+            );
+            await db.restoreCampaignTo(_c1, 2);
+            expect(
+              await db.listCampaignItems(EngineTables.storySummaries, _c1),
+              [summary],
+            );
+          },
+        );
+
+        test(
+          'drops failed attempts made after the kept turns (#500)',
+          () async {
+            Map<String, dynamic> failed(int last) => {
+              'id': '$_c1:story-summary',
+              'campaign_id': _c1,
+              'summary': '',
+              'through_sequence': 0,
+              'through_turn_id': '',
+              'failures': 2,
+              'last_attempt_sequence': last,
+            };
+            await db.put(
+              EngineTables.storySummaries,
+              '$_c1:story-summary',
+              failed(3),
+            );
+            await db.restoreCampaignTo(_c1, 2);
+            expect(
+              await db.listCampaignItems(EngineTables.storySummaries, _c1),
+              isEmpty,
+            );
+
+            await db.put(
+              EngineTables.storySummaries,
+              '$_c1:story-summary',
+              failed(1),
+            );
+            await db.restoreCampaignTo(_c1, 1);
+            expect(
+              await db.listCampaignItems(EngineTables.storySummaries, _c1),
+              [failed(1)],
+            );
+          },
+        );
+
+        test(
+          'keeps the player\'s own pin choices on the facts (#554)',
+          () async {
+            await db.put(EngineTables.campaignFacts, '$_c1:fact1', {
+              ..._fact(_c1, 1),
+              'player_unpinned': true,
+            });
+            await db.restoreCampaignTo(_c1, 2);
+            expect(
               (await _row(db, EngineTables.campaignFacts, '$_c1:fact1')
                   as Map)['player_unpinned'],
-              isTrue);
-        });
+              isTrue,
+            );
+          },
+        );
 
         test('puts back lore the campaign no longer has', () async {
           final lore = {
@@ -302,39 +349,58 @@ void main() {
           });
           // Snapshot 2 also kept a lore fact the campaign has since lost.
           await db.restoreCampaignTo(_c1, 2);
-          expect(await _row(db, EngineTables.campaignFacts, '$_c1:lore-kept'),
-              lore);
+          expect(
+            await _row(db, EngineTables.campaignFacts, '$_c1:lore-kept'),
+            lore,
+          );
         });
 
-        test('puts back the house rules the turns were played under (#670)',
-            () async {
-          await db.restoreCampaignTo(_c1, 2);
-          expect(campaignHouseRules(await db.get('campaigns', _c1)), 'Rule 2.');
-        });
+        test(
+          'puts back the house rules the turns were played under (#670)',
+          () async {
+            await db.restoreCampaignTo(_c1, 2);
+            expect(
+              campaignHouseRules(await db.get('campaigns', _c1)),
+              'Rule 2.',
+            );
+          },
+        );
 
-        test('keeps house rules the player changed after the last turn',
-            () async {
-          await db.put(
+        test(
+          'keeps house rules the player changed after the last turn',
+          () async {
+            await db.put(
               'campaigns',
               _c1,
               campaignWithHouseRules(
-                  (await db.get('campaigns', _c1))!, 'Changed by hand.'));
-          await db.restoreCampaignTo(_c1, 2);
-          expect(campaignHouseRules(await db.get('campaigns', _c1)),
-              'Changed by hand.');
-        });
+                (await db.get('campaigns', _c1))!,
+                'Changed by hand.',
+              ),
+            );
+            await db.restoreCampaignTo(_c1, 2);
+            expect(
+              campaignHouseRules(await db.get('campaigns', _c1)),
+              'Changed by hand.',
+            );
+          },
+        );
 
-        test('clears the history and pending turn, keeps preferences (#555)',
-            () async {
-          await db.restoreCampaignTo(_c1, 2);
-          for (final key in CampaignSettingKeys.all) {
-            final cleared = key.effects[CampaignKeyOperation.restore] ==
-                CampaignKeyEffect.clear;
-            expect(await db.getSetting<Object>(key.of(_c1)),
+        test(
+          'clears the history and pending turn, keeps preferences (#555)',
+          () async {
+            await db.restoreCampaignTo(_c1, 2);
+            for (final key in CampaignSettingKeys.all) {
+              final cleared =
+                  key.effects[CampaignKeyOperation.restore] ==
+                  CampaignKeyEffect.clear;
+              expect(
+                await db.getSetting<Object>(key.of(_c1)),
                 cleared ? isNull : {'for': _c1},
-                reason: key.of(_c1));
-          }
-        });
+                reason: key.of(_c1),
+              );
+            }
+          },
+        );
 
         test('leaves every other campaign as it was', () async {
           final before = await _dump(db, _c2);
@@ -359,7 +425,7 @@ void main() {
               ...state,
               'mechanical_states': [
                 ...state['mechanical_states'] as List,
-                intruder
+                intruder,
               ],
             },
           });
@@ -368,88 +434,120 @@ void main() {
           expect(await _row(db, EngineTables.mechanicalStates, '$_c2:pc'), c2);
         });
 
-        test('before the first turn, uses the saved start state (#546)',
-            () async {
-          await db.applyChanges(LocalChanges(deletedRows: [
-            for (var n = 1; n <= 3; n++) (table: 'snapshots', id: '$_c1-s$n'),
-          ], settings: {
-            CampaignStartState.key(_c1): CampaignStartState.value(
-                firstTurnId: '$_c1-t1',
-                state: const SnapshotState(npcStates: [
-                  {
-                    'id': '$_c1:npc',
-                    'campaign_id': _c1,
-                    'character_id': '$_c1-npc',
-                    'state': {'mood': 0},
-                  },
-                ])),
-          }));
+        test(
+          'before the first turn, uses the saved start state (#546)',
+          () async {
+            await db.applyChanges(
+              LocalChanges(
+                deletedRows: [
+                  for (var n = 1; n <= 3; n++)
+                    (table: 'snapshots', id: '$_c1-s$n'),
+                ],
+                settings: {
+                  CampaignStartState.key(_c1): CampaignStartState.value(
+                    firstTurnId: '$_c1-t1',
+                    state: const SnapshotState(
+                      npcStates: [
+                        {
+                          'id': '$_c1:npc',
+                          'campaign_id': _c1,
+                          'character_id': '$_c1-npc',
+                          'state': {'mood': 0},
+                        },
+                      ],
+                    ),
+                  ),
+                },
+              ),
+            );
 
-          await db.restoreCampaignTo(_c1, 0);
+            await db.restoreCampaignTo(_c1, 0);
 
-          expect(await db.listCampaignItems('turns', _c1), isEmpty);
-          expect(
+            expect(await db.listCampaignItems('turns', _c1), isEmpty);
+            expect(
               (await _row(db, EngineTables.npcStates, '$_c1:npc')
                   as Map)['state'],
-              {'mood': 0});
-          expect(await db.listCampaignItems(EngineTables.mechanicalStates, _c1),
-              isEmpty);
-          expect(
-              await _ids(db, EngineTables.campaignFacts, _c1), ['$_c1:lore']);
-          // The start state is kept for the next first turn (#546).
-          expect(await db.getSetting<Object>(CampaignStartState.key(_c1)),
-              isNotNull);
-        });
+              {'mood': 0},
+            );
+            expect(
+              await db.listCampaignItems(EngineTables.mechanicalStates, _c1),
+              isEmpty,
+            );
+            expect(await _ids(db, EngineTables.campaignFacts, _c1), [
+              '$_c1:lore',
+            ]);
+            // The start state is kept for the next first turn (#546).
+            expect(
+              await db.getSetting<Object>(CampaignStartState.key(_c1)),
+              isNotNull,
+            );
+          },
+        );
 
-        test('a start state saved before another first turn is not used',
-            () async {
-          await db.applyChanges(LocalChanges(deletedRows: [
-            for (var n = 1; n <= 3; n++) (table: 'snapshots', id: '$_c1-s$n'),
-          ], settings: {
-            CampaignStartState.key(_c1): CampaignStartState.value(
-                firstTurnId: 'another-turn',
-                state: const SnapshotState(npcStates: [
-                  {
-                    'id': '$_c1:npc',
-                    'campaign_id': _c1,
-                    'character_id': '$_c1-npc',
-                    'state': {'mood': 0},
-                  },
-                ])),
-          }));
+        test(
+          'a start state saved before another first turn is not used',
+          () async {
+            await db.applyChanges(
+              LocalChanges(
+                deletedRows: [
+                  for (var n = 1; n <= 3; n++)
+                    (table: 'snapshots', id: '$_c1-s$n'),
+                ],
+                settings: {
+                  CampaignStartState.key(_c1): CampaignStartState.value(
+                    firstTurnId: 'another-turn',
+                    state: const SnapshotState(
+                      npcStates: [
+                        {
+                          'id': '$_c1:npc',
+                          'campaign_id': _c1,
+                          'character_id': '$_c1-npc',
+                          'state': {'mood': 0},
+                        },
+                      ],
+                    ),
+                  ),
+                },
+              ),
+            );
 
-          await db.restoreCampaignTo(_c1, 0);
+            await db.restoreCampaignTo(_c1, 0);
 
-          expect(
-              await db.listCampaignItems(EngineTables.npcStates, _c1), isEmpty);
-        });
+            expect(
+              await db.listCampaignItems(EngineTables.npcStates, _c1),
+              isEmpty,
+            );
+          },
+        );
 
         test('rolls back places from play and repairs links to them', () async {
           final played = LocationRows.of(
-              _c1,
-              Location.validate({
-                'id': _uuid(1),
-                'name': 'The Causeway',
-                'kind': 'wilderness',
-                'visibility': 'player',
-                'discovery': 'visited',
-                'source': 'play',
-                'source_turn_id': '$_c1-t3',
-                'created_at': '2026-12-03T00:00:00Z',
-                'updated_at': '2026-12-03T00:00:00Z',
-              }));
+            _c1,
+            Location.validate({
+              'id': _uuid(1),
+              'name': 'The Causeway',
+              'kind': 'wilderness',
+              'visibility': 'player',
+              'discovery': 'visited',
+              'source': 'play',
+              'source_turn_id': '$_c1-t3',
+              'created_at': '2026-12-03T00:00:00Z',
+              'updated_at': '2026-12-03T00:00:00Z',
+            }),
+          );
           final made = LocationRows.of(
-              _c1,
-              Location.validate({
-                'id': _uuid(2),
-                'name': 'Ferry Landing',
-                'links': [
-                  {'to': _uuid(1), 'direction': 'north', 'distance': 'near'},
-                ],
-                'source': 'player',
-                'created_at': '2026-12-03T00:00:00Z',
-                'updated_at': '2026-12-03T00:00:00Z',
-              }));
+            _c1,
+            Location.validate({
+              'id': _uuid(2),
+              'name': 'Ferry Landing',
+              'links': [
+                {'to': _uuid(1), 'direction': 'north', 'distance': 'near'},
+              ],
+              'source': 'player',
+              'created_at': '2026-12-03T00:00:00Z',
+              'updated_at': '2026-12-03T00:00:00Z',
+            }),
+          );
           await db.applyChanges(LocalChanges(rows: [played, made]));
 
           await db.restoreCampaignTo(_c1, 2);
@@ -483,68 +581,87 @@ void main() {
 
         test('reads the fields, in sequence order, of one campaign', () async {
           expect(
-              await db.listCampaignFields('turns', _c1,
-                  const ['sequence', 'object', 'list', 'flag', 'text']),
-              [
-                {
-                  'sequence': 1,
-                  'object': {'n': 1},
-                  'list': [1],
-                  'flag': true,
-                  'text': 'Turn 1',
-                },
-                {
-                  'sequence': 2,
-                  'object': {'n': 2},
-                  'list': [2],
-                  'flag': false,
-                },
-                {
-                  'sequence': 3,
-                  'object': {'n': 3},
-                  'list': [3],
-                  'flag': true,
-                  'text': 'Turn 3',
-                },
-              ]);
+            await db.listCampaignFields('turns', _c1, const [
+              'sequence',
+              'object',
+              'list',
+              'flag',
+              'text',
+            ]),
+            [
+              {
+                'sequence': 1,
+                'object': {'n': 1},
+                'list': [1],
+                'flag': true,
+                'text': 'Turn 1',
+              },
+              {
+                'sequence': 2,
+                'object': {'n': 2},
+                'list': [2],
+                'flag': false,
+              },
+              {
+                'sequence': 3,
+                'object': {'n': 3},
+                'list': [3],
+                'flag': true,
+                'text': 'Turn 3',
+              },
+            ],
+          );
         });
 
         test('leaves out a field no row has', () async {
-          expect(await db.listCampaignFields('turns', _c1, const ['missing']),
-              [{}, {}, {}]);
+          expect(await db.listCampaignFields('turns', _c1, const ['missing']), [
+            {},
+            {},
+            {},
+          ]);
         });
 
         test('refuses a name that is not a field', () async {
-          expect(() => db.listCampaignFields('turns', _c1, const ['a.b']),
-              throwsArgumentError);
+          expect(
+            () => db.listCampaignFields('turns', _c1, const ['a.b']),
+            throwsArgumentError,
+          );
         });
       });
 
       group('campaignIdsOf', () {
-        test('names each ID\'s campaign, over more IDs than one query takes',
-            () async {
-          final count = maxIdsPerQuery + 20;
-          await db.applyChanges(LocalChanges(rows: [
-            for (var i = 0; i < count; i++)
-              (
-                table: 'turns',
-                id: 'turn-$i',
-                payload: {
-                  'id': 'turn-$i',
-                  'campaign_id': i.isEven ? _c1 : _c2,
-                  'sequence': i + 1,
-                },
+        test(
+          'names each ID\'s campaign, over more IDs than one query takes',
+          () async {
+            final count = maxIdsPerQuery + 20;
+            await db.applyChanges(
+              LocalChanges(
+                rows: [
+                  for (var i = 0; i < count; i++)
+                    (
+                      table: 'turns',
+                      id: 'turn-$i',
+                      payload: {
+                        'id': 'turn-$i',
+                        'campaign_id': i.isEven ? _c1 : _c2,
+                        'sequence': i + 1,
+                      },
+                    ),
+                ],
               ),
-          ]));
+            );
 
-          final owners = await db.campaignIdsOf(
-              'turns', [for (var i = 0; i < count; i++) 'turn-$i', 'unknown']);
+            final owners = await db.campaignIdsOf('turns', [
+              for (var i = 0; i < count; i++) 'turn-$i',
+              'unknown',
+            ]);
 
-          expect(owners, hasLength(count));
-          expect(owners['turn-0'], _c1);
-          expect(owners['turn-${count - 1}'], _c2);
-          expect(owners.containsKey('unknown'), isFalse);
-        });
+            expect(owners, hasLength(count));
+            expect(owners['turn-0'], _c1);
+            expect(owners['turn-${count - 1}'], _c2);
+            expect(owners.containsKey('unknown'), isFalse);
+          },
+        );
       });
     });
   }

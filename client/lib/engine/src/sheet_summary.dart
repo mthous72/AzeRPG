@@ -42,20 +42,21 @@ String sheetSummary(MechanicalState state, CharacterSheet sheet) {
     for (final stat in sheet.overrides.keys)
       if (stat.startsWith('skills.')) skillKey(stat.substring(7)),
   };
-  final skillKeys = {...stats.skillProficiencies, ...overridden}
-      .where((key) => stats.skill(key) != null)
-      .toList()
-    ..sort((a, b) {
-      final byTotal = stats.skill(b)!.compareTo(stats.skill(a)!);
-      return byTotal != 0 ? byTotal : a.compareTo(b);
-    });
+  final skillKeys =
+      {
+        ...stats.skillProficiencies,
+        ...overridden,
+      }.where((key) => stats.skill(key) != null).toList()..sort((a, b) {
+        final byTotal = stats.skill(b)!.compareTo(stats.skill(a)!);
+        return byTotal != 0 ? byTotal : a.compareTo(b);
+      });
   final skills = [
-    for (final key in skillKeys) '${_title(key)} ${_signed(stats.skill(key)!)}'
+    for (final key in skillKeys) '${_title(key)} ${_signed(stats.skill(key)!)}',
   ];
 
   final spells = [
     for (final spell in sheet.spells)
-      if (spell.prepared) _title(spell.spell)
+      if (spell.prepared) _title(spell.spell),
   ];
 
   // What is left of each, after what the story spent (#569).
@@ -87,25 +88,23 @@ String sheetSummary(MechanicalState state, CharacterSheet sheet) {
   final shownSpells = [...spells];
   final shownItems = [...items];
   String text() => [
-        if (armorClass != null) 'AC $armorClass',
-        if (skills.isNotEmpty) list('skills', shownSkills, skills.length),
-        if (spells.isNotEmpty) list('spells', shownSpells, spells.length),
-        if (slotLevels.isNotEmpty)
-          'spell slots left ${[
-            for (final level in slotLevels) '${slots[level]} of level $level'
-          ].join(', ')}',
-        gold > 0 ? '$gold GP' : 'no gold',
-        items.isEmpty
-            ? 'carries nothing'
-            : list('carries', shownItems, items.length),
-      ].join('; ');
+    if (armorClass != null) 'AC $armorClass',
+    if (skills.isNotEmpty) list('skills', shownSkills, skills.length),
+    if (spells.isNotEmpty) list('spells', shownSpells, spells.length),
+    if (slotLevels.isNotEmpty)
+      'spell slots left ${[for (final level in slotLevels) '${slots[level]} of level $level'].join(', ')}',
+    gold > 0 ? '$gold GP' : 'no gold',
+    items.isEmpty
+        ? 'carries nothing'
+        : list('carries', shownItems, items.length),
+  ].join('; ');
 
   // Over the budget: fewer items, then spells, then skills, keeping one
   // of each so the summary still says there are some.
   var summary = text();
   for (final shown in [shownItems, shownSpells, shownSkills]) {
-    while (
-        estimateTokens(summary) > sheetSummaryTokenBudget && shown.length > 1) {
+    while (estimateTokens(summary) > sheetSummaryTokenBudget &&
+        shown.length > 1) {
       shown.removeLast();
       summary = text();
     }

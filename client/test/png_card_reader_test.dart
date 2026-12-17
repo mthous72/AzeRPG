@@ -18,10 +18,11 @@ void main() {
 
   group('valid payloads', () {
     test('reads Base64 chara from tEXt', () {
-      final png = (PngBuilder()
-            ..image()
-            ..tEXt('chara', charaPayload(charaCardV2())))
-          .build();
+      final png =
+          (PngBuilder()
+                ..image()
+                ..tEXt('chara', charaPayload(charaCardV2())))
+              .build();
       final payload = reader.read(png);
       expect(payload.keyword, 'chara');
       expect(decoded(payload)['data']['name'], 'Mara');
@@ -30,9 +31,11 @@ void main() {
     test('reads compressed zTXt and iTXt chunks', () {
       for (final builder in [
         PngBuilder()..zTXt('chara', charaPayload(charaCardV2(name: 'Zed'))),
-        PngBuilder()
-          ..iTXt('chara', charaPayload(charaCardV2(name: 'Zed')),
-              compressed: true),
+        PngBuilder()..iTXt(
+          'chara',
+          charaPayload(charaCardV2(name: 'Zed')),
+          compressed: true,
+        ),
         PngBuilder()..iTXt('chara', charaPayload(charaCardV2(name: 'Zed'))),
       ]) {
         builder.image();
@@ -41,10 +44,11 @@ void main() {
     });
 
     test('prefers ccv3 over chara and matches keywords case-insensitively', () {
-      final png = (PngBuilder()
-            ..tEXt('Chara', charaPayload(charaCardV2(name: 'Old')))
-            ..tEXt('CCV3', charaPayload(charaCardV2(name: 'New'))))
-          .build();
+      final png =
+          (PngBuilder()
+                ..tEXt('Chara', charaPayload(charaCardV2(name: 'Old')))
+                ..tEXt('CCV3', charaPayload(charaCardV2(name: 'New'))))
+              .build();
       final payload = reader.read(png);
       expect(payload.keyword, 'ccv3');
       expect(decoded(payload)['data']['name'], 'New');
@@ -56,10 +60,11 @@ void main() {
     });
 
     test('ignores unrelated text chunks and trailing bytes after IEND', () {
-      final png = (PngBuilder()
-            ..tEXt('Software', 'Paint')
-            ..tEXt('chara', charaPayload(charaCardV2())))
-          .build();
+      final png =
+          (PngBuilder()
+                ..tEXt('Software', 'Paint')
+                ..tEXt('chara', charaPayload(charaCardV2())))
+              .build();
       final withTrailer = Uint8List.fromList([...png, 1, 2, 3]);
       expect(decoded(reader.read(withTrailer))['data']['name'], 'Mara');
     });
@@ -67,24 +72,29 @@ void main() {
 
   group('rejects', () {
     test('files that are not PNGs', () {
-      expect(() => reader.read(Uint8List.fromList(utf8.encode('{"a":1}'))),
-          failsWith(PngCardError.notPng));
+      expect(
+        () => reader.read(Uint8List.fromList(utf8.encode('{"a":1}'))),
+        failsWith(PngCardError.notPng),
+      );
       expect(() => reader.read(Uint8List(0)), failsWith(PngCardError.notPng));
     });
 
     test('PNGs without card metadata', () {
-      final png = (PngBuilder()
-            ..image()
-            ..tEXt('Comment', 'hello'))
-          .build();
+      final png =
+          (PngBuilder()
+                ..image()
+                ..tEXt('Comment', 'hello'))
+              .build();
       expect(() => reader.read(png), failsWith(PngCardError.missingMetadata));
     });
 
     test('truncated files and chunks', () {
-      final png =
-          (PngBuilder()..tEXt('chara', charaPayload(charaCardV2()))).build();
-      expect(() => reader.read(png.sublist(0, png.length - 20)),
-          failsWith(PngCardError.malformed));
+      final png = (PngBuilder()..tEXt('chara', charaPayload(charaCardV2())))
+          .build();
+      expect(
+        () => reader.read(png.sublist(0, png.length - 20)),
+        failsWith(PngCardError.malformed),
+      );
       final noEnd = (PngBuilder()..tEXt('chara', charaPayload(charaCardV2())))
           .build(end: false);
       expect(() => reader.read(noEnd), failsWith(PngCardError.malformed));
@@ -111,13 +121,15 @@ void main() {
         final png = (PngBuilder()..chunk('tEXt', data)).build();
         expect(() => reader.read(png), failsWith(PngCardError.malformed));
       }
-      final badZ = (PngBuilder()
-            ..chunk('zTXt', [...latin1.encode('chara'), 0, 0, 1, 2, 3]))
-          .build();
+      final badZ =
+          (PngBuilder()
+                ..chunk('zTXt', [...latin1.encode('chara'), 0, 0, 1, 2, 3]))
+              .build();
       expect(() => reader.read(badZ), failsWith(PngCardError.malformed));
-      final badMethod = (PngBuilder()
-            ..chunk('zTXt', [...latin1.encode('chara'), 0, 7, 1, 2, 3]))
-          .build();
+      final badMethod =
+          (PngBuilder()
+                ..chunk('zTXt', [...latin1.encode('chara'), 0, 7, 1, 2, 3]))
+              .build();
       expect(() => reader.read(badMethod), failsWith(PngCardError.malformed));
     });
 
@@ -132,20 +144,21 @@ void main() {
     });
 
     test('falls back to any text chunk that holds JSON', () {
-      final png = (PngBuilder()
-            ..tEXt('chara', 'not base64 !!!')
-            ..tEXt('Comment', 'Made with a paint program')
-            ..tEXt('Character', '{"name":"Ari"}'))
-          .build();
+      final png =
+          (PngBuilder()
+                ..tEXt('chara', 'not base64 !!!')
+                ..tEXt('Comment', 'Made with a paint program')
+                ..tEXt('Character', '{"name":"Ari"}'))
+              .build();
       final payload = reader.read(png);
       expect(payload.keyword, 'character');
       expect(payload.json, '{"name":"Ari"}');
     });
 
     test('returns JSON that is not an object, for the parser to report', () {
-      final png = (PngBuilder()
-            ..tEXt('chara', base64Encode(utf8.encode('[1, 2]'))))
-          .build();
+      final png =
+          (PngBuilder()..tEXt('chara', base64Encode(utf8.encode('[1, 2]'))))
+              .build();
       expect(reader.read(png).json, '[1, 2]');
     });
 
@@ -160,8 +173,8 @@ void main() {
 
     test('compressed text that expands past the limit', () {
       // ~1 MB of zeros compresses to about 1 KB.
-      final bomb =
-          (PngBuilder()..zTXt('chara', '\u0000' * (1024 * 1024))).build();
+      final bomb = (PngBuilder()..zTXt('chara', '\u0000' * (1024 * 1024)))
+          .build();
       expect(bomb.length, lessThan(16 * 1024));
       const reader = PngCardReader(maxTextBytes: 64 * 1024);
       expect(() => reader.read(bomb), failsWith(PngCardError.tooLarge));
@@ -174,15 +187,23 @@ void main() {
       }
       const reader = PngCardReader(maxTextChunks: 4);
       expect(
-          () => reader.read(builder.build()), failsWith(PngCardError.tooLarge));
+        () => reader.read(builder.build()),
+        failsWith(PngCardError.tooLarge),
+      );
     });
 
     test('error messages never echo payload content', () {
       final png = (PngBuilder()..tEXt('chara', 'SECRET-PAYLOAD-!!!')).build();
       expect(
-          () => reader.read(png),
-          throwsA(isA<PngCardException>()
-              .having((e) => e.message, 'message', isNot(contains('SECRET')))));
+        () => reader.read(png),
+        throwsA(
+          isA<PngCardException>().having(
+            (e) => e.message,
+            'message',
+            isNot(contains('SECRET')),
+          ),
+        ),
+      );
     });
   });
 
@@ -191,11 +212,11 @@ void main() {
     /// A zTXt chunk body under [keyword] whose text is [size] zero bytes. It
     /// compresses to about a thousandth of that.
     List<int> junk(String keyword, int size) => [
-          ...latin1.encode(keyword),
-          0,
-          0,
-          ...const ZLibEncoder().encodeBytes(Uint8List(size)),
-        ];
+      ...latin1.encode(keyword),
+      0,
+      0,
+      ...const ZLibEncoder().encodeBytes(Uint8List(size)),
+    ];
 
     test('reads a card behind 63 junk chunks without inflating them', () {
       // Each junk chunk inflates to the full 4 MB per-chunk limit; inflating
@@ -232,10 +253,13 @@ void main() {
         onInflate: inflated.add,
       );
       expect(
-          () => reader.read(builder.build()),
-          throwsA(isA<PngCardException>()
+        () => reader.read(builder.build()),
+        throwsA(
+          isA<PngCardException>()
               .having((e) => e.error, 'error', PngCardError.tooLarge)
-              .having((e) => e.message, 'message', contains('128 KB'))));
+              .having((e) => e.message, 'message', contains('128 KB')),
+        ),
+      );
       expect(inflated, hasLength(3));
     });
 
@@ -246,18 +270,21 @@ void main() {
         builder.chunk('zTXt', body);
       }
       final inflated = <String>[];
-      expect(() => PngCardReader(onInflate: inflated.add).read(builder.build()),
-          failsWith(PngCardError.tooLarge));
+      expect(
+        () => PngCardReader(onInflate: inflated.add).read(builder.build()),
+        failsWith(PngCardError.tooLarge),
+      );
       // 4 MB + 4 MB reaches the 8 MB total exactly; the third goes over.
       expect(inflated, hasLength(3));
     });
 
     test('decodes ccv3 and chara before other chunks, in priority order', () {
-      final png = (PngBuilder()
-            ..chunk('zTXt', junk('comment', 1024))
-            ..zTXt('chara', charaPayload(charaCardV2(name: 'Old')))
-            ..zTXt('ccv3', 'not a card'))
-          .build();
+      final png =
+          (PngBuilder()
+                ..chunk('zTXt', junk('comment', 1024))
+                ..zTXt('chara', charaPayload(charaCardV2(name: 'Old')))
+                ..zTXt('ccv3', 'not a card'))
+              .build();
       final inflated = <String>[];
       final payload = PngCardReader(onInflate: inflated.add).read(png);
       expect(payload.keyword, 'chara');
@@ -266,15 +293,17 @@ void main() {
     });
 
     test('still checks the structure of chunks it never decodes', () {
-      final png = (PngBuilder()
-            ..tEXt('chara', charaPayload(charaCardV2()))
-            ..chunk('zTXt', [...latin1.encode('comment'), 0, 7, 1, 2, 3]))
-          .build();
+      final png =
+          (PngBuilder()
+                ..tEXt('chara', charaPayload(charaCardV2()))
+                ..chunk('zTXt', [...latin1.encode('comment'), 0, 7, 1, 2, 3]))
+              .build();
       expect(() => reader.read(png), failsWith(PngCardError.malformed));
-      final badCrc = (PngBuilder()
-            ..tEXt('chara', charaPayload(charaCardV2()))
-            ..zTXt('comment', 'x'))
-          .build(corruptCrcOf: 'zTXt');
+      final badCrc =
+          (PngBuilder()
+                ..tEXt('chara', charaPayload(charaCardV2()))
+                ..zTXt('comment', 'x'))
+              .build(corruptCrcOf: 'zTXt');
       expect(() => reader.read(badCrc), failsWith(PngCardError.malformed));
     });
   });

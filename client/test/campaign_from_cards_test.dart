@@ -23,12 +23,12 @@ import 'support/png_fixtures.dart';
 /// A store on [database] that records what each campaign was created with.
 class _RecordingStore extends LocalCampaignStore {
   _RecordingStore(MemoryDatabase database)
-      : super(
-          campaigns: LocalCampaignRepository(database),
-          characters: LocalCharacterRepository(database),
-          snapshots: LocalSnapshotRepository(database),
-          settings: LocalSettingsRepository(database),
-        );
+    : super(
+        campaigns: LocalCampaignRepository(database),
+        characters: LocalCharacterRepository(database),
+        snapshots: LocalSnapshotRepository(database),
+        settings: LocalSettingsRepository(database),
+      );
 
   final calls = <Map<String, Object?>>[];
 
@@ -87,13 +87,16 @@ class _RecordingStore extends LocalCampaignStore {
 }
 
 PlatformFile card(String name) {
-  final bytes = utf8.encode(jsonEncode(charaCardV2(name: name, data: {
-    'first_mes': '{{char}} greets {{user}}.',
-  })));
+  final bytes = utf8.encode(
+    jsonEncode(
+      charaCardV2(name: name, data: {'first_mes': '{{char}} greets {{user}}.'}),
+    ),
+  );
   return PlatformFile(
-      name: '${name.toLowerCase().trim()}.json',
-      size: bytes.length,
-      bytes: bytes);
+    name: '${name.toLowerCase().trim()}.json',
+    size: bytes.length,
+    bytes: bytes,
+  );
 }
 
 void main() {
@@ -114,16 +117,18 @@ void main() {
     tester.view.physicalSize = const Size(1400, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      home: CampaignCreationPage(
-        campaignStore: store,
-        onCreated: (campaign) => created = campaign,
-        playStyles: true,
-        contentLimits: true,
-        advancedFeatures: false,
-        pickFile: () async => files.isEmpty ? null : files.removeAt(0),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CampaignCreationPage(
+          campaignStore: store,
+          onCreated: (campaign) => created = campaign,
+          playStyles: true,
+          contentLimits: true,
+          advancedFeatures: false,
+          pickFile: () async => files.isEmpty ? null : files.removeAt(0),
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
   }
 
@@ -166,8 +171,10 @@ void main() {
 
     expect(find.text('Your character'), findsOneWidget);
     expect(find.text('NPCs'), findsOneWidget);
-    expect(find.text('None yet. The story can start without one.'),
-        findsOneWidget);
+    expect(
+      find.text('None yet. The story can start without one.'),
+      findsOneWidget,
+    );
     expect(find.text('Add an NPC'), findsOneWidget);
     expect(find.text('Play'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
@@ -193,8 +200,9 @@ void main() {
     expect(button(tester, 'simple-play').onPressed, isNotNull);
   });
 
-  testWidgets('with no NPC: no main NPC, a story, an adventure',
-      (tester) async {
+  testWidgets('with no NPC: no main NPC, a story, an adventure', (
+    tester,
+  ) async {
     await open(tester);
     await importCharacter(tester, 'Aria');
     await play(tester);
@@ -211,30 +219,36 @@ void main() {
     expect(created!.title, "Aria's story");
   });
 
-  testWidgets('the relationship choice is Off, an adventure, by default (#648)',
-      (tester) async {
-    await open(tester);
-    await importCharacter(tester, 'Aria');
-    // With no NPC there is no one to feel anything.
-    expect(find.byKey(const Key('relationship-start-choice')), findsNothing);
-    await addNpc(tester, 'Brann');
+  testWidgets(
+    'the relationship choice is Off, an adventure, by default (#648)',
+    (tester) async {
+      await open(tester);
+      await importCharacter(tester, 'Aria');
+      // With no NPC there is no one to feel anything.
+      expect(find.byKey(const Key('relationship-start-choice')), findsNothing);
+      await addNpc(tester, 'Brann');
 
-    expect(
-        find.text('Relationship: how do they feel about you?'), findsOneWidget);
-    expect(
+      expect(
+        find.text('Relationship: how do they feel about you?'),
+        findsOneWidget,
+      );
+      expect(
         tester
             .widget<ListTile>(find.byKey(const Key('relationship-start-off')))
             .selected,
-        isTrue);
-    await play(tester);
+        isTrue,
+      );
+      await play(tester);
 
-    expect(store.calls.single['campaignType'], CampaignType.adventure);
-    expect(store.calls.single['playStyle'], PlayStyle.narrative);
-    expect(store.calls.single['relationshipStart'], 'uncertain');
-  });
+      expect(store.calls.single['campaignType'], CampaignType.adventure);
+      expect(store.calls.single['playStyle'], PlayStyle.narrative);
+      expect(store.calls.single['relationshipStart'], 'uncertain');
+    },
+  );
 
-  testWidgets('choosing Close makes a relationship that starts close (#648)',
-      (tester) async {
+  testWidgets('choosing Close makes a relationship that starts close (#648)', (
+    tester,
+  ) async {
     await open(tester);
     await importCharacter(tester, 'Aria');
     await addNpc(tester, 'Brann');
@@ -246,8 +260,7 @@ void main() {
     expect(store.calls.single['relationshipStart'], 'close');
   });
 
-  testWidgets(
-      'choosing Strangers makes a relationship that starts as '
+  testWidgets('choosing Strangers makes a relationship that starts as '
       'strangers (#648)', (tester) async {
     await open(tester);
     await importCharacter(tester, 'Aria');
@@ -259,8 +272,9 @@ void main() {
     expect(store.calls.single['relationshipStart'], 'uncertain');
   });
 
-  testWidgets('both cards greet: the player picks the opening (#477)',
-      (tester) async {
+  testWidgets('both cards greet: the player picks the opening (#477)', (
+    tester,
+  ) async {
     await open(tester);
     await importCharacter(tester, 'Aria');
     await addNpc(tester, 'Brann');
@@ -305,8 +319,9 @@ void main() {
     expect(call['others'], isEmpty);
   });
 
-  testWidgets('with three NPCs: the first is main, the others join',
-      (tester) async {
+  testWidgets('with three NPCs: the first is main, the others join', (
+    tester,
+  ) async {
     await open(tester);
     await importCharacter(tester, 'Aria');
     for (final name in ['Brann', 'Cora', 'Dov']) {
@@ -321,8 +336,10 @@ void main() {
     Future<String> name(Object? id) async =>
         (await database.get('characters', id as String))!['name'] as String;
     expect(await name(call['primary']), 'Brann');
-    expect([for (final id in call['others'] as List) await name(id)],
-        ['Cora', 'Dov']);
+    expect(
+      [for (final id in call['others'] as List) await name(id)],
+      ['Cora', 'Dov'],
+    );
   });
 
   testWidgets('Add is disabled at the limit', (tester) async {
@@ -333,8 +350,10 @@ void main() {
     }
 
     expect(button(tester, 'simple-add-npc').onPressed, isNull);
-    expect(find.text('A new campaign can start with up to 6 NPCs.'),
-        findsOneWidget);
+    expect(
+      find.text('A new campaign can start with up to 6 NPCs.'),
+      findsOneWidget,
+    );
     await play(tester);
     expect(store.calls.single['others'], hasLength(maxCampaignNpcs - 1));
   });
@@ -350,9 +369,13 @@ void main() {
     expect(find.text('Brann'), findsNothing);
     final main = find.byKey(const Key('simple-npc-0'));
     expect(
-        find.descendant(of: main, matching: find.text('Cora')), findsOneWidget);
-    expect(find.descendant(of: main, matching: find.text('Main NPC')),
-        findsOneWidget);
+      find.descendant(of: main, matching: find.text('Cora')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: main, matching: find.text('Main NPC')),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('simple-npc-1')), findsNothing);
     await play(tester);
     expect(store.calls.single['title'], 'Aria & Cora');
@@ -364,9 +387,12 @@ void main() {
 
     await addNpc(tester, ' aria');
     expect(
-        find.text('Another character is already called aria. '
-            'Choose a different card.'),
-        findsOneWidget);
+      find.text(
+        'Another character is already called aria. '
+        'Choose a different card.',
+      ),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('simple-npc-0')), findsNothing);
 
     await addNpc(tester, 'Brann');
@@ -385,8 +411,9 @@ void main() {
     ['Brann'],
     ['Brann', 'Cora', 'Dov'],
   ]) {
-    testWidgets('with ${npcs.length} NPCs, the campaign plays its opening',
-        (tester) async {
+    testWidgets('with ${npcs.length} NPCs, the campaign plays its opening', (
+      tester,
+    ) async {
       await open(tester);
       await importCharacter(tester, 'Aria');
       for (final name in npcs) {
@@ -395,22 +422,28 @@ void main() {
       await play(tester);
 
       final provider = OfflineTurnProvider(
-          store: LocalTurnStore(database, recapLabel: 'Recap'));
+        store: LocalTurnStore(database, recapLabel: 'Recap'),
+      );
       final narration = <String>[];
       await tester.runAsync(() async {
-        await for (final event in provider.stream(TurnTrace('r'),
-            campaignId: created!.id, playerInput: '', opening: true)) {
+        await for (final event in provider.stream(
+          TurnTrace('r'),
+          campaignId: created!.id,
+          playerInput: '',
+          opening: true,
+        )) {
           if (event case TurnNarration(:final text)) narration.add(text);
         }
       });
 
       expect(
-          narration.join(),
-          npcs.isEmpty
-              // With no NPC, the player's own card greets (#477).
-              ? 'Aria greets you.'
-              // The main NPC's first greeting.
-              : 'Brann greets Aria.');
+        narration.join(),
+        npcs.isEmpty
+            // With no NPC, the player's own card greets (#477).
+            ? 'Aria greets you.'
+            // The main NPC's first greeting.
+            : 'Brann greets Aria.',
+      );
     });
   }
 }

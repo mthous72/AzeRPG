@@ -45,20 +45,20 @@ void main() {
 
   test('Anthropic: thinking off, or the lowest effort', () {
     expect(anthropicLightThinking('claude-haiku-5-5'), {
-      'thinking': {'type': 'disabled'}
+      'thinking': {'type': 'disabled'},
     });
     expect(anthropicLightThinking('claude-opus-5-5'), {
-      'output_config': {'effort': 'low'}
+      'output_config': {'effort': 'low'},
     });
     expect(anthropicLightThinking('claude-fable-1'), {
-      'output_config': {'effort': 'low'}
+      'output_config': {'effort': 'low'},
     });
     expect(anthropicLightThinking('claude-sonnet-5-5-20261001'), {
       'thinking': {'type': 'between_tools'},
       'output_config': {'effort': 'low'},
     });
     expect(anthropicLightThinking('claude-sonnet-4-5'), {
-      'thinking': {'type': 'disabled'}
+      'thinking': {'type': 'disabled'},
     });
     expect(anthropicLightThinking('gpt-5'), isEmpty);
   });
@@ -67,51 +67,57 @@ void main() {
     expect(openAiLightestEffort('openai/GPT-5.4-Mini'), 'none');
     expect(xaiLightestEffort('x-ai/Grok-4.3'), 'none');
     expect(anthropicLightThinking('anthropic/Claude-Opus-5-5'), {
-      'output_config': {'effort': 'low'}
+      'output_config': {'effort': 'low'},
     });
   });
 
-  test('OpenRouter: reasoning off for every model, minimal once refused (#705)',
-      () {
-    for (final model in [
-      'anthropic/claude-haiku-5.5',
-      'anthropic/claude-opus-5.5',
-      'deepseek/deepseek-v4-pro-0813',
-      'openai/gpt-5-mini',
-      'anything',
-    ]) {
-      expect(
-          openRouterLightReasoning(model),
-          {
-            'reasoning': {'enabled': false}
-          },
-          reason: model);
-      expect(
-          openRouterLightReasoning(model, offRefused: true),
-          {
-            'reasoning': {'effort': 'minimal'}
-          },
-          reason: model);
-    }
-  });
+  test(
+    'OpenRouter: reasoning off for every model, minimal once refused (#705)',
+    () {
+      for (final model in [
+        'anthropic/claude-haiku-5.5',
+        'anthropic/claude-opus-5.5',
+        'deepseek/deepseek-v4-pro-0813',
+        'openai/gpt-5-mini',
+        'anything',
+      ]) {
+        expect(openRouterLightReasoning(model), {
+          'reasoning': {'enabled': false},
+        }, reason: model);
+        expect(openRouterLightReasoning(model, offRefused: true), {
+          'reasoning': {'effort': 'minimal'},
+        }, reason: model);
+      }
+    },
+  );
 
   test('each control gives its own fields', () {
     expect(
-        lightReasoningFields(ReasoningControl.none, 'gpt-5.4-mini'), isEmpty);
+      lightReasoningFields(ReasoningControl.none, 'gpt-5.4-mini'),
+      isEmpty,
+    );
     expect(lightReasoningFields(ReasoningControl.openRouter, 'anything'), {
-      'reasoning': {'enabled': false}
+      'reasoning': {'enabled': false},
     });
-    expect(lightReasoningFields(ReasoningControl.openAiEffort, 'gpt-5.4-mini'),
-        {'reasoning_effort': 'none'});
-    expect(lightReasoningFields(ReasoningControl.openAiEffort, 'gpt-4.1'),
-        isEmpty);
-    expect(lightReasoningFields(ReasoningControl.xaiEffort, 'grok-4.7'),
-        {'reasoning_effort': 'low'});
     expect(
-        lightReasoningFields(
-            ReasoningControl.anthropicThinking, 'claude-haiku-5-5'),
-        {
-          'thinking': {'type': 'disabled'}
-        });
+      lightReasoningFields(ReasoningControl.openAiEffort, 'gpt-5.4-mini'),
+      {'reasoning_effort': 'none'},
+    );
+    expect(
+      lightReasoningFields(ReasoningControl.openAiEffort, 'gpt-4.1'),
+      isEmpty,
+    );
+    expect(lightReasoningFields(ReasoningControl.xaiEffort, 'grok-4.7'), {
+      'reasoning_effort': 'low',
+    });
+    expect(
+      lightReasoningFields(
+        ReasoningControl.anthropicThinking,
+        'claude-haiku-5-5',
+      ),
+      {
+        'thinking': {'type': 'disabled'},
+      },
+    );
   });
 }

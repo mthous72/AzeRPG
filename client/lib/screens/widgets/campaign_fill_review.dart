@@ -85,71 +85,83 @@ class CampaignFillReview extends StatelessWidget {
   final VoidCallback onAccept;
   final VoidCallback onDiscard;
 
-  Widget _button(String key, String label, String what, VoidCallback? onTap,
-          {bool busy = false}) =>
-      Semantics(
-        button: true,
-        enabled: onTap != null,
-        label: '$label $what',
-        onTap: onTap,
-        child: ExcludeSemantics(
-          child: TextButton(
-            key: Key(key),
-            onPressed: onTap,
-            child: busy
-                ? Row(mainAxisSize: MainAxisSize.min, children: [
-                    const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2)),
-                    const SizedBox(width: 8),
-                    Text(label),
-                  ])
-                : Text(label),
-          ),
-        ),
-      );
+  Widget _button(
+    String key,
+    String label,
+    String what,
+    VoidCallback? onTap, {
+    bool busy = false,
+  }) => Semantics(
+    button: true,
+    enabled: onTap != null,
+    label: '$label $what',
+    onTap: onTap,
+    child: ExcludeSemantics(
+      child: TextButton(
+        key: Key(key),
+        onPressed: onTap,
+        child: busy
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(label),
+                ],
+              )
+            : Text(label),
+      ),
+    ),
+  );
 
   Widget _text(FillTextSuggestion suggestion) => Padding(
-        padding: const EdgeInsets.only(top: StorybookSpacing.small),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    padding: const EdgeInsets.only(top: StorybookSpacing.small),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          key: Key('fill-suggestion-${suggestion.id}'),
+          controller: suggestion.controller,
+          enabled: enabled && !suggestion.busy,
+          minLines: suggestion.minLines,
+          maxLines: suggestion.maxLines,
+          decoration: InputDecoration(
+            labelText: 'Suggested ${suggestion.label}',
+          ),
+        ),
+        Wrap(
+          spacing: StorybookSpacing.small,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            TextField(
-              key: Key('fill-suggestion-${suggestion.id}'),
-              controller: suggestion.controller,
-              enabled: enabled && !suggestion.busy,
-              minLines: suggestion.minLines,
-              maxLines: suggestion.maxLines,
-              decoration:
-                  InputDecoration(labelText: 'Suggested ${suggestion.label}'),
+            _button(
+              'fill-regenerate-${suggestion.id}',
+              'Regenerate',
+              suggestion.label,
+              enabled && !suggestion.busy
+                  ? () => onRegenerate(suggestion.id)
+                  : null,
+              busy: suggestion.busy,
             ),
-            Wrap(
-              spacing: StorybookSpacing.small,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                _button(
-                    'fill-regenerate-${suggestion.id}',
-                    'Regenerate',
-                    suggestion.label,
-                    enabled && !suggestion.busy
-                        ? () => onRegenerate(suggestion.id)
-                        : null,
-                    busy: suggestion.busy),
-                _button(
-                    'fill-clear-${suggestion.id}',
-                    'Clear',
-                    'suggested ${suggestion.label}',
-                    enabled ? () => onClear(suggestion.id) : null),
-              ],
+            _button(
+              'fill-clear-${suggestion.id}',
+              'Clear',
+              'suggested ${suggestion.label}',
+              enabled ? () => onClear(suggestion.id) : null,
             ),
           ],
         ),
-      );
+      ],
+    ),
+  );
 
   Widget _typeBlock(BuildContext context, FillTypeSuggestion suggestion) {
     final relationship = suggestion.type == CampaignType.relationship;
-    final band = RelationshipStartChoice.choices[suggestion.start]?.$1 ??
+    final band =
+        RelationshipStartChoice.choices[suggestion.start]?.$1 ??
         suggestion.start;
     return Padding(
       padding: const EdgeInsets.only(top: StorybookSpacing.small),
@@ -157,38 +169,48 @@ class CampaignFillReview extends StatelessWidget {
         key: const Key('fill-type-start'),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Campaign type and relationship start',
-              style: Theme.of(context).textTheme.titleSmall),
-          Text(relationship ? 'Relationship, starting: $band' : 'Adventure',
-              key: const Key('fill-type-summary')),
+          Text(
+            'Campaign type and relationship start',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          Text(
+            relationship ? 'Relationship, starting: $band' : 'Adventure',
+            key: const Key('fill-type-summary'),
+          ),
           if (!relationship)
-            const Text('Relationship start does not apply to an adventure.',
-                key: Key('fill-start-na')),
+            const Text(
+              'Relationship start does not apply to an adventure.',
+              key: Key('fill-start-na'),
+            ),
           if (suggestion.typeEditable)
             CampaignTypeChoice(
-                value: suggestion.type,
-                enabled: enabled && !suggestion.busy,
-                onChanged: onTypeChanged),
+              value: suggestion.type,
+              enabled: enabled && !suggestion.busy,
+              onChanged: onTypeChanged,
+            ),
           if (relationship)
             RelationshipStartChoice(
-                value: suggestion.start,
-                enabled: enabled && !suggestion.busy,
-                onChanged: (band) => onStartChanged(band ?? suggestion.start)),
+              value: suggestion.start,
+              enabled: enabled && !suggestion.busy,
+              onChanged: (band) => onStartChanged(band ?? suggestion.start),
+            ),
           Wrap(
             spacing: StorybookSpacing.small,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _button(
-                  'fill-regenerate-type',
-                  'Regenerate',
-                  'campaign type and relationship start',
-                  enabled && !suggestion.busy ? onRegenerateType : null,
-                  busy: suggestion.busy),
+                'fill-regenerate-type',
+                'Regenerate',
+                'campaign type and relationship start',
+                enabled && !suggestion.busy ? onRegenerateType : null,
+                busy: suggestion.busy,
+              ),
               _button(
-                  'fill-clear-type',
-                  'Clear',
-                  'suggested campaign type and relationship start',
-                  enabled ? onClearType : null),
+                'fill-clear-type',
+                'Clear',
+                'suggested campaign type and relationship start',
+                enabled ? onClearType : null,
+              ),
             ],
           ),
         ],
@@ -198,33 +220,34 @@ class CampaignFillReview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        key: const Key('campaign-fill-review'),
-        child: Padding(
-          padding: const EdgeInsets.all(StorybookSpacing.medium),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    key: const Key('campaign-fill-review'),
+    child: Padding(
+      padding: const EdgeInsets.all(StorybookSpacing.medium),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Suggestions', style: Theme.of(context).textTheme.titleSmall),
+          Text(intro),
+          for (final suggestion in texts) _text(suggestion),
+          if (type case final suggestion?) _typeBlock(context, suggestion),
+          const SizedBox(height: StorybookSpacing.small),
+          Wrap(
+            spacing: StorybookSpacing.small,
             children: [
-              Text('Suggestions',
-                  style: Theme.of(context).textTheme.titleSmall),
-              Text(intro),
-              for (final suggestion in texts) _text(suggestion),
-              if (type case final suggestion?) _typeBlock(context, suggestion),
-              const SizedBox(height: StorybookSpacing.small),
-              Wrap(
-                spacing: StorybookSpacing.small,
-                children: [
-                  FilledButton(
-                      key: const Key('fill-accept'),
-                      onPressed: enabled ? onAccept : null,
-                      child: const Text('Accept')),
-                  OutlinedButton(
-                      key: const Key('fill-discard'),
-                      onPressed: enabled ? onDiscard : null,
-                      child: const Text('Discard')),
-                ],
+              FilledButton(
+                key: const Key('fill-accept'),
+                onPressed: enabled ? onAccept : null,
+                child: const Text('Accept'),
+              ),
+              OutlinedButton(
+                key: const Key('fill-discard'),
+                onPressed: enabled ? onDiscard : null,
+                child: const Text('Discard'),
               ),
             ],
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 }

@@ -29,66 +29,66 @@ class UpdateBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: check,
-        builder: (context, _) {
-          final update = check.offered;
-          if (update == null) return const SizedBox.shrink();
-          return Padding(
-            padding: const EdgeInsets.only(bottom: StorybookSpacing.small),
-            child: Semantics(
-              container: true,
-              liveRegion: true,
-              child: Card(
-                key: const Key('update-banner'),
-                child: Padding(
-                  padding: const EdgeInsets.all(StorybookSpacing.small),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    listenable: check,
+    builder: (context, _) {
+      final update = check.offered;
+      if (update == null) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: StorybookSpacing.small),
+        child: Semantics(
+          container: true,
+          liveRegion: true,
+          child: Card(
+            key: const Key('update-banner'),
+            child: Padding(
+              padding: const EdgeInsets.all(StorybookSpacing.small),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('A new version is available'),
+                  Text(
+                    update.name,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: StorybookSpacing.small),
+                  Wrap(
+                    spacing: StorybookSpacing.small,
                     children: [
-                      const Text('A new version is available'),
-                      Text(
-                        update.name,
-                        style: Theme.of(context).textTheme.bodySmall,
+                      FilledButton(
+                        key: const Key('banner-download'),
+                        onPressed: () =>
+                            openOrCopy(context, openLink, update.downloadUrl),
+                        child: const Text('Download'),
                       ),
-                      const SizedBox(height: StorybookSpacing.small),
-                      Wrap(
-                        spacing: StorybookSpacing.small,
-                        children: [
-                          FilledButton(
-                            key: const Key('banner-download'),
-                            onPressed: () => openOrCopy(
-                                context, openLink, update.downloadUrl),
-                            child: const Text('Download'),
-                          ),
-                          OutlinedButton(
-                            key: const Key('banner-whats-new'),
-                            onPressed: () => showUpdateAvailable(
-                              context,
-                              update: update,
-                              platform: platform,
-                              openLink: openLink,
-                              onBackUp: onBackUp,
-                            ),
-                            child: const Text("See what's new"),
-                          ),
-                          TextButton(
-                            key: const Key('banner-skip'),
-                            onPressed: check.skip,
-                            child: const Text('Skip this version'),
-                          ),
-                          TextButton(
-                            key: const Key('banner-later'),
-                            onPressed: check.later,
-                            child: const Text('Later'),
-                          ),
-                        ],
+                      OutlinedButton(
+                        key: const Key('banner-whats-new'),
+                        onPressed: () => showUpdateAvailable(
+                          context,
+                          update: update,
+                          platform: platform,
+                          openLink: openLink,
+                          onBackUp: onBackUp,
+                        ),
+                        child: const Text("See what's new"),
+                      ),
+                      TextButton(
+                        key: const Key('banner-skip'),
+                        onPressed: check.skip,
+                        child: const Text('Skip this version'),
+                      ),
+                      TextButton(
+                        key: const Key('banner-later'),
+                        onPressed: check.later,
+                        child: const Text('Later'),
                       ),
                     ],
                   ),
-                ),
+                ],
               ),
             ),
-          );
-        },
+          ),
+        ),
       );
+    },
+  );
 }

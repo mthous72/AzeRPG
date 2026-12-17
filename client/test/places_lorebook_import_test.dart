@@ -29,8 +29,10 @@ class _Suggester implements LorebookSuggester {
   final List<String> names = [];
 
   @override
-  Future<Map<int, LorebookChoice>> suggest(List<LorebookEntry> entries,
-      {required String characterName}) async {
+  Future<Map<int, LorebookChoice>> suggest(
+    List<LorebookEntry> entries, {
+    required String characterName,
+  }) async {
     requests.add(entries.length);
     names.add(characterName);
     if (fails) throw StateError('no model');
@@ -46,8 +48,10 @@ class _Suggester implements LorebookSuggester {
 PlatformFile fileOf(String name, Uint8List bytes) =>
     PlatformFile(name: name, size: bytes.length, bytes: bytes);
 
-PlatformFile saltmere() => fileOf('world_info_saltmere.json',
-    File('../fixtures/lorebooks/world_info_saltmere.json').readAsBytesSync());
+PlatformFile saltmere() => fileOf(
+  'world_info_saltmere.json',
+  File('../fixtures/lorebooks/world_info_saltmere.json').readAsBytesSync(),
+);
 
 void main() {
   late MemoryDatabase database;
@@ -59,15 +63,24 @@ void main() {
     await saveCampaignRows(database, campaignId);
   });
 
-  Future<void> open(WidgetTester tester, PlacesService places,
-      Future<PlatformFile?> Function() pick) async {
+  Future<void> open(
+    WidgetTester tester,
+    PlacesService places,
+    Future<PlatformFile?> Function() pick,
+  ) async {
     tester.view.physicalSize = const Size(900, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(
+      MaterialApp(
         theme: storybookTheme(),
         home: PlacesPage(
-            campaignId: campaignId, places: places, pickFile: pick)));
+          campaignId: campaignId,
+          places: places,
+          pickFile: pick,
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -114,13 +127,17 @@ void main() {
     expect(await state.campaignFacts(campaignId), isEmpty);
   });
 
-  testWidgets('a file that is not a lorebook is refused with a message',
-      (tester) async {
+  testWidgets('a file that is not a lorebook is refused with a message', (
+    tester,
+  ) async {
     await open(
-        tester,
-        PlacesService(database),
-        () async => fileOf(
-            'notes.json', Uint8List.fromList(utf8.encode('{"name": "x"}'))));
+      tester,
+      PlacesService(database),
+      () async => fileOf(
+        'notes.json',
+        Uint8List.fromList(utf8.encode('{"name": "x"}')),
+      ),
+    );
     await import(tester);
 
     expect(find.byType(AlertDialog), findsNothing);
@@ -129,10 +146,11 @@ void main() {
 
   testWidgets('a file over 5 MB is refused before it is read', (tester) async {
     await open(
-        tester,
-        PlacesService(database),
-        () async =>
-            PlatformFile(name: 'huge.json', size: maxLorebookFileBytes + 1));
+      tester,
+      PlacesService(database),
+      () async =>
+          PlatformFile(name: 'huge.json', size: maxLorebookFileBytes + 1),
+    );
     await import(tester);
 
     expect(find.byType(AlertDialog), findsNothing);
@@ -141,22 +159,27 @@ void main() {
 
   testWidgets('a model sorts the entries, 100 a request', (tester) async {
     final suggester = _Suggester();
-    final big = Uint8List.fromList(utf8.encode(jsonEncode({
-      'entries': {
-        '0': {
-          'key': ['Saltmere'],
-          'content': 'A town.',
-        },
-        for (var i = 1; i < 150; i++)
-          '$i': {
-            'key': ['Note $i'],
+    final big = Uint8List.fromList(
+      utf8.encode(
+        jsonEncode({
+          'entries': {
+            '0': {
+              'key': ['Saltmere'],
+              'content': 'A town.',
+            },
+            for (var i = 1; i < 150; i++)
+              '$i': {
+                'key': ['Note $i'],
+              },
           },
-      },
-    })));
+        }),
+      ),
+    );
     await open(
-        tester,
-        PlacesService(database, lorebookSuggester: (_) => suggester),
-        () async => fileOf('harbor.json', big));
+      tester,
+      PlacesService(database, lorebookSuggester: (_) => suggester),
+      () async => fileOf('harbor.json', big),
+    );
     await import(tester);
 
     expect(suggester.requests, [100, 50]);
@@ -167,21 +190,26 @@ void main() {
     expect(await state.campaignFacts(campaignId), isEmpty);
   });
 
-  testWidgets('when the model fails, the player sorts the entries',
-      (tester) async {
+  testWidgets('when the model fails, the player sorts the entries', (
+    tester,
+  ) async {
     await open(
-        tester,
-        PlacesService(database,
-            lorebookSuggester: (_) => _Suggester(fails: true)),
-        () async => saltmere());
+      tester,
+      PlacesService(
+        database,
+        lorebookSuggester: (_) => _Suggester(fails: true),
+      ),
+      () async => saltmere(),
+    );
     await import(tester);
 
     expect(find.textContaining('Could not sort the entries'), findsOneWidget);
     expect(find.byKey(const Key('lorebook-keep')), findsOneWidget);
   });
 
-  testWidgets('importing again starts from the earlier choices',
-      (tester) async {
+  testWidgets('importing again starts from the earlier choices', (
+    tester,
+  ) async {
     final suggester = _Suggester();
     final places = PlacesService(database, lorebookSuggester: (_) => suggester);
     await open(tester, places, () async => saltmere());
@@ -194,17 +222,19 @@ void main() {
     // Not asked again: Saltmere was kept as a place, the rest skipped.
     expect(suggester.requests, hasLength(1));
     final saltmereChoice = tester.widget<SegmentedButton<LorebookChoice>>(
-        find.descendant(
-            of: find.byKey(const Key('lorebook-entry-0')),
-            matching: find.byType(SegmentedButton<LorebookChoice>)));
+      find.descendant(
+        of: find.byKey(const Key('lorebook-entry-0')),
+        matching: find.byType(SegmentedButton<LorebookChoice>),
+      ),
+    );
     expect(saltmereChoice.selected, {LorebookChoice.place});
     await tester.tap(find.byKey(const Key('lorebook-keep')));
     await tester.pumpAndSettle();
 
     expect(
-        find.text(
-            'The campaign already had everything kept from this lorebook.'),
-        findsOneWidget);
+      find.text('The campaign already had everything kept from this lorebook.'),
+      findsOneWidget,
+    );
     expect(await state.locations(campaignId), hasLength(1));
   });
 }

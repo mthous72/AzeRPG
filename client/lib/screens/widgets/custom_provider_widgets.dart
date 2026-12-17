@@ -35,10 +35,14 @@ class CustomProvidersSection extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(
-              top: StorybookSpacing.medium, bottom: StorybookSpacing.small),
-          child: Text('Your own providers',
-              key: const Key('providers-custom-heading'),
-              style: textTheme.titleMedium),
+            top: StorybookSpacing.medium,
+            bottom: StorybookSpacing.small,
+          ),
+          child: Text(
+            'Your own providers',
+            key: const Key('providers-custom-heading'),
+            style: textTheme.titleMedium,
+          ),
         ),
         const Text(
           'Add a server that speaks the OpenAI chat API, such as Ollama or '
@@ -90,9 +94,11 @@ class CustomProviderTile extends StatelessWidget {
 
   Future<void> _test(BuildContext context) async {
     if (await controller.testCustom(provider) && context.mounted) {
-      context.showMessage(provider.needsKey
-          ? '${provider.name} accepted the key'
-          : '${provider.name} answered');
+      context.showMessage(
+        provider.needsKey
+            ? '${provider.name} accepted the key'
+            : '${provider.name} answered',
+      );
     }
   }
 
@@ -100,7 +106,8 @@ class CustomProviderTile extends StatelessWidget {
     final remove = await confirm(
       context,
       title: 'Remove ${provider.name}?',
-      message: 'Its address, models and key are deleted from '
+      message:
+          'Its address, models and key are deleted from '
           'this device. Campaigns that use it will ask you to choose '
           'another provider before their next turn.',
       confirmLabel: 'Remove',
@@ -120,16 +127,16 @@ class CustomProviderTile extends StatelessWidget {
     final warning = CustomProviderUrl.check(provider.baseUrl).warning;
     final (statusLabel, statusIcon) = switch (status) {
       ProviderKeyStatus.none when !provider.needsKey => (
-          'No key needed',
-          Icons.lock_open_outlined
-        ),
+        'No key needed',
+        Icons.lock_open_outlined,
+      ),
       ProviderKeyStatus.none => ('No key', Icons.key_off_outlined),
       ProviderKeyStatus.saved => ('Key saved', Icons.key_outlined),
       ProviderKeyStatus.testing => ('Testing', Icons.hourglass_top),
       ProviderKeyStatus.ready => (
-          provider.needsKey ? 'Key tested OK' : 'Server answered',
-          Icons.check_circle_outline
-        ),
+        provider.needsKey ? 'Key tested OK' : 'Server answered',
+        Icons.check_circle_outline,
+      ),
       ProviderKeyStatus.rejected => ('Key rejected', Icons.error_outline),
       ProviderKeyStatus.untested => ('Not tested', Icons.help_outline),
     };
@@ -140,8 +147,11 @@ class CustomProviderTile extends StatelessWidget {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(provider.baseUrl,
-                maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(
+              provider.baseUrl,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             const SizedBox(height: 4),
             Wrap(
               spacing: 6,
@@ -165,12 +175,18 @@ class CustomProviderTile extends StatelessWidget {
             ),
           ],
         ),
-        childrenPadding: const EdgeInsets.fromLTRB(StorybookSpacing.medium, 0,
-            StorybookSpacing.medium, StorybookSpacing.medium),
+        childrenPadding: const EdgeInsets.fromLTRB(
+          StorybookSpacing.medium,
+          0,
+          StorybookSpacing.medium,
+          StorybookSpacing.medium,
+        ),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Models: ${provider.models.join(', ')}',
-              key: Key('custom-models-$_id')),
+          Text(
+            'Models: ${provider.models.join(', ')}',
+            key: Key('custom-models-$_id'),
+          ),
           if (warning != null) ...[
             const SizedBox(height: StorybookSpacing.small),
             Text(warning, key: Key('custom-warning-$_id')),
@@ -210,9 +226,10 @@ class CustomProviderTile extends StatelessWidget {
             ),
           const SizedBox(height: StorybookSpacing.small),
           UseForStoriesButton(
-              controller: controller,
-              providerId: _id,
-              providerName: provider.name),
+            controller: controller,
+            providerId: _id,
+            providerName: provider.name,
+          ),
         ],
       ),
     );
@@ -238,8 +255,9 @@ class _CustomProviderDialogState extends State<CustomProviderDialog> {
   late final _name = TextEditingController(text: widget.existing?.name);
   late final _url = TextEditingController(text: widget.existing?.baseUrl);
   final _key = TextEditingController();
-  late final _models =
-      TextEditingController(text: widget.existing?.models.join('\n'));
+  late final _models = TextEditingController(
+    text: widget.existing?.models.join('\n'),
+  );
   late bool _needsKey = widget.existing?.needsKey ?? false;
   bool _obscureKey = true;
   bool _busy = false;
@@ -301,7 +319,8 @@ class _CustomProviderDialogState extends State<CustomProviderDialog> {
     if (!mounted || chosen == null) return;
     setState(() {
       _models.text = chosen.join('\n');
-      _fetched = 'Chose ${chosen.length} of ${result.models.length} '
+      _fetched =
+          'Chose ${chosen.length} of ${result.models.length} '
           '${result.models.length == 1 ? 'model' : 'models'} from the '
           'server. The first is the default.';
     });
@@ -335,13 +354,15 @@ class _CustomProviderDialogState extends State<CustomProviderDialog> {
   Widget build(BuildContext context) {
     final url = CustomProviderUrl.check(_url.text);
     final host = Uri.tryParse(_url.text.trim())?.host ?? '';
-    final androidLocalhost = !kIsWeb &&
+    final androidLocalhost =
+        !kIsWeb &&
         defaultTargetPlatform == TargetPlatform.android &&
         url.error == null &&
         CustomProviderUrl.isThisDevice(host);
     return AlertDialog(
       title: Text(
-          _editing ? 'Edit ${widget.existing!.name}' : 'Add a custom provider'),
+        _editing ? 'Edit ${widget.existing!.name}' : 'Add a custom provider',
+      ),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
         child: SingleChildScrollView(
@@ -367,7 +388,8 @@ class _CustomProviderDialogState extends State<CustomProviderDialog> {
                 decoration: const InputDecoration(
                   labelText: 'Base URL',
                   hintText: 'http://localhost:11434/v1',
-                  helperText: 'Ollama: http://localhost:11434/v1. '
+                  helperText:
+                      'Ollama: http://localhost:11434/v1. '
                       'LM Studio: http://localhost:1234/v1.',
                   helperMaxLines: 2,
                 ),
@@ -381,8 +403,10 @@ class _CustomProviderDialogState extends State<CustomProviderDialog> {
                       const Icon(Icons.warning_amber, size: 18),
                       const SizedBox(width: 6),
                       Expanded(
-                        child:
-                            Text(warning, key: const Key('custom-url-warning')),
+                        child: Text(
+                          warning,
+                          key: const Key('custom-url-warning'),
+                        ),
                       ),
                     ],
                   ),
@@ -403,11 +427,14 @@ class _CustomProviderDialogState extends State<CustomProviderDialog> {
                 key: const Key('custom-needs-key'),
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Needs a key'),
-                subtitle: const Text('Local servers such as Ollama need none. '
-                    'Without a key, none is sent.'),
+                subtitle: const Text(
+                  'Local servers such as Ollama need none. '
+                  'Without a key, none is sent.',
+                ),
                 value: _needsKey,
-                onChanged:
-                    _busy ? null : (value) => setState(() => _needsKey = value),
+                onChanged: _busy
+                    ? null
+                    : (value) => setState(() => _needsKey = value),
               ),
               if (_needsKey)
                 TextField(
@@ -422,9 +449,9 @@ class _CustomProviderDialogState extends State<CustomProviderDialog> {
                         : 'Key',
                     suffixIcon: IconButton(
                       tooltip: _obscureKey ? 'Reveal key' : 'Hide key',
-                      icon: Icon(_obscureKey
-                          ? Icons.visibility
-                          : Icons.visibility_off),
+                      icon: Icon(
+                        _obscureKey ? Icons.visibility : Icons.visibility_off,
+                      ),
                       onPressed: () =>
                           setState(() => _obscureKey = !_obscureKey),
                     ),

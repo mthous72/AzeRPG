@@ -16,36 +16,33 @@ http.StreamedResponse sseResponse(
   List<String> events, {
   int status = 200,
   Map<String, String> headers = const {},
-}) =>
-    http.StreamedResponse(
-      Stream.value(utf8.encode(sseBody(events))),
-      status,
-      headers: headers,
-    );
+}) => http.StreamedResponse(
+  Stream.value(utf8.encode(sseBody(events))),
+  status,
+  headers: headers,
+);
 
 /// One OpenRouter streaming chunk carrying [content].
 String openRouterDelta(String content, {String? finishReason}) =>
     'data: ${jsonEncode({
-          'choices': [
-            {
-              'delta': {'content': content},
-              if (finishReason != null) 'finish_reason': finishReason,
-            }
-          ],
-        })}';
+      'choices': [
+        {
+          'delta': {'content': content},
+          'finish_reason': ?finishReason,
+        },
+      ],
+    })}';
 
 /// OpenRouter's usage-only final chunk: what the request used and cost.
-String openRouterUsage(
-        {int promptTokens = 0, int completionTokens = 0, double? cost}) =>
+String openRouterUsage({
+  int promptTokens = 0,
+  int completionTokens = 0,
+  double? cost,
+}) =>
     'data: ${jsonEncode({
-          'choices': [],
-          'usage': {
-            'prompt_tokens': promptTokens,
-            'completion_tokens': completionTokens,
-            'total_tokens': promptTokens + completionTokens,
-            if (cost != null) 'cost': cost,
-          },
-        })}';
+      'choices': [],
+      'usage': {'prompt_tokens': promptTokens, 'completion_tokens': completionTokens, 'total_tokens': promptTokens + completionTokens, 'cost': ?cost},
+    })}';
 
 /// OpenRouter's end-of-stream marker.
 const openRouterDone = 'data: [DONE]';
@@ -68,31 +65,30 @@ List<String> anthropicStream(
   String stopReason = 'end_turn',
   int inputTokens = 50,
   int outputTokens = 7,
-}) =>
-    [
-      anthropicEvent('message_start', {
-        'message': {
-          'id': 'msg_1',
-          'type': 'message',
-          'role': 'assistant',
-          'content': [],
-          'usage': {'input_tokens': inputTokens, 'output_tokens': 1},
-        },
-      }),
-      anthropicEvent('content_block_start', {
-        'index': 0,
-        'content_block': {'type': 'text', 'text': ''},
-      }),
-      anthropicEvent('ping'),
-      for (final text in texts)
-        anthropicEvent('content_block_delta', {
-          'index': 0,
-          'delta': {'type': 'text_delta', 'text': text},
-        }),
-      anthropicEvent('content_block_stop', {'index': 0}),
-      anthropicEvent('message_delta', {
-        'delta': {'stop_reason': stopReason},
-        'usage': {'output_tokens': outputTokens},
-      }),
-      anthropicEvent('message_stop'),
-    ];
+}) => [
+  anthropicEvent('message_start', {
+    'message': {
+      'id': 'msg_1',
+      'type': 'message',
+      'role': 'assistant',
+      'content': [],
+      'usage': {'input_tokens': inputTokens, 'output_tokens': 1},
+    },
+  }),
+  anthropicEvent('content_block_start', {
+    'index': 0,
+    'content_block': {'type': 'text', 'text': ''},
+  }),
+  anthropicEvent('ping'),
+  for (final text in texts)
+    anthropicEvent('content_block_delta', {
+      'index': 0,
+      'delta': {'type': 'text_delta', 'text': text},
+    }),
+  anthropicEvent('content_block_stop', {'index': 0}),
+  anthropicEvent('message_delta', {
+    'delta': {'stop_reason': stopReason},
+    'usage': {'output_tokens': outputTokens},
+  }),
+  anthropicEvent('message_stop'),
+];

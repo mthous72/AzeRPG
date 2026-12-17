@@ -67,11 +67,16 @@ Future<MemoryDatabase> _phone() async {
 }
 
 /// [bytes] restored into [device] with [choices], as Restore does.
-Future<ImportResult> _restore(MemoryDatabase device, Uint8List bytes,
-    {Map<String, ImportChoice> choices = const {}}) async {
+Future<ImportResult> _restore(
+  MemoryDatabase device,
+  Uint8List bytes, {
+  Map<String, ImportChoice> choices = const {},
+}) async {
   final porter = CampaignPorter(device);
-  return porter.apply(await porter.plan(CampaignBundle.decode(bytes)),
-      choices: choices);
+  return porter.apply(
+    await porter.plan(CampaignBundle.decode(bytes)),
+    choices: choices,
+  );
 }
 
 void main() {
@@ -107,32 +112,40 @@ void main() {
     test('is format 10, marked as a backup', () async {
       final phone = await _phone();
       final document = jsonDecode(
-          utf8.decode((await CampaignPorter(phone).backupFile()).bytes)) as Map;
+        utf8.decode((await CampaignPorter(phone).backupFile()).bytes),
+      ) as Map;
 
       // Its snapshots are whole, so an app from before #757 imports it.
       expect(document['format_version'], CampaignBundle.backupFormatVersion);
       expect(CampaignBundle.backupFormatVersion, 10);
       expect(document['content']['backup'], isTrue);
       expect(
-          [for (final c in document['content']['characters'] as List) c['id']],
-          ['lib-1']);
+        [for (final c in document['content']['characters'] as List) c['id']],
+        ['lib-1'],
+      );
     });
 
-    test('of a device with no campaigns still restores its characters',
-        () async {
-      final phone = MemoryDatabase();
-      await phone.put('characters', 'lib-1', character('lib-1', 'user', 'Ari'));
-      phone.settings[ThemeChoiceStore.key] = 'light';
+    test(
+      'of a device with no campaigns still restores its characters',
+      () async {
+        final phone = MemoryDatabase();
+        await phone.put(
+          'characters',
+          'lib-1',
+          character('lib-1', 'user', 'Ari'),
+        );
+        phone.settings[ThemeChoiceStore.key] = 'light';
 
-      final export = await CampaignPorter(phone).backupFile();
-      final laptop = MemoryDatabase();
-      final result = await _restore(laptop, export.bytes);
+        final export = await CampaignPorter(phone).backupFile();
+        final laptop = MemoryDatabase();
+        final result = await _restore(laptop, export.bytes);
 
-      expect(result.titles, isEmpty);
-      expect(result.charactersAdded, 1);
-      expect(await laptop.get('characters', 'lib-1'), isNotNull);
-      expect(laptop.settings[ThemeChoiceStore.key], 'light');
-    });
+        expect(result.titles, isEmpty);
+        expect(result.charactersAdded, 1);
+        expect(await laptop.get('characters', 'lib-1'), isNotNull);
+        expect(laptop.settings[ThemeChoiceStore.key], 'light');
+      },
+    );
 
     test('never holds a key or per-device state', () async {
       final phone = await _phone();
@@ -173,11 +186,12 @@ void main() {
       }
       // A custom provider that needs a key travels without it.
       expect(
-          (document['content']['settings'][CustomProviderStore.key]['providers']
-                  as List)
-              .single
-              .keys,
-          isNot(contains(anyOf('key', 'api_key'))));
+        (document['content']['settings'][CustomProviderStore.key]['providers']
+                as List)
+            .single
+            .keys,
+        isNot(contains(anyOf('key', 'api_key'))),
+      );
     });
 
     test('a restore keeps the settings this device has of its own', () async {
@@ -190,8 +204,9 @@ void main() {
       await _restore(laptop, bytes);
 
       expect(laptop.settings[ThemeChoiceStore.key], 'light');
-      expect(laptop.settings[defaultCampaignPromptSettingsKey],
-          {'story_tone': 'bright'});
+      expect(laptop.settings[defaultCampaignPromptSettingsKey], {
+        'story_tone': 'bright',
+      });
       // What the device lacked comes from the backup.
       expect(laptop.settings[StoryTextSizeStore.key], 125);
     });
@@ -214,8 +229,8 @@ void main() {
       final laptop = MemoryDatabase();
       await seedCampaign(laptop, 'c2', turns: 1, title: 'Second Road');
 
-      final plan =
-          await CampaignPorter(laptop).plan(CampaignBundle.decode(bytes));
+      final plan = await CampaignPorter(laptop)
+          .plan(CampaignBundle.decode(bytes));
       final conflict = plan.conflicts.single;
       expect(conflict.campaign.id, 'c2');
       expect(conflict.suggested, ImportChoice.merge);
@@ -223,37 +238,49 @@ void main() {
       final result = await CampaignPorter(laptop)
           .apply(plan, choices: {'c2': ImportChoice.newCopy});
 
-      expect(result.titles,
-          unorderedEquals(['Marsh Lights', 'Second Road (imported)']));
+      expect(
+        result.titles,
+        unorderedEquals(['Marsh Lights', 'Second Road (imported)']),
+      );
       expect(await laptop.list('campaigns'), hasLength(3));
-      expect(await laptop.listCampaignItems('turns', 'c2'), hasLength(1),
-          reason: 'keep both leaves the device copy as it was');
+      expect(
+        await laptop.listCampaignItems('turns', 'c2'),
+        hasLength(1),
+        reason: 'keep both leaves the device copy as it was',
+      );
     });
 
     test('too large to restore is refused with a clear message', () async {
       final phone = await _phone();
 
       await expectLater(
-          CampaignPorter(phone, maxBytes: 1000).backupFile(),
-          throwsA(isA<BundleException>().having(
-              (e) => e.message,
-              'message',
-              startsWith(
-                  'Everything on this device is too large to back up'))));
+        CampaignPorter(phone, maxBytes: 1000).backupFile(),
+        throwsA(
+          isA<BundleException>().having(
+            (e) => e.message,
+            'message',
+            startsWith('Everything on this device is too large to back up'),
+          ),
+        ),
+      );
     });
 
     test('carries only the latest restore points, and says so', () async {
       final phone = MemoryDatabase();
-      await seedCampaign(phone, 'c1',
-          turns: CampaignPorter.exportedSnapshots + 2);
+      await seedCampaign(
+        phone,
+        'c1',
+        turns: CampaignPorter.exportedSnapshots + 2,
+      );
 
       final export = await CampaignPorter(phone).backupFile();
 
       expect(export.snapshotsLeftOut, 2);
       expect(
-          backedUpMessage(export),
-          'Backed up 1 campaign. Keys are not in the file. '
-          '${CampaignExport.leftOutMessage}');
+        backedUpMessage(export),
+        'Backed up 1 campaign. Keys are not in the file. '
+        '${CampaignExport.leftOutMessage}',
+      );
     });
   });
 
@@ -267,12 +294,15 @@ void main() {
       expect(document['content'].containsKey('backup'), isFalse);
       expect(document['content'].containsKey('characters'), isFalse);
       // Still without the default models (#510) or the backup settings.
-      expect(document['content']['settings'].keys.toSet(),
-          {defaultCampaignPromptSettingsKey, CustomProviderStore.key});
+      expect(document['content']['settings'].keys.toSet(), {
+        defaultCampaignPromptSettingsKey,
+        CustomProviderStore.key,
+      });
       expect(
-          document['content']['settings'][defaultCampaignPromptSettingsKey]
-              .containsKey('model_settings'),
-          isFalse);
+        document['content']['settings'][defaultCampaignPromptSettingsKey]
+            .containsKey('model_settings'),
+        isFalse,
+      );
     });
 
     test('restores into an empty database, and asks for keys', () async {
@@ -288,60 +318,83 @@ void main() {
       expect(await laptop.get('characters', 'lib-1'), isNull);
       expect(laptop.settings.containsKey(ThemeChoiceStore.key), isFalse);
       expect(
-          restoredMessage(result),
-          'Restored 2 campaigns. Custom providers added: Ollama. '
-          '$addKeysMessage');
+        restoredMessage(result),
+        'Restored 2 campaigns. Custom providers added: Ollama. '
+        '$addKeysMessage',
+      );
     });
 
     test('a format 9 file is never read as a backup', () async {
       final phone = await _phone();
-      final content =
-          (await CampaignPorter(phone).bundle(['c1'], backup: true)).content;
-      final bytes = utf8.encode(canonicalJson({
-        'format': CampaignBundle.format,
-        'format_version': 9,
-        'checksum': CampaignBundle.checksumOf(content),
-        'content': content,
-      }));
+      final content = (await CampaignPorter(
+        phone,
+      ).bundle(['c1'], backup: true)).content;
+      final bytes = utf8.encode(
+        canonicalJson({
+          'format': CampaignBundle.format,
+          'format_version': 9,
+          'checksum': CampaignBundle.checksumOf(content),
+          'content': content,
+        }),
+      );
 
       final bundle = CampaignBundle.decode(bytes);
 
       expect(bundle.backup, isFalse);
       expect(bundle.characters, isEmpty);
-      expect(bundle.settings.keys,
-          isNot(contains(anyOf(ThemeChoiceStore.key, StoryTextSizeStore.key))));
+      expect(
+        bundle.settings.keys,
+        isNot(contains(anyOf(ThemeChoiceStore.key, StoryTextSizeStore.key))),
+      );
     });
 
     test('a newer format is refused', () async {
-      final bytes = utf8.encode(canonicalJson({
-        'format': CampaignBundle.format,
-        'format_version': CampaignBundle.formatVersion + 1,
-        'checksum': CampaignBundle.checksumOf(const {}),
-        'content': const {},
-      }));
+      final bytes = utf8.encode(
+        canonicalJson({
+          'format': CampaignBundle.format,
+          'format_version': CampaignBundle.formatVersion + 1,
+          'checksum': CampaignBundle.checksumOf(const {}),
+          'content': const {},
+        }),
+      );
 
       expect(
-          () => CampaignBundle.decode(bytes),
-          throwsA(isA<BundleException>()
-              .having((e) => e.message, 'message', contains('newer version'))));
+        () => CampaignBundle.decode(bytes),
+        throwsA(
+          isA<BundleException>().having(
+            (e) => e.message,
+            'message',
+            contains('newer version'),
+          ),
+        ),
+      );
     });
 
     test('a backup setting that cannot be read refuses the file', () async {
       final phone = await _phone();
-      final content =
-          (await CampaignPorter(phone).bundle(['c1'], backup: true)).content;
+      final content = (await CampaignPorter(
+        phone,
+      ).bundle(['c1'], backup: true)).content;
       (content['settings'] as Map)[ThemeChoiceStore.key] = 'neon';
-      final bytes = utf8.encode(canonicalJson({
-        'format': CampaignBundle.format,
-        'format_version': 10,
-        'checksum': CampaignBundle.checksumOf(content),
-        'content': content,
-      }));
+      final bytes = utf8.encode(
+        canonicalJson({
+          'format': CampaignBundle.format,
+          'format_version': 10,
+          'checksum': CampaignBundle.checksumOf(content),
+          'content': content,
+        }),
+      );
 
       expect(
-          () => CampaignBundle.decode(bytes),
-          throwsA(isA<BundleException>().having((e) => e.message, 'message',
-              contains('Setting ${ThemeChoiceStore.key} is not readable.'))));
+        () => CampaignBundle.decode(bytes),
+        throwsA(
+          isA<BundleException>().having(
+            (e) => e.message,
+            'message',
+            contains('Setting ${ThemeChoiceStore.key} is not readable.'),
+          ),
+        ),
+      );
     });
   });
 
@@ -358,15 +411,17 @@ void main() {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(AzeRpgApp(
-        keyStore: InMemorySecureKeyStore(),
-        localDatabase: database,
-        pickBundle: () async => picked,
-        saveBundle: (name, bytes) async {
-          saved.add((name, bytes));
-          return true;
-        },
-      ));
+      await tester.pumpWidget(
+        AzeRpgApp(
+          keyStore: InMemorySecureKeyStore(),
+          localDatabase: database,
+          pickBundle: () async => picked,
+          saveBundle: (name, bytes) async {
+            saved.add((name, bytes));
+            return true;
+          },
+        ),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -375,17 +430,22 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('simple mode shows Back up everything and Restore from backup',
-        (tester) async {
-      await pumpApp(tester, MemoryDatabase());
+    testWidgets(
+      'simple mode shows Back up everything and Restore from backup',
+      (tester) async {
+        await pumpApp(tester, MemoryDatabase());
 
-      await openTools(tester);
+        await openTools(tester);
 
-      expect(find.text('Back up everything'), findsOneWidget);
-      expect(find.text('Restore from backup'), findsOneWidget);
-      expect(find.text('Crash reports'), findsNothing,
-          reason: 'this is simple mode');
-    });
+        expect(find.text('Back up everything'), findsOneWidget);
+        expect(find.text('Restore from backup'), findsOneWidget);
+        expect(
+          find.text('Crash reports'),
+          findsNothing,
+          reason: 'this is simple mode',
+        );
+      },
+    );
 
     testWidgets('Advanced features shows them too', (tester) async {
       await pumpApp(tester, withAdvancedFeatures());
@@ -408,9 +468,12 @@ void main() {
       expect(name, startsWith('azerpg-backup-'));
       expect(name, endsWith(CampaignBundle.fileExtension));
       expect(
-          find.text('Backed up 2 campaigns and 1 library character. '
-              'Keys are not in the file.'),
-          findsOneWidget);
+        find.text(
+          'Backed up 2 campaigns and 1 library character. '
+          'Keys are not in the file.',
+        ),
+        findsOneWidget,
+      );
 
       // A fresh install, in simple mode.
       final laptop = MemoryDatabase();
@@ -423,17 +486,23 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-          find.text('Restored 2 campaigns and 1 library character. '
-              'Custom providers added: Ollama. $addKeysMessage'),
-          findsOneWidget);
+        find.text(
+          'Restored 2 campaigns and 1 library character. '
+          'Custom providers added: Ollama. $addKeysMessage',
+        ),
+        findsOneWidget,
+      );
       expect(await laptop.list('campaigns'), hasLength(2));
       // The restored theme applies at once.
-      expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
-          ThemeMode.dark);
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        ThemeMode.dark,
+      );
     });
 
-    testWidgets('a file that is not a backup says so and changes nothing',
-        (tester) async {
+    testWidgets('a file that is not a backup says so and changes nothing', (
+      tester,
+    ) async {
       final laptop = MemoryDatabase();
       await pumpApp(tester, laptop);
       final bytes = Uint8List.fromList(utf8.encode('not json'));
@@ -443,8 +512,10 @@ void main() {
       await tester.tap(find.text('Restore from backup'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('is not an AzeRPG campaign export'),
-          findsOneWidget);
+      expect(
+        find.textContaining('is not an AzeRPG campaign export'),
+        findsOneWidget,
+      );
       expect(laptop.tables, isEmpty);
     });
   });

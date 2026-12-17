@@ -35,9 +35,9 @@ OutlineDraft started({String since = activated}) {
 /// The times of [count] turns, one a minute from [from] minutes after the
 /// beat became active.
 List<String> turns(int count, {int from = 1}) => [
-      for (var minute = from; minute < from + count; minute++)
-        '2026-12-09T10:${minute.toString().padLeft(2, '0')}:00Z',
-    ];
+  for (var minute = from; minute < from + count; minute++)
+    '2026-12-09T10:${minute.toString().padLeft(2, '0')}:00Z',
+];
 
 void main() {
   late OutlinePosition position;
@@ -49,12 +49,13 @@ void main() {
       expect(turnsOnBeat(position.beat, const []), 0);
       expect(turnsOnBeat(position.beat, turns(3)), 3);
       expect(
-          turnsOnBeat(position.beat, [
-            '2026-12-09T09:58:00Z',
-            '2026-12-09T09:59:59.999999Z',
-            ...turns(2),
-          ]),
-          2);
+        turnsOnBeat(position.beat, [
+          '2026-12-09T09:58:00Z',
+          '2026-12-09T09:59:59.999999Z',
+          ...turns(2),
+        ]),
+        2,
+      );
     });
 
     test('do not include the turn that made it active', () {
@@ -65,18 +66,20 @@ void main() {
 
     test('do not include a turn with no readable time', () {
       expect(
-          turnsOnBeat(position.beat, [null, 7, '', 'yesterday', ...turns(1)]),
-          1);
+        turnsOnBeat(position.beat, [null, 7, '', 'yesterday', ...turns(1)]),
+        1,
+      );
     });
 
     test('read times with a fraction or an offset', () {
       expect(
-          turnsOnBeat(position.beat, [
-            '2026-12-09T10:00:00.000001Z',
-            '2026-12-09T12:00:01+02:00',
-            '2026-12-09T11:59:59+02:00',
-          ]),
-          2);
+        turnsOnBeat(position.beat, [
+          '2026-12-09T10:00:00.000001Z',
+          '2026-12-09T12:00:01+02:00',
+          '2026-12-09T11:59:59+02:00',
+        ]),
+        2,
+      );
     });
 
     test('count from the latest time the beat became active', () {
@@ -95,8 +98,9 @@ void main() {
 
     test('are none for a beat that is not active', () {
       final outline = started();
-      final planned =
-          outline.beats.firstWhere((beat) => beat.status == BeatStatus.planned);
+      final planned = outline.beats.firstWhere(
+        (beat) => beat.status == BeatStatus.planned,
+      );
       final finished = position.beat.copyWith({'status': BeatStatus.completed});
 
       expect(beatActiveSince(planned), isNull);
@@ -131,10 +135,11 @@ void main() {
       expect(suggestion.beatId, position.beat.id);
       expect(suggestion.dismissible, isTrue);
       expect(
-          suggestion.message,
-          const PacingSuggestionEngine()
-              .suggest(position.scene, position.beat)!
-              .message);
+        suggestion.message,
+        const PacingSuggestionEngine()
+            .suggest(position.scene, position.beat)!
+            .message,
+      );
       expect(suggestion.message, contains(position.beat.title));
       expect(suggestion.message, contains(position.beat.objective));
       expect(stalledSuggestion(position, turns(9)), isNotNull);
@@ -153,8 +158,10 @@ void main() {
         ],
       });
 
-      final message =
-          stalledSuggestion(outlinePosition(secret), turns(6))!.message;
+      final message = stalledSuggestion(
+        outlinePosition(secret),
+        turns(6),
+      )!.message;
 
       expect(message, isNot(contains('traitor')));
       expect(message, isNot(contains('sailed')));

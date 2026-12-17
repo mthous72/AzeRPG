@@ -11,12 +11,14 @@ import 'message_list.dart' show Spoken, StoryPassage;
 /// It wraps at any text size, and is read by a screen reader as
 /// "[speaker]: [text]" (#538). Without a [speaker] the text reads as it is.
 class MarginNote extends StatelessWidget {
-  const MarginNote(this.text,
-      {super.key,
-      required this.icon,
-      this.speaker,
-      this.indent = 0,
-      this.italic = false});
+  const MarginNote(
+    this.text, {
+    super.key,
+    required this.icon,
+    this.speaker,
+    this.indent = 0,
+    this.italic = false,
+  });
 
   final String text;
   final IconData icon;
@@ -37,30 +39,40 @@ class MarginNote extends StatelessWidget {
     final colors = theme.colorScheme;
     final note = Container(
       padding: const EdgeInsets.symmetric(
-          horizontal: StorybookSpacing.small, vertical: 4),
+        horizontal: StorybookSpacing.small,
+        vertical: 4,
+      ),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHigh,
         borderRadius: const BorderRadius.all(StorybookRadii.small),
         border: Border.all(color: colors.outlineVariant),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        ExcludeSemantics(child: Icon(icon, size: 16, color: colors.primary)),
-        const SizedBox(width: 6),
-        Flexible(
-            child: Text(text,
-                style: italic
-                    ? theme.textTheme.bodySmall
-                        ?.copyWith(fontStyle: FontStyle.italic)
-                    : theme.textTheme.bodySmall)),
-      ]),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(child: Icon(icon, size: 16, color: colors.primary)),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              text,
+              style: italic
+                  ? theme.textTheme.bodySmall?.copyWith(
+                      fontStyle: FontStyle.italic,
+                    )
+                  : theme.textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
     );
     final placed = Padding(
       padding: EdgeInsets.only(left: indent, top: 4, bottom: 4),
       child: Align(
         alignment: Alignment.centerLeft,
         child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: StoryPassage.maxWidth),
-            child: note),
+          constraints: const BoxConstraints(maxWidth: StoryPassage.maxWidth),
+          child: note,
+        ),
       ),
     );
     return switch (speaker) {

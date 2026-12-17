@@ -114,8 +114,11 @@ typedef _Shape = ({String name, String? mainNpc, List<String> others});
 
 const _Shape _noNpc = (name: 'no NPC', mainNpc: null, others: []);
 const _Shape _oneNpc = (name: 'one NPC', mainNpc: 'npc-1', others: []);
-const _Shape _threeNpcs =
-    (name: 'three NPCs', mainNpc: 'npc-1', others: ['npc-2', 'npc-3']);
+const _Shape _threeNpcs = (
+  name: 'three NPCs',
+  mainNpc: 'npc-1',
+  others: ['npc-2', 'npc-3'],
+);
 
 const _npcNames = {'npc-1': 'Edrin', 'npc-2': 'Brann', 'npc-3': 'Cora'};
 
@@ -126,25 +129,22 @@ String _reply(String narration, [List<Object?> proposals = const []]) =>
 /// player's turns 1 to 10. Each is a JSON object: a plain reply would get a
 /// follow-up request for its updates (#694).
 List<String> _scriptedTurns(_Shape shape) => [
-      _reply('Rain lashes the quay.'),
-      _reply(_firstNight, [_anchorPlace, _moveToAnchor]),
-      _reply('Beat 2.', [_duskFact, _ariMemoryFact]),
-      _reply('Beat 3.', [
-        _gateGoal,
-        if (shape.others.isNotEmpty) _brannMemoryFact,
-      ]),
-      for (var turn = 4; turn <= 10; turn++) _reply('Beat $turn.'),
-    ];
+  _reply('Rain lashes the quay.'),
+  _reply(_firstNight, [_anchorPlace, _moveToAnchor]),
+  _reply('Beat 2.', [_duskFact, _ariMemoryFact]),
+  _reply('Beat 3.', [_gateGoal, if (shape.others.isNotEmpty) _brannMemoryFact]),
+  for (var turn = 4; turn <= 10; turn++) _reply('Beat $turn.'),
+];
 
 /// The player's action on turn [turn].
 String _action(int turn) => turn == 1 ? 'look around' : 'act $turn';
 
 /// The text of a campaign fact.
 String _factText(CampaignFact fact) => switch (fact.record) {
-      Memory(:final content) => content,
-      WorldFact(:final statement) => statement,
-      _ => '',
-    };
+  Memory(:final content) => content,
+  WorldFact(:final statement) => statement,
+  _ => '',
+};
 
 /// One simple-mode campaign of [shape], played in direct mode against a
 /// model that sends the scripted replies in order, as the app plays it.
@@ -159,8 +159,7 @@ class _Game {
   var _next = 0;
   late String campaignId;
 
-  List<String> get _npcIds =>
-      [if (shape.mainNpc case final id?) id, ...shape.others];
+  List<String> get _npcIds => [?shape.mainNpc, ...shape.others];
 
   /// Saves the cards and creates the campaign as the simple creation page
   /// does (#432): the cards' title, no premise, narrative adventure.
@@ -183,17 +182,18 @@ class _Game {
         'description': description,
       });
     }
-    final campaign =
-        await LocalCampaignStore.fromDatabase(database).createCampaign(
-      title: defaultCampaignTitle(
-          'Ari', [for (final id in _npcIds) _npcNames[id]!]),
-      premise: '',
-      userCharacterId: _userId,
-      primaryNpcId: shape.mainNpc,
-      additionalNpcIds: shape.others,
-      playStyle: PlayStyle.narrative,
-      campaignType: CampaignType.adventure,
-    );
+    final campaign = await LocalCampaignStore.fromDatabase(database)
+        .createCampaign(
+          title: defaultCampaignTitle('Ari', [
+            for (final id in _npcIds) _npcNames[id]!,
+          ]),
+          premise: '',
+          userCharacterId: _userId,
+          primaryNpcId: shape.mainNpc,
+          additionalNpcIds: shape.others,
+          playStyle: PlayStyle.narrative,
+          campaignType: CampaignType.adventure,
+        );
     campaignId = campaign.id;
   }
 
@@ -202,29 +202,35 @@ class _Game {
 
   /// A direct provider on [database], as the app builds it.
   DirectTurnProvider provider(LocalDatabaseApi database) => DirectTurnProvider(
-        store: store(database),
-        sx5: Sx5Loader(sourceUrl: ''),
-        narrativeChecks: true,
-        openRouter: OpenRouterClient(
-          keyStore: FakeKeyStore(key: 'sk-test'),
-          httpClient: MockClient.streaming((request, body) async {
-            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-                as Map<String, dynamic>);
-            return sseResponse(
-                [openRouterDelta(replies[_next++]), openRouterDone]);
-          }),
-        ),
-      );
+    store: store(database),
+    sx5: Sx5Loader(sourceUrl: ''),
+    narrativeChecks: true,
+    openRouter: OpenRouterClient(
+      keyStore: FakeKeyStore(key: 'sk-test'),
+      httpClient: MockClient.streaming((request, body) async {
+        requests.add(
+          jsonDecode(await utf8.decoder.bind(body).join())
+              as Map<String, dynamic>,
+        );
+        return sseResponse([openRouterDelta(replies[_next++]), openRouterDone]);
+      }),
+    ),
+  );
 
-  Future<void> _drain(DirectTurnProvider provider, String input, String turn,
-          {bool opening = false}) =>
-      provider
-          .stream(TurnTrace('r'),
-              campaignId: campaignId,
-              playerInput: input,
-              turnId: '$campaignId-$turn',
-              opening: opening)
-          .drain<void>();
+  Future<void> _drain(
+    DirectTurnProvider provider,
+    String input,
+    String turn, {
+    bool opening = false,
+  }) => provider
+      .stream(
+        TurnTrace('r'),
+        campaignId: campaignId,
+        playerInput: input,
+        turnId: '$campaignId-$turn',
+        opening: opening,
+      )
+      .drain<void>();
 
   /// Plays the campaign's opening.
   Future<void> open(DirectTurnProvider provider) =>
@@ -245,9 +251,9 @@ class _Game {
 
   /// Every message of request [index], joined.
   String prompt(int index) => [
-        for (final message in requests[index]['messages'] as List)
-          messageText(message),
-      ].join('\n\n');
+    for (final message in requests[index]['messages'] as List)
+      messageText(message),
+  ].join('\n\n');
 
   /// The part of request [index] that summarises the older turns.
   String storySoFar(int index) {
@@ -262,10 +268,11 @@ class _Game {
       LocalRecapRepository(database).read(campaignId);
 
   Future<List<String>> facts(LocalDatabaseApi database) async => [
-        for (final fact
-            in await EngineStateStore(database).campaignFacts(campaignId))
-          _factText(fact),
-      ];
+    for (final fact in await EngineStateStore(
+      database,
+    ).campaignFacts(campaignId))
+      _factText(fact),
+  ];
 }
 
 /// The time limit of the reopening tests (#617). They are slow by design,
@@ -291,9 +298,12 @@ void main() {
         Future<void> expectSavedThrough(int sequence) async {
           expect((await game.recap(database))?.throughSequence, sequence);
           expect(
-              await database.listCampaignItems(
-                  EngineTables.journalEntries, game.campaignId),
-              hasLength(sequence));
+            await database.listCampaignItems(
+              EngineTables.journalEntries,
+              game.campaignId,
+            ),
+            hasLength(sequence),
+          );
         }
 
         await game.open(provider);
@@ -316,9 +326,13 @@ void main() {
         final turns = await game.store(database).listTurns(game.campaignId);
         expect(turns, hasLength(11));
         final journal = await database.listCampaignItems(
-            EngineTables.journalEntries, game.campaignId);
-        expect({for (final entry in journal) entry['turn_id']},
-            {for (final turn in turns) turn['id']});
+          EngineTables.journalEntries,
+          game.campaignId,
+        );
+        expect(
+          {for (final entry in journal) entry['turn_id']},
+          {for (final turn in turns) turn['id']},
+        );
 
         // The place, and the turns from t1 on are there.
         final anchor = (await state.locations(game.campaignId)).single;
@@ -331,30 +345,31 @@ void main() {
 
         // The facts, with the cast NPC's memory for three NPCs.
         final facts = await state.campaignFacts(game.campaignId);
-        expect({
-          for (final fact in facts) _factText(fact)
-        }, {
-          _dusk,
-          _ariMemory,
-          if (shape.others.isNotEmpty) _brannMemory,
-        });
+        expect(
+          {for (final fact in facts) _factText(fact)},
+          {_dusk, _ariMemory, if (shape.others.isNotEmpty) _brannMemory},
+        );
         if (shape.others.isNotEmpty) {
           expect(
-              facts
-                  .singleWhere((fact) => _factText(fact) == _brannMemory)
-                  .ownerId,
-              'npc-2');
+            facts
+                .singleWhere((fact) => _factText(fact) == _brannMemory)
+                .ownerId,
+            'npc-2',
+          );
         }
 
         // NPC state goes to the main NPC, and is skipped with none.
         final npcStates = await database.listCampaignItems(
-            EngineTables.npcStates, game.campaignId);
+          EngineTables.npcStates,
+          game.campaignId,
+        );
         if (shape.mainNpc == null) {
           expect(npcStates, isEmpty);
         } else {
           expect(npcStates.single['character_id'], 'npc-1');
-          expect(
-              (await state.npcState(game.campaignId, 'npc-1'))!.goals, [_goal]);
+          expect((await state.npcState(game.campaignId, 'npc-1'))!.goals, [
+            _goal,
+          ]);
         }
         final t3 = turns[3];
         final proposed = [
@@ -370,10 +385,16 @@ void main() {
 
         // Narrative play records no check and no continuity warning.
         for (final turn in turns) {
-          expect(turn.containsKey('outcomes'), isFalse,
-              reason: '${turn['id']}');
-          expect(turn.containsKey('rules_results'), isFalse,
-              reason: '${turn['id']}');
+          expect(
+            turn.containsKey('outcomes'),
+            isFalse,
+            reason: '${turn['id']}',
+          );
+          expect(
+            turn.containsKey('rules_results'),
+            isFalse,
+            reason: '${turn['id']}',
+          );
         }
 
         // The last turn's prompt uses what the earlier turns saved.
@@ -412,11 +433,11 @@ void main() {
         Future<int> journal() async =>
             (await JournalService(database).load(game.campaignId)).length;
         Future<List<String>> places() async => [
-              for (final item
-                  in (await PlacesService(database).load(game.campaignId))
-                      .places)
-                item.place.name,
-            ];
+          for (final item in (await PlacesService(
+            database,
+          ).load(game.campaignId)).places)
+            item.place.name,
+        ];
         Future<List<String>> goals() async =>
             (await NpcStateService(database).load(game.campaignId)).goals;
 
@@ -452,8 +473,9 @@ void main() {
   });
 
   group('turning Advanced features on and off', () {
-    testWidgets('shows what simple play saved, and loses none of it',
-        (tester) async {
+    testWidgets('shows what simple play saved, and loses none of it', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1280, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -476,37 +498,49 @@ void main() {
 
       Future<void> show(Widget home) async {
         await tester.pumpWidget(
-            MaterialApp(key: UniqueKey(), theme: storybookTheme(), home: home));
+          MaterialApp(key: UniqueKey(), theme: storybookTheme(), home: home),
+        );
         await tester.pumpAndSettle();
       }
 
       Future<void> showJournal(_Game game) =>
           show(JournalPage(campaignId: game.campaignId, journal: journal));
 
-      Future<void> showPlay(bool advanced) => show(ConversationPage(
-            campaignId: one.campaignId,
-            cache: SecureStorageCacheStore(MemoryStorage()),
-            streamClient: FakeTurnProvider(recap: 'Recap: So far.', turns: [
+      Future<void> showPlay(bool advanced) => show(
+        ConversationPage(
+          campaignId: one.campaignId,
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          streamClient: FakeTurnProvider(
+            recap: 'Recap: So far.',
+            turns: [
               TurnRecord(
-                  id: '${one.campaignId}-t1',
-                  playerInput: _action(1),
-                  narration: _firstNight),
-            ]).client,
-            outlines:
-                OutlineService(database: database, mode: ProviderMode.offline),
-            npcState: npcState,
-            journal: journal,
-            places: places,
-            cast: CampaignCastService(database,
-                characters: LocalCampaignStore(
-                    campaigns: LocalCampaignRepository(database),
-                    characters: LocalCharacterRepository(database))),
-            playStyle: PlayStyleService(database),
-            contentLimits: ContentLimitsService(database),
-            modelSettings: CampaignModelSettingsService(database),
-            textSize: StoryTextSizeStore(database),
-            advancedFeatures: advanced,
-          ));
+                id: '${one.campaignId}-t1',
+                playerInput: _action(1),
+                narration: _firstNight,
+              ),
+            ],
+          ).client,
+          outlines: OutlineService(
+            database: database,
+            mode: ProviderMode.offline,
+          ),
+          npcState: npcState,
+          journal: journal,
+          places: places,
+          cast: CampaignCastService(
+            database,
+            characters: LocalCampaignStore(
+              campaigns: LocalCampaignRepository(database),
+              characters: LocalCharacterRepository(database),
+            ),
+          ),
+          playStyle: PlayStyleService(database),
+          contentLimits: ContentLimitsService(database),
+          modelSettings: CampaignModelSettingsService(database),
+          textSize: StoryTextSizeStore(database),
+          advancedFeatures: advanced,
+        ),
+      );
 
       const hidden = ['Journal', 'Places', 'Map', 'NPC state'];
 
@@ -527,13 +561,19 @@ void main() {
       await show(MapPage(campaignId: one.campaignId, places: places));
       final marker = find.byType(MapMarker);
       expect(marker, findsOneWidget);
-      expect(find.descendant(of: marker, matching: find.text(_anchor)),
-          findsOneWidget);
-      expect(find.descendant(of: marker, matching: find.text('You are here')),
-          findsOneWidget);
+      expect(
+        find.descendant(of: marker, matching: find.text(_anchor)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: marker, matching: find.text('You are here')),
+        findsOneWidget,
+      );
 
       Finder within(String key, String text) => find.descendant(
-          of: find.byKey(Key(key)), matching: find.textContaining(text));
+        of: find.byKey(Key(key)),
+        matching: find.textContaining(text),
+      );
       await show(NpcStatePage(campaignId: one.campaignId, npcState: npcState));
       expect(within('npc-goals', _goal), findsOneWidget);
       expect(within('npc-facts', _dusk), findsOneWidget);

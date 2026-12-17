@@ -12,13 +12,14 @@ import 'widgets/characters_view.dart';
 /// play. Editing one changes only this campaign's copy. Nothing plays here,
 /// so Edit is never disabled for a turn.
 class CampaignCharactersPage extends StatefulWidget {
-  const CampaignCharactersPage(
-      {required this.campaignId,
-      required this.title,
-      required this.characters,
-      required this.cast,
-      this.advancedFeatures = true,
-      super.key});
+  const CampaignCharactersPage({
+    required this.campaignId,
+    required this.title,
+    required this.characters,
+    required this.cast,
+    this.advancedFeatures = true,
+    super.key,
+  });
 
   final String campaignId;
 
@@ -40,7 +41,9 @@ class CampaignCharactersPage extends StatefulWidget {
 
 class _CampaignCharactersPageState extends State<CampaignCharactersPage> {
   late final CharactersController _controller = CharactersController(
-      campaignId: widget.campaignId, service: widget.characters);
+    campaignId: widget.campaignId,
+    service: widget.characters,
+  );
 
   @override
   void initState() {
@@ -57,36 +60,43 @@ class _CampaignCharactersPageState extends State<CampaignCharactersPage> {
   Widget _editAction(PlayCharacter character) {
     final name = character.name.isEmpty ? 'Unnamed' : character.name;
     return IconButton(
-        key: Key('edit-character-${character.id}'),
-        tooltip: 'Edit $name',
-        icon: const Icon(Icons.edit_outlined),
-        onPressed: () => _edit(character));
+      key: Key('edit-character-${character.id}'),
+      tooltip: 'Edit $name',
+      icon: const Icon(Icons.edit_outlined),
+      onPressed: () => _edit(character),
+    );
   }
 
   Future<void> _edit(PlayCharacter character) async {
     final (role, label) = editorRoleOf(character.role);
-    await editCampaignCharacter(context,
-        campaignId: widget.campaignId,
-        characterId: character.id,
-        role: role,
-        roleLabel: label,
-        narrative: _controller.characters?.narrative ?? false,
-        cast: widget.cast,
-        advancedFeatures: widget.advancedFeatures);
+    await editCampaignCharacter(
+      context,
+      campaignId: widget.campaignId,
+      characterId: character.id,
+      role: role,
+      roleLabel: label,
+      narrative: _controller.characters?.narrative ?? false,
+      cast: widget.cast,
+      advancedFeatures: widget.advancedFeatures,
+    );
     if (mounted) unawaited(_controller.refresh());
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      key: const Key('campaign-characters-page'),
-      body: SafeArea(
-          child: Semantics(
-              label: 'Characters of ${widget.title}',
-              container: true,
-              explicitChildNodes: true,
-              child: CharactersView(
-                  title: 'Edit characters',
-                  controller: _controller,
-                  onClose: () => Navigator.of(context).pop(),
-                  actionFor: _editAction))));
+    key: const Key('campaign-characters-page'),
+    body: SafeArea(
+      child: Semantics(
+        label: 'Characters of ${widget.title}',
+        container: true,
+        explicitChildNodes: true,
+        child: CharactersView(
+          title: 'Edit characters',
+          controller: _controller,
+          onClose: () => Navigator.of(context).pop(),
+          actionFor: _editAction,
+        ),
+      ),
+    ),
+  );
 }

@@ -37,18 +37,18 @@ enum CampaignKeyEffect {
 /// One per-campaign settings key: its format and its effect per operation.
 class CampaignSettingKey {
   CampaignSettingKey({required this.of, required this.effects})
-      : assert(
-          CampaignKeyOperation.values.every(effects.containsKey),
-          'every operation needs an effect',
+    : assert(
+        CampaignKeyOperation.values.every(effects.containsKey),
+        'every operation needs an effect',
+      ),
+      assert(
+        effects.entries.every(
+          (e) =>
+              e.value != CampaignKeyEffect.carry ||
+              e.key == CampaignKeyOperation.safetyCopy,
         ),
-        assert(
-          effects.entries.every(
-            (e) =>
-                e.value != CampaignKeyEffect.carry ||
-                e.key == CampaignKeyOperation.safetyCopy,
-          ),
-          'only a safety copy carries',
-        );
+        'only a safety copy carries',
+      );
 
   /// The settings key for a campaign id.
   final String Function(String campaignId) of;
@@ -108,20 +108,18 @@ abstract final class CampaignSettingKeys {
   static Set<String> clearedBy(
     CampaignKeyOperation operation,
     String campaignId,
-  ) =>
-      {
-        for (final key in all)
-          if (key.effects[operation] == CampaignKeyEffect.clear)
-            key.of(campaignId),
-      };
+  ) => {
+    for (final key in all)
+      if (key.effects[operation] == CampaignKeyEffect.clear) key.of(campaignId),
+  };
 
   /// The keys a safety copy saves and brings back.
   static List<CampaignSettingKey> get carriedBySafetyCopy => [
-        for (final key in all)
-          if (key.effects[CampaignKeyOperation.safetyCopy] ==
-              CampaignKeyEffect.carry)
-            key,
-      ];
+    for (final key in all)
+      if (key.effects[CampaignKeyOperation.safetyCopy] ==
+          CampaignKeyEffect.carry)
+        key,
+  ];
 
   static const _playEffects = {
     CampaignKeyOperation.delete: CampaignKeyEffect.clear,

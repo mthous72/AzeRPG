@@ -57,8 +57,10 @@ const outlineInvalidReply = 'outline_invalid_reply';
 /// succeed. The message never quotes the reply.
 class OutlineReplyError extends EngineError {
   const OutlineReplyError(this.problem)
-      : super('The model returned an outline that could not be used. '
-            'Try again, or try another model.');
+    : super(
+        'The model returned an outline that could not be used. '
+        'Try again, or try another model.',
+      );
 
   /// What was wrong, for logs and tests. It names fields and counts and
   /// never quotes the reply.
@@ -81,27 +83,33 @@ class OutlineReplyError extends EngineError {
 /// [places] (see `outlinePlacesText`), when not empty, follows the
 /// instructions, and [cast] (see `outlineCastText`), when not empty,
 /// follows the places, before the safety part.
-String outlineSystemPrompt(Campaign campaign,
-    {bool relationship = false,
-    String relationshipStart = RelationshipBand.uncertain,
-    (String, String)? relationshipPair,
-    String contentLimits = '',
-    String places = '',
-    String cast = ''}) {
+String outlineSystemPrompt(
+  Campaign campaign, {
+  bool relationship = false,
+  String relationshipStart = RelationshipBand.uncertain,
+  (String, String)? relationshipPair,
+  String contentLimits = '',
+  String places = '',
+  String cast = '',
+}) {
   final start = relationship ? relationshipOutlineStart(relationshipStart) : '';
   final arc = relationshipPair == null
       ? relationshipOutlineInstructions
       : gameMasterRelationshipOutlineInstructions(
-          relationshipPair.$1, relationshipPair.$2);
+          relationshipPair.$1,
+          relationshipPair.$2,
+        );
   final planned = relationship
       ? start.isEmpty
-          ? '$outlineInstructions\n\n$arc'
-          : '$outlineInstructions\n\n$arc\n\n$start'
+            ? '$outlineInstructions\n\n$arc'
+            : '$outlineInstructions\n\n$arc\n\n$start'
       : outlineInstructions;
   final placed = places.isEmpty ? planned : '$planned\n\n$places';
   final instructions = cast.isEmpty ? placed : '$placed\n\n$cast';
   final safety = withContentLimits(
-      campaign.promptSettings.contentBoundaries, contentLimits);
+    campaign.promptSettings.contentBoundaries,
+    contentLimits,
+  );
   return pyStrip(safety).isEmpty
       ? instructions
       : '$instructions\n\n[safety]\n$safety';
@@ -116,18 +124,26 @@ const outlineActOutputTokens = 10000;
 /// [prompt] (see `OutlineGenerator.buildPrompt`), then what this reply
 /// holds, then the acts already [written], so the model continues them and
 /// reuses their places' names (#412).
-String outlineActPrompt(String prompt, OutlineParameters request, int act,
-    List<GeneratedOutline> written) {
+String outlineActPrompt(
+  String prompt,
+  OutlineParameters request,
+  int act,
+  List<GeneratedOutline> written,
+) {
   final total = request.actCount;
   final buffer = StringBuffer(prompt)
-    ..write('\n\nThe outline is written one act at a time. Write act $act of '
-        '$total now: reply with {"acts": [...]} holding only that act, with '
-        '${request.scenesPerAct} scenes of ${request.beatsPerScene} beats each.');
+    ..write(
+      '\n\nThe outline is written one act at a time. Write act $act of '
+      '$total now: reply with {"acts": [...]} holding only that act, with '
+      '${request.scenesPerAct} scenes of ${request.beatsPerScene} beats each.',
+    );
   if (written.isNotEmpty) {
     buffer
-      ..write('\nThe acts already written follow. Continue the story from '
-          'them and do not repeat them. A scene at a place they name gives '
-          'that place\'s name.\n')
+      ..write(
+        '\nThe acts already written follow. Continue the story from '
+        'them and do not repeat them. A scene at a place they name gives '
+        'that place\'s name.\n',
+      )
       ..write(outlineActsText(written));
   }
   if (act == total && total > 1) {
@@ -157,8 +173,7 @@ String outlineActsText(List<GeneratedOutline> written) {
                 'title': scene.title,
                 'objective': scene.objective,
                 'director_notes': scene.directorNotes,
-                if (_placeSummary(part.scenePlaces[scene.id]) case final place?)
-                  'location': place,
+                'location': ?_placeSummary(part.scenePlaces[scene.id]),
                 'beats': [
                   for (final beatId in scene.beatIds)
                     if (beats[beatId] case final beat?)
@@ -194,8 +209,10 @@ Map<String, Object?>? _placeSummary(Map<String, dynamic>? place) {
 /// generation notes keep their order; the scenes' places and the repairs
 /// are combined.
 GeneratedOutline mergeOutlineActs(
-    List<GeneratedOutline> parts, OutlineRequest request,
-    {EngineEnv env = const EngineEnv()}) {
+  List<GeneratedOutline> parts,
+  OutlineRequest request, {
+  EngineEnv env = const EngineEnv(),
+}) {
   final campaignId = request.campaignId;
   if (campaignId == null) {
     throw const InvalidInputError('campaign id is required');
@@ -208,26 +225,30 @@ GeneratedOutline mergeOutlineActs(
       'brief': request.brief,
       'acts': [
         for (final part in parts)
-          for (final act in part.draft.acts) act.json
+          for (final act in part.draft.acts) act.json,
       ],
       'scenes': [
         for (final part in parts)
-          for (final scene in part.draft.scenes) scene.json
+          for (final scene in part.draft.scenes) scene.json,
       ],
       'beats': [
         for (final part in parts)
-          for (final beat in part.draft.beats) beat.json
+          for (final beat in part.draft.beats) beat.json,
       ],
       'generation_notes': [
-        for (final part in parts) ...part.draft.generationNotes
+        for (final part in parts) ...part.draft.generationNotes,
       ],
     }, env);
-    return GeneratedOutline(draft,
-        scenePlaces: {for (final part in parts) ...part.scenePlaces},
-        repairs: {for (final part in parts) ...part.repairs});
+    return GeneratedOutline(
+      draft,
+      scenePlaces: {for (final part in parts) ...part.scenePlaces},
+      repairs: {for (final part in parts) ...part.repairs},
+    );
   } on ValidationError catch (error) {
-    throw OutlineReplyError('${error.model} has a field that is missing or '
-        'not acceptable: ${error.issues.first.loc.join('.')}');
+    throw OutlineReplyError(
+      '${error.model} has a field that is missing or '
+      'not acceptable: ${error.issues.first.loc.join('.')}',
+    );
   }
 }
 
@@ -270,9 +291,11 @@ const _outcomesRepaired = 'outcomes_repaired';
 /// the contract's shape, has fewer acts, scenes or beats than asked for,
 /// is missing a title or label, has an object or list where text belongs,
 /// or repeats director notes in a player summary.
-OutlineDraft parseOutlineReply(String raw, OutlineRequest request,
-        {EngineEnv env = const EngineEnv()}) =>
-    readOutlineReply(raw, request, env: env).draft;
+OutlineDraft parseOutlineReply(
+  String raw,
+  OutlineRequest request, {
+  EngineEnv env = const EngineEnv(),
+}) => readOutlineReply(raw, request, env: env).draft;
 
 /// Like [parseOutlineReply], and also reads the place each scene names
 /// (#352) into [GeneratedOutline.scenePlaces]. A scene's place is read
@@ -301,8 +324,11 @@ OutlineDraft parseOutlineReply(String raw, OutlineRequest request,
 /// It never repairs JSON syntax, invents titles or accepts fewer items
 /// than asked for, and real director notes are never let into a player
 /// summary.
-GeneratedOutline readOutlineReply(String raw, OutlineRequest request,
-    {EngineEnv env = const EngineEnv()}) {
+GeneratedOutline readOutlineReply(
+  String raw,
+  OutlineRequest request, {
+  EngineEnv env = const EngineEnv(),
+}) {
   final campaignId = request.campaignId;
   if (campaignId == null) {
     throw const InvalidInputError('campaign id is required');
@@ -330,15 +356,25 @@ GeneratedOutline readOutlineReply(String raw, OutlineRequest request,
   final beats = <Map<String, dynamic>>[];
   final scenePlaces = <String, Map<String, dynamic>>{};
   try {
-    for (final actReply
-        in _items(reply, 'acts', 'the reply', request.actCount, repairs)) {
+    for (final actReply in _items(
+      reply,
+      'acts',
+      'the reply',
+      request.actCount,
+      repairs,
+    )) {
       final act = Act.schema.validate({
         'title': _titleText(actReply, 'title', repairs),
         'purpose': _text(actReply, 'purpose', repairs),
       }, env);
       acts.add(act);
       for (final sceneReply in _items(
-          actReply, 'scenes', 'an act', request.scenesPerAct, repairs)) {
+        actReply,
+        'scenes',
+        'an act',
+        request.scenesPerAct,
+        repairs,
+      )) {
         final scene = Scene.schema.validate({
           'title': _titleText(sceneReply, 'title', repairs),
           'objective': _text(sceneReply, 'objective', repairs),
@@ -350,7 +386,12 @@ GeneratedOutline readOutlineReply(String raw, OutlineRequest request,
           scenePlaces[scene['id'] as String] = place;
         }
         for (final beatReply in _items(
-            sceneReply, 'beats', 'a scene', request.beatsPerScene, repairs)) {
+          sceneReply,
+          'beats',
+          'a scene',
+          request.beatsPerScene,
+          repairs,
+        )) {
           final notes = _notes(beatReply, repairs);
           final summary = _text(beatReply, 'player_summary', repairs);
           _checkNoLeak(notes, summary, 'a beat');
@@ -377,8 +418,11 @@ GeneratedOutline readOutlineReply(String raw, OutlineRequest request,
             'possible_outcomes': outcomes,
           }, env);
           for (final outcome in outcomes) {
-            _checkNoLeak(outcome['director_notes'], outcome['player_summary'],
-                'a possible outcome');
+            _checkNoLeak(
+              outcome['director_notes'],
+              outcome['player_summary'],
+              'a possible outcome',
+            );
           }
           beats.add(beat);
           (scene['beat_ids'] as List).add(beat['id']);
@@ -404,16 +448,23 @@ GeneratedOutline readOutlineReply(String raw, OutlineRequest request,
     return GeneratedOutline(draft, scenePlaces: scenePlaces, repairs: repairs);
   } on ValidationError catch (error) {
     // The issues name fields; their messages can quote the reply.
-    throw OutlineReplyError('${error.model} has a field that is missing or '
-        'not acceptable: ${error.issues.first.loc.join('.')}');
+    throw OutlineReplyError(
+      '${error.model} has a field that is missing or '
+      'not acceptable: ${error.issues.first.loc.join('.')}',
+    );
   }
 }
 
 /// The first [count] objects under [key] of [parent]. Items that are not
 /// objects are dropped and extra items trimmed, recording each in
 /// [repairs]; fewer than [count] objects are refused.
-List<Map<String, dynamic>> _items(Map<String, dynamic> parent, String key,
-    String where, int count, Set<String> repairs) {
+List<Map<String, dynamic>> _items(
+  Map<String, dynamic> parent,
+  String key,
+  String where,
+  int count,
+  Set<String> repairs,
+) {
   final items = parent[key];
   if (items is! List) {
     throw OutlineReplyError('$key of $where is not a list of objects');
@@ -422,7 +473,8 @@ List<Map<String, dynamic>> _items(Map<String, dynamic> parent, String key,
   if (objects.length != items.length) repairs.add(_nonObjectItemsDropped);
   if (objects.length < count) {
     throw OutlineReplyError(
-        '$where has ${objects.length} $key, not the $count asked for');
+      '$where has ${objects.length} $key, not the $count asked for',
+    );
   }
   if (objects.length > count) {
     repairs.add(_extraItemsTrimmed);
@@ -517,7 +569,9 @@ Object? _notes(Map<String, dynamic> item, Set<String> repairs) {
 /// one object becomes a list, and anything else is dropped, recording
 /// `outcomes_repaired`.
 List<Map<String, dynamic>> _outcomes(
-    Map<String, dynamic> beat, Set<String> repairs) {
+  Map<String, dynamic> beat,
+  Set<String> repairs,
+) {
   final value = beat['possible_outcomes'];
   if (value == null) return const [];
   if (value is Map<String, dynamic>) {
@@ -547,7 +601,8 @@ void _checkNoLeak(Object? notes, Object? summary, String where) {
   final secret = pyStrip(notes).toLowerCase();
   if (secret.isNotEmpty && summary.toLowerCase().contains(secret)) {
     throw OutlineReplyError(
-        'the player summary of $where repeats its director notes');
+      'the player summary of $where repeats its director notes',
+    );
   }
 }
 
@@ -559,8 +614,11 @@ typedef OutlineActProgress = void Function(int act, int total);
 /// [readOutlineReply]; the acts are merged with [mergeOutlineActs]. Any
 /// act that fails fails the outline.
 class ModelOutlineProvider implements OutlineProvider {
-  const ModelOutlineProvider(this.complete,
-      {this.env = const EngineEnv(), this.onAct});
+  const ModelOutlineProvider(
+    this.complete, {
+    this.env = const EngineEnv(),
+    this.onAct,
+  });
 
   /// Sends one act's prompt to the model and returns its whole reply.
   /// [request] asks for one act.
@@ -572,13 +630,17 @@ class ModelOutlineProvider implements OutlineProvider {
 
   @override
   Future<GeneratedOutline> generate(
-      String prompt, OutlineRequest request) async {
+    String prompt,
+    OutlineRequest request,
+  ) async {
     final one = request.copyWith({'act_count': 1});
     final written = <GeneratedOutline>[];
     for (var act = 1; act <= request.actCount; act++) {
       onAct?.call(act, request.actCount);
-      final raw =
-          await complete(outlineActPrompt(prompt, request, act, written), one);
+      final raw = await complete(
+        outlineActPrompt(prompt, request, act, written),
+        one,
+      );
       written.add(readOutlineReply(raw, one, env: env));
     }
     return mergeOutlineActs(written, request, env: env);

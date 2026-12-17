@@ -35,9 +35,10 @@ class _FailingDefaults implements DefaultModelsService {
   final Object error;
 
   @override
-  Future<DefaultModelsCheck?> check(String campaignId,
-          {required bool advanced}) async =>
-      const DefaultModelsCheck(differences: [], fingerprint: 'f');
+  Future<DefaultModelsCheck?> check(
+    String campaignId, {
+    required bool advanced,
+  }) async => const DefaultModelsCheck(differences: [], fingerprint: 'f');
 
   @override
   Future<bool> useDefaults(String campaignId) async => throw error;
@@ -59,11 +60,15 @@ void main() {
     database = MemoryDatabase();
     keys = InMemorySecureKeyStore();
     modelSettings = CampaignModelSettingsService(database);
-    await saveCampaignRows(database, _campaignId, campaign: {
-      'prompt_settings': {
-        'model_settings': const CampaignModelSettings().toJson(),
+    await saveCampaignRows(
+      database,
+      _campaignId,
+      campaign: {
+        'prompt_settings': {
+          'model_settings': const CampaignModelSettings().toJson(),
+        },
       },
-    });
+    );
   });
 
   /// Sets the campaign's provider.
@@ -138,8 +143,9 @@ void main() {
     });
 
     test('a key that cannot be read counts as missing', () async {
-      final controller =
-          readiness(keyStore: FakeKeyStore(readError: StateError('locked')));
+      final controller = readiness(
+        keyStore: FakeKeyStore(readError: StateError('locked')),
+      );
 
       await controller.checkConnection();
 
@@ -170,19 +176,24 @@ void main() {
       expect(controller.providerUnknown, isTrue);
     });
 
-    test('the provider is OpenRouter without a router or when unreadable',
-        () async {
-      await useProvider('groq');
-      expect(await readiness().campaignProvider(), openRouterProviderId);
-      expect(
+    test(
+      'the provider is OpenRouter without a router or when unreadable',
+      () async {
+        await useProvider('groq');
+        expect(await readiness().campaignProvider(), openRouterProviderId);
+        expect(
           await readiness(
-                  providers: testRouter(keys),
-                  settings: _UnreadableModelSettings())
-              .campaignProvider(),
-          openRouterProviderId);
-      expect(await readiness(providers: testRouter(keys)).campaignProvider(),
-          'groq');
-    });
+            providers: testRouter(keys),
+            settings: _UnreadableModelSettings(),
+          ).campaignProvider(),
+          openRouterProviderId,
+        );
+        expect(
+          await readiness(providers: testRouter(keys)).campaignProvider(),
+          'groq',
+        );
+      },
+    );
 
     test('a recheck says when play just became possible', () async {
       final controller = readiness();
@@ -218,10 +229,11 @@ void main() {
     test('a check that ends after dispose changes nothing', () async {
       await keys.writeOpenRouterKey('sk-or-v1-test');
       final controller = PlayReadinessController(
-          campaignId: _campaignId,
-          direct: true,
-          keyStore: keys,
-          modelSettings: modelSettings);
+        campaignId: _campaignId,
+        direct: true,
+        keyStore: keys,
+        modelSettings: modelSettings,
+      );
 
       final check = controller.checkConnection();
       controller.dispose();
@@ -236,11 +248,15 @@ void main() {
     setUp(() async {
       await keys.writeOpenRouterKey('sk-or-v1-test');
       await keys.writeProviderKey('groq', 'gsk-test');
-      final defaults =
-          DefaultPromptSettingsStore(LocalSettingsRepository(database));
-      await defaults.save(const CampaignPromptSettings(
+      final defaults = DefaultPromptSettingsStore(
+        LocalSettingsRepository(database),
+      );
+      await defaults.save(
+        const CampaignPromptSettings(
           storyTone: '',
-          modelSettings: CampaignModelSettings(provider: 'groq')));
+          modelSettings: CampaignModelSettings(provider: 'groq'),
+        ),
+      );
       defaultModels = DefaultModelsService(
         defaults: defaults,
         campaigns: modelSettings,
@@ -292,8 +308,9 @@ void main() {
     });
 
     test("a failed Don't ask still hides it for this visit", () async {
-      final controller =
-          readiness(defaultModels: _FailingDefaults(StateError('disk full')));
+      final controller = readiness(
+        defaultModels: _FailingDefaults(StateError('disk full')),
+      );
       await controller.checkDefaults();
 
       await controller.dontAskDefaults(controller.defaultsCheck!);
@@ -302,8 +319,10 @@ void main() {
     });
 
     test('Use my defaults switches the campaign and hides it', () async {
-      final controller =
-          readiness(providers: testRouter(keys), defaultModels: defaultModels);
+      final controller = readiness(
+        providers: testRouter(keys),
+        defaultModels: defaultModels,
+      );
       await controller.checkDefaults();
 
       expect(await controller.useDefaults(), isNull);
@@ -314,18 +333,24 @@ void main() {
 
     test('a failed Use my defaults says why and keeps the notice', () async {
       final missing = readiness(
-          defaultModels: _FailingDefaults(
-              const CampaignModelSettingsException('Campaign not found.')));
+        defaultModels: _FailingDefaults(
+          const CampaignModelSettingsException('Campaign not found.'),
+        ),
+      );
       await missing.checkDefaults();
       expect(await missing.useDefaults(), 'Campaign not found.');
       expect(missing.defaultsCheck, isNotNull);
 
       final failing = readiness(
-          defaultModels:
-              _FailingDefaults(PlatformException(code: 'io', message: 'disk')));
+        defaultModels: _FailingDefaults(
+          PlatformException(code: 'io', message: 'disk'),
+        ),
+      );
       await failing.checkDefaults();
       expect(
-          await failing.useDefaults(), 'The default models could not be used.');
+        await failing.useDefaults(),
+        'The default models could not be used.',
+      );
       expect(failing.defaultsCheck, isNotNull);
     });
   });

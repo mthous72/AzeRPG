@@ -29,57 +29,70 @@ const campaignId = 'c';
 const userId = 'user-c';
 const npcId = 'npc-c';
 
-Map<String, dynamic> change(String character, String type,
-        {int? amount, String? condition}) =>
-    {
-      'type': 'mechanical_change',
-      'updates': {
-        'character': character,
-        'change': type,
-        if (amount != null) 'amount': amount,
-        if (condition != null) 'condition': condition,
-      },
-      'reason': 'The story says so.',
-    };
+Map<String, dynamic> change(
+  String character,
+  String type, {
+  int? amount,
+  String? condition,
+}) => {
+  'type': 'mechanical_change',
+  'updates': {
+    'character': character,
+    'change': type,
+    'amount': ?amount,
+    'condition': ?condition,
+  },
+  'reason': 'The story says so.',
+};
 
 String reply(String narration, [List<Object?> proposals = const []]) =>
     jsonEncode({'narration': narration, 'proposals': proposals});
 
 /// A character dying at 0 of [maximum] hit points with [successes] and
 /// [failures], or with [conditions] in place of dying.
-MechanicalState dying(
-        {int successes = 0,
-        int failures = 0,
-        int maximum = 12,
-        List<String>? conditions}) =>
-    MechanicalState.validate({
-      'hit_points_current': 0,
-      'hit_points_maximum': maximum,
-      'conditions': conditions ?? ['unconscious'],
-      if (conditions == null) ...{
-        'death_save_successes': successes,
-        'death_save_failures': failures,
-      },
-    });
+MechanicalState dying({
+  int successes = 0,
+  int failures = 0,
+  int maximum = 12,
+  List<String>? conditions,
+}) => MechanicalState.validate({
+  'hit_points_current': 0,
+  'hit_points_maximum': maximum,
+  'conditions': conditions ?? ['unconscious'],
+  if (conditions == null) ...{
+    'death_save_successes': successes,
+    'death_save_failures': failures,
+  },
+});
 
-MechanicalState hp(int current, int maximum) => MechanicalState.validate(
-    {'hit_points_current': current, 'hit_points_maximum': maximum});
+MechanicalState hp(int current, int maximum) => MechanicalState.validate({
+  'hit_points_current': current,
+  'hit_points_maximum': maximum,
+});
 
 Turn turnWith(List<Map<String, dynamic>> proposals) => Turn.validate({
-      'campaign_id': campaignId,
-      'player_input': 'wait',
-      'narration': 'Time passes.',
-      'proposed_updates': proposals,
-    });
+  'campaign_id': campaignId,
+  'player_input': 'wait',
+  'narration': 'Time passes.',
+  'proposed_updates': proposals,
+});
 
-MechanicalResult apply(List<Map<String, dynamic>> proposals,
-        {required MechanicalState player, MechanicalState? npc}) =>
-    applyMechanicalProposals(turnWith(proposals), {
-      MechanicalTarget.player:
-          MechanicalCharacter(characterId: userId, name: 'Ari', state: player),
-      MechanicalTarget.npc: MechanicalCharacter(
-          characterId: npcId, name: 'Edrin', state: npc ?? hp(8, 8)),
-    });
+MechanicalResult apply(
+  List<Map<String, dynamic>> proposals, {
+  required MechanicalState player,
+  MechanicalState? npc,
+}) => applyMechanicalProposals(turnWith(proposals), {
+  MechanicalTarget.player: MechanicalCharacter(
+    characterId: userId,
+    name: 'Ari',
+    state: player,
+  ),
+  MechanicalTarget.npc: MechanicalCharacter(
+    characterId: npcId,
+    name: 'Edrin',
+    state: npc ?? hp(8, 8),
+  ),
+});
 
 void main() {
   group('a death save', () {
@@ -90,10 +103,14 @@ void main() {
       final save = roll('turn-13', dying(successes: 1, failures: 2));
       expect(save.die, 12);
       expect(save.outcome, DeathSaveOutcome.success);
-      expect((save.state.deathSaveSuccesses, save.state.deathSaveFailures),
-          (2, 2));
       expect(
-          save.summary, 'Death save: 12, a success (2 successes, 2 failures).');
+        (save.state.deathSaveSuccesses, save.state.deathSaveFailures),
+        (2, 2),
+      );
+      expect(
+        save.summary,
+        'Death save: 12, a success (2 successes, 2 failures).',
+      );
     });
 
     test('under 10 is a failure', () {
@@ -119,7 +136,9 @@ void main() {
       expect(save.state.conditions, isEmpty);
       expect(save.state.deathSaveFailures, isNull);
       expect(
-          save.summary, 'Death save: 20! Ari regains 1 hit point and wakes.');
+        save.summary,
+        'Death save: 20! Ari regains 1 hit point and wakes.',
+      );
     });
 
     test('three successes make the character stable', () {
@@ -143,7 +162,9 @@ void main() {
 
     test('a two-failure 1 at two failures kills, too', () {
       expect(
-          roll('turn-33', dying(failures: 2)).outcome, DeathSaveOutcome.dead);
+        roll('turn-33', dying(failures: 2)).outcome,
+        DeathSaveOutcome.dead,
+      );
     });
 
     test('the same turn rolls the same die', () {
@@ -183,41 +204,48 @@ void main() {
     });
 
     test('massive damage kills outright', () {
-      final result =
-          apply([change('player', 'damage', amount: 17)], player: hp(5, 12));
+      final result = apply([
+        change('player', 'damage', amount: 17),
+      ], player: hp(5, 12));
       final ari = result.characters['player']!.state;
       expect(ari.conditions, ['unconscious', 'dead']);
       expect(result.outcomes.single.summary, 'Ari takes 17 damage and dies.');
     });
 
     test('damage while dying is a failed save, and the third kills', () {
-      final once = apply([change('player', 'damage', amount: 2)],
-          player: dying(failures: 1));
+      final once = apply([
+        change('player', 'damage', amount: 2),
+      ], player: dying(failures: 1));
       expect(once.characters['player']!.state.deathSaveFailures, 2);
-      expect(once.outcomes.single.summary,
-          'Ari takes 2 damage while dying: a failed death save (2 failures).');
+      expect(
+        once.outcomes.single.summary,
+        'Ari takes 2 damage while dying: a failed death save (2 failures).',
+      );
 
       final twice = apply([
         change('player', 'damage', amount: 2),
         change('player', 'damage', amount: 2),
       ], player: dying(failures: 1));
-      expect(twice.characters['player']!.state.conditions,
-          ['unconscious', 'dead']);
+      expect(twice.characters['player']!.state.conditions, [
+        'unconscious',
+        'dead',
+      ]);
       expect(twice.outcomes.last.summary, 'Ari takes 2 damage and dies.');
     });
 
     test('damage to a stable character makes them dying again', () {
-      final result = apply([change('player', 'damage', amount: 3)],
-          player: dying(conditions: ['unconscious', 'stable']));
+      final result = apply([
+        change('player', 'damage', amount: 3),
+      ], player: dying(conditions: ['unconscious', 'stable']));
       final ari = result.characters['player']!.state;
       expect(ari.conditions, ['unconscious']);
       expect((ari.deathSaveSuccesses, ari.deathSaveFailures), (0, 1));
     });
 
     test('someone stabilizing a dying character ends the saves', () {
-      final result = apply(
-          [change('player', 'condition_added', condition: 'Stable')],
-          player: dying(successes: 1, failures: 2));
+      final result = apply([
+        change('player', 'condition_added', condition: 'Stable'),
+      ], player: dying(successes: 1, failures: 2));
       final ari = result.characters['player']!.state;
       expect(ari.conditions, ['unconscious', 'stable']);
       expect(ari.deathSaveFailures, isNull);
@@ -225,9 +253,9 @@ void main() {
     });
 
     test('stabilizing a character who is not dying changes nothing', () {
-      final result = apply(
-          [change('player', 'condition_added', condition: 'stable')],
-          player: hp(5, 12));
+      final result = apply([
+        change('player', 'condition_added', condition: 'stable'),
+      ], player: hp(5, 12));
       expect(result.changed, isEmpty);
       expect(result.rejected, isEmpty);
     });
@@ -237,8 +265,9 @@ void main() {
         dying(successes: 2, failures: 1),
         dying(conditions: ['unconscious', 'stable']),
       ]) {
-        final result =
-            apply([change('player', 'healing', amount: 3)], player: player);
+        final result = apply([
+          change('player', 'healing', amount: 3),
+        ], player: player);
         final ari = result.characters['player']!.state;
         expect(ari.hitPointsCurrent, 3);
         expect(ari.conditions, isEmpty);
@@ -253,22 +282,31 @@ void main() {
         change('player', 'condition_added', condition: 'stable'),
       ], player: dying(conditions: ['unconscious', 'dead']));
       expect(result.changed, isEmpty);
-      expect([for (final r in result.rejected) r.problem],
-          ['the character is dead', 'the character is dead']);
+      expect(
+        [for (final r in result.rejected) r.problem],
+        ['the character is dead', 'the character is dead'],
+      );
     });
 
     test('the prompt explains dying only when someone is at 0', () {
       MechanicalCharacter ari(MechanicalState state) =>
           MechanicalCharacter(characterId: userId, name: 'Ari', state: state);
-      expect(mechanicsInstructions(player: ari(hp(5, 12)), npc: null),
-          isNot(contains(deathSaveInstruction)));
-      final text =
-          mechanicsInstructions(player: ari(dying(failures: 2)), npc: null);
+      expect(
+        mechanicsInstructions(player: ari(hp(5, 12)), npc: null),
+        isNot(contains(deathSaveInstruction)),
+      );
+      final text = mechanicsInstructions(
+        player: ari(dying(failures: 2)),
+        npc: null,
+      );
       expect(text, contains(deathSaveInstruction));
       expect(
-          text,
-          contains('0 of 12 hit points; unconscious; dying (death saves: 0 '
-              'successes, 2 failures)'));
+        text,
+        contains(
+          '0 of 12 hit points; unconscious; dying (death saves: 0 '
+          'successes, 2 failures)',
+        ),
+      );
     });
   });
 
@@ -293,10 +331,14 @@ void main() {
         openRouter: OpenRouterClient(
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
-            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-                as Map<String, dynamic>);
-            return sseResponse(
-                [openRouterDelta(replies[next++]), openRouterDone]);
+            requests.add(
+              jsonDecode(await utf8.decoder.bind(body).join())
+                  as Map<String, dynamic>,
+            );
+            return sseResponse([
+              openRouterDelta(replies[next++]),
+              openRouterDone,
+            ]);
           }),
         ),
       );
@@ -304,8 +346,12 @@ void main() {
 
     Future<List<String>> play(TurnProvider provider, String turnId) async {
       final outcomes = <String>[];
-      await for (final event in provider.stream(TurnTrace('r'),
-          campaignId: campaignId, playerInput: 'hold on', turnId: turnId)) {
+      await for (final event in provider.stream(
+        TurnTrace('r'),
+        campaignId: campaignId,
+        playerInput: 'hold on',
+        turnId: turnId,
+      )) {
         if (event case TurnStateOutcome(:final summary)) outcomes.add(summary);
       }
       return outcomes;
@@ -326,8 +372,9 @@ void main() {
       final ari = (await state.mechanicalState(campaignId, userId))!;
       expect(ari.deathSaveFailures, 2);
       final turn = (await provider.loadTurns(campaignId)).single;
-      expect(
-          turn.checks, ['Death save: 5, a failure (0 successes, 2 failures).']);
+      expect(turn.checks, [
+        'Death save: 5, a failure (0 successes, 2 failures).',
+      ]);
     });
 
     test('a third failure is told to the model as death', () async {
@@ -339,8 +386,9 @@ void main() {
       expect(system(0), contains('Ari has died. Narrate their death.'));
       final ari = (await state.mechanicalState(campaignId, userId))!;
       expect(ari.conditions, contains('dead'));
-      expect((await provider.loadTurns(campaignId)).single.warnings,
-          ['Ari has died.']);
+      expect((await provider.loadTurns(campaignId)).single.warnings, [
+        'Ari has died.',
+      ]);
     });
 
     test('a dying character makes no check', () async {
@@ -355,8 +403,10 @@ void main() {
 
     test('a Story campaign rolls no saves', () async {
       final row = (await database.get('campaigns', campaignId))!;
-      await database
-          .put('campaigns', campaignId, {...row, 'play_style': 'narrative'});
+      await database.put('campaigns', campaignId, {
+        ...row,
+        'play_style': 'narrative',
+      });
       await state.saveMechanicalState(campaignId, userId, dying());
       final provider = direct([reply('The story goes on.')]);
 
@@ -372,35 +422,44 @@ void main() {
       final record = TurnRecord.fromJson({
         'id': 't',
         'outcomes': [
-          rollDeathSave('Ari', dying(), seed: deathSaveSeed('turn-2'))!
-              .turnOutcome()
-              .json,
+          rollDeathSave(
+            'Ari',
+            dying(),
+            seed: deathSaveSeed('turn-2'),
+          )!.turnOutcome().json,
         ],
       });
-      expect(record.checks,
-          ['Death save: 5, a failure (0 successes, 1 failure).']);
+      expect(record.checks, [
+        'Death save: 5, a failure (0 successes, 1 failure).',
+      ]);
     });
   });
 
   test('the Characters view shows the saves while dying', () {
-    PlaySheet sheet(MechanicalState story) => playSheetOf(PlayCharacter(
-          id: userId,
-          role: PlayCharacterRole.player,
-          card: const {'name': 'Ari'},
-          story: story,
-        ));
+    PlaySheet sheet(MechanicalState story) => playSheetOf(
+      PlayCharacter(
+        id: userId,
+        role: PlayCharacterRole.player,
+        card: const {'name': 'Ari'},
+        story: story,
+      ),
+    );
     List<String> vitals(PlaySheet sheet) =>
         sheet.sections.firstWhere((section) => section.id == 'vitals').lines;
 
-    expect(vitals(sheet(dying(successes: 1, failures: 2))),
-        contains('Death saves: 1 success, 2 failures'));
     expect(
-        vitals(sheet(hp(5, 12))), isNot(contains(startsWith('Death saves'))));
+      vitals(sheet(dying(successes: 1, failures: 2))),
+      contains('Death saves: 1 success, 2 failures'),
+    );
     expect(
-        sheet(dying(conditions: ['unconscious', 'dead']))
-            .sections
-            .firstWhere((section) => section.id == 'conditions')
-            .lines,
-        ['unconscious, dead']);
+      vitals(sheet(hp(5, 12))),
+      isNot(contains(startsWith('Death saves'))),
+    );
+    expect(
+      sheet(dying(conditions: ['unconscious', 'dead'])).sections
+          .firstWhere((section) => section.id == 'conditions')
+          .lines,
+      ['unconscious, dead'],
+    );
   });
 }

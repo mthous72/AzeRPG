@@ -9,6 +9,9 @@ import 'package:material_ui/material_ui.dart';
 Future<void> openRecap(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('open-recap')));
   await tester.pumpAndSettle();
-  expect(find.byKey(const Key('close-recap')), findsOneWidget,
-      reason: 'the recap fly-out should be open');
+  expect(
+    find.byKey(const Key('close-recap')),
+    findsOneWidget,
+    reason: 'the recap fly-out should be open',
+  );
 }

@@ -57,23 +57,30 @@ void main() {
 
     test('a turn without an ID is rejected', () {
       expect(
-          () => TurnRecord.fromJson({'narration': 'x'}), throwsFormatException);
+        () => TurnRecord.fromJson({'narration': 'x'}),
+        throwsFormatException,
+      );
       expect(() => TurnRecord.fromJson({'id': ''}), throwsFormatException);
     });
   });
 
   group('SavedCharacter', () {
     test('reads the saved character', () {
-      final saved =
-          SavedCharacter.fromJson({'id': 'c1', 'name': 'Mara', 'role': 'npc'});
+      final saved = SavedCharacter.fromJson({
+        'id': 'c1',
+        'name': 'Mara',
+        'role': 'npc',
+      });
       expect(saved.id, 'c1');
       expect(saved.name, 'Mara');
       expect(saved.role, 'npc');
     });
 
     test('a saved character without an ID is rejected', () {
-      expect(() => SavedCharacter.fromJson({'name': 'Mara'}),
-          throwsFormatException);
+      expect(
+        () => SavedCharacter.fromJson({'name': 'Mara'}),
+        throwsFormatException,
+      );
       expect(() => SavedCharacter.fromJson({'id': 3}), throwsFormatException);
     });
   });

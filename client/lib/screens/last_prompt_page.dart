@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -41,7 +43,7 @@ class _LastPromptPageState extends State<LastPromptPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -74,82 +76,93 @@ class _LastPromptPageState extends State<LastPromptPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: widget.controller,
-        builder: (context, _) {
-          final director = _director;
-          final prompt = director == true ? widget.controller.lastPrompt : null;
-          return OpenBook.pages(
-            title: 'Last prompt',
-            actions: [
-              IconButton(
-                key: const Key('last-prompt-copy'),
-                tooltip: 'Copy prompt',
-                onPressed: prompt == null ? null : () => _copy(prompt),
-                icon: const Icon(Icons.copy),
-              ),
-            ],
-            left: director == null
-                ? const [Center(child: CircularProgressIndicator())]
-                : [
-                    DirectorModeSwitch(
-                      value: director,
-                      onChanged: (on) => _setDirector(on),
-                      reveals: 'the prompt the latest story turn sent to the '
-                          'model, which can name hidden places and the '
-                          "director's layer",
-                    ),
-                    const SizedBox(height: StorybookSpacing.medium),
-                    if (!director)
-                      const Text('Turn on director mode to see the prompt.',
-                          key: Key('last-prompt-off'))
-                    else if (prompt == null)
-                      const Text(
-                          'No story turn has sent a prompt since this '
-                          'campaign was opened. Play a turn to see it here.',
-                          key: Key('last-prompt-none'))
-                    else ...[
-                      const DirectorOnly(
-                          'The prompt can name hidden places and other '
-                          'spoilers.'),
-                      const SizedBox(height: StorybookSpacing.small),
-                      Text(
-                          'About ${SessionCost.formatTokens(prompt.tokens)} '
-                          'tokens in ${prompt.messages.length} messages. '
-                          'Kept only while this campaign is open.',
-                          key: const Key('last-prompt-total')),
-                      // Separates the summary from the messages when they
-                      // share one page.
-                      const SizedBox(height: StorybookSpacing.page),
-                    ],
-                  ],
-            right: prompt == null
-                ? const []
-                : [
-                    for (final (i, message) in prompt.messages.indexed)
-                      Card(
-                        child: ExpansionTile(
-                          key: Key('last-prompt-message-$i'),
-                          title: Text('${i + 1}. ${message.role}'),
-                          subtitle: Text('About '
-                              '${SessionCost.formatTokens(message.tokens)} '
-                              'tokens'),
-                          childrenPadding:
-                              const EdgeInsets.all(StorybookSpacing.medium),
-                          expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (final layer in message.layers)
-                              _Layer(
-                                layer,
-                                key: Key('last-prompt-layer-$i-'
-                                    '${layer.name ?? 'text'}'),
-                              ),
-                          ],
-                        ),
+    listenable: widget.controller,
+    builder: (context, _) {
+      final director = _director;
+      final prompt = director == true ? widget.controller.lastPrompt : null;
+      return OpenBook.pages(
+        title: 'Last prompt',
+        actions: [
+          IconButton(
+            key: const Key('last-prompt-copy'),
+            tooltip: 'Copy prompt',
+            onPressed: prompt == null ? null : () => _copy(prompt),
+            icon: const Icon(Icons.copy),
+          ),
+        ],
+        left: director == null
+            ? const [Center(child: CircularProgressIndicator())]
+            : [
+                DirectorModeSwitch(
+                  value: director,
+                  onChanged: (on) => _setDirector(on),
+                  reveals:
+                      'the prompt the latest story turn sent to the '
+                      'model, which can name hidden places and the '
+                      "director's layer",
+                ),
+                const SizedBox(height: StorybookSpacing.medium),
+                if (!director)
+                  const Text(
+                    'Turn on director mode to see the prompt.',
+                    key: Key('last-prompt-off'),
+                  )
+                else if (prompt == null)
+                  const Text(
+                    'No story turn has sent a prompt since this '
+                    'campaign was opened. Play a turn to see it here.',
+                    key: Key('last-prompt-none'),
+                  )
+                else ...[
+                  const DirectorOnly(
+                    'The prompt can name hidden places and other '
+                    'spoilers.',
+                  ),
+                  const SizedBox(height: StorybookSpacing.small),
+                  Text(
+                    'About ${SessionCost.formatTokens(prompt.tokens)} '
+                    'tokens in ${prompt.messages.length} messages. '
+                    'Kept only while this campaign is open.',
+                    key: const Key('last-prompt-total'),
+                  ),
+                  // Separates the summary from the messages when they
+                  // share one page.
+                  const SizedBox(height: StorybookSpacing.page),
+                ],
+              ],
+        right: prompt == null
+            ? const []
+            : [
+                for (final (i, message) in prompt.messages.indexed)
+                  Card(
+                    child: ExpansionTile(
+                      key: Key('last-prompt-message-$i'),
+                      title: Text('${i + 1}. ${message.role}'),
+                      subtitle: Text(
+                        'About '
+                        '${SessionCost.formatTokens(message.tokens)} '
+                        'tokens',
                       ),
-                  ],
-          );
-        },
+                      childrenPadding: const EdgeInsets.all(
+                        StorybookSpacing.medium,
+                      ),
+                      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final layer in message.layers)
+                          _Layer(
+                            layer,
+                            key: Key(
+                              'last-prompt-layer-$i-'
+                              '${layer.name ?? 'text'}',
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
       );
+    },
+  );
 }
 
 /// One layer of a message: its heading and size, and its text.
@@ -165,12 +178,17 @@ class _Layer extends StatelessWidget {
     final size = 'about ${SessionCost.formatTokens(layer.tokens)} tokens';
     return Padding(
       padding: const EdgeInsets.only(bottom: StorybookSpacing.medium),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(name == null ? size : '[$name] · $size',
-            style: theme.textTheme.titleSmall),
-        const SizedBox(height: StorybookSpacing.small),
-        SelectableText(layer.content, style: theme.textTheme.code),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            name == null ? size : '[$name] · $size',
+            style: theme.textTheme.titleSmall,
+          ),
+          const SizedBox(height: StorybookSpacing.small),
+          SelectableText(layer.content, style: theme.textTheme.code),
+        ],
+      ),
     );
   }
 }

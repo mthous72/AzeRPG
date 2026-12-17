@@ -1,4 +1,5 @@
 import '../campaign_setting_keys.dart';
+
 import 'dart:convert';
 
 import '../ids.dart';
@@ -79,14 +80,14 @@ class SafetyCopy {
   String get title => titles.map((title) => '"$title"').join(', ');
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'reason': reason.name,
-        'created_at': createdAt.toUtc().toIso8601String(),
-        'campaign_ids': campaignIds,
-        'titles': titles,
-        'turns': turns,
-        'bytes': bytes,
-      };
+    'id': id,
+    'reason': reason.name,
+    'created_at': createdAt.toUtc().toIso8601String(),
+    'campaign_ids': campaignIds,
+    'titles': titles,
+    'turns': turns,
+    'bytes': bytes,
+  };
 
   /// The copy [json] names, or null when it cannot be read.
   static SafetyCopy? fromJson(Object? json) {
@@ -127,13 +128,14 @@ class SafetyCopy {
 /// At most [maxCopies] are kept, together no larger than [maxTotalBytes];
 /// past either, the oldest go first. The newest is always kept.
 class SafetyCopies {
-  SafetyCopies(this._database,
-      {CampaignPorter? porter,
-      DateTime Function()? clock,
-      String Function()? newId})
-      : _porter = porter ?? CampaignPorter(_database),
-        _clock = clock ?? DateTime.now,
-        _newId = newId ?? newUuid;
+  SafetyCopies(
+    this._database, {
+    CampaignPorter? porter,
+    DateTime Function()? clock,
+    String Function()? newId,
+  }) : _porter = porter ?? CampaignPorter(_database),
+       _clock = clock ?? DateTime.now,
+       _newId = newId ?? newUuid;
 
   final LocalDatabaseApi _database;
   final CampaignPorter _porter;
@@ -156,7 +158,8 @@ class SafetyCopies {
   static const maxTotalBytes = 200 * 1024 * 1024;
 
   /// What the player is told about where copies are and how long they stay.
-  static const whereMessage = 'A safety copy is kept for 7 days: bring it '
+  static const whereMessage =
+      'A safety copy is kept for 7 days: bring it '
       'back from Safety copies on the Resume campaign page.';
 
   /// The kept copies, newest first. Copies kept longer than [keepFor] are
@@ -174,7 +177,9 @@ class SafetyCopies {
   /// [SafetyCopyException] when the copy cannot be made, such as for a
   /// campaign too large for an export.
   Future<LocalChanges> changesToKeep(
-      List<String> campaignIds, SafetyCopyReason reason) async {
+    List<String> campaignIds,
+    SafetyCopyReason reason,
+  ) async {
     final CampaignExport export;
     final CampaignBundle bundle;
     try {
@@ -183,8 +188,11 @@ class SafetyCopies {
       // this device, so it need not be a file an older app can import.
       CampaignExport file;
       try {
-        file = await _porter.exportFile(campaignIds,
-            allSnapshots: true, compactSnapshots: true);
+        file = await _porter.exportFile(
+          campaignIds,
+          allSnapshots: true,
+          compactSnapshots: true,
+        );
       } on BundleException {
         file = await _porter.exportFile(campaignIds, compactSnapshots: true);
       }
@@ -200,8 +208,7 @@ class SafetyCopies {
     final startStates = <String, Object>{
       for (final id in campaignIds)
         for (final key in carried)
-          if (await _database.getSetting<Object>(key.of(id)) case final state?)
-            id: state,
+          id: ?await _database.getSetting<Object>(key.of(id)),
     };
     final copy = SafetyCopy(
       id: _newId(),
@@ -209,17 +216,23 @@ class SafetyCopies {
       createdAt: _clock().toUtc(),
       campaignIds: [for (final campaign in bundle.campaigns) campaign.id],
       titles: [for (final campaign in bundle.campaigns) campaign.title],
-      turns: bundle.campaigns
-          .fold(0, (turns, campaign) => turns + campaign.turns.length),
+      turns: bundle.campaigns.fold(
+        0,
+        (turns, campaign) => turns + campaign.turns.length,
+      ),
       bytes: export.bytes.length,
     );
     final (kept, dropped) = _pruned([copy, ...await _index()]);
-    return _indexChanges(kept, dropped: dropped, added: {
-      copyKey(copy.id): {
-        'bundle': utf8.decode(export.bytes),
-        if (startStates.isNotEmpty) 'start_states': startStates,
+    return _indexChanges(
+      kept,
+      dropped: dropped,
+      added: {
+        copyKey(copy.id): {
+          'bundle': utf8.decode(export.bytes),
+          if (startStates.isNotEmpty) 'start_states': startStates,
+        },
       },
-    });
+    );
   }
 
   /// Keeps a copy of the campaigns [campaignIds] for [reason], as
@@ -230,7 +243,9 @@ class SafetyCopies {
   /// Keeps a copy of the campaigns that importing [plan] with [choices]
   /// replaces, if any: one copy for them all. Returns whether one was kept.
   Future<bool> keepBeforeImport(
-      ImportPlan plan, Map<String, ImportChoice> choices) async {
+    ImportPlan plan,
+    Map<String, ImportChoice> choices,
+  ) async {
     final replaced = [
       for (final planned in plan.conflicts)
         if ((choices[planned.campaign.id] ?? planned.suggested) ==
@@ -251,32 +266,41 @@ class SafetyCopies {
   /// and a [SafetyCopyException] when the campaign on this device cannot
   /// be copied first; nothing is changed then.
   Future<ImportResult> bringBack(String id) async {
-    final stored =
-        await _database.getSetting<Map<String, dynamic>>(copyKey(id));
+    final stored = await _database.getSetting<Map<String, dynamic>>(
+      copyKey(id),
+    );
     final text = stored?['bundle'];
     if (text is! String) {
       throw const BundleException(
-          'This safety copy is no longer on this device.');
+        'This safety copy is no longer on this device.',
+      );
     }
     final plan = await _porter.plan(CampaignBundle.decode(utf8.encode(text)));
     final onDevice = [for (final c in plan.conflicts) c.campaign.id];
     if (onDevice.isNotEmpty) await keep(onDevice, SafetyCopyReason.bringBack);
-    final result = await _porter.apply(plan,
-        choices: {for (final id in onDevice) id: ImportChoice.replace});
+    final result = await _porter.apply(
+      plan,
+      choices: {for (final id in onDevice) id: ImportChoice.replace},
+    );
     final kept = [
       for (final copy in await _index())
-        if (copy.id != id) copy
+        if (copy.id != id) copy,
     ];
     final startStates = stored!['start_states'];
-    await _database.applyChanges(_indexChanges(kept, dropped: const [], added: {
-      if (startStates is Map)
-        for (final MapEntry(:key, :value) in startStates.entries)
-          if (value != null)
-            for (final carried in CampaignSettingKeys.carriedBySafetyCopy)
-              carried.of('$key'): value as Object,
-    }, deleted: {
-      copyKey(id)
-    }));
+    await _database.applyChanges(
+      _indexChanges(
+        kept,
+        dropped: const [],
+        added: {
+          if (startStates is Map)
+            for (final MapEntry(:key, :value) in startStates.entries)
+              if (value != null)
+                for (final carried in CampaignSettingKeys.carriedBySafetyCopy)
+                  carried.of('$key'): value as Object,
+        },
+        deleted: {copyKey(id)},
+      ),
+    );
     return result;
   }
 
@@ -292,8 +316,7 @@ class SafetyCopies {
     }
     return [
       if (stored is List)
-        for (final item in stored)
-          if (SafetyCopy.fromJson(item) case final copy?) copy,
+        for (final item in stored) ?SafetyCopy.fromJson(item),
     ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
@@ -308,7 +331,8 @@ class SafetyCopies {
     final dropped = <SafetyCopy>[];
     var bytes = 0;
     for (final copy in newestFirst) {
-      final fits = kept.isEmpty ||
+      final fits =
+          kept.isEmpty ||
           (kept.length < maxCopies && bytes + copy.bytes <= maxTotalBytes);
       if (copy.createdAt.isAfter(oldest) && fits) {
         kept.add(copy);
@@ -322,18 +346,16 @@ class SafetyCopies {
 
   /// The changes that list [kept], delete the [dropped] copies and the
   /// [deleted] settings, and save the [added] settings.
-  static LocalChanges _indexChanges(List<SafetyCopy> kept,
-          {required List<SafetyCopy> dropped,
-          Map<String, Object> added = const {},
-          Set<String> deleted = const {}}) =>
-      LocalChanges(
-        settings: {
-          ...added,
-          indexKey: [for (final copy in kept) copy.toJson()],
-        },
-        deletedSettings: {
-          for (final copy in dropped) copyKey(copy.id),
-          ...deleted,
-        },
-      );
+  static LocalChanges _indexChanges(
+    List<SafetyCopy> kept, {
+    required List<SafetyCopy> dropped,
+    Map<String, Object> added = const {},
+    Set<String> deleted = const {},
+  }) => LocalChanges(
+    settings: {
+      ...added,
+      indexKey: [for (final copy in kept) copy.toJson()],
+    },
+    deletedSettings: {for (final copy in dropped) copyKey(copy.id), ...deleted},
+  );
 }

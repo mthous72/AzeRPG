@@ -17,11 +17,10 @@ class _CreationStore extends FakeCharacterStore {
   Future<SavedCharacter> saveCharacter({
     required Map<String, dynamic> character,
     required String expectedRole,
-  }) async =>
-      SavedCharacter({
-        ...character,
-        'id': character['role'] == 'user' ? 'player-id' : 'npc-id',
-      });
+  }) async => SavedCharacter({
+    ...character,
+    'id': character['role'] == 'user' ? 'player-id' : 'npc-id',
+  });
 
   @override
   Future<CampaignSummary> createCampaign({
@@ -61,35 +60,45 @@ void main() {
   test('maps NPC-only and two-card greeting selections', () {
     const npcGreeting = (index: 1, fromUser: false);
     const playerGreeting = (index: 0, fromUser: true);
-    expect(
-      campaignGreetingArguments(hasPlayer: false, choice: npcGreeting),
-      (openingGreeting: null, openingUserGreeting: 1),
-    );
-    expect(
-      campaignGreetingArguments(hasPlayer: true, choice: npcGreeting),
-      (openingGreeting: 1, openingUserGreeting: null),
-    );
-    expect(
-      campaignGreetingArguments(hasPlayer: true, choice: playerGreeting),
-      (openingGreeting: null, openingUserGreeting: 0),
-    );
+    expect(campaignGreetingArguments(hasPlayer: false, choice: npcGreeting), (
+      openingGreeting: null,
+      openingUserGreeting: 1,
+    ));
+    expect(campaignGreetingArguments(hasPlayer: true, choice: npcGreeting), (
+      openingGreeting: 1,
+      openingUserGreeting: null,
+    ));
+    expect(campaignGreetingArguments(hasPlayer: true, choice: playerGreeting), (
+      openingGreeting: null,
+      openingUserGreeting: 0,
+    ));
   });
 
-  testWidgets('creates a campaign with only the player character',
-      (tester) async {
+  testWidgets('creates a campaign with only the player character', (
+    tester,
+  ) async {
     final client = _CreationStore();
     CampaignSummary? created;
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(
+      MaterialApp(
         home: CampaignCreationPage(
-            campaignStore: client, onCreated: (value) => created = value)));
+          campaignStore: client,
+          onCreated: (value) => created = value,
+        ),
+      ),
+    );
     expect(
-        tester
-            .widget<FilledButton>(
-                find.widgetWithText(FilledButton, 'Create and play'))
-            .onPressed,
-        isNull);
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Create and play'),
+          )
+          .onPressed,
+      isNull,
+    );
     await tester.enterText(
-        find.widgetWithText(TextField, 'Campaign title'), 'Adventure');
+      find.widgetWithText(TextField, 'Campaign title'),
+      'Adventure',
+    );
     await tester.tap(find.text('Set up').first);
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Ari');
@@ -106,11 +115,18 @@ void main() {
   testWidgets('creates a campaign with only the NPC character', (tester) async {
     final client = _CreationStore();
     CampaignSummary? created;
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(
+      MaterialApp(
         home: CampaignCreationPage(
-            campaignStore: client, onCreated: (value) => created = value)));
+          campaignStore: client,
+          onCreated: (value) => created = value,
+        ),
+      ),
+    );
     await tester.enterText(
-        find.widgetWithText(TextField, 'Campaign title'), 'Adventure');
+      find.widgetWithText(TextField, 'Campaign title'),
+      'Adventure',
+    );
     await tester.tap(find.text('Set up').last);
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Mara');
@@ -126,44 +142,51 @@ void main() {
   });
 
   testWidgets(
-      'explains NPC-only campaigns and hides Relationship until both cards',
-      (tester) async {
-    final client = _CreationStore();
-    // Tall, so the page's lazily built list shows the type choice (#718).
-    tester.view.physicalSize = const Size(1400, 2400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      home: CampaignCreationPage(
-        campaignStore: client,
-        onCreated: (_) {},
-        playStyles: true,
-      ),
-    ));
-    await tester.tap(find.text('Set up').last);
-    await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Mara');
-    await tester.tap(find.text('Attach character'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('With only a main NPC, this card becomes your character; '
-          'the narrator writes everyone else.'),
-      findsOneWidget,
-    );
-    expect(find.text('Relationship'), findsNothing);
-    await tester.tap(find.text('Set up').first);
-    await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Ari');
-    await tester.tap(find.text('Attach character'));
-    await tester.pumpAndSettle();
-    expect(find.text('Relationship'), findsOneWidget);
-    // With a player card the note no longer applies.
-    expect(
-      find.text('With only a main NPC, this card becomes your character; '
-          'the narrator writes everyone else.'),
-      findsNothing,
-    );
-  });
+    'explains NPC-only campaigns and hides Relationship until both cards',
+    (tester) async {
+      final client = _CreationStore();
+      // Tall, so the page's lazily built list shows the type choice (#718).
+      tester.view.physicalSize = const Size(1400, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CampaignCreationPage(
+            campaignStore: client,
+            onCreated: (_) {},
+            playStyles: true,
+          ),
+        ),
+      );
+      await tester.tap(find.text('Set up').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Mara');
+      await tester.tap(find.text('Attach character'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'With only a main NPC, this card becomes your character; '
+          'the narrator writes everyone else.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Relationship'), findsNothing);
+      await tester.tap(find.text('Set up').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Ari');
+      await tester.tap(find.text('Attach character'));
+      await tester.pumpAndSettle();
+      expect(find.text('Relationship'), findsOneWidget);
+      // With a player card the note no longer applies.
+      expect(
+        find.text(
+          'With only a main NPC, this card becomes your character; '
+          'the narrator writes everyone else.',
+        ),
+        findsNothing,
+      );
+    },
+  );
   for (final scenario in ['invalid', 'mismatch', 'skip', 'repair']) {
     testWidgets('import review handles $scenario', (tester) async {
       final role = scenario == 'mismatch' ? 'npc' : 'user';
@@ -180,12 +203,13 @@ void main() {
               {
                 'code': 'invalid_json',
                 'severity': 'error',
-                'message': 'Invalid JSON'
-              }
+                'message': 'Invalid JSON',
+              },
             ]
           : <Map<String, String>>[];
       final client = FakeCharacterStore(
-          card: {'character': character, 'diagnostics': diagnostics});
+        card: {'character': character, 'diagnostics': diagnostics},
+      );
       if (scenario == 'repair') {
         // The Save button sits at the bottom of a long form (#401). A tall
         // view keeps it on screen, so the tap lands without scrolling.
@@ -194,20 +218,26 @@ void main() {
           ..devicePixelRatio = 1;
         addTearDown(tester.view.reset);
       }
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           home: CharacterSetupPage(
-        campaignStore: client,
-        role: CharacterRole.user,
-        pickFile: () async => PlatformFile(
-            name: 'card.json',
-            size: 2,
-            bytes: Uint8List.fromList(utf8.encode('{}'))),
-      )));
+            campaignStore: client,
+            role: CharacterRole.user,
+            pickFile: () async => PlatformFile(
+              name: 'card.json',
+              size: 2,
+              bytes: Uint8List.fromList(utf8.encode('{}')),
+            ),
+          ),
+        ),
+      );
       await tester.tap(find.text('Import character card'));
       await tester.pumpAndSettle();
       if (scenario == 'repair') {
         await tester.enterText(
-            find.widgetWithText(TextField, 'Description'), 'Revised');
+          find.widgetWithText(TextField, 'Description'),
+          'Revised',
+        );
         await tester.pump();
         expect(find.text('Unsaved changes'), findsOneWidget);
         await tester.tap(find.text('Save changes'));
@@ -221,9 +251,11 @@ void main() {
       await tester.pumpAndSettle();
       if (invalid) {
         expect(
-            find.text(
-                'Correct the errors in the source card and import it again.'),
-            findsOneWidget);
+          find.text(
+            'Correct the errors in the source card and import it again.',
+          ),
+          findsOneWidget,
+        );
       } else if (scenario == 'mismatch') {
         // The slot sets the role (#326): an NPC card attaches as the player.
         expect(client.saved.single['role'], 'user');
@@ -250,34 +282,45 @@ void main() {
         find.descendant(of: find.byKey(page), matching: finder);
 
     Widget creation({ThemeData? theme}) => MaterialApp(
-          theme: theme,
-          home: CampaignCreationPage(
-              campaignStore: _CreationStore(),
-              onCreated: (_) {},
-              playStyles: true,
-              contentLimits: true),
-        );
+      theme: theme,
+      home: CampaignCreationPage(
+        campaignStore: _CreationStore(),
+        onCreated: (_) {},
+        playStyles: true,
+        contentLimits: true,
+      ),
+    );
 
-    testWidgets('a wide window shows the details left, the cast right',
-        (tester) async {
+    testWidgets('a wide window shows the details left, the cast right', (
+      tester,
+    ) async {
       useSize(tester, const Size(1280, 1400));
       await tester.pumpWidget(creation());
       await tester.pumpAndSettle();
 
-      expect(on(page0, find.widgetWithText(TextField, 'Campaign title')),
-          findsOneWidget);
-      expect(on(page0, find.byKey(const Key('campaign-type-choice'))),
-          findsOneWidget);
-      expect(on(page0, find.byKey(const Key('content-limits-section'))),
-          findsOneWidget);
+      expect(
+        on(page0, find.widgetWithText(TextField, 'Campaign title')),
+        findsOneWidget,
+      );
+      expect(
+        on(page0, find.byKey(const Key('campaign-type-choice'))),
+        findsOneWidget,
+      );
+      expect(
+        on(page0, find.byKey(const Key('content-limits-section'))),
+        findsOneWidget,
+      );
       expect(on(page1, find.text('Player character')), findsOneWidget);
       expect(on(page1, find.text('Primary NPC')), findsOneWidget);
       expect(on(page1, find.text('Create and play')), findsOneWidget);
       expect(find.byType(AppBar), findsNothing);
       expect(
-          find.descendant(
-              of: find.byType(OpenBook), matching: find.text('New campaign')),
-          findsOneWidget);
+        find.descendant(
+          of: find.byType(OpenBook),
+          matching: find.text('New campaign'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('New campaign'), findsOneWidget);
     });
 
@@ -294,8 +337,12 @@ void main() {
 
       // Open the content limits; romance is on, so every control shows.
       final limits = find.byKey(const Key('content-limits-section'));
-      await tester.scrollUntilVisible(limits, 200,
-          maxScrolls: 200, scrollable: scrollable);
+      await tester.scrollUntilVisible(
+        limits,
+        200,
+        maxScrolls: 200,
+        scrollable: scrollable,
+      );
       // The section's top can show with its title still at the screen's
       // edge, as with the longer play style help line (#668).
       await tester.ensureVisible(find.text('Content limits'));
@@ -303,19 +350,29 @@ void main() {
       await tester.tap(find.text('Content limits'));
       await tester.pumpAndSettle();
       expect(
-          find.byKey(const Key('content-limits-explicitness')), findsOneWidget);
+        find.byKey(const Key('content-limits-explicitness')),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
 
       final create = find.text('Create and play');
-      await tester.scrollUntilVisible(create, 200,
-          maxScrolls: 200, scrollable: scrollable);
+      await tester.scrollUntilVisible(
+        create,
+        200,
+        maxScrolls: 200,
+        scrollable: scrollable,
+      );
       await tester.pumpAndSettle();
       expect(create, findsOneWidget);
       expect(tester.takeException(), isNull);
 
       final setUp = find.widgetWithText(OutlinedButton, 'Set up').last;
-      await tester.scrollUntilVisible(setUp, -100,
-          maxScrolls: 200, scrollable: scrollable);
+      await tester.scrollUntilVisible(
+        setUp,
+        -100,
+        maxScrolls: 200,
+        scrollable: scrollable,
+      );
       await tester.pumpAndSettle();
       await tester.tap(setUp);
       await tester.pumpAndSettle();
@@ -323,41 +380,54 @@ void main() {
       expect(find.text('Primary NPC'), findsOneWidget);
     });
 
-    testWidgets('Import passes Advanced features on, for a story (#430, #432)',
-        (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: CampaignCreationPage(
-            campaignStore: _CreationStore(),
-            onCreated: (_) {},
-            playStyles: true,
-            contentLimits: true,
-            advancedFeatures: false),
-      ));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'Import passes Advanced features on, for a story (#430, #432)',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: CampaignCreationPage(
+              campaignStore: _CreationStore(),
+              onCreated: (_) {},
+              playStyles: true,
+              contentLimits: true,
+              advancedFeatures: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      final import = find.byKey(const Key('simple-character'));
-      await tester.ensureVisible(import);
-      await tester.pumpAndSettle();
-      await tester.tap(import);
-      await tester.pumpAndSettle();
+        final import = find.byKey(const Key('simple-character'));
+        await tester.ensureVisible(import);
+        await tester.pumpAndSettle();
+        await tester.tap(import);
+        await tester.pumpAndSettle();
 
-      final setup =
-          tester.widget<CharacterSetupPage>(find.byType(CharacterSetupPage));
-      expect(setup.advancedFeatures, isFalse);
-      expect(setup.narrative, isTrue);
-    });
+        final setup = tester.widget<CharacterSetupPage>(
+          find.byType(CharacterSetupPage),
+        );
+        expect(setup.advancedFeatures, isFalse);
+        expect(setup.narrative, isTrue);
+      },
+    );
 
     testWidgets('the ribbon goes back', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => CampaignCreationPage(
-                    campaignStore: _CreationStore(), onCreated: (_) {}))),
-            child: const Text('Open'),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => CampaignCreationPage(
+                    campaignStore: _CreationStore(),
+                    onCreated: (_) {},
+                  ),
+                ),
+              ),
+              child: const Text('Open'),
+            ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       expect(find.byType(CampaignCreationPage), findsOneWidget);
@@ -375,29 +445,37 @@ void main() {
     /// Opens creation over a first route. Creating replaces it with a
     /// stand-in for play, as the app does.
     Future<void> open(WidgetTester tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => CampaignCreationPage(
-                      campaignStore: _CreationStore(),
-                      onCreated: (campaign) => Navigator.of(context)
-                          .pushReplacement(MaterialPageRoute(
-                              builder: (_) =>
-                                  Text('Playing ${campaign.title}'))),
-                    ))),
-            child: const Text('Open'),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => CampaignCreationPage(
+                    campaignStore: _CreationStore(),
+                    onCreated: (campaign) => Navigator.of(context)
+                        .pushReplacement(
+                          MaterialPageRoute(
+                            builder: (_) => Text('Playing ${campaign.title}'),
+                          ),
+                        ),
+                  ),
+                ),
+              ),
+              child: const Text('Open'),
+            ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
     }
 
     final premise = find.widgetWithText(TextField, 'Premise');
 
-    testWidgets('Back with a premise asks; Keep editing keeps it',
-        (tester) async {
+    testWidgets('Back with a premise asks; Keep editing keeps it', (
+      tester,
+    ) async {
       await open(tester);
       await tester.enterText(premise, 'A lighthouse at the end of the world');
       await tester.pump();
@@ -444,7 +522,9 @@ void main() {
     testWidgets('Create and play leaves without asking', (tester) async {
       await open(tester);
       await tester.enterText(
-          find.widgetWithText(TextField, 'Campaign title'), 'Adventure');
+        find.widgetWithText(TextField, 'Campaign title'),
+        'Adventure',
+      );
       for (final name in ['Ari', 'Mara']) {
         await tester.tap(find.text('Set up').first);
         await tester.pumpAndSettle();

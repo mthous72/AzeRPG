@@ -47,11 +47,11 @@ class AnthropicClient extends ChatClient {
   static const maxModelPages = 5;
 
   Map<String, String> _headers(String? key) => {
-        if (key != null && key.isNotEmpty) 'x-api-key': key,
-        'anthropic-version': anthropicApiVersion,
-        'content-type': 'application/json',
-        ...provider.extraHeaders,
-      };
+    if (key != null && key.isNotEmpty) 'x-api-key': key,
+    'anthropic-version': anthropicApiVersion,
+    'content-type': 'application/json',
+    ...provider.extraHeaders,
+  };
 
   /// [messages], each a `role` and its `content`, in the Messages API's
   /// form: every `system` message joined (with a blank line) into the
@@ -65,7 +65,8 @@ class AnthropicClient extends ChatClient {
   /// the one block marked `cache_control: {type: ephemeral}`, and what
   /// follows it is sent unmarked, so the per-turn text is never cached.
   static (Object, List<Map<String, String>>) toMessages(
-      List<Map<String, String>> messages) {
+    List<Map<String, String>> messages,
+  ) {
     // The system text, in pieces, and where its cached text ends.
     final system = StringBuffer();
     int? cachedEnd;
@@ -124,8 +125,10 @@ class AnthropicClient extends ChatClient {
   Future<bool> testConnection() async {
     final key = await readKey();
     final response = await sendChecked(
-      () => httpClient.get(Uri.parse('$baseUrl/models?limit=1'),
-          headers: _headers(key)),
+      () => httpClient.get(
+        Uri.parse('$baseUrl/models?limit=1'),
+        headers: _headers(key),
+      ),
       timeout: timeout,
       onFailure: errorForFailure,
       accept: (status) =>
@@ -141,10 +144,8 @@ class AnthropicClient extends ChatClient {
     final models = <OpenRouterModel>[];
     String? after;
     for (var page = 0; page < maxModelPages; page++) {
-      final uri = Uri.parse('$baseUrl/models').replace(queryParameters: {
-        'limit': '1000',
-        if (after != null) 'after_id': after,
-      });
+      final uri = Uri.parse('$baseUrl/models')
+          .replace(queryParameters: {'limit': '1000', 'after_id': ?after});
       final (items, more) = await requestJson(
         () => httpClient.get(uri, headers: _headers(key)),
         timeout: timeout,
@@ -166,11 +167,13 @@ class AnthropicClient extends ChatClient {
         if (id is! String || id.trim().isEmpty) continue;
         final name = item['display_name'];
         final context = item['max_input_tokens'];
-        models.add(OpenRouterModel(
-          id: id,
-          name: name is String && name.trim().isNotEmpty ? name : id,
-          contextLength: context is int ? context : null,
-        ));
+        models.add(
+          OpenRouterModel(
+            id: id,
+            name: name is String && name.trim().isNotEmpty ? name : id,
+            contextLength: context is int ? context : null,
+          ),
+        );
       }
       if (more == null) break;
       after = more;
@@ -191,14 +194,16 @@ class AnthropicClient extends ChatClient {
       () => httpClient.post(
         Uri.parse('$baseUrl/messages'),
         headers: _headers(key),
-        body: jsonEncode(_body(
-          model: model ?? this.model,
-          messages: [
-            {'role': 'system', 'content': systemPrompt},
-            {'role': 'user', 'content': userMessage},
-          ],
-          maxOutputTokens: maxOutputTokens ?? this.maxOutputTokens,
-        )),
+        body: jsonEncode(
+          _body(
+            model: model ?? this.model,
+            messages: [
+              {'role': 'system', 'content': systemPrompt},
+              {'role': 'user', 'content': userMessage},
+            ],
+            maxOutputTokens: maxOutputTokens ?? this.maxOutputTokens,
+          ),
+        ),
       ),
       timeout: timeout,
       onFailure: errorForFailure,
@@ -248,8 +253,11 @@ class AnthropicClient extends ChatClient {
       model: chosen,
       lightReasoning: lightReasoning,
       send: (reasoning) => httpClient.send(
-        http.AbortableRequest('POST', Uri.parse('$baseUrl/messages'),
-            abortTrigger: abortTrigger)
+        http.AbortableRequest(
+            'POST',
+            Uri.parse('$baseUrl/messages'),
+            abortTrigger: abortTrigger,
+          )
           ..headers.addAll(_headers(key))
           ..body = jsonEncode({...body, 'stream': true, ...reasoning}),
       ),
@@ -268,9 +276,10 @@ class AnthropicClient extends ChatClient {
     var sawUsage = false;
     String? stopReason;
     try {
-      await for (final event in response.stream
-          .timeout(timeout)
-          .transform(SseParser(onComment: (_) => onActivity?.call()))) {
+      await for (final event
+          in response.stream
+              .timeout(timeout)
+              .transform(SseParser(onComment: (_) => onActivity?.call()))) {
         // Still working (#520): a ping, or thinking below.
         if (event.event == 'ping') {
           onActivity?.call();
@@ -288,9 +297,9 @@ class AnthropicClient extends ChatClient {
               // input_tokens leaves out the cached tokens: the prompt is
               // all three (#532).
               int read(String key) => switch (usage[key]) {
-                    final int tokens when tokens > 0 => tokens,
-                    _ => 0,
-                  };
+                final int tokens when tokens > 0 => tokens,
+                _ => 0,
+              };
               cachedTokens = read('cache_read_input_tokens');
               cacheWriteTokens = read('cache_creation_input_tokens');
               inputTokens =
@@ -325,11 +334,14 @@ class AnthropicClient extends ChatClient {
             }
           case 'message_stop':
             if (sawUsage) {
-              onUsage?.call(InferenceUsage(
+              onUsage?.call(
+                InferenceUsage(
                   promptTokens: inputTokens,
                   completionTokens: outputTokens,
                   cachedTokens: cachedTokens,
-                  cacheWriteTokens: cacheWriteTokens));
+                  cacheWriteTokens: cacheWriteTokens,
+                ),
+              );
             }
             switch (stopReason) {
               case 'max_tokens' || 'model_context_window_exceeded':
@@ -340,9 +352,11 @@ class AnthropicClient extends ChatClient {
             return;
           case 'error':
             final error = decoded['error'];
-            throw streamEventError(error, response.headers,
-                overloaded:
-                    error is Map && error['type'] == 'overloaded_error');
+            throw streamEventError(
+              error,
+              response.headers,
+              overloaded: error is Map && error['type'] == 'overloaded_error',
+            );
           default:
           // content_block_start, content_block_stop and newer events.
         }
@@ -359,7 +373,10 @@ class AnthropicClient extends ChatClient {
   /// never shown or logged.
   @override
   InferenceException errorForStatus(
-      int status, String body, Map<String, String> headers) {
+    int status,
+    String body,
+    Map<String, String> headers,
+  ) {
     if (status == 400 && body.toLowerCase().contains('credit balance')) {
       return InferenceException.outOfCredit(name, httpStatus: status);
     }

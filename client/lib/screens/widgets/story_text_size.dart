@@ -45,9 +45,11 @@ class StoryTextScale extends StatelessWidget {
   Widget build(BuildContext context) {
     final data = MediaQuery.of(context);
     return MediaQuery(
-        data: data.copyWith(
-            textScaler: StoryTextScaler(data.textScaler, percent / 100)),
-        child: child);
+      data: data.copyWith(
+        textScaler: StoryTextScaler(data.textScaler, percent / 100),
+      ),
+      child: child,
+    );
   }
 }
 
@@ -55,73 +57,86 @@ class StoryTextScale extends StatelessWidget {
 /// stays open while the size changes, so the player sees the story text
 /// change behind it. It closes on a tap outside or Esc.
 class StoryTextSizeButton extends StatelessWidget {
-  const StoryTextSizeButton(
-      {required this.percent, required this.onChanged, super.key});
+  const StoryTextSizeButton({
+    required this.percent,
+    required this.onChanged,
+    super.key,
+  });
 
   final int percent;
   final ValueChanged<int> onChanged;
 
   @override
   Widget build(BuildContext context) => MenuAnchor(
-        menuChildren: [
-          StoryTextSizePanel(percent: percent, onChanged: onChanged)
-        ],
-        builder: (context, controller, _) => IconButton(
-          key: const Key('story-text-size'),
-          tooltip: 'Text size',
-          icon: const Icon(Icons.format_size),
-          onPressed: () =>
-              controller.isOpen ? controller.close() : controller.open(),
-        ),
-      );
+    menuChildren: [StoryTextSizePanel(percent: percent, onChanged: onChanged)],
+    builder: (context, controller, _) => IconButton(
+      key: const Key('story-text-size'),
+      tooltip: 'Text size',
+      icon: const Icon(Icons.format_size),
+      onPressed: () =>
+          controller.isOpen ? controller.close() : controller.open(),
+    ),
+  );
 }
 
 /// Smaller, the size now, Larger and Reset. Plain buttons, not menu items,
 /// so a tap does not close the panel.
 class StoryTextSizePanel extends StatelessWidget {
-  const StoryTextSizePanel(
-      {required this.percent, required this.onChanged, super.key});
+  const StoryTextSizePanel({
+    required this.percent,
+    required this.onChanged,
+    super.key,
+  });
 
   final int percent;
   final ValueChanged<int> onChanged;
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.all(8),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(
-              key: const Key('story-text-size-smaller'),
-              tooltip: 'Smaller text',
-              icon: const Icon(Icons.remove),
-              onPressed: percent > StoryTextSize.steps.first
-                  ? () => onChanged(StoryTextSize.smaller(percent))
-                  : null),
-          // On Android the size is spoken from here: announcements are
-          // deprecated there, so the readout is a live region.
-          Semantics(
-            container: true,
-            liveRegion: defaultTargetPlatform == TargetPlatform.android,
-            label: 'Text size $percent%',
-            excludeSemantics: true,
-            child: SizedBox(
-                width: 56,
-                child: Text('$percent%',
-                    key: const Key('story-text-size-value'),
-                    textAlign: TextAlign.center)),
+    padding: const EdgeInsets.all(8),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          key: const Key('story-text-size-smaller'),
+          tooltip: 'Smaller text',
+          icon: const Icon(Icons.remove),
+          onPressed: percent > StoryTextSize.steps.first
+              ? () => onChanged(StoryTextSize.smaller(percent))
+              : null,
+        ),
+        // On Android the size is spoken from here: announcements are
+        // deprecated there, so the readout is a live region.
+        Semantics(
+          container: true,
+          liveRegion: defaultTargetPlatform == TargetPlatform.android,
+          label: 'Text size $percent%',
+          excludeSemantics: true,
+          child: SizedBox(
+            width: 56,
+            child: Text(
+              '$percent%',
+              key: const Key('story-text-size-value'),
+              textAlign: TextAlign.center,
+            ),
           ),
-          IconButton(
-              key: const Key('story-text-size-larger'),
-              tooltip: 'Larger text',
-              icon: const Icon(Icons.add),
-              onPressed: percent < StoryTextSize.steps.last
-                  ? () => onChanged(StoryTextSize.larger(percent))
-                  : null),
-          TextButton(
-              key: const Key('story-text-size-reset'),
-              onPressed: percent != StoryTextSize.standard
-                  ? () => onChanged(StoryTextSize.standard)
-                  : null,
-              child: const Text('Reset', semanticsLabel: 'Reset text size')),
-        ]),
-      );
+        ),
+        IconButton(
+          key: const Key('story-text-size-larger'),
+          tooltip: 'Larger text',
+          icon: const Icon(Icons.add),
+          onPressed: percent < StoryTextSize.steps.last
+              ? () => onChanged(StoryTextSize.larger(percent))
+              : null,
+        ),
+        TextButton(
+          key: const Key('story-text-size-reset'),
+          onPressed: percent != StoryTextSize.standard
+              ? () => onChanged(StoryTextSize.standard)
+              : null,
+          child: const Text('Reset', semanticsLabel: 'Reset text size'),
+        ),
+      ],
+    ),
+  );
 }

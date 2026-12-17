@@ -16,9 +16,9 @@ enum LimitKind {
 
   /// The error category a failure of this kind is logged with.
   String get code => switch (this) {
-        rate => 'provider_rate_limited',
-        quota => 'provider_quota_exhausted',
-      };
+    rate => 'provider_rate_limited',
+    quota => 'provider_quota_exhausted',
+  };
 }
 
 /// The [LimitKind] an HTTP error [status] with [body] reports, or null when
@@ -91,7 +91,8 @@ Duration? parseRetryAfter(String? value, {DateTime? now}) {
 }
 
 final _httpDatePattern = RegExp(
-    r'^[A-Za-z]{3}, (\d{1,2}) ([A-Za-z]{3}) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$');
+  r'^[A-Za-z]{3}, (\d{1,2}) ([A-Za-z]{3}) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$',
+);
 
 const _monthNames = [
   'jan',
@@ -141,9 +142,9 @@ class ProviderLimits {
 
   /// Both, in plain words and joined with "; ", or empty when none is known.
   String get plain => [
-        for (final text in [rate, quota])
-          if (text.trim().isNotEmpty) plainWording(text.trim()),
-      ].join('; ');
+    for (final text in [rate, quota])
+      if (text.trim().isNotEmpty) plainWording(text.trim()),
+  ].join('; ');
 }
 
 /// [text] with rate-limit shorthand in plain words: "30 RPM" becomes

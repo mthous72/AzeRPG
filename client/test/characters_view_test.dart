@@ -38,22 +38,30 @@ class _Rules {
   }
 }
 
-Future<void> _pumpView(WidgetTester tester, CharactersController controller,
-    {Size size = const Size(800, 1200),
-    double system = 1,
-    Widget? Function(PlayCharacter)? actionFor}) async {
+Future<void> _pumpView(
+  WidgetTester tester,
+  CharactersController controller, {
+  Size size = const Size(800, 1200),
+  double system = 1,
+  Widget? Function(PlayCharacter)? actionFor,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   tester.platformDispatcher.textScaleFactorTestValue = system;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  await tester.pumpWidget(MaterialApp(
-    theme: storybookTheme(),
-    home: Scaffold(
-      body: CharactersView(
-          controller: controller, onClose: () {}, actionFor: actionFor),
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: storybookTheme(),
+      home: Scaffold(
+        body: CharactersView(
+          controller: controller,
+          onClose: () {},
+          actionFor: actionFor,
+        ),
+      ),
     ),
-  ));
+  );
 }
 
 void main() {
@@ -66,17 +74,18 @@ void main() {
       db = MemoryDatabase();
       rules = _Rules();
       controller = CharactersController(
-          campaignId: _id,
-          service: CampaignCharactersService(db, rules: rules.call));
+        campaignId: _id,
+        service: CampaignCharactersService(db, rules: rules.call),
+      );
       addTearDown(controller.dispose);
     });
 
     Future<void> seed(WidgetTester tester) => tester.runAsync(() async {
-          await saveCampaignRows(db, _id);
-          await giveSheet(db, 'user-$_id', wizardSheet());
-          await addNpc(db, 'bram', 'Bram');
-          await listNpcs(db, ['bram']);
-        });
+      await saveCampaignRows(db, _id);
+      await giveSheet(db, 'user-$_id', wizardSheet());
+      await addNpc(db, 'bram', 'Bram');
+      await listNpcs(db, ['bram']);
+    });
 
     Future<void> load(WidgetTester tester) async {
       await controller.refresh();
@@ -92,11 +101,13 @@ void main() {
       expect(cards, findsNWidgets(3));
       final order = [
         for (final card in tester.widgetList<CharacterSheetCard>(cards))
-          card.character.name
+          card.character.name,
       ];
       expect(order, ['Ari', 'Edrin', 'Bram']);
-      expect(find.text('Your character · Level 3 Elf Wizard (Evoker)'),
-          findsOneWidget);
+      expect(
+        find.text('Your character · Level 3 Elf Wizard (Evoker)'),
+        findsOneWidget,
+      );
       expect(find.text('Main NPC'), findsOneWidget);
       expect(find.text('NPC'), findsOneWidget);
       expect(find.text('Characters'), findsOneWidget);
@@ -109,10 +120,12 @@ void main() {
       await load(tester);
 
       expect(
-          find.descendant(
-              of: find.byKey(const Key('sheet-user-c-skills')),
-              matching: find.textContaining('Stealth')),
-          findsOneWidget);
+        find.descendant(
+          of: find.byKey(const Key('sheet-user-c-skills')),
+          matching: find.textContaining('Stealth'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a text card shows its description', (tester) async {
@@ -121,10 +134,12 @@ void main() {
       await load(tester);
 
       expect(
-          find.descendant(
-              of: find.byKey(const Key('sheet-npc-c-about')),
-              matching: find.text('The harbor master.')),
-          findsOneWidget);
+        find.descendant(
+          of: find.byKey(const Key('sheet-npc-c-about')),
+          matching: find.text('The harbor master.'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('shows a loading bar before the first load', (tester) async {
@@ -144,8 +159,9 @@ void main() {
       expect(find.byType(CharacterSheetCard), findsNWidgets(3));
     });
 
-    testWidgets('a missing campaign shows the error and Try again',
-        (tester) async {
+    testWidgets('a missing campaign shows the error and Try again', (
+      tester,
+    ) async {
       await _pumpView(tester, controller);
       await load(tester);
 
@@ -161,18 +177,24 @@ void main() {
       expect(find.byKey(const Key('characters-error')), findsNothing);
     });
 
-    testWidgets('refresh shows new HP and keeps the list meanwhile',
-        (tester) async {
+    testWidgets('refresh shows new HP and keeps the list meanwhile', (
+      tester,
+    ) async {
       await seed(tester);
       await _pumpView(tester, controller);
       await load(tester);
       expect(find.text('Hit points: 3/3'), findsNothing);
 
-      await tester.runAsync(() => EngineStateStore(db).saveMechanicalState(
+      await tester.runAsync(
+        () => EngineStateStore(db).saveMechanicalState(
           _id,
           'npc-$_id',
-          MechanicalState.validate(
-              {'hit_points_current': 3, 'hit_points_maximum': 10})));
+          MechanicalState.validate({
+            'hit_points_current': 3,
+            'hit_points_maximum': 10,
+          }),
+        ),
+      );
       rules.gate = Completer<void>();
       final reloading = controller.refresh();
       await tester.pump();
@@ -203,43 +225,56 @@ void main() {
       expect(rules.calls, 2);
     });
 
-    testWidgets('is started once a load is asked for, even a failed one (#543)',
-        (tester) async {
-      expect(controller.started, isFalse);
-      await _pumpView(tester, controller);
-      await load(tester);
+    testWidgets(
+      'is started once a load is asked for, even a failed one (#543)',
+      (tester) async {
+        expect(controller.started, isFalse);
+        await _pumpView(tester, controller);
+        await load(tester);
 
-      expect(controller.error, isNotNull);
-      expect(controller.hasLoaded, isFalse);
-      expect(controller.started, isTrue);
-    });
+        expect(controller.error, isNotNull);
+        expect(controller.hasLoaded, isFalse);
+        expect(controller.started, isTrue);
+      },
+    );
 
     testWidgets('puts an action in the header (#515)', (tester) async {
       await seed(tester);
-      await _pumpView(tester, controller,
-          actionFor: (character) => TextButton(
-              key: Key('edit-${character.id}'),
-              onPressed: () {},
-              child: const Text('Edit')));
+      await _pumpView(
+        tester,
+        controller,
+        actionFor: (character) => TextButton(
+          key: Key('edit-${character.id}'),
+          onPressed: () {},
+          child: const Text('Edit'),
+        ),
+      );
       await load(tester);
 
       expect(
-          find.descendant(
-              of: find.byKey(const Key('character-header-bram')),
-              matching: find.byKey(const Key('edit-bram'))),
-          findsOneWidget);
+        find.descendant(
+          of: find.byKey(const Key('character-header-bram')),
+          matching: find.byKey(const Key('edit-bram')),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Edit'), findsNWidgets(3));
     });
 
     testWidgets('takes a title (#515)', (tester) async {
       await seed(tester);
-      await tester.pumpWidget(MaterialApp(
-        theme: storybookTheme(),
-        home: Scaffold(
-          body: CharactersView(
-              title: 'Edit characters', controller: controller, onClose: () {}),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: storybookTheme(),
+          home: Scaffold(
+            body: CharactersView(
+              title: 'Edit characters',
+              controller: controller,
+              onClose: () {},
+            ),
+          ),
         ),
-      ));
+      );
       await load(tester);
 
       expect(find.text('Edit characters'), findsOneWidget);
@@ -247,24 +282,28 @@ void main() {
     });
 
     Widget? edit(PlayCharacter character) => TextButton(
-        key: Key('edit-${character.id}'),
-        onPressed: () {},
-        child: const Text('Edit'));
+      key: Key('edit-${character.id}'),
+      onPressed: () {},
+      child: const Text('Edit'),
+    );
 
     testWidgets('showCharacters passes the action on (#515)', (tester) async {
       await seed(tester);
-      await tester.pumpWidget(MaterialApp(
-        theme: storybookTheme(),
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => unawaited(
-                  showCharacters(context, controller, actionFor: edit)),
-              child: const Text('open'),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: storybookTheme(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => unawaited(
+                  showCharacters(context, controller, actionFor: edit),
+                ),
+                child: const Text('open'),
+              ),
             ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('open'));
       await load(tester);
 
@@ -277,15 +316,22 @@ void main() {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
-        theme: storybookTheme(),
-        home: Scaffold(
-          body: Row(children: [
-            CharactersPanel(
-                controller: controller, onClose: () {}, actionFor: edit),
-          ]),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: storybookTheme(),
+          home: Scaffold(
+            body: Row(
+              children: [
+                CharactersPanel(
+                  controller: controller,
+                  onClose: () {},
+                  actionFor: edit,
+                ),
+              ],
+            ),
+          ),
         ),
-      ));
+      );
       await load(tester);
 
       expect(find.byKey(const Key('edit-user-c')), findsOneWidget);
@@ -294,13 +340,19 @@ void main() {
 
     testWidgets('fits 320x568 at system text size 2.0', (tester) async {
       await seed(tester);
-      await _pumpView(tester, controller,
-          size: const Size(320, 568), system: 2);
+      await _pumpView(
+        tester,
+        controller,
+        size: const Size(320, 568),
+        system: 2,
+      );
       await load(tester);
 
       expect(tester.takeException(), isNull);
       await tester.drag(
-          find.byKey(const Key('characters-scroll')), const Offset(0, -3000));
+        find.byKey(const Key('characters-scroll')),
+        const Offset(0, -3000),
+      );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
@@ -310,37 +362,43 @@ void main() {
     late MemoryDatabase db;
 
     Future<void> seed(WidgetTester tester) => tester.runAsync(() async {
-          db = MemoryDatabase();
-          await saveCampaignRows(db, _id);
-          await giveSheet(db, 'user-$_id', wizardSheet());
-        });
+      db = MemoryDatabase();
+      await saveCampaignRows(db, _id);
+      await giveSheet(db, 'user-$_id', wizardSheet());
+    });
 
-    Future<HangingProvider> pumpPlay(WidgetTester tester,
-        {required Size size,
-        bool service = true,
-        bool advanced = true,
-        CampaignCharactersService Function()? characters}) async {
+    Future<HangingProvider> pumpPlay(
+      WidgetTester tester, {
+      required Size size,
+      bool service = true,
+      bool advanced = true,
+      CampaignCharactersService Function()? characters,
+    }) async {
       await seed(tester);
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final provider = HangingProvider.gated();
-      await tester.pumpWidget(MaterialApp(
-        theme: storybookTheme(),
-        home: ConversationPage(
-          campaignId: _id,
-          cache: SecureStorageCacheStore(MemoryStorage()),
-          streamClient: provider.client,
-          places: PlacesService(db),
-          journal: JournalService(db),
-          characters: service
-              ? characters?.call() ??
-                  CampaignCharactersService(db,
-                      rules: () async => loadSrdRules())
-              : null,
-          advancedFeatures: advanced,
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: storybookTheme(),
+          home: ConversationPage(
+            campaignId: _id,
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            streamClient: provider.client,
+            places: PlacesService(db),
+            journal: JournalService(db),
+            characters: service
+                ? characters?.call() ??
+                      CampaignCharactersService(
+                        db,
+                        rules: () async => loadSrdRules(),
+                      )
+                : null,
+            advancedFeatures: advanced,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       return provider;
     }
@@ -356,8 +414,9 @@ void main() {
         .focusNode
         .hasFocus;
 
-    testWidgets('a phone keeps the typed text across the bottom sheet',
-        (tester) async {
+    testWidgets('a phone keeps the typed text across the bottom sheet', (
+      tester,
+    ) async {
       await pumpPlay(tester, size: const Size(412, 915));
       await tester.enterText(find.byType(TextField), 'my draft');
 
@@ -373,8 +432,9 @@ void main() {
       expect(fieldText(tester), 'my draft');
     });
 
-    testWidgets('a wide window docks the panel, keeping text and focus',
-        (tester) async {
+    testWidgets('a wide window docks the panel, keeping text and focus', (
+      tester,
+    ) async {
       await pumpPlay(tester, size: const Size(1280, 800));
       await tester.enterText(find.byType(TextField), 'my draft');
       expect(fieldFocused(tester), isTrue);
@@ -385,8 +445,10 @@ void main() {
       expect(find.byType(BottomSheet), findsNothing);
       expect(find.byType(CharacterSheetCard), findsNWidgets(2));
       // On the facing page, beside the story (#747).
-      expect(tester.getRect(view).right,
-          lessThanOrEqualTo(tester.getRect(find.byType(PlayMessageList)).left));
+      expect(
+        tester.getRect(view).right,
+        lessThanOrEqualTo(tester.getRect(find.byType(PlayMessageList)).left),
+      );
       expect(fieldText(tester), 'my draft');
       expect(fieldFocused(tester), isTrue);
 
@@ -439,11 +501,16 @@ void main() {
       await tester.enterText(find.byType(TextField), 'open the door');
       await tester.tap(find.byTooltip('Send'));
       await tester.pump();
-      await tester.runAsync(() => EngineStateStore(db).saveMechanicalState(
+      await tester.runAsync(
+        () => EngineStateStore(db).saveMechanicalState(
           _id,
           'npc-$_id',
-          MechanicalState.validate(
-              {'hit_points_current': 3, 'hit_points_maximum': 10})));
+          MechanicalState.validate({
+            'hit_points_current': 3,
+            'hit_points_maximum': 10,
+          }),
+        ),
+      );
       expect(find.text('Hit points: 3/10'), findsNothing);
 
       provider.end.complete();
@@ -473,40 +540,52 @@ void main() {
     }
 
     testWidgets(
-        'a panel opened during a turn reloads when the turn ends before '
-        'its first load does (#543)', (tester) async {
-      late _GatedService service;
-      final provider = await pumpPlay(tester,
+      'a panel opened during a turn reloads when the turn ends before '
+      'its first load does (#543)',
+      (tester) async {
+        late _GatedService service;
+        final provider = await pumpPlay(
+          tester,
           size: const Size(1280, 800),
-          characters: () => service = _GatedService(db));
-      await playTurn(tester);
-      await tester.tap(open);
-      await _pumpFrames(tester);
-      // The first load has read the characters and waits on its gate.
-      expect(service.calls, 1);
+          characters: () => service = _GatedService(db),
+        );
+        await playTurn(tester);
+        await tester.tap(open);
+        await _pumpFrames(tester);
+        // The first load has read the characters and waits on its gate.
+        expect(service.calls, 1);
 
-      await tester.runAsync(() => EngineStateStore(db).saveMechanicalState(
-          _id,
-          'npc-$_id',
-          MechanicalState.validate(
-              {'hit_points_current': 3, 'hit_points_maximum': 10})));
-      await endTurn(tester, provider);
-      service.gates[0].complete();
-      await _pumpFrames(tester);
+        await tester.runAsync(
+          () => EngineStateStore(db).saveMechanicalState(
+            _id,
+            'npc-$_id',
+            MechanicalState.validate({
+              'hit_points_current': 3,
+              'hit_points_maximum': 10,
+            }),
+          ),
+        );
+        await endTurn(tester, provider);
+        service.gates[0].complete();
+        await _pumpFrames(tester);
 
-      expect(service.calls, 2);
-      service.gates[1].complete();
-      await tester.pumpAndSettle();
-      expect(find.text('Hit points: 3/10'), findsOneWidget);
-      expect(service.calls, 2);
-    });
+        expect(service.calls, 2);
+        service.gates[1].complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Hit points: 3/10'), findsOneWidget);
+        expect(service.calls, 2);
+      },
+    );
 
-    testWidgets('a turn ending retries a failed first load (#543)',
-        (tester) async {
+    testWidgets('a turn ending retries a failed first load (#543)', (
+      tester,
+    ) async {
       late _GatedService service;
-      final provider = await pumpPlay(tester,
-          size: const Size(1280, 800),
-          characters: () => service = _GatedService(db)..fail = true);
+      final provider = await pumpPlay(
+        tester,
+        size: const Size(1280, 800),
+        characters: () => service = _GatedService(db)..fail = true,
+      );
       await tester.tap(open);
       await tester.pump();
       service.gates[0].complete();
@@ -524,12 +603,15 @@ void main() {
       expect(find.byKey(const Key('characters-error')), findsNothing);
     });
 
-    testWidgets('a turn ending does not load a panel never opened (#543)',
-        (tester) async {
+    testWidgets('a turn ending does not load a panel never opened (#543)', (
+      tester,
+    ) async {
       late _GatedService service;
-      final provider = await pumpPlay(tester,
-          size: const Size(1280, 800),
-          characters: () => service = _GatedService(db));
+      final provider = await pumpPlay(
+        tester,
+        size: const Size(1280, 800),
+        characters: () => service = _GatedService(db),
+      );
       await playTurn(tester);
       await endTurn(tester, provider);
       await tester.pumpAndSettle();
@@ -538,8 +620,9 @@ void main() {
       expect(view, findsNothing);
     });
 
-    testWidgets('simple mode shows Characters within a 320x568 window',
-        (tester) async {
+    testWidgets('simple mode shows Characters within a 320x568 window', (
+      tester,
+    ) async {
       const size = Size(320, 568);
       await pumpPlay(tester, size: size, advanced: false);
 
@@ -552,8 +635,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('without the service there is no Characters, and Map stays',
-        (tester) async {
+    testWidgets('without the service there is no Characters, and Map stays', (
+      tester,
+    ) async {
       await pumpPlay(tester, size: const Size(412, 915), service: false);
 
       expect(open, findsNothing);

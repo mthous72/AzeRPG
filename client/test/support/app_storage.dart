@@ -16,14 +16,22 @@ const _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
 /// then fails before any test opens a database, instead of moving the
 /// player's saved keys into a folder the test deletes.
 @visibleForTesting
-void checkIsolatedFolder(String folder,
-    {required String os, required Map<String, String> environment}) {
+void checkIsolatedFolder(
+  String folder, {
+  required String os,
+  required Map<String, String> environment,
+}) {
   final reachable = LocalDatabase.legacySupportFolders(
-      os: os, environment: environment, supportFolder: folder);
+    os: os,
+    environment: environment,
+    supportFolder: folder,
+  );
   if (reachable.isNotEmpty) {
-    throw StateError('The test folder $folder is inside the real app data '
-        'root, so opening a database would migrate the player\'s data from '
-        '${reachable.join(', ')}. Point the temp folder elsewhere.');
+    throw StateError(
+      'The test folder $folder is inside the real app data '
+      'root, so opening a database would migrate the player\'s data from '
+      '${reachable.join(', ')}. Point the temp folder elsewhere.',
+    );
   }
 }
 
@@ -41,7 +49,8 @@ class AppStorage {
 
   /// Where [LocalDatabase.open] puts the database when [dir] is used for both
   /// the documents and app-support folders.
-  String get databasePath => '${dir.path}${Platform.pathSeparator}'
+  String get databasePath =>
+      '${dir.path}${Platform.pathSeparator}'
       'azerpg.sqlite3';
 
   /// Answers `path_provider` calls with [handler] instead of [dir], for tests
@@ -53,8 +62,11 @@ class AppStorage {
 
   Future<void> _create(String prefix) async {
     _dir = await Directory.systemTemp.createTemp(prefix);
-    checkIsolatedFolder(dir.path,
-        os: Platform.operatingSystem, environment: Platform.environment);
+    checkIsolatedFolder(
+      dir.path,
+      os: Platform.operatingSystem,
+      environment: Platform.environment,
+    );
     pointPathProviderAt((call) async => dir.path);
   }
 

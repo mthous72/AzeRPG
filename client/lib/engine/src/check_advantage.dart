@@ -101,10 +101,11 @@ class AdvantageSource {
 /// penalties the character's state adds to it, and the campaign's engine
 /// rules that changed it (#670).
 class CheckAdvantage {
-  const CheckAdvantage(
-      [this.sources = const [],
-      this.penalties = const [],
-      this.houseRules = const []]);
+  const CheckAdvantage([
+    this.sources = const [],
+    this.penalties = const [],
+    this.houseRules = const [],
+  ]);
 
   /// Nothing gives the check advantage or disadvantage.
   static const none = CheckAdvantage();
@@ -116,35 +117,43 @@ class CheckAdvantage {
     final sources = payload['advantage_sources'];
     final penalties = payload['penalties'];
     final rules = payload['house_rules'];
-    return CheckAdvantage([
-      if (sources is List)
-        for (final source in sources)
-          if (source is Map &&
-              (source['state'] == AdvantageState.advantage ||
-                  source['state'] == AdvantageState.disadvantage) &&
-              source['reason'] is String &&
-              pyStrip(source['reason'] as String).isNotEmpty)
-            AdvantageSource(
-                source['state'] as String, pyStrip(source['reason'] as String)),
-    ], [
-      if (penalties is List)
-        for (final penalty in penalties)
-          if (penalty is Map &&
-              penalty['reason'] is String &&
-              pyStrip(penalty['reason'] as String).isNotEmpty &&
-              penalty['amount'] is int &&
-              penalty['amount'] != 0 &&
-              (penalty['amount'] as int).abs() <= 100)
-            CheckPenalty(
-                pyStrip(penalty['reason'] as String), penalty['amount'] as int),
-    ], [
-      if (rules is List)
-        for (final rule in rules.take(_maxHouseRules))
-          if (rule is String &&
-              pyStrip(rule).isNotEmpty &&
-              pyStrip(rule).length <= _maxHouseRuleLength)
-            pyStrip(rule),
-    ]);
+    return CheckAdvantage(
+      [
+        if (sources is List)
+          for (final source in sources)
+            if (source is Map &&
+                (source['state'] == AdvantageState.advantage ||
+                    source['state'] == AdvantageState.disadvantage) &&
+                source['reason'] is String &&
+                pyStrip(source['reason'] as String).isNotEmpty)
+              AdvantageSource(
+                source['state'] as String,
+                pyStrip(source['reason'] as String),
+              ),
+      ],
+      [
+        if (penalties is List)
+          for (final penalty in penalties)
+            if (penalty is Map &&
+                penalty['reason'] is String &&
+                pyStrip(penalty['reason'] as String).isNotEmpty &&
+                penalty['amount'] is int &&
+                penalty['amount'] != 0 &&
+                (penalty['amount'] as int).abs() <= 100)
+              CheckPenalty(
+                pyStrip(penalty['reason'] as String),
+                penalty['amount'] as int,
+              ),
+      ],
+      [
+        if (rules is List)
+          for (final rule in rules.take(_maxHouseRules))
+            if (rule is String &&
+                pyStrip(rule).isNotEmpty &&
+                pyStrip(rule).length <= _maxHouseRuleLength)
+              pyStrip(rule),
+      ],
+    );
   }
 
   static const _maxHouseRules = 10;
@@ -170,9 +179,9 @@ class CheckAdvantage {
       penalties.fold(0, (total, penalty) => total + penalty.amount);
 
   List<String> _reasons(String state) => [
-        for (final source in sources)
-          if (source.state == state) source.reason,
-      ];
+    for (final source in sources)
+      if (source.state == state) source.reason,
+  ];
 
   /// What gives the check advantage.
   List<String> get advantages => _reasons(AdvantageState.advantage);
@@ -192,26 +201,26 @@ class CheckAdvantage {
   /// The state, the sources and the penalties, as a rule check outcome
   /// stores them.
   Map<String, dynamic> get json => {
-        'advantage': state,
-        'advantage_sources': [
-          for (final source in sources)
-            {'state': source.state, 'reason': source.reason},
-        ],
-        if (penalties.isNotEmpty)
-          'penalties': [
-            for (final penalty in penalties)
-              {'reason': penalty.reason, 'amount': penalty.amount},
-          ],
-        if (houseRules.isNotEmpty) 'house_rules': houseRules,
-      };
+    'advantage': state,
+    'advantage_sources': [
+      for (final source in sources)
+        {'state': source.state, 'reason': source.reason},
+    ],
+    if (penalties.isNotEmpty)
+      'penalties': [
+        for (final penalty in penalties)
+          {'reason': penalty.reason, 'amount': penalty.amount},
+      ],
+    if (houseRules.isNotEmpty) 'house_rules': houseRules,
+  };
 
   /// The engine rules that changed the check, for the player, such as
   /// `House rule: no armor disadvantage.`; null when none did.
   String? get houseRulesDescription => switch (houseRules) {
-        [] => null,
-        [final rule] => 'House rule: $rule.',
-        _ => 'House rules: ${houseRules.join('; ')}.',
-      };
+    [] => null,
+    [final rule] => 'House rule: $rule.',
+    _ => 'House rules: ${houseRules.join('; ')}.',
+  };
 
   /// How the check was rolled, for the player, such as `with disadvantage
   /// (poisoned)`; null when nothing gave advantage or disadvantage.
@@ -270,8 +279,8 @@ CheckAdvantage checkAdvantage({
       final level = number == null
           ? 1
           : number.length > 2
-              ? maxExhaustionLevel
-              : int.parse(number);
+          ? maxExhaustionLevel
+          : int.parse(number);
       if (level > exhaustion) exhaustion = level;
     }
   }
@@ -303,14 +312,13 @@ CheckAdvantage checkAdvantage({
   if (rules.dcAdjustment != 0) {
     changed.add(dcAdjustmentRule(rules.dcAdjustment));
   }
-  return CheckAdvantage(
-      List.unmodifiable(sources),
-      [
-        if (exhaustion > 0)
-          CheckPenalty('exhaustion $exhaustion',
-              -exhaustionPenaltyPerLevel * exhaustion),
-      ],
-      List.unmodifiable(changed));
+  return CheckAdvantage(List.unmodifiable(sources), [
+    if (exhaustion > 0)
+      CheckPenalty(
+        'exhaustion $exhaustion',
+        -exhaustionPenaltyPerLevel * exhaustion,
+      ),
+  ], List.unmodifiable(changed));
 }
 
 /// How a check names the engine rule that took away its disadvantage from

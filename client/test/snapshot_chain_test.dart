@@ -16,43 +16,47 @@ import 'support/long_campaign.dart';
 import 'support/memory_database.dart';
 import 'support/snapshot_states.dart';
 
-Map<String, dynamic> row(String id, [Object? value]) =>
-    {'id': id, 'campaign_id': 'c', 'value': value ?? id};
+Map<String, dynamic> row(String id, [Object? value]) => {
+  'id': id,
+  'campaign_id': 'c',
+  'value': value ?? id,
+};
 
 Map<String, dynamic> state({
   List<Map<String, dynamic>> facts = const [],
   List<Map<String, dynamic>> places = const [],
   Map<String, dynamic>? outline,
   String? houseRules,
-}) =>
-    {
-      'outline': outline,
-      'approved_outline': null,
-      'npc_states': <Object?>[],
-      'mechanical_states': <Object?>[],
-      'campaign_facts': facts,
-      'locations': places,
-      if (houseRules != null) 'house_rules': houseRules,
-    };
+}) => {
+  'outline': outline,
+  'approved_outline': null,
+  'npc_states': <Object?>[],
+  'mechanical_states': <Object?>[],
+  'campaign_facts': facts,
+  'locations': places,
+  'house_rules': ?houseRules,
+};
 
 Map<String, dynamic> snapshot(int sequence, Map<String, dynamic>? state) => {
-      'id': 'snapshot-t$sequence',
-      'campaign_id': 'c',
-      'sequence': sequence,
-      'created_at': '2026-12-15T00:00:0${sequence}Z',
-      if (state != null) 'state': state,
-    };
+  'id': 'snapshot-t$sequence',
+  'campaign_id': 'c',
+  'sequence': sequence,
+  'created_at': '2026-12-15T00:00:0${sequence}Z',
+  'state': ?state,
+};
 
 void main() {
   group('changes', () {
     test('turn the newer state back into the older one', () {
       final older = state(
-          facts: [row('f1'), row('f2', 'old'), row('f3')],
-          outline: {'id': 'o', 'version': 1},
-          houseRules: 'No magic.');
+        facts: [row('f1'), row('f2', 'old'), row('f3')],
+        outline: {'id': 'o', 'version': 1},
+        houseRules: 'No magic.',
+      );
       final newer = state(
-          facts: [row('f2', 'new'), row('f3'), row('f4')],
-          outline: {'id': 'o', 'version': 2});
+        facts: [row('f2', 'new'), row('f3'), row('f4')],
+        outline: {'id': 'o', 'version': 2},
+      );
 
       final changes = snapshotStateChanges(newer, older)!;
 
@@ -131,8 +135,10 @@ void main() {
 
     test('refuses changes from a snapshot that is gone', () {
       final compact = compactedSnapshots(whole);
-      expect(() => wholeSnapshotAt([compact[0], compact[2]], 1),
-          throwsA(isA<SnapshotChainException>()));
+      expect(
+        () => wholeSnapshotAt([compact[0], compact[2]], 1),
+        throwsA(isA<SnapshotChainException>()),
+      );
     });
   });
 
@@ -147,9 +153,9 @@ void main() {
     }
 
     List<Map<String, dynamic>> snapshotsOf(MemoryDatabase database) => [
-          for (final row in database.tables['snapshots']!.values)
-            if (row['campaign_id'] == campaign.id) row,
-        ]..sort(compareSnapshots);
+      for (final row in database.tables['snapshots']!.values)
+        if (row['campaign_id'] == campaign.id) row,
+    ]..sort(compareSnapshots);
 
     /// A copy of [database] with every snapshot whole, as before #564.
     MemoryDatabase wholeCopy(MemoryDatabase database) {
@@ -161,7 +167,8 @@ void main() {
         };
       }
       copy.settings.addAll(
-          jsonDecode(jsonEncode(database.settings)) as Map<String, dynamic>);
+        jsonDecode(jsonEncode(database.settings)) as Map<String, dynamic>,
+      );
       final snapshots = snapshotsOf(database);
       final newestFirst = snapshots.reversed.toList();
       final states = snapshotStatesNewestFirst(newestFirst);
@@ -181,8 +188,11 @@ void main() {
       expect(snapshots, hasLength(41));
       expect(snapshots.last['state'], isA<Map<String, Object?>>());
       for (final snapshot in snapshots.take(40)) {
-        expect(snapshot.containsKey('changes'), isTrue,
-            reason: '${snapshot['id']} should keep only its changes');
+        expect(
+          snapshot.containsKey('changes'),
+          isTrue,
+          reason: '${snapshot['id']} should keep only its changes',
+        );
       }
 
       final stored = bytes(snapshots);
@@ -190,49 +200,67 @@ void main() {
       final latest = bytes([snapshots.last]);
       // Whole snapshots grow with the square of the turns; changes add
       // about the same each turn.
-      expect(stored, lessThan(whole ~/ 5),
-          reason: 'stored $stored bytes, whole $whole bytes');
+      expect(
+        stored,
+        lessThan(whole ~/ 5),
+        reason: 'stored $stored bytes, whole $whole bytes',
+      );
       final firstHalf = bytes(snapshots.take(20));
       final secondHalf = bytes(snapshots.skip(20).take(20));
-      expect(secondHalf, lessThan(firstHalf * 2),
-          reason: 'changes grew from $firstHalf to $secondHalf bytes');
+      expect(
+        secondHalf,
+        lessThan(firstHalf * 2),
+        reason: 'changes grew from $firstHalf to $secondHalf bytes',
+      );
       expect(stored, lessThan(latest * 6));
     });
 
-    test('a restore to any snapshot gives the same state as whole snapshots',
-        () async {
-      for (final sequence in [0, 1, 7, 20, 40, 41]) {
-        final database = await played();
-        final before = wholeCopy(database);
-        await database.restoreCampaignTo(campaign.id, sequence);
-        await before.restoreCampaignTo(campaign.id, sequence);
+    test(
+      'a restore to any snapshot gives the same state as whole snapshots',
+      () async {
+        for (final sequence in [0, 1, 7, 20, 40, 41]) {
+          final database = await played();
+          final before = wholeCopy(database);
+          await database.restoreCampaignTo(campaign.id, sequence);
+          await before.restoreCampaignTo(campaign.id, sequence);
 
-        for (final table in {...database.tables.keys, ...before.tables.keys}) {
-          if (table == 'snapshots') continue;
-          expect(database.tables[table], before.tables[table],
-              reason: '$table after a restore to $sequence');
+          for (final table in {
+            ...database.tables.keys,
+            ...before.tables.keys,
+          }) {
+            if (table == 'snapshots') continue;
+            expect(
+              database.tables[table],
+              before.tables[table],
+              reason: '$table after a restore to $sequence',
+            );
+          }
+          expect(database.settings, before.settings);
+          final kept = snapshotsOf(database);
+          final keptWhole = snapshotsOf(before);
+          expect(kept.map((s) => s['id']), keptWhole.map((s) => s['id']));
+          // The kept snapshot is the latest now, and whole.
+          if (kept.isNotEmpty) expect(kept.last, keptWhole.last);
+          final newestFirst = kept.reversed.toList();
+          final states = snapshotStatesNewestFirst(newestFirst);
+          for (var i = 0; i < newestFirst.length; i++) {
+            expect(
+              wholeSnapshot(newestFirst[i], states[i]),
+              keptWhole[kept.length - 1 - i],
+            );
+          }
         }
-        expect(database.settings, before.settings);
-        final kept = snapshotsOf(database);
-        final keptWhole = snapshotsOf(before);
-        expect(kept.map((s) => s['id']), keptWhole.map((s) => s['id']));
-        // The kept snapshot is the latest now, and whole.
-        if (kept.isNotEmpty) expect(kept.last, keptWhole.last);
-        final newestFirst = kept.reversed.toList();
-        final states = snapshotStatesNewestFirst(newestFirst);
-        for (var i = 0; i < newestFirst.length; i++) {
-          expect(wholeSnapshot(newestFirst[i], states[i]),
-              keptWhole[kept.length - 1 - i]);
-        }
-      }
-    });
+      },
+    );
 
     test('an export carries whole snapshots, as before', () async {
       final database = await played();
       Future<List<Object?>> exported(MemoryDatabase db) async {
-        final bytes = await CampaignPorter(db,
-            clock: () => DateTime.utc(2026, 12, 15),
-            newId: () => 'id').exportFile([campaign.id], allSnapshots: true);
+        final bytes = await CampaignPorter(
+          db,
+          clock: () => DateTime.utc(2026, 12, 15),
+          newId: () => 'id',
+        ).exportFile([campaign.id], allSnapshots: true);
         return CampaignBundle.decode(bytes.bytes).campaigns.single.snapshots;
       }
 
@@ -264,48 +292,59 @@ void main() {
       expect(after.last['id'], 'snapshot-again');
       expect(after[after.length - 2]['changes_from'], 'snapshot-again');
       // Every state still rebuilds.
-      expect(snapshotStatesNewestFirst(after.reversed.toList()),
-          everyElement(isNotNull));
+      expect(
+        snapshotStatesNewestFirst(after.reversed.toList()),
+        everyElement(isNotNull),
+      );
     });
   });
 
   group('on SQLite', () {
     useIsolatedAppStorage();
 
-    test('a turn rewrites the one before as changes, and Undo restores it',
-        () async {
-      final database = await LocalDatabase.open();
-      addTearDown(database.close);
-      final campaign = LongCampaign.load();
-      await campaign.playInto(database);
+    test(
+      'a turn rewrites the one before as changes, and Undo restores it',
+      () async {
+        final database = await LocalDatabase.open();
+        addTearDown(database.close);
+        final campaign = LongCampaign.load();
+        await campaign.playInto(database);
 
-      final states = await snapshotStates(database.database);
-      expect(states, hasLength(41));
-      final rows = await database.database.query('snapshots');
-      final whole = [
-        for (final row in rows)
-          if ((jsonDecode(row['payload']! as String) as Map)
-              .containsKey('state'))
-            row['id'],
-      ];
-      expect(whole, hasLength(1));
+        final states = await snapshotStates(database.database);
+        expect(states, hasLength(41));
+        final rows = await database.database.query('snapshots');
+        final whole = [
+          for (final row in rows)
+            if ((jsonDecode(row['payload']! as String) as Map).containsKey(
+              'state',
+            ))
+              row['id'],
+        ];
+        expect(whole, hasLength(1));
 
-      Future<Map<String, dynamic>> payloadAt(int sequence) async =>
-          jsonDecode((await database.database.query('snapshots',
-                  where: "json_extract(payload, '\$.sequence') = ?",
-                  whereArgs: [sequence]))
-              .single['payload']! as String) as Map<String, dynamic>;
-      final before = await payloadAt(40);
-      expect(before.containsKey('changes'), isTrue);
-      final keptState = states[before['id']];
+        Future<Map<String, dynamic>> payloadAt(int sequence) async =>
+            jsonDecode(
+              (await database.database.query(
+                    'snapshots',
+                    where: "json_extract(payload, '\$.sequence') = ?",
+                    whereArgs: [sequence],
+                  )).single['payload']!
+                  as String,
+            ) as Map<String, dynamic>;
+        final before = await payloadAt(40);
+        expect(before.containsKey('changes'), isTrue);
+        final keptState = states[before['id']];
 
-      await LocalTurnStore(database, recapLabel: 'Recap')
-          .undoLastTurn(campaign.id);
+        await LocalTurnStore(
+          database,
+          recapLabel: 'Recap',
+        ).undoLastTurn(campaign.id);
 
-      final after = await payloadAt(40);
-      expect(after.containsKey('changes'), isFalse);
-      expect(after['state'], keptState);
-      expect(await snapshotStates(database.database), hasLength(40));
-    });
+        final after = await payloadAt(40);
+        expect(after.containsKey('changes'), isFalse);
+        expect(after['state'], keptState);
+        expect(await snapshotStates(database.database), hasLength(40));
+      },
+    );
   });
 }

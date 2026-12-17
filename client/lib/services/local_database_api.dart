@@ -28,7 +28,9 @@ abstract interface class LocalDatabaseApi {
   Future<Map<String, dynamic>?> get(String table, String id);
 
   Future<List<Map<String, dynamic>>> listCampaignItems(
-      String table, String campaignId);
+    String table,
+    String campaignId,
+  );
 
   /// The rows of [table] in campaign [campaignId], in the order of
   /// [listCampaignItems], each with only the top-level [fields] its payload
@@ -36,7 +38,10 @@ abstract interface class LocalDatabaseApi {
   /// state, is not read. [fields] are names of letters, digits and
   /// underscores; others throw an [ArgumentError].
   Future<List<Map<String, dynamic>>> listCampaignFields(
-      String table, String campaignId, List<String> fields);
+    String table,
+    String campaignId,
+    List<String> fields,
+  );
 
   /// The campaign of each row of [table] whose ID is one of [ids], by row
   /// ID (#557). An ID with no row is left out. Only each row's ID and
@@ -97,10 +102,11 @@ List<List<String>> idBatches(Iterable<String> ids) {
   return [
     for (var start = 0; start < unique.length; start += maxIdsPerQuery)
       unique.sublist(
-          start,
-          start + maxIdsPerQuery < unique.length
-              ? start + maxIdsPerQuery
-              : unique.length),
+        start,
+        start + maxIdsPerQuery < unique.length
+            ? start + maxIdsPerQuery
+            : unique.length,
+      ),
   ];
 }
 
@@ -177,7 +183,7 @@ abstract final class EngineTables {
   static const locations = 'locations';
 
   /// One row per campaign: `{id, campaign_id, summary, through_sequence,
-  /// through_turn_id}`; `id` is `<campaign>:story-summary` (#475). The
+  /// through_turn_id}`; `id` is `&lt;campaign&gt;:story-summary` (#475). The
   /// summary covers the turns up to the one at `through_sequence`, whose
   /// ID is `through_turn_id`. After failed attempts it also keeps
   /// `failures` and `last_attempt_sequence` (#500); with no summary yet the
@@ -196,7 +202,7 @@ abstract final class EngineTables {
 }
 
 /// The rows of the `locations` table. A row is `{id, campaign_id,
-/// location}`: its `id` is `<campaign>:<location ID>`, as a campaign
+/// location}`: its `id` is `&lt;campaign&gt;:&lt;location ID&gt;`, as a campaign
 /// fact's is, and `location` is the engine's `Location`.
 abstract final class LocationRows {
   /// The row of [location] in campaign [campaignId].
@@ -228,9 +234,9 @@ abstract final class LocationRows {
   /// Whether a snapshot keeps [row] and a restore rolls it back: the place
   /// came from play. Places from anywhere else are left as they are.
   static bool rollsBack(Map<String, dynamic> row) => switch (row['location']) {
-        {'source': LocationSource.play} => true,
-        _ => false,
-      };
+    {'source': LocationSource.play} => true,
+    _ => false,
+  };
 
   /// What to write after a restore has changed a campaign's places to
   /// [rows]: each readable place that names a parent or link target no
@@ -241,8 +247,9 @@ abstract final class LocationRows {
       for (final row in rows)
         if (read(row) case final location?) (row, location),
     ];
-    final kept = withoutMissingReferences(
-        [for (final (_, location) in readable) location]);
+    final kept = withoutMissingReferences([
+      for (final (_, location) in readable) location,
+    ]);
     return [
       for (final (index, (row, location)) in readable.indexed)
         if (!identical(kept[index], location))
@@ -275,7 +282,9 @@ abstract final class CampaignFactRows {
   /// [rollsBack]: each of [snapshot]'s that rolls back, with the pin the
   /// player chose on its [live] copy, and its lore that [live] lacks.
   static List<Map<String, dynamic>> restored(
-      List<Map<String, dynamic>> snapshot, List<Map<String, dynamic>> live) {
+    List<Map<String, dynamic>> snapshot,
+    List<Map<String, dynamic>> live,
+  ) {
     final now = {for (final row in live) row['id']: row};
     return [
       for (final row in snapshot)
@@ -287,12 +296,14 @@ abstract final class CampaignFactRows {
   }
 
   static Map<String, dynamic> _withPlayerPin(
-      Map<String, dynamic> row, Map<String, dynamic>? live) {
+    Map<String, dynamic> row,
+    Map<String, dynamic>? live,
+  ) {
     Map<String, dynamic> pin(Map<String, Object?> state) => {
-          for (final MapEntry(:key, :value) in row.entries)
-            if (!_pinKeys.contains(key)) key: value,
-          ...state,
-        };
+      for (final MapEntry(:key, :value) in row.entries)
+        if (!_pinKeys.contains(key)) key: value,
+      ...state,
+    };
     if (live?['player_unpinned'] == true) {
       return pin({'player_unpinned': true});
     }
@@ -346,15 +357,14 @@ class SnapshotState {
     final state = snapshot?['state'];
     if (state is! Map) return const SnapshotState();
     List<Map<String, dynamic>> rows(Object? value) => [
-          if (value is List)
-            for (final row in value)
-              if (row is Map && row['id'] is String)
-                Map<String, dynamic>.from(row),
-        ];
+      if (value is List)
+        for (final row in value)
+          if (row is Map && row['id'] is String) Map<String, dynamic>.from(row),
+    ];
     Map<String, dynamic>? outline(Object? row) =>
         row is Map && row['id'] is String && row['version'] is int
-            ? Map<String, dynamic>.from(row)
-            : null;
+        ? Map<String, dynamic>.from(row)
+        : null;
     return SnapshotState(
       outline: outline(state['outline']),
       approvedOutline: outline(state['approved_outline']),
@@ -385,8 +395,10 @@ class SnapshotState {
   /// snapshot, so one is found only in a damaged database. A skipped row
   /// is logged to [logger] by its table and count only.
   factory SnapshotState.restoring(
-      Map<String, dynamic>? snapshot, String campaignId,
-      {DiagnosticLogger logger = const DiagnosticLogger()}) {
+    Map<String, dynamic>? snapshot,
+    String campaignId, {
+    DiagnosticLogger logger = const DiagnosticLogger(),
+  }) {
     final state = SnapshotState.of(snapshot);
     final skipped = <String, int>{};
     bool owned(String table, Map<String, dynamic> row) {
@@ -396,27 +408,32 @@ class SnapshotState {
     }
 
     List<Map<String, dynamic>> rows(
-            String table, List<Map<String, dynamic>> rows) =>
-        [
-          for (final row in rows)
-            if (owned(table, row)) row
-        ];
+      String table,
+      List<Map<String, dynamic>> rows,
+    ) => [
+      for (final row in rows)
+        if (owned(table, row)) row,
+    ];
     Map<String, dynamic>? outline(Map<String, dynamic>? row) =>
         row != null && owned(EngineTables.outlines, row) ? row : null;
     final restored = SnapshotState(
       outline: outline(state.outline),
       approvedOutline: outline(state.approvedOutline),
       npcStates: rows(EngineTables.npcStates, state.npcStates),
-      mechanicalStates:
-          rows(EngineTables.mechanicalStates, state.mechanicalStates),
+      mechanicalStates: rows(
+        EngineTables.mechanicalStates,
+        state.mechanicalStates,
+      ),
       campaignFacts: rows(EngineTables.campaignFacts, state.campaignFacts),
       locations: rows(EngineTables.locations, state.locations),
       houseRules: state.houseRules,
       engineRules: state.engineRules,
     );
     for (final MapEntry(key: table, value: count) in skipped.entries) {
-      logger.event(snapshotRowsSkippedEvent, {'table': table, 'count': count},
-          level: 'warning');
+      logger.event(snapshotRowsSkippedEvent, {
+        'table': table,
+        'count': count,
+      }, level: 'warning');
     }
     return restored;
   }
@@ -434,10 +451,7 @@ class SnapshotState {
   final Map<String, dynamic>? approvedOutline;
 
   /// The outline rows a restore puts back.
-  List<Map<String, dynamic>> get outlines => [
-        if (approvedOutline case final row?) row,
-        if (outline case final row?) row,
-      ];
+  List<Map<String, dynamic>> get outlines => [?approvedOutline, ?outline];
 
   /// The rows of `npc_states`.
   final List<Map<String, dynamic>> npcStates;
@@ -466,17 +480,17 @@ class SnapshotState {
   /// engine rules are left out, so a campaign with neither keeps snapshots
   /// as before #670.
   Map<String, dynamic> toJson() => {
-        'outline': outline,
-        'approved_outline': approvedOutline,
-        'npc_states': npcStates,
-        'mechanical_states': mechanicalStates,
-        'campaign_facts': campaignFacts,
-        'locations': locations,
-        if (houseRules case final rules? when rules.isNotEmpty)
-          'house_rules': rules,
-        if (engineRules case final rules? when !rules.isStandard)
-          'engine_rules': rules.toJson(),
-      };
+    'outline': outline,
+    'approved_outline': approvedOutline,
+    'npc_states': npcStates,
+    'mechanical_states': mechanicalStates,
+    'campaign_facts': campaignFacts,
+    'locations': locations,
+    if (houseRules case final rules? when rules.isNotEmpty)
+      'house_rules': rules,
+    if (engineRules case final rules? when !rules.isStandard)
+      'engine_rules': rules.toJson(),
+  };
 
   /// The [campaign] row a restore to this state writes back, or null when
   /// it stays as it is (#670): with the house rules and engine rules this
@@ -490,8 +504,10 @@ class SnapshotState {
   /// yet: it is kept, so Regenerate plays the turn again under it. The
   /// engine rules are put back the same way, each on its own. A state with
   /// no rules recorded (null) changes nothing.
-  Map<String, dynamic>? campaignAfterRestore(Map<String, dynamic>? campaign,
-      {required Object? latestState}) {
+  Map<String, dynamic>? campaignAfterRestore(
+    Map<String, dynamic>? campaign, {
+    required Object? latestState,
+  }) {
     if (campaign == null) return null;
     var row = campaign;
     final restoredText = houseRules;
@@ -534,20 +550,19 @@ abstract final class CampaignStartState {
   static Map<String, dynamic> value({
     required String firstTurnId,
     required SnapshotState state,
-  }) =>
-      {
-        'turn_id': firstTurnId,
-        'created_at': DateTime.now().toUtc().toIso8601String(),
-        'state': state.toJson(),
-      };
+  }) => {
+    'turn_id': firstTurnId,
+    'created_at': DateTime.now().toUtc().toIso8601String(),
+    'state': state.toJson(),
+  };
 
   /// The stored [value] when it was saved before [firstTurnId], the
   /// campaign's first turn now; otherwise null. [SnapshotState.of] reads
   /// its state.
   static Map<String, dynamic>? matching(Object? value, Object? firstTurnId) =>
       value is Map<String, dynamic> &&
-              firstTurnId is String &&
-              value['turn_id'] == firstTurnId
-          ? value
-          : null;
+          firstTurnId is String &&
+          value['turn_id'] == firstTurnId
+      ? value
+      : null;
 }

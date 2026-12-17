@@ -86,8 +86,10 @@ class ReadAloudSettingsStore extends ChangeNotifier {
   }
 
   static SpeechVoice? _voiceFrom(Object? stored) {
-    if (stored
-        case {'name': final String name, 'locale': final String locale}) {
+    if (stored case {
+      'name': final String name,
+      'locale': final String locale,
+    }) {
       return (name: name, locale: locale);
     }
     return null;
@@ -99,10 +101,11 @@ class ReadAloudSettingsStore extends ChangeNotifier {
     _voice = voice;
     notifyListeners();
     return _database.putSetting(
-        voiceKey,
-        voice == null
-            ? const <String, Object>{}
-            : {'name': voice.name, 'locale': voice.locale});
+      voiceKey,
+      voice == null
+          ? const <String, Object>{}
+          : {'name': voice.name, 'locale': voice.locale},
+    );
   }
 
   /// Sets the speed to [percent], one of [ReadAloudSpeed.steps], and saves

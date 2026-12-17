@@ -128,9 +128,10 @@ Field _nullable(String name, FieldType type) =>
 /// Where a place is drawn on the map, in map units. The layout sets it.
 class MapPosition extends EngineModel {
   const MapPosition.raw(super.json);
-  factory MapPosition.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      MapPosition.raw(schema.validate(input, env));
+  factory MapPosition.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => MapPosition.raw(schema.validate(input, env));
 
   // FloatType refuses NaN and infinity (#605), so a position is finite.
   static final schema = Schema('MapPosition', [
@@ -151,9 +152,10 @@ class MapPosition extends EngineModel {
 /// holds no link back (see [LocationMap.routesOf]).
 class LocationLink extends EngineModel {
   const LocationLink.raw(super.json);
-  factory LocationLink.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      LocationLink.raw(schema.validate(input, env));
+  factory LocationLink.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => LocationLink.raw(schema.validate(input, env));
 
   static final schema = Schema('LocationLink', [
     Field('to', const UuidType()),
@@ -179,9 +181,10 @@ class LocationLink extends EngineModel {
 /// and link targets exist is checked by [LocationMap].
 class Location extends EngineModel {
   const Location.raw(super.json);
-  factory Location.validate(Object? input,
-          [EngineEnv env = const EngineEnv()]) =>
-      Location.raw(schema.validate(input, env));
+  factory Location.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => Location.raw(schema.validate(input, env));
 
   static final schema = Schema(
     'Location',
@@ -190,23 +193,35 @@ class Location extends EngineModel {
       Field('schema_version', const IntType(), orElse: (_) => _modelVersion),
       Field('name', _name),
       Field('aliases', const ListType(_name), orElse: (_) => <dynamic>[]),
-      Field('kind', const EnumType(LocationKind.values),
-          orElse: (_) => LocationKind.other),
+      Field(
+        'kind',
+        const EnumType(LocationKind.values),
+        orElse: (_) => LocationKind.other,
+      ),
       _nullable('building_type', const EnumType(BuildingType.values)),
       Field('description', _longText, orElse: (_) => ''),
       Field('director_notes', _longText, orElse: (_) => ''),
       _nullable('parent_id', const UuidType()),
       // A place is never shown to the player by default, as with facts.
-      Field('visibility', const EnumType(Visibility.values),
-          orElse: (_) => Visibility.director),
-      Field('discovery', const EnumType(LocationDiscovery.values),
-          orElse: (_) => LocationDiscovery.heardOf),
+      Field(
+        'visibility',
+        const EnumType(Visibility.values),
+        orElse: (_) => Visibility.director,
+      ),
+      Field(
+        'discovery',
+        const EnumType(LocationDiscovery.values),
+        orElse: (_) => LocationDiscovery.heardOf,
+      ),
       _nullable('position', ModelType(() => MapPosition.schema)),
       // Set when the player put the place where it is (#353): the layout
       // never moves it.
       Field('pinned', const BoolType(), orElse: (_) => false),
-      Field('links', ListType(ModelType(() => LocationLink.schema)),
-          orElse: (_) => <dynamic>[]),
+      Field(
+        'links',
+        ListType(ModelType(() => LocationLink.schema)),
+        orElse: (_) => <dynamic>[],
+      ),
       // Required: the source decides whether a snapshot restore removes the
       // place, so it is never guessed.
       Field('source', const EnumType(LocationSource.values)),
@@ -284,9 +299,9 @@ class Location extends EngineModel {
   /// The links this location holds. Links that other locations hold to
   /// this one are not here: read both with [LocationMap.routesOf].
   List<LocationLink> get links => [
-        for (final link in json['links'] as List)
-          LocationLink.raw(link as Map<String, dynamic>),
-      ];
+    for (final link in json['links'] as List)
+      LocationLink.raw(link as Map<String, dynamic>),
+  ];
 
   /// One of [LocationSource.values].
   String get source => json['source'] as String;
@@ -307,9 +322,9 @@ class Location extends EngineModel {
 
   /// This place without its suggestion.
   Location get addedToMap => Location.raw({
-        for (final entry in json.entries)
-          if (entry.key != 'suggestion') entry.key: entry.value,
-      });
+    for (final entry in json.entries)
+      if (entry.key != 'suggestion') entry.key: entry.value,
+  });
 
   /// The turn that first proposed the place, when a turn did.
   String? get sourceTurnId => json['source_turn_id'] as String?;
@@ -364,20 +379,19 @@ class LocationProblem {
   /// The problem in words. It names no place, so it is safe to show when
   /// the places came from a model.
   String get message => switch (code) {
-        LocationProblemCode.duplicateId => 'Two places have the same ID.',
-        LocationProblemCode.parentMissing =>
-          'A place is inside a place that does not exist.',
-        LocationProblemCode.containmentLoop =>
-          'A place cannot be inside itself.',
-        LocationProblemCode.linkTargetMissing =>
-          'A route leads to a place that does not exist.',
-        LocationProblemCode.linkToSelf =>
-          'A route cannot lead from a place back to itself.',
-        LocationProblemCode.linkDuplicate =>
-          'Two places are joined by more than one route.',
-        LocationProblemCode.nameTaken => 'Two places share a name.',
-        _ => 'The places do not fit together.',
-      };
+    LocationProblemCode.duplicateId => 'Two places have the same ID.',
+    LocationProblemCode.parentMissing =>
+      'A place is inside a place that does not exist.',
+    LocationProblemCode.containmentLoop => 'A place cannot be inside itself.',
+    LocationProblemCode.linkTargetMissing =>
+      'A route leads to a place that does not exist.',
+    LocationProblemCode.linkToSelf =>
+      'A route cannot lead from a place back to itself.',
+    LocationProblemCode.linkDuplicate =>
+      'Two places are joined by more than one route.',
+    LocationProblemCode.nameTaken => 'Two places share a name.',
+    _ => 'The places do not fit together.',
+  };
 
   @override
   String toString() =>
@@ -413,8 +427,13 @@ List<LocationProblem> locationProblems(Iterable<Location> locations) {
   final unique = <Location>[];
   for (final location in locations) {
     if (byId.containsKey(location.id)) {
-      problems.add(LocationProblem(
-          LocationProblemCode.duplicateId, location.id, location.id));
+      problems.add(
+        LocationProblem(
+          LocationProblemCode.duplicateId,
+          location.id,
+          location.id,
+        ),
+      );
       continue;
     }
     byId[location.id] = location;
@@ -426,14 +445,20 @@ List<LocationProblem> locationProblems(Iterable<Location> locations) {
   for (final location in unique) {
     final parent = location.parentId;
     if (parent != null && !byId.containsKey(parent)) {
-      problems.add(LocationProblem(
-          LocationProblemCode.parentMissing, location.id, parent));
+      problems.add(
+        LocationProblem(LocationProblemCode.parentMissing, location.id, parent),
+      );
     }
     final seen = {location.id};
     for (var next = parent; next != null; next = byId[next]?.parentId) {
       if (next == location.id) {
-        problems.add(LocationProblem(
-            LocationProblemCode.containmentLoop, location.id, parent));
+        problems.add(
+          LocationProblem(
+            LocationProblemCode.containmentLoop,
+            location.id,
+            parent,
+          ),
+        );
         break;
       }
       // A loop further up, which this place is not part of.
@@ -442,14 +467,25 @@ List<LocationProblem> locationProblems(Iterable<Location> locations) {
 
     for (final link in location.links) {
       if (link.to == location.id) {
-        problems.add(LocationProblem(
-            LocationProblemCode.linkToSelf, location.id, link.to));
+        problems.add(
+          LocationProblem(LocationProblemCode.linkToSelf, location.id, link.to),
+        );
       } else if (!byId.containsKey(link.to)) {
-        problems.add(LocationProblem(
-            LocationProblemCode.linkTargetMissing, location.id, link.to));
+        problems.add(
+          LocationProblem(
+            LocationProblemCode.linkTargetMissing,
+            location.id,
+            link.to,
+          ),
+        );
       } else if (!linked.add(_pair(location.id, link.to))) {
-        problems.add(LocationProblem(
-            LocationProblemCode.linkDuplicate, location.id, link.to));
+        problems.add(
+          LocationProblem(
+            LocationProblemCode.linkDuplicate,
+            location.id,
+            link.to,
+          ),
+        );
       }
     }
 
@@ -458,7 +494,8 @@ List<LocationProblem> locationProblems(Iterable<Location> locations) {
       final owner = names.putIfAbsent(locationKey(name), () => location.id);
       if (owner != location.id && clashes.add(owner)) {
         problems.add(
-            LocationProblem(LocationProblemCode.nameTaken, location.id, owner));
+          LocationProblem(LocationProblemCode.nameTaken, location.id, owner),
+        );
       }
     }
   }
@@ -478,8 +515,9 @@ List<Location> withoutMissingReferences(List<Location> locations) {
       if ((location.parentId != null && !ids.contains(location.parentId)) ||
           location.links.any((link) => !ids.contains(link.to)))
         location.copyWith({
-          'parent_id':
-              ids.contains(location.parentId) ? location.parentId : null,
+          'parent_id': ids.contains(location.parentId)
+              ? location.parentId
+              : null,
           'links': [
             for (final link in location.json['links'] as List)
               if (ids.contains((link as Map)['to'])) link,
@@ -529,12 +567,12 @@ class LocationMap {
   }
 
   LocationMap._(this.locations)
-      : _byId = {for (final location in locations) location.id: location},
-        _byName = {
-          for (final location in locations)
-            for (final name in [location.name, ...location.aliases])
-              locationKey(name): location,
-        };
+    : _byId = {for (final location in locations) location.id: location},
+      _byName = {
+        for (final location in locations)
+          for (final name in [location.name, ...location.aliases])
+            locationKey(name): location,
+      };
 
   /// The places, in the order they were given.
   final List<Location> locations;
@@ -556,15 +594,15 @@ class LocationMap {
 
   /// The places directly inside the place with the ID [id].
   List<Location> childrenOf(String id) => [
-        for (final location in locations)
-          if (location.parentId == id) location,
-      ];
+    for (final location in locations)
+      if (location.parentId == id) location,
+  ];
 
   /// The places [location] is inside, nearest first.
   List<Location> ancestorsOf(Location location) => [
-        for (var next = parentOf(location); next != null; next = parentOf(next))
-          next,
-      ];
+    for (var next = parentOf(location); next != null; next = parentOf(next))
+      next,
+  ];
 
   /// Every link of the place with the ID [id], read from that place:
   /// those it holds, then those other places hold to it, with their

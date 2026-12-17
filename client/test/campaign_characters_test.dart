@@ -19,32 +19,35 @@ const _id = 'c';
 /// A level 3 elf wizard (Evoker) sheet: two cantrips, two prepared spells
 /// and one not prepared, a quarterstaff equipped and some gold.
 Map<String, dynamic> wizardSheet() => sheetJson(
-      cls: 'wizard',
-      subclass: 'evoker',
-      level: 3,
-      species: 'elf',
-      background: 'sage',
-      base: const [8, 14, 13, 15, 12, 10],
-      bonuses: const {'intelligence': 2, 'constitution': 1},
-      skills: const ['arcana', 'history', 'investigation', 'perception'],
-      equipment: [
-        item('quarterstaff', 'Quarterstaff', equipped: true),
-        item('dagger', 'Dagger', quantity: 2),
-      ],
-      gold: 5,
-      spells: [
-        spell('fire-bolt'),
-        spell('light'),
-        spell('magic-missile'),
-        spell('shield'),
-        {'spell': 'sleep', 'prepared': false},
-      ],
-    );
+  cls: 'wizard',
+  subclass: 'evoker',
+  level: 3,
+  species: 'elf',
+  background: 'sage',
+  base: const [8, 14, 13, 15, 12, 10],
+  bonuses: const {'intelligence': 2, 'constitution': 1},
+  skills: const ['arcana', 'history', 'investigation', 'perception'],
+  equipment: [
+    item('quarterstaff', 'Quarterstaff', equipped: true),
+    item('dagger', 'Dagger', quantity: 2),
+  ],
+  gold: 5,
+  spells: [
+    spell('fire-bolt'),
+    spell('light'),
+    spell('magic-missile'),
+    spell('shield'),
+    {'spell': 'sleep', 'prepared': false},
+  ],
+);
 
 /// Puts [sheet] on [characterId]'s card, with [extra] card fields.
 Future<void> giveSheet(
-    MemoryDatabase db, String characterId, Map<String, dynamic>? sheet,
-    {Map<String, dynamic> extra = const {}}) async {
+  MemoryDatabase db,
+  String characterId,
+  Map<String, dynamic>? sheet, {
+  Map<String, dynamic> extra = const {},
+}) async {
   final row = (await db.get('characters', characterId))!;
   await db.put('characters', characterId, {
     ...row,
@@ -53,31 +56,43 @@ Future<void> giveSheet(
   });
 }
 
-Future<void> addNpc(MemoryDatabase db, String id, String name,
-    {String role = 'npc', Map<String, dynamic> extra = const {}}) async {
+Future<void> addNpc(
+  MemoryDatabase db,
+  String id,
+  String name, {
+  String role = 'npc',
+  Map<String, dynamic> extra = const {},
+}) async {
   await db.put('characters', id, {
     'id': id,
     'name': name,
     'role': role,
     'description': '$name.',
-    ...extra
+    ...extra,
   });
 }
 
-Future<void> listNpcs(MemoryDatabase db, List<String> ids,
-    {Map<String, dynamic> extra = const {}}) async {
+Future<void> listNpcs(
+  MemoryDatabase db,
+  List<String> ids, {
+  Map<String, dynamic> extra = const {},
+}) async {
   final row = (await db.get('campaigns', _id))!;
   await db.put('campaigns', _id, {...row, additionalNpcIdsKey: ids, ...extra});
 }
 
 Future<void> saveStory(
-        MemoryDatabase db, String characterId, Map<String, dynamic> state) =>
+  MemoryDatabase db,
+  String characterId,
+  Map<String, dynamic> state,
+) =>
     EngineStateStore(db)
         .saveMechanicalState(_id, characterId, MechanicalState.validate(state));
 
-CampaignCharactersService service(MemoryDatabase db,
-        {Future<SrdRules> Function()? rules}) =>
-    CampaignCharactersService(db, rules: rules ?? () async => loadSrdRules());
+CampaignCharactersService service(
+  MemoryDatabase db, {
+  Future<SrdRules> Function()? rules,
+}) => CampaignCharactersService(db, rules: rules ?? () async => loadSrdRules());
 
 void main() {
   group('service (#514)', () {
@@ -95,16 +110,19 @@ void main() {
 
       final loaded = await service(db).load(_id);
 
-      expect([for (final c in loaded.characters) c.name],
-          ['Ari', 'Edrin', 'Cora', 'Bram']);
-      expect([
-        for (final c in loaded.characters) c.role
-      ], [
-        PlayCharacterRole.player,
-        PlayCharacterRole.primaryNpc,
-        PlayCharacterRole.npc,
-        PlayCharacterRole.npc,
-      ]);
+      expect(
+        [for (final c in loaded.characters) c.name],
+        ['Ari', 'Edrin', 'Cora', 'Bram'],
+      );
+      expect(
+        [for (final c in loaded.characters) c.role],
+        [
+          PlayCharacterRole.player,
+          PlayCharacterRole.primaryNpc,
+          PlayCharacterRole.npc,
+          PlayCharacterRole.npc,
+        ],
+      );
     });
 
     test('skips an empty primary NPC', () async {
@@ -123,8 +141,10 @@ void main() {
 
       final loaded = await service(db).load(_id);
 
-      expect([for (final c in loaded.characters) c.id],
-          ['user-$_id', 'npc-$_id', 'bram']);
+      expect(
+        [for (final c in loaded.characters) c.id],
+        ['user-$_id', 'npc-$_id', 'bram'],
+      );
     });
 
     test('throws for a missing campaign', () async {
@@ -155,13 +175,17 @@ void main() {
     test('rules that fail to load give the note on sheet cards only', () async {
       await giveSheet(db, 'user-$_id', wizardSheet());
 
-      final loaded = await service(db,
-          rules: () async => throw const FormatException('broken')).load(_id);
+      final loaded = await service(
+        db,
+        rules: () async => throw const FormatException('broken'),
+      ).load(_id);
 
       expect(loaded.rules, isNull);
       expect(loaded.characters[0].stats, isNull);
       expect(
-          loaded.characters[0].sheetNote, CampaignCharactersService.rulesNote);
+        loaded.characters[0].sheetNote,
+        CampaignCharactersService.rulesNote,
+      );
       expect(loaded.characters[1].sheetNote, isNull);
       expect(loaded.characters[1].card['description'], 'The harbor master.');
     });
@@ -180,35 +204,42 @@ void main() {
       expect((await service(db).load(_id)).characters[0].story, isNull);
     });
 
-    test("an edited copy's maximum with the story's current HP (#515)",
-        () async {
-      await saveStory(db, 'npc-$_id', {
-        'hit_points_current': 3,
-        'hit_points_maximum': 10,
-        'conditions': ['prone'],
-      });
-      final edrin = (await db.get('characters', 'npc-$_id'))!;
-      final row = (await db.get('campaigns', _id))!;
-      await db.put('campaigns', _id, {
-        ...row,
-        'character_copies': {
-          'npc-$_id': {
-            ...edrin,
-            'description': 'The new harbor master.',
-            'mechanical': {'hit_points_current': 16, 'hit_points_maximum': 16},
+    test(
+      "an edited copy's maximum with the story's current HP (#515)",
+      () async {
+        await saveStory(db, 'npc-$_id', {
+          'hit_points_current': 3,
+          'hit_points_maximum': 10,
+          'conditions': ['prone'],
+        });
+        final edrin = (await db.get('characters', 'npc-$_id'))!;
+        final row = (await db.get('campaigns', _id))!;
+        await db.put('campaigns', _id, {
+          ...row,
+          'character_copies': {
+            'npc-$_id': {
+              ...edrin,
+              'description': 'The new harbor master.',
+              'mechanical': {
+                'hit_points_current': 16,
+                'hit_points_maximum': 16,
+              },
+            },
           },
-        },
-      });
+        });
 
-      final loaded = (await service(db).load(_id)).characters[1];
+        final loaded = (await service(db).load(_id)).characters[1];
 
-      expect(loaded.card['description'], 'The new harbor master.');
-      expect(loaded.story!.hitPointsCurrent, 3);
-      expect(loaded.story!.hitPointsMaximum, 16);
-      expect(loaded.story!.conditions, ['prone']);
-      expect((await db.get('characters', 'npc-$_id'))!['description'],
-          'The harbor master.');
-    });
+        expect(loaded.card['description'], 'The new harbor master.');
+        expect(loaded.story!.hitPointsCurrent, 3);
+        expect(loaded.story!.hitPointsMaximum, 16);
+        expect(loaded.story!.conditions, ['prone']);
+        expect(
+          (await db.get('characters', 'npc-$_id'))!['description'],
+          'The harbor master.',
+        );
+      },
+    );
 
     test('sets the narrative flag', () async {
       final row = (await db.get('campaigns', _id))!;
@@ -219,10 +250,13 @@ void main() {
 
     test('does not load the rules when no card has a sheet', () async {
       var calls = 0;
-      final loaded = await service(db, rules: () async {
-        calls++;
-        return loadSrdRules();
-      }).load(_id);
+      final loaded = await service(
+        db,
+        rules: () async {
+          calls++;
+          return loadSrdRules();
+        },
+      ).load(_id);
 
       expect(calls, 0);
       expect(loaded.rules, isNull);
@@ -257,8 +291,11 @@ void main() {
 
     Future<PlaySheet> sheetOf(int index) async {
       final (character, loaded) = await load(index);
-      return playSheetOf(character,
-          rules: loaded.rules, narrative: loaded.narrative);
+      return playSheetOf(
+        character,
+        rules: loaded.rules,
+        narrative: loaded.narrative,
+      );
     }
 
     Future<PlaySheet> wizard() async {
@@ -280,7 +317,9 @@ void main() {
       expect(skills, hasLength(18));
       expect(skills.first, startsWith('Acrobatics '));
       expect(
-          skills, contains(matches(RegExp(r'^Arcana \+\d \(proficient\)$'))));
+        skills,
+        contains(matches(RegExp(r'^Arcana \+\d \(proficient\)$'))),
+      );
       expect(skills, contains(matches(RegExp(r'^Stealth \+\d$'))));
     });
 
@@ -288,22 +327,28 @@ void main() {
       final saves = (await wizard()).section('saves')!.lines;
 
       expect(saves, hasLength(6));
-      expect(saves,
-          contains(matches(RegExp(r'^Intelligence \+\d \(proficient\)$'))));
+      expect(
+        saves,
+        contains(matches(RegExp(r'^Intelligence \+\d \(proficient\)$'))),
+      );
       expect(saves, contains(matches(RegExp(r'^Strength [+-]\d$'))));
     });
 
-    test('shows cantrips and prepared and unprepared spells, and slots',
-        () async {
-      final spells = (await wizard()).section('spells')!.lines;
+    test(
+      'shows cantrips and prepared and unprepared spells, and slots',
+      () async {
+        final spells = (await wizard()).section('spells')!.lines;
 
-      expect(spells, contains(matches(RegExp(r'^Spell save DC \d+$'))));
-      expect(spells, contains(matches(RegExp(r'^Spell attack \+\d$'))));
-      expect(spells, contains('Slots: 1st 4, 2nd 2'));
-      expect(spells, contains('Cantrips: Fire Bolt, Light'));
-      expect(spells,
-          contains('Level 1: Magic Missile, Shield, Sleep (not prepared)'));
-    });
+        expect(spells, contains(matches(RegExp(r'^Spell save DC \d+$'))));
+        expect(spells, contains(matches(RegExp(r'^Spell attack \+\d$'))));
+        expect(spells, contains('Slots: 1st 4, 2nd 2'));
+        expect(spells, contains('Cantrips: Fire Bolt, Light'));
+        expect(
+          spells,
+          contains('Level 1: Magic Missile, Shield, Sleep (not prepared)'),
+        );
+      },
+    );
 
     test('shows weapons with their damage, equipped first, and gold', () async {
       final equipment = (await wizard()).section('equipment')!.lines;
@@ -315,15 +360,17 @@ void main() {
       ]);
     });
 
-    test('lists class features by level, species traits and the feat',
-        () async {
-      final features = (await wizard()).section('features')!.lines;
+    test(
+      'lists class features by level, species traits and the feat',
+      () async {
+        final features = (await wizard()).section('features')!.lines;
 
-      expect(features, contains('Level 1: Spellcasting'));
-      expect(features, contains('Level 3: Evocation Savant'));
-      expect(features, contains('Darkvision'));
-      expect(features, contains(startsWith('Origin feat: ')));
-    });
+        expect(features, contains('Level 1: Spellcasting'));
+        expect(features, contains('Level 3: Evocation Savant'));
+        expect(features, contains('Darkvision'));
+        expect(features, contains(startsWith('Origin feat: ')));
+      },
+    );
 
     test('story HP and conditions override the sheet', () async {
       await giveSheet(db, 'user-$_id', wizardSheet());
@@ -348,13 +395,15 @@ void main() {
 
       final sheet = await sheetOf(0);
 
-      expect(sheet.section('vitals')!.lines.first,
-          'Hit points: $maximum/$maximum');
+      expect(
+        sheet.section('vitals')!.lines.first,
+        'Hit points: $maximum/$maximum',
+      );
       expect(sheet.section('conditions'), isNull);
       expect(
-          sheet.section('vitals')!.lines,
-          containsAll(
-              ['Speed: 30 ft.', 'Proficiency bonus +2', 'Hit dice 3d6']));
+        sheet.section('vitals')!.lines,
+        containsAll(['Speed: 30 ft.', 'Proficiency bonus +2', 'Hit dice 3d6']),
+      );
     });
 
     test('narrative hides the story HP and conditions and says why', () async {
@@ -380,14 +429,19 @@ void main() {
     });
 
     test('narrative text card shows only its HP maximum (#544)', () async {
-      await giveSheet(db, 'npc-$_id', null, extra: {
-        'mechanical': {
-          'armor_class': 13,
-          'hit_points_current': 9,
-          'hit_points_maximum': 11,
-          'conditions': ['prone'],
+      await giveSheet(
+        db,
+        'npc-$_id',
+        null,
+        extra: {
+          'mechanical': {
+            'armor_class': 13,
+            'hit_points_current': 9,
+            'hit_points_maximum': 11,
+            'conditions': ['prone'],
+          },
         },
-      });
+      );
       final row = (await db.get('campaigns', _id))!;
       await db.put('campaigns', _id, {...row, 'play_style': 'narrative'});
 
@@ -401,9 +455,14 @@ void main() {
     });
 
     test('narrative without a maximum shows no HP line (#544)', () async {
-      await giveSheet(db, 'npc-$_id', null, extra: {
-        'mechanical': {'armor_class': 13, 'hit_points_current': 9},
-      });
+      await giveSheet(
+        db,
+        'npc-$_id',
+        null,
+        extra: {
+          'mechanical': {'armor_class': 13, 'hit_points_current': 9},
+        },
+      );
       final row = (await db.get('campaigns', _id))!;
       await db.put('campaigns', _id, {...row, 'play_style': 'narrative'});
 
@@ -414,27 +473,32 @@ void main() {
     });
 
     test('a text card shows its text first, then its card mechanics', () async {
-      await giveSheet(db, 'npc-$_id', null, extra: {
-        'personality': ['gruff'],
-        'goals': ['keep the harbor safe'],
-        'mechanical': {
-          'level': 2,
-          'armor_class': 13,
-          'hit_points_current': 9,
-          'hit_points_maximum': 11,
-          'ability_scores': {
-            'strength': 14,
-            'dexterity': 12,
-            'constitution': 13,
-            'intelligence': 10,
-            'wisdom': 11,
-            'charisma': 9,
+      await giveSheet(
+        db,
+        'npc-$_id',
+        null,
+        extra: {
+          'personality': ['gruff'],
+          'goals': ['keep the harbor safe'],
+          'mechanical': {
+            'level': 2,
+            'armor_class': 13,
+            'hit_points_current': 9,
+            'hit_points_maximum': 11,
+            'ability_scores': {
+              'strength': 14,
+              'dexterity': 12,
+              'constitution': 13,
+              'intelligence': 10,
+              'wisdom': 11,
+              'charisma': 9,
+            },
+            'skills': {'athletics': 4},
+            'inventory': ['Spear'],
+            'resources': {'second_wind': 1},
           },
-          'skills': {'athletics': 4},
-          'inventory': ['Spear'],
-          'resources': {'second_wind': 1},
         },
-      });
+      );
 
       final sheet = await sheetOf(1);
 
@@ -446,8 +510,10 @@ void main() {
         'Personality: gruff',
         'Goals: keep the harbor safe',
       ]);
-      expect(sheet.section('vitals')!.lines,
-          containsAll(['Hit points: 9/11', 'Armor class 13', 'Initiative +1']));
+      expect(
+        sheet.section('vitals')!.lines,
+        containsAll(['Hit points: 9/11', 'Armor class 13', 'Initiative +1']),
+      );
       expect(sheet.section('abilities')!.lines.first, 'Strength 14 (+2)');
       expect(sheet.section('skills')!.lines, ['Athletics +4']);
       expect(sheet.section('equipment')!.lines, ['Spear']);
@@ -475,8 +541,10 @@ void main() {
 
       expect(sheet.note, CampaignCharactersService.unknownNote);
       expect(sheet.identity, 'Level 3 Elf Psion (Evoker)');
-      expect(sheet.section('vitals')!.lines,
-          containsAll(['Hit points: 5/9', 'Armor class 12']));
+      expect(
+        sheet.section('vitals')!.lines,
+        containsAll(['Hit points: 5/9', 'Armor class 12']),
+      );
       expect(sheet.section('conditions')!.lines, ['prone']);
       expect(sheet.section('resources')!.lines, ['Ki: 3']);
       expect(sheet.sections.last.id, 'about');

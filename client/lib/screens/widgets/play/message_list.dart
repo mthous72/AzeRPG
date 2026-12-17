@@ -31,14 +31,15 @@ import 'read_aloud.dart';
 /// scroll by the player or Jump to latest during the turn cancels that
 /// jump; a turn that fails or is cancelled has none.
 class PlayMessageList extends StatefulWidget {
-  const PlayMessageList(
-      {required this.controller,
-      this.showWarnings = true,
-      this.speech,
-      this.readAloud,
-      this.onUndo,
-      this.onRegenerate,
-      super.key});
+  const PlayMessageList({
+    required this.controller,
+    this.showWarnings = true,
+    this.speech,
+    this.readAloud,
+    this.onUndo,
+    this.onRegenerate,
+    super.key,
+  });
 
   final ConversationController controller;
 
@@ -137,12 +138,11 @@ class PlayMessageListState extends State<PlayMessageList> {
 
   /// The narrator's messages: not the player's, a check or a warning.
   static List<ConversationMessage> _narrations(
-          ConversationController controller) =>
-      [
-        for (final message in controller.messages)
-          if (!message.isPlayer && !message.isCheck && !message.isWarning)
-            message
-      ];
+    ConversationController controller,
+  ) => [
+    for (final message in controller.messages)
+      if (!message.isPlayer && !message.isCheck && !message.isWarning) message,
+  ];
 
   /// Tells a screen reader that a turn ended, once (#538): its narration
   /// when it finished, its error when it failed, timed out or was
@@ -210,13 +210,17 @@ class PlayMessageListState extends State<PlayMessageList> {
   void _readNew(ConversationController controller) {
     final speech = widget.speech;
     if (speech == null || !(widget.readAloud?.autoRead ?? false)) return;
-    if (WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+    if (WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
         .accessibleNavigation) {
       return;
     }
     final messages = controller.messages;
-    final index = messages.lastIndexWhere((message) =>
-        !message.isPlayer && !message.isCheck && !message.isWarning);
+    final index = messages.lastIndexWhere(
+      (message) => !message.isPlayer && !message.isCheck && !message.isWarning,
+    );
     if (index < 0) return;
     final text = messages[index].text;
     unawaited(speech.playAuto(passageKey(index, text), text));
@@ -235,8 +239,12 @@ class PlayMessageListState extends State<PlayMessageList> {
         if (tries >= _maxJumps) return;
         final position = _scroll.position;
         if (position.pixels <= position.minScrollExtent) return;
-        position.jumpTo((position.pixels - position.viewportDimension)
-            .clamp(position.minScrollExtent, position.maxScrollExtent));
+        position.jumpTo(
+          (position.pixels - position.viewportDimension).clamp(
+            position.minScrollExtent,
+            position.maxScrollExtent,
+          ),
+        );
         _scheduleReveal(tries + 1);
         return;
       }
@@ -269,8 +277,13 @@ class PlayMessageListState extends State<PlayMessageList> {
       });
       return;
     }
-    unawaited(SemanticsService.sendAnnouncement(
-        View.of(context), text, Directionality.of(context)));
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        text,
+        Directionality.of(context),
+      ),
+    );
   }
 
   /// [child] with the hidden live region of [_announce] on Android. It is
@@ -279,31 +292,36 @@ class PlayMessageListState extends State<PlayMessageList> {
   /// always there, so the first announcement keeps the list's place.
   /// The game master's direction (#782): an italic note in the margin, set
   /// apart from the story, which it never joins.
-  Widget _direction(String text) => MarginNote('Direction: $text',
-      icon: Icons.edit_note,
-      speaker: 'Direction',
-      italic: true,
-      indent: StorybookSpacing.page);
+  Widget _direction(String text) => MarginNote(
+    'Direction: $text',
+    icon: Icons.edit_note,
+    speaker: 'Direction',
+    italic: true,
+    indent: StorybookSpacing.page,
+  );
 
-  Widget _withAnnouncement(Widget child) => Stack(children: [
-        Positioned.fill(child: child),
-        if (_announcement.isNotEmpty)
-          Positioned(
-            right: 0,
-            bottom: 0,
-            width: 1,
-            height: 1,
-            child: KeyedSubtree(
-              key: ValueKey(_announcements),
-              child: Semantics(
-                  key: const Key('turn-announcement'),
-                  container: true,
-                  liveRegion: true,
-                  label: _announcement,
-                  child: const SizedBox.expand()),
+  Widget _withAnnouncement(Widget child) => Stack(
+    children: [
+      Positioned.fill(child: child),
+      if (_announcement.isNotEmpty)
+        Positioned(
+          right: 0,
+          bottom: 0,
+          width: 1,
+          height: 1,
+          child: KeyedSubtree(
+            key: ValueKey(_announcements),
+            child: Semantics(
+              key: const Key('turn-announcement'),
+              container: true,
+              liveRegion: true,
+              label: _announcement,
+              child: const SizedBox.expand(),
             ),
           ),
-      ]);
+        ),
+    ],
+  );
 
   /// Scrolls to the newest text and follows it again: on Jump to latest, and
   /// when the player sends an action, even from higher up (#533). A sent
@@ -406,7 +424,7 @@ class PlayMessageListState extends State<PlayMessageList> {
         ? controller.messages
         : [
             for (final message in controller.messages)
-              if (!message.isWarning) message
+              if (!message.isWarning) message,
           ];
     // The streaming card: the narration so far, or "Thinking…" while the
     // model works before its first words (#520).
@@ -422,12 +440,17 @@ class PlayMessageListState extends State<PlayMessageList> {
       // Nothing to keep a place in: the first text is followed.
       _following = true;
       _showJump = false;
-      return _withAnnouncement(Center(
+      return _withAnnouncement(
+        Center(
           child: opening
               ? const OpeningWelcome()
-              : Text(controller.gameMaster
-                  ? 'Direct the story, or press Continue.'
-                  : 'What do you do?')));
+              : Text(
+                  controller.gameMaster
+                      ? 'Direct the story, or press Continue.'
+                      : 'What do you do?',
+                ),
+        ),
+      );
     }
     // New text, a new message or the streaming card: keep it in view.
     if (_following) _scheduleFollow();
@@ -436,13 +459,16 @@ class PlayMessageListState extends State<PlayMessageList> {
     final revealAt = _revealIndex(messages);
     // Undo and Regenerate go under the latest narration only (#546).
     final undoAt = controller.canUndo && widget.onUndo != null
-        ? messages.lastIndexWhere((message) =>
-            !message.isPlayer && !message.isCheck && !message.isWarning)
+        ? messages.lastIndexWhere(
+            (message) =>
+                !message.isPlayer && !message.isCheck && !message.isWarning,
+          )
         : -1;
     // The story opens with a drop cap: on the first narration, or on the
     // streaming one while there is none yet (#748).
-    final capAt = messages.indexWhere((message) =>
-        !message.isPlayer && !message.isCheck && !message.isWarning);
+    final capAt = messages.indexWhere(
+      (message) => !message.isPlayer && !message.isCheck && !message.isWarning,
+    );
     Widget item(int index) {
       if (acting == 1 && index == messages.length) {
         return controller.gameMaster
@@ -451,8 +477,9 @@ class PlayMessageListState extends State<PlayMessageList> {
       }
       if (welcome == 1 && index == messages.length + acting) {
         return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Center(child: OpeningWelcome()));
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: Center(child: OpeningWelcome()),
+        );
       }
       if (index == messages.length + acting + welcome) {
         // Not a live region: chunks are not read out one by one; the
@@ -463,26 +490,32 @@ class PlayMessageListState extends State<PlayMessageList> {
             ? StoryPassage(controller.partial, dropCap: capAt < 0)
             : const Padding(
                 padding: EdgeInsets.symmetric(vertical: StoryPassage.gap),
-                child: ThinkingLine());
+                child: ThinkingLine(),
+              );
       }
       final message = messages[index];
       if (message.isCheck) {
         // A note in the margin, under the action it was rolled for (#750).
-        return MarginNote(message.text,
-            icon: Icons.casino_outlined,
-            speaker: 'Check',
-            indent: StorybookSpacing.page);
+        return MarginNote(
+          message.text,
+          icon: Icons.casino_outlined,
+          speaker: 'Check',
+          indent: StorybookSpacing.page,
+        );
       }
       if (message.isWarning) {
-        return StoryNotice(message.text,
-            icon: Icons.warning_amber_outlined,
-            speaker: 'Warning',
-            key: const Key('continuity-warning'));
+        return StoryNotice(
+          message.text,
+          icon: Icons.warning_amber_outlined,
+          speaker: 'Warning',
+          key: const Key('continuity-warning'),
+        );
       }
       // The player's notes to the narrator are hidden; an action that
       // was only notes shows nothing (#745). The stored text keeps them.
-      final shown =
-          message.isPlayer ? withoutDirectives(message.text) : message.text;
+      final shown = message.isPlayer
+          ? withoutDirectives(message.text)
+          : message.text;
       if (shown.isEmpty) return const SizedBox.shrink();
       // The game master's direction is a note set apart from the story,
       // and an empty turn shows none (#782).
@@ -491,80 +524,101 @@ class PlayMessageListState extends State<PlayMessageList> {
             ? const SizedBox.shrink()
             : _direction(shown);
       }
-      final bubble = StoryPassage(shown,
-          player: message.isPlayer, dropCap: index == capAt);
+      final bubble = StoryPassage(
+        shown,
+        player: message.isPlayer,
+        dropCap: index == capAt,
+      );
       final speech = widget.speech;
       final play = speech == null || message.isPlayer
           ? null
           : ReadAloudButton(
               speech: speech,
               passageKey: passageKey(index, message.text),
-              text: message.text);
+              text: message.text,
+            );
       if (index != undoAt) {
         if (play == null) return bubble;
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          bubble,
-          // Not part of the selectable story text, lined up with Undo.
-          SelectionContainer.disabled(
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            bubble,
+            // Not part of the selectable story text, lined up with Undo.
+            SelectionContainer.disabled(
               child: Padding(
-                  padding: const EdgeInsets.only(left: StorybookSpacing.small),
-                  child: play)),
-        ]);
+                padding: const EdgeInsets.only(left: StorybookSpacing.small),
+                child: play,
+              ),
+            ),
+          ],
+        );
       }
       // Outside the narration's Semantics, which hides its children.
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        bubble,
-        TurnActions(
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          bubble,
+          TurnActions(
             leading: play,
             onUndo: widget.onUndo!,
-            onRegenerate: widget.onRegenerate),
-      ]);
+            onRegenerate: widget.onRegenerate,
+          ),
+        ],
+      );
     }
 
     // The player can select and copy the conversation: drag on desktop,
     // long-press on mobile (#461).
     final list = SelectionArea(
-        child: ListView.builder(
-      controller: _scroll,
-      padding: const EdgeInsets.all(16),
-      itemCount: messages.length + acting + welcome + (card ? 1 : 0),
-      itemBuilder: (context, index) => index == revealAt
-          ? KeyedSubtree(key: _revealKey, child: item(index))
-          : item(index),
-    ));
-    return _withAnnouncement(NotificationListener<ScrollMetricsNotification>(
-      onNotification: _onMetrics,
-      child: NotificationListener<ScrollNotification>(
-        onNotification: _onScroll,
-        child: Stack(children: [
-          Positioned.fill(child: list),
-          if (_showJump)
-            Positioned(
-              right: 16,
-              bottom: 16,
-              child: IconButton.filled(
-                key: const Key('jump-to-latest'),
-                tooltip: 'Jump to latest',
-                onPressed: _jumpToLatest,
-                // The label is the button's name for screen readers.
-                icon: const Icon(Icons.arrow_downward,
-                    semanticLabel: 'Jump to latest'),
-              ),
-            ),
-        ]),
+      child: ListView.builder(
+        controller: _scroll,
+        padding: const EdgeInsets.all(16),
+        itemCount: messages.length + acting + welcome + (card ? 1 : 0),
+        itemBuilder: (context, index) => index == revealAt
+            ? KeyedSubtree(key: _revealKey, child: item(index))
+            : item(index),
       ),
-    ));
+    );
+    return _withAnnouncement(
+      NotificationListener<ScrollMetricsNotification>(
+        onNotification: _onMetrics,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: Stack(
+            children: [
+              Positioned.fill(child: list),
+              if (_showJump)
+                Positioned(
+                  right: 16,
+                  bottom: 16,
+                  child: IconButton.filled(
+                    key: const Key('jump-to-latest'),
+                    tooltip: 'Jump to latest',
+                    onPressed: _jumpToLatest,
+                    // The label is the button's name for screen readers.
+                    icon: const Icon(
+                      Icons.arrow_downward,
+                      semanticLabel: 'Jump to latest',
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
 /// Regenerate and Undo, under the latest narration (#546). Not part of the
 /// selectable story text.
 class TurnActions extends StatelessWidget {
-  const TurnActions(
-      {super.key,
-      this.leading,
-      required this.onUndo,
-      required this.onRegenerate});
+  const TurnActions({
+    super.key,
+    this.leading,
+    required this.onUndo,
+    required this.onRegenerate,
+  });
 
   /// Shown before Regenerate: the read-aloud button (#769).
   final Widget? leading;
@@ -576,26 +630,29 @@ class TurnActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SelectionContainer.disabled(
-        child: Padding(
-          padding: const EdgeInsets.only(left: StorybookSpacing.small),
-          child: Wrap(
-              spacing: StorybookSpacing.small,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (leading case final leading?) leading,
-                TextButton.icon(
-                    key: const Key('regenerate-turn'),
-                    onPressed: onRegenerate,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Regenerate')),
-                TextButton.icon(
-                    key: const Key('undo-turn'),
-                    onPressed: onUndo,
-                    icon: const Icon(Icons.undo),
-                    label: const Text('Undo')),
-              ]),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.only(left: StorybookSpacing.small),
+      child: Wrap(
+        spacing: StorybookSpacing.small,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          ?leading,
+          TextButton.icon(
+            key: const Key('regenerate-turn'),
+            onPressed: onRegenerate,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Regenerate'),
+          ),
+          TextButton.icon(
+            key: const Key('undo-turn'),
+            onPressed: onUndo,
+            icon: const Icon(Icons.undo),
+            label: const Text('Undo'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// [child], read by a screen reader as "[speaker]: [text]" (#538).
@@ -608,10 +665,11 @@ class Spoken extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-      container: true,
-      label: '$speaker: $text',
-      excludeSemantics: true,
-      child: child);
+    container: true,
+    label: '$speaker: $text',
+    excludeSemantics: true,
+    child: child,
+  );
 }
 
 /// One passage of the transcript as book prose (#748): the narration as
@@ -619,8 +677,12 @@ class Spoken extends StatelessWidget {
 /// margin rule. No card or bubble; the line length is capped for reading.
 /// Read by a screen reader as "Narrator: ..." or "You: ...".
 class StoryPassage extends StatelessWidget {
-  const StoryPassage(this.text,
-      {super.key, this.player = false, this.dropCap = false});
+  const StoryPassage(
+    this.text, {
+    super.key,
+    this.player = false,
+    this.dropCap = false,
+  });
 
   final String text;
 
@@ -639,31 +701,40 @@ class StoryPassage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final style = theme.textTheme.bodyLarge
-        ?.copyWith(height: 1.5, fontStyle: player ? FontStyle.italic : null);
+    final style = theme.textTheme.bodyLarge?.copyWith(
+      height: 1.5,
+      fontStyle: player ? FontStyle.italic : null,
+    );
     Widget body = StoryText(text, style: style, dropCap: dropCap);
     if (player) {
       body = Container(
         margin: const EdgeInsets.only(left: StorybookSpacing.page),
         padding: const EdgeInsets.only(left: StorybookSpacing.medium),
         decoration: BoxDecoration(
-            border: Border(
-                left: BorderSide(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.4),
-                    width: 2))),
+          border: Border(
+            left: BorderSide(
+              color: theme.colorScheme.primary.withValues(alpha: 0.4),
+              width: 2,
+            ),
+          ),
+        ),
         child: body,
       );
     }
-    return Spoken(player ? 'You' : 'Narrator', roleplayPlainText(text),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: gap),
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: maxWidth),
-                child: body),
+    return Spoken(
+      player ? 'You' : 'Narrator',
+      roleplayPlainText(text),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: gap),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: maxWidth),
+            child: body,
           ),
-        ));
+        ),
+      ),
+    );
   }
 }
 
@@ -683,14 +754,16 @@ class StoryText extends StatelessWidget {
   /// How much larger than the text the drop cap is.
   static const capScale = 2.6;
 
-  static final _initial =
-      RegExp(r'^[^\p{L}\p{N}\s]{0,3}[\p{L}\p{N}]', unicode: true);
+  static final _initial = RegExp(
+    r'^[^\p{L}\p{N}\s]{0,3}[\p{L}\p{N}]',
+    unicode: true,
+  );
 
   static TextStyle? _styleOf(RoleplaySpan span) => span.italic
       ? const TextStyle(fontStyle: FontStyle.italic)
       : span.bold
-          ? const TextStyle(fontWeight: FontWeight.bold)
-          : null;
+      ? const TextStyle(fontWeight: FontWeight.bold)
+      : null;
 
   @override
   Widget build(BuildContext context) {
@@ -704,17 +777,22 @@ class StoryText extends StatelessWidget {
         children.add(TextSpan(text: span.text, style: spanStyle));
         continue;
       }
-      final size = (style?.fontSize ??
+      final size =
+          (style?.fontSize ??
               DefaultTextStyle.of(context).style.fontSize ??
               16) *
           capScale;
-      children.add(TextSpan(
+      children.add(
+        TextSpan(
           text: initial[0],
           style: (spanStyle ?? const TextStyle()).copyWith(
-              fontFamily: StorybookFonts.heading,
-              fontSize: size,
-              height: 1.0,
-              color: Theme.of(context).colorScheme.primary)));
+            fontFamily: StorybookFonts.heading,
+            fontSize: size,
+            height: 1.0,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+      );
       final rest = span.text.substring(initial.end);
       if (rest.isNotEmpty) {
         children.add(TextSpan(text: rest, style: spanStyle));
@@ -733,15 +811,16 @@ class ThinkingLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-      key: const Key('turn-thinking'),
-      liveRegion: true,
-      label: text,
-      excludeSemantics: true,
-      child: Text(text,
-          style: Theme.of(context)
-              .textTheme
-              .bodyMedium
-              ?.copyWith(fontStyle: FontStyle.italic)));
+    key: const Key('turn-thinking'),
+    liveRegion: true,
+    label: text,
+    excludeSemantics: true,
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(fontStyle: FontStyle.italic),
+    ),
+  );
 }
 
 /// Shown while the campaign's opening turn plays (#325).
@@ -751,21 +830,28 @@ class OpeningWelcome extends StatelessWidget {
   static const text = 'Your story begins…';
 
   @override
-  Widget build(BuildContext context) => Spoken('Welcome', text,
-      child: Text(text,
-          key: const Key('opening-welcome'),
-          textAlign: TextAlign.center,
-          style: Theme.of(context)
-              .textTheme
-              .bodyMedium
-              ?.copyWith(fontStyle: FontStyle.italic)));
+  Widget build(BuildContext context) => Spoken(
+    'Welcome',
+    text,
+    child: Text(
+      text,
+      key: const Key('opening-welcome'),
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(fontStyle: FontStyle.italic),
+    ),
+  );
 }
 
 /// A line that is not story text: a continuity warning after the narration.
 /// It does not block play. (A check's result is a [MarginNote], #750.)
 class StoryNotice extends StatelessWidget {
-  const StoryNotice(this.text,
-      {required this.icon, required this.speaker, super.key});
+  const StoryNotice(
+    this.text, {
+    required this.icon,
+    required this.speaker,
+    super.key,
+  });
 
   final String text;
   final IconData icon;
@@ -775,14 +861,21 @@ class StoryNotice extends StatelessWidget {
   final String speaker;
 
   @override
-  Widget build(BuildContext context) => Spoken(speaker, text,
-      child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            ExcludeSemantics(child: Icon(icon, size: 18)),
-            const SizedBox(width: 8),
-            Flexible(
-                child:
-                    Text(text, style: Theme.of(context).textTheme.bodySmall)),
-          ])));
+  Widget build(BuildContext context) => Spoken(
+    speaker,
+    text,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          ExcludeSemantics(child: Icon(icon, size: 18)),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+          ),
+        ],
+      ),
+    ),
+  );
 }

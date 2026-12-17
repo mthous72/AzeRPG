@@ -13,13 +13,13 @@ String placeKindLabel(String kind, String? buildingType) =>
       BuildingType.inn => 'Inn',
       BuildingType.tavern => 'Tavern',
       _ => switch (kind) {
-          LocationKind.region => 'Region',
-          LocationKind.settlement => 'Settlement',
-          LocationKind.building => 'Building',
-          LocationKind.room => 'Room',
-          LocationKind.wilderness => 'Wilderness',
-          _ => 'Place',
-        },
+        LocationKind.region => 'Region',
+        LocationKind.settlement => 'Settlement',
+        LocationKind.building => 'Building',
+        LocationKind.room => 'Room',
+        LocationKind.wilderness => 'Wilderness',
+        _ => 'Place',
+      },
     };
 
 /// "north-east" for `north_east`.
@@ -27,11 +27,11 @@ String directionLabel(String direction) => direction.replaceAll('_', '-');
 
 /// How far a route is, in words: "near", "a fair way" or "far".
 String distanceLabel(String distance) => switch (distance) {
-      LinkDistance.near => 'near',
-      LinkDistance.medium => 'a fair way',
-      LinkDistance.far => 'far',
-      _ => distance,
-    };
+  LinkDistance.near => 'near',
+  LinkDistance.medium => 'a fair way',
+  LinkDistance.far => 'far',
+  _ => distance,
+};
 
 /// One line for a route: "North-east, near", "Far", or "Direction not
 /// known".
@@ -48,10 +48,10 @@ String routeLabel(String? direction, String? distance) {
 /// A Material icon per kind, so the list reads at a glance. The name and
 /// kind are always shown beside it.
 IconData placeKindIcon(String kind) => switch (kind) {
-      LocationKind.region => Icons.public,
-      LocationKind.settlement => Icons.location_city,
-      LocationKind.building => Icons.home_work_outlined,
-      LocationKind.room => Icons.meeting_room_outlined,
-      LocationKind.wilderness => Icons.forest_outlined,
-      _ => Icons.place_outlined,
-    };
+  LocationKind.region => Icons.public,
+  LocationKind.settlement => Icons.location_city,
+  LocationKind.building => Icons.home_work_outlined,
+  LocationKind.room => Icons.meeting_room_outlined,
+  LocationKind.wilderness => Icons.forest_outlined,
+  _ => Icons.place_outlined,
+};

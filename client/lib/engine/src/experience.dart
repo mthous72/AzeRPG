@@ -68,6 +68,8 @@ int experienceOf(MechanicalState state) =>
 /// [state] with [amount] more XP. The total stops at [maxExperience].
 MechanicalState awardExperience(MechanicalState state, int amount) =>
     state.copyWith({
-      'experience_points':
-          (experienceOf(state) + amount).clamp(0, maxExperience)
+      'experience_points': (experienceOf(state) + amount).clamp(
+        0,
+        maxExperience,
+      ),
     });

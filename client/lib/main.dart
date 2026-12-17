@@ -49,8 +49,12 @@ Future<void> startApp() async {
     localDatabase = await LocalDatabase.open();
   } catch (error) {
     debugPrint('local database failed to open: $error');
-    runApp(StartupErrorApp(
-        onRetry: startApp, newerData: error is LocalDatabaseNewerException));
+    runApp(
+      StartupErrorApp(
+        onRetry: startApp,
+        newerData: error is LocalDatabaseNewerException,
+      ),
+    );
     return;
   }
   final services = AppServices.configured(database: localDatabase);
@@ -62,7 +66,7 @@ Future<void> startApp() async {
   await Future.wait([
     services.advancedFeatures.load(),
     services.startupMode.load(),
-    services.themeChoice.load()
+    services.themeChoice.load(),
   ]);
   // A chosen default opens in its mode at once; otherwise the Simple /
   // Advanced screen comes first (#789).
@@ -72,11 +76,12 @@ Future<void> startApp() async {
 
 /// Shown when local storage cannot be opened at startup.
 class StartupErrorApp extends StatelessWidget {
-  const StartupErrorApp(
-      {required this.onRetry,
-      this.newerData = false,
-      this.themeMode = ThemeMode.system,
-      super.key});
+  const StartupErrorApp({
+    required this.onRetry,
+    this.newerData = false,
+    this.themeMode = ThemeMode.system,
+    super.key,
+  });
 
   final Future<void> Function() onRetry;
 
@@ -88,11 +93,13 @@ class StartupErrorApp extends StatelessWidget {
   /// unknown: startup leaves this as [ThemeMode.system] (#466).
   final ThemeMode themeMode;
 
-  static const _message = 'AzeRPG could not open its saved data. Close other '
+  static const _message =
+      'AzeRPG could not open its saved data. Close other '
       'copies of AzeRPG, check that the app can write to its data folder, '
       'then try again. Your saved data has not been changed.';
 
-  static const _newerMessage = 'Your saved data comes from a newer version '
+  static const _newerMessage =
+      'Your saved data comes from a newer version '
       'of AzeRPG, and this version cannot open it safely. Install the newer '
       'version again to keep playing. Your saved data has not been changed.';
 
@@ -107,8 +114,10 @@ class StartupErrorApp extends StatelessWidget {
       home: OpenBook.pages(
         title: appTitle,
         left: [
-          Text(newerData ? _newerMessage : _message,
-              key: const Key('startup-error')),
+          Text(
+            newerData ? _newerMessage : _message,
+            key: const Key('startup-error'),
+          ),
           const SizedBox(height: StorybookSpacing.page),
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -127,15 +136,15 @@ class AzeRpgApp extends StatefulWidget {
   /// Runs the app with [services]. Without them, it builds the configured
   /// services on [localDatabase], which must then be given, and closes them
   /// when it is removed.
-  const AzeRpgApp(
-      {this.services,
-      this.localDatabase,
-      this.keyStore,
-      this.pickBundle,
-      this.saveBundle,
-      this.showStartupChoice = false,
-      super.key})
-      : assert(services != null || localDatabase != null);
+  const AzeRpgApp({
+    this.services,
+    this.localDatabase,
+    this.keyStore,
+    this.pickBundle,
+    this.saveBundle,
+    this.showStartupChoice = false,
+    super.key,
+  }) : assert(services != null || localDatabase != null);
 
   /// Shows the Simple / Advanced screen before the home (#789). startApp
   /// sets it when no default mode is chosen; tests that start on the home
@@ -163,9 +172,12 @@ class AzeRpgApp extends StatefulWidget {
 }
 
 class _AzeRpgAppState extends State<AzeRpgApp> {
-  late final AppServices _services = widget.services ??
+  late final AppServices _services =
+      widget.services ??
       AppServices.configured(
-          database: widget.localDatabase!, keyStore: widget.keyStore);
+        database: widget.localDatabase!,
+        keyStore: widget.keyStore,
+      );
 
   /// Tells the book transitions which screens open from the menu (#338).
   final _bookRoutes = BookRouteObserver();
@@ -175,15 +187,19 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
 
   /// The player's answer: the mode applies at once, and a default is saved.
   void _modeChosen({required bool advanced, required bool makeDefault}) {
-    _services.advancedFeatures.set(on: advanced).catchError((Object error) {
-      debugPrint('advanced features setting not saved: $error');
-    });
+    unawaited(
+      _services.advancedFeatures.set(on: advanced).catchError((Object error) {
+        debugPrint('advanced features setting not saved: $error');
+      }),
+    );
     if (makeDefault) {
-      _services.startupMode
-          .set(advanced ? StartupMode.advanced : StartupMode.simple)
-          .catchError((Object error) {
-        debugPrint('start-up mode setting not saved: $error');
-      });
+      unawaited(
+        _services.startupMode
+            .set(advanced ? StartupMode.advanced : StartupMode.simple)
+            .catchError((Object error) {
+              debugPrint('start-up mode setting not saved: $error');
+            }),
+      );
     }
     setState(() => _askMode = false);
   }
@@ -202,39 +218,45 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
   }
 
   CampaignsPage _home() => CampaignsPage(
-      services: _services,
-      pickBundle: widget.pickBundle,
-      saveBundle: widget.saveBundle);
+    services: _services,
+    pickBundle: widget.pickBundle,
+    saveBundle: widget.saveBundle,
+  );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: _services.themeChoice,
-        builder: (context, _) => MaterialApp(
-          title: appTitle,
-          theme: storybookTheme(),
-          darkTheme: candlelightTheme(),
-          // Follow system, storybook or candlelight, from Tools › Theme (#466).
-          themeMode: _services.themeChoice.mode,
-          home: _askMode
-              ? StartupModePage(
-                  advanced: _services.advancedFeatures.isOn,
-                  onChosen: _modeChosen)
-              : _home(),
-          navigatorObservers: [_bookRoutes],
-          routes: {
-            '/campaigns': (_) => _home(),
-            // The one place for providers and keys (#449). The old OpenRouter
-            // page and its '/settings' route are gone: OpenRouter is a card
-            // here.
-            '/providers': (_) => _ProvidersRoute(services: _services),
-          },
-        ),
-      );
+    listenable: _services.themeChoice,
+    builder: (context, _) => MaterialApp(
+      title: appTitle,
+      theme: storybookTheme(),
+      darkTheme: candlelightTheme(),
+      // Follow system, storybook or candlelight, from Tools › Theme (#466).
+      themeMode: _services.themeChoice.mode,
+      home: _askMode
+          ? StartupModePage(
+              advanced: _services.advancedFeatures.isOn,
+              onChosen: _modeChosen,
+            )
+          : _home(),
+      navigatorObservers: [_bookRoutes],
+      routes: {
+        '/campaigns': (_) => _home(),
+        // The one place for providers and keys (#449). The old OpenRouter
+        // page and its '/settings' route are gone: OpenRouter is a card
+        // here.
+        '/providers': (_) => _ProvidersRoute(services: _services),
+      },
+    ),
+  );
 }
 
 class CampaignsPage extends StatefulWidget {
-  const CampaignsPage(
-      {required this.services, this.pickBundle, this.saveBundle, super.key});
+  const CampaignsPage({
+    required this.services,
+    this.pickBundle,
+    this.saveBundle,
+    super.key,
+  });
 
   final AppServices services;
 
@@ -260,47 +282,64 @@ class _CampaignsPageState extends State<CampaignsPage> {
     // The daily update check (#776) runs after the first frame, so it never
     // delays start-up.
     WidgetsBinding.instance.addPostFrameCallback(
-        (_) => unawaited(services.automaticUpdateCheck.runIfDue()));
+      (_) => unawaited(services.automaticUpdateCheck.runIfDue()),
+    );
   }
 
   void _setAutomaticUpdates(bool on) {
-    services.automaticUpdateCheck.setAutomatic(on: on).catchError((Object e) {
-      debugPrint('update check setting not saved: $e');
-      if (mounted) {
-        context.showMessage('The update setting could not be saved. '
-            'The change applies until AzeRPG closes.');
-      }
-    });
+    unawaited(
+      services.automaticUpdateCheck.setAutomatic(on: on).catchError((Object e) {
+        debugPrint('update check setting not saved: $e');
+        if (mounted) {
+          context.showMessage(
+            'The update setting could not be saved. '
+            'The change applies until AzeRPG closes.',
+          );
+        }
+      }),
+    );
   }
 
   void _setAdvancedFeatures(bool on) {
-    services.advancedFeatures.set(on: on).catchError((Object error) {
-      debugPrint('advanced features setting not saved: $error');
-      if (mounted) {
-        context.showMessage('Advanced features could not be saved. '
-            'The change applies until AzeRPG closes.');
-      }
-    });
+    unawaited(
+      services.advancedFeatures.set(on: on).catchError((Object error) {
+        debugPrint('advanced features setting not saved: $error');
+        if (mounted) {
+          context.showMessage(
+            'Advanced features could not be saved. '
+            'The change applies until AzeRPG closes.',
+          );
+        }
+      }),
+    );
   }
 
   void _setStartupMode(StartupMode mode) {
-    services.startupMode.set(mode).catchError((Object error) {
-      debugPrint('start-up mode setting not saved: $error');
-      if (mounted) {
-        context.showMessage('The start-up mode could not be saved. '
-            'The change applies until AzeRPG closes.');
-      }
-    });
+    unawaited(
+      services.startupMode.set(mode).catchError((Object error) {
+        debugPrint('start-up mode setting not saved: $error');
+        if (mounted) {
+          context.showMessage(
+            'The start-up mode could not be saved. '
+            'The change applies until AzeRPG closes.',
+          );
+        }
+      }),
+    );
   }
 
   void _setTheme(ThemeMode mode) {
-    services.themeChoice.set(mode).catchError((Object error) {
-      debugPrint('theme setting not saved: $error');
-      if (mounted) {
-        context.showMessage('The theme could not be saved. '
-            'The change applies until AzeRPG closes.');
-      }
-    });
+    unawaited(
+      services.themeChoice.set(mode).catchError((Object error) {
+        debugPrint('theme setting not saved: $error');
+        if (mounted) {
+          context.showMessage(
+            'The theme could not be saved. '
+            'The change applies until AzeRPG closes.',
+          );
+        }
+      }),
+    );
   }
 
   /// Builds a screen opened from the menu with the current Advanced features
@@ -310,29 +349,31 @@ class _CampaignsPageState extends State<CampaignsPage> {
   Widget _followingAdvanced(Widget Function(bool advanced) build) =>
       ListenableBuilder(
         listenable: services.advancedFeatures,
-        builder: (_, __) => build(services.advancedFeatures.isOn),
+        builder: (_, _) => build(services.advancedFeatures.isOn),
       );
 
   void _openCampaignSettings(BuildContext context) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => _followingAdvanced(
-        (advanced) => CampaignSettingsPage(
-          // A new state per mode: the page loads its defaults when it opens.
-          key: ValueKey(advanced),
-          defaults: services.defaultPromptSettings,
-          // The default house rules, with Advanced features on (#670).
-          houseRules: advanced ? services.defaultHouseRules : null,
-          // And the default engine rules (#683).
-          engineRules: advanced ? services.defaultEngineRules : null,
-          // And the default for New places (#806).
-          newPlaces: advanced ? services.defaultNewPlaces : null,
-          models: services.modelCatalog,
-          providers: services.directModels,
-          fillGenerator: services.campaignFillGenerator(),
-          library: services.characterLibrary,
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _followingAdvanced(
+          (advanced) => CampaignSettingsPage(
+            // A new state per mode: the page loads its defaults when it opens.
+            key: ValueKey(advanced),
+            defaults: services.defaultPromptSettings,
+            // The default house rules, with Advanced features on (#670).
+            houseRules: advanced ? services.defaultHouseRules : null,
+            // And the default engine rules (#683).
+            engineRules: advanced ? services.defaultEngineRules : null,
+            // And the default for New places (#806).
+            newPlaces: advanced ? services.defaultNewPlaces : null,
+            models: services.modelCatalog,
+            providers: services.directModels,
+            fillGenerator: services.campaignFillGenerator(),
+            library: services.characterLibrary,
+          ),
         ),
       ),
-    ));
+    );
   }
 
   bool _openingNewCampaign = false;
@@ -354,13 +395,17 @@ class _CampaignsPageState extends State<CampaignsPage> {
         unawaited(navigator.push(_creationRoute(context)));
         return;
       }
-      unawaited(navigator.push(MaterialPageRoute<void>(
-        builder: (_) => _ProvidersRoute(
-          services: services,
-          onContinue: () =>
-              unawaited(navigator.pushReplacement(_creationRoute(context))),
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => _ProvidersRoute(
+              services: services,
+              onContinue: () =>
+                  unawaited(navigator.pushReplacement(_creationRoute(context))),
+            ),
+          ),
         ),
-      )));
+      );
     } finally {
       _openingNewCampaign = false;
     }
@@ -391,8 +436,9 @@ class _CampaignsPageState extends State<CampaignsPage> {
     } catch (_) {
       // As a new campaign does with unreadable defaults.
     }
-    return services.modelRouter
-        .turnsModelContext(settings ?? const CampaignModelSettings());
+    return services.modelRouter.turnsModelContext(
+      settings ?? const CampaignModelSettings(),
+    );
   }
 
   /// New campaign: first Play a character or Direct a story (#781), when the
@@ -408,8 +454,12 @@ class _CampaignsPageState extends State<CampaignsPage> {
           lorebookSuggester: services.lorebookSuggester,
           library: services.characterLibrary,
           onCreated: (campaign) {
-            _openConversation(context, campaign.id,
-                title: campaign.title, replace: true);
+            _openConversation(
+              context,
+              campaign.id,
+              title: campaign.title,
+              replace: true,
+            );
           },
         ),
       ),
@@ -418,72 +468,83 @@ class _CampaignsPageState extends State<CampaignsPage> {
 
   MaterialPageRoute<void> _playCreationRoute(BuildContext context) =>
       MaterialPageRoute<void>(
-        builder: (_) => _followingAdvanced((advanced) => CampaignCreationPage(
-              campaignStore: services.campaignStore,
-              characterGenerator: services.characterGenerator,
-              cardRepairer: services.cardRepairer,
-              lorebookSuggester: services.lorebookSuggester,
-              relationshipSuggester: services.relationshipSuggester,
-              playStyles: true,
-              contentLimits: true,
-              explicitMode: services.explicitMode,
-              advancedFeatures: advanced,
-              // Fills the House rules box (#670).
-              defaultHouseRules: services.defaultHouseRules.load,
-              // Starts a D&D 5e campaign's Engine rules (#683).
-              defaultEngineRules: services.defaultEngineRules.load,
-              defaultNewPlaces: services.defaultNewPlaces.load,
-              // Expand and Fill in the rest (#718); offline asks no model.
-              fillGenerator: services.campaignFillGenerator(),
-              // Offers the characters saved on this device (#736).
-              library: services.characterLibrary,
-              // The default story model, for the note when the cards are large
-              // for its context (#531). Offline asks no model.
-              storyModel:
-                  services.directModels == null ? null : _defaultStoryModel,
-              onCreated: (campaign) {
-                // One page turn from creation to play, not a close and an open.
-                _openConversation(context, campaign.id,
-                    title: campaign.title, replace: true);
-              },
-            )),
+        builder: (_) => _followingAdvanced(
+          (advanced) => CampaignCreationPage(
+            campaignStore: services.campaignStore,
+            characterGenerator: services.characterGenerator,
+            cardRepairer: services.cardRepairer,
+            lorebookSuggester: services.lorebookSuggester,
+            relationshipSuggester: services.relationshipSuggester,
+            playStyles: true,
+            contentLimits: true,
+            explicitMode: services.explicitMode,
+            advancedFeatures: advanced,
+            // Fills the House rules box (#670).
+            defaultHouseRules: services.defaultHouseRules.load,
+            // Starts a D&D 5e campaign's Engine rules (#683).
+            defaultEngineRules: services.defaultEngineRules.load,
+            defaultNewPlaces: services.defaultNewPlaces.load,
+            // Expand and Fill in the rest (#718); offline asks no model.
+            fillGenerator: services.campaignFillGenerator(),
+            // Offers the characters saved on this device (#736).
+            library: services.characterLibrary,
+            // The default story model, for the note when the cards are large
+            // for its context (#531). Offline asks no model.
+            storyModel: services.directModels == null
+                ? null
+                : _defaultStoryModel,
+            onCreated: (campaign) {
+              // One page turn from creation to play, not a close and an open.
+              _openConversation(
+                context,
+                campaign.id,
+                title: campaign.title,
+                replace: true,
+              );
+            },
+          ),
+        ),
       );
 
   /// What the play screen needs, the same on every path into play (#573).
   PlayServices get _play => PlayServices(
-        streamClient: services.turnStream,
-        cache: services.cache,
-        outlines: services.outlineService,
-        npcState: services.npcStateService,
-        journal: services.journalService,
-        places: services.placesService,
-        cast: services.campaignCastService,
-        characters: services.campaignCharactersService,
-        playStyle: services.playStyleService,
-        levelUps: services.levelUpService,
-        contentLimits: services.contentLimitsService,
-        houseRules: services.houseRulesService,
-        modelSettings: services.campaignModelSettingsService,
-        models: services.modelCatalog,
-        providers: services.directModels,
-        keyStore: services.keyStore,
-        textSize: services.storyTextSize,
-        readAloud: services.readAloud,
-        speech: services.speech,
-        directorMode: services.directorMode,
-        defaultModels: services.defaultModels,
-        story: services.storyExporter,
-        saveStory: widget.saveBundle,
-        advancedFeatures: services.advancedFeatures.isOn,
-        advancedSettings: services.advancedFeatures,
-      );
+    streamClient: services.turnStream,
+    cache: services.cache,
+    outlines: services.outlineService,
+    npcState: services.npcStateService,
+    journal: services.journalService,
+    places: services.placesService,
+    cast: services.campaignCastService,
+    characters: services.campaignCharactersService,
+    playStyle: services.playStyleService,
+    levelUps: services.levelUpService,
+    contentLimits: services.contentLimitsService,
+    houseRules: services.houseRulesService,
+    modelSettings: services.campaignModelSettingsService,
+    models: services.modelCatalog,
+    providers: services.directModels,
+    keyStore: services.keyStore,
+    textSize: services.storyTextSize,
+    readAloud: services.readAloud,
+    speech: services.speech,
+    directorMode: services.directorMode,
+    defaultModels: services.defaultModels,
+    story: services.storyExporter,
+    saveStory: widget.saveBundle,
+    advancedFeatures: services.advancedFeatures.isOn,
+    advancedSettings: services.advancedFeatures,
+  );
 
   /// Opens play. With [replace], it takes the place of the screen on top.
   /// [title] names the campaign in the app bar (#549).
-  void _openConversation(BuildContext context, String campaignId,
-          {String? title, bool replace = false}) =>
-      unawaited(
-          _play.open(context, campaignId, title: title, replace: replace));
+  void _openConversation(
+    BuildContext context,
+    String campaignId, {
+    String? title,
+    bool replace = false,
+  }) => unawaited(
+    _play.open(context, campaignId, title: title, replace: replace),
+  );
 
   /// Whether a backup or restore is under way (#560): Tools disables both
   /// until it ends.
@@ -500,43 +561,65 @@ class _CampaignsPageState extends State<CampaignsPage> {
   }
 
   /// Tools › Back up everything (#560), in both modes.
-  void _backUp(BuildContext context) => unawaited(_whileBackupBusy(() =>
-      backUpEverything(context, services.campaignPorter,
-          save: widget.saveBundle)));
+  void _backUp(BuildContext context) => unawaited(
+    _whileBackupBusy(
+      () => backUpEverything(
+        context,
+        services.campaignPorter,
+        save: widget.saveBundle,
+      ),
+    ),
+  );
 
   /// Tools › Restore from backup (#560), in both modes. A restored theme
   /// applies at once.
-  void _restore(BuildContext context) => unawaited(_whileBackupBusy(() async {
-        if (await restoreFromBackup(context, services.campaignPorter,
-            pick: widget.pickBundle, safetyCopies: services.safetyCopies)) {
-          await services.themeChoice.reload();
-          await services.readAloud.reload();
-        }
-      }));
+  void _restore(BuildContext context) => unawaited(
+    _whileBackupBusy(() async {
+      if (await restoreFromBackup(
+        context,
+        services.campaignPorter,
+        pick: widget.pickBundle,
+        safetyCopies: services.safetyCopies,
+      )) {
+        await services.themeChoice.reload();
+        await services.readAloud.reload();
+      }
+    }),
+  );
 
   void _openCrashReports(BuildContext context) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => CrashReportsPage(store: services.crashReports),
-    ));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CrashReportsPage(store: services.crashReports),
+      ),
+    );
   }
 
   /// Tools › Characters (#561), in both modes.
   void _openCharacters(BuildContext context) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => CharacterLibraryPage(
-          library: services.characterLibrary, saveFile: widget.saveBundle),
-    ));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CharacterLibraryPage(
+          library: services.characterLibrary,
+          saveFile: widget.saveBundle,
+        ),
+      ),
+    );
   }
 
   void _openTurnEvents(BuildContext context) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => TurnEventsPage(store: services.turnEvents),
-    ));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TurnEventsPage(store: services.turnEvents),
+      ),
+    );
   }
 
   void _openResume(BuildContext context) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => _followingAdvanced((_) => ResumeCampaignPage(
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _followingAdvanced(
+          (_) => ResumeCampaignPage(
             campaignStore: services.campaignStore,
             play: _play,
             porter: services.campaignPorter,
@@ -544,40 +627,47 @@ class _CampaignsPageState extends State<CampaignsPage> {
             duplicator: services.campaignDuplicator,
             safetyCopies: services.safetyCopies,
             saveBundle: widget.saveBundle,
-          )),
-    ));
+          ),
+        ),
+      ),
+    );
   }
 
   /// Tools › Check for updates (#775), on a build that checks.
-  void _checkForUpdates(BuildContext context) =>
-      unawaited(checkForUpdates(context,
-          checker: services.updateChecker,
-          openLink: openLinkExternally,
-          onBackUp: _backupBusy ? null : () => _backUp(context)));
+  void _checkForUpdates(BuildContext context) => unawaited(
+    checkForUpdates(
+      context,
+      checker: services.updateChecker,
+      openLink: openLinkExternally,
+      onBackUp: _backupBusy ? null : () => _backUp(context),
+    ),
+  );
 
   void _openCredits(BuildContext context) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => CreditsPage(
-        name: appTitle,
-        version: appVersionLabel(),
-        updateChecker: services.updateChecker,
-        onBackUp: () => _backUp(context),
-        legalese: 'Fonts and artwork: see their licenses below.',
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CreditsPage(
+          name: appTitle,
+          version: appVersionLabel(),
+          updateChecker: services.updateChecker,
+          onBackUp: () => _backUp(context),
+          legalese: 'Fonts and artwork: see their licenses below.',
+        ),
       ),
-    ));
+    );
   }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        // The Tools menu shows the current theme too (#466).
-        listenable: Listenable.merge([
-          services.advancedFeatures,
-          services.startupMode,
-          services.themeChoice,
-          services.automaticUpdateCheck
-        ]),
-        builder: (context, _) => _buildHome(context),
-      );
+    // The Tools menu shows the current theme too (#466).
+    listenable: Listenable.merge([
+      services.advancedFeatures,
+      services.startupMode,
+      services.themeChoice,
+      services.automaticUpdateCheck,
+    ]),
+    builder: (context, _) => _buildHome(context),
+  );
 
   Widget _buildHome(BuildContext context) {
     final advanced = services.advancedFeatures.isOn;
@@ -606,7 +696,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
     // The one place for providers and keys, in both modes (#449).
     final providers = (
       'Providers',
-      () => unawaited(Navigator.of(context).pushNamed('/providers'))
+      () => unawaited(Navigator.of(context).pushNamed('/providers')),
     );
     // The saved characters, in both modes (#561).
     final characters = ('Characters', () => _openCharacters(context));
@@ -626,9 +716,10 @@ class _CampaignsPageState extends State<CampaignsPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           UpdateBanner(
-              check: services.automaticUpdateCheck,
-              platform: services.updateChecker.platform,
-              onBackUp: _backupBusy ? null : () => _backUp(context)),
+            check: services.automaticUpdateCheck,
+            platform: services.updateChecker.platform,
+            onBackUp: _backupBusy ? null : () => _backUp(context),
+          ),
           _MenuGrid(children: actions),
           const SizedBox(height: StorybookSpacing.small),
           Align(
@@ -681,33 +772,37 @@ class _MenuGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      const gap = StorybookSpacing.small;
-      final columns = constraints.maxWidth >= _twoColumnsWidth ? 2 : 1;
-      final rows = [
-        for (var i = 0; i < children.length; i += columns)
-          children.sublist(i, (i + columns).clamp(0, children.length)),
-      ];
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (index, row) in rows.indexed) ...[
-            if (index > 0) const SizedBox(height: gap),
-            Row(children: [
-              for (final (column, button) in row.indexed) ...[
-                if (column > 0) const SizedBox(width: gap),
-                Expanded(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: button,
-                  ),
-                ),
-              ],
-            ]),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = StorybookSpacing.small;
+        final columns = constraints.maxWidth >= _twoColumnsWidth ? 2 : 1;
+        final rows = [
+          for (var i = 0; i < children.length; i += columns)
+            children.sublist(i, (i + columns).clamp(0, children.length)),
+        ];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, row) in rows.indexed) ...[
+              if (index > 0) const SizedBox(height: gap),
+              Row(
+                children: [
+                  for (final (column, button) in row.indexed) ...[
+                    if (column > 0) const SizedBox(width: gap),
+                    Expanded(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: button,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
           ],
-        ],
-      );
-    });
+        );
+      },
+    );
   }
 }
 
@@ -857,13 +952,13 @@ class _ProvidersRouteState extends State<_ProvidersRoute> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: widget.services.advancedFeatures,
-        builder: (_, __) => ProvidersPage(
-          controller: _controller,
-          onContinue: widget.onContinue,
-          advanced: widget.services.advancedFeatures.isOn,
-          router: widget.services.directModels,
-          openRouterModels: widget.services.modelCatalog,
-        ),
-      );
+    listenable: widget.services.advancedFeatures,
+    builder: (_, _) => ProvidersPage(
+      controller: _controller,
+      onContinue: widget.onContinue,
+      advanced: widget.services.advancedFeatures.isOn,
+      router: widget.services.directModels,
+      openRouterModels: widget.services.modelCatalog,
+    ),
+  );
 }

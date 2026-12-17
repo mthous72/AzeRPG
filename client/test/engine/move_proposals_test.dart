@@ -19,48 +19,55 @@ Location place(
   String visibility = Visibility.player,
   String discovery = LocationDiscovery.heardOf,
   List<String> aliases = const [],
-}) =>
-    Location.validate({
-      'id': id,
-      'name': name,
-      'aliases': aliases,
-      'source': LocationSource.play,
-      'visibility': visibility,
-      'discovery': discovery,
-      'position': {'x': 0.0, 'y': 0.0},
-      'created_at': '2000-01-01T00:00:00Z',
-      'updated_at': '2000-01-01T00:00:00Z',
-    });
+}) => Location.validate({
+  'id': id,
+  'name': name,
+  'aliases': aliases,
+  'source': LocationSource.play,
+  'visibility': visibility,
+  'discovery': discovery,
+  'position': {'x': 0.0, 'y': 0.0},
+  'created_at': '2000-01-01T00:00:00Z',
+  'updated_at': '2000-01-01T00:00:00Z',
+});
 
-Map<String, dynamic> move(Object? name,
-        {Map<String, dynamic> extra = const {}}) =>
-    {
-      'type': 'move',
-      'updates': {'name': name, ...extra},
-      'reason': 'They walk there.',
-    };
+Map<String, dynamic> move(
+  Object? name, {
+  Map<String, dynamic> extra = const {},
+}) => {
+  'type': 'move',
+  'updates': {'name': name, ...extra},
+  'reason': 'They walk there.',
+};
 
 Turn turn(List<Map<String, dynamic>> proposals) => Turn.validate({
-      'id': 'turn-1',
-      'campaign_id': 'c',
-      'player_input': 'walk',
-      'narration': 'They walk.',
-      'proposed_updates': proposals,
-    });
+  'id': 'turn-1',
+  'campaign_id': 'c',
+  'player_input': 'walk',
+  'narration': 'They walk.',
+  'proposed_updates': proposals,
+});
 
 LocationMap known() => LocationMap([
-      place(village, 'Saltmarsh', discovery: LocationDiscovery.visited),
-      place(anchor, 'The Rusty Anchor', aliases: ['the tavern']),
-      place(cellar, 'Smugglers Cellar', visibility: Visibility.director),
-    ]);
+  place(village, 'Saltmarsh', discovery: LocationDiscovery.visited),
+  place(anchor, 'The Rusty Anchor', aliases: ['the tavern']),
+  place(cellar, 'Smugglers Cellar', visibility: Visibility.director),
+]);
 
-MoveChanges apply(List<Map<String, dynamic>> proposals,
-        {LocationMap? map, String? currentId}) =>
-    applyMoveProposals(turn(proposals),
-        map: map ?? known(), currentId: currentId, env: TestEnv());
+MoveChanges apply(
+  List<Map<String, dynamic>> proposals, {
+  LocationMap? map,
+  String? currentId,
+}) => applyMoveProposals(
+  turn(proposals),
+  map: map ?? known(),
+  currentId: currentId,
+  env: TestEnv(),
+);
 
-List<String> problems(MoveChanges changes) =>
-    [for (final rejected in changes.rejected) rejected.problem];
+List<String> problems(MoveChanges changes) => [
+  for (final rejected in changes.rejected) rejected.problem,
+];
 
 void main() {
   test('a move to a known place makes it current and visited', () {
@@ -99,10 +106,17 @@ void main() {
       },
       move('The Mill'),
     ];
-    final places = applyLocationProposals(turn(proposals),
-        existing: known().locations, env: TestEnv());
-    final changes = applyMoveProposals(turn(proposals),
-        map: places.map, currentId: village, env: TestEnv());
+    final places = applyLocationProposals(
+      turn(proposals),
+      existing: known().locations,
+      env: TestEnv(),
+    );
+    final changes = applyMoveProposals(
+      turn(proposals),
+      map: places.map,
+      currentId: village,
+      env: TestEnv(),
+    );
 
     final mill = places.created.single;
     expect(changes.placeId, mill.id);
@@ -115,7 +129,7 @@ void main() {
       (
         'for an unknown name',
         move('Nowhere Keep'),
-        'no known place has that name'
+        'no known place has that name',
       ),
       ('for a blank name', move('  '), 'it names no place'),
       ('for a name that is not text', move(7), 'it names no place'),
@@ -125,7 +139,7 @@ void main() {
           'type': 'move',
           'updates': {'place': 'Nowhere Keep'},
         },
-        'no known place has that name'
+        'no known place has that name',
       ),
     ]) {
       test(label, () {
@@ -182,14 +196,18 @@ void main() {
 
       expect(changes.placeId, village);
       expect(problems(changes), ['no known place has that name']);
-      expect(
-          changes.repairs, {MoveRepair.nameKeyFixed, MoveRepair.fieldsIgnored});
+      expect(changes.repairs, {
+        MoveRepair.nameKeyFixed,
+        MoveRepair.fieldsIgnored,
+      });
     });
   });
 
   test('with two good moves the last wins', () {
-    final changes =
-        apply([move('Saltmarsh'), move('The Rusty Anchor')], currentId: null);
+    final changes = apply([
+      move('Saltmarsh'),
+      move('The Rusty Anchor'),
+    ], currentId: null);
 
     expect(changes.placeId, anchor);
     expect(problems(changes), ['a later move replaced it']);
@@ -218,7 +236,7 @@ void main() {
     final changes = apply([
       {
         'type': 'memory',
-        'updates': {'content': 'x'}
+        'updates': {'content': 'x'},
       },
     ], currentId: anchor);
 
@@ -230,8 +248,10 @@ void main() {
   });
 
   test('with no places a move is rejected', () {
-    final changes =
-        applyMoveProposals(turn([move('Saltmarsh')]), env: TestEnv());
+    final changes = applyMoveProposals(
+      turn([move('Saltmarsh')]),
+      env: TestEnv(),
+    );
 
     expect(changes.placeId, isNull);
     expect(problems(changes), ['no known place has that name']);
@@ -240,7 +260,9 @@ void main() {
   group('currentPlaceText', () {
     test('names a place the player may know', () {
       expect(
-          currentPlaceText(known(), anchor), 'Current place: The Rusty Anchor');
+        currentPlaceText(known(), anchor),
+        'Current place: The Rusty Anchor',
+      );
     });
 
     test('is empty for a hidden, missing or no place', () {
@@ -262,8 +284,8 @@ void main() {
   });
 
   test('the move proposals file imports no Flutter', () {
-    final source =
-        File('lib/engine/src/move_proposals.dart').readAsStringSync();
+    final source = File('lib/engine/src/move_proposals.dart')
+        .readAsStringSync();
     expect(source, isNot(contains('package:flutter')));
     expect(source, isNot(contains('dart:ui')));
     expect(source, isNot(contains('dart:io')));

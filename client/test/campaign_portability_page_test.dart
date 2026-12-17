@@ -21,9 +21,9 @@ class DatabaseCampaignApi extends FakeCampaignStore {
 
   @override
   Future<List<CampaignSummary>> listCampaigns() async => [
-        for (final row in await database.list('campaigns'))
-          CampaignSummary.fromJson(row),
-      ];
+    for (final row in await database.list('campaigns'))
+      CampaignSummary.fromJson(row),
+  ];
 }
 
 void main() {
@@ -45,22 +45,28 @@ void main() {
   PlatformFile fileOf(Uint8List bytes) =>
       PlatformFile(name: 'marsh.azerpg.json', size: bytes.length, bytes: bytes);
 
-  Future<void> open(WidgetTester tester,
-      {bool portable = true, int? maxBytes}) async {
-    await tester.pumpWidget(MaterialApp(
+  Future<void> open(
+    WidgetTester tester, {
+    bool portable = true,
+    int? maxBytes,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
         home: ResumeCampaignPage(
-      campaignStore: DatabaseCampaignApi(device),
-      play: PlayServices(
-        streamClient: RecoveryProvider(offline: true).client,
-        cache: SecureStorageCacheStore(MemoryStorage()),
+          campaignStore: DatabaseCampaignApi(device),
+          play: PlayServices(
+            streamClient: RecoveryProvider(offline: true).client,
+            cache: SecureStorageCacheStore(MemoryStorage()),
+          ),
+          porter: portable ? CampaignPorter(device, maxBytes: maxBytes) : null,
+          pickBundle: () async => picked,
+          saveBundle: (name, bytes) async {
+            saved.add((name, bytes));
+            return saveAccepted;
+          },
+        ),
       ),
-      porter: portable ? CampaignPorter(device, maxBytes: maxBytes) : null,
-      pickBundle: () async => picked,
-      saveBundle: (name, bytes) async {
-        saved.add((name, bytes));
-        return saveAccepted;
-      },
-    )));
+    );
     await tester.pumpAndSettle();
   }
 
@@ -76,8 +82,9 @@ void main() {
     expect(find.text('Exported "Marsh Lights".'), findsOneWidget);
   });
 
-  testWidgets('exports every campaign, and says nothing when cancelled',
-      (tester) async {
+  testWidgets('exports every campaign, and says nothing when cancelled', (
+    tester,
+  ) async {
     await seedCampaign(device, 'c2', title: 'Second');
     saveAccepted = false;
     await open(tester);
@@ -90,10 +97,15 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
-  testWidgets('says when older restore points stay on the device (#552)',
-      (tester) async {
-    await seedCampaign(device, 'c3',
-        turns: CampaignPorter.exportedSnapshots + 1, title: 'Long Road');
+  testWidgets('says when older restore points stay on the device (#552)', (
+    tester,
+  ) async {
+    await seedCampaign(
+      device,
+      'c3',
+      turns: CampaignPorter.exportedSnapshots + 1,
+      title: 'Long Road',
+    );
     await open(tester);
 
     await tester.tap(find.byTooltip('Export Long Road'));
@@ -101,21 +113,27 @@ void main() {
 
     expect(saved, hasLength(1));
     expect(
-        find.text('Exported "Long Road". '
-            'Older restore points stay on this device.'),
-        findsOneWidget);
+      find.text(
+        'Exported "Long Road". '
+        'Older restore points stay on this device.',
+      ),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('an export too large to import is not saved (#552)',
-      (tester) async {
+  testWidgets('an export too large to import is not saved (#552)', (
+    tester,
+  ) async {
     await open(tester, maxBytes: 1000);
 
     await tester.tap(find.byTooltip('Export Marsh Lights'));
     await tester.pumpAndSettle();
 
     expect(saved, isEmpty, reason: 'no file is written');
-    expect(find.textContaining('This campaign is too large to export'),
-        findsOneWidget);
+    expect(
+      find.textContaining('This campaign is too large to export'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('imports a campaign that is new to this device', (tester) async {
@@ -131,8 +149,9 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
-  testWidgets('asks what to do with a campaign already on the device',
-      (tester) async {
+  testWidgets('asks what to do with a campaign already on the device', (
+    tester,
+  ) async {
     await seedCampaign(other, 'c1', turns: 3);
     picked = fileOf(await CampaignPorter(other).export(['c1']));
     await open(tester);
@@ -141,14 +160,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Campaigns already on this device'), findsOneWidget);
-    expect(find.text('Adds 1 newer turn to the campaign on this device.'),
-        findsOneWidget);
+    expect(
+      find.text('Adds 1 newer turn to the campaign on this device.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Replace'));
     await tester.pumpAndSettle();
     expect(
-        find.text('Replaces the campaign on this device, and its 2 turns, '
-            'with the imported one.'),
-        findsOneWidget);
+      find.text(
+        'Replaces the campaign on this device, and its 2 turns, '
+        'with the imported one.',
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Import'));
     await tester.pumpAndSettle();
 
@@ -156,8 +180,7 @@ void main() {
     expect((await device.listCampaignItems('turns', 'c1')).length, 3);
   });
 
-  testWidgets(
-      'offers no merge when the turns differ, and cancel changes '
+  testWidgets('offers no merge when the turns differ, and cancel changes '
       'nothing', (tester) async {
     await seedCampaign(other, 'c1', prefix: 'phone');
     picked = fileOf(await CampaignPorter(other).export(['c1']));
@@ -169,9 +192,12 @@ void main() {
 
     expect(find.text('Merge'), findsNothing);
     expect(
-        find.text('Merge is not available: the two copies have different '
-            'turns.'),
-        findsOneWidget);
+      find.text(
+        'Merge is not available: the two copies have different '
+        'turns.',
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
@@ -186,8 +212,10 @@ void main() {
     await tester.tap(find.byTooltip('Import campaigns'));
     await tester.pumpAndSettle();
 
-    expect(find.text('This file is not an AzeRPG campaign export.'),
-        findsOneWidget);
+    expect(
+      find.text('This file is not an AzeRPG campaign export.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a failed import says nothing changed', (tester) async {
@@ -199,13 +227,16 @@ void main() {
     await tester.tap(find.byTooltip('Import campaigns'));
     await tester.pumpAndSettle();
 
-    expect(find.text('The import failed and nothing was changed. Try again.'),
-        findsOneWidget);
+    expect(
+      find.text('The import failed and nothing was changed. Try again.'),
+      findsOneWidget,
+    );
     expect(device.tables['campaigns']!.keys, ['c1']);
   });
 
-  testWidgets('has no export or import when campaigns are not on the device',
-      (tester) async {
+  testWidgets('has no export or import when campaigns are not on the device', (
+    tester,
+  ) async {
     await open(tester, portable: false);
 
     expect(find.byTooltip('Import campaigns'), findsNothing);

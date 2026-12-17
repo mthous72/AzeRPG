@@ -22,8 +22,10 @@ import 'support/model_router.dart';
 class _NoKeyProvider extends FakeTurnProvider {
   @override
   Stream<TurnEvent> play(String playerInput, String? turnId) async* {
-    throw const TurnStreamException('OpenRouter key is not configured',
-        code: 'provider_key_missing');
+    throw const TurnStreamException(
+      'OpenRouter key is not configured',
+      code: 'provider_key_missing',
+    );
   }
 }
 
@@ -36,64 +38,75 @@ void main() {
 
   /// Opens the play screen. '/providers' stands in for the Providers page:
   /// it saves [keyOnProviders], if given, and closes.
-  Future<void> open(WidgetTester tester, FakeTurnProvider provider,
-      {String? keyOnProviders,
-      bool withKeyStore = true,
-      DefaultModelsService? defaultModels}) async {
-    await tester.pumpWidget(MaterialApp(
-      routes: {
-        '/providers': (context) => Scaffold(
-              body: TextButton(
-                onPressed: () async {
-                  if (keyOnProviders != null) {
-                    await keyStore.writeOpenRouterKey(keyOnProviders);
-                  }
-                  if (context.mounted) Navigator.of(context).pop();
-                },
-                child: const Text('Done'),
-              ),
+  Future<void> open(
+    WidgetTester tester,
+    FakeTurnProvider provider, {
+    String? keyOnProviders,
+    bool withKeyStore = true,
+    DefaultModelsService? defaultModels,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        routes: {
+          '/providers': (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                if (keyOnProviders != null) {
+                  await keyStore.writeOpenRouterKey(keyOnProviders);
+                }
+                if (context.mounted) Navigator.of(context).pop();
+              },
+              child: const Text('Done'),
             ),
-      },
-      home: ConversationPage(
-        campaignId: 'campaign',
-        cache: SecureStorageCacheStore(MemoryStorage()),
-        streamClient: provider.client,
-        keyStore: withKeyStore ? keyStore : null,
-        defaultModels: defaultModels,
+          ),
+        },
+        home: ConversationPage(
+          campaignId: 'campaign',
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          streamClient: provider.client,
+          keyStore: withKeyStore ? keyStore : null,
+          defaultModels: defaultModels,
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
   }
 
   bool sendEnabled(WidgetTester tester) =>
       tester
-          .widget<IconButton>(find.ancestor(
-              of: find.byTooltip('Send'), matching: find.byType(IconButton)))
+          .widget<IconButton>(
+            find.ancestor(
+              of: find.byTooltip('Send'),
+              matching: find.byType(IconButton),
+            ),
+          )
           .onPressed !=
       null;
 
   testWidgets(
-      'with no key saved, says play needs OpenRouter and blocks sending',
-      (tester) async {
-    await open(tester, FakeTurnProvider(), keyOnProviders: 'sk-or-test-key');
+    'with no key saved, says play needs OpenRouter and blocks sending',
+    (tester) async {
+      await open(tester, FakeTurnProvider(), keyOnProviders: 'sk-or-test-key');
 
-    expect(find.byKey(_banner), findsOneWidget);
-    expect(find.textContaining('no OpenRouter key is saved'), findsOneWidget);
-    expect(sendEnabled(tester), isFalse);
-    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+      expect(find.byKey(_banner), findsOneWidget);
+      expect(find.textContaining('no OpenRouter key is saved'), findsOneWidget);
+      expect(sendEnabled(tester), isFalse);
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
 
-    // Saving a key on the Providers page lets play start.
-    await tester.tap(find.byKey(const Key('connect-openrouter-providers')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
+      // Saving a key on the Providers page lets play start.
+      await tester.tap(find.byKey(const Key('connect-openrouter-providers')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(_banner), findsNothing);
-    expect(sendEnabled(tester), isTrue);
-  });
+      expect(find.byKey(_banner), findsNothing);
+      expect(sendEnabled(tester), isTrue);
+    },
+  );
 
-  testWidgets('stays blocked when Providers closes without a key',
-      (tester) async {
+  testWidgets('stays blocked when Providers closes without a key', (
+    tester,
+  ) async {
     await open(tester, FakeTurnProvider());
 
     await tester.tap(find.byKey(const Key('connect-openrouter-providers')));
@@ -114,8 +127,9 @@ void main() {
     expect(sendEnabled(tester), isTrue);
   });
 
-  testWidgets('a turn that fails for a missing key shows the connect banner',
-      (tester) async {
+  testWidgets('a turn that fails for a missing key shows the connect banner', (
+    tester,
+  ) async {
     // The key was there when the screen opened, then deleted.
     await keyStore.writeOpenRouterKey('sk-or-test-key');
     await open(tester, _NoKeyProvider());
@@ -127,7 +141,9 @@ void main() {
 
     expect(find.byKey(_banner), findsOneWidget);
     expect(
-        find.textContaining('OpenRouter key is not configured'), findsNothing);
+      find.textContaining('OpenRouter key is not configured'),
+      findsNothing,
+    );
     expect(sendEnabled(tester), isFalse);
   });
 
@@ -138,39 +154,48 @@ void main() {
     expect(sendEnabled(tester), isTrue);
   });
 
-  testWidgets('an offline build says its narration is a placeholder',
-      (tester) async {
+  testWidgets('an offline build says its narration is a placeholder', (
+    tester,
+  ) async {
     await open(tester, FakeTurnProvider(mode: ProviderMode.offline));
 
     expect(find.byKey(const Key('offline-notice')), findsOneWidget);
     expect(
-        find.textContaining('placeholder text, not a story'), findsOneWidget);
+      find.textContaining('placeholder text, not a story'),
+      findsOneWidget,
+    );
     // Release builds can play through any provider (#541).
     final notice = find.byKey(const Key('offline-notice'));
     expect(
-        find.descendant(
-            of: notice,
-            matching:
-                find.textContaining('play through the provider you choose')),
-        findsOneWidget);
+      find.descendant(
+        of: notice,
+        matching: find.textContaining('play through the provider you choose'),
+      ),
+      findsOneWidget,
+    );
     expect(
-        find.descendant(
-            of: notice, matching: find.textContaining('OpenRouter')),
-        findsNothing);
+      find.descendant(of: notice, matching: find.textContaining('OpenRouter')),
+      findsNothing,
+    );
     expect(find.byKey(_banner), findsNothing);
     expect(sendEnabled(tester), isTrue);
   });
 
-  testWidgets('an offline build never says the models differ (#510)',
-      (tester) async {
+  testWidgets('an offline build never says the models differ (#510)', (
+    tester,
+  ) async {
     final database = MemoryDatabase();
-    final defaults =
-        DefaultPromptSettingsStore(LocalSettingsRepository(database));
+    final defaults = DefaultPromptSettingsStore(
+      LocalSettingsRepository(database),
+    );
     await keyStore.writeProviderKey('xai', 'xai-test');
     await tester.runAsync(() async {
       await saveCampaignRows(database, 'campaign');
-      await defaults.save(const CampaignPromptSettings(
-          modelSettings: CampaignModelSettings(provider: 'xai')));
+      await defaults.save(
+        const CampaignPromptSettings(
+          modelSettings: CampaignModelSettings(provider: 'xai'),
+        ),
+      );
     });
     final service = DefaultModelsService(
       defaults: defaults,
@@ -180,11 +205,15 @@ void main() {
     );
     // In direct mode, these defaults would show the notice.
     expect(
-        await tester.runAsync(() => service.check('campaign', advanced: true)),
-        isNotNull);
+      await tester.runAsync(() => service.check('campaign', advanced: true)),
+      isNotNull,
+    );
 
-    await open(tester, FakeTurnProvider(mode: ProviderMode.offline),
-        defaultModels: service);
+    await open(
+      tester,
+      FakeTurnProvider(mode: ProviderMode.offline),
+      defaultModels: service,
+    );
 
     expect(find.byKey(const Key('offline-notice')), findsOneWidget);
     expect(find.byKey(const Key('model-defaults-notice')), findsNothing);

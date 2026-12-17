@@ -53,23 +53,23 @@ abstract final class RelationshipBand {
   /// Like [phrase], about [name] instead of the player: how one NPC feels
   /// about another (#783), such as "is wary of Teo".
   static String phraseAbout(String band, String name) => switch (band) {
-        hostile => 'is hostile toward $name',
-        wary => 'is wary of $name',
-        warming => 'is warming to $name',
-        close => 'is close to $name',
-        _ => 'is unsure about $name',
-      };
+    hostile => 'is hostile toward $name',
+    wary => 'is wary of $name',
+    warming => 'is warming to $name',
+    close => 'is close to $name',
+    _ => 'is unsure about $name',
+  };
 
   /// The score a relationship campaign that starts in [band] is seeded
   /// with (#648): the middle of the band. Null for [uncertain], the
   /// default, which seeds nothing, and for a value that is not a band.
   static double? seed(String band) => switch (band) {
-        hostile => -0.75,
-        wary => -0.325,
-        warming => 0.325,
-        close => 0.75,
-        _ => null,
-      };
+    hostile => -0.75,
+    wary => -0.325,
+    warming => 0.325,
+    close => 0.75,
+    _ => null,
+  };
 
   /// The score the player sets when they set the relationship to [band]
   /// during play (#648): the middle of the band, as [seed] has it, and 0.0
@@ -93,23 +93,25 @@ const relationshipSeedKey = 'player';
 /// proposal, so it is in the update history: [warmestBand] counts it as
 /// already reached, and turn 1 writes no milestone for it. [state] as it
 /// is (null too) for [RelationshipBand.uncertain].
-NpcState? seedRelationshipStart(NpcState? state, String npcId, String band,
-    {EngineEnv env = const EngineEnv()}) {
+NpcState? seedRelationshipStart(
+  NpcState? state,
+  String npcId,
+  String band, {
+  EngineEnv env = const EngineEnv(),
+}) {
   final score = RelationshipBand.seed(band);
   if (score == null) return state;
   final base = state ?? NpcState.validate({'character_id': npcId}, env);
-  final relationships = {
-    ...base.relationships,
-    relationshipSeedKey: score,
-  };
+  final relationships = {...base.relationships, relationshipSeedKey: score};
   return NpcStateEngine(env: env).apply(
-      base,
-      NpcStateUpdateProposal.validate({
-        'updates': {'relationships': relationships},
-        'source': 'player',
-        'reason': 'Where the relationship starts',
-        'status': NpcProposalStatus.approved,
-      }, env));
+    base,
+    NpcStateUpdateProposal.validate({
+      'updates': {'relationships': relationships},
+      'source': 'player',
+      'reason': 'Where the relationship starts',
+      'status': NpcProposalStatus.approved,
+    }, env),
+  );
 }
 
 /// Added to a relationship campaign's engine instructions when the
@@ -119,7 +121,10 @@ NpcState? seedRelationshipStart(NpcState? state, String npcId, String band,
 /// [RelationshipBand.uncertain], so a campaign that starts between
 /// strangers sends what it always has.
 String relationshipStartInstructions(
-    String npcName, String playerName, String band) {
+  String npcName,
+  String playerName,
+  String band,
+) {
   final score = RelationshipBand.seed(band);
   if (score == null) return '';
   return '$npcName and $playerName are not strangers: when the story begins, '
@@ -130,12 +135,12 @@ String relationshipStartInstructions(
 /// How an NPC in [band] feels, as words that go before the player
 /// character's name, such as "is wary of".
 String _feeling(String band) => switch (band) {
-      RelationshipBand.hostile => 'is hostile toward',
-      RelationshipBand.wary => 'is wary of',
-      RelationshipBand.uncertain => 'is unsure about',
-      RelationshipBand.warming => 'is warming to',
-      _ => 'is close to',
-    };
+  RelationshipBand.hostile => 'is hostile toward',
+  RelationshipBand.wary => 'is wary of',
+  RelationshipBand.uncertain => 'is unsure about',
+  RelationshipBand.warming => 'is warming to',
+  _ => 'is close to',
+};
 
 /// The reason kept on the proposal that records a relationship status the
 /// player set during play (#648).
@@ -156,8 +161,12 @@ const relationshipSetReason = 'The player set the relationship';
 /// Throws an [ArgumentError] when [band] is not one of
 /// [RelationshipBand.values].
 NpcState setRelationshipBand(
-    NpcState? state, String npcId, String playerName, String band,
-    {EngineEnv env = const EngineEnv()}) {
+  NpcState? state,
+  String npcId,
+  String playerName,
+  String band, {
+  EngineEnv env = const EngineEnv(),
+}) {
   final score = RelationshipBand.middle(band);
   if (score == null) throw ArgumentError.value(band, 'band', 'is not a band');
   final base = state ?? NpcState.validate({'character_id': npcId}, env);
@@ -173,13 +182,14 @@ NpcState setRelationshipBand(
     relationshipSeedKey: score,
   };
   return NpcStateEngine(env: env).apply(
-      base,
-      NpcStateUpdateProposal.validate({
-        'updates': {'relationships': relationships},
-        'source': 'player',
-        'reason': relationshipSetReason,
-        'status': NpcProposalStatus.approved,
-      }, env));
+    base,
+    NpcStateUpdateProposal.validate({
+      'updates': {'relationships': relationships},
+      'source': 'player',
+      'reason': relationshipSetReason,
+      'status': NpcProposalStatus.approved,
+    }, env),
+  );
 }
 
 /// Whether [proposal] is the player's setting of the relationship during
@@ -194,7 +204,10 @@ bool _isPlayerSet(NpcStateUpdateProposal proposal) =>
 /// plays it and moves the score on from it. Empty otherwise, so a
 /// campaign whose player set nothing sends what it always has.
 String relationshipSetInstructions(
-    NpcState? state, String npcName, String playerName) {
+  NpcState? state,
+  String npcName,
+  String playerName,
+) {
   if (state == null) return '';
   NpcStateUpdateProposal? last;
   for (final proposal in state.updateHistory) {
@@ -202,7 +215,9 @@ String relationshipSetInstructions(
   }
   if (last == null || !_isPlayerSet(last)) return '';
   final score = playerScore(
-      state.json['relationships'] as Map<String, Object?>?, playerName);
+    state.json['relationships'] as Map<String, Object?>?,
+    playerName,
+  );
   if (score == null) return '';
   return 'The player has set how $npcName feels about $playerName: '
       '$npcName ${_feeling(RelationshipBand.of(score))} $playerName now '
@@ -275,7 +290,10 @@ class RelationshipMove {
 /// and so does one after which the player set the relationship
 /// ([setRelationshipBand]): that is no move of the turn's.
 RelationshipMove lastRelationshipMove(
-    NpcState? state, String playerName, Iterable<String> turnIds) {
+  NpcState? state,
+  String playerName,
+  Iterable<String> turnIds,
+) {
   final ids = turnIds.toSet();
   double? current;
   double? before;
@@ -297,7 +315,9 @@ RelationshipMove lastRelationshipMove(
   final after = state == null
       ? null
       : playerScore(
-          state.json['relationships'] as Map<String, Object?>?, playerName);
+          state.json['relationships'] as Map<String, Object?>?,
+          playerName,
+        );
   return RelationshipMove(seen && !setSince ? before : after, after);
 }
 
@@ -311,7 +331,8 @@ String warmestBand(NpcState? state, String playerName, {String? untilId}) {
     final relationships = proposal.updates['relationships'];
     if (relationships is! Map) continue;
     final band = RelationshipBand.of(
-        playerScore(relationships.cast<String, Object?>(), playerName));
+      playerScore(relationships.cast<String, Object?>(), playerName),
+    );
     final rank = RelationshipBand.rank(band);
     if (rank > warmest) warmest = rank;
   }
@@ -322,17 +343,28 @@ String warmestBand(NpcState? state, String playerName, {String? untilId}) {
 /// reached a warmer band than it ever had: a milestone for the journal.
 /// Only [RelationshipBand.warming] and warmer count.
 bool isRelationshipMilestone(
-    NpcState? before, NpcState? after, String playerName) {
-  final band = RelationshipBand.of(after == null
-      ? null
-      : playerScore(
-          after.json['relationships'] as Map<String, Object?>?, playerName));
+  NpcState? before,
+  NpcState? after,
+  String playerName,
+) {
+  final band = RelationshipBand.of(
+    after == null
+        ? null
+        : playerScore(
+            after.json['relationships'] as Map<String, Object?>?,
+            playerName,
+          ),
+  );
   final rank = RelationshipBand.rank(band);
   if (rank < RelationshipBand.rank(RelationshipBand.warming)) return false;
-  final current = RelationshipBand.of(before == null
-      ? null
-      : playerScore(
-          before.json['relationships'] as Map<String, Object?>?, playerName));
+  final current = RelationshipBand.of(
+    before == null
+        ? null
+        : playerScore(
+            before.json['relationships'] as Map<String, Object?>?,
+            playerName,
+          ),
+  );
   return rank >
       [
         RelationshipBand.rank(warmestBand(before, playerName)),
@@ -345,8 +377,11 @@ bool isRelationshipMilestone(
 ///
 /// A game master story's line is about another NPC, [about] (#783), and so
 /// is worded for them instead of for "you".
-String relationshipStatusLine(String npcName, RelationshipMove move,
-    {String? about}) {
+String relationshipStatusLine(
+  String npcName,
+  RelationshipMove move, {
+  String? about,
+}) {
   final line =
       '$npcName ${about == null ? RelationshipBand.phrase(move.band) : RelationshipBand.phraseAbout(move.band, about)}';
   return switch (move.direction) {
@@ -373,7 +408,9 @@ List<String> relationshipChanges(
   double? score(NpcState? state) => state == null
       ? null
       : playerScore(
-          state.json['relationships'] as Map<String, Object?>?, playerName);
+          state.json['relationships'] as Map<String, Object?>?,
+          playerName,
+        );
   final move = RelationshipMove(score(before), score(after));
   final known = {for (final memory in before?.memories ?? const []) memory.id};
   final emotionsBefore = before?.emotions ?? const <String, double>{};

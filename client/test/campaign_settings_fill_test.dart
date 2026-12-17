@@ -22,15 +22,15 @@ import 'support/memory_database.dart';
 import 'support/model_router.dart';
 
 Map<String, dynamic> _card(String id, String name, String role) => {
-      'id': id,
-      'name': name,
-      'role': role,
-      'description': 'A person called $name.',
-      'aliases': <String>[],
-      'goals': ['Mend nets'],
-      'personality': ['Gruff'],
-      'extensions': <String, dynamic>{},
-    };
+  'id': id,
+  'name': name,
+  'role': role,
+  'description': 'A person called $name.',
+  'aliases': <String>[],
+  'goals': ['Mend nets'],
+  'personality': ['Gruff'],
+  'extensions': <String, dynamic>{},
+};
 
 void main() {
   late InMemorySecureKeyStore keys;
@@ -60,10 +60,13 @@ void main() {
     await keys.writeProviderKey('groq', 'groq-key');
     database = MemoryDatabase();
     generator = CampaignFillGenerator(
-        testRouter(keys,
-            defaults: const CampaignModelSettings(
-                provider: 'groq',
-                model: 'vision-1'), httpClient: MockClient((request) async {
+      testRouter(
+        keys,
+        defaults: const CampaignModelSettings(
+          provider: 'groq',
+          model: 'vision-1',
+        ),
+        httpClient: MockClient((request) async {
           requests.add(request);
           await hold?.future;
           if (failNext > 0) {
@@ -73,24 +76,27 @@ void main() {
             return http.Response('{}', 503);
           }
           return http.Response(
-              jsonEncode({
-                'choices': [
-                  {
-                    'message': {
-                      'content':
-                          rawReply.isEmpty ? jsonEncode(answer) : rawReply
-                    }
-                  }
-                ]
-              }),
-              status);
-        })),
-        retryDelay: Duration.zero);
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {
+                    'content': rawReply.isEmpty ? jsonEncode(answer) : rawReply,
+                  },
+                },
+              ],
+            }),
+            status,
+          );
+        }),
+      ),
+      retryDelay: Duration.zero,
+    );
   });
 
   Map<String, dynamic> userMessage(int index) => jsonDecode(
-      (jsonDecode(requests[index].body)['messages'] as List).last['content']
-          as String) as Map<String, dynamic>;
+    (jsonDecode(requests[index].body)['messages'] as List).last['content']
+        as String,
+  ) as Map<String, dynamic>;
 
   List<String> fieldsToWrite(int index) =>
       (userMessage(index)['fields_to_write'] as List).cast<String>();
@@ -106,19 +112,25 @@ void main() {
         await database.put('characters', 'bram', _card('bram', 'Bram', 'npc'));
       });
 
-  Future<void> open(WidgetTester tester,
-      {bool offline = false, bool houseRules = false}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    bool offline = false,
+    bool houseRules = false,
+  }) async {
     tester.view.physicalSize = const Size(1400, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final settings = MemorySettingsRepository();
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(
+      MaterialApp(
         home: CampaignSettingsPage(
-            fillGenerator: offline ? null : generator,
-            library: offline ? null : CharacterLibraryService(database),
-            houseRules: houseRules ? DefaultHouseRulesStore(settings) : null,
-            engineRules:
-                houseRules ? DefaultEngineRulesStore(settings) : null)));
+          fillGenerator: offline ? null : generator,
+          library: offline ? null : CharacterLibraryService(database),
+          houseRules: houseRules ? DefaultHouseRulesStore(settings) : null,
+          engineRules: houseRules ? DefaultEngineRulesStore(settings) : null,
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -155,14 +167,15 @@ void main() {
     'world-rules': ('world_rules', 'World rules'),
     'custom-instructions': (
       'custom_instructions',
-      'Custom system instructions'
+      'Custom system instructions',
     ),
   };
 
   group('Expand and Clear', () {
     for (final MapEntry(key: id, value: (key, label)) in fields.entries) {
-      testWidgets('Expand builds on the text in $label; Undo and Clear',
-          (tester) async {
+      testWidgets('Expand builds on the text in $label; Undo and Clear', (
+        tester,
+      ) async {
         answer = {
           'story_tone': 'other tone',
           'world_rules': 'other rules',
@@ -190,46 +203,60 @@ void main() {
       });
     }
 
-    testWidgets('content boundaries have no Expand, clear, and are never sent',
-        (tester) async {
-      await open(tester, houseRules: true);
-      await enter(tester, field('content-boundaries'), 'No gore please');
-      expect(find.byKey(const Key('campaign-expand-content-boundaries')),
-          findsNothing);
+    testWidgets(
+      'content boundaries have no Expand, clear, and are never sent',
+      (tester) async {
+        await open(tester, houseRules: true);
+        await enter(tester, field('content-boundaries'), 'No gore please');
+        expect(
+          find.byKey(const Key('campaign-expand-content-boundaries')),
+          findsNothing,
+        );
 
-      await enter(tester, field('story-tone'), 'Dark');
-      await tap(tester, find.byKey(const Key('campaign-expand-story-tone')));
-      expect(requests.length, 1);
-      expect(requests.single.body, isNot(contains('No gore')));
+        await enter(tester, field('story-tone'), 'Dark');
+        await tap(tester, find.byKey(const Key('campaign-expand-story-tone')));
+        expect(requests.length, 1);
+        expect(requests.single.body, isNot(contains('No gore')));
 
-      await tap(
-          tester, find.byKey(const Key('campaign-clear-content-boundaries')));
-      expect(textOf(tester, field('content-boundaries')), isEmpty);
-      await tap(
-          tester, find.byKey(const Key('campaign-undo-content-boundaries')));
-      expect(textOf(tester, field('content-boundaries')), 'No gore please');
-    });
+        await tap(
+          tester,
+          find.byKey(const Key('campaign-clear-content-boundaries')),
+        );
+        expect(textOf(tester, field('content-boundaries')), isEmpty);
+        await tap(
+          tester,
+          find.byKey(const Key('campaign-undo-content-boundaries')),
+        );
+        expect(textOf(tester, field('content-boundaries')), 'No gore please');
+      },
+    );
 
-    testWidgets('house rules Clear empties the box; engine rules stay',
-        (tester) async {
+    testWidgets('house rules Clear empties the box; engine rules stay', (
+      tester,
+    ) async {
       await open(tester, houseRules: true);
       final box = find.byKey(const Key('house-rules'));
       await enter(tester, box, 'Never roll in social scenes.');
       await tap(tester, find.byKey(const Key('house-rules-clear')));
       expect(textOf(tester, box), isEmpty);
-      expect(find.byKey(const Key('default-engine-rules-section')),
-          findsOneWidget);
+      expect(
+        find.byKey(const Key('default-engine-rules-section')),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('offline: Expand is disabled and Regenerate is hidden',
-        (tester) async {
+    testWidgets('offline: Expand is disabled and Regenerate is hidden', (
+      tester,
+    ) async {
       await open(tester, offline: true);
       expect(
-          tester
-              .widget<TextButton>(
-                  find.byKey(const Key('campaign-expand-story-tone')))
-              .onPressed,
-          isNull);
+        tester
+            .widget<TextButton>(
+              find.byKey(const Key('campaign-expand-story-tone')),
+            )
+            .onPressed,
+        isNull,
+      );
       expect(regenerateButton(), findsNothing);
       expect(find.byKey(const Key('settings-regenerate-help')), findsNothing);
       expect(find.text('Randomize settings'), findsOneWidget);
@@ -243,8 +270,9 @@ void main() {
   });
 
   group('Regenerate from cards', () {
-    testWidgets('runs only after the dialog confirm, from the chosen cards',
-        (tester) async {
+    testWidgets('runs only after the dialog confirm, from the chosen cards', (
+      tester,
+    ) async {
       await seed(tester);
       await open(tester);
       await enter(tester, field('story-tone'), 'old tone text');
@@ -264,8 +292,11 @@ void main() {
       await tap(tester, find.byKey(const Key('fill-cards-confirm')));
 
       expect(requests.length, 1);
-      expect(fieldsToWrite(0),
-          ['story_tone', 'world_rules', 'custom_instructions']);
+      expect(fieldsToWrite(0), [
+        'story_tone',
+        'world_rules',
+        'custom_instructions',
+      ]);
       final cards = (userMessage(0)['cards'] as List).cast<Map>();
       expect(cards.map((card) => card['role']), ['player', 'npc']);
       expect(cards[0]['details'], contains('Ari'));
@@ -294,12 +325,15 @@ void main() {
       await open(tester);
       await tap(tester, regenerateButton());
       expect(
-          find.text('No saved characters. Create one first.'), findsOneWidget);
+        find.text('No saved characters. Create one first.'),
+        findsOneWidget,
+      );
       expect(
-          tester
-              .widget<FilledButton>(find.byKey(const Key('fill-cards-confirm')))
-              .onPressed,
-          isNull);
+        tester
+            .widget<FilledButton>(find.byKey(const Key('fill-cards-confirm')))
+            .onPressed,
+        isNull,
+      );
       expect(requests, isEmpty);
     });
   });
@@ -315,13 +349,14 @@ void main() {
       await regenerate(tester);
     }
 
-    testWidgets(
-        'fields are unchanged until Accept; Accept replaces, Undo '
+    testWidgets('fields are unchanged until Accept; Accept replaces, Undo '
         'restores', (tester) async {
       await review(tester);
       expect(find.byKey(const Key('campaign-fill-review')), findsOneWidget);
       expect(
-          find.textContaining('Accepting replaces the text'), findsOneWidget);
+        find.textContaining('Accepting replaces the text'),
+        findsOneWidget,
+      );
       expect(textOf(tester, suggestion('story-tone')), 'Quiet and salty');
       expect(textOf(tester, field('story-tone')), 'Mine tone');
 
@@ -330,10 +365,14 @@ void main() {
       expect(textOf(tester, field('story-tone')), 'Quiet and salty');
       expect(textOf(tester, field('world-rules')), 'The tide rises nightly');
       expect(
-          textOf(tester, field('custom-instructions')), 'Favor NPC reactions');
+        textOf(tester, field('custom-instructions')),
+        'Favor NPC reactions',
+      );
       expect(textOf(tester, field('content-boundaries')), 'No gore');
-      expect(find.text('Regenerated settings applied. Save to keep them.'),
-          findsOneWidget);
+      expect(
+        find.text('Regenerated settings applied. Save to keep them.'),
+        findsOneWidget,
+      );
 
       await tap(tester, find.text('Undo'));
       expect(textOf(tester, field('story-tone')), 'Mine tone');
@@ -358,8 +397,7 @@ void main() {
       expect(textOf(tester, field('story-tone')), 'Quiet and salty');
     });
 
-    testWidgets(
-        'a suggestion regenerates without the current text of its '
+    testWidgets('a suggestion regenerates without the current text of its '
         'field', (tester) async {
       await review(tester);
       answer = {...answer, 'story_tone': 'A second tone'};
@@ -397,8 +435,9 @@ void main() {
       expect(textOf(tester, field('story-tone')), isEmpty);
     });
 
-    testWidgets('Randomize settings undo and fill undo do not cross',
-        (tester) async {
+    testWidgets('Randomize settings undo and fill undo do not cross', (
+      tester,
+    ) async {
       await review(tester);
       await tap(tester, find.byKey(const Key('fill-accept')));
       expect(find.text('Undo randomize'), findsNothing);
@@ -407,23 +446,29 @@ void main() {
   });
 
   group('failures', () {
-    testWidgets('a provider error shows a message and keeps the fields',
-        (tester) async {
+    testWidgets('a provider error shows a message and keeps the fields', (
+      tester,
+    ) async {
       await seed(tester);
       await open(tester);
       await enter(tester, field('story-tone'), 'Mine tone');
       status = 500;
       await regenerate(tester);
-      expect(find.textContaining('Could not regenerate from cards'),
-          findsOneWidget);
+      expect(
+        find.textContaining('Could not regenerate from cards'),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('campaign-fill-review')), findsNothing);
       expect(textOf(tester, field('story-tone')), 'Mine tone');
       expect(
-          tester.widget<FilledButton>(regenerateButton()).onPressed, isNotNull);
+        tester.widget<FilledButton>(regenerateButton()).onPressed,
+        isNotNull,
+      );
     });
 
-    testWidgets('bad JSON shows a message and keeps the fields',
-        (tester) async {
+    testWidgets('bad JSON shows a message and keeps the fields', (
+      tester,
+    ) async {
       await seed(tester);
       await open(tester);
       await enter(tester, field('story-tone'), 'Mine tone');
@@ -436,8 +481,9 @@ void main() {
     group('failure messages (#720)', () {
       Finder retry() => find.byKey(const Key('settings-fill-retry'));
 
-      testWidgets('no key keeps the fields and points to Providers',
-          (tester) async {
+      testWidgets('no key keeps the fields and points to Providers', (
+        tester,
+      ) async {
         await keys.deleteProviderKey('groq');
         await seed(tester);
         await open(tester);
@@ -464,8 +510,9 @@ void main() {
         expect(retry(), findsNothing);
       });
 
-      testWidgets('a 503 retries with the chosen cards and no dialog',
-          (tester) async {
+      testWidgets('a 503 retries with the chosen cards and no dialog', (
+        tester,
+      ) async {
         failNext = 2;
         await seed(tester);
         await open(tester);
@@ -527,13 +574,16 @@ void main() {
 
         await tap(tester, find.byKey(const Key('campaign-expand-story-tone')));
 
-        expect(find.textContaining('Could not expand Story and tone'),
-            findsOneWidget);
+        expect(
+          find.textContaining('Could not expand Story and tone'),
+          findsOneWidget,
+        );
         expect(textOf(tester, field('story-tone')), 'Mine tone');
       });
 
-      testWidgets('a failed regenerate of one suggestion keeps the review',
-          (tester) async {
+      testWidgets('a failed regenerate of one suggestion keeps the review', (
+        tester,
+      ) async {
         await seed(tester);
         await open(tester);
         await regenerate(tester);
@@ -541,8 +591,10 @@ void main() {
 
         await tap(tester, find.byKey(const Key('fill-regenerate-story-tone')));
 
-        expect(find.textContaining('Could not regenerate from cards'),
-            findsOneWidget);
+        expect(
+          find.textContaining('Could not regenerate from cards'),
+          findsOneWidget,
+        );
         expect(suggestion('story-tone'), findsOneWidget);
         expect(textOf(tester, suggestion('story-tone')), 'Quiet and salty');
         expect(retry(), findsOneWidget);
@@ -554,27 +606,37 @@ void main() {
       await open(tester);
       rawReply = '{"story_tone":" "}';
       await regenerate(tester);
-      expect(find.text('The model sent nothing that could be used. Try again.'),
-          findsOneWidget);
+      expect(
+        find.text('The model sent nothing that could be used. Try again.'),
+        findsOneWidget,
+      );
     });
   });
 
   group('widgets', () {
-    testWidgets('HouseRulesField clearable shows Clear only when asked',
-        (tester) async {
+    testWidgets('HouseRulesField clearable shows Clear only when asked', (
+      tester,
+    ) async {
       final controller = TextEditingController(text: 'Rule one');
       addTearDown(controller.dispose);
       var clearable = false;
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           home: Scaffold(
-              body: StatefulBuilder(
-                  builder: (context, setState) => Column(children: [
-                        HouseRulesField(
-                            controller: controller, clearable: clearable),
-                        TextButton(
-                            onPressed: () => setState(() => clearable = true),
-                            child: const Text('on')),
-                      ])))));
+            body: StatefulBuilder(
+              builder: (context, setState) => Column(
+                children: [
+                  HouseRulesField(controller: controller, clearable: clearable),
+                  TextButton(
+                    onPressed: () => setState(() => clearable = true),
+                    child: const Text('on'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
       expect(find.byKey(const Key('house-rules-clear')), findsNothing);
       await tester.tap(find.text('on'));
       await tester.pump();
@@ -583,22 +645,27 @@ void main() {
       expect(controller.text, isEmpty);
     });
 
-    testWidgets('CampaignFillReview shows a custom intro and no type block',
-        (tester) async {
+    testWidgets('CampaignFillReview shows a custom intro and no type block', (
+      tester,
+    ) async {
       final controller = TextEditingController(text: 'Suggested');
       addTearDown(controller.dispose);
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           home: Scaffold(
-              body: CampaignFillReview(
-        intro: 'Custom intro line',
-        texts: [
-          FillTextSuggestion(id: 'x', label: 'X', controller: controller)
-        ],
-        onRegenerate: (_) {},
-        onClear: (_) {},
-        onAccept: () {},
-        onDiscard: () {},
-      ))));
+            body: CampaignFillReview(
+              intro: 'Custom intro line',
+              texts: [
+                FillTextSuggestion(id: 'x', label: 'X', controller: controller),
+              ],
+              onRegenerate: (_) {},
+              onClear: (_) {},
+              onAccept: () {},
+              onDiscard: () {},
+            ),
+          ),
+        ),
+      );
       expect(find.text('Custom intro line'), findsOneWidget);
       expect(find.byKey(const Key('fill-type-start')), findsNothing);
       expect(suggestion('x'), findsOneWidget);

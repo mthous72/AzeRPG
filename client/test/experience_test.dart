@@ -31,45 +31,57 @@ const _id = 'c';
 const _user = 'user-c';
 
 MechanicalState stateAt({int level = 1, int? xp}) => MechanicalState.validate({
-      'hit_points_current': 10,
-      'hit_points_maximum': 10,
-      'level': level,
-      if (xp != null) 'experience_points': xp,
-    });
+  'hit_points_current': 10,
+  'hit_points_maximum': 10,
+  'level': level,
+  'experience_points': ?xp,
+});
 
-Map<String, dynamic> award(
-        {Object? amount = 300, String? character = 'player', String? extra}) =>
-    {
-      'type': 'mechanical_change',
-      'updates': {
-        if (character != null) 'character': character,
-        'change': experienceGainedChange,
-        'amount': amount,
-        if (extra != null) extra: 1,
-      },
-      'reason': 'They won the fight.',
-    };
+Map<String, dynamic> award({
+  Object? amount = 300,
+  String? character = 'player',
+  String? extra,
+}) => {
+  'type': 'mechanical_change',
+  'updates': {
+    'character': ?character,
+    'change': experienceGainedChange,
+    'amount': amount,
+    ?extra: 1,
+  },
+  'reason': 'They won the fight.',
+};
 
-MechanicalResult apply(List<Map<String, dynamic>> proposals,
-        {required MechanicalState player, bool experience = true}) =>
-    applyMechanicalProposals(
-        Turn.validate({
-          'id': 'turn-1',
-          'campaign_id': _id,
-          'player_input': 'act',
-          'narration': 'Time passes.',
-          'proposed_updates': proposals,
-        }),
-        {
-          MechanicalTarget.player: MechanicalCharacter(
-              characterId: _user, name: 'Ari', state: player),
-          MechanicalTarget.npc: MechanicalCharacter(
-              characterId: 'npc-c', name: 'Edrin', state: stateAt()),
-        },
-        experience: experience);
+MechanicalResult apply(
+  List<Map<String, dynamic>> proposals, {
+  required MechanicalState player,
+  bool experience = true,
+}) => applyMechanicalProposals(
+  Turn.validate({
+    'id': 'turn-1',
+    'campaign_id': _id,
+    'player_input': 'act',
+    'narration': 'Time passes.',
+    'proposed_updates': proposals,
+  }),
+  {
+    MechanicalTarget.player: MechanicalCharacter(
+      characterId: _user,
+      name: 'Ari',
+      state: player,
+    ),
+    MechanicalTarget.npc: MechanicalCharacter(
+      characterId: 'npc-c',
+      name: 'Edrin',
+      state: stateAt(),
+    ),
+  },
+  experience: experience,
+);
 
-List<String> problems(MechanicalResult result) =>
-    [for (final rejected in result.rejected) rejected.problem];
+List<String> problems(MechanicalResult result) => [
+  for (final rejected in result.rejected) rejected.problem,
+];
 
 void main() {
   group('the XP table', () {
@@ -110,8 +122,10 @@ void main() {
 
     test('an award adds to the total and stops at the most', () {
       expect(experienceOf(awardExperience(stateAt(level: 3), 300)), 1200);
-      expect(experienceOf(awardExperience(stateAt(xp: maxExperience), 100)),
-          maxExperience);
+      expect(
+        experienceOf(awardExperience(stateAt(xp: maxExperience), 100)),
+        maxExperience,
+      );
     });
   });
 
@@ -131,10 +145,14 @@ void main() {
     });
 
     test('reads an unknown value as milestones', () {
-      expect(EngineRules.fromJson({'level_up_by': 'luck'}).levelUpBy,
-          LevelUpBy.milestones);
-      expect(EngineRules.fromJson({'level_up_by': 3}).levelUpBy,
-          LevelUpBy.milestones);
+      expect(
+        EngineRules.fromJson({'level_up_by': 'luck'}).levelUpBy,
+        LevelUpBy.milestones,
+      );
+      expect(
+        EngineRules.fromJson({'level_up_by': 3}).levelUpBy,
+        LevelUpBy.milestones,
+      );
     });
 
     test('copyWith keeps it, changes it, and ignores an unknown value', () {
@@ -144,16 +162,19 @@ void main() {
       expect(xp.copyWith(dcAdjustment: 1).usesExperience, isTrue);
       expect(xp.copyWith(levelUpBy: 'luck').levelUpBy, LevelUpBy.experience);
       expect(
-          xp.copyWith(levelUpBy: LevelUpBy.milestones), EngineRules.standard);
+        xp.copyWith(levelUpBy: LevelUpBy.milestones),
+        EngineRules.standard,
+      );
     });
 
     test('is read from a campaign row', () {
       expect(campaignEngineRules({}).usesExperience, isFalse);
       expect(
-          campaignEngineRules({
-            engineRulesKey: {'level_up_by': 'experience'}
-          }).usesExperience,
-          isTrue);
+        campaignEngineRules({
+          engineRulesKey: {'level_up_by': 'experience'},
+        }).usesExperience,
+        isTrue,
+      );
     });
   });
 
@@ -162,24 +183,32 @@ void main() {
       final result = apply([award(amount: 300)], player: stateAt());
 
       expect(problems(result), isEmpty);
-      expect(result.characters[MechanicalTarget.player]!.state.experiencePoints,
-          300);
+      expect(
+        result.characters[MechanicalTarget.player]!.state.experiencePoints,
+        300,
+      );
       expect(result.outcomes.single.summary, 'Ari gains 300 XP (300 XP).');
     });
 
     test('starts from the XP the character\'s level has', () {
       final result = apply([award(amount: 100)], player: stateAt(level: 3));
 
-      expect(result.characters[MechanicalTarget.player]!.state.experiencePoints,
-          1000);
+      expect(
+        result.characters[MechanicalTarget.player]!.state.experiencePoints,
+        1000,
+      );
     });
 
     test('adds up across changes in a turn', () {
-      final result =
-          apply([award(amount: 100), award(amount: 250)], player: stateAt());
+      final result = apply([
+        award(amount: 100),
+        award(amount: 250),
+      ], player: stateAt());
 
-      expect(result.characters[MechanicalTarget.player]!.state.experiencePoints,
-          350);
+      expect(
+        result.characters[MechanicalTarget.player]!.state.experiencePoints,
+        350,
+      );
     });
 
     test('does not need the character named', () {
@@ -191,10 +220,13 @@ void main() {
     test('is refused in a campaign that levels up by milestones', () {
       final result = apply([award()], player: stateAt(), experience: false);
 
+      expect(problems(result), [
+        'this campaign levels up by milestones, not XP',
+      ]);
       expect(
-          problems(result), ['this campaign levels up by milestones, not XP']);
-      expect(result.characters[MechanicalTarget.player]!.state.experiencePoints,
-          isNull);
+        result.characters[MechanicalTarget.player]!.state.experiencePoints,
+        isNull,
+      );
     });
 
     test('is refused for an NPC', () {
@@ -209,7 +241,7 @@ void main() {
         -5,
         maxExperienceChange + 1,
         2.5,
-        '9'
+        '9',
       ]) {
         final result = apply([award(amount: amount)], player: stateAt());
 
@@ -227,12 +259,14 @@ void main() {
   group('the prompt', () {
     String instructions({required bool experience, MechanicalState? player}) =>
         mechanicsInstructions(
-            player: MechanicalCharacter(
-                characterId: _user,
-                name: 'Ari',
-                state: player ?? stateAt(level: 3)),
-            npc: null,
-            experience: experience);
+          player: MechanicalCharacter(
+            characterId: _user,
+            name: 'Ari',
+            state: player ?? stateAt(level: 3),
+          ),
+          npc: null,
+          experience: experience,
+        );
 
     test('tells the model the XP, the next threshold and how to award it', () {
       final text = instructions(experience: true);
@@ -246,8 +280,10 @@ void main() {
     });
 
     test('says a level 20 character is at the highest level', () {
-      expect(instructions(experience: true, player: stateAt(level: 20)),
-          contains('highest level'));
+      expect(
+        instructions(experience: true, player: stateAt(level: 20)),
+        contains('highest level'),
+      );
     });
   });
 
@@ -268,10 +304,7 @@ void main() {
 
     Future<void> setRules(Map<String, dynamic>? rules) async {
       final row = (await database.get('campaigns', _id))!;
-      await database.put('campaigns', _id, {
-        ...row,
-        if (rules != null) engineRulesKey: rules,
-      });
+      await database.put('campaigns', _id, {...row, engineRulesKey: ?rules});
     }
 
     /// Plays one turn whose model answers with an award of 300 XP; returns
@@ -283,21 +316,28 @@ void main() {
         openRouter: OpenRouterClient(
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
-            requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-                as Map<String, dynamic>);
+            requests.add(
+              jsonDecode(await utf8.decoder.bind(body).join())
+                  as Map<String, dynamic>,
+            );
             return sseResponse([
-              openRouterDelta(jsonEncode({
-                'narration': 'The bandits flee.',
-                'proposals': [award()],
-              })),
+              openRouterDelta(
+                jsonEncode({
+                  'narration': 'The bandits flee.',
+                  'proposals': [award()],
+                }),
+              ),
               openRouterDone,
             ]);
           }),
         ),
       );
       final told = <String>[];
-      await for (final event in provider.stream(TurnTrace('r'),
-          campaignId: _id, playerInput: 'fight the bandits')) {
+      await for (final event in provider.stream(
+        TurnTrace('r'),
+        campaignId: _id,
+        playerInput: 'fight the bandits',
+      )) {
         if (event case TurnStateOutcome(:final summary)) told.add(summary);
       }
       return told;
@@ -306,31 +346,35 @@ void main() {
     String systemPrompt() =>
         messageText((requests.last['messages'] as List).first);
 
-    test('an XP campaign gets the XP instruction, and the award is kept',
-        () async {
-      await setRules({'level_up_by': 'experience'});
+    test(
+      'an XP campaign gets the XP instruction, and the award is kept',
+      () async {
+        await setRules({'level_up_by': 'experience'});
 
-      final told = await play();
+        final told = await play();
 
-      expect(systemPrompt(), contains('Experience: Ari has 0 XP.'));
-      expect(told, contains('Ari gains 300 XP (300 XP).'));
-      final story =
-          await EngineStateStore(database).mechanicalState(_id, _user);
-      expect(story!.experiencePoints, 300);
-    });
+        expect(systemPrompt(), contains('Experience: Ari has 0 XP.'));
+        expect(told, contains('Ari gains 300 XP (300 XP).'));
+        final story = await EngineStateStore(database)
+            .mechanicalState(_id, _user);
+        expect(story!.experiencePoints, 300);
+      },
+    );
 
-    test('a milestone campaign has no XP instruction, and refuses an award',
-        () async {
-      await setRules(null);
+    test(
+      'a milestone campaign has no XP instruction, and refuses an award',
+      () async {
+        await setRules(null);
 
-      final told = await play();
+        final told = await play();
 
-      expect(systemPrompt(), isNot(contains('xp_gained')));
-      expect(told.where((line) => line.contains('XP')), isEmpty);
-      final story =
-          await EngineStateStore(database).mechanicalState(_id, _user);
-      expect(story?.experiencePoints, isNull);
-    });
+        expect(systemPrompt(), isNot(contains('xp_gained')));
+        expect(told.where((line) => line.contains('XP')), isEmpty);
+        final story = await EngineStateStore(database)
+            .mechanicalState(_id, _user);
+        expect(story?.experiencePoints, isNull);
+      },
+    );
   });
 
   group('the Characters view and the level-up offer', () {
@@ -342,47 +386,56 @@ void main() {
       final row = (await database.get('campaigns', _id))!;
       await database.put('campaigns', _id, {
         ...row,
-        engineRulesKey: {'level_up_by': 'experience'}
+        engineRulesKey: {'level_up_by': 'experience'},
       });
     }
 
-    Future<void> giveXp(int xp) => EngineStateStore(database)
-        .saveMechanicalState(_id, _user, stateAt(xp: xp));
+    Future<void> giveXp(int xp) =>
+        EngineStateStore(database)
+            .saveMechanicalState(_id, _user, stateAt(xp: xp));
 
     Future<void> giveSheet(int level) async {
       final row = (await database.get('characters', _user))!;
       await database.put('characters', _user, {
         ...row,
         'extensions': {
-          characterSheetKey:
-              sheetJson(level: level, subclass: level >= 3 ? 'champion' : null),
+          characterSheetKey: sheetJson(
+            level: level,
+            subclass: level >= 3 ? 'champion' : null,
+          ),
         },
       });
     }
 
     Future<List<String>> vitals({bool experience = true}) async {
       final loaded = await characters.load(_id);
-      return playSheetOf(loaded.characters.first,
-              rules: loaded.rules, experience: loaded.experience && experience)
-          .section('vitals')!
-          .lines;
+      return playSheetOf(
+        loaded.characters.first,
+        rules: loaded.rules,
+        experience: loaded.experience && experience,
+      ).section('vitals')!.lines;
     }
 
     setUp(() async {
       database = MemoryDatabase();
       await saveCampaignRows(database, _id);
       await giveSheet(1);
-      characters = CampaignCharactersService(database,
-          rules: () async => loadSrdRules());
+      characters = CampaignCharactersService(
+        database,
+        rules: () async => loadSrdRules(),
+      );
       service = LevelUpService(
-          database,
-          OutlineService(database: database, mode: ProviderMode.offline),
-          characters);
+        database,
+        OutlineService(database: database, mode: ProviderMode.offline),
+        characters,
+      );
     });
 
     test('shows no XP for a campaign that levels up by milestones', () async {
-      expect((await vitals()).where((line) => line.startsWith('Experience')),
-          isEmpty);
+      expect(
+        (await vitals()).where((line) => line.startsWith('Experience')),
+        isEmpty,
+      );
     });
 
     test('shows the XP and the next threshold', () async {
@@ -399,11 +452,16 @@ void main() {
       await useExperience();
       final loaded = await characters.load(_id);
 
-      final npc = playSheetOf(loaded.characters[1],
-          rules: loaded.rules, experience: true);
+      final npc = playSheetOf(
+        loaded.characters[1],
+        rules: loaded.rules,
+        experience: true,
+      );
 
-      expect(npc.section('vitals')?.lines ?? const [],
-          isNot(contains(startsWith('Experience'))));
+      expect(
+        npc.section('vitals')?.lines ?? const [],
+        isNot(contains(startsWith('Experience'))),
+      );
     });
 
     test('offers nothing below the next threshold', () async {
@@ -468,17 +526,18 @@ void main() {
       expect((await service.offer(_id))!.experience, 350);
     });
 
-    test('a character with no XP yet is at the XP its sheet level has',
-        () async {
-      await useExperience();
-      await giveSheet(3);
-
-      expect(await service.offer(_id), isNull);
-      expect(await vitals(), contains('Experience: 900 of 2700 XP'));
-    });
-
     test(
-        'offers nothing at level 20, in a narrative campaign or without a '
+      'a character with no XP yet is at the XP its sheet level has',
+      () async {
+        await useExperience();
+        await giveSheet(3);
+
+        expect(await service.offer(_id), isNull);
+        expect(await vitals(), contains('Experience: 900 of 2700 XP'));
+      },
+    );
+
+    test('offers nothing at level 20, in a narrative campaign or without a '
         'sheet', () async {
       await useExperience();
       await giveXp(400000);
@@ -487,8 +546,10 @@ void main() {
 
       await giveSheet(1);
       final row = (await database.get('campaigns', _id))!;
-      await database
-          .put('campaigns', _id, {...row, playStyleKey: PlayStyle.narrative});
+      await database.put('campaigns', _id, {
+        ...row,
+        playStyleKey: PlayStyle.narrative,
+      });
       expect(await service.offer(_id), isNull);
 
       await database.put('campaigns', _id, row);
@@ -497,20 +558,22 @@ void main() {
       expect(await service.offer(_id), isNull);
     });
 
-    test('switching to milestones brings back the act rule and keeps the XP',
-        () async {
-      await useExperience();
-      await giveXp(300);
-      expect(await service.offer(_id), isNotNull);
+    test(
+      'switching to milestones brings back the act rule and keeps the XP',
+      () async {
+        await useExperience();
+        await giveXp(300);
+        expect(await service.offer(_id), isNotNull);
 
-      final row = (await database.get('campaigns', _id))!;
-      await database.put('campaigns', _id, {...row}..remove(engineRulesKey));
+        final row = (await database.get('campaigns', _id))!;
+        await database.put('campaigns', _id, {...row}..remove(engineRulesKey));
 
-      // No finished act, so no offer; the XP stays on the story row.
-      expect(await service.offer(_id), isNull);
-      final story =
-          await EngineStateStore(database).mechanicalState(_id, _user);
-      expect(story!.experiencePoints, 300);
-    });
+        // No finished act, so no offer; the XP stays on the story row.
+        expect(await service.offer(_id), isNull);
+        final story = await EngineStateStore(database)
+            .mechanicalState(_id, _user);
+        expect(story!.experiencePoints, 300);
+      },
+    );
   });
 }

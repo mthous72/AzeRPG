@@ -34,10 +34,10 @@ const parameters = <String, dynamic>{
 };
 
 Map<String, dynamic> finish(String status) => {
-      'type': 'beat_transition',
-      'updates': {'status': status},
-      'reason': 'The gate is open.',
-    };
+  'type': 'beat_transition',
+  'updates': {'status': status},
+  'reason': 'The gate is open.',
+};
 
 const waitProposal = {
   'type': 'npc_state',
@@ -80,8 +80,10 @@ void main() {
       openRouter: OpenRouterClient(
         keyStore: FakeKeyStore(key: 'sk-test'),
         httpClient: MockClient.streaming((request, body) async {
-          requests.add(jsonDecode(await utf8.decoder.bind(body).join())
-              as Map<String, dynamic>);
+          requests.add(
+            jsonDecode(await utf8.decoder.bind(body).join())
+                as Map<String, dynamic>,
+          );
           return sseResponse([
             openRouterDelta(replies[next++]),
             openRouterDone,
@@ -91,11 +93,18 @@ void main() {
     );
   }
 
-  Future<Played> play(TurnProvider provider, String input,
-      {String? turnId}) async {
+  Future<Played> play(
+    TurnProvider provider,
+    String input, {
+    String? turnId,
+  }) async {
     final played = Played();
-    await for (final event in provider.stream(played.trace,
-        campaignId: campaignId, playerInput: input, turnId: turnId)) {
+    await for (final event in provider.stream(
+      played.trace,
+      campaignId: campaignId,
+      playerInput: input,
+      turnId: turnId,
+    )) {
       if (event case TurnStateOutcome(:final summary)) {
         played.outcomes.add(summary);
       }
@@ -106,8 +115,12 @@ void main() {
   /// Generates an outline and approves it, so its first beat is active.
   Future<OutlineDraft> approve() async {
     final draft = await outlines.generate(campaignId, parameters);
-    return outlines.review(campaignId, draft.version,
-        accept: true, reason: 'Good.');
+    return outlines.review(
+      campaignId,
+      draft.version,
+      accept: true,
+      reason: 'Good.',
+    );
   }
 
   Future<OutlinePosition?> position() async =>
@@ -173,18 +186,20 @@ void main() {
       await approve();
 
       final played = await play(
-          direct([
-            reply('The gate opens.', [waitProposal, finish('skipped')]),
-          ]),
-          'walk past');
+        direct([
+          reply('The gate opens.', [waitProposal, finish('skipped')]),
+        ]),
+        'walk past',
+      );
 
       expect(played.outcomes, [
         'Applied state updates: 1',
         'Beat skipped: Beat 1.1.1. Next: Beat 1.1.2',
       ]);
       expect(savedTurn(0)['applied_update_ids'], hasLength(2));
-      expect((await state.npcState(campaignId, 'npc-c'))!.goals,
-          ['Keep the gate shut']);
+      expect((await state.npcState(campaignId, 'npc-c'))!.goals, [
+        'Keep the gate shut',
+      ]);
     });
 
     test('playing through a scene reaches the next scene', () async {
@@ -235,12 +250,14 @@ void main() {
       database.failNextChanges = true;
 
       await expectLater(
-          play(
-              direct([
-                reply('The gate opens.', [finish('completed')]),
-              ]),
-              'open the gate'),
-          throwsA(anything));
+        play(
+          direct([
+            reply('The gate opens.', [finish('completed')]),
+          ]),
+          'open the gate',
+        ),
+        throwsA(anything),
+      );
 
       expect(database.tables['turns'] ?? const {}, isEmpty);
       expect((await state.approvedOutline(campaignId))!.json, approved.json);
@@ -252,10 +269,11 @@ void main() {
       final approved = await approve();
 
       final played = await play(
-          direct([
-            reply('The gate opens.', [waitProposal, finish('replaced')]),
-          ]),
-          'open the gate');
+        direct([
+          reply('The gate opens.', [waitProposal, finish('replaced')]),
+        ]),
+        'open the gate',
+      );
 
       expect(played.outcomes, ['Applied state updates: 1']);
       expect(played.trace.beatAdvanced, isFalse);
@@ -271,47 +289,56 @@ void main() {
       final draft = await outlines.generate(campaignId, parameters);
 
       final played = await play(
-          direct([
-            reply('The gate opens.', [finish('completed')]),
-          ]),
-          'open the gate');
+        direct([
+          reply('The gate opens.', [finish('completed')]),
+        ]),
+        'open the gate',
+      );
 
       expect(played.outcomes, isEmpty);
       expect(database.tables['turns'], hasLength(1));
       expect((await state.latestOutline(campaignId))!.json, draft.json);
     });
 
-    test('is left out when another outline was approved during the turn',
-        () async {
-      await approve();
-      final second = await outlines.generate(campaignId, parameters);
-      final keyStore = FakeKeyStore(key: 'sk-test');
-      final provider = DirectTurnProvider(
-        store: store,
-        sx5: Sx5Loader(sourceUrl: ''),
-        openRouter: OpenRouterClient(
-          keyStore: keyStore,
-          httpClient: MockClient.streaming((request, body) async {
-            // The player approves the new version while the model writes.
-            await outlines.review(campaignId, second.version,
-                accept: true, reason: 'Better.');
-            return sseResponse([
-              openRouterDelta(reply('The gate opens.', [finish('completed')])),
-              openRouterDone,
-            ]);
-          }),
-        ),
-      );
+    test(
+      'is left out when another outline was approved during the turn',
+      () async {
+        await approve();
+        final second = await outlines.generate(campaignId, parameters);
+        final keyStore = FakeKeyStore(key: 'sk-test');
+        final provider = DirectTurnProvider(
+          store: store,
+          sx5: Sx5Loader(sourceUrl: ''),
+          openRouter: OpenRouterClient(
+            keyStore: keyStore,
+            httpClient: MockClient.streaming((request, body) async {
+              // The player approves the new version while the model writes.
+              await outlines.review(
+                campaignId,
+                second.version,
+                accept: true,
+                reason: 'Better.',
+              );
+              return sseResponse([
+                openRouterDelta(
+                  reply('The gate opens.', [finish('completed')]),
+                ),
+                openRouterDone,
+              ]);
+            }),
+          ),
+        );
 
-      final played = await play(provider, 'open the gate');
+        final played = await play(provider, 'open the gate');
 
-      expect(played.outcomes, isEmpty);
-      expect(played.trace.beatProposalsRejected, 1);
-      final now = (await position())!;
-      expect((await state.approvedOutline(campaignId))!.version, 2);
-      expect(now.beat.title, 'Beat 1.1.1');
-      expect(now.beat.status, BeatStatus.active);
-    });
+        expect(played.outcomes, isEmpty);
+        expect(played.trace.beatProposalsRejected, 1);
+        final now = (await position())!;
+        expect((await state.approvedOutline(campaignId))!.version, 2);
+        expect(now.beat.title, 'Beat 1.1.1');
+        expect(now.beat.status, BeatStatus.active);
+      },
+    );
   });
 
   test('an offline turn does not move the outline', () async {

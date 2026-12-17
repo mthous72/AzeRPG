@@ -51,8 +51,13 @@ const _page0 = Key('open-book-page-0');
 const _page1 = Key('open-book-page-1');
 
 /// Sizes the test view and pumps [home] in an app with the storybook theme.
-Future<void> pumpBook(WidgetTester tester, Size size, Widget home,
-    {double? textScale, bool settle = true}) async {
+Future<void> pumpBook(
+  WidgetTester tester,
+  Size size,
+  Widget home, {
+  double? textScale,
+  bool settle = true,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -74,71 +79,90 @@ void main() {
 
     setUp(() {
       storage = MemoryStorage();
-      store =
-          TurnEventStore(SecureStorageCacheStore(storage), clock: () => time);
+      store = TurnEventStore(
+        SecureStorageCacheStore(storage),
+        clock: () => time,
+      );
     });
 
-    test('keeps turn events newest first with their time, and only so many',
-        () async {
-      await Future.wait([
-        for (var i = 0; i < maxTurnEvents + 3; i++) store.record(turnRecord(i)),
-      ]);
+    test(
+      'keeps turn events newest first with their time, and only so many',
+      () async {
+        await Future.wait([
+          for (var i = 0; i < maxTurnEvents + 3; i++)
+            store.record(turnRecord(i)),
+        ]);
 
-      final events = await store.load();
-      expect(events, hasLength(maxTurnEvents));
-      expect(events.first['request_id'], 'req-${maxTurnEvents + 2}');
-      expect(events.last['request_id'], 'req-3');
-      expect(events.first['time'], '2026-12-10T09:30:00.000Z');
-      expect(events.first['outcome'], 'ok');
-    });
+        final events = await store.load();
+        expect(events, hasLength(maxTurnEvents));
+        expect(events.first['request_id'], 'req-${maxTurnEvents + 2}');
+        expect(events.last['request_id'], 'req-3');
+        expect(events.first['time'], '2026-12-10T09:30:00.000Z');
+        expect(events.first['outcome'], 'ok');
+      },
+    );
 
     test('keeps no other events', () async {
-      await store.record(const DiagnosticRecord('error', {
-        'level': 'error',
-        'logger': 'azerpg.client',
-        'event': 'crash',
-      }));
-      await store.record(const DiagnosticRecord('error', {
-        'level': 'error',
-        'logger': 'azerpg.client',
-        'message': 'recap failed',
-      }));
+      await store.record(
+        const DiagnosticRecord('error', {
+          'level': 'error',
+          'logger': 'azerpg.client',
+          'event': 'crash',
+        }),
+      );
+      await store.record(
+        const DiagnosticRecord('error', {
+          'level': 'error',
+          'logger': 'azerpg.client',
+          'message': 'recap failed',
+        }),
+      );
 
       expect(await store.load(), isEmpty);
     });
 
     test('keeps model changes with the turns (#334)', () async {
       await store.record(turnRecord(1));
-      await store.record(const DiagnosticRecord('info', {
-        'level': 'info',
-        'logger': 'azerpg.client',
-        'event': campaignModelChangedEvent,
-        'model': 'anthropic/claude-3.5-sonnet',
-        'previous_model': 'openai/gpt-4o-mini',
-      }));
+      await store.record(
+        const DiagnosticRecord('info', {
+          'level': 'info',
+          'logger': 'azerpg.client',
+          'event': campaignModelChangedEvent,
+          'model': 'anthropic/claude-3.5-sonnet',
+          'previous_model': 'openai/gpt-4o-mini',
+        }),
+      );
 
       final events = await store.load();
-      expect([for (final e in events) e['event']],
-          [campaignModelChangedEvent, keptTurnEvent]);
+      expect(
+        [for (final e in events) e['event']],
+        [campaignModelChangedEvent, keptTurnEvent],
+      );
       expect(events.first['model'], 'anthropic/claude-3.5-sonnet');
     });
 
     test('keeps outline generations with the turns (#408)', () async {
       await store.record(turnRecord(1));
-      await store.record(const DiagnosticRecord('warning', {
-        'level': 'warning',
-        'logger': 'azerpg.client',
-        'event': outlineGeneratedEvent,
-        'outcome': 'error',
-        'category': 'outline_invalid_reply',
-        'problem': 'a scene has 1 beats, not the 3 asked for',
-      }));
+      await store.record(
+        const DiagnosticRecord('warning', {
+          'level': 'warning',
+          'logger': 'azerpg.client',
+          'event': outlineGeneratedEvent,
+          'outcome': 'error',
+          'category': 'outline_invalid_reply',
+          'problem': 'a scene has 1 beats, not the 3 asked for',
+        }),
+      );
 
       final events = await store.load();
-      expect([for (final e in events) e['event']],
-          [outlineGeneratedEvent, keptTurnEvent]);
       expect(
-          events.first['problem'], 'a scene has 1 beats, not the 3 asked for');
+        [for (final e in events) e['event']],
+        [outlineGeneratedEvent, keptTurnEvent],
+      );
+      expect(
+        events.first['problem'],
+        'a scene has 1 beats, not the 3 asked for',
+      );
     });
 
     test('clears every event', () async {
@@ -154,12 +178,13 @@ void main() {
       expect(await store.load(), isEmpty);
 
       await storage.write(
-          key: TurnEventStore.key,
-          value: jsonEncode([
-            {'event': keptTurnEvent, 'request_id': 'req-1'},
-            'damaged',
-            {'event': 'other'},
-          ]));
+        key: TurnEventStore.key,
+        value: jsonEncode([
+          {'event': keptTurnEvent, 'request_id': 'req-1'},
+          'damaged',
+          {'event': 'other'},
+        ]),
+      );
       expect([for (final e in await store.load()) e['request_id']], ['req-1']);
     });
 
@@ -176,34 +201,37 @@ void main() {
     });
   });
 
-  test('a played turn is kept, without the player input or narration',
-      () async {
-    final database = await LocalDatabase.open();
-    addTearDown(database.close);
-    const campaignId = 'turn-events-campaign';
-    await saveCampaignRows(database, campaignId);
-    final services = AppServices(
+  test(
+    'a played turn is kept, without the player input or narration',
+    () async {
+      final database = await LocalDatabase.open();
+      addTearDown(database.close);
+      const campaignId = 'turn-events-campaign';
+      await saveCampaignRows(database, campaignId);
+      final services = AppServices(
         mode: ProviderMode.offline,
         database: database,
-        keyStore: InMemorySecureKeyStore());
+        keyStore: InMemorySecureKeyStore(),
+      );
 
-    const input = 'I whisper the password to the drowned king';
-    final narration = await services.turnStream
-        .streamTurn(campaignId: campaignId, playerInput: input)
-        .join();
-    await services.turnEvents.flush();
+      const input = 'I whisper the password to the drowned king';
+      final narration = await services.turnStream
+          .streamTurn(campaignId: campaignId, playerInput: input)
+          .join();
+      await services.turnEvents.flush();
 
-    final events = await services.turnEvents.load();
-    expect(events, hasLength(1));
-    expect(events.single['request_id'], isNotNull);
-    expect(events.single['outcome'], 'ok');
-    expect(events.single['provider_mode'], 'offline');
-    final stored = jsonEncode(events);
-    expect(narration, isNotEmpty);
-    expect(stored, isNot(contains('drowned king')));
-    expect(stored, isNot(contains(narration.substring(0, 20))));
-    expect(events.single.containsKey('opening'), isFalse);
-  });
+      final events = await services.turnEvents.load();
+      expect(events, hasLength(1));
+      expect(events.single['request_id'], isNotNull);
+      expect(events.single['outcome'], 'ok');
+      expect(events.single['provider_mode'], 'offline');
+      final stored = jsonEncode(events);
+      expect(narration, isNotEmpty);
+      expect(stored, isNot(contains('drowned king')));
+      expect(stored, isNot(contains(narration.substring(0, 20))));
+      expect(events.single.containsKey('opening'), isFalse);
+    },
+  );
 
   test('an opening turn records where it came from', () async {
     final database = await LocalDatabase.open();
@@ -217,13 +245,17 @@ void main() {
       'extensions': {'first_mes': 'Edrin waves at {{user}}.'},
     });
     final services = AppServices(
-        mode: ProviderMode.offline,
-        database: database,
-        keyStore: InMemorySecureKeyStore());
+      mode: ProviderMode.offline,
+      database: database,
+      keyStore: InMemorySecureKeyStore(),
+    );
 
     final narration = await services.turnStream
         .streamTurnEvents(
-            campaignId: campaignId, playerInput: '', opening: true)
+          campaignId: campaignId,
+          playerInput: '',
+          opening: true,
+        )
         .map((event) => event is TurnNarration ? event.text : '')
         .join();
     await services.turnEvents.flush();
@@ -248,15 +280,21 @@ void main() {
     Future<void> open(WidgetTester tester) async {
       // Made in the test's zone, so its queued writes run as the test pumps.
       store = TurnEventStore(SecureStorageCacheStore(storage));
-      tester.binding.defaultBinaryMessenger
-          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied.add((call.arguments as Map)['text'] as String);
-        }
-        return null;
-      });
-      addTearDown(() => tester.binding.defaultBinaryMessenger
-          .setMockMethodCallHandler(SystemChannels.platform, null));
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
       await tester.pumpWidget(MaterialApp(home: TurnEventsPage(store: store)));
       await tester.pumpAndSettle();
     }
@@ -267,7 +305,9 @@ void main() {
       expect(find.byKey(const Key('turn-events-none')), findsOneWidget);
       for (final key in ['turn-events-copy', 'turn-events-clear']) {
         expect(
-            tester.widget<IconButton>(find.byKey(Key(key))).onPressed, isNull);
+          tester.widget<IconButton>(find.byKey(Key(key))).onPressed,
+          isNull,
+        );
       }
     });
 
@@ -275,7 +315,7 @@ void main() {
       storage.values[TurnEventStore.key] = jsonEncode([
         {
           'time': '2026-12-10T09:31:00.000Z',
-          ...turnRecord(2, outcome: 'timeout').fields
+          ...turnRecord(2, outcome: 'timeout').fields,
         },
         {'time': '2026-12-10T09:30:00.000Z', ...turnRecord(1).fields},
       ]);
@@ -316,8 +356,9 @@ void main() {
       expect(find.text('ok · opening (card)'), findsOneWidget);
     });
 
-    testWidgets('shows a model change without a request ID (#334)',
-        (tester) async {
+    testWidgets('shows a model change without a request ID (#334)', (
+      tester,
+    ) async {
       storage.values[TurnEventStore.key] = jsonEncode([
         {
           'time': '2026-12-10T09:31:00.000Z',
@@ -328,14 +369,17 @@ void main() {
       ]);
       await open(tester);
 
-      expect(find.text('Model changed · anthropic/claude-3.5-sonnet'),
-          findsOneWidget);
+      expect(
+        find.text('Model changed · anthropic/claude-3.5-sonnet'),
+        findsOneWidget,
+      );
       expect(find.text('2026-12-10T09:31:00.000Z'), findsOneWidget);
       expect(find.textContaining('null'), findsNothing);
     });
 
-    testWidgets('titles an outline generation by outcome and category (#408)',
-        (tester) async {
+    testWidgets('titles an outline generation by outcome and category (#408)', (
+      tester,
+    ) async {
       storage.values[TurnEventStore.key] = jsonEncode([
         {
           'time': '2026-12-10T09:32:00.000Z',
@@ -353,17 +397,21 @@ void main() {
       await open(tester);
 
       expect(
-          find.text('Outline · error · outline_invalid_reply'), findsOneWidget);
+        find.text('Outline · error · outline_invalid_reply'),
+        findsOneWidget,
+      );
       expect(find.text('Outline · ok'), findsOneWidget);
     });
 
     testWidgets('opens from the home screen', (tester) async {
       final services = AppServices(
-          mode: ProviderMode.offline,
-          database: withAdvancedFeatures(),
-          keyStore: InMemorySecureKeyStore());
-      await tester
-          .pumpWidget(MaterialApp(home: CampaignsPage(services: services)));
+        mode: ProviderMode.offline,
+        database: withAdvancedFeatures(),
+        keyStore: InMemorySecureKeyStore(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: CampaignsPage(services: services)),
+      );
 
       // The support screens are under Tools (#337).
       await tester.tap(find.text('Tools'));
@@ -397,22 +445,30 @@ void main() {
     TurnEventStore makeStore() =>
         TurnEventStore(SecureStorageCacheStore(storage));
 
-    testWidgets('spread: intro on the left, events on the right',
-        (tester) async {
+    testWidgets('spread: intro on the left, events on the right', (
+      tester,
+    ) async {
       keep(2);
       await pumpBook(
-          tester, const Size(1280, 800), TurnEventsPage(store: makeStore()));
+        tester,
+        const Size(1280, 800),
+        TurnEventsPage(store: makeStore()),
+      );
 
       expect(
-          find.descendant(
-              of: find.byKey(_page0),
-              matching: find.textContaining('AzeRPG keeps a short record')),
-          findsOneWidget);
+        find.descendant(
+          of: find.byKey(_page0),
+          matching: find.textContaining('AzeRPG keeps a short record'),
+        ),
+        findsOneWidget,
+      );
       expect(
-          find.descendant(
-              of: find.byKey(_page1),
-              matching: find.byKey(const Key('turn-event-0'))),
-          findsOneWidget);
+        find.descendant(
+          of: find.byKey(_page1),
+          matching: find.byKey(const Key('turn-event-0')),
+        ),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('turn-events-copy')), findsOneWidget);
       expect(find.byKey(const Key('turn-events-clear')), findsOneWidget);
       expect(find.byTooltip('Copy turn events'), findsOneWidget);
@@ -424,36 +480,53 @@ void main() {
     testWidgets('code: event JSON is in the monospace face', (tester) async {
       keep(2);
       await pumpBook(
-          tester, const Size(1280, 800), TurnEventsPage(store: makeStore()));
+        tester,
+        const Size(1280, 800),
+        TurnEventsPage(store: makeStore()),
+      );
 
       await tester.tap(find.byKey(const Key('turn-event-0')));
       await tester.pumpAndSettle();
-      final text = tester.widget<SelectableText>(find.descendant(
+      final text = tester.widget<SelectableText>(
+        find.descendant(
           of: find.byKey(const Key('turn-event-0')),
-          matching: find.byType(SelectableText)));
+          matching: find.byType(SelectableText),
+        ),
+      );
       expect(text.style!.fontFamily, StorybookFonts.mono);
     });
 
-    testWidgets('loading: spinner and heading in the book, actions off',
-        (tester) async {
+    testWidgets('loading: spinner and heading in the book, actions off', (
+      tester,
+    ) async {
       final events = Completer<List<Map<String, Object?>>>();
-      await pumpBook(tester, const Size(1280, 800),
-          TurnEventsPage(store: _WaitingStore(events)),
-          settle: false);
+      await pumpBook(
+        tester,
+        const Size(1280, 800),
+        TurnEventsPage(store: _WaitingStore(events)),
+        settle: false,
+      );
       await tester.pump();
 
       expect(
-          find.descendant(
-              of: find.byType(OpenBook),
-              matching: find.byType(CircularProgressIndicator)),
-          findsOneWidget);
+        find.descendant(
+          of: find.byType(OpenBook),
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
       expect(
-          find.descendant(
-              of: find.byType(OpenBook), matching: find.text('Turn events')),
-          findsOneWidget);
+        find.descendant(
+          of: find.byType(OpenBook),
+          matching: find.text('Turn events'),
+        ),
+        findsOneWidget,
+      );
       for (final key in ['turn-events-copy', 'turn-events-clear']) {
         expect(
-            tester.widget<IconButton>(find.byKey(Key(key))).onPressed, isNull);
+          tester.widget<IconButton>(find.byKey(Key(key))).onPressed,
+          isNull,
+        );
       }
       events.complete(const []);
       await tester.pumpAndSettle();
@@ -463,8 +536,11 @@ void main() {
     testWidgets('phone: fits one page at large text', (tester) async {
       keep(20);
       await pumpBook(
-          tester, const Size(412, 915), TurnEventsPage(store: makeStore()),
-          textScale: 2);
+        tester,
+        const Size(412, 915),
+        TurnEventsPage(store: makeStore()),
+        textScale: 2,
+      );
       expect(tester.takeException(), isNull);
       expect(find.byKey(_page1), findsNothing);
 
@@ -472,22 +548,30 @@ void main() {
           .descendant(of: find.byKey(_page0), matching: find.byType(Scrollable))
           .first;
       await tester.scrollUntilVisible(
-          find.byKey(const Key('turn-event-0')), 200,
-          maxScrolls: 500, scrollable: scrollable);
+        find.byKey(const Key('turn-event-0')),
+        200,
+        maxScrolls: 500,
+        scrollable: scrollable,
+      );
       await tester.ensureVisible(find.byKey(const Key('turn-event-0')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('turn-event-0')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(
-          find.descendant(
-              of: find.byKey(const Key('turn-event-0')),
-              matching: find.byType(SelectableText)),
-          findsOneWidget);
+        find.descendant(
+          of: find.byKey(const Key('turn-event-0')),
+          matching: find.byType(SelectableText),
+        ),
+        findsOneWidget,
+      );
 
       await tester.scrollUntilVisible(
-          find.byKey(const Key('turn-event-19')), 200,
-          maxScrolls: 500, scrollable: scrollable);
+        find.byKey(const Key('turn-event-19')),
+        200,
+        maxScrolls: 500,
+        scrollable: scrollable,
+      );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
@@ -496,16 +580,19 @@ void main() {
       keep(1);
       final store = makeStore();
       await pumpBook(
-          tester,
-          const Size(1280, 800),
-          Builder(
-            builder: (context) => TextButton(
-              onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                      builder: (_) => TurnEventsPage(store: store))),
-              child: const Text('Home'),
+        tester,
+        const Size(1280, 800),
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TurnEventsPage(store: store),
+              ),
             ),
-          ));
+            child: const Text('Home'),
+          ),
+        ),
+      );
       await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
       expect(find.byType(TurnEventsPage), findsOneWidget);

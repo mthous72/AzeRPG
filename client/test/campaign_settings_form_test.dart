@@ -30,7 +30,10 @@ void main() {
         storyTone: 'Grim',
         worldRules: 'Magic costs blood',
         modelSettings: CampaignModelSettings(
-            model: 'x/model', temperature: 1.2, maxOutputTokens: 900),
+          model: 'x/model',
+          temperature: 1.2,
+          maxOutputTokens: 900,
+        ),
       );
       form.fill(settings);
       expect(form.temperature.text, '1.2');
@@ -56,9 +59,10 @@ void main() {
       form.temperature.text = '';
       form.maxOutputTokens.text = '${minOutputTokens - 1}';
       expect(
-          form.validate(),
-          'Maximum output tokens must be a whole number from '
-          '$minOutputTokens to $maxOutputTokensLimit');
+        form.validate(),
+        'Maximum output tokens must be a whole number from '
+        '$minOutputTokens to $maxOutputTokensLimit',
+      );
     });
 
     test('randomize can be undone once', () {
@@ -67,12 +71,14 @@ void main() {
       var notified = 0;
       form.addListener(() => notified++);
 
-      form.applyRandomized(const RandomizedSettings(
-        seed: 1,
-        sections: {},
-        storyTone: 'Random tone',
-        worldRules: 'Random rules',
-      ));
+      form.applyRandomized(
+        const RandomizedSettings(
+          seed: 1,
+          sections: {},
+          storyTone: 'Random tone',
+          worldRules: 'Random rules',
+        ),
+      );
       expect(form.storyTone.text, 'Random tone');
       expect(form.canUndoRandomize, isTrue);
 
@@ -102,12 +108,14 @@ void main() {
       expect(form.isDirty, isFalse);
 
       // Randomized values are unsaved; Undo returns to the saved text.
-      form.applyRandomized(const RandomizedSettings(
-        seed: 1,
-        sections: {},
-        storyTone: 'Random tone',
-        worldRules: 'Random rules',
-      ));
+      form.applyRandomized(
+        const RandomizedSettings(
+          seed: 1,
+          sections: {},
+          storyTone: 'Random tone',
+          worldRules: 'Random rules',
+        ),
+      );
       expect(form.isDirty, isTrue);
       form.undoRandomize();
       expect(form.isDirty, isFalse);
@@ -134,7 +142,8 @@ void main() {
       // UTF-16 units, so a UTF-16 count would run high.
       form.storyTone.text = '\u{1F409}' * 200;
       form.worldRules.text = '龍の巣' * 20;
-      final layer = 'Story: ${form.storyTone.text}\n'
+      final layer =
+          'Story: ${form.storyTone.text}\n'
           'World: ${form.worldRules.text}\n'
           'Instructions: \n'
           'Boundaries: ';
@@ -156,12 +165,14 @@ void main() {
       expect((await store.forNewCampaign())!['story_tone'], 'Grim');
     });
 
-    test('a read failure is thrown by load, but not for a new campaign',
-        () async {
-      final store = DefaultPromptSettingsStore(_UnreadableSettings());
-      await expectLater(store.load(), throwsStateError);
-      expect(await store.forNewCampaign(), isNull);
-    });
+    test(
+      'a read failure is thrown by load, but not for a new campaign',
+      () async {
+        final store = DefaultPromptSettingsStore(_UnreadableSettings());
+        await expectLater(store.load(), throwsStateError);
+        expect(await store.forNewCampaign(), isNull);
+      },
+    );
   });
 
   group('fill (#719)', () {
@@ -169,41 +180,57 @@ void main() {
     setUp(() => form = CampaignSettingsForm());
     tearDown(() => form.dispose());
 
-    test('applyFill writes the given values and undoFill restores all three',
-        () {
-      form.storyTone.text = 'Mine';
-      form.worldRules.text = 'My rules';
-      form.customInstructions.text = 'My style';
-      form.markSaved();
+    test(
+      'applyFill writes the given values and undoFill restores all three',
+      () {
+        form.storyTone.text = 'Mine';
+        form.worldRules.text = 'My rules';
+        form.customInstructions.text = 'My style';
+        form.markSaved();
 
-      form.applyFill(storyTone: 'New tone', customInstructions: 'New style');
-      expect(form.storyTone.text, 'New tone');
-      expect(form.worldRules.text, 'My rules');
-      expect(form.customInstructions.text, 'New style');
-      expect(form.canUndoFill, isTrue);
-      expect(form.isDirty, isTrue);
+        form.applyFill(storyTone: 'New tone', customInstructions: 'New style');
+        expect(form.storyTone.text, 'New tone');
+        expect(form.worldRules.text, 'My rules');
+        expect(form.customInstructions.text, 'New style');
+        expect(form.canUndoFill, isTrue);
+        expect(form.isDirty, isTrue);
 
-      form.undoFill();
-      expect(form.storyTone.text, 'Mine');
-      expect(form.worldRules.text, 'My rules');
-      expect(form.customInstructions.text, 'My style');
-      expect(form.canUndoFill, isFalse);
-      expect(form.isDirty, isFalse);
-    });
+        form.undoFill();
+        expect(form.storyTone.text, 'Mine');
+        expect(form.worldRules.text, 'My rules');
+        expect(form.customInstructions.text, 'My style');
+        expect(form.canUndoFill, isFalse);
+        expect(form.isDirty, isFalse);
+      },
+    );
 
-    test('applyFill drops the randomize undo and randomize drops the fill undo',
-        () {
-      form.applyRandomized(RandomizedSettings(
-          seed: 1, sections: const {}, storyTone: 'a', worldRules: 'b'));
-      expect(form.canUndoRandomize, isTrue);
-      form.applyFill(storyTone: 'x');
-      expect(form.canUndoRandomize, isFalse);
-      expect(form.canUndoFill, isTrue);
-      form.applyRandomized(RandomizedSettings(
-          seed: 2, sections: const {}, storyTone: 'c', worldRules: 'd'));
-      expect(form.canUndoFill, isFalse);
-      form.undoFill();
-      expect(form.storyTone.text, 'c');
-    });
+    test(
+      'applyFill drops the randomize undo and randomize drops the fill undo',
+      () {
+        form.applyRandomized(
+          RandomizedSettings(
+            seed: 1,
+            sections: const {},
+            storyTone: 'a',
+            worldRules: 'b',
+          ),
+        );
+        expect(form.canUndoRandomize, isTrue);
+        form.applyFill(storyTone: 'x');
+        expect(form.canUndoRandomize, isFalse);
+        expect(form.canUndoFill, isTrue);
+        form.applyRandomized(
+          RandomizedSettings(
+            seed: 2,
+            sections: const {},
+            storyTone: 'c',
+            worldRules: 'd',
+          ),
+        );
+        expect(form.canUndoFill, isFalse);
+        form.undoFill();
+        expect(form.storyTone.text, 'c');
+      },
+    );
   });
 }

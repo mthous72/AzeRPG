@@ -79,14 +79,18 @@ void main() {
       'updated_at': '2026-01-04T00:00:00Z',
     });
     Future<Map<String, List<Map<String, Object?>>>> everything(
-        Database db) async {
-      final tables = await db
-          .rawQuery("SELECT name FROM sqlite_master WHERE type = 'table' "
-              "AND name NOT LIKE 'sqlite_%' ORDER BY name");
+      Database db,
+    ) async {
+      final tables = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'table' "
+        "AND name NOT LIKE 'sqlite_%' ORDER BY name",
+      );
       return {
         for (final table in tables)
-          table['name']! as String:
-              await db.query(table['name']! as String, orderBy: 'rowid'),
+          table['name']! as String: await db.query(
+            table['name']! as String,
+            orderBy: 'rowid',
+          ),
       };
     }
 
@@ -139,15 +143,19 @@ void main() {
   test('a restore keeps the lore a snapshot holds', () async {
     await _fixture.copy(storage.databasePath);
     final raw = await databaseFactoryFfi.openDatabase(storage.databasePath);
-    final kept = await raw.query('snapshots',
-        where: "json_extract(payload, '\$.sequence') = 2");
+    final kept = await raw.query(
+      'snapshots',
+      where: "json_extract(payload, '\$.sequence') = 2",
+    );
     final snapshot =
         jsonDecode(kept.single['payload']! as String) as Map<String, dynamic>;
-    (snapshot['state'] as Map<String, dynamic>)['campaign_facts'] = [
-      _loreFact,
-    ];
-    await raw.update('snapshots', {'payload': jsonEncode(snapshot)},
-        where: 'id = ?', whereArgs: [kept.single['id']]);
+    (snapshot['state'] as Map<String, dynamic>)['campaign_facts'] = [_loreFact];
+    await raw.update(
+      'snapshots',
+      {'payload': jsonEncode(snapshot)},
+      where: 'id = ?',
+      whereArgs: [kept.single['id']],
+    );
     await raw.close();
 
     final database = await LocalDatabase.open();

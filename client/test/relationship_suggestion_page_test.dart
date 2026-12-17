@@ -74,15 +74,23 @@ class _Models implements TaskModels {
 }
 
 PlatformFile _file(String name, {String? scenario}) {
-  final bytes = utf8.encode(jsonEncode(charaCardV2(name: name, data: {
-    'first_mes': '{{char}} greets {{user}}.',
-    if (scenario != null) 'scenario': scenario,
-  })));
+  final bytes = utf8.encode(
+    jsonEncode(
+      charaCardV2(
+        name: name,
+        data: {'first_mes': '{{char}} greets {{user}}.', 'scenario': ?scenario},
+      ),
+    ),
+  );
   return PlatformFile(
-      name: '${name.toLowerCase()}.json', size: bytes.length, bytes: bytes);
+    name: '${name.toLowerCase()}.json',
+    size: bytes.length,
+    bytes: bytes,
+  );
 }
 
-const _spouse = '{{char}} is the wife of {{user}}; they have been married '
+const _spouse =
+    '{{char}} is the wife of {{user}}; they have been married '
     'for ten years.';
 
 void main() {
@@ -109,19 +117,21 @@ void main() {
     tester.view.physicalSize = const Size(1400, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      home: CampaignCreationPage(
-        campaignStore: store,
-        onCreated: (campaign) => created = campaign,
-        playStyles: true,
-        contentLimits: true,
-        advancedFeatures: false,
-        relationshipSuggester: suggester
-            ? ModelRelationshipSuggester.routed(_Models(client))
-            : null,
-        pickFile: () async => files.isEmpty ? null : files.removeAt(0),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CampaignCreationPage(
+          campaignStore: store,
+          onCreated: (campaign) => created = campaign,
+          playStyles: true,
+          contentLimits: true,
+          advancedFeatures: false,
+          relationshipSuggester: suggester
+              ? ModelRelationshipSuggester.routed(_Models(client))
+              : null,
+          pickFile: () async => files.isEmpty ? null : files.removeAt(0),
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
   }
 
@@ -134,7 +144,10 @@ void main() {
   }
 
   Future<void> importCard(
-      WidgetTester tester, Key key, PlatformFile file) async {
+    WidgetTester tester,
+    Key key,
+    PlatformFile file,
+  ) async {
     files.add(file);
     await tapKey(tester, key);
     final use = find.text('Use this character');
@@ -150,7 +163,10 @@ void main() {
 
   Future<void> addNpc(WidgetTester tester, String name, {String? scenario}) =>
       importCard(
-          tester, const Key('simple-add-npc'), _file(name, scenario: scenario));
+        tester,
+        const Key('simple-add-npc'),
+        _file(name, scenario: scenario),
+      );
 
   bool selected(WidgetTester tester, String key) =>
       tester.widget<ListTile>(find.byKey(Key(key))).selected;
@@ -196,7 +212,7 @@ void main() {
     (
       'a band not in the fixed set',
       (client) =>
-          client.reply = (_) => '{"type": "relationship", "start": "married"}'
+          client.reply = (_) => '{"type": "relationship", "start": "married"}',
     ),
   ]) {
     testWidgets('$name leaves Off and shows no error', (tester) async {
@@ -215,8 +231,9 @@ void main() {
     });
   }
 
-  testWidgets('the player can change the suggestion before Play',
-      (tester) async {
+  testWidgets('the player can change the suggestion before Play', (
+    tester,
+  ) async {
     await open(tester);
     await importCharacter(tester);
     await addNpc(tester, 'Edrin', scenario: _spouse);
@@ -240,8 +257,9 @@ void main() {
     expect((await play(tester))['campaign_type'], CampaignType.adventure);
   });
 
-  testWidgets('a late suggestion never replaces the player\'s choice',
-      (tester) async {
+  testWidgets('a late suggestion never replaces the player\'s choice', (
+    tester,
+  ) async {
     final reply = Completer<String>();
     client.pending = reply;
     await open(tester);
@@ -271,8 +289,7 @@ void main() {
     expect(note(), findsNothing);
   });
 
-  testWidgets(
-      'removing the main NPC clears their suggestion and reads the '
+  testWidgets('removing the main NPC clears their suggestion and reads the '
       'next main NPC', (tester) async {
     await open(tester);
     await importCharacter(tester);
@@ -289,8 +306,9 @@ void main() {
     expect(note(), findsNothing);
   });
 
-  testWidgets('a suggestion that arrives after Play is ignored',
-      (tester) async {
+  testWidgets('a suggestion that arrives after Play is ignored', (
+    tester,
+  ) async {
     final reply = Completer<String>();
     client.pending = reply;
     await open(tester);
@@ -304,8 +322,9 @@ void main() {
     expect(row['campaign_type'], CampaignType.adventure);
   });
 
-  testWidgets('without a suggester (offline) no model is asked',
-      (tester) async {
+  testWidgets('without a suggester (offline) no model is asked', (
+    tester,
+  ) async {
     await open(tester, suggester: false);
     await importCharacter(tester);
     await addNpc(tester, 'Edrin', scenario: _spouse);

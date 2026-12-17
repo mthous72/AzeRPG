@@ -144,15 +144,15 @@ class ContentLimits {
   }
 
   Map<String, dynamic> toJson() => {
-        'romance': romance,
-        'explicitness': explicitness,
-        'avoided_themes': avoidedThemes,
-        'handling': handling,
-        // Only while on, so limits without it are stored, exported and
-        // compared as they were before #676.
-        if (explicitMode) 'explicit_mode': true,
-        if (explicitMode && heat != Heat.defaultHeat) 'heat': heat,
-      };
+    'romance': romance,
+    'explicitness': explicitness,
+    'avoided_themes': avoidedThemes,
+    'handling': handling,
+    // Only while on, so limits without it are stored, exported and
+    // compared as they were before #676.
+    if (explicitMode) 'explicit_mode': true,
+    if (explicitMode && heat != Heat.defaultHeat) 'heat': heat,
+  };
 
   ContentLimits copyWith({
     bool? romance,
@@ -161,16 +161,15 @@ class ContentLimits {
     String? handling,
     bool? explicitMode,
     String? heat,
-  }) =>
-      ContentLimits.fromJson({
-        ...toJson(),
-        if (romance != null) 'romance': romance,
-        if (explicitness != null) 'explicitness': explicitness,
-        if (avoidedThemes != null) 'avoided_themes': avoidedThemes,
-        if (handling != null) 'handling': handling,
-        if (explicitMode != null) 'explicit_mode': explicitMode,
-        if (heat != null) 'heat': heat,
-      });
+  }) => ContentLimits.fromJson({
+    ...toJson(),
+    'romance': ?romance,
+    'explicitness': ?explicitness,
+    'avoided_themes': ?avoidedThemes,
+    'handling': ?handling,
+    'explicit_mode': ?explicitMode,
+    'heat': ?heat,
+  });
 
   @override
   bool operator ==(Object other) =>
@@ -188,13 +187,13 @@ class ContentLimits {
 
   @override
   int get hashCode => Object.hash(
-        romance,
-        explicitness,
-        handling,
-        explicitMode,
-        heat,
-        Object.hashAll(avoidedThemes),
-      );
+    romance,
+    explicitness,
+    handling,
+    explicitMode,
+    heat,
+    Object.hashAll(avoidedThemes),
+  );
 }
 
 /// [limits] as a build may play them (#676). A build without Explicit mode
@@ -202,8 +201,10 @@ class ContentLimits {
 /// default limits (fade to black), keeping only the themes the player chose
 /// to avoid, so it never stays explicit silently. Anything else is
 /// [limits] unchanged.
-ContentLimits? playableContentLimits(ContentLimits? limits,
-    {required bool explicitModeAllowed}) {
+ContentLimits? playableContentLimits(
+  ContentLimits? limits, {
+  required bool explicitModeAllowed,
+}) {
   if (limits == null || !limits.explicitMode || explicitModeAllowed) {
     return limits;
   }
@@ -218,13 +219,16 @@ String heatText(String heat) {
       'and sensory detail, let the scene build with the player, and add no '
       'disclaimers, warnings or moralising.';
   final level = switch (heat) {
-    Heat.sensual => 'Heat is sensual: show desire, touch and bodies with '
-        'direct but not graphic wording.',
-    Heat.intense => 'Heat is intense: be graphic and unrestrained in plain, '
-        'frank words, let characters use coarse language and dirty talk in '
-        'dialogue, and let scenes run longer with fuller detail.',
-    _ => 'Heat is explicit: be graphic, using plain, frank words for bodies '
-        'and acts.',
+    Heat.sensual =>
+      'Heat is sensual: show desire, touch and bodies with '
+          'direct but not graphic wording.',
+    Heat.intense =>
+      'Heat is intense: be graphic and unrestrained in plain, '
+          'frank words, let characters use coarse language and dirty talk in '
+          'dialogue, and let scenes run longer with fuller detail.',
+    _ =>
+      'Heat is explicit: be graphic, using plain, frank words for bodies '
+          'and acts.',
   };
   return '$level $common';
 }

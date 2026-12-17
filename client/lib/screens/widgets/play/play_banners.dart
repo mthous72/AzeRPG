@@ -35,22 +35,31 @@ class PlayNote extends StatelessWidget {
       liveRegion: announce,
       child: Container(
         margin: const EdgeInsets.symmetric(
-            horizontal: StorybookSpacing.small, vertical: 4),
-        padding: const EdgeInsets.fromLTRB(StorybookSpacing.medium,
-            StorybookSpacing.small, StorybookSpacing.small, 0),
+          horizontal: StorybookSpacing.small,
+          vertical: 4,
+        ),
+        padding: const EdgeInsets.fromLTRB(
+          StorybookSpacing.medium,
+          StorybookSpacing.small,
+          StorybookSpacing.small,
+          0,
+        ),
         decoration: BoxDecoration(
           color: colors.surfaceContainerHigh,
           border: Border(
-              left: BorderSide(color: colors.primary, width: 3),
-              top: BorderSide(color: colors.outlineVariant),
-              right: BorderSide(color: colors.outlineVariant),
-              bottom: BorderSide(color: colors.outlineVariant)),
+            left: BorderSide(color: colors.primary, width: 3),
+            top: BorderSide(color: colors.outlineVariant),
+            right: BorderSide(color: colors.outlineVariant),
+            bottom: BorderSide(color: colors.outlineVariant),
+          ),
         ),
         child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 if (icon case final icon?) ...[
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
@@ -59,15 +68,19 @@ class PlayNote extends StatelessWidget {
                   const SizedBox(width: StorybookSpacing.small),
                 ],
                 Expanded(
-                    child: DefaultTextStyle.merge(
-                        style: const TextStyle(fontStyle: FontStyle.italic),
-                        child: content)),
-              ]),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Wrap(alignment: WrapAlignment.end, children: actions),
-              ),
-            ]),
+                  child: DefaultTextStyle.merge(
+                    style: const TextStyle(fontStyle: FontStyle.italic),
+                    child: content,
+                  ),
+                ),
+              ],
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(alignment: WrapAlignment.end, children: actions),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -82,19 +95,21 @@ class ConnectBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PlayNote(
-        key: const Key('connect-openrouter'),
-        icon: Icons.link_off,
-        content: const Text(
-            'This campaign plays through OpenRouter, and no OpenRouter key '
-            'is saved. Nothing can happen in the story until you save one '
-            'on the Providers page.'),
-        actions: [
-          TextButton(
-              key: const Key('connect-openrouter-providers'),
-              onPressed: onOpenProviders,
-              child: const Text('Open Providers')),
-        ],
-      );
+    key: const Key('connect-openrouter'),
+    icon: Icons.link_off,
+    content: const Text(
+      'This campaign plays through OpenRouter, and no OpenRouter key '
+      'is saved. Nothing can happen in the story until you save one '
+      'on the Providers page.',
+    ),
+    actions: [
+      TextButton(
+        key: const Key('connect-openrouter-providers'),
+        onPressed: onOpenProviders,
+        child: const Text('Open Providers'),
+      ),
+    ],
+  );
 }
 
 /// Says the campaign's provider has no key saved, before any turn is
@@ -120,29 +135,33 @@ class ProviderKeyBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PlayNote(
-        key: const Key('connect-provider'),
-        icon: Icons.link_off,
-        content: Text(unknown
-            ? 'This campaign plays through a provider that is not on this '
+    key: const Key('connect-provider'),
+    icon: Icons.link_off,
+    content: Text(
+      unknown
+          ? 'This campaign plays through a provider that is not on this '
                 'device ($provider). Nothing can happen in the story until '
                 'you add it on the Providers page, or choose another '
                 'provider for this campaign.'
-            : 'This campaign plays through $provider, and no '
+          : 'This campaign plays through $provider, and no '
                 '$provider key is saved. Nothing can happen in the story '
                 'until you save one on the Providers page, or choose another '
-                'provider for this campaign.'),
-        actions: [
-          TextButton(
-              key: const Key('connect-provider-page'),
-              onPressed: onOpenProviders,
-              child: const Text('Open Providers')),
-          if (onChooseModel case final choose?)
-            TextButton(
-                key: const Key('connect-provider-choose'),
-                onPressed: choose,
-                child: const Text("Change this campaign's provider")),
-        ],
-      );
+                'provider for this campaign.',
+    ),
+    actions: [
+      TextButton(
+        key: const Key('connect-provider-page'),
+        onPressed: onOpenProviders,
+        child: const Text('Open Providers'),
+      ),
+      if (onChooseModel case final choose?)
+        TextButton(
+          key: const Key('connect-provider-choose'),
+          onPressed: choose,
+          child: const Text("Change this campaign's provider"),
+        ),
+    ],
+  );
 }
 
 /// What this session's model requests have cost so far, as OpenRouter
@@ -150,8 +169,11 @@ class ProviderKeyBanner extends StatelessWidget {
 /// activity page has the billed amounts. When the provider reports no cost,
 /// only the requests and tokens (#442).
 class SessionCostBar extends StatelessWidget {
-  const SessionCostBar(
-      {super.key, required this.cost, this.costReported = true});
+  const SessionCostBar({
+    super.key,
+    required this.cost,
+    this.costReported = true,
+  });
 
   final SessionCost cost;
 
@@ -169,25 +191,27 @@ class SessionCostBar extends StatelessWidget {
     return Tooltip(
       message: cost.hasCost && costReported
           ? 'An estimate from what OpenRouter reported for each request '
-              'since this screen opened. Your OpenRouter activity page has '
-              'the amounts billed.'
+                'since this screen opened. Your OpenRouter activity page has '
+                'the amounts billed.'
           : 'The tokens the provider reported for each request since this '
-              'screen opened. It reported no cost.',
+                'screen opened. It reported no cost.',
       child: Padding(
         key: const Key('session-cost'),
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-        child: Row(children: [
-          const Icon(Icons.payments_outlined, size: 16),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              model == null ? summary : '$summary · $model',
-              style: style,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+        child: Row(
+          children: [
+            const Icon(Icons.payments_outlined, size: 16),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                model == null ? summary : '$summary · $model',
+                style: style,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -199,16 +223,22 @@ class OfflineNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.fromLTRB(12, 12, 12, 0),
-        child: Row(key: Key('offline-notice'), children: [
-          Icon(Icons.cloud_off, size: 16),
-          SizedBox(width: 6),
-          Expanded(
-              child: Text('Offline test build: turns are placeholder text, '
-                  'not a story. Release builds play through the provider you '
-                  'choose.')),
-        ]),
-      );
+    padding: EdgeInsets.fromLTRB(12, 12, 12, 0),
+    child: Row(
+      key: Key('offline-notice'),
+      children: [
+        Icon(Icons.cloud_off, size: 16),
+        SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            'Offline test build: turns are placeholder text, '
+            'not a story. Release builds play through the provider you '
+            'choose.',
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// A thin bar under the story while the campaign loads or a turn plays, in
@@ -222,18 +252,21 @@ class TurnProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        key: const Key('turn-progress'),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: LinearProgressIndicator(
-            semanticsLabel:
-                loading ? 'Loading the campaign' : 'Playing the turn'),
-      );
+    key: const Key('turn-progress'),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    child: LinearProgressIndicator(
+      semanticsLabel: loading ? 'Loading the campaign' : 'Playing the turn',
+    ),
+  );
 }
 
 /// The last error, with Retry (or reload when offline) and Dismiss.
 class TurnErrorBanner extends StatelessWidget {
-  const TurnErrorBanner(
-      {super.key, required this.controller, required this.onDismiss});
+  const TurnErrorBanner({
+    super.key,
+    required this.controller,
+    required this.onDismiss,
+  });
 
   final ConversationController controller;
 
@@ -243,20 +276,22 @@ class TurnErrorBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PlayNote(
-          icon: Icons.error_outline,
-          // The story announces the error already (#538).
-          announce: false,
-          content: Text(controller.errorMessage ?? ''),
-          actions: [
-            TextButton(
-                onPressed: controller.status == TurnStatus.offline
-                    ? controller.reload
-                    : controller.canRetry
-                        ? controller.retry
-                        : null,
-                child: const Text('Retry')),
-            TextButton(onPressed: onDismiss, child: const Text('Dismiss')),
-          ]);
+    icon: Icons.error_outline,
+    // The story announces the error already (#538).
+    announce: false,
+    content: Text(controller.errorMessage ?? ''),
+    actions: [
+      TextButton(
+        onPressed: controller.status == TurnStatus.offline
+            ? controller.reload
+            : controller.canRetry
+            ? controller.retry
+            : null,
+        child: const Text('Retry'),
+      ),
+      TextButton(onPressed: onDismiss, child: const Text('Dismiss')),
+    ],
+  );
 }
 
 /// A suggestion for a stalled scene. It is advice only: the player may
@@ -264,11 +299,12 @@ class TurnErrorBanner extends StatelessWidget {
 /// When [compact], Dismiss goes under the text, so the text keeps the
 /// width on a phone (#424).
 class PacingPromptCard extends StatelessWidget {
-  const PacingPromptCard(
-      {super.key,
-      required this.message,
-      required this.onDismiss,
-      this.compact = false});
+  const PacingPromptCard({
+    super.key,
+    required this.message,
+    required this.onDismiss,
+    this.compact = false,
+  });
 
   final String message;
   final VoidCallback onDismiss;
@@ -277,31 +313,40 @@ class PacingPromptCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dismiss = TextButton(
-        key: const Key('pacing-dismiss'),
-        onPressed: onDismiss,
-        child: const Text('Dismiss'));
+      key: const Key('pacing-dismiss'),
+      onPressed: onDismiss,
+      child: const Text('Dismiss'),
+    );
     final text = Text('Suggestion: $message');
     return Padding(
-        key: const Key('pacing-prompt'),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: compact
-            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      key: const Key('pacing-prompt'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: compact
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 const Icon(Icons.lightbulb_outline),
                 const SizedBox(width: 8),
                 Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       text,
                       Align(alignment: Alignment.centerRight, child: dismiss),
-                    ])),
-              ])
-            : Row(children: [
+                    ],
+                  ),
+                ),
+              ],
+            )
+          : Row(
+              children: [
                 const Icon(Icons.lightbulb_outline),
                 const SizedBox(width: 8),
                 Expanded(child: text),
                 dismiss,
-              ]));
+              ],
+            ),
+    );
   }
 }
 
@@ -326,49 +371,66 @@ class DefaultModelsNotice extends StatelessWidget {
 
   /// One line per differing task.
   static String _line(ModelDifference difference) => switch (difference.task) {
-        ModelTask.turns => 'This campaign uses ${difference.campaign}. '
-            'Your default is ${difference.defaults}.',
-        ModelTask.outline => 'Outline: ${difference.campaign}; your default '
-            'is ${difference.defaults}.',
-        ModelTask.characters => 'Character cards: ${difference.campaign}; '
-            'your default is ${difference.defaults}.',
-      };
+    ModelTask.turns =>
+      'This campaign uses ${difference.campaign}. '
+          'Your default is ${difference.defaults}.',
+    ModelTask.outline =>
+      'Outline: ${difference.campaign}; your default '
+          'is ${difference.defaults}.',
+    ModelTask.characters =>
+      'Character cards: ${difference.campaign}; '
+          'your default is ${difference.defaults}.',
+  };
 
   @override
   Widget build(BuildContext context) => Padding(
-      key: const Key('model-defaults-notice'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    key: const Key('model-defaults-notice'),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
         const Icon(Icons.tune),
         const SizedBox(width: 8),
         Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text([for (final d in check.differences) _line(d)].join('\n'),
-              key: const Key('model-defaults-text')),
-          Align(
-            alignment: compact ? Alignment.centerRight : Alignment.centerLeft,
-            child: Wrap(
-              spacing: 8,
-              alignment: WrapAlignment.end,
-              children: [
-                TextButton(
-                    key: const Key('model-defaults-use'),
-                    onPressed: onUse,
-                    child: const Text('Use my defaults')),
-                TextButton(
-                    key: const Key('model-defaults-keep'),
-                    onPressed: onKeep,
-                    child: const Text('Keep')),
-                TextButton(
-                    key: const Key('model-defaults-dont-ask'),
-                    onPressed: onDontAsk,
-                    child: const Text("Don't ask for this campaign")),
-              ],
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                [for (final d in check.differences) _line(d)].join('\n'),
+                key: const Key('model-defaults-text'),
+              ),
+              Align(
+                alignment: compact
+                    ? Alignment.centerRight
+                    : Alignment.centerLeft,
+                child: Wrap(
+                  spacing: 8,
+                  alignment: WrapAlignment.end,
+                  children: [
+                    TextButton(
+                      key: const Key('model-defaults-use'),
+                      onPressed: onUse,
+                      child: const Text('Use my defaults'),
+                    ),
+                    TextButton(
+                      key: const Key('model-defaults-keep'),
+                      onPressed: onKeep,
+                      child: const Text('Keep'),
+                    ),
+                    TextButton(
+                      key: const Key('model-defaults-dont-ask'),
+                      onPressed: onDontAsk,
+                      child: const Text("Don't ask for this campaign"),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ])),
-      ]));
+        ),
+      ],
+    ),
+  );
 }
 
 /// Says the turn found a new place, and offers to put it on the map or to
@@ -396,27 +458,33 @@ class NewPlaceNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PlayNote(
-        icon: Icons.add_location_alt_outlined,
-        content: Text([
-          'New place: $name.',
-          if (alsoAdds.isNotEmpty)
-            'It is inside ${_names(alsoAdds)}, which is added too.',
-        ].join(' ')),
-        actions: [
-          TextButton(
-              onPressed: busy ? null : onAdd,
-              child: Semantics(
-                  label: 'Add $name to the map',
-                  excludeSemantics: true,
-                  child: const Text('Add to map'))),
-          TextButton(
-              onPressed: busy ? null : onSkip,
-              child: Semantics(
-                  label: 'Skip $name',
-                  excludeSemantics: true,
-                  child: const Text('Skip'))),
-        ],
-      );
+    icon: Icons.add_location_alt_outlined,
+    content: Text(
+      [
+        'New place: $name.',
+        if (alsoAdds.isNotEmpty)
+          'It is inside ${_names(alsoAdds)}, which is added too.',
+      ].join(' '),
+    ),
+    actions: [
+      TextButton(
+        onPressed: busy ? null : onAdd,
+        child: Semantics(
+          label: 'Add $name to the map',
+          excludeSemantics: true,
+          child: const Text('Add to map'),
+        ),
+      ),
+      TextButton(
+        onPressed: busy ? null : onSkip,
+        child: Semantics(
+          label: 'Skip $name',
+          excludeSemantics: true,
+          child: const Text('Skip'),
+        ),
+      ),
+    ],
+  );
 
   static String _names(List<String> names) => names.length < 2
       ? names.join()
@@ -443,25 +511,30 @@ class LevelUpNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name =
-        offer.characterName.isEmpty ? 'Your character' : offer.characterName;
+    final name = offer.characterName.isEmpty
+        ? 'Your character'
+        : offer.characterName;
     return PlayNote(
       key: const Key('level-up-note'),
       icon: Icons.trending_up,
-      content: Text(offer.byExperience
-          ? '$name has ${offer.experience} XP, enough for level '
-              '${offer.newLevel}.'
-          : 'The story finished ${offer.actTitle}. $name can reach '
-              'level ${offer.newLevel}.'),
+      content: Text(
+        offer.byExperience
+            ? '$name has ${offer.experience} XP, enough for level '
+                  '${offer.newLevel}.'
+            : 'The story finished ${offer.actTitle}. $name can reach '
+                  'level ${offer.newLevel}.',
+      ),
       actions: [
         TextButton(
-            key: const Key('level-up-take'),
-            onPressed: busy ? null : onLevelUp,
-            child: const Text('Level up')),
+          key: const Key('level-up-take'),
+          onPressed: busy ? null : onLevelUp,
+          child: const Text('Level up'),
+        ),
         TextButton(
-            key: const Key('level-up-skip'),
-            onPressed: busy ? null : onSkip,
-            child: const Text('Skip')),
+          key: const Key('level-up-skip'),
+          onPressed: busy ? null : onSkip,
+          child: const Text('Skip'),
+        ),
       ],
     );
   }

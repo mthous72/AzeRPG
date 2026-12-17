@@ -43,8 +43,9 @@ class SseParser extends StreamTransformerBase<List<int>, SseEvent> {
       event = null;
       if (data.isEmpty) return null;
       final result = SseEvent(
-          event: type == null || type.isEmpty ? 'message' : type,
-          data: data.join('\n'));
+        event: type == null || type.isEmpty ? 'message' : type,
+        data: data.join('\n'),
+      );
       data.clear();
       return result;
     }

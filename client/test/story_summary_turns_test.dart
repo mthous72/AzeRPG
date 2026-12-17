@@ -39,14 +39,20 @@ bool _isSummary(Map<String, dynamic> body) =>
     (messageText((body['messages'] as List).first))
         .startsWith('You keep the story summary');
 
-http.StreamedResponse _reply(String text,
-        {int prompt = 100, int completion = 20, double cost = 0.001}) =>
-    sseResponse([
-      openRouterDelta(text),
-      openRouterUsage(
-          promptTokens: prompt, completionTokens: completion, cost: cost),
-      openRouterDone,
-    ]);
+http.StreamedResponse _reply(
+  String text, {
+  int prompt = 100,
+  int completion = 20,
+  double cost = 0.001,
+}) => sseResponse([
+  openRouterDelta(text),
+  openRouterUsage(
+    promptTokens: prompt,
+    completionTokens: completion,
+    cost: cost,
+  ),
+  openRouterDone,
+]);
 
 /// A campaign whose turns play on [primary], with [backup] as its ready
 /// backup (#448).
@@ -69,11 +75,12 @@ class _WithBackup implements TaskModels {
       TurnBackup.none;
 
   @override
-  Future<TurnBackup> backupFor(String campaignId) async =>
-      TurnBackup(BackupState.ready,
-          providerId: 'backup',
-          providerName: 'Backup',
-          task: TaskModel(client: backup, defaultModel: 'backup/model'));
+  Future<TurnBackup> backupFor(String campaignId) async => TurnBackup(
+    BackupState.ready,
+    providerId: 'backup',
+    providerName: 'Backup',
+    task: TaskModel(client: backup, defaultModel: 'backup/model'),
+  );
 }
 
 void main() {
@@ -114,8 +121,9 @@ void main() {
       OpenRouterClient(
         keyStore: FakeKeyStore(key: 'sk-test'),
         httpClient: MockClient.streaming((request, body) async {
-          final sent = jsonDecode(await utf8.decoder.bind(body).join())
-              as Map<String, dynamic>;
+          final sent = jsonDecode(
+            await utf8.decoder.bind(body).join(),
+          ) as Map<String, dynamic>;
           requests.add(sent);
           if (_isSummary(sent)) return summaryReply();
           return turnReply?.call() ??
@@ -132,22 +140,25 @@ void main() {
         logger: DiagnosticLogger(sink: records.add),
       );
 
-  Future<void> play(DirectTurnProvider provider, String input,
-      {String campaignId = _campaignId}) async {
+  Future<void> play(
+    DirectTurnProvider provider,
+    String input, {
+    String campaignId = _campaignId,
+  }) async {
     await provider
         .stream(TurnTrace('r'), campaignId: campaignId, playerInput: input)
         .drain<void>();
   }
 
   List<Map<String, dynamic>> summaryRequests() => [
-        for (final body in requests)
-          if (_isSummary(body)) body
-      ];
+    for (final body in requests)
+      if (_isSummary(body)) body,
+  ];
 
   List<Map<String, dynamic>> summaryEvents() => [
-        for (final record in records)
-          if (record.fields['event'] == 'story_summary') record.fields,
-      ];
+    for (final record in records)
+      if (record.fields['event'] == 'story_summary') record.fields,
+  ];
 
   /// The turns a summary request sends.
   List<dynamic> sentTurns(Map<String, dynamic> body) {
@@ -170,45 +181,54 @@ void main() {
   Future<StoredStorySummary?> stored() =>
       EngineStateStore(database).storySummary(_campaignId);
 
-  test('a due turn is followed by one summary request, saved for the next',
-      () async {
-    await seed(17);
-    final provider = direct();
+  test(
+    'a due turn is followed by one summary request, saved for the next',
+    () async {
+      await seed(17);
+      final provider = direct();
 
-    await play(provider, 'Look around');
-    await provider.summariesSettled();
+      await play(provider, 'Look around');
+      await provider.summariesSettled();
 
-    expect(_isSummary(requests.first), isFalse);
-    expect(summaryRequests(), hasLength(1));
-    final body = summaryRequests().single;
-    expect([for (final turn in sentTurns(body)) turn['turn']],
-        [for (var n = 0; n <= 9; n++) n]);
-    expect(body['temperature'], 0.3);
-    expect(messageText((body['messages'] as List).first),
-        contains('character is Ari'));
-    final saved = await stored();
-    expect(saved?.summary, _summary);
-    expect(saved?.throughSequence, 10);
-    expect(saved?.throughTurnId, 't10');
-    expect(
+      expect(_isSummary(requests.first), isFalse);
+      expect(summaryRequests(), hasLength(1));
+      final body = summaryRequests().single;
+      expect(
+        [for (final turn in sentTurns(body)) turn['turn']],
+        [for (var n = 0; n <= 9; n++) n],
+      );
+      expect(body['temperature'], 0.3);
+      expect(
+        messageText((body['messages'] as List).first),
+        contains('character is Ari'),
+      );
+      final saved = await stored();
+      expect(saved?.summary, _summary);
+      expect(saved?.throughSequence, 10);
+      expect(saved?.throughTurnId, 't10');
+      expect(
         summaryEvents().single,
         allOf(
           containsPair('outcome', 'saved'),
           containsPair('turns_summarized', 10),
           containsPair('through_sequence', 10),
           containsPair('operation', 'story_summary'),
-        ));
-    expect(jsonEncode(summaryEvents()), isNot(contains('Ash Coast')));
+        ),
+      );
+      expect(jsonEncode(summaryEvents()), isNot(contains('Ash Coast')));
 
-    await play(provider, 'Walk on');
-    await provider.summariesSettled();
+      await play(provider, 'Walk on');
+      await provider.summariesSettled();
 
-    expect(summaryRequests(), hasLength(1), reason: 'not due again yet');
-    expect(
+      expect(summaryRequests(), hasLength(1), reason: 'not due again yet');
+      expect(
         history(),
         startsWith(
-            '[Story so far]\n$_summary\n\n[Recent turns]\nPlayer: Action 11'));
-  });
+          '[Story so far]\n$_summary\n\n[Recent turns]\nPlayer: Action 11',
+        ),
+      );
+    },
+  );
 
   test('no summary is asked before 18 turns', () async {
     await seed(16);
@@ -226,21 +246,27 @@ void main() {
     final held = Completer<http.StreamedResponse>();
     summaryReply = () => held.future;
     final provider = direct();
-    final turnClient =
-        TurnStreamClient.withProvider(provider, mode: ProviderMode.direct);
+    final turnClient = TurnStreamClient.withProvider(
+      provider,
+      mode: ProviderMode.direct,
+    );
     final conversation = ConversationController(
       campaignId: _campaignId,
       streamClient: turnClient,
       cache: ConversationCache(
-          SecureStorageCacheStore(MemoryStorage()), _campaignId),
+        SecureStorageCacheStore(MemoryStorage()),
+        _campaignId,
+      ),
       silenceTimeout: const Duration(milliseconds: 100),
     );
     addTearDown(conversation.dispose);
     final other = ConversationController(
       campaignId: 'other',
       streamClient: turnClient,
-      cache:
-          ConversationCache(SecureStorageCacheStore(MemoryStorage()), 'other'),
+      cache: ConversationCache(
+        SecureStorageCacheStore(MemoryStorage()),
+        'other',
+      ),
     );
     addTearDown(other.dispose);
     await conversation.reload();
@@ -270,90 +296,105 @@ void main() {
     expect((await stored())?.summary, _summary);
   });
 
-  test('a failed summary saves nothing and is asked again after a turn',
-      () async {
-    await seed(17);
-    summaryReply = () async => http.StreamedResponse(
-        Stream.value(utf8.encode('{"error":"down"}')), 500);
-    final provider = direct();
+  test(
+    'a failed summary saves nothing and is asked again after a turn',
+    () async {
+      await seed(17);
+      summaryReply = () async => http.StreamedResponse(
+        Stream.value(utf8.encode('{"error":"down"}')),
+        500,
+      );
+      final provider = direct();
 
-    await play(provider, 'Look around');
-    await provider.summariesSettled();
+      await play(provider, 'Look around');
+      await provider.summariesSettled();
 
-    expect(await stored(), isNull);
-    expect(
+      expect(await stored(), isNull);
+      expect(
         summaryEvents().single,
         allOf(
           containsPair('outcome', 'failed'),
           containsPair('http_status', 500),
           containsPair('failures', 1),
-        ));
-    expect(summaryEvents().single['category'], isNotNull);
-    expect(records.last.level, 'warning');
+        ),
+      );
+      expect(summaryEvents().single['category'], isNotNull);
+      expect(records.last.level, 'warning');
 
-    summaryReply = () async => _reply(_summary);
-    await play(provider, 'Walk on');
-    await provider.summariesSettled();
+      summaryReply = () async => _reply(_summary);
+      await play(provider, 'Walk on');
+      await provider.summariesSettled();
 
-    expect(summaryRequests(), hasLength(2));
-    expect((await stored())?.throughSequence, 11);
-    expect(summaryEvents().last['outcome'], 'saved');
-  });
+      expect(summaryRequests(), hasLength(2));
+      expect((await stored())?.throughSequence, 11);
+      expect(summaryEvents().last['outcome'], 'saved');
+    },
+  );
 
-  test('failed summaries wait 1, 2, 4, then 8 turns; a saved one resets',
-      () async {
-    await seed(17);
-    summaryReply = () async => http.StreamedResponse(
-        Stream.value(utf8.encode('{"error":"down"}')), 500);
-    var provider = direct();
+  test(
+    'failed summaries wait 1, 2, 4, then 8 turns; a saved one resets',
+    () async {
+      await seed(17);
+      summaryReply = () async => http.StreamedResponse(
+        Stream.value(utf8.encode('{"error":"down"}')),
+        500,
+      );
+      var provider = direct();
 
-    /// Plays turns until [last], and gives the turns after which a summary
-    /// was asked for (the 1st played turn is turn 18).
-    final asked = <int>[];
-    var played = 17;
-    Future<void> playTo(int last) async {
-      while (played < last) {
-        final before = summaryRequests().length;
-        await play(provider, 'Action ${++played}');
-        await provider.summariesSettled();
-        if (summaryRequests().length > before) asked.add(played);
+      /// Plays turns until [last], and gives the turns after which a summary
+      /// was asked for (the 1st played turn is turn 18).
+      final asked = <int>[];
+      var played = 17;
+      Future<void> playTo(int last) async {
+        while (played < last) {
+          final before = summaryRequests().length;
+          await play(provider, 'Action ${++played}');
+          await provider.summariesSettled();
+          if (summaryRequests().length > before) asked.add(played);
+        }
       }
-    }
 
-    await playTo(27);
-    // A restart: a new provider reads the failures from the summary's row.
-    provider = direct();
-    await playTo(41);
-    expect(asked, [18, 19, 21, 25, 33, 41]);
-    expect([for (final event in summaryEvents()) event['failures']],
-        [1, 2, 3, 4, 5, 6]);
-    expect(await stored(), isNull);
+      await playTo(27);
+      // A restart: a new provider reads the failures from the summary's row.
+      provider = direct();
+      await playTo(41);
+      expect(asked, [18, 19, 21, 25, 33, 41]);
+      expect(
+        [for (final event in summaryEvents()) event['failures']],
+        [1, 2, 3, 4, 5, 6],
+      );
+      expect(await stored(), isNull);
 
-    summaryReply = () async => _reply(_summary);
-    await playTo(49);
-    expect(asked.last, 49);
-    expect(summaryEvents().last,
-        allOf(containsPair('outcome', 'saved'), containsPair('failures', 0)));
-    final through = (await stored())!.throughSequence;
+      summaryReply = () async => _reply(_summary);
+      await playTo(49);
+      expect(asked.last, 49);
+      expect(
+        summaryEvents().last,
+        allOf(containsPair('outcome', 'saved'), containsPair('failures', 0)),
+      );
+      final through = (await stored())!.throughSequence;
 
-    // Failing again starts from a wait of 1 turn.
-    summaryReply = () async => _reply(jsonEncode({'narration': 'Rain.'}));
-    asked.clear();
-    while (asked.isEmpty && played < 80) {
+      // Failing again starts from a wait of 1 turn.
+      summaryReply = () async => _reply(jsonEncode({'narration': 'Rain.'}));
+      asked.clear();
+      while (asked.isEmpty && played < 80) {
+        await playTo(played + 1);
+      }
       await playTo(played + 1);
-    }
-    await playTo(played + 1);
-    expect(asked, [asked.first, asked.first + 1]);
-    expect([for (final event in summaryEvents().skip(7)) event['failures']],
-        [1, 2]);
-    expect(summaryEvents().last['outcome'], 'unreadable');
-    expect((await stored())?.throughSequence, through, reason: 'kept');
-  });
+      expect(asked, [asked.first, asked.first + 1]);
+      expect(
+        [for (final event in summaryEvents().skip(7)) event['failures']],
+        [1, 2],
+      );
+      expect(summaryEvents().last['outcome'], 'unreadable');
+      expect((await stored())?.throughSequence, through, reason: 'kept');
+    },
+  );
 
   test('a reply in the turn format holds no summary', () async {
     await seed(17);
-    summaryReply =
-        () async => _reply(jsonEncode({'narration': 'Rain.', 'proposals': []}));
+    summaryReply = () async =>
+        _reply(jsonEncode({'narration': 'Rain.', 'proposals': []}));
     final provider = direct();
 
     await play(provider, 'Look around');
@@ -364,48 +405,55 @@ void main() {
   });
 
   group('reasoning (#499)', () {
-    test('a summary request asks OpenRouter for light reasoning, as turns',
-        () async {
-      await seed(17);
-      final provider = direct();
+    test(
+      'a summary request asks OpenRouter for light reasoning, as turns',
+      () async {
+        await seed(17);
+        final provider = direct();
 
-      await play(provider, 'Look around');
-      await provider.summariesSettled();
+        await play(provider, 'Look around');
+        await provider.summariesSettled();
 
-      expect(requests, hasLength(2));
-      for (final body in requests) {
-        expect(body['reasoning'], {'enabled': false});
-      }
-      expect((await stored())?.summary, _summary);
-    });
+        expect(requests, hasLength(2));
+        for (final body in requests) {
+          expect(body['reasoning'], {'enabled': false});
+        }
+        expect((await stored())?.summary, _summary);
+      },
+    );
 
-    test("with the campaign's reasoning switch on, a summary asks for none",
-        () async {
-      await saveCampaignRows(database, _campaignId, campaign: {
-        'prompt_settings': {
-          'model_settings': {'reasoning': true},
-        },
-      });
-      await seed(17);
-      final provider = direct();
+    test(
+      "with the campaign's reasoning switch on, a summary asks for none",
+      () async {
+        await saveCampaignRows(
+          database,
+          _campaignId,
+          campaign: {
+            'prompt_settings': {
+              'model_settings': {'reasoning': true},
+            },
+          },
+        );
+        await seed(17);
+        final provider = direct();
 
-      await play(provider, 'Look around');
-      await provider.summariesSettled();
+        await play(provider, 'Look around');
+        await provider.summariesSettled();
 
-      expect(summaryRequests(), hasLength(1));
-      for (final body in requests) {
-        expect(body.containsKey('reasoning'), isFalse);
-      }
-    });
+        expect(summaryRequests(), hasLength(1));
+        for (final body in requests) {
+          expect(body.containsKey('reasoning'), isFalse);
+        }
+      },
+    );
 
     test('a summary cut off at the output limit saves nothing', () async {
       await seed(17);
       // Part of a summary arrives, then the limit stops the reply.
       summaryReply = () async => sseResponse([
-            openRouterDelta('Ari came ashore at the Ash',
-                finishReason: 'length'),
-            openRouterDone,
-          ]);
+        openRouterDelta('Ari came ashore at the Ash', finishReason: 'length'),
+        openRouterDone,
+      ]);
       final provider = direct();
 
       await play(provider, 'Look around');
@@ -413,11 +461,12 @@ void main() {
 
       expect(await stored(), isNull);
       expect(
-          summaryEvents().single,
-          allOf(
-            containsPair('outcome', 'failed'),
-            containsPair('category', ChatClient.truncatedCode),
-          ));
+        summaryEvents().single,
+        allOf(
+          containsPair('outcome', 'failed'),
+          containsPair('category', ChatClient.truncatedCode),
+        ),
+      );
 
       summaryReply = () async => _reply(_summary);
       await play(provider, 'Walk on');
@@ -448,10 +497,13 @@ void main() {
     await seed(17);
     var limited = true;
     final primary = client(
-        turnReply: () => limited
-            ? http.StreamedResponse(
-                Stream.value(utf8.encode('{"error":"rate limited"}')), 429)
-            : _reply(jsonEncode({'narration': 'Rain.', 'proposals': []})));
+      turnReply: () => limited
+          ? http.StreamedResponse(
+              Stream.value(utf8.encode('{"error":"rate limited"}')),
+              429,
+            )
+          : _reply(jsonEncode({'narration': 'Rain.', 'proposals': []})),
+    );
     final provider = direct(models: _WithBackup(primary, client()));
 
     await play(provider, 'Look around');
@@ -494,16 +546,22 @@ void main() {
     final provider = OfflineTurnProvider(store: store, seed: 3);
     for (var n = 1; n <= 30; n++) {
       await provider
-          .stream(TurnTrace('r$n'),
-              campaignId: _campaignId, playerInput: 'Go $n')
+          .stream(
+            TurnTrace('r$n'),
+            campaignId: _campaignId,
+            playerInput: 'Go $n',
+          )
           .drain<void>();
     }
     expect(await store.listTurns(_campaignId), hasLength(30));
     expect(database.tables[EngineTables.storySummaries], isNull);
     expect(requests, isEmpty);
     expect(
-        TurnStreamClient.withProvider(provider, mode: ProviderMode.offline)
-            .storySummaryUsage,
-        emitsDone);
+      TurnStreamClient.withProvider(
+        provider,
+        mode: ProviderMode.offline,
+      ).storySummaryUsage,
+      emitsDone,
+    );
   });
 }

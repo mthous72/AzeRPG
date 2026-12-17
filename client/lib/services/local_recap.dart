@@ -30,7 +30,7 @@ class LocalRecap {
     if (turns.isEmpty) return empty;
     final count = turns.length;
     final parts = <String>[
-      '$label: $count turn${count == 1 ? '' : 's'} recorded.'
+      '$label: $count turn${count == 1 ? '' : 's'} recorded.',
     ];
     final actions = [
       for (final turn in turns)

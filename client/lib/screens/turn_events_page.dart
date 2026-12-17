@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -26,7 +27,7 @@ class _TurnEventsPageState extends State<TurnEventsPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -98,11 +99,13 @@ class _TurnEventsPageState extends State<TurnEventsPage> {
         ),
       ],
       left: const [
-        Text('AzeRPG keeps a short record of your latest $maxTurnEvents '
-            'turns and model changes on this device: how each turn '
-            'ended and which model it asked for, its request ID and '
-            'timings, never your keys, characters or story. Nothing '
-            'is sent: copy them to share with a problem report.'),
+        Text(
+          'AzeRPG keeps a short record of your latest $maxTurnEvents '
+          'turns and model changes on this device: how each turn '
+          'ended and which model it asked for, its request ID and '
+          'timings, never your keys, characters or story. Nothing '
+          'is sent: copy them to share with a problem report.',
+        ),
         // Separates the intro from the events when they share one page.
         SizedBox(height: StorybookSpacing.page),
       ],
@@ -117,13 +120,15 @@ class _TurnEventsPageState extends State<TurnEventsPage> {
                     key: Key('turn-event-$index'),
                     title: Text(_title(event)),
                     subtitle: Text(_subtitle(event)),
-                    childrenPadding:
-                        const EdgeInsets.all(StorybookSpacing.medium),
+                    childrenPadding: const EdgeInsets.all(
+                      StorybookSpacing.medium,
+                    ),
                     expandedCrossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SelectableText(
-                          const JsonEncoder.withIndent('  ').convert(event),
-                          style: Theme.of(context).textTheme.code),
+                        const JsonEncoder.withIndent('  ').convert(event),
+                        style: Theme.of(context).textTheme.code,
+                      ),
                     ],
                   ),
                 ),

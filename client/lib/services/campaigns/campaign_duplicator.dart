@@ -11,7 +11,7 @@ typedef DuplicatedCampaign = ({String id, String title});
 /// and keep the story they have. The original is never changed.
 class CampaignDuplicator {
   CampaignDuplicator(this._database, {CampaignPorter? porter})
-      : _porter = porter ?? CampaignPorter(_database);
+    : _porter = porter ?? CampaignPorter(_database);
 
   final LocalDatabaseApi _database;
   final CampaignPorter _porter;
@@ -21,7 +21,7 @@ class CampaignDuplicator {
     final title = '${await _title(campaignId)} (copy)';
     return (
       id: await _porter.duplicate(campaignId, title: title),
-      title: title
+      title: title,
     );
   }
 
@@ -35,17 +35,27 @@ class CampaignDuplicator {
   /// campaign has no snapshot at [sequence]. When the copy cannot be cut
   /// back to [sequence], it is deleted and the error rethrown, so a copy
   /// with every turn is never left under a branch's title.
-  Future<DuplicatedCampaign> branch(String campaignId,
-      {required int sequence}) async {
-    final snapshots = await _database
-        .listCampaignFields('snapshots', campaignId, const ['sequence']);
+  Future<DuplicatedCampaign> branch(
+    String campaignId, {
+    required int sequence,
+  }) async {
+    final snapshots = await _database.listCampaignFields(
+      'snapshots',
+      campaignId,
+      const ['sequence'],
+    );
     if (!snapshots.any((snapshot) => snapshot['sequence'] == sequence)) {
-      throw CampaignApiException(sequence == 0
-          ? 'This campaign has no restore point from before its first turn.'
-          : 'This campaign has no restore point at turn $sequence.');
+      throw CampaignApiException(
+        sequence == 0
+            ? 'This campaign has no restore point from before its first turn.'
+            : 'This campaign has no restore point at turn $sequence.',
+      );
     }
-    final turns = await _database
-        .listCampaignFields('turns', campaignId, const ['sequence']);
+    final turns = await _database.listCampaignFields(
+      'turns',
+      campaignId,
+      const ['sequence'],
+    );
     final latest = turns.fold<int>(0, (latest, turn) {
       final at = turn['sequence'];
       return at is int && at > latest ? at : latest;
@@ -65,9 +75,11 @@ class CampaignDuplicator {
   }
 
   Future<String> _title(String campaignId) async {
-    final campaign = await _database.get('campaigns', campaignId) ??
+    final campaign =
+        await _database.get('campaigns', campaignId) ??
         (throw const CampaignApiException(
-            'This campaign is no longer on this device.'));
+          'This campaign is no longer on this device.',
+        ));
     final title = campaign['title'];
     return title is String && title.trim().isNotEmpty
         ? title.trim()

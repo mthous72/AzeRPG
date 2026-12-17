@@ -48,16 +48,16 @@ String trimmedNotes(String notes) {
 
 /// How to install the downloaded file on [platform].
 String installNote(UpdatePlatform platform) => switch (platform) {
-      UpdatePlatform.android =>
-        'To install it, open the downloaded file. It installs over this '
-            'version and keeps your campaigns.',
-      UpdatePlatform.windows =>
-        'To install it, run the downloaded setup. It installs over this '
-            'version and keeps your campaigns.',
-      UpdatePlatform.linux =>
-        'To install it, unpack the downloaded file and run the app from it.',
-      UpdatePlatform.other => 'Download it from the page it opens.',
-    };
+  UpdatePlatform.android =>
+    'To install it, open the downloaded file. It installs over this '
+        'version and keeps your campaigns.',
+  UpdatePlatform.windows =>
+    'To install it, run the downloaded setup. It installs over this '
+        'version and keeps your campaigns.',
+  UpdatePlatform.linux =>
+    'To install it, unpack the downloaded file and run the app from it.',
+  UpdatePlatform.other => 'Download it from the page it opens.',
+};
 
 /// Opens [url] with [openLink]; when nothing can open it, says so and keeps
 /// the link on the clipboard so the player can paste it in a browser.
@@ -90,20 +90,20 @@ class ReleasesPageLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              key: const Key('releases-page-link'),
-              onPressed: () => openOrCopy(context, openLink, url),
-              icon: const Icon(Icons.open_in_new),
-              label: const Text('All releases on GitHub'),
-            ),
-          ),
-          SelectableText(url, key: const Key('releases-page-url')),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          key: const Key('releases-page-link'),
+          onPressed: () => openOrCopy(context, openLink, url),
+          icon: const Icon(Icons.open_in_new),
+          label: const Text('All releases on GitHub'),
+        ),
+      ),
+      SelectableText(url, key: const Key('releases-page-url')),
+    ],
+  );
 }
 
 /// Runs a check with a progress dialog the player can dismiss, then shows
@@ -147,25 +147,25 @@ class _CheckingDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Checking for updates'),
-        content: const Row(
-          children: [
-            SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(strokeWidth: 3),
-            ),
-            SizedBox(width: StorybookSpacing.page),
-            Expanded(child: Text('Asking GitHub for the newest version…')),
-          ],
+    title: const Text('Checking for updates'),
+    content: const Row(
+      children: [
+        SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(strokeWidth: 3),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-        ],
-      );
+        SizedBox(width: StorybookSpacing.page),
+        Expanded(child: Text('Asking GitHub for the newest version…')),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+    ],
+  );
 }
 
 /// Shows the dialog for [result]. True when the player chose Retry.
@@ -175,38 +175,37 @@ Future<bool?> showUpdateResult(
   required UpdatePlatform platform,
   required LinkOpener openLink,
   VoidCallback? onBackUp,
-}) =>
-    switch (result) {
-      UpdateAvailable() => showUpdateAvailable(
-          context,
-          update: result,
-          platform: platform,
-          openLink: openLink,
-          onBackUp: onBackUp,
-        ),
-      UpToDate() => _showSimple(
-          context,
-          title: 'You have the latest version',
-          message: 'You have the latest version (${result.tag}).',
-          releasesPage: result.releasesPage,
-          openLink: openLink,
-        ),
-      UpdateCheckFailed() => _showSimple(
-          context,
-          title: 'Could not check for updates',
-          message: result.message,
-          releasesPage: result.releasesPage,
-          openLink: openLink,
-          retry: true,
-        ),
-      UpdateCheckOff() => _showSimple(
-          context,
-          title: 'Updates',
-          message: 'This version of the app does not check for updates.',
-          releasesPage: result.releasesPage,
-          openLink: openLink,
-        ),
-    };
+}) => switch (result) {
+  UpdateAvailable() => showUpdateAvailable(
+    context,
+    update: result,
+    platform: platform,
+    openLink: openLink,
+    onBackUp: onBackUp,
+  ),
+  UpToDate() => _showSimple(
+    context,
+    title: 'You have the latest version',
+    message: 'You have the latest version (${result.tag}).',
+    releasesPage: result.releasesPage,
+    openLink: openLink,
+  ),
+  UpdateCheckFailed() => _showSimple(
+    context,
+    title: 'Could not check for updates',
+    message: result.message,
+    releasesPage: result.releasesPage,
+    openLink: openLink,
+    retry: true,
+  ),
+  UpdateCheckOff() => _showSimple(
+    context,
+    title: 'Updates',
+    message: 'This version of the app does not check for updates.',
+    releasesPage: result.releasesPage,
+    openLink: openLink,
+  ),
+};
 
 Future<bool?> _showSimple(
   BuildContext context, {
@@ -215,34 +214,33 @@ Future<bool?> _showSimple(
   required String releasesPage,
   required LinkOpener openLink,
   bool retry = false,
-}) =>
-    showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: Text(title),
-        content: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Semantics(liveRegion: true, child: Text(message)),
-            const SizedBox(height: StorybookSpacing.small),
-            ReleasesPageLink(url: releasesPage, openLink: openLink),
-          ],
+}) => showDialog<bool>(
+  context: context,
+  builder: (context) => AlertDialog(
+    scrollable: true,
+    title: Text(title),
+    content: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(liveRegion: true, child: Text(message)),
+        const SizedBox(height: StorybookSpacing.small),
+        ReleasesPageLink(url: releasesPage, openLink: openLink),
+      ],
+    ),
+    actions: [
+      if (retry)
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Retry'),
         ),
-        actions: [
-          if (retry)
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Retry'),
-            ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Close'),
-          ),
-        ],
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(false),
+        child: const Text('Close'),
       ),
-    );
+    ],
+  ),
+);
 
 /// The dialog for a newer release: what it is, its notes, **Download**, the
 /// link to copy, how to install it, and a backup warning when the release

@@ -27,20 +27,25 @@ void main() {
     expect(ProviderMode.values, [ProviderMode.offline, ProviderMode.direct]);
   });
 
-  test(
-      'with no define, debug builds are offline and release builds direct '
+  test('with no define, debug builds are offline and release builds direct '
       '(#438)', () {
     expect(ProviderMode.resolve('', debugBuild: true), ProviderMode.offline);
     expect(ProviderMode.resolve('', debugBuild: false), ProviderMode.direct);
     expect(ProviderMode.resolve('  ', debugBuild: false), ProviderMode.direct);
     // The define wins in any build.
-    expect(ProviderMode.resolve('offline', debugBuild: false),
-        ProviderMode.offline);
     expect(
-        ProviderMode.resolve('direct', debugBuild: true), ProviderMode.direct);
+      ProviderMode.resolve('offline', debugBuild: false),
+      ProviderMode.offline,
+    );
+    expect(
+      ProviderMode.resolve('direct', debugBuild: true),
+      ProviderMode.direct,
+    );
     // Any other name is offline, as parse reads it (ADR-010).
-    expect(ProviderMode.resolve('backend', debugBuild: false),
-        ProviderMode.offline);
+    expect(
+      ProviderMode.resolve('backend', debugBuild: false),
+      ProviderMode.offline,
+    );
   });
 
   test('flutter test runs offline (#438)', () {
@@ -69,12 +74,16 @@ void main() {
         keyStore: keyStore,
         httpClient: MockClient.streaming((request, body) async {
           headers.add(request.headers);
-          bodies.add(jsonDecode(await utf8.decoder.bind(body).join())
-              as Map<String, dynamic>);
+          bodies.add(
+            jsonDecode(await utf8.decoder.bind(body).join())
+                as Map<String, dynamic>,
+          );
           return sseResponse([
             openRouterDelta('{"narration": "Edrin raises '),
-            openRouterDelta('the gate.", "proposals": []}',
-                finishReason: 'stop'),
+            openRouterDelta(
+              'the gate.", "proposals": []}',
+              finishReason: 'stop',
+            ),
             'data: [DONE]',
           ]);
         }),
@@ -87,7 +96,10 @@ void main() {
 
       final narration = await turns
           .streamTurn(
-              campaignId: campaignId, playerInput: 'ask Edrin', turnId: 't-1')
+            campaignId: campaignId,
+            playerInput: 'ask Edrin',
+            turnId: 't-1',
+          )
           .join();
 
       expect(narration, 'Edrin raises the gate.');
@@ -104,7 +116,10 @@ void main() {
       // Retrying the finished turn replays it without a second request.
       final replay = await turns
           .streamTurn(
-              campaignId: campaignId, playerInput: 'ask Edrin', turnId: 't-1')
+            campaignId: campaignId,
+            playerInput: 'ask Edrin',
+            turnId: 't-1',
+          )
           .join();
       expect(replay, 'Edrin raises the gate.');
       expect(bodies, hasLength(1));
@@ -117,8 +132,11 @@ void main() {
         localDatabase: database,
         openRouterClient: OpenRouterClient(
           keyStore: keyStore,
-          httpClient: MockClient.streaming((_, __) async => sseResponse(
-              [openRouterDelta('Edrin begins to', finishReason: 'length')])),
+          httpClient: MockClient.streaming(
+            (_, _) async => sseResponse([
+              openRouterDelta('Edrin begins to', finishReason: 'length'),
+            ]),
+          ),
         ),
       );
 
@@ -137,15 +155,22 @@ void main() {
         localDatabase: database,
         openRouterClient: OpenRouterClient(
           keyStore: keyStore,
-          httpClient: MockClient.streaming((_, __) async =>
-              sseResponse([openRouterDelta('', finishReason: 'length')])),
+          httpClient: MockClient.streaming(
+            (_, _) async =>
+                sseResponse([openRouterDelta('', finishReason: 'length')]),
+          ),
         ),
       );
 
       await expectLater(
         turns.streamTurn(campaignId: campaignId, playerInput: 'wait').drain(),
-        throwsA(isA<TurnStreamException>()
-            .having((e) => e.message, 'message', contains('cut off'))),
+        throwsA(
+          isA<TurnStreamException>().having(
+            (e) => e.message,
+            'message',
+            contains('cut off'),
+          ),
+        ),
       );
       expect(await turns.loadTurns(campaignId), isEmpty);
     });
@@ -160,8 +185,13 @@ void main() {
 
       await expectLater(
         turns.streamTurn(campaignId: campaignId, playerInput: 'wait').drain(),
-        throwsA(isA<TurnStreamException>()
-            .having((e) => e.message, 'message', contains('not configured'))),
+        throwsA(
+          isA<TurnStreamException>().having(
+            (e) => e.message,
+            'message',
+            contains('not configured'),
+          ),
+        ),
       );
     });
   });

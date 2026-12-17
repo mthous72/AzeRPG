@@ -77,18 +77,21 @@ class _Sent {
 }
 
 http.StreamedResponse _sse(String text) => sseResponse([
-      for (var start = 0; start < text.length; start += 40)
-        openRouterDelta(text.substring(
-            start, start + 40 < text.length ? start + 40 : text.length)),
-      openRouterDone,
-    ]);
+  for (var start = 0; start < text.length; start += 40)
+    openRouterDelta(
+      text.substring(
+        start,
+        start + 40 < text.length ? start + 40 : text.length,
+      ),
+    ),
+  openRouterDone,
+]);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('stored choices', () {
-    test(
-        'settings saved before #446 read as OpenRouter and are written back '
+    test('settings saved before #446 read as OpenRouter and are written back '
         'as they were', () {
       final stored = {
         'model': 'anthropic/claude-3.5-sonnet',
@@ -100,8 +103,10 @@ void main() {
 
       expect(settings.provider, openRouterProviderId);
       expect(settings.tasks, isEmpty);
-      expect(settings.turns,
-          const ModelChoice(model: 'anthropic/claude-3.5-sonnet'));
+      expect(
+        settings.turns,
+        const ModelChoice(model: 'anthropic/claude-3.5-sonnet'),
+      );
       for (final task in ModelTask.values) {
         expect(settings.choiceFor(task), settings.turns, reason: task.name);
       }
@@ -127,7 +132,7 @@ void main() {
         'tasks': {
           'outline': {
             'provider': 'openrouter',
-            'model': 'anthropic/claude-3.5-haiku'
+            'model': 'anthropic/claude-3.5-haiku',
           },
           'characters': {'provider': 'mistral', 'model': null},
         },
@@ -135,26 +140,30 @@ void main() {
       final read = CampaignModelSettings.fromJson(json as Map<String, dynamic>);
       expect(read.provider, 'groq');
       expect(read.tasks, settings.tasks);
-      expect(read.choiceFor(ModelTask.turns),
-          const ModelChoice(provider: 'groq', model: 'llama-3.3-70b'));
+      expect(
+        read.choiceFor(ModelTask.turns),
+        const ModelChoice(provider: 'groq', model: 'llama-3.3-70b'),
+      );
     });
 
-    test('a damaged provider reads as OpenRouter and a damaged task as none',
-        () {
-      final read = CampaignModelSettings.fromJson({
-        'model': 'openai/gpt-4o',
-        'provider': '../other-key',
-        'tasks': {
-          'outline': 'groq',
-          'characters': {'provider': 'Not An ID', 'model': '  '},
-          'turns': {'provider': 'groq'},
-          'something': {'provider': 'groq'},
-        },
-      });
+    test(
+      'a damaged provider reads as OpenRouter and a damaged task as none',
+      () {
+        final read = CampaignModelSettings.fromJson({
+          'model': 'openai/gpt-4o',
+          'provider': '../other-key',
+          'tasks': {
+            'outline': 'groq',
+            'characters': {'provider': 'Not An ID', 'model': '  '},
+            'turns': {'provider': 'groq'},
+            'something': {'provider': 'groq'},
+          },
+        });
 
-      expect(read.provider, openRouterProviderId);
-      expect(read.tasks, {ModelTask.characters: const ModelChoice()});
-    });
+        expect(read.provider, openRouterProviderId);
+        expect(read.tasks, {ModelTask.characters: const ModelChoice()});
+      },
+    );
 
     test('the engine never reads the provider or the tasks', () {
       final engine = enginePromptSettings({
@@ -188,12 +197,15 @@ void main() {
       expect(loaded.tasks, chosen.tasks);
       // Only the provider changing is a change too.
       expect(
-          await service.set(
-              _campaignId,
-              const CampaignModelSettings(
-                  model: 'llama-3.3-70b',
-                  tasks: {ModelTask.outline: ModelChoice()})),
-          isTrue);
+        await service.set(
+          _campaignId,
+          const CampaignModelSettings(
+            model: 'llama-3.3-70b',
+            tasks: {ModelTask.outline: ModelChoice()},
+          ),
+        ),
+        isTrue,
+      );
       expect((await service.load(_campaignId)).provider, openRouterProviderId);
     });
   });
@@ -207,125 +219,172 @@ void main() {
       await keys.writeProviderKey('groq', _groqKey);
     });
 
-    test('story turns use the campaign\'s choice, read by the engine',
-        () async {
-      final router = testRouter(keys);
+    test(
+      'story turns use the campaign\'s choice, read by the engine',
+      () async {
+        final router = testRouter(keys);
 
-      final openRouter =
-          await router.resolve(const CampaignModelSettings(), ModelTask.turns);
-      expect(openRouter.client.provider.id, openRouterProviderId);
-      expect(openRouter.model, isNull);
-      expect(openRouter.defaultModel, defaultModel);
+        final openRouter = await router.resolve(
+          const CampaignModelSettings(),
+          ModelTask.turns,
+        );
+        expect(openRouter.client.provider.id, openRouterProviderId);
+        expect(openRouter.model, isNull);
+        expect(openRouter.defaultModel, defaultModel);
 
-      final groq = await router.resolve(
-          const CampaignModelSettings(provider: 'groq'), ModelTask.turns);
-      expect(groq.client.provider.id, 'groq');
-      expect(groq.client.baseUrl, 'https://api.groq.com/openai/v1');
-      expect(groq.model, isNull);
-      expect(groq.defaultModel, 'llama-3.3-70b',
-          reason: "the catalog's first free model");
-    });
+        final groq = await router.resolve(
+          const CampaignModelSettings(provider: 'groq'),
+          ModelTask.turns,
+        );
+        expect(groq.client.provider.id, 'groq');
+        expect(groq.client.baseUrl, 'https://api.groq.com/openai/v1');
+        expect(groq.model, isNull);
+        expect(
+          groq.defaultModel,
+          'llama-3.3-70b',
+          reason: "the catalog's first free model",
+        );
+      },
+    );
 
     test('the outline uses its own choice, or the campaign\'s', () async {
       final router = testRouter(keys);
-      const campaign =
-          CampaignModelSettings(provider: 'groq', model: 'vision-1');
+      const campaign = CampaignModelSettings(
+        provider: 'groq',
+        model: 'vision-1',
+      );
 
       final same = await router.resolve(campaign, ModelTask.outline);
       expect(same.client.provider.id, 'groq');
       expect(same.model, isNull);
 
       final own = await router.resolve(
-          campaign.copyWith(tasks: {
-            ModelTask.outline: const ModelChoice(model: 'openai/gpt-4o'),
-          }),
-          ModelTask.outline);
+        campaign.copyWith(
+          tasks: {ModelTask.outline: const ModelChoice(model: 'openai/gpt-4o')},
+        ),
+        ModelTask.outline,
+      );
       expect(own.client.provider.id, openRouterProviderId);
       expect(own.model, 'openai/gpt-4o');
 
       final ownDefault = await router.resolve(
-          campaign.copyWith(tasks: {ModelTask.outline: const ModelChoice()}),
-          ModelTask.outline);
-      expect(ownDefault.model, defaultModel,
-          reason: "OpenRouter's default, not the campaign's Groq model");
+        campaign.copyWith(tasks: {ModelTask.outline: const ModelChoice()}),
+        ModelTask.outline,
+      );
+      expect(
+        ownDefault.model,
+        defaultModel,
+        reason: "OpenRouter's default, not the campaign's Groq model",
+      );
     });
 
-    test(
-        'character cards use the campaign\'s provider with its default '
+    test('character cards use the campaign\'s provider with its default '
         'model, as before #446, unless they have their own choice', () async {
       final router = testRouter(keys);
 
       final before = await router.resolve(
-          const CampaignModelSettings(model: 'anthropic/claude-opus'),
-          ModelTask.characters);
+        const CampaignModelSettings(model: 'anthropic/claude-opus'),
+        ModelTask.characters,
+      );
       expect(before.client.provider.id, openRouterProviderId);
       expect(before.modelOrDefault, defaultModel);
 
       final groq = await router.resolve(
-          const CampaignModelSettings(provider: 'groq', model: 'vision-1'),
-          ModelTask.characters);
+        const CampaignModelSettings(provider: 'groq', model: 'vision-1'),
+        ModelTask.characters,
+      );
       expect(groq.modelOrDefault, 'llama-3.3-70b');
 
       final own = await router.resolve(
-          const CampaignModelSettings(tasks: {
-            ModelTask.characters:
-                ModelChoice(provider: 'groq', model: 'vision-1'),
-          }),
-          ModelTask.characters);
+        const CampaignModelSettings(
+          tasks: {
+            ModelTask.characters: ModelChoice(
+              provider: 'groq',
+              model: 'vision-1',
+            ),
+          },
+        ),
+        ModelTask.characters,
+      );
       expect(own.client.provider.id, 'groq');
       expect(own.modelOrDefault, 'vision-1');
     });
 
     test('reads the campaign\'s or the default settings\' choice', () async {
-      final router = testRouter(keys,
-          campaigns: {
-            'groq-campaign': const CampaignModelSettings(provider: 'groq'),
-          },
-          defaults: const CampaignModelSettings(tasks: {
-            ModelTask.characters: ModelChoice(provider: 'groq'),
-          }));
+      final router = testRouter(
+        keys,
+        campaigns: {
+          'groq-campaign': const CampaignModelSettings(provider: 'groq'),
+        },
+        defaults: const CampaignModelSettings(
+          tasks: {ModelTask.characters: ModelChoice(provider: 'groq')},
+        ),
+      );
 
       expect(
-          (await router.forCampaign('groq-campaign', ModelTask.turns))
-              .client
-              .provider
-              .id,
-          'groq');
+        (await router.forCampaign(
+          'groq-campaign',
+          ModelTask.turns,
+        )).client.provider.id,
+        'groq',
+      );
       expect(
-          (await router.forCampaign('missing', ModelTask.turns))
-              .client
-              .provider
-              .id,
-          openRouterProviderId);
+        (await router.forCampaign(
+          'missing',
+          ModelTask.turns,
+        )).client.provider.id,
+        openRouterProviderId,
+      );
       expect(
-          (await router.forDefaults(ModelTask.characters)).client.provider.id,
-          'groq');
+        (await router.forDefaults(ModelTask.characters)).client.provider.id,
+        'groq',
+      );
     });
 
-    test('an unknown provider or missing setup fails before anything is sent',
-        () async {
-      var sent = 0;
-      final router = testRouter(keys, httpClient: MockClient((_) async {
-        sent++;
-        return http.Response('{}', 200);
-      }));
-      await keys.writeProviderKey('cloudflare-workers-ai', 'cf-key');
+    test(
+      'an unknown provider or missing setup fails before anything is sent',
+      () async {
+        var sent = 0;
+        final router = testRouter(
+          keys,
+          httpClient: MockClient((_) async {
+            sent++;
+            return http.Response('{}', 200);
+          }),
+        );
+        await keys.writeProviderKey('cloudflare-workers-ai', 'cf-key');
 
-      await expectLater(
-          router.resolve(const CampaignModelSettings(provider: 'retired-one'),
-              ModelTask.turns),
-          throwsA(isA<InferenceException>().having(
-              (e) => e.code, 'code', InferenceException.unknownProvider)));
-      await expectLater(
+        await expectLater(
           router.resolve(
-              const CampaignModelSettings(provider: 'cloudflare-workers-ai'),
-              ModelTask.turns),
-          throwsA(isA<InferenceException>()
-              .having((e) => e.code, 'code', InferenceException.setupMissing)
-              .having((e) => e.message, 'message',
-                  contains('Cloudflare Workers AI'))));
-      expect(sent, 0);
-    });
+            const CampaignModelSettings(provider: 'retired-one'),
+            ModelTask.turns,
+          ),
+          throwsA(
+            isA<InferenceException>().having(
+              (e) => e.code,
+              'code',
+              InferenceException.unknownProvider,
+            ),
+          ),
+        );
+        await expectLater(
+          router.resolve(
+            const CampaignModelSettings(provider: 'cloudflare-workers-ai'),
+            ModelTask.turns,
+          ),
+          throwsA(
+            isA<InferenceException>()
+                .having((e) => e.code, 'code', InferenceException.setupMissing)
+                .having(
+                  (e) => e.message,
+                  'message',
+                  contains('Cloudflare Workers AI'),
+                ),
+          ),
+        );
+        expect(sent, 0);
+      },
+    );
 
     test('lists only providers with a key, OpenRouter first', () async {
       final router = testRouter(keys);
@@ -333,8 +392,10 @@ void main() {
 
       final options = await router.providerOptions();
 
-      expect([for (final o in options) o.id],
-          [openRouterProviderId, 'groq', 'mistral']);
+      expect(
+        [for (final o in options) o.id],
+        [openRouterProviderId, 'groq', 'mistral'],
+      );
       expect(await router.hasKey('groq'), isTrue);
       expect(await router.hasKey('cloudflare-workers-ai'), isFalse);
       expect(await router.providerName('groq'), 'Groq');
@@ -343,22 +404,28 @@ void main() {
 
     test('a provider\'s models: the catalog\'s, then its live list', () async {
       final requests = <http.Request>[];
-      final router = testRouter(keys, httpClient: MockClient((request) async {
-        requests.add(request);
-        return http.Response(
+      final router = testRouter(
+        keys,
+        httpClient: MockClient((request) async {
+          requests.add(request);
+          return http.Response(
             jsonEncode({
               'data': [
                 {'id': 'llama-3.3-70b'},
                 {'id': 'big-paid', 'name': 'Big Paid', 'context_length': 64000},
               ],
             }),
-            200);
-      }));
+            200,
+          );
+        }),
+      );
 
       final list = await router.modelsFor('groq');
 
-      expect([for (final m in list.models) m.id],
-          ['llama-3.3-70b', 'vision-1', 'big-paid']);
+      expect(
+        [for (final m in list.models) m.id],
+        ['llama-3.3-70b', 'vision-1', 'big-paid'],
+      );
       expect(list.find('vision-1')!.vision, isTrue);
       expect(list.find('llama-3.3-70b')!.contextLength, 131072);
       expect(list.find('llama-3.3-70b')!.free, isTrue);
@@ -371,8 +438,10 @@ void main() {
     });
 
     test('a live list that fails still offers the catalog\'s models', () async {
-      final router = testRouter(keys,
-          httpClient: MockClient((_) async => http.Response('', 503)));
+      final router = testRouter(
+        keys,
+        httpClient: MockClient((_) async => http.Response('', 503)),
+      );
 
       final list = await router.modelsFor('groq');
 
@@ -397,12 +466,15 @@ void main() {
       final router = testRouter(keys);
 
       final openAi = await router.resolve(
-          const CampaignModelSettings(provider: 'openai'), ModelTask.turns);
+        const CampaignModelSettings(provider: 'openai'),
+        ModelTask.turns,
+      );
       expect(openAi.client.provider, same(InferenceProvider.openAi));
       expect(openAi.defaultModel, 'gpt-5.4-mini');
       final anthropic = await router.resolve(
-          const CampaignModelSettings(provider: 'anthropic'),
-          ModelTask.characters);
+        const CampaignModelSettings(provider: 'anthropic'),
+        ModelTask.characters,
+      );
       expect(anthropic.client.provider.id, 'anthropic');
       expect(anthropic.modelOrDefault, 'claude-haiku-5-5');
       expect(await router.providerName('xai'), 'xAI (Grok)');
@@ -418,21 +490,27 @@ void main() {
 
     test('offered only with a key, after OpenRouter, by name', () async {
       final router = testRouter(keys);
-      expect([for (final o in await router.providerOptions()) o.id],
-          [openRouterProviderId]);
+      expect(
+        [for (final o in await router.providerOptions()) o.id],
+        [openRouterProviderId],
+      );
       await keys.writeProviderKey('openai', 'sk-proj-test');
       await keys.writeProviderKey('groq', _groqKey);
       await keys.writeProviderKey('xai', 'xai-test');
-      expect([for (final o in await router.providerOptions()) o.id],
-          [openRouterProviderId, 'groq', 'openai', 'xai']);
+      expect(
+        [for (final o in await router.providerOptions()) o.id],
+        [openRouterProviderId, 'groq', 'openai', 'xai'],
+      );
     });
 
     test('models: the suggested ones, then the live chat models', () async {
       await keys.writeProviderKey('openai', 'sk-proj-test');
       final requests = <http.Request>[];
-      final router = testRouter(keys, httpClient: MockClient((request) async {
-        requests.add(request);
-        return http.Response(
+      final router = testRouter(
+        keys,
+        httpClient: MockClient((request) async {
+          requests.add(request);
+          return http.Response(
             jsonEncode({
               'data': [
                 {'id': 'gpt-5.4-mini'},
@@ -441,51 +519,66 @@ void main() {
                 {'id': 'o4-mini'},
               ],
             }),
-            200);
-      }));
+            200,
+          );
+        }),
+      );
 
       final list = await router.modelsFor('openai');
 
-      expect([
-        for (final m in list.models) m.id
-      ], [
-        'gpt-5.4-mini',
-        'gpt-5.6-luna',
-        'gpt-5.6-terra',
-        'gpt-4.1-mini',
-        'o4-mini',
-      ]);
+      expect(
+        [for (final m in list.models) m.id],
+        [
+          'gpt-5.4-mini',
+          'gpt-5.6-luna',
+          'gpt-5.6-terra',
+          'gpt-4.1-mini',
+          'o4-mini',
+        ],
+      );
       expect(list.paid, isTrue);
       expect(list.models.every((m) => m.paid && !m.free), isTrue);
       expect(
-          requests.single.url.toString(), 'https://api.openai.com/v1/models');
+        requests.single.url.toString(),
+        'https://api.openai.com/v1/models',
+      );
       expect(requests.single.headers['Authorization'], 'Bearer sk-proj-test');
     });
 
-    test('without a key, only the suggested models, and nothing is sent',
-        () async {
-      var requests = 0;
-      final router = testRouter(keys, httpClient: MockClient((_) async {
-        requests++;
-        return http.Response('{}', 200);
-      }));
-      final list = await router.modelsFor('anthropic');
-      expect(list.models.map((m) => m.id),
-          ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5']);
-      expect(list.liveError, isNull);
-      expect(requests, 0);
-    });
+    test(
+      'without a key, only the suggested models, and nothing is sent',
+      () async {
+        var requests = 0;
+        final router = testRouter(
+          keys,
+          httpClient: MockClient((_) async {
+            requests++;
+            return http.Response('{}', 200);
+          }),
+        );
+        final list = await router.modelsFor('anthropic');
+        expect(list.models.map((m) => m.id), [
+          'claude-haiku-5-5',
+          'claude-sonnet-5-5',
+          'claude-opus-5-5',
+        ]);
+        expect(list.liveError, isNull);
+        expect(requests, 0);
+      },
+    );
 
     test('a paid provider is a backup for story turns', () async {
       await keys.writeProviderKey('xai', 'xai-test');
       final ready = await testRouter(keys).backupOf(
-          const CampaignModelSettings(backup: ModelChoice(provider: 'xai')));
+        const CampaignModelSettings(backup: ModelChoice(provider: 'xai')),
+      );
       expect(ready.state, BackupState.ready);
       expect(ready.providerName, 'xAI (Grok)');
       expect(ready.task!.client.provider.id, 'xai');
       expect(ready.task!.modelOrDefault, 'grok-4.3');
-      final noKey = await testRouter(keys).backupOf(const CampaignModelSettings(
-          backup: ModelChoice(provider: 'anthropic')));
+      final noKey = await testRouter(keys).backupOf(
+        const CampaignModelSettings(backup: ModelChoice(provider: 'anthropic')),
+      );
       expect(noKey.state, BackupState.notReady);
     });
 
@@ -493,19 +586,27 @@ void main() {
       final router = ModelRouter(
         keyStore: keys,
         loadCatalog: () async => testCatalog(),
-        openRouter: (await testRouter(keys)
-                .resolve(const CampaignModelSettings(), ModelTask.turns))
-            .client,
+        openRouter: (await testRouter(
+          keys,
+        ).resolve(const CampaignModelSettings(), ModelTask.turns)).client,
         clientForCatalog: (_) async => throw StateError('not used'),
         campaignSettings: (_) async => null,
         defaultSettings: () async => null,
       );
       expect(await router.readiness('anthropic'), ProviderReadiness.unknown);
       await expectLater(
-          router.resolve(const CampaignModelSettings(provider: 'anthropic'),
-              ModelTask.turns),
-          throwsA(isA<InferenceException>().having(
-              (e) => e.code, 'code', InferenceException.unknownProvider)));
+        router.resolve(
+          const CampaignModelSettings(provider: 'anthropic'),
+          ModelTask.turns,
+        ),
+        throwsA(
+          isA<InferenceException>().having(
+            (e) => e.code,
+            'code',
+            InferenceException.unknownProvider,
+          ),
+        ),
+      );
     });
   });
 
@@ -515,43 +616,54 @@ void main() {
     setUp(() => keys = InMemorySecureKeyStore());
 
     CustomProvider custom(List<String> models) => CustomProvider(
-          id: 'custom-ollama',
-          name: 'Ollama',
-          baseUrl: 'http://localhost:11434/v1',
-          needsKey: false,
-          models: models,
-        );
+      id: 'custom-ollama',
+      name: 'Ollama',
+      baseUrl: 'http://localhost:11434/v1',
+      needsKey: false,
+      models: models,
+    );
 
     test("defaultModelOf names each provider's default", () async {
       final router = testRouter(keys);
-      expect(await router.defaultModelOf(openRouterProviderId),
-          'anthropic/claude-haiku-5.5');
+      expect(
+        await router.defaultModelOf(openRouterProviderId),
+        'anthropic/claude-haiku-5.5',
+      );
       expect(await router.defaultModelOf('xai'), 'grok-4.3');
       expect(await router.defaultModelOf('groq'), 'llama-3.3-70b');
       expect(await router.defaultModelOf('nobody'), isNull);
       // A custom provider removed from the device.
       expect(await router.defaultModelOf('custom-ollama'), isNull);
 
-      final withModels = testRouter(keys,
-          customProviders: () => [
-                custom(['llama3.2'])
-              ]);
+      final withModels = testRouter(
+        keys,
+        customProviders: () => [
+          custom(['llama3.2']),
+        ],
+      );
       expect(await withModels.defaultModelOf('custom-ollama'), 'llama3.2');
       final without = testRouter(keys, customProviders: () => [custom([])]);
       expect(await without.defaultModelOf('custom-ollama'), isNull);
     });
 
-    test('modelNameOf names suggested and catalog models, else the ID',
-        () async {
-      final router = testRouter(keys);
-      expect(await router.modelNameOf('xai', 'grok-4.3'), 'Grok 4.3');
-      expect(await router.modelNameOf('xai', 'grok-live'), 'grok-live');
-      expect(
-          await router.modelNameOf('groq', 'llama-3.3-70b'), 'Llama 3.3 70B');
-      expect(await router.modelNameOf('groq', 'other'), 'other');
-      expect(await router.modelNameOf(openRouterProviderId, 'a/b'), 'a/b');
-      expect(await router.modelNameOf('custom-ollama', 'llama3.2'), 'llama3.2');
-    });
+    test(
+      'modelNameOf names suggested and catalog models, else the ID',
+      () async {
+        final router = testRouter(keys);
+        expect(await router.modelNameOf('xai', 'grok-4.3'), 'Grok 4.3');
+        expect(await router.modelNameOf('xai', 'grok-live'), 'grok-live');
+        expect(
+          await router.modelNameOf('groq', 'llama-3.3-70b'),
+          'Llama 3.3 70B',
+        );
+        expect(await router.modelNameOf('groq', 'other'), 'other');
+        expect(await router.modelNameOf(openRouterProviderId, 'a/b'), 'a/b');
+        expect(
+          await router.modelNameOf('custom-ollama', 'llama3.2'),
+          'llama3.2',
+        );
+      },
+    );
   });
 
   group('the app plays each task on its own provider', () {
@@ -576,8 +688,13 @@ void main() {
         keyStore: keys,
         httpClient: MockClient.streaming((request, body) async {
           final text = await utf8.decoder.bind(body).join();
-          sent.add(_Sent(request.url, request.headers['Authorization'],
-              jsonDecode(text) as Map<String, dynamic>));
+          sent.add(
+            _Sent(
+              request.url,
+              request.headers['Authorization'],
+              jsonDecode(text) as Map<String, dynamic>,
+            ),
+          );
           return switch (request.url.host) {
             'api.groq.com' => _sse(storyReply('The tide turns.')),
             'openrouter.ai' => _sse(openRouterReply),
@@ -586,8 +703,11 @@ void main() {
         }),
       );
       // Narrative play asks for no check first.
-      await saveCampaignRows(database, _campaignId,
-          campaign: {'play_style': 'narrative'});
+      await saveCampaignRows(
+        database,
+        _campaignId,
+        campaign: {'play_style': 'narrative'},
+      );
     });
 
     tearDown(() => services.close());
@@ -597,21 +717,23 @@ void main() {
 
     test('turns on Groq and the outline with OpenRouter', () async {
       await services.campaignModelSettingsService!.set(
-          _campaignId,
-          const CampaignModelSettings(
-            provider: 'groq',
-            model: 'openai/gpt-oss-20b',
-            tasks: {
-              ModelTask.outline:
-                  ModelChoice(model: 'anthropic/claude-3.5-haiku'),
-            },
-          ));
+        _campaignId,
+        const CampaignModelSettings(
+          provider: 'groq',
+          model: 'openai/gpt-oss-20b',
+          tasks: {
+            ModelTask.outline: ModelChoice(model: 'anthropic/claude-3.5-haiku'),
+          },
+        ),
+      );
 
       final narration = await services.turnStream
           .streamTurn(campaignId: _campaignId, playerInput: 'I look around.')
           .join();
-      final outline = await services.outlineService
-          .generate(_campaignId, _outlineParameters);
+      final outline = await services.outlineService.generate(
+        _campaignId,
+        _outlineParameters,
+      );
 
       expect(narration, 'The tide turns.');
       expect(await turns(), hasLength(1));
@@ -623,8 +745,11 @@ void main() {
       expect(groq.single.url.path, '/openai/v1/chat/completions');
       expect(groq.single.authorization, 'Bearer $_groqKey');
       expect(groq.single.body['model'], 'openai/gpt-oss-20b');
-      expect(groq.single.body, isNot(contains('usage')),
-          reason: "OpenRouter's usage field goes only to OpenRouter");
+      expect(
+        groq.single.body,
+        isNot(contains('usage')),
+        reason: "OpenRouter's usage field goes only to OpenRouter",
+      );
       expect(openRouter.single.authorization, 'Bearer $_openRouterKey');
       expect(openRouter.single.body['model'], 'anthropic/claude-3.5-haiku');
       for (final request in groq) {
@@ -632,102 +757,143 @@ void main() {
       }
     });
 
-    test('a campaign saved before #446 plays on OpenRouter unchanged',
-        () async {
-      openRouterReply = storyReply('You wait.');
-      await saveCampaignRows(database, _campaignId, campaign: {
-        'play_style': 'narrative',
-        'prompt_settings': {
-          'model_settings': {
-            'model': 'openai/gpt-4o',
-            'temperature': null,
-            'max_output_tokens': null,
+    test(
+      'a campaign saved before #446 plays on OpenRouter unchanged',
+      () async {
+        openRouterReply = storyReply('You wait.');
+        await saveCampaignRows(
+          database,
+          _campaignId,
+          campaign: {
+            'play_style': 'narrative',
+            'prompt_settings': {
+              'model_settings': {
+                'model': 'openai/gpt-4o',
+                'temperature': null,
+                'max_output_tokens': null,
+              },
+            },
           },
-        },
-      });
+        );
 
-      await services.turnStream
-          .streamTurn(campaignId: _campaignId, playerInput: 'I wait.')
-          .drain<void>();
+        await services.turnStream
+            .streamTurn(campaignId: _campaignId, playerInput: 'I wait.')
+            .drain<void>();
 
-      final request = sent.single;
-      expect(request.url.toString(),
-          'https://openrouter.ai/api/v1/chat/completions');
-      expect(request.authorization, 'Bearer $_openRouterKey');
-      expect(request.body['model'], 'openai/gpt-4o');
-      expect(request.body['usage'], {'include': true});
-      expect(await turns(), hasLength(1));
-    });
+        final request = sent.single;
+        expect(
+          request.url.toString(),
+          'https://openrouter.ai/api/v1/chat/completions',
+        );
+        expect(request.authorization, 'Bearer $_openRouterKey');
+        expect(request.body['model'], 'openai/gpt-4o');
+        expect(request.body['usage'], {'include': true});
+        expect(await turns(), hasLength(1));
+      },
+    );
 
-    test('a provider with no key fails the turn before anything is sent',
-        () async {
-      await services.campaignModelSettingsService!
-          .set(_campaignId, const CampaignModelSettings(provider: 'cerebras'));
+    test(
+      'a provider with no key fails the turn before anything is sent',
+      () async {
+        await services.campaignModelSettingsService!.set(
+          _campaignId,
+          const CampaignModelSettings(provider: 'cerebras'),
+        );
 
-      final error = await services.turnStream
-          .streamTurnEvents(campaignId: _campaignId, playerInput: 'I wait.')
-          .drain<void>()
-          .then<Object?>((_) => null, onError: (Object e) => e);
-      final outlineError = await services.outlineService
-          .generate(_campaignId, _outlineParameters)
-          .then<Object?>((_) => null, onError: (Object e) => e);
+        final error = await services.turnStream
+            .streamTurnEvents(campaignId: _campaignId, playerInput: 'I wait.')
+            .drain<void>()
+            .then<Object?>((_) => null, onError: (Object e) => e);
+        final outlineError = await services.outlineService
+            .generate(_campaignId, _outlineParameters)
+            .then<Object?>((_) => null, onError: (Object e) => e);
 
-      expect(error, isA<TurnStreamException>());
-      expect(
-          (error as TurnStreamException).code, InferenceException.keyMissing);
-      expect(error.message, contains('Cerebras'));
-      expect(outlineError, isA<OutlineException>());
-      expect((outlineError as OutlineException).code,
-          InferenceException.keyMissing);
-      expect(sent, isEmpty);
-      expect(await turns(), isEmpty);
-    });
+        expect(error, isA<TurnStreamException>());
+        expect(
+          (error as TurnStreamException).code,
+          InferenceException.keyMissing,
+        );
+        expect(error.message, contains('Cerebras'));
+        expect(outlineError, isA<OutlineException>());
+        expect(
+          (outlineError as OutlineException).code,
+          InferenceException.keyMissing,
+        );
+        expect(sent, isEmpty);
+        expect(await turns(), isEmpty);
+      },
+    );
 
-    test('a provider the app does not know fails before anything is sent',
-        () async {
-      await saveCampaignRows(database, _campaignId, campaign: {
-        'play_style': 'narrative',
-        'prompt_settings': {
-          'model_settings': {'model': 'x', 'provider': 'gone-provider'},
-        },
-      });
+    test(
+      'a provider the app does not know fails before anything is sent',
+      () async {
+        await saveCampaignRows(
+          database,
+          _campaignId,
+          campaign: {
+            'play_style': 'narrative',
+            'prompt_settings': {
+              'model_settings': {'model': 'x', 'provider': 'gone-provider'},
+            },
+          },
+        );
 
-      final error = await services.turnStream
-          .streamTurnEvents(campaignId: _campaignId, playerInput: 'I wait.')
-          .drain<void>()
-          .then<Object?>((_) => null, onError: (Object e) => e);
+        final error = await services.turnStream
+            .streamTurnEvents(campaignId: _campaignId, playerInput: 'I wait.')
+            .drain<void>()
+            .then<Object?>((_) => null, onError: (Object e) => e);
 
-      expect((error as TurnStreamException).code,
-          InferenceException.unknownProvider);
-      expect(sent, isEmpty);
-    });
+        expect(
+          (error as TurnStreamException).code,
+          InferenceException.unknownProvider,
+        );
+        expect(sent, isEmpty);
+      },
+    );
 
     test('characters use the choice for character cards', () async {
       // Before a campaign exists: the default settings' choice.
-      await services.defaultPromptSettings.save(const CampaignPromptSettings(
-          modelSettings: CampaignModelSettings(tasks: {
-        ModelTask.characters: ModelChoice(provider: 'groq'),
-      })));
+      await services.defaultPromptSettings.save(
+        const CampaignPromptSettings(
+          modelSettings: CampaignModelSettings(
+            tasks: {ModelTask.characters: ModelChoice(provider: 'groq')},
+          ),
+        ),
+      );
       // In a campaign: the campaign's own, here its provider's default.
-      await services.campaignModelSettingsService!.set(_campaignId,
-          const CampaignModelSettings(model: 'anthropic/claude-opus'));
+      await services.campaignModelSettingsService!.set(
+        _campaignId,
+        const CampaignModelSettings(model: 'anthropic/claude-opus'),
+      );
 
       Future<void> generate(Future<Object?> call) =>
           call.then<Object?>((_) => null, onError: (Object _) => null);
-      await generate(services.characterGenerator!
-          .generate(role: 'npc', concept: 'a harbor master'));
-      await generate(services.campaignCastService
-          .generatorFor(_campaignId)!
-          .generate(role: 'npc', concept: 'a smuggler'));
+      await generate(
+        services.characterGenerator!.generate(
+          role: 'npc',
+          concept: 'a harbor master',
+        ),
+      );
+      await generate(
+        services.campaignCastService
+            .generatorFor(_campaignId)!
+            .generate(role: 'npc', concept: 'a smuggler'),
+      );
 
       expect(sent, hasLength(2));
       expect(sent[0].host, 'api.groq.com');
       expect(sent[0].authorization, 'Bearer $_groqKey');
-      expect(sent[0].body['model'], 'openai/gpt-oss-120b',
-          reason: "Groq's first free model in the bundled catalog");
+      expect(
+        sent[0].body['model'],
+        'openai/gpt-oss-120b',
+        reason: "Groq's first free model in the bundled catalog",
+      );
       expect(sent[1].host, 'openrouter.ai');
-      expect(sent[1].body['model'], defaultModel,
-          reason: 'as character generation used before #446');
+      expect(
+        sent[1].body['model'],
+        defaultModel,
+        reason: 'as character generation used before #446',
+      );
     });
   });
 
@@ -743,7 +909,8 @@ void main() {
       await CampaignModelSettingsService(from).set(_campaignId, chosen);
 
       final bundle = CampaignBundle.decode(
-          await CampaignPorter(from).export([_campaignId]));
+        await CampaignPorter(from).export([_campaignId]),
+      );
       final to = MemoryDatabase();
       final porter = CampaignPorter(to);
       await porter.apply(await porter.plan(bundle));
@@ -758,13 +925,18 @@ void main() {
 
     test('an export without a provider imports as OpenRouter', () async {
       final from = MemoryDatabase();
-      await saveCampaignRows(from, _campaignId, campaign: {
-        'prompt_settings': {
-          'model_settings': {'model': 'openai/gpt-4o'},
+      await saveCampaignRows(
+        from,
+        _campaignId,
+        campaign: {
+          'prompt_settings': {
+            'model_settings': {'model': 'openai/gpt-4o'},
+          },
         },
-      });
+      );
       final bundle = CampaignBundle.decode(
-          await CampaignPorter(from).export([_campaignId]));
+        await CampaignPorter(from).export([_campaignId]),
+      );
       expect(jsonEncode(bundle.content), isNot(contains('"provider"')));
 
       final to = MemoryDatabase();

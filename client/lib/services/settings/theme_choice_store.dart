@@ -54,7 +54,7 @@ class ThemeChoiceStore extends ChangeNotifier {
     if (_setByPlayer || _disposed) return;
     final mode =
         ThemeMode.values.where((mode) => mode.name == stored).firstOrNull ??
-            ThemeMode.system;
+        ThemeMode.system;
     if (mode != _mode) {
       _mode = mode;
       notifyListeners();

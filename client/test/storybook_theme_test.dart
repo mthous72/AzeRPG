@@ -29,32 +29,42 @@ const _schemes = {
 
 /// Every surface a screen may draw text or a control on.
 Map<String, Color> _surfaces(ColorScheme colors) => {
-      'surface': colors.surface,
-      'surfaceDim': colors.surfaceDim,
-      'surfaceBright': colors.surfaceBright,
-      'surfaceContainerLowest': colors.surfaceContainerLowest,
-      'surfaceContainerLow': colors.surfaceContainerLow,
-      'surfaceContainer': colors.surfaceContainer,
-      'surfaceContainerHigh': colors.surfaceContainerHigh,
-      'surfaceContainerHighest': colors.surfaceContainerHighest,
-    };
+  'surface': colors.surface,
+  'surfaceDim': colors.surfaceDim,
+  'surfaceBright': colors.surfaceBright,
+  'surfaceContainerLowest': colors.surfaceContainerLowest,
+  'surfaceContainerLow': colors.surfaceContainerLow,
+  'surfaceContainer': colors.surfaceContainer,
+  'surfaceContainerHigh': colors.surfaceContainerHigh,
+  'surfaceContainerHighest': colors.surfaceContainerHighest,
+};
 
 /// The colors screens use for text drawn straight on a surface.
 Map<String, Color> _textColors(ColorScheme colors) => {
-      'onSurface': colors.onSurface,
-      'onSurfaceVariant': colors.onSurfaceVariant,
-      'primary': colors.primary,
-      'secondary': colors.secondary,
-      'tertiary': colors.tertiary,
-      'error': colors.error,
-    };
+  'onSurface': colors.onSurface,
+  'onSurfaceVariant': colors.onSurfaceVariant,
+  'primary': colors.primary,
+  'secondary': colors.secondary,
+  'tertiary': colors.tertiary,
+  'error': colors.error,
+};
 
-void _expectContrast(String scheme, String foregroundName, Color foreground,
-    String backgroundName, Color background, double minimum) {
+void _expectContrast(
+  String scheme,
+  String foregroundName,
+  Color foreground,
+  String backgroundName,
+  Color background,
+  double minimum,
+) {
   final ratio = contrast(foreground, background);
-  expect(ratio, greaterThanOrEqualTo(minimum),
-      reason: '$scheme: $foregroundName on $backgroundName is '
-          '${ratio.toStringAsFixed(2)}:1, below $minimum:1');
+  expect(
+    ratio,
+    greaterThanOrEqualTo(minimum),
+    reason:
+        '$scheme: $foregroundName on $backgroundName is '
+        '${ratio.toStringAsFixed(2)}:1, below $minimum:1',
+  );
 }
 
 void main() {
@@ -64,7 +74,13 @@ void main() {
         for (final text in _textColors(colors).entries) {
           for (final surface in _surfaces(colors).entries) {
             _expectContrast(
-                name, text.key, text.value, surface.key, surface.value, 4.5);
+              name,
+              text.key,
+              text.value,
+              surface.key,
+              surface.value,
+              4.5,
+            );
           }
         }
       });
@@ -79,83 +95,132 @@ void main() {
             'onPrimaryContainer',
             colors.onPrimaryContainer,
             'primaryContainer',
-            colors.primaryContainer
+            colors.primaryContainer,
           ),
           (
             'onSecondaryContainer',
             colors.onSecondaryContainer,
             'secondaryContainer',
-            colors.secondaryContainer
+            colors.secondaryContainer,
           ),
           (
             'onTertiaryContainer',
             colors.onTertiaryContainer,
             'tertiaryContainer',
-            colors.tertiaryContainer
+            colors.tertiaryContainer,
           ),
           (
             'onErrorContainer',
             colors.onErrorContainer,
             'errorContainer',
-            colors.errorContainer
+            colors.errorContainer,
           ),
           (
             'onInverseSurface',
             colors.onInverseSurface,
             'inverseSurface',
-            colors.inverseSurface
+            colors.inverseSurface,
           ),
           (
             'inversePrimary',
             colors.inversePrimary,
             'inverseSurface',
-            colors.inverseSurface
+            colors.inverseSurface,
           ),
           // The snapshot page's message sheet.
           (
             'onSurface',
             colors.onSurface,
             'secondaryContainer',
-            colors.secondaryContainer
+            colors.secondaryContainer,
           ),
           (
             'onSurfaceVariant',
             colors.onSurfaceVariant,
             'secondaryContainer',
-            colors.secondaryContainer
+            colors.secondaryContainer,
           ),
         ];
         for (final (foregroundName, foreground, backgroundName, background)
             in pairs) {
-          _expectContrast(name, foregroundName, foreground, backgroundName,
-              background, 4.5);
+          _expectContrast(
+            name,
+            foregroundName,
+            foreground,
+            backgroundName,
+            background,
+            4.5,
+          );
         }
       });
 
       test('$name notes meet AA', () {
-        final theme =
-            name == 'storybookColors' ? storybookTheme() : candlelightTheme();
+        final theme = name == 'storybookColors'
+            ? storybookTheme()
+            : candlelightTheme();
         final snackBar = theme.snackBarTheme;
         final banner = theme.bannerTheme;
         final note = snackBar.backgroundColor!;
-        _expectContrast(name, 'snack bar text',
-            snackBar.contentTextStyle!.color!, 'snack bar', note, 4.5);
-        _expectContrast(name, 'snack bar action', snackBar.actionTextColor!,
-            'snack bar', note, 4.5);
-        _expectContrast(name, 'disabled snack bar action',
-            snackBar.disabledActionTextColor!, 'snack bar', note, 4.5);
-        _expectContrast(name, 'snack bar close icon', snackBar.closeIconColor!,
-            'snack bar', note, 4.5);
-        _expectContrast(name, 'banner text', theme.colorScheme.onSurface,
-            'banner', banner.backgroundColor!, 4.5);
-        _expectContrast(name, 'banner button', theme.colorScheme.primary,
-            'banner', banner.backgroundColor!, 4.5);
+        _expectContrast(
+          name,
+          'snack bar text',
+          snackBar.contentTextStyle!.color!,
+          'snack bar',
+          note,
+          4.5,
+        );
+        _expectContrast(
+          name,
+          'snack bar action',
+          snackBar.actionTextColor!,
+          'snack bar',
+          note,
+          4.5,
+        );
+        _expectContrast(
+          name,
+          'disabled snack bar action',
+          snackBar.disabledActionTextColor!,
+          'snack bar',
+          note,
+          4.5,
+        );
+        _expectContrast(
+          name,
+          'snack bar close icon',
+          snackBar.closeIconColor!,
+          'snack bar',
+          note,
+          4.5,
+        );
+        _expectContrast(
+          name,
+          'banner text',
+          theme.colorScheme.onSurface,
+          'banner',
+          banner.backgroundColor!,
+          4.5,
+        );
+        _expectContrast(
+          name,
+          'banner button',
+          theme.colorScheme.primary,
+          'banner',
+          banner.backgroundColor!,
+          4.5,
+        );
       });
 
       test('$name outlines meet 3:1 on every surface', () {
         for (final surface in _surfaces(colors).entries) {
           _expectContrast(
-              name, 'outline', colors.outline, surface.key, surface.value, 3);
+            name,
+            'outline',
+            colors.outline,
+            surface.key,
+            surface.value,
+            3,
+          );
         }
       });
     }
@@ -172,11 +237,23 @@ void main() {
         'error': colors.error,
       };
       for (final color in text.entries) {
-        _expectContrast('candlelightColors', color.key, color.value,
-            'the tinted page', page, 4.5);
+        _expectContrast(
+          'candlelightColors',
+          color.key,
+          color.value,
+          'the tinted page',
+          page,
+          4.5,
+        );
       }
-      _expectContrast('candlelightColors', 'outline', colors.outline,
-          'the tinted page', page, 3);
+      _expectContrast(
+        'candlelightColors',
+        'outline',
+        colors.outline,
+        'the tinted page',
+        page,
+        3,
+      );
     });
 
     // Text on the open book (#335) sits on the page-fill art. Its grain
@@ -186,22 +263,46 @@ void main() {
 
     test('day text meets AA on the page art', () {
       for (final text in _textColors(storybookColors).entries) {
-        _expectContrast('storybookColors', text.key, text.value, 'page-fill',
-            pageFill, 4.5);
+        _expectContrast(
+          'storybookColors',
+          text.key,
+          text.value,
+          'page-fill',
+          pageFill,
+          4.5,
+        );
       }
-      _expectContrast('storybookColors', 'outline', storybookColors.outline,
-          'page-fill', pageFill, 3);
+      _expectContrast(
+        'storybookColors',
+        'outline',
+        storybookColors.outline,
+        'page-fill',
+        pageFill,
+        3,
+      );
     });
 
     test('candlelight text meets AA on the tinted page art', () {
       final art = candlelightTheme().extension<StorybookArt>()!;
       final page = Color.alphaBlend(art.pageTint, pageFill);
       for (final text in _textColors(candlelightColors).entries) {
-        _expectContrast('candlelightColors', text.key, text.value,
-            'the tinted page-fill', page, 4.5);
+        _expectContrast(
+          'candlelightColors',
+          text.key,
+          text.value,
+          'the tinted page-fill',
+          page,
+          4.5,
+        );
       }
-      _expectContrast('candlelightColors', 'outline', candlelightColors.outline,
-          'the tinted page-fill', page, 3);
+      _expectContrast(
+        'candlelightColors',
+        'outline',
+        candlelightColors.outline,
+        'the tinted page-fill',
+        page,
+        3,
+      );
     });
   });
 
@@ -217,15 +318,19 @@ void main() {
         final dialog = theme.dialogTheme;
         expect(dialog.backgroundColor, colors.surfaceContainerLow);
         final dialogShape = dialog.shape! as RoundedRectangleBorder;
-        expect(dialogShape.borderRadius,
-            const BorderRadius.all(StorybookRadii.medium));
+        expect(
+          dialogShape.borderRadius,
+          const BorderRadius.all(StorybookRadii.medium),
+        );
         expect(dialogShape.side.color, colors.outlineVariant);
 
         final sheet = theme.bottomSheetTheme;
         expect(sheet.backgroundColor, colors.surfaceContainerLow);
         final sheetShape = sheet.shape! as RoundedRectangleBorder;
-        expect(sheetShape.borderRadius,
-            const BorderRadius.vertical(top: StorybookRadii.medium));
+        expect(
+          sheetShape.borderRadius,
+          const BorderRadius.vertical(top: StorybookRadii.medium),
+        );
         expect(sheetShape.side.color, colors.outlineVariant);
       });
     }
@@ -246,7 +351,9 @@ void main() {
         expect(snackBar.behavior, SnackBarBehavior.floating);
         final shape = snackBar.shape! as RoundedRectangleBorder;
         expect(
-            shape.borderRadius, const BorderRadius.all(StorybookRadii.medium));
+          shape.borderRadius,
+          const BorderRadius.all(StorybookRadii.medium),
+        );
         expect(shape.side.color, colors.outlineVariant);
         expect(snackBar.contentTextStyle!.fontFamily, StorybookFonts.body);
         expect(snackBar.contentTextStyle!.color, colors.onSurface);
@@ -261,39 +368,53 @@ void main() {
       });
 
       testWidgets('$name draws snack bars and banners', (tester) async {
-        await tester.pumpWidget(MaterialApp(
-          theme: theme,
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => Column(
-                children: [
-                  MaterialBanner(
-                    content: const Text('No key'),
-                    actions: [
-                      TextButton(
-                          onPressed: () {}, child: const Text('Settings')),
-                    ],
-                  ),
-                  TextButton(
-                    onPressed: () =>
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: const Text('Saved.'),
-                      action: SnackBarAction(label: 'Undo', onPressed: () {}),
-                    )),
-                    child: const Text('Show'),
-                  ),
-                ],
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => Column(
+                  children: [
+                    MaterialBanner(
+                      content: const Text('No key'),
+                      actions: [
+                        TextButton(
+                          onPressed: () {},
+                          child: const Text('Settings'),
+                        ),
+                      ],
+                    ),
+                    TextButton(
+                      onPressed: () => ScaffoldMessenger.of(context)
+                          .showSnackBar(
+                            SnackBar(
+                              content: const Text('Saved.'),
+                              action: SnackBarAction(
+                                label: 'Undo',
+                                onPressed: () {},
+                              ),
+                            ),
+                          ),
+                      child: const Text('Show'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ));
+        );
         await tester.tap(find.text('Show'));
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        final bannerMaterial = tester.widget<Material>(find
-            .ancestor(of: find.text('No key'), matching: find.byType(Material))
-            .first);
+        final bannerMaterial = tester.widget<Material>(
+          find
+              .ancestor(
+                of: find.text('No key'),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
         expect(bannerMaterial.color, theme.colorScheme.surfaceContainerHighest);
         expect(find.text('Saved.'), findsOneWidget);
         expect(find.text('Undo'), findsOneWidget);
@@ -326,31 +447,37 @@ void main() {
         final fields = theme.inputDecorationTheme;
         final border = fields.border;
         expect(border, isA<OutlineInputBorder>());
-        expect((border! as OutlineInputBorder).borderRadius,
-            const BorderRadius.all(StorybookRadii.small));
+        expect(
+          (border! as OutlineInputBorder).borderRadius,
+          const BorderRadius.all(StorybookRadii.small),
+        );
         expect(fields.alignLabelWithHint, isTrue);
         expect(fields.filled, isFalse);
       });
 
       testWidgets('$name draws fields with labels and errors', (tester) async {
-        await tester.pumpWidget(MaterialApp(
-          theme: theme,
-          home: const Scaffold(
-            body: Column(
-              children: [
-                TextField(
-                  decoration:
-                      InputDecoration(labelText: 'Name', errorText: 'Required'),
-                ),
-                TextField(maxLines: 4),
-                InputDecorator(
-                  decoration: InputDecoration(labelText: 'Model'),
-                  child: Text('x'),
-                ),
-              ],
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: const Scaffold(
+              body: Column(
+                children: [
+                  TextField(
+                    decoration: InputDecoration(
+                      labelText: 'Name',
+                      errorText: 'Required',
+                    ),
+                  ),
+                  TextField(maxLines: 4),
+                  InputDecorator(
+                    decoration: InputDecoration(labelText: 'Model'),
+                    child: Text('x'),
+                  ),
+                ],
+              ),
             ),
           ),
-        ));
+        );
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
@@ -376,8 +503,10 @@ void main() {
         final style = theme.segmentedButtonTheme.style!;
         final shape = style.shape!.resolve(const <WidgetState>{});
         expect(shape, isA<RoundedRectangleBorder>());
-        expect((shape! as RoundedRectangleBorder).borderRadius,
-            const BorderRadius.all(StorybookRadii.small));
+        expect(
+          (shape! as RoundedRectangleBorder).borderRadius,
+          const BorderRadius.all(StorybookRadii.small),
+        );
         final side = style.side!.resolve(const <WidgetState>{});
         expect(side!.color, theme.colorScheme.outline);
       });
@@ -387,29 +516,33 @@ void main() {
         expect(shape, isA<RoundedRectangleBorder>());
         final border = shape! as RoundedRectangleBorder;
         expect(
-            border.borderRadius, const BorderRadius.all(StorybookRadii.small));
+          border.borderRadius,
+          const BorderRadius.all(StorybookRadii.small),
+        );
         expect(border.side.color, theme.colorScheme.outlineVariant);
       });
 
       testWidgets('$name draws segmented buttons and chips', (tester) async {
-        await tester.pumpWidget(MaterialApp(
-          theme: theme,
-          home: Scaffold(
-            body: Column(
-              children: [
-                SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment(value: 0, label: Text('One')),
-                    ButtonSegment(value: 1, label: Text('Two')),
-                  ],
-                  selected: const {0},
-                  onSelectionChanged: (_) {},
-                ),
-                const Chip(label: Text('Chip')),
-              ],
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  SegmentedButton<int>(
+                    segments: const [
+                      ButtonSegment(value: 0, label: Text('One')),
+                      ButtonSegment(value: 1, label: Text('Two')),
+                    ],
+                    selected: const {0},
+                    onSelectionChanged: (_) {},
+                  ),
+                  const Chip(label: Text('Chip')),
+                ],
+              ),
             ),
           ),
-        ));
+        );
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
@@ -421,16 +554,29 @@ void main() {
     for (final MapEntry(key: name, value: colors) in _schemes.entries) {
       test('$name colours for segments and chips meet AA', () {
         _expectContrast(
-            name,
-            'onSecondaryContainer',
-            colors.onSecondaryContainer,
-            'secondaryContainer',
-            colors.secondaryContainer,
-            4.5);
-        _expectContrast(name, 'onSurface', colors.onSurface, 'surface',
-            colors.surface, 4.5);
+          name,
+          'onSecondaryContainer',
+          colors.onSecondaryContainer,
+          'secondaryContainer',
+          colors.secondaryContainer,
+          4.5,
+        );
         _expectContrast(
-            name, 'outline', colors.outline, 'surface', colors.surface, 3);
+          name,
+          'onSurface',
+          colors.onSurface,
+          'surface',
+          colors.surface,
+          4.5,
+        );
+        _expectContrast(
+          name,
+          'outline',
+          colors.outline,
+          'surface',
+          colors.surface,
+          3,
+        );
       });
     }
   });
@@ -459,8 +605,11 @@ void main() {
           'labelLarge': text.labelLarge,
         };
         for (final style in body.entries) {
-          expect(style.value!.fontFamily, StorybookFonts.body,
-              reason: '$name ${style.key}');
+          expect(
+            style.value!.fontFamily,
+            StorybookFonts.body,
+            reason: '$name ${style.key}',
+          );
         }
         final headings = {
           'titleLarge': text.titleLarge,
@@ -468,8 +617,11 @@ void main() {
           'displayLarge': text.displayLarge,
         };
         for (final style in headings.entries) {
-          expect(style.value!.fontFamily, StorybookFonts.heading,
-              reason: '$name ${style.key}');
+          expect(
+            style.value!.fontFamily,
+            StorybookFonts.heading,
+            reason: '$name ${style.key}',
+          );
         }
       });
 
@@ -478,19 +630,24 @@ void main() {
         // a built context.
         Future<TextTheme> built(ThemeData data) async {
           late TextTheme text;
-          await tester.pumpWidget(MaterialApp(
-            theme: data,
-            home: Builder(builder: (context) {
-              text = Theme.of(context).textTheme;
-              return const SizedBox();
-            }),
-          ));
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: data,
+              home: Builder(
+                builder: (context) {
+                  text = Theme.of(context).textTheme;
+                  return const SizedBox();
+                },
+              ),
+            ),
+          );
           await tester.pumpAndSettle();
           return text;
         }
 
         final stock = await built(
-            ThemeData(useMaterial3: true, brightness: theme.brightness));
+          ThemeData(useMaterial3: true, brightness: theme.brightness),
+        );
         final text = await built(theme);
         final sizes = {
           'displayLarge': (text.displayLarge, stock.displayLarge),
@@ -542,32 +699,42 @@ void main() {
       final pubspec = File('pubspec.yaml').readAsStringSync();
       for (final family in [StorybookFonts.heading, StorybookFonts.body]) {
         expect(
-            pubspec,
-            matches(RegExp('^\\s*- family: ${RegExp.escape(family)}\\s*\$',
-                multiLine: true)),
-            reason: '$family is not a font family in pubspec.yaml');
+          pubspec,
+          matches(
+            RegExp(
+              '^\\s*- family: ${RegExp.escape(family)}\\s*\$',
+              multiLine: true,
+            ),
+          ),
+          reason: '$family is not a font family in pubspec.yaml',
+        );
       }
     });
 
     for (final MapEntry(key: name, value: theme) in themes.entries) {
       testWidgets('$name draws the common controls', (tester) async {
-        await tester.pumpWidget(MaterialApp(
-          theme: theme,
-          home: Scaffold(
-            appBar: AppBar(title: const Text('Title')),
-            body: Column(
-              children: [
-                FilledButton(onPressed: () {}, child: const Text('Filled')),
-                OutlinedButton(onPressed: () {}, child: const Text('Outlined')),
-                const TextField(),
-                const AlertDialog(
-                  title: Text('Dialog'),
-                  content: Text('Content'),
-                ),
-              ],
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              appBar: AppBar(title: const Text('Title')),
+              body: Column(
+                children: [
+                  FilledButton(onPressed: () {}, child: const Text('Filled')),
+                  OutlinedButton(
+                    onPressed: () {},
+                    child: const Text('Outlined'),
+                  ),
+                  const TextField(),
+                  const AlertDialog(
+                    title: Text('Dialog'),
+                    content: Text('Content'),
+                  ),
+                ],
+              ),
             ),
           ),
-        ));
+        );
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
@@ -578,8 +745,10 @@ void main() {
   });
 
   group('apps', () {
-    void expectStorybookApp(WidgetTester tester,
-        {ThemeMode mode = ThemeMode.system}) {
+    void expectStorybookApp(
+      WidgetTester tester, {
+      ThemeMode mode = ThemeMode.system,
+    }) {
       final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(app.theme!.colorScheme, storybookColors);
       expect(app.darkTheme!.colorScheme, candlelightColors);
@@ -595,9 +764,12 @@ void main() {
     }
 
     testWidgets('the app uses the storybook theme by day', (tester) async {
-      await tester.pumpWidget(AzeRpgApp(
+      await tester.pumpWidget(
+        AzeRpgApp(
           keyStore: InMemorySecureKeyStore(),
-          localDatabase: withAdvancedFeatures()));
+          localDatabase: withAdvancedFeatures(),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expectStorybookApp(tester);
@@ -608,9 +780,12 @@ void main() {
 
     testWidgets('the app turns to candlelight in dark mode', (tester) async {
       useDarkMode(tester);
-      await tester.pumpWidget(AzeRpgApp(
+      await tester.pumpWidget(
+        AzeRpgApp(
           keyStore: InMemorySecureKeyStore(),
-          localDatabase: withAdvancedFeatures()));
+          localDatabase: withAdvancedFeatures(),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expectStorybookApp(tester);
@@ -621,8 +796,9 @@ void main() {
       expect(find.text('Resume campaign'), findsOneWidget);
     });
 
-    testWidgets('the startup error screen uses the storybook theme',
-        (tester) async {
+    testWidgets('the startup error screen uses the storybook theme', (
+      tester,
+    ) async {
       await tester.pumpWidget(StartupErrorApp(onRetry: () async {}));
       await tester.pumpAndSettle();
 
@@ -632,8 +808,9 @@ void main() {
       expect(Theme.of(tester.element(message)).colorScheme, storybookColors);
     });
 
-    testWidgets('the startup error screen turns to candlelight in dark mode',
-        (tester) async {
+    testWidgets('the startup error screen turns to candlelight in dark mode', (
+      tester,
+    ) async {
       useDarkMode(tester);
       await tester.pumpWidget(StartupErrorApp(onRetry: () async {}));
       await tester.pumpAndSettle();
@@ -644,13 +821,16 @@ void main() {
       expect(Theme.of(tester.element(message)).colorScheme, candlelightColors);
     });
 
-    testWidgets(
-        'the app uses candlelight when Candlelight is chosen, even by '
+    testWidgets('the app uses candlelight when Candlelight is chosen, even by '
         'day', (tester) async {
-      await tester.pumpWidget(AzeRpgApp(
+      await tester.pumpWidget(
+        AzeRpgApp(
           keyStore: InMemorySecureKeyStore(),
           localDatabase: withAdvancedFeatures(
-              MemoryDatabase()..settings[ThemeChoiceStore.key] = 'dark')));
+            MemoryDatabase()..settings[ThemeChoiceStore.key] = 'dark',
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expectStorybookApp(tester, mode: ThemeMode.dark);
@@ -658,14 +838,17 @@ void main() {
       expect(themeOfHome(tester).colorScheme, candlelightColors);
     });
 
-    testWidgets(
-        'the app uses the storybook theme when Storybook is chosen, '
+    testWidgets('the app uses the storybook theme when Storybook is chosen, '
         'even in dark mode', (tester) async {
       useDarkMode(tester);
-      await tester.pumpWidget(AzeRpgApp(
+      await tester.pumpWidget(
+        AzeRpgApp(
           keyStore: InMemorySecureKeyStore(),
           localDatabase: withAdvancedFeatures(
-              MemoryDatabase()..settings[ThemeChoiceStore.key] = 'light')));
+            MemoryDatabase()..settings[ThemeChoiceStore.key] = 'light',
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expectStorybookApp(tester, mode: ThemeMode.light);
@@ -673,12 +856,16 @@ void main() {
       expect(themeOfHome(tester).colorScheme, storybookColors);
     });
 
-    testWidgets('with Follow system the app follows a live dark-mode switch',
-        (tester) async {
+    testWidgets('with Follow system the app follows a live dark-mode switch', (
+      tester,
+    ) async {
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-      await tester.pumpWidget(AzeRpgApp(
+      await tester.pumpWidget(
+        AzeRpgApp(
           keyStore: InMemorySecureKeyStore(),
-          localDatabase: withAdvancedFeatures()));
+          localDatabase: withAdvancedFeatures(),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(themeOfHome(tester).brightness, Brightness.light);
 
@@ -695,9 +882,10 @@ void main() {
 
     testWidgets('a theme change applies at once', (tester) async {
       final services = AppServices(
-          mode: ProviderMode.offline,
-          database: withAdvancedFeatures(),
-          keyStore: InMemorySecureKeyStore());
+        mode: ProviderMode.offline,
+        database: withAdvancedFeatures(),
+        keyStore: InMemorySecureKeyStore(),
+      );
       addTearDown(services.close);
       await tester.pumpWidget(AzeRpgApp(services: services));
       await tester.pumpAndSettle();
@@ -711,11 +899,11 @@ void main() {
       expect(themeOfHome(tester).colorScheme, candlelightColors);
     });
 
-    testWidgets(
-        'the startup error screen uses candlelight when told to, even '
+    testWidgets('the startup error screen uses candlelight when told to, even '
         'by day', (tester) async {
       await tester.pumpWidget(
-          StartupErrorApp(onRetry: () async {}, themeMode: ThemeMode.dark));
+        StartupErrorApp(onRetry: () async {}, themeMode: ThemeMode.dark),
+      );
       await tester.pumpAndSettle();
 
       expectStorybookApp(tester, mode: ThemeMode.dark);
@@ -723,12 +911,12 @@ void main() {
       expect(Theme.of(tester.element(message)).colorScheme, candlelightColors);
     });
 
-    testWidgets(
-        'the startup error screen uses storybook when told to, even '
+    testWidgets('the startup error screen uses storybook when told to, even '
         'in dark mode', (tester) async {
       useDarkMode(tester);
       await tester.pumpWidget(
-          StartupErrorApp(onRetry: () async {}, themeMode: ThemeMode.light));
+        StartupErrorApp(onRetry: () async {}, themeMode: ThemeMode.light),
+      );
       await tester.pumpAndSettle();
 
       expectStorybookApp(tester, mode: ThemeMode.light);

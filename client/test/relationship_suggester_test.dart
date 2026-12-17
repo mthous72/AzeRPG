@@ -65,33 +65,32 @@ Map<String, dynamic> _card({
   Object personality = const ['Gruff', 'Loyal'],
   String? scenario,
   String? firstMessage,
-}) =>
-    {
-      'id': 'npc-1',
-      'name': name,
-      'role': 'npc',
-      'description': description,
-      'personality': personality,
-      'extensions': {
-        if (scenario != null) 'scenario': scenario,
-        if (firstMessage != null) 'first_mes': firstMessage,
-      },
-      'provenance': {
-        'source_format': 'chara_card_v2_json',
-        'source_name': 'edrin.json',
-        'imported_at': '2026-12-13T00:00:00.000Z',
-        'repair_status': 'original',
-      },
-    };
+}) => {
+  'id': 'npc-1',
+  'name': name,
+  'role': 'npc',
+  'description': description,
+  'personality': personality,
+  'extensions': {'scenario': ?scenario, 'first_mes': ?firstMessage},
+  'provenance': {
+    'source_format': 'chara_card_v2_json',
+    'source_name': 'edrin.json',
+    'imported_at': '2026-12-13T00:00:00.000Z',
+    'repair_status': 'original',
+  },
+};
 
 void main() {
   group('parseRelationshipSuggestion', () {
     test('reads each fixed value', () {
-      expect(parseRelationshipSuggestion('{"type": "adventure"}'),
-          const RelationshipSuggestion.adventure());
+      expect(
+        parseRelationshipSuggestion('{"type": "adventure"}'),
+        const RelationshipSuggestion.adventure(),
+      );
       for (final band in ['hostile', 'wary', 'uncertain', 'warming', 'close']) {
         final suggestion = parseRelationshipSuggestion(
-            '{"type": "relationship", "start": "$band"}');
+          '{"type": "relationship", "start": "$band"}',
+        );
         expect(suggestion, RelationshipSuggestion.relationship(band));
         expect(suggestion!.campaignType, 'relationship');
       }
@@ -99,16 +98,19 @@ void main() {
 
     test('ignores case, spaces, a fence and text around the object', () {
       expect(
-          parseRelationshipSuggestion('Here you go:\n```json\n'
-              '{"type": " Relationship ", "start": "CLOSE"}\n```'),
-          const RelationshipSuggestion.relationship('close'));
+        parseRelationshipSuggestion(
+          'Here you go:\n```json\n'
+          '{"type": " Relationship ", "start": "CLOSE"}\n```',
+        ),
+        const RelationshipSuggestion.relationship('close'),
+      );
     });
 
     test('an adventure ignores any start', () {
       expect(
-          parseRelationshipSuggestion(
-              '{"type": "adventure", "start": "close"}'),
-          const RelationshipSuggestion.adventure());
+        parseRelationshipSuggestion('{"type": "adventure", "start": "close"}'),
+        const RelationshipSuggestion.adventure(),
+      );
     });
 
     test('anything else is no suggestion', () {
@@ -133,31 +135,35 @@ void main() {
   group('relationshipSuggestMessage', () {
     test('sends the card fields with the macros filled', () {
       final message = relationshipSuggestMessage(
-          _card(
-            personality: const ['Gruff', 'Loyal'],
-            scenario: '{{char}} is the wife of {{user}}.',
-            firstMessage: '<BOT> smiles at <USER>.\n\nWelcome   home.',
-          ),
-          playerName: 'Ari');
+        _card(
+          personality: const ['Gruff', 'Loyal'],
+          scenario: '{{char}} is the wife of {{user}}.',
+          firstMessage: '<BOT> smiles at <USER>.\n\nWelcome   home.',
+        ),
+        playerName: 'Ari',
+      );
 
       expect(
-          message,
-          'Character: Edrin\n'
-          "Player's character: Ari\n"
-          'Description: A blacksmith.\n'
-          'Personality: Gruff, Loyal\n'
-          'Scenario: Edrin is the wife of Ari.\n'
-          'First message: Edrin smiles at Ari. Welcome home.');
+        message,
+        'Character: Edrin\n'
+        "Player's character: Ari\n"
+        'Description: A blacksmith.\n'
+        'Personality: Gruff, Loyal\n'
+        'Scenario: Edrin is the wife of Ari.\n'
+        'First message: Edrin smiles at Ari. Welcome home.',
+      );
     });
 
     test('without a player name; blank fields left out', () {
       final message = relationshipSuggestMessage(
-          _card(description: '', personality: const <String>[]));
+        _card(description: '', personality: const <String>[]),
+      );
 
       expect(
-          message,
-          'Character: Edrin\n'
-          "Player's character: the player's character");
+        message,
+        'Character: Edrin\n'
+        "Player's character: the player's character",
+      );
     });
 
     test('reads the scenario saved by the editor, and cuts long fields', () {
@@ -170,9 +176,11 @@ void main() {
 
       expect(message, contains('Scenario: In a tower.'));
       expect(
-          message,
-          contains(
-              'Description: ${'x' * (maxRelationshipSuggestFieldLength - 3)}...\n'));
+        message,
+        contains(
+          'Description: ${'x' * (maxRelationshipSuggestFieldLength - 3)}...\n',
+        ),
+      );
     });
   });
 
@@ -180,14 +188,15 @@ void main() {
     expect(isImportedCard(_card()), isTrue);
     expect(isImportedCard({'name': 'Typed'}), isFalse);
     expect(
-        isImportedCard({
-          'name': 'Generated',
-          'provenance': {
-            'source_format': 'generated',
-            'generator': 'openrouter_direct'
-          },
-        }),
-        isFalse);
+      isImportedCard({
+        'name': 'Generated',
+        'provenance': {
+          'source_format': 'generated',
+          'generator': 'openrouter_direct',
+        },
+      }),
+      isFalse,
+    );
   });
 
   test('asks the default character model and logs no card text', () async {
@@ -195,9 +204,10 @@ void main() {
     final models = _Models(client);
     final logs = <DiagnosticRecord>[];
 
-    final suggestion = await ModelRelationshipSuggester.routed(models,
-            logger: DiagnosticLogger(sink: logs.add))
-        .suggest(_card(scenario: 'Edrin is your wife.'), playerName: 'Ari');
+    final suggestion = await ModelRelationshipSuggester.routed(
+      models,
+      logger: DiagnosticLogger(sink: logs.add),
+    ).suggest(_card(scenario: 'Edrin is your wife.'), playerName: 'Ari');
 
     expect(suggestion, const RelationshipSuggestion.relationship('close'));
     expect(models.asked, ['defaults:characters']);
@@ -214,9 +224,9 @@ void main() {
   test('an invalid reply is no suggestion', () async {
     final logs = <DiagnosticRecord>[];
     final suggestion = await ModelRelationshipSuggester.routed(
-            _Models(_ReplyClient('They seem close.')),
-            logger: DiagnosticLogger(sink: logs.add))
-        .suggest(_card());
+      _Models(_ReplyClient('They seem close.')),
+      logger: DiagnosticLogger(sink: logs.add),
+    ).suggest(_card());
 
     expect(suggestion, isNull);
     expect(logs.single.fields, containsPair('type', 'none'));
@@ -225,11 +235,14 @@ void main() {
   test('a failed request throws and is logged without card text', () async {
     final logs = <DiagnosticRecord>[];
     final suggester = ModelRelationshipSuggester.routed(
-        _Models(_ReplyClient('', fails: true)),
-        logger: DiagnosticLogger(sink: logs.add));
+      _Models(_ReplyClient('', fails: true)),
+      logger: DiagnosticLogger(sink: logs.add),
+    );
 
-    await expectLater(suggester.suggest(_card(scenario: 'Edrin is your wife.')),
-        throwsA(isA<InferenceException>()));
+    await expectLater(
+      suggester.suggest(_card(scenario: 'Edrin is your wife.')),
+      throwsA(isA<InferenceException>()),
+    );
     expect(logs.single.fields, containsPair('failed', true));
     expect(logs.single.fields.values.join(' '), isNot(contains('wife')));
   });

@@ -25,9 +25,9 @@ import 'support/sse.dart';
 const _campaignId = 'c';
 
 TurnPrompt _prompt(String action) => TurnPrompt([
-      const ChatMessage('system', '[engine]\nDirect the story.'),
-      ChatMessage('user', 'Player action: $action'),
-    ]);
+  const ChatMessage('system', '[engine]\nDirect the story.'),
+  ChatMessage('user', 'Player action: $action'),
+]);
 
 /// Plays each turn with the next of [scripted]. A turn that ends is saved.
 class _Scripted extends FakeTurnProvider {
@@ -50,13 +50,17 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   useIsolatedAppStorage();
 
-  ConversationController controller(TurnStreamClient client,
-      {MemoryStorage? storage}) {
+  ConversationController controller(
+    TurnStreamClient client, {
+    MemoryStorage? storage,
+  }) {
     final conversation = ConversationController(
       campaignId: _campaignId,
       streamClient: client,
       cache: ConversationCache(
-          SecureStorageCacheStore(storage ?? MemoryStorage()), _campaignId),
+        SecureStorageCacheStore(storage ?? MemoryStorage()),
+        _campaignId,
+      ),
     );
     addTearDown(conversation.dispose);
     return conversation;
@@ -95,12 +99,18 @@ void main() {
   test('holds the prompt a turn sent, and the next turn replaces it', () async {
     final first = _prompt('look');
     final second = _prompt('wait');
-    final conversation = controller(_Scripted([
-      () => Stream.fromIterable(
-          [TurnPromptSent(first), const TurnEvent.narration('Rain.')]),
-      () => Stream.fromIterable(
-          [TurnPromptSent(second), const TurnEvent.narration('Wind.')]),
-    ]).client);
+    final conversation = controller(
+      _Scripted([
+        () => Stream.fromIterable([
+          TurnPromptSent(first),
+          const TurnEvent.narration('Rain.'),
+        ]),
+        () => Stream.fromIterable([
+          TurnPromptSent(second),
+          const TurnEvent.narration('Wind.'),
+        ]),
+      ]).client,
+    );
     await conversation.reload();
     expect(conversation.lastPrompt, isNull);
 
@@ -108,8 +118,10 @@ void main() {
     await settle(conversation);
 
     expect(conversation.lastPrompt!.text, first.text);
-    expect([for (final m in conversation.lastPrompt!.messages) m.role],
-        ['system', 'user']);
+    expect(
+      [for (final m in conversation.lastPrompt!.messages) m.role],
+      ['system', 'user'],
+    );
 
     conversation.send('wait');
     await settle(conversation);
@@ -119,13 +131,15 @@ void main() {
 
   test('the prompt alone does not start streaming', () async {
     final narrate = Completer<void>();
-    final conversation = controller(_Scripted([
-      () async* {
-        yield TurnPromptSent(_prompt('look'));
-        await narrate.future;
-        yield const TurnEvent.narration('Rain.');
-      },
-    ]).client);
+    final conversation = controller(
+      _Scripted([
+        () async* {
+          yield TurnPromptSent(_prompt('look'));
+          await narrate.future;
+          yield const TurnEvent.narration('Rain.');
+        },
+      ]).client,
+    );
     await conversation.reload();
 
     conversation.send('look');
@@ -142,12 +156,14 @@ void main() {
 
   test('a failed turn keeps its prompt', () async {
     final prompt = _prompt('look');
-    final conversation = controller(_Scripted([
-      () async* {
-        yield TurnPromptSent(prompt);
-        throw const TurnStreamException('The model is down.');
-      },
-    ]).client);
+    final conversation = controller(
+      _Scripted([
+        () async* {
+          yield TurnPromptSent(prompt);
+          throw const TurnStreamException('The model is down.');
+        },
+      ]).client,
+    );
     await conversation.reload();
 
     conversation.send('look');
@@ -160,14 +176,18 @@ void main() {
   test("a cancelled run's late prompt is ignored", () async {
     final gate = Completer<void>();
     final retried = _prompt('look again');
-    final conversation = controller(_Scripted([
-      () async* {
-        await gate.future;
-        yield TurnPromptSent(_prompt('stale'));
-      },
-      () => Stream.fromIterable(
-          [TurnPromptSent(retried), const TurnEvent.narration('Rain.')]),
-    ]).client);
+    final conversation = controller(
+      _Scripted([
+        () async* {
+          await gate.future;
+          yield TurnPromptSent(_prompt('stale'));
+        },
+        () => Stream.fromIterable([
+          TurnPromptSent(retried),
+          const TurnEvent.narration('Rain.'),
+        ]),
+      ]).client,
+    );
     await conversation.reload();
 
     conversation.send('look');
@@ -179,7 +199,7 @@ void main() {
     await pumpEventQueue();
     expect(conversation.lastPrompt, isNull);
 
-    conversation.retry();
+    unawaited(conversation.retry());
     await settle(conversation);
 
     expect(conversation.lastPrompt!.text, retried.text);
@@ -198,15 +218,17 @@ void main() {
           await body.drain<void>();
           return sseResponse([
             openRouterDelta(
-                jsonEncode({'narration': 'The gate opens.', 'proposals': []})),
+              jsonEncode({'narration': 'The gate opens.', 'proposals': []}),
+            ),
             openRouterDone,
           ]);
         }),
       ),
     );
     final conversation = controller(
-        TurnStreamClient.withProvider(provider, mode: ProviderMode.direct),
-        storage: storage);
+      TurnStreamClient.withProvider(provider, mode: ProviderMode.direct),
+      storage: storage,
+    );
     await conversation.reload();
 
     conversation.send('open the gate');

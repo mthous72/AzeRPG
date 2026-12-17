@@ -41,22 +41,21 @@ class CampaignRowRepository {
     FutureOr<CampaignRow?> Function(CampaignRow row) change, {
     required Object Function() notFound,
     FutureOr<List<LocalRow>> Function(CampaignRow updated)? alsoWrite,
-  }) =>
-      _queued(id, () async {
-        final row = await get(id);
-        if (row == null) throw notFound();
-        final updated = await change(row);
-        if (updated == null) return null;
-        await _database.applyChanges(
-          LocalChanges(
-            rows: [
-              (table: campaignsTable, id: id, payload: updated),
-              ...await (alsoWrite?.call(updated) ?? const <LocalRow>[]),
-            ],
-          ),
-        );
-        return updated;
-      });
+  }) => _queued(id, () async {
+    final row = await get(id);
+    if (row == null) throw notFound();
+    final updated = await change(row);
+    if (updated == null) return null;
+    await _database.applyChanges(
+      LocalChanges(
+        rows: [
+          (table: campaignsTable, id: id, payload: updated),
+          ...await (alsoWrite?.call(updated) ?? const <LocalRow>[]),
+        ],
+      ),
+    );
+    return updated;
+  });
 
   Future<T> _queued<T>(String id, Future<T> Function() task) {
     final queues = _queues[_database] ??= {};
@@ -64,9 +63,11 @@ class CampaignRowRepository {
     final result = previous.then((_) => task());
     final tail = result.then<void>((_) {}, onError: (Object _) {});
     queues[id] = tail;
-    tail.then((_) {
-      if (identical(queues[id], tail)) queues.remove(id);
-    });
+    unawaited(
+      tail.then((_) {
+        if (identical(queues[id], tail)) unawaited(queues.remove(id));
+      }),
+    );
     return result;
   }
 }

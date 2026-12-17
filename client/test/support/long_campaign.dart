@@ -28,29 +28,30 @@ import 'package:azerpg_client/services/turns/turn_provider.dart';
 /// clock and IDs come from [FixtureEnv].
 class LongCampaign {
   LongCampaign._(this.script)
-      : id = script['campaign_id'] as String,
-        nextAction = script['next_action'] as String,
-        probes = [
-          for (final probe in script['probes'] as List)
-            Probe.fromJson(probe as Map<String, dynamic>),
-        ],
-        recall = [
-          for (final question in script['recall'] as List? ?? const [])
-            RecallQuestion.fromJson(question as Map<String, dynamic>),
-        ],
-        storySummaries = {
-          for (final entry in script['story_summaries'] as List? ?? const [])
-            (entry as Map<String, dynamic>)['through_turn'] as int:
-                entry['reply'] as String,
-        };
+    : id = script['campaign_id'] as String,
+      nextAction = script['next_action'] as String,
+      probes = [
+        for (final probe in script['probes'] as List)
+          Probe.fromJson(probe as Map<String, dynamic>),
+      ],
+      recall = [
+        for (final question in script['recall'] as List? ?? const [])
+          RecallQuestion.fromJson(question as Map<String, dynamic>),
+      ],
+      storySummaries = {
+        for (final entry in script['story_summaries'] as List? ?? const [])
+          (entry as Map<String, dynamic>)['through_turn'] as int:
+              entry['reply'] as String,
+      };
 
   /// The fixture's folder, from `client/` where the tests run.
   static final directory = Directory('../fixtures/campaigns/long-campaign');
 
   /// Reads `script.json`.
   static LongCampaign load() => LongCampaign._(
-      jsonDecode(File('${directory.path}/script.json').readAsStringSync())
-          as Map<String, dynamic>);
+    jsonDecode(File('${directory.path}/script.json').readAsStringSync())
+        as Map<String, dynamic>,
+  );
 
   /// The script as written.
   final Map<String, dynamic> script;
@@ -106,16 +107,17 @@ class LongCampaign {
     // their own clock and IDs, so the replay's are as they were before.
     final userId = campaignRow['user_character_id'] as String;
     final user = await database.get('characters', userId);
-    final lorebook =
-        await CardPlacesCopier(database, env: LoreFixtureEnv()).rowsFor(
-            id,
-            [
-              userId,
-              campaignRow['primary_npc_id'] as String,
-              ...additionalNpcIds(campaignRow),
-            ],
-            userName: user?['name'] as String? ?? '',
-            newCampaign: true);
+    final lorebook = await CardPlacesCopier(database, env: LoreFixtureEnv())
+        .rowsFor(
+          id,
+          [
+            userId,
+            campaignRow['primary_npc_id'] as String,
+            ...additionalNpcIds(campaignRow),
+          ],
+          userName: user?['name'] as String? ?? '',
+          newCampaign: true,
+        );
     if (lorebook.isNotEmpty) {
       await database.applyChanges(LocalChanges(rows: lorebook));
     }
@@ -123,53 +125,76 @@ class LongCampaign {
     final engine = DeviceTurnEngine(store, env: FixtureEnv());
     _replays[database] = engine;
     final requests = _summaryRequests[database] = <SummaryRequest>[];
-    final opening = (script['opening'] as Map<String, dynamic>)['reply']
-        as Map<String, dynamic>;
-    await _save(engine, store, 0,
-        playerInput: '', reply: opening, opening: OpeningSource.generated);
+    final opening =
+        (script['opening'] as Map<String, dynamic>)['reply']
+            as Map<String, dynamic>;
+    await _save(
+      engine,
+      store,
+      0,
+      playerInput: '',
+      reply: opening,
+      opening: OpeningSource.generated,
+    );
     await _summarize(engine, store, 0, requests);
     for (final (index, turn) in turns.indexed) {
-      await _save(engine, store, index + 1,
-          playerInput: turn['player_input'] as String,
-          reply: turn['reply'] as Map<String, dynamic>);
+      await _save(
+        engine,
+        store,
+        index + 1,
+        playerInput: turn['player_input'] as String,
+        reply: turn['reply'] as Map<String, dynamic>,
+      );
       await _summarize(engine, store, index + 1, requests);
     }
     final unused = storySummaries.keys.toSet()
       ..removeAll([for (final request in requests) request.throughTurn]);
     if (unused.isNotEmpty) {
-      throw StateError('The long campaign never asked for its scripted story '
-          'summaries through turns $unused');
+      throw StateError(
+        'The long campaign never asked for its scripted story '
+        'summaries through turns $unused',
+      );
     }
   }
 
   /// After turn [number], brings the story summary up to date as a direct
   /// turn does, answering its request with the scripted reply. The
   /// summarizer has its own clock, so the replay's clock and IDs do not move.
-  Future<void> _summarize(DeviceTurnEngine engine, LocalTurnStore store,
-      int number, List<SummaryRequest> requests) async {
+  Future<void> _summarize(
+    DeviceTurnEngine engine,
+    LocalTurnStore store,
+    int number,
+    List<SummaryRequest> requests,
+  ) async {
     final campaign = (await engine.loadTurn(id, TurnTrace('fixture'))).campaign;
-    final result = await StorySummarizer(store).update(campaign,
-        complete: (request) async {
-      final through = [
-        for (var n = 0; n <= number; n++)
-          if (turnId(n) == request.throughTurnId) n,
-      ].single;
-      final reply = storySummaries[through];
-      if (reply == null) {
-        throw StateError('Turn $number needs a scripted story summary '
-            'through turn $through');
-      }
-      requests.add(SummaryRequest(
-        afterTurn: number,
-        throughTurn: through,
-        turns: request.turns,
-        requestTokens: [
-          for (final message in request.messages)
-            estimateTokens(message.content),
-        ].fold(0, (sum, tokens) => sum + tokens),
-      ));
-      return reply;
-    });
+    final result = await StorySummarizer(store).update(
+      campaign,
+      complete: (request) async {
+        final through = [
+          for (var n = 0; n <= number; n++)
+            if (turnId(n) == request.throughTurnId) n,
+        ].single;
+        final reply = storySummaries[through];
+        if (reply == null) {
+          throw StateError(
+            'Turn $number needs a scripted story summary '
+            'through turn $through',
+          );
+        }
+        requests.add(
+          SummaryRequest(
+            afterTurn: number,
+            throughTurn: through,
+            turns: request.turns,
+            requestTokens: [
+              for (final message in request.messages)
+                estimateTokens(message.content),
+            ].fold(0, (sum, tokens) => sum + tokens),
+          ),
+        );
+        return reply;
+      },
+    );
     switch (result.outcome) {
       case StorySummaryOutcome.notDue:
         return;
@@ -177,8 +202,10 @@ class LongCampaign {
         final saved = await store.engineState.storySummary(id);
         requests.last.summaryTokens = estimateTokens(saved!.summary);
       default:
-        throw StateError('The story summary after turn $number was not '
-            'saved: ${result.outcome.name} ${result.error ?? ''}');
+        throw StateError(
+          'The story summary after turn $number was not '
+          'saved: ${result.outcome.name} ${result.error ?? ''}',
+        );
     }
   }
 
@@ -211,11 +238,13 @@ class LongCampaign {
       'beat proposals rejected': trace.beatProposalsRejected,
     }..removeWhere((_, count) => count == 0);
     if (refused.isNotEmpty || trace.replyProblem != null) {
-      throw StateError('Turn $number of the long campaign was not taken as '
-          'written: $refused, reply problem ${trace.replyProblem}, '
-          'location: ${trace.locationRejectionReasons ?? ''} '
-          '${trace.locationDropReasons ?? ''}, '
-          'move: ${trace.moveRejectionReasons ?? ''}');
+      throw StateError(
+        'Turn $number of the long campaign was not taken as '
+        'written: $refused, reply problem ${trace.replyProblem}, '
+        'location: ${trace.locationRejectionReasons ?? ''} '
+        '${trace.locationDropReasons ?? ''}, '
+        'move: ${trace.moveRejectionReasons ?? ''}',
+      );
     }
   }
 
@@ -223,8 +252,10 @@ class LongCampaign {
   /// built as a direct turn builds it, from what [playInto] saved in
   /// [database]; with [action] in place of [nextAction], for a recall
   /// question (#488).
-  Future<DeviceTurnPrompt> nextPrompt(LocalDatabaseApi database,
-      {String? action}) async {
+  Future<DeviceTurnPrompt> nextPrompt(
+    LocalDatabaseApi database, {
+    String? action,
+  }) async {
     final engine = _replays[database];
     if (engine == null) {
       throw StateError('Play the long campaign into this database first.');
@@ -271,22 +302,22 @@ class SummaryRequest {
   int summaryTokens = 0;
 
   Map<String, Object?> toJson() => {
-        'after_turn': afterTurn,
-        'through_turn': throughTurn,
-        'turns': turns,
-        'request_tokens': requestTokens,
-        'summary_tokens': summaryTokens,
-      };
+    'after_turn': afterTurn,
+    'through_turn': throughTurn,
+    'turns': turns,
+    'request_tokens': requestTokens,
+    'summary_tokens': summaryTokens,
+  };
 }
 
 /// An early item of the long campaign whose place in the next prompt is
 /// measured: found wherever its [needle] is.
 class Probe {
   Probe.fromJson(Map<String, dynamic> json)
-      : id = json['id'] as String,
-        kind = json['kind'] as String,
-        hidden = json['hidden'] as bool,
-        needle = json['needle'] as String;
+    : id = json['id'] as String,
+      kind = json['kind'] as String,
+      hidden = json['hidden'] as bool,
+      needle = json['needle'] as String;
 
   final String id;
 
@@ -305,9 +336,9 @@ class Probe {
 /// action, it should find [probe]'s needle in the prompt.
 class RecallQuestion {
   RecallQuestion.fromJson(Map<String, dynamic> json)
-      : probe = json['probe'] as String,
-        question = json['question'] as String,
-        keywords = (json['keywords'] as List).cast<String>();
+    : probe = json['probe'] as String,
+      question = json['question'] as String,
+      keywords = (json['keywords'] as List).cast<String>();
 
   /// The probe whose needle answers it.
   final String probe;

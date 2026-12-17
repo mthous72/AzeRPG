@@ -138,24 +138,26 @@ class CampaignBundle {
   /// story (#779), else [snapshotChangesFormatVersion] when a snapshot keeps
   /// only its changes (#757), else [backupFormatVersion] for a [backup],
   /// else [campaignsFormatVersion].
-  int get version => campaigns
-          .any((campaign) => isGameMasterStory(campaign.campaign))
+  int get version =>
+      campaigns.any((campaign) => isGameMasterStory(campaign.campaign))
       ? gameMasterFormatVersion
-      : campaigns.any((campaign) =>
-              campaign.snapshots.any((snapshot) => snapshot['changes'] != null))
-          ? snapshotChangesFormatVersion
-          : backup
-              ? backupFormatVersion
-              : campaignsFormatVersion;
+      : campaigns.any(
+          (campaign) =>
+              campaign.snapshots.any((snapshot) => snapshot['changes'] != null),
+        )
+      ? snapshotChangesFormatVersion
+      : backup
+      ? backupFormatVersion
+      : campaignsFormatVersion;
 
   /// The `content` object the checksum covers. A bundle that is not a
   /// [backup] has the content it had before #560.
   Map<String, dynamic> get content => {
-        if (backup) 'backup': true,
-        'campaigns': [for (final c in campaigns) c.toJson()],
-        if (backup) 'characters': characters,
-        'settings': settings,
-      };
+    if (backup) 'backup': true,
+    'campaigns': [for (final c in campaigns) c.toJson()],
+    if (backup) 'characters': characters,
+    'settings': settings,
+  };
 
   /// The checksum of [content], as `sha256:<hex>`.
   String get checksum => checksumOf(content);
@@ -184,35 +186,43 @@ class CampaignBundle {
   static CampaignBundle decode(List<int> bytes) {
     if (bytes.length > maxBytes) {
       throw const BundleException(
-          'This file is too large to be an AzeRPG campaign export.');
+        'This file is too large to be an AzeRPG campaign export.',
+      );
     }
     final Object? document;
     try {
       document = jsonDecode(utf8.decode(bytes));
     } on FormatException {
       throw const BundleException(
-          'This file is not an AzeRPG campaign export, or it is damaged.');
+        'This file is not an AzeRPG campaign export, or it is damaged.',
+      );
     }
     if (document is! Map<String, dynamic> || document['format'] != format) {
       throw const BundleException(
-          'This file is not an AzeRPG campaign export.');
+        'This file is not an AzeRPG campaign export.',
+      );
     }
     final version = document['format_version'];
     if (version is! int || version < 1) {
       throw const BundleException(
-          'This campaign export has no valid format version.');
+        'This campaign export has no valid format version.',
+      );
     }
     if (version > formatVersion) {
-      throw const BundleException('This campaign export was made by a newer '
-          'version of AzeRPG. Update the app to import it.');
+      throw const BundleException(
+        'This campaign export was made by a newer '
+        'version of AzeRPG. Update the app to import it.',
+      );
     }
     final content = document['content'];
     if (content is! Map<String, dynamic>) {
       throw const BundleException('This campaign export is incomplete.');
     }
     if (document['checksum'] != checksumOf(content)) {
-      throw const BundleException('This campaign export is damaged or was '
-          'changed after it was exported (its checksum does not match).');
+      throw const BundleException(
+        'This campaign export is damaged or was '
+        'changed after it was exported (its checksum does not match).',
+      );
     }
     final upgraded = upgrade(content, from: version);
     final problems = <String>[];
@@ -256,8 +266,10 @@ class CampaignBundle {
   /// Every version also accepts content from older databases: campaigns
   /// without a recap (database schema 2) and default settings under their
   /// key from before #159, which are converted.
-  static Map<String, dynamic> upgrade(Map<String, dynamic> content,
-      {required int from}) {
+  static Map<String, dynamic> upgrade(
+    Map<String, dynamic> content, {
+    required int from,
+  }) {
     final upgraded = Map<String, dynamic>.from(content);
     if (from < 10) {
       upgraded
@@ -279,7 +291,9 @@ class CampaignBundle {
   }
 
   static CampaignBundle _read(
-      Map<String, dynamic> content, List<String> problems) {
+    Map<String, dynamic> content,
+    List<String> problems,
+  ) {
     final rawBackup = content['backup'];
     if (rawBackup != null && rawBackup != true) {
       problems.add('It is not readable.');
@@ -312,13 +326,10 @@ class CampaignBundle {
       campaigns.add(campaign);
     }
     final characters = backup
-        ? _readCharacters(
-            content['characters'],
-            {
-              for (final campaign in campaigns)
-                for (final character in campaign.characters) character['id'],
-            },
-            problems)
+        ? _readCharacters(content['characters'], {
+            for (final campaign in campaigns)
+              for (final character in campaign.characters) character['id'],
+          }, problems)
         : const <Map<String, dynamic>>[];
     final settings = <String, Object>{};
     final rawSettings = content['settings'] ?? const <String, dynamic>{};
@@ -339,34 +350,40 @@ class CampaignBundle {
       }
     }
     return CampaignBundle(
-        campaigns: campaigns,
-        settings: settings,
-        backup: backup,
-        characters: characters);
+      campaigns: campaigns,
+      settings: settings,
+      backup: backup,
+      characters: characters,
+    );
   }
 
   /// Whether [value] is one the setting [key] can hold.
   static bool readsSetting(String key, Object? value) => switch (key) {
-        ThemeChoiceStore.key => ThemeChoiceStore.isChoice(value),
-        StoryTextSizeStore.key => StoryTextSize.steps.contains(value),
-        DefaultHouseRulesStore.key => value is String,
-        ReadAloudSettingsStore.speedKey => ReadAloudSpeed.isStep(value),
-        ReadAloudSettingsStore.autoKey => value is bool,
-        // The IDs of the starred characters (#787).
-        FavoriteCharactersStore.key =>
-          FavoriteCharactersStore.isFavorites(value),
-        // The rules that differ from the 5e rules, by key.
-        DefaultEngineRulesStore.key => value is Map<String, dynamic>,
-        DefaultNewPlacesStore.key => DefaultNewPlacesStore.isChoice(value),
-        _ => value is Map<String, dynamic>,
-      };
+    ThemeChoiceStore.key => ThemeChoiceStore.isChoice(value),
+    StoryTextSizeStore.key => StoryTextSize.steps.contains(value),
+    DefaultHouseRulesStore.key => value is String,
+    ReadAloudSettingsStore.speedKey => ReadAloudSpeed.isStep(value),
+    ReadAloudSettingsStore.autoKey => value is bool,
+    // The IDs of the starred characters (#787).
+    FavoriteCharactersStore.key => FavoriteCharactersStore.isFavorites(value),
+    // The rules that differ from the 5e rules, by key.
+    DefaultEngineRulesStore.key => value is Map<String, dynamic>,
+    DefaultNewPlacesStore.key => DefaultNewPlacesStore.isChoice(value),
+    _ => value is Map<String, dynamic>,
+  };
 
   /// A backup's library characters (#560): each with an ID none of
   /// [campaignCharacterIds] is, and a name, and each ID once.
   static List<Map<String, dynamic>> _readCharacters(
-      Object? raw, Set<Object?> campaignCharacterIds, List<String> problems) {
-    final characters = BundledCampaign._maps(raw, 'library characters',
-        (text) => problems.add('Its library characters are not readable.'));
+    Object? raw,
+    Set<Object?> campaignCharacterIds,
+    List<String> problems,
+  ) {
+    final characters = BundledCampaign._maps(
+      raw,
+      'library characters',
+      (text) => problems.add('Its library characters are not readable.'),
+    );
     final ids = <String>{};
     for (final character in characters) {
       final id = character['id'];
@@ -425,26 +442,26 @@ class BundledEngineState {
 
   /// Every row, whatever its table.
   List<Map<String, dynamic>> get rows => [
-        ...outlines,
-        ...npcStates,
-        ...mechanicalStates,
-        ...journalEntries,
-        ...campaignFacts,
-        ...locations,
-        ...storySummaries,
-      ];
+    ...outlines,
+    ...npcStates,
+    ...mechanicalStates,
+    ...journalEntries,
+    ...campaignFacts,
+    ...locations,
+    ...storySummaries,
+  ];
 
   bool get isEmpty => rows.isEmpty;
 
   Map<String, dynamic> toJson() => {
-        'outlines': outlines,
-        'npc_states': npcStates,
-        'mechanical_states': mechanicalStates,
-        'journal_entries': journalEntries,
-        'campaign_facts': campaignFacts,
-        'locations': locations,
-        'story_summaries': storySummaries,
-      };
+    'outlines': outlines,
+    'npc_states': npcStates,
+    'mechanical_states': mechanicalStates,
+    'journal_entries': journalEntries,
+    'campaign_facts': campaignFacts,
+    'locations': locations,
+    'story_summaries': storySummaries,
+  };
 
   /// Reads and checks a campaign's `engine_state`. Every row must belong
   /// to campaign [id] and hold a model the engine can read, so that a file
@@ -453,9 +470,13 @@ class BundledEngineState {
   /// A snapshot's `state` is checked with the same reader (#556; see
   /// [_checkSnapshotState]). It keeps only the places from play, which may
   /// sit in places it does not keep, so [placesFit] is false for it.
-  static BundledEngineState _read(Object? raw, String id,
-      List<Map<String, dynamic>> turns, void Function(String) problem,
-      {bool placesFit = true}) {
+  static BundledEngineState _read(
+    Object? raw,
+    String id,
+    List<Map<String, dynamic>> turns,
+    void Function(String) problem, {
+    bool placesFit = true,
+  }) {
     if (raw == null) return const BundledEngineState();
     final turnIds = {for (final turn in turns) turn['id']};
     if (raw is! Map<String, dynamic>) {
@@ -502,7 +523,10 @@ class BundledEngineState {
       }
     }
     List<Map<String, dynamic>> states(
-        String key, String name, void Function(Object?) validate) {
+      String key,
+      String name,
+      void Function(Object?) validate,
+    ) {
       final states = rows(key, name);
       for (final row in states) {
         if (row['character_id'] is! String || !reads(row['state'], validate)) {
@@ -513,8 +537,11 @@ class BundledEngineState {
       return states;
     }
 
-    final npcStates =
-        states('npc_states', 'NPC states', engine.NpcState.validate);
+    final npcStates = states(
+      'npc_states',
+      'NPC states',
+      engine.NpcState.validate,
+    );
     for (final row in npcStates) {
       final state = row['state'];
       if (state is Map && state['character_id'] != row['character_id']) {
@@ -522,8 +549,11 @@ class BundledEngineState {
         break;
       }
     }
-    final mechanicalStates = states('mechanical_states', 'mechanical states',
-        engine.MechanicalState.validate);
+    final mechanicalStates = states(
+      'mechanical_states',
+      'mechanical states',
+      engine.MechanicalState.validate,
+    );
     final journalEntries = rows('journal_entries', 'journal entries');
     for (final entry in journalEntries) {
       if (!reads(entry, engine.JournalEntry.validate)) {
@@ -545,10 +575,7 @@ class BundledEngineState {
     // Each place must be readable, and the places must fit together: a
     // parent or route to a place the file does not have would not play.
     final locations = rows('locations', 'places');
-    final places = [
-      for (final row in locations)
-        if (LocationRows.read(row) case final place?) place,
-    ];
+    final places = [for (final row in locations) ?LocationRows.read(row)];
     if (places.length != locations.length) {
       problem('has places that cannot be read.');
     } else if (placesFit && engine.locationProblems(places).isNotEmpty) {
@@ -588,8 +615,12 @@ class BundledEngineState {
   /// [_read] (#556): a restore writes its rows into play, so each must
   /// belong to the campaign and be readable. A snapshot with no state, as
   /// one taken before database schema v4 has, holds none.
-  static void _checkSnapshotState(Map<String, dynamic> snapshot, String id,
-      List<Map<String, dynamic>> turns, void Function(String) problem) {
+  static void _checkSnapshotState(
+    Map<String, dynamic> snapshot,
+    String id,
+    List<Map<String, dynamic>> turns,
+    void Function(String) problem,
+  ) {
     final state = snapshot['state'];
     if (state == null) return;
     final label = _snapshotLabel(snapshot['sequence']);
@@ -599,25 +630,26 @@ class BundledEngineState {
     }
     // The snapshot's outline rows, as SnapshotState.outlines lists them.
     final outlines = [
-      for (final key in const ['approved_outline', 'outline'])
-        if (state[key] case final row?) row,
+      for (final key in const ['approved_outline', 'outline']) ?state[key],
     ];
     _read(
-        {
-          'outlines': outlines,
-          for (final key in const [
-            'npc_states',
-            'mechanical_states',
-            'campaign_facts',
-            'locations',
-          ])
-            key: state[key],
-        },
-        id,
-        turns,
-        (text) => problem(
-            '$label is damaged: ${text.startsWith('its ') ? text : 'it $text'}'),
-        placesFit: false);
+      {
+        'outlines': outlines,
+        for (final key in const [
+          'npc_states',
+          'mechanical_states',
+          'campaign_facts',
+          'locations',
+        ])
+          key: state[key],
+      },
+      id,
+      turns,
+      (text) => problem(
+        '$label is damaged: ${text.startsWith('its ') ? text : 'it $text'}',
+      ),
+      placesFit: false,
+    );
   }
 
   /// How a problem names the snapshot at [sequence].
@@ -669,16 +701,19 @@ class BundledCampaign {
   String get title => campaign['title'] as String;
 
   Map<String, dynamic> toJson() => {
-        'campaign': campaign,
-        'characters': characters,
-        'turns': turns,
-        'snapshots': snapshots,
-        'recap': recap,
-        'engine_state': engineState.toJson(),
-      };
+    'campaign': campaign,
+    'characters': characters,
+    'turns': turns,
+    'snapshots': snapshots,
+    'recap': recap,
+    'engine_state': engineState.toJson(),
+  };
 
   static BundledCampaign? _read(
-      Object? raw, int position, List<String> problems) {
+    Object? raw,
+    int position,
+    List<String> problems,
+  ) {
     var label = 'Campaign $position';
     void problem(String text) => problems.add('$label: $text');
     if (raw is! Map<String, dynamic>) {
@@ -733,12 +768,14 @@ class BundledCampaign {
       final character = byId[characterId];
       if (characterId is! String || character == null) {
         problem(
-            'is missing its ${role == 'user' ? 'player character' : 'primary NPC'}.');
+          'is missing its ${role == 'user' ? 'player character' : 'primary NPC'}.',
+        );
       } else if (character['role'] case final String r when r != role) {
         // A campaign with only an NPC card plays it as the player (#717):
         // the saved card stays an NPC, and the campaign's own copy of it
         // has the player's role.
-        final promoted = role == 'user' &&
+        final promoted =
+            role == 'user' &&
             r == 'npc' &&
             campaign[characterCopiesKey] is Map &&
             ((campaign[characterCopiesKey] as Map)[characterId]
@@ -803,15 +840,18 @@ class BundledCampaign {
         if (campaign['primary_npc_id'] case final String id) id: 'npc',
         if (others is List)
           for (final id in others)
-            if (id is String) id: 'npc'
+            if (id is String) id: 'npc',
       };
-      final readable = copies is Map<String, dynamic> &&
-          copies.entries.every((entry) =>
-              byId.containsKey(entry.key) &&
-              roles[entry.key] != null &&
-              entry.value is Map<String, dynamic> &&
-              (entry.value as Map)['id'] == entry.key &&
-              (entry.value as Map)['role'] == roles[entry.key]);
+      final readable =
+          copies is Map<String, dynamic> &&
+          copies.entries.every(
+            (entry) =>
+                byId.containsKey(entry.key) &&
+                roles[entry.key] != null &&
+                entry.value is Map<String, dynamic> &&
+                (entry.value as Map)['id'] == entry.key &&
+                (entry.value as Map)['role'] == roles[entry.key],
+          );
       if (!readable) problem('has character copies that cannot be read.');
     }
 
@@ -861,7 +901,8 @@ class BundledCampaign {
                   snapshot['changes_from'] is! String ||
                   snapshot['state'] != null))) {
         problem(
-            '${BundledEngineState._snapshotLabel(sequence)} cannot be read.');
+          '${BundledEngineState._snapshotLabel(sequence)} cannot be read.',
+        );
       }
     }
     if (problems.length == snapshotsFrom) {
@@ -891,8 +932,12 @@ class BundledCampaign {
         problem('has a recap that does not match its turns.');
       }
     }
-    final engineState =
-        BundledEngineState._read(raw['engine_state'], id, turns, problem);
+    final engineState = BundledEngineState._read(
+      raw['engine_state'],
+      id,
+      turns,
+      problem,
+    );
     if (problems.length > before) return null;
     return BundledCampaign(
       campaign: campaign,
@@ -905,7 +950,10 @@ class BundledCampaign {
   }
 
   static List<Map<String, dynamic>> _maps(
-      Object? raw, String name, void Function(String) problem) {
+    Object? raw,
+    String name,
+    void Function(String) problem,
+  ) {
     if (raw == null) return const [];
     if (raw is! List || raw.any((item) => item is! Map<String, dynamic>)) {
       problem('its $name are not readable.');
@@ -924,9 +972,11 @@ class BundleException implements Exception {
   factory BundleException.invalid(List<String> problems) {
     const shown = 3;
     final more = problems.length - shown;
-    return BundleException('This campaign export cannot be imported. '
-        '${problems.take(shown).join(' ')}'
-        '${more > 0 ? ' ($more more problems.)' : ''}');
+    return BundleException(
+      'This campaign export cannot be imported. '
+      '${problems.take(shown).join(' ')}'
+      '${more > 0 ? ' ($more more problems.)' : ''}',
+    );
   }
 
   final String message;
@@ -940,10 +990,10 @@ class BundleException implements Exception {
 String canonicalJson(Object? value) => jsonEncode(_sorted(value));
 
 Object? _sorted(Object? value) => switch (value) {
-      Map() => {
-          for (final key in (value.keys.map((k) => '$k').toList()..sort()))
-            key: _sorted(value[key]),
-        },
-      List() => [for (final item in value) _sorted(item)],
-      _ => value,
-    };
+  Map() => {
+    for (final key in (value.keys.map((k) => '$k').toList()..sort()))
+      key: _sorted(value[key]),
+  },
+  List() => [for (final item in value) _sorted(item)],
+  _ => value,
+};

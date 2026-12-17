@@ -9,16 +9,22 @@ void main() {
 
   test('adds up requests, tokens and cost, keeping the latest model', () {
     final cost = const SessionCost()
-        .add(const TurnUsage(
+        .add(
+          const TurnUsage(
             model: 'a/one',
             promptTokens: 900,
             completionTokens: 30,
-            cost: 0.0011))
-        .add(const TurnUsage(
+            cost: 0.0011,
+          ),
+        )
+        .add(
+          const TurnUsage(
             model: 'b/two',
             promptTokens: 10000,
             completionTokens: 400,
-            cost: 0.0204));
+            cost: 0.0204,
+          ),
+        );
 
     expect(cost.requests, 2);
     expect(cost.totalTokens, 11330);
@@ -29,21 +35,30 @@ void main() {
 
   test('says how many requests were not priced', () {
     final cost = const SessionCost()
-        .add(const TurnUsage(
-            model: 'm', promptTokens: 5, completionTokens: 5, cost: 0.0001))
+        .add(
+          const TurnUsage(
+            model: 'm',
+            promptTokens: 5,
+            completionTokens: 5,
+            cost: 0.0001,
+          ),
+        )
         .add(const TurnUsage(model: 'm', promptTokens: 5, completionTokens: 5));
 
     expect(cost.cost, closeTo(0.0001, 1e-9));
     expect(cost.hasCost, isTrue);
-    expect(cost.summary,
-        'Session cost ≈ \$0.0001 · 2 requests · 20 tokens · 1 not priced');
+    expect(
+      cost.summary,
+      'Session cost ≈ \$0.0001 · 2 requests · 20 tokens · 1 not priced',
+    );
   });
 
   test('shows tokens only when the provider reports no cost (#442)', () {
     final cost = const SessionCost()
         .add(const TurnUsage(model: 'm', promptTokens: 5, completionTokens: 5))
-        .add(const TurnUsage(
-            model: 'm', promptTokens: 900, completionTokens: 90));
+        .add(
+          const TurnUsage(model: 'm', promptTokens: 900, completionTokens: 90),
+        );
 
     expect(cost.cost, 0);
     expect(cost.hasCost, isFalse);

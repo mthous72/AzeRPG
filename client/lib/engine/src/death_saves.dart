@@ -77,8 +77,12 @@ MechanicalState clearDeathSaves(MechanicalState state) =>
 /// [state] after [count] failures, such as damage while dying: dead, with
 /// its saves cleared, at the third. [reason] is recorded with
 /// [deadCondition].
-MechanicalState addDeathSaveFailures(MechanicalState state, int count,
-    {required String reason, EngineEnv env = const EngineEnv()}) {
+MechanicalState addDeathSaveFailures(
+  MechanicalState state,
+  int count, {
+  required String reason,
+  EngineEnv env = const EngineEnv(),
+}) {
   final failures = (state.deathSaveFailures ?? 0) + count;
   if (failures >= deathSaveLimit) {
     return killed(state, reason: reason, env: env);
@@ -90,18 +94,32 @@ MechanicalState addDeathSaveFailures(MechanicalState state, int count,
 }
 
 /// [state] dead: [deadCondition] added for [reason], its saves cleared.
-MechanicalState killed(MechanicalState state,
-        {required String reason, EngineEnv env = const EngineEnv()}) =>
-    clearDeathSaves(MechanicalStateEngine(env: env).addCondition(
-        state, deadCondition,
-        source: engineMechanicalSource, reason: reason));
+MechanicalState killed(
+  MechanicalState state, {
+  required String reason,
+  EngineEnv env = const EngineEnv(),
+}) => clearDeathSaves(
+  MechanicalStateEngine(env: env).addCondition(
+    state,
+    deadCondition,
+    source: engineMechanicalSource,
+    reason: reason,
+  ),
+);
 
 /// [state] stable: [stableCondition] added for [reason], its saves cleared.
-MechanicalState stabilized(MechanicalState state,
-        {required String reason, EngineEnv env = const EngineEnv()}) =>
-    clearDeathSaves(MechanicalStateEngine(env: env).addCondition(
-        state, stableCondition,
-        source: engineMechanicalSource, reason: reason));
+MechanicalState stabilized(
+  MechanicalState state, {
+  required String reason,
+  EngineEnv env = const EngineEnv(),
+}) => clearDeathSaves(
+  MechanicalStateEngine(env: env).addCondition(
+    state,
+    stableCondition,
+    source: engineMechanicalSource,
+    reason: reason,
+  ),
+);
 
 /// The seed of the death save of turn [turnId]: the same for the same turn,
 /// so a turn tried again rolls the same die, and not the turn's check's.
@@ -134,22 +152,22 @@ class DeathSaveRoll {
   /// The character's state after the roll.
   final MechanicalState state;
 
-  String get _tally => '${_count(successes, 'success', 'successes')}, '
+  String get _tally =>
+      '${_count(successes, 'success', 'successes')}, '
       '${_count(failures, 'failure', 'failures')}';
 
   /// The result as the player is shown it, such as "Death save: 7, a
   /// failure (1 success, 2 failures)."
   String get summary => switch (outcome) {
-        DeathSaveOutcome.success => 'Death save: $die, a success ($_tally).',
-        DeathSaveOutcome.failure => 'Death save: $die, a failure ($_tally).',
-        DeathSaveOutcome.twoFailures =>
-          'Death save: 1, two failures ($_tally).',
-        DeathSaveOutcome.stable =>
-          'Death save: $die, a third success: $name is stable.',
-        DeathSaveOutcome.dead =>
-          'Death save: $die, a third failure: $name has died.',
-        _ => 'Death save: 20! $name regains 1 hit point and wakes.',
-      };
+    DeathSaveOutcome.success => 'Death save: $die, a success ($_tally).',
+    DeathSaveOutcome.failure => 'Death save: $die, a failure ($_tally).',
+    DeathSaveOutcome.twoFailures => 'Death save: 1, two failures ($_tally).',
+    DeathSaveOutcome.stable =>
+      'Death save: $die, a third success: $name is stable.',
+    DeathSaveOutcome.dead =>
+      'Death save: $die, a third failure: $name has died.',
+    _ => 'Death save: 20! $name regains 1 hit point and wakes.',
+  };
 
   /// What the model is told: the result is final, and what it means for
   /// the narration.
@@ -163,9 +181,10 @@ class DeathSaveRoll {
             'and nothing in this turn brings them back.',
       DeathSaveOutcome.revived =>
         '$name regains 1 hit point and wakes: they can act again.',
-      _ => '$name is unconscious and dying: they cannot act this turn. '
-          'Three failures kill them; three successes, healing or someone '
-          'stabilizing them saves them.',
+      _ =>
+        '$name is unconscious and dying: they cannot act this turn. '
+            'Three failures kill them; three successes, healing or someone '
+            'stabilizing them saves them.',
     };
     return 'Death save this turn, rolled by the engine (final; the narration '
         'must follow it): $summary $then';
@@ -173,17 +192,19 @@ class DeathSaveRoll {
 
   /// Kept on the saved turn as an outcome's payload.
   Map<String, dynamic> get json => {
-        'die': die,
-        'outcome': outcome,
-        'successes': successes,
-        'failures': failures,
-        'summary': summary,
-      };
+    'die': die,
+    'outcome': outcome,
+    'successes': successes,
+    'failures': failures,
+    'summary': summary,
+  };
 
   /// The outcome the saved turn keeps, of kind [deathSaveOutcomeKind].
   TurnOutcome turnOutcome({EngineEnv env = const EngineEnv()}) =>
-      TurnOutcome.validate(
-          {'kind': deathSaveOutcomeKind, 'payload': json}, env);
+      TurnOutcome.validate({
+        'kind': deathSaveOutcomeKind,
+        'payload': json,
+      }, env);
 }
 
 /// The kind of a saved turn's death save outcome.
@@ -192,20 +213,23 @@ const deathSaveOutcomeKind = 'death_save';
 /// The summaries of the death saves in a saved turn's [outcomes], as the
 /// player was shown them.
 List<String> savedDeathSaves(Object? outcomes) => [
-      if (outcomes is List)
-        for (final outcome in outcomes)
-          if (outcome is Map && outcome['kind'] == deathSaveOutcomeKind)
-            if (outcome['payload'] case {'summary': final String summary})
-              summary,
-    ];
+  if (outcomes is List)
+    for (final outcome in outcomes)
+      if (outcome is Map && outcome['kind'] == deathSaveOutcomeKind)
+        if (outcome['payload'] case {'summary': final String summary}) summary,
+];
 
 String _count(int count, String one, String many) =>
     '$count ${count == 1 ? one : many}';
 
 /// The death save of the dying player character [name], whose state is
 /// [state], rolled with [seed]; null when they are not dying.
-DeathSaveRoll? rollDeathSave(String name, MechanicalState state,
-    {required int seed, EngineEnv env = const EngineEnv()}) {
+DeathSaveRoll? rollDeathSave(
+  String name,
+  MechanicalState state, {
+  required int seed,
+  EngineEnv env = const EngineEnv(),
+}) {
   if (!isDying(state)) return null;
   final die = PyRandom(seed).randint(1, 20);
   final engine = MechanicalStateEngine(env: env);
@@ -217,11 +241,20 @@ DeathSaveRoll? rollDeathSave(String name, MechanicalState state,
     outcome = DeathSaveOutcome.revived;
     after = state.hitPointsMaximum == null
         ? state.copyWith({'hit_points_current': 1})
-        : engine.heal(state, 1,
-            source: engineMechanicalSource, reason: 'death save of 20');
-    after = clearDeathSaves(engine.removeCondition(
-        after, _stored(after, unconsciousCondition),
-        source: engineMechanicalSource, reason: 'death save of 20'));
+        : engine.heal(
+            state,
+            1,
+            source: engineMechanicalSource,
+            reason: 'death save of 20',
+          );
+    after = clearDeathSaves(
+      engine.removeCondition(
+        after,
+        _stored(after, unconsciousCondition),
+        source: engineMechanicalSource,
+        reason: 'death save of 20',
+      ),
+    );
   } else if (die >= deathSaveTarget) {
     successes++;
     if (successes >= deathSaveLimit) {
@@ -240,8 +273,9 @@ DeathSaveRoll? rollDeathSave(String name, MechanicalState state,
       outcome = DeathSaveOutcome.dead;
       after = killed(state, reason: 'three death save failures', env: env);
     } else {
-      outcome =
-          die == 1 ? DeathSaveOutcome.twoFailures : DeathSaveOutcome.failure;
+      outcome = die == 1
+          ? DeathSaveOutcome.twoFailures
+          : DeathSaveOutcome.failure;
       after = state.copyWith({
         'death_save_successes': successes,
         'death_save_failures': failures,
@@ -260,5 +294,7 @@ DeathSaveRoll? rollDeathSave(String name, MechanicalState state,
 
 /// The stored spelling of [condition] in [state].
 String _stored(MechanicalState state, String condition) =>
-    state.conditions.firstWhere((item) => item.toLowerCase() == condition,
-        orElse: () => condition);
+    state.conditions.firstWhere(
+      (item) => item.toLowerCase() == condition,
+      orElse: () => condition,
+    );

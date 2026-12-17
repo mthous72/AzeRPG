@@ -34,9 +34,9 @@ String openingInstruction({
 }) {
   final scene = npcName == null
       ? 'Set the opening scene: where $userName is, who or what they find '
-          'there, and the hook from the premise. '
+            'there, and the hook from the premise. '
       : 'Set the opening scene: where $userName is, who $npcName is and how '
-          'they meet, and the hook from the premise. ';
+            'they meet, and the hook from the premise. ';
   return 'Open the campaign. The player has not acted yet. '
       '$scene'
       'End on a moment $userName can respond to, such as a line of dialogue '
@@ -65,13 +65,13 @@ String rewriteGreetingInstruction({
       : "${npcName ?? 'the NPC'}'s character card";
   final player = fromUser
       ? '$userName is the character the greeting is about. The person '
-          'they are talking to or with, written as "you" or by name, is '
-          '${npcName ?? 'whoever they meet'}. Keep what the greeting says '
-          '$userName does and says, but add nothing more for them. '
+            'they are talking to or with, written as "you" or by name, is '
+            '${npcName ?? 'whoever they meet'}. Keep what the greeting says '
+            '$userName does and says, but add nothing more for them. '
       : 'The person the greeting is written to, as "you" or by any other '
-          'name, is $userName: use that name. Keep where $userName is and '
-          'what they see, but leave out their thoughts, feelings, decisions, '
-          'actions and words. ';
+            'name, is $userName: use that name. Keep where $userName is and '
+            'what they see, but leave out their thoughts, feelings, decisions, '
+            'actions and words. ';
   return 'Open the campaign. The player has not acted yet. '
       'Rewrite the greeting below, from $card, as the opening scene. '
       'Keep it as close to the original as you can: the same place, '
@@ -98,16 +98,13 @@ String templateOpening({
   required String? npcName,
   String premise = '',
   String? hook,
-}) =>
-    [
-      'Offline opening:',
-      premise.trim(),
-      hook?.trim() ?? '',
-      npcName == null
-          ? "$userName's story begins."
-          : '$userName meets $npcName.',
-      'What do you do?',
-    ].where((part) => part.isNotEmpty).join(' ');
+}) => [
+  'Offline opening:',
+  premise.trim(),
+  hook?.trim() ?? '',
+  npcName == null ? "$userName's story begins." : '$userName meets $npcName.',
+  'What do you do?',
+].where((part) => part.isNotEmpty).join(' ');
 
 /// The last message of a game master story's opening prompt (#780): the
 /// first scene, written from the premise the game master gave. [npcName] is
@@ -154,10 +151,9 @@ String gameMasterTemplateOpening({
   required String? npcName,
   String premise = '',
   String? hook,
-}) =>
-    [
-      'Offline opening:',
-      premise.trim(),
-      hook?.trim() ?? '',
-      npcName == null ? 'The story begins.' : '$npcName is here.',
-    ].where((part) => part.isNotEmpty).join(' ');
+}) => [
+  'Offline opening:',
+  premise.trim(),
+  hook?.trim() ?? '',
+  npcName == null ? 'The story begins.' : '$npcName is here.',
+].where((part) => part.isNotEmpty).join(' ');

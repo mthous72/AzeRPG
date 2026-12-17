@@ -18,15 +18,15 @@ import 'support/memory_database.dart';
 import 'support/png_fixtures.dart';
 
 Map<String, dynamic> _character(String id, String name, String role) => {
-      'id': id,
-      'name': name,
-      'role': role,
-      'description': 'Someone called $name.',
-      'aliases': <String>[],
-      'goals': ['Find the lost bell'],
-      'personality': ['Curious'],
-      'extensions': <String, dynamic>{},
-    };
+  'id': id,
+  'name': name,
+  'role': role,
+  'description': 'Someone called $name.',
+  'aliases': <String>[],
+  'goals': ['Find the lost bell'],
+  'personality': ['Curious'],
+  'extensions': <String, dynamic>{},
+};
 
 void main() {
   late MemoryDatabase database;
@@ -49,31 +49,38 @@ void main() {
   });
 
   Future<void> seed(WidgetTester tester) => tester.runAsync(() async {
-        await database.put(
-            'characters', 'aria', _character('aria', 'Aria', 'user'));
-        await database.put(
-            'characters', 'brann', _character('brann', 'Brann', 'npc'));
-        await database.put(
-            'characters', 'cora', _character('cora', 'Cora', 'npc'));
-      });
+    await database.put(
+      'characters',
+      'aria',
+      _character('aria', 'Aria', 'user'),
+    );
+    await database.put(
+      'characters',
+      'brann',
+      _character('brann', 'Brann', 'npc'),
+    );
+    await database.put('characters', 'cora', _character('cora', 'Cora', 'npc'));
+  });
 
   Future<void> open(WidgetTester tester, {bool advanced = false}) async {
     tester.view.physicalSize = const Size(1400, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      home: CampaignCreationPage(
-        campaignStore: store,
-        onCreated: (campaign) => created = campaign,
-        advancedFeatures: advanced,
-        library: CharacterLibraryService(database),
-        // Counts the file picks; with no file the pick is cancelled.
-        pickFile: () async {
-          picks++;
-          return files.isEmpty ? null : files.removeAt(0);
-        },
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CampaignCreationPage(
+          campaignStore: store,
+          onCreated: (campaign) => created = campaign,
+          advancedFeatures: advanced,
+          library: CharacterLibraryService(database),
+          // Counts the file picks; with no file the pick is cancelled.
+          pickFile: () async {
+            picks++;
+            return files.isEmpty ? null : files.removeAt(0);
+          },
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
   }
 
@@ -91,14 +98,19 @@ void main() {
       (await tester.runAsync(() => database.list('characters')))!.length;
 
   Future<Map<String, dynamic>> row(
-          WidgetTester tester, String table, String id) async =>
-      (await tester.runAsync(() => database.get(table, id)))!;
+    WidgetTester tester,
+    String table,
+    String id,
+  ) async => (await tester.runAsync(() => database.get(table, id)))!;
 
   Finder field(String label) => find.widgetWithText(TextFormField, label);
 
   /// Sets the editor's [label] field to [value] and saves.
   Future<void> editField(
-      WidgetTester tester, String label, String value) async {
+    WidgetTester tester,
+    String label,
+    String value,
+  ) async {
     await tester.ensureVisible(field(label));
     await tester.enterText(field(label), value);
     await tester.pump();
@@ -113,59 +125,64 @@ void main() {
   }
 
   testWidgets(
-      'createCampaign keeps only members\' copies, and a lone edited NPC '
-      'plays as the player', (tester) async {
-    await seed(tester);
-    final campaign = (await tester.runAsync(() async {
-      final created = await store.createCampaign(
+    'createCampaign keeps only members\' copies, and a lone edited NPC '
+    'plays as the player',
+    (tester) async {
+      await seed(tester);
+      final campaign = (await tester.runAsync(() async {
+        final created = await store.createCampaign(
           title: 'Solo',
           premise: '',
           userCharacterId: 'brann',
           characterCopies: {
             'brann': _character('other-id', 'Brann Edited', 'npc'),
             'cora': _character('cora', 'Cora Edited', 'npc'),
-          });
-      return database.get('campaigns', created.id);
-    }))!;
-    final copies = campaign[characterCopiesKey] as Map;
-    expect(copies.keys, ['brann']);
-    expect((copies['brann'] as Map)['name'], 'Brann Edited');
-    expect((copies['brann'] as Map)['id'], 'brann');
-    expect((copies['brann'] as Map)['role'], 'user');
-    expect((await row(tester, 'characters', 'brann'))['name'], 'Brann');
-  });
+          },
+        );
+        return database.get('campaigns', created.id);
+      }))!;
+      final copies = campaign[characterCopiesKey] as Map;
+      expect(copies.keys, ['brann']);
+      expect((copies['brann'] as Map)['name'], 'Brann Edited');
+      expect((copies['brann'] as Map)['id'], 'brann');
+      expect((copies['brann'] as Map)['role'], 'user');
+      expect((await row(tester, 'characters', 'brann'))['name'], 'Brann');
+    },
+  );
 
   group('Edit (#736)', () {
     testWidgets(
-        'edits a reused character for this campaign only, saving no new one',
-        (tester) async {
-      await seed(tester);
-      await open(tester);
-      await chooseAriaAndBrann(tester);
+      'edits a reused character for this campaign only, saving no new one',
+      (tester) async {
+        await seed(tester);
+        await open(tester);
+        await chooseAriaAndBrann(tester);
 
-      await tapKey(tester, 'simple-npc-edit-0');
-      expect(find.text('Edit Brann'), findsOneWidget);
-      await editField(tester, 'Name', 'Brann the Bold');
-      expect(find.byType(CharacterSetupPage), findsNothing);
-      expect(find.text('Brann the Bold'), findsOneWidget);
+        await tapKey(tester, 'simple-npc-edit-0');
+        expect(find.text('Edit Brann'), findsOneWidget);
+        await editField(tester, 'Name', 'Brann the Bold');
+        expect(find.byType(CharacterSetupPage), findsNothing);
+        expect(find.text('Brann the Bold'), findsOneWidget);
 
-      await tapKey(tester, 'simple-play');
-      final campaign = await row(tester, 'campaigns', created!.id);
-      expect(campaign['primary_npc_id'], 'brann');
-      final copies = campaign[characterCopiesKey] as Map;
-      expect(copies.keys, ['brann']);
-      expect((copies['brann'] as Map)['name'], 'Brann the Bold');
-      expect((copies['brann'] as Map)['id'], 'brann');
-      // The saved character is unchanged and no character was added.
-      expect((await row(tester, 'characters', 'brann'))['name'], 'Brann');
-      expect(await characterRows(tester), 3);
-    });
+        await tapKey(tester, 'simple-play');
+        final campaign = await row(tester, 'campaigns', created!.id);
+        expect(campaign['primary_npc_id'], 'brann');
+        final copies = campaign[characterCopiesKey] as Map;
+        expect(copies.keys, ['brann']);
+        expect((copies['brann'] as Map)['name'], 'Brann the Bold');
+        expect((copies['brann'] as Map)['id'], 'brann');
+        // The saved character is unchanged and no character was added.
+        expect((await row(tester, 'characters', 'brann'))['name'], 'Brann');
+        expect(await characterRows(tester), 3);
+      },
+    );
 
     testWidgets('edits an imported card', (tester) async {
       await open(tester);
       final bytes = utf8.encode(jsonEncode(charaCardV2(name: 'Mara')));
       files.add(
-          PlatformFile(name: 'mara.json', size: bytes.length, bytes: bytes));
+        PlatformFile(name: 'mara.json', size: bytes.length, bytes: bytes),
+      );
       await tapKey(tester, 'simple-character');
       await tap(tester, find.text('Use this character'));
       expect(await characterRows(tester), 1);
@@ -176,14 +193,17 @@ void main() {
 
       final campaign = await row(tester, 'campaigns', created!.id);
       final id = campaign['user_character_id'] as String;
-      expect(((campaign[characterCopiesKey] as Map)[id] as Map)['name'],
-          'Mara Vell');
+      expect(
+        ((campaign[characterCopiesKey] as Map)[id] as Map)['name'],
+        'Mara Vell',
+      );
       expect((await row(tester, 'characters', id))['name'], 'Mara');
       expect(await characterRows(tester), 1);
     });
 
-    testWidgets('a name another chosen character has keeps the editor open',
-        (tester) async {
+    testWidgets('a name another chosen character has keeps the editor open', (
+      tester,
+    ) async {
       await seed(tester);
       await open(tester);
       await chooseAriaAndBrann(tester);
@@ -207,8 +227,9 @@ void main() {
       expect(campaign[characterCopiesKey], isNull);
     });
 
-    testWidgets('with Advanced features on, Edit then Create keeps the edit',
-        (tester) async {
+    testWidgets('with Advanced features on, Edit then Create keeps the edit', (
+      tester,
+    ) async {
       await seed(tester);
       await open(tester, advanced: true);
       await tap(tester, find.text('Set up').first);
@@ -219,18 +240,23 @@ void main() {
       expect(find.text('Aria Swift'), findsOneWidget);
 
       await tester.enterText(
-          find.widgetWithText(TextField, 'Campaign title'), 'Bells');
+        find.widgetWithText(TextField, 'Campaign title'),
+        'Bells',
+      );
       await tap(tester, find.text('Create and play'));
       final campaign = await row(tester, 'campaigns', created!.id);
-      expect(((campaign[characterCopiesKey] as Map)['aria'] as Map)['name'],
-          'Aria Swift');
+      expect(
+        ((campaign[characterCopiesKey] as Map)['aria'] as Map)['name'],
+        'Aria Swift',
+      );
       expect((await row(tester, 'characters', 'aria'))['name'], 'Aria');
       expect(await characterRows(tester), 3);
     });
   });
 
-  testWidgets('plays with a saved character and saved NPCs, saving no copy',
-      (tester) async {
+  testWidgets('plays with a saved character and saved NPCs, saving no copy', (
+    tester,
+  ) async {
     await seed(tester);
     await open(tester);
 
@@ -258,8 +284,9 @@ void main() {
     await tapKey(tester, 'simple-play');
     expect(created, isNotNull);
     expect(picks, 0);
-    final campaign =
-        (await tester.runAsync(() => database.get('campaigns', created!.id)))!;
+    final campaign = (await tester.runAsync(
+      () => database.get('campaigns', created!.id),
+    ))!;
     expect(campaign['user_character_id'], 'aria');
     expect(campaign['primary_npc_id'], 'brann');
     expect(campaign['additional_npc_ids'], ['cora']);
@@ -291,7 +318,9 @@ void main() {
 
     await tapKey(tester, 'simple-add-npc');
     await tester.enterText(
-        find.byKey(const Key('saved-character-search')), 'cor');
+      find.byKey(const Key('saved-character-search')),
+      'cor',
+    );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('saved-character-brann')), findsNothing);
     expect(find.byKey(const Key('saved-character-cora')), findsOneWidget);
@@ -307,10 +336,16 @@ void main() {
     expect(picks, 1);
   });
 
-  testWidgets('with every saved NPC chosen, Add another imports at once',
-      (tester) async {
-    await tester.runAsync(() => database.put(
-        'characters', 'brann', _character('brann', 'Brann', 'npc')));
+  testWidgets('with every saved NPC chosen, Add another imports at once', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => database.put(
+        'characters',
+        'brann',
+        _character('brann', 'Brann', 'npc'),
+      ),
+    );
     await open(tester);
 
     await tapKey(tester, 'simple-add-npc');
@@ -320,8 +355,9 @@ void main() {
     expect(picks, 1);
   });
 
-  testWidgets('with Advanced features on, Set up offers saved characters',
-      (tester) async {
+  testWidgets('with Advanced features on, Set up offers saved characters', (
+    tester,
+  ) async {
     await seed(tester);
     await open(tester, advanced: true);
 

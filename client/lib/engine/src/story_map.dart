@@ -81,7 +81,9 @@ const _placeFields = {
 /// `contentLimitsText`) when given.
 String storyMapSystemPrompt(Campaign campaign, {String contentLimits = ''}) {
   final safety = withContentLimits(
-      campaign.promptSettings.contentBoundaries, contentLimits);
+    campaign.promptSettings.contentBoundaries,
+    contentLimits,
+  );
   return pyStrip(safety).isEmpty
       ? storyMapInstructions
       : '$storyMapInstructions\n\n[safety]\n$safety';
@@ -110,12 +112,15 @@ class StoryTurn {
 /// [sent] the turns that are in the message. Only places the player may
 /// know are listed (see `knownPlacesText`).
 ({String text, int sent, int leftOut}) storyMapUserMessage(
-    List<StoryTurn> turns,
-    {LocationMap? map}) {
+  List<StoryTurn> turns, {
+  LocationMap? map,
+}) {
   final length = turns.isEmpty
       ? storyMapMaxSummary
-      : (storyMapInputBudget ~/ turns.length)
-          .clamp(storyMapMinSummary, storyMapMaxSummary);
+      : (storyMapInputBudget ~/ turns.length).clamp(
+          storyMapMinSummary,
+          storyMapMaxSummary,
+        );
   final items = [
     for (final turn in turns)
       jsonEncode({
@@ -182,7 +187,7 @@ class StoryMapReply {
 /// again can succeed. The message never quotes the reply.
 class StoryMapReplyError extends EngineError {
   const StoryMapReplyError(this.problem)
-      : super('The model returned places that could not be used. Try again.');
+    : super('The model returned places that could not be used. Try again.');
 
   /// What was wrong, for logs and tests. It never quotes the reply.
   final String problem;
@@ -228,21 +233,23 @@ StoryMapReply parseStoryMapReply(String raw) {
       skipped++;
       continue;
     }
-    places.add(StoryPlaceProposal(
-      name: name,
-      updates: {
-        for (final MapEntry(:key, :value) in item.entries)
-          if (key is String && _placeFields.contains(key))
-            if (_field(key, value, item) case final kept?) key: kept,
-      },
-      turns: [
-        ...{
-          if (item['turns'] case final List turns)
-            for (final turn in turns)
-              if (turn is int) turn,
+    places.add(
+      StoryPlaceProposal(
+        name: name,
+        updates: {
+          for (final MapEntry(:key, :value) in item.entries)
+            if (key is String && _placeFields.contains(key))
+              key: ?_field(key, value, item),
         },
-      ],
-    ));
+        turns: [
+          ...{
+            if (item['turns'] case final List turns)
+              for (final turn in turns)
+                if (turn is int) turn,
+          },
+        ],
+      ),
+    );
   }
   return StoryMapReply(places: places, skipped: skipped);
 }
@@ -253,31 +260,33 @@ Object? _field(String key, Object? value, Map<dynamic, dynamic> place) =>
     switch (key) {
       'name' => value,
       'aliases' when value is List => [
-          for (final alias in value)
-            if (alias is String &&
-                pyStrip(alias).isNotEmpty &&
-                pyLen(alias) <= _nameLength)
-              alias,
-        ],
+        for (final alias in value)
+          if (alias is String &&
+              pyStrip(alias).isNotEmpty &&
+              pyLen(alias) <= _nameLength)
+            alias,
+      ],
       'kind' when LocationKind.values.contains(value) => value,
       'building_type'
           when BuildingType.values.contains(value) &&
               place['kind'] == LocationKind.building =>
         value,
-      'description' when value is String =>
-        _cutProposedDescription(value, _descriptionLength),
+      'description' when value is String => _cutProposedDescription(
+        value,
+        _descriptionLength,
+      ),
       'parent' when value is String && pyStrip(value).isNotEmpty => value,
       'links' when value is List => [
-          for (final link in value)
-            if (link is Map && link['to'] is String)
-              {
-                'to': link['to'],
-                if (CompassDirection.values.contains(link['direction']))
-                  'direction': link['direction'],
-                if (LinkDistance.values.contains(link['distance']))
-                  'distance': link['distance'],
-              },
-        ],
+        for (final link in value)
+          if (link is Map && link['to'] is String)
+            {
+              'to': link['to'],
+              if (CompassDirection.values.contains(link['direction']))
+                'direction': link['direction'],
+              if (LinkDistance.values.contains(link['distance']))
+                'distance': link['distance'],
+            },
+      ],
       'discovery' when LocationDiscovery.values.contains(value) => value,
       _ => null,
     };

@@ -40,17 +40,22 @@ void main() {
 
     test('a section gives the same text whatever else is selected', () {
       final all = _randomizer.generate(seed: 77, sections: _all);
-      final premiseOnly =
-          _randomizer.generate(seed: 77, sections: {RandomizerSection.premise});
-      final worldOnly =
-          _randomizer.generate(seed: 77, sections: {RandomizerSection.world});
+      final premiseOnly = _randomizer.generate(
+        seed: 77,
+        sections: {RandomizerSection.premise},
+      );
+      final worldOnly = _randomizer.generate(
+        seed: 77,
+        sections: {RandomizerSection.world},
+      );
 
       expect(all.storyTone, startsWith(premiseOnly.storyTone));
       expect(worldOnly.worldRules, all.worldRules);
     });
 
     test('unselected sections and the player\'s own lines are kept', () {
-      const current = 'Premise: My own premise.\n'
+      const current =
+          'Premise: My own premise.\n'
           'Opening hook: My own hook.\n'
           'Tone: My tone.\n'
           'Keep the dragon friendly.';
@@ -63,16 +68,20 @@ void main() {
       );
 
       expect(
-          result.storyTone,
-          startsWith('Premise: My own premise.\n'
-              'Opening hook: My own hook.\nTone: '));
+        result.storyTone,
+        startsWith(
+          'Premise: My own premise.\n'
+          'Opening hook: My own hook.\nTone: ',
+        ),
+      );
       expect(result.storyTone, isNot(contains('Tone: My tone.')));
       expect(result.storyTone, endsWith('Keep the dragon friendly.'));
       expect(result.worldRules, 'No guns.');
     });
 
     test('options touching the content boundaries are never chosen', () {
-      const boundaries = 'No violence, gore, death, horror, war, crime, '
+      const boundaries =
+          'No violence, gore, death, horror, war, crime, '
           'plague or grief, please.';
       const banned = [
         'A body is found',
@@ -88,7 +97,10 @@ void main() {
       ];
       for (var seed = 0; seed < 200; seed++) {
         final result = _randomizer.generate(
-            seed: seed, sections: _all, contentBoundaries: boundaries);
+          seed: seed,
+          sections: _all,
+          contentBoundaries: boundaries,
+        );
         final text = '${result.storyTone}\n${result.worldRules}';
         for (final word in banned) {
           expect(text, isNot(contains(word)), reason: 'seed $seed: $word');
@@ -108,12 +120,17 @@ void main() {
     });
 
     test('rejects seeds out of range', () {
-      expect(() => _randomizer.generate(seed: -1, sections: _all),
-          throwsRangeError);
       expect(
-          () => _randomizer.generate(
-              seed: CampaignSettingsRandomizer.maxSeed + 1, sections: _all),
-          throwsRangeError);
+        () => _randomizer.generate(seed: -1, sections: _all),
+        throwsRangeError,
+      );
+      expect(
+        () => _randomizer.generate(
+          seed: CampaignSettingsRandomizer.maxSeed + 1,
+          sections: _all,
+        ),
+        throwsRangeError,
+      );
     });
   });
 
@@ -149,21 +166,25 @@ void main() {
 
     setUp(() => seeds = [101, 202, 303]);
 
-    Future<void> openPage(WidgetTester tester,
-        {SettingsRepository? repository,
-        ValueChanged<CampaignPromptSettings>? onSave}) async {
+    Future<void> openPage(
+      WidgetTester tester, {
+      SettingsRepository? repository,
+      ValueChanged<CampaignPromptSettings>? onSave,
+    }) async {
       tester.view.physicalSize = const Size(1000, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
-        home: CampaignSettingsPage(
-          defaults: repository == null
-              ? null
-              : DefaultPromptSettingsStore(repository),
-          onSave: onSave,
-          newSeed: nextSeed,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CampaignSettingsPage(
+            defaults: repository == null
+                ? null
+                : DefaultPromptSettingsStore(repository),
+            onSave: onSave,
+            newSeed: nextSeed,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
     }
 
@@ -175,8 +196,9 @@ void main() {
     String dialogField(WidgetTester tester, String key) =>
         tester.widget<TextField>(find.byKey(Key(key))).controller!.text;
 
-    testWidgets('proposes settings from a shown seed and applies them',
-        (tester) async {
+    testWidgets('proposes settings from a shown seed and applies them', (
+      tester,
+    ) async {
       await openPage(tester);
 
       await tester.tap(find.text('Randomize settings'));
@@ -201,21 +223,26 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(
-          find.byKey(const Key('randomize-world')), '- Only my rule.');
+        find.byKey(const Key('randomize-world')),
+        '- Only my rule.',
+      );
       await tester.tap(find.text('Apply'));
       await tester.pumpAndSettle();
 
       expect(field(tester, 'World rules'), '- Only my rule.');
     });
 
-    testWidgets('a typed seed reproduces its result; a bad one is refused',
-        (tester) async {
+    testWidgets('a typed seed reproduces its result; a bad one is refused', (
+      tester,
+    ) async {
       await openPage(tester);
       await tester.tap(find.text('Randomize settings'));
       await tester.pumpAndSettle();
 
       await tester.enterText(
-          find.byKey(const Key('randomize-seed')), '99999999999');
+        find.byKey(const Key('randomize-seed')),
+        '99999999999',
+      );
       await tester.tap(find.text('Use seed'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Enter a whole number'), findsOneWidget);
@@ -225,8 +252,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Enter a whole number'), findsNothing);
-      expect(dialogField(tester, 'randomize-story'),
-          _randomizer.generate(seed: 4242, sections: _all).storyTone);
+      expect(
+        dialogField(tester, 'randomize-story'),
+        _randomizer.generate(seed: 4242, sections: _all).storyTone,
+      );
     });
 
     testWidgets('regenerate uses a new seed', (tester) async {
@@ -238,14 +267,18 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(dialogField(tester, 'randomize-seed'), '202');
-      expect(dialogField(tester, 'randomize-story'),
-          _randomizer.generate(seed: 202, sections: _all).storyTone);
+      expect(
+        dialogField(tester, 'randomize-story'),
+        _randomizer.generate(seed: 202, sections: _all).storyTone,
+      );
     });
 
     testWidgets('only the selected sections change', (tester) async {
       await openPage(tester);
       await tester.enterText(
-          find.widgetWithText(TextField, 'World rules'), 'My world.');
+        find.widgetWithText(TextField, 'World rules'),
+        'My world.',
+      );
       await tester.tap(find.text('Randomize settings'));
       await tester.pumpAndSettle();
 
@@ -258,8 +291,9 @@ void main() {
       expect(field(tester, 'Story and tone'), contains('Premise: '));
     });
 
-    testWidgets('with no section selected nothing can be applied',
-        (tester) async {
+    testWidgets('with no section selected nothing can be applied', (
+      tester,
+    ) async {
       await openPage(tester);
       await tester.tap(find.text('Randomize settings'));
       await tester.pumpAndSettle();
@@ -270,15 +304,18 @@ void main() {
       }
 
       expect(find.text('Choose at least one section.'), findsOneWidget);
-      final apply = tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Apply'));
+      final apply = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Apply'),
+      );
       expect(apply.onPressed, isNull);
     });
 
     testWidgets('cancel changes nothing', (tester) async {
       await openPage(tester);
       await tester.enterText(
-          find.widgetWithText(TextField, 'Story and tone'), 'Unchanged.');
+        find.widgetWithText(TextField, 'Story and tone'),
+        'Unchanged.',
+      );
       await tester.tap(find.text('Randomize settings'));
       await tester.pumpAndSettle();
 
@@ -292,7 +329,9 @@ void main() {
     testWidgets('undo restores the settings from before', (tester) async {
       await openPage(tester);
       await tester.enterText(
-          find.widgetWithText(TextField, 'Story and tone'), 'Before.');
+        find.widgetWithText(TextField, 'Story and tone'),
+        'Before.',
+      );
       await tester.tap(find.text('Randomize settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Apply'));
@@ -306,15 +345,19 @@ void main() {
       expect(find.text('Undo randomize'), findsNothing);
     });
 
-    testWidgets('boundaries and instructions are kept, and saving persists',
-        (tester) async {
+    testWidgets('boundaries and instructions are kept, and saving persists', (
+      tester,
+    ) async {
       final repository = MemorySettingsRepository();
       await openPage(tester, repository: repository);
       await tester.enterText(
-          find.widgetWithText(TextField, 'Content boundaries'), 'No horror.');
+        find.widgetWithText(TextField, 'Content boundaries'),
+        'No horror.',
+      );
       await tester.enterText(
-          find.widgetWithText(TextField, 'Custom system instructions'),
-          'Keep it short.');
+        find.widgetWithText(TextField, 'Custom system instructions'),
+        'Keep it short.',
+      );
       await tester.tap(find.text('Randomize settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Apply'));
@@ -323,10 +366,15 @@ void main() {
       await tester.tap(find.text('Save settings'));
       await tester.pumpAndSettle();
 
-      final stored = CampaignPromptSettings.fromJson(repository
-          .values[defaultCampaignPromptSettingsKey] as Map<String, dynamic>);
+      final stored = CampaignPromptSettings.fromJson(
+        repository.values[defaultCampaignPromptSettingsKey]
+            as Map<String, dynamic>,
+      );
       final expected = _randomizer.generate(
-          seed: 101, sections: _all, contentBoundaries: 'No horror.');
+        seed: 101,
+        sections: _all,
+        contentBoundaries: 'No horror.',
+      );
       expect(stored.storyTone, expected.storyTone);
       expect(stored.worldRules, expected.worldRules);
       expect(stored.contentBoundaries, 'No horror.');
@@ -335,27 +383,34 @@ void main() {
   });
 
   group('slip', () {
-    testWidgets('the randomize dialog fits a phone at large text',
-        (tester) async {
+    testWidgets('the randomize dialog fits a phone at large text', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await tester.pumpWidget(MaterialApp(
-        theme: storybookTheme(),
-        home: CampaignSettingsPage(onSave: (_) {}, newSeed: () => 101),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: storybookTheme(),
+          home: CampaignSettingsPage(onSave: (_) {}, newSeed: () => 101),
+        ),
+      );
       await tester.pumpAndSettle();
 
       final randomize = find.text('Randomize settings');
-      await tester.scrollUntilVisible(randomize, 200,
-          maxScrolls: 200,
-          scrollable: find
-              .descendant(
-                  of: find.byKey(const Key('open-book-page-0')),
-                  matching: find.byType(Scrollable))
-              .first);
+      await tester.scrollUntilVisible(
+        randomize,
+        200,
+        maxScrolls: 200,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('open-book-page-0')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(randomize);
       await tester.pumpAndSettle();

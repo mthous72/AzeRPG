@@ -282,8 +282,11 @@ TurnReply? readRecoveredUpdates(String reply, String narration) {
   if (!object.keys.any((key) => key.toLowerCase() == 'proposals')) {
     return null;
   }
-  final read = _read({...object, 'narration': narration},
-      TurnReplyFormat.structured, <String>{});
+  final read = _read(
+    {...object, 'narration': narration},
+    TurnReplyFormat.structured,
+    <String>{},
+  );
   return read.problem == null ? read : null;
 }
 
@@ -301,11 +304,14 @@ TurnReply _plainReply(String raw) {
   final narration = raw.substring(0, end);
   if (pyStrip(narration).isEmpty) {
     return _failed(
-        TurnReplyFormat.textThenObject, TurnReplyProblem.noNarration);
+      TurnReplyFormat.textThenObject,
+      TurnReplyProblem.noNarration,
+    );
   }
   final list = raw.codeUnitAt(object) == _bracket;
-  final objectEnd =
-      list ? _balancedEnd(raw, object) : balancedObjectEnd(raw, object);
+  final objectEnd = list
+      ? _balancedEnd(raw, object)
+      : balancedObjectEnd(raw, object);
   Object? decoded;
   if (objectEnd != null) {
     try {
@@ -415,10 +421,10 @@ const _newline = 0x0a;
 int? _lineOpensReply(String text, int line, {required bool complete}) {
   int? undecided() => complete ? -1 : null;
   int? opensAt(int brace) => switch (_opensReply(text, brace)) {
-        true => brace,
-        false => -1,
-        null => undecided(),
-      };
+    true => brace,
+    false => -1,
+    null => undecided(),
+  };
   var i = line;
   while (i < text.length && _isLineSpace(text.codeUnitAt(i))) {
     i++;
@@ -457,8 +463,9 @@ bool _isLineSpace(int unit) => unit == 0x20 || unit == 0x09;
 /// when [text] ends before it is known.
 bool? _opensReply(String text, int start) {
   bool? result = false;
-  final openers =
-      text.codeUnitAt(start) == _bracket ? _lateListOpeners : _lateOpeners;
+  final openers = text.codeUnitAt(start) == _bracket
+      ? _lateListOpeners
+      : _lateOpeners;
   for (final pieces in openers) {
     switch (_piecesFollow(text, start + 1, pieces)) {
       case true:
@@ -523,11 +530,11 @@ TurnReply _failed(String format, String problem) =>
 /// The narration and proposals of a decoded reply object.
 TurnReply _read(Object? decoded, String format, Set<String> repairs) {
   TurnReply failed(String problem) => TurnReply(
-        narration: '',
-        format: format,
-        repairs: repairs,
-        problem: problem,
-      );
+    narration: '',
+    format: format,
+    repairs: repairs,
+    problem: problem,
+  );
   if (decoded is! Map<String, dynamic>) {
     return failed(TurnReplyProblem.notJson);
   }
@@ -592,8 +599,10 @@ Map<String, dynamic> _envelope(
   final result = Map<String, dynamic>.of(proposal);
   final type = result['type'];
   if (type is! String) return result;
-  final canonical = _typeSynonyms[
-      pyStrip(type).toLowerCase().replaceAll(_spacesOrHyphens, '_')];
+  final canonical =
+      _typeSynonyms[pyStrip(type)
+          .toLowerCase()
+          .replaceAll(_spacesOrHyphens, '_')];
   if (canonical == null) return result;
   if (canonical != type) {
     result['type'] = canonical;

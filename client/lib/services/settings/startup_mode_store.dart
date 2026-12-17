@@ -16,10 +16,10 @@ enum StartupMode {
 
   /// The saved name; anything else, or nothing, is [ask].
   static StartupMode parse(Object? stored) => switch (stored) {
-        'simple' => simple,
-        'advanced' => advanced,
-        _ => ask,
-      };
+    'simple' => simple,
+    'advanced' => advanced,
+    _ => ask,
+  };
 }
 
 /// The player's start-up mode, one setting of this device (#789).

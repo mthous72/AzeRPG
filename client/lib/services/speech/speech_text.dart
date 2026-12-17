@@ -11,8 +11,10 @@ final _quote = RegExp(r'^[ \t]*>[ \t]?', multiLine: true);
 final _bullet = RegExp(r'^[ \t]*(?:[-*+]|\d{1,3}[.)])[ \t]+', multiLine: true);
 final _link = RegExp(r'!?\[([^\]\n]*)\]\([^)\n]*\)');
 final _code = RegExp('`+');
-final _underscores = RegExp(r'(^|[^\w])__([^\s_](?:[^_\n]*?[^\s_])?)__(?!\w)'
-    r'|(^|[^\w])_([^\s_](?:[^_\n]*?[^\s_])?)_(?!\w)');
+final _underscores = RegExp(
+  r'(^|[^\w])__([^\s_](?:[^_\n]*?[^\s_])?)__(?!\w)'
+  r'|(^|[^\w])_([^\s_](?:[^_\n]*?[^\s_])?)_(?!\w)',
+);
 
 /// [narration] without markdown and the asterisks of its roleplay markup
 /// (#745): heading marks, rules, quote marks, list bullets and numbers,
@@ -28,10 +30,11 @@ String speechText(String narration) {
       .replaceAllMapped(_link, (match) => match[1]!)
       .replaceAll(_code, '')
       .replaceAllMapped(
-          _underscores,
-          (match) => match[1] != null
-              ? '${match[1]}${match[2]}'
-              : '${match[3]}${match[4]}');
+        _underscores,
+        (match) => match[1] != null
+            ? '${match[1]}${match[2]}'
+            : '${match[3]}${match[4]}',
+      );
   text = roleplayPlainText(text);
   return text
       .split('\n')
@@ -101,8 +104,9 @@ List<String> speechChunks(String text, {int max = 3500}) {
       // At the last space that fits; with none, at [max] without splitting
       // a surrogate pair (#529).
       final space = sentence.lastIndexOf(' ', max);
-      final head =
-          space > 0 ? sentence.substring(0, space) : cutText(sentence, max);
+      final head = space > 0
+          ? sentence.substring(0, space)
+          : cutText(sentence, max);
       chunks.add(head.trim());
       sentence = sentence.substring(head.length).trim();
     }

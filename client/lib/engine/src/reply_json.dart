@@ -28,8 +28,11 @@ const surroundingTextRemoved = 'surrounding_text_removed';
 /// Also suits other model replies (story map; check decisions), which do
 /// not use it yet. Turn replies (#407) have their own reader,
 /// `readTurnReply`, which shares [balancedObjectEnd].
-Map<String, dynamic> readReplyObject(String raw,
-    {Set<String>? repairs, int maxStarts = 8}) {
+Map<String, dynamic> readReplyObject(
+  String raw, {
+  Set<String>? repairs,
+  int maxStarts = 8,
+}) {
   final Object? whole;
   try {
     whole = pyJsonDecode(stripCodeFence(raw));

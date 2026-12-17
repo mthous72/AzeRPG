@@ -85,7 +85,11 @@ double _distanceSquared(_Point a, _Point b) {
 /// place of [map] but [exceptId]: ([x], [y]) itself when it is free, then
 /// the points of each ring round it, from north clockwise (#353).
 (double, double) nearestFreeSpot(
-    LocationMap map, String exceptId, double x, double y) {
+  LocationMap map,
+  String exceptId,
+  double x,
+  double y,
+) {
   final taken = [
     for (final location in map.locations)
       if (location.id != exceptId)
@@ -96,13 +100,15 @@ double _distanceSquared(_Point a, _Point b) {
       taken.every((other) => _distanceSquared(point, other) >= reach);
   final ideal = _at(x, y);
   if (free(ideal)) return ideal;
-  for (var ring = 1;; ring++) {
+  for (var ring = 1; ; ring++) {
     final count = 8 * ring;
     final radius = ring * mapMinimumGap;
     for (var slot = 0; slot < count; slot++) {
       final angle = 2 * pi * slot / count;
-      final point =
-          _at(ideal.$1 + radius * sin(angle), ideal.$2 - radius * cos(angle));
+      final point = _at(
+        ideal.$1 + radius * sin(angle),
+        ideal.$2 - radius * cos(angle),
+      );
       if (free(point)) return point;
     }
   }
@@ -153,8 +159,7 @@ MapLayout layOutMap(LocationMap map) {
       location.id: map.routesOf(location.id),
   };
   final hasChildren = {
-    for (final location in map.locations)
-      if (location.parentId case final parent?) parent,
+    for (final location in map.locations) ?location.parentId,
   };
   bool connected(Location location) =>
       location.parentId != null ||
@@ -173,13 +178,15 @@ MapLayout layOutMap(LocationMap map) {
   /// ring around it, from north clockwise.
   _Point nearestFree(_Point ideal) {
     if (free(ideal)) return ideal;
-    for (var ring = 1;; ring++) {
+    for (var ring = 1; ; ring++) {
       final count = 8 * ring;
       final radius = ring * mapMinimumGap;
       for (var slot = 0; slot < count; slot++) {
         final angle = 2 * pi * slot / count;
-        final point =
-            _at(ideal.$1 + radius * sin(angle), ideal.$2 - radius * cos(angle));
+        final point = _at(
+          ideal.$1 + radius * sin(angle),
+          ideal.$2 - radius * cos(angle),
+        );
         if (free(point)) return point;
       }
     }
@@ -197,14 +204,16 @@ MapLayout layOutMap(LocationMap map) {
   /// one: the free spot nearest to [hint], or the first from north
   /// clockwise.
   _Point around(_Point centre, _Point? hint) {
-    for (var ring = 1;; ring++) {
+    for (var ring = 1; ; ring++) {
       final count = 6 * ring;
       final radius = ring * mapChildGap;
       _Point? best;
       for (var slot = 0; slot < count; slot++) {
         final angle = 2 * pi * slot / count;
         final point = _at(
-            centre.$1 + radius * sin(angle), centre.$2 - radius * cos(angle));
+          centre.$1 + radius * sin(angle),
+          centre.$2 - radius * cos(angle),
+        );
         if (!free(point)) continue;
         if (hint == null) return point;
         if (best == null ||
@@ -289,9 +298,11 @@ MapLayout layOutMap(LocationMap map) {
     final bounds = measured.isEmpty ? positions.values.toList() : measured;
     final left = bounds.map((point) => point.$1).reduce(max) + mapClusterMargin;
     final top = bounds.map((point) => point.$2).reduce(min);
-    for (var index = 0;; index++) {
-      final point = _at(left + (index ~/ mapClusterRows) * mapClusterGap,
-          top + (index % mapClusterRows) * mapClusterGap);
+    for (var index = 0; ; index++) {
+      final point = _at(
+        left + (index ~/ mapClusterRows) * mapClusterGap,
+        top + (index % mapClusterRows) * mapClusterGap,
+      );
       if (free(point)) return point;
     }
   }

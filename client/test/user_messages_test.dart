@@ -30,18 +30,24 @@ void main() {
         const TurnStreamException('Unable to reach the campaign server'),
         const OpenRouterException('Unable to reach the campaign server'),
       ]) {
-        expect(describeFailure('Could not save', error),
-            'Could not save: Unable to reach the campaign server');
+        expect(
+          describeFailure('Could not save', error),
+          'Could not save: Unable to reach the campaign server',
+        );
       }
     });
 
     test('hides other errors behind the hint', () {
       final error = StateError('database is locked');
       expect(playerMessage(error), isNull);
-      expect(describeFailure('Could not save', error),
-          'Could not save. Try again.');
-      expect(describeFailure('Could not import', error, hint: 'Check it.'),
-          'Could not import. Check it.');
+      expect(
+        describeFailure('Could not save', error),
+        'Could not save. Try again.',
+      );
+      expect(
+        describeFailure('Could not import', error, hint: 'Check it.'),
+        'Could not import. Check it.',
+      );
     });
   });
 
@@ -59,17 +65,21 @@ void main() {
 
     for (final mode in [ProviderMode.offline, ProviderMode.direct]) {
       test('names the device in ${mode.name} mode', () async {
-        expect(await errorFor(StateError('locked'), mode),
-            'Unable to load this campaign from the device.');
+        expect(
+          await errorFor(StateError('locked'), mode),
+          'Unable to load this campaign from the device.',
+        );
       });
     }
 
     test("keeps the provider's own message", () async {
       expect(
-          await errorFor(
-              const TurnStreamException('Offline storage is not available'),
-              ProviderMode.offline),
-          'Offline storage is not available.');
+        await errorFor(
+          const TurnStreamException('Offline storage is not available'),
+          ProviderMode.offline,
+        ),
+        'Offline storage is not available.',
+      );
     });
   });
 }

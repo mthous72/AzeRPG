@@ -27,21 +27,28 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   useIsolatedAppStorage();
 
-  Uint8List cardPng(String name) => (PngBuilder()
-        ..image()
-        ..tEXt('chara', charaPayload(charaCardV2(name: name))))
-      .build();
+  Uint8List cardPng(String name) =>
+      (PngBuilder()
+            ..image()
+            ..tEXt('chara', charaPayload(charaCardV2(name: name))))
+          .build();
 
   PlatformFile pngFile(String name) {
     final png = cardPng(name);
     return PlatformFile(
-        name: '${name.toLowerCase()}.png', size: png.length, bytes: png);
+      name: '${name.toLowerCase()}.png',
+      size: png.length,
+      bytes: png,
+    );
   }
 
   PlatformFile jsonFile(String name) {
     final bytes = utf8.encode(jsonEncode(charaCardV2(name: name)));
     return PlatformFile(
-        name: '${name.toLowerCase()}.json', size: bytes.length, bytes: bytes);
+      name: '${name.toLowerCase()}.json',
+      size: bytes.length,
+      bytes: bytes,
+    );
   }
 
   PlatformFile fixture(String name) {
@@ -50,21 +57,24 @@ void main() {
   }
 
   group('problemWith', () {
-    CharacterCard card(
-            {String name = 'Mara',
-            List<Map<String, dynamic>> diagnostics = const []}) =>
-        CharacterCard.fromJson({
-          'character': {'name': name, 'role': 'npc', 'description': 'Hi.'},
-          'diagnostics': diagnostics,
-        });
+    CharacterCard card({
+      String name = 'Mara',
+      List<Map<String, dynamic>> diagnostics = const [],
+    }) => CharacterCard.fromJson({
+      'character': {'name': name, 'role': 'npc', 'description': 'Hi.'},
+      'diagnostics': diagnostics,
+    });
 
-    ImportProblem? problem(CharacterCard card,
-            {bool narrative = false, bool valid = true}) =>
-        CharacterImportService.problemWith(
-            card: card,
-            role: CharacterRole.npc,
-            narrative: narrative,
-            valid: valid);
+    ImportProblem? problem(
+      CharacterCard card, {
+      bool narrative = false,
+      bool valid = true,
+    }) => CharacterImportService.problemWith(
+      card: card,
+      role: CharacterRole.npc,
+      narrative: narrative,
+      valid: valid,
+    );
 
     const unreadable = {
       'code': 'invalid_json',
@@ -83,20 +93,27 @@ void main() {
     });
 
     test('an error with no field means the file could not be read', () {
-      expect(problem(card(name: unnamedCharacter, diagnostics: [unreadable])),
-          ImportProblem.unreadable);
+      expect(
+        problem(card(name: unnamedCharacter, diagnostics: [unreadable])),
+        ImportProblem.unreadable,
+      );
     });
 
     test('a warning with no field does not count', () {
       expect(
-          problem(card(diagnostics: [
-            {
-              'code': 'unsupported_field',
-              'severity': 'warning',
-              'message': 'Unsupported section: Secrets',
-            }
-          ])),
-          isNull);
+        problem(
+          card(
+            diagnostics: [
+              {
+                'code': 'unsupported_field',
+                'severity': 'warning',
+                'message': 'Unsupported section: Secrets',
+              },
+            ],
+          ),
+        ),
+        isNull,
+      );
     });
 
     test('a card with no name cannot be used', () {
@@ -117,8 +134,10 @@ void main() {
     });
 
     test('too large has its own sentence', () {
-      expect(ImportProblem.tooLarge.message,
-          'This file is too large to be a character card (limit 20 MB).');
+      expect(
+        ImportProblem.tooLarge.message,
+        'This file is too large to be a character card (limit 20 MB).',
+      );
     });
   });
 
@@ -141,43 +160,48 @@ void main() {
 
     /// Pushes the setup page with Advanced features off, answering its
     /// picks with [files] in turn (null, or none left, is a cancelled pick).
-    Future<void> pumpImportOnly(WidgetTester tester,
-        {required List<PlatformFile?> files,
-        bool narrative = false,
-        CampaignStore? store,
-        Map<String, dynamic>? initial}) async {
+    Future<void> pumpImportOnly(
+      WidgetTester tester, {
+      required List<PlatformFile?> files,
+      bool narrative = false,
+      CampaignStore? store,
+      Map<String, dynamic>? initial,
+    }) async {
       if (store == null) {
         database = (await tester.runAsync(LocalDatabase.open))!;
         store = LocalCampaignStore.fromDatabase(database!);
       }
       final queue = [...files];
       final campaignStore = store;
-      await tester.pumpWidget(MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: TextButton(
-              onPressed: () async {
-                result = await Navigator.of(context)
-                    .push<SavedCharacter>(MaterialPageRoute(
-                  builder: (_) => CharacterSetupPage(
-                    campaignStore: campaignStore,
-                    role: CharacterRole.npc,
-                    narrative: narrative,
-                    advancedFeatures: false,
-                    initial: initial,
-                    pickFile: () async {
-                      picks++;
-                      return queue.isEmpty ? null : queue.removeAt(0);
-                    },
-                  ),
-                ));
-                popped = true;
-              },
-              child: const Text('Open'),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () async {
+                  result = await Navigator.of(context).push<SavedCharacter>(
+                    MaterialPageRoute(
+                      builder: (_) => CharacterSetupPage(
+                        campaignStore: campaignStore,
+                        role: CharacterRole.npc,
+                        narrative: narrative,
+                        advancedFeatures: false,
+                        initial: initial,
+                        pickFile: () async {
+                          picks++;
+                          return queue.isEmpty ? null : queue.removeAt(0);
+                        },
+                      ),
+                    ),
+                  );
+                  popped = true;
+                },
+                child: const Text('Open'),
+              ),
             ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
     }
@@ -198,26 +222,35 @@ void main() {
     }
 
     Future<Map<String, dynamic>> reload(String id) async =>
-        (await LocalCharacterRepository(database!).list())
-            .singleWhere((c) => c['id'] == id);
+        (await LocalCharacterRepository(
+          database!,
+        ).list()).singleWhere((c) => c['id'] == id);
 
     void expectOnlyReviewButtons() {
       // The book's ribbon (an icon button) is the way back; the text
       // buttons are the two in the footer.
       final page = find.byType(CharacterSetupPage);
       expect(
-          find.descendant(
-              of: page,
-              matching: find.byWidgetPredicate((w) =>
-                  w is FilledButton ||
-                  w is OutlinedButton ||
-                  w is TextButton ||
-                  w is ElevatedButton)),
-          findsNWidgets(2));
-      expect(find.widgetWithText(FilledButton, 'Use this character'),
-          findsOneWidget);
-      expect(find.widgetWithText(OutlinedButton, 'Choose another'),
-          findsOneWidget);
+        find.descendant(
+          of: page,
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is FilledButton ||
+                w is OutlinedButton ||
+                w is TextButton ||
+                w is ElevatedButton,
+          ),
+        ),
+        findsNWidgets(2),
+      );
+      expect(
+        find.widgetWithText(FilledButton, 'Use this character'),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(OutlinedButton, 'Choose another'),
+        findsOneWidget,
+      );
       for (final hidden in [
         'Randomize',
         'Import character card',
@@ -250,8 +283,9 @@ void main() {
       expect(find.byType(CharacterSetupPage), findsOneWidget);
     });
 
-    testWidgets('a PNG card shows its portrait and is saved as imported',
-        (tester) async {
+    testWidgets('a PNG card shows its portrait and is saved as imported', (
+      tester,
+    ) async {
       await pumpImportOnly(tester, files: [pngFile('Mara')]);
 
       expect(find.byKey(const Key('import-review-portrait')), findsOneWidget);
@@ -268,8 +302,9 @@ void main() {
       expect(saved['extensions']['first_mes'], 'Mara looks up from her maps.');
     });
 
-    testWidgets('a JSON card shows no portrait and is saved as imported',
-        (tester) async {
+    testWidgets('a JSON card shows no portrait and is saved as imported', (
+      tester,
+    ) async {
       await pumpImportOnly(tester, files: [jsonFile('Iris')]);
 
       expect(find.byKey(const Key('import-review-portrait')), findsNothing);
@@ -284,8 +319,9 @@ void main() {
       expect(saved['extensions']['first_mes'], 'Mara looks up from her maps.');
     });
 
-    testWidgets('a Markdown card shows no portrait and is saved as imported',
-        (tester) async {
+    testWidgets('a Markdown card shows no portrait and is saved as imported', (
+      tester,
+    ) async {
       await pumpImportOnly(tester, files: [fixture('markdown_full.md')]);
 
       expect(find.byKey(const Key('import-review-portrait')), findsNothing);
@@ -300,14 +336,18 @@ void main() {
       final saved = (await tester.runAsync(() => reload(result!.id)))!;
       expect(saved['role'], 'npc');
       expect(saved['provenance']['source_format'], 'markdown');
-      expect(saved['extensions']['markdown_sections'],
-          {'Secrets': 'Owes the harbor master money.'});
+      expect(saved['extensions']['markdown_sections'], {
+        'Secrets': 'Owes the harbor master money.',
+      });
     });
 
-    testWidgets('Choose another shows the next card; a cancel keeps it',
-        (tester) async {
-      await pumpImportOnly(tester,
-          files: [jsonFile('Ada'), pngFile('Bryn'), null]);
+    testWidgets('Choose another shows the next card; a cancel keeps it', (
+      tester,
+    ) async {
+      await pumpImportOnly(
+        tester,
+        files: [jsonFile('Ada'), pngFile('Bryn'), null],
+      );
       expect(find.text('Ada'), findsOneWidget);
 
       await tapAndSettle(tester, 'Choose another');
@@ -326,8 +366,9 @@ void main() {
       expect(result?.name, 'Bryn');
       // The test file's database keeps the other tests' characters.
       final names = [
-        for (final c in (await tester
-            .runAsync(LocalCharacterRepository(database!).list))!)
+        for (final c in (await tester.runAsync(
+          LocalCharacterRepository(database!).list,
+        ))!)
           c['name'],
       ];
       expect(names, contains('Bryn'));
@@ -336,115 +377,166 @@ void main() {
 
     testWidgets('cancelling the first pick leaves the page', (tester) async {
       database = (await tester.runAsync(LocalDatabase.open))!;
-      final before =
-          (await tester.runAsync(LocalCharacterRepository(database!).list))!;
-      await pumpImportOnly(tester,
-          files: [], store: LocalCampaignStore.fromDatabase(database!));
+      final before = (await tester.runAsync(
+        LocalCharacterRepository(database!).list,
+      ))!;
+      await pumpImportOnly(
+        tester,
+        files: [],
+        store: LocalCampaignStore.fromDatabase(database!),
+      );
 
       expect(picks, 1);
       expect(find.byType(CharacterSetupPage), findsNothing);
       expect(popped, isTrue);
       expect(result, isNull);
-      final after =
-          (await tester.runAsync(LocalCharacterRepository(database!).list))!;
+      final after = (await tester.runAsync(
+        LocalCharacterRepository(database!).list,
+      ))!;
       expect(after, hasLength(before.length));
     });
 
     group('a card that cannot be used', () {
       testWidgets('too large', (tester) async {
-        await pumpImportOnly(tester, files: [
-          PlatformFile(
-              name: 'huge.png', size: 21 * 1024 * 1024, bytes: Uint8List(1)),
-        ]);
+        await pumpImportOnly(
+          tester,
+          files: [
+            PlatformFile(
+              name: 'huge.png',
+              size: 21 * 1024 * 1024,
+              bytes: Uint8List(1),
+            ),
+          ],
+        );
         expectProblem(
-            'This file is too large to be a character card (limit 20 MB).');
+          'This file is too large to be a character card (limit 20 MB).',
+        );
       });
 
       testWidgets('a PNG without a card', (tester) async {
         await pumpImportOnly(tester, files: [fixture('png_no_metadata.png')]);
-        expectProblem('This file cannot be read as a character card.',
-            raw: 'PNG has no embedded');
+        expectProblem(
+          'This file cannot be read as a character card.',
+          raw: 'PNG has no embedded',
+        );
         expect(find.byKey(const Key('import-review-portrait')), findsNothing);
       });
 
       testWidgets('a damaged PNG card', (tester) async {
         final png = (PngBuilder()..tEXt('chara', 'not base64 !!!')).build();
-        await pumpImportOnly(tester, files: [
-          PlatformFile(name: 'bad.png', size: png.length, bytes: png),
-        ]);
-        expectProblem('This file cannot be read as a character card.',
-            raw: 'PNG has no embedded');
+        await pumpImportOnly(
+          tester,
+          files: [PlatformFile(name: 'bad.png', size: png.length, bytes: png)],
+        );
+        expectProblem(
+          'This file cannot be read as a character card.',
+          raw: 'PNG has no embedded',
+        );
       });
 
       testWidgets('invalid JSON', (tester) async {
         await pumpImportOnly(tester, files: [fixture('json_invalid.json')]);
-        expectProblem('This file cannot be read as a character card.',
-            raw: 'Invalid JSON');
+        expectProblem(
+          'This file cannot be read as a character card.',
+          raw: 'Invalid JSON',
+        );
       });
 
       testWidgets('bytes that are not UTF-8', (tester) async {
         final bytes = Uint8List.fromList([0xff, 0xfe, 0xfd]);
-        await pumpImportOnly(tester, files: [
-          PlatformFile(name: 'binary.json', size: bytes.length, bytes: bytes),
-        ]);
+        await pumpImportOnly(
+          tester,
+          files: [
+            PlatformFile(name: 'binary.json', size: bytes.length, bytes: bytes),
+          ],
+        );
         expectProblem('This file cannot be read as a character card.');
       });
 
       testWidgets('a file with no bytes', (tester) async {
-        await pumpImportOnly(tester,
-            files: [PlatformFile(name: 'empty.json', size: 10)]);
+        await pumpImportOnly(
+          tester,
+          files: [PlatformFile(name: 'empty.json', size: 10)],
+        );
         expectProblem('This file cannot be read as a character card.');
       });
 
       testWidgets('a preview that fails', (tester) async {
-        await pumpImportOnly(tester,
-            files: [jsonFile('Mara')],
-            store: FakeCharacterStore(
-                preview: () async => throw const FormatException('boom')));
-        expectProblem('This file cannot be read as a character card.',
-            raw: 'boom');
+        await pumpImportOnly(
+          tester,
+          files: [jsonFile('Mara')],
+          store: FakeCharacterStore(
+            preview: () async => throw const FormatException('boom'),
+          ),
+        );
+        expectProblem(
+          'This file cannot be read as a character card.',
+          raw: 'boom',
+        );
       });
 
       testWidgets('a picker that fails', (tester) async {
         final store = FakeCharacterStore();
-        await tester.pumpWidget(MaterialApp(
+        await tester.pumpWidget(
+          MaterialApp(
             home: CharacterSetupPage(
-                campaignStore: store,
-                role: CharacterRole.npc,
-                advancedFeatures: false,
-                pickFile: () async => throw StateError('no picker'))));
+              campaignStore: store,
+              role: CharacterRole.npc,
+              advancedFeatures: false,
+              pickFile: () async => throw StateError('no picker'),
+            ),
+          ),
+        );
         await tester.pumpAndSettle();
-        expectProblem('This file cannot be read as a character card.',
-            raw: 'no picker');
+        expectProblem(
+          'This file cannot be read as a character card.',
+          raw: 'no picker',
+        );
       });
 
       testWidgets('no name', (tester) async {
-        await pumpImportOnly(tester,
-            files: [fixture('json_missing_name.json')]);
-        expectProblem('This card has no name, so it cannot be used.',
-            raw: 'Missing character name');
+        await pumpImportOnly(
+          tester,
+          files: [fixture('json_missing_name.json')],
+        );
+        expectProblem(
+          'This card has no name, so it cannot be used.',
+          raw: 'Missing character name',
+        );
       });
 
       for (final narrative in [false, true]) {
-        testWidgets('conflicting names (narrative: $narrative)',
-            (tester) async {
-          await pumpImportOnly(tester,
-              files: [fixture('json_conflicts.json')], narrative: narrative);
-          expectProblem('This card has errors that stop it from being used.',
-              raw: 'Conflicting values');
+        testWidgets('conflicting names (narrative: $narrative)', (
+          tester,
+        ) async {
+          await pumpImportOnly(
+            tester,
+            files: [fixture('json_conflicts.json')],
+            narrative: narrative,
+          );
+          expectProblem(
+            'This card has errors that stop it from being used.',
+            raw: 'Conflicting values',
+          );
         });
       }
 
       testWidgets('bad mechanics in a rules campaign', (tester) async {
-        await pumpImportOnly(tester,
-            files: [fixture('json_bad_mechanics.json')]);
-        expectProblem('This card has errors that stop it from being used.',
-            raw: 'Invalid numeric stat');
+        await pumpImportOnly(
+          tester,
+          files: [fixture('json_bad_mechanics.json')],
+        );
+        expectProblem(
+          'This card has errors that stop it from being used.',
+          raw: 'Invalid numeric stat',
+        );
       });
 
       testWidgets('Choose another reaches a good card', (tester) async {
-        await pumpImportOnly(tester,
-            files: [fixture('json_missing_name.json'), jsonFile('Mara')]);
+        await pumpImportOnly(
+          tester,
+          files: [fixture('json_missing_name.json'), jsonFile('Mara')],
+        );
         expectProblem('This card has no name, so it cannot be used.');
 
         await tapAndSettle(tester, 'Choose another');
@@ -457,10 +549,14 @@ void main() {
       });
     });
 
-    testWidgets('bad mechanics do not block a narrative campaign',
-        (tester) async {
-      await pumpImportOnly(tester,
-          files: [fixture('json_bad_mechanics.json')], narrative: true);
+    testWidgets('bad mechanics do not block a narrative campaign', (
+      tester,
+    ) async {
+      await pumpImportOnly(
+        tester,
+        files: [fixture('json_bad_mechanics.json')],
+        narrative: true,
+      );
 
       expect(find.byKey(const Key('import-problem')), findsNothing);
       expect(find.text('Ilse'), findsOneWidget);
@@ -472,17 +568,20 @@ void main() {
       expect(saved['role'], 'npc');
     });
 
-    testWidgets('editing a saved character keeps the full editor',
-        (tester) async {
-      await pumpImportOnly(tester,
-          files: [jsonFile('Mara')],
-          narrative: true,
-          initial: {
-            'id': 'c1',
-            'name': 'Mara',
-            'role': 'npc',
-            'description': 'A wandering cartographer.',
-          });
+    testWidgets('editing a saved character keeps the full editor', (
+      tester,
+    ) async {
+      await pumpImportOnly(
+        tester,
+        files: [jsonFile('Mara')],
+        narrative: true,
+        initial: {
+          'id': 'c1',
+          'name': 'Mara',
+          'role': 'npc',
+          'description': 'A wandering cartographer.',
+        },
+      );
 
       expect(picks, 0);
       expect(find.text('Randomize'), findsOneWidget);
@@ -493,93 +592,108 @@ void main() {
 
   group('lorebook places (#356) and lore (#474)', () {
     testWidgets(
-        'the short review follows the pick and Use this character saves it',
-        (tester) async {
-      final memory = MemoryDatabase();
-      final bytes =
-          File('../fixtures/character_cards/json_chara_v2_lorebook.json')
-              .readAsBytesSync();
-      final file = PlatformFile(
+      'the short review follows the pick and Use this character saves it',
+      (tester) async {
+        final memory = MemoryDatabase();
+        final bytes = File(
+          '../fixtures/character_cards/json_chara_v2_lorebook.json',
+        ).readAsBytesSync();
+        final file = PlatformFile(
           name: 'json_chara_v2_lorebook.json',
           size: bytes.length,
-          bytes: bytes);
-      SavedCharacter? result;
-      await tester.pumpWidget(MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: TextButton(
-              onPressed: () async {
-                result = await Navigator.of(context)
-                    .push<SavedCharacter>(MaterialPageRoute(
-                  builder: (_) => CharacterSetupPage(
-                    campaignStore: LocalCampaignStore.fromDatabase(memory),
-                    role: CharacterRole.npc,
-                    narrative: true,
-                    advancedFeatures: false,
-                    lorebookSuggester: _PlacesSuggester(),
-                    pickFile: () async => file,
-                  ),
-                ));
-              },
-              child: const Text('Open'),
+          bytes: bytes,
+        );
+        SavedCharacter? result;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () async {
+                    result = await Navigator.of(context).push<SavedCharacter>(
+                      MaterialPageRoute(
+                        builder: (_) => CharacterSetupPage(
+                          campaignStore: LocalCampaignStore.fromDatabase(
+                            memory,
+                          ),
+                          role: CharacterRole.npc,
+                          narrative: true,
+                          advancedFeatures: false,
+                          lorebookSuggester: _PlacesSuggester(),
+                          pickFile: () async => file,
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
             ),
           ),
-        ),
-      ));
-      await tester.tap(find.text('Open'));
-      await tester.pumpAndSettle();
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
 
-      final dialog = find.byType(LorebookReviewDialog);
-      expect(dialog, findsOneWidget);
-      expect(tester.widget<LorebookReviewDialog>(dialog).compact, isTrue);
-      // Names only, the places first, then lore, then skipped entries.
-      final names = [
-        for (final row in tester.widgetList<Padding>(find.descendant(
-            of: dialog,
-            matching: find.byWidgetPredicate((widget) =>
-                widget is Padding &&
-                RegExp(r"lorebook-entry-\d+'").hasMatch('${widget.key}')))))
-          ((row.child as Row).children.first as Expanded).child,
-      ].map((text) => (text as Text).data).toList();
-      expect(names, [
-        'Ashford Market',
-        'Saltgate Road',
-        'The Drowned Chapel',
-        'Captain Ilsa Brand',
-        'The Great Flood',
-        'The Tidewardens',
-      ]);
-      expect(find.text('Keywords: market, Ashford Square'), findsNothing);
+        final dialog = find.byType(LorebookReviewDialog);
+        expect(dialog, findsOneWidget);
+        expect(tester.widget<LorebookReviewDialog>(dialog).compact, isTrue);
+        // Names only, the places first, then lore, then skipped entries.
+        final names = [
+          for (final row in tester.widgetList<Padding>(
+            find.descendant(
+              of: dialog,
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is Padding &&
+                    RegExp(r"lorebook-entry-\d+'").hasMatch('${widget.key}'),
+              ),
+            ),
+          ))
+            ((row.child as Row).children.first as Expanded).child,
+        ].map((text) => (text as Text).data).toList();
+        expect(names, [
+          'Ashford Market',
+          'Saltgate Road',
+          'The Drowned Chapel',
+          'Captain Ilsa Brand',
+          'The Great Flood',
+          'The Tidewardens',
+        ]);
+        expect(find.text('Keywords: market, Ashford Square'), findsNothing);
 
-      await tester.tap(find.byKey(const Key('lorebook-keep')));
-      await tester.pumpAndSettle();
-      expect(
-          find.text('2 places and 3 lore entries from the lorebook. Places '
-              'are hidden until the story reveals them.'),
-          findsOneWidget);
+        await tester.tap(find.byKey(const Key('lorebook-keep')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            '2 places and 3 lore entries from the lorebook. Places '
+            'are hidden until the story reveals them.',
+          ),
+          findsOneWidget,
+        );
 
-      await tester.tap(find.text('Use this character'));
-      await tester.pumpAndSettle();
-      final saved =
-          (await tester.runAsync(() => memory.get('characters', result!.id)))!;
-      expect([
-        for (final place
-            in saved['extensions']['lorebook_review']['places'] as List)
-          place['name']
-      ], [
-        'Ashford Market',
-        'Saltgate Road'
-      ]);
-      expect([
-        for (final entry
-            in saved['extensions']['lorebook_review']['lore'] as List)
-          entry['name']
-      ], [
-        'The Drowned Chapel',
-        'Captain Ilsa Brand',
-        'The Great Flood',
-      ]);
-    });
+        await tester.tap(find.text('Use this character'));
+        await tester.pumpAndSettle();
+        final saved = (await tester.runAsync(
+          () => memory.get('characters', result!.id),
+        ))!;
+        expect(
+          [
+            for (final place
+                in saved['extensions']['lorebook_review']['places'] as List)
+              place['name'],
+          ],
+          ['Ashford Market', 'Saltgate Road'],
+        );
+        expect(
+          [
+            for (final entry
+                in saved['extensions']['lorebook_review']['lore'] as List)
+              entry['name'],
+          ],
+          ['The Drowned Chapel', 'Captain Ilsa Brand', 'The Great Flood'],
+        );
+      },
+    );
   });
 }
 
@@ -587,11 +701,12 @@ void main() {
 /// an entry to skip, and leaves the rest out (lore); asks no model.
 class _PlacesSuggester implements LorebookSuggester {
   @override
-  Future<Map<int, LorebookChoice>> suggest(List<LorebookEntry> entries,
-          {required String characterName}) async =>
-      {
-        0: LorebookChoice.place,
-        5: LorebookChoice.place,
-        3: LorebookChoice.skip,
-      };
+  Future<Map<int, LorebookChoice>> suggest(
+    List<LorebookEntry> entries, {
+    required String characterName,
+  }) async => {
+    0: LorebookChoice.place,
+    5: LorebookChoice.place,
+    3: LorebookChoice.skip,
+  };
 }

@@ -16,30 +16,31 @@ class JournalEntryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scene = [
-      if (item.actTitle case final act?) act,
-      if (item.sceneTitle case final scene?) scene,
-    ].join(' · ');
+    final scene = [?item.actTitle, ?item.sceneTitle].join(' · ');
     final details = [
       if (item.placeName case final place?) 'Place: $place',
       if (scene.isNotEmpty) scene,
       if (item.beatTitle case final beat?) 'Beat: $beat',
-      if (JournalPage.eventLabel(item.eventType) case final label?) label,
+      ?JournalPage.eventLabel(item.eventType),
     ];
     return OpenBook.flow(
       title: 'Turn ${item.sequence}',
       // In a spread the turn is on the left, what happened on the right.
       splitAt: details.isEmpty ? 1 : 2,
       children: [
-        Text(item.title,
-            key: const Key('journal-entry-title'),
-            style: theme.textTheme.titleMedium),
+        Text(
+          item.title,
+          key: const Key('journal-entry-title'),
+          style: theme.textTheme.titleMedium,
+        ),
         if (details.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: StorybookSpacing.small),
-            child: Text(details.join('\n'),
-                key: const Key('journal-entry-details'),
-                style: theme.textTheme.bodySmall),
+            child: Text(
+              details.join('\n'),
+              key: const Key('journal-entry-details'),
+              style: theme.textTheme.bodySmall,
+            ),
           ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: StorybookSpacing.small),

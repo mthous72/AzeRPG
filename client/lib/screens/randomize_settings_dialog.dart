@@ -36,8 +36,9 @@ class RandomizeSettingsDialog extends StatefulWidget {
 
 class _RandomizeSettingsDialogState extends State<RandomizeSettingsDialog> {
   final _sections = RandomizerSection.values.toSet();
-  late final _seedController =
-      TextEditingController(text: widget.initialSeed.toString());
+  late final _seedController = TextEditingController(
+    text: widget.initialSeed.toString(),
+  );
   final _storyController = TextEditingController();
   final _worldController = TextEditingController();
   late int _seed = widget.initialSeed;
@@ -80,8 +81,10 @@ class _RandomizeSettingsDialogState extends State<RandomizeSettingsDialog> {
   void _useSeed() {
     final seed = int.tryParse(_seedController.text.trim());
     if (seed == null || seed < 0 || seed > CampaignSettingsRandomizer.maxSeed) {
-      setState(() => _seedError =
-          'Enter a whole number from 0 to ${CampaignSettingsRandomizer.maxSeed}');
+      setState(
+        () => _seedError =
+            'Enter a whole number from 0 to ${CampaignSettingsRandomizer.maxSeed}',
+      );
       return;
     }
     setState(() {
@@ -101,12 +104,14 @@ class _RandomizeSettingsDialogState extends State<RandomizeSettingsDialog> {
   }
 
   void _apply() {
-    Navigator.of(context).pop(RandomizedSettings(
-      seed: _seed,
-      sections: Set.of(_sections),
-      storyTone: _storyController.text.trim(),
-      worldRules: _worldController.text.trim(),
-    ));
+    Navigator.of(context).pop(
+      RandomizedSettings(
+        seed: _seed,
+        sections: Set.of(_sections),
+        storyTone: _storyController.text.trim(),
+        worldRules: _worldController.text.trim(),
+      ),
+    );
   }
 
   @override

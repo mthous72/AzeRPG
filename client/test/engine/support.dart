@@ -36,12 +36,15 @@ class TestEnv extends EngineEnv {
 Campaign _campaign(Map<String, dynamic> data, EngineEnv env) =>
     Campaign.validate(data['campaign'], env);
 
-List<Turn> _turns(Map<String, dynamic> data, EngineEnv env) =>
-    [for (final item in data['turns'] as List) Turn.validate(item, env)];
+List<Turn> _turns(Map<String, dynamic> data, EngineEnv env) => [
+  for (final item in data['turns'] as List) Turn.validate(item, env),
+];
 
-T? _optional<T>(Object? value, T Function(Object?, EngineEnv) validate,
-        EngineEnv env) =>
-    value == null ? null : validate(value, env);
+T? _optional<T>(
+  Object? value,
+  T Function(Object?, EngineEnv) validate,
+  EngineEnv env,
+) => value == null ? null : validate(value, env);
 
 LoadedCampaignContext _loadContext(Map<String, dynamic> data, EngineEnv env) =>
     loadCampaignContext(
@@ -55,38 +58,38 @@ LoadedCampaignContext _loadContext(Map<String, dynamic> data, EngineEnv env) =>
     );
 
 Map<String, dynamic> _layers(ContextAssembly assembly) => {
-      'layers': [for (final layer in assembly.layers) layer.json],
-      'text': assembly.text,
-      'protected_text': assembly.protectedText,
-      'context_text': assembly.contextText,
-    };
+  'layers': [for (final layer in assembly.layers) layer.json],
+  'text': assembly.text,
+  'protected_text': assembly.protectedText,
+  'context_text': assembly.contextText,
+};
 
 Map<String, dynamic> _constants() => {
-      'schema_version': schemaVersion,
-      'player_input_max_length': playerInputMaxLength,
-      'journal_title_max_length': journalTitleMaxLength,
-      'journal_summary_max_length': journalSummaryMaxLength,
-      'default_model': defaultModel,
-      'default_temperature': defaultTemperature,
-      'default_max_output_tokens': defaultMaxOutputTokens,
-      'engine_instructions': engineInstructions,
-      'rules_instructions': rulesInstructions,
-      'structured_output_contract': structuredOutputContract,
-      'invalid_output': invalidOutput,
-      'invalid_output_message': invalidOutputMessage,
-      'history_turn_limit': historyTurnLimit,
-      'history_token_budget': historyTokenBudget,
-      'chars_per_token': charsPerToken,
-      'recap_turn_limit': recapTurnLimit,
-      'npc_state_proposal': npcStateProposal,
-      // The app's built-in SX-5 text lives with its loader, not in the engine.
-      'default_sx5': Sx5Framework.builtIn.instructions,
-      'default_sx5_sha256': Sx5Framework.builtIn.contentSha256,
-      'beat_transitions': {
-        for (final entry in allowedBeatTransitions.entries)
-          entry.key: entry.value.toList()..sort(),
-      },
-    };
+  'schema_version': schemaVersion,
+  'player_input_max_length': playerInputMaxLength,
+  'journal_title_max_length': journalTitleMaxLength,
+  'journal_summary_max_length': journalSummaryMaxLength,
+  'default_model': defaultModel,
+  'default_temperature': defaultTemperature,
+  'default_max_output_tokens': defaultMaxOutputTokens,
+  'engine_instructions': engineInstructions,
+  'rules_instructions': rulesInstructions,
+  'structured_output_contract': structuredOutputContract,
+  'invalid_output': invalidOutput,
+  'invalid_output_message': invalidOutputMessage,
+  'history_turn_limit': historyTurnLimit,
+  'history_token_budget': historyTokenBudget,
+  'chars_per_token': charsPerToken,
+  'recap_turn_limit': recapTurnLimit,
+  'npc_state_proposal': npcStateProposal,
+  // The app's built-in SX-5 text lives with its loader, not in the engine.
+  'default_sx5': Sx5Framework.builtIn.instructions,
+  'default_sx5_sha256': Sx5Framework.builtIn.contentSha256,
+  'beat_transitions': {
+    for (final entry in allowedBeatTransitions.entries)
+      entry.key: entry.value.toList()..sort(),
+  },
+};
 
 Map<String, dynamic> _text(Map<String, dynamic> data) {
   final text = data['text'] as String;
@@ -116,8 +119,9 @@ Map<String, dynamic> _stream(List<String> chunks) {
 
 /// The Dart engine's result for one operation, as JSON.
 Future<Object?> runCase(String op, Object? input, EngineEnv env) async {
-  final data =
-      input is Map<String, dynamic> ? input : const <String, dynamic>{};
+  final data = input is Map<String, dynamic>
+      ? input
+      : const <String, dynamic>{};
   switch (op) {
     case 'constants':
       return _constants();
@@ -158,12 +162,14 @@ Future<Object?> runCase(String op, Object? input, EngineEnv env) async {
         ),
         env: env,
       );
-      return _layers(assembler.assemble(
-        _campaign(data, env),
-        Character.validate(data['user'], env),
-        Character.validate(data['npc'], env),
-        sceneContext: data['scene_context'] as String? ?? '',
-      ));
+      return _layers(
+        assembler.assemble(
+          _campaign(data, env),
+          Character.validate(data['user'], env),
+          Character.validate(data['npc'], env),
+          sceneContext: data['scene_context'] as String? ?? '',
+        ),
+      );
     case 'context.load':
       return _layers(_loadContext(data, env).assembly);
     case 'context.turn_prompt':
@@ -195,8 +201,9 @@ Future<Object?> runCase(String op, Object? input, EngineEnv env) async {
         'text': history.text,
       };
     case 'output.parse':
-      final (narration, proposals) =
-          parseProviderResponse(data['raw'] as String);
+      final (narration, proposals) = parseProviderResponse(
+        data['raw'] as String,
+      );
       return {'narration': narration, 'proposals': proposals};
     case 'output.stream':
       return _stream((data['chunks'] as List).cast<String>());
@@ -274,12 +281,16 @@ Future<Object?> runCase(String op, Object? input, EngineEnv env) async {
           ?.json;
     case 'outline.prompt':
       return OutlineGenerator.buildPrompt(
-          _campaign(data, env), OutlineRequest.validate(data['request'], env));
+        _campaign(data, env),
+        OutlineRequest.validate(data['request'], env),
+      );
     case 'outline.generate':
       final generated =
           await OutlineGenerator(DeterministicOutlineProvider(env: env))
-              .generate(_campaign(data, env),
-                  OutlineRequest.validate(data['request'], env));
+              .generate(
+                _campaign(data, env),
+                OutlineRequest.validate(data['request'], env),
+              );
       return generated.draft.json;
     case 'outline.with_change':
       return OutlineDraft.validate(data['draft'], env)
@@ -305,10 +316,13 @@ Map<String, dynamic> _issue(ValidationIssue issue) {
 
 /// `{"ok": value}`, or `{"error": ...}` for a failure the engine names.
 Future<Map<String, dynamic>> runResult(
-    String op, Object? input, EngineEnv env) async {
+  String op,
+  Object? input,
+  EngineEnv env,
+) async {
   Map<String, dynamic> error(String kind, Map<String, dynamic> details) => {
-        'error': {'kind': kind, ...details},
-      };
+    'error': {'kind': kind, ...details},
+  };
   try {
     return {'ok': plain(await runCase(op, input, env))};
   } on ValidationError catch (failure) {
@@ -320,11 +334,15 @@ Future<Map<String, dynamic>> runResult(
   } on ConflictError catch (failure) {
     return error('conflict', {'message': failure.message});
   } on TurnContextError catch (failure) {
-    return error(
-        'turn_context', {'code': failure.code, 'message': failure.message});
+    return error('turn_context', {
+      'code': failure.code,
+      'message': failure.message,
+    });
   } on TurnGenerationError catch (failure) {
-    return error(
-        'turn_generation', {'code': failure.code, 'message': failure.message});
+    return error('turn_generation', {
+      'code': failure.code,
+      'message': failure.message,
+    });
   }
 }
 
@@ -348,8 +366,11 @@ final _uuid = RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$');
 
 /// [first] with every value that differs in [second] replaced by a marker:
 /// `<id:1>` for a made-up ID and `<now>` for the time.
-Object? maskGenerated(Object? first, Object? second,
-    [Map<String, String>? seen]) {
+Object? maskGenerated(
+  Object? first,
+  Object? second, [
+  Map<String, String>? seen,
+]) {
   seen ??= {};
   if (first is Map && second is Map && first.length == second.length) {
     return {
@@ -376,26 +397,34 @@ Object? maskGenerated(Object? first, Object? second,
 /// A case's result with made-up IDs and times masked, as the fixtures
 /// write it.
 Future<Object?> runMasked(String op, Object? input) async => maskGenerated(
-    await runResult(op, input, TestEnv('a')),
-    await runResult(op, input, TestEnv('b')));
+  await runResult(op, input, TestEnv('a')),
+  await runResult(op, input, TestEnv('b')),
+);
 
 /// A relationship's value when none was given. The backend holds the whole
 /// number 0 until the state is written, and writes it as 0.0; the port
 /// holds one form, and keeps 0 so that the prompt shows it as the backend's
 /// does. Both read either form back as 0.0.
-final _defaultRelationshipValue =
-    RegExp(r'relationship_records\[\d+\]\.value$');
+final _defaultRelationshipValue = RegExp(
+  r'relationship_records\[\d+\]\.value$',
+);
 
 /// Where [actual] holds a whole number and [expected] a decimal one, or the
 /// other way round; null when there is no such place. `1 == 1.0` in Dart,
 /// so an equality check cannot see this, but the JSON written differs.
-String? numberKindDifference(Object? actual, Object? expected,
-    [String path = r'$']) {
+String? numberKindDifference(
+  Object? actual,
+  Object? expected, [
+  String path = r'$',
+]) {
   if (actual is Map && expected is Map) {
     for (final key in actual.keys) {
       if (!expected.containsKey(key)) continue;
-      final found =
-          numberKindDifference(actual[key], expected[key], '$path.$key');
+      final found = numberKindDifference(
+        actual[key],
+        expected[key],
+        '$path.$key',
+      );
       if (found != null) return found;
     }
   } else if (actual is List && expected is List) {

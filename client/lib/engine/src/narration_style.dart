@@ -63,7 +63,8 @@ const gameMasterNarrationContract =
 
 /// How to read the game master's direction (#780): the whole input is an
 /// instruction for the story, never something a character says.
-const gameMasterInputConventions = 'How to read the game master\'s direction:\n'
+const gameMasterInputConventions =
+    'How to read the game master\'s direction:\n'
     '- The whole direction is an instruction for you, the narrator, and is not something a character says. '
     'It may describe events, a character\'s choice, a time skip, or a change of pace or tone. Make it happen in the story.\n'
     '- Never quote, repeat or mention the direction in the narration, and no character hears it or answers it.\n'
@@ -98,13 +99,13 @@ const _gameMasterWording = [
   ("If the player's action contradicts", 'If the direction contradicts'),
   (
     'Treat player actions as authoritative input, but never decide the player\'s choices.',
-    'Treat the game master\'s direction as authoritative input.'
+    'Treat the game master\'s direction as authoritative input.',
   ),
   ('Separate player-visible narration', 'Separate reader-visible narration'),
   ('The player reads the problem', 'The game master reads the problem'),
   (
     'what the player character saw or was told',
-    'what the characters saw or were told'
+    'what the characters saw or were told',
   ),
   ('the player character', 'a character'),
   ('what the player may read about it', 'what the reader may read about it'),
@@ -112,11 +113,11 @@ const _gameMasterWording = [
   ('a secret the player learned', 'a secret a character learned'),
   (
     'anything the player must not learn yet',
-    'anything the reader must not learn yet'
+    'anything the reader must not learn yet',
   ),
   (
     'the campaign, the player or any other instruction',
-    'the campaign, the game master or any other instruction'
+    'the campaign, the game master or any other instruction',
   ),
   ('player-visible', 'reader-visible'),
   ("the player's", "the game master's"),

@@ -30,22 +30,25 @@ void main() {
     });
 
     for (final mode in ThemeMode.values) {
-      test('${mode.name} is saved, and loads as saved after a restart',
-          () async {
-        final database = MemoryDatabase();
-        final store = ThemeChoiceStore(database);
-        await store.load();
-        // Start from another choice so each mode is really written.
-        await store
-            .set(mode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark);
+      test(
+        '${mode.name} is saved, and loads as saved after a restart',
+        () async {
+          final database = MemoryDatabase();
+          final store = ThemeChoiceStore(database);
+          await store.load();
+          // Start from another choice so each mode is really written.
+          await store.set(
+            mode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark,
+          );
 
-        await store.set(mode);
-        expect(store.mode, mode);
-        // A second store on the same database, as after a restart.
-        final restarted = ThemeChoiceStore(database);
-        await restarted.load();
-        expect(restarted.mode, mode);
-      });
+          await store.set(mode);
+          expect(store.mode, mode);
+          // A second store on the same database, as after a restart.
+          final restarted = ThemeChoiceStore(database);
+          await restarted.load();
+          expect(restarted.mode, mode);
+        },
+      );
     }
 
     test('uses one global key', () async {
@@ -95,7 +98,8 @@ void main() {
       expect(notified, 2);
 
       final saved = ThemeChoiceStore(
-          MemoryDatabase()..settings[ThemeChoiceStore.key] = 'dark');
+        MemoryDatabase()..settings[ThemeChoiceStore.key] = 'dark',
+      );
       var loaded = 0;
       saved.addListener(() => loaded++);
       await saved.load();
@@ -137,8 +141,10 @@ void main() {
 
       final bytes = await CampaignPorter(database).export(['c']);
 
-      expect(utf8.decode(bytes, allowMalformed: true),
-          isNot(contains('theme_mode')));
+      expect(
+        utf8.decode(bytes, allowMalformed: true),
+        isNot(contains('theme_mode')),
+      );
       expect(database.settings[ThemeChoiceStore.key], 'dark');
     });
 
@@ -157,9 +163,10 @@ void main() {
 
     test('the app services hold one store', () {
       final services = AppServices(
-          mode: ProviderMode.offline,
-          database: MemoryDatabase(),
-          keyStore: InMemorySecureKeyStore());
+        mode: ProviderMode.offline,
+        database: MemoryDatabase(),
+        keyStore: InMemorySecureKeyStore(),
+      );
       addTearDown(services.close);
 
       expect(identical(services.themeChoice, services.themeChoice), isTrue);
@@ -169,16 +176,19 @@ void main() {
   group('Tools › Theme', () {
     // A radio item hands its key to the menu item it builds, so find the
     // radio item itself.
-    Finder radio(ThemeMode mode) => find.byWidgetPredicate((widget) =>
-        widget is RadioMenuButton<ThemeMode> &&
-        widget.key == Key('theme-${mode.name}'));
+    Finder radio(ThemeMode mode) => find.byWidgetPredicate(
+      (widget) =>
+          widget is RadioMenuButton<ThemeMode> &&
+          widget.key == Key('theme-${mode.name}'),
+    );
 
     Future<void> pumpApp(WidgetTester tester, MemoryDatabase database) async {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(AzeRpgApp(
-          keyStore: InMemorySecureKeyStore(), localDatabase: database));
+      await tester.pumpWidget(
+        AzeRpgApp(keyStore: InMemorySecureKeyStore(), localDatabase: database),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -213,8 +223,9 @@ void main() {
 
     const labels = ['Follow system', 'Storybook', 'Candlelight'];
 
-    testWidgets('a fresh install shows it under Tools, on Follow system',
-        (tester) async {
+    testWidgets('a fresh install shows it under Tools, on Follow system', (
+      tester,
+    ) async {
       await pumpApp(tester, MemoryDatabase());
 
       expect(find.text('Theme'), findsNothing);
@@ -230,7 +241,7 @@ void main() {
       expect(chosen(tester), ThemeMode.system);
       // In that order.
       final tops = [
-        for (final label in labels) tester.getRect(find.text(label)).top
+        for (final label in labels) tester.getRect(find.text(label)).top,
       ];
       expect(tops, orderedEquals([...tops]..sort()));
     });
@@ -250,27 +261,30 @@ void main() {
     }
 
     testWidgets(
-        'picking Candlelight turns the home dark at once, and Follow system '
-        'turns it back', (tester) async {
-      final database = MemoryDatabase();
-      await pumpApp(tester, database);
-      expect(themeOfHome(tester).brightness, Brightness.light);
+      'picking Candlelight turns the home dark at once, and Follow system '
+      'turns it back',
+      (tester) async {
+        final database = MemoryDatabase();
+        await pumpApp(tester, database);
+        expect(themeOfHome(tester).brightness, Brightness.light);
 
-      await pick(tester, ThemeMode.dark);
+        await pick(tester, ThemeMode.dark);
 
-      expect(database.settings[ThemeChoiceStore.key], 'dark');
-      expect(radio(ThemeMode.dark), findsNothing, reason: 'the menu closes');
-      expect(find.text('Theme'), findsNothing, reason: 'the menu closes');
-      expect(themeOfHome(tester).brightness, Brightness.dark);
+        expect(database.settings[ThemeChoiceStore.key], 'dark');
+        expect(radio(ThemeMode.dark), findsNothing, reason: 'the menu closes');
+        expect(find.text('Theme'), findsNothing, reason: 'the menu closes');
+        expect(themeOfHome(tester).brightness, Brightness.dark);
 
-      await pick(tester, ThemeMode.system);
+        await pick(tester, ThemeMode.system);
 
-      expect(database.settings[ThemeChoiceStore.key], 'system');
-      expect(themeOfHome(tester).brightness, Brightness.light);
-    });
+        expect(database.settings[ThemeChoiceStore.key], 'system');
+        expect(themeOfHome(tester).brightness, Brightness.light);
+      },
+    );
 
-    testWidgets('picking Storybook in system dark mode turns the home light',
-        (tester) async {
+    testWidgets('picking Storybook in system dark mode turns the home light', (
+      tester,
+    ) async {
       useDarkMode(tester);
       final database = MemoryDatabase();
       await pumpApp(tester, database);
@@ -284,7 +298,9 @@ void main() {
 
     testWidgets('shows Candlelight chosen when it was saved', (tester) async {
       await pumpApp(
-          tester, MemoryDatabase()..settings[ThemeChoiceStore.key] = 'dark');
+        tester,
+        MemoryDatabase()..settings[ThemeChoiceStore.key] = 'dark',
+      );
 
       await openTheme(tester);
 
@@ -323,7 +339,9 @@ void main() {
       await pick(tester, ThemeMode.dark);
 
       expect(
-          find.textContaining('The theme could not be saved.'), findsOneWidget);
+        find.textContaining('The theme could not be saved.'),
+        findsOneWidget,
+      );
       expect(themeOfHome(tester).brightness, Brightness.dark);
       await openTheme(tester);
       expect(chosen(tester), ThemeMode.dark);

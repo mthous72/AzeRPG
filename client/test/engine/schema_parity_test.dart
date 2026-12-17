@@ -48,7 +48,7 @@ const _deviceIds = {
 /// a simple-mode campaign may have no primary NPC (#432).
 const _deviceOptional = {
   'Campaign.primary_npc_id',
-  'Campaign.user_character_id'
+  'Campaign.user_character_id',
 };
 
 /// Fields the device added after the backend was retired (ADR-009: new
@@ -76,9 +76,9 @@ class _MarkerEnv extends EngineEnv {
 }
 
 void main() {
-  final backend =
-      jsonDecode(File('${fixtures.path}/schemas.json').readAsStringSync())
-          as Map<String, dynamic>;
+  final backend = jsonDecode(
+    File('${fixtures.path}/schemas.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
 
   test('every backend model is ported, or listed as left out', () {
     expect(engineSchemas.keys.toSet().intersection(_notPorted), isEmpty);
@@ -133,9 +133,11 @@ void main() {
       expect(fields, expected['fields']);
       expect(schema.retired.toList()..sort(), expected['retired']);
       expect(schema.checks.toList()..sort(), expected['checks']);
-      expect(schema.before != null || schema.after != null,
-          schema.checks.isNotEmpty || _deviceChecks.contains(schema.name),
-          reason: 'a schema names the backend checks it ports');
+      expect(
+        schema.before != null || schema.after != null,
+        schema.checks.isNotEmpty || _deviceChecks.contains(schema.name),
+        reason: 'a schema names the backend checks it ports',
+      );
     });
   }
 
@@ -147,14 +149,17 @@ void main() {
     expect(deviceOnly, _deviceOnly);
   });
 
-  test('only the listed fields are optional where the backend required them',
-      () {
-    expect(deviceOptional, _deviceOptional);
-  });
+  test(
+    'only the listed fields are optional where the backend required them',
+    () {
+      expect(deviceOptional, _deviceOptional);
+    },
+  );
 
   test('the NPC update fields are described as the turn prompt lists them', () {
-    expect(NpcStateUpdates.fieldDescriptions.keys,
-        [for (final field in NpcStateUpdates.schema.fields) field.name]);
+    expect(NpcStateUpdates.fieldDescriptions.keys, [
+      for (final field in NpcStateUpdates.schema.fields) field.name,
+    ]);
     final listed = [
       for (final entry in NpcStateUpdates.fieldDescriptions.entries)
         '- "${entry.key}": ${entry.value}',

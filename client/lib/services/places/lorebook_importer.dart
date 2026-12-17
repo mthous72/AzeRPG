@@ -92,11 +92,11 @@ class LorebookImportResult {
 /// the source `lorebook`, its lore as lore facts with the source `lorebook`
 /// and no character.
 class LorebookImporter {
-  LorebookImporter(this._database,
-      {DiagnosticLogger logger = const DiagnosticLogger(),
-      EngineEnv env = const EngineEnv()})
-      : _logger = logger,
-        _env = env;
+  LorebookImporter(
+    this._database, {
+    this._logger = const DiagnosticLogger(),
+    this._env = const EngineEnv(),
+  });
 
   final LocalDatabaseApi _database;
   final DiagnosticLogger _logger;
@@ -153,7 +153,9 @@ class LorebookImporter {
     }
     final name = json['name'] is String ? (json['name'] as String).trim() : '';
     return LorebookFile(
-        name: name.isEmpty ? _stem(fileName) : name, read: read);
+      name: name.isEmpty ? _stem(fileName) : name,
+      read: read,
+    );
   }
 
   /// A file name's last extension, such as `.json`.
@@ -171,7 +173,9 @@ class LorebookImporter {
   /// its name as a name or alias, lore when a lore fact from a lorebook has
   /// its name, else skipped. Nothing else is stored for this.
   Future<Map<int, LorebookChoice>?> earlierChoices(
-      String campaignId, LorebookRead read) async {
+    String campaignId,
+    LorebookRead read,
+  ) async {
     final List<Location> places;
     final List<CampaignFact> facts;
     try {
@@ -188,7 +192,8 @@ class LorebookImporter {
         if (fact.lore case final lore? when lore.source == LoreSource.lorebook)
           locationKey(lore.entry),
     };
-    final imported = lore.isNotEmpty ||
+    final imported =
+        lore.isNotEmpty ||
         places.any((place) => place.source == LocationSource.lorebook);
     if (!imported) return null;
     final placeNames = {
@@ -216,13 +221,16 @@ class LorebookImporter {
   /// [LorebookImportException] when the campaign is not on this device or
   /// its places or facts cannot be read.
   Future<LorebookImportResult> keep(
-      String campaignId, LorebookFile file, LorebookReview review) async {
+    String campaignId,
+    LorebookFile file,
+    LorebookReview review,
+  ) async {
     final campaign = await _database.get('campaigns', campaignId);
     if (campaign == null) throw _notFound;
     final userId = campaign['user_character_id'];
     final user = userId is String
         ? campaignCardCopy(campaign, userId) ??
-            await _database.get('characters', userId)
+              await _database.get('characters', userId)
         : null;
     final userName = jsonText(user?['name']);
     String fill(String text, int max) {
@@ -248,7 +256,7 @@ class LorebookImporter {
         (
           entry: fill(entry.name, maxLorebookNameLength),
           keys: [
-            for (final key in entry.keys) fill(key, maxLorebookNameLength)
+            for (final key in entry.keys) fill(key, maxLorebookNameLength),
           ],
           content: fill(entry.content, maxLorebookContentLength),
           constant: entry.constant,
@@ -260,8 +268,9 @@ class LorebookImporter {
     final List<CampaignFact> existingFacts;
     try {
       final state = EngineStateStore(_database);
-      existingPlaces =
-          places.isEmpty ? const [] : await state.locations(campaignId);
+      existingPlaces = places.isEmpty
+          ? const []
+          : await state.locations(campaignId);
       existingFacts = lore.isEmpty
           ? const []
           : await state.campaignFacts(campaignId, env: _env);
@@ -271,16 +280,27 @@ class LorebookImporter {
       throw _invalid;
     }
 
-    final placeChanges = applyImportedPlaces(places,
-        existing: existingPlaces, source: LocationSource.lorebook, env: _env);
-    final loreChanges = applyImportedLore(campaignId, lore,
-        existing: existingFacts, source: LoreSource.lorebook, env: _env);
-    final rows = LocalChanges(rows: [
-      for (final location in placeChanges.rows)
-        LocationRows.of(campaignId, location),
-      for (final fact in loreChanges.facts)
-        EngineStateStore.campaignFactRow(fact),
-    ]);
+    final placeChanges = applyImportedPlaces(
+      places,
+      existing: existingPlaces,
+      source: LocationSource.lorebook,
+      env: _env,
+    );
+    final loreChanges = applyImportedLore(
+      campaignId,
+      lore,
+      existing: existingFacts,
+      source: LoreSource.lorebook,
+      env: _env,
+    );
+    final rows = LocalChanges(
+      rows: [
+        for (final location in placeChanges.rows)
+          LocationRows.of(campaignId, location),
+        for (final fact in loreChanges.facts)
+          EngineStateStore.campaignFactRow(fact),
+      ],
+    );
     if (!rows.isEmpty) await _database.applyChanges(rows);
     _logger.event(lorebookImportedEvent, {
       'shape': file.read.shape.name,

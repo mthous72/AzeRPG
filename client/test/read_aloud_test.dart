@@ -23,7 +23,10 @@ class _ReplyProvider extends FakeTurnProvider {
     turns = [
       ...turns,
       TurnRecord(
-          id: turnId!, playerInput: playerInput, narration: 'The bell rings.'),
+        id: turnId!,
+        playerInput: playerInput,
+        narration: 'The bell rings.',
+      ),
     ];
     yield const TurnEvent.narration('The bell rings.');
   }
@@ -53,10 +56,16 @@ class _HangingProvider extends FakeTurnProvider {
   }
 }
 
-final _first =
-    TurnRecord(id: 't1', playerInput: 'look', narration: 'A *lantern* swings.');
+final _first = TurnRecord(
+  id: 't1',
+  playerInput: 'look',
+  narration: 'A *lantern* swings.',
+);
 final _second = TurnRecord(
-    id: 't2', playerInput: 'listen', narration: 'Wind in the eaves.');
+  id: 't2',
+  playerInput: 'listen',
+  narration: 'Wind in the eaves.',
+);
 
 void main() {
   late FakeSpeechEngine engine;
@@ -67,23 +76,32 @@ void main() {
     engine = FakeSpeechEngine();
     settings = ReadAloudSettingsStore(MemoryDatabase());
     speech = SpeechService(
-        engine: engine, settings: settings, staleDone: Duration.zero);
+      engine: engine,
+      settings: settings,
+      staleDone: Duration.zero,
+    );
   });
 
   tearDown(() => speech.dispose());
 
-  Future<void> open(WidgetTester tester, FakeTurnProvider provider,
-      {bool withSpeech = true, bool advanced = true}) async {
-    await tester.pumpWidget(MaterialApp(
-      home: ConversationPage(
-        campaignId: 'campaign',
-        cache: SecureStorageCacheStore(MemoryStorage()),
-        streamClient: provider.client,
-        readAloud: withSpeech ? settings : null,
-        speech: withSpeech ? speech : null,
-        advancedFeatures: advanced,
+  Future<void> open(
+    WidgetTester tester,
+    FakeTurnProvider provider, {
+    bool withSpeech = true,
+    bool advanced = true,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ConversationPage(
+          campaignId: 'campaign',
+          cache: SecureStorageCacheStore(MemoryStorage()),
+          streamClient: provider.client,
+          readAloud: withSpeech ? settings : null,
+          speech: withSpeech ? speech : null,
+          advancedFeatures: advanced,
+        ),
       ),
-    ));
+    );
     await settle(tester);
   }
 
@@ -95,8 +113,9 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('each finished narration has a play button that becomes stop',
-      (tester) async {
+  testWidgets('each finished narration has a play button that becomes stop', (
+    tester,
+  ) async {
     await open(tester, FakeTurnProvider(turns: [_first, _second]));
     expect(playButtons(), findsNWidgets(2));
 
@@ -122,8 +141,9 @@ void main() {
     expect(find.byTooltip('Stop reading'), findsOneWidget);
   });
 
-  testWidgets('no play buttons without speech, nor when it is unavailable',
-      (tester) async {
+  testWidgets('no play buttons without speech, nor when it is unavailable', (
+    tester,
+  ) async {
     await open(tester, FakeTurnProvider(turns: [_first]), withSpeech: false);
     expect(playButtons(), findsNothing);
 
@@ -145,13 +165,17 @@ void main() {
     await settle(tester);
   });
 
-  testWidgets('the play button is not part of the selectable text',
-      (tester) async {
+  testWidgets('the play button is not part of the selectable text', (
+    tester,
+  ) async {
     await open(tester, FakeTurnProvider(turns: [_first]));
     expect(
-        find.ancestor(
-            of: playButtons(), matching: find.byType(SelectionContainer)),
-        findsWidgets);
+      find.ancestor(
+        of: playButtons(),
+        matching: find.byType(SelectionContainer),
+      ),
+      findsWidgets,
+    );
     final button = tester.widget<ReadAloudButton>(find.byType(ReadAloudButton));
     expect(button.text, _first.narration);
   });
@@ -225,12 +249,14 @@ void main() {
       expect(engine.spoken, isEmpty);
     });
 
-    testWidgets('on: nothing is read while a screen reader is on',
-        (tester) async {
+    testWidgets('on: nothing is read while a screen reader is on', (
+      tester,
+    ) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(accessibleNavigation: true);
       addTearDown(
-          tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
       await settings.setAutoRead(true);
       await open(tester, _ReplyProvider(turns: [_first]));
       await sendAction(tester, 'ring');
@@ -305,8 +331,10 @@ void main() {
       (name: 'A', locale: 'en-GB'),
       (name: 'B', locale: 'en-US'),
     ]);
-    expect(ReadAloudDialog.offered(voices, 'en', (name: 'C', locale: 'fr-FR')),
-        contains((name: 'C', locale: 'fr-FR')));
+    expect(
+      ReadAloudDialog.offered(voices, 'en', (name: 'C', locale: 'fr-FR')),
+      contains((name: 'C', locale: 'fr-FR')),
+    );
     expect(ReadAloudDialog.offered(voices, 'de', null), hasLength(3));
   });
 }

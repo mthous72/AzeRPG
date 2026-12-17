@@ -9,13 +9,12 @@ NpcStateUpdateProposal proposal(
   Map<String, dynamic> updates, {
   String source = 'model',
   String reason = 'A turn.',
-}) =>
-    NpcStateUpdateProposal.validate({
-      'updates': updates,
-      'source': source,
-      'reason': reason,
-      'status': 'approved',
-    });
+}) => NpcStateUpdateProposal.validate({
+  'updates': updates,
+  'source': source,
+  'reason': reason,
+  'status': 'approved',
+});
 
 NpcState play(NpcState state, Iterable<Map<String, dynamic>> turns) {
   const engine = NpcStateEngine();

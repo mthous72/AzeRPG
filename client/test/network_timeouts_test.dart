@@ -22,14 +22,19 @@ void main() {
     final httpClient = http.Client();
     addTearDown(httpClient.close);
     expect(
-        OpenRouterClient(
-                keyStore: InMemorySecureKeyStore(), httpClient: httpClient)
-            .timeout,
-        NetworkTimeouts.standard.openRouter);
+      OpenRouterClient(
+        keyStore: InMemorySecureKeyStore(),
+        httpClient: httpClient,
+      ).timeout,
+      NetworkTimeouts.standard.openRouter,
+    );
     expect(
-        TurnStreamClient(mode: ProviderMode.offline, httpClient: httpClient)
-            .timeouts,
-        same(NetworkTimeouts.standard));
+      TurnStreamClient(
+        mode: ProviderMode.offline,
+        httpClient: httpClient,
+      ).timeouts,
+      same(NetworkTimeouts.standard),
+    );
   });
 
   test('AppServices passes its timeouts to every client', () {
@@ -38,10 +43,11 @@ void main() {
       turnSilence: Duration(seconds: 3),
     );
     final services = AppServices(
-        mode: ProviderMode.direct,
-        database: MemoryDatabase(),
-        keyStore: InMemorySecureKeyStore(),
-        timeouts: timeouts);
+      mode: ProviderMode.direct,
+      database: MemoryDatabase(),
+      keyStore: InMemorySecureKeyStore(),
+      timeouts: timeouts,
+    );
     addTearDown(services.close);
 
     expect(services.openRouterClient.timeout, timeouts.openRouter);

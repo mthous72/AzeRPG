@@ -40,7 +40,7 @@ const keptTurnEvents = {
 /// clears them on the turn events screen.
 class TurnEventStore {
   TurnEventStore(this._cache, {DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now;
+    : _clock = clock ?? DateTime.now;
 
   static const key = 'turn_events';
 
@@ -107,6 +107,6 @@ class TurnEventStore {
 /// [events] as the player copies them: a heading, then one JSON line per
 /// event, newest first.
 String turnEventsText(List<Map<String, Object?>> events) => [
-      'AzeRPG turn events',
-      for (final event in events) jsonEncode(event),
-    ].join('\n');
+  'AzeRPG turn events',
+  for (final event in events) jsonEncode(event),
+].join('\n');

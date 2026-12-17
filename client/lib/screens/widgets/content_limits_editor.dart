@@ -78,8 +78,10 @@ class _ContentLimitsEditorState extends State<ContentLimitsEditor> {
                   widget.onChanged(limits.copyWith(heat: heat)),
             ),
           if (explicit) ...[
-            const Text('Explicit mode is on',
-                key: Key('content-limits-explicit-on')),
+            const Text(
+              'Explicit mode is on',
+              key: Key('content-limits-explicit-on'),
+            ),
             const SizedBox(height: 12),
           ] else
             SwitchListTile(
@@ -114,8 +116,8 @@ class _ContentLimitsEditorState extends State<ContentLimitsEditor> {
               selected: {limits.explicitness},
               onSelectionChanged: enabled
                   ? (selection) => widget.onChanged(
-                        limits.copyWith(explicitness: selection.single),
-                      )
+                      limits.copyWith(explicitness: selection.single),
+                    )
                   : null,
             ),
             const SizedBox(height: 12),
@@ -130,14 +132,14 @@ class _ContentLimitsEditorState extends State<ContentLimitsEditor> {
                   label: Text(theme),
                   onDeleted: enabled
                       ? () => widget.onChanged(
-                            limits.copyWith(
-                              avoidedThemes: [
-                                for (final (i, kept)
-                                    in limits.avoidedThemes.indexed)
-                                  if (i != index) kept,
-                              ],
-                            ),
-                          )
+                          limits.copyWith(
+                            avoidedThemes: [
+                              for (final (i, kept)
+                                  in limits.avoidedThemes.indexed)
+                                if (i != index) kept,
+                            ],
+                          ),
+                        )
                       : null,
                 ),
             ],
@@ -182,8 +184,8 @@ class _ContentLimitsEditorState extends State<ContentLimitsEditor> {
               selected: {limits.handling},
               onSelectionChanged: enabled
                   ? (selection) => widget.onChanged(
-                        limits.copyWith(handling: selection.single),
-                      )
+                      limits.copyWith(handling: selection.single),
+                    )
                   : null,
             ),
             const SizedBox(height: 4),

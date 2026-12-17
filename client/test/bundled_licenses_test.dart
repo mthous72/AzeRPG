@@ -12,8 +12,10 @@ void main() {
 
   final pubspec = File('pubspec.yaml').readAsStringSync();
   final declared = [
-    for (final match in RegExp(r'^\s*- (assets/\S+)\s*$', multiLine: true)
-        .allMatches(pubspec))
+    for (final match in RegExp(
+      r'^\s*- (assets/\S+)\s*$',
+      multiLine: true,
+    ).allMatches(pubspec))
       match.group(1)!,
   ];
   String folder(FileSystemEntity entity) => entity.path.replaceAll(r'\', '/');
@@ -40,8 +42,11 @@ void main() {
         File(path).readAsStringSync().replaceAll('\r\n', '\n');
     final root = normalised('../LICENSE');
     expect(root, contains('GNU AFFERO GENERAL PUBLIC LICENSE'));
-    expect(normalised('assets/license/LICENSE.txt'), root,
-        reason: 'Copy the root LICENSE to client/assets/license/LICENSE.txt');
+    expect(
+      normalised('assets/license/LICENSE.txt'),
+      root,
+      reason: 'Copy the root LICENSE to client/assets/license/LICENSE.txt',
+    );
   });
 
   test('every bundled font folder has its license registered', () {
@@ -72,14 +77,18 @@ void main() {
 
   test('the free provider catalog attribution is registered (#443)', () {
     const asset = 'assets/providers/LICENSE.txt';
-    final license =
-        bundledLicenses.singleWhere((license) => license.asset == asset);
-    expect(
-        license.packages, ['Awesome Free AI APIs by @RitOnchain, CC BY 4.0']);
+    final license = bundledLicenses.singleWhere(
+      (license) => license.asset == asset,
+    );
+    expect(license.packages, [
+      'Awesome Free AI APIs by @RitOnchain, CC BY 4.0',
+    ]);
     final text = File(asset).readAsStringSync();
     expect(text, contains('Awesome Free AI APIs by @RitOnchain, CC BY 4.0'));
     expect(
-        text, contains('https://github.com/RitOnchain/awesome-free-ai-apis'));
+      text,
+      contains('https://github.com/RitOnchain/awesome-free-ai-apis'),
+    );
     expect(text, contains('creativecommons.org/licenses/by/4.0'));
     expect(text, contains('modified copy'));
   });
@@ -90,7 +99,8 @@ void main() {
     final entries = await LicenseRegistry.licenses.toList();
     for (final license in bundledLicenses) {
       final entry = entries.singleWhere(
-          (entry) => listEquals(entry.packages.toList(), license.packages));
+        (entry) => listEquals(entry.packages.toList(), license.packages),
+      );
       final text = entry.paragraphs.map((p) => p.text).join('\n');
       expect(text, isNotEmpty, reason: license.asset);
       if (license.asset.startsWith('assets/fonts/')) {

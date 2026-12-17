@@ -102,28 +102,36 @@ class BookGeometry {
   /// The book laid in [available]. With [hasChrome], each page reserves a
   /// [chromeHeight] strip at its top for the ribbon and the actions.
   factory BookGeometry.of(Rect available, {bool hasChrome = true}) {
-    final layout =
-        available.width >= spreadWidth ? BookLayout.spread : BookLayout.single;
+    final layout = available.width >= spreadWidth
+        ? BookLayout.spread
+        : BookLayout.single;
     final spread = layout == BookLayout.spread;
     final margin = spread ? StorybookSpacing.page : StorybookSpacing.small;
-    final width =
-        math.max(0.0, math.min(available.width - 2 * margin, maxBookWidth));
+    final width = math.max(
+      0.0,
+      math.min(available.width - 2 * margin, maxBookWidth),
+    );
     final height = math.max(0.0, available.height - 2 * margin);
-    final left =
-        (available.left + (available.width - width) / 2).roundToDouble();
+    final left = (available.left + (available.width - width) / 2)
+        .roundToDouble();
     final top = (available.top + margin).roundToDouble();
     final book = Rect.fromLTWH(left, top, width, height);
 
     final pageFill = _ltrb(
-        book.left + BookArt.pageInset,
-        book.top + BookArt.pageInset,
-        book.right - BookArt.pageInset,
-        book.bottom - BookArt.pageInset);
+      book.left + BookArt.pageInset,
+      book.top + BookArt.pageInset,
+      book.right - BookArt.pageInset,
+      book.bottom - BookArt.pageInset,
+    );
     final spineLeft = spread
         ? (book.center.dx - BookArt.spineWidth / 2).roundToDouble()
         : book.left;
-    final spine =
-        _ltrb(spineLeft, book.top, spineLeft + BookArt.spineWidth, book.bottom);
+    final spine = _ltrb(
+      spineLeft,
+      book.top,
+      spineLeft + BookArt.spineWidth,
+      book.bottom,
+    );
 
     final pageTop = book.top + BookArt.border;
     final pageBottom = book.bottom - BookArt.border;
@@ -133,14 +141,22 @@ class BookGeometry {
             _ltrb(spine.right, pageTop, book.right - BookArt.side, pageBottom),
           ]
         : [
-            _ltrb(book.left + BookArt.spineWidth, pageTop,
-                book.right - BookArt.side, pageBottom),
+            _ltrb(
+              book.left + BookArt.spineWidth,
+              pageTop,
+              book.right - BookArt.side,
+              pageBottom,
+            ),
           ];
     const inset = StorybookSpacing.page;
     final text = [
       for (final page in pages)
-        _ltrb(page.left + inset, page.top + (hasChrome ? chromeHeight : inset),
-            page.right - inset, page.bottom - inset),
+        _ltrb(
+          page.left + inset,
+          page.top + (hasChrome ? chromeHeight : inset),
+          page.right - inset,
+          page.bottom - inset,
+        ),
     ];
     return BookGeometry._(
       layout: layout,
@@ -199,9 +215,9 @@ class OpenBook extends StatefulWidget {
     this.actions = const [],
     this.footer,
     super.key,
-  })  : canvas = null,
-        actionsBuilder = null,
-        leftCanvas = null;
+  }) : canvas = null,
+       actionsBuilder = null,
+       leftCanvas = null;
 
   /// A page that holds [canvas], a widget that fills it and handles its own
   /// gestures or scrolling, outside any scroll view: a map, or a list with
@@ -236,13 +252,13 @@ class OpenBook extends StatefulWidget {
     Widget? footer,
     Key? key,
   }) : this.pages(
-          title: title,
-          left: children.sublist(0, _split(children.length, splitAt)),
-          right: children.sublist(_split(children.length, splitAt)),
-          actions: actions,
-          footer: footer,
-          key: key,
-        );
+         title: title,
+         left: children.sublist(0, _split(children.length, splitAt)),
+         right: children.sublist(_split(children.length, splitAt)),
+         actions: actions,
+         footer: footer,
+         key: key,
+       );
 
   final String title;
 
@@ -272,7 +288,7 @@ class OpenBook extends StatefulWidget {
   /// under a menu (#747). In a spread its strip spans both pages' chrome,
   /// after the ribbon; the actions stay right-aligned.
   final List<Widget> Function(BuildContext context, double width)?
-      actionsBuilder;
+  actionsBuilder;
 
   /// In a spread, a widget that fills the first page under the heading and
   /// [left], as [canvas] does on one page: [left] scrolls on its own past
@@ -365,141 +381,171 @@ class _OpenBookState extends State<OpenBook> {
 
     return Scaffold(
       backgroundColor: _deskFallback,
-      body: LayoutBuilder(builder: (context, constraints) {
-        final size = Size(constraints.maxWidth, constraints.maxHeight);
-        final available =
-            MediaQuery.paddingOf(context).deflateRect(Offset.zero & size);
-        final geometry = BookGeometry.of(
-          Rect.fromLTWH(available.left, available.top,
-              math.max(0, available.width), math.max(0, available.height)),
-          hasChrome: hasChrome,
-        );
-        final spread = geometry.layout == BookLayout.spread;
-        final heading = _PageHeading(title: widget.title);
-        final canvas = widget.canvas;
-        final contents = spread
-            ? [
-                [heading, ...widget.left],
-                widget.right,
-              ]
-            : [
-                [heading, ...widget.left, ...widget.right]
-              ];
-        final first = geometry.pages.first, last = geometry.pages.last;
-        final ribbonWidth = canGoBack ? BookGeometry.chromeHeight : 0.0;
-        final actionsStrip = _strip(last);
-        final actionsRect = actionsBuilder != null && spread
-            ? Rect.fromLTRB(math.min(last.right, first.left + ribbonWidth),
-                actionsStrip.top, last.right, actionsStrip.bottom)
-            : Rect.fromLTRB(
-                math.min(actionsStrip.right,
-                    actionsStrip.left + (spread ? 0 : ribbonWidth)),
-                actionsStrip.top,
-                actionsStrip.right,
-                actionsStrip.bottom);
-        final leftCanvas = spread ? widget.leftCanvas : null;
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final size = Size(constraints.maxWidth, constraints.maxHeight);
+          final available = MediaQuery.paddingOf(context)
+              .deflateRect(Offset.zero & size);
+          final geometry = BookGeometry.of(
+            Rect.fromLTWH(
+              available.left,
+              available.top,
+              math.max(0, available.width),
+              math.max(0, available.height),
+            ),
+            hasChrome: hasChrome,
+          );
+          final spread = geometry.layout == BookLayout.spread;
+          final heading = _PageHeading(title: widget.title);
+          final canvas = widget.canvas;
+          final contents = spread
+              ? [
+                  [heading, ...widget.left],
+                  widget.right,
+                ]
+              : [
+                  [heading, ...widget.left, ...widget.right],
+                ];
+          final first = geometry.pages.first, last = geometry.pages.last;
+          final ribbonWidth = canGoBack ? BookGeometry.chromeHeight : 0.0;
+          final actionsStrip = _strip(last);
+          final actionsRect = actionsBuilder != null && spread
+              ? Rect.fromLTRB(
+                  math.min(last.right, first.left + ribbonWidth),
+                  actionsStrip.top,
+                  last.right,
+                  actionsStrip.bottom,
+                )
+              : Rect.fromLTRB(
+                  math.min(
+                    actionsStrip.right,
+                    actionsStrip.left + (spread ? 0 : ribbonWidth),
+                  ),
+                  actionsStrip.top,
+                  actionsStrip.right,
+                  actionsStrip.bottom,
+                );
+          final leftCanvas = spread ? widget.leftCanvas : null;
 
-        return _OpenBookScope(
-          layout: geometry.layout,
-          child: Semantics(
-            explicitChildNodes: true,
-            child: Stack(children: [
-              Positioned.fill(
-                child: RepaintBoundary(
-                  child: ExcludeSemantics(
-                    child: _BookArt(
-                      geometry: geometry,
-                      deskTint: deskTint,
-                      pageTint: pageTint,
-                      pageColor: theme.colorScheme.surface,
+          return _OpenBookScope(
+            layout: geometry.layout,
+            child: Semantics(
+              explicitChildNodes: true,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: RepaintBoundary(
+                      child: ExcludeSemantics(
+                        child: _BookArt(
+                          geometry: geometry,
+                          deskTint: deskTint,
+                          pageTint: pageTint,
+                          pageColor: theme.colorScheme.surface,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              for (final (index, page) in geometry.pages.indexed)
-                Positioned.fromRect(
-                  rect: _belowChrome(page, hasChrome),
-                  child: Semantics(
-                    container: true,
-                    sortKey: OrdinalSortKey(index + 1.0),
-                    child: Column(children: [
-                      Expanded(
-                        child:
-                            canvas != null && index == geometry.pages.length - 1
-                                ? _CanvasPage(
-                                    key: Key('open-book-page-$index'),
-                                    controller: _controllers[index],
-                                    hasChrome: hasChrome,
-                                    above: spread ? const [] : contents[index],
-                                    canvas: canvas,
-                                  )
-                                : leftCanvas != null && index == 0
-                                    ? _CanvasPage(
-                                        key: Key('open-book-page-$index'),
-                                        controller: _controllers[index],
-                                        hasChrome: hasChrome,
-                                        above: contents[index],
-                                        canvas: leftCanvas,
-                                      )
-                                    : _Page(
-                                        key: Key('open-book-page-$index'),
-                                        controller: _controllers[index],
-                                        hasChrome: hasChrome,
-                                        children: contents[index],
-                                      ),
-                      ),
-                      if (index == geometry.pages.length - 1 &&
-                          widget.footer != null)
-                        _Footer(
-                          key: const Key('open-book-footer'),
-                          maxHeight: _belowChrome(page, hasChrome).height / 3,
-                          child: widget.footer!,
+                  for (final (index, page) in geometry.pages.indexed)
+                    Positioned.fromRect(
+                      rect: _belowChrome(page, hasChrome),
+                      child: Semantics(
+                        container: true,
+                        sortKey: OrdinalSortKey(index + 1.0),
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child:
+                                  canvas != null &&
+                                      index == geometry.pages.length - 1
+                                  ? _CanvasPage(
+                                      key: Key('open-book-page-$index'),
+                                      controller: _controllers[index],
+                                      hasChrome: hasChrome,
+                                      above: spread
+                                          ? const []
+                                          : contents[index],
+                                      canvas: canvas,
+                                    )
+                                  : leftCanvas != null && index == 0
+                                  ? _CanvasPage(
+                                      key: Key('open-book-page-$index'),
+                                      controller: _controllers[index],
+                                      hasChrome: hasChrome,
+                                      above: contents[index],
+                                      canvas: leftCanvas,
+                                    )
+                                  : _Page(
+                                      key: Key('open-book-page-$index'),
+                                      controller: _controllers[index],
+                                      hasChrome: hasChrome,
+                                      children: contents[index],
+                                    ),
+                            ),
+                            if (index == geometry.pages.length - 1 &&
+                                widget.footer != null)
+                              _Footer(
+                                key: const Key('open-book-footer'),
+                                maxHeight:
+                                    _belowChrome(page, hasChrome).height / 3,
+                                child: widget.footer!,
+                              ),
+                          ],
                         ),
-                    ]),
-                  ),
-                ),
-              if (hasActions)
-                Positioned.fromRect(
-                  rect: actionsRect,
-                  child: Semantics(
-                    container: true,
-                    // After the first page's heading, before the next page.
-                    sortKey: const OrdinalSortKey(1.5),
-                    child: _Actions(
-                        actions: actionsBuilder == null
-                            ? widget.actions
-                            : actionsBuilder(
-                                context,
-                                math.max(0.0,
-                                    actionsRect.width - 2 * _Actions.padding))),
-                  ),
-                ),
-              // Painted last, over the frame, but read first.
-              if (canGoBack)
-                Positioned(
-                  left: first.left,
-                  top: geometry.book.top - _Ribbon.overhang,
-                  width: BookGeometry.chromeHeight,
-                  height: first.top +
-                      BookGeometry.chromeHeight -
-                      geometry.book.top +
-                      _Ribbon.overhang,
-                  child: Semantics(
-                    container: true,
-                    sortKey: const OrdinalSortKey(0),
-                    child: _Ribbon(closes: closes),
-                  ),
-                ),
-            ]),
-          ),
-        );
-      }),
+                      ),
+                    ),
+                  if (hasActions)
+                    Positioned.fromRect(
+                      rect: actionsRect,
+                      child: Semantics(
+                        container: true,
+                        // After the first page's heading, before the next page.
+                        sortKey: const OrdinalSortKey(1.5),
+                        child: _Actions(
+                          actions: actionsBuilder == null
+                              ? widget.actions
+                              : actionsBuilder(
+                                  context,
+                                  math.max(
+                                    0.0,
+                                    actionsRect.width - 2 * _Actions.padding,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                  // Painted last, over the frame, but read first.
+                  if (canGoBack)
+                    Positioned(
+                      left: first.left,
+                      top: geometry.book.top - _Ribbon.overhang,
+                      width: BookGeometry.chromeHeight,
+                      height:
+                          first.top +
+                          BookGeometry.chromeHeight -
+                          geometry.book.top +
+                          _Ribbon.overhang,
+                      child: Semantics(
+                        container: true,
+                        sortKey: const OrdinalSortKey(0),
+                        child: _Ribbon(closes: closes),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
   /// The chrome strip at the top of a page.
-  static Rect _strip(Rect page) => Rect.fromLTWH(page.left, page.top,
-      page.width, math.min(BookGeometry.chromeHeight, page.height));
+  static Rect _strip(Rect page) => Rect.fromLTWH(
+    page.left,
+    page.top,
+    page.width,
+    math.min(BookGeometry.chromeHeight, page.height),
+  );
 
   /// The part of a page below its chrome strip, where the page scrolls.
   static Rect _belowChrome(Rect page, bool hasChrome) => hasChrome
@@ -524,8 +570,9 @@ class _PageHeading extends StatelessWidget {
         namesRoute: true,
         child: Text(
           title,
-          style: theme.textTheme.headlineMedium
-              ?.copyWith(color: theme.colorScheme.onSurface),
+          style: theme.textTheme.headlineMedium?.copyWith(
+            color: theme.colorScheme.onSurface,
+          ),
         ),
       ),
     );
@@ -551,31 +598,33 @@ class _Ribbon extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final localizations = MaterialLocalizations.of(context);
-    return Stack(children: [
-      Positioned(
-        top: 0,
-        bottom: 0,
-        left: (BookGeometry.chromeHeight - width) / 2,
-        width: width,
-        child: ExcludeSemantics(
-          child: CustomPaint(painter: _RibbonPainter(colors.primary)),
+    return Stack(
+      children: [
+        Positioned(
+          top: 0,
+          bottom: 0,
+          left: (BookGeometry.chromeHeight - width) / 2,
+          width: width,
+          child: ExcludeSemantics(
+            child: CustomPaint(painter: _RibbonPainter(colors.primary)),
+          ),
         ),
-      ),
-      Positioned(
-        left: 0,
-        right: 0,
-        bottom: 0,
-        height: BookGeometry.chromeHeight,
-        child: IconButton(
-          tooltip: closes
-              ? localizations.closeButtonTooltip
-              : localizations.backButtonTooltip,
-          color: colors.onPrimary,
-          onPressed: () => Navigator.maybePop(context),
-          icon: Icon(closes ? Icons.close : Icons.arrow_back),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: BookGeometry.chromeHeight,
+          child: IconButton(
+            tooltip: closes
+                ? localizations.closeButtonTooltip
+                : localizations.backButtonTooltip,
+            color: colors.onPrimary,
+            onPressed: () => Navigator.maybePop(context),
+            icon: Icon(closes ? Icons.close : Icons.arrow_back),
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -645,7 +694,11 @@ class _Page extends StatelessWidget {
             controller: controller,
             primary: false,
             padding: EdgeInsets.fromLTRB(
-                margin, hasChrome ? 0 : margin, margin, margin),
+              margin,
+              hasChrome ? 0 : margin,
+              margin,
+              margin,
+            ),
             children: children,
           ),
         ),
@@ -665,16 +718,17 @@ class _Footer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(
-            StorybookSpacing.page,
-            StorybookSpacing.small,
-            StorybookSpacing.page,
-            StorybookSpacing.page),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxHeight),
-          child: SingleChildScrollView(primary: false, child: child),
-        ),
-      );
+    padding: const EdgeInsets.fromLTRB(
+      StorybookSpacing.page,
+      StorybookSpacing.small,
+      StorybookSpacing.page,
+      StorybookSpacing.page,
+    ),
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: SingleChildScrollView(primary: false, child: child),
+    ),
+  );
 }
 
 /// A page that [OpenBook.canvas] fills with its canvas, under [above] (the
@@ -702,33 +756,41 @@ class _CanvasPage extends StatelessWidget {
         type: MaterialType.transparency,
         child: Padding(
           padding: EdgeInsets.fromLTRB(
-              margin, hasChrome ? 0 : margin, margin, margin),
-          child: LayoutBuilder(builder: (context, constraints) {
-            final clipped = ClipRect(child: canvas);
-            if (above.isEmpty) return SizedBox.expand(child: clipped);
-            final maxAbove =
-                math.max(0.0, constraints.maxHeight * OpenBook.maxLeftShare);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: maxAbove),
-                  child: Scrollbar(
-                    controller: controller,
-                    child: ListView(
+            margin,
+            hasChrome ? 0 : margin,
+            margin,
+            margin,
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final clipped = ClipRect(child: canvas);
+              if (above.isEmpty) return SizedBox.expand(child: clipped);
+              final maxAbove = math.max(
+                0.0,
+                constraints.maxHeight * OpenBook.maxLeftShare,
+              );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: maxAbove),
+                    child: Scrollbar(
                       controller: controller,
-                      primary: false,
-                      shrinkWrap: true,
-                      padding: EdgeInsets.zero,
-                      children: above,
+                      child: ListView(
+                        controller: controller,
+                        primary: false,
+                        shrinkWrap: true,
+                        padding: EdgeInsets.zero,
+                        children: above,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: StorybookSpacing.small),
-                Expanded(child: clipped),
-              ],
-            );
-          }),
+                  const SizedBox(height: StorybookSpacing.small),
+                  Expanded(child: clipped),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -746,17 +808,17 @@ class _Actions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: padding),
-        child: Align(
-          alignment: Alignment.centerRight,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            reverse: true,
-            primary: false,
-            child: Row(mainAxisSize: MainAxisSize.min, children: actions),
-          ),
-        ),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: padding),
+    child: Align(
+      alignment: Alignment.centerRight,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        reverse: true,
+        primary: false,
+        child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+      ),
+    ),
+  );
 }
 
 /// The desk, the page fill, the frame and the spine, laid out as in
@@ -793,38 +855,55 @@ class _BookArt extends StatelessWidget {
     final cornerSE = spread ? BookArt.cornerSE : BookArt.singleSE;
     final spineTile = spread ? BookArt.spine : BookArt.singleSpine;
     final spineTop = spread ? BookArt.spineTop : BookArt.singleSpineTop;
-    final spineBottom =
-        spread ? BookArt.spineBottom : BookArt.singleSpineBottom;
+    final spineBottom = spread
+        ? BookArt.spineBottom
+        : BookArt.singleSpineBottom;
 
-    Widget frame = Stack(children: [
-      _tile(north, _rect(inner, book.top, book.right - side, middleTop),
-          ImageRepeat.repeatX),
-      _tile(south, _rect(inner, middleBottom, book.right - side, book.bottom),
-          ImageRepeat.repeatX),
-      _tile(east, _rect(book.right - side, middleTop, book.right, middleBottom),
-          ImageRepeat.repeatY),
-      _corner(cornerNE, book.right - side, book.top),
-      _corner(cornerSE, book.right - side, middleBottom),
-      if (spread) ...[
+    Widget frame = Stack(
+      children: [
         _tile(
+          north,
+          _rect(inner, book.top, book.right - side, middleTop),
+          ImageRepeat.repeatX,
+        ),
+        _tile(
+          south,
+          _rect(inner, middleBottom, book.right - side, book.bottom),
+          ImageRepeat.repeatX,
+        ),
+        _tile(
+          east,
+          _rect(book.right - side, middleTop, book.right, middleBottom),
+          ImageRepeat.repeatY,
+        ),
+        _corner(cornerNE, book.right - side, book.top),
+        _corner(cornerSE, book.right - side, middleBottom),
+        if (spread) ...[
+          _tile(
             BookArt.west,
             _rect(book.left, middleTop, book.left + side, middleBottom),
-            ImageRepeat.repeatY),
-        _corner(BookArt.cornerNW, book.left, book.top),
-        _corner(BookArt.cornerSW, book.left, middleBottom),
-      ],
-      Positioned.fromRect(
-        key: const Key('open-book-spine'),
-        rect: _rect(spine.left, middleTop, spine.right, middleBottom),
-        child: _tiled(spineTile, ImageRepeat.repeatY),
-      ),
-      _tile(spineTop, _rect(spine.left, book.top, spine.right, middleTop),
-          ImageRepeat.noRepeat),
-      _tile(
+            ImageRepeat.repeatY,
+          ),
+          _corner(BookArt.cornerNW, book.left, book.top),
+          _corner(BookArt.cornerSW, book.left, middleBottom),
+        ],
+        Positioned.fromRect(
+          key: const Key('open-book-spine'),
+          rect: _rect(spine.left, middleTop, spine.right, middleBottom),
+          child: _tiled(spineTile, ImageRepeat.repeatY),
+        ),
+        _tile(
+          spineTop,
+          _rect(spine.left, book.top, spine.right, middleTop),
+          ImageRepeat.noRepeat,
+        ),
+        _tile(
           spineBottom,
           _rect(spine.left, middleBottom, spine.right, book.bottom),
-          ImageRepeat.noRepeat),
-    ]);
+          ImageRepeat.noRepeat,
+        ),
+      ],
+    );
     if (deskTint.a > 0) {
       // Tints only the opaque pixels of the frame, not its clear margins.
       frame = ColorFiltered(
@@ -833,23 +912,25 @@ class _BookArt extends StatelessWidget {
       );
     }
 
-    return Stack(children: [
-      Positioned.fill(child: _tiled(BookArt.desk, ImageRepeat.repeat)),
-      if (deskTint.a > 0) Positioned.fill(child: ColoredBox(color: deskTint)),
-      Positioned.fromRect(
-        rect: geometry.pageFill,
-        child: ColoredBox(
-          color: pageColor,
-          child: _tiled(BookArt.page, ImageRepeat.repeat),
-        ),
-      ),
-      if (pageTint.a > 0)
+    return Stack(
+      children: [
+        Positioned.fill(child: _tiled(BookArt.desk, ImageRepeat.repeat)),
+        if (deskTint.a > 0) Positioned.fill(child: ColoredBox(color: deskTint)),
         Positioned.fromRect(
           rect: geometry.pageFill,
-          child: ColoredBox(color: pageTint),
+          child: ColoredBox(
+            color: pageColor,
+            child: _tiled(BookArt.page, ImageRepeat.repeat),
+          ),
         ),
-      Positioned.fill(child: frame),
-    ]);
+        if (pageTint.a > 0)
+          Positioned.fromRect(
+            rect: geometry.pageFill,
+            child: ColoredBox(color: pageTint),
+          ),
+        Positioned.fill(child: frame),
+      ],
+    );
   }
 
   static Rect _rect(double left, double top, double right, double bottom) =>
@@ -860,22 +941,26 @@ class _BookArt extends StatelessWidget {
 
   /// An asset repeated at its own size from the top-left, never scaled.
   static Widget _tiled(String asset, ImageRepeat repeat) => DecoratedBox(
-        decoration: BoxDecoration(
-          image: DecorationImage(
-            image: AssetImage(asset),
-            repeat: repeat,
-            fit: BoxFit.none,
-            alignment: Alignment.topLeft,
-          ),
-        ),
-      );
+    decoration: BoxDecoration(
+      image: DecorationImage(
+        image: AssetImage(asset),
+        repeat: repeat,
+        fit: BoxFit.none,
+        alignment: Alignment.topLeft,
+      ),
+    ),
+  );
 
   static Widget _corner(String asset, double left, double top) => Positioned(
-        left: left,
-        top: top,
-        width: BookArt.side,
-        height: BookArt.border,
-        child: Image.asset(asset,
-            width: BookArt.side, height: BookArt.border, fit: BoxFit.fill),
-      );
+    left: left,
+    top: top,
+    width: BookArt.side,
+    height: BookArt.border,
+    child: Image.asset(
+      asset,
+      width: BookArt.side,
+      height: BookArt.border,
+      fit: BoxFit.fill,
+    ),
+  );
 }

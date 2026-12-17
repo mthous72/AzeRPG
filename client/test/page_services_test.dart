@@ -1,4 +1,5 @@
 // The conversation and character-setup logic, tested without widgets (#155).
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -31,10 +32,13 @@ class _Server extends FakeTurnProvider {
   @override
   Stream<TurnEvent> play(String playerInput, String? turnId) async* {
     if (!turns.any((turn) => turn.id == turnId)) {
-      turns.add(TurnRecord(
+      turns.add(
+        TurnRecord(
           id: turnId!,
           playerInput: playerInput,
-          narration: 'Narration for $playerInput'));
+          narration: 'Narration for $playerInput',
+        ),
+      );
     }
     yield TurnEvent.narration('Narration for $playerInput');
     if (failNext) {
@@ -51,11 +55,11 @@ void main() {
     var ids = 0;
 
     ConversationController controller() => ConversationController(
-          campaignId: 'c',
-          streamClient: server.client,
-          cache: ConversationCache(store, 'c'),
-          newTurnId: () => 'turn-${++ids}',
-        );
+      campaignId: 'c',
+      streamClient: server.client,
+      cache: ConversationCache(store, 'c'),
+      newTurnId: () => 'turn-${++ids}',
+    );
 
     setUp(() {
       server = _Server();
@@ -72,8 +76,10 @@ void main() {
 
       expect(server.turnIds, ['turn-1']);
       expect(conversation.status, TurnStatus.completed);
-      expect(conversation.messages.map((m) => m.text),
-          ['look', 'Narration for look']);
+      expect(conversation.messages.map((m) => m.text), [
+        'look',
+        'Narration for look',
+      ]);
       expect(conversation.recap, '1 turns');
       expect(conversation.canSend, isTrue);
     });
@@ -89,7 +95,7 @@ void main() {
       expect(conversation.errorMessage, 'Disconnected (Request r-1)');
       expect(conversation.canSend, isFalse);
 
-      conversation.retry();
+      unawaited(conversation.retry());
       await pumpEventQueue();
 
       expect(server.turnIds, ['turn-1', 'turn-1']);
@@ -98,37 +104,43 @@ void main() {
     });
 
     test('a turn sent before a restart is offered for retry', () async {
-      await ConversationCache(store, 'c')
-          .savePending((turnId: 'turn-9', input: 'wait'));
+      await ConversationCache(
+        store,
+        'c',
+      ).savePending((turnId: 'turn-9', input: 'wait'));
 
       final conversation = controller();
       await conversation.reload();
 
       expect(conversation.status, TurnStatus.failed);
-      expect(conversation.errorMessage,
-          'A previous turn was interrupted. Retry to recover it.');
-      conversation.retry();
+      expect(
+        conversation.errorMessage,
+        'A previous turn was interrupted. Retry to recover it.',
+      );
+      unawaited(conversation.retry());
       await pumpEventQueue();
       expect(server.turnIds, ['turn-9']);
     });
 
-    test('offline, no messages are shown and the load error is named',
-        () async {
-      final online = controller();
-      await online.reload();
-      online.send('look');
-      await pumpEventQueue();
-      server.offline = true;
+    test(
+      'offline, no messages are shown and the load error is named',
+      () async {
+        final online = controller();
+        await online.reload();
+        online.send('look');
+        await pumpEventQueue();
+        server.offline = true;
 
-      final offline = controller();
-      await offline.reload();
+        final offline = controller();
+        await offline.reload();
 
-      expect(offline.status, TurnStatus.offline);
-      expect(offline.messages, isEmpty);
-      expect(offline.errorMessage, isNot(contains('Showing saved history')));
-      expect(offline.canSend, isFalse);
-      expect(offline.canRetry, isTrue);
-    });
+        expect(offline.status, TurnStatus.offline);
+        expect(offline.messages, isEmpty);
+        expect(offline.errorMessage, isNot(contains('Showing saved history')));
+        expect(offline.canSend, isFalse);
+        expect(offline.canRetry, isTrue);
+      },
+    );
 
     test('nothing is sent while a turn is waiting to be retried', () async {
       final conversation = controller();
@@ -144,19 +156,28 @@ void main() {
 
   test('newUuid makes version 4 UUIDs', () {
     expect(
-        newUuid(),
-        matches(RegExp(
-            r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
+      newUuid(),
+      matches(
+        RegExp(
+          r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+        ),
+      ),
+    );
   });
 
   group('CharacterImportService', () {
-    CharacterCard card(Map<String, dynamic> character,
-            [List<Map<String, dynamic>> diagnostics = const []]) =>
-        CharacterCard.fromJson(
-            {'character': character, 'diagnostics': diagnostics});
+    CharacterCard card(
+      Map<String, dynamic> character, [
+      List<Map<String, dynamic>> diagnostics = const [],
+    ]) => CharacterCard.fromJson({
+      'character': character,
+      'diagnostics': diagnostics,
+    });
 
     AttachCheck check(CharacterCard card) => CharacterImportService.checkAttach(
-        card: card, role: CharacterRole.user);
+      card: card,
+      role: CharacterRole.user,
+    );
 
     String? blocked(AttachCheck result) =>
         result is AttachBlocked ? result.message : null;
@@ -164,7 +185,7 @@ void main() {
     const mara = {
       'name': 'Mara',
       'description': 'A cartographer.',
-      'role': 'user'
+      'role': 'user',
     };
 
     test('detects the format and encodes the content', () {
@@ -173,15 +194,21 @@ void main() {
       expect(CharacterImportService.formatFor('md'), 'markdown');
       expect(CharacterImportService.formatFor(null), 'markdown');
       final bytes = Uint8List.fromList(utf8.encode('{"a":1}'));
-      expect(CharacterImportService.encode(bytes, extension: 'json'),
-          (format: 'json', content: '{"a":1}'));
-      expect(CharacterImportService.encode(bytes, extension: 'png').content,
-          base64Encode(bytes));
+      expect(CharacterImportService.encode(bytes, extension: 'json'), (
+        format: 'json',
+        content: '{"a":1}',
+      ));
+      expect(
+        CharacterImportService.encode(bytes, extension: 'png').content,
+        base64Encode(bytes),
+      );
     });
 
     test('strips a Markdown code fence', () {
-      expect(CharacterImportService.stripCodeFence('```json\n{"a":1}\n```'),
-          '{"a":1}');
+      expect(
+        CharacterImportService.stripCodeFence('```json\n{"a":1}\n```'),
+        '{"a":1}',
+      );
       expect(CharacterImportService.stripCodeFence(' {"a":1} '), '{"a":1}');
     });
 
@@ -191,34 +218,53 @@ void main() {
     });
 
     test('blocks a missing name, an unconfirmed role and a wrong role', () {
-      expect(blocked(check(card({...mara, 'name': ' '}))),
-          'Enter a character name.');
-      expect(blocked(check(card({...mara, 'name': 'Unnamed character'}))),
-          'Enter a character name.');
       expect(
-          blocked(check(card(mara, [
-            {'code': 'ambiguous_role', 'severity': 'warning'}
-          ]))),
-          'Confirm the character role before attaching.');
-      expect(blocked(check(card({...mara, 'role': 'npc'}))),
-          'This slot needs a player character. Change the role or choose another card.');
+        blocked(check(card({...mara, 'name': ' '}))),
+        'Enter a character name.',
+      );
+      expect(
+        blocked(check(card({...mara, 'name': 'Unnamed character'}))),
+        'Enter a character name.',
+      );
+      expect(
+        blocked(
+          check(
+            card(mara, [
+              {'code': 'ambiguous_role', 'severity': 'warning'},
+            ]),
+          ),
+        ),
+        'Confirm the character role before attaching.',
+      );
+      expect(
+        blocked(check(card({...mara, 'role': 'npc'}))),
+        'This slot needs a player character. Change the role or choose another card.',
+      );
     });
 
     test('only a missing name is not a blocking error', () {
       expect(
-          check(card(mara, [
+        check(
+          card(mara, [
             {
               'code': 'missing_required_field',
               'field_path': 'character.name',
-              'severity': 'error'
-            }
-          ])),
-          isA<AttachReady>());
+              'severity': 'error',
+            },
+          ]),
+        ),
+        isA<AttachReady>(),
+      );
       expect(
-          blocked(check(card(mara, [
-            {'code': 'invalid_json', 'severity': 'error'}
-          ]))),
-          'Correct the errors in the source card and import it again.');
+        blocked(
+          check(
+            card(mara, [
+              {'code': 'invalid_json', 'severity': 'error'},
+            ]),
+          ),
+        ),
+        'Correct the errors in the source card and import it again.',
+      );
     });
   });
 
@@ -226,7 +272,7 @@ void main() {
     final json = {
       'character': {'name': 'Mara'},
       'diagnostics': [
-        {'code': 'ambiguous_role', 'extra': 1}
+        {'code': 'ambiguous_role', 'extra': 1},
       ],
       'raw_content': '',
     };

@@ -40,12 +40,12 @@ abstract class ChatClient {
     this.maxOutputTokens = defaultMaxOutputTokens,
     Duration? timeout,
     LightReasoningRejections? lightReasoningRejections,
-  })  : timeout = timeout ?? NetworkTimeouts.standard.openRouter,
-        lightReasoningRejections =
-            lightReasoningRejections ?? LightReasoningRejections(),
-        _readStoredKey = readKey,
-        _ownsHttpClient = httpClient == null,
-        httpClient = httpClient ?? http.Client();
+  }) : timeout = timeout ?? NetworkTimeouts.standard.openRouter,
+       lightReasoningRejections =
+           lightReasoningRejections ?? LightReasoningRejections(),
+       _readStoredKey = readKey,
+       _ownsHttpClient = httpClient == null,
+       httpClient = httpClient ?? http.Client();
 
   final InferenceProvider provider;
   final ProviderKeyReader _readStoredKey;
@@ -76,8 +76,11 @@ abstract class ChatClient {
   /// What this client shares with every other API's client: errors,
   /// error bodies and the light-reasoning retry (#508).
   @protected
-  late final ProviderRequests providerRequests = ProviderRequests(provider,
-      timeout: timeout, rejections: lightReasoningRejections);
+  late final ProviderRequests providerRequests = ProviderRequests(
+    provider,
+    timeout: timeout,
+    rejections: lightReasoningRejections,
+  );
 
   /// Checks the stored key: false when the provider rejects it (401/403).
   /// Throws [InferenceException] when the provider cannot be reached or
@@ -143,17 +146,16 @@ abstract class ChatClient {
     double? temperature,
     int? maxOutputTokens,
     void Function(InferenceUsage usage)? onUsage,
-  }) =>
-      streamChat(
-        messages: [
-          {'role': 'system', 'content': systemPrompt},
-          {'role': 'user', 'content': userMessage},
-        ],
-        model: model,
-        temperature: temperature,
-        maxOutputTokens: maxOutputTokens,
-        onUsage: onUsage,
-      );
+  }) => streamChat(
+    messages: [
+      {'role': 'system', 'content': systemPrompt},
+      {'role': 'user', 'content': userMessage},
+    ],
+    model: model,
+    temperature: temperature,
+    maxOutputTokens: maxOutputTokens,
+    onUsage: onUsage,
+  );
 
   /// Releases the HTTP client this object created. A client passed in by
   /// the caller is left open for the caller to close.
@@ -169,8 +171,10 @@ abstract class ChatClient {
     if (!provider.needsKey) return null;
     final key = await _readStoredKey();
     if (key == null || key.isEmpty) {
-      throw InferenceException('$name key is not configured',
-          code: InferenceException.keyMissing);
+      throw InferenceException(
+        '$name key is not configured',
+        code: InferenceException.keyMissing,
+      );
     }
     return key;
   }
@@ -179,30 +183,36 @@ abstract class ChatClient {
   /// errors its own way overrides this.
   @protected
   InferenceException errorForStatus(
-          int status, String body, Map<String, String> headers) =>
-      providerRequests.statusError(status, body: body, headers: headers);
+    int status,
+    String body,
+    Map<String, String> headers,
+  ) => providerRequests.statusError(status, body: body, headers: headers);
 
   /// The error for a request that failed, as [ProviderRequests.failure].
   @protected
   InferenceException errorForFailure(FailedRequest failed) =>
       switch ((failed.reason, failed.response)) {
-        (RequestFailure.status, final response?) =>
-          errorForStatus(response.statusCode, response.body, response.headers),
+        (RequestFailure.status, final response?) => errorForStatus(
+          response.statusCode,
+          response.body,
+          response.headers,
+        ),
         _ => providerRequests.failure(failed),
       };
 
   /// The error for a stream whose data cannot be read.
   @protected
   InferenceException get malformedStream => InferenceException(
-        '$name returned malformed streaming data',
-        code: 'provider_malformed_stream',
-      );
+    '$name returned malformed streaming data',
+    code: 'provider_malformed_stream',
+  );
 
   /// The error for a stream that ended before the reply was complete.
   @protected
-  InferenceException get disconnectedStream =>
-      InferenceException('$name stream disconnected',
-          code: 'provider_disconnected');
+  InferenceException get disconnectedStream => InferenceException(
+    '$name stream disconnected',
+    code: 'provider_disconnected',
+  );
 
   /// The error for an error event inside a stream that began with 200: a
   /// limit reached (#448), a provider that is [overloaded] (Anthropic's
@@ -215,16 +225,23 @@ abstract class ChatClient {
     bool overloaded = false,
   }) {
     if (streamErrorLimitKind(error) case final kind?) {
-      return InferenceException.limitReached(name, kind,
-          retryAfter: parseRetryAfter(headers['retry-after']),
-          paid: provider.paidAccount);
+      return InferenceException.limitReached(
+        name,
+        kind,
+        retryAfter: parseRetryAfter(headers['retry-after']),
+        paid: provider.paidAccount,
+      );
     }
     if (overloaded) {
-      return InferenceException('$name is unavailable. Try again shortly.',
-          code: 'provider_unavailable');
+      return InferenceException(
+        '$name is unavailable. Try again shortly.',
+        code: 'provider_unavailable',
+      );
     }
-    return InferenceException('$name returned a provider error',
-        code: 'provider_stream_error');
+    return InferenceException(
+      '$name returned a provider error',
+      code: 'provider_stream_error',
+    );
   }
 
   /// The one stream guard: throws what a stream that failed with [error]
@@ -242,8 +259,10 @@ abstract class ChatClient {
       case FormatException():
         throw malformedStream;
       case TimeoutException():
-        throw InferenceException('$name stopped responding',
-            code: 'provider_timeout');
+        throw InferenceException(
+          '$name stopped responding',
+          code: 'provider_timeout',
+        );
       default:
         throw disconnectedStream;
     }
@@ -267,13 +286,16 @@ abstract class ChatClient {
   static const abortedCode = 'provider_aborted';
 
   /// The error for a request its caller stopped (#526).
-  static const aborted =
-      InferenceException('The request was stopped', code: abortedCode);
+  static const aborted = InferenceException(
+    'The request was stopped',
+    code: abortedCode,
+  );
 
   /// The error for a reply cut off at the output token limit.
   static const truncated = InferenceException(
-      'The reply was cut off at the output token limit',
-      code: truncatedCode);
+    'The reply was cut off at the output token limit',
+    code: truncatedCode,
+  );
 
   /// [message]'s content split after its cached prefix (see
   /// [ChatMessage.cachedPrefixKey]): the prefix, then the rest, which keeps
@@ -309,9 +331,11 @@ class LightReasoningRejections {
 /// one-time retry without light-reasoning fields. `AnthropicClient` uses it
 /// as [InferenceClient] does.
 class ProviderRequests {
-  ProviderRequests(this.provider,
-      {required this.timeout, LightReasoningRejections? rejections})
-      : _rejections = rejections ?? LightReasoningRejections();
+  ProviderRequests(
+    this.provider, {
+    required this.timeout,
+    LightReasoningRejections? rejections,
+  }) : _rejections = rejections ?? LightReasoningRejections();
 
   final InferenceProvider provider;
 
@@ -327,9 +351,10 @@ class ProviderRequests {
 
   /// The error for a reply [provider] declined to write (#508).
   InferenceException refused() => InferenceException(
-      '$_name declined to write this reply. Try rewording your action, or '
-      'choose another model.',
-      code: ChatClient.refusedCode);
+    '$_name declined to write this reply. Try rewording your action, or '
+    'choose another model.',
+    code: ChatClient.refusedCode,
+  );
 
   /// Sends a streamed request with [send], given the light-reasoning body
   /// fields for [model] when [lightReasoning] (empty otherwise).
@@ -345,8 +370,9 @@ class ProviderRequests {
     required String model,
     required bool lightReasoning,
     required Future<http.StreamedResponse> Function(
-            Map<String, Object> reasoning)
-        send,
+      Map<String, Object> reasoning,
+    )
+    send,
   }) async {
     final rejected = _rejections.contains(provider.id, model);
     final routed = provider.reasoning == ReasoningControl.openRouter;
@@ -391,16 +417,19 @@ class ProviderRequests {
   /// when it gets no response. A request its abort trigger stopped throws
   /// [ChatClient.aborted], never a network error (#526).
   Future<http.StreamedResponse> open(
-      Future<http.StreamedResponse> Function() send) async {
+    Future<http.StreamedResponse> Function() send,
+  ) async {
     try {
       return await sendWithTimeout(
         send,
         timeout: timeout,
         anyError: true,
-        onFailure: (failure) => this.failure(FailedRequest(switch (failure) {
-          HttpFailure.timeout => RequestFailure.timeout,
-          HttpFailure.unreachable => RequestFailure.unreachable,
-        })),
+        onFailure: (failure) => this.failure(
+          FailedRequest(switch (failure) {
+            HttpFailure.timeout => RequestFailure.timeout,
+            HttpFailure.unreachable => RequestFailure.unreachable,
+          }),
+        ),
       );
     } on http.RequestAbortedException {
       throw ChatClient.aborted;
@@ -409,19 +438,26 @@ class ProviderRequests {
 
   /// The error for an HTTP error [status]: [InferenceException.forStatus],
   /// worded for a paid account when [provider] is one.
-  InferenceException statusError(int status,
-          {String body = '', Map<String, String> headers = const {}}) =>
-      InferenceException.forStatus(status, _name,
-          body: body,
-          retryAfter: parseRetryAfter(headers['retry-after']),
-          paid: provider.paidAccount);
+  InferenceException statusError(
+    int status, {
+    String body = '',
+    Map<String, String> headers = const {},
+  }) => InferenceException.forStatus(
+    status,
+    _name,
+    body: body,
+    retryAfter: parseRetryAfter(headers['retry-after']),
+    paid: provider.paidAccount,
+  );
 
   /// The start of an error reply's body, read only to tell a limit apart
   /// (#448), or a prompt too long for the model's context (#531): for
   /// [statuses], by default 400, 402, 403, 413 and 429. Any other body is
   /// drained unread. Never shown or logged.
-  Future<String> errorBody(http.StreamedResponse response,
-      {Set<int> statuses = const {400, 402, 403, 413, 429}}) async {
+  Future<String> errorBody(
+    http.StreamedResponse response, {
+    Set<int> statuses = const {400, 402, 403, 413, 429},
+  }) async {
     if (!statuses.contains(response.statusCode)) {
       try {
         await response.stream.drain<void>();
@@ -436,8 +472,10 @@ class ProviderRequests {
         bytes.addAll(chunk);
         if (bytes.length >= _errorBodyLimit) break;
       }
-      return utf8.decode(bytes.take(_errorBodyLimit).toList(),
-          allowMalformed: true);
+      return utf8.decode(
+        bytes.take(_errorBodyLimit).toList(),
+        allowMalformed: true,
+      );
     } catch (_) {
       return '';
     }
@@ -448,16 +486,22 @@ class ProviderRequests {
   /// The error for a request that failed: [statusError] for an HTTP error
   /// status, and a fixed message otherwise.
   InferenceException failure(FailedRequest failure) => switch (failure.reason) {
-        RequestFailure.timeout => InferenceException('$_name request timed out',
-            code: 'provider_timeout'),
-        RequestFailure.unreachable => InferenceException(
-            'Unable to reach $_name',
-            code: 'provider_network'),
-        RequestFailure.status => statusError(failure.statusCode!,
-            body: failure.response?.body ?? '',
-            headers: failure.response?.headers ?? const {}),
-        RequestFailure.malformed => InferenceException(
-            '$_name returned an unreadable reply',
-            code: 'provider_malformed_response'),
-      };
+    RequestFailure.timeout => InferenceException(
+      '$_name request timed out',
+      code: 'provider_timeout',
+    ),
+    RequestFailure.unreachable => InferenceException(
+      'Unable to reach $_name',
+      code: 'provider_network',
+    ),
+    RequestFailure.status => statusError(
+      failure.statusCode!,
+      body: failure.response?.body ?? '',
+      headers: failure.response?.headers ?? const {},
+    ),
+    RequestFailure.malformed => InferenceException(
+      '$_name returned an unreadable reply',
+      code: 'provider_malformed_response',
+    ),
+  };
 }
