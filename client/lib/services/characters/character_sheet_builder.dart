@@ -6,6 +6,7 @@ import '../../engine/engine.dart'
     show
         AbilityMethod,
         CharacterSheet,
+        EngineRules,
         cutText,
         MechanicalState,
         PyRandom,
@@ -19,16 +20,24 @@ import '../../engine/engine.dart'
         characterSheetRuleset,
         checkSheet,
         deriveSheet,
+        finalScores,
         formatTimestamp,
         improvementPoints,
         keenSensesSkills,
         keepHighestThree,
+        maxSheetLevel,
         pointBuyBudget,
         pointBuyCost,
         pointBuyCosts,
         rollAbilitySets,
         standardArray,
         withOverride;
+
+/// One class on the sheet: its key, subclass and level.
+typedef ClassEntry = ({String classKey, String? subclass, int level});
+
+String _title(String key) =>
+    key.isEmpty ? key : '${key[0].toUpperCase()}${key.substring(1)}';
 
 /// The choices of a fifth edition character sheet as the builder page
 /// makes them (#406, ADR-012). The page shows this; every rule lives here or
@@ -46,6 +55,7 @@ class CharacterSheetBuilder extends ChangeNotifier {
     MechanicalState? existing,
     int Function()? seed,
     String Function()? now,
+    this.engineRules = EngineRules.standard,
   }) : _seed = seed ?? (() => DateTime.now().microsecondsSinceEpoch),
        _now = now ?? (() => formatTimestamp(DateTime.now())) {
     if (initial != null) {
@@ -114,6 +124,10 @@ class CharacterSheetBuilder extends ChangeNotifier {
   }
 
   final SrdRules rules;
+
+  /// The campaign's rule switches; the builder reads whether multiclass
+  /// prerequisites apply (#873).
+  final EngineRules engineRules;
   final int Function() _seed;
   final String Function() _now;
   late Map<String, dynamic> _json;
@@ -154,7 +168,8 @@ class CharacterSheetBuilder extends ChangeNotifier {
     _ => value,
   };
 
-  SrdClass get _class => rules.classNamed(_json['class'] as String)!;
+  /// The starting class.
+  SrdClass get _class => rules.classNamed(sheet.classKey)!;
 
   /// The sheet's numbers, or null if they cannot be worked out.
   SheetStats? get stats {
@@ -177,7 +192,8 @@ class CharacterSheetBuilder extends ChangeNotifier {
   /// Whether the sheet can be used.
   bool get isComplete => problems.isEmpty && stats != null;
 
-  int get level => _json['level'] as int;
+  /// The total level in all classes.
+  int get level => sheet.level;
   String get method => _json['ability_method'] as String;
   Map<String, int> get baseScores =>
       (_json['base_scores'] as Map).cast<String, int>();
@@ -197,12 +213,39 @@ class CharacterSheetBuilder extends ChangeNotifier {
 
   /// Ability Score Improvement points not yet spent.
   int get improvementPointsLeft =>
-      improvementPoints(_class, level) -
-      improvements.values.fold(0, (a, b) => a + b);
+      _improvementAllowance - improvements.values.fold(0, (a, b) => a + b);
+
+  /// The Ability Score Improvement points all the classes give.
+  int get _improvementAllowance => [
+    for (final e in classEntries)
+      if (rules.classNamed(e.classKey) case final cls?)
+        improvementPoints(cls, e.level),
+  ].fold(0, (a, b) => a + b);
 
   /// The class skills chosen, and how many more may be.
   Set<String> get classSkills => Set.unmodifiable(_classSkills);
-  int get skillChoicesLeft => _class.skillChoices.count - _classSkills.length;
+  int get skillChoicesLeft => skillChoiceTotal - _classSkills.length;
+
+  /// How many class skills the classes give in all: the starting class's
+  /// and each later class's "As a Multiclass Character" picks (ADR-021).
+  int get skillChoiceTotal => _skillCount;
+
+  int get _skillCount => [
+    _class.skillChoices.count,
+    for (final c in laterClasses) c.multiclass.proficiencies.skillChoices.count,
+  ].fold(0, (a, b) => a + b);
+
+  /// The skills the class picks come from; empty when any skill will do.
+  List<String> get _skillPool {
+    final lists = [
+      _class.skillChoices.from,
+      for (final c in laterClasses)
+        if (c.multiclass.proficiencies.skillChoices.count > 0)
+          c.multiclass.proficiencies.skillChoices.from,
+    ];
+    if (lists.any((l) => l.isEmpty)) return const [];
+    return {for (final l in lists) ...l}.toList();
+  }
 
   /// The species' extra skill, or null.
   String? get speciesSkill => _speciesSkill;
@@ -228,29 +271,94 @@ class CharacterSheetBuilder extends ChangeNotifier {
       .where((k) => (rules.spell(k)?.level == 0) == cantrip)
       .length;
 
-  int get cantripsLeft => _class.level(level).cantrips - _count(true);
-  int get preparedLeft => _class.level(level).preparedSpells - _count(false);
+  int get cantripsLeft => _cantripLimit - _count(true);
+  int get preparedLeft => _preparedLimit - _count(false);
 
-  /// The class's spells of spell level [spellLevel] the character may
-  /// choose: cantrips, or levels up to its highest slot level.
-  List<SrdSpell> availableSpells(int spellLevel) {
-    if (_class.spellcasting == null) return const [];
-    if (spellLevel > 0 && spellLevel > _class.level(level).highestSlotLevel) {
-      return const [];
+  /// The classes that cast spells, with their levels, in sheet order.
+  List<({SrdClass cls, int level})> get casters => [
+    for (final e in classEntries)
+      if (rules.classNamed(e.classKey) case final cls?)
+        if (cls.spellcasting != null) (cls: cls, level: e.level),
+  ];
+
+  int get _cantripLimit =>
+      casters.fold(0, (sum, c) => sum + c.cls.level(c.level).cantrips);
+  int get _preparedLimit =>
+      casters.fold(0, (sum, c) => sum + c.cls.level(c.level).preparedSpells);
+
+  /// The most cantrips and prepared spells the casting classes allow.
+  int get cantripLimit => _cantripLimit;
+  int get preparedLimit => _preparedLimit;
+
+  /// The highest spell level the sheet has a slot for: the class's own
+  /// table for one class, the pooled and Pact slots for more.
+  int get highestSpellLevel {
+    final list = casters;
+    if (list.isEmpty) return 0;
+    if (!isMulticlass) {
+      return list.first.cls.level(list.first.level).highestSlotLevel;
     }
+    final derived = stats;
+    if (derived == null) return 0;
+    var highest = 0;
+    for (final slots in [derived.spellSlots, derived.pactSlots]) {
+      for (var i = 0; i < slots.length; i++) {
+        if (slots[i] > 0 && i + 1 > highest) highest = i + 1;
+      }
+    }
+    return highest;
+  }
+
+  /// The spells of spell level [spellLevel] the character may choose from
+  /// any casting class's list: cantrips, or levels up to its highest slot
+  /// level.
+  List<SrdSpell> availableSpells(int spellLevel) {
+    final list = casters;
+    if (list.isEmpty) return const [];
+    if (spellLevel > 0 && spellLevel > highestSpellLevel) return const [];
+    final seen = <String>{};
     return [
-      for (final s in rules.spellsFor(_class.key))
-        if (s.level == spellLevel) s,
+      for (final c in list)
+        for (final s in rules.spellsFor(c.cls.key))
+          if (s.level == spellLevel && seen.add(s.key)) s,
     ];
   }
 
   // --- Class, level, species, background -------------------------------
 
+  /// Every class on the sheet, the starting class first.
+  List<ClassEntry> get classEntries => sheet.classes;
+
+  /// Whether the sheet holds two or more classes.
+  bool get isMulticlass => classEntries.length > 1;
+
+  /// The classes after the starting class.
+  List<SrdClass> get laterClasses => [
+    for (final e in classEntries.skip(1)) ?rules.classNamed(e.classKey),
+  ];
+
+  /// Puts [entries] on the sheet, in one-class or multiclass form.
+  void _setClasses(List<ClassEntry> entries, {String? lastLevelled}) {
+    _json = Map<String, dynamic>.of(
+      sheet.withClasses(entries, lastLevelled: lastLevelled).json,
+    );
+  }
+
+  String? _subclassKey(String classKey, int level) =>
+      level >= 3 ? rules.classNamed(classKey)?.subclass.key : null;
+
+  /// Changes the starting class. Another class already on the sheet cannot
+  /// be chosen.
   void setClass(String key) {
     final cls = rules.classNamed(key);
-    if (cls == null || key == _json['class']) return;
-    _json['class'] = key;
-    _json['subclass'] = level >= 3 ? cls.subclass.key : null;
+    final entries = classEntries;
+    if (cls == null || entries.any((e) => e.classKey == key)) return;
+    entries[0] = (
+      classKey: key,
+      subclass: _subclassKey(key, entries.first.level),
+      level: entries.first.level,
+    );
+    _setClasses(entries);
     _json['saving_throw_proficiencies'] = [...cls.savingThrows];
     _json['spells'] = <dynamic>[];
     _classSkills.clear();
@@ -258,17 +366,206 @@ class CharacterSheetBuilder extends ChangeNotifier {
     _json['class_equipment'] = null;
     _updateGold();
     _trimImprovements();
-    _syncSkills();
+    _trimSkills();
     notifyListeners();
   }
 
-  void setLevel(int value) {
-    if (value < 1 || value > 20 || value == level) return;
-    _json['level'] = value;
-    _json['subclass'] = value >= 3 ? _class.subclass.key : null;
+  /// Sets the starting class's level.
+  void setLevel(int value) => setClassLevel(classEntries.first.classKey, value);
+
+  /// Sets the level in the class [key], 1 up to what leaves the total at
+  /// 20 or less.
+  void setClassLevel(String key, int value) {
+    final entries = classEntries;
+    final i = entries.indexWhere((e) => e.classKey == key);
+    if (i < 0) return;
+    final others = level - entries[i].level;
+    if (value < 1 || value > maxSheetLevel - others) return;
+    if (value == entries[i].level) return;
+    final raised = value > entries[i].level;
+    entries[i] = (
+      classKey: key,
+      subclass: _subclassKey(key, value),
+      level: value,
+    );
+    _setClasses(
+      entries,
+      lastLevelled: raised && entries.length > 1 ? key : null,
+    );
+    _afterLevelsChanged();
+    notifyListeners();
+  }
+
+  void _afterLevelsChanged() {
     _trimSpells();
     _trimImprovements();
+    _trimSkills();
+  }
+
+  // --- Taking and dropping classes (#873) ------------------------------------
+
+  /// Whether the class [key] can be added now, and what stops it: [reason]
+  /// is the missing prerequisite in words, set even when the campaign's
+  /// rules let the class be taken anyway.
+  ({bool canTake, String? reason}) classAvailability(String key) =>
+      _availability(key, classEntries);
+
+  ({bool canTake, String? reason}) _availability(
+    String key,
+    List<ClassEntry> entries,
+  ) {
+    final cls = rules.classNamed(key);
+    if (cls == null) return (canTake: false, reason: 'not in the rules');
+    if (entries.any((e) => e.classKey == key)) {
+      return (canTake: false, reason: 'already on the sheet');
+    }
+    if (entries.fold(0, (sum, e) => sum + e.level) >= maxSheetLevel) {
+      return (canTake: false, reason: 'the sheet is at level $maxSheetLevel');
+    }
+    final scores = finalScores(sheet);
+    int score(String ability) => scores[ability] ?? 0;
+    String words(SrdClass c) {
+      final need = c.multiclass.prerequisites;
+      return '${need.abilities.map(_title).join(need.any ? ' or ' : ' and ')} '
+          '${need.minimum}';
+    }
+
+    final unmet = [
+      if (!cls.multiclass.prerequisites.met(score)) 'needs ${words(cls)}',
+      for (final e in entries)
+        if (rules.classNamed(e.classKey) case final held?)
+          if (!held.multiclass.prerequisites.met(score))
+            '${held.name} needs ${words(held)}',
+    ];
+    if (unmet.isEmpty) return (canTake: true, reason: null);
+    return (
+      canTake: engineRules.ignoreMulticlassPrerequisites,
+      reason: unmet.join('; '),
+    );
+  }
+
+  /// Adds the class [key] at level 1 and makes it the class last levelled.
+  /// Returns false, changing nothing, when it cannot be taken. During a
+  /// level-up the new class takes the level instead.
+  bool addClass(String key) {
+    if (_levelUpTarget != null) return raiseLevelIn(key);
+    if (!classAvailability(key).canTake) return false;
+    _setClasses([
+      ...classEntries,
+      (classKey: key, subclass: null, level: 1),
+    ], lastLevelled: key);
+    _afterLevelsChanged();
     notifyListeners();
+    return true;
+  }
+
+  /// Takes the class [key] off the sheet with all its levels. The starting
+  /// class stays.
+  bool removeClass(String key) {
+    final entries = classEntries;
+    if (entries.length < 2 || entries.first.classKey == key) return false;
+    if (!entries.any((e) => e.classKey == key)) return false;
+    _setClasses([
+      for (final e in entries)
+        if (e.classKey != key) e,
+    ]);
+    if (_levelUpTarget == key) {
+      _levelUpTarget = null;
+      _levelUpAdded = false;
+    }
+    _afterLevelsChanged();
+    notifyListeners();
+    return true;
+  }
+
+  // --- Level-up (#572, #801, #873) -----------------------------------------
+
+  String? _levelUpTarget;
+  bool _levelUpAdded = false;
+
+  /// The class the level-up level goes to, or null outside a level-up.
+  String? get levelUpTarget => _levelUpTarget;
+
+  /// Whether the level-up's class is new on the sheet.
+  bool get levelUpAddsClass => _levelUpAdded;
+
+  /// The class a level-up offers first: the one last levelled, else the
+  /// latest class on the sheet.
+  String get defaultLevelUpClass {
+    final entries = classEntries;
+    final last = sheet.lastLevelledClass;
+    if (last != null && entries.any((e) => e.classKey == last)) return last;
+    return entries.last.classKey;
+  }
+
+  /// The classes as they were before the level-up's level.
+  List<ClassEntry> get _entriesBeforeLevelUp {
+    final target = _levelUpTarget;
+    final entries = classEntries;
+    if (target == null) return entries;
+    if (_levelUpAdded) {
+      return [
+        for (final e in entries)
+          if (e.classKey != target) e,
+      ];
+    }
+    return [
+      for (final e in entries)
+        if (e.classKey == target)
+          (
+            classKey: e.classKey,
+            subclass: _subclassKey(e.classKey, e.level - 1),
+            level: e.level - 1,
+          )
+        else
+          e,
+    ];
+  }
+
+  /// Whether the level-up's level can go to the class [key]: one already on
+  /// the sheet, or another that [classAvailability] allows.
+  ({bool canTake, String? reason}) levelUpAvailability(String key) {
+    final before = _entriesBeforeLevelUp;
+    if (before.any((e) => e.classKey == key)) {
+      return (canTake: true, reason: null);
+    }
+    return _availability(key, before);
+  }
+
+  /// Opens a level-up: the next level goes to [defaultLevelUpClass].
+  void startLevelUp() {
+    if (level >= maxSheetLevel) return;
+    raiseLevelIn(defaultLevelUpClass);
+  }
+
+  /// Gives the level-up's level to the class [key], taking back the level
+  /// from the class chosen before. Returns false, changing nothing, when
+  /// the level cannot go there.
+  bool raiseLevelIn(String key) {
+    if (key == _levelUpTarget) return true;
+    final before = _entriesBeforeLevelUp;
+    if (before.fold(0, (sum, e) => sum + e.level) >= maxSheetLevel) {
+      return false;
+    }
+    final held = before.indexWhere((e) => e.classKey == key);
+    if (held < 0 && !_availability(key, before).canTake) return false;
+    final List<ClassEntry> next;
+    if (held >= 0) {
+      next = [...before];
+      next[held] = (
+        classKey: key,
+        subclass: _subclassKey(key, before[held].level + 1),
+        level: before[held].level + 1,
+      );
+    } else {
+      next = [...before, (classKey: key, subclass: null, level: 1)];
+    }
+    _setClasses(next, lastLevelled: next.length > 1 ? key : null);
+    _levelUpTarget = key;
+    _levelUpAdded = held < 0;
+    _afterLevelsChanged();
+    notifyListeners();
+    return true;
   }
 
   void setSpecies(String key) {
@@ -403,14 +700,14 @@ class CharacterSheetBuilder extends ChangeNotifier {
     final next = {...improvements, ability: points}
       ..removeWhere((_, v) => v == 0);
     final spent = next.values.fold(0, (a, b) => a + b);
-    if (spent > improvementPoints(_class, level)) return;
+    if (spent > _improvementAllowance) return;
     _json['improvements'] = next;
     notifyListeners();
   }
 
   void _trimImprovements() {
     final spent = improvements.values.fold(0, (a, b) => a + b);
-    if (spent > improvementPoints(_class, level)) {
+    if (spent > _improvementAllowance) {
       _json['improvements'] = <String, dynamic>{};
     }
   }
@@ -422,14 +719,14 @@ class CharacterSheetBuilder extends ChangeNotifier {
     final extras = sheet.skillProficiencies
         .where((k) => !(background?.skills.contains(k) ?? false))
         .toList();
-    final from = _class.skillChoices.from;
+    final from = _skillPool;
     if (sheet.species == 'human' || sheet.species == 'elf') {
       final offList = from.isEmpty
           ? <String>[]
           : extras.where((k) => !from.contains(k)).toList();
       if (offList.isNotEmpty) {
         _speciesSkill = offList.first;
-      } else if (extras.length > _class.skillChoices.count) {
+      } else if (extras.length > _skillCount) {
         _speciesSkill = sheet.species == 'elf'
             ? extras.where(keenSensesSkills.contains).lastOrNull
             : extras.last;
@@ -460,8 +757,17 @@ class CharacterSheetBuilder extends ChangeNotifier {
 
   /// Whether [key] may be chosen as a class skill.
   bool isClassSkill(String key) {
-    final from = _class.skillChoices.from;
+    final from = _skillPool;
     return from.isEmpty || from.contains(key);
+  }
+
+  /// Drops class skills the classes no longer give.
+  void _trimSkills() {
+    _classSkills.removeWhere((k) => !isClassSkill(k));
+    while (_classSkills.length > _skillCount) {
+      _classSkills.remove(_classSkills.last);
+    }
+    _syncSkills();
   }
 
   /// Chooses or unchooses a class skill. The background's skills are always
@@ -669,17 +975,20 @@ class CharacterSheetBuilder extends ChangeNotifier {
   }
 
   void _trimSpells() {
-    final row = _class.level(level);
+    final casting = casters;
+    final highest = highestSpellLevel;
     var cantrips = 0;
     var prepared = 0;
+    final cantripLimit = _cantripLimit;
+    final preparedLimit = _preparedLimit;
     _json['spells'] = [
       for (final s in _json['spells'] as List)
         if (rules.spell((s as Map)['spell'] as String) case final spell?)
-          if (spell.level == 0
-              ? ++cantrips <= row.cantrips
-              : spell.level <= row.highestSlotLevel &&
-                    ++prepared <= row.preparedSpells)
-            s,
+          if (casting.any((c) => spell.classes.contains(c.cls.key)))
+            if (spell.level == 0
+                ? ++cantrips <= cantripLimit
+                : spell.level <= highest && ++prepared <= preparedLimit)
+              s,
     ];
   }
 

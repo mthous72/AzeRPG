@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/engine.dart' show EngineRules;
 import '../services/campaigns/campaign_cards.dart';
 import '../services/campaigns/campaign_cast_service.dart';
 import '../services/campaigns/campaign_characters_service.dart'
@@ -30,6 +31,8 @@ import 'widgets/messages.dart';
 /// and off. With [levelUp], the sheet builder opens at the next level
 /// (#572). In a rules campaign its Current hit points field starts at the
 /// hit points the story has, and a change to it is saved to the story.
+/// [engineRules] are the campaign's: they say whether a class can be added
+/// without meeting its prerequisites (#873).
 Future<bool> editCampaignCharacter(
   BuildContext context, {
   required String campaignId,
@@ -40,6 +43,7 @@ Future<bool> editCampaignCharacter(
   required CampaignCastService cast,
   bool advancedFeatures = true,
   bool levelUp = false,
+  EngineRules engineRules = EngineRules.standard,
 }) async {
   final Map<String, dynamic> initial;
   try {
@@ -71,6 +75,7 @@ Future<bool> editCampaignCharacter(
         attachLabel: 'Save character',
         advancedFeatures: advancedFeatures,
         levelUp: levelUp,
+        engineRules: engineRules,
       ),
     ),
   );

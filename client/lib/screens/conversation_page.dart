@@ -5,7 +5,8 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/engine.dart' show Location, gameMasterContinueDirection;
+import '../engine/engine.dart'
+    show EngineRules, Location, gameMasterContinueDirection;
 import '../services/campaigns/campaign_cast_service.dart';
 import '../services/campaigns/campaign_characters_service.dart';
 import '../services/campaigns/campaign_model_settings_service.dart';
@@ -556,12 +557,25 @@ class _ConversationPageState extends State<ConversationPage> {
     }
   }
 
+  /// The campaign's engine rules, for the sheet builder's multiclass
+  /// prerequisites (#873); the standard ones when they cannot be read.
+  Future<EngineRules> _campaignEngineRules() async {
+    try {
+      return await widget.houseRules?.loadEngineRules(widget.campaignId) ??
+          EngineRules.standard;
+    } catch (_) {
+      return EngineRules.standard;
+    }
+  }
+
   /// Opens the editor at the next level; the level counts as taken only when
   /// the character is saved at it (#572).
   Future<void> _takeLevelUp(LevelUpOffer offer) async {
     final cast = widget.cast;
     final service = widget.levelUps;
     if (cast == null || service == null) return;
+    final engineRules = await _campaignEngineRules();
+    if (!mounted) return;
     final saved = await editCampaignCharacter(
       context,
       campaignId: widget.campaignId,
@@ -572,6 +586,7 @@ class _ConversationPageState extends State<ConversationPage> {
       cast: cast,
       advancedFeatures: widget.advancedFeatures,
       levelUp: true,
+      engineRules: engineRules,
     );
     if (!mounted) return;
     if (_characters case final characters?) unawaited(characters.refresh());
@@ -628,6 +643,8 @@ class _ConversationPageState extends State<ConversationPage> {
     final cast = widget.cast;
     if (cast == null) return;
     final (role, label) = editorRoleOf(character.role);
+    final engineRules = await _campaignEngineRules();
+    if (!mounted) return;
     final saved = await editCampaignCharacter(
       context,
       campaignId: widget.campaignId,
@@ -637,6 +654,7 @@ class _ConversationPageState extends State<ConversationPage> {
       narrative: _characters?.characters?.narrative ?? false,
       cast: cast,
       advancedFeatures: widget.advancedFeatures,
+      engineRules: engineRules,
     );
     if (!mounted) return;
     if (_characters case final characters?) unawaited(characters.refresh());

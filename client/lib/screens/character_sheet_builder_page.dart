@@ -6,6 +6,7 @@ import '../engine/engine.dart'
     show
         AbilityMethod,
         CharacterSheet,
+        EngineRules,
         MechanicalState,
         SheetStats,
         SrdEquipmentOption,
@@ -14,10 +15,12 @@ import '../engine/engine.dart'
         abilityModifier,
         finalScores,
         keepHighestThree,
+        maxSheetLevel,
         standardArray;
 import '../services/characters/character_sheet_builder.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
+import 'character_sheet_classes.dart';
 import 'widgets/discard_changes_dialog.dart';
 import 'widgets/messages.dart';
 
@@ -34,6 +37,7 @@ class CharacterSheetBuilderPage extends StatefulWidget {
     this.existing,
     this.seed,
     this.raiseLevel = false,
+    this.engineRules = EngineRules.standard,
     super.key,
   });
 
@@ -51,6 +55,10 @@ class CharacterSheetBuilderPage extends StatefulWidget {
   /// Opens with [initial]'s level raised by one, for a level-up (#572). The
   /// sheet counts as changed, so leaving asks before it is dropped.
   final bool raiseLevel;
+
+  /// The campaign's rule switches: whether multiclass prerequisites apply
+  /// (#873).
+  final EngineRules engineRules;
 
   @override
   State<CharacterSheetBuilderPage> createState() =>
@@ -97,10 +105,9 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
       initial: widget.initial,
       existing: widget.existing,
       seed: widget.seed,
+      engineRules: widget.engineRules,
     );
-    if (widget.raiseLevel && widget.initial != null) {
-      builder.setLevel(builder.level + 1);
-    }
+    if (widget.raiseLevel && widget.initial != null) builder.startLevelUp();
     return builder;
   }
 
@@ -148,14 +155,22 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
 
   List<Widget> _classSection(CharacterSheet sheet) {
     final cls = _rules.classNamed(sheet.classKey)!;
+    final first = _builder.classEntries.first;
+    final others = sheet.level - first.level;
+    final held = {for (final e in _builder.classEntries.skip(1)) e.classKey};
     return [
       const _Heading('Class and level'),
+      if (_builder.levelUpTarget != null)
+        LevelUpClassChooser(builder: _builder, rules: _rules),
       _labelled(
-        'Class',
+        _builder.isMulticlass ? 'Starting class' : 'Class',
         _dropdown(
           key: 'sheet-class',
           value: sheet.classKey,
-          items: [for (final c in _rules.classes) (c.key, c.name)],
+          items: [
+            for (final c in _rules.classes)
+              if (!held.contains(c.key)) (c.key, c.name),
+          ],
           onChanged: _builder.setClass,
         ),
       ),
@@ -163,13 +178,13 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
         'Level',
         _dropdown(
           key: 'sheet-level',
-          value: sheet.level,
-          items: [for (var n = 1; n <= 20; n++) (n, '$n')],
+          value: first.level,
+          items: [for (var n = 1; n <= maxSheetLevel - others; n++) (n, '$n')],
           onChanged: _builder.setLevel,
         ),
       ),
       Text(
-        sheet.level >= 3
+        first.level >= 3
             ? 'Subclass: ${cls.subclass.name}'
             : 'Subclass at level 3: ${cls.subclass.name}',
       ),
@@ -177,6 +192,12 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
         'Hit die: d${cls.hitDie}. Saving throws: '
         '${cls.savingThrows.map(_title).join(', ')}.',
       ),
+      if (_builder.isMulticlass) ...[
+        LaterClassRows(builder: _builder, rules: _rules),
+        const SizedBox(height: StorybookSpacing.small),
+        TotalLevelText(_builder),
+      ],
+      AddClassButton(builder: _builder, rules: _rules),
     ];
   }
 
@@ -464,13 +485,13 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
   }
 
   List<Widget> _skillSection(CharacterSheet sheet) {
-    final cls = _rules.classNamed(sheet.classKey)!;
     final background = _rules.backgroundNamed(sheet.background)!;
     final chosen = _builder.classSkills;
     return [
       const _Heading('Skills'),
+      for (final later in _builder.laterClasses) Text(addsText(later, _rules)),
       Text(
-        'Choose ${cls.skillChoices.count} '
+        'Choose ${_builder.skillChoiceTotal} '
         '(${_builder.skillChoicesLeft} left). '
         '${background.name} gives '
         '${background.skills.map((k) => _rules.skill(k)?.name ?? k).join(' and ')}.',
@@ -642,16 +663,15 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
   }
 
   List<Widget> _spellSection(CharacterSheet sheet) {
-    final cls = _rules.classNamed(sheet.classKey)!;
-    if (cls.spellcasting == null) return const [];
+    if (_builder.casters.isEmpty) return const [];
     final filter = _spellFilter.text.trim().toLowerCase();
-    final row = cls.level(sheet.level);
     return [
       const _Heading('Spells', key: Key('spells-section')),
       Text(
-        'Cantrips: ${_builder.cantripsLeft} of ${row.cantrips} left. '
-        'Prepared spells: ${_builder.preparedLeft} of ${row.preparedSpells} '
-        'left. Highest spell level: ${row.highestSlotLevel}.',
+        'Cantrips: ${_builder.cantripsLeft} of ${_builder.cantripLimit} left. '
+        'Prepared spells: ${_builder.preparedLeft} of '
+        '${_builder.preparedLimit} left. '
+        'Highest spell level: ${_builder.highestSpellLevel}.',
       ),
       TextField(
         key: const Key('spell-filter'),
@@ -743,8 +763,10 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
       for (var i = 0; i < stats.spellSlots.length; i++)
         if (stats.spellSlots[i] > 0) 'level ${i + 1}: ${stats.spellSlots[i]}',
     ];
+    final multi = sheet.isMulticlass;
     return [
       const _Heading('Character sheet review'),
+      if (multi) ...multiclassReview(stats, _rules, _builder),
       Text(
         'Proficiency bonus ${_signed(stats.proficiencyBonus)}. '
         'Initiative ${_signed(stats.initiative)}. '
@@ -758,9 +780,9 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
         stats.hitPointsMaximum,
       ),
       _stat(sheet, 'speed', 'Speed', stats.speed),
-      if (stats.spellSaveDc case final dc?)
+      if (stats.spellSaveDc case final dc? when !sheet.isMulticlass)
         _stat(sheet, 'spell_save_dc', 'Spell save DC', dc),
-      if (stats.spellAttackBonus case final attack?)
+      if (stats.spellAttackBonus case final attack? when !sheet.isMulticlass)
         _stat(
           sheet,
           'spell_attack_bonus',
@@ -786,12 +808,18 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
           stats.skills[skill.key]!,
           signed: true,
         ),
-      if (slots.isNotEmpty) ...[
+      if (slots.isNotEmpty && !multi) ...[
         const _Heading('Spell slots'),
         Text(slots.join(', ')),
       ],
       const _Heading('Features'),
-      for (final f in stats.levelFeatures) Text('Level ${f.level}: ${f.name}'),
+      for (final f in stats.levelFeatures)
+        Text(
+          multi
+              ? '${_rules.classNamed(f.classKey)?.name ?? f.classKey} '
+                    'level ${f.level}: ${f.name}'
+              : 'Level ${f.level}: ${f.name}',
+        ),
       for (final f in stats.features) Text(f),
       const _Heading('Proficiencies'),
       Text(
