@@ -3,6 +3,7 @@
 library;
 
 import 'errors.dart';
+import 'history_cap.dart';
 import 'models.dart';
 import 'schema.dart';
 
@@ -49,13 +50,16 @@ class NpcStateEngine {
           entry.key: entry.value,
     };
     final memory = updates.json['memory'];
-    if (memory != null) {
-      values['memories'] = [...state.json['memories'] as List, memory];
-    }
-    values['update_history'] = [
+    // The stored lists are capped (#577), so a long campaign's row stays
+    // bounded; rows saved before the caps are cut on their next update.
+    values['memories'] = capMemories([
+      ...state.json['memories'] as List,
+      if (memory != null) memory,
+    ]);
+    values['update_history'] = capUpdateHistory([
       ...state.json['update_history'] as List,
       proposal.json,
-    ];
+    ]);
     return NpcState.validate(values, env);
   }
 }

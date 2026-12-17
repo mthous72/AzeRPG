@@ -394,8 +394,7 @@ MechanicalResult applyMechanicalProposals(
       // Healing at full health, damage at 0, or a condition already so.
       final unchanged = change.condition == null
           ? after.hitPointsCurrent == before.state.hitPointsCurrent
-          : (after.json['audit_history'] as List).length ==
-              (before.state.json['audit_history'] as List).length;
+          : identical(_lastAudit(after), _lastAudit(before.state));
       if (unchanged) {
         if (change.changeType == MechanicalChangeType.conditionRemoved &&
             !(woken.contains(target) &&
@@ -876,4 +875,13 @@ String _describe(MechanicalCharacter before, MechanicalState after,
     MechanicalChangeType.conditionAdded => '$name is now ${change.condition}.',
     _ => '$name is no longer ${change.condition}.',
   };
+}
+
+/// The newest entry of [state]'s audit history, or null when it has none.
+/// A recorded change makes a new one, so comparing two states' newest
+/// entries by identity says whether a change was recorded (the history is
+/// capped, #577, so its length no longer does).
+Object? _lastAudit(MechanicalState state) {
+  final history = state.json['audit_history'] as List;
+  return history.isEmpty ? null : history.last;
 }

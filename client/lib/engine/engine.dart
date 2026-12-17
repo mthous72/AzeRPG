@@ -33,6 +33,7 @@ export 'src/errors.dart';
 export 'src/house_rules.dart';
 export 'src/journal.dart';
 export 'src/level_up.dart';
+export 'src/history_cap.dart';
 export 'src/location_edits.dart';
 export 'src/location_proposals.dart';
 export 'src/location_suggestions.dart';
