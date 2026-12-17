@@ -213,7 +213,8 @@ class ConversationPage extends StatefulWidget {
   State<ConversationPage> createState() => _ConversationPageState();
 }
 
-class _ConversationPageState extends State<ConversationPage> {
+class _ConversationPageState extends State<ConversationPage>
+    with WidgetsBindingObserver {
   /// The window width from which play is an open book (#747): a two-page
   /// spread with the panels on the facing page, each page about a phone's
   /// width. Below it play fills the window under an app bar, as on a phone,
@@ -324,6 +325,7 @@ class _ConversationPageState extends State<ConversationPage> {
     if (_speech case final speech?) {
       unawaited(widget.readAloud!.load());
       speech.addListener(_speechChanged);
+      WidgetsBinding.instance.addObserver(this);
       unawaited(
         speech.ensureReady().then((_) {
           if (mounted) setState(() {});
@@ -673,9 +675,22 @@ class _ConversationPageState extends State<ConversationPage> {
   /// The cloud voice failure already shown (#770).
   int _shownProblem = 0;
 
+  /// The on-device voice pauses its stall watchdog while the app is in the
+  /// background (#898).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) =>
+      _speech?.appLifecycleChanged(state);
+
   /// Shows a cloud voice failure once, with **Use device voice**.
   void _speechChanged() {
     final speech = _speech;
+    if (speech != null && mounted) {
+      final notice = speech.notice;
+      if (notice != null) {
+        speech.clearNotice();
+        context.showMessage(notice);
+      }
+    }
     final problem = speech?.problem;
     if (speech == null || problem == null || problem.id == _shownProblem) {
       return;
@@ -697,8 +712,11 @@ class _ConversationPageState extends State<ConversationPage> {
   @override
   void dispose() {
     _speech?.removeListener(_speechChanged);
-    // Leaving play stops reading (#769).
+    WidgetsBinding.instance.removeObserver(this);
+    // Leaving play stops reading (#769) and frees the on-device voice's
+    // model (#898).
     unawaited(_speech?.stop());
+    unawaited(_speech?.releaseKokoro());
     if (widget.textSize != null) {
       HardwareKeyboard.instance.removeHandler(_handleKey);
     }

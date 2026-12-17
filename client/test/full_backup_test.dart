@@ -214,6 +214,9 @@ void main() {
           'model': 'm',
           'voice': 'v',
         },
+        // The on-device voice (#898): a restore must not choose a voice
+        // that is not installed here.
+        ReadAloudSettingsStore.kokoroVoiceKey: secret,
         'turn_events': {'events': secret},
         // Not a setting the app writes; a key must never travel however it
         // was stored.

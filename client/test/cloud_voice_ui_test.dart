@@ -88,12 +88,10 @@ void main() {
   }
 
   Future<void> choose(WidgetTester tester, String label) async {
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const Key('read-aloud-provider')),
-        matching: find.text(label),
-      ),
-    );
+    // The provider control is a dropdown (#898): open it, then pick.
+    await tester.tap(find.byKey(const Key('read-aloud-provider')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(label).last);
     await tester.pumpAndSettle();
   }
 
@@ -103,12 +101,18 @@ void main() {
     ) async {
       await pumpDialog(tester);
       final control = find.byKey(const Key('read-aloud-provider'));
-      for (final label in ['Device', 'Gemini', 'ElevenLabs']) {
-        expect(
-          find.descendant(of: control, matching: find.text(label)),
-          findsOneWidget,
-        );
+      expect(
+        find.descendant(of: control, matching: find.text('Device')),
+        findsOneWidget,
+      );
+      await tester.tap(control);
+      await tester.pumpAndSettle();
+      for (final label in ['Gemini', 'ElevenLabs']) {
+        expect(find.text(label), findsOneWidget);
       }
+      expect(find.text('Device'), findsNWidgets(2));
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
       expect(settings.provider, isNull);
       expect(
         find.textContaining('The story text stays on this device'),

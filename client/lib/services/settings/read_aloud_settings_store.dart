@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../local_database.dart';
 import '../speech/cloud_voice_provider.dart';
+import '../speech/kokoro/kokoro_clip_source.dart' show kokoroDefaultVoice;
 import '../speech/speech_engine.dart';
 import '../speech/speech_server_profile.dart';
 
@@ -41,6 +42,13 @@ class ReadAloudSettingsStore extends ChangeNotifier {
   /// The providerKey value that selects the player's own speech server.
   static const serverSource = 'server';
 
+  /// The providerKey value that selects the on-device Kokoro voice (#898).
+  static const kokoroSource = 'kokoro';
+
+  /// The chosen Kokoro voice, by name (#898). Not part of a backup: a
+  /// restore must not choose a voice that is not installed.
+  static const kokoroVoiceKey = 'read_aloud_kokoro_voice';
+
   /// The speech server profile (#815): name, address, model and voice. Its
   /// key is in secure storage, not here.
   static const speechServerKey = 'read_aloud_speech_server';
@@ -57,6 +65,8 @@ class ReadAloudSettingsStore extends ChangeNotifier {
   bool _autoRead = false;
   CloudVoiceProvider? _provider;
   bool _serverSelected = false;
+  bool _kokoroSelected = false;
+  String _kokoroVoice = kokoroDefaultVoice;
   SpeechServerProfile? _speechServer;
   Map<String, String> _cloudVoices = const {};
   Set<String> _confirmed = const {};
@@ -83,6 +93,13 @@ class ReadAloudSettingsStore extends ChangeNotifier {
   /// Whether the player chose their own speech server (#815). That does not
   /// mean it may be used: see [serverReady].
   bool get serverSelected => _serverSelected;
+
+  /// Whether the player chose the on-device Kokoro voice (#898). That does
+  /// not mean it may be used: it must also be installed.
+  bool get kokoroSelected => _kokoroSelected;
+
+  /// The Kokoro voice's name.
+  String get kokoroVoice => _kokoroVoice;
 
   /// The saved speech server profile, or null.
   SpeechServerProfile? get speechServer => _speechServer;
@@ -137,6 +154,7 @@ class ReadAloudSettingsStore extends ChangeNotifier {
     final speed = await _get(speedKey);
     final auto = await _get(autoKey);
     final provider = await _get(providerKey);
+    final kokoroVoice = await _get(kokoroVoiceKey);
     final server = await _get(speechServerKey);
     final voices = await _get(cloudVoicesKey);
     final confirmed = await _get(cloudConfirmedKey);
@@ -144,6 +162,12 @@ class ReadAloudSettingsStore extends ChangeNotifier {
     if (!_setByPlayer.contains(providerKey)) {
       _provider = CloudVoiceProvider.byId(provider);
       _serverSelected = provider == serverSource;
+      _kokoroSelected = provider == kokoroSource;
+    }
+    if (!_setByPlayer.contains(kokoroVoiceKey)) {
+      _kokoroVoice = kokoroVoice is String && kokoroVoice.isNotEmpty
+          ? kokoroVoice
+          : kokoroDefaultVoice;
     }
     if (!_setByPlayer.contains(speechServerKey)) {
       _speechServer = SpeechServerProfile.fromJson(server);
@@ -219,6 +243,7 @@ class ReadAloudSettingsStore extends ChangeNotifier {
     _setByPlayer.add(providerKey);
     _provider = provider;
     _serverSelected = false;
+    _kokoroSelected = false;
     notifyListeners();
     return _database.putSetting(providerKey, provider?.id ?? 'device');
   }
@@ -229,8 +254,28 @@ class ReadAloudSettingsStore extends ChangeNotifier {
     _setByPlayer.add(providerKey);
     _provider = null;
     _serverSelected = true;
+    _kokoroSelected = false;
     notifyListeners();
     return _database.putSetting(providerKey, serverSource);
+  }
+
+  /// Chooses the on-device Kokoro voice (#898). It is used only once
+  /// installed, so callers choose it after the install.
+  Future<void> selectKokoro() {
+    _setByPlayer.add(providerKey);
+    _provider = null;
+    _serverSelected = false;
+    _kokoroSelected = true;
+    notifyListeners();
+    return _database.putSetting(providerKey, kokoroSource);
+  }
+
+  /// Chooses the Kokoro voice [name] and saves it.
+  Future<void> setKokoroVoice(String name) {
+    _setByPlayer.add(kokoroVoiceKey);
+    _kokoroVoice = name;
+    notifyListeners();
+    return _database.putSetting(kokoroVoiceKey, name);
   }
 
   /// Saves [profile] as the speech server profile (#815). Whatever was
