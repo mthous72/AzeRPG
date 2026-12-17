@@ -322,6 +322,7 @@ class _ConversationPageState extends State<ConversationPage> {
     unawaited(_start());
     if (_speech case final speech?) {
       unawaited(widget.readAloud!.load());
+      speech.addListener(_speechChanged);
       unawaited(
         speech.ensureReady().then((_) {
           if (mounted) setState(() {});
@@ -650,8 +651,33 @@ class _ConversationPageState extends State<ConversationPage> {
   SpeechService? get _availableSpeech =>
       (_speech?.available ?? false) ? _speech : null;
 
+  /// The cloud voice failure already shown (#770).
+  int _shownProblem = 0;
+
+  /// Shows a cloud voice failure once, with **Use device voice**.
+  void _speechChanged() {
+    final speech = _speech;
+    final problem = speech?.problem;
+    if (speech == null || problem == null || problem.id == _shownProblem) {
+      return;
+    }
+    // The settings dialog shows the failure of **Try it** itself.
+    if (problem.passageKey == 'preview' || !mounted) return;
+    _shownProblem = problem.id;
+    context.showMessage(
+      problem.message,
+      action: SnackBarAction(
+        key: const Key('read-aloud-use-device'),
+        label: 'Use device voice',
+        onPressed: () => unawaited(speech.useDeviceVoice(problem)),
+      ),
+    );
+    speech.clearProblem();
+  }
+
   @override
   void dispose() {
+    _speech?.removeListener(_speechChanged);
     // Leaving play stops reading (#769).
     unawaited(_speech?.stop());
     if (widget.textSize != null) {
@@ -1179,6 +1205,7 @@ class _ConversationPageState extends State<ConversationPage> {
               context,
               speech: speech,
               settings: widget.readAloud!,
+              onOpenProviders: _openProviders,
             ),
             key: const Key('read-aloud-settings'),
           );
@@ -1421,6 +1448,7 @@ class _ConversationPageState extends State<ConversationPage> {
       showWarnings: widget.advancedFeatures,
       speech: _availableSpeech,
       readAloud: widget.readAloud,
+      campaignId: widget.campaignId,
       onUndo: _undo,
       onRegenerate: _readiness.connected == false ? null : _regenerate,
     ),

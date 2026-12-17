@@ -16,6 +16,7 @@ import 'widgets/default_models_section.dart';
 import 'widgets/link_opener.dart';
 import 'widgets/messages.dart';
 import 'widgets/paid_provider_widgets.dart';
+import 'widgets/voice_provider_widgets.dart';
 import 'widgets/provider_key_controls.dart';
 import 'widgets/story_provider_widgets.dart';
 
@@ -280,6 +281,12 @@ class _ProvidersPageState extends State<ProvidersPage> {
         // A paid account always needs a card, and is never free.
         if (_controller.supportsPaid && !_onlyNoCard && !_onlyAlwaysFree)
           PaidProvidersSection(
+            controller: _controller,
+            open: _open,
+            onlyWithKey: _onlyWithKey,
+          ),
+        if (_controller.supportsPaid && !_onlyNoCard && !_onlyAlwaysFree)
+          VoiceProvidersSection(
             controller: _controller,
             open: _open,
             onlyWithKey: _onlyWithKey,

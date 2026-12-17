@@ -55,6 +55,10 @@ typedef CustomClientFactory = ChatClient Function(
 /// read.
 typedef FetchedModels = ({List<String> models, String? error});
 
+/// The IDs of voice-only providers (#770): their keys are kept like any
+/// provider's, but they cannot tell a story.
+const voiceProviderIds = ['elevenlabs'];
+
 const _storageErrorMessage =
     'Secure key storage is not available on this device';
 
@@ -113,6 +117,7 @@ class ProvidersController extends ChangeNotifier {
   /// The name shown for [providerId]: OpenRouter's, a paid provider's, the
   /// catalog's or a custom provider's; the ID itself when none is known.
   String providerNameOf(String providerId) {
+    if (providerId == 'elevenlabs') return 'ElevenLabs';
     if (providerId == openRouterProviderId) {
       return InferenceProvider.openRouter.name;
     }
@@ -281,6 +286,7 @@ class ProvidersController extends ChangeNotifier {
       try {
         _withKeys = await _keyStore.providersWithKeys([
           if (supportsPaid) ...paidProviderIds,
+          ...voiceProviderIds,
           ...catalog.providers.map((p) => p.id),
           ..._customs.map((p) => p.id),
         ]);
@@ -329,7 +335,8 @@ class ProvidersController extends ChangeNotifier {
       _withKeys = {..._withKeys, id};
       _tested.remove(id);
       _messages.remove(id);
-      await _chooseIfNoneReady(id);
+      // A voice-only key can never become the story provider (#770).
+      if (!voiceProviderIds.contains(id)) await _chooseIfNoneReady(id);
       return true;
     } on ArgumentError {
       _messages[id] = 'Paste a key first';

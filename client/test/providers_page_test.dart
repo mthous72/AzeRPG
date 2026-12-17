@@ -1096,6 +1096,102 @@ void main() {
     });
   });
 
+  group('Voice providers (#770)', () {
+    DefaultPromptSettingsStore defaultsIn(MemoryDatabase database) =>
+        DefaultPromptSettingsStore(LocalSettingsRepository(database));
+
+    testWidgets('a group with the ElevenLabs tile after the paid group', (
+      tester,
+    ) async {
+      await _Harness(paid: true).pump(tester);
+      double top(Finder finder) => tester.getTopLeft(finder).dy;
+      final voice = find.byKey(const Key('providers-voice'));
+      expect(voice, findsOneWidget);
+      expect(find.text('Voice providers'), findsOneWidget);
+      expect(find.byKey(const Key('providers-voice-note')), findsOneWidget);
+      expect(top(voice), greaterThan(top(_tile('xai'))));
+      expect(top(_tile('elevenlabs')), greaterThan(top(voice)));
+      expect(_status('elevenlabs', 'No key'), findsOneWidget);
+    });
+
+    testWidgets('not offered where the app gives no paid clients', (
+      tester,
+    ) async {
+      await _Harness().pump(tester);
+      expect(find.byKey(const Key('providers-voice')), findsNothing);
+    });
+
+    testWidgets('saving the key stores it securely under elevenlabs only', (
+      tester,
+    ) async {
+      final database = MemoryDatabase();
+      final harness = _Harness(paid: true, defaults: defaultsIn(database));
+      await harness.pump(tester);
+      await _expand(tester, 'ElevenLabs');
+      // No Test key and no Use for stories: neither is a story provider.
+      expect(find.byKey(const Key('provider-test-elevenlabs')), findsNothing);
+      expect(find.byKey(const Key('provider-use-elevenlabs')), findsNothing);
+
+      const secret = 'sk_fakekeyfortests7a1b2c3d4e5f6';
+      await tester.enterText(
+        find.byKey(const Key('provider-key-elevenlabs')),
+        secret,
+      );
+      await tester.pump();
+      await _tap(tester, find.byKey(const Key('provider-save-elevenlabs')));
+
+      expect(await harness.store.readProviderKey('elevenlabs'), secret);
+      expect(_status('elevenlabs', 'Key saved'), findsOneWidget);
+      expect(
+        find.text('ElevenLabs key saved securely on this device'),
+        findsOneWidget,
+      );
+      expect('${database.settings}', isNot(contains(secret)));
+      // The story provider is unchanged: OpenRouter, still the default.
+      expect(find.byKey(const Key('provider-story-elevenlabs')), findsNothing);
+      expect(harness.controller.isStoryProvider('elevenlabs'), isFalse);
+      expect(harness.controller.isStoryProvider('openrouter'), isTrue);
+
+      await _tap(tester, find.byKey(const Key('provider-remove-elevenlabs')));
+      await _tap(tester, find.byKey(const Key('provider-remove-confirm')));
+      expect(await harness.store.readProviderKey('elevenlabs'), isNull);
+    });
+
+    testWidgets('Get a key and Website open the ElevenLabs pages', (
+      tester,
+    ) async {
+      final harness = _Harness(paid: true);
+      await harness.pump(tester);
+      await _expand(tester, 'ElevenLabs');
+      await _tap(tester, find.byKey(const Key('provider-get-key-elevenlabs')));
+      await _tap(tester, find.byKey(const Key('provider-website-elevenlabs')));
+      expect(harness.opened, [
+        Uri.parse('https://elevenlabs.io/app/settings/api-keys'),
+        Uri.parse('https://elevenlabs.io'),
+      ]);
+    });
+
+    testWidgets('filters: no card or always free hide it; has a key shows it '
+        'only with a key', (tester) async {
+      final harness = _Harness(paid: true);
+      await harness.pump(tester);
+
+      await _tap(tester, find.byKey(const Key('providers-filter-no-card')));
+      expect(find.byKey(const Key('providers-voice')), findsNothing);
+      await _tap(tester, find.byKey(const Key('providers-filter-no-card')));
+      await _tap(tester, find.byKey(const Key('providers-filter-always-free')));
+      expect(find.byKey(const Key('providers-voice')), findsNothing);
+      await _tap(tester, find.byKey(const Key('providers-filter-always-free')));
+
+      await _tap(tester, find.byKey(const Key('providers-filter-key')));
+      expect(_tile('elevenlabs'), findsNothing);
+      await harness.store.writeProviderKey('elevenlabs', 'sk_x1');
+      await harness.controller.load();
+      await tester.pumpAndSettle();
+      expect(_tile('elevenlabs'), findsOneWidget);
+    });
+  });
+
   group('plainWording', () {
     test('spells out rate-limit shorthand', () {
       expect(

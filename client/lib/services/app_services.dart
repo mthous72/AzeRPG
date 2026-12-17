@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:http/http.dart' as http;
 
 import 'campaign_prompt_settings.dart';
@@ -57,6 +59,12 @@ import 'settings/explicit_mode_store.dart';
 import 'settings/favorite_characters_store.dart';
 import 'settings/read_aloud_settings_store.dart';
 import 'speech/clip_cache.dart';
+import 'speech/clip_player.dart';
+import 'speech/clip_speech_engine.dart';
+import 'speech/cloud_voice_access.dart';
+import 'speech/cloud_voice_provider.dart';
+import 'speech/elevenlabs_clip_source.dart';
+import 'speech/gemini_clip_source.dart';
 import 'settings/refusal_flag_store.dart';
 import 'speech/speech_engine.dart';
 import 'speech/speech_service.dart';
@@ -182,11 +190,46 @@ class AppServices {
     if (!_speechMade) {
       _speechMade = true;
       _speech = speechPlatformSupported
-          ? SpeechService(engine: FlutterTtsEngine(), settings: readAloud)
+          ? SpeechService(
+              engine: FlutterTtsEngine(),
+              settings: readAloud,
+              cloud: cloudVoiceAccess,
+              cloudEngineFor: _cloudEngine,
+            )
           : null;
     }
     return _speech;
   }
+
+  /// Whether a cloud voice has a key and a confirmation (#770).
+  late final CloudVoiceAccess cloudVoiceAccess = CloudVoiceAccess(
+    keyStore,
+    readAloud,
+  );
+
+  final _cloudEngines = <CloudVoiceProvider, ClipSpeechEngine>{};
+
+  /// The engine of [provider]'s cloud voice (#770): one per provider, made
+  /// when first used and released in [close]. The key is read for each
+  /// request, and nothing is sent unless the player confirmed the
+  /// destination.
+  PreparingSpeechEngine _cloudEngine(CloudVoiceProvider provider) =>
+      _cloudEngines[provider] ??= ClipSpeechEngine(
+        source: switch (provider) {
+          CloudVoiceProvider.gemini => GeminiClipSource(
+            httpClient,
+            keyStore.keyReaderFor(provider.keyProviderId),
+            () => cloudVoiceAccess.canUse(provider),
+          ),
+          CloudVoiceProvider.elevenlabs => ElevenLabsClipSource(
+            httpClient,
+            keyStore.keyReaderFor(provider.keyProviderId),
+            () => cloudVoiceAccess.canUse(provider),
+          ),
+        },
+        cache: clipCache,
+        player: JustAudioClipPlayer(),
+      );
 
   SpeechService? _speech;
   bool _speechMade = false;
@@ -598,6 +641,10 @@ class AppServices {
     clearClients();
     if (_ownsHttpClient) httpClient.close();
     _speech?.dispose();
+    for (final engine in _cloudEngines.values) {
+      unawaited(engine.dispose().catchError((Object _) {}));
+    }
+    _cloudEngines.clear();
     advancedFeatures.dispose();
     startupMode.dispose();
     themeChoice.dispose();

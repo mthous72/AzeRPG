@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../settings/read_aloud_settings_store.dart';
+import 'cloud_voice_access.dart';
+import 'cloud_voice_provider.dart';
 import 'speech_engine.dart';
 import 'speech_text.dart';
 
@@ -21,20 +23,23 @@ import 'speech_text.dart';
 /// limit, [prepareTimeout], whose end fails the passage instead of moving
 /// on, and the safety timeout starts only once the engine reports that the
 /// audio began, from the clip's length when it is known ([clipTimeout]).
+///
+/// With cloud voices (#770), each passage is read by the device engine or by
+/// the cloud engine of the chosen provider. A cloud provider that has no
+/// key or no confirmation reads with the device engine. A cloud failure ends
+/// the passage and is kept as [problem], which offers [useDeviceVoice].
 class SpeechService extends ChangeNotifier {
   SpeechService({
     required this._engine,
     required this._settings,
+    this.cloud,
+    this.cloudEngineFor,
     this._supported = true,
     Duration Function(String text, double speed)? timeoutFor,
     this.staleDone = const Duration(milliseconds: 250),
     this.prepareTimeout = const Duration(minutes: 2),
   }) : _timeoutFor = timeoutFor ?? safetyTimeout {
-    _engine.onDone = _pieceDone;
-    _engine.onError = _pieceFailed;
-    if (_engine case final PreparingSpeechEngine preparing) {
-      preparing.onStarted = _pieceStarted;
-    }
+    _wire(_engine);
     _autoRead = _settings.autoRead;
     _settings.addListener(_settingsChanged);
   }
@@ -46,6 +51,13 @@ class SpeechService extends ChangeNotifier {
   /// How long a [PreparingSpeechEngine] may take to begin a piece's audio
   /// before the passage fails (#813).
   final Duration prepareTimeout;
+
+  /// Whether a cloud voice may be used (#770); null for device voices only.
+  final CloudVoiceAccess? cloud;
+
+  /// The engine of a cloud provider. The same engine for the same provider
+  /// each time.
+  final PreparingSpeechEngine Function(CloudVoiceProvider)? cloudEngineFor;
 
   final SpeechEngine _engine;
   final ReadAloudSettingsStore _settings;
@@ -82,7 +94,71 @@ class SpeechService extends ChangeNotifier {
   /// begun.
   bool _started = false;
 
-  bool get _preparing => _engine is PreparingSpeechEngine;
+  /// The engine reading the current passage, once chosen.
+  SpeechEngine? _active;
+  CloudVoiceProvider? _activeCloud;
+  final _wired = Set<SpeechEngine>.identity();
+  String _narration = '';
+  String? _campaignId;
+  SpeechProblem? _problem;
+  int _problemId = 0;
+
+  bool get _preparing => _active is PreparingSpeechEngine;
+
+  /// Sends [engine]'s events here while it is the active engine.
+  void _wire(SpeechEngine engine) {
+    if (!_wired.add(engine)) return;
+    bool mine() => identical(engine, _active);
+    engine.onDone = () {
+      if (mine()) _pieceDone();
+    };
+    engine.onError = (message) {
+      if (mine()) _pieceFailed(message);
+    };
+    if (engine case final PreparingSpeechEngine preparing) {
+      preparing.onStarted = (length) {
+        if (mine()) _pieceStarted(length);
+      };
+    }
+  }
+
+  /// The passage being read while its audio has not begun (a cloud voice is
+  /// loading), otherwise null.
+  String? get loadingKey =>
+      _playingKey != null && _preparing && !_started ? _playingKey : null;
+
+  /// The last cloud voice failure, not yet dismissed (#770).
+  SpeechProblem? get problem => _problem;
+
+  /// Dismisses [problem].
+  void clearProblem() {
+    if (_problem == null) return;
+    _problem = null;
+    if (!_disposed) notifyListeners();
+  }
+
+  /// The voices of [provider], for the settings. Throws a
+  /// [SpeechFailure] when they cannot be read.
+  Future<List<SpeechVoice>> cloudVoicesFor(CloudVoiceProvider provider) async {
+    final make = cloudEngineFor;
+    if (make == null) return const [];
+    return make(provider).voices();
+  }
+
+  /// Reads the narration of [problem] once with the device voice, and
+  /// leaves the voice provider as it is.
+  Future<void> useDeviceVoice([SpeechProblem? problem]) async {
+    final failed = problem ?? _problem;
+    if (failed == null) return;
+    _problem = null;
+    await _play(
+      failed.passageKey,
+      failed.narration,
+      auto: failed.auto,
+      campaignId: failed.campaignId,
+      forceDevice: true,
+    );
+  }
 
   /// Whether the device can read aloud. False until [ensureReady] finds an
   /// engine with at least one voice.
@@ -127,25 +203,55 @@ class SpeechService extends ChangeNotifier {
     String narration, {
     required bool auto,
     String? campaignId,
+    bool forceDevice = false,
   }) async {
     if (!await ensureReady() || _disposed) return;
     final pieces = speechChunks(speechText(narration));
     if (pieces.isEmpty) return;
     await _halt();
     final generation = ++_generation;
+    // Nothing an engine reports counts until this passage's engine is chosen.
+    _active = null;
+    _activeCloud = null;
     _playingKey = key;
     _wasAuto = auto;
     _pieces = pieces;
     _next = 0;
+    _narration = narration;
+    _campaignId = campaignId;
+    _problem = null;
     notifyListeners();
+    var engine = _engine;
+    CloudVoiceProvider? provider;
+    final chosen = _settings.provider;
+    final access = cloud;
+    final make = cloudEngineFor;
+    if (!forceDevice && chosen != null && access != null && make != null) {
+      var allowed = false;
+      try {
+        allowed = await access.canUse(chosen);
+      } catch (error) {
+        debugPrint('read aloud: cloud voice check failed: $error');
+      }
+      if (generation != _generation) return;
+      if (allowed) {
+        engine = make(chosen);
+        provider = chosen;
+      }
+    }
+    _wire(engine);
+    _active = engine;
+    _activeCloud = provider;
     try {
-      await _engine.setVoice(_voiceToUse());
-      await _engine.setSpeed(_settings.speed);
+      await engine.setVoice(
+        provider == null ? _voiceToUse() : _cloudVoiceToUse(provider),
+      );
+      await engine.setSpeed(_settings.speed);
     } catch (error) {
       debugPrint('read aloud settings not applied: $error');
     }
     if (generation != _generation) return;
-    if (_engine case final PreparingSpeechEngine preparing) {
+    if (engine case final PreparingSpeechEngine preparing) {
       try {
         await preparing.beginPassage(campaignId: campaignId, pieces: pieces);
       } catch (error) {
@@ -163,6 +269,15 @@ class SpeechService extends ChangeNotifier {
     return saved != null && _voices.contains(saved) ? saved : null;
   }
 
+  /// The voice chosen for [provider]; Gemini has a default, ElevenLabs none.
+  SpeechVoice? _cloudVoiceToUse(CloudVoiceProvider provider) {
+    final saved = _settings.cloudVoice(provider);
+    if (saved != null && saved.isNotEmpty) return (name: saved, locale: '');
+    return provider == CloudVoiceProvider.gemini
+        ? (name: CloudVoiceProvider.geminiVoices.first, locale: '')
+        : null;
+  }
+
   Future<void> _speakNext(int generation) async {
     if (generation != _generation || _disposed) return;
     if (_next >= _pieces.length) {
@@ -175,10 +290,14 @@ class SpeechService extends ChangeNotifier {
       // The safety timeout starts when the audio does (_pieceStarted); a
       // piece that never starts fails the passage rather than being skipped.
       _started = false;
+      notifyListeners();
       _timer = Timer(prepareTimeout, () {
         if (generation != _generation) return;
-        unawaited(_engine.stop().catchError((Object _) {}));
-        _pieceFailed('the clip was not ready in time');
+        unawaited(_active?.stop().catchError((Object _) {}));
+        _pieceFailed(
+          'the clip was not ready in time',
+          shown: 'The voice took too long to start.',
+        );
       });
     } else {
       _startSafetyTimer(generation, _timeoutFor(piece, _settings.speed));
@@ -187,9 +306,14 @@ class SpeechService extends ChangeNotifier {
       ..reset()
       ..start();
     try {
-      await _engine.speak(piece);
+      await _active?.speak(piece);
     } catch (error) {
-      if (generation == _generation) _pieceFailed('$error');
+      if (generation == _generation) {
+        _pieceFailed(
+          '$error',
+          shown: error is SpeechFailure ? error.userMessage : null,
+        );
+      }
     }
   }
 
@@ -198,7 +322,7 @@ class SpeechService extends ChangeNotifier {
     _timer = Timer(timeout, () {
       if (generation != _generation) return;
       debugPrint('read aloud: no end reported, moving on');
-      unawaited(_engine.stop().catchError((Object _) {}));
+      unawaited(_active?.stop().catchError((Object _) {}));
       unawaited(_speakNext(generation));
     });
   }
@@ -206,6 +330,7 @@ class SpeechService extends ChangeNotifier {
   void _pieceStarted(Duration? length) {
     if (_playingKey == null || _started) return;
     _started = true;
+    notifyListeners();
     final piece = _pieces.isEmpty ? '' : _pieces[_next - 1];
     _startSafetyTimer(
       _generation,
@@ -228,9 +353,20 @@ class SpeechService extends ChangeNotifier {
     unawaited(_speakNext(_generation));
   }
 
-  void _pieceFailed(String message) {
-    if (_playingKey == null) return;
+  void _pieceFailed(String message, {String? shown}) {
+    final key = _playingKey;
+    if (key == null) return;
     debugPrint('read aloud failed: $message');
+    if (_activeCloud != null) {
+      _problem = (
+        id: ++_problemId,
+        message: shown ?? message,
+        passageKey: key,
+        narration: _narration,
+        campaignId: _campaignId,
+        auto: _wasAuto,
+      );
+    }
     _generation++;
     _finish();
   }
@@ -256,8 +392,10 @@ class SpeechService extends ChangeNotifier {
     final was = _playingKey;
     _finish();
     if (was == null) return;
+    final engine = _active;
+    _active = null;
     try {
-      await _engine.stop();
+      await engine?.stop();
     } catch (error) {
       debugPrint('read aloud: stop failed: $error');
     }
@@ -284,13 +422,26 @@ class SpeechService extends ChangeNotifier {
     _generation++;
     _timer?.cancel();
     if (_playingKey != null) {
-      unawaited(_engine.stop().catchError((Object _) {}));
+      unawaited(_active?.stop().catchError((Object _) {}));
     }
-    _engine.onDone = null;
-    _engine.onError = null;
-    if (_engine case final PreparingSpeechEngine preparing) {
-      preparing.onStarted = null;
+    for (final engine in _wired) {
+      engine.onDone = null;
+      engine.onError = null;
+      if (engine case final PreparingSpeechEngine preparing) {
+        preparing.onStarted = null;
+      }
     }
     super.dispose();
   }
 }
+
+/// A cloud voice failure, with what **Use device voice** needs to read the
+/// passage again (#770).
+typedef SpeechProblem = ({
+  int id,
+  String message,
+  String passageKey,
+  String narration,
+  String? campaignId,
+  bool auto,
+});

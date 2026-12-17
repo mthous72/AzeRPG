@@ -6,6 +6,12 @@ import 'package:flutter_tts/flutter_tts.dart';
 /// A voice of the device's speech engine (#769).
 typedef SpeechVoice = ({String name, String locale});
 
+/// A speech failure with a message fit to show the player (#770). Never
+/// holds a key, a URL or a response body.
+abstract interface class SpeechFailure {
+  String get userMessage;
+}
+
 /// Whether read-aloud can run here: Android and Windows. `flutter_tts` has
 /// no Linux support, and the other platforms are not targets.
 bool get speechPlatformSupported =>

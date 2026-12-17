@@ -43,6 +43,10 @@ abstract interface class AudioClipPlayer {
   /// Stops at once. Nothing more is reported for the clip that played.
   Future<void> stop();
 
+  /// Sets the playback speed of clips, 1.0 being normal (#770). It applies
+  /// to the clip prepared next and the one prepared now.
+  Future<void> setSpeed(double multiplier);
+
   set onCompleted(void Function(int clip)? callback);
 
   set onError(void Function(int clip, String message)? callback);
@@ -80,6 +84,7 @@ class JustAudioClipPlayer implements AudioClipPlayer {
   bool _active = false;
   File? _scratch;
   int _scratchCount = 0;
+  double _speed = 1.0;
 
   @override
   set onCompleted(void Function(int clip)? callback) => _onCompleted = callback;
@@ -128,6 +133,14 @@ class JustAudioClipPlayer implements AudioClipPlayer {
     final player = _audio;
     try {
       final duration = await player.setFilePath(path).timeout(prepareTimeout);
+      // A new source can reset the speed; set it again (#770).
+      if (_speed != 1.0) {
+        try {
+          await player.setSpeed(_speed);
+        } catch (error) {
+          debugPrint('clip player: speed not set: $error');
+        }
+      }
       return (clip: clip, duration: duration);
     } on TimeoutException {
       unawaited(player.stop().catchError((Object _) {}));
@@ -169,6 +182,18 @@ class JustAudioClipPlayer implements AudioClipPlayer {
         _onError?.call(clip, '$error');
       }),
     );
+  }
+
+  @override
+  Future<void> setSpeed(double multiplier) async {
+    _speed = multiplier;
+    final player = _player;
+    if (player == null) return;
+    try {
+      await player.setSpeed(multiplier);
+    } catch (error) {
+      debugPrint('clip player: speed not set: $error');
+    }
   }
 
   @override

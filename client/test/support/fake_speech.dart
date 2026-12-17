@@ -62,3 +62,60 @@ class FakeSpeechEngine implements SpeechEngine {
   @override
   Future<void> stop() async => stops++;
 }
+
+/// A cloud engine that records what it is asked, and is moved by the test.
+class FakeCloudEngine implements PreparingSpeechEngine {
+  FakeCloudEngine({this.voiceList = const [(name: 'v1', locale: 'Voice one')]});
+
+  /// What [voices] returns.
+  final List<SpeechVoice> voiceList;
+
+  final spoken = <String>[];
+  final voicesSet = <SpeechVoice?>[];
+  final speedsSet = <double>[];
+  final passages = <String?>[];
+  int stops = 0;
+  VoidCallback? _onDone;
+  void Function(String message)? _onError;
+  void Function(Duration? length)? _onStarted;
+
+  @override
+  set onDone(VoidCallback? callback) => _onDone = callback;
+
+  @override
+  set onError(void Function(String message)? callback) => _onError = callback;
+
+  @override
+  set onStarted(void Function(Duration? length)? callback) =>
+      _onStarted = callback;
+
+  void start() => _onStarted?.call(const Duration(seconds: 2));
+
+  void finish() => _onDone?.call();
+
+  void fail(String message) => _onError?.call(message);
+
+  @override
+  Future<void> beginPassage({
+    required String? campaignId,
+    required List<String> pieces,
+  }) async => passages.add(campaignId);
+
+  @override
+  Future<bool> init() async => true;
+
+  @override
+  Future<List<SpeechVoice>> voices() async => voiceList;
+
+  @override
+  Future<void> setVoice(SpeechVoice? voice) async => voicesSet.add(voice);
+
+  @override
+  Future<void> setSpeed(double multiplier) async => speedsSet.add(multiplier);
+
+  @override
+  Future<void> speak(String text) async => spoken.add(text);
+
+  @override
+  Future<void> stop() async => stops++;
+}

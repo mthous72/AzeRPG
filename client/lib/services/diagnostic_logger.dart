@@ -114,6 +114,8 @@ class DiagnosticLogger {
       r'[A-Za-z0-9_-]{20,}',
     ),
     RegExp(r'()(?<![\w-])AIza[A-Za-z0-9_-]{30,}'),
+    // ElevenLabs "sk_" (#770).
+    RegExp(r'()(?<![\w-])sk_[A-Za-z0-9]{20,}'),
     // Long runs of letters and digits look like keys.
     RegExp(r'()\b[A-Za-z0-9]{32,}\b'),
   ];

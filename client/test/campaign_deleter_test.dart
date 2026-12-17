@@ -124,10 +124,10 @@ void main() {
 
       group('spoken clips (#813)', () {
         late ClipCache cache;
-        ClipKey key(String campaign) => ClipKey(
+        ClipKey key(String campaign, {String profile = 'kokoro'}) => ClipKey(
           campaignId: campaign,
           text: 'Hello.',
-          profileId: 'kokoro',
+          profileId: profile,
           profileRevision: 1,
           model: 'm',
           voice: 'v',
@@ -149,6 +149,18 @@ void main() {
           await deleter.delete('c1');
           expect(await cache.lookup(key('c1')), isNull);
           expect(await cache.lookup(key('c2')), isNotNull);
+        });
+
+        test('cloud voice clips go with their campaign (#770)', () async {
+          for (final profile in ['gemini', 'elevenlabs']) {
+            await cache.put(key('c1', profile: profile), clip);
+            await cache.put(key('c2', profile: profile), clip);
+          }
+          await deleter.delete('c1');
+          for (final profile in ['gemini', 'elevenlabs']) {
+            expect(await cache.lookup(key('c1', profile: profile)), isNull);
+            expect(await cache.lookup(key('c2', profile: profile)), isNotNull);
+          }
         });
 
         test('deleting several purges each one\'s clips', () async {

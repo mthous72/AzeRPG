@@ -411,7 +411,22 @@ void main() {
       'github fine-grained': 'github_pat_11FAKEKEY0_ForTests7xQ2mN8pL4vR9tW3y',
       'openai': 'sk-proj-FakeKeyForTests7xQ2mN8pL4vR9tW3',
       'cloudflare': 'Fake-Token_ForTests7xQ2mN8pL4vR9tW3yZ6aB',
+      'elevenlabs': 'sk_fakekeyfortests7a1b2c3d4e5f6',
     };
+
+    test('hides the voice provider key headers (#770)', () {
+      for (final text in [
+        'x-goog-api-key: AIzaFake-Key_ForTests7xQ2mN8pL4vR9tW3',
+        'xi-api-key: sk_fakekeyfortests7a1b2c3d4e5f6',
+        '{"xi-api-key": "sk_fakekeyfortests7a1b2c3d4e5f6"}',
+        'failed with sk_fakekeyfortests7a1b2c3d4e5f6.',
+      ]) {
+        final safe = DiagnosticLogger.redact(text);
+        expect(safe, isNot(contains('fakekeyfortests')), reason: text);
+        expect(safe, isNot(contains('ForTests7')), reason: text);
+        expect(safe, contains('[REDACTED]'), reason: text);
+      }
+    });
 
     test('hides a key in every provider shape, alone and named', () {
       for (final MapEntry(key: provider, value: secret) in fakeKeys.entries) {

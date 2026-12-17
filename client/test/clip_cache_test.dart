@@ -193,6 +193,27 @@ void main() {
       expect(await again.lookup(key(campaign: 'c1')), isNull);
     });
 
+    test('cloud voice clips are purged with their campaign (#770)', () async {
+      ClipKey cloud(String profile, String campaign) => key(
+        profile: profile,
+        campaign: campaign,
+        model: profile == 'gemini'
+            ? 'gemini-3.8-flash-tts'
+            : 'eleven_flash_v2_5',
+        voice: profile == 'gemini' ? 'Kore' : 'voice-id',
+        settings: {'destination': 'https://$profile.test'},
+      );
+      for (final profile in ['gemini', 'elevenlabs']) {
+        await cache.put(cloud(profile, 'c1'), clip());
+        await cache.put(cloud(profile, 'c2'), clip());
+      }
+      await cache.purgeCampaign('c1');
+      for (final profile in ['gemini', 'elevenlabs']) {
+        expect(await cache.lookup(cloud(profile, 'c1')), isNull);
+        expect(await cache.lookup(cloud(profile, 'c2')), isNotNull);
+      }
+    });
+
     test('a manifest keeps the passage\'s clips in order', () async {
       final digests = [key(text: 'one').digest, key(text: 'two').digest];
       await cache.put(key(text: 'one'), clip());
