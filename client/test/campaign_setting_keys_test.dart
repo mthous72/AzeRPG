@@ -31,6 +31,7 @@ final _expected = <String, (CampaignSettingKey, List<CampaignKeyEffect>)>{
     CampaignSettingKeys.directorMode,
     [_clear, _keep, _keep, _keep],
   ),
+  'npc_intent:': (CampaignSettingKeys.npcIntent, [_clear, _keep, _keep, _keep]),
   'model_defaults_dismissed:': (
     CampaignSettingKeys.defaultsDismissed,
     [_clear, _keep, _keep, _keep],

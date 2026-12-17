@@ -19,6 +19,7 @@ import '../services/portable/story_exporter.dart';
 import '../services/secure_key_store.dart';
 import '../services/settings/advanced_features_store.dart';
 import '../services/settings/director_mode_store.dart';
+import '../services/settings/npc_intent_store.dart';
 import '../services/settings/read_aloud_settings_store.dart';
 import '../services/speech/speech_service.dart';
 import '../services/settings/story_text_size_store.dart';
@@ -54,6 +55,7 @@ class PlayServices {
     this.readAloud,
     this.speech,
     this.directorMode,
+    this.npcIntent,
     this.defaultModels,
     this.story,
     this.saveStory,
@@ -81,6 +83,7 @@ class PlayServices {
   final ReadAloudSettingsStore? readAloud;
   final SpeechService? speech;
   final DirectorModeStore? directorMode;
+  final NpcIntentStore? npcIntent;
   final DefaultModelsService? defaultModels;
   final StoryExporter? story;
   final SaveBundle? saveStory;
@@ -125,6 +128,7 @@ class PlayServices {
     readAloud: readAloud,
     speech: speech,
     directorMode: directorMode,
+    npcIntent: npcIntent,
     defaultModels: defaultModels,
     story: story,
     saveStory: saveStory,

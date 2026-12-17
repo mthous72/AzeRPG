@@ -293,6 +293,13 @@ class TurnTrace {
   int mechanicalApplied = 0;
   int mechanicalRejected = 0;
 
+  /// The NPC action draw (#835): how many NPCs a draw was made for, how long
+  /// the intent call took, and whether the turn went without one because the
+  /// call failed or could not be read. Counts and times only: no text.
+  int npcIntentDrawn = 0;
+  int npcIntentMilliseconds = 0;
+  bool npcIntentFailed = false;
+
   /// Whether the model's answer on a check could not be read. The turn is
   /// then played without a check.
   bool checkDecisionUnreadable = false;

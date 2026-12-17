@@ -454,7 +454,9 @@ ModelOverrides effectiveModelSettings(
 /// are offered to the model in the turn text. [npcRules] false leaves the
 /// NPC behaviour rules out of [narrationStyleContract]. With [npcActivity]
 /// the model is told about the NPC's `current_activity` and `pursuit`
-/// (#836, see `npcActivityContract`).
+/// (#836, see `npcActivityContract`). [npcIntent], what the engine drew for
+/// the NPCs this turn (see `npcIntentText`, #835), goes last in the turn
+/// text.
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -487,6 +489,7 @@ LoadedCampaignContext loadCampaignContext({
   bool narrationStyle = false,
   bool npcRules = true,
   bool npcActivity = false,
+  String npcIntent = '',
   List<String> startingPrompts = const [],
   SpeakerCast? speakerCast,
   EngineEnv env = const EngineEnv(),
@@ -582,6 +585,8 @@ LoadedCampaignContext loadCampaignContext({
       if (primary != null && npcPrivateNotes.isNotEmpty) npcPrivateNotes,
       if (locations && hiddenPlaces.isNotEmpty) hiddenPlaces,
       if (locations && scenePlace.isNotEmpty) scenePlace,
+      // The engine's draw of what the NPCs do (#835), chosen for this turn.
+      if (npcIntent.isNotEmpty) npcIntent,
       // Dealt each turn, so after everything that is cached (#834).
       if (startingPrompts.isNotEmpty) startingPromptsText(startingPrompts),
     ].join('\n\n'),

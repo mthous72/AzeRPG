@@ -186,7 +186,15 @@ class JournalService {
         final String id when id.isNotEmpty => id,
         _ => null,
       },
-      directorNotes: director ? _directorNotes(scene, beat) : const [],
+      directorNotes: director
+          ? [
+              ..._directorNotes(scene, beat),
+              // What was drawn for the NPCs that turn (#835): the winner is
+              // marked >>, never shown to the player.
+              for (final line in savedNpcIntentLines(turn['outcomes']))
+                'NPC action draw. $line',
+            ]
+          : const [],
     );
   }
 
