@@ -93,6 +93,28 @@ void main() {
     expect(errors, isEmpty);
   }, skip: !supported);
 
+  // Cloud voices have no speed of their own; the player applies it (#770).
+  testWidgets('plays a clip faster when the speed is raised', (_) async {
+    final clip = validateClip(
+      kokoroWav(length: const Duration(milliseconds: 2000)),
+      ClipFormat.wav,
+    );
+    await player.setSpeed(2.0);
+    final prepared = await player.prepareBytes(clip.bytes, clip.format);
+    final watch = Stopwatch()..start();
+    await player.play();
+    expect(
+      await completed.future.timeout(const Duration(seconds: 10)),
+      prepared.clip,
+    );
+    expect(errors, isEmpty);
+    expect(
+      watch.elapsed,
+      lessThan(const Duration(milliseconds: 1700)),
+      reason: 'a 2 s clip at 2x should end in about 1 s',
+    );
+  }, skip: !supported);
+
   testWidgets('plays a clip from its bytes', (_) async {
     final clip = validateClip(kokoroWav(), ClipFormat.wav);
     final prepared = await player.prepareBytes(clip.bytes, clip.format);

@@ -46,6 +46,28 @@ ValidClip validateClip(Uint8List bytes, ClipFormat format) => switch (format) {
   ClipFormat.wav => _validateWav(bytes),
 };
 
+/// [pcm] (headerless 16-bit little-endian mono samples at [sampleRate]) with
+/// a WAV header, for providers that return raw audio (#770).
+Uint8List wavFromPcm16(Uint8List pcm, {int sampleRate = 24000}) {
+  final out = Uint8List(44 + pcm.length);
+  final view = ByteData.sublistView(out);
+  _setTag(out, 0, 'RIFF');
+  view.setUint32(4, out.length - 8, Endian.little);
+  _setTag(out, 8, 'WAVE');
+  _setTag(out, 12, 'fmt ');
+  view.setUint32(16, 16, Endian.little);
+  view.setUint16(20, _pcm, Endian.little);
+  view.setUint16(22, 1, Endian.little);
+  view.setUint32(24, sampleRate, Endian.little);
+  view.setUint32(28, sampleRate * 2, Endian.little);
+  view.setUint16(32, 2, Endian.little);
+  view.setUint16(34, 16, Endian.little);
+  _setTag(out, 36, 'data');
+  view.setUint32(40, pcm.length, Endian.little);
+  out.setRange(44, out.length, pcm);
+  return out;
+}
+
 /// A WAV length field that only says "unknown": streaming servers such as
 /// Kokoro-FastAPI write it because they send the header first.
 const _placeholder = 0xFFFFFFFF;

@@ -202,6 +202,11 @@ void main() {
         'crash_reports': {'reports': secret},
         // Voices differ from one device to another (#769).
         ReadAloudSettingsStore.voiceKey: {'name': secret, 'locale': 'en-US'},
+        // Cloud voices (#770): a restore must not start sending text to a
+        // provider on a device with no key or no confirmation.
+        ReadAloudSettingsStore.providerKey: 'gemini',
+        ReadAloudSettingsStore.cloudVoicesKey: {'gemini': secret},
+        ReadAloudSettingsStore.cloudConfirmedKey: ['gemini@$secret'],
         'turn_events': {'events': secret},
         // Not a setting the app writes; a key must never travel however it
         // was stored.

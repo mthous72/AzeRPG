@@ -818,12 +818,38 @@ It needs no key and costs nothing. It works offline, and the story text never le
   ends at a safety timeout (twice its expected length at 150 words a minute, plus 5 seconds),
   and an engine error ends the passage. So the button never stays on Stop.
 
+#### Cloud voices (#770)
+
+Narration can be read in a cloud voice from Gemini or ElevenLabs, with a key the player brings
+([ADR-021](decisions/ADR-021-cloud-text-to-speech.md)). Device voices stay the default.
+
+- **Keys.** The Gemini voice uses the Google AI Studio key from the Providers page. ElevenLabs has
+  a **Voice providers** card there (key stored as `elevenlabs`; no Test key, since **Try it** is
+  the test, and no Use for stories). Keys are in secure storage, are never in exports or backups,
+  and are sent only to their own provider.
+- **Read-aloud settings** gain **Voice provider** (Device, Gemini, ElevenLabs) and a voice list:
+  Gemini's 30 voices (default Kore) or the account's ElevenLabs voices. Choosing a provider
+  without a key shows a link to the Providers page and changes nothing. The first choice shows what
+  is sent and to whom (the passage text; the player's account is billed) and needs a confirmation,
+  asked again if the destination changes. A saved choice that has lost its key or confirmation
+  shows "Not ready" and reads with the device voice, so **Read new replies aloud** sends nothing
+  until confirmed.
+- **Play button.** The same button; a small spinner and "Loading voice, tap to stop" show until
+  the audio begins. A failed request ends the passage, shows a message with **Use device voice**
+  (in a snackbar, or under **Try it**), and reads that passage once in the device voice.
+- **Cache.** Cloud clips use the cache described below (unchanged location). A replay makes no new
+  request. The speed is applied by the player, so a speed change makes none either. Deleting a
+  campaign deletes its clips.
+- **Not in exports or backups:** the clips, the keys and the three new settings
+  (`read_aloud_provider`, `read_aloud_cloud_voices`, `read_aloud_cloud_confirmed`).
+- **Cost.** One request per piece (at most 3,500 characters), no retry, a 60 second limit. Gemini
+  Flash TTS prices double on 2027-01-01.
+
 #### Returned audio clips (groundwork)
 
 A clip player and a disk cache are in place for voices that return audio rather than speaking
-on the device (#813, [ADR-020](decisions/ADR-020-audio-clip-player.md)). Nothing in the app
-makes clips yet: a custom speech provider (#815) and cloud voices (#770) will. Device voices are
-unchanged.
+on the device (#813, [ADR-020](decisions/ADR-020-audio-clip-player.md)). Cloud voices (#770,
+above) make clips; a custom speech provider (#815) will. Device voices are unchanged.
 
 - **Player:** `just_audio`, using ExoPlayer on Android and the Windows media player through
   `just_audio_windows` (`client/lib/services/speech/clip_player.dart`). Clips are always played

@@ -23,15 +23,22 @@ class ProviderKeyControls extends StatefulWidget {
     required this.onTest,
     required this.onRemove,
     this.onRemoved,
+    this.showUseForStories = true,
   });
 
   final String id;
   final String name;
   final ProvidersController controller;
   final Future<bool> Function(String key) onSave;
-  final Future<bool> Function() onTest;
+
+  /// Tests the key; null hides **Test key** (a voice provider has none,
+  /// #770).
+  final Future<bool> Function()? onTest;
   final Future<bool> Function() onRemove;
   final VoidCallback? onRemoved;
+
+  /// Whether to offer **Use for stories** (not for a voice-only provider).
+  final bool showUseForStories;
 
   @override
   State<ProviderKeyControls> createState() => _ProviderKeyControlsState();
@@ -68,7 +75,8 @@ class _ProviderKeyControlsState extends State<ProviderKeyControls> {
   }
 
   Future<void> _test() async {
-    if (await widget.onTest()) _show('$_name accepted the key');
+    final test = widget.onTest;
+    if (test != null && await test()) _show('$_name accepted the key');
   }
 
   Future<void> _remove() async {
@@ -127,17 +135,18 @@ class _ProviderKeyControlsState extends State<ProviderKeyControls> {
                 child: Text(hasKey ? 'Replace key' : 'Save key'),
               ),
             ),
-            OutlinedButton(
-              key: Key('provider-test-$_id'),
-              onPressed: !hasKey || testing ? null : _test,
-              child: testing
-                  ? const SizedBox(
-                      height: 18,
-                      width: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Test key'),
-            ),
+            if (widget.onTest != null)
+              OutlinedButton(
+                key: Key('provider-test-$_id'),
+                onPressed: !hasKey || testing ? null : _test,
+                child: testing
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Test key'),
+              ),
             TextButton(
               key: Key('provider-remove-$_id'),
               onPressed: !hasKey || testing ? null : _remove,
@@ -150,12 +159,14 @@ class _ProviderKeyControlsState extends State<ProviderKeyControls> {
             padding: const EdgeInsets.only(top: StorybookSpacing.small),
             child: ErrorText(error),
           ),
-        const SizedBox(height: StorybookSpacing.small),
-        UseForStoriesButton(
-          controller: _controller,
-          providerId: _id,
-          providerName: _name,
-        ),
+        if (widget.showUseForStories) ...[
+          const SizedBox(height: StorybookSpacing.small),
+          UseForStoriesButton(
+            controller: _controller,
+            providerId: _id,
+            providerName: _name,
+          ),
+        ],
       ],
     );
   }

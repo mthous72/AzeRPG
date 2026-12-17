@@ -339,6 +339,45 @@ void main() {
     expect(source.requests.first.voice, 'af_heart');
   });
 
+  group('player speed (#770)', () {
+    test('a profile with playerSpeed keeps speed out of the key', () async {
+      source.profile = const ClipProfile(
+        id: 'cloud',
+        revision: 1,
+        model: 'm',
+        voice: 'v',
+        playerSpeed: true,
+      );
+      await speech.play('a', 'One.', campaignId: 'c1');
+      await settle();
+      player.complete();
+      speech.dispose();
+      final settings = ReadAloudSettingsStore(MemoryDatabase());
+      await settings.setSpeed(150);
+      engine = ClipSpeechEngine(source: source, cache: cache, player: player);
+      speech = SpeechService(engine: engine, settings: settings);
+      await speech.play('a', 'One.', campaignId: 'c1');
+      await settle();
+      expect(source.requests, hasLength(1), reason: 'a new speed is a hit');
+      expect(player.speeds, [1.0, 1.5]);
+    });
+
+    test('without it the speed is in the key and the player is left', () async {
+      await speech.play('a', 'One.', campaignId: 'c1');
+      await settle();
+      player.complete();
+      speech.dispose();
+      final settings = ReadAloudSettingsStore(MemoryDatabase());
+      await settings.setSpeed(150);
+      engine = ClipSpeechEngine(source: source, cache: cache, player: player);
+      speech = SpeechService(engine: engine, settings: settings);
+      await speech.play('a', 'One.', campaignId: 'c1');
+      await settle();
+      expect(source.requests, hasLength(2), reason: 'a new speed is a miss');
+      expect(player.speeds, isEmpty);
+    });
+  });
+
   test('the playback timeout is one and a half times the clip, plus 5 s', () {
     expect(
       SpeechService.clipTimeout(const Duration(seconds: 10)),

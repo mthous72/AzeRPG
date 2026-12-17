@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../services/settings/read_aloud_settings_store.dart';
+import '../../../services/speech/cloud_voice_provider.dart';
 import '../../../services/speech/speech_engine.dart';
 import '../../../services/speech/speech_service.dart';
 import '../../../theme/storybook_theme.dart';
+import '../link_opener.dart';
+import 'cloud_voice_confirm.dart';
 
 /// The passage key [SpeechService] reads a narration under (#769): its
 /// place in the conversation and its text, as messages have no ID.
@@ -18,53 +21,91 @@ class ReadAloudButton extends StatelessWidget {
     required this.speech,
     required this.passageKey,
     required this.text,
+    this.campaignId,
   });
 
   final SpeechService speech;
   final String passageKey;
   final String text;
 
+  /// The campaign the narration belongs to (#770).
+  final String? campaignId;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: speech,
     builder: (context, _) {
       final playing = speech.playingKey == passageKey;
-      final label = playing ? 'Stop reading' : 'Read aloud';
+      // A cloud voice is loading until its audio begins (#770).
+      final loading = speech.loadingKey == passageKey;
+      final label = loading
+          ? 'Loading voice, tap to stop'
+          : playing
+          ? 'Stop reading'
+          : 'Read aloud';
       return IconButton(
         key: Key('read-aloud-$passageKey'),
         tooltip: label,
         visualDensity: VisualDensity.compact,
-        onPressed: () =>
-            unawaited(playing ? speech.stop() : speech.play(passageKey, text)),
-        icon: Icon(
-          playing ? Icons.stop : Icons.volume_up_outlined,
-          semanticLabel: label,
+        onPressed: () => unawaited(
+          playing
+              ? speech.stop()
+              : speech.play(passageKey, text, campaignId: campaignId),
         ),
+        icon: loading
+            ? Semantics(
+                label: label,
+                child: const SizedBox(
+                  key: Key('read-aloud-loading'),
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            : Icon(
+                playing ? Icons.stop : Icons.volume_up_outlined,
+                semanticLabel: label,
+              ),
       );
     },
   );
 }
 
-/// Opens the read-aloud settings (#769): voice, speed, Read new replies
-/// aloud and Try it. Changes apply and are saved at once.
+/// Opens the read-aloud settings (#769): voice provider, voice, speed, Read
+/// new replies aloud and Try it. Changes apply and are saved at once.
+/// [onOpenProviders] opens the Providers page, where keys are entered.
 Future<void> showReadAloudDialog(
   BuildContext context, {
   required SpeechService speech,
   required ReadAloudSettingsStore settings,
+  Future<void> Function()? onOpenProviders,
+  LinkOpener openLink = openLinkExternally,
 }) => showDialog<void>(
   context: context,
-  builder: (_) => ReadAloudDialog(speech: speech, settings: settings),
+  builder: (_) => ReadAloudDialog(
+    speech: speech,
+    settings: settings,
+    onOpenProviders: onOpenProviders,
+    openLink: openLink,
+  ),
 );
 
-class ReadAloudDialog extends StatelessWidget {
+class ReadAloudDialog extends StatefulWidget {
   const ReadAloudDialog({
     super.key,
     required this.speech,
     required this.settings,
+    this.onOpenProviders,
+    this.openLink = openLinkExternally,
   });
 
   final SpeechService speech;
   final ReadAloudSettingsStore settings;
+
+  /// Opens the Providers page; the dialog checks the keys again when it
+  /// returns (#770).
+  final Future<void> Function()? onOpenProviders;
+  final LinkOpener openLink;
 
   static const sample =
       'The lantern swung on its hook as the cart rolled into the village.';
@@ -94,13 +135,295 @@ class ReadAloudDialog extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([speech, settings]),
-    builder: (context, _) {
+  State<ReadAloudDialog> createState() => _ReadAloudDialogState();
+}
+
+class _ReadAloudDialogState extends State<ReadAloudDialog> {
+  SpeechService get _speech => widget.speech;
+  ReadAloudSettingsStore get _settings => widget.settings;
+
+  /// Which providers have a key, as last checked.
+  final _hasKey = <CloudVoiceProvider, bool>{};
+
+  /// The provider whose key the player asked for and has not saved.
+  CloudVoiceProvider? _needsKey;
+
+  /// The voices of the chosen cloud provider, once loaded.
+  List<SpeechVoice>? _cloudVoices;
+  CloudVoiceProvider? _cloudVoicesOf;
+  String? _cloudVoicesError;
+  bool _disposed = false;
+
+  bool get _cloudSupported => _speech.cloud != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _settings.addListener(_settingsChanged);
+    unawaited(_refresh());
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _settings.removeListener(_settingsChanged);
+    super.dispose();
+  }
+
+  void _settingsChanged() => unawaited(_loadCloudVoices());
+
+  /// Checks which providers have a key, then loads the voices.
+  Future<void> _refresh() async {
+    final access = _speech.cloud;
+    if (access == null) return;
+    for (final provider in CloudVoiceProvider.values) {
+      final has = await access.hasKey(provider);
+      if (_disposed) return;
+      _hasKey[provider] = has;
+    }
+    if (_needsKey case final provider? when _hasKey[provider] ?? false) {
+      _needsKey = null;
+    }
+    if (mounted) setState(() {});
+    await _loadCloudVoices();
+  }
+
+  bool _ready(CloudVoiceProvider provider) =>
+      (_hasKey[provider] ?? false) && _settings.isConfirmed(provider);
+
+  /// The cloud provider in use: chosen, with a key and confirmed.
+  CloudVoiceProvider? get _cloudInUse {
+    final provider = _settings.provider;
+    return provider != null && _ready(provider) ? provider : null;
+  }
+
+  Future<void> _loadCloudVoices() async {
+    if (_disposed) return;
+    final provider = _cloudInUse;
+    if (provider == null) {
+      if (_cloudVoicesOf != null) {
+        setState(() {
+          _cloudVoicesOf = null;
+          _cloudVoices = null;
+          _cloudVoicesError = null;
+        });
+      }
+      return;
+    }
+    if (_cloudVoicesOf == provider && _cloudVoices != null) return;
+    _cloudVoicesOf = provider;
+    _cloudVoices = null;
+    _cloudVoicesError = null;
+    try {
+      final voices = await _speech.cloudVoicesFor(provider);
+      if (_disposed || _cloudVoicesOf != provider) return;
+      setState(() => _cloudVoices = voices);
+    } catch (error) {
+      if (_disposed || _cloudVoicesOf != provider) return;
+      setState(() {
+        _cloudVoices = const [];
+        _cloudVoicesError = error is SpeechFailure
+            ? error.userMessage
+            : 'The voices could not be loaded.';
+      });
+    }
+  }
+
+  Future<void> _openProviders() async {
+    await widget.onOpenProviders?.call();
+    await _refresh();
+  }
+
+  /// Applies the player's choice of voice provider (#770): Device at once,
+  /// a cloud provider only with a key and a confirmation.
+  Future<void> _choose(CloudVoiceProvider? provider) async {
+    if (provider == null) {
+      setState(() => _needsKey = null);
+      await _settings.setProvider(null).catchError((Object _) {});
+      return;
+    }
+    final access = _speech.cloud;
+    if (access == null) return;
+    final has = await access.hasKey(provider);
+    if (!mounted) return;
+    _hasKey[provider] = has;
+    if (!has) {
+      setState(() => _needsKey = provider);
+      return;
+    }
+    setState(() => _needsKey = null);
+    if (!_settings.isConfirmed(provider)) {
+      final confirmed = await showCloudVoiceConfirm(
+        context,
+        provider,
+        openLink: widget.openLink,
+      );
+      if (!confirmed || !mounted) return;
+      await _settings.confirm(provider).catchError((Object _) {});
+    }
+    await _settings.setProvider(provider).catchError((Object _) {});
+    await _loadCloudVoices();
+  }
+
+  String get _intro {
+    final provider = _cloudInUse;
+    return provider == null
+        ? 'Narration is read by your device\'s voices. '
+              'The story text stays on this device.'
+        : 'Narration is sent to ${provider.displayName} to be read in its '
+              'voice. Your ${provider.displayName} account is billed.';
+  }
+
+  Widget _providerControl(BuildContext context) {
+    final chosen = _settings.provider;
+    final note = _needsKey;
+    final notReady = chosen != null && !_ready(chosen) && _hasKey.isNotEmpty;
+    final hasKey = chosen != null && (_hasKey[chosen] ?? false);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Voice provider', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: StorybookSpacing.small),
+        SegmentedButton<String>(
+          key: const Key('read-aloud-provider'),
+          showSelectedIcon: false,
+          segments: [
+            const ButtonSegment(value: 'device', label: Text('Device')),
+            for (final provider in CloudVoiceProvider.values)
+              ButtonSegment(
+                value: provider.id,
+                label: Text(provider.displayName),
+              ),
+          ],
+          selected: {chosen?.id ?? 'device'},
+          onSelectionChanged: (selection) =>
+              unawaited(_choose(CloudVoiceProvider.byId(selection.single))),
+        ),
+        if (note != null) ...[
+          const SizedBox(height: StorybookSpacing.small),
+          Text(
+            'Add your ${note.displayName} key on the Providers page',
+            key: const Key('read-aloud-needs-key'),
+          ),
+          if (widget.onOpenProviders != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('read-aloud-open-providers'),
+                onPressed: () => unawaited(_openProviders()),
+                child: const Text('Providers'),
+              ),
+            ),
+        ],
+        if (notReady) ...[
+          const SizedBox(height: StorybookSpacing.small),
+          Text(
+            hasKey
+                ? 'Not ready: choose ${chosen.displayName} again to confirm. '
+                      'Narration is read by your device\'s voices.'
+                : 'Not ready: add the ${chosen.displayName} key on the '
+                      'Providers page. Narration is read by your device\'s '
+                      'voices.',
+            key: const Key('read-aloud-not-ready'),
+          ),
+          if (hasKey)
+            TextButton(
+              key: const Key('read-aloud-confirm'),
+              onPressed: () => unawaited(_choose(chosen)),
+              child: const Text('Confirm'),
+            )
+          else if (widget.onOpenProviders != null && note == null)
+            TextButton(
+              key: const Key('read-aloud-open-providers'),
+              onPressed: () => unawaited(_openProviders()),
+              child: const Text('Providers'),
+            ),
+        ],
+        const SizedBox(height: StorybookSpacing.medium),
+      ],
+    );
+  }
+
+  Widget _voiceControl(BuildContext context) {
+    final provider = _cloudInUse;
+    if (provider == null) {
       final language = Localizations.localeOf(context).languageCode;
-      final voices = offered(speech.voices, language, settings.voice);
-      final saved = voices.contains(settings.voice) ? settings.voice : null;
-      final trying = speech.playingKey == 'preview';
+      final voices = ReadAloudDialog.offered(
+        _speech.voices,
+        language,
+        _settings.voice,
+      );
+      final saved = voices.contains(_settings.voice) ? _settings.voice : null;
+      return DropdownButton<SpeechVoice?>(
+        key: const Key('read-aloud-voice'),
+        isExpanded: true,
+        value: saved,
+        onChanged: (voice) =>
+            unawaited(_settings.setVoice(voice).catchError((Object _) {})),
+        items: [
+          const DropdownMenuItem<SpeechVoice?>(
+            value: null,
+            child: Text('Device default'),
+          ),
+          for (final voice in voices)
+            DropdownMenuItem<SpeechVoice?>(
+              value: voice,
+              child: Text(
+                '${voice.name} (${voice.locale})',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+        ],
+      );
+    }
+    final voices = _cloudVoices ?? const <SpeechVoice>[];
+    final chosen =
+        _settings.cloudVoice(provider) ??
+        (provider == CloudVoiceProvider.gemini
+            ? CloudVoiceProvider.geminiVoices.first
+            : null);
+    final known = voices.any((voice) => voice.name == chosen);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DropdownButton<String>(
+          key: const Key('read-aloud-voice'),
+          isExpanded: true,
+          value: known ? chosen : null,
+          hint: Text(
+            _cloudVoices == null ? 'Loading voices' : 'Choose a voice',
+          ),
+          onChanged: (voice) => unawaited(
+            _settings.setCloudVoice(provider, voice).catchError((Object _) {}),
+          ),
+          items: [
+            for (final voice in voices)
+              DropdownMenuItem<String>(
+                value: voice.name,
+                child: Text(
+                  voice.locale.isEmpty
+                      ? voice.name
+                      : '${voice.locale} (${voice.name})',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+        ),
+        if (_cloudVoicesError case final error?)
+          Text(error, key: const Key('read-aloud-voices-error')),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_speech, _settings]),
+    builder: (context, _) {
+      final trying = _speech.playingKey == 'preview';
+      final problem = _speech.problem;
+      final tryProblem = problem != null && problem.passageKey == 'preview'
+          ? problem
+          : null;
       return AlertDialog(
         title: const Text('Read aloud'),
         content: SingleChildScrollView(
@@ -108,34 +431,11 @@ class ReadAloudDialog extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Narration is read by your device\'s voices. '
-                'The story text stays on this device.',
-              ),
+              Text(_intro, key: const Key('read-aloud-intro')),
               const SizedBox(height: StorybookSpacing.medium),
+              if (_cloudSupported) _providerControl(context),
               Text('Voice', style: Theme.of(context).textTheme.titleSmall),
-              DropdownButton<SpeechVoice?>(
-                key: const Key('read-aloud-voice'),
-                isExpanded: true,
-                value: saved,
-                onChanged: (voice) => unawaited(
-                  settings.setVoice(voice).catchError((Object _) {}),
-                ),
-                items: [
-                  const DropdownMenuItem<SpeechVoice?>(
-                    value: null,
-                    child: Text('Device default'),
-                  ),
-                  for (final voice in voices)
-                    DropdownMenuItem<SpeechVoice?>(
-                      value: voice,
-                      child: Text(
-                        '${voice.name} (${voice.locale})',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-              ),
+              _voiceControl(context),
               const SizedBox(height: StorybookSpacing.medium),
               Text('Speed', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: StorybookSpacing.small),
@@ -149,9 +449,9 @@ class ReadAloudDialog extends StatelessWidget {
                       label: Text('${_speedLabel(step)}×'),
                     ),
                 ],
-                selected: {settings.speedPercent},
+                selected: {_settings.speedPercent},
                 onSelectionChanged: (chosen) => unawaited(
-                  settings.setSpeed(chosen.single).catchError((Object _) {}),
+                  _settings.setSpeed(chosen.single).catchError((Object _) {}),
                 ),
               ),
               const SizedBox(height: StorybookSpacing.small),
@@ -163,19 +463,34 @@ class ReadAloudDialog extends StatelessWidget {
                   'Each reply is read once it has '
                   'finished. Off while a screen reader is on.',
                 ),
-                value: settings.autoRead,
+                value: _settings.autoRead,
                 onChanged: (on) => unawaited(
-                  settings.setAutoRead(on).catchError((Object _) {}),
+                  _settings.setAutoRead(on).catchError((Object _) {}),
                 ),
               ),
+              if (tryProblem != null) ...[
+                const SizedBox(height: StorybookSpacing.small),
+                Text(
+                  tryProblem.message,
+                  key: const Key('read-aloud-problem'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+                TextButton(
+                  key: const Key('read-aloud-use-device'),
+                  onPressed: () =>
+                      unawaited(_speech.useDeviceVoice(tryProblem)),
+                  child: const Text('Use device voice'),
+                ),
+              ],
             ],
           ),
         ),
         actions: [
           TextButton.icon(
             key: const Key('read-aloud-try'),
-            onPressed: () =>
-                unawaited(trying ? speech.stop() : speech.preview(sample)),
+            onPressed: () => unawaited(
+              trying ? _speech.stop() : _speech.preview(ReadAloudDialog.sample),
+            ),
             icon: Icon(trying ? Icons.stop : Icons.play_arrow),
             label: Text(trying ? 'Stop' : 'Try it'),
           ),

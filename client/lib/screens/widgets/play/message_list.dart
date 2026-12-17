@@ -36,6 +36,7 @@ class PlayMessageList extends StatefulWidget {
     this.showWarnings = true,
     this.speech,
     this.readAloud,
+    this.campaignId,
     this.onUndo,
     this.onRegenerate,
     super.key,
@@ -52,6 +53,10 @@ class PlayMessageList extends StatefulWidget {
 
   /// With [speech], whether each new reply is read once it has finished.
   final ReadAloudSettingsStore? readAloud;
+
+  /// The campaign the narration belongs to, which scopes cloud voice clips
+  /// so they go with it (#770).
+  final String? campaignId;
 
   /// Undo and Regenerate, shown under the latest narration when the
   /// controller can undo it (#546). Regenerate is disabled when null, such
@@ -223,7 +228,13 @@ class PlayMessageListState extends State<PlayMessageList> {
     );
     if (index < 0) return;
     final text = messages[index].text;
-    unawaited(speech.playAuto(passageKey(index, text), text));
+    unawaited(
+      speech.playAuto(
+        passageKey(index, text),
+        text,
+        campaignId: widget.campaignId,
+      ),
+    );
   }
 
   /// After the frame, scrolls so the latest turn's action is at the top of
@@ -536,6 +547,7 @@ class PlayMessageListState extends State<PlayMessageList> {
               speech: speech,
               passageKey: passageKey(index, message.text),
               text: message.text,
+              campaignId: widget.campaignId,
             );
       if (index != undoAt) {
         if (play == null) return bubble;

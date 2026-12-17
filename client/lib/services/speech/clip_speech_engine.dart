@@ -23,6 +23,7 @@ class ClipProfile {
     required this.model,
     required this.voice,
     this.settings = const {},
+    this.playerSpeed = false,
   });
 
   final String id;
@@ -34,6 +35,10 @@ class ClipProfile {
 
   /// Synthesis settings, as JSON values.
   final Map<String, Object?> settings;
+
+  /// Whether the player applies the speed (#770): the clip does not depend
+  /// on it, so it is left out of the cache key.
+  final bool playerSpeed;
 }
 
 /// One clip to make: the [text], in [voice], at [speed] times normal.
@@ -130,7 +135,10 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
       profileRevision: profile.revision,
       model: profile.model,
       voice: _voice?.name ?? profile.voice,
-      settings: {...profile.settings, 'speed': _speed},
+      settings: {
+        ...profile.settings,
+        if (!profile.playerSpeed) 'speed': _speed,
+      },
       format: _source.format,
     );
   }
@@ -208,6 +216,7 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
       }
       if (!_current(session)) return;
       _clip = prepared.clip;
+      if (_source.profile.playerSpeed) await _player.setSpeed(_speed);
       await _player.play();
       if (!_current(session)) return;
       _onStarted?.call(length);
@@ -218,7 +227,12 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
       }
       if (!_current(session)) return;
       _end();
-      _onError?.call('$error');
+      debugPrint('clip failed: ${error.runtimeType}');
+      _onError?.call(
+        error is SpeechFailure
+            ? error.userMessage
+            : 'The voice returned audio that could not be played.',
+      );
     }
   }
 
@@ -249,7 +263,8 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
   void _clipFailed(int clip, String message) {
     if (clip != _clip) return;
     _end();
-    _onError?.call(message);
+    debugPrint('clip playback failed: $message');
+    _onError?.call('The voice returned audio that could not be played.');
   }
 
   @override

@@ -23,6 +23,9 @@ class FakeClipPlayer implements AudioClipPlayer {
   final prepared = <String>[];
   int plays = 0;
   int stops = 0;
+
+  /// Every speed passed to [setSpeed], in order.
+  final speeds = <double>[];
   bool disposed = false;
   int _clip = 0;
 
@@ -68,6 +71,9 @@ class FakeClipPlayer implements AudioClipPlayer {
 
   @override
   Future<void> stop() async => stops++;
+
+  @override
+  Future<void> setSpeed(double multiplier) async => speeds.add(multiplier);
 
   @override
   Future<void> dispose() async => disposed = true;
