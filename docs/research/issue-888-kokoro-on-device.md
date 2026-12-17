@@ -1,6 +1,6 @@
-# Kokoro on the device for read-aloud (#886)
+# Kokoro on the device for read-aloud (#888)
 
-Spike for issue #886. It changes no AzeRPG code. Date: 2026-12-17.
+Spike for issue #888. It changes no AzeRPG code. Date: 2026-12-17.
 
 **Status: desk research only. No measurement on a phone has been made, so there is no go or no-go yet.** No Android device or emulator was available in this session (`adb` is not installed). Everything below comes from web pages read on 2026-12-17 and from this repo. Items marked UNVERIFIED were not confirmed.
 
