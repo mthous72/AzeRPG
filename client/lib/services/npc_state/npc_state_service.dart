@@ -66,6 +66,8 @@ typedef NpcScoreEntry = ({String name, double value, FactPin? pin});
 class NpcStateView {
   const NpcStateView({
     required this.name,
+    this.currentActivity,
+    this.pursuit,
     this.goals = const [],
     this.knowledge = const [],
     this.emotions = const [],
@@ -168,6 +170,8 @@ class NpcStateView {
       directorRelationships: directorRelationships,
       directorMemories: directorMemories,
       directorWorldFacts: directorWorldFacts,
+      currentActivity: state.currentActivity,
+      pursuit: state.pursuit,
       goals: state.goals,
       knowledge: state.knowledge,
       emotions: scores(state.emotions),
@@ -185,6 +189,11 @@ class NpcStateView {
 
   /// The NPC's name.
   final String name;
+
+  /// What the NPC is doing now, and what they are pursuing (#836): null
+  /// until the story sets one. Public, like the goals.
+  final String? currentActivity;
+  final String? pursuit;
 
   final List<String> goals;
   final List<String> knowledge;
@@ -232,6 +241,8 @@ class NpcStateView {
 
   /// Whether there is nothing to show.
   bool get isEmpty =>
+      currentActivity == null &&
+      pursuit == null &&
       goals.isEmpty &&
       knowledge.isEmpty &&
       emotions.isEmpty &&

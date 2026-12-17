@@ -67,6 +67,10 @@ class NpcStateEngine {
         if (entry.value != null && entry.key != 'memory')
           entry.key: entry.value,
     };
+    // An empty activity or pursuit clears it (#836).
+    for (final key in const ['current_activity', 'pursuit']) {
+      if (values[key] == '') values[key] = null;
+    }
     // The stored history is capped (#577), so a long campaign's row stays
     // bounded.
     values['update_history'] = capUpdateHistory([

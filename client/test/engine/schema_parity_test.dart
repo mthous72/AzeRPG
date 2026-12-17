@@ -65,6 +65,10 @@ const _deviceOnly = {
   'MechanicalState.resources_spent',
   'MechanicalState.hit_dice_spent',
   'MechanicalState.experience_points',
+  'NPCState.current_activity',
+  'NPCState.pursuit',
+  'NPCStateUpdates.current_activity',
+  'NPCStateUpdates.pursuit',
 };
 
 class _MarkerEnv extends EngineEnv {
@@ -158,10 +162,13 @@ void main() {
 
   test('the NPC update fields are described as the turn prompt lists them', () {
     // `memory` is still read but not offered (#600): an NPC's memory is a
-    // campaign fact.
+    // campaign fact. `current_activity` and `pursuit` are device only
+    // (#836) and offered by `npcActivityContract`, so the backend's output
+    // contract stays as it was.
     expect(NpcStateUpdates.fieldDescriptions.keys, [
       for (final field in NpcStateUpdates.schema.fields)
-        if (field.name != 'memory') field.name,
+        if (!{'memory', 'current_activity', 'pursuit'}.contains(field.name))
+          field.name,
     ]);
     final listed = [
       for (final entry in NpcStateUpdates.fieldDescriptions.entries)

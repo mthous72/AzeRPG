@@ -371,6 +371,7 @@ class DeviceTurnEngine {
         beatProgress: true,
         narrationStyle: true,
         npcRules: npcRules,
+        npcActivity: true,
         startingPrompts: dealPrompts && turnId != null
             ? dealStartingPrompts(turnId)
             : const [],

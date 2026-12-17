@@ -199,6 +199,8 @@ class _NpcStatePageState extends State<NpcStatePage>
               key: const Key('npc-empty'),
             ),
           ),
+        ..._texts('Doing now', 'npc-activity', [?view.currentActivity]),
+        ..._texts('Pursuing', 'npc-pursuit', [?view.pursuit]),
         ..._texts('Goals', 'npc-goals', view.goals),
         ..._texts('Knowledge', 'npc-knowledge', view.knowledge),
         ..._scores('Emotions', 'npc-emotions', [

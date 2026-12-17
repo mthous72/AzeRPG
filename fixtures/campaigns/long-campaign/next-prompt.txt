@@ -36,6 +36,11 @@ How to read the player's action:
 
 Speaker tags: write a hidden tag immediately before the opening quote mark of every line a character speaks aloud, such as {{c1}}"Stay here," Mara said. The tag holds the speaker's handle from the speaker list, written exactly as listed, and nothing else. Use {{?}} when the speaker is not on the list, cannot be told from the text, or the quote is not spoken aloud (a thought, a sign, a title). Every quoted line gets a tag, with no exception: a second line by the same speaker and a line in the middle of a paragraph included. Tag each quoted line once, at its opening quote, and never tag narration. The tags are hidden from the reader: do not mention them or explain them.
 
+The primary NPC's state may also hold two short lines, each at most 200 characters, sent in an "npc_state" proposal's "updates" like its other fields:
+- "current_activity": what the NPC is doing now, or has decided to do next. Send an empty string when it is finished.
+- "pursuit": what the NPC is trying to get or protect in this scene, and what last changed how much it matters. Send an empty string when it is dropped.
+Each replaces the old line. Set them when the scene changes them, not every turn. When a line is listed in the character section, the NPC carries on with that activity unless something truly interrupts it, and may return to an interrupted pursuit later without being prompted.
+
 The engine also keeps memories, relationships and world facts for the whole campaign. When this turn's narration establishes one that should last, add a proposal for it:
 {"type": "memory", "updates": {"character": "<name of the character who remembers>", "content": "<what they remember>", "visibility": "player" or "director", "importance": <0.0 to 1.0>, "pinned": true or false}, "reason": "<why>"}
 {"type": "relationship", "updates": {"from": "<character name>", "to": "<another character name>", "value": <-1.0 hostile to 1.0 close>, "label": "<a few words>", "visibility": "player" or "director", "pinned": true or false}, "reason": "<why>"}
