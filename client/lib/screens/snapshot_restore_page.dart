@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/engine.dart' show stripSpeakerTags;
 import '../services/campaigns/campaign_duplicator.dart';
 import '../services/campaigns/campaign_store.dart';
 import '../services/portable/safety_copies.dart';
@@ -266,10 +267,9 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
   Widget _excerpt(BuildContext context, CampaignSnapshot item) {
     final action = item.playerInput?.trim() ?? '';
     // Paragraph breaks would spend the two lines on blank space.
-    final narration = (item.narration ?? '').trim().replaceAll(
-      RegExp(r'\s+'),
-      ' ',
-    );
+    final narration = stripSpeakerTags(item.narration ?? '')
+        .trim()
+        .replaceAll(RegExp(r'\s+'), ' ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

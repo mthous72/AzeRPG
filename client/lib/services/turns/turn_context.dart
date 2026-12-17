@@ -57,6 +57,15 @@ class TurnContext {
 
   String get id => campaign.id;
 
+  /// The handles the story model tags spoken lines with (#895): the primary
+  /// NPC, then the other NPCs, in prompt order. The player character is
+  /// accepted by the parser but not listed in the prompt.
+  SpeakerCast get speakerCast => SpeakerCast.of([
+    if (npc != null) (characterId: npc!.id, name: npc!.name),
+    for (final other in cast)
+      (characterId: other.character.id, name: other.character.name),
+  ], player: user == null ? null : (characterId: user!.id, name: user!.name));
+
   /// Whether the campaign is played as a story alone (see [PlayStyle]).
   bool get narrative => campaignPlayStyle(row) == PlayStyle.narrative;
 

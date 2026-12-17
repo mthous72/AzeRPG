@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import '../engine/engine.dart' show cutText;
+import '../engine/engine.dart' show cutText, stripSpeakerTags;
 
 /// Builds the recap for campaigns played offline or in direct mode, from the
 /// turns themselves and without a model call. The same turns and seed always
@@ -51,7 +51,10 @@ class LocalRecap {
       parts.add('Along the way: $named$more.');
     }
     final latest = turns.last;
-    final narration = latest['narration'];
+    final narration = switch (latest['narration']) {
+      final String text => stripSpeakerTags(text),
+      final other => other,
+    };
     final latestAction = actions.length > 1 ? actions.last : null;
     if (latestAction != null || narration is String) {
       final buffer = StringBuffer('Most recently');

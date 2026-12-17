@@ -4,7 +4,8 @@ import '../../engine/engine.dart'
         ContextAssembly,
         PromptLayerName,
         TurnPrompt,
-        estimateTokens;
+        estimateTokens,
+        stripSpeakerTags;
 
 /// The prompt a story turn sent, by message and layer, with approximate
 /// token counts (#471). Built from the [TurnPrompt] itself, so [text] is
@@ -39,7 +40,17 @@ class PromptMessage {
       tokens = estimateTokens(message.content),
       // Each part on its own (#527): the user message's context, earlier
       // turns and action, and the system message's check result.
-      layers = [for (final part in message.parts) ...promptLayers(part)];
+      layers = [
+        for (final part in message.parts)
+          for (final layer in promptLayers(part))
+            // Earlier narration is sent with its hidden speaker tags
+            // (#895), but is shown without them. The engine's own text,
+            // which explains the tags, is shown as sent.
+            if (layer.name == 'Recent turns' || layer.name == 'Story so far')
+              PromptLayerPart(layer.name, stripSpeakerTags(layer.content))
+            else
+              layer,
+      ];
 
   /// `system` or `user`.
   final String role;

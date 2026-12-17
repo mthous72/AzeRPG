@@ -2,7 +2,8 @@
 /// outside the app.
 library;
 
-import '../../engine/engine.dart' show PlayStyle, gameMasterContinueDirection;
+import '../../engine/engine.dart'
+    show PlayStyle, gameMasterContinueDirection, stripSpeakerTags;
 import '../campaigns/campaign_cards.dart';
 import '../conversation/roleplay_markup.dart';
 import '../engine_campaign.dart' show campaignPlayStyle, isGameMasterStory;
@@ -97,7 +98,8 @@ String storyMarkdown({
         else if (action != gameMasterContinueDirection)
           '*Direction: $action*',
       for (final check in turn.checks) '*$check*',
-      if (turn.narration.trim() case final narration when narration.isNotEmpty)
+      if (stripSpeakerTags(turn.narration).trim() case final narration
+          when narration.isNotEmpty)
         narration,
     ],
   ];

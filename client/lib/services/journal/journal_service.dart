@@ -171,7 +171,9 @@ class JournalService {
       turnId: turn['id'] as String,
       sequence: turn['sequence'] as int,
       title: entry?.title ?? _title(jsonText(turn['player_input'])),
-      summary: entry?.summary ?? _summary(jsonText(turn['narration'])),
+      summary:
+          entry?.summary ??
+          _summary(stripSpeakerTags(jsonText(turn['narration']))),
       eventType: narrative && eventType == JournalEventType.ruleResolution
           ? JournalEventType.narrative
           : eventType,
