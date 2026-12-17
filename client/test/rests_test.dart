@@ -36,8 +36,8 @@ Map<String, dynamic> change(
   'updates': {
     'character': character,
     'change': type,
-    if (resource != null) 'resource': resource,
-    if (amount != null) 'amount': amount,
+    'resource': ?resource,
+    'amount': ?amount,
   },
   'reason': 'The story says so.',
 };
@@ -68,8 +68,8 @@ MechanicalState caster({
   },
   'resources': {'spell_slots_1': 4, 'spell_slots_2': 2, 'arcane_ward': 3},
   'conditions': conditions,
-  if (spent != null) 'resources_spent': spent,
-  if (hitDiceSpent != null) 'hit_dice_spent': hitDiceSpent,
+  'resources_spent': ?spent,
+  'hit_dice_spent': ?hitDiceSpent,
 });
 
 Turn turnWith(List<Map<String, dynamic>> proposals) => Turn.validate({

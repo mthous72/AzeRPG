@@ -68,8 +68,8 @@ String _delta({String? content, String? finishReason, String? refusal}) =>
     'data: ${jsonEncode({
       'choices': [
         {
-          'delta': {if (content != null) 'content': content, if (refusal != null) 'refusal': refusal},
-          if (finishReason != null) 'finish_reason': finishReason,
+          'delta': {'content': ?content, 'refusal': ?refusal},
+          'finish_reason': ?finishReason,
         },
       ],
     })}';

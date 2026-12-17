@@ -24,9 +24,9 @@ Map<String, dynamic> _npc({
   'role': 'npc',
   'name': 'Edrin',
   'description': description ?? 'A net-mender.',
-  if (personality != null) 'personality': personality,
+  'personality': ?personality,
   'extensions': {
-    if (greetings != null) 'alternate_greetings': greetings,
+    'alternate_greetings': ?greetings,
     if (lorebook != null) 'character_book': {'entries': lorebook},
   },
 };

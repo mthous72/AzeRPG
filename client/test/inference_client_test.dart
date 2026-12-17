@@ -53,7 +53,7 @@ MockClient _streaming(List<_Sent> sent, List<String> events) =>
 String _usageChunk({double? cost}) =>
     'data: ${jsonEncode({
       'choices': [],
-      'usage': {'prompt_tokens': 120, 'completion_tokens': 8, 'total_tokens': 128, if (cost != null) 'cost': cost},
+      'usage': {'prompt_tokens': 120, 'completion_tokens': 8, 'total_tokens': 128, 'cost': ?cost},
     })}';
 
 void main() {
@@ -267,7 +267,7 @@ void main() {
         final body = StreamController<List<int>>(onCancel: () async {});
         addTearDown(body.close);
         final client = _freeClient(
-          MockClient.streaming((_, __) async {
+          MockClient.streaming((_, _) async {
             body.add(
               utf8.encode(
                 sseBody([

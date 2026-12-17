@@ -10,8 +10,7 @@ import '../portable/safety_copies.dart';
 /// With [SafetyCopies], a safety copy of the campaign is kept in the same
 /// transaction (#562), so it can be brought back.
 class CampaignDeleter {
-  CampaignDeleter(this._database, {SafetyCopies? safetyCopies})
-    : _safetyCopies = safetyCopies;
+  CampaignDeleter(this._database, {this._safetyCopies});
 
   final LocalDatabaseApi _database;
   final SafetyCopies? _safetyCopies;

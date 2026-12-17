@@ -335,7 +335,7 @@ void main() {
       openRouterClient: OpenRouterClient(
         keyStore: InMemorySecureKeyStore.withOpenRouterKey(_key),
         httpClient: MockClient.streaming(
-          (_, __) async => http.StreamedResponse(
+          (_, _) async => http.StreamedResponse(
             Stream.value(utf8.encode('{"error": "$_key"}')),
             status,
           ),

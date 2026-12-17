@@ -154,8 +154,7 @@ class CampaignModelSettings {
       tasks: {
         if (tasks is Map)
           for (final task in ModelTask.separate)
-            if (ModelChoice.tryParse(tasks[task.name]) case final choice?)
-              task: choice,
+            task: ?ModelChoice.tryParse(tasks[task.name]),
       },
       backup: ModelChoice.tryParse(json['backup']),
       nsfwFallback: ModelChoice.tryParse(json['nsfw_fallback']),

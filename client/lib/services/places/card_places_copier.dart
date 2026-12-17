@@ -30,10 +30,9 @@ const cardLoreCopiedEvent = 'card_lore_copied';
 class CardPlacesCopier {
   CardPlacesCopier(
     this._database, {
-    DiagnosticLogger logger = const DiagnosticLogger(),
-    EngineEnv env = const EngineEnv(),
-  }) : _logger = logger,
-       _env = env;
+    this._logger = const DiagnosticLogger(),
+    this._env = const EngineEnv(),
+  });
 
   final LocalDatabaseApi _database;
   final DiagnosticLogger _logger;

@@ -113,10 +113,7 @@ class _CreditsPageState extends State<CreditsPage> {
     ];
     final all = packages ?? const <(String, List<LicenseEntry>)>[];
     final byName = {for (final p in all) p.$1: p};
-    final bundled = [
-      for (final name in bundledNames)
-        if (byName[name] case final package?) package,
-    ];
+    final bundled = [for (final name in bundledNames) ?byName[name]];
     final others = [
       for (final p in all)
         if (!bundledNames.contains(p.$1)) p,

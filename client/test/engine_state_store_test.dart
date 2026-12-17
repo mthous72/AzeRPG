@@ -59,7 +59,7 @@ CampaignFact memoryOf(String content, {String campaign = campaignId}) =>
 CampaignFact feeling(double value, {String? id}) => CampaignFact.relationship(
   campaignId,
   Relationship.validate({
-    if (id != null) 'id': id,
+    'id': ?id,
     'subject_id': npcId,
     'object_id': userId,
     'value': value,

@@ -47,16 +47,12 @@ class DefaultModelsCheck {
 /// "Don't ask for this campaign", kept under [dismissedKey].
 class DefaultModelsService {
   DefaultModelsService({
-    required DefaultPromptSettingsStore defaults,
-    required CampaignModelSettingsService campaigns,
-    required ModelRouter router,
-    required LocalDatabaseApi database,
-    OpenRouterModelCatalog? openRouterModels,
-  }) : _defaults = defaults,
-       _campaigns = campaigns,
-       _router = router,
-       _database = database,
-       _openRouterModels = openRouterModels;
+    required this._defaults,
+    required this._campaigns,
+    required this._router,
+    required this._database,
+    this._openRouterModels,
+  });
 
   final DefaultPromptSettingsStore _defaults;
   final CampaignModelSettingsService _campaigns;

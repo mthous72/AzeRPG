@@ -24,7 +24,7 @@ void main() {
       engine: engine,
       settings: settings,
       supported: supported,
-      timeoutFor: (_, __) => timeout,
+      timeoutFor: (_, _) => timeout,
       staleDone: Duration.zero,
     );
   }

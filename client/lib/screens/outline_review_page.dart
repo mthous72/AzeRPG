@@ -714,10 +714,7 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
         color: theme.colorScheme.outlineVariant,
       ),
       if (act.purpose.trim().isNotEmpty) Text(act.purpose),
-      for (final scene in [
-        for (final id in act.sceneIds)
-          if (scenes[id] case final scene?) scene,
-      ])
+      for (final scene in [for (final id in act.sceneIds) ?scenes[id]])
         Padding(
           // Scenes and their beats are set in under the act, as in a table
           // of contents.
@@ -735,10 +732,7 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
                 Text('Objective: ${scene.objective}'),
               _scenePlace(outline, scene, busy),
               ..._directorNotes(scene.directorNotes, scene.possibleOutcomes),
-              for (final beat in [
-                for (final id in scene.beatIds)
-                  if (beats[id] case final beat?) beat,
-              ])
+              for (final beat in [for (final id in scene.beatIds) ?beats[id]])
                 ListTile(
                   key: Key('beat-${beat.id}'),
                   contentPadding: EdgeInsets.zero,
@@ -749,7 +743,7 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
                     children: [
                       Text(
                         [
-                          if (_beatStatus(beat) case final status?) status,
+                          ?_beatStatus(beat),
                           if (beat.playerSummary.trim().isNotEmpty)
                             beat.playerSummary,
                           'Objective: ${beat.objective}',
@@ -769,7 +763,7 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
                         icon: const Icon(Icons.edit_outlined),
                         onPressed: busy ? null : () => _edit(outline, beat),
                       ),
-                      if (_beatMenu(outline, beat, busy) case final menu?) menu,
+                      ?_beatMenu(outline, beat, busy),
                     ],
                   ),
                 ),

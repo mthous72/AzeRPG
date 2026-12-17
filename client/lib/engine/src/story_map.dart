@@ -239,7 +239,7 @@ StoryMapReply parseStoryMapReply(String raw) {
         updates: {
           for (final MapEntry(:key, :value) in item.entries)
             if (key is String && _placeFields.contains(key))
-              if (_field(key, value, item) case final kept?) key: kept,
+              key: ?_field(key, value, item),
         },
         turns: [
           ...{

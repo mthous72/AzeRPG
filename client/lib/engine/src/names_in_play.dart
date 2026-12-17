@@ -68,7 +68,7 @@ class NamesInPlay {
     for (final candidate in candidates) {
       final own = [
         for (final name in [candidate.name, ...candidate.aliases])
-          if (namePattern(name) case final pattern?) pattern,
+          ?namePattern(name),
       ];
       if (!own.any((pattern) => pattern.hasMatch(text))) continue;
       patterns.addAll(own);

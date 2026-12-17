@@ -37,7 +37,7 @@ class PlacesViewSwitch extends StatelessWidget {
       PageRouteBuilder<void>(
         transitionDuration: Duration.zero,
         reverseTransitionDuration: Duration.zero,
-        pageBuilder: (_, __, ___) => switch (kind) {
+        pageBuilder: (_, _, _) => switch (kind) {
           PlacesViewKind.map => MapPage(
             campaignId: campaignId,
             places: places,

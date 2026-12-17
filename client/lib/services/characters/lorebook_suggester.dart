@@ -26,8 +26,8 @@ class ModelLorebookSuggester implements LorebookSuggester {
   ModelLorebookSuggester.routed(
     this._models, {
     this.campaignId,
-    DiagnosticLogger logger = const DiagnosticLogger(),
-  }) : _logger = logger;
+    this._logger = const DiagnosticLogger(),
+  });
 
   final TaskModels _models;
   final DiagnosticLogger _logger;

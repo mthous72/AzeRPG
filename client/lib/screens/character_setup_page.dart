@@ -397,7 +397,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     final entries = read.reviewable;
     final stored = _editor.lorebookReview;
     final notes = <String>[
-      if (lorebookSkippedMessage(read) case final skipped?) skipped,
+      ?lorebookSkippedMessage(read),
       if (read.shortened > 0)
         '${read.shortened} lorebook '
             '${read.shortened == 1 ? 'entry was' : 'entries were'} '

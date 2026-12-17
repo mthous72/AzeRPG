@@ -71,10 +71,7 @@ Map<String, dynamic> _card({
   'role': 'npc',
   'description': description,
   'personality': personality,
-  'extensions': {
-    if (scenario != null) 'scenario': scenario,
-    if (firstMessage != null) 'first_mes': firstMessage,
-  },
+  'extensions': {'scenario': ?scenario, 'first_mes': ?firstMessage},
   'provenance': {
     'source_format': 'chara_card_v2_json',
     'source_name': 'edrin.json',

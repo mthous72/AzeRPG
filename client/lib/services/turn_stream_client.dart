@@ -230,7 +230,7 @@ class TurnStreamClient {
         'check_cut_off': trace.checkCutOff,
         'check_retried': trace.checkRetried,
         'duration_ms': stopwatch.elapsedMilliseconds,
-        if (errorType != null) 'error_type': errorType,
+        'error_type': ?errorType,
         if (trace.opening != null) 'opening': trace.opening,
         if (trace.cutOff) 'cut_off': true,
         // A reply with no JSON object, and whether its updates were

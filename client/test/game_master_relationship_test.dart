@@ -60,10 +60,10 @@ void main() {
     }) => {
       'story_kind': 'game_master',
       'play_style': 'narrative',
-      if (type != null) 'campaign_type': type,
-      if (primary != null) 'primary_npc_id': primary,
+      'campaign_type': ?type,
+      'primary_npc_id': ?primary,
       'additional_npc_ids': others,
-      if (partner != null) 'relationship_partner_id': partner,
+      'relationship_partner_id': ?partner,
     };
 
     test('may be a relationship between two of its NPCs', () {

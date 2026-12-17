@@ -83,7 +83,7 @@ void main() {
       keyStore: FakeKeyStore(key: 'sk-test'),
       timeout: timeout,
       httpClient: MockClient.streaming(
-        (_, __) async => http.StreamedResponse(body, 200),
+        (_, _) async => http.StreamedResponse(body, 200),
       ),
     );
 

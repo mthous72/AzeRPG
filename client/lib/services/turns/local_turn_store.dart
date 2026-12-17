@@ -164,7 +164,7 @@ class LocalTurnStore {
       LocalChanges(
         rows: [
           ...engineRows,
-          if (previous != null) previous,
+          ?previous,
           (table: 'turns', id: id, payload: {...turn, 'recap': recap}),
           (
             table: 'snapshots',

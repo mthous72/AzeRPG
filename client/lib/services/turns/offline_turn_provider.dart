@@ -20,7 +20,7 @@ import 'turn_provider.dart';
 /// template built from the premise, the opening hook and the characters'
 /// names (see `templateOpening`).
 class OfflineTurnProvider implements TurnProvider {
-  OfflineTurnProvider({LocalTurnStore? store, this.seed = 0}) : _store = store;
+  OfflineTurnProvider({this._store, this.seed = 0});
 
   final LocalTurnStore? _store;
 

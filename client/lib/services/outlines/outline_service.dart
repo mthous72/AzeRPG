@@ -80,14 +80,13 @@ class OutlineService {
     required this.mode,
     ChatClient? openRouter,
     TaskModels? models,
-    DiagnosticLogger logger = const DiagnosticLogger(),
+    this._logger = const DiagnosticLogger(),
     this.env = const EngineEnv(),
     this.explicitModeAllowed = explicitModeBuild,
   }) : _database = database,
        _models =
            models ??
            (openRouter == null ? null : SingleClientModels(openRouter)),
-       _logger = logger,
        _state = EngineStateStore(database),
        directorMode = DirectorModeStore(database);
 

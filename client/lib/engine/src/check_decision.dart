@@ -419,7 +419,7 @@ String describeCheck(
     _capital(result.ability),
     if (skill != null && skill.isNotEmpty) '($skill)',
     result.checkKind == CheckKind.savingThrow ? 'saving throw' : 'check',
-    if (advantage.description case final rolled?) rolled,
+    ?advantage.description,
   ].join(' ');
   final dice = roll.rolls.length > 1
       ? 'd20 ${roll.selectedRoll} (rolled ${roll.rolls.join(' and ')})'

@@ -37,8 +37,8 @@ Map<String, dynamic> change(
   'updates': {
     'character': character,
     'change': type,
-    if (item != null) 'item': item,
-    if (amount != null) 'amount': amount,
+    'item': ?item,
+    'amount': ?amount,
   },
   'reason': 'The story says so.',
 };

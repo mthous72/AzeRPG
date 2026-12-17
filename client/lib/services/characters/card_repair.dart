@@ -109,7 +109,7 @@ String cardRepairMessage({
     for (final diagnostic in diagnostics)
       if (!narrative || !diagnostic.isMechanical)
         {
-          if (diagnostic.fieldPath case final path?) 'field': path,
+          'field': ?diagnostic.fieldPath,
           'problem': diagnostic.message ?? diagnostic.code ?? 'problem',
         },
     for (final entry in warnings.entries)

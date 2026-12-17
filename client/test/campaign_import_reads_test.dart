@@ -108,7 +108,7 @@ void main() {
     final bundle = CampaignBundle.decode(bytes);
     final plan = await porter.plan(bundle);
     desktop.reset();
-    await porter.apply(plan, choices: {if (choice != null) 'c1': choice});
+    await porter.apply(plan, choices: {'c1': ?choice});
     return bundle;
   }
 

@@ -140,7 +140,7 @@ class CharacterSheetCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (action case final action?) action,
+                ?action,
               ],
             ),
             if (note != null) ...[

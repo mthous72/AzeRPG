@@ -26,8 +26,8 @@ class CampaignModelSettingsException implements Exception {
 class CampaignModelSettingsService {
   CampaignModelSettingsService(
     this._database, {
-    DiagnosticLogger logger = const DiagnosticLogger(),
-  }) : _logger = logger;
+    this._logger = const DiagnosticLogger(),
+  });
 
   final LocalDatabaseApi _database;
   final DiagnosticLogger _logger;

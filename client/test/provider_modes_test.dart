@@ -133,7 +133,7 @@ void main() {
         openRouterClient: OpenRouterClient(
           keyStore: keyStore,
           httpClient: MockClient.streaming(
-            (_, __) async => sseResponse([
+            (_, _) async => sseResponse([
               openRouterDelta('Edrin begins to', finishReason: 'length'),
             ]),
           ),
@@ -156,7 +156,7 @@ void main() {
         openRouterClient: OpenRouterClient(
           keyStore: keyStore,
           httpClient: MockClient.streaming(
-            (_, __) async =>
+            (_, _) async =>
                 sseResponse([openRouterDelta('', finishReason: 'length')]),
           ),
         ),

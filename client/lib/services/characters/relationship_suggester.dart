@@ -60,8 +60,8 @@ bool isImportedCard(Map<String, dynamic> card) {
 class ModelRelationshipSuggester implements RelationshipSuggester {
   ModelRelationshipSuggester.routed(
     this._models, {
-    DiagnosticLogger logger = const DiagnosticLogger(),
-  }) : _logger = logger;
+    this._logger = const DiagnosticLogger(),
+  });
 
   final TaskModels _models;
   final DiagnosticLogger _logger;

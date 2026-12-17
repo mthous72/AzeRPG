@@ -17,8 +17,8 @@ class AutomaticUpdateCheck extends ChangeNotifier {
   AutomaticUpdateCheck(
     this._database,
     this._checker, {
-    DateTime Function() now = DateTime.now,
-  }) : _now = now;
+    this._now = DateTime.now,
+  });
 
   final LocalDatabaseApi _database;
   final UpdateChecker _checker;

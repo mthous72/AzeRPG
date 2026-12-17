@@ -72,9 +72,9 @@ class CampaignSummary {
     'title': title,
     if (lastPlayed case final lastPlayed?)
       'last_played': lastPlayed.toUtc().toIso8601String(),
-    if (turnCount case final turnCount?) 'turn_count': turnCount,
+    'turn_count': ?turnCount,
     if (cast.isNotEmpty) 'cast': cast,
-    if (storyKind case final kind?) 'story_kind': kind,
+    'story_kind': ?storyKind,
   };
 }
 

@@ -144,12 +144,8 @@ class AnthropicClient extends ChatClient {
     final models = <OpenRouterModel>[];
     String? after;
     for (var page = 0; page < maxModelPages; page++) {
-      final uri = Uri.parse('$baseUrl/models').replace(
-        queryParameters: {
-          'limit': '1000',
-          if (after != null) 'after_id': after,
-        },
-      );
+      final uri = Uri.parse('$baseUrl/models')
+          .replace(queryParameters: {'limit': '1000', 'after_id': ?after});
       final (items, more) = await requestJson(
         () => httpClient.get(uri, headers: _headers(key)),
         timeout: timeout,

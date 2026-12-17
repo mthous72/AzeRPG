@@ -153,10 +153,7 @@ class CrashReportStore {
       if (stored == null) return const [];
       final decoded = jsonDecode(stored);
       if (decoded is! List) return const [];
-      return [
-        for (final item in decoded)
-          if (CrashReport.fromJson(item) case final report?) report,
-      ];
+      return [for (final item in decoded) ?CrashReport.fromJson(item)];
     } catch (_) {
       return const [];
     }

@@ -111,14 +111,11 @@ class CampaignCastService {
     this.repairer,
     this.lorebookSuggester,
     this.favorites,
-    CharacterGenerator? Function(String campaignId)? campaignGenerator,
-    CardRepairer? Function(String campaignId)? campaignRepairer,
-    LorebookSuggester? Function(String campaignId)? campaignLorebookSuggester,
+    this._campaignGenerator,
+    this._campaignRepairer,
+    this._campaignLorebookSuggester,
     DiagnosticLogger logger = const DiagnosticLogger(),
-  }) : _campaignGenerator = campaignGenerator,
-       _campaignRepairer = campaignRepairer,
-       _campaignLorebookSuggester = campaignLorebookSuggester,
-       _cardPlaces = CardPlacesCopier(_database, logger: logger),
+  }) : _cardPlaces = CardPlacesCopier(_database, logger: logger),
        cards = CampaignCards(_database, logger: logger);
 
   final LocalDatabaseApi _database;

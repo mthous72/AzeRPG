@@ -17,15 +17,12 @@ import 'speech_text.dart';
 /// for a stopped passage is ignored.
 class SpeechService extends ChangeNotifier {
   SpeechService({
-    required SpeechEngine engine,
-    required ReadAloudSettingsStore settings,
-    bool supported = true,
+    required this._engine,
+    required this._settings,
+    this._supported = true,
     Duration Function(String text, double speed)? timeoutFor,
     this.staleDone = const Duration(milliseconds: 250),
-  }) : _engine = engine,
-       _settings = settings,
-       _supported = supported,
-       _timeoutFor = timeoutFor ?? safetyTimeout {
+  }) : _timeoutFor = timeoutFor ?? safetyTimeout {
     _engine.onDone = _pieceDone;
     _engine.onError = _pieceFailed;
     _autoRead = _settings.autoRead;

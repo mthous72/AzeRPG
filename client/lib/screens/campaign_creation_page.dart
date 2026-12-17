@@ -1491,8 +1491,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               }),
             ),
           ),
-        if (_greetingChoice() case final choice?) choice,
-        if (_cardsNote() case final note?) note,
+        ?_greetingChoice(),
+        ?_cardsNote(),
         const SizedBox(height: StorybookSpacing.medium),
         if (_error case final error?) ErrorText(error),
         FilledButton(
@@ -1666,8 +1666,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             child: Text(_characters.containsKey(role) ? 'Change' : 'Set up'),
           ),
         ),
-      if (_greetingChoice() case final choice?) choice,
-      if (_cardsNote() case final note?) note,
+      ?_greetingChoice(),
+      ?_cardsNote(),
       if (_error case final error?) ErrorText(error),
       FilledButton(
         onPressed: _saving || _characters.isEmpty ? null : _create,

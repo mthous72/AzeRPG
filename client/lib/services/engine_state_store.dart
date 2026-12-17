@@ -254,10 +254,7 @@ class EngineStateStore {
         campaignId,
       ),
     ]..sort((a, b) => '${a['id']}'.compareTo('${b['id']}'));
-    return [
-      for (final row in rows)
-        if (_fact(row, env) case final fact?) fact,
-    ];
+    return [for (final row in rows) ?_fact(row, env)];
   }
 
   static CampaignFact? _fact(Map<String, dynamic> row, EngineEnv env) {
@@ -299,10 +296,7 @@ class EngineStateStore {
       EngineTables.locations,
       campaignId,
     );
-    return [
-      for (final row in rows)
-        if (LocationRows.read(row) case final location?) location,
-    ]..sort((a, b) {
+    return [for (final row in rows) ?LocationRows.read(row)]..sort((a, b) {
       final byTime = compareTimestamps(a.createdAt, b.createdAt);
       return byTime != 0 ? byTime : a.id.compareTo(b.id);
     });

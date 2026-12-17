@@ -153,8 +153,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
     // their tiers.
     final easy = [
       for (final id in recommendedProviderIds)
-        if (shown.where((p) => p.id == id).firstOrNull case final provider?)
-          provider,
+        ?shown.where((p) => p.id == id).firstOrNull,
     ];
     final rest = [
       for (final provider in shown)

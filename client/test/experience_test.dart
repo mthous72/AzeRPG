@@ -34,7 +34,7 @@ MechanicalState stateAt({int level = 1, int? xp}) => MechanicalState.validate({
   'hit_points_current': 10,
   'hit_points_maximum': 10,
   'level': level,
-  if (xp != null) 'experience_points': xp,
+  'experience_points': ?xp,
 });
 
 Map<String, dynamic> award({
@@ -44,10 +44,10 @@ Map<String, dynamic> award({
 }) => {
   'type': 'mechanical_change',
   'updates': {
-    if (character != null) 'character': character,
+    'character': ?character,
     'change': experienceGainedChange,
     'amount': amount,
-    if (extra != null) extra: 1,
+    ?extra: 1,
   },
   'reason': 'They won the fight.',
 };
@@ -304,10 +304,7 @@ void main() {
 
     Future<void> setRules(Map<String, dynamic>? rules) async {
       final row = (await database.get('campaigns', _id))!;
-      await database.put('campaigns', _id, {
-        ...row,
-        if (rules != null) engineRulesKey: rules,
-      });
+      await database.put('campaigns', _id, {...row, engineRulesKey: ?rules});
     }
 
     /// Plays one turn whose model answers with an award of 300 XP; returns

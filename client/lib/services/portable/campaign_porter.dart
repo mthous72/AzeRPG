@@ -324,9 +324,9 @@ class CampaignPorter {
       ];
       final characterIds = {
         // A game master story has no player character (#779).
-        if (stored['user_character_id'] case final player?) player,
+        ?stored['user_character_id'],
         // A simple-mode campaign may have no primary NPC (#432).
-        if (stored['primary_npc_id'] case final primary?) primary,
+        ?stored['primary_npc_id'],
         ...others,
       };
       // Only the copies of the characters exported (#515): a removed other
@@ -494,8 +494,7 @@ class CampaignPorter {
       // The summary only: failed attempts (#500) stay on this device.
       storySummaries: [
         for (final row in await rows(EngineTables.storySummaries, _compareIds))
-          if (EngineStateStore.bundledStorySummary(row) case final summary?)
-            summary,
+          ?EngineStateStore.bundledStorySummary(row),
       ],
     );
   }
@@ -588,8 +587,7 @@ class CampaignPorter {
           for (final character in campaign.characters)
             character['id'] as String,
       })
-        if (await _database.get('characters', id) case final character?)
-          id: character,
+        id: ?await _database.get('characters', id),
     };
     final cleared = <String>{};
     final rows = <LocalRow>[];

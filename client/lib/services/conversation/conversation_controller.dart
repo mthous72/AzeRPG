@@ -32,12 +32,11 @@ class ConversationController extends ChangeNotifier {
   ConversationController({
     required this.campaignId,
     required TurnStreamClient streamClient,
-    required ConversationCache cache,
+    required this._cache,
     Duration? silenceTimeout,
     String Function()? newTurnId,
   }) : silenceTimeout = silenceTimeout ?? streamClient.timeouts.turnSilence,
        _client = streamClient,
-       _cache = cache,
        _newTurnId = newTurnId ?? _defaultTurnId {
     // The story summary (#475) is requested after a turn, apart from it.
     _summaryUsage = streamClient.storySummaryUsage

@@ -60,20 +60,14 @@ const _storageErrorMessage =
 
 class ProvidersController extends ChangeNotifier {
   ProvidersController({
-    required SecureKeyStore keyStore,
-    required Future<ProviderCatalog> Function() loadCatalog,
-    required CatalogClientFactory clientFor,
-    CustomProviderStore? customStore,
-    CustomClientFactory? customClientFor,
-    DefaultPromptSettingsStore? defaults,
-    ChatClient Function(PaidProvider provider)? paidClientFor,
-  }) : _keyStore = keyStore,
-       _paidClientFor = paidClientFor,
-       _loadCatalog = loadCatalog,
-       _clientFor = clientFor,
-       _customStore = customStore,
-       _customClientFor = customClientFor,
-       _defaults = defaults;
+    required this._keyStore,
+    required this._loadCatalog,
+    required this._clientFor,
+    this._customStore,
+    this._customClientFor,
+    this._defaults,
+    this._paidClientFor,
+  });
 
   final SecureKeyStore _keyStore;
   final Future<ProviderCatalog> Function() _loadCatalog;

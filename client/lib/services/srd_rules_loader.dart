@@ -8,7 +8,7 @@ import '../engine/engine.dart' show SrdRules;
 
 /// Reads `assets/srd/srd-5.2.1.json` once and keeps the decoded rules.
 class SrdRulesLoader {
-  SrdRulesLoader({AssetBundle? bundle}) : _bundle = bundle;
+  SrdRulesLoader({this._bundle});
 
   /// The app's loader: the asset is decoded at most once per run.
   static final shared = SrdRulesLoader();

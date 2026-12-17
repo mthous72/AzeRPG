@@ -1325,8 +1325,7 @@ Map<String, dynamic> _tidy(
     }
     if (links is List) {
       fields['links'] = [
-        for (final link in links)
-          if (_tidyLink(link, drop, repairs) case final tidy?) tidy,
+        for (final link in links) ?_tidyLink(link, drop, repairs),
       ];
     } else {
       fields.remove('links');
@@ -1478,8 +1477,7 @@ _Change _change(
           if (payload.containsKey(key) &&
               !(key == 'visibility' && origin.newVisibility != null))
             key: payload[key],
-        if (origin.newVisibility case final visibility?)
-          'visibility': visibility,
+        'visibility': ?origin.newVisibility,
         'source': origin.source,
         'source_turn_id': origin.sourceTurnId,
       }, env);
@@ -1828,7 +1826,7 @@ String _placeLine(
   String nameOf(Location location) => promptPlaceName(location.name);
   final parent = map.parentOf(place);
   final details = [
-    [place.kind, if (place.buildingType case final type?) type].join(', '),
+    [place.kind, ?place.buildingType].join(', '),
     if (place.aliases.isNotEmpty)
       'also called ${[for (final alias in place.aliases) pyPromptLine(alias, _placeTextLength)].join(', ')}',
     if (parent != null && named(parent)) 'inside ${nameOf(parent)}',

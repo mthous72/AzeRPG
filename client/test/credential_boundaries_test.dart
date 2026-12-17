@@ -150,7 +150,7 @@ void main() {
           openRouterClient: OpenRouterClient(
             keyStore: await _storedKey(),
             httpClient: MockClient.streaming(
-              (_, __) async => http.StreamedResponse(
+              (_, _) async => http.StreamedResponse(
                 Stream.value(utf8.encode('{"error": "bad key $_key"}')),
                 401,
               ),
@@ -177,7 +177,7 @@ void main() {
         final client = OpenRouterClient(
           keyStore: await _storedKey(),
           httpClient: MockClient.streaming(
-            (_, __) async => throw http.ClientException('refused for $_key'),
+            (_, _) async => throw http.ClientException('refused for $_key'),
           ),
         );
 

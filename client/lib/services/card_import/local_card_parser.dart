@@ -17,10 +17,9 @@ import 'png_card_reader.dart';
 /// and block saving on errors.
 class LocalCardParser {
   LocalCardParser({
-    PngCardReader pngReader = const PngCardReader(),
+    this._pngReader = const PngCardReader(),
     DateTime Function()? clock,
-  }) : _pngReader = pngReader,
-       _clock = clock ?? DateTime.now;
+  }) : _clock = clock ?? DateTime.now;
 
   final PngCardReader _pngReader;
   final DateTime Function() _clock;
@@ -179,7 +178,7 @@ class LocalCardParser {
         'personality': jsonStrings(
           _first(source, const ['personality', 'traits']),
         ),
-        if (mechanical != null) 'mechanical': mechanical,
+        'mechanical': ?mechanical,
         'extensions': extensions,
       },
       sourceName: sourceName,
@@ -266,7 +265,7 @@ class LocalCardParser {
         'aliases': lists['aliases'] ?? <String>[],
         'goals': lists['goals'] ?? <String>[],
         'personality': lists['personality'] ?? <String>[],
-        if (mechanical != null) 'mechanical': mechanical,
+        'mechanical': ?mechanical,
         'extensions': extensions,
       },
       sourceName: sourceName,
@@ -491,7 +490,7 @@ class LocalCardParser {
       'Conflicting values provided for $fieldPath',
       fieldPath,
     ),
-    if (sourceSection != null) 'source_section': sourceSection,
+    'source_section': ?sourceSection,
   };
 
   void _reportConflicts(

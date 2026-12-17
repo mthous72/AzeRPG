@@ -54,7 +54,7 @@ Map<String, dynamic> cardJson({
     'aliases': <String>[],
     'goals': ['Chart the reef'],
     'personality': ['curious'],
-    if (mechanics != null) 'mechanical': mechanics,
+    'mechanical': ?mechanics,
     'extensions': extensions ?? {'depth_prompt': 'Speaks softly.'},
     'provenance': {'source_format': 'json', 'repair_status': 'original'},
   },

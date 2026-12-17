@@ -173,8 +173,7 @@ String outlineActsText(List<GeneratedOutline> written) {
                 'title': scene.title,
                 'objective': scene.objective,
                 'director_notes': scene.directorNotes,
-                if (_placeSummary(part.scenePlaces[scene.id]) case final place?)
-                  'location': place,
+                'location': ?_placeSummary(part.scenePlaces[scene.id]),
                 'beats': [
                   for (final beatId in scene.beatIds)
                     if (beats[beatId] case final beat?)

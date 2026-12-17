@@ -358,10 +358,7 @@ PlaySheet playSheetOf(
     if (sheet != null) aboutSection,
   ].where((section) => section.lines.isNotEmpty).toList();
 
-  final notes = [
-    if (character.sheetNote case final note?) note,
-    if (narrative) narrativeSheetNote,
-  ];
+  final notes = [?character.sheetNote, if (narrative) narrativeSheetNote];
   return PlaySheet(
     roleLabel: switch (character.role) {
       PlayCharacterRole.player => 'Your character',

@@ -20,7 +20,7 @@ Map<String, dynamic> finish(String status, {String? reason = 'It is done.'}) =>
     {
       'type': 'beat_transition',
       'updates': {'status': status},
-      if (reason != null) 'reason': reason,
+      'reason': ?reason,
     };
 
 Turn turn(List<Map<String, dynamic>> proposals) => Turn.validate({

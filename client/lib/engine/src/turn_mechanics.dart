@@ -192,9 +192,9 @@ String mechanicsInstructions({
       '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition", such as "poisoned", "prone" or "frightened".\n'
       'Only propose damage or healing for a character whose hit points are recorded. A character at 0 hit points is unconscious until healed.\n'
       'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.'
-      '${[player, if (npc != null) npc, ...others].any((character) => character._atZeroHitPoints) ? '\n$deathSaveInstruction' : ''}'
-      '${[player, if (npc != null) npc, ...others].any((character) => character._spends) ? '\n$restInstruction' : ''}'
-      '${[player, if (npc != null) npc, ...others].any((character) => character._hasSheet) ? '\n$sheetSummaryInstruction\n$inventoryInstruction' : ''}'
+      '${[player, ?npc, ...others].any((character) => character._atZeroHitPoints) ? '\n$deathSaveInstruction' : ''}'
+      '${[player, ?npc, ...others].any((character) => character._spends) ? '\n$restInstruction' : ''}'
+      '${[player, ?npc, ...others].any((character) => character._hasSheet) ? '\n$sheetSummaryInstruction\n$inventoryInstruction' : ''}'
       '${experience ? '\n${experienceInstruction(player)}' : ''}';
 }
 

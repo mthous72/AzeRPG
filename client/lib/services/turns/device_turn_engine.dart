@@ -392,7 +392,7 @@ class DeviceTurnEngine {
         storyDetails: storyDetailsText([
           for (final id in [
             campaign.userCharacterId,
-            if (campaign.primaryNpcId case final npcId?) npcId,
+            ?campaign.primaryNpcId,
             for (final other in cast) other.character.id,
           ])
             storyDetailsOf(context.card(id)),
@@ -791,7 +791,7 @@ class DeviceTurnEngine {
     ];
     final appliedIds = [
       ...npcIds,
-      if (advance?.appliedId case final id?) id,
+      ?advance?.appliedId,
       ...?mechanics?.appliedIds,
       ...facts.appliedIds,
       ...places.appliedIds,
@@ -802,7 +802,7 @@ class DeviceTurnEngine {
     final placeRows = {
       for (final place in places.rows) place.id: place,
       for (final place in move.added) place.id: place,
-      if (move.place case final place?) place.id: place,
+      ?move.place?.id: ?move.place,
     };
     final engineRows = <LocalRow>[
       if (npcIds.isNotEmpty)
@@ -818,13 +818,11 @@ class DeviceTurnEngine {
           mechanics!.characters[target]!.characterId,
           mechanics.characters[target]!.state,
         ),
-      if (await _journalRow(
-            turn.copyWith({'applied_update_ids': appliedIds}),
-            advance,
-            milestone: milestone,
-          )
-          case final entry?)
-        entry,
+      ?await _journalRow(
+        turn.copyWith({'applied_update_ids': appliedIds}),
+        advance,
+        milestone: milestone,
+      ),
       for (final fact in facts.recorded) EngineStateStore.campaignFactRow(fact),
       for (final place in placeRows.values)
         EngineStateStore.locationRow(campaign.id, place),
@@ -838,8 +836,8 @@ class DeviceTurnEngine {
       if (turn.rulesResults.isNotEmpty)
         'rules_results': [for (final result in turn.rulesResults) result.json],
       if (outcomes.isNotEmpty) 'outcomes': outcomes,
-      if (opening != null) openingKey: opening,
-      if (move.placeId case final id?) placeKey: id,
+      openingKey: ?opening,
+      placeKey: ?move.placeId,
     };
     try {
       // A last-resort guard: proposals that cannot be stored are already
@@ -997,8 +995,8 @@ class DeviceTurnEngine {
       return (const FactChanges(), const <String, String>{});
     }
     final characters = [
-      if (context.user case final user?) user,
-      if (context.npc case final npc?) npc,
+      ?context.user,
+      ?context.npc,
       for (final other in context.cast) other.character,
     ];
     final changes = applyFactProposals(
@@ -1312,7 +1310,7 @@ class DeviceTurnEngine {
     final context = await _orNull(() => _contextOf(campaignId));
     if (context == null) return const [];
     final relationship = [
-      if (await _relationshipStatus(context) case final line?) line,
+      ?await _relationshipStatus(context),
       ...await _pairStatus(context),
     ];
     if (context.narrative) return relationship;
@@ -1757,9 +1755,7 @@ class SavedTurn {
 
   /// What the player is told the turn changed.
   List<String> get summaries => [
-    if (!relationship)
-      if (DeviceTurnEngine.outcomeSummary(stateUpdates) case final summary?)
-        summary,
+    if (!relationship) ?DeviceTurnEngine.outcomeSummary(stateUpdates),
     ...mechanicalChanges,
     if (finishedBeat case final beat?) DeviceTurnEngine.beatSummary(beat, next),
     ...factSummaries,

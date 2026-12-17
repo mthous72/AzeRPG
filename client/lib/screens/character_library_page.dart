@@ -173,10 +173,7 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
     return SelectionScope(
       controller: _selection,
       child: ListenableBuilder(
-        listenable: Listenable.merge([
-          _selection,
-          if (favorites != null) favorites,
-        ]),
+        listenable: Listenable.merge([_selection, ?favorites]),
         builder: (context, _) => _page(context, favorites),
       ),
     );

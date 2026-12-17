@@ -575,10 +575,7 @@ class BundledEngineState {
     // Each place must be readable, and the places must fit together: a
     // parent or route to a place the file does not have would not play.
     final locations = rows('locations', 'places');
-    final places = [
-      for (final row in locations)
-        if (LocationRows.read(row) case final place?) place,
-    ];
+    final places = [for (final row in locations) ?LocationRows.read(row)];
     if (places.length != locations.length) {
       problem('has places that cannot be read.');
     } else if (placesFit && engine.locationProblems(places).isNotEmpty) {
@@ -633,8 +630,7 @@ class BundledEngineState {
     }
     // The snapshot's outline rows, as SnapshotState.outlines lists them.
     final outlines = [
-      for (final key in const ['approved_outline', 'outline'])
-        if (state[key] case final row?) row,
+      for (final key in const ['approved_outline', 'outline']) ?state[key],
     ];
     _read(
       {

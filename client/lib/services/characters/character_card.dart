@@ -100,8 +100,8 @@ class CharacterCard {
   CharacterCard({
     required this.character,
     this.diagnostics = const [],
-    Map<String, dynamic> extra = const {},
-  }) : _extra = extra;
+    this._extra = const {},
+  });
 
   /// A card read from `{'character': …, 'diagnostics': […]}`. Other fields
   /// are kept and given back by [toJson].

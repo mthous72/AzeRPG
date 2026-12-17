@@ -1598,8 +1598,7 @@ void main() {
     // played again is not counted.
     final story = [
       for (final scenario in results)
-        for (final turn in scenario.turns)
-          if (storyReplyOf(turn) case final index?) index,
+        for (final turn in scenario.turns) ?storyReplyOf(turn),
     ];
     final cut = story.where((i) => recorder.infos[i].finish == 'length');
     String turnOfRequest(int index) =>
@@ -1628,10 +1627,8 @@ void main() {
     bool reasoned(int i) =>
         recorder.infos[i].reasoningChars > 0 ||
         (recorder.infos[i].reasoningTokens ?? 0) > 0;
-    final tokens = [
-      for (final i in story)
-        if (recorder.infos[i].completionTokens case final t?) t,
-    ]..sort();
+    final tokens = [for (final i in story) ?recorder.infos[i].completionTokens]
+      ..sort();
     report
       ..writeln()
       ..writeln('## Story replies and the output limit')
@@ -1657,8 +1654,9 @@ void main() {
     final noticed = {
       for (final scenario in results)
         for (final turn in scenario.turns)
-          if (storyReplyOf(turn) case final i?)
-            i: turn.outcomes.any((line) => line.contains('story updates')),
+          ?storyReplyOf(turn): turn.outcomes.any(
+            (line) => line.contains('story updates'),
+          ),
     };
     String count(bool Function(int) where) {
       final all = story.where(where).toList();

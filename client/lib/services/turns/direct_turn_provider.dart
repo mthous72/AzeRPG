@@ -113,7 +113,7 @@ class DirectTurnProvider implements TurnProvider {
   /// [models] picks each campaign's provider and model (#446). Without it,
   /// every campaign plays through [openRouter], as before #446.
   DirectTurnProvider({
-    LocalTurnStore? store,
+    this._store,
     ChatClient? openRouter,
     TaskModels? models,
     Sx5Loader? sx5,
@@ -122,8 +122,7 @@ class DirectTurnProvider implements TurnProvider {
     this.explicitModeAllowed = explicitModeBuild,
     this.recoverMissingUpdates = true,
     DiagnosticLogger? logger,
-  }) : _store = store,
-       _models =
+  }) : _models =
            models ??
            (openRouter == null ? null : SingleClientModels(openRouter)),
        _sx5 = sx5 ?? Sx5Loader(),

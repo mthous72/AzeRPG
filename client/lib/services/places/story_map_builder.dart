@@ -121,13 +121,12 @@ class StoryMapBuilder {
     required LocalDatabaseApi database,
     ChatClient? openRouter,
     TaskModels? models,
-    DiagnosticLogger logger = const DiagnosticLogger(),
+    this._logger = const DiagnosticLogger(),
     this.env = const EngineEnv(),
     this.explicitModeAllowed = explicitModeBuild,
   }) : assert(openRouter != null || models != null),
        _database = database,
        _models = models ?? SingleClientModels(openRouter!),
-       _logger = logger,
        _state = EngineStateStore(database),
        _journal = JournalService(database);
 

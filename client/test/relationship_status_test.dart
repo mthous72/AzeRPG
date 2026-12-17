@@ -96,7 +96,7 @@ void main() {
       List<String> notes = const [],
     }) => NpcState.validate({
       'character_id': 'npc',
-      'relationships': {if (score != null) 'Ari': score},
+      'relationships': {'Ari': ?score},
       'memories': memories,
       'emotions': emotions,
       'private_notes': notes,

@@ -58,7 +58,7 @@ Map<String, dynamic> npc(
   'aliases': ['Old $name'],
   'personality': ['Gruff'],
   'goals': ['Mend the nets'],
-  if (mechanical != null) 'mechanical': mechanical,
+  'mechanical': ?mechanical,
 };
 
 String reply(String narration, [List<Object?> proposals = const []]) =>

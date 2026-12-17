@@ -163,12 +163,12 @@ class ContentLimits {
     String? heat,
   }) => ContentLimits.fromJson({
     ...toJson(),
-    if (romance != null) 'romance': romance,
-    if (explicitness != null) 'explicitness': explicitness,
-    if (avoidedThemes != null) 'avoided_themes': avoidedThemes,
-    if (handling != null) 'handling': handling,
-    if (explicitMode != null) 'explicit_mode': explicitMode,
-    if (heat != null) 'heat': heat,
+    'romance': ?romance,
+    'explicitness': ?explicitness,
+    'avoided_themes': ?avoidedThemes,
+    'handling': ?handling,
+    'explicit_mode': ?explicitMode,
+    'heat': ?heat,
   });
 
   @override

@@ -283,7 +283,7 @@ class ProviderCatalog {
 
 /// Reads `assets/providers/free-providers.json` once and keeps the catalog.
 class ProviderCatalogLoader {
-  ProviderCatalogLoader({AssetBundle? bundle}) : _bundle = bundle;
+  ProviderCatalogLoader({this._bundle});
 
   /// The app's loader: the asset is decoded at most once per run.
   static final shared = ProviderCatalogLoader();

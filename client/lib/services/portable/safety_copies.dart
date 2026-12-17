@@ -208,8 +208,7 @@ class SafetyCopies {
     final startStates = <String, Object>{
       for (final id in campaignIds)
         for (final key in carried)
-          if (await _database.getSetting<Object>(key.of(id)) case final state?)
-            id: state,
+          id: ?await _database.getSetting<Object>(key.of(id)),
     };
     final copy = SafetyCopy(
       id: _newId(),
@@ -317,8 +316,7 @@ class SafetyCopies {
     }
     return [
       if (stored is List)
-        for (final item in stored)
-          if (SafetyCopy.fromJson(item) case final copy?) copy,
+        for (final item in stored) ?SafetyCopy.fromJson(item),
     ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 

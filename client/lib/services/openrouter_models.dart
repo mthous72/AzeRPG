@@ -147,9 +147,7 @@ class OpenRouterModelList {
         fetchedAt: DateTime.parse(json['fetched_at'] as String),
         models: [
           for (final item in json['models'] as List<dynamic>)
-            if (OpenRouterModel.tryParse(item as Map<String, dynamic>)
-                case final model?)
-              model,
+            ?OpenRouterModel.tryParse(item as Map<String, dynamic>),
         ],
       );
 }

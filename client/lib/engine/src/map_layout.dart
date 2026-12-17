@@ -159,8 +159,7 @@ MapLayout layOutMap(LocationMap map) {
       location.id: map.routesOf(location.id),
   };
   final hasChildren = {
-    for (final location in map.locations)
-      if (location.parentId case final parent?) parent,
+    for (final location in map.locations) ?location.parentId,
   };
   bool connected(Location location) =>
       location.parentId != null ||

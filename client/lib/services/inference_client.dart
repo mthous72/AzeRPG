@@ -412,7 +412,7 @@ class InferenceClient extends ChatClient {
       anyError: true,
       read: (json) => [
         for (final item in jsonObjectList(jsonObject(json)['data']))
-          if (OpenRouterModel.tryParse(item) case final model?) model,
+          ?OpenRouterModel.tryParse(item),
       ],
     );
     return models

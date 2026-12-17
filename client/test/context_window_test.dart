@@ -250,7 +250,7 @@ void main() {
         final client = InferenceClient(
           provider: InferenceProvider.openRouter,
           readKey: () async => 'sk-test',
-          httpClient: MockClient.streaming((_, __) async => _error(400, body)),
+          httpClient: MockClient.streaming((_, _) async => _error(400, body)),
         );
         try {
           await client
@@ -283,7 +283,7 @@ void main() {
         final client = AnthropicClient(
           provider: InferenceProvider.anthropic,
           readKey: () async => 'sk-ant-test',
-          httpClient: MockClient.streaming((_, __) async => _error(400, body)),
+          httpClient: MockClient.streaming((_, _) async => _error(400, body)),
         );
         try {
           await client

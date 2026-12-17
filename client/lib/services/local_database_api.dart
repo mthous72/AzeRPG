@@ -451,10 +451,7 @@ class SnapshotState {
   final Map<String, dynamic>? approvedOutline;
 
   /// The outline rows a restore puts back.
-  List<Map<String, dynamic>> get outlines => [
-    if (approvedOutline case final row?) row,
-    if (outline case final row?) row,
-  ];
+  List<Map<String, dynamic>> get outlines => [?approvedOutline, ?outline];
 
   /// The rows of `npc_states`.
   final List<Map<String, dynamic>> npcStates;

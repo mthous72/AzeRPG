@@ -221,7 +221,7 @@ Map<String, dynamic> wholeSnapshot(
 ) => {
   for (final MapEntry(:key, :value) in snapshot.entries)
     if (key != 'state' && key != 'changes' && key != 'changes_from') key: value,
-  if (state != null) 'state': state,
+  'state': ?state,
 };
 
 /// [older], a snapshot whose whole state is [olderState], kept as the

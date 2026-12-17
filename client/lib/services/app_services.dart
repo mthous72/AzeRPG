@@ -73,9 +73,8 @@ class AppServices {
     http.Client? httpClient,
     this.timeouts = NetworkTimeouts.standard,
     this.explicitModeAvailable = explicitModeBuild,
-    UpdateChecker? updateChecker,
-  }) : _updateChecker = updateChecker,
-       keyStore = keyStore ?? FlutterSecureKeyStore(),
+    this._updateChecker,
+  }) : keyStore = keyStore ?? FlutterSecureKeyStore(),
        _ownsHttpClient = httpClient == null,
        httpClient = httpClient ?? http.Client();
 

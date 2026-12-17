@@ -122,7 +122,7 @@ void main() {
                     ? 'length'
                     : null,
               ),
-            if (usage != null) usage,
+            ?usage,
             openRouterDone,
           ]);
         }),

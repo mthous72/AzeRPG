@@ -57,7 +57,7 @@ String asks({
     'skill': skill,
     'difficulty': difficulty,
     'reason': 'The guard is watching.',
-    if (advantage != null) 'advantage': advantage,
+    'advantage': ?advantage,
   },
 });
 

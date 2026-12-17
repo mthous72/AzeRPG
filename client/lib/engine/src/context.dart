@@ -342,7 +342,7 @@ class LoadedCampaignContext {
         assembly.fixedText,
         if (assembly.turnText.isNotEmpty)
           '[${ContextAssembly.turnHeading}]\n${assembly.turnText}',
-        if (checkResult != null) checkResult,
+        ?checkResult,
       ], cachedParts: 1),
       ChatMessage.joined('user', [
         assembly.contextText,

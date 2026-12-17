@@ -346,7 +346,7 @@ void main() {
 
     test('a missing key is noProvider and nothing is sent', () async {
       keys = InMemorySecureKeyStore();
-      final generator = build((_, __) async => ok(reply));
+      final generator = build((_, _) async => ok(reply));
       final error = await failure(generator);
       expect(error, fillFailure(CampaignFillFailureKind.noProvider));
       expect(
@@ -358,7 +358,7 @@ void main() {
 
     test('an unknown provider is noProvider', () async {
       final generator = build(
-        (_, __) async => ok(reply),
+        (_, _) async => ok(reply),
         defaults: const CampaignModelSettings(provider: 'nowhere'),
       );
       final error = await failure(generator);
@@ -373,7 +373,7 @@ void main() {
     test('a missing setup value is noProvider', () async {
       await keys.writeProviderKey('cloudflare-workers-ai', 'cf-key');
       final generator = build(
-        (_, __) async => ok(reply),
+        (_, _) async => ok(reply),
         defaults: const CampaignModelSettings(
           provider: 'cloudflare-workers-ai',
         ),
@@ -386,7 +386,7 @@ void main() {
     test('a hard refusal is refused, worded for text', () async {
       await keys.writeProviderKey('openai', 'oa-key');
       final generator = build(
-        (_, __) async => ok('', message: {'refusal': 'I cannot help.'}),
+        (_, _) async => ok('', message: {'refusal': 'I cannot help.'}),
         defaults: const CampaignModelSettings(
           provider: 'openai',
           model: 'gpt-test',
@@ -403,7 +403,7 @@ void main() {
 
     test('a soft refusal in prose is refused', () async {
       final generator = build(
-        (_, __) async => ok("I can't continue with this scene."),
+        (_, _) async => ok("I can't continue with this scene."),
       );
       expect(
         await failure(generator),
@@ -415,7 +415,7 @@ void main() {
       'an empty reply cut off at the output limit is cutOff (#735)',
       () async {
         final generator = build(
-          (_, __) async => http.Response(
+          (_, _) async => http.Response(
             jsonEncode({
               'choices': [
                 {
@@ -438,7 +438,7 @@ void main() {
     );
 
     test('prose that is not JSON is unreadable', () async {
-      final generator = build((_, __) async => ok('Here are some ideas.'));
+      final generator = build((_, _) async => ok('Here are some ideas.'));
       final error = await failure(generator);
       expect(error, fillFailure(CampaignFillFailureKind.unreadable));
       expect((error as CampaignFillException).message, contains('kept'));
@@ -449,7 +449,7 @@ void main() {
         '```json\n{"title":"Ash Coast"}\n```',
         'Sure! {"title":"Ash Coast"} Enjoy.',
       ]) {
-        final generator = build((_, __) async => ok(text));
+        final generator = build((_, _) async => ok(text));
         expect(
           await generator.fillEmpty(
             cards: cards,
@@ -478,7 +478,7 @@ void main() {
     });
 
     test('a 503 twice throws the transient error after two requests', () async {
-      final generator = build((_, __) async => http.Response('{}', 503));
+      final generator = build((_, _) async => http.Response('{}', 503));
       expect(
         await failure(generator),
         isA<InferenceException>().having(
@@ -491,7 +491,7 @@ void main() {
     });
 
     test('a 401 is not retried', () async {
-      final generator = build((_, __) async => http.Response('{}', 401));
+      final generator = build((_, _) async => http.Response('{}', 401));
       expect(
         await failure(generator),
         isA<InferenceException>().having(
@@ -508,7 +508,7 @@ void main() {
       ('a network error', http.ClientException('offline')),
     ]) {
       test('$name is transient and retried once', () async {
-        final generator = build((_, __) async => throw error);
+        final generator = build((_, _) async => throw error);
         expect(
           await failure(generator),
           isA<InferenceException>().having(
@@ -524,7 +524,7 @@ void main() {
     test(
       'suggest with its field missing from a valid object is unreadable',
       () async {
-        final generator = build((_, __) async => ok('{"title":"Ash"}'));
+        final generator = build((_, _) async => ok('{"title":"Ash"}'));
         await expectLater(
           generator.suggest(
             CampaignField.premise,

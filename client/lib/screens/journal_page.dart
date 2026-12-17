@@ -168,10 +168,7 @@ class _JournalPageState extends State<JournalPage> {
       if (first || item.sceneId != scene) {
         final heading = item.sceneTitle == null
             ? (first ? null : 'Not in a scene of the outline')
-            : [
-                if (item.actTitle case final act?) act,
-                item.sceneTitle!,
-              ].join(' · ');
+            : [?item.actTitle, item.sceneTitle!].join(' · ');
         if (heading != null) {
           // A chapter heading, in the book face.
           group.add(
@@ -204,8 +201,7 @@ class _JournalPageState extends State<JournalPage> {
             [
               if (item.placeName case final place?) 'Place: $place',
               if (item.beatTitle case final beat?) 'Beat: $beat',
-              if (JournalPage.eventLabel(item.eventType) case final label?)
-                label,
+              ?JournalPage.eventLabel(item.eventType),
               item.summary,
             ].join('\n'),
           ),

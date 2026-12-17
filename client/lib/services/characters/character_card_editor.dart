@@ -207,11 +207,10 @@ class CharacterCardEditor extends ChangeNotifier {
     required CharacterCard card,
     required this.slot,
     this.narrative = false,
-    SrdRules? rules,
+    this._rules,
     DateTime Function()? clock,
   }) : _original = _forSlot(card, slot),
        cardRole = _declaredRole(card),
-       _rules = rules,
        _clock = clock ?? (() => DateTime.now().toUtc()) {
     _saved = _original;
     _loadDraft(_saved);

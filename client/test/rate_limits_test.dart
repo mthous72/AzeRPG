@@ -186,7 +186,7 @@ void main() {
         InferenceClient(
           provider: _groq,
           readKey: () async => _groqKey,
-          httpClient: MockClient.streaming((_, __) async => reply()),
+          httpClient: MockClient.streaming((_, _) async => reply()),
         );
 
     Future<InferenceException> streamError(InferenceClient client) => client

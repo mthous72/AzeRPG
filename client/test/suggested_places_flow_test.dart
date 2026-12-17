@@ -34,7 +34,7 @@ Map<String, dynamic> found(
   'updates': {
     'name': name,
     if (visible) 'visibility': 'player',
-    if (parent != null) 'parent': parent,
+    'parent': ?parent,
   },
   'reason': 'Ari sees it.',
 };

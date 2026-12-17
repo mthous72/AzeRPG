@@ -58,8 +58,7 @@ void main() {
   }
 
   List<Location> placesIn(List<LocalRow> rows) => [
-    for (final row in rows)
-      if (LocationRows.read(row.payload) case final place?) place,
+    for (final row in rows) ?LocationRows.read(row.payload),
   ];
 
   test('fills the card macros and cuts the result to fit', () async {

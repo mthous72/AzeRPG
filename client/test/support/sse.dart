@@ -28,7 +28,7 @@ String openRouterDelta(String content, {String? finishReason}) =>
       'choices': [
         {
           'delta': {'content': content},
-          if (finishReason != null) 'finish_reason': finishReason,
+          'finish_reason': ?finishReason,
         },
       ],
     })}';
@@ -41,7 +41,7 @@ String openRouterUsage({
 }) =>
     'data: ${jsonEncode({
       'choices': [],
-      'usage': {'prompt_tokens': promptTokens, 'completion_tokens': completionTokens, 'total_tokens': promptTokens + completionTokens, if (cost != null) 'cost': cost},
+      'usage': {'prompt_tokens': promptTokens, 'completion_tokens': completionTokens, 'total_tokens': promptTokens + completionTokens, 'cost': ?cost},
     })}';
 
 /// OpenRouter's end-of-stream marker.

@@ -78,10 +78,7 @@ PlatformFile _file(String name, {String? scenario}) {
     jsonEncode(
       charaCardV2(
         name: name,
-        data: {
-          'first_mes': '{{char}} greets {{user}}.',
-          if (scenario != null) 'scenario': scenario,
-        },
+        data: {'first_mes': '{{char}} greets {{user}}.', 'scenario': ?scenario},
       ),
     ),
   );

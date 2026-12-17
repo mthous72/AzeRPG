@@ -34,7 +34,7 @@ Map<String, dynamic> state({
   'mechanical_states': <Object?>[],
   'campaign_facts': facts,
   'locations': places,
-  if (houseRules != null) 'house_rules': houseRules,
+  'house_rules': ?houseRules,
 };
 
 Map<String, dynamic> snapshot(int sequence, Map<String, dynamic>? state) => {
@@ -42,7 +42,7 @@ Map<String, dynamic> snapshot(int sequence, Map<String, dynamic>? state) => {
   'campaign_id': 'c',
   'sequence': sequence,
   'created_at': '2026-12-15T00:00:0${sequence}Z',
-  if (state != null) 'state': state,
+  'state': ?state,
 };
 
 void main() {

@@ -73,13 +73,11 @@ class Sx5Loader {
   Sx5Loader({
     String sourceUrl = configuredSx5SourceUrl,
     String expectedSha256 = configuredSx5Sha256,
-    http.Client? httpClient,
-    SettingsRepository? cache,
+    this._httpClient,
+    this._cache,
     this.timeout = const Duration(seconds: 10),
   }) : sourceUrl = sourceUrl.trim(),
-       expectedSha256 = expectedSha256.trim().toLowerCase(),
-       _httpClient = httpClient,
-       _cache = cache;
+       expectedSha256 = expectedSha256.trim().toLowerCase();
 
   /// The settings key the downloaded text is kept under.
   static const cacheKey = 'sx5_framework';

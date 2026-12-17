@@ -701,8 +701,7 @@ class FactChanges {
   /// player may not know is not mentioned.
   List<String> summaries(Map<String, String> names) => [
     for (final fact in recorded)
-      if (fact.playerVisible)
-        if (describeFact(fact, names) case final line?) line,
+      if (fact.playerVisible) ?describeFact(fact, names),
   ];
 }
 

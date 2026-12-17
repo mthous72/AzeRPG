@@ -43,10 +43,9 @@ class TaskModel {
     required this.client,
     required this.defaultModel,
     this.model,
-    Future<ProviderLimits> Function()? limits,
-    Future<ModelContext?> Function(String model)? context,
-  }) : _limits = limits,
-       _context = context;
+    this._limits,
+    this._context,
+  });
 
   /// A client that reads and sends only its provider's key.
   final ChatClient client;
@@ -293,28 +292,17 @@ enum ProviderReadiness {
 /// Resolves stored choices to clients, and lists what the picker offers.
 class ModelRouter implements TaskModels {
   ModelRouter({
-    required SecureKeyStore keyStore,
-    required Future<ProviderCatalog> Function() loadCatalog,
-    required ChatClient openRouter,
-    required Future<ChatClient> Function(CatalogProvider provider)
-    clientForCatalog,
-    required Future<CampaignModelSettings?> Function(String campaignId)
-    campaignSettings,
-    required Future<CampaignModelSettings?> Function() defaultSettings,
+    required this._keyStore,
+    required this._loadCatalog,
+    required this._openRouter,
+    required this._clientForCatalog,
+    required this._campaignSettings,
+    required this._defaultSettings,
     Future<List<CustomProvider>> Function()? customProviders,
-    ChatClient Function(CustomProvider provider)? clientForCustom,
-    ChatClient Function(PaidProvider provider)? clientForPaid,
-    Future<OpenRouterModelList?> Function()? openRouterModels,
-  }) : _keyStore = keyStore,
-       _openRouterModels = openRouterModels,
-       _clientForPaid = clientForPaid,
-       _customProviders = customProviders ?? (() async => const []),
-       _clientForCustom = clientForCustom,
-       _loadCatalog = loadCatalog,
-       _openRouter = openRouter,
-       _clientForCatalog = clientForCatalog,
-       _campaignSettings = campaignSettings,
-       _defaultSettings = defaultSettings;
+    this._clientForCustom,
+    this._clientForPaid,
+    this._openRouterModels,
+  }) : _customProviders = customProviders ?? (() async => const []);
 
   final SecureKeyStore _keyStore;
   final Future<ProviderCatalog> Function() _loadCatalog;

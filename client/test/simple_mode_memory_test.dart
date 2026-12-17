@@ -159,10 +159,7 @@ class _Game {
   var _next = 0;
   late String campaignId;
 
-  List<String> get _npcIds => [
-    if (shape.mainNpc case final id?) id,
-    ...shape.others,
-  ];
+  List<String> get _npcIds => [?shape.mainNpc, ...shape.others];
 
   /// Saves the cards and creates the campaign as the simple creation page
   /// does (#432): the cards' title, no premise, narrative adventure.

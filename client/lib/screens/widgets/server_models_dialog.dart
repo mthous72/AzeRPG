@@ -61,7 +61,7 @@ class _ServerModelsDialogState extends State<ServerModelsDialog> {
   }
 
   List<String> get _result => [
-    if (_default case final d?) d,
+    ?_default,
     for (final id in _all)
       if (_ticked.contains(id) && id != _default) id,
   ];

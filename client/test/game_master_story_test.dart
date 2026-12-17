@@ -53,10 +53,10 @@ void main() {
       Object? type,
       Object? style = 'narrative',
     }) => {
-      if (kind != null) 'story_kind': kind,
-      if (player != null) 'user_character_id': player,
-      if (type != null) 'campaign_type': type,
-      if (style != null) 'play_style': style,
+      'story_kind': ?kind,
+      'user_character_id': ?player,
+      'campaign_type': ?type,
+      'play_style': ?style,
     };
 
     test('a row with no kind is a player story', () {

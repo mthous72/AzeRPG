@@ -17,10 +17,7 @@ OutlineDraft withStatuses(OutlineDraft outline, Map<String, String> statuses) =>
     outline.copyWith({
       'beats': [
         for (final beat in outline.beats)
-          {
-            ...beat.json,
-            if (statuses[beat.id] case final status?) 'status': status,
-          },
+          {...beat.json, 'status': ?statuses[beat.id]},
       ],
     });
 

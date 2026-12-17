@@ -636,7 +636,7 @@ class TurnActions extends StatelessWidget {
         spacing: StorybookSpacing.small,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          if (leading case final leading?) leading,
+          ?leading,
           TextButton.icon(
             key: const Key('regenerate-turn'),
             onPressed: onRegenerate,

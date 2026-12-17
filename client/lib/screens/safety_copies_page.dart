@@ -66,7 +66,7 @@ class _SafetyCopiesPageState extends State<SafetyCopiesPage> {
       final result = await widget.safetyCopies.bringBack(copy.id);
       message = [
         'Brought back ${copy.title}.',
-        if (result.explicitModeMessage case final explicit?) explicit,
+        ?result.explicitModeMessage,
       ].join(' ');
     } on SafetyCopyException catch (error) {
       message =

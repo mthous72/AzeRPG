@@ -502,7 +502,7 @@ class _PlacesPageState extends State<PlacesPage> {
     final read = book.read;
     final entries = read.reviewable;
     final notes = <String>[
-      if (lorebookSkippedMessage(read) case final skipped?) skipped,
+      ?lorebookSkippedMessage(read),
       if (read.shortened > 0)
         '${read.shortened} lorebook '
             '${read.shortened == 1 ? 'entry was' : 'entries were'} '
