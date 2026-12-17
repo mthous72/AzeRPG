@@ -219,6 +219,95 @@ LocationEdit editLocation(
   );
 }
 
+/// Puts the place [id] at ([x], [y]) on the map and pins it there (#353):
+/// the layout leaves it where it is from then on. Every place with no
+/// position is laid out first, so none shifts after the move. A spot too
+/// close to another place is moved to the nearest free one. The place
+/// becomes the player's.
+///
+/// With [relative], ([x], [y]) is how far to move it from where the map
+/// has it now, in map units.
+LocationEdit moveLocation(
+  List<Location> places,
+  String id,
+  double x,
+  double y, {
+  bool relative = false,
+  EngineEnv env = const EngineEnv(),
+}) {
+  final byId = _byId(places);
+  final old = byId[id] ?? (throw const LocationNotFoundError());
+  if (!x.isFinite || !y.isFinite) {
+    throw const InvalidInputError('That is not a place on the map.');
+  }
+  // Laid out as a turn would, so the places that had no position keep the
+  // one the map showed.
+  final laid = _finish(
+    before: places,
+    after: places,
+    changed: const {},
+    placeId: id,
+    layOut: true,
+  );
+  final here = laid.places.firstWhere((place) => place.id == id).position;
+  if (relative && here == null) {
+    // Places that do not fit together have no layout to move from.
+    throw const InvalidInputError('This place is not on the map yet.');
+  }
+  final (spotX, spotY) = nearestFreeSpot(LocationMap(laid.places), id,
+      relative ? here!.x + x : x, relative ? here!.y + y : y);
+  final moved = Location.validate({
+    ...laid.places.firstWhere((place) => place.id == id).json,
+    'position': {'x': spotX, 'y': spotY},
+    'pinned': true,
+    'source': LocationSource.player,
+    'updated_at': env.now(),
+  }, env);
+  final after = [
+    for (final place in laid.places) place.id == id ? moved : place
+  ];
+  return LocationEdit(
+    places: after,
+    saved: [
+      for (final place in after)
+        if (place.id == id || laid.saved.any((saved) => saved.id == place.id))
+          place,
+    ],
+    struckIds: {if (old.rollsBackWithSnapshots) id},
+    placeId: id,
+  );
+}
+
+/// Returns the place [id] to the automatic layout (#353): it is no longer
+/// pinned, and is placed again from its neighbours, as a new place is. A
+/// place that is not pinned is left as it is.
+LocationEdit unpinLocation(
+  List<Location> places,
+  String id, {
+  EngineEnv env = const EngineEnv(),
+}) {
+  final byId = _byId(places);
+  final old = byId[id] ?? (throw const LocationNotFoundError());
+  if (!old.pinned) {
+    return LocationEdit(places: places, saved: const [], placeId: id);
+  }
+  final freed = Location.validate({
+    ...old.json,
+    'position': null,
+    'pinned': false,
+    'source': LocationSource.player,
+    'updated_at': env.now(),
+  }, env);
+  return _finish(
+    before: places,
+    after: [for (final place in places) place.id == id ? freed : place],
+    changed: {id},
+    struck: {if (old.rollsBackWithSnapshots) id},
+    placeId: id,
+    layOut: true,
+  );
+}
+
 /// Adds a route between the places [fromId] and [toId], or changes the one
 /// they have. [direction] is the way from [fromId] to [toId].
 ///
@@ -617,7 +706,9 @@ LocationEdit _finish({
     final layout = layOutMap(
       LocationMap([
         for (final place in after)
-          loose.contains(place.id) ? place.copyWith({'position': null}) : place,
+          loose.contains(place.id) && !place.pinned
+              ? place.copyWith({'position': null})
+              : place,
       ]),
     );
     places = layout.map.locations;

@@ -65,6 +65,7 @@ void main() {
         'visibility': 'director',
         'discovery': 'heard_of',
         'position': null,
+        'pinned': false,
         'links': <dynamic>[],
         'source': 'play',
         'source_turn_id': null,

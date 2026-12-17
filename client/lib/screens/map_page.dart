@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/places/place_editor.dart';
 import '../services/places/places_service.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
@@ -79,6 +80,22 @@ class _MapPageState extends State<MapPage> {
     if (mounted) await _load();
   }
 
+  /// Saves a place the player dragged (#353): pinned where they dropped it.
+  Future<void> _move(String placeId, double x, double y) async {
+    try {
+      await widget.places.editor.move(widget.campaignId, placeId, x, y);
+    } catch (error) {
+      if (mounted) {
+        context.showMessage(switch (error) {
+          PlaceEditException(:final message) => message,
+          _ => describeFailure('That did not work', error),
+        });
+      }
+    }
+    // Shown again either way: where the place is, as saved.
+    if (mounted) await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final map = _map;
@@ -111,10 +128,12 @@ class _MapPageState extends State<MapPage> {
             onTravel: widget.onTravel),
         const SizedBox(height: StorybookSpacing.medium),
         Text(widget.onTravel == null
-            ? 'Tap a place to read about it. Pinch or use the zoom buttons '
-                'to look closer.'
-            : 'Tap a place to read about it, or to go there. Pinch or use '
-                'the zoom buttons to look closer.'),
+            ? 'Tap a place to read about it. Touch and hold a place, then '
+                'drag it, to move it. Pinch or use the zoom buttons to look '
+                'closer.'
+            : 'Tap a place to read about it, or to go there. Touch and hold '
+                'a place, then drag it, to move it. Pinch or use the zoom '
+                'buttons to look closer.'),
         if (map != null && map.director) ...[
           const SizedBox(height: StorybookSpacing.small),
           const DirectorOnly('Hidden places are shown.'),
@@ -165,6 +184,6 @@ class _MapPageState extends State<MapPage> {
             key: Key('map-empty')),
       ]);
     }
-    return MapView(key: _mapKey, map: map, onOpen: _open);
+    return MapView(key: _mapKey, map: map, onOpen: _open, onMove: _move);
   }
 }
