@@ -482,65 +482,81 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
           : null;
       return AlertDialog(
         title: const Text('Read aloud'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(_intro, key: const Key('read-aloud-intro')),
-              const SizedBox(height: StorybookSpacing.medium),
-              if (_providerOffered) _providerControl(context),
-              Text('Voice', style: Theme.of(context).textTheme.titleSmall),
-              _voiceControl(context),
-              const SizedBox(height: StorybookSpacing.medium),
-              Text('Speed', style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: StorybookSpacing.small),
-              SegmentedButton<int>(
-                key: const Key('read-aloud-speed'),
-                showSelectedIcon: false,
-                segments: [
-                  for (final step in ReadAloudSpeed.steps)
-                    ButtonSegment(
-                      value: step,
-                      label: Text('${_speedLabel(step)}×'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_intro, key: const Key('read-aloud-intro')),
+                    const SizedBox(height: StorybookSpacing.medium),
+                    if (_providerOffered) _providerControl(context),
+                    Text(
+                      'Voice',
+                      style: Theme.of(context).textTheme.titleSmall,
                     ),
-                ],
-                selected: {_settings.speedPercent},
-                onSelectionChanged: (chosen) => unawaited(
-                  _settings.setSpeed(chosen.single).catchError((Object _) {}),
+                    _voiceControl(context),
+                    const SizedBox(height: StorybookSpacing.medium),
+                    Text(
+                      'Speed',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: StorybookSpacing.small),
+                    SegmentedButton<int>(
+                      key: const Key('read-aloud-speed'),
+                      showSelectedIcon: false,
+                      segments: [
+                        for (final step in ReadAloudSpeed.steps)
+                          ButtonSegment(
+                            value: step,
+                            label: Text('${_speedLabel(step)}×'),
+                          ),
+                      ],
+                      selected: {_settings.speedPercent},
+                      onSelectionChanged: (chosen) => unawaited(
+                        _settings
+                            .setSpeed(chosen.single)
+                            .catchError((Object _) {}),
+                      ),
+                    ),
+                    const SizedBox(height: StorybookSpacing.small),
+                    SwitchListTile(
+                      key: const Key('read-aloud-auto'),
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Read new replies aloud'),
+                      subtitle: const Text(
+                        'Each reply is read once it has '
+                        'finished. Off while a screen reader is on.',
+                      ),
+                      value: _settings.autoRead,
+                      onChanged: (on) => unawaited(
+                        _settings.setAutoRead(on).catchError((Object _) {}),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+            ),
+            if (tryProblem != null) ...[
               const SizedBox(height: StorybookSpacing.small),
-              SwitchListTile(
-                key: const Key('read-aloud-auto'),
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Read new replies aloud'),
-                subtitle: const Text(
-                  'Each reply is read once it has '
-                  'finished. Off while a screen reader is on.',
-                ),
-                value: _settings.autoRead,
-                onChanged: (on) => unawaited(
-                  _settings.setAutoRead(on).catchError((Object _) {}),
-                ),
+              Text(
+                tryProblem.message,
+                key: const Key('read-aloud-problem'),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
-              if (tryProblem != null) ...[
-                const SizedBox(height: StorybookSpacing.small),
-                Text(
-                  tryProblem.message,
-                  key: const Key('read-aloud-problem'),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+              if (_speech.available)
+                TextButton(
+                  key: const Key('read-aloud-use-device'),
+                  onPressed: () =>
+                      unawaited(_speech.useDeviceVoice(tryProblem)),
+                  child: const Text('Use device voice'),
                 ),
-                if (_speech.available)
-                  TextButton(
-                    key: const Key('read-aloud-use-device'),
-                    onPressed: () =>
-                        unawaited(_speech.useDeviceVoice(tryProblem)),
-                    child: const Text('Use device voice'),
-                  ),
-              ],
             ],
-          ),
+          ],
         ),
         actions: [
           TextButton.icon(

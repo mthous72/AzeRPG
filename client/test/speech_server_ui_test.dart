@@ -619,6 +619,30 @@ void main() {
       expect(find.byKey(const Key('read-aloud-use-device')), findsNothing);
     });
 
+    testWidgets(
+      'a failure shows beside Try it, not inside the scrolling form',
+      (tester) async {
+        await setUpConfirmed();
+        answer = (_) => http.Response('{"error":"x"}', 200);
+        await pumpDialog(tester);
+        await tester.tap(find.byKey(const Key('read-aloud-try')));
+        await tester.pump();
+        await tester.runAsync(pumpEventQueue);
+        await tester.pumpAndSettle();
+        final problem = find.byKey(const Key('read-aloud-problem'));
+        expect(problem, findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(SingleChildScrollView),
+            matching: problem,
+          ),
+          findsNothing,
+        );
+        final tryRect = tester.getRect(find.byKey(const Key('read-aloud-try')));
+        expect(tester.getRect(problem).bottom, lessThanOrEqualTo(tryRect.top));
+      },
+    );
+
     testWidgets('an unconfirmed server is not asked by Try it', (tester) async {
       await settings.saveSpeechServer(
         const SpeechServerProfile(
