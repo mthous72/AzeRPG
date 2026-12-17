@@ -42,15 +42,33 @@ const restChangeTypes = [
 /// rest.
 const pactMagicClasses = {'warlock'};
 
-/// The resource keys a short rest restores for a character of [classKey]
-/// with [state]: a Pact Magic caster's spell slots, else none.
-Set<String> shortRestResourcesOf(String? classKey, MechanicalState state) =>
-    pactMagicClasses.contains(classKey)
-    ? {
-        for (final key in state.resources.keys)
-          if (key.startsWith(spellSlotResourcePrefix)) key,
-      }
-    : const {};
+/// The resource keys a short rest restores in [state] (SRD 5.2.1, Warlock
+/// Pact Magic): every `pact_slots_<n>`, the Pact pool of a list-form sheet
+/// (ADR-021 point 5), whatever the character's classes are. The pooled
+/// `spell_slots_<n>` return only on a long rest.
+///
+/// A sheet in today's one-class form keeps a Warlock's slots as
+/// `spell_slots_<n>`, so a character whose only class is [classKey] `warlock`
+/// and who has no `pact_slots_<n>` also restores those. [multiclass] says the
+/// sheet has two or more classes, whose `spell_slots_<n>` are never Pact slots.
+Set<String> shortRestResourcesOf(
+  String? classKey,
+  MechanicalState state, {
+  bool multiclass = false,
+}) {
+  final keys = state.resources.keys;
+  final pact = {
+    for (final key in keys)
+      if (key.startsWith(pactSlotResourcePrefix)) key,
+  };
+  if (pact.isNotEmpty || multiclass || !pactMagicClasses.contains(classKey)) {
+    return pact;
+  }
+  return {
+    for (final key in keys)
+      if (key.startsWith(spellSlotResourcePrefix)) key,
+  };
+}
 
 /// The most of a resource one proposal may spend or restore.
 const maxResourceChange = 20;
@@ -125,14 +143,25 @@ MechanicalState _withSpent(MechanicalState state, Map<String, int> spent) =>
 int hitDiceSeed(String turnId, int index) =>
     checkSeed('$turnId:hit-dice:$index');
 
-/// What a short rest did.
-typedef ShortRest = ({MechanicalState state, int dice, int healed});
+/// What a short rest did: [dice] hit dice of [sizes] (die size to how many)
+/// were spent, [healed] hit points.
+typedef ShortRest = ({
+  MechanicalState state,
+  int dice,
+  int healed,
+  Map<int, int> sizes,
+});
 
 /// [state] after a short rest that spends up to [hitDice] of its hit dice
 /// (SRD 5.2.1): each is rolled with [seed] and adds the Constitution
 /// modifier, at least 1 hit point a die, up to the maximum hit points. The
 /// healing is recorded as `healing`. The keys in [restores] (a Pact Magic
-/// caster's spell slots) are restored too.
+/// caster's Pact slots) are restored too.
+///
+/// With several die sizes (ADR-021 point 7) [dieSize] is the size the player
+/// picked, and only dice of that size are spent. Without it the largest die
+/// left is spent first, then the next. A size the character has none of left
+/// spends nothing.
 ///
 /// A character at 0 hit points spends no hit dice: getting up from 0 is
 /// for death saves and healing (#568). The dead take no rest.
@@ -140,6 +169,7 @@ ShortRest shortRest(
   MechanicalState state, {
   required int hitDice,
   required int seed,
+  int? dieSize,
   Set<String> restores = const {},
   String source = 'engine',
   String reason = 'short rest',
@@ -152,37 +182,63 @@ ShortRest shortRest(
   }
   final current = state.hitPointsCurrent;
   final maximum = state.hitPointsMaximum;
-  final size = state.hitDieSize;
-  final left = state.hitDiceRemaining ?? 0;
+  final remaining = state.hitDiceRemainingBySize;
   if (current == null ||
       maximum == null ||
-      size == null ||
+      remaining.isEmpty ||
       current == 0 ||
       current >= maximum ||
-      hitDice < 1 ||
-      left < 1) {
-    return (state: after, dice: 0, healed: 0);
+      hitDice < 1) {
+    return (state: after, dice: 0, healed: 0, sizes: const {});
   }
-  final dice = hitDice < left ? hitDice : left;
+  // The dice to spend, die size to count: the picked size, else the largest
+  // sizes first.
+  final spend = <int, int>{};
+  var wanted = hitDice;
+  for (final MapEntry(key: size, value: left) in remaining.entries) {
+    if (wanted < 1) break;
+    if (dieSize != null && dieSize != size) continue;
+    final count = wanted < left ? wanted : left;
+    if (count < 1) continue;
+    spend[size] = count;
+    wanted -= count;
+  }
+  if (spend.isEmpty) {
+    return (state: after, dice: 0, healed: 0, sizes: const {});
+  }
   final random = PyRandom(seed);
   final constitution = abilityModifier(state.abilityScores?.constitution ?? 10);
   var rolled = 0;
-  for (var die = 0; die < dice; die++) {
-    final roll = random.randint(1, size) + constitution;
-    rolled += roll < 1 ? 1 : roll;
+  for (final MapEntry(key: size, value: count) in spend.entries) {
+    for (var die = 0; die < count; die++) {
+      final roll = random.randint(1, size) + constitution;
+      rolled += roll < 1 ? 1 : roll;
+    }
   }
-  after = after.copyWith({'hit_dice_spent': state.hitDiceSpent + dice});
+  final dice = spend.values.fold<int>(0, (a, b) => a + b);
+  if (remaining.length == 1) {
+    after = after.copyWith({'hit_dice_spent': state.hitDiceSpent + dice});
+  } else {
+    var spent = after.resourcesSpent;
+    for (final MapEntry(key: size, value: count) in spend.entries) {
+      final key = '$hitDiceKeyPrefix$size';
+      spent = {...spent, key: (spent[key] ?? 0) + count};
+    }
+    after = _withSpent(after, spent);
+  }
   after = MechanicalStateEngine(env: env)
       .heal(after, rolled, source: source, reason: reason);
   return (
     state: after,
     dice: dice,
     healed: (after.hitPointsCurrent ?? 0) - current,
+    sizes: spend,
   );
 }
 
 /// [state] after a long rest (SRD 5.2.1): hit points to the maximum, the
-/// healing recorded as `healing`, and every hit die and resource restored.
+/// healing recorded as `healing`, and every hit die (of every size) and
+/// resource restored, the Pact slots and the pooled spell slots alike.
 /// Throws a [RestRejection] at 0 hit points or dead.
 MechanicalState longRest(
   MechanicalState state, {

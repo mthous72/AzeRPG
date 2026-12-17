@@ -121,31 +121,74 @@ class MechanicalState extends EngineModel {
     };
   }
 
+  static final _diceTerm = RegExp(r'(\d+)\s*d\s*(\d+)', caseSensitive: false);
   static final _dice = RegExp(
-    r'^\s*(\d+)\s*d\s*(\d+)\s*$',
+    r'^\s*\d+\s*d\s*\d+(\s*\+\s*\d+\s*d\s*\d+)*\s*$',
     caseSensitive: false,
   );
 
-  /// How many hit dice [hitDice] gives, such as 3 for `3d8`; null when it
-  /// is not in that form.
-  int? get hitDiceTotal => switch (_dice.firstMatch(hitDice ?? '')) {
-    final match? => int.parse(match.group(1)!),
-    null => null,
-  };
+  /// The hit dice [hitDice] gives by die size, largest die first, such as
+  /// `{10: 3, 6: 2}` for `3d10+2d6` (ADR-021 point 7); terms of one size are
+  /// added. Empty when [hitDice] is not in that form.
+  Map<int, int> get hitDiceBySize {
+    final text = hitDice ?? '';
+    if (!_dice.hasMatch(text)) return const {};
+    final counts = <int, int>{};
+    for (final match in _diceTerm.allMatches(text)) {
+      final size = int.parse(match.group(2)!);
+      counts[size] = (counts[size] ?? 0) + int.parse(match.group(1)!);
+    }
+    final sizes = counts.keys.toList()..sort((a, b) => b.compareTo(a));
+    return {for (final size in sizes) size: counts[size]!};
+  }
 
-  /// The size of each hit die, such as 8 for `3d8`; null as for
-  /// [hitDiceTotal].
-  int? get hitDieSize => switch (_dice.firstMatch(hitDice ?? '')) {
-    final match? => int.parse(match.group(2)!),
-    null => null,
-  };
+  /// The hit dice spent by size. A one-size character keeps one count
+  /// ([hitDiceSpent]); with several sizes each size's count is
+  /// `hit_dice_d<size>` in `resources_spent` (ADR-021 point 7).
+  Map<int, int> get hitDiceSpentBySize {
+    final sizes = hitDiceBySize;
+    if (sizes.length == 1) return {sizes.keys.first: hitDiceSpent};
+    final spent = resourcesSpent;
+    return {
+      for (final size in sizes.keys) size: spent['$hitDiceKeyPrefix$size'] ?? 0,
+    };
+  }
 
-  /// The hit dice left to spend; null as for [hitDiceTotal].
+  /// The hit dice left by size, never below 0, in the order of
+  /// [hitDiceBySize].
+  Map<int, int> get hitDiceRemainingBySize {
+    final spent = hitDiceSpentBySize;
+    return {
+      for (final MapEntry(:key, :value) in hitDiceBySize.entries)
+        key: value - (spent[key] ?? 0) < 0 ? 0 : value - (spent[key] ?? 0),
+    };
+  }
+
+  /// How many hit dice [hitDice] gives, such as 3 for `3d8` and 5 for
+  /// `3d10+2d6`; null when it is not in that form.
+  int? get hitDiceTotal {
+    final sizes = hitDiceBySize;
+    return sizes.isEmpty ? null : sizes.values.fold<int>(0, (a, b) => a + b);
+  }
+
+  /// The size of each hit die, such as 8 for `3d8`; the largest size for
+  /// several, such as 10 for `3d10+2d6`; null as for [hitDiceTotal].
+  int? get hitDieSize {
+    final sizes = hitDiceBySize;
+    return sizes.isEmpty ? null : sizes.keys.first;
+  }
+
+  /// The hit dice left to spend, of every size; null as for [hitDiceTotal].
   int? get hitDiceRemaining => switch (hitDiceTotal) {
-    final total? => total - hitDiceSpent < 0 ? 0 : total - hitDiceSpent,
     null => null,
+    _ => hitDiceRemainingBySize.values.fold<int>(0, (a, b) => a + b),
   };
 }
+
+/// The prefix of the `resources` and `resources_spent` keys that hold hit
+/// dice by size when a character has more than one size: `hit_dice_d10`
+/// (ADR-021 point 7).
+const hitDiceKeyPrefix = 'hit_dice_d';
 
 class Character extends EngineModel {
   const Character.raw(super.json);

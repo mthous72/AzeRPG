@@ -254,6 +254,220 @@ void main() {
     });
   });
 
+  group('mixed hit dice and Pact Magic (#872)', () {
+    /// Fighter 3 / Wizard 2: 3d10 and 2d6, in the form ADR-021 point 7 sets.
+    MechanicalState mixed({
+      int current = 5,
+      int constitution = 14,
+      Map<String, int>? spent,
+      Map<String, int>? extra,
+    }) => MechanicalState.validate({
+      'hit_points_current': current,
+      'hit_points_maximum': 40,
+      'hit_dice': '3d10+2d6',
+      'ability_scores': {
+        'strength': 10,
+        'dexterity': 10,
+        'constitution': constitution,
+        'intelligence': 10,
+        'wisdom': 10,
+        'charisma': 10,
+      },
+      'resources': {'hit_dice_d10': 3, 'hit_dice_d6': 2, ...?extra},
+      'resources_spent': ?spent,
+    });
+
+    /// What [dice] (count, size) heal, rolled in order as the engine rolls
+    /// the first proposal of [turnId].
+    int healedBy(List<(int, int)> dice, {int modifier = 2}) {
+      final random = PyRandom(hitDiceSeed(turnId, 0));
+      var total = 0;
+      for (final (count, size) in dice) {
+        for (var die = 0; die < count; die++) {
+          final roll = random.randint(1, size) + modifier;
+          total += roll < 1 ? 1 : roll;
+        }
+      }
+      return total;
+    }
+
+    Map<String, dynamic> shortRestOf(int amount, {Object? size}) => {
+      'type': 'mechanical_change',
+      'updates': {
+        'character': 'player',
+        'change': shortRestChange,
+        'amount': amount,
+        'hit_die': ?size,
+      },
+      'reason': 'The story says so.',
+    };
+
+    test('reads the total, the largest size and what is left', () {
+      final state = mixed(spent: {'hit_dice_d10': 1, 'hit_dice_d6': 2});
+
+      expect(state.hitDiceTotal, 5);
+      expect(state.hitDieSize, 10);
+      expect(state.hitDiceBySize, {10: 3, 6: 2});
+      expect(state.hitDiceRemainingBySize, {10: 2, 6: 0});
+      expect(state.hitDiceRemaining, 2);
+    });
+
+    test('a one-size string reads as before, and sums repeated sizes', () {
+      final one = caster(hitDice: '3d8', hitDiceSpent: 1);
+
+      expect(one.hitDiceTotal, 3);
+      expect(one.hitDieSize, 8);
+      expect(one.hitDiceRemaining, 2);
+      expect(caster(hitDice: '2d8+1d8').hitDiceBySize, {8: 3});
+      expect(caster(hitDice: '3d8+').hitDiceTotal, isNull);
+    });
+
+    test('spends the largest die left when no size is named', () {
+      final result = apply([shortRestOf(1)], player: mixed());
+
+      expect(ari(result).resourcesSpent, {'hit_dice_d10': 1});
+      expect(ari(result).hitDiceSpent, 0);
+      expect(ari(result).hitPointsCurrent, 5 + healedBy([(1, 10)]));
+      expect(
+        result.outcomes.single.summary,
+        startsWith('Ari takes a short rest and spends 1 hit die (1d10): '),
+      );
+    });
+
+    test('moves on to the next size when the largest runs out', () {
+      final result = apply([shortRestOf(4)], player: mixed());
+
+      expect(ari(result).resourcesSpent, {'hit_dice_d10': 3, 'hit_dice_d6': 1});
+      expect(ari(result).hitPointsCurrent, 5 + healedBy([(3, 10), (1, 6)]));
+    });
+
+    test('spends dice of the size the player picks', () {
+      final result = apply([shortRestOf(2, size: 6)], player: mixed());
+
+      expect(ari(result).resourcesSpent, {'hit_dice_d6': 2});
+      expect(ari(result).hitPointsCurrent, 5 + healedBy([(2, 6)]));
+      final named = apply([shortRestOf(1, size: 'd6')], player: mixed());
+      expect(named.characters[MechanicalTarget.player]!.state.resourcesSpent, {
+        'hit_dice_d6': 1,
+      });
+    });
+
+    test('a size with none left spends nothing; one it lacks is refused', () {
+      final empty = mixed(spent: {'hit_dice_d6': 2});
+
+      expect(
+        apply([shortRestOf(1, size: 'd6')], player: empty).outcomes,
+        isEmpty,
+      );
+      final refused = apply([shortRestOf(1, size: 8)], player: mixed());
+      expect(refused.outcomes, isEmpty);
+      expect(ari(refused).hitDiceRemaining, 5);
+    });
+
+    test('heals at least 1 a die at a Constitution penalty', () {
+      final result = apply([shortRestOf(2)], player: mixed(constitution: 1));
+
+      expect(ari(result).hitPointsCurrent, 7);
+    });
+
+    test('the same turn rolls the same dice', () {
+      final first = apply([shortRestOf(3)], player: mixed());
+      final second = apply([shortRestOf(3)], player: mixed());
+
+      expect(ari(first).hitPointsCurrent, ari(second).hitPointsCurrent);
+    });
+
+    test('a short rest restores Pact slots, not the pooled slots', () {
+      final state = mixed(
+        spent: {'pact_slots_2': 2, 'spell_slots_1': 3, 'spell_slots_2': 1},
+        extra: {'pact_slots_2': 2, 'spell_slots_1': 4, 'spell_slots_2': 2},
+      );
+      final restores = shortRestResourcesOf('warlock', state, multiclass: true);
+
+      expect(restores, {'pact_slots_2'});
+      final result = apply(
+        [change(shortRestChange)],
+        player: state,
+        shortRest: restores,
+      );
+
+      expect(ari(result).resourcesSpent, {
+        'spell_slots_1': 3,
+        'spell_slots_2': 1,
+      });
+      expect(
+        result.outcomes.single.summary,
+        'Ari takes a short rest. Pact slots restored.',
+      );
+    });
+
+    test('Pact slots are found by prefix, in either class order', () {
+      final state = mixed(extra: {'pact_slots_1': 1, 'spell_slots_1': 4});
+
+      expect(shortRestResourcesOf('wizard', state, multiclass: true), {
+        'pact_slots_1',
+      });
+      expect(shortRestResourcesOf('warlock', state, multiclass: true), {
+        'pact_slots_1',
+      });
+      final none = mixed(extra: {'spell_slots_1': 4});
+      // Pooled slots of a multiclass sheet are never Pact slots.
+      expect(shortRestResourcesOf('warlock', none, multiclass: true), isEmpty);
+      // A one-class Warlock keeps its slots as spell_slots_<n>.
+      expect(shortRestResourcesOf('warlock', none), {'spell_slots_1'});
+      expect(shortRestResourcesOf('wizard', none), isEmpty);
+    });
+
+    test('a long rest restores every size and both slot pools', () {
+      final state = mixed(
+        current: 12,
+        spent: {
+          'hit_dice_d10': 2,
+          'hit_dice_d6': 1,
+          'pact_slots_2': 1,
+          'spell_slots_1': 2,
+        },
+        extra: {'pact_slots_2': 2, 'spell_slots_1': 4},
+      );
+      final after = longRest(state);
+
+      expect(after.resourcesSpent, isEmpty);
+      expect(after.hitDiceRemainingBySize, {10: 3, 6: 2});
+      expect(after.hitPointsCurrent, 40);
+    });
+
+    test('the prompt says the dice left of each size', () {
+      final text = mechanicsInstructions(
+        player: MechanicalCharacter(
+          characterId: userId,
+          name: 'Ari',
+          state: mixed(spent: {'hit_dice_d10': 1}),
+        ),
+        npc: MechanicalCharacter(
+          characterId: npcId,
+          name: 'Edrin',
+          state: MechanicalState.validate({
+            'hit_points_current': 8,
+            'hit_points_maximum': 8,
+          }),
+        ),
+      );
+
+      expect(text, contains('hit dice 2 of 3d10, 2 of 2d6'));
+      expect(text, isNot(contains('hit dice d10')));
+    });
+
+    test('the state round-trips with its dice by size', () {
+      final state = mixed(spent: {'hit_dice_d10': 1});
+      final again = MechanicalState.validate(
+        jsonDecode(jsonEncode(state.json)) as Map<String, dynamic>,
+      );
+
+      expect(again.hitDice, '3d10+2d6');
+      expect(again.hitDiceRemainingBySize, {10: 2, 6: 2});
+    });
+  });
+
   group('a long rest', () {
     test('restores hit points, hit dice, slots and resources', () {
       final result = apply(

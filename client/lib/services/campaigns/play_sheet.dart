@@ -12,6 +12,7 @@ import '../../engine/engine.dart'
         experienceForLevel,
         experienceOf,
         goldOf,
+        hitDiceResourcePrefix,
         itemEntry,
         itemsOf,
         parseItem,
@@ -153,9 +154,18 @@ PlaySheet playSheetOf(
   final hitDice = stats?.hitDice ?? state?.hitDice;
   if (hitDice != null && hitDice.isNotEmpty) {
     // With what is left once the story has spent some (#569).
-    final left = state != null && state.hitDiceSpent > 0
-        ? state.hitDiceRemaining
-        : null;
+    final sizes = state?.hitDiceBySize ?? const <int, int>{};
+    final remaining = state?.hitDiceRemainingBySize ?? const <int, int>{};
+    final spent =
+        state != null &&
+        (sizes.length > 1
+            ? remaining.entries.any((e) => e.value < sizes[e.key]!)
+            : state.hitDiceSpent > 0);
+    final left = !spent
+        ? null
+        : sizes.length > 1
+        ? [for (final e in remaining.entries) '${e.value}d${e.key}'].join(' + ')
+        : '${state.hitDiceRemaining}';
     vitals.add('Hit dice $hitDice${left == null ? '' : ', $left left'}');
   }
 
@@ -323,7 +333,8 @@ PlaySheet playSheetOf(
   // Other resources; the spell slots are under Spellcasting with a sheet.
   final resources = [
     for (final MapEntry(:key, :value) in (state?.resources ?? const {}).entries)
-      if (sheet == null || !key.startsWith(spellSlotResourcePrefix))
+      if (!key.startsWith(hitDiceResourcePrefix) &&
+          (sheet == null || !key.startsWith(spellSlotResourcePrefix)))
         '${_words(key)}: ${_left(state, key, value)}',
   ];
 
