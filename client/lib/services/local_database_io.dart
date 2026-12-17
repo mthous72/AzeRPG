@@ -61,8 +61,10 @@ class LocalDatabase implements LocalDatabaseApi {
   /// summaries (`story_summaries`); 8 stores pin state on campaign facts
   /// (#487); 9 keeps lore on campaign facts (#474); 13 allows a game master
   /// story with no player character (#779); 14 keeps an NPC's memories as
-  /// campaign facts, no longer in its state (#600).
-  static const schemaVersion = 14;
+  /// campaign facts, no longer in its state (#600); 15 lets a game master
+  /// story play the D&D 5e rules style, with checks and hit points for its
+  /// NPCs (#784).
+  static const schemaVersion = 15;
 
   /// The tables a campaign's rows are deleted from when it is replaced
   /// or deleted.

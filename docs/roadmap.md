@@ -29,13 +29,14 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 
 - **Play without game rules, and relationship roleplay:** a narrative play style with no dice or rules text (#286), characters without statistics (#287), a relationship campaign type (#288), relationship status in play and the journal (#289), and structured content limits, with romance only between adult characters (#290).
 - **Long-campaign memory (epic #476, merged 2026-12-12):** facts named in play go into the prompt first and stay a few turns, pinned facts, a model-written story summary of older turns, lorebook entries as lore facts, and recall tests that check planted details 30+ turns later.
+- **D&D 5e for stories you direct (#784):** a game master story can play the rules style; its NPCs roll checks and have hit points, conditions and death saves ([ADR-018](decisions/ADR-018-game-master-stories.md)).
 - **A campaign's own copies of its characters** ([ADR-016](decisions/ADR-016-campaign-character-copies.md), #515): editing a character in a campaign changes that campaign's turns.
 
 ## Next up
 
 1. **The pilot (M6).** Rehearse a rollback on a device (#370), then run the MVP release gate with a pilot user (#252). After it, decide which hidden features return to simple mode (#439).
 2. **The storybook play screen (#339),** then art polish (#363, #367).
-3. **Features outside the milestones,** filed as their own issues: several characters from one card (#785), narrator and NPC read-aloud voices (#772, #812–#816), chapter breaks (#751), NPC rules and behaviour (#784, #834–#836), and more rule systems (#669).
+3. **Features outside the milestones,** filed as their own issues: several characters from one card (#785), narrator and NPC read-aloud voices (#772, #812–#816), chapter breaks (#751), NPC behaviour (#834–#836; NPC rules, #784, shipped), and more rule systems (#669).
 4. **The `flutter_secure_storage` upgrade,** before the pilot, so saved keys survive it (see the plan above).
 5. **Google Play,** once it is off hold (#251, #656).
 
