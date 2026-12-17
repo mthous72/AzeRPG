@@ -96,7 +96,7 @@ What this shows:
 - **It can run in 2 GB, but not reliably.** In run 1 the app's memory fell from 314 MB to 187 MB during the first sentence, so the system was taking the model's pages back. That is why the load took three times longer and the first sentence took 40 s. Run 1 then stopped before it finished. I did not capture why, so a kill by the system is likely but not confirmed.
 - **Run 2 completed** once the system had settled, at a real-time factor near 3 and a peak of 617 MB.
 - **Speed at 2 GB is worse than at 3 GB** (2.7 to 3.2, against 1.7 to 2.9), and slower than real time throughout.
-- **Rule for the app:** below about 3 GB of total RAM, do not offer on-device Kokoro by default. Use the device voices.
+- **Rule for the app (decided 2026-12-17):** a phone must have 4 GB of RAM or more to use on-device Kokoro. Below that, use the device voices. The app and its settings must say so where the player turns the voice on. The 3 GB emulator run passed, but 3 GB leaves too little room once other apps are open, so the floor is 4 GB.
 
 The limits above still apply: this is an emulator on a busy host.
 
@@ -123,7 +123,7 @@ A Windows run on this machine would be only a CPU proxy and does not answer the 
 
 Until both are settled, do not plan feature work on it. A go also needs:
 
-- a RAM floor, below which the app uses device voices
+- the RAM floor, 4 GB (decided 2026-12-17), below which the app uses device voices and says why
 - a download-on-demand design (the model must not go in the base APK)
 - additions to `CREDITS.md` for Kokoro, the voices and any phonemizer data
 
