@@ -2,7 +2,7 @@
 
 Spike for issue #888. It changes no AzeRPG code. Date: 2026-12-17.
 
-**Status: desk research only. No measurement on a phone has been made, so there is no go or no-go yet.** No Android device or emulator was available in this session (`adb` is not installed). Everything below comes from web pages read on 2026-12-17 and from this repo. Items marked UNVERIFIED were not confirmed.
+**Status: desk research plus one emulator run. No measurement on a real phone has been made.** The emulator numbers are a floor on what to expect, not a phone result. See [Emulator results](#emulator-results). The desk-research parts come from web pages read on 2026-12-17 and from this repo. Items marked UNVERIFIED were not confirmed.
 
 ## Short answer
 
@@ -54,6 +54,32 @@ Verified in the repo:
 - `pubspec.yaml` already has `just_audio` for playback.
 - Cloud voices (`cloud_voice_provider.dart`) and #815 are the other `ClipSource`s.
 
+## Emulator results
+
+Run on 2026-12-17. A scratch Flutter app (not in the repo) with `sherpa_onnx` 2.0.4 loaded `kokoro-int8-multi-lang-v1_1` and generated four English sentences in a Dart isolate, voice 0, speed 1.0. Debug build, which matters little because inference is native.
+
+| | |
+|---|---|
+| Emulator | AVD `tasks_api36`, Android 16 (API 36), x86_64, started with 3 GB RAM and 4 cores, on an RTX laptop that was also running other programs |
+| Model files | `model.int8.onnx` 109 MB, `voices.bin` 52 MB, `espeak-ng-data` 18 MB, `dict` 14 MB, lexicons about 14 MB. Download archive 147 MB. 103 speakers, 24 kHz |
+| Native libraries in the APK (x86_64) | `libsherpa-onnx-c-api.so` and `libonnxruntime.so`. The first contains "espeak" strings; the others do not |
+| Load time | 4.8 to 7.8 s |
+| App memory before load | about 240 MB |
+| App memory after load | 545 to 556 MB |
+| Peak app memory (VmHWM) | 708 to 722 MB. After freeing the model, 391 to 405 MB stayed in use |
+| Generation, 2 threads | 5.7 s for 3.28 s of audio (real-time factor 1.72), then 2.14, 2.21 and 2.46 |
+| Generation, 4 threads | real-time factor 2.09 to 2.92. No faster than 2 threads |
+| Output | A valid 24 kHz WAV (157,658 bytes for 3.28 s). Nobody has listened to it |
+
+What this shows:
+
+- **Speed:** every sentence took longer to make than to play (real-time factor above 1). Reading aloud sentence by sentence would pause between sentences on this emulator. A real phone differs: its ARM cores, thermals and memory are not the host's. This is the number to repeat on a phone.
+- **Memory:** about 480 MB above the app's own use at peak, so a total near 720 MB. That fits a 3 or 4 GB phone. It is tight on a 2 GB phone, which was not tested.
+- **Without `espeak-ng-data`:** with `dataDir` left empty, the model still loaded and made English audio at the same speed. So English may work from the lexicon alone. Whether that holds for names, invented words or odd spellings was not tested. Audio quality without it was not heard.
+- **But the library still mentions espeak.** `libsherpa-onnx-c-api.so` contains "espeak" strings, so espeak-ng code is probably linked into the package's own binary. Dropping the data directory does not remove the GPL question. This needs a license review.
+
+Limits of this run: one emulator, one host, one machine load, four sentences, English only, no listening, no 2 GB run, no battery or heat, no background test, no cancel test.
+
 ## What a device run must measure (still to do)
 
 On the lowest-end phone the project targets, and one mid-range phone:
@@ -70,7 +96,12 @@ A Windows run on this machine would be only a CPU proxy and does not answer the 
 
 ## Go or no-go
 
-Not decided. It needs the device numbers and a settled espeak-ng answer. A go also needs:
+**Not a go yet, and not a no-go.** Two things block a decision:
+
+1. The espeak-ng license question. It stands even if the data directory can be dropped, because the package's native library mentions espeak.
+2. Speed on a real phone. The emulator was slower than real time. If a phone is too, on-device Kokoro would need a queue that works ahead, and even then long replies would pause.
+
+Until both are settled, do not plan feature work on it. A go also needs:
 
 - a RAM floor, below which the app uses device voices
 - a download-on-demand design (the model must not go in the base APK)
