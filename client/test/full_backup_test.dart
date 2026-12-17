@@ -207,6 +207,13 @@ void main() {
         ReadAloudSettingsStore.providerKey: 'gemini',
         ReadAloudSettingsStore.cloudVoicesKey: {'gemini': secret},
         ReadAloudSettingsStore.cloudConfirmedKey: ['gemini@$secret'],
+        // The speech server (#815) and its confirmation stay on the device.
+        ReadAloudSettingsStore.speechServerKey: {
+          'name': secret,
+          'baseUrl': 'http://$secret/v1',
+          'model': 'm',
+          'voice': 'v',
+        },
         'turn_events': {'events': secret},
         // Not a setting the app writes; a key must never travel however it
         // was stored.

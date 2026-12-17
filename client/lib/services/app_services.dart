@@ -67,6 +67,8 @@ import 'speech/elevenlabs_clip_source.dart';
 import 'speech/gemini_clip_source.dart';
 import 'settings/refusal_flag_store.dart';
 import 'speech/speech_engine.dart';
+import 'speech/speech_server_access.dart';
+import 'speech/speech_server_clip_source.dart';
 import 'speech/speech_service.dart';
 import 'settings/story_text_size_store.dart';
 import 'settings/theme_choice_store.dart';
@@ -195,6 +197,9 @@ class AppServices {
               settings: readAloud,
               cloud: cloudVoiceAccess,
               cloudEngineFor: _cloudEngine,
+              server: speechServerAccess,
+              serverEngine: _speechServerEngine,
+              serverSource: _speechServerSource,
             )
           : null;
     }
@@ -206,6 +211,34 @@ class AppServices {
     keyStore,
     readAloud,
   );
+
+  /// Whether the player's own speech server may be used, and its key (#815).
+  late final SpeechServerAccess speechServerAccess = SpeechServerAccess(
+    keyStore,
+    readAloud,
+  );
+
+  /// The speech server's clip source (#815): reads the saved profile and
+  /// the key for each request.
+  late final SpeechServerClipSource _speechServerSource =
+      SpeechServerClipSource(
+        httpClient,
+        () => readAloud.speechServer,
+        speechServerAccess.readKey,
+        () => speechServerAccess.canUse,
+      );
+
+  ClipSpeechEngine? _serverEngine;
+
+  /// The engine of the speech server: made when first used, released in
+  /// [close].
+  PreparingSpeechEngine _speechServerEngine() =>
+      _serverEngine ??= ClipSpeechEngine(
+        source: _speechServerSource,
+        cache: clipCache,
+        player: JustAudioClipPlayer(),
+        freshPreviews: true,
+      );
 
   final _cloudEngines = <CloudVoiceProvider, ClipSpeechEngine>{};
 
@@ -645,6 +678,8 @@ class AppServices {
       unawaited(engine.dispose().catchError((Object _) {}));
     }
     _cloudEngines.clear();
+    final server = _serverEngine;
+    if (server != null) unawaited(server.dispose().catchError((Object _) {}));
     advancedFeatures.dispose();
     startupMode.dispose();
     themeChoice.dispose();

@@ -75,7 +75,16 @@ final _sentenceEnd = RegExp('([.!?…]+["\'”’)\\]]*)(\\s+)|\\n\\s*\\n');
 /// a voice reads them as one passage. A sentence longer than [max] is cut
 /// at its last space before [max], or at [max] when it has none. Blank
 /// text gives no pieces.
-List<String> speechChunks(String text, {int max = 3500}) {
+List<String> speechChunks(String text, {int max = 3500}) =>
+    _pieces(text, max, joinSentences: true);
+
+/// [text] as one piece per sentence, for a speech server that is asked one
+/// sentence at a time (#815). A sentence longer than [max] is cut as
+/// [speechChunks] cuts it. Blank text gives no pieces.
+List<String> speechSentences(String text, {int max = 500}) =>
+    _pieces(text, max, joinSentences: false);
+
+List<String> _pieces(String text, int max, {required bool joinSentences}) {
   assert(max > 0);
   final sentences = <String>[];
   var start = 0;
@@ -112,7 +121,7 @@ List<String> speechChunks(String text, {int max = 3500}) {
     }
     if (sentence.isEmpty) continue;
     final joined = current.isEmpty ? 0 : current.length + 1;
-    if (joined + sentence.length > max) flush();
+    if (!joinSentences || joined + sentence.length > max) flush();
     if (current.isNotEmpty) current.write(' ');
     current.write(sentence);
   }

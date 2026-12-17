@@ -76,6 +76,7 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
     required this._source,
     required this._cache,
     required this._player,
+    this.freshPreviews = false,
   }) {
     _player.onCompleted = _clipCompleted;
     _player.onError = _clipFailed;
@@ -84,6 +85,11 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
   final ClipSource _source;
   final ClipCache _cache;
   final AudioClipPlayer _player;
+
+  /// Whether a passage with no campaign (**Try it**) drops its cached clips
+  /// first, so it asks the server again. A preview that replays a saved clip
+  /// says nothing about the server (#815).
+  final bool freshPreviews;
 
   VoidCallback? _onDone;
   void Function(String message)? _onError;
@@ -152,6 +158,11 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
     _pieces = [for (final piece in pieces) normalizeSpokenText(piece)];
     _nextPiece = 0;
     final keys = [for (final piece in pieces) _keyFor(piece).digest];
+    if (freshPreviews && campaignId == null) {
+      for (final digest in keys) {
+        await _cache.removeDigest(digest);
+      }
+    }
     _passageClips = keys;
     // The passage as a whole, with the same scope as its clips.
     final passage = _keyFor(_pieces.join('\n')).digest;

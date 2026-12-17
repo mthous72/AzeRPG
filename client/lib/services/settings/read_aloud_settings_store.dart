@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../local_database.dart';
 import '../speech/cloud_voice_provider.dart';
 import '../speech/speech_engine.dart';
+import '../speech/speech_server_profile.dart';
 
 /// The read-aloud speed steps (#769), in percent of normal speed. The same
 /// on every platform, so a backup restores the same speed anywhere.
@@ -33,19 +34,30 @@ class ReadAloudSettingsStore extends ChangeNotifier {
   static const speedKey = 'read_aloud_speed';
   static const autoKey = 'read_aloud_auto';
 
-  /// The voice provider (#770): `device`, `gemini` or `elevenlabs`.
+  /// The voice provider (#770, #815): `device`, `gemini`, `elevenlabs` or
+  /// [serverSource].
   static const providerKey = 'read_aloud_provider';
+
+  /// The providerKey value that selects the player's own speech server.
+  static const serverSource = 'server';
+
+  /// The speech server profile (#815): name, address, model and voice. Its
+  /// key is in secure storage, not here.
+  static const speechServerKey = 'read_aloud_speech_server';
 
   /// The chosen cloud voice of each provider, `{providerId: voiceId}`.
   static const cloudVoicesKey = 'read_aloud_cloud_voices';
 
-  /// The destinations the player confirmed sending text to.
+  /// The destinations the player confirmed sending text to. Cloud
+  /// providers and the speech server share the list; their entries differ.
   static const cloudConfirmedKey = 'read_aloud_cloud_confirmed';
 
   SpeechVoice? _voice;
   int _speed = ReadAloudSpeed.standard;
   bool _autoRead = false;
   CloudVoiceProvider? _provider;
+  bool _serverSelected = false;
+  SpeechServerProfile? _speechServer;
   Map<String, String> _cloudVoices = const {};
   Set<String> _confirmed = const {};
   final Set<String> _setByPlayer = {};
@@ -67,6 +79,30 @@ class ReadAloudSettingsStore extends ChangeNotifier {
 
   /// The cloud voice provider, or null for the device's voices (#770).
   CloudVoiceProvider? get provider => _provider;
+
+  /// Whether the player chose their own speech server (#815). That does not
+  /// mean it may be used: see [serverReady].
+  bool get serverSelected => _serverSelected;
+
+  /// The saved speech server profile, or null.
+  SpeechServerProfile? get speechServer => _speechServer;
+
+  /// Whether the player confirmed sending text to [profile]'s resolved
+  /// address.
+  bool isServerConfirmed(SpeechServerProfile profile) {
+    final destination = profile.destination;
+    return destination != null && _confirmed.contains(destination);
+  }
+
+  /// Whether the speech server is chosen, complete and confirmed: the only
+  /// state in which any text may be sent to it.
+  bool get serverReady {
+    final profile = _speechServer;
+    return _serverSelected &&
+        profile != null &&
+        profile.isComplete &&
+        isServerConfirmed(profile);
+  }
 
   /// The voice chosen for [provider], or null.
   String? cloudVoice(CloudVoiceProvider provider) => _cloudVoices[provider.id];
@@ -101,11 +137,16 @@ class ReadAloudSettingsStore extends ChangeNotifier {
     final speed = await _get(speedKey);
     final auto = await _get(autoKey);
     final provider = await _get(providerKey);
+    final server = await _get(speechServerKey);
     final voices = await _get(cloudVoicesKey);
     final confirmed = await _get(cloudConfirmedKey);
     if (_disposed) return;
     if (!_setByPlayer.contains(providerKey)) {
       _provider = CloudVoiceProvider.byId(provider);
+      _serverSelected = provider == serverSource;
+    }
+    if (!_setByPlayer.contains(speechServerKey)) {
+      _speechServer = SpeechServerProfile.fromJson(server);
     }
     if (!_setByPlayer.contains(cloudVoicesKey)) {
       _cloudVoices = {
@@ -177,8 +218,39 @@ class ReadAloudSettingsStore extends ChangeNotifier {
   Future<void> setProvider(CloudVoiceProvider? provider) {
     _setByPlayer.add(providerKey);
     _provider = provider;
+    _serverSelected = false;
     notifyListeners();
     return _database.putSetting(providerKey, provider?.id ?? 'device');
+  }
+
+  /// Chooses the player's own speech server (#815). It is not used until
+  /// [serverReady]: a profile, and a confirmation of its address.
+  Future<void> selectServer() {
+    _setByPlayer.add(providerKey);
+    _provider = null;
+    _serverSelected = true;
+    notifyListeners();
+    return _database.putSetting(providerKey, serverSource);
+  }
+
+  /// Saves [profile] as the speech server profile (#815). Whatever was
+  /// confirmed before stays confirmed for its own address only.
+  Future<void> saveSpeechServer(SpeechServerProfile profile) {
+    _setByPlayer.add(speechServerKey);
+    _speechServer = profile;
+    notifyListeners();
+    return _database.putSetting(speechServerKey, profile.toJson());
+  }
+
+  /// Records that the player confirmed sending text to [profile]'s resolved
+  /// address (#815). Does nothing for a profile with no valid address.
+  Future<void> confirmServer(SpeechServerProfile profile) {
+    final destination = profile.destination;
+    if (destination == null) return Future.value();
+    _setByPlayer.add(cloudConfirmedKey);
+    _confirmed = {..._confirmed, destination};
+    notifyListeners();
+    return _database.putSetting(cloudConfirmedKey, _confirmed.toList());
   }
 
   /// Chooses [voiceId] for [provider], or its default for null.
