@@ -305,6 +305,7 @@ class DeviceTurnEngine {
     required TurnTrace trace,
     RuleCheckResult? check,
     CheckAdvantage checkAdvantage = CheckAdvantage.none,
+    String? checkActor,
     DeathSaveRoll? deathSave,
     List<DeathSaveRoll> deathSaves = const [],
     bool opening = false,
@@ -514,7 +515,11 @@ class DeviceTurnEngine {
           : [
               for (final roll in saves) '[death save]\n${roll.instruction}',
               if (check != null)
-                checkResultInstruction(check, advantage: checkAdvantage),
+                checkResultInstruction(
+                  check,
+                  advantage: checkAdvantage,
+                  actor: checkActor,
+                ),
             ].join('\n\n'),
     );
     final beat = position?.beat;
@@ -567,15 +572,25 @@ class DeviceTurnEngine {
     // A Narrative campaign rolls nothing, and asks nothing.
     if (context.narrative) return null;
     final campaign = context.campaign;
+    // A game master story's check belongs to a named character of its cast
+    // (#848); with none there is nobody to roll for.
+    final gameMaster = campaign.isGameMaster;
+    final cast = [
+      ?context.npc,
+      for (final other in context.cast) other.character,
+    ];
+    if (gameMaster && cast.isEmpty) return null;
     // The check is decided without what could not be read.
     final read = await _orNull(
       () async => (
         outlinePosition(await _store.engineState.approvedOutline(campaign.id)),
-        await _checkStats(context, campaign.userCharacterId),
+        gameMaster
+            ? CheckStats.none
+            : await _checkStats(context, campaign.userCharacterId),
       ),
     );
     final position = read?.$1;
-    final stats = read?.$2 ?? CheckStats.none;
+    var stats = read?.$2 ?? CheckStats.none;
     final scene = position?.scene;
     final beat = position?.beat;
     final settings = effectiveModelSettings(campaign, defaults: defaults);
@@ -592,6 +607,8 @@ class DeviceTurnEngine {
       lastNarration: existing.isEmpty ? '' : _text(existing.last['narration']),
       houseRules: houseRulesText(context.houseRules),
       rules: rules,
+      gameMaster: gameMaster,
+      cast: [for (final character in cast) character.name],
     );
     Future<(CheckDecisionReply, bool)> ask(int outputTokens) async {
       final reply = await complete(
@@ -603,7 +620,13 @@ class DeviceTurnEngine {
         ),
       );
       if (reply.cutOff) trace.checkCutOff = true;
-      return (parseCheckDecision(reply.text), reply.cutOff);
+      return (
+        parseCheckDecision(
+          reply.text,
+          cast: gameMaster ? [for (final c in cast) c.name] : null,
+        ),
+        reply.cutOff,
+      );
     }
 
     var (reply, cutOff) = await ask(checkDecisionOutputTokens);
@@ -615,6 +638,23 @@ class DeviceTurnEngine {
     trace.checkDecisionUnreadable = !reply.readable;
     final decision = reply.decision;
     if (decision == null) return null;
+    String? actor;
+    if (gameMaster) {
+      // Rolling for the wrong character is worse than no roll: a missing or
+      // unknown name asks for no check (#848).
+      final named = decision.character?.trim().toLowerCase();
+      final npc = named == null
+          ? null
+          : cast.where((c) => c.name.trim().toLowerCase() == named).firstOrNull;
+      if (npc == null) {
+        trace.checkActorUnknown = true;
+        return null;
+      }
+      actor = npc.name;
+      // An NPC with no sheet or state rolls with scores of 10.
+      stats =
+          await _orNull(() => _checkStats(context, npc.id)) ?? CheckStats.none;
+    }
     final request = checkRequest(
       decision,
       stats: stats,
@@ -627,6 +667,7 @@ class DeviceTurnEngine {
       request,
       NarrativeCheckEngine(env: env).resolve(request),
       advantage: checkAdvantageOf(decision, stats: stats, rules: rules),
+      actor: actor,
     );
   }
 
@@ -782,10 +823,15 @@ class DeviceTurnEngine {
           // shows it as it was shown in play.
           if (outcome.kind == ruleCheckOutcomeKind &&
               check != null &&
-              !check.advantage.isEmpty)
+              (!check.advantage.isEmpty || check.actor != null))
             {
               ...outcome.json,
-              'payload': {...outcome.payload, ...check.advantage.json},
+              'payload': {
+                ...outcome.payload,
+                ...check.advantage.json,
+                // Whose check it was, in a game master story (#848).
+                'actor': ?check.actor,
+              },
             }
           else
             outcome.json,
@@ -1750,6 +1796,7 @@ class TurnCheck {
     this.request,
     this.result, {
     this.advantage = CheckAdvantage.none,
+    this.actor,
   });
 
   final NarrativeCheckRequest request;
@@ -1758,8 +1805,13 @@ class TurnCheck {
   /// What gave the check advantage, disadvantage or a penalty (#571).
   final CheckAdvantage advantage;
 
+  /// The name of the character the check was rolled for, in a game master
+  /// story (#848); null for a player's check.
+  final String? actor;
+
   /// The result as the player is shown it.
-  String get summary => describeCheck(result, advantage: advantage);
+  String get summary =>
+      describeCheck(result, advantage: advantage, actor: actor);
 }
 
 /// A turn's prompt, and the active beat it asked the model about.

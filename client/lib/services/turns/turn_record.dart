@@ -60,6 +60,9 @@ class TurnRecord {
             advantage: CheckAdvantage.fromJson(
               index < payloads.length ? payloads[index] : null,
             ),
+            actor: checkActorOf(
+              index < payloads.length ? payloads[index] : null,
+            ),
           ),
         );
       } on EngineValueError {

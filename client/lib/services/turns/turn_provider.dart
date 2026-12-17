@@ -297,6 +297,10 @@ class TurnTrace {
   /// then played without a check.
   bool checkDecisionUnreadable = false;
 
+  /// Whether a game master story's check decision named no character of the
+  /// cast, or one that is not in it (#848). No check is rolled.
+  bool checkActorUnknown = false;
+
   /// Whether a request on whether a check is needed was cut off at its
   /// output limit (#517).
   bool checkCutOff = false;

@@ -307,7 +307,10 @@ class DirectTurnProvider implements TurnProvider {
     // A character still down after the save cannot act, so has no check.
     if (narrativeChecks &&
         !opening &&
-        (deathSaves.isEmpty ||
+        // A game master story's other characters can still act while one
+        // is dying (#848).
+        (context.campaign.isGameMaster ||
+            deathSaves.isEmpty ||
             deathSaves.every(
               (roll) => roll.outcome == DeathSaveOutcome.revived,
             ))) {
@@ -401,6 +404,7 @@ class DirectTurnProvider implements TurnProvider {
       trace: trace,
       check: check?.result,
       checkAdvantage: check?.advantage ?? CheckAdvantage.none,
+      checkActor: check?.actor,
       deathSaves: deathSaves,
       opening: opening,
       openingGreeting: openingParts,

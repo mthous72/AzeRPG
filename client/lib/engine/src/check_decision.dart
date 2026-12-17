@@ -67,6 +67,23 @@ const checkDecisionInstructions =
     '$situationalAdvantageInstruction\n'
     'The engine sets the target number from the difficulty and rolls the dice. Never state a roll or a result.';
 
+/// Tells the model how to say whether a character's action in a game master
+/// story needs a check (#848). Written without the player-story wording, so
+/// the game master wording rewrite never touches it; [checkDecisionInstructions]
+/// stays as it is for a player story.
+const checkDecisionInstructionsGameMaster =
+    'You are the rules referee of a role-playing story told by a game master. Decide whether a character\'s action in the game master\'s direction needs a dice check before it is narrated. Do not narrate.\n'
+    'A check is needed only when the outcome is uncertain and failing would matter. Talking, moving, looking around, and anything sure to work or sure to fail need none. At most one check is made.\n'
+    'Respond with exactly one JSON object and nothing else: no Markdown and no code fences.\n'
+    'When no check is needed: {"check": null}\n'
+    'When one is: {"check": {"character": "<name>", "kind": "<kind>", "ability": "<ability>", "skill": "<skill or save, or null>", "difficulty": "<difficulty>", "reason": "<why, in one sentence>"}}\n'
+    '"character" is the name of the one character who makes the check, exactly as it is written in the Characters line.\n'
+    '"kind" is "ability", "skill" or "saving_throw".\n'
+    '"ability" is "strength", "dexterity", "constitution", "intelligence", "wisdom" or "charisma".\n'
+    '"difficulty" is "easy", "moderate", "hard" or "very_hard".\n'
+    '$situationalAdvantageInstruction\n'
+    'The engine sets the target number from the difficulty and rolls the dice. Never state a roll or a result.';
+
 /// The line of [checkDecisionInstructions] that lets the model ask for
 /// advantage or disadvantage (#571).
 const situationalAdvantageInstruction =
@@ -84,6 +101,16 @@ String checkDecisionInstructionsFor(EngineRules rules) =>
         '',
       );
 
+/// [checkDecisionInstructionsGameMaster] under the campaign's engine [rules],
+/// as [checkDecisionInstructionsFor] does for a player story.
+String checkDecisionInstructionsGameMasterFor(EngineRules rules) =>
+    rules.situationalAdvantage
+    ? checkDecisionInstructionsGameMaster
+    : checkDecisionInstructionsGameMaster.replaceFirst(
+        '$situationalAdvantageInstruction\n',
+        '',
+      );
+
 /// A check the model asked for.
 class CheckDecision {
   const CheckDecision({
@@ -93,6 +120,7 @@ class CheckDecision {
     this.skill,
     this.reason = '',
     this.advantage = AdvantageState.normal,
+    this.character,
   });
 
   /// One of `CheckKind.values`.
@@ -113,6 +141,11 @@ class CheckDecision {
   /// Whether the model said the situation gives the check advantage or
   /// disadvantage (#571): one of [AdvantageState.values].
   final String advantage;
+
+  /// The cast member the check is for, as the cast writes the name (#848):
+  /// set only by a game master story's reply naming a member of the cast
+  /// (see [parseCheckDecision]), null otherwise.
+  final String? character;
 }
 
 /// The messages that ask a model whether [playerInput] needs a check:
@@ -131,12 +164,19 @@ class CheckDecision {
 ///
 /// [rules], the campaign's engine rules (#670), choose the instructions
 /// (see [checkDecisionInstructionsFor]).
+///
+/// With [gameMaster] (#848) the instructions are
+/// [checkDecisionInstructionsGameMaster], the request names the [cast] on a
+/// `Characters:` line, and the input is the game master's direction. A
+/// player story's messages are exactly as before.
 List<ChatMessage> checkDecisionMessages({
   required String playerInput,
   String sceneContext = '',
   String lastNarration = '',
   String houseRules = '',
   EngineRules rules = EngineRules.standard,
+  bool gameMaster = false,
+  List<String> cast = const [],
 }) {
   final before = lastNarration.length > _sceneSoFarLimit
       ? cutTextStart(lastNarration, _sceneSoFarLimit)
@@ -148,10 +188,19 @@ List<ChatMessage> checkDecisionMessages({
   return [
     ChatMessage(
       'system',
-      withHouseRules(checkDecisionInstructionsFor(rules), houseRules),
+      withHouseRules(
+        gameMaster
+            ? checkDecisionInstructionsGameMasterFor(rules)
+            : checkDecisionInstructionsFor(rules),
+        houseRules,
+      ),
     ),
     if (context.isNotEmpty) ChatMessage('user', context),
-    ChatMessage('user', 'Player action: $playerInput'),
+    if (gameMaster) ...[
+      ChatMessage('user', 'Characters: ${cast.join(', ')}'),
+      ChatMessage('user', 'Direction: $playerInput'),
+    ] else
+      ChatMessage('user', 'Player action: $playerInput'),
   ];
 }
 
@@ -194,7 +243,14 @@ class CheckDecisionReply {
 /// - A skill that is not a 5e skill is dropped, and the check is a plain
 ///   ability check of the named ability.
 /// - A saving throw's skill or save is kept as the model wrote it.
-CheckDecisionReply parseCheckDecision(String raw) {
+///
+/// With [cast] (#848), the names of a game master story's characters, the
+/// reply's optional `character` is matched against them without regard to
+/// case and surrounding space, and [CheckDecision.character] is the cast's
+/// own spelling. A missing name, one that is not a string and one that is not
+/// in the cast leave it null: the reply is still readable, and the caller
+/// rolls nothing. Without [cast] (a player story) the field is ignored.
+CheckDecisionReply parseCheckDecision(String raw, {List<String>? cast}) {
   final Object? payload;
   try {
     payload = pyJsonDecode(stripCodeFence(raw));
@@ -226,6 +282,16 @@ CheckDecisionReply parseCheckDecision(String raw) {
     return const CheckDecisionReply.unreadable();
   }
   final named = skill is String ? pyStrip(skill) : '';
+  String? character;
+  if (cast != null && check['character'] is String) {
+    final wanted = pyStrip(check['character'] as String).toLowerCase();
+    for (final name in cast) {
+      if (wanted.isNotEmpty && pyStrip(name).toLowerCase() == wanted) {
+        character = name;
+        break;
+      }
+    }
+  }
   var checked = kind;
   var rolled = ability;
   String? shown;
@@ -265,6 +331,7 @@ CheckDecisionReply parseCheckDecision(String raw) {
               asked == AdvantageState.disadvantage
           ? asked
           : AdvantageState.normal,
+      character: character,
     ),
   );
 }
@@ -409,9 +476,14 @@ String _capital(String text) =>
 /// rest of the other modifier as `other`. The campaign's engine rules that
 /// changed the check (#670) follow the outcome, such as `House rule: no
 /// armor disadvantage.`
+///
+/// With [actor] (#848), a game master story's character, the line starts
+/// with their name: `Teo: Dexterity check: ...`. Without, as for a player,
+/// it is as it always was.
 String describeCheck(
   RuleCheckResult result, {
   CheckAdvantage advantage = CheckAdvantage.none,
+  String? actor,
 }) {
   final roll = result.breakdown;
   final skill = result.skillOrSave;
@@ -435,8 +507,9 @@ String describeCheck(
     for (final penalty in advantage.penalties)
       '${penalty.reason}: ${_signed(penalty.amount)}',
   ].join(', ');
+  final who = actor == null || actor.isEmpty ? '' : '$actor: ';
   final outcome =
-      '$what: $parts = ${roll.total} against ${roll.dc}. '
+      '$who$what: $parts = ${roll.total} against ${roll.dc}. '
       '${roll.success ? 'Success' : 'Failure'}.';
   return switch (advantage.houseRulesDescription) {
     final rules? => '$outcome $rules',
@@ -447,13 +520,30 @@ String describeCheck(
 /// What a turn's prompt tells the model about [result], rolled with
 /// [advantage]: the result is the engine's and the narration must follow
 /// it.
+///
+/// With [actor] (#848) the check is that character's: "The engine rolled a
+/// check for Teo's action...".
 String checkResultInstruction(
   RuleCheckResult result, {
   CheckAdvantage advantage = CheckAdvantage.none,
+  String? actor,
 }) =>
     '[rules result]\n'
-    'The engine rolled a check for this action, and its result is final.\n'
-    '${describeCheck(result, advantage: advantage)}\n'
+    'The engine rolled a check for '
+    '${actor == null || actor.isEmpty ? 'this action' : "$actor's action"}, '
+    'and its result is final.\n'
+    '${describeCheck(result, advantage: advantage, actor: actor)}\n'
     'Narrate a ${result.breakdown.success ? 'success' : 'failure'} that fits '
     'the scene. Do not roll again, and do not change or contradict the '
     'result.';
+
+/// The name a game master story's check outcome payload records for the
+/// character the check was rolled for (#848): the `actor` string, or null
+/// for anything that is not a non-empty string.
+String? checkActorOf(Object? payload) {
+  if (payload is! Map) return null;
+  final actor = payload['actor'];
+  if (actor is! String) return null;
+  final trimmed = pyStrip(actor);
+  return trimmed.isEmpty ? null : trimmed;
+}
