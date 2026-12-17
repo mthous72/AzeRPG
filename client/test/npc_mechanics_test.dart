@@ -195,6 +195,25 @@ void main() {
       expect(mara(result).hitPointsCurrent, 0);
     });
 
+    test('no condition is removed from the dead (#857)', () {
+      final dead = state(current: 0, conditions: ['unconscious', 'dead']);
+      final result = apply([
+        change('Mara', 'condition_removed', condition: 'unconscious'),
+      ], cast(mara: dead));
+      expect(result.rejected, hasLength(1));
+      expect(result.changed, isEmpty);
+      expect(mara(result).conditions, ['unconscious', 'dead']);
+    });
+
+    test('a living unconscious NPC can still be woken (#857)', () {
+      final down = state(current: 0, conditions: ['unconscious']);
+      final result = apply([
+        change('Mara', 'condition_removed', condition: 'unconscious'),
+      ], cast(mara: down));
+      expect(result.rejected, isEmpty);
+      expect(mara(result).conditions, isNot(contains('unconscious')));
+    });
+
     test('rests and resources go by NPC name', () {
       final caster = state(
         current: 4,
