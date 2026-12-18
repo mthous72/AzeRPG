@@ -17,6 +17,7 @@ import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/same_name.dart';
 import 'support/memory_database.dart';
 import 'support/png_fixtures.dart';
 
@@ -149,6 +150,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(use);
     await tester.pumpAndSettle();
+    // A name already saved is asked about (#974): keep both, so the
+    // campaign's own check on names is what is tested.
+    await answerSameName(tester);
     expect(find.byType(CharacterSetupPage), findsNothing);
   }
 

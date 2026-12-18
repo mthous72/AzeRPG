@@ -303,6 +303,13 @@ class CampaignCopyStore implements CampaignStore {
   final String campaignId;
   final String characterId;
 
+  /// Nothing here is saved in the library, so nothing is overwritten.
+  @override
+  Future<List<SameNamedCharacter>> charactersNamed(
+    String name,
+    String role,
+  ) async => const [];
+
   @override
   Future<List<CampaignSummary>> listCampaigns() => inner.listCampaigns();
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../services/characters/character_copies.dart';
 import '../../services/characters/character_library_service.dart';
 import '../../services/user_messages.dart';
 
@@ -33,7 +34,11 @@ class _FillCardsDialogState extends State<FillCardsDialog> {
 
   Future<void> _load() async {
     try {
-      final characters = await widget.library.list();
+      // Each saved character once (#974).
+      final characters = distinctCharacters(
+        await widget.library.list(),
+        (entry) => entry.character.json,
+      );
       if (!mounted) return;
       setState(() {
         _characters = characters;

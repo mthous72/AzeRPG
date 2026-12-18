@@ -5,6 +5,7 @@ import '../local_database_api.dart';
 import 'card_character_suggester.dart';
 import 'card_characters.dart';
 import 'character_card.dart';
+import 'character_copies.dart';
 
 /// What [CardCharacterService.saveAll] did.
 class CardCharactersSaved {
@@ -132,8 +133,12 @@ class CardCharacterService {
               when link.fingerprint == fingerprint && rowIds.contains(link.id))
             link.id,
       ];
+      // The same card saved before, such as by an earlier import (#974).
+      final saved = savedCopyOf(card, rows);
       if (earlier.isNotEmpty) {
         cardId = earlier.first;
+      } else if (saved != null) {
+        cardId = saved['id'] as String;
       } else {
         cardId = ownId ?? _newId();
         writes.add((

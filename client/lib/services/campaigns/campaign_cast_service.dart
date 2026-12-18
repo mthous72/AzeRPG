@@ -9,6 +9,7 @@ import '../character_generator.dart';
 import '../characters/card_character_service.dart';
 import '../characters/card_repair.dart';
 import '../characters/character_card.dart';
+import '../characters/character_copies.dart';
 import '../characters/lorebook_suggester.dart';
 import '../settings/favorite_characters_store.dart';
 import '../diagnostic_logger.dart';
@@ -212,14 +213,20 @@ class CampaignCastService {
       campaign['primary_npc_id'],
       for (final member in members) member.id,
     };
+    // Each saved NPC once, and none that is a copy of one in the campaign
+    // (#974).
     final candidates =
-        [
-          for (final row in byId.values)
-            if (row['role'] == CharacterRole.npc.wire &&
-                !taken.contains(row['id']) &&
-                !isUnnamedCharacter(jsonText(row['name'])))
-              SavedCharacter(row),
-        ]..sort(
+        distinctCharacters(
+          [
+            for (final row in byId.values)
+              if (row['role'] == CharacterRole.npc.wire &&
+                  !taken.contains(row['id']) &&
+                  !isUnnamedCharacter(jsonText(row['name'])))
+                SavedCharacter(row),
+          ],
+          (character) => character.json,
+          taken: [for (final id in taken) ?byId[id]],
+        )..sort(
           (a, b) =>
               jsonText(a.json['name'])
                   .toLowerCase()

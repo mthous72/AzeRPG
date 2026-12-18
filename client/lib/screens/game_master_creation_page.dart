@@ -9,6 +9,7 @@ import '../services/campaigns/campaign_store.dart';
 import '../services/characters/card_character_service.dart';
 import '../services/characters/card_greetings.dart';
 import '../services/characters/character_card.dart';
+import '../services/characters/character_copies.dart';
 import '../services/characters/character_import_service.dart';
 import '../services/characters/character_library_service.dart';
 import '../services/characters/lorebook_suggester.dart';
@@ -257,13 +258,18 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
     }
     if (!mounted) return null;
     final chosen = {for (final npc in _npcs) npc.id};
-    final candidates = [
-      for (final entry in saved)
-        if (entry.character.json['role'] == CharacterRole.npc.wire &&
-            !isUnnamedCharacter(jsonText(entry.character.json['name'])) &&
-            !chosen.contains(entry.id))
-          entry.character,
-    ];
+    // Each saved NPC once, and none that is a copy of one chosen (#974).
+    final candidates = distinctCharacters(
+      [
+        for (final entry in saved)
+          if (entry.character.json['role'] == CharacterRole.npc.wire &&
+              !isUnnamedCharacter(jsonText(entry.character.json['name'])) &&
+              !chosen.contains(entry.id))
+            entry.character,
+      ],
+      (character) => character.json,
+      taken: [for (final npc in _npcs) npc.json],
+    );
     if (candidates.isEmpty) return true;
     return showDialog<Object>(
       context: context,

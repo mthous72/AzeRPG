@@ -597,6 +597,13 @@ class FakeCampaignStore implements CampaignStore {
     required String expectedRole,
   }) => throw UnimplementedError();
 
+  /// No saved character has the name, unless a test says otherwise.
+  @override
+  Future<List<SameNamedCharacter>> charactersNamed(
+    String name,
+    String role,
+  ) async => const [];
+
   @override
   Future<List<CampaignSnapshot>> listSnapshots(String campaignId) =>
       throw UnimplementedError();
