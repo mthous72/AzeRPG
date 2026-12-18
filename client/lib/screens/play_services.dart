@@ -18,6 +18,7 @@ import '../services/places/places_service.dart';
 import '../services/portable/story_exporter.dart';
 import '../services/secure_key_store.dart';
 import '../services/settings/advanced_features_store.dart';
+import '../services/crash/turn_events.dart';
 import '../services/settings/director_mode_store.dart';
 import '../services/settings/npc_intent_store.dart';
 import '../services/settings/read_aloud_settings_store.dart';
@@ -58,6 +59,7 @@ class PlayServices {
     this.speech,
     this.storyVoices,
     this.directorMode,
+    this.turnEvents,
     this.npcIntent,
     this.defaultModels,
     this.story,
@@ -88,6 +90,9 @@ class PlayServices {
   final SpeechService? speech;
   final StoryVoicesService? storyVoices;
   final DirectorModeStore? directorMode;
+
+  /// The turn events, for Behind the scenes (#956).
+  final TurnEventStore? turnEvents;
   final NpcIntentStore? npcIntent;
   final DefaultModelsService? defaultModels;
   final StoryExporter? story;
@@ -137,6 +142,7 @@ class PlayServices {
     speech: speech,
     storyVoices: storyVoices,
     directorMode: directorMode,
+    turnEvents: turnEvents,
     npcIntent: npcIntent,
     defaultModels: defaultModels,
     story: story,

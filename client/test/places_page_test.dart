@@ -32,6 +32,7 @@ import 'support/memory_database.dart';
 import 'support/sse.dart';
 import 'support/story_map_reply.dart';
 import 'support/settle.dart';
+import 'support/diagnostics.dart';
 
 const campaignId = 'c';
 
@@ -649,7 +650,7 @@ void main() {
       await openPlay(tester);
 
       expect(find.byTooltip('Map and places'), findsNothing);
-      expect(find.byTooltip('Reload campaign'), findsOneWidget);
+      expect(await reloadOffered(tester), isTrue);
     });
   });
   group('build map from the story', () {

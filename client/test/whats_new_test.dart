@@ -295,8 +295,8 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       // Only Starter quests was opened: Map and places (#950) and the
       // Settings dots (#951) the resume menu's (#952), the play settings'
-      // (#953), the Characters hub's (#954) and the Story page's (#955) keep
-      // theirs.
+      // (#953), the Characters hub's (#954), the Story page's (#955) and
+      // Behind the scenes' (#956) keep theirs.
       expect(
         database.settings[FirstUseStore.dotsKey],
         unorderedEquals([
@@ -310,6 +310,8 @@ void main() {
           ...NewDotIds.inCharactersHub,
           NewDotIds.storyPage,
           ...NewDotIds.inStoryPage,
+          NewDotIds.diagnostics,
+          ...NewDotIds.inDiagnostics,
         ]),
       );
 

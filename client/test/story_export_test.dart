@@ -415,8 +415,8 @@ void main() {
       return provider;
     }
 
-    /// Whether Export story is enabled: under More, or an icon on a wide
-    /// window in Advanced mode, where every action is an icon. Not
+    /// Whether Export story is enabled: under More at every width (#956),
+    /// or an icon when a test has no More. Not
     /// pumpAndSettle, which does not return while a turn plays.
     Future<bool> exportEnabled(WidgetTester tester) async {
       final more = find.byKey(const Key('play-more'));
@@ -442,17 +442,14 @@ void main() {
 
       testWidgets('exports the story in $name', (tester) async {
         await open(tester, advanced: advanced, size: size);
-        if (!advanced || size.width < 720) {
-          await tester.tap(find.byKey(const Key('play-more')));
-          await tester.pumpAndSettle();
-          expect(
-            find.widgetWithText(MenuItemButton, 'Export story'),
-            findsOneWidget,
-          );
-          await tester.tap(find.byKey(const Key('export-story')));
-        } else {
-          await tester.tap(find.byTooltip('Export story'));
-        }
+        // Under More at every width (#956).
+        await tester.tap(find.byKey(const Key('play-more')));
+        await tester.pumpAndSettle();
+        expect(
+          find.widgetWithText(MenuItemButton, 'Export story'),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('export-story')));
         // The export reads the database outside the fake clock.
         await waitFor(
           tester,

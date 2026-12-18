@@ -9,7 +9,6 @@ import 'services/campaigns/campaign_store.dart' show GameMasterStoryStore;
 import 'screens/credits_page.dart';
 import 'screens/character_library_page.dart';
 import 'screens/crash_reports_page.dart';
-import 'screens/turn_events_page.dart';
 import 'screens/providers_page.dart';
 import 'screens/resume_campaign_page.dart';
 import 'screens/settings_page.dart';
@@ -597,6 +596,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
     speech: services.speech,
     storyVoices: services.storyVoices,
     directorMode: services.directorMode,
+    turnEvents: services.turnEvents,
     npcIntent: services.npcIntent,
     defaultModels: services.defaultModels,
     story: services.storyExporter,
@@ -675,14 +675,6 @@ class _CampaignsPageState extends State<CampaignsPage> {
           cardCharacters: services.cardCharacters,
           saveFile: widget.saveBundle,
         ),
-      ),
-    );
-  }
-
-  void _openTurnEvents(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => TurnEventsPage(store: services.turnEvents),
       ),
     );
   }
@@ -848,7 +840,6 @@ class _CampaignsPageState extends State<CampaignsPage> {
                           ...backup,
                           ...updates,
                           ('Crash reports', () => _openCrashReports(context)),
-                          ('Turn events', () => _openTurnEvents(context)),
                           ('Credits and licenses', () => _openCredits(context)),
                         ]
                       : [

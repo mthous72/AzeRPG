@@ -28,7 +28,6 @@ const _tools = [
   'Providers',
   'Characters',
   'Crash reports',
-  'Turn events',
   'Credits and licenses',
 ];
 

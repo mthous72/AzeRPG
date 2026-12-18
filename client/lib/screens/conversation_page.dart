@@ -38,11 +38,12 @@ import '../services/settings/first_use_store.dart';
 import '../services/settings/story_text_size_store.dart';
 import '../services/speech/speech_service.dart';
 import '../services/speech/story_voices_service.dart';
+import '../services/crash/turn_events.dart';
 import '../services/turn_stream_client.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'campaign_character_editing.dart';
-import 'last_prompt_page.dart';
+import 'diagnostics_page.dart';
 import 'map_page.dart';
 import 'characters_hub_page.dart';
 import 'places_page.dart';
@@ -95,6 +96,7 @@ class ConversationPage extends StatefulWidget {
     this.speech,
     this.storyVoices,
     this.directorMode,
+    this.turnEvents,
     this.npcIntent,
     this.defaultModels,
     this.story,
@@ -188,6 +190,10 @@ class ConversationPage extends StatefulWidget {
   /// Each campaign's director mode. The Last prompt view (#471) shows the
   /// prompt only with it on. Null hides Last prompt.
   final DirectorModeStore? directorMode;
+
+  /// The turn events kept on the device, for the Behind the scenes page
+  /// (#956). Null hides Turn events there.
+  final TurnEventStore? turnEvents;
 
   /// Each campaign's NPC action draw (#835), offered with Advanced
   /// features. Null hides the action.
@@ -919,20 +925,21 @@ class _ConversationPageState extends State<ConversationPage>
     );
   }
 
-  void _openLastPrompt(
-    ConversationController controller,
-    DirectorModeStore directorMode,
-  ) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => LastPromptPage(
-          campaignId: widget.campaignId,
-          controller: controller,
-          directorMode: directorMode,
-        ),
+  /// Opens the Behind the scenes page (#956): the status line, the session
+  /// cost bar, Last prompt and Turn events. Advanced mode only.
+  Future<void> _openDiagnostics() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => DiagnosticsPage(
+        campaignId: widget.campaignId,
+        controller: _controller,
+        direct: _direct,
+        costReported: _readiness.providerName == null,
+        directorMode: widget.directorMode,
+        turnEvents: widget.turnEvents,
+        firstUse: widget.firstUse,
       ),
-    );
-  }
+    ),
+  );
 
   /// Whether the leave dialog is showing, so a second Back does not open
   /// another (#536).
@@ -1054,25 +1061,22 @@ class _ConversationPageState extends State<ConversationPage>
   }
 
   /// The actions, in the app bar or in the book's strip (#747), for icons
-  /// [width] wide in all (unbounded in the app bar). Every action as an
-  /// icon when they all fit, except on a [narrow] window (#424). Otherwise
-  /// Recap,
-  /// Characters (#514) and Journal as icons and the rest under More, with
-  /// Map and places (#424, #950); without Characters, Map and places stays
-  /// an icon. When even those do not fit, it and then Journal go under More
-  /// too. In simple
-  /// mode (#431), Recap and Characters, with Campaign NPCs and Reload
-  /// campaign under More, at every width. Play settings (#953) is one entry
-  /// for Play style, House rules, Content limits, Model, NPC actions and New
-  /// places; in simple mode the Model section opens from the missing-key
-  /// banner. Hidden services are left out
-  /// either way, and every action but Recap, Characters and Last prompt is
-  /// disabled while a turn plays. Export story (#548) goes beside Reload
-  /// campaign in every layout. Last prompt (#471) is shown in direct mode
-  /// only. In the book from [_dockWidth] ([wide]), Characters docks on the
-  /// facing page instead of opening a bottom sheet. With [ConversationPage.cast], each
-  /// character in Characters has an Edit button (#515), disabled while a
-  /// turn plays.
+  /// [width] wide in all (unbounded in the app bar). In Advanced mode the
+  /// strip is Play settings (#953), Recap, Characters (#514) and Map and
+  /// places (#950), then More (#956), which holds Reload campaign, Export
+  /// story (#548), Read-aloud settings and Behind the scenes, the page for
+  /// the status line, the session cost bar, Last prompt (#471) and Turn
+  /// events. On a [narrow] window, or when even that does not fit (#424),
+  /// the strip is Recap, Characters and More; Map and places goes under
+  /// More, and Play settings after it. Without Characters, Map and places
+  /// stays an icon. In simple mode (#431), Recap and Characters, with
+  /// Campaign NPCs, Reload campaign, Export story and Read-aloud settings
+  /// under More, at every width. Hidden services are left out either way,
+  /// and every action but Recap, Characters and Behind the scenes is
+  /// disabled while a turn plays. In the book from [_dockWidth] ([wide]),
+  /// Characters docks on the facing page instead of opening a bottom sheet.
+  /// With [ConversationPage.cast], each character in Characters has an Edit
+  /// button (#515), disabled while a turn plays.
   List<Widget> _actions(
     ConversationController controller, {
     required double width,
@@ -1125,8 +1129,9 @@ class _ConversationPageState extends State<ConversationPage>
             newDotId: NewDotIds.mapAndPlaces,
           );
     final reload = PlayAction(
+      // Not the refresh icon: Regenerate under each turn has it (#956).
       'Reload campaign',
-      Icons.refresh,
+      Icons.sync,
       unlessBusy(controller.reload),
     );
     // The settings show with no device voice, so a speech server can be set
@@ -1158,15 +1163,17 @@ class _ConversationPageState extends State<ConversationPage>
             unlessBusy(() => _exportStory(story)),
             key: const Key('export-story'),
           );
-    final directorMode = widget.directorMode;
-    // It only reads what the controller holds, so a turn playing is fine.
-    final lastPrompt = !_direct || directorMode == null
+    // One entry for the status line, the cost bar, Last prompt and Turn
+    // events (#956); Advanced mode only, so Simple mode never gets it.
+    final diagnostics = !widget.advancedFeatures
         ? null
         : PlayAction(
-            'Last prompt',
-            Icons.receipt_long_outlined,
-            () => _openLastPrompt(controller, directorMode),
-            key: const Key('last-prompt'),
+            'Behind the scenes',
+            Icons.build_outlined,
+            _openDiagnostics,
+            key: const Key('open-diagnostics'),
+            firstUse: widget.firstUse,
+            newDotId: NewDotIds.diagnostics,
           );
     // Journal and Campaign outline are tabs of the Story page (#955), which
     // Recap opens; Simple mode has the recap only.
@@ -1212,19 +1219,23 @@ class _ConversationPageState extends State<ConversationPage>
         ),
       ];
     }
-    final before = [settings, lastPrompt].nonNulls.toList();
-    final after = [
-      characters,
-      placesAction,
+    // The rest of the actions, under More at every width (#956), so the
+    // strip is five buttons: Play settings, Recap, Characters, Map and
+    // places and More.
+    final rest = [
       reload,
       exportStory,
       readAloud,
+      diagnostics,
     ].nonNulls.toList();
-    if (!narrow && fits(before.length + 1 + after.length)) {
+    final before = [settings].nonNulls.toList();
+    final after = [characters, placesAction].nonNulls.toList();
+    if (!narrow && fits(before.length + 1 + after.length + 1)) {
       return [
         for (final action in before) action.asIcon(),
         recap,
         for (final action in after) action.asIcon(),
+        MoreActions(groups: [rest]),
       ];
     }
     // Characters takes Map and places' icon on a narrow window, so the
@@ -1242,13 +1253,8 @@ class _ConversationPageState extends State<ConversationPage>
       if (placesIcon != null) placesIcon.asIcon(),
       MoreActions(
         groups: [
-          [
-            if (placesIcon == null) placesAction,
-            reload,
-            exportStory,
-            readAloud,
-          ].nonNulls.toList(),
-          [settings, lastPrompt].nonNulls.toList(),
+          [if (placesIcon == null) placesAction, ...rest].nonNulls.toList(),
+          [settings].nonNulls.toList(),
         ],
       ),
     ];
@@ -1265,11 +1271,6 @@ class _ConversationPageState extends State<ConversationPage>
   }) {
     final advanced = widget.advancedFeatures;
     return [
-      if (_direct && advanced)
-        SessionCostBar(
-          cost: controller.sessionCost,
-          costReported: _readiness.providerName == null,
-        ),
       if (!_direct) const OfflineNotice(),
       if (controller.place case final place? when advanced)
         Padding(
@@ -1335,9 +1336,6 @@ class _ConversationPageState extends State<ConversationPage>
             speaker: 'Change',
             indent: StorybookSpacing.medium,
           ),
-        Text(
-          'Status: ${controller.status == TurnStatus.timedOut ? 'timed out' : controller.status.name}',
-        ),
       ] else if (controller.busy)
         TurnProgress(loading: controller.loadingHistory),
       // Stop, as the leave dialog says (#749).

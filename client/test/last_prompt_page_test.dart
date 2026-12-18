@@ -19,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/settle.dart';
+import 'support/diagnostics.dart';
 
 const _campaignId = 'c';
 const _sentinel = 'SENTINEL-drowned-chapel';
@@ -93,14 +94,10 @@ Future<void> _playTurn(WidgetTester tester, [String action = 'look']) async {
   await tester.enterText(find.byType(TextField), action);
   await tester.tap(find.byTooltip('Send'));
   // Send is still enabled for a moment after the tap, so the idle check
-  // alone could pass before the turn starts: wait for its end status.
-  await settle(
-    tester,
-    until: () => find
-        .textContaining(RegExp('Status: (completed|failed)'))
-        .evaluate()
-        .isNotEmpty,
-  );
+  // alone could pass before the turn starts: pump once so Stop shows, which
+  // the idle check (#956) looks for in place of the old status line.
+  await tester.pump();
+  await settle(tester);
 }
 
 Future<void> _openMore(WidgetTester tester) async {
@@ -108,8 +105,10 @@ Future<void> _openMore(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Last prompt is a tile on Behind the scenes (#956).
 Future<void> _openLastPrompt(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Last prompt'));
+  await openDiagnostics(tester);
+  await tester.tap(find.byKey(const Key('last-prompt')));
   await tester.pumpAndSettle();
 }
 
@@ -124,36 +123,46 @@ void main() {
       ) async {
         await _pumpPlay(tester, size: size, advanced: false);
 
+        // Behind the scenes is Advanced only (#956).
         expect(find.byKey(const Key('last-prompt')), findsNothing);
         expect(find.byTooltip('Last prompt'), findsNothing);
         await _openMore(tester);
+        expect(find.byKey(const Key('open-diagnostics')), findsNothing);
         expect(
           find.widgetWithText(MenuItemButton, 'Last prompt'),
           findsNothing,
         );
       });
+
+      testWidgets('is a tile on Behind the scenes at ${size.width}', (
+        tester,
+      ) async {
+        await _pumpPlay(tester, size: size);
+
+        expect(find.byTooltip('Last prompt'), findsNothing);
+        await openDiagnostics(tester);
+        expect(find.byKey(const Key('last-prompt')), findsOneWidget);
+      });
     }
 
-    testWidgets('is an icon on a wide window', (tester) async {
-      await _pumpPlay(tester);
-
-      expect(find.byTooltip('Last prompt'), findsOneWidget);
-    });
-
     testWidgets(
-      'is under More on a narrow window, enabled while a turn plays',
+      'is enabled while a turn plays, from Behind the scenes under More',
       (tester) async {
         final provider = HangingProvider();
         await _pumpPlay(tester, size: _phone, provider: provider);
-        expect(find.byTooltip('Last prompt'), findsNothing);
         await tester.enterText(find.byType(TextField), 'look');
         await tester.tap(find.byTooltip('Send'));
         await tester.pump();
 
         await _openMore(tester);
-        final item = find.widgetWithText(MenuItemButton, 'Last prompt');
-        expect(item, findsOneWidget);
-        expect(tester.widget<MenuItemButton>(item).onPressed, isNotNull);
+        final entry = find.widgetWithText(MenuItemButton, 'Behind the scenes');
+        expect(entry, findsOneWidget);
+        expect(tester.widget<MenuItemButton>(entry).onPressed, isNotNull);
+        await tester.tap(entry);
+        await tester.pumpAndSettle();
+        final tile = find.byKey(const Key('last-prompt'));
+        expect(tester.widget<ListTile>(tile).onTap, isNotNull);
+        await tester.tap(find.byKey(const Key('close-diagnostics')));
         await provider.events.close();
         await tester.pumpAndSettle();
       },
@@ -162,13 +171,15 @@ void main() {
     testWidgets('is hidden offline', (tester) async {
       await _pumpPlay(tester, provider: _Provider(mode: ProviderMode.offline));
 
-      expect(find.byTooltip('Last prompt'), findsNothing);
+      await openDiagnostics(tester);
+      expect(find.byKey(const Key('last-prompt')), findsNothing);
     });
 
     testWidgets('is hidden with no director store', (tester) async {
       await _pumpPlay(tester, store: false);
 
-      expect(find.byTooltip('Last prompt'), findsNothing);
+      await openDiagnostics(tester);
+      expect(find.byKey(const Key('last-prompt')), findsNothing);
     });
   });
 
@@ -227,7 +238,7 @@ void main() {
       final last = LastPrompt.of(_prompt);
       expect(
         find.text(
-          'About ${SessionCost.formatTokens(last.tokens)} tokens in '
+          'About ${SessionCost.formatTokens(last.tokens)} pieces of text in '
           '3 messages. Kept only while this campaign is open.',
         ),
         findsOneWidget,
@@ -239,7 +250,7 @@ void main() {
       expect(
         find.text(
           'About ${SessionCost.formatTokens(last.messages[0].tokens)} '
-          'tokens',
+          'pieces of text',
         ),
         findsWidgets,
       );
@@ -255,7 +266,7 @@ void main() {
       expect(
         find.text(
           '[engine] · about '
-          '${SessionCost.formatTokens(engine.tokens)} tokens',
+          '${SessionCost.formatTokens(engine.tokens)} pieces of text',
         ),
         findsOneWidget,
       );

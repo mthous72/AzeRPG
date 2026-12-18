@@ -121,7 +121,7 @@ class _LastPromptPageState extends State<LastPromptPage> {
                   const SizedBox(height: StorybookSpacing.small),
                   Text(
                     'About ${SessionCost.formatTokens(prompt.tokens)} '
-                    'tokens in ${prompt.messages.length} messages. '
+                    'pieces of text in ${prompt.messages.length} messages. '
                     'Kept only while this campaign is open.',
                     key: const Key('last-prompt-total'),
                   ),
@@ -141,7 +141,7 @@ class _LastPromptPageState extends State<LastPromptPage> {
                       subtitle: Text(
                         'About '
                         '${SessionCost.formatTokens(message.tokens)} '
-                        'tokens',
+                        'pieces of text',
                       ),
                       childrenPadding: const EdgeInsets.all(
                         StorybookSpacing.medium,
@@ -175,7 +175,8 @@ class _Layer extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final name = layer.name;
-    final size = 'about ${SessionCost.formatTokens(layer.tokens)} tokens';
+    final size =
+        'about ${SessionCost.formatTokens(layer.tokens)} pieces of text';
     return Padding(
       padding: const EdgeInsets.only(bottom: StorybookSpacing.medium),
       child: Column(

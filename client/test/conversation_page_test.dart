@@ -16,6 +16,7 @@ import 'package:azerpg_client/services/provider_mode.dart';
 import 'support/fakes.dart';
 import 'support/recap.dart';
 import 'support/settle.dart';
+import 'support/diagnostics.dart';
 
 /// Plays each turn from [controller]; once [saved] is set, the turn is in
 /// the history under the ID it was played with.
@@ -220,15 +221,20 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // The cost bar lives on Behind the scenes (#956).
+    expect(find.byKey(const Key('session-cost')), findsNothing);
+    await openDiagnostics(tester);
     expect(find.text('Session cost: \$0.00 so far'), findsOneWidget);
+    await closeDiagnostics(tester);
 
     await tester.enterText(find.byType(TextField), 'look');
     await tester.tap(find.byTooltip('Send'));
     await tester.pumpAndSettle();
+    await openDiagnostics(tester);
 
     expect(
       find.text(
-        'Session cost ≈ \$0.0036 · 2 requests · 2.0k tokens · '
+        'Session cost ≈ \$0.0036 · 2 requests · 2.0k pieces of text · '
         'test/model',
       ),
       findsOneWidget,
@@ -391,7 +397,9 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('stop-turn')));
     await tester.pumpAndSettle();
+    await openDiagnostics(tester);
     expect(find.text('Status: cancelled'), findsOneWidget);
+    await closeDiagnostics(tester);
     expect(find.text('partial'), findsNothing);
     expect(find.text('Retry'), findsOneWidget);
   });
@@ -412,9 +420,11 @@ void main() {
     await tester.tap(find.byTooltip('Send'));
     await tester.pump();
     provider.controller.addError(TimeoutException('idle timeout'));
-    await waitForFinder(tester, find.text('Status: timed out'));
+    await waitForFinder(tester, find.textContaining('The turn timed out'));
     await tester.pumpAndSettle();
+    await openDiagnostics(tester);
     expect(find.text('Status: timed out'), findsOneWidget);
+    await closeDiagnostics(tester);
     expect(
       find.textContaining('The turn timed out. (Request '),
       findsOneWidget,
@@ -704,7 +714,9 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('stop-turn')));
       await settle(tester);
+      await openDiagnostics(tester);
       expect(find.text('Status: cancelled'), findsOneWidget);
+      await closeDiagnostics(tester);
 
       // Dismiss waits for the stopped turn to end before checking whether
       // it was saved.

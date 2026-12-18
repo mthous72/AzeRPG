@@ -322,7 +322,7 @@ void main() {
     );
   });
 
-  group('cached tokens', () {
+  group('cached pieces of text', () {
     test('are read from an OpenAI-format usage', () {
       final usage = InferenceUsage.fromJson({
         'prompt_tokens': 3100,
@@ -420,7 +420,7 @@ void main() {
       expect(
         cost.summary,
         'Session cost ≈ \$0.012 · 2 requests · '
-        '6.5k tokens, 6.3k in (3.0k cached)',
+        '6.5k pieces of text, 6.3k in (3.0k cached)',
       );
 
       // With none cached, as before.
@@ -434,7 +434,7 @@ void main() {
               ),
             )
             .summary,
-        'Session usage · 1 request · 1.0k tokens',
+        'Session usage · 1 request · 1.0k pieces of text',
       );
       // A provider with no cost (Anthropic's own API) shows them too.
       expect(
@@ -448,7 +448,7 @@ void main() {
               ),
             )
             .summary,
-        'Session usage · 1 request · 3.3k tokens, 3.2k in (3.0k cached)',
+        'Session usage · 1 request · 3.3k pieces of text, 3.2k in (3.0k cached)',
       );
     });
   });

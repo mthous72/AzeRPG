@@ -5,8 +5,8 @@
       "lines": [
         "New players can start with a ready-made story (Tools, Starter quests), choosing a provider is simpler, and read-aloud can give each speaker their own voice.",
         "The play screen is simpler: a short tour shows the four controls that matter, and Map and Places are one entry, Map and places.",
-        "Per-campaign settings are one Play settings sheet, and Characters, Campaign NPCs and NPC state are one Characters screen.",
-        "Recap, Journal and Campaign outline are now one Story page: tap Recap, then pick a tab.",
+        "Per-campaign settings are one Play settings sheet, Characters has one screen, and Recap, Journal and Outline are one Story page.",
+        "Advanced mode: Last prompt, Turn events, the status line and the cost bar moved to Behind the scenes, under More on the play screen.",
         "Settings is a page on the home screen, and on the campaign list a tap plays: Rename, Export, Delete and the rest moved into the menu at the end of each row."
       ],
       "newDots": [
@@ -39,7 +39,10 @@
         "hub-main-npc",
         "story-page",
         "story-journal",
-        "story-outline"
+        "story-outline",
+        "diagnostics",
+        "diagnostics-last-prompt",
+        "diagnostics-turn-events"
       ]
     }
   ]
