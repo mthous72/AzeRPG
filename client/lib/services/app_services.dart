@@ -57,6 +57,7 @@ import 'settings/default_engine_rules_store.dart';
 import 'settings/default_new_places_store.dart';
 import 'settings/default_house_rules_store.dart';
 import 'settings/default_prompt_settings_store.dart';
+import 'settings/first_use_store.dart';
 import 'settings/director_mode_store.dart';
 import 'settings/npc_intent_store.dart';
 import 'settings/explicit_mode_store.dart';
@@ -79,6 +80,7 @@ import 'speech/speech_server_clip_source.dart';
 import 'speech/speech_service.dart';
 import 'speech/story_voices_service.dart';
 import 'settings/story_text_size_store.dart';
+import 'whats_new/whats_new.dart';
 import 'settings/theme_choice_store.dart';
 import 'turn_stream_client.dart';
 
@@ -348,6 +350,13 @@ class AppServices {
   late final StarterQuestsStore starterQuestsShown = StarterQuestsStore(
     database,
   );
+
+  /// What this device has been shown of the app's own guidance: the
+  /// what's-new card, New dots and the coach marks (#937).
+  late final FirstUseStore firstUse = FirstUseStore(database);
+
+  /// The bundled what's-new lines (#937).
+  final WhatsNewLibrary whatsNew = WhatsNewLibrary();
 
   /// The bundled starter quests (#936).
   final StarterQuestLibrary starterQuests = StarterQuestLibrary();

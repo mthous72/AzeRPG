@@ -34,6 +34,7 @@ import '../services/secure_key_store.dart';
 import '../services/settings/director_mode_store.dart';
 import '../services/settings/npc_intent_store.dart';
 import '../services/settings/read_aloud_settings_store.dart';
+import '../services/settings/first_use_store.dart';
 import '../services/settings/story_text_size_store.dart';
 import '../services/speech/speech_service.dart';
 import '../services/speech/story_voices_service.dart';
@@ -62,6 +63,7 @@ import 'widgets/play/play_dialogs.dart';
 import 'widgets/play/read_aloud.dart';
 import 'widgets/recap_flyout.dart';
 import 'widgets/save_file.dart';
+import 'widgets/play/coach_marks.dart';
 import 'widgets/story_text_size.dart';
 import 'widgets/confirm_dialog.dart';
 
@@ -100,6 +102,7 @@ class ConversationPage extends StatefulWidget {
     this.defaultModels,
     this.story,
     this.saveStory,
+    this.firstUse,
     this.playOpening = false,
     this.advancedFeatures = true,
     this.gameMaster = false,
@@ -204,6 +207,11 @@ class ConversationPage extends StatefulWidget {
 
   /// Saves an exported story; the platform save dialog by default (#548).
   final SaveBundle? saveStory;
+
+  /// Whether the first-use coach marks are still to be shown (#937). They
+  /// open once over this screen and are then recorded as done. Null shows
+  /// none.
+  final FirstUseStore? firstUse;
 
   /// Whether the screen plays the campaign's opening turn when the campaign
   /// has no turns yet (#325).
@@ -323,9 +331,27 @@ class _ConversationPageState extends State<ConversationPage>
   /// size loads wins over it.
   bool _textSizeChanged = false;
 
+  /// Whether the first-use coach marks are up (#937).
+  bool _coaching = false;
+
+  /// Shows the coach marks once, when the store says they are waiting.
+  void _startCoachMarks() {
+    if (!mounted || widget.firstUse?.coachMarksPending != true) return;
+    setState(() => _coaching = true);
+  }
+
+  void _endCoachMarks() {
+    if (!_coaching) return;
+    setState(() => _coaching = false);
+    unawaited(widget.firstUse?.finishCoachMarks());
+  }
+
   @override
   void initState() {
     super.initState();
+    if (widget.firstUse != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _startCoachMarks());
+    }
     if (widget.characters case final service?) {
       _characters = CharactersController(
         campaignId: widget.campaignId,
@@ -1612,7 +1638,15 @@ class _ConversationPageState extends State<ConversationPage>
       },
       child: child!,
     ),
-    child: _buildPlay(context),
+    child: Stack(
+      children: [
+        Positioned.fill(child: _buildPlay(context)),
+        if (_coaching)
+          Positioned.fill(
+            child: CoachMarks(page: context, onDone: _endCoachMarks),
+          ),
+      ],
+    ),
   );
 
   /// An open book from [_bookWidth] (#747), the window under an app bar

@@ -1,0 +1,44 @@
+// New dots (#937, step 3 of #934): a small dot on a menu item that moved or
+// was added, until it is opened once.
+import 'package:material_ui/material_ui.dart';
+
+import '../../services/settings/first_use_store.dart';
+
+/// The ids of the menu items that can carry a New dot. A release lists the
+/// ones it adds in `assets/whats_new/whats_new.json`.
+abstract final class NewDotIds {
+  static const starterQuests = 'starter-quests';
+}
+
+/// [child] with a "New" dot after it while [id] is new in [store].
+class NewDot extends StatelessWidget {
+  const NewDot({
+    required this.store,
+    required this.id,
+    required this.child,
+    super.key,
+  });
+
+  final FirstUseStore store;
+  final String id;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) {
+      if (!store.isNew(id)) return child;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          child,
+          const SizedBox(width: 8),
+          Semantics(
+            label: 'New',
+            child: Badge(key: Key('new-dot-$id'), smallSize: 8),
+          ),
+        ],
+      );
+    },
+  );
+}

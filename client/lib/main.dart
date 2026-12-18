@@ -13,6 +13,10 @@ import 'screens/turn_events_page.dart';
 import 'screens/providers_page.dart';
 import 'screens/resume_campaign_page.dart';
 import 'screens/starter_quests_page.dart';
+import 'screens/widgets/new_dot.dart';
+import 'screens/widgets/whats_new_card.dart';
+import 'services/settings/first_use_store.dart';
+import 'services/whats_new/whats_new.dart';
 import 'screens/widgets/backup_restore.dart';
 import 'screens/widgets/update_banner.dart';
 import 'screens/widgets/update_dialog.dart';
@@ -40,6 +44,35 @@ Future<void> main() async {
 }
 
 const appTitle = 'AzeRPG';
+
+/// Decides what this start shows of the what's-new card, New dots and coach
+/// marks (#937). Guidance is a hint: nothing here may stop the app opening.
+Future<void> _startFirstUse(AppServices services) async {
+  try {
+    final bool hasCampaigns;
+    try {
+      hasCampaigns = (await services.campaignStore.listCampaigns()).isNotEmpty;
+    } catch (error) {
+      debugPrint('campaigns unreadable for the first-use check: $error');
+      // Cannot tell a fresh install from an update: show nothing.
+      return;
+    }
+    List<WhatsNewRelease> releases;
+    try {
+      releases = await services.whatsNew.load();
+    } catch (error) {
+      debugPrint("what's new unreadable: $error");
+      releases = const [];
+    }
+    await services.firstUse.startUp(
+      releases: releases,
+      currentVersion: appVersion,
+      hasCampaigns: hasCampaigns,
+    );
+  } catch (error) {
+    debugPrint('first-use start-up failed: $error');
+  }
+}
 
 /// Opens local storage and runs the app. Shows [StartupErrorApp] when
 /// storage cannot be opened.
@@ -76,6 +109,9 @@ Future<void> startApp() async {
   final firstRun = await services.starterQuestsShown.isFirstRun(
     services.campaignStore,
   );
+  // What an update or a fresh install shows of the what's-new card, New dots
+  // and coach marks (#937).
+  await _startFirstUse(services);
   // Before any key is read: were saved keys lost in the plugin upgrade?
   await services.checkKeyStore();
   runApp(AzeRpgApp(services: services, showFirstRun: firstRun));
@@ -564,6 +600,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
     defaultModels: services.defaultModels,
     story: services.storyExporter,
     saveStory: widget.saveBundle,
+    firstUse: services.firstUse,
     advancedFeatures: services.advancedFeatures.isOn,
     advancedSettings: services.advancedFeatures,
   );
@@ -737,7 +774,21 @@ class _CampaignsPageState extends State<CampaignsPage> {
     // The ready-made stories, offered once on a first install (#936).
     final starterQuests = (
       'Starter quests',
-      () => unawaited(_openStarterQuests(context)),
+      () {
+        unawaited(services.firstUse.markOpened(NewDotIds.starterQuests));
+        unawaited(_openStarterQuests(context));
+      },
+    );
+    // What changed in the last few releases (#937).
+    final whatsNew = (
+      "What's new",
+      () => unawaited(
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => WhatsNewPage(releases: services.whatsNew.load),
+          ),
+        ),
+      ),
     );
     // Back up and restore everything, in both modes (#560).
     final backup = [
@@ -759,6 +810,10 @@ class _CampaignsPageState extends State<CampaignsPage> {
             platform: services.updateChecker.platform,
             onBackUp: _backupBusy ? null : () => _backUp(context),
           ),
+          WhatsNewCard(
+            store: services.firstUse,
+            releases: services.whatsNew.load,
+          ),
           _MenuGrid(children: actions),
           const SizedBox(height: StorybookSpacing.small),
           Align(
@@ -773,6 +828,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
                       starterQuests,
                       ...backup,
                       ...updates,
+                      whatsNew,
                       ('Crash reports', () => _openCrashReports(context)),
                       ('Turn events', () => _openTurnEvents(context)),
                       ('Credits and licenses', () => _openCredits(context)),
@@ -783,8 +839,11 @@ class _CampaignsPageState extends State<CampaignsPage> {
                       starterQuests,
                       ...backup,
                       ...updates,
+                      whatsNew,
                       ('Credits and licenses', () => _openCredits(context)),
                     ],
+              firstUse: services.firstUse,
+              newDots: const {'Starter quests': NewDotIds.starterQuests},
               theme: services.themeChoice.mode,
               onThemeChanged: _setTheme,
               advanced: advanced,
@@ -854,6 +913,8 @@ class _MenuGrid extends StatelessWidget {
 class _ToolsMenu extends StatelessWidget {
   const _ToolsMenu({
     required this.entries,
+    required this.firstUse,
+    required this.newDots,
     required this.theme,
     required this.onThemeChanged,
     required this.advanced,
@@ -866,6 +927,10 @@ class _ToolsMenu extends StatelessWidget {
 
   /// Each entry's label and action; a null action disables it.
   final List<(String, VoidCallback?)> entries;
+
+  /// Which entries can carry a New dot, by label (#937), and what says so.
+  final FirstUseStore firstUse;
+  final Map<String, String> newDots;
 
   /// The chosen theme (#466).
   final ThemeMode theme;
@@ -903,7 +968,13 @@ class _ToolsMenu extends StatelessWidget {
     return MenuAnchor(
       menuChildren: [
         for (final (label, onPressed) in entries)
-          MenuItemButton(onPressed: onPressed, child: Text(label)),
+          MenuItemButton(
+            onPressed: onPressed,
+            child: switch (newDots[label]) {
+              final id? => NewDot(store: firstUse, id: id, child: Text(label)),
+              null => Text(label),
+            },
+          ),
         SubmenuButton(
           key: const Key('theme-menu'),
           menuChildren: [
@@ -955,7 +1026,19 @@ class _ToolsMenu extends StatelessWidget {
         onPressed: () =>
             controller.isOpen ? controller.close() : controller.open(),
         icon: const Icon(Icons.handyman_outlined),
-        label: const Text('Tools'),
+        label: ListenableBuilder(
+          listenable: firstUse,
+          builder: (context, _) => firstUse.anyNew(newDots.values)
+              ? const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Tools'),
+                    SizedBox(width: 8),
+                    Badge(key: Key('tools-new-dot'), smallSize: 8),
+                  ],
+                )
+              : const Text('Tools'),
+        ),
       ),
     );
   }

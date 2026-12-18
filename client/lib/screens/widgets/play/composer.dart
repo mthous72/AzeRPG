@@ -102,6 +102,7 @@ class Composer extends StatelessWidget {
                   onKeyEvent: _onKey,
                   // The keyboard shows Send in place of a new line (#534).
                   child: TextField(
+                    key: const Key('composer-input'),
                     controller: input,
                     enabled: enabled,
                     minLines: 1,

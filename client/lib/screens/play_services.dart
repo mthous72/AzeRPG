@@ -23,6 +23,7 @@ import '../services/settings/npc_intent_store.dart';
 import '../services/settings/read_aloud_settings_store.dart';
 import '../services/speech/speech_service.dart';
 import '../services/speech/story_voices_service.dart';
+import '../services/settings/first_use_store.dart';
 import '../services/settings/story_text_size_store.dart';
 import '../services/turn_stream_client.dart';
 import 'conversation_page.dart';
@@ -61,6 +62,7 @@ class PlayServices {
     this.defaultModels,
     this.story,
     this.saveStory,
+    this.firstUse,
     this._advancedFeatures = true,
     this.advancedSettings,
   });
@@ -90,6 +92,9 @@ class PlayServices {
   final DefaultModelsService? defaultModels;
   final StoryExporter? story;
   final SaveBundle? saveStory;
+
+  /// The first-use coach marks (#937); null shows none.
+  final FirstUseStore? firstUse;
   final bool _advancedFeatures;
 
   /// The Advanced features setting, when the screens opened from here are to
@@ -136,6 +141,7 @@ class PlayServices {
     defaultModels: defaultModels,
     story: story,
     saveStory: saveStory,
+    firstUse: firstUse,
     playOpening: true,
     advancedFeatures: advancedFeatures,
     gameMaster: gameMaster,
