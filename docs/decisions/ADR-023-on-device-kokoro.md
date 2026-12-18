@@ -5,8 +5,7 @@
 Accepted (2026-12-17). Issue [#898](https://github.com/mthous72/AzeRPG/issues/898), plan
 [issue-898-on-device-kokoro](../plans/issue-898-on-device-kokoro.md). Research: #888
 (`docs/research/issue-888-kokoro-on-device.md`) and #897
-(`docs/research/issue-897-espeak-license.md`). The phone checks (battery, heat, the listening check
-on a phone) are still manual; see Consequences.
+(`docs/research/issue-897-espeak-license.md`). The device checks passed (see Consequences).
 
 ## Context
 
@@ -108,10 +107,11 @@ later on Android. Measured sizes are in the pull request.
   when it is the one loaded, so the packaged app must load its own copy beside the exe.
   `integration_test/kokoro_voice_test.dart` checks this against the real app.
 - Pronunciation of invented names is understandable, not perfect.
-- Still manual (plan, Phase 4): the listening check of the int8 build on a phone, battery and
-  heat over 10 minutes, backgrounding mid-preparation, and the Windows installer on a clean PC.
-  The Phase 1 desktop samples (`af_heart`, `bm_george`; names, numbers, dialogue) were heard and
-  can be followed (2026-12-17). Record the phone results here.
+- Device checks (plan, Phase 4): the owner confirmed on 2026-12-17 that all of them passed: the
+  Windows installer on a clean PC, the phone flow, the listening check of the int8 build on a phone,
+  cancel and network loss, tap to stop, and battery, heat and backgrounding. No figures were
+  reported, so none are recorded here. The Phase 1 desktop samples (`af_heart`, `bm_george`) were
+  also heard and can be followed.
 - Not verified: where the `misaki` word-list entries came from (the repository states only its own
   Apache-2.0 licence), and the licence of each of the 103 voices (the model card says Apache-2.0
   for the weights).

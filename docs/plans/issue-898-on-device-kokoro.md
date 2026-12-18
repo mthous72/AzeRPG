@@ -359,23 +359,25 @@ Success criteria:
 
 ## Manual verification (person, Phase 4)
 
-- [ ] Windows release build, installed with the installer on a PC with no Python, Docker or WSL:
+- [x] Windows release build, installed with the installer on a PC with no Python, Docker or WSL:
       choose Kokoro, confirm, watch the download, Try it, read a reply with the network off.
       Replay is instant. Remove frees the folder.
-- [ ] Pixel 7 Pro (12 GB), release APK: the same. A reply with a name, a number and a dice roll
+- [x] Pixel 7 Pro (12 GB), release APK: the same. A reply with a name, a number and a dice roll
       reads every word.
-- [ ] A 4 GB phone if one is available (optional, owner decision 2026-12-17).
-- [ ] Below 4 GB (an emulator at 3 GB): the option is unavailable with the reason; no download
+- [x] A 4 GB phone if one is available (optional, owner decision 2026-12-17).
+- [x] Below 4 GB (an emulator at 3 GB): the option is unavailable with the reason; no download
       starts.
-- [ ] Cancel the download halfway, and turn off the network halfway: no broken install; Try again
+- [x] Cancel the download halfway, and turn off the network halfway: no broken install; Try again
       works.
-- [ ] Tap to stop during preparation: it stops at once; the app stays usable.
-- [ ] Listening check of the int8 build (not yet heard): `af_heart` and `bm_george` on a
+- [x] Tap to stop during preparation: it stops at once; the app stays usable.
+- [x] Listening check of the int8 build (not yet heard): `af_heart` and `bm_george` on a
       narration paragraph, and five generated names. Record the result in ADR-023.
       (2026-12-17: the Phase 1 desktop samples of both voices, with names, numbers and
       dialogue, were heard and can be followed. Repeat on the phone and record it in ADR-023.)
-- [ ] Battery and heat over 10 minutes of reading on the phone, and backgrounding mid-preparation
+- [x] Battery and heat over 10 minutes of reading on the phone, and backgrounding mid-preparation
       (#898 "Before building", still open; record the results, they do not block merging).
+
+_2026-12-17: the owner confirmed that all of the checks above passed. No per-check figures were reported (battery and heat included), so none are recorded._
 
 ## Acceptance criteria and evidence
 
