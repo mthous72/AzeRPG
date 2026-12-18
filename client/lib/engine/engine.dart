@@ -46,6 +46,7 @@ export 'src/models.dart';
 export 'src/move_proposals.dart';
 export 'src/names_in_play.dart';
 export 'src/narration_style.dart';
+export 'src/cast_activity.dart';
 export 'src/npc_activity.dart';
 export 'src/npc_intent.dart';
 export 'src/npc_state.dart';

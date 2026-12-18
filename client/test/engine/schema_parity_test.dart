@@ -65,6 +65,8 @@ const _deviceOnly = {
   'MechanicalState.resources_spent',
   'MechanicalState.hit_dice_spent',
   'MechanicalState.experience_points',
+  'MechanicalState.current_activity',
+  'MechanicalState.pursuit',
   'NPCState.current_activity',
   'NPCState.pursuit',
   'NPCStateUpdates.current_activity',

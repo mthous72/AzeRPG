@@ -225,6 +225,7 @@ class TurnStreamClient {
         'location_drop_reasons': trace.locationDropReasons,
         'mechanical_rejection_reasons': trace.mechanicalRejectionReasons,
         'npc_rejection_reasons': trace.npcRejectionReasons,
+        'cast_activity_rejection_reasons': trace.castActivityRejectionReasons,
         'fact_rejection_reasons': trace.factRejectionReasons,
         'location_repairs': trace.locationRepairs,
         'move_rejection_reasons': trace.moveRejectionReasons,
