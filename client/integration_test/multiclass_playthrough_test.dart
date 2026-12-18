@@ -6,6 +6,8 @@
 //   flutter test integration_test/multiclass_playthrough_test.dart -d windows
 import 'dart:convert';
 
+import 'dart:io';
+
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cards.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
@@ -64,10 +66,14 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   test('a Fighter/Wizard is built, levelled, rested and played', () async {
-    if (await smokeDirectory.exists()) {
-      await smokeDirectory.delete(recursive: true);
-    }
-    useSmokeDirectory();
+    // Its own folder: the shared one holds what first_launch_test saved for
+    // relaunch_test (#930).
+    final folder = Directory(
+      '${Directory.systemTemp.path}${Platform.pathSeparator}'
+      'azerpg-multiclass-playthrough',
+    );
+    if (await folder.exists()) await folder.delete(recursive: true);
+    useSmokeDirectory(folder);
     final db = await LocalDatabase.open();
     final rules = await SrdRulesLoader.shared.load();
     const id = 'pt';
