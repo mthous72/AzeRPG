@@ -47,6 +47,7 @@ class DeviceTurnEngine {
     this._store, {
     this.env = const EngineEnv(),
     this.explicitModeAllowed = explicitModeBuild,
+    this.heatStyle = heatStyleBuild,
     this.npcRules = true,
     this.dealPrompts = startingPromptsDefault,
   });
@@ -76,6 +77,10 @@ class DeviceTurnEngine {
   /// Whether this build offers Explicit mode (#676); without it, a
   /// campaign with it on plays with the default limits.
   final bool explicitModeAllowed;
+
+  /// Which wording Explicit mode's heat text uses (a `HeatStyle` value); the
+  /// build's `AZERPG_HEAT_STYLE`, `standard` by default.
+  final String heatStyle;
 
   /// A turn of [campaignId] as it begins (see [TurnContext]): the stored
   /// campaign row, read once, the campaign the engine reads from it, with
@@ -478,6 +483,7 @@ class DeviceTurnEngine {
         contentLimits: contentLimitsText(
           context.contentLimits,
           includeHeat: true,
+          heatStyle: HeatStyle.parse(heatStyle),
         ),
         env: env,
       );

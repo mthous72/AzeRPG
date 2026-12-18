@@ -11,6 +11,15 @@ const explicitModeBuild = bool.fromEnvironment(
   defaultValue: true,
 );
 
+/// Which wording Explicit mode's heat text uses in this build: `standard`
+/// (the default) or `lean`, set with `--dart-define=AZERPG_HEAT_STYLE=lean`.
+/// For comparing models in a test run; there is no setting for it. An
+/// unknown value is `standard` (see `HeatStyle.parse`).
+const heatStyleBuild = String.fromEnvironment(
+  'AZERPG_HEAT_STYLE',
+  defaultValue: 'standard',
+);
+
 /// This device's answer to Explicit mode's 18+ confirmation (#676).
 ///
 /// It is one setting of this device, not of any campaign: an exported
