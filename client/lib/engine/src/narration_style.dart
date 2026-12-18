@@ -24,8 +24,20 @@ String narrationStyleContract(String userName, {bool npcRules = true}) =>
     '- Never end with a question to the player, a list of options or a summary of what $userName could do. '
     'A character may ask $userName something, but do not end every reply that way, and never as a choice between options. '
     'End on a concrete moment: a line of dialogue, an action, a change in the scene.\n'
-    '- Keep each reply to one to three short paragraphs. Do not repeat details already described.'
+    '- Keep each reply to one to three short paragraphs. Do not repeat details already described.\n'
+    '$narrationCraftRules'
     '${npcRules ? '\n${npcBehaviourRules(userName)}' : ''}';
+
+/// Craft guidance for how a reply reads: subtext, rhythm and sensory detail.
+/// Part of every narration contract, so the NPC-rules A/B baseline keeps it.
+/// It adds nothing about what a character may think or do, and keeps to the
+/// short reply length of the contract it sits in.
+const narrationCraftRules =
+    '- Let dialogue carry subtext: characters say less than they mean, and what they leave unsaid shows in what they do. '
+    'Let a silence or a small action speak where a line would explain.\n'
+    '- Match sentence length to the moment: short sentences for tension or speed, longer ones when the scene slows. '
+    'Let a pivotal moment land before moving on, and do not resolve a tension that is still building.\n'
+    '- Use one or two specific sensory details (a sound, a texture, the light, a smell), not a list of them.';
 
 /// Rules for how other characters behave and what the narration leaves out
 /// (#834). [userName] is the player character's name.
@@ -76,6 +88,7 @@ const gameMasterNarrationContract =
     '- Never end with a question, a list of options or a summary of what could happen next. '
     'End on a concrete moment: a line of dialogue, an action, a change in the scene.\n'
     '- Keep each reply to one to three short paragraphs. Do not repeat details already described.\n'
+    '$narrationCraftRules\n'
     '- Being spoken to does not oblige anyone to answer. A question can go unanswered, '
     'and a confession, accusation or affectionate gesture needs no immediate reply.\n'
     '- Characters keep doing what they were doing until something truly interrupts them. '

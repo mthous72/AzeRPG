@@ -61,6 +61,19 @@ void main() {
       expect(contentLimitsText(null), 'Content limits:\n- $adultsOnlyRule');
     });
 
+    test('suggestive and fade to black ask for a slow build, not more', () {
+      final suggestive = contentLimitsText(
+        const ContentLimits(explicitness: Explicitness.suggestive),
+      );
+      final fade = contentLimitsText(const ContentLimits());
+      for (final text in [suggestive, fade]) {
+        expect(text, contains('what is left unsaid'));
+        expect(text, endsWith(adultsOnlyRule));
+      }
+      expect(suggestive, contains('never explicit sexual content'));
+      expect(fade, contains('cut away before anything sexual or explicit'));
+    });
+
     test(
       'says what each setting means, and always has the adults-only rule',
       () {

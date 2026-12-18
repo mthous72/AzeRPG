@@ -488,6 +488,14 @@ void main() {
       expect(off, isNot(contains('oblige')));
     });
 
+    test('the craft rules stay when the NPC rules are left out', () {
+      final off = narrationStyleContract('Mara', npcRules: false);
+      expect(off, contains(narrationCraftRules));
+      expect(off, contains('dialogue carry subtext'));
+      expect(gameMasterNarrationContract, contains(narrationCraftRules));
+      expect(narrationCraftRules, isNot(contains('\u2019')));
+    });
+
     test('the narration style names the player character in third person', () {
       final text = narrationStyleContract('Mara');
       expect(
