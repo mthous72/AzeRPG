@@ -23,17 +23,27 @@ const secureProbeValue = 'sk-or-v1-desktop-smoke-probe';
 
 /// Points every `path_provider` folder at [smokeDirectory], so the database
 /// and the secure-storage file are kept there (#391).
-void useSmokeDirectory() {
-  PathProviderPlatform.instance = _SmokePathProvider();
+///
+/// A test that is not part of the first and second launch passes its own
+/// [folder], so it cannot delete what the first launch saved for the second
+/// (#930).
+void useSmokeDirectory([Directory? folder]) {
+  PathProviderPlatform.instance = _SmokePathProvider(
+    (folder ?? smokeDirectory).path,
+  );
 }
 
 class _SmokePathProvider extends PathProviderPlatform {
-  @override
-  Future<String?> getApplicationSupportPath() async => smokeDirectory.path;
+  _SmokePathProvider(this._path);
+
+  final String _path;
 
   @override
-  Future<String?> getApplicationDocumentsPath() async => smokeDirectory.path;
+  Future<String?> getApplicationSupportPath() async => _path;
 
   @override
-  Future<String?> getTemporaryPath() async => smokeDirectory.path;
+  Future<String?> getApplicationDocumentsPath() async => _path;
+
+  @override
+  Future<String?> getTemporaryPath() async => _path;
 }
