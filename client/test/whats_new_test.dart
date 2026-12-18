@@ -6,7 +6,6 @@ import 'dart:io';
 
 import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
-import 'package:azerpg_client/screens/widgets/play/coach_marks.dart';
 import 'package:azerpg_client/services/app_build.dart';
 import 'package:azerpg_client/services/app_services.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cast_service.dart';
