@@ -257,6 +257,62 @@ void main() {
       expect(startEnabled(tester), isFalse);
     });
 
+    group('Edit (#968)', () {
+      Future<void> editName(WidgetTester tester, int index, String name) async {
+        await tapKey(tester, Key('gm-npc-edit-$index'));
+        final field = find.widgetWithText(TextFormField, 'Name');
+        await tester.ensureVisible(field);
+        await tester.enterText(field, name);
+        await tester.pump();
+        final save = find.text('Save NPC');
+        await tester.ensureVisible(save);
+        await tester.pumpAndSettle();
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('edits the second NPC for this story only', (tester) async {
+        await open(tester);
+        await addNpc(tester, _card('Brann'));
+        await addNpc(tester, _card('Cora'));
+        await tapKey(tester, const Key('gm-npc-edit-1'));
+        expect(find.text('Edit Cora'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        await editName(tester, 1, 'Cora the Wise');
+        expect(find.byType(CharacterSetupPage), findsNothing);
+        expect(find.text('Cora the Wise'), findsWidgets);
+
+        final row = await start(tester);
+        final others = row['additional_npc_ids'] as List;
+        final copies = row['character_copies'] as Map;
+        expect(copies.keys, [others.single]);
+        expect((copies[others.single] as Map)['name'], 'Cora the Wise');
+        expect(created!.title, 'Brann and Cora the Wise');
+      });
+
+      testWidgets('refuses a name another NPC has', (tester) async {
+        await open(tester);
+        await addNpc(tester, _card('Brann'));
+        await addNpc(tester, _card('Cora'));
+        await editName(tester, 1, 'brann');
+        expect(find.byType(CharacterSetupPage), findsOneWidget);
+        expect(find.textContaining('already'), findsOneWidget);
+      });
+
+      testWidgets('a removed NPC leaves no copy', (tester) async {
+        await open(tester);
+        await addNpc(tester, _card('Brann'));
+        await addNpc(tester, _card('Cora'));
+        await addNpc(tester, _card('Dax'));
+        await editName(tester, 2, 'Dax the Bold');
+        await tapKey(tester, const Key('gm-npc-remove-2'));
+        final row = await start(tester);
+        expect(row['character_copies'], isNull);
+      });
+    });
+
     testWidgets('saves a game master story with the cast and no player', (
       tester,
     ) async {
