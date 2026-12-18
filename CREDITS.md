@@ -34,6 +34,10 @@ The rules-campaign character sheet builder (#406, [ADR-012](docs/decisions/ADR-0
 - **Regenerate**: `python tools/srd/convert_srd.py --out client/assets/srd/srd-5.2.1.json` (needs the network; `--cache DIR` keeps the downloads and `--offline` converts from them). The script prints the equipment names it could not match to an item, which stay in the data as names.
 - **Size budget**: the JSON file may be at most 400 KiB (409,600 bytes); it is about 190 KB today. `client/test/srd_data_test.dart` enforces the budget and the data's integrity.
 
+## Starter quests
+
+The two starter quests, *The Lantern Road* and *Harbour Lights*, with their four characters (Rurik Vance, Sister Odalys Thorne, Jonah Reyes and Elena Marsh), are original text written for AzeRPG and licensed with its code under the GNU AGPL v3.0. They are in `client/assets/starter_quests/starter_quests.json`. The fifth edition numbers on Rurik Vance's sheet come from the SRD 5.2.1 data above (CC BY 4.0). Nothing else is bundled with them.
+
 ## Free inference provider catalog
 
 Awesome Free AI APIs by @RitOnchain, CC BY 4.0: https://github.com/RitOnchain/awesome-free-ai-apis. The data (`data/providers.json` and `data/models.json`) is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.

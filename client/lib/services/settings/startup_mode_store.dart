@@ -5,7 +5,9 @@ import 'advanced_features_store.dart';
 
 /// Which mode the app opens in (#789, ADR-013).
 enum StartupMode {
-  /// Show the Simple / Advanced screen at every launch.
+  /// Open in the mode used last: Simple on a first install. Named `ask`
+  /// for the screen that used to ask at every launch (#789); #936 removed
+  /// it, and the stored value stays.
   ask,
 
   /// Open in Simple mode, without asking.
@@ -75,17 +77,16 @@ class StartupModeStore extends ChangeNotifier {
     return _database.putSetting(key, mode.name);
   }
 
-  /// Applies a chosen default to [features] and says whether the Simple /
-  /// Advanced screen must be shown. Call after both are loaded, before the
-  /// first frame.
-  Future<bool> applyTo(AdvancedFeaturesStore features) async {
-    if (_mode == StartupMode.ask) return true;
+  /// Applies a chosen default to [features]. With [StartupMode.ask] it
+  /// leaves the mode as it was last used. Call after both are loaded,
+  /// before the first frame.
+  Future<void> applyTo(AdvancedFeaturesStore features) async {
+    if (_mode == StartupMode.ask) return;
     try {
       await features.set(on: _mode == StartupMode.advanced);
     } catch (error) {
       debugPrint('start-up mode not applied: $error');
     }
-    return false;
   }
 
   @override

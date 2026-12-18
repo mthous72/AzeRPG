@@ -53,6 +53,7 @@ flutter:
     # SRD 5.2.1 rules data (#406), CC-BY-4.0. See CREDITS.md.
     - assets/srd/LICENSE.txt
     - assets/srd/srd-5.2.1.json
+    - assets/starter_quests/starter_quests.json
     # Free inference providers and models (#443), CC BY 4.0, from Awesome
     # Free AI APIs. Rebuilt by tools/providers/refresh_catalog.py.
     - assets/providers/LICENSE.txt

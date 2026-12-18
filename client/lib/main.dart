@@ -12,7 +12,7 @@ import 'screens/crash_reports_page.dart';
 import 'screens/turn_events_page.dart';
 import 'screens/providers_page.dart';
 import 'screens/resume_campaign_page.dart';
-import 'screens/startup_mode_page.dart';
+import 'screens/starter_quests_page.dart';
 import 'screens/widgets/backup_restore.dart';
 import 'screens/widgets/update_banner.dart';
 import 'screens/widgets/update_dialog.dart';
@@ -68,12 +68,17 @@ Future<void> startApp() async {
     services.startupMode.load(),
     services.themeChoice.load(),
   ]);
-  // A chosen default opens in its mode at once; otherwise the Simple /
-  // Advanced screen comes first (#789).
-  final ask = await services.startupMode.applyTo(services.advancedFeatures);
+  // A chosen default opens in its mode at once; otherwise the app opens in
+  // the mode used last, Simple on a first install (#789, #936).
+  await services.startupMode.applyTo(services.advancedFeatures);
+  // A first install is offered the starter quests once the key is saved
+  // (#936).
+  final firstRun = await services.starterQuestsShown.isFirstRun(
+    services.campaignStore,
+  );
   // Before any key is read: were saved keys lost in the plugin upgrade?
   await services.checkKeyStore();
-  runApp(AzeRpgApp(services: services, showStartupChoice: ask));
+  runApp(AzeRpgApp(services: services, showFirstRun: firstRun));
 }
 
 /// Shown when local storage cannot be opened at startup.
@@ -150,14 +155,13 @@ class AzeRpgApp extends StatefulWidget {
     this.keyStore,
     this.pickBundle,
     this.saveBundle,
-    this.showStartupChoice = false,
+    this.showFirstRun = false,
     super.key,
   }) : assert(services != null || localDatabase != null);
 
-  /// Shows the Simple / Advanced screen before the home (#789). startApp
-  /// sets it when no default mode is chosen; tests that start on the home
-  /// leave it off.
-  final bool showStartupChoice;
+  /// Offers the starter quests when the home opens (#936). startApp sets it
+  /// on a first install; tests that start on the home leave it off.
+  final bool showFirstRun;
 
   final AppServices? services;
   final LocalDatabaseApi? localDatabase;
@@ -190,28 +194,6 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
   /// Tells the book transitions which screens open from the menu (#338).
   final _bookRoutes = BookRouteObserver();
 
-  /// Whether the Simple / Advanced screen is still to be answered (#789).
-  late bool _askMode = widget.showStartupChoice;
-
-  /// The player's answer: the mode applies at once, and a default is saved.
-  void _modeChosen({required bool advanced, required bool makeDefault}) {
-    unawaited(
-      _services.advancedFeatures.set(on: advanced).catchError((Object error) {
-        debugPrint('advanced features setting not saved: $error');
-      }),
-    );
-    if (makeDefault) {
-      unawaited(
-        _services.startupMode
-            .set(advanced ? StartupMode.advanced : StartupMode.simple)
-            .catchError((Object error) {
-              debugPrint('start-up mode setting not saved: $error');
-            }),
-      );
-    }
-    setState(() => _askMode = false);
-  }
-
   @override
   void initState() {
     super.initState();
@@ -229,6 +211,7 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
     services: _services,
     pickBundle: widget.pickBundle,
     saveBundle: widget.saveBundle,
+    firstRun: widget.showFirstRun,
   );
 
   @override
@@ -240,12 +223,7 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
       darkTheme: candlelightTheme(),
       // Follow system, storybook or candlelight, from Tools › Theme (#466).
       themeMode: _services.themeChoice.mode,
-      home: _askMode
-          ? StartupModePage(
-              advanced: _services.advancedFeatures.isOn,
-              onChosen: _modeChosen,
-            )
-          : _home(),
+      home: _home(),
       navigatorObservers: [_bookRoutes],
       routes: {
         '/campaigns': (_) => _home(),
@@ -263,10 +241,14 @@ class CampaignsPage extends StatefulWidget {
     required this.services,
     this.pickBundle,
     this.saveBundle,
+    this.firstRun = false,
     super.key,
   });
 
   final AppServices services;
+
+  /// Opens the starter quests once, after the key is saved (#936).
+  final bool firstRun;
 
   /// Passed to Restore from backup (#560); the platform picker when null.
   final PickBundle? pickBundle;
@@ -290,6 +272,10 @@ class _CampaignsPageState extends State<CampaignsPage> {
     // The daily update check (#776) runs after the first frame, so it never
     // delays start-up.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (widget.firstRun && mounted) {
+        unawaited(_openStarterQuests(context));
+        return;
+      }
       unawaited(services.automaticUpdateCheck.runIfDue());
       // Keys lost in a plugin upgrade read as missing; say so here, once,
       // and point to where they are entered again (#842).
@@ -393,19 +379,31 @@ class _CampaignsPageState extends State<CampaignsPage> {
 
   /// Opens campaign creation. In direct mode with no key saved, the key step
   /// comes first, and saving a key replaces it with creation (#434).
-  Future<void> _openNewCampaign(BuildContext context) async {
+  Future<void> _openNewCampaign(BuildContext context) =>
+      _afterKey(context, _creationRoute);
+
+  /// Opens the starter quests: from the home's Tools, and by itself once on a
+  /// first install (#936). As for a new campaign, the key step comes first
+  /// when no key is saved, and saving one replaces it with the chooser.
+  Future<void> _openStarterQuests(BuildContext context) =>
+      _afterKey(context, _starterQuestsRoute);
+
+  /// Pushes the screen [route] makes. Offline builds never use a key
+  /// (ADR-013, #434). In direct mode the key step comes first until the
+  /// provider used for stories can play (#449).
+  Future<void> _afterKey(
+    BuildContext context,
+    MaterialPageRoute<void> Function(BuildContext context) route,
+  ) async {
     if (_openingNewCampaign) return;
     _openingNewCampaign = true;
     try {
       final navigator = Navigator.of(context);
-      // Offline builds never use a key (ADR-013, #434). In direct mode the
-      // step comes first until the provider used for stories can play
-      // (#449).
       final needsKey =
           services.mode == ProviderMode.direct && !await _storyProviderReady();
       if (!context.mounted) return;
       if (!needsKey) {
-        unawaited(navigator.push(_creationRoute(context)));
+        unawaited(navigator.push(route(context)));
         return;
       }
       unawaited(
@@ -414,7 +412,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
             builder: (_) => _ProvidersRoute(
               services: services,
               onContinue: () =>
-                  unawaited(navigator.pushReplacement(_creationRoute(context))),
+                  unawaited(navigator.pushReplacement(route(context))),
             ),
           ),
         ),
@@ -423,6 +421,24 @@ class _CampaignsPageState extends State<CampaignsPage> {
       _openingNewCampaign = false;
     }
   }
+
+  /// The starter-quest chooser (#936). A quest starts as a campaign and play
+  /// takes the chooser's place; Skip goes back to the home.
+  MaterialPageRoute<void> _starterQuestsRoute(BuildContext context) =>
+      MaterialPageRoute<void>(
+        builder: (pageContext) => StarterQuestsPage(
+          quests: services.starterQuests.load,
+          start: services.starterQuestStarter.start,
+          onShown: () => unawaited(services.starterQuestsShown.markShown()),
+          onStarted: (campaign) => _openConversation(
+            pageContext,
+            campaign.id,
+            title: campaign.title,
+            replace: true,
+          ),
+          onSkip: () => unawaited(Navigator.of(pageContext).maybePop()),
+        ),
+      );
 
   /// Whether the provider new campaigns tell their story with (the default
   /// settings' provider; OpenRouter when none is saved or they cannot be
@@ -718,6 +734,11 @@ class _CampaignsPageState extends State<CampaignsPage> {
     );
     // The saved characters, in both modes (#561).
     final characters = ('Characters', () => _openCharacters(context));
+    // The ready-made stories, offered once on a first install (#936).
+    final starterQuests = (
+      'Starter quests',
+      () => unawaited(_openStarterQuests(context)),
+    );
     // Back up and restore everything, in both modes (#560).
     final backup = [
       ('Back up everything', _backupBusy ? null : () => _backUp(context)),
@@ -749,6 +770,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
                   ? [
                       providers,
                       characters,
+                      starterQuests,
                       ...backup,
                       ...updates,
                       ('Crash reports', () => _openCrashReports(context)),
@@ -758,6 +780,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
                   : [
                       providers,
                       characters,
+                      starterQuests,
                       ...backup,
                       ...updates,
                       ('Credits and licenses', () => _openCredits(context)),
@@ -858,7 +881,7 @@ class _ToolsMenu extends StatelessWidget {
 
   /// The start-up choices, in menu order (#789).
   static const _startupChoices = [
-    (StartupMode.ask, 'Ask each time'),
+    (StartupMode.ask, 'Same as last time'),
     (StartupMode.simple, 'Always Simple'),
     (StartupMode.advanced, 'Always Advanced'),
   ];

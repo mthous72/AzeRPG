@@ -50,7 +50,9 @@ import 'provider_catalog.dart';
 import 'provider_mode.dart';
 import 'secure_key_store.dart';
 import 'settings/advanced_features_store.dart';
+import 'settings/starter_quests_store.dart';
 import 'settings/startup_mode_store.dart';
+import 'starter_quests/starter_quests.dart';
 import 'settings/default_engine_rules_store.dart';
 import 'settings/default_new_places_store.dart';
 import 'settings/default_house_rules_store.dart';
@@ -340,6 +342,20 @@ class AppServices {
 
   /// Which mode the app opens in, one setting of this device (#789).
   late final StartupModeStore startupMode = StartupModeStore(database);
+
+  /// Whether the starter-quest chooser has been shown, one setting of this
+  /// device (#936).
+  late final StarterQuestsStore starterQuestsShown = StarterQuestsStore(
+    database,
+  );
+
+  /// The bundled starter quests (#936).
+  final StarterQuestLibrary starterQuests = StarterQuestLibrary();
+
+  /// Starts a starter quest as a campaign (#936).
+  late final StarterQuestStarter starterQuestStarter = StarterQuestStarter(
+    store: campaignStore,
+  );
 
   /// The app's theme, one setting of this device (#466). The app listens
   /// to it.
