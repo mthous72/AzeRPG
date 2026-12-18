@@ -66,6 +66,17 @@ The app checks GitHub for newer releases ([ADR-017](../decisions/ADR-017-update-
 - **Warn about a database upgrade.** When the database `schemaVersion` or the bundle format changes, add a line to the release notes that starts with `Database upgrade:`, for example `Database upgrade: back up before installing.` The update dialog looks for such a line (any case) and warns the player to back up, with a button to the backup. Without it there is no warning.
 - **The empty channel.** A build made with an empty channel never checks. A Google Play build is made that way, since Play updates the app.
 
+## Before publishing: write the what's-new lines
+
+Every release needs its lines in `client/assets/whats_new/whats_new.json` before the build is made (#937). Players see them as a card on the home screen after they update, and under **Tools › What's new**.
+
+1. Bump the version in `client/pubspec.yaml` and `client/lib/services/app_build.dart` (a test keeps them equal).
+2. Add a release at the top of `whats_new.json`: `version` (the same number), and **three to five `lines`** in plain words for a player, each under 160 characters. Say what changed for them, not what the code did. Leave out fixes nobody would notice.
+3. If the release moved or added a menu item, list its id in `newDots` (see `NewDotIds` in `client/lib/screens/widgets/new_dot.dart`; add the id there and show a `NewDot` on the item). The item then carries a New dot until it is opened once. Menu merges (#938) should do this for every entry they move.
+4. Run `pwsh tools/check.ps1`. `test/whats_new_test.dart` fails when the current version has no lines, or not three to five of them.
+
+The card is not shown on a first install, and a player who updates across several versions sees only the newest lines; **Tools › What's new** keeps the last five.
+
 ## Before a pilot installs an update
 
 Ask each pilot to export all their campaigns before installing a new build: tick **Tools â€º Advanced features**, then **Resume campaign** â†’ **Export all campaigns**. Keep the file somewhere outside the app, such as Downloads or cloud storage.
