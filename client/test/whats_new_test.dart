@@ -30,6 +30,7 @@ import 'engine/srd_support.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/settings_screen.dart';
 import 'support/settle.dart';
 
 List<WhatsNewRelease> _bundled() =>
@@ -292,10 +293,16 @@ void main() {
 
       await tester.tap(find.text('Starter quests'));
       await tester.pump(const Duration(seconds: 1));
-      // Only Starter quests was opened: Map and places (#950) keeps its dot.
-      expect(database.settings[FirstUseStore.dotsKey], [
-        NewDotIds.mapAndPlaces,
-      ]);
+      // Only Starter quests was opened: Map and places (#950) and the
+      // Settings dots (#951) keep theirs.
+      expect(
+        database.settings[FirstUseStore.dotsKey],
+        unorderedEquals([
+          NewDotIds.mapAndPlaces,
+          NewDotIds.settings,
+          ...NewDotIds.inSettings,
+        ]),
+      );
 
       // Back on the home, the dots are gone.
       tester.state<NavigatorState>(find.byType(Navigator)).pop();
@@ -306,21 +313,82 @@ void main() {
       expect(find.byKey(const Key('new-dot-starter-quests')), findsNothing);
     });
 
-    testWidgets('Tools › What\'s new keeps the releases, newest first', (
-      tester,
-    ) async {
+    testWidgets('Settings › What\'s new keeps the releases, newest first, '
+        'and Tools no longer lists it', (tester) async {
       final database = MemoryDatabase()
         ..settings[FirstUseStore.versionKey] = appVersion;
       await home(tester, database, hasCampaigns: true);
 
       await tester.tap(find.text('Tools'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text("What's new"));
+      expect(find.text("What's new"), findsNothing);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+
+      await openSettings(tester);
       await waitForFinder(tester, find.text('Version $appVersion'));
       for (final line in _bundled().first.lines) {
         expect(find.text(line), findsOneWidget);
       }
     });
+
+    testWidgets('the Settings entry carries a New dot that clears when it is '
+        'opened; the dots inside clear when the page is left', (tester) async {
+      final database = MemoryDatabase()
+        ..settings[FirstUseStore.versionKey] = '0.2.0'
+        ..settings[FirstUseStore.cardKey] = '';
+      await home(tester, database, hasCampaigns: true);
+      expect(find.byKey(const Key('new-dot-settings')), findsOneWidget);
+
+      await openSettings(tester);
+      // Check for updates automatically is hidden on this test build.
+      final shown = NewDotIds.inSettings.where(
+        (id) => id != NewDotIds.settingsUpdates,
+      );
+      for (final id in shown) {
+        expect(find.byKey(Key('new-dot-$id')), findsOneWidget, reason: id);
+      }
+
+      await closeSettings(tester);
+      expect(find.byKey(const Key('new-dot-settings')), findsNothing);
+      await openSettings(tester);
+      for (final id in NewDotIds.inSettings) {
+        expect(find.byKey(Key('new-dot-$id')), findsNothing, reason: id);
+      }
+    });
+
+    testWidgets('every dot a release lists is a registered id', (tester) async {
+      final listed = _bundled().expand((r) => r.newDots).toSet();
+      expect(
+        listed,
+        containsAll([NewDotIds.settings, ...NewDotIds.inSettings]),
+      );
+    });
+
+    for (final size in const [Size(320, 568), Size(412, 915)]) {
+      testWidgets('Settings fits a phone, $size, at large text', (
+        tester,
+      ) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final services = _services(MemoryDatabase());
+        addTearDown(services.close);
+        await tester.pumpWidget(AzeRpgApp(services: services));
+        await tester.pump(const Duration(milliseconds: 200));
+        await openSettings(tester);
+        expect(tester.takeException(), isNull);
+        expect(find.text('Settings'), findsWidgets);
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('advanced-features')),
+          100,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.byKey(const Key('advanced-features')), findsOneWidget);
+      });
+    }
   });
 
   group('the play screen', () {

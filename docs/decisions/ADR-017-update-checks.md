@@ -44,7 +44,7 @@ builds apart; a build is told apart by its commit (`AZERPG_BUILD`).
    system, which downloads the file; the player installs it. The app has no installer
    permission and no updater to keep safe.
 6. **A manual check and a daily check, the daily one on by default.** Tools › Check for updates
-   (and the Credits page) checks on demand. With **Tools › Check for updates automatically**
+   (and the Credits page) checks on demand. With **Settings › Check for updates automatically**
    on, the app checks at most once a day, after the home screen shows and never blocking it. A
    failed check shows nothing and is tried again at the next launch. A banner offers the
    download; the player can skip a version or choose Later.

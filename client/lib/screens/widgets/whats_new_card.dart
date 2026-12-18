@@ -1,10 +1,9 @@
 // What's new after an update (#937, step 3 of #934): a card on the home
-// screen for the release just installed, and a page that keeps the last few.
+// screen for the release just installed, and and the list that keeps the last few.
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/settings/first_use_store.dart';
 import '../../services/whats_new/whats_new.dart';
-import '../../theme/open_book.dart';
 import '../../theme/storybook_theme.dart';
 
 /// The home screen's card for the release just installed, with its few
@@ -111,39 +110,49 @@ class _Lines extends StatelessWidget {
   );
 }
 
-/// Tools › What's new: the last few releases, newest first.
-class WhatsNewPage extends StatelessWidget {
-  const WhatsNewPage({required this.releases, super.key});
+/// The last few releases, newest first: the Settings screen's right page.
+class WhatsNewReleases extends StatefulWidget {
+  const WhatsNewReleases({required this.releases, super.key});
 
   /// Loads the bundled releases.
   final Future<List<WhatsNewRelease>> Function() releases;
 
   @override
+  State<WhatsNewReleases> createState() => _WhatsNewReleasesState();
+}
+
+class _WhatsNewReleasesState extends State<WhatsNewReleases> {
+  late final Future<List<WhatsNewRelease>> _loaded = widget.releases();
+
+  @override
   Widget build(BuildContext context) => FutureBuilder<List<WhatsNewRelease>>(
-    future: releases(),
+    future: _loaded,
     builder: (context, snapshot) {
       final theme = Theme.of(context);
       final listed = snapshot.data?.take(whatsNewListed).toList();
-      return OpenBook.pages(
-        title: "What's new",
-        left: [
-          if (snapshot.hasError)
-            const Text(
-              "What's new could not be loaded.",
-              key: Key('whats-new-load-error'),
-            )
-          else if (listed == null)
-            const LinearProgressIndicator(semanticsLabel: "Loading what's new")
-          else
-            for (final release in listed) ...[
-              Text(
-                'Version ${release.version}',
-                style: theme.textTheme.titleMedium,
-              ),
-              const SizedBox(height: StorybookSpacing.small),
-              _Lines(lines: release.lines),
-              const SizedBox(height: StorybookSpacing.small),
-            ],
+      if (snapshot.hasError) {
+        return const Text(
+          "What's new could not be loaded.",
+          key: Key('whats-new-load-error'),
+        );
+      }
+      if (listed == null) {
+        return const LinearProgressIndicator(
+          semanticsLabel: "Loading what's new",
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final release in listed) ...[
+            Text(
+              'Version ${release.version}',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: StorybookSpacing.small),
+            _Lines(lines: release.lines),
+            const SizedBox(height: StorybookSpacing.small),
+          ],
         ],
       );
     },

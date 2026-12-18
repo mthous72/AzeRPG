@@ -1,6 +1,9 @@
 // The theme setting (#466): one setting of this device, Follow system by
 // default, under Tools › Theme on the home. Storybook is always light,
 // Candlelight always dark.
+import 'package:azerpg_client/services/whats_new/whats_new.dart';
+import 'package:flutter/services.dart';
+
 import 'dart:convert';
 
 import 'package:azerpg_client/main.dart';
@@ -17,8 +20,13 @@ import 'support/advanced_features.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/settings_screen.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  // The Settings screen reads the what's-new file; the bundle caches what it
+  // reads, so read it once with real I/O, outside the fake clock.
+  setUpAll(() => rootBundle.loadString(whatsNewAsset));
   group('ThemeChoiceStore', () {
     test('follows the system when nothing is saved', () async {
       final store = ThemeChoiceStore(MemoryDatabase());
@@ -173,14 +181,8 @@ void main() {
     });
   });
 
-  group('Tools › Theme', () {
-    // A radio item hands its key to the menu item it builds, so find the
-    // radio item itself.
-    Finder radio(ThemeMode mode) => find.byWidgetPredicate(
-      (widget) =>
-          widget is RadioMenuButton<ThemeMode> &&
-          widget.key == Key('theme-${mode.name}'),
-    );
+  group('Settings, Theme', () {
+    Finder radio(ThemeMode mode) => find.byKey(Key('theme-${mode.name}'));
 
     Future<void> pumpApp(WidgetTester tester, MemoryDatabase database) async {
       tester.view.physicalSize = const Size(1280, 800);
@@ -197,24 +199,32 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<void> openTheme(WidgetTester tester) async {
-      await openTools(tester);
-      await tester.tap(find.text('Theme'));
-      await tester.pumpAndSettle();
-    }
+    Future<void> openTheme(WidgetTester tester) => openSettings(tester);
 
     Future<void> pick(WidgetTester tester, ThemeMode mode) async {
-      await openTheme(tester);
+      if (find.byKey(const Key('theme-menu')).evaluate().isEmpty) {
+        await openTheme(tester);
+      }
       await tester.tap(radio(mode));
-      await tester.pumpAndSettle();
+      await pumpSettings(tester);
     }
 
     ThemeMode? chosen(WidgetTester tester) => tester
-        .widget<RadioMenuButton<ThemeMode>>(radio(ThemeMode.system))
+        .widget<RadioGroup<ThemeMode>>(find.byType(RadioGroup<ThemeMode>))
         .groupValue;
 
-    ThemeData themeOfHome(WidgetTester tester) =>
-        Theme.of(tester.element(find.byType(CampaignsPage)));
+    /// The theme of the screen in front: the home, or Settings when open
+    /// (a screen behind another is not rebuilt).
+    ThemeData themeOfHome(WidgetTester tester) {
+      final settings = find.byKey(const Key('theme-menu'));
+      return Theme.of(
+        tester.element(
+          settings.evaluate().isNotEmpty
+              ? settings
+              : find.byType(CampaignsPage),
+        ),
+      );
+    }
 
     void useDarkMode(WidgetTester tester) {
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
@@ -223,7 +233,7 @@ void main() {
 
     const labels = ['Follow system', 'Storybook', 'Candlelight'];
 
-    testWidgets('a fresh install shows it under Tools, on Follow system', (
+    testWidgets('a fresh install shows it in Settings, on Follow system', (
       tester,
     ) async {
       await pumpApp(tester, MemoryDatabase());
@@ -253,7 +263,7 @@ void main() {
       testWidgets('shows in $name mode', (tester) async {
         await pumpApp(tester, database());
 
-        await openTools(tester);
+        await openSettings(tester);
 
         expect(find.text('Theme'), findsOneWidget);
         expect(find.text('Advanced features'), findsOneWidget);
@@ -271,8 +281,6 @@ void main() {
         await pick(tester, ThemeMode.dark);
 
         expect(database.settings[ThemeChoiceStore.key], 'dark');
-        expect(radio(ThemeMode.dark), findsNothing, reason: 'the menu closes');
-        expect(find.text('Theme'), findsNothing, reason: 'the menu closes');
         expect(themeOfHome(tester).brightness, Brightness.dark);
 
         await pick(tester, ThemeMode.system);
@@ -323,6 +331,7 @@ void main() {
     testWidgets('pushed screens use it too', (tester) async {
       await pumpApp(tester, MemoryDatabase());
       await pick(tester, ThemeMode.dark);
+      await closeSettings(tester);
 
       await openTools(tester);
       await tester.tap(find.text('Credits and licenses'));
@@ -343,7 +352,6 @@ void main() {
         findsOneWidget,
       );
       expect(themeOfHome(tester).brightness, Brightness.dark);
-      await openTheme(tester);
       expect(chosen(tester), ThemeMode.dark);
     });
   });

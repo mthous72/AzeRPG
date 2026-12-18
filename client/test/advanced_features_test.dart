@@ -1,6 +1,9 @@
 // Advanced features (#430, ADR-013): one setting of this device, off by
 // default, under Tools on the home. Off, the app is the simple path (import
 // your cards and play); on, it is the full app.
+import 'package:azerpg_client/services/whats_new/whats_new.dart';
+import 'package:flutter/services.dart';
+
 import 'dart:convert';
 
 import 'package:azerpg_client/main.dart';
@@ -18,8 +21,13 @@ import 'support/advanced_features.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/settings_screen.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  // The Settings screen reads the what's-new file; the bundle caches what it
+  // reads, so read it once with real I/O, outside the fake clock.
+  setUpAll(() => rootBundle.loadString(whatsNewAsset));
   group('AdvancedFeaturesStore', () {
     test('is off when nothing is saved', () async {
       final store = AdvancedFeaturesStore(MemoryDatabase());
@@ -171,14 +179,8 @@ void main() {
     });
   });
 
-  group('Tools › Advanced features', () {
-    // The checkbox item hands its key to the menu item it builds, so find
-    // the checkbox item itself.
-    final item = find.byWidgetPredicate(
-      (widget) =>
-          widget is CheckboxMenuButton &&
-          widget.key == const Key('advanced-features'),
-    );
+  group('Settings › Advanced features', () {
+    final item = find.byKey(const Key('advanced-features'));
 
     Future<void> pumpApp(WidgetTester tester, MemoryDatabase database) async {
       tester.view.physicalSize = const Size(1280, 800);
@@ -190,25 +192,29 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<void> openTools(WidgetTester tester) async {
-      await tester.tap(find.text('Tools'));
-      await tester.pumpAndSettle();
-    }
-
     bool? ticked(WidgetTester tester) =>
-        tester.widget<CheckboxMenuButton>(item).value;
+        tester.widget<SwitchListTile>(item).value;
 
-    testWidgets('a fresh install shows it under Tools, unticked', (
+    testWidgets('a fresh install shows it in Settings, unticked', (
       tester,
     ) async {
       await pumpApp(tester, MemoryDatabase());
 
       expect(item, findsNothing);
-      await openTools(tester);
+      await openSettings(tester);
 
       expect(item, findsOneWidget);
       expect(find.text('Advanced features'), findsOneWidget);
       expect(ticked(tester), isFalse);
+    });
+
+    testWidgets('it is no longer in the Tools menu', (tester) async {
+      await pumpApp(tester, MemoryDatabase());
+
+      await tester.tap(find.text('Tools'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Advanced features'), findsNothing);
     });
 
     testWidgets('ticking it turns the setting on, and again turns it off', (
@@ -217,20 +223,17 @@ void main() {
       final database = MemoryDatabase();
       await pumpApp(tester, database);
 
-      await openTools(tester);
+      await openSettings(tester);
       await tester.tap(item);
-      await tester.pumpAndSettle();
+      await pumpSettings(tester);
 
       expect(database.settings[AdvancedFeaturesStore.key], isTrue);
-      expect(item, findsNothing, reason: 'the menu closes');
-      await openTools(tester);
       expect(ticked(tester), isTrue);
 
       await tester.tap(item);
-      await tester.pumpAndSettle();
+      await pumpSettings(tester);
 
       expect(database.settings[AdvancedFeaturesStore.key], isFalse);
-      await openTools(tester);
       expect(ticked(tester), isFalse);
     });
 
@@ -240,7 +243,7 @@ void main() {
         MemoryDatabase()..settings[AdvancedFeaturesStore.key] = true,
       );
 
-      await openTools(tester);
+      await openSettings(tester);
 
       expect(ticked(tester), isTrue);
     });
@@ -248,13 +251,13 @@ void main() {
     testWidgets('survives a restart', (tester) async {
       final database = MemoryDatabase();
       await pumpApp(tester, database);
-      await openTools(tester);
+      await openSettings(tester);
       await tester.tap(item);
-      await tester.pumpAndSettle();
+      await pumpSettings(tester);
 
       await tester.pumpWidget(const SizedBox());
       await pumpApp(tester, database);
-      await openTools(tester);
+      await openSettings(tester);
 
       expect(ticked(tester), isTrue);
     });
@@ -262,15 +265,14 @@ void main() {
     testWidgets('a failed save says so and keeps the choice', (tester) async {
       await pumpApp(tester, UnwritableSettingsDatabase());
 
-      await openTools(tester);
+      await openSettings(tester);
       await tester.tap(item);
-      await tester.pumpAndSettle();
+      await pumpSettings(tester);
 
       expect(
         find.textContaining('Advanced features could not be saved.'),
         findsOneWidget,
       );
-      await openTools(tester);
       expect(ticked(tester), isTrue);
     });
   });
@@ -346,10 +348,10 @@ void main() {
     testWidgets('on once it is ticked', (tester) async {
       await pumpHome(tester, MemoryDatabase());
 
-      await tester.tap(find.text('Tools'));
-      await tester.pumpAndSettle();
+      await openSettings(tester);
       await tester.tap(find.text('Advanced features'));
-      await tester.pumpAndSettle();
+      await pumpSettings(tester);
+      await closeSettings(tester);
 
       expect(await newCampaign(tester), isTrue);
       expect(await resume(tester), isTrue);

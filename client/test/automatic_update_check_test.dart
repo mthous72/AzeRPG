@@ -1,5 +1,7 @@
 // The daily update check (#776): its schedule, the setting, skipped tags, and
 // the home banner.
+import 'package:azerpg_client/services/whats_new/whats_new.dart';
+import 'package:flutter/services.dart';
 import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/screens/widgets/update_banner.dart';
 import 'package:azerpg_client/services/app_services.dart';
@@ -13,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/settings_screen.dart';
 
 const _releases = 'https://github.com/mthous72/AzeRPG/releases';
 
@@ -60,6 +63,10 @@ AutomaticUpdateCheck _launch(
 ) => AutomaticUpdateCheck(database, checker, now: clock.call);
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  // The Settings screen reads the what's-new file; the bundle caches what it
+  // reads, so read it once with real I/O, outside the fake clock.
+  setUpAll(() => rootBundle.loadString(whatsNewAsset));
   group('the schedule', () {
     test('checks on the first launch and keeps the update', () async {
       final database = MemoryDatabase();
@@ -382,25 +389,18 @@ void main() {
 
       expect(checker.calls, 0);
       expect(find.byKey(const Key('update-banner')), findsNothing);
-      await tester.tap(find.text('Tools'));
-      await tester.pumpAndSettle();
+      await openSettings(tester);
       expect(find.byKey(const Key('automatic-updates')), findsNothing);
     });
 
-    testWidgets('Tools turns the daily check off', (tester) async {
+    testWidgets('Settings turns the daily check off', (tester) async {
       final checker = _FakeChecker(const UpToDate(tag: 'main-pre.3'));
       final services = await pumpHome(tester, checker);
-      await tester.tap(find.text('Tools'));
-      await tester.pumpAndSettle();
+      await openSettings(tester);
 
       expect(find.text('Check for updates automatically'), findsOneWidget);
-      await tester.tap(
-        find.widgetWithText(
-          CheckboxMenuButton,
-          'Check for updates automatically',
-        ),
-      );
-      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('automatic-updates')));
+      await pumpSettings(tester);
 
       expect(services.automaticUpdateCheck.automatic, isFalse);
       expect(
