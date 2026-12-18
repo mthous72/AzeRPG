@@ -1,7 +1,7 @@
 {
   "releases": [
     {
-      "version": "0.3.0",
+      "version": "0.4.0",
       "lines": [
         "New players can start with a ready-made story (Tools, Starter quests), choosing a provider is simpler, and read-aloud can give each speaker their own voice.",
         "The play screen is simpler: a short tour shows the four controls that matter, and Map and Places are one entry, Map and places.",
