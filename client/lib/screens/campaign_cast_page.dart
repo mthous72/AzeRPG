@@ -276,8 +276,8 @@ class _CampaignCastPageState extends State<CampaignCastPage>
     final advanced = widget.advancedFeatures;
     final full = advanced ? view.isFull : view.isFullCountingMainNpc;
     final primary = view.primaryNpcName.isEmpty
-        ? 'The primary NPC'
-        : 'The primary NPC, ${view.primaryNpcName},';
+        ? 'The main NPC'
+        : 'The main NPC, ${view.primaryNpcName},';
     const others =
         'Other NPCs join the story when it calls for them; those '
         'the current scene names are described to the narrator in more detail.';

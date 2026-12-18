@@ -532,7 +532,7 @@ class CharacterCardEditor extends ChangeNotifier {
           'Add a description so the narrator can portray this character.',
     if (slot == CharacterRole.npc &&
         _list(text(CardField.goals), CardField.goals).isEmpty)
-      CardField.goals: 'A primary NPC works best with at least one goal.',
+      CardField.goals: 'A main NPC works best with at least one goal.',
   };
 
   /// The error to show under [field]: once it has been edited, or after a

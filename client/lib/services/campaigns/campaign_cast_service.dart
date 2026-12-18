@@ -266,7 +266,7 @@ class CampaignCastService {
         }
         if (characterId == campaign['primary_npc_id']) {
           throw const CastException(
-            'This is already the campaign\'s primary NPC.',
+            'This is already the campaign\'s main NPC.',
           );
         }
         if (countMainNpc) {

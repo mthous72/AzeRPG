@@ -71,27 +71,33 @@ class HouseRulesField extends StatelessWidget {
   );
 }
 
-/// What the House rules dialog saves: the house rules text, and the
+/// What the House rules section saves: the house rules text, and the
 /// engine rules, null for a campaign that has none to change.
 typedef HouseRulesChoice = ({String text, EngineRules? engineRules});
 
-/// Changes a campaign's house rules during play, and with [engineRules],
-/// a D&D 5e campaign's engine rules too (#670). Pops a [HouseRulesChoice],
-/// or null when cancelled.
-class HouseRulesDialog extends StatefulWidget {
-  const HouseRulesDialog({required this.current, this.engineRules, super.key});
+/// A campaign's house rules during play, and with [engineRules], a D&D 5e
+/// campaign's engine rules too (#670), as a section of the play settings
+/// sheet (#953). [onSave] gets a [HouseRulesChoice].
+class HouseRulesPanel extends StatefulWidget {
+  const HouseRulesPanel({
+    required this.current,
+    required this.onSave,
+    this.engineRules,
+    super.key,
+  });
 
   final String current;
+  final ValueChanged<HouseRulesChoice> onSave;
 
   /// The campaign's engine rules, or null to show none, as for a Story (no
   /// dice) campaign.
   final EngineRules? engineRules;
 
   @override
-  State<HouseRulesDialog> createState() => _HouseRulesDialogState();
+  State<HouseRulesPanel> createState() => _HouseRulesPanelState();
 }
 
-class _HouseRulesDialogState extends State<HouseRulesDialog> {
+class _HouseRulesPanelState extends State<HouseRulesPanel> {
   late final _rules = TextEditingController(text: widget.current);
   late EngineRules? _engineRules = widget.engineRules;
 
@@ -102,42 +108,33 @@ class _HouseRulesDialogState extends State<HouseRulesDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('House rules'),
-    // Scrolls on a phone or at large text (#424), as Content limits does.
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          HouseRulesField(controller: _rules),
-          if (_engineRules case final rules?) ...[
-            const SizedBox(height: 12),
-            EngineRulesEditor(
-              rules: rules,
-              onChanged: (rules) => setState(() => _engineRules = rules),
-            ),
-          ],
-          const SizedBox(height: 12),
-          const Text(
-            'Applies from the next turn. Undo puts back the '
-            'rules a turn was played under.',
-          ),
-        ],
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      HouseRulesField(controller: _rules),
+      if (_engineRules case final rules?) ...[
+        const SizedBox(height: 12),
+        EngineRulesEditor(
+          rules: rules,
+          onChanged: (rules) => setState(() => _engineRules = rules),
+        ),
+      ],
+      const SizedBox(height: 12),
+      const Text(
+        'Applies from the next turn. Undo puts back the '
+        'rules a turn was played under.',
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancel'),
-      ),
-      TextButton(
-        key: const Key('house-rules-save'),
-        onPressed: () => Navigator.of(context).pop<HouseRulesChoice>((
-          text: cleanHouseRules(_rules.text),
-          engineRules: _engineRules,
-        )),
-        child: const Text('Save'),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton(
+          key: const Key('house-rules-save'),
+          onPressed: () => widget.onSave((
+            text: cleanHouseRules(_rules.text),
+            engineRules: _engineRules,
+          )),
+          child: const Text('Save'),
+        ),
       ),
     ],
   );

@@ -1,13 +1,15 @@
 // The Places page's suggested and skipped places and the New places setting
 // (#806, part 3 of #788): the Suggested section with its count, Add all and
-// Skip all, the Skipped list, the setting on the page, on the new campaign
-// page and among the defaults, and the Places action's count in play.
+// Skip all, the Skipped list, the setting (now on the play settings sheet,
+// #953), the setting on the new campaign page and among the defaults, and the
+// Places action's count in play.
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/screens/campaign_settings_page.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/screens/places_page.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
+import 'package:azerpg_client/services/campaigns/play_style_service.dart';
 import 'package:azerpg_client/services/engine_campaign.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_cache.dart';
@@ -20,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/play_settings.dart';
 
 const _id = 'c';
 
@@ -186,24 +189,15 @@ void main() {
       expect(find.byKey(Key('place-${uuid(3)}')), findsOneWidget);
     });
 
-    testWidgets('the New places setting changes the campaign', (tester) async {
-      await openPage(tester);
+    testWidgets('the Places page no longer carries the setting (#953)', (
+      tester,
+    ) async {
+      await openPage(tester, seed: three);
 
-      expect(find.text('Add automatically'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('new-places-setting')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Ask me').last);
-      await tester.pumpAndSettle();
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Ask me'), findsOneWidget);
-      expect(
-        (await tester.runAsync(() => places.suggestions.newPlaces(_id)))!,
-        NewPlaces.ask,
-      );
-      final row = await tester.runAsync(() => db.get('campaigns', _id));
-      expect(campaignEngineRules(row).newPlaces, NewPlaces.ask);
+      expect(find.byKey(const Key('new-places-setting')), findsNothing);
+      expect(find.byKey(const Key('places-new-places')), findsNothing);
+      // The suggested places stay.
+      expect(find.text('Suggested places (2)'), findsOneWidget);
     });
 
     testWidgets('changing the setting keeps the other engine rules', (
@@ -231,11 +225,77 @@ void main() {
       expect(rules.newPlaces, NewPlaces.ask);
     });
 
-    testWidgets('Simple mode hides the setting', (tester) async {
+    testWidgets('Simple mode hides the suggested places', (tester) async {
       await openPage(tester, seed: three, setting: false);
 
       expect(find.byKey(const Key('places-new-places')), findsNothing);
       expect(find.byKey(const Key('places-suggested')), findsNothing);
+    });
+  });
+
+  group('the New places setting on the play settings sheet (#953)', () {
+    late MemoryDatabase db;
+    late PlacesService places;
+
+    Future<void> openPlay(WidgetTester tester, {bool advanced = true}) async {
+      await tester.runAsync(() async {
+        db = MemoryDatabase();
+        places = PlacesService(db);
+        await saveCampaignRows(db, _id);
+      });
+      tester.view.physicalSize = const Size(1200, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: storybookTheme(),
+          home: ConversationPage(
+            campaignId: _id,
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            streamClient: HangingProvider.gated().client,
+            places: places,
+            playStyle: PlayStyleService(db),
+            advancedFeatures: advanced,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('changes the campaign, and shows the saved choice', (
+      tester,
+    ) async {
+      await openPlay(tester);
+      await openPlaySetting(tester, 'campaign-new-places');
+
+      expect(find.text('Add automatically'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('new-places-setting')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ask me').last);
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ask me'), findsOneWidget);
+      expect(
+        (await tester.runAsync(() => places.suggestions.newPlaces(_id)))!,
+        NewPlaces.ask,
+      );
+      final row = await tester.runAsync(() => db.get('campaigns', _id));
+      expect(campaignEngineRules(row).newPlaces, NewPlaces.ask);
+
+      // Opened again, the section reads what was saved.
+      await closePlaySettings(tester);
+      await openPlaySetting(tester, 'campaign-new-places');
+      expect(find.text('Ask me'), findsOneWidget);
+    });
+
+    testWidgets('has no New places section in Simple mode', (tester) async {
+      await openPlay(tester, advanced: false);
+
+      // Simple mode has no settings entry without a model service.
+      expect(find.byKey(const Key('play-settings')), findsNothing);
+      expect(find.byKey(const Key('campaign-new-places')), findsNothing);
     });
   });
 

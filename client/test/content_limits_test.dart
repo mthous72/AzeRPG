@@ -31,6 +31,7 @@ import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
 import 'support/message_text.dart';
+import 'support/play_settings.dart';
 
 const campaignId = 'c';
 const userId = 'user-c';
@@ -471,13 +472,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('content-limits')));
+      await openPlaySetting(tester, 'content-limits');
       await tester.pumpAndSettle();
       expect(find.text('Applies from the next turn.'), findsOneWidget);
       await tester.tap(find.byKey(const Key('content-limits-romance')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('content-limits-save')));
-      await tester.pumpAndSettle();
+      await tapPlaySettingSave(tester, 'content-limits-save');
 
       expect(
         await tester.runAsync(() => service.load(campaignId)),

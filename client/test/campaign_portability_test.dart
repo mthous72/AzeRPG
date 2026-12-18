@@ -620,7 +620,7 @@ void main() {
       await expectRefused(
         fileWith(content),
         allOf(
-          contains('"Marsh Lights": is missing its primary NPC.'),
+          contains('"Marsh Lights": is missing its main NPC.'),
           contains('not numbered 1 to 1'),
         ),
       );

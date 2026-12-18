@@ -176,7 +176,7 @@ class DeviceTurnEngine {
     }
     if (npcId != null && (npc == null || npc.role != CharacterRole.npc)) {
       throw TurnStreamException(
-        "The campaign's primary NPC is missing.",
+        "The campaign's main NPC is missing.",
         requestId: trace.requestId,
         code: TurnContextError.characterMissing,
       );
@@ -229,7 +229,7 @@ class DeviceTurnEngine {
     if (campaign.primaryNpcId != null &&
         (npc == null || npc.role != CharacterRole.npc)) {
       throw TurnStreamException(
-        "The campaign's primary NPC is missing.",
+        "The campaign's main NPC is missing.",
         requestId: trace.requestId,
         code: TurnContextError.characterMissing,
       );

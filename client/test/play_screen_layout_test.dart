@@ -13,7 +13,6 @@ import 'package:azerpg_client/screens/last_prompt_page.dart';
 import 'package:azerpg_client/screens/map_page.dart';
 import 'package:azerpg_client/screens/npc_state_page.dart';
 import 'package:azerpg_client/screens/outline_review_page.dart';
-import 'package:azerpg_client/screens/widgets/campaign_model_dialog.dart';
 import 'package:azerpg_client/screens/widgets/play/message_list.dart';
 import 'package:azerpg_client/screens/widgets/story_text_size.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cast_service.dart';
@@ -51,9 +50,7 @@ const _labels = [
   'Campaign outline',
   'NPC state',
   'Campaign NPCs',
-  'Play style',
-  'Content limits',
-  'Model',
+  'Play settings',
   'Last prompt',
   'Recap',
   'Characters',
@@ -184,7 +181,7 @@ void main() {
       });
     }
 
-    testWidgets('leaves Model out of the menu without the service', (
+    testWidgets('leaves Model out of the sheet without the service', (
       tester,
     ) async {
       await _pumpPlay(tester, size: _phones.last, modelSettings: false);
@@ -195,6 +192,9 @@ void main() {
         findsOneWidget,
       );
       expect(find.widgetWithText(MenuItemButton, 'Model'), findsNothing);
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Play settings'));
+      await _pumpFrames(tester);
+      expect(find.byKey(const Key('play-style')), findsOneWidget);
       expect(find.byKey(const Key('campaign-model')), findsNothing);
     });
 
@@ -698,9 +698,7 @@ Finder _target(String label) => switch (label) {
   'Campaign outline' => find.byType(OutlineReviewPage),
   'NPC state' => find.byType(NpcStatePage),
   'Campaign NPCs' => find.byType(CampaignCastPage),
-  'Play style' => find.byKey(const Key('play-style-save')),
-  'Content limits' => find.byKey(const Key('content-limits-save')),
-  'Model' => find.byType(CampaignModelDialog),
+  'Play settings' => find.byKey(const Key('campaign-settings-sheet')),
   'Last prompt' => find.byType(LastPromptPage),
   'Recap' => find.byKey(const Key('recap')),
   'Characters' => find.byKey(const Key('characters-view')),

@@ -11,7 +11,7 @@ bool isUnnamedCharacter(String name) {
 /// Which campaign slot a character fills.
 enum CharacterRole {
   user('Player character'),
-  npc('Primary NPC');
+  npc('Main NPC');
 
   const CharacterRole(this.label);
 

@@ -351,8 +351,10 @@ class PacingPromptCard extends StatelessWidget {
 }
 
 /// Says the campaign's models differ from the default models (#510), with
-/// Use my defaults, Keep and Don't ask for this campaign. The buttons wrap
-/// under the text, so the text keeps the width on a phone.
+/// Use my defaults, Keep and Don't ask for this campaign, and with
+/// [onChange] Change model, which opens the Model section of the play
+/// settings (#953). The buttons wrap under the text, so the text keeps the
+/// width on a phone.
 class DefaultModelsNotice extends StatelessWidget {
   const DefaultModelsNotice({
     super.key,
@@ -360,10 +362,12 @@ class DefaultModelsNotice extends StatelessWidget {
     required this.onUse,
     required this.onKeep,
     required this.onDontAsk,
+    this.onChange,
     this.compact = false,
   });
 
   final DefaultModelsCheck check;
+  final VoidCallback? onChange;
   final VoidCallback onUse;
   final VoidCallback onKeep;
   final VoidCallback onDontAsk;
@@ -412,6 +416,12 @@ class DefaultModelsNotice extends StatelessWidget {
                       onPressed: onUse,
                       child: const Text('Use my defaults'),
                     ),
+                    if (onChange case final change?)
+                      TextButton(
+                        key: const Key('model-defaults-change'),
+                        onPressed: change,
+                        child: const Text('Change model'),
+                      ),
                     TextButton(
                       key: const Key('model-defaults-keep'),
                       onPressed: onKeep,

@@ -30,6 +30,7 @@ import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
 import 'support/message_text.dart';
+import 'support/play_settings.dart';
 
 const campaignId = 'c';
 
@@ -552,7 +553,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const Key('content-limits')));
+        await openPlaySetting(tester, 'content-limits');
         await tester.pumpAndSettle();
         expect(
           find.byKey(const Key('explicit-mode-section')),

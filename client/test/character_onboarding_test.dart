@@ -311,7 +311,7 @@ void main() {
         findsOneWidget,
       );
       expect(on(page1, find.text('Player character')), findsOneWidget);
-      expect(on(page1, find.text('Primary NPC')), findsOneWidget);
+      expect(on(page1, find.text('Main NPC')), findsOneWidget);
       expect(on(page1, find.text('Create and play')), findsOneWidget);
       expect(find.byType(AppBar), findsNothing);
       expect(
@@ -377,7 +377,7 @@ void main() {
       await tester.tap(setUp);
       await tester.pumpAndSettle();
       expect(find.byType(CharacterSetupPage), findsOneWidget);
-      expect(find.text('Primary NPC'), findsOneWidget);
+      expect(find.text('Main NPC'), findsOneWidget);
     });
 
     testWidgets(
