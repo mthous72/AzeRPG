@@ -166,6 +166,10 @@ device has fewer voices than the cast, pointing to cloud voices (#770, shipped).
 numbers show no drop with more speakers (0 to 6 in a scene), but the large scenes give each line an
 explicit attribution.
 
+Built in #772: `assignVoices` (`client/lib/services/speech/voice_assignment.dart`) spreads voices and
+repeats when there are too few, `voiceWarning` gives the warning, and the overrides are kept on the
+campaign row as `read_aloud_voices` (bundle format 13).
+
 ## Rejected
 
 - Asking the model to re-emit the narration with tags added (the "tagcopy" cell). It changed

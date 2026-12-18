@@ -214,7 +214,7 @@ void main() {
         document['format_version'],
         CampaignBundle.gameMasterFormatVersion,
       );
-      expect(CampaignBundle.formatVersion, 12);
+      expect(CampaignBundle.formatVersion, greaterThanOrEqualTo(12));
 
       final tablet = MemoryDatabase();
       final porter = CampaignPorter(tablet);

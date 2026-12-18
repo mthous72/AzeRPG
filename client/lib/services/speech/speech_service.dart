@@ -3,7 +3,9 @@ import 'dart:ui' show AppLifecycleState;
 
 import 'package:flutter/foundation.dart';
 
+import '../../engine/engine.dart' show SpeakerCast;
 import '../settings/read_aloud_settings_store.dart';
+import 'campaign_voices.dart';
 import 'cloud_voice_access.dart';
 import 'cloud_voice_provider.dart';
 import 'clip_speech_engine.dart';
@@ -12,7 +14,9 @@ import 'kokoro/kokoro_setup.dart';
 import 'speech_engine.dart';
 import 'speech_server_access.dart';
 import 'speech_server_clip_source.dart';
+import 'speech_pieces.dart';
 import 'speech_text.dart';
+import 'voice_assignment.dart';
 
 /// Reads narration aloud in a device voice (#769): one passage at a time,
 /// in pieces the engine accepts, with the voice and speed of
@@ -128,6 +132,12 @@ class SpeechService extends ChangeNotifier {
   List<SpeechVoice> _voices = const [];
   String? _playingKey;
   List<String> _pieces = const [];
+
+  /// The voice of each piece, when the passage has a voice for each (#772).
+  List<SpeechVoice?>? _pieceVoices;
+  SpeechVoices? _voicesOfPassage;
+  SpeechVoice? _lastVoice;
+  bool _voiceSet = false;
   int _next = 0;
   int _generation = 0;
   Timer? _timer;
@@ -287,6 +297,7 @@ class SpeechService extends ChangeNotifier {
       auto: failed.auto,
       campaignId: failed.campaignId,
       forceDevice: true,
+      voices: failed.voices,
     );
   }
 
@@ -337,12 +348,30 @@ class SpeechService extends ChangeNotifier {
   /// Reads [narration] aloud as the passage [key], stopping any other. Does
   /// nothing when read-aloud is unavailable or the text has no words.
   /// [campaignId] scopes the clips of a [PreparingSpeechEngine] (#813).
-  Future<void> play(String key, String narration, {String? campaignId}) =>
-      _play(key, narration, auto: false, campaignId: campaignId);
+  ///
+  /// With [voices] (#772), the narrator and each NPC are read in their own
+  /// voice. Without it the passage is read in one voice, as before.
+  Future<void> play(
+    String key,
+    String narration, {
+    String? campaignId,
+    SpeechVoices? voices,
+  }) => _play(
+    key,
+    narration,
+    auto: false,
+    campaignId: campaignId,
+    voices: voices,
+  );
 
   /// Reads a new reply because **Read new replies aloud** is on.
-  Future<void> playAuto(String key, String narration, {String? campaignId}) =>
-      _play(key, narration, auto: true, campaignId: campaignId);
+  Future<void> playAuto(
+    String key,
+    String narration, {
+    String? campaignId,
+    SpeechVoices? voices,
+  }) =>
+      _play(key, narration, auto: true, campaignId: campaignId, voices: voices);
 
   Future<void> _play(
     String key,
@@ -350,6 +379,8 @@ class SpeechService extends ChangeNotifier {
     required bool auto,
     String? campaignId,
     bool forceDevice = false,
+    SpeechVoices? voices,
+    ({SpeechVoice? voice})? asVoice,
   }) async {
     final deviceReady = await ensureReady();
     if (_disposed) return;
@@ -382,6 +413,8 @@ class SpeechService extends ChangeNotifier {
     _next = 0;
     _narration = narration;
     _campaignId = campaignId;
+    _voicesOfPassage = voices;
+    _pieceVoices = null;
     _problem = null;
     notifyListeners();
     SpeechEngine? engine;
@@ -428,23 +461,47 @@ class SpeechService extends ChangeNotifier {
       }
       engine = _engine;
     }
+    // The voice every piece is read in, as before per-speaker voices. The
+    // speech server's voice is in its profile.
+    final base = asVoice != null
+        ? asVoice.voice
+        : _baseVoice(
+            provider: provider,
+            useServer: useServer,
+            useKokoro: useKokoro,
+          );
+    List<SpeechVoice?>? pieceVoices;
+    if (voices != null && !voices.cast.isEmpty) {
+      try {
+        final voiced = await _voicedPieces(
+          narration,
+          voices,
+          base: base,
+          provider: provider,
+          useServer: useServer,
+          useKokoro: useKokoro,
+        );
+        if (generation != _generation) return;
+        if (voiced.isNotEmpty) {
+          pieces = [for (final piece in voiced) piece.text];
+          pieceVoices = [for (final piece in voiced) piece.voice];
+        }
+      } catch (error) {
+        // A voice that cannot be chosen never stops the reading.
+        debugPrint('read aloud: story voices not applied: $error');
+      }
+    }
     _pieces = pieces;
+    _pieceVoices = pieceVoices;
+    _voiceSet = pieceVoices != null;
+    _lastVoice = pieceVoices?.first;
     _wire(engine);
     _active = engine;
     _activeCloud = provider;
     _activeServer = useServer;
     _activeKokoro = useKokoro;
     try {
-      // The speech server's voice is in its profile.
-      await engine.setVoice(
-        useServer
-            ? null
-            : useKokoro
-            ? (name: _settings.kokoroVoice, locale: '')
-            : provider == null
-            ? _voiceToUse()
-            : _cloudVoiceToUse(provider),
-      );
+      await engine.setVoice(pieceVoices != null ? pieceVoices.first : base);
       await engine.setSpeed(_settings.speed);
     } catch (error) {
       debugPrint('read aloud settings not applied: $error');
@@ -452,7 +509,11 @@ class SpeechService extends ChangeNotifier {
     if (generation != _generation) return;
     if (engine case final PreparingSpeechEngine preparing) {
       try {
-        await preparing.beginPassage(campaignId: campaignId, pieces: pieces);
+        await preparing.beginPassage(
+          campaignId: campaignId,
+          pieces: pieces,
+          voices: pieceVoices,
+        );
       } catch (error) {
         debugPrint('read aloud passage not prepared: $error');
       }
@@ -477,13 +538,200 @@ class SpeechService extends ChangeNotifier {
         : null;
   }
 
+  /// The passage's pieces, each with the voice of its speaker (#772). The
+  /// voices come from [assignVoices] on the voices of the provider in use.
+  /// The narrator keeps the player's single voice setting (or the engine's
+  /// default when there is none), so a passage with no NPC line, or a player
+  /// who never chooses a story voice, hears what they did before.
+  Future<List<({String text, SpeechVoice? voice})>> _voicedPieces(
+    String narration,
+    SpeechVoices voices, {
+    required SpeechVoice? base,
+    required CloudVoiceProvider? provider,
+    required bool useServer,
+    required bool useKokoro,
+  }) async {
+    final voicePieces = speechPieces(
+      narration,
+      voices.cast,
+      max: useKokoro ? kokoroPieceChars : null,
+      sentences: useServer,
+    );
+    final choices = await _resolveVoices(
+      voices,
+      base: base,
+      provider: provider,
+      useServer: useServer,
+      useKokoro: useKokoro,
+    );
+    return [
+      for (final piece in voicePieces)
+        (
+          text: piece.text,
+          voice: piece.speaker == narratorVoiceKey
+              ? choices.narrator
+              : choices.assignment.npcs[piece.speaker] ?? choices.narrator,
+        ),
+    ];
+  }
+
+  /// The voices to choose from and the picks for [voices] on the provider
+  /// given by [provider], [useServer] and [useKokoro].
+  Future<StoryVoiceChoices> _resolveVoices(
+    SpeechVoices voices, {
+    required SpeechVoice? base,
+    required CloudVoiceProvider? provider,
+    required bool useServer,
+    required bool useKokoro,
+  }) async {
+    final providerId = useServer
+        ? 'server'
+        : useKokoro
+        ? 'kokoro'
+        : provider?.id ?? 'device';
+    var available = <SpeechVoice>[];
+    VoiceGroup? group;
+    var narratorDefault = base;
+    if (useServer) {
+      available = await _cachedVoices('server', serverVoices);
+      final profile = _settings.speechServer;
+      if (profile != null && profile.voice.trim().isNotEmpty) {
+        narratorDefault = (name: profile.voice.trim(), locale: '');
+      }
+    } else if (useKokoro) {
+      available = [
+        for (final voice in kokoroEnglishVoices)
+          (name: voice.name, locale: voice.locale),
+      ];
+      group = kokoroVoiceGroup;
+    } else if (provider == CloudVoiceProvider.gemini) {
+      available = [
+        for (final name in CloudVoiceProvider.geminiVoices)
+          (name: name, locale: ''),
+      ];
+    } else if (provider != null) {
+      available = await _cachedVoices(
+        providerId,
+        () => cloudVoicesFor(provider),
+      );
+    } else {
+      available = offeredVoices(_voices, voices.language, base);
+      group = localeVoiceGroup;
+    }
+    final overrides = voices.overrides.overridesFor(providerId);
+    final castIds = [for (final s in voices.cast.speakers) s.characterId];
+    final assignment = assignVoices(
+      available: available,
+      narratorDefault: narratorDefault,
+      castIds: castIds,
+      overrides: overrides,
+      groupOf: group,
+    );
+    final narrator =
+        overrides[narratorVoiceKey] != null || narratorDefault != null
+        ? assignment.narrator
+        : null;
+    return StoryVoiceChoices(
+      providerId: providerId,
+      available: available,
+      assignment: assignment,
+      narrator: narrator,
+    );
+  }
+
+  /// The voices on offer for [voices]'s speakers with the provider that
+  /// would read now, and the automatic picks (#772). For the settings: it
+  /// follows the same checks as reading, and sends no story text.
+  Future<StoryVoiceChoices> storyVoiceChoices(SpeechVoices voices) async {
+    await ensureReady();
+    final useServer =
+        server != null &&
+        serverEngine != null &&
+        _settings.serverSelected &&
+        (server?.canUse ?? false);
+    final useKokoro = !useServer && kokoroUsable;
+    CloudVoiceProvider? provider;
+    final chosen = _settings.provider;
+    final access = cloud;
+    if (!useServer &&
+        !useKokoro &&
+        chosen != null &&
+        access != null &&
+        cloudEngineFor != null) {
+      try {
+        if (await access.canUse(chosen)) provider = chosen;
+      } catch (error) {
+        debugPrint('read aloud: cloud voice check failed: $error');
+      }
+    }
+    return _resolveVoices(
+      voices,
+      base: _baseVoice(
+        provider: provider,
+        useServer: useServer,
+        useKokoro: useKokoro,
+      ),
+      provider: provider,
+      useServer: useServer,
+      useKokoro: useKokoro,
+    );
+  }
+
+  /// The voice the passage is read in with no per-speaker voices.
+  SpeechVoice? _baseVoice({
+    required CloudVoiceProvider? provider,
+    required bool useServer,
+    required bool useKokoro,
+  }) => useServer
+      ? null
+      : useKokoro
+      ? (name: _settings.kokoroVoice, locale: '')
+      : provider == null
+      ? _voiceToUse()
+      : _cloudVoiceToUse(provider);
+
+  final _voiceLists = <String, List<SpeechVoice>>{};
+
+  /// A provider's voices, kept for the life of the service; a failure gives
+  /// none (the saved voice then reads everyone) and is not kept.
+  Future<List<SpeechVoice>> _cachedVoices(
+    String id,
+    Future<List<SpeechVoice>> Function() load,
+  ) async {
+    final known = _voiceLists[id];
+    if (known != null) return known;
+    try {
+      final loaded = await load();
+      if (loaded.isNotEmpty) _voiceLists[id] = loaded;
+      return loaded;
+    } catch (error) {
+      debugPrint('read aloud: voice list unavailable: ${error.runtimeType}');
+      return const [];
+    }
+  }
+
   Future<void> _speakNext(int generation) async {
     if (generation != _generation || _disposed) return;
     if (_next >= _pieces.length) {
       _finish();
       return;
     }
-    final piece = _pieces[_next++];
+    final at = _next++;
+    final piece = _pieces[at];
+    if (_pieceVoices case final voices?) {
+      final voice = voices[at];
+      if (!_voiceSet || voice != _lastVoice) {
+        try {
+          await _active?.setVoice(voice);
+        } catch (error) {
+          // The piece is read in the engine's current voice.
+          debugPrint('read aloud: voice not applied: $error');
+        }
+        _lastVoice = voice;
+        _voiceSet = true;
+        if (generation != _generation || _disposed) return;
+      }
+    }
     _timer?.cancel();
     if (_preparing) {
       // The safety timeout starts when the audio does (_pieceStarted); a
@@ -572,6 +820,7 @@ class SpeechService extends ChangeNotifier {
         narration: _narration,
         campaignId: _campaignId,
         auto: _wasAuto,
+        voices: _voicesOfPassage,
       );
     }
     _generation++;
@@ -611,6 +860,12 @@ class SpeechService extends ChangeNotifier {
 
   /// Reads [sample] with the current settings, as **Try it** does.
   Future<void> preview(String sample) => play('preview', sample);
+
+  /// Reads [sample] in [voice] (null for the engine's default) of the
+  /// provider that reads now, as **Try it** does for one story voice
+  /// (#772). [key] names the passage, `preview` followed by a suffix.
+  Future<void> previewVoice(String key, String sample, SpeechVoice? voice) =>
+      _play(key, sample, auto: false, asVoice: (voice: voice));
 
   void _settingsChanged() {
     // Turning Read new replies aloud off stops what is read.
@@ -660,4 +915,48 @@ typedef SpeechProblem = ({
   String narration,
   String? campaignId,
   bool auto,
+  SpeechVoices? voices,
 });
+
+/// The voices a story's speakers can take with the provider that reads now,
+/// and the automatic picks among them (#772).
+class StoryVoiceChoices {
+  const StoryVoiceChoices({
+    required this.providerId,
+    required this.available,
+    required this.assignment,
+    required this.narrator,
+  });
+
+  /// `device`, `gemini`, `elevenlabs`, `server` or `kokoro`.
+  final String providerId;
+
+  /// The voices a speaker can be given.
+  final List<SpeechVoice> available;
+
+  final VoiceAssignment assignment;
+
+  /// The narrator's voice as reading uses it: null for the engine's default
+  /// when the player chose none.
+  final SpeechVoice? narrator;
+
+  /// The voice [speaker] (`narrator` or a character ID) reads in now.
+  SpeechVoice? voiceOf(String speaker) => speaker == narratorVoiceKey
+      ? narrator
+      : assignment.npcs[speaker] ?? narrator;
+}
+
+/// What a passage needs to be read in several voices (#772): the story's
+/// speakers as the prompt tagged them, the voices the player chose, and the
+/// app's language for filtering device voices.
+class SpeechVoices {
+  const SpeechVoices({
+    required this.cast,
+    this.overrides = const CampaignVoices(),
+    this.language = 'en',
+  });
+
+  final SpeakerCast cast;
+  final CampaignVoices overrides;
+  final String language;
+}

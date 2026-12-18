@@ -58,9 +58,15 @@ abstract interface class PreparingSpeechEngine implements SpeechEngine {
   /// Starts a passage of [pieces], in order, belonging to campaign
   /// [campaignId] (null for none, such as **Try it**). Its pieces are then
   /// passed to [speak] one by one.
+  ///
+  /// With [voices] (#772), one per piece, each piece is read in its own
+  /// voice: the service calls [SpeechEngine.setVoice] with that voice before
+  /// the piece's [speak], and the engine keys the piece by it. Null reads the
+  /// whole passage in the voice set when it began.
   Future<void> beginPassage({
     required String? campaignId,
     required List<String> pieces,
+    List<SpeechVoice?>? voices,
   });
 
   set onStarted(void Function(Duration? length)? callback);

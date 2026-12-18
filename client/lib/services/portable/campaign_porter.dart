@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import '../../engine/engine.dart' show maxCampaignNpcs;
 import '../campaign_prompt_settings.dart';
 import '../campaigns/campaign_cards.dart' show characterCopiesKey;
+import '../speech/campaign_voices.dart';
 import '../characters/card_characters.dart' show SourceCardLink, sourceCardKey;
 import '../custom_providers.dart';
 import '../engine_campaign.dart';
@@ -348,12 +349,25 @@ class CampaignPorter {
           for (final MapEntry(:key, :value) in saved.entries)
             if (characterIds.contains(key) && value is Map) key: value,
       };
-      final campaign = {
-        ...stored,
-        if (stored.containsKey(additionalNpcIdsKey))
-          additionalNpcIdsKey: others,
-        if (copies.isNotEmpty) characterCopiesKey: copies,
-      }..removeWhere((key, _) => key == characterCopiesKey && copies.isEmpty);
+      // The voices chosen for the characters exported (#772).
+      final voices = CampaignVoices.ofRow(stored).only(
+        (speaker) =>
+            speaker == narratorVoiceKey || characterIds.contains(speaker),
+      );
+      final campaign =
+          {
+              ...stored,
+              if (stored.containsKey(additionalNpcIdsKey))
+                additionalNpcIdsKey: others,
+              if (copies.isNotEmpty) characterCopiesKey: copies,
+              if (!voices.isEmpty) readAloudVoicesKey: voices.toJson(),
+            }
+            ..removeWhere(
+              (key, _) => key == characterCopiesKey && copies.isEmpty,
+            )
+            ..removeWhere(
+              (key, _) => key == readAloudVoicesKey && voices.isEmpty,
+            );
       final (whole, older) = await _latestSnapshots(id, all: allSnapshots);
       // The latest stays whole; each older one keeps its changes from the
       // one after it, where they give its state back exactly (#757).
@@ -741,6 +755,12 @@ class CampaignPorter {
           if (copy) 'title': title,
           if (source.campaign[characterCopiesKey] is Map)
             characterCopiesKey: importedCopies,
+          // The voices follow their characters to the IDs they import as
+          // (#772).
+          if (hasReadAloudVoices(source.campaign))
+            readAloudVoicesKey: CampaignVoices.ofRow(source.campaign)
+                .renamed(importedId)
+                .toJson(),
         };
         final limits = campaignContentLimits(
           campaign,

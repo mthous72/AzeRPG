@@ -36,6 +36,7 @@ import '../services/settings/npc_intent_store.dart';
 import '../services/settings/read_aloud_settings_store.dart';
 import '../services/settings/story_text_size_store.dart';
 import '../services/speech/speech_service.dart';
+import '../services/speech/story_voices_service.dart';
 import '../services/turn_stream_client.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
@@ -93,6 +94,7 @@ class ConversationPage extends StatefulWidget {
     this.textSize,
     this.readAloud,
     this.speech,
+    this.storyVoices,
     this.directorMode,
     this.npcIntent,
     this.defaultModels,
@@ -178,6 +180,10 @@ class ConversationPage extends StatefulWidget {
   /// Reads narration aloud (#769). Null, or unavailable on the device,
   /// hides the play buttons and the Read aloud action.
   final SpeechService? speech;
+
+  /// The story's speakers and the voices chosen for them (#772). Null reads
+  /// every passage in one voice.
+  final StoryVoicesService? storyVoices;
 
   /// Each campaign's director mode. The Last prompt view (#471) shows the
   /// prompt only with it on. Null hides Last prompt.
@@ -331,6 +337,7 @@ class _ConversationPageState extends State<ConversationPage>
     unawaited(_start());
     if (_speech case final speech?) {
       unawaited(widget.readAloud!.load());
+      unawaited(_loadStoryVoices());
       speech.addListener(_speechChanged);
       WidgetsBinding.instance.addObserver(this);
       unawaited(
@@ -681,6 +688,30 @@ class _ConversationPageState extends State<ConversationPage>
 
   /// The cloud voice failure already shown (#770).
   int _shownProblem = 0;
+
+  /// The story's speakers and chosen voices, once read (#772).
+  StoryVoices? _storyVoices;
+
+  /// Reads the story's speakers and chosen voices, so the next passage is
+  /// read in several voices.
+  Future<void> _loadStoryVoices() async {
+    final service = widget.storyVoices;
+    if (service == null) return;
+    final loaded = await service.load(widget.campaignId);
+    if (mounted) setState(() => _storyVoices = loaded);
+  }
+
+  /// What a passage needs to be read in several voices, or null when the
+  /// story has no NPC or the voices are not read yet (one voice reads).
+  SpeechVoices? _speechVoices() {
+    final story = _storyVoices;
+    if (story == null || story.speakers.cast.isEmpty) return null;
+    return SpeechVoices(
+      cast: story.speakers.cast,
+      overrides: story.voices,
+      language: Localizations.localeOf(context).languageCode,
+    );
+  }
 
   /// The on-device voice pauses its stall watchdog while the app is in the
   /// background (#898).
@@ -1274,6 +1305,9 @@ class _ConversationPageState extends State<ConversationPage>
               speech: speech,
               settings: widget.readAloud!,
               onOpenProviders: _openProviders,
+              storyVoices: widget.storyVoices,
+              campaignId: widget.campaignId,
+              onVoicesChanged: () => unawaited(_loadStoryVoices()),
             ),
             key: const Key('read-aloud-settings'),
           );
@@ -1534,6 +1568,7 @@ class _ConversationPageState extends State<ConversationPage>
       speech: _availableSpeech,
       readAloud: widget.readAloud,
       campaignId: widget.campaignId,
+      voices: _speechVoices,
       onUndo: _undo,
       onRegenerate: _readiness.connected == false ? null : _regenerate,
     ),

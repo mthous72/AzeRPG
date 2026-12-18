@@ -3,14 +3,19 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../services/settings/read_aloud_settings_store.dart';
+import '../../../services/speech/campaign_voices.dart';
+import '../../../services/speech/story_voices_service.dart';
 import '../../../services/speech/kokoro/kokoro_clip_source.dart';
 import '../../../services/speech/cloud_voice_provider.dart';
 import '../../../services/speech/speech_engine.dart';
 import '../../../services/speech/speech_service.dart';
+import '../../../services/speech/voice_assignment.dart'
+    show offeredVoices, voiceWarning;
 import '../../../theme/storybook_theme.dart';
 import '../link_opener.dart';
 import 'cloud_voice_confirm.dart';
 import 'kokoro_panel.dart';
+import 'play_banners.dart' show PlayNote;
 import 'speech_server_form.dart';
 
 /// The passage key [SpeechService] reads a narration under (#769): its
@@ -25,6 +30,7 @@ class ReadAloudButton extends StatelessWidget {
     required this.passageKey,
     required this.text,
     this.campaignId,
+    this.voices,
   });
 
   final SpeechService speech;
@@ -33,6 +39,10 @@ class ReadAloudButton extends StatelessWidget {
 
   /// The campaign the narration belongs to (#770).
   final String? campaignId;
+
+  /// The story's speakers and chosen voices, read when the button is
+  /// pressed (#772). Null reads the passage in one voice.
+  final SpeechVoices? Function()? voices;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -60,7 +70,12 @@ class ReadAloudButton extends StatelessWidget {
         onPressed: () => unawaited(
           playing
               ? speech.stop()
-              : speech.play(passageKey, text, campaignId: campaignId),
+              : speech.play(
+                  passageKey,
+                  text,
+                  campaignId: campaignId,
+                  voices: voices?.call(),
+                ),
         ),
         icon: loading
             ? Semantics(
@@ -95,6 +110,9 @@ Future<void> showReadAloudDialog(
   required ReadAloudSettingsStore settings,
   Future<void> Function()? onOpenProviders,
   LinkOpener openLink = openLinkExternally,
+  StoryVoicesService? storyVoices,
+  String? campaignId,
+  VoidCallback? onVoicesChanged,
 }) => showDialog<void>(
   context: context,
   builder: (_) => ReadAloudDialog(
@@ -102,6 +120,9 @@ Future<void> showReadAloudDialog(
     settings: settings,
     onOpenProviders: onOpenProviders,
     openLink: openLink,
+    storyVoices: storyVoices,
+    campaignId: campaignId,
+    onVoicesChanged: onVoicesChanged,
   ),
 );
 
@@ -112,10 +133,23 @@ class ReadAloudDialog extends StatefulWidget {
     required this.settings,
     this.onOpenProviders,
     this.openLink = openLinkExternally,
+    this.storyVoices,
+    this.campaignId,
+    this.onVoicesChanged,
   });
 
   final SpeechService speech;
   final ReadAloudSettingsStore settings;
+
+  /// With [campaignId], the Story voices section: a voice for the narrator
+  /// and each NPC of that story (#772). Opened from the Providers page there
+  /// is neither, and the dialog is as it was.
+  final StoryVoicesService? storyVoices;
+  final String? campaignId;
+
+  /// Called after a story voice is saved, so the play screen reads the new
+  /// choice.
+  final VoidCallback? onVoicesChanged;
 
   /// Opens the Providers page; the dialog checks the keys again when it
   /// returns (#770).
@@ -133,20 +167,7 @@ class ReadAloudDialog extends StatefulWidget {
     String language,
     SpeechVoice? saved,
   ) {
-    String languageOf(SpeechVoice voice) =>
-        voice.locale.split(RegExp('[-_]')).first.toLowerCase();
-    final matching = voices
-        .where((voice) => languageOf(voice) == language.toLowerCase())
-        .toList();
-    final list = matching.isEmpty ? [...voices] : matching;
-    if (saved != null && voices.contains(saved) && !list.contains(saved)) {
-      list.add(saved);
-    }
-    list.sort((a, b) {
-      final byLocale = a.locale.compareTo(b.locale);
-      return byLocale != 0 ? byLocale : a.name.compareTo(b.name);
-    });
-    return list;
+    return offeredVoices(voices, language, saved);
   }
 
   @override
@@ -244,6 +265,7 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
     _speech.kokoro?.store.addListener(_kokoroChanged);
     unawaited(_speech.kokoro?.refresh());
     unawaited(_refresh());
+    if (_storyOffered) unawaited(_loadStory());
   }
 
   @override
@@ -254,7 +276,235 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
     super.dispose();
   }
 
-  void _settingsChanged() => unawaited(_loadCloudVoices());
+  void _settingsChanged() {
+    unawaited(_loadCloudVoices());
+    unawaited(_loadChoices());
+  }
+
+  // Story voices (#772).
+  StoryVoices? _story;
+  StoryVoiceChoices? _choices;
+  final _providerKey = GlobalKey();
+
+  bool get _storyOffered =>
+      widget.storyVoices != null && widget.campaignId != null;
+
+  /// Reads the story's speakers and voices, then the voices on offer.
+  Future<void> _loadStory() async {
+    final service = widget.storyVoices;
+    final campaignId = widget.campaignId;
+    if (service == null || campaignId == null) return;
+    final story = await service.load(campaignId);
+    if (_disposed) return;
+    setState(() => _story = story);
+    await _loadChoices();
+  }
+
+  SpeechVoices? _speechVoices() {
+    final story = _story;
+    if (story == null || story.speakers.cast.isEmpty || !mounted) return null;
+    return SpeechVoices(
+      cast: story.speakers.cast,
+      overrides: story.voices,
+      language: Localizations.localeOf(context).languageCode,
+    );
+  }
+
+  Future<void> _loadChoices() async {
+    final voices = _speechVoices();
+    if (voices == null || _disposed) return;
+    try {
+      final choices = await _speech.storyVoiceChoices(voices);
+      if (_disposed) return;
+      setState(() => _choices = choices);
+    } catch (_) {
+      if (!_disposed) setState(() => _choices = null);
+    }
+  }
+
+  Future<void> _chooseStoryVoice(String speaker, SpeechVoice? voice) async {
+    final service = widget.storyVoices;
+    final campaignId = widget.campaignId;
+    final choices = _choices;
+    if (service == null || campaignId == null || choices == null) return;
+    try {
+      await service.setVoice(campaignId, speaker, choices.providerId, voice);
+    } catch (_) {
+      return;
+    }
+    widget.onVoicesChanged?.call();
+    await _loadStory();
+  }
+
+  Future<void> _allAutomatic() async {
+    final service = widget.storyVoices;
+    final campaignId = widget.campaignId;
+    if (service == null || campaignId == null) return;
+    try {
+      await service.clear(campaignId);
+    } catch (_) {
+      return;
+    }
+    widget.onVoicesChanged?.call();
+    await _loadStory();
+  }
+
+  void _showProviderControl() {
+    final target = _providerKey.currentContext;
+    if (target != null) {
+      unawaited(
+        Scrollable.ensureVisible(
+          target,
+          duration: const Duration(milliseconds: 200),
+        ),
+      );
+    }
+  }
+
+  String _voiceLabel(SpeechVoice voice) =>
+      voice.locale.isEmpty ? voice.name : '${voice.name} (${voice.locale})';
+
+  Widget _storyVoicesSection(BuildContext context) {
+    final story = _story;
+    final choices = _choices;
+    if (story == null ||
+        choices == null ||
+        story.speakers.npcs.isEmpty ||
+        _serverShown && !_settings.serverReady ||
+        _kokoroShown && !_speech.kokoroUsable) {
+      return const SizedBox.shrink();
+    }
+    final speakers = [
+      (id: narratorVoiceKey, name: 'Narrator'),
+      for (final npc in story.speakers.npcs) (id: npc.id, name: npc.name),
+    ];
+    final warning = voiceWarning(
+      availableCount: choices.available.length,
+      speakerCount: speakers.length,
+      providerId: choices.providerId,
+    );
+    final overrides = story.voices.overridesFor(choices.providerId);
+    return Column(
+      key: const Key('story-voices'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Story voices', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: StorybookSpacing.small),
+        if (warning != null)
+          PlayNote(
+            key: const Key('story-voices-warning'),
+            icon: Icons.warning_amber_outlined,
+            content: Text(warning.message),
+            actions: [
+              if (warning.showCloudLink && _cloudSupported)
+                TextButton(
+                  key: const Key('story-voices-cloud'),
+                  onPressed: _showProviderControl,
+                  child: const Text('Use a cloud voice'),
+                ),
+            ],
+          ),
+        for (final speaker in speakers)
+          _storyVoiceRow(context, speaker, choices, overrides[speaker.id]),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            key: const Key('story-voices-reset'),
+            onPressed: story.voices.isEmpty
+                ? null
+                : () => unawaited(_allAutomatic()),
+            child: const Text('All automatic'),
+          ),
+        ),
+        const SizedBox(height: StorybookSpacing.medium),
+      ],
+    );
+  }
+
+  Widget _storyVoiceRow(
+    BuildContext context,
+    ({String id, String name}) speaker,
+    StoryVoiceChoices choices,
+    SpeechVoice? chosen,
+  ) {
+    final available = choices.available;
+    final selected = chosen == null
+        ? null
+        : available.where((voice) => voice.name == chosen.name).firstOrNull;
+    final unavailable = choices.assignment.unavailable.contains(speaker.id);
+    final resolved = choices.voiceOf(speaker.id);
+    final trying = _speech.playingKey == 'preview:${speaker.id}';
+    final label = '${speaker.name} voice';
+    final automatic = unavailable
+        ? 'Automatic (saved voice unavailable)'
+        : resolved == null
+        ? 'Automatic: device default'
+        : 'Automatic: ${_voiceLabel(resolved)}';
+    return Semantics(
+      container: true,
+      label: label,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: StorybookSpacing.small),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(speaker.name),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButton<SpeechVoice?>(
+                    key: Key('story-voice-${speaker.id}'),
+                    isExpanded: true,
+                    value: selected,
+                    hint: const Text('Loading voices'),
+                    onChanged: (voice) =>
+                        unawaited(_chooseStoryVoice(speaker.id, voice)),
+                    items: [
+                      DropdownMenuItem<SpeechVoice?>(
+                        value: null,
+                        child: Text(
+                          selected == null ? automatic : 'Automatic',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      for (final voice in available)
+                        DropdownMenuItem<SpeechVoice?>(
+                          value: voice,
+                          child: Text(
+                            _voiceLabel(voice),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  key: Key('story-voice-try-${speaker.id}'),
+                  tooltip: trying ? 'Stop' : 'Try $label',
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  onPressed: !trying && !_speech.canRead
+                      ? null
+                      : () => unawaited(
+                          trying
+                              ? _speech.stop()
+                              : _speech.previewVoice(
+                                  'preview:${speaker.id}',
+                                  ReadAloudDialog.sample,
+                                  resolved,
+                                ),
+                        ),
+                  icon: Icon(trying ? Icons.stop : Icons.play_arrow),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   /// The choice is saved only once the voice is installed (#898).
   void _kokoroChanged() {
@@ -642,7 +892,8 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
     builder: (context, _) {
       final trying = _speech.playingKey == 'preview';
       final problem = _speech.problem;
-      final tryProblem = problem != null && problem.passageKey == 'preview'
+      final tryProblem =
+          problem != null && problem.passageKey.startsWith('preview')
           ? problem
           : null;
       return PopScope(
@@ -664,13 +915,18 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
                     children: [
                       Text(_intro, key: const Key('read-aloud-intro')),
                       const SizedBox(height: StorybookSpacing.medium),
-                      if (_providerOffered) _providerControl(context),
+                      if (_providerOffered)
+                        KeyedSubtree(
+                          key: _providerKey,
+                          child: _providerControl(context),
+                        ),
                       Text(
                         'Voice',
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                       _voiceControl(context),
                       const SizedBox(height: StorybookSpacing.medium),
+                      if (_storyOffered) _storyVoicesSection(context),
                       Text(
                         'Speed',
                         style: Theme.of(context).textTheme.titleSmall,

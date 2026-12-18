@@ -146,6 +146,10 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
   double _speed = 1.0;
   String? _campaignId;
   List<String> _pieces = const [];
+
+  /// The voice of each piece of the passage, when it has a voice for each
+  /// (#772); null when the whole passage is read in one voice.
+  List<SpeechVoice?>? _pieceVoices;
   List<String> _passageClips = const [];
   int _nextPiece = 0;
 
@@ -184,7 +188,9 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
   @override
   Future<void> setSpeed(double multiplier) async => _speed = multiplier;
 
-  ClipKey _keyFor(String text) {
+  ClipKey _keyFor(String text) => _keyWith(text, _voice);
+
+  ClipKey _keyWith(String text, SpeechVoice? voice) {
     final profile = _source.profile;
     return ClipKey(
       campaignId: _campaignId,
@@ -192,7 +198,7 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
       profileId: profile.id,
       profileRevision: profile.revision,
       model: profile.model,
-      voice: _voice?.name ?? profile.voice,
+      voice: voice?.name ?? profile.voice,
       settings: {
         ...profile.settings,
         if (!profile.playerSpeed) 'speed': _speed,
@@ -205,11 +211,17 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
   Future<void> beginPassage({
     required String? campaignId,
     required List<String> pieces,
+    List<SpeechVoice?>? voices,
   }) async {
+    assert(voices == null || voices.length == pieces.length);
     _campaignId = campaignId;
     _pieces = [for (final piece in pieces) normalizeSpokenText(piece)];
+    _pieceVoices = voices;
     _nextPiece = 0;
-    final keys = [for (final piece in pieces) _keyFor(piece).digest];
+    final keys = [
+      for (var i = 0; i < pieces.length; i++)
+        _keyWith(pieces[i], voices == null ? _voice : voices[i]).digest,
+    ];
     if (freshPreviews && campaignId == null) {
       for (final digest in keys) {
         await _cache.removeDigest(digest);
@@ -217,7 +229,13 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
     }
     _passageClips = keys;
     // The passage as a whole, with the same scope as its clips.
-    final passage = _keyFor(_pieces.join('\n')).digest;
+    // With a voice for each piece, the voices are part of the passage's
+    // identity, so a changed choice never replays an old manifest (#772).
+    final passage = _keyFor(
+      voices == null
+          ? _pieces.join('\n')
+          : '${_pieces.join('\n')}\u0000${[for (final v in voices) v?.name ?? ''].join('|')}',
+    ).digest;
     final known = await _cache.manifest(passage);
     if (known != null && known.length == keys.length) {
       _passageClips = known;
@@ -235,8 +253,11 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
     // The passage's own clip for this piece, from its manifest.
     var digest = key.digest;
     final spoken = normalizeSpokenText(text);
+    final voices = _pieceVoices;
     for (var i = _nextPiece; i < _pieces.length; i++) {
-      if (_pieces[i] == spoken) {
+      // The same text in another voice is another piece (#772).
+      if (_pieces[i] == spoken &&
+          (voices == null || voices[i]?.name == _voice?.name)) {
         digest = _passageClips[i];
         _nextPiece = i + 1;
         break;

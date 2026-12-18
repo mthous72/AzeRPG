@@ -74,6 +74,10 @@ class FakeCloudEngine implements PreparingSpeechEngine {
   final voicesSet = <SpeechVoice?>[];
   final speedsSet = <double>[];
   final passages = <String?>[];
+
+  /// The pieces and per-piece voices of each passage begun (#772).
+  final passagePieces = <List<String>>[];
+  final passageVoices = <List<SpeechVoice?>?>[];
   int stops = 0;
   VoidCallback? _onDone;
   void Function(String message)? _onError;
@@ -99,7 +103,12 @@ class FakeCloudEngine implements PreparingSpeechEngine {
   Future<void> beginPassage({
     required String? campaignId,
     required List<String> pieces,
-  }) async => passages.add(campaignId);
+    List<SpeechVoice?>? voices,
+  }) async {
+    passages.add(campaignId);
+    passagePieces.add(pieces);
+    passageVoices.add(voices);
+  }
 
   @override
   Future<bool> init() async => true;
