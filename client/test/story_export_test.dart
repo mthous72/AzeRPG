@@ -17,6 +17,9 @@ import 'package:azerpg_client/services/portable/story_exporter.dart';
 import 'package:azerpg_client/services/turn_stream_client.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/campaign_row_menu.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'campaign_portability_test.dart' show seedCampaign, seedEngineState;
@@ -320,7 +323,7 @@ void main() {
       testWidgets('exports the story in $mode mode', (tester) async {
         await open(tester, advanced: advanced);
 
-        await tester.tap(find.byKey(const Key('export-story-c1')));
+        await tapRowAction(tester, 'Marsh Lights', 'Export story');
         await tester.pumpAndSettle();
 
         final (name, bytes) = saved.single;
@@ -337,7 +340,7 @@ void main() {
       accept = false;
       await open(tester, advanced: true);
 
-      await tester.tap(find.byTooltip('Export story of Marsh Lights'));
+      await tapRowAction(tester, 'Marsh Lights', 'Export story');
       await tester.pumpAndSettle();
 
       expect(saved, hasLength(1));
@@ -361,7 +364,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('export-story-c1')), findsNothing);
+      expect(await rowOffers(tester, 'Marsh Lights', 'Export story'), isFalse);
     });
   });
 

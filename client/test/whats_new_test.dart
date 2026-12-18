@@ -294,13 +294,14 @@ void main() {
       await tester.tap(find.text('Starter quests'));
       await tester.pump(const Duration(seconds: 1));
       // Only Starter quests was opened: Map and places (#950) and the
-      // Settings dots (#951) keep theirs.
+      // Settings dots (#951) and the resume menu's (#952) keep theirs.
       expect(
         database.settings[FirstUseStore.dotsKey],
         unorderedEquals([
           NewDotIds.mapAndPlaces,
           NewDotIds.settings,
           ...NewDotIds.inSettings,
+          ...NewDotIds.inResumeMenu,
         ]),
       );
 
@@ -361,7 +362,11 @@ void main() {
       final listed = _bundled().expand((r) => r.newDots).toSet();
       expect(
         listed,
-        containsAll([NewDotIds.settings, ...NewDotIds.inSettings]),
+        containsAll([
+          NewDotIds.settings,
+          ...NewDotIds.inSettings,
+          ...NewDotIds.inResumeMenu,
+        ]),
       );
     });
 

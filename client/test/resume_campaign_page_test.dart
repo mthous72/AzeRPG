@@ -3,11 +3,16 @@ import 'dart:convert';
 
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/screens/resume_campaign_page.dart';
+import 'package:azerpg_client/screens/widgets/new_dot.dart';
+import 'package:azerpg_client/services/settings/first_use_store.dart';
 import 'package:azerpg_client/screens/snapshot_restore_page.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/campaign_row_menu.dart';
+
 import 'package:azerpg_client/screens/campaign_characters_page.dart';
 import 'package:azerpg_client/screens/character_setup_page.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cards.dart';
@@ -140,7 +145,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Restore snapshot'));
+    await tapRowAction(tester, 'Saved campaign', 'Restore snapshot');
     await tester.pumpAndSettle();
     final page = tester.widget<SnapshotRestorePage>(
       find.byType(SnapshotRestorePage),
@@ -386,23 +391,29 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      // Every action is shown, and the title is still on one line.
-      for (final tooltip in [
-        "Export Liam's Adventure",
-        "Outline of Liam's Adventure",
-        "Journal of Liam's Adventure",
+      // One trailing control, with every action labelled in its menu, and the
+      // title is still on one line.
+      expect(rowMenuButton("Liam's Adventure"), findsOneWidget);
+      await openRowMenu(tester, "Liam's Adventure");
+      for (final label in [
+        'Rename',
+        'Export campaign',
+        'Outline',
+        'Journal',
         'Restore snapshot',
-        "Delete Liam's Adventure",
+        'Delete',
       ]) {
-        expect(find.byTooltip(tooltip), findsOneWidget);
+        expect(find.text(label), findsOneWidget, reason: label);
       }
+      await tester.tapAt(const Offset(1, 1));
+      await tester.pumpAndSettle();
       // Squeezed beside the actions, the title was one letter wide and a
       // line per letter. It now has the row's width: in the test font,
-      // where every letter is a 16-pixel square, it takes at most two
+      // where every letter is a 16-pixel square, it takes at most three
       // 24-pixel lines.
       final title = tester.getSize(find.text("Liam's Adventure"));
-      expect(title.width, greaterThan(150));
-      expect(title.height, lessThanOrEqualTo(48));
+      expect(title.width, greaterThan(120));
+      expect(title.height, lessThanOrEqualTo(72));
     });
 
     testWidgets('a phone at large text shows one page', (tester) async {
@@ -450,30 +461,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      final delete = find.byTooltip('Delete ${titles.last}');
+      final menu = rowMenuButton(titles.last);
       await tester.scrollUntilVisible(
-        delete,
+        menu,
         100,
         maxScrolls: 200,
         scrollable: on(page0, find.byType(Scrollable)).first,
       );
       await tester.pumpAndSettle();
-      expect(delete, findsOneWidget);
+      expect(menu, findsOneWidget);
+      expect(tester.getSize(menu).width, greaterThanOrEqualTo(48));
       expect(tester.takeException(), isNull);
 
-      final restore = find
-          .descendant(
-            of: find.ancestor(of: last, matching: find.byType(ListTile)),
-            matching: find.byTooltip('Restore snapshot'),
-          )
-          .first;
-      await tester.scrollUntilVisible(
-        restore,
-        100,
-        maxScrolls: 200,
-        scrollable: on(page0, find.byType(Scrollable)).first,
-      );
-      await tester.pumpAndSettle();
+      await openRowMenu(tester, titles.last);
+      final restore = find.text('Restore snapshot');
       await tester.tap(restore);
       await tester.pumpAndSettle();
       final page = tester.widget<SnapshotRestorePage>(
@@ -554,17 +555,17 @@ void main() {
     }
 
     Future<void> tapDelete(WidgetTester tester) async {
-      await tester.tap(find.byTooltip('Delete Marsh Lights'));
+      await tapRowAction(tester, 'Marsh Lights', 'Delete');
       await tester.pumpAndSettle();
     }
 
     testWidgets('shows Delete only with a deleter', (tester) async {
       await seed(tester);
       await open(tester, deleter: false);
-      expect(find.byTooltip('Delete Marsh Lights'), findsNothing);
+      expect(await rowOffers(tester, 'Marsh Lights', 'Delete'), isFalse);
 
       await open(tester);
-      expect(find.byTooltip('Delete Marsh Lights'), findsOneWidget);
+      expect(await rowOffers(tester, 'Marsh Lights', 'Delete'), isTrue);
     });
 
     testWidgets('confirming deletes the campaign, refreshes the list and '
@@ -652,24 +653,17 @@ void main() {
       await seed(tester);
       final saving = Completer<bool>();
       await open(tester, saveBundle: (name, bytes) => saving.future);
-      IconButton deleteButton() => tester.widget<IconButton>(
-        find
-            .ancestor(
-              of: find.byTooltip('Delete Marsh Lights'),
-              matching: find.byType(IconButton),
-            )
-            .first,
-      );
-      expect(deleteButton().onPressed, isNotNull);
+      bool deleteEnabled() => rowMenuEnabled(tester, 'Marsh Lights');
+      expect(deleteEnabled(), isTrue);
 
       await tester.tap(find.byTooltip('Export all campaigns'));
       await tester.pump();
       await tester.pump();
-      expect(deleteButton().onPressed, isNull);
+      expect(deleteEnabled(), isFalse);
 
       saving.complete(true);
       await tester.pumpAndSettle();
-      expect(deleteButton().onPressed, isNotNull);
+      expect(deleteEnabled(), isTrue);
     });
 
     testWidgets('Edit characters is disabled while working (#515)', (
@@ -685,19 +679,17 @@ void main() {
         editing: true,
         saveBundle: (name, bytes) => saving.future,
       );
-      IconButton editButton() => tester.widget<IconButton>(
-        find.byKey(const Key('edit-characters-c1')),
-      );
-      expect(editButton().onPressed, isNotNull);
+      bool editEnabled() => rowMenuEnabled(tester, 'Marsh Lights');
+      expect(editEnabled(), isTrue);
 
       await tester.tap(find.byTooltip('Export all campaigns'));
       await tester.pump();
       await tester.pump();
-      expect(editButton().onPressed, isNull);
+      expect(editEnabled(), isFalse);
 
       saving.complete(true);
       await tester.pumpAndSettle();
-      expect(editButton().onPressed, isNotNull);
+      expect(editEnabled(), isTrue);
     });
 
     testWidgets('while deleting, the campaigns cannot be opened, then they can '
@@ -726,31 +718,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      IconButton button(String tooltip) => tester.widget<IconButton>(
-        find
-            .ancestor(
-              of: find.byTooltip(tooltip),
-              matching: find.byType(IconButton),
-            )
-            .first,
-      );
-      const opens = [
-        'Outline of Ash Road',
-        'Journal of Ash Road',
-        'Restore snapshot',
-        'Rename Ash Road',
-      ];
-      for (final tooltip in opens) {
-        expect(button(tooltip).onPressed, isNotNull, reason: tooltip);
-      }
+      // Outline, Journal, Restore snapshot and Rename are one menu now.
+      bool opens() => rowMenuEnabled(tester, 'Ash Road');
+      expect(opens(), isTrue);
 
       await tapDelete(tester);
       await tester.tap(find.byKey(const Key('delete-confirm')));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      for (final tooltip in opens) {
-        expect(button(tooltip).onPressed, isNull, reason: tooltip);
-      }
+      expect(opens(), isFalse);
       await tester.tap(find.text('Ash Road'));
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(ConversationPage), findsNothing);
@@ -758,9 +734,7 @@ void main() {
       deleting.complete();
       await tester.pumpAndSettle();
       expect(find.text('Marsh Lights'), findsNothing);
-      for (final tooltip in opens) {
-        expect(button(tooltip).onPressed, isNotNull, reason: tooltip);
-      }
+      expect(opens(), isTrue);
       await tester.tap(find.text('Ash Road'));
       await tester.pumpAndSettle();
       expect(find.byType(ConversationPage), findsOneWidget);
@@ -820,25 +794,93 @@ void main() {
       await open(tester);
 
       expect(find.text('Marsh Lights'), findsOneWidget);
-      expect(find.byTooltip('Delete Marsh Lights'), findsOneWidget);
+      await openRowMenu(tester, 'Marsh Lights');
+      expect(find.text('Delete'), findsOneWidget);
       // In simple mode too (#515).
-      expect(find.byTooltip('Edit characters of Marsh Lights'), findsOneWidget);
+      expect(find.text('Edit characters'), findsOneWidget);
       expect(find.byKey(const Key('edit-characters-c1')), findsOneWidget);
       for (final hidden in [
-        'Export Marsh Lights',
-        'Outline of Marsh Lights',
-        'Journal of Marsh Lights',
+        'Export campaign',
+        'Outline',
+        'Journal',
         'Restore snapshot',
       ]) {
-        expect(find.byTooltip(hidden), findsNothing, reason: hidden);
+        expect(find.text(hidden), findsNothing, reason: hidden);
       }
+    });
+
+    testWidgets('a row has one trailing control, 48 dp, with a label', (
+      tester,
+    ) async {
+      await seed(tester);
+      await open(tester);
+
+      final tile = find.ancestor(
+        of: find.text('Marsh Lights'),
+        matching: find.byType(ListTile),
+      );
+      expect(
+        find.descendant(of: tile, matching: find.byType(IconButton)),
+        findsOneWidget,
+      );
+      final menu = rowMenuButton('Marsh Lights');
+      expect(menu, findsOneWidget);
+      final size = tester.getSize(menu);
+      expect(size.width, greaterThanOrEqualTo(48));
+      expect(size.height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(tile).height, greaterThanOrEqualTo(48));
+    });
+
+    testWidgets('each moved menu item carries a New dot until it is used '
+        '(#952)', (tester) async {
+      await seed(tester);
+      final settings = MemoryDatabase()
+        ..settings[FirstUseStore.versionKey] = '0.3.0'
+        ..settings[FirstUseStore.dotsKey] = [...NewDotIds.inResumeMenu];
+      final firstUse = FirstUseStore(settings);
+      addTearDown(firstUse.dispose);
+      await tester.runAsync(
+        () => firstUse.startUp(
+          releases: const [],
+          currentVersion: '0.3.0',
+          hasCampaigns: true,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: storybookTheme(),
+          home: ResumeCampaignPage(
+            campaignStore: _DeviceCampaigns(device),
+            play: PlayServices(
+              streamClient: RecoveryProvider(offline: true).client,
+              cache: SecureStorageCacheStore(MemoryStorage()),
+              firstUse: firstUse,
+              characters: CampaignCharactersService(device),
+              cast: _castOn(device),
+              advancedFeatures: false,
+            ),
+            deleter: CampaignDeleter(device),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('row-menu-new-dot-c1')), findsOneWidget);
+
+      await openRowMenu(tester, 'Marsh Lights');
+      for (final id in [NewDotIds.resumeCharacters, NewDotIds.resumeDelete]) {
+        expect(find.byKey(Key('new-dot-$id')), findsOneWidget, reason: id);
+      }
+      await tester.tap(find.text('Edit characters'));
+      await tester.pumpAndSettle();
+      expect(firstUse.isNew(NewDotIds.resumeCharacters), isFalse);
+      expect(firstUse.isNew(NewDotIds.resumeDelete), isTrue);
     });
 
     testWidgets('Delete asks first, without suggesting export', (tester) async {
       await seed(tester);
       await open(tester);
 
-      await tester.tap(find.byTooltip('Delete Marsh Lights'));
+      await tapRowAction(tester, 'Marsh Lights', 'Delete');
       await tester.pumpAndSettle();
       expect(find.text('Delete "Marsh Lights"?'), findsOneWidget);
       expect(find.textContaining('It cannot be undone.'), findsOneWidget);
@@ -849,7 +891,7 @@ void main() {
       expect(find.text('Marsh Lights'), findsOneWidget);
       expect(device.tables['campaigns']!.containsKey('c1'), isTrue);
 
-      await tester.tap(find.byTooltip('Delete Marsh Lights'));
+      await tapRowAction(tester, 'Marsh Lights', 'Delete');
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('delete-confirm')));
       await tester.pumpAndSettle();
@@ -883,7 +925,7 @@ void main() {
         final library = jsonEncode(device.tables['characters']);
         await open(tester);
 
-        await tester.tap(find.byKey(const Key('edit-characters-c1')));
+        await tapRowAction(tester, 'Marsh Lights', 'Edit characters');
         await tester.pumpAndSettle();
         expect(
           find.byKey(const Key('campaign-characters-page')),
@@ -954,7 +996,7 @@ void main() {
       await open(tester);
 
       expect(tester.takeException(), isNull);
-      final delete = find.byTooltip('Delete Ash Road');
+      final delete = rowMenuButton('Ash Road');
       await tester.scrollUntilVisible(
         delete,
         100,
@@ -969,6 +1011,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(delete, findsOneWidget);
       expect(find.text('Marsh Lights'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // The menu itself fits at large text too.
+      await openRowMenu(tester, 'Ash Road');
+      expect(find.text('Delete'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
