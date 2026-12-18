@@ -542,6 +542,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
     textSize: services.storyTextSize,
     readAloud: services.readAloud,
     speech: services.speech,
+    storyVoices: services.storyVoices,
     directorMode: services.directorMode,
     npcIntent: services.npcIntent,
     defaultModels: services.defaultModels,

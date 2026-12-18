@@ -2,6 +2,7 @@ import '../../engine/engine.dart';
 import '../campaign_prompt_settings.dart' as device;
 import '../engine_campaign.dart';
 import '../json_coerce.dart';
+import '../speech/campaign_speakers.dart' show buildSpeakerCast;
 
 /// One of a campaign's other NPCs as a turn reads it: what the prompt says
 /// of them, and the character the engine plays.
@@ -60,11 +61,14 @@ class TurnContext {
   /// The handles the story model tags spoken lines with (#895): the primary
   /// NPC, then the other NPCs, in prompt order. The player character is
   /// accepted by the parser but not listed in the prompt.
-  SpeakerCast get speakerCast => SpeakerCast.of([
-    if (npc != null) (characterId: npc!.id, name: npc!.name),
-    for (final other in cast)
-      (characterId: other.character.id, name: other.character.name),
-  ], player: user == null ? null : (characterId: user!.id, name: user!.name));
+  SpeakerCast get speakerCast => buildSpeakerCast(
+    npc: npc == null ? null : (id: npc!.id, name: npc!.name),
+    others: [
+      for (final other in cast)
+        (id: other.character.id, name: other.character.name),
+    ],
+    player: user == null ? null : (id: user!.id, name: user!.name),
+  );
 
   /// Whether the campaign is played as a story alone (see [PlayStyle]).
   bool get narrative => campaignPlayStyle(row) == PlayStyle.narrative;

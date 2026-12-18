@@ -75,6 +75,7 @@ import 'speech/speech_engine.dart';
 import 'speech/speech_server_access.dart';
 import 'speech/speech_server_clip_source.dart';
 import 'speech/speech_service.dart';
+import 'speech/story_voices_service.dart';
 import 'settings/story_text_size_store.dart';
 import 'settings/theme_choice_store.dart';
 import 'turn_stream_client.dart';
@@ -520,6 +521,9 @@ class AppServices {
 
   /// Reads the primary NPC's state.
   late final NpcStateService npcStateService = NpcStateService(database);
+
+  /// Each story's speakers and the voices chosen for them (#772).
+  late final StoryVoicesService storyVoices = StoryVoicesService(database);
 
   /// Each campaign's play style.
   late final PlayStyleService playStyleService = PlayStyleService(database);

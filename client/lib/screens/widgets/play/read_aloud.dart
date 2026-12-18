@@ -7,6 +7,7 @@ import '../../../services/speech/kokoro/kokoro_clip_source.dart';
 import '../../../services/speech/cloud_voice_provider.dart';
 import '../../../services/speech/speech_engine.dart';
 import '../../../services/speech/speech_service.dart';
+import '../../../services/speech/voice_assignment.dart' show offeredVoices;
 import '../../../theme/storybook_theme.dart';
 import '../link_opener.dart';
 import 'cloud_voice_confirm.dart';
@@ -25,6 +26,7 @@ class ReadAloudButton extends StatelessWidget {
     required this.passageKey,
     required this.text,
     this.campaignId,
+    this.voices,
   });
 
   final SpeechService speech;
@@ -33,6 +35,10 @@ class ReadAloudButton extends StatelessWidget {
 
   /// The campaign the narration belongs to (#770).
   final String? campaignId;
+
+  /// The story's speakers and chosen voices, read when the button is
+  /// pressed (#772). Null reads the passage in one voice.
+  final SpeechVoices? Function()? voices;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -60,7 +66,12 @@ class ReadAloudButton extends StatelessWidget {
         onPressed: () => unawaited(
           playing
               ? speech.stop()
-              : speech.play(passageKey, text, campaignId: campaignId),
+              : speech.play(
+                  passageKey,
+                  text,
+                  campaignId: campaignId,
+                  voices: voices?.call(),
+                ),
         ),
         icon: loading
             ? Semantics(
@@ -133,20 +144,7 @@ class ReadAloudDialog extends StatefulWidget {
     String language,
     SpeechVoice? saved,
   ) {
-    String languageOf(SpeechVoice voice) =>
-        voice.locale.split(RegExp('[-_]')).first.toLowerCase();
-    final matching = voices
-        .where((voice) => languageOf(voice) == language.toLowerCase())
-        .toList();
-    final list = matching.isEmpty ? [...voices] : matching;
-    if (saved != null && voices.contains(saved) && !list.contains(saved)) {
-      list.add(saved);
-    }
-    list.sort((a, b) {
-      final byLocale = a.locale.compareTo(b.locale);
-      return byLocale != 0 ? byLocale : a.name.compareTo(b.name);
-    });
-    return list;
+    return offeredVoices(voices, language, saved);
   }
 
   @override

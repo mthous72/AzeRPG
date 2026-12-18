@@ -24,6 +24,30 @@ class VoiceAssignment {
   final Set<String> unavailable;
 }
 
+/// The voices to offer: those in [language], then the rest only when none
+/// is, each group by locale and name. [saved] is kept in the list even when
+/// it is in another language.
+List<SpeechVoice> offeredVoices(
+  List<SpeechVoice> voices,
+  String language,
+  SpeechVoice? saved,
+) {
+  String languageOf(SpeechVoice voice) =>
+      voice.locale.split(RegExp('[-_]')).first.toLowerCase();
+  final matching = voices
+      .where((voice) => languageOf(voice) == language.toLowerCase())
+      .toList();
+  final list = matching.isEmpty ? [...voices] : matching;
+  if (saved != null && voices.contains(saved) && !list.contains(saved)) {
+    list.add(saved);
+  }
+  list.sort((a, b) {
+    final byLocale = a.locale.compareTo(b.locale);
+    return byLocale != 0 ? byLocale : a.name.compareTo(b.name);
+  });
+  return list;
+}
+
 /// The group a voice belongs to for spreading, or null for none. Voices in
 /// different groups sound more different than voices in one.
 typedef VoiceGroup = String? Function(SpeechVoice voice);
