@@ -48,13 +48,22 @@ class CastNameClash extends CastException {
 /// One of a campaign's other NPCs, with their hit points and conditions in
 /// the campaign when they are worth showing.
 class CastNpc {
-  const CastNpc(this.character, {this.status});
+  const CastNpc(
+    this.character, {
+    this.status,
+    this.currentActivity = '',
+    this.pursuit = '',
+  });
 
   final SavedCharacter character;
 
   /// Such as `Bram: 3/8 hit points · prone`, or null when they are
   /// unhurt and have no condition.
   final String? status;
+
+  /// What the story has them doing now and pursuing (#923): '' when unset.
+  final String currentActivity;
+  final String pursuit;
 
   String get id => character.json['id'] as String;
   String get name => jsonText(character.json['name']);
@@ -188,10 +197,13 @@ class CampaignCastService {
     for (final id in additionalNpcIds(campaign)) {
       final row = await cards.cardIn(campaign, id);
       if (row == null || row['role'] != CharacterRole.npc.wire) continue;
+      final state = await _state(campaignId, id, row);
       members.add(
         CastNpc(
           SavedCharacter(row),
-          status: narrative ? null : await _status(campaignId, id, row),
+          status: narrative ? null : _status(row, state),
+          currentActivity: state?.currentActivity ?? '',
+          pursuit: state?.pursuit ?? '',
         ),
       );
     }
@@ -340,11 +352,10 @@ class CampaignCastService {
   Future<Map<String, dynamic>> _campaign(String campaignId) async =>
       await _rows.get(campaignId) ?? (throw _notFound());
 
-  /// [characterId]'s status line in [campaignId], from its campaign state
-  /// (the card's sheet values with the hit points and conditions its turns
-  /// left, see `campaignMechanicalState`), or null when there is nothing to
-  /// show or the state cannot be read.
-  Future<String?> _status(
+  /// [characterId]'s state in [campaignId]: the card's numbers with what the
+  /// story kept (see `campaignMechanicalState`), or null when there is none
+  /// or it cannot be read.
+  Future<MechanicalState?> _state(
     String campaignId,
     String characterId,
     Map<String, dynamic> character,
@@ -355,16 +366,22 @@ class CampaignCastService {
           .mechanicalState(campaignId, characterId);
       final cardState = card is Map ? MechanicalState.validate(card) : null;
       if (story == null && cardState == null) return null;
-      final state = campaignMechanicalState(card: cardState, story: story);
-      final current = state.hitPointsCurrent;
-      final maximum = state.hitPointsMaximum;
-      final hurt = current != null && (maximum == null || current < maximum);
-      if (!hurt && state.conditions.isEmpty) return null;
-      return DeviceTurnEngine.statusLine(jsonText(character['name']), state);
+      return campaignMechanicalState(card: cardState, story: story);
     } on EngineValueError {
       return null;
     } on TypeError {
       return null;
     }
+  }
+
+  /// A line about [character]'s hit points and conditions when they are
+  /// worth showing, or null.
+  String? _status(Map<String, dynamic> character, MechanicalState? state) {
+    if (state == null) return null;
+    final current = state.hitPointsCurrent;
+    final maximum = state.hitPointsMaximum;
+    final hurt = current != null && (maximum == null || current < maximum);
+    if (!hurt && state.conditions.isEmpty) return null;
+    return DeviceTurnEngine.statusLine(jsonText(character['name']), state);
   }
 }

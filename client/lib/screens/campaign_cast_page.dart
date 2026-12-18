@@ -196,6 +196,18 @@ class _CampaignCastPageState extends State<CampaignCastPage>
   /// Edits [member]: only this campaign's copy changes (#515), never the
   /// saved character or another campaign. A changed review of its
   /// lorebook's places (#356) copies them into this campaign.
+  /// What the tile says under the name: their hit points and conditions,
+  /// and what the story has them doing and pursuing (#923); null when none.
+  Widget? _memberLines(CastNpc member) {
+    final lines = [
+      ?member.status,
+      if (member.currentActivity.isNotEmpty)
+        'Doing now: ${member.currentActivity}',
+      if (member.pursuit.isNotEmpty) 'Pursuing: ${member.pursuit}',
+    ];
+    return lines.isEmpty ? null : Text(lines.join('\n'));
+  }
+
   Future<void> _edit(CastNpc member) async {
     final saved = await editCampaignCharacter(
       context,
@@ -293,7 +305,7 @@ class _CampaignCastPageState extends State<CampaignCastPage>
             key: Key('cast-member-${member.id}'),
             contentPadding: EdgeInsets.zero,
             title: Text(member.name),
-            subtitle: member.status == null ? null : Text(member.status!),
+            subtitle: _memberLines(member),
             // Edit (#515) and Remove (#551) show in both modes, so a
             // simple-mode player can take back a card added by mistake.
             trailing: Row(

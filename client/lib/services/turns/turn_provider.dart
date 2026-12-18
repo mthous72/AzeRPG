@@ -415,6 +415,9 @@ class TurnTrace {
   /// the same way (#916).
   String? mechanicalRejectionReasons;
 
+  /// Why cast activity proposals were refused, the same way (#923).
+  String? castActivityRejectionReasons;
+
   /// Why NPC state proposals were refused, the same way (#916).
   String? npcRejectionReasons;
 

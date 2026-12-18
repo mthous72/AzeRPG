@@ -419,7 +419,7 @@ class DeviceTurnEngine {
               ),
         campaignFacts: true,
         cast: castText(
-          [for (final other in cast) other.member],
+          [for (final other in cast) await _withLines(context, other)],
           scene: position?.scene,
           beat: position?.beat,
           primaryNpc: npc != null,
@@ -955,6 +955,7 @@ class DeviceTurnEngine {
     final narrative = context.narrative;
     final continuity = narrative ? null : await _continuity(context);
     final mechanics = narrative ? null : await _mechanics(turn, context, saves);
+    final castActivity = await _castActivity(turn, context, mechanics);
     final warnings = continuityWarnings(
       turn,
       player: continuity,
@@ -1008,6 +1009,7 @@ class DeviceTurnEngine {
       ...npcIds,
       ?advance?.appliedId,
       ...?mechanics?.appliedIds,
+      ...?castActivity?.appliedIds,
       ...facts.appliedIds,
       ...places.appliedIds,
       ...move.appliedIds,
@@ -1028,10 +1030,22 @@ class DeviceTurnEngine {
       if (advance != null && advance.changed)
         EngineStateStore.outlineRow(advance.outline),
       for (final target in mechanics?.changed ?? const <String>{})
+        // A cast member whose lines the turn also changed is saved once
+        // below, with both (#923).
+        if (!(castActivity?.changed.contains(
+              mechanics!.characters[target]!.characterId,
+            ) ??
+            false))
+          EngineStateStore.mechanicalStateRow(
+            campaign.id,
+            mechanics!.characters[target]!.characterId,
+            mechanics.characters[target]!.state,
+          ),
+      for (final id in castActivity?.changed ?? const <String>{})
         EngineStateStore.mechanicalStateRow(
           campaign.id,
-          mechanics!.characters[target]!.characterId,
-          mechanics.characters[target]!.state,
+          id,
+          castActivity!.characters[id]!.state,
         ),
       ?await _journalRow(
         turn.copyWith({'applied_update_ids': appliedIds}),
@@ -1107,6 +1121,9 @@ class DeviceTurnEngine {
     ], separator: '; ');
     trace.moveRejectionReasons = TurnTrace.joinedWords([
       for (final rejected in move.rejected) rejected.problem,
+    ], separator: '; ');
+    trace.castActivityRejectionReasons = TurnTrace.joinedWords([
+      ...?castActivity?.rejected.map((rejected) => rejected.problem),
     ], separator: '; ');
     trace.mechanicalRejectionReasons = TurnTrace.joinedWords([
       for (final rejected in mechanics?.rejected ?? const [])
@@ -1333,6 +1350,45 @@ class DeviceTurnEngine {
     } on EngineValueError {
       return null;
     }
+  }
+
+  /// [other] with the lines the story has set for them (#923).
+  Future<CastMember> _withLines(
+    TurnContext context,
+    CastCharacter other,
+  ) async {
+    final state = await _mechanicalState(context, other.character.id);
+    return other.member.withLines(
+      currentActivity: state.currentActivity,
+      pursuit: state.pursuit,
+    );
+  }
+
+  /// What [turn]'s `cast_activity` proposals do to the campaign's other
+  /// NPCs (#923), or null when it has none. Each member starts from the
+  /// state [mechanics] left them in, so a turn that hurts a member and sets
+  /// their activity keeps both.
+  Future<CastActivityChanges?> _castActivity(
+    Turn turn,
+    TurnContext context,
+    MechanicalResult? mechanics,
+  ) async {
+    if (context.cast.isEmpty ||
+        !turn.proposedUpdates.any(
+          (proposal) => proposal.type == castActivityProposal,
+        )) {
+      return null;
+    }
+    final members = <MechanicalCharacter>[];
+    for (final other in context.cast) {
+      final after = mechanics?.characters[other.character.name];
+      members.add(
+        after != null && after.characterId == other.character.id
+            ? after
+            : await _mechanicalCharacter(context, other.character),
+      );
+    }
+    return applyCastActivity(turn, members);
   }
 
   /// What [turn]'s mechanical proposals do to the campaign's two

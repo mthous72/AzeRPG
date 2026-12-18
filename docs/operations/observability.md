@@ -63,6 +63,7 @@ One per turn, in both provider modes, logged when the turn ends.
 | `mechanical_rejection_reasons` | Why mechanical proposals were refused, each as the change type and the engine's fixed words, joined with `; `, such as `item_lost: the character does not have it`. A change type the engine does not know is `other`. Never the model's text, a name, an item or a number (#916). |
 | `npc_rejection_reasons` | Why NPC state proposals were refused, the same way. An NPC update the engine cannot read as a valid change is `not a valid change`. |
 | `fact_rejection_reasons` | Why memory, relationship and world fact proposals were refused, the same way, such as `it is already recorded`. |
+| `cast_activity_rejection_reasons` | Why cast activity proposals were refused, the same way, such as `it names no other NPC of the campaign` (#923). |
 | `npc_intent_drawn` | How many NPCs the NPC action draw was made for this turn (#835). 0 when the option is off. |
 | `npc_intent_ms` | How long the intent call took, in milliseconds. |
 | `npc_intent_failed` | `true` when the draw was on but the call failed or could not be read twice, so the turn went without one. |

@@ -52,6 +52,11 @@ class MechanicalState extends EngineModel {
       // The XP the story has awarded (#801), device only: null until the
       // first award; a character without it has the XP its level starts at.
       _nullable('experience_points', IntType(ge: 0, le: 1000000)),
+      // What a cast member is doing and pursuing (#923), device only: null
+      // until the story sets them. The primary NPC's are in its NPC state
+      // (#836).
+      _nullable('current_activity', _activity),
+      _nullable('pursuit', _activity),
     ],
     omittedWhenNull: const {
       'death_save_successes',
@@ -59,6 +64,8 @@ class MechanicalState extends EngineModel {
       'resources_spent',
       'hit_dice_spent',
       'experience_points',
+      'current_activity',
+      'pursuit',
     },
     checks: const ['validate_hit_points'],
     after: (value) {
@@ -107,6 +114,10 @@ class MechanicalState extends EngineModel {
   /// The XP the story has awarded (#801), or null before the first award;
   /// see `experienceOf`.
   int? get experiencePoints => json['experience_points'] as int?;
+
+  /// What a cast member is doing now and pursuing (#923): '' when unset.
+  String get currentActivity => json['current_activity'] as String? ?? '';
+  String get pursuit => json['pursuit'] as String? ?? '';
 
   /// The hit dice the story has spent (#569); 0 when none are.
   int get hitDiceSpent => json['hit_dice_spent'] as int? ?? 0;

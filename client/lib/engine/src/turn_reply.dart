@@ -41,6 +41,7 @@ const knownTurnProposalTypes = [
   'continuity_warning',
   'beat_transition',
   'mechanical_change',
+  'cast_activity',
 ];
 
 /// Repair words for [TurnReply.repairs]. Never model text.

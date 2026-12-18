@@ -8,6 +8,7 @@
 /// this has no parity fixtures.
 library;
 
+import 'cast_activity.dart';
 import 'models.dart';
 import 'py_text.dart';
 
@@ -33,6 +34,8 @@ class CastMember {
     this.aliases = const [],
     this.personality = const [],
     this.goals = const [],
+    this.currentActivity = '',
+    this.pursuit = '',
   });
 
   final String characterId;
@@ -41,6 +44,23 @@ class CastMember {
   final List<String> aliases;
   final List<String> personality;
   final List<String> goals;
+
+  /// What they are doing now and pursuing (#923): '' when unset.
+  final String currentActivity;
+  final String pursuit;
+
+  /// This member with their lines from [state], as the story left them.
+  CastMember withLines({String currentActivity = '', String pursuit = ''}) =>
+      CastMember(
+        characterId: characterId,
+        name: name,
+        description: description,
+        aliases: aliases,
+        personality: personality,
+        goals: goals,
+        currentActivity: currentActivity,
+        pursuit: pursuit,
+      );
 }
 
 /// Whether the active [scene] or [beat] names [member], by name or alias,
@@ -104,6 +124,17 @@ String castText(
     return description.isEmpty ? '' : ' $description';
   }
 
+  // What they are doing and pursuing, only when set (#923).
+  String lines(CastMember member) {
+    final doing = pyPromptLine(member.currentActivity, maxNpcActivityLength);
+    final pursuit = pyPromptLine(member.pursuit, maxNpcActivityLength);
+    final parts = [
+      if (doing.isNotEmpty) ' Doing now: $doing',
+      if (pursuit.isNotEmpty) ' Pursuing: $pursuit',
+    ];
+    return parts.isEmpty ? '' : '${parts.join('.')}.';
+  }
+
   return [
     primaryNpc
         ? 'Other NPCs in this campaign, besides the primary NPC:'
@@ -113,15 +144,18 @@ String castText(
           '${described(member, sceneDescriptionLength)}'
           '${list('Also called', member.aliases)}'
           '${list('Personality', member.personality)}'
-          '${list('Goals', member.goals)}',
+          '${list('Goals', member.goals)}'
+          '${lines(member)}',
     for (final member in others)
       '- ${pyPromptLine(member.name, member.name.length)}:'
-          '${described(member, castDescriptionLength)}',
+          '${described(member, castDescriptionLength)}'
+          '${lines(member)}',
     primaryNpc
         ? 'Bring them in when the story calls for them, and voice each in '
               'character. Proposals of type "npc_state" change only the primary '
               'NPC.'
         : 'Bring them in when the story calls for them, and voice each in '
               'character.',
+    castActivityContract,
   ].join('\n');
 }

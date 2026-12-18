@@ -206,7 +206,8 @@ void main() {
         '- Cora:\n'
         'Bring them in when the story calls for them, and voice each in '
         'character. Proposals of type "npc_state" change only the primary '
-        'NPC.',
+        'NPC.\n'
+        '$castActivityContract',
       );
     });
 
@@ -270,7 +271,8 @@ void main() {
         'Other NPCs in this campaign:\n'
         '- Cora:\n'
         'Bring them in when the story calls for them, and voice each in '
-        'character.',
+        'character.\n'
+        '$castActivityContract',
       );
       expect(castText([cora]), startsWith('Other NPCs in this campaign, '));
     });
@@ -1085,6 +1087,35 @@ void main() {
       expect(find.text('Bram'), findsOneWidget);
       expect(find.text('Bram: 3/8 hit points · prone'), findsOneWidget);
       expect(find.textContaining('The primary NPC, Edrin,'), findsOneWidget);
+    });
+
+    testWidgets('shows what an NPC is doing and pursuing (#923)', (
+      tester,
+    ) async {
+      final database = await tester.runAsync(
+        () => seeded(others: [npc('bram', 'Bram')]),
+      );
+      await tester.runAsync(
+        () => EngineStateStore(database!).saveMechanicalState(
+          campaignId,
+          'bram',
+          MechanicalState.validate({
+            'current_activity': 'Mending the torn net',
+            'pursuit': 'Find out who cut it',
+          }),
+        ),
+      );
+
+      await open(tester, database!);
+
+      expect(
+        find.textContaining('Doing now: Mending the torn net'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Pursuing: Find out who cut it'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('Add NPC searches the saved NPCs (#561)', (tester) async {
