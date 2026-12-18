@@ -4,7 +4,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Opens the play screen's recap fly-out (#419) and checks it opened, so
+/// Opens the play screen's recap, now the Story page (#955), and checks it opened, so
 /// tests that then close it can't pass when it never opened (#594).
 Future<void> openRecap(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('open-recap')));
@@ -12,6 +12,6 @@ Future<void> openRecap(WidgetTester tester) async {
   expect(
     find.byKey(const Key('close-recap')),
     findsOneWidget,
-    reason: 'the recap fly-out should be open',
+    reason: 'the Story page should be open',
   );
 }

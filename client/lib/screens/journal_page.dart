@@ -8,6 +8,7 @@ import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'widgets/director_mode.dart';
+import 'widgets/hub_tab_body.dart';
 import 'widgets/loader.dart';
 import 'widgets/messages.dart';
 
@@ -21,11 +22,16 @@ class JournalPage extends StatefulWidget {
   const JournalPage({
     required this.campaignId,
     required this.journal,
+    this.embedded = false,
     super.key,
   });
 
   final String campaignId;
   final JournalService journal;
+
+  /// Built as a tab of the Story page (#955): a scrolling column with the
+  /// reload button, not an open book.
+  final bool embedded;
 
   /// What an entry of [eventType] is marked with, or null for a turn where
   /// only the story went on.
@@ -96,15 +102,15 @@ class _JournalPageState extends State<JournalPage>
             const <Widget>[],
           )
         : _timeline(items);
+    final reload = IconButton(
+      onPressed: _loading ? null : _load,
+      tooltip: 'Reload journal',
+      icon: const Icon(Icons.refresh),
+    );
+    if (widget.embedded) return hubTabBody(reload, [...left, ...right]);
     return OpenBook.pages(
       title: 'Journal',
-      actions: [
-        IconButton(
-          onPressed: _loading ? null : _load,
-          tooltip: 'Reload journal',
-          icon: const Icon(Icons.refresh),
-        ),
-      ],
+      actions: [reload],
       left: left,
       right: right,
     );

@@ -8,11 +8,10 @@ import 'dart:async';
 
 import 'package:azerpg_client/screens/campaign_cast_page.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
-import 'package:azerpg_client/screens/journal_page.dart';
 import 'package:azerpg_client/screens/last_prompt_page.dart';
 import 'package:azerpg_client/screens/map_page.dart';
 import 'package:azerpg_client/screens/npc_state_page.dart';
-import 'package:azerpg_client/screens/outline_review_page.dart';
+import 'package:azerpg_client/screens/story_page.dart';
 import 'package:azerpg_client/screens/widgets/play/message_list.dart';
 import 'package:azerpg_client/screens/widgets/story_text_size.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cast_service.dart';
@@ -45,21 +44,20 @@ import 'support/memory_database.dart';
 
 const _campaignId = 'c';
 
-/// Every action, in the wide app bar's order.
+/// Every action, in the wide app bar's order. Journal and Campaign outline
+/// are tabs of the Story page that Recap opens (#955).
 const _labels = [
-  'Campaign outline',
   'Play settings',
   'Last prompt',
   'Recap',
   'Characters',
-  'Journal',
   'Map and places',
   'Reload campaign',
 ];
 
 /// The actions shown as icons on a narrow window; the rest are under More.
 /// Characters takes Map and places' icon (#514).
-const _phoneIcons = ['Recap', 'Characters', 'Journal'];
+const _phoneIcons = ['Recap', 'Characters'];
 
 /// The actions shown as icons with Advanced features off (#431), at every
 /// width; [_simpleMenu] is under More.
@@ -699,14 +697,12 @@ final _menuLabels = [
 
 /// What opening [label] shows.
 Finder _target(String label) => switch (label) {
-  'Campaign outline' => find.byType(OutlineReviewPage),
   'NPC state' => find.byType(NpcStatePage),
   'Campaign NPCs' => find.byType(CampaignCastPage),
   'Play settings' => find.byKey(const Key('campaign-settings-sheet')),
   'Last prompt' => find.byType(LastPromptPage),
-  'Recap' => find.byKey(const Key('recap')),
+  'Recap' => find.byType(StoryPage),
   'Characters' => find.byKey(const Key('characters-view')),
-  'Journal' => find.byType(JournalPage),
   'Map and places' => find.byType(MapPage),
   'Reload campaign' => find.byType(ConversationPage),
   _ => throw ArgumentError(label),

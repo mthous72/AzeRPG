@@ -70,6 +70,16 @@ abstract final class NewDotIds {
   /// The dots on the hub's tabs, each cleared when its tab is opened once.
   static const inCharactersHub = [hubRoster, hubMainNpc];
 
+  // The Story page (#955): the Recap entry, and the tabs that took over the
+  // Journal and Campaign outline entries.
+  static const storyPage = 'story-page';
+  static const storyJournal = 'story-journal';
+  static const storyOutline = 'story-outline';
+
+  /// The dots on the Story page's tabs, each cleared when its tab is opened
+  /// once.
+  static const inStoryPage = [storyJournal, storyOutline];
+
   /// The dots inside the Settings screen, cleared when it is closed.
   static const inSettings = [
     settingsTheme,

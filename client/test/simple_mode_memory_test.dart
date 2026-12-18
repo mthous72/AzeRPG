@@ -542,7 +542,7 @@ void main() {
         ),
       );
 
-      const hidden = ['Journal', 'Map and places'];
+      const hidden = ['Map and places'];
 
       final store = AdvancedFeaturesStore(database);
       addTearDown(store.dispose);
@@ -583,12 +583,16 @@ void main() {
       await showJournal(none);
       expect(find.text('Turn: ${_action(1)}'), findsOneWidget);
 
-      // The Advanced play screen has the actions, and Journal opens.
+      // The Advanced play screen has the actions, and Journal opens as a
+      // tab of the Story page that Recap opens (#955).
       await showPlay(store.isOn);
       for (final label in hidden) {
         expect(find.byTooltip(label), findsOneWidget, reason: label);
       }
-      await tester.tap(find.byTooltip('Journal'));
+      expect(find.byTooltip('Journal'), findsNothing);
+      await tester.tap(find.byTooltip('Recap'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('story-tab-journal')));
       await tester.pumpAndSettle();
       expect(find.byType(JournalPage), findsOneWidget);
       expect(find.text('Turn: ${_action(1)}'), findsOneWidget);
@@ -602,6 +606,12 @@ void main() {
         expect(find.byTooltip(label), findsNothing, reason: label);
       }
       expect(find.byTooltip('Recap'), findsOneWidget);
+      // Simple mode's Story page is the recap alone.
+      await tester.tap(find.byTooltip('Recap'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('story-tab-journal')), findsNothing);
+      await tester.tap(find.byKey(const Key('close-recap')));
+      await tester.pumpAndSettle();
 
       await store.set(on: true);
       expect(tables(), before);

@@ -972,7 +972,11 @@ void main() {
       );
       await openPlay(tester, journal: journal);
 
-      await tester.tap(find.byTooltip('Journal'));
+      // Journal is a tab of the Story page that Recap opens (#955).
+      expect(find.byTooltip('Journal'), findsNothing);
+      await tester.tap(find.byTooltip('Recap'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('story-tab-journal')));
       await tester.pumpAndSettle();
 
       expect(find.byType(JournalPage), findsOneWidget);
