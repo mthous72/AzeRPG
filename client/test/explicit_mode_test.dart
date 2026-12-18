@@ -132,6 +132,32 @@ void main() {
       }
     });
 
+    test('the craft style builds on lean, adds the craft points and no '
+        'escalation (#972)', () {
+      for (final heat in Heat.values) {
+        final craft = heatText(heat, style: HeatStyle.craft);
+        expect(craft, isNot(heatText(heat, style: HeatStyle.lean)));
+        expect(craft, startsWith(heatText(heat).split(':').first));
+        expect(craft, contains('at the pace the player sets'));
+        expect(craft, contains('what they hold back'));
+        expect(craft, contains('wants and limits'));
+        expect(craft, contains('aftermath'));
+        expect(craft, isNot(contains('disclaimers')));
+        expect(craft, isNot(contains('\u2019')));
+        for (final forbidden in ['more explicit than', 'taboo', 'orgy']) {
+          expect(craft, isNot(contains(forbidden)));
+        }
+        final text = contentLimitsText(
+          explicit.copyWith(heat: heat),
+          includeHeat: true,
+          heatStyle: HeatStyle.craft,
+        );
+        expect(text, contains(craft));
+        expect(text, endsWith('- $adultsOnlyRule'));
+      }
+      expect(HeatStyle.parse('craft'), HeatStyle.craft);
+    });
+
     test('the standard style is the default and an unknown one falls back', () {
       for (final heat in Heat.values) {
         expect(heatText(heat, style: HeatStyle.standard), heatText(heat));
