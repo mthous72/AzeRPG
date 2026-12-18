@@ -17,6 +17,7 @@ import 'widgets/loader.dart';
 import 'widgets/messages.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/favorite_star.dart';
+import 'widgets/hub_tab_body.dart';
 import 'widgets/picker_dialog.dart';
 
 /// A campaign's other NPCs, besides its primary NPC.
@@ -34,8 +35,13 @@ class CampaignCastPage extends StatefulWidget {
     required this.cast,
     this.advancedFeatures = true,
     this.pickFile,
+    this.embedded = false,
     super.key,
   });
+
+  /// Whether the page is a tab of the Characters hub (#954): its content
+  /// without the book around it.
+  final bool embedded;
 
   final String campaignId;
   final CampaignCastService cast;
@@ -255,15 +261,15 @@ class _CampaignCastPageState extends State<CampaignCastPage>
             const <Widget>[],
           )
         : _cast(view);
+    final reload = IconButton(
+      onPressed: _loading ? null : _load,
+      tooltip: 'Reload NPCs',
+      icon: const Icon(Icons.refresh),
+    );
+    if (widget.embedded) return hubTabBody(reload, [...left, ...right]);
     return OpenBook.pages(
       title: 'Campaign NPCs',
-      actions: [
-        IconButton(
-          onPressed: _loading ? null : _load,
-          tooltip: 'Reload NPCs',
-          icon: const Icon(Icons.refresh),
-        ),
-      ],
+      actions: [reload],
       left: left,
       right: right,
     );

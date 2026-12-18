@@ -184,11 +184,16 @@ class CharactersView extends StatelessWidget {
     required this.onClose,
     this.actionFor,
     this.title = 'Characters',
+    this.showHeader = true,
     super.key,
   });
 
   final CharactersController controller;
   final VoidCallback onClose;
+
+  /// Whether the heading and close button show. The Characters hub (#954)
+  /// has its own, so its Sheets tab leaves them out.
+  final bool showHeader;
 
   /// The heading, "Characters" by default.
   final String title;
@@ -202,6 +207,7 @@ class CharactersView extends StatelessWidget {
     listenable: controller,
     builder: (context, _) {
       final textTheme = Theme.of(context).textTheme;
+      if (!showHeader) return _body(context);
       return Column(
         children: [
           Padding(
@@ -299,66 +305,4 @@ class CharactersView extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Shows the Characters view in a bottom sheet up to 90% of the height
-/// (#514), loading it first when it has not loaded yet. [actionFor] gives
-/// each character's header action, such as Edit (#515).
-Future<void> showCharacters(
-  BuildContext context,
-  CharactersController controller, {
-  Widget? Function(PlayCharacter character)? actionFor,
-}) {
-  if (!controller.hasLoaded) unawaited(controller.refresh());
-  return showModalBottomSheet<void>(
-    context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
-    builder: (context) => FractionallySizedBox(
-      key: const Key('characters-view'),
-      heightFactor: 0.9,
-      child: CharactersView(
-        controller: controller,
-        onClose: () => Navigator.of(context).pop(),
-        actionFor: actionFor,
-      ),
-    ),
-  );
-}
-
-/// The Characters view docked beside the story on a wide window (#514).
-class CharactersPanel extends StatelessWidget {
-  const CharactersPanel({
-    required this.controller,
-    required this.onClose,
-    this.actionFor,
-    super.key,
-  });
-
-  /// The panel's width.
-  static const double width = 360;
-
-  final CharactersController controller;
-  final VoidCallback onClose;
-
-  /// Each character's header action, such as Edit (#515), or null for none.
-  final Widget? Function(PlayCharacter character)? actionFor;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    key: const Key('characters-view'),
-    width: width,
-    child: Row(
-      children: [
-        const VerticalDivider(width: 1),
-        Expanded(
-          child: CharactersView(
-            controller: controller,
-            onClose: onClose,
-            actionFor: actionFor,
-          ),
-        ),
-      ],
-    ),
-  );
 }

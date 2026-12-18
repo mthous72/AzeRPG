@@ -782,7 +782,7 @@ void main() {
 
     testWidgets('opens the NPC state as the last turn left it', (tester) async {
       await openPlay(tester, npcState: service);
-      await tester.tap(find.byTooltip('NPC state'));
+      await tester.tap(find.byTooltip('Characters'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('npc-empty')), findsOneWidget);
       await tester.pageBack();
@@ -816,7 +816,7 @@ void main() {
             .drain<void>(),
       );
 
-      await tester.tap(find.byTooltip('NPC state'));
+      await tester.tap(find.byTooltip('Characters'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Keep the gate shut'), findsOneWidget);
@@ -839,7 +839,7 @@ void main() {
           findsOneWidget,
         );
 
-        await tester.tap(find.byTooltip('NPC state'));
+        await tester.tap(find.byTooltip('Characters'));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('relationship-start-wary')));
         await tester.pumpAndSettle();
@@ -857,7 +857,7 @@ void main() {
     ) async {
       await openPlay(tester);
 
-      expect(find.byTooltip('NPC state'), findsNothing);
+      expect(find.byTooltip('Characters'), findsNothing);
       expect(find.byTooltip('Reload campaign'), findsOneWidget);
     });
   });

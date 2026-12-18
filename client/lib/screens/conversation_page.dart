@@ -41,12 +41,11 @@ import '../services/speech/story_voices_service.dart';
 import '../services/turn_stream_client.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
-import 'campaign_cast_page.dart';
 import 'campaign_character_editing.dart';
 import 'journal_page.dart';
 import 'last_prompt_page.dart';
 import 'map_page.dart';
-import 'npc_state_page.dart';
+import 'characters_hub_page.dart';
 import 'outline_review_page.dart';
 import 'places_page.dart';
 import 'widgets/characters_view.dart';
@@ -246,11 +245,6 @@ class _ConversationPageState extends State<ConversationPage>
   /// (#424). The same as `OpenBook.spreadWidth`.
   static const double _compactWidth = 720;
 
-  /// The window width from which Characters docks on the facing page
-  /// instead of opening a bottom sheet (#514, #747): each page of the book
-  /// has room for the Characters view.
-  static const double _dockWidth = 1120;
-
   /// The share of the body height the panels above the story may take
   /// before they scroll, without the book. The same as
   /// `OpenBook.maxLeftShare`.
@@ -303,10 +297,6 @@ class _ConversationPageState extends State<ConversationPage>
 
   /// The Characters view's data (#514), or null without the service.
   CharactersController? _characters;
-
-  /// Whether the Characters panel is docked, on a wide window (#514). Kept
-  /// while the window is narrower, so it comes back on widening.
-  bool _charactersDocked = false;
 
   /// Whether a turn was playing at the controller's last change: a turn
   /// that ends reloads the Characters view (#514).
@@ -644,19 +634,34 @@ class _ConversationPageState extends State<ConversationPage>
     if (mounted) await _checkLevelUp();
   }
 
-  /// Opens Characters (#514): on a wide window it docks or undocks the
-  /// panel beside the story, otherwise it opens a bottom sheet.
-  void _openCharacters({required bool dock}) {
+  /// Opens the Characters hub (#954) on [tab]: the sheets (#514), the NPC
+  /// roster and the main NPC's state in one screen. On return it reloads
+  /// what the tabs may have changed: the relationship the player set
+  /// (#648), which the status line shows, and the NPCs added or edited,
+  /// whose hit points and conditions may be shown.
+  Future<void> _openHub(CharactersHubTab tab) async {
     final characters = _characters;
-    if (characters == null) return;
-    if (!dock) {
-      unawaited(showCharacters(context, characters, actionFor: _editAction));
-      return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CharactersHubPage(
+          campaignId: widget.campaignId,
+          characters: characters,
+          cast: widget.cast,
+          npcState: widget.npcState,
+          advancedFeatures: widget.advancedFeatures,
+          firstUse: widget.firstUse,
+          initial: tab,
+          actionFor: _editAction,
+          onSheetsShown: () {
+            if (characters != null) unawaited(characters.refresh());
+          },
+        ),
+      ),
+    );
+    if (mounted && (characters?.hasLoaded ?? false)) {
+      unawaited(characters!.refresh());
     }
-    setState(() => _charactersDocked = !_charactersDocked);
-    if (_charactersDocked && !characters.hasLoaded) {
-      unawaited(characters.refresh());
-    }
+    if (mounted && !_controller.busy) await _controller.reload();
   }
 
   /// The Edit button in a character's header in Characters (#515), or null
@@ -811,37 +816,6 @@ class _ConversationPageState extends State<ConversationPage>
         ),
       ),
     );
-    if (mounted && !_controller.busy) await _controller.reload();
-  }
-
-  /// Opens the NPC state, then reloads: the player may have set the
-  /// relationship there (#648), which the status line shows.
-  Future<void> _openNpcState(NpcStateService npcState) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            NpcStatePage(campaignId: widget.campaignId, npcState: npcState),
-      ),
-    );
-    if (mounted && !_controller.busy) await _controller.reload();
-  }
-
-  /// Opens the campaign's other NPCs, then reloads: their hit points and
-  /// conditions may be shown, and the Characters view (#514) may have NPCs
-  /// added or edited.
-  Future<void> _openCast(CampaignCastService cast) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => CampaignCastPage(
-          campaignId: widget.campaignId,
-          cast: cast,
-          advancedFeatures: widget.advancedFeatures,
-        ),
-      ),
-    );
-    if (mounted && (_characters?.hasLoaded ?? false)) {
-      unawaited(_characters!.refresh());
-    }
     if (mounted && !_controller.busy) await _controller.reload();
   }
 
@@ -1107,13 +1081,11 @@ class _ConversationPageState extends State<ConversationPage>
     ConversationController controller, {
     required double width,
     required bool narrow,
-    required bool wide,
   }) {
     VoidCallback? unlessBusy(VoidCallback action) =>
         controller.busy ? null : action;
     bool fits(int icons) => icons * _iconWidth <= width;
     final outlines = widget.outlines;
-    final npcState = widget.npcState;
     final cast = widget.cast;
     final journal = widget.journal;
     final places = widget.places;
@@ -1124,19 +1096,17 @@ class _ConversationPageState extends State<ConversationPage>
             Icons.account_tree_outlined,
             unlessBusy(() => _openOutline(outlines)),
           );
-    final npc = npcState == null
-        ? null
-        : PlayAction(
-            'NPC state',
-            Icons.psychology_outlined,
-            unlessBusy(() => _openNpcState(npcState)),
-          );
+    // Simple mode keeps this under More; Advanced has the Characters hub's
+    // roster tab instead (#954).
     final npcs = cast == null
         ? null
         : PlayAction(
             'Campaign NPCs',
             Icons.groups_outlined,
-            unlessBusy(() => _openCast(cast)),
+            unlessBusy(() => _openHub(CharactersHubTab.roster)),
+            key: const Key('open-campaign-npcs'),
+            firstUse: widget.firstUse,
+            newDotId: NewDotIds.hubRoster,
           );
     // One entry for the six per-campaign settings (#953); the sheet leaves
     // out the ones whose service is missing.
@@ -1220,13 +1190,23 @@ class _ConversationPageState extends State<ConversationPage>
           );
     final recap = RecapButton(controller: controller);
     // It only reads, so a turn playing is fine (#514).
-    final characters = _characters == null
+    final hasHub =
+        _characters != null || widget.cast != null || widget.npcState != null;
+    final characters = !hasHub
         ? null
         : PlayAction(
             'Characters',
             Icons.assignment_ind_outlined,
-            () => _openCharacters(dock: wide),
+            () => _openHub(
+              _characters != null
+                  ? CharactersHubTab.sheets
+                  : widget.cast != null
+                  ? CharactersHubTab.roster
+                  : CharactersHubTab.mainNpc,
+            ),
             key: const Key('open-characters'),
+            firstUse: widget.firstUse,
+            newDotId: NewDotIds.charactersHub,
           );
     if (!widget.advancedFeatures) {
       // Simple mode (#431): Recap and Characters, and the rest under More
@@ -1241,7 +1221,7 @@ class _ConversationPageState extends State<ConversationPage>
         ),
       ];
     }
-    final before = [outline, npc, npcs, settings, lastPrompt].nonNulls.toList();
+    final before = [outline, settings, lastPrompt].nonNulls.toList();
     final after = [
       characters,
       journalAction,
@@ -1283,7 +1263,7 @@ class _ConversationPageState extends State<ConversationPage>
             exportStory,
             readAloud,
           ].nonNulls.toList(),
-          [outline, npc, npcs].nonNulls.toList(),
+          [outline].nonNulls.toList(),
           [settings, lastPrompt].nonNulls.toList(),
         ],
       ),
@@ -1500,23 +1480,11 @@ class _ConversationPageState extends State<ConversationPage>
       MediaQuery.paddingOf(context).deflateRect(Offset.zero & size),
     );
     final pageHeight = geometry.text.last.height;
-    final wide = constraints.maxWidth >= _dockWidth;
-    final characters = _characters;
     return OpenBook.canvas(
       title: widget.title ?? 'Play',
       actionsBuilder: (context, width) =>
-          _actions(controller, width: width, narrow: false, wide: wide),
+          _actions(controller, width: width, narrow: false),
       left: _panels(controller, compact: true),
-      leftCanvas: characters != null && _charactersDocked && wide
-          ? KeyedSubtree(
-              key: const Key('characters-view'),
-              child: CharactersView(
-                controller: characters,
-                onClose: () => setState(() => _charactersDocked = false),
-                actionFor: _editAction,
-              ),
-            )
-          : null,
       canvas: Column(
         children: [
           Expanded(child: _story(controller)),
@@ -1543,12 +1511,7 @@ class _ConversationPageState extends State<ConversationPage>
           softWrap: false,
           overflow: TextOverflow.ellipsis,
         ),
-        actions: _actions(
-          controller,
-          width: double.infinity,
-          narrow: compact,
-          wide: false,
-        ),
+        actions: _actions(controller, width: double.infinity, narrow: compact),
       ),
       body: LayoutBuilder(
         builder: (context, box) => Column(

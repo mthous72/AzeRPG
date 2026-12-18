@@ -8,6 +8,7 @@ import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'widgets/director_mode.dart';
+import 'widgets/hub_tab_body.dart';
 import 'widgets/loader.dart';
 import 'widgets/messages.dart';
 import 'widgets/relationship_start_choice.dart';
@@ -33,11 +34,16 @@ class NpcStatePage extends StatefulWidget {
   const NpcStatePage({
     required this.campaignId,
     required this.npcState,
+    this.embedded = false,
     super.key,
   });
 
   final String campaignId;
   final NpcStateService npcState;
+
+  /// Whether the page is a tab of the Characters hub (#954): its content
+  /// without the book around it.
+  final bool embedded;
 
   /// [value], a score from -1.0 to 1.0, as the player reads it: always
   /// signed, to two places.
@@ -147,15 +153,15 @@ class _NpcStatePageState extends State<NpcStatePage>
             const <Widget>[],
           )
         : _state(view);
+    final reload = IconButton(
+      onPressed: _loading ? null : _load,
+      tooltip: 'Reload NPC state',
+      icon: const Icon(Icons.refresh),
+    );
+    if (widget.embedded) return hubTabBody(reload, [...left, ...right]);
     return OpenBook.pages(
       title: 'NPC state',
-      actions: [
-        IconButton(
-          onPressed: _loading ? null : _load,
-          tooltip: 'Reload NPC state',
-          icon: const Icon(Icons.refresh),
-        ),
-      ],
+      actions: [reload],
       left: left,
       right: right,
     );

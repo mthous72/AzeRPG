@@ -542,7 +542,7 @@ void main() {
         ),
       );
 
-      const hidden = ['Journal', 'Map and places', 'NPC state'];
+      const hidden = ['Journal', 'Map and places'];
 
       final store = AdvancedFeaturesStore(database);
       addTearDown(store.dispose);

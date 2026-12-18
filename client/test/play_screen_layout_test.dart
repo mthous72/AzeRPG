@@ -48,8 +48,6 @@ const _campaignId = 'c';
 /// Every action, in the wide app bar's order.
 const _labels = [
   'Campaign outline',
-  'NPC state',
-  'Campaign NPCs',
   'Play settings',
   'Last prompt',
   'Recap',
@@ -69,6 +67,9 @@ const _simpleIcons = ['Recap', 'Characters'];
 
 /// The actions under More with Advanced features off (#431).
 const _simpleMenu = ['Campaign NPCs', 'Reload campaign'];
+
+/// The entries the Characters hub (#954) replaced in Advanced mode.
+const _goneActions = ['NPC state', 'Campaign NPCs'];
 
 const _wide = [Size(1280, 800), Size(800, 600)];
 
@@ -101,6 +102,9 @@ void main() {
           );
         }
         expect(find.byKey(const Key('play-more')), findsNothing);
+        for (final label in _goneActions) {
+          expect(find.byTooltip(label), findsNothing, reason: label);
+        }
       });
     }
 
@@ -388,13 +392,13 @@ void main() {
         }
         final more = find.byKey(const Key('play-more'));
         expect(_within(tester.getRect(more), size), isTrue);
-        for (final label in _labels) {
+        for (final label in [..._labels, ..._goneActions]) {
           if (_simpleIcons.contains(label)) continue;
           expect(find.byTooltip(label), findsNothing, reason: label);
         }
 
         await _openMore(tester);
-        for (final label in _labels) {
+        for (final label in [..._labels, 'Campaign NPCs']) {
           final item = find.widgetWithText(MenuItemButton, label);
           if (_simpleMenu.contains(label)) {
             expect(item, findsOneWidget, reason: label);

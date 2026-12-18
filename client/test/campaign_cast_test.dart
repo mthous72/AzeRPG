@@ -1399,7 +1399,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Campaign NPCs'));
+      // The hub's roster tab (#954).
+      await tester.tap(find.byTooltip('Characters'));
       await tester.pumpAndSettle();
 
       expect(find.byType(CampaignCastPage), findsOneWidget);
