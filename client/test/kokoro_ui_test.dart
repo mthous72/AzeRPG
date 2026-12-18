@@ -49,7 +49,10 @@ void main() {
 
   /// Builds everything. [files] is what "installing" downloads: empty makes
   /// an install that finishes at once.
-  void build({List<KokoroVoiceFile>? files}) {
+  void build({
+    List<KokoroVoiceFile>? files,
+    Future<void> Function(FileSystemEntity entity)? delete,
+  }) {
     final store = KokoroVoiceStore(
       root: () async => root.path,
       files: files ?? const [],
@@ -67,6 +70,10 @@ void main() {
       afterRemove: () async {
         if (settings.kokoroSelected) await settings.setProvider(null);
       },
+      delete: delete ?? (e) => e.delete(recursive: true),
+      removeRetries: delete == null
+          ? KokoroVoiceStore.defaultRemoveRetries
+          : const [Duration.zero],
     );
     setup = KokoroSetup(
       store: store,
@@ -381,6 +388,68 @@ void main() {
       expect(synth.freed, 1);
       expect(settings.kokoroSelected, isFalse);
       expect(database.settings[ReadAloudSettingsStore.providerKey], 'device');
+    });
+
+    Future<void> Function(FileSystemEntity) lockWhile(
+      bool Function(FileSystemEntity entity) locked,
+    ) => (entity) async {
+      if (locked(entity)) {
+        throw FileSystemException('in use', entity.path, const OSError('', 32));
+      }
+      await entity.delete(recursive: true);
+    };
+
+    testWidgets('a folder another program holds says so and offers Try '
+        'again (#975)', (tester) async {
+      var locked = true;
+      speech.dispose();
+      await setup.dispose();
+      build(delete: lockWhile((e) => locked && e is Directory));
+      await tester.runAsync(() async {
+        await setup.store.install();
+        await settings.selectKokoro();
+      });
+      await pumpDialog(tester);
+      final folder = (await tester.runAsync(setup.store.location))!;
+
+      await tester.tap(find.byKey(const Key('kokoro-remove')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('kokoro-remove-confirm')));
+      await io(tester, until: () => shown('kokoro-remove-retry'));
+
+      expect(find.text(kokoroRemoveProblem), findsOneWidget);
+      expect(speech.kokoroUsable, isFalse, reason: 'never half in use');
+      expect(Directory(folder).existsSync(), isTrue);
+
+      locked = false;
+      await tester.tap(find.byKey(const Key('kokoro-remove-retry')));
+      await io(tester, until: () => !settings.kokoroSelected);
+      expect(Directory(folder).existsSync(), isFalse);
+      expect(settings.kokoroSelected, isFalse);
+      expect(shown('kokoro-remove-failed'), isFalse);
+    });
+
+    testWidgets('a marker another program holds keeps the voice and says '
+        'so', (tester) async {
+      speech.dispose();
+      await setup.dispose();
+      build(delete: lockWhile((e) => e is File));
+      await tester.runAsync(() async {
+        await setup.store.install();
+        await settings.selectKokoro();
+      });
+      await pumpDialog(tester);
+
+      await tester.tap(find.byKey(const Key('kokoro-remove')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('kokoro-remove-confirm')));
+      await io(tester, until: () => shown('kokoro-remove-failed'));
+
+      expect(find.text(kokoroRemoveProblem), findsOneWidget);
+      expect(shown('kokoro-installed'), isTrue);
+      expect(shown('kokoro-remove'), isTrue);
+      expect(settings.kokoroSelected, isTrue);
+      expect(speech.kokoroUsable, isTrue);
     });
   });
 

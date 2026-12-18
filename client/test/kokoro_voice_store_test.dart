@@ -64,13 +64,34 @@ void main() {
     http.Client client, {
     Future<void> Function()? beforeRemove,
     Future<void> Function()? afterRemove,
+    Future<void> Function(FileSystemEntity entity)? delete,
   }) => KokoroVoiceStore(
     root: () async => root.path,
     client: client,
     files: [fileA, fileB],
     beforeRemove: beforeRemove,
     afterRemove: afterRemove,
+    delete: delete ?? (e) => e.delete(recursive: true),
+    removeRetries: const [Duration.zero, Duration.zero, Duration.zero],
   );
+
+  /// A delete that refuses, as Windows does while another process holds a
+  /// file, whenever [locked] says so for the entity.
+  Future<void> Function(FileSystemEntity) lockable(
+    bool Function(FileSystemEntity entity) locked, {
+    List<String>? attempts,
+  }) => (entity) async {
+    attempts?.add(entity is Directory ? 'folder' : p.basename(entity.path));
+    if (locked(entity)) {
+      throw FileSystemException(
+        'The process cannot access the file because it is being used by '
+        'another process',
+        entity.path,
+        const OSError('in use', 32),
+      );
+    }
+    await entity.delete(recursive: true);
+  };
 
   Future<List<String>> parts() async => Directory(folder).existsSync()
       ? [
@@ -350,9 +371,101 @@ void main() {
         expect(order, ['free:true', 'reset:false']);
         expect(Directory(folder).existsSync(), isFalse);
         expect(store.state, isA<KokoroNotInstalled>());
+        expect(store.removeFailed, isFalse);
         expect(await store.installedFolder(), isNull);
       },
     );
+
+    test('a file locked for a moment is retried and removed (#975)', () async {
+      final attempts = <String>[];
+      var refusals = 1;
+      final store = storeWith(
+        server(),
+        delete: lockable(
+          (e) => e is Directory && refusals-- > 0,
+          attempts: attempts,
+        ),
+      );
+      await store.install();
+      await store.remove();
+
+      expect(attempts, [KokoroVoiceStore.markerName, 'folder', 'folder']);
+      expect(Directory(folder).existsSync(), isFalse);
+      expect(store.state, isA<KokoroNotInstalled>());
+      expect(store.removeFailed, isFalse);
+    });
+
+    test('a folder that stays locked ends in a remove failure, and Remove '
+        'again finishes', () async {
+      var locked = true;
+      var resets = 0;
+      final attempts = <String>[];
+      final store = storeWith(
+        server(),
+        afterRemove: () async => resets++,
+        delete: lockable((e) => locked && e is Directory, attempts: attempts),
+      );
+      await store.install();
+      await store.remove();
+
+      // One try and three retries, then it stops.
+      expect(attempts.where((a) => a == 'folder'), hasLength(4));
+      expect(store.state, isA<KokoroRemoveFailed>());
+      expect(await store.installedFolder(), isNull);
+      expect(hasMarker(), isFalse, reason: 'never installed-looking again');
+      expect(resets, 0, reason: 'the panel stays, to offer Remove again');
+
+      // A restart in this state sees files without a marker: broken, which
+      // offers Install again, never installed.
+      await store.refresh();
+      expect(store.state, isA<KokoroInstallFailed>());
+
+      locked = false;
+      await store.remove();
+      expect(Directory(folder).existsSync(), isFalse);
+      expect(store.state, isA<KokoroNotInstalled>());
+      expect(resets, 1);
+    });
+
+    test('a marker that stays locked leaves the voice installed and in '
+        'use', () async {
+      var locked = true;
+      var resets = 0;
+      final store = storeWith(
+        server(),
+        afterRemove: () async => resets++,
+        delete: lockable((e) => locked && e is File),
+      );
+      await store.install();
+      await store.remove();
+
+      expect(store.state, isA<KokoroInstalled>());
+      expect(store.removeFailed, isTrue);
+      expect(await store.installedFolder(), folder);
+      expect(hasMarker(), isTrue);
+      expect(File(p.join(folder, 'b.bin')).lengthSync(), dataB.length);
+      expect(resets, 0, reason: 'the provider is left alone');
+
+      locked = false;
+      await store.remove();
+      expect(store.removeFailed, isFalse);
+      expect(store.state, isA<KokoroNotInstalled>());
+      expect(resets, 1);
+    });
+
+    test('a failure other than a file error is not retried', () async {
+      final attempts = <String>[];
+      final store = storeWith(
+        server(),
+        delete: (e) async {
+          attempts.add(p.basename(e.path));
+          throw StateError('boom');
+        },
+      );
+      await store.install();
+      await expectLater(store.remove(), throwsStateError);
+      expect(attempts, hasLength(1));
+    });
   });
 
   test('a store with no storage root does nothing', () async {

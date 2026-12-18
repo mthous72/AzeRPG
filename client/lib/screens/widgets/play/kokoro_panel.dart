@@ -63,6 +63,12 @@ class _KokoroPanelState extends State<KokoroPanel> {
     if (remove == true) await _store.remove();
   }
 
+  Widget _removeProblem(BuildContext context) => Text(
+    kokoroRemoveProblem,
+    key: const Key('kokoro-remove-failed'),
+    style: TextStyle(color: Theme.of(context).colorScheme.error),
+  );
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _store,
@@ -128,18 +134,35 @@ class _KokoroPanelState extends State<KokoroPanel> {
                 ),
               ],
             ),
-            KokoroInstalled() => Row(
+            KokoroInstalled() => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    'Installed, $total MB on this device.',
-                    key: const Key('kokoro-installed'),
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Installed, $total MB on this device.',
+                        key: const Key('kokoro-installed'),
+                      ),
+                    ),
+                    TextButton(
+                      key: const Key('kokoro-remove'),
+                      onPressed: () => unawaited(_confirmRemove()),
+                      child: const Text('Remove voice'),
+                    ),
+                  ],
                 ),
+                if (_store.removeFailed) _removeProblem(context),
+              ],
+            ),
+            KokoroRemoveFailed() => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _removeProblem(context),
                 TextButton(
-                  key: const Key('kokoro-remove'),
-                  onPressed: () => unawaited(_confirmRemove()),
-                  child: const Text('Remove voice'),
+                  key: const Key('kokoro-remove-retry'),
+                  onPressed: () => unawaited(_store.remove()),
+                  child: const Text('Try again'),
                 ),
               ],
             ),
