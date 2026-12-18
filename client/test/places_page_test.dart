@@ -606,12 +606,15 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('the Places button opens the places', (tester) async {
+    testWidgets('Map and places opens the places when they were shown last', (
+      tester,
+    ) async {
       final harbour = await savePlace('Harbour');
       await turn(1, place: harbour);
+      await places.rememberView('places');
       await openPlay(tester, places: places);
 
-      await tester.tap(find.byTooltip('Places'));
+      await tester.tap(find.byTooltip('Map and places'));
       await tester.pumpAndSettle();
 
       expect(find.byType(PlacesPage), findsOneWidget);
@@ -624,12 +627,12 @@ void main() {
       expect(find.byType(ConversationPage), findsOneWidget);
     });
 
-    testWidgets('the Map button opens the map', (tester) async {
+    testWidgets('Map and places opens the map first', (tester) async {
       final harbour = await savePlace('Harbour');
       await turn(1, place: harbour);
       await openPlay(tester, places: places);
 
-      await tester.tap(find.byTooltip('Map'));
+      await tester.tap(find.byTooltip('Map and places'));
       await tester.pumpAndSettle();
 
       expect(find.byType(MapPage), findsOneWidget);
@@ -645,8 +648,7 @@ void main() {
     testWidgets('without a places service there is no way in', (tester) async {
       await openPlay(tester);
 
-      expect(find.byTooltip('Places'), findsNothing);
-      expect(find.byTooltip('Map'), findsNothing);
+      expect(find.byTooltip('Map and places'), findsNothing);
       expect(find.byTooltip('Reload campaign'), findsOneWidget);
     });
   });

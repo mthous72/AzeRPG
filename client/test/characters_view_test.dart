@@ -635,14 +635,15 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('without the service there is no Characters, and Map stays', (
-      tester,
-    ) async {
-      await pumpPlay(tester, size: const Size(412, 915), service: false);
+    testWidgets(
+      'without the service there is no Characters, and Map and places stays',
+      (tester) async {
+        await pumpPlay(tester, size: const Size(412, 915), service: false);
 
-      expect(open, findsNothing);
-      expect(find.byTooltip('Map'), findsOneWidget);
-    });
+        expect(open, findsNothing);
+        expect(find.byTooltip('Map and places'), findsOneWidget);
+      },
+    );
   });
 }
 

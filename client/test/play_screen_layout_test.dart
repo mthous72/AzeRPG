@@ -13,7 +13,6 @@ import 'package:azerpg_client/screens/last_prompt_page.dart';
 import 'package:azerpg_client/screens/map_page.dart';
 import 'package:azerpg_client/screens/npc_state_page.dart';
 import 'package:azerpg_client/screens/outline_review_page.dart';
-import 'package:azerpg_client/screens/places_page.dart';
 import 'package:azerpg_client/screens/widgets/campaign_model_dialog.dart';
 import 'package:azerpg_client/screens/widgets/play/message_list.dart';
 import 'package:azerpg_client/screens/widgets/story_text_size.dart';
@@ -59,13 +58,12 @@ const _labels = [
   'Recap',
   'Characters',
   'Journal',
-  'Places',
-  'Map',
+  'Map and places',
   'Reload campaign',
 ];
 
 /// The actions shown as icons on a narrow window; the rest are under More.
-/// Characters takes Map's place (#514).
+/// Characters takes Map and places' icon (#514).
 const _phoneIcons = ['Recap', 'Characters', 'Journal'];
 
 /// The actions shown as icons with Advanced features off (#431), at every
@@ -192,7 +190,10 @@ void main() {
       await _pumpPlay(tester, size: _phones.last, modelSettings: false);
 
       await _openMore(tester);
-      expect(find.widgetWithText(MenuItemButton, 'Places'), findsOneWidget);
+      expect(
+        find.widgetWithText(MenuItemButton, 'Map and places'),
+        findsOneWidget,
+      );
       expect(find.widgetWithText(MenuItemButton, 'Model'), findsNothing);
       expect(find.byKey(const Key('campaign-model')), findsNothing);
     });
@@ -704,8 +705,7 @@ Finder _target(String label) => switch (label) {
   'Recap' => find.byKey(const Key('recap')),
   'Characters' => find.byKey(const Key('characters-view')),
   'Journal' => find.byType(JournalPage),
-  'Places' => find.byType(PlacesPage),
-  'Map' => find.byType(MapPage),
+  'Map and places' => find.byType(MapPage),
   'Reload campaign' => find.byType(ConversationPage),
   _ => throw ArgumentError(label),
 };

@@ -26,7 +26,7 @@ class RecapButton extends StatelessWidget {
         icon: Badge(
           key: const Key('recap-notice-dot'),
           isLabelVisible: notice,
-          child: const Icon(Icons.history_edu_outlined),
+          child: const Icon(Icons.summarize_outlined),
         ),
       );
     },

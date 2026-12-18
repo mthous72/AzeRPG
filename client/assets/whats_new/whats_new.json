@@ -6,9 +6,10 @@
         "New players can start with a ready-made story: a D&D adventure or a relationship story. Find them again under Tools, Starter quests.",
         "Choosing a provider is simpler. Three free options come first, each with the steps to get a key.",
         "Read-aloud can give each speaker their own voice, and it plays smoothly by loading the next clip ahead.",
-        "A short tour of the play screen shows the four controls that matter on your first story."
+        "A short tour of the play screen shows the four controls that matter on your first story.",
+        "Map and Places are now one entry on the play screen, Map and places. Switch between them at the top of the page."
       ],
-      "newDots": ["starter-quests"]
+      "newDots": ["starter-quests", "map-and-places"]
     }
   ]
 }

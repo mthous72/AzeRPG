@@ -63,6 +63,8 @@ import 'widgets/play/play_dialogs.dart';
 import 'widgets/play/read_aloud.dart';
 import 'widgets/recap_flyout.dart';
 import 'widgets/save_file.dart';
+import 'widgets/new_dot.dart' show NewDotIds;
+import 'widgets/places_view_switch.dart' show PlacesViewKind;
 import 'widgets/play/coach_marks.dart';
 import 'widgets/story_text_size.dart';
 import 'widgets/confirm_dialog.dart';
@@ -1032,31 +1034,28 @@ class _ConversationPageState extends State<ConversationPage>
     );
   }
 
+  /// Opens Map and places on the view last used (#950); the page's own
+  /// switch moves between the two. The map is the first view.
   Future<void> _openPlaces(PlacesService places) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PlacesPage(
-          campaignId: widget.campaignId,
-          places: places,
-          newPlacesSetting: widget.advancedFeatures,
-          onTravel: _travelTo,
-        ),
-      ),
+    final last = await places.lastView();
+    if (!mounted) return;
+    final route = MaterialPageRoute<void>(
+      builder: (_) => last == PlacesViewKind.places.name
+          ? PlacesPage(
+              campaignId: widget.campaignId,
+              places: places,
+              newPlacesSetting: widget.advancedFeatures,
+              onTravel: _travelTo,
+            )
+          : MapPage(
+              campaignId: widget.campaignId,
+              places: places,
+              onTravel: _travelTo,
+            ),
     );
+    await Navigator.of(context).push(route);
     // A place may have been decided there (#805).
     if (mounted) await _checkSuggestions();
-  }
-
-  void _openMap(PlacesService places) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => MapPage(
-          campaignId: widget.campaignId,
-          places: places,
-          onTravel: _travelTo,
-        ),
-      ),
-    );
   }
 
   /// Go here on a place (#354): back to play, with the journey there in
@@ -1216,9 +1215,10 @@ class _ConversationPageState extends State<ConversationPage>
   /// [width] wide in all (unbounded in the app bar). Every action as an
   /// icon when they all fit, except on a [narrow] window (#424). Otherwise
   /// Recap,
-  /// Characters (#514) and Journal as icons and the rest under More, Map
-  /// beside Places (#424); without Characters, Map stays an icon. When even
-  /// those do not fit, Map and then Journal go under More too. In simple
+  /// Characters (#514) and Journal as icons and the rest under More, with
+  /// Map and places (#424, #950); without Characters, Map and places stays
+  /// an icon. When even those do not fit, it and then Journal go under More
+  /// too. In simple
   /// mode (#431), Recap and Characters, with Campaign NPCs and Reload
   /// campaign under More, at every width. Hidden services are left out
   /// either way, and every action but Recap, Characters and Last prompt is
@@ -1309,17 +1309,13 @@ class _ConversationPageState extends State<ConversationPage>
     final placesAction = places == null
         ? null
         : PlayAction(
-            'Places',
-            Icons.place_outlined,
+            'Map and places',
+            Icons.explore_outlined,
             unlessBusy(() => _openPlaces(places)),
+            key: const Key('open-places'),
             waiting: widget.advancedFeatures ? _suggestedCount : 0,
-          );
-    final map = places == null
-        ? null
-        : PlayAction(
-            'Map',
-            Icons.map_outlined,
-            unlessBusy(() => _openMap(places)),
+            firstUse: widget.firstUse,
+            newDotId: NewDotIds.mapAndPlaces,
           );
     final reload = PlayAction(
       'Reload campaign',
@@ -1412,7 +1408,6 @@ class _ConversationPageState extends State<ConversationPage>
       characters,
       journalAction,
       placesAction,
-      map,
       reload,
       exportStory,
       readAloud,
@@ -1424,28 +1419,28 @@ class _ConversationPageState extends State<ConversationPage>
         for (final action in after) action.asIcon(),
       ];
     }
-    // Characters takes Map's place, so the strip keeps four buttons (#424);
-    // Map goes under More beside Places. What still does not fit follows it.
-    var mapIcon = characters == null ? map : null;
+    // Characters takes Map and places' icon on a narrow window, so the
+    // strip keeps four buttons (#424); Map and places goes under More.
+    // What still does not fit follows it.
+    var placesIcon = characters == null ? placesAction : null;
     var journalIcon = journalAction;
     int icons() =>
         2 + // Recap and More
         (characters == null ? 0 : 1) +
         (journalIcon == null ? 0 : 1) +
-        (mapIcon == null ? 0 : 1);
-    if (!fits(icons())) mapIcon = null;
+        (placesIcon == null ? 0 : 1);
+    if (!fits(icons())) placesIcon = null;
     if (!fits(icons())) journalIcon = null;
     return [
       recap,
       if (characters != null) characters.asIcon(),
       if (journalIcon != null) journalIcon.asIcon(),
-      if (mapIcon != null) mapIcon.asIcon(),
+      if (placesIcon != null) placesIcon.asIcon(),
       MoreActions(
         groups: [
           [
             if (journalIcon == null) journalAction,
-            placesAction,
-            if (mapIcon == null) map,
+            if (placesIcon == null) placesAction,
             reload,
             exportStory,
             readAloud,

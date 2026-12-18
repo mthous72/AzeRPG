@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
+import 'package:azerpg_client/screens/widgets/new_dot.dart';
 import 'package:azerpg_client/services/app_build.dart';
 import 'package:azerpg_client/services/app_services.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cast_service.dart';
@@ -256,6 +257,8 @@ void main() {
         expect(find.text(line), findsOneWidget);
       }
 
+      await tester.ensureVisible(find.byKey(const Key('whats-new-dismiss')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('whats-new-dismiss')));
       await tester.pump();
       expect(find.byKey(const Key('whats-new-card')), findsNothing);
@@ -289,7 +292,10 @@ void main() {
 
       await tester.tap(find.text('Starter quests'));
       await tester.pump(const Duration(seconds: 1));
-      expect(database.settings[FirstUseStore.dotsKey], isEmpty);
+      // Only Starter quests was opened: Map and places (#950) keeps its dot.
+      expect(database.settings[FirstUseStore.dotsKey], [
+        NewDotIds.mapAndPlaces,
+      ]);
 
       // Back on the home, the dots are gone.
       tester.state<NavigatorState>(find.byType(Navigator)).pop();

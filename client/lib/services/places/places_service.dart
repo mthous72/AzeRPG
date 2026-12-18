@@ -224,6 +224,29 @@ class PlacesService {
   /// for character cards (#357). Null when no model is asked.
   final LorebookSuggester? Function(String campaignId)? lorebookSuggester;
 
+  /// The setting that remembers which of Map and Places was shown last.
+  static const lastViewKey = 'places_last_view';
+
+  /// The name of the view last shown, or null when none was or it cannot be
+  /// read (#950). The page switch records it; the play screen's one entry
+  /// opens it.
+  Future<String?> lastView() async {
+    try {
+      final value = await _database.getSetting<Object>(lastViewKey);
+      return value is String ? value : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Records [view] as the one shown last. A failed save only means the
+  /// entry opens on the default view next time.
+  Future<void> rememberView(String view) async {
+    try {
+      await _database.putSetting(lastViewKey, view);
+    } catch (_) {}
+  }
+
   static const _invalid = PlacesException(
     "This campaign's places could not be read.",
     code: PlacesException.campaignInvalid,
