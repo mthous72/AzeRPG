@@ -9,6 +9,7 @@ import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/json_coerce.dart';
 import 'package:azerpg_client/services/provider_catalog.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
+import 'package:azerpg_client/services/usage/usage_log.dart';
 import 'package:azerpg_client/theme/closed_books.dart';
 import 'package:azerpg_client/theme/open_book.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,9 +48,13 @@ Future<void> _pumpSimpleMenu(
   addTearDown(tester.view.reset);
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  // These tests are about the menu; the usage log notice (#967) floats over
+  // it and has its own tests.
+  final database = MemoryDatabase();
+  database.settings[UsageLogStore.enabledKey] = false;
   final services = AppServices(
     mode: ProviderMode.direct,
-    database: MemoryDatabase(),
+    database: database,
     keyStore: InMemorySecureKeyStore(),
     httpClient: MockClient((_) async => http.Response('', 503)),
   );
@@ -101,11 +106,11 @@ Future<void> _pumpMenu(
   addTearDown(tester.view.reset);
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  // About the menu: the usage log notice (#967) has its own tests.
+  final database = withAdvancedFeatures();
+  database.settings[UsageLogStore.enabledKey] = false;
   await tester.pumpWidget(
-    AzeRpgApp(
-      keyStore: InMemorySecureKeyStore(),
-      localDatabase: withAdvancedFeatures(),
-    ),
+    AzeRpgApp(keyStore: InMemorySecureKeyStore(), localDatabase: database),
   );
   await tester.pumpAndSettle();
 }

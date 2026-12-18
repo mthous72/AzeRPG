@@ -8,11 +8,16 @@ import '../services/settings/advanced_features_store.dart';
 import '../services/settings/first_use_store.dart';
 import '../services/settings/startup_mode_store.dart';
 import '../services/settings/theme_choice_store.dart';
+import '../services/usage/usage_log.dart';
 import '../services/updates/automatic_update_check.dart';
 import '../services/whats_new/whats_new.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
+import 'usage_log_page.dart';
+import 'widgets/confirm_dialog.dart';
+import 'widgets/messages.dart';
 import 'widgets/new_dot.dart';
+import 'widgets/usage_log_notice.dart';
 import 'widgets/whats_new_card.dart';
 
 /// The theme choices, in menu order (#466).
@@ -45,6 +50,7 @@ class SettingsPage extends StatefulWidget {
     required this.onAutomaticUpdatesChanged,
     required this.firstUse,
     required this.releases,
+    required this.usageLog,
     super.key,
   });
 
@@ -65,6 +71,9 @@ class SettingsPage extends StatefulWidget {
   /// Loads the bundled releases.
   final Future<List<WhatsNewRelease>> Function() releases;
 
+  /// The usage log (#967): its switch, its paths and its delete button.
+  final UsageLogStore usageLog;
+
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
@@ -84,6 +93,34 @@ class _SettingsPageState extends State<SettingsPage> {
     super.dispose();
   }
 
+  void _usageChanged(bool on) {
+    unawaited(
+      widget.usageLog.setEnabled(on).catchError((Object _) {
+        if (mounted) {
+          context.showMessage(
+            'The usage log choice could not be saved. '
+            'It applies until AzeRPG closes.',
+          );
+        }
+      }),
+    );
+  }
+
+  Future<void> _deleteUsage() async {
+    final yes = await confirm(
+      context,
+      title: 'Delete the usage log?',
+      message:
+          'Everything recorded so far is removed. '
+          'Recording goes on if it is on.',
+      confirmLabel: 'Delete',
+      confirmKey: const Key('usage-log-delete-confirm'),
+    );
+    if (!yes) return;
+    await widget.usageLog.deleteLog();
+    if (mounted) context.showMessage('The usage log was deleted.');
+  }
+
   Widget _dotted(String id, String label) =>
       NewDot(store: widget.firstUse, id: id, child: Text(label));
 
@@ -96,6 +133,7 @@ class _SettingsPageState extends State<SettingsPage> {
         widget.advancedFeatures,
         widget.startupMode,
         widget.automaticUpdates,
+        widget.usageLog,
       ]),
       builder: (context, _) => OpenBook.pages(
         title: 'Settings',
@@ -167,6 +205,19 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ),
           ],
+          const SizedBox(height: StorybookSpacing.small),
+          UsageLogSettings(
+            log: widget.usageLog,
+            onChanged: _usageChanged,
+            onDelete: () => unawaited(_deleteUsage()),
+            onOpenPaths: () => unawaited(
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => UsageLogPage(log: widget.usageLog),
+                ),
+              ),
+            ),
+          ),
         ],
         right: [
           Padding(
