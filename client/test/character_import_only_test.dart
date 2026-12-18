@@ -228,7 +228,7 @@ void main() {
 
     void expectOnlyReviewButtons() {
       // The book's ribbon (an icon button) is the way back; the text
-      // buttons are the two in the footer.
+      // buttons are the three in the footer.
       final page = find.byType(CharacterSetupPage);
       expect(
         find.descendant(
@@ -241,7 +241,11 @@ void main() {
                 w is ElevatedButton,
           ),
         ),
-        findsNWidgets(2),
+        findsNWidgets(3),
+      );
+      expect(
+        find.widgetWithText(OutlinedButton, 'Import from link'),
+        findsOneWidget,
       );
       expect(
         find.widgetWithText(FilledButton, 'Use this character'),
@@ -445,7 +449,8 @@ void main() {
       expect(names, isNot(contains('Ada')));
     });
 
-    testWidgets('cancelling the first pick leaves the page', (tester) async {
+    testWidgets('cancelling the first pick offers a file or a link, and '
+        'leaving then saves nothing', (tester) async {
       database = (await tester.runAsync(LocalDatabase.open))!;
       final before = (await tester.runAsync(
         LocalCharacterRepository(database!).list,
@@ -457,6 +462,14 @@ void main() {
       );
 
       expect(picks, 1);
+      // The step stays, so a player can import from a link (#973).
+      expect(find.byType(CharacterSetupPage), findsOneWidget);
+      expect(find.text('Choose a file'), findsOneWidget);
+      expect(find.text('Import from link'), findsOneWidget);
+      expect(find.text('Use this character'), findsNothing);
+
+      Navigator.of(tester.element(find.byType(CharacterSetupPage))).pop();
+      await tester.pumpAndSettle();
       expect(find.byType(CharacterSetupPage), findsNothing);
       expect(popped, isTrue);
       expect(result, isNull);

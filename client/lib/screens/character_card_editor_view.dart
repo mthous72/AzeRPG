@@ -642,9 +642,15 @@ class _CardDetails extends StatelessWidget {
         if (provenance == null)
           const Text('Created in AzeRPG.')
         else
-          for (final (label, key) in const [
+          for (final (label, key) in [
             ('Format', 'source_format'),
-            ('File', 'source_name'),
+            // A card from a link (#973) keeps the link as its source.
+            (
+              '${provenance['source_name']}'.startsWith('https://')
+                  ? 'Link'
+                  : 'File',
+              'source_name',
+            ),
             ('Imported', 'imported_at'),
             ('Repair status', 'repair_status'),
             ('Spec', 'spec'),

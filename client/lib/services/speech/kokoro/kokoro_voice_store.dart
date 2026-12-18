@@ -58,6 +58,21 @@ class KokoroInstallFailed extends KokoroVoiceState {
   final KokoroInstallProblem problem;
 }
 
+/// Removing got past the marker but some files could not be deleted. The
+/// voice counts as not installed, so it is not used; Remove again finishes
+/// the job.
+class KokoroRemoveFailed extends KokoroVoiceState {
+  const KokoroRemoveFailed();
+}
+
+/// Text for the player when a remove could not finish (#975).
+const kokoroRemoveProblem =
+    'Some Kokoro files could not be deleted because another program is '
+    'using them. Wait a moment, then try again.';
+
+Future<void> _deleteEntity(FileSystemEntity entity) =>
+    entity.delete(recursive: true);
+
 /// The app-support folder, or null where there is none (under `flutter
 /// test`, where path_provider would create a real folder).
 Future<String?> kokoroDeviceRoot() async {
@@ -73,12 +88,16 @@ class KokoroVoiceStore extends ChangeNotifier {
     List<KokoroVoiceFile> files = KokoroVoiceManifest.files,
     Future<void> Function()? beforeRemove,
     Future<void> Function()? afterRemove,
+    Future<void> Function(FileSystemEntity entity) delete = _deleteEntity,
+    List<Duration> removeRetries = defaultRemoveRetries,
   }) : _root = root,
        _client = client ?? http.Client(),
        _ownsClient = client == null,
        _files = files,
        _beforeRemove = beforeRemove,
-       _afterRemove = afterRemove;
+       _afterRemove = afterRemove,
+       _delete = delete,
+       _removeRetries = removeRetries;
 
   final Future<String?> Function() _root;
   final http.Client _client;
@@ -92,7 +111,28 @@ class KokoroVoiceStore extends ChangeNotifier {
   /// Runs after (switches the provider off Kokoro).
   final Future<void> Function()? _afterRemove;
 
+  /// Deletes one file or folder. A seam for tests.
+  final Future<void> Function(FileSystemEntity entity) _delete;
+
+  /// The waits between delete attempts. Windows refuses to delete a file
+  /// another process holds open; antivirus and the search indexer often do,
+  /// briefly, right after the file was written (#975).
+  final List<Duration> _removeRetries;
+
+  static const defaultRemoveRetries = [
+    Duration(milliseconds: 250),
+    Duration(milliseconds: 500),
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+  ];
+
   static const markerName = 'installed.json';
+
+  bool _removeFailed = false;
+
+  /// Whether the last remove stopped before it deleted anything: the voice
+  /// is still installed and selected. Cleared by the next remove or install.
+  bool get removeFailed => _removeFailed;
 
   KokoroVoiceState _state = const KokoroNotInstalled();
   KokoroVoiceState get state => _state;
@@ -193,6 +233,7 @@ class KokoroVoiceStore extends ChangeNotifier {
     if (folder == null) return;
     _busy = true;
     _cancel = false;
+    _removeFailed = false;
     var done = 0;
     try {
       await Directory(folder).create(recursive: true);
@@ -315,21 +356,55 @@ class KokoroVoiceStore extends ChangeNotifier {
     }
   }
 
-  /// Frees the engine, deletes the folder, then lets the caller reset the
-  /// provider.
+  /// Frees the engine, deletes the marker, then the folder, then lets the
+  /// caller reset the provider. Each delete is retried while another
+  /// process holds a file (#975).
+  ///
+  /// The voice is never left half-removed and in use: if the marker cannot
+  /// be deleted nothing else is touched and the voice stays installed
+  /// ([removeFailed]); once the marker is gone the voice counts as not
+  /// installed and is not used, and a folder that will not go ends in
+  /// [KokoroRemoveFailed], with the provider left for Remove again.
   Future<void> remove() async {
     if (_busy) return;
     _busy = true;
+    _removeFailed = false;
     try {
       await _beforeRemove?.call();
       final folder = await _folder();
-      if (folder != null && await Directory(folder).exists()) {
-        await Directory(folder).delete(recursive: true);
+      if (folder == null || !await Directory(folder).exists()) {
+        _set(const KokoroNotInstalled());
+        await _afterRemove?.call();
+        return;
+      }
+      final marker = File(p.join(folder, markerName));
+      if (!await _deleteWithRetries(marker)) {
+        _removeFailed = true;
+        _set(const KokoroInstalled());
+        return;
+      }
+      if (!await _deleteWithRetries(Directory(folder))) {
+        _set(const KokoroRemoveFailed());
+        return;
       }
       _set(const KokoroNotInstalled());
       await _afterRemove?.call();
     } finally {
       _busy = false;
+    }
+  }
+
+  /// Deletes [entity] if it is there, retrying a refused delete. False when
+  /// every attempt failed.
+  Future<bool> _deleteWithRetries(FileSystemEntity entity) async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        if (await entity.exists()) await _delete(entity);
+        return true;
+      } on FileSystemException {
+        if (attempt >= _removeRetries.length) return false;
+        await Future<void>.delayed(_removeRetries[attempt]);
+      }
     }
   }
 

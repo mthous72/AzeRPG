@@ -31,7 +31,8 @@ streaming is never read.
 
 - **The hardware run** on the RTX A4500 laptop with a real Kokoro-FastAPI, with the recorded
   numbers. Orpheus is out: the speech server work settled on Kokoro only, and nothing here claims
-  Orpheus works. Tracked in a follow-up issue.
+  Orpheus works. Done in #946: real-time factor 0.022, no gaps, one clip ahead is enough; see
+  [the results](../research/issue-946-read-aloud-benchmark.md).
 - **A deeper queue.** The issue allows one clip ahead in the first version, and a deeper one only
   after the measured gaps. Cloud voices (paid) are not read ahead: stopping would waste a paid
   clip.
