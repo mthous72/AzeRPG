@@ -61,6 +61,15 @@ abstract final class NewDotIds {
     sheetNewPlaces,
   ];
 
+  // The Characters hub (#954): the entry, and the tabs that took over the
+  // Campaign NPCs and NPC state entries.
+  static const charactersHub = 'characters-hub';
+  static const hubRoster = 'hub-roster';
+  static const hubMainNpc = 'hub-main-npc';
+
+  /// The dots on the hub's tabs, each cleared when its tab is opened once.
+  static const inCharactersHub = [hubRoster, hubMainNpc];
+
   /// The dots inside the Settings screen, cleared when it is closed.
   static const inSettings = [
     settingsTheme,

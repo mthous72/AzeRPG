@@ -251,7 +251,7 @@ void main() {
     expect(_field(tester), isEmpty);
   });
 
-  testWidgets('the docked Characters panel shows the restored HP after Undo', (
+  testWidgets('the Characters hub shows the restored HP after Undo', (
     tester,
   ) async {
     final db = MemoryDatabase();
@@ -311,6 +311,9 @@ void main() {
     await tester.tap(find.byKey(const Key('open-characters')));
     await _settle(tester);
     expect(find.text('Hit points: 3/10'), findsOneWidget);
+    // The hub covers the play screen (#954): close it to Undo.
+    await tester.pageBack();
+    await _settle(tester);
 
     await tester.tap(_undo);
     await tester.pumpAndSettle();
@@ -320,6 +323,8 @@ void main() {
 
     expect(find.text('Reply to Rest.'), findsNothing);
     expect(_field(tester), 'Rest');
+    await tester.tap(find.byKey(const Key('open-characters')));
+    await _settle(tester);
     expect(find.text('Hit points: 3/10'), findsNothing);
     expect(find.text('Hit points: 10/10'), findsOneWidget);
   });

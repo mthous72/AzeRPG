@@ -138,7 +138,7 @@ void main() {
   }
 
   group('play screen (#515)', () {
-    testWidgets('a phone edits over the bottom sheet and keeps the draft', (
+    testWidgets('a phone edits over the hub and keeps the draft', (
       tester,
     ) async {
       await pumpPlay(tester, size: const Size(412, 915));
@@ -151,16 +151,16 @@ void main() {
       await save(tester);
 
       expect(find.byType(CharacterSetupPage), findsNothing);
-      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.byKey(const Key('characters-view')), findsOneWidget);
       expect(find.textContaining('A sailor now.'), findsOneWidget);
       expect(await library(tester), before);
       expect((await copies(tester))[_user]['description'], 'A sailor now.');
-      await tester.tap(find.byKey(const Key('close-characters')));
+      await tester.pageBack();
       await tester.pumpAndSettle();
       expect(storyText(tester), 'my draft');
     });
 
-    testWidgets('a wide window edits over the docked panel, keeping focus', (
+    testWidgets('a wide window edits over the hub, keeping the draft', (
       tester,
     ) async {
       await pumpPlay(tester, size: const Size(1280, 800));
@@ -178,14 +178,9 @@ void main() {
         (await copies(tester))[_npc]['description'],
         'The new harbor master.',
       );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       expect(storyText(tester), 'my draft');
-      expect(
-        tester
-            .widget<EditableText>(find.byType(EditableText).first)
-            .focusNode
-            .hasFocus,
-        isTrue,
-      );
     });
 
     testWidgets('cancel, then discard, writes nothing', (tester) async {
@@ -208,12 +203,11 @@ void main() {
 
     testWidgets('Edit is disabled while a turn plays', (tester) async {
       final provider = await pumpPlay(tester, size: const Size(1280, 800));
-      await tester.tap(open);
-      await tester.pumpAndSettle();
-      expect(tester.widget<IconButton>(edit(_user)).onPressed, isNotNull);
-
       await tester.enterText(find.byType(TextField), 'open the door');
       await tester.tap(find.byTooltip('Send'));
+      await _pumpFrames(tester);
+      // The hub opens while the turn plays (#514).
+      await tester.tap(open);
       await _pumpFrames(tester);
       for (final id in [_user, _npc, 'bram']) {
         expect(

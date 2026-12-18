@@ -5,7 +5,6 @@ import 'dart:async';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
-import 'package:azerpg_client/screens/widgets/play/message_list.dart';
 import 'package:azerpg_client/screens/widgets/characters_view.dart';
 import 'package:azerpg_client/services/campaigns/campaign_characters_service.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
@@ -281,63 +280,6 @@ void main() {
       expect(find.text('Characters'), findsNothing);
     });
 
-    Widget? edit(PlayCharacter character) => TextButton(
-      key: Key('edit-${character.id}'),
-      onPressed: () {},
-      child: const Text('Edit'),
-    );
-
-    testWidgets('showCharacters passes the action on (#515)', (tester) async {
-      await seed(tester);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: storybookTheme(),
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => unawaited(
-                  showCharacters(context, controller, actionFor: edit),
-                ),
-                child: const Text('open'),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await load(tester);
-
-      expect(find.byKey(const Key('edit-bram')), findsOneWidget);
-      expect(find.text('Edit'), findsNWidgets(3));
-    });
-
-    testWidgets('CharactersPanel passes the action on (#515)', (tester) async {
-      await seed(tester);
-      tester.view.physicalSize = const Size(800, 1200);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: storybookTheme(),
-          home: Scaffold(
-            body: Row(
-              children: [
-                CharactersPanel(
-                  controller: controller,
-                  onClose: () {},
-                  actionFor: edit,
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-      await load(tester);
-
-      expect(find.byKey(const Key('edit-user-c')), findsOneWidget);
-      expect(find.text('Edit'), findsNWidgets(3));
-    });
-
     testWidgets('fits 320x568 at system text size 2.0', (tester) async {
       await seed(tester);
       await _pumpView(
@@ -409,12 +351,7 @@ void main() {
     String fieldText(WidgetTester tester) =>
         tester.widget<TextField>(find.byType(TextField)).controller!.text;
 
-    bool fieldFocused(WidgetTester tester) => tester
-        .widget<EditableText>(find.byType(EditableText))
-        .focusNode
-        .hasFocus;
-
-    testWidgets('a phone keeps the typed text across the bottom sheet', (
+    testWidgets('a phone opens the hub and keeps the typed text', (
       tester,
     ) async {
       await pumpPlay(tester, size: const Size(412, 915));
@@ -422,58 +359,32 @@ void main() {
 
       await tester.tap(open);
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hub-title')), findsOneWidget);
       expect(view, findsOneWidget);
-      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
       expect(find.byType(CharacterSheetCard), findsNWidgets(2));
 
-      await tester.tap(find.byKey(const Key('close-characters')));
+      await tester.pageBack();
       await tester.pumpAndSettle();
       expect(view, findsNothing);
       expect(fieldText(tester), 'my draft');
     });
 
-    testWidgets('a wide window docks the panel, keeping text and focus', (
+    testWidgets('a wide window opens the hub too, keeping the text', (
       tester,
     ) async {
       await pumpPlay(tester, size: const Size(1280, 800));
       await tester.enterText(find.byType(TextField), 'my draft');
-      expect(fieldFocused(tester), isTrue);
 
       await tester.tap(open);
       await tester.pumpAndSettle();
       expect(view, findsOneWidget);
-      expect(find.byType(BottomSheet), findsNothing);
       expect(find.byType(CharacterSheetCard), findsNWidgets(2));
-      // On the facing page, beside the story (#747).
-      expect(
-        tester.getRect(view).right,
-        lessThanOrEqualTo(tester.getRect(find.byType(PlayMessageList)).left),
-      );
-      expect(fieldText(tester), 'my draft');
-      expect(fieldFocused(tester), isTrue);
 
-      await tester.tap(open);
+      await tester.pageBack();
       await tester.pumpAndSettle();
       expect(view, findsNothing);
       expect(fieldText(tester), 'my draft');
-      expect(fieldFocused(tester), isTrue);
-
-      await tester.tap(open);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('close-characters')));
-      await tester.pumpAndSettle();
-      expect(view, findsNothing);
-      expect(fieldText(tester), 'my draft');
-    });
-
-    testWidgets('below the dock width it opens a bottom sheet', (tester) async {
-      await pumpPlay(tester, size: const Size(1000, 700));
-
-      await tester.tap(open);
-      await tester.pumpAndSettle();
-
-      expect(find.byType(BottomSheet), findsOneWidget);
-      expect(view, findsOneWidget);
     });
 
     testWidgets('opens while a turn plays', (tester) async {
@@ -493,14 +404,13 @@ void main() {
 
     testWidgets('the open panel shows new HP when a turn ends', (tester) async {
       final provider = await pumpPlay(tester, size: const Size(1280, 800));
-      await tester.tap(open);
-      await tester.pumpAndSettle();
-      expect(find.byType(CharacterSheetCard), findsNWidgets(2));
-      expect(find.text('Hit points: 3/10'), findsNothing);
-
       await tester.enterText(find.byType(TextField), 'open the door');
       await tester.tap(find.byTooltip('Send'));
       await tester.pump();
+      await tester.tap(open);
+      await _pumpFrames(tester);
+      expect(find.byType(CharacterSheetCard), findsNWidgets(2));
+      expect(find.text('Hit points: 3/10'), findsNothing);
       await tester.runAsync(
         () => EngineStateStore(db).saveMechanicalState(
           _id,
@@ -535,7 +445,11 @@ void main() {
     Future<void> endTurn(WidgetTester tester, HangingProvider provider) async {
       provider.end.complete();
       await _pumpFrames(tester);
-      await waitFor(tester, pageIdle, reason: 'the page to be idle');
+      // The hub may cover the play screen, so it cannot be asked if it is
+      // idle: give the reload real time instead.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
+      );
       await _pumpFrames(tester);
     }
 
@@ -593,10 +507,14 @@ void main() {
       expect(find.text('The characters could not be read.'), findsOneWidget);
 
       service.fail = false;
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await playTurn(tester);
       await endTurn(tester, provider);
       expect(service.calls, 2);
       service.gates[1].complete();
+      await tester.pumpAndSettle();
+      await tester.tap(open);
       await tester.pumpAndSettle();
 
       expect(find.byType(CharacterSheetCard), findsNWidgets(2));

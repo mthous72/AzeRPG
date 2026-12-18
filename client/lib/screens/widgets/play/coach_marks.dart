@@ -29,7 +29,7 @@ const playCoachSteps = [
   ),
   CoachStep(
     Key('open-characters'),
-    'Characters shows who is in the story and their sheets.',
+    'Characters shows who is in the story: their sheets, the NPC roster and the main NPC.',
   ),
   CoachStep(
     Key('play-more'),
