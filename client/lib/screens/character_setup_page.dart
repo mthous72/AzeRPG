@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/engine.dart'
     show EngineRules, MechanicalState, SrdRules, formatTimestamp;
 import '../services/campaigns/campaign_store.dart';
+import '../services/card_import/card_link_importer.dart';
 import '../services/card_import/lorebook_reader.dart';
 import '../services/character_generator.dart';
 import '../services/characters/card_character_service.dart';
@@ -27,6 +28,7 @@ import 'character_card_editor_view.dart';
 import 'character_sheet_builder_page.dart';
 import 'widgets/card_characters_review_dialog.dart';
 import 'widgets/card_import_review.dart';
+import 'widgets/card_link_dialog.dart';
 import 'widgets/discard_changes_dialog.dart';
 import 'widgets/lorebook_review_dialog.dart';
 import 'widgets/messages.dart';
@@ -42,8 +44,9 @@ import 'widgets/confirm_dialog.dart';
 /// With [advancedFeatures] off, a new character is import-only (#433): the
 /// file picker opens at once, a usable card is shown in a short review with
 /// "Use this character" and "Choose another", and a card that cannot be used
-/// is explained in one sentence. It still returns the saved character, or
-/// null when the first pick is cancelled.
+/// is explained in one sentence. Cancelling the picker leaves the choice of
+/// a file or a link (#973). It still returns the saved character, or null
+/// when the player leaves.
 ///
 /// A picked card with a lorebook, or a Markdown `# Locations` section, is
 /// followed by the review of its lorebook in both modes: each entry is a
@@ -59,6 +62,7 @@ class CharacterSetupPage extends StatefulWidget {
     required this.campaignStore,
     required this.role,
     this.pickFile,
+    this.cardLinks,
     this.generator,
     this.initial,
     this.title,
@@ -77,6 +81,9 @@ class CharacterSetupPage extends StatefulWidget {
   final CampaignStore campaignStore;
   final CharacterRole role;
   final Future<PickedFile?> Function()? pickFile;
+
+  /// Downloads a card from a pasted link (#973); a default one when null.
+  final CardLinkImporter? cardLinks;
 
   /// The saved character to edit, or null for a new one.
   final Map<String, dynamic>? initial;
@@ -134,7 +141,12 @@ class CharacterSetupPage extends StatefulWidget {
   State<CharacterSetupPage> createState() => _CharacterSetupPageState();
 }
 
+/// A card to import: the file, and the name or link kept as its source.
+typedef _CardSource = ({PickedFile file, String sourceName});
+
 class _CharacterSetupPageState extends State<CharacterSetupPage> {
+  late final CardLinkImporter _cardLinks =
+      widget.cardLinks ?? CardLinkImporter();
   late final CharacterCardEditor _editor = switch (widget.initial) {
     final character? => CharacterCardEditor(
       card: CharacterCard(character: Map<String, dynamic>.from(character)),
@@ -176,10 +188,9 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   void initState() {
     super.initState();
     if (_importOnly) {
-      // The picker opens as the page appears; nothing else is on it yet.
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _chooseCard(first: true),
-      );
+      // The picker opens as the page appears, over the choice of a file or
+      // a link.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _chooseCard());
     } else if (!widget.narrative) {
       unawaited(_loadRules());
     }
@@ -359,13 +370,44 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     );
   }
 
-  Future<void> _import() async {
+  /// A picked file as a card to import, its name kept as the source.
+  Future<_CardSource?> _pickSource() async {
+    final file = await _pickFile();
+    return file == null ? null : (file: file, sourceName: file.name);
+  }
+
+  /// The card at a link the player pastes (#973), its link kept as the
+  /// source; null on Cancel. Throws a [CardLinkException] that says why a
+  /// link gave no card.
+  Future<_CardSource?> _linkSource() async {
+    final link = await CardLinkDialog.show(context);
+    if (link == null || !mounted) return null;
+    setState(() {
+      _busy = true;
+      _busyLabel = 'Downloading the character card';
+      _error = null;
+    });
+    try {
+      final download = await _cardLinks.fetch(link);
+      return (file: download.file, sourceName: download.link.toString());
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _busyLabel = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _import({bool fromLink = false}) async {
     const failure = 'Could not import this file. Check the file and try again.';
     final CardUpload upload;
     final String sourceName;
     try {
-      final file = await _pickFile();
-      if (file == null || !mounted) return;
+      final source = fromLink ? await _linkSource() : await _pickSource();
+      if (source == null || !mounted) return;
+      final file = source.file;
       if (file.size > CharacterImportService.maxCardFileBytes) {
         setState(() => _error = ImportProblem.tooLarge.message);
         return;
@@ -373,7 +415,10 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       final bytes = file.bytes;
       if (bytes == null) throw const FormatException('Unable to read file');
       upload = CharacterImportService.encode(bytes, extension: file.extension);
-      sourceName = file.name;
+      sourceName = source.sourceName;
+    } on CardLinkException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+      return;
     } catch (_) {
       if (mounted) setState(() => _error = failure);
       return;
@@ -553,21 +598,29 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   }
 
   /// Picks a card and shows its review, or the one sentence that says why
-  /// it cannot be used (import-only mode, #433). Cancelling the [first] pick
-  /// leaves the page; cancelling a later one keeps what is shown.
-  Future<void> _chooseCard({bool first = false}) async {
-    final PickedFile? file;
+  /// it cannot be used (import-only mode, #433). With [fromLink], the card
+  /// comes from a pasted link (#973). A cancel keeps what is shown; on the
+  /// first pick that is the choice of a file or a link.
+  Future<void> _chooseCard({bool fromLink = false}) async {
+    final _CardSource? source;
     try {
-      file = await _pickFile();
+      source = fromLink ? await _linkSource() : await _pickSource();
+    } on CardLinkException catch (error) {
+      if (mounted) {
+        setState(() {
+          _problem = null;
+          _reviewing = false;
+          _portrait = null;
+          _error = error.message;
+        });
+      }
+      return;
     } catch (_) {
       if (mounted) _showProblem(ImportProblem.unreadable);
       return;
     }
-    if (!mounted) return;
-    if (file == null) {
-      if (first) Navigator.of(context).maybePop();
-      return;
-    }
+    if (!mounted || source == null) return;
+    final file = source.file;
     if (file.size > CharacterImportService.maxCardFileBytes) {
       _showProblem(ImportProblem.tooLarge);
       return;
@@ -590,7 +643,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       card = await widget.campaignStore.previewCharacter(
         format: upload.format,
         content: upload.content,
-        sourceName: file.name,
+        sourceName: source.sourceName,
       );
     } catch (_) {
       if (mounted) _showProblem(ImportProblem.unreadable);
@@ -669,7 +722,14 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     final problem = _problem;
     final chooseAnother = OutlinedButton(
       onPressed: _busy ? null : _chooseCard,
-      child: const Text('Choose another'),
+      child: Text(
+        _reviewing || problem != null ? 'Choose another' : 'Choose a file',
+      ),
+    );
+    final fromLink = OutlinedButton(
+      key: const Key('import-from-link'),
+      onPressed: _busy ? null : () => _chooseCard(fromLink: true),
+      child: const Text('Import from link'),
     );
     return OpenBook.pages(
       title: widget.title ?? widget.role.label,
@@ -684,7 +744,10 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         else if (problem != null)
           ErrorText(problem.message, key: const Key('import-problem'))
         else
-          const Text('Choose a JSON, PNG or Markdown character card.'),
+          const Text(
+            'Choose a JSON, PNG or Markdown character card, or import one '
+            'from a link.',
+          ),
       ],
       footer: Column(
         mainAxisSize: MainAxisSize.min,
@@ -702,20 +765,20 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
               padding: const EdgeInsets.only(bottom: StorybookSpacing.small),
               child: ErrorText(error),
             ),
-          if (_reviewing || problem != null)
-            Wrap(
-              spacing: StorybookSpacing.small,
-              runSpacing: StorybookSpacing.small,
-              children: [
-                if (_reviewing)
-                  FilledButton(
-                    onPressed: _busy ? null : _attach,
-                    child: const Text('Use this character'),
-                  ),
-                chooseAnother,
-                if (_reviewing) ?_findButton,
-              ],
-            ),
+          Wrap(
+            spacing: StorybookSpacing.small,
+            runSpacing: StorybookSpacing.small,
+            children: [
+              if (_reviewing)
+                FilledButton(
+                  onPressed: _busy ? null : _attach,
+                  child: const Text('Use this character'),
+                ),
+              chooseAnother,
+              fromLink,
+              if (_reviewing) ?_findButton,
+            ],
+          ),
         ],
       ),
     );
@@ -748,6 +811,11 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
                 OutlinedButton(
                   onPressed: _busy ? null : _import,
                   child: const Text('Import character card'),
+                ),
+                OutlinedButton(
+                  key: const Key('import-from-link'),
+                  onPressed: _busy ? null : () => _import(fromLink: true),
+                  child: const Text('Import from link'),
                 ),
                 OutlinedButton(
                   onPressed: _busy ? null : _randomize,

@@ -1737,6 +1737,13 @@ void main() {
 
       await tapKey(tester, const Key('cast-add'));
 
+      // The step stays to offer a link instead (#973); leaving it adds
+      // nothing.
+      expect(find.byType(CharacterSetupPage), findsOneWidget);
+      expect(find.text('Import from link'), findsOneWidget);
+      Navigator.of(tester.element(find.byType(CharacterSetupPage))).pop();
+      await tester.pumpAndSettle();
+
       expect(find.byType(CharacterSetupPage), findsNothing);
       expect(find.byType(CampaignCastPage), findsOneWidget);
       expect(await ids(database), isEmpty);
