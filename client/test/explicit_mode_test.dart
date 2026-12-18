@@ -116,6 +116,32 @@ void main() {
       expect(texts, hasLength(3));
     });
 
+    test('the lean style words each level differently and keeps the rule', () {
+      for (final heat in Heat.values) {
+        final lean = heatText(heat, style: HeatStyle.lean);
+        expect(lean, isNot(heatText(heat)));
+        expect(lean, startsWith(heatText(heat).split(':').first));
+        expect(lean, isNot(contains('disclaimers')));
+        final text = contentLimitsText(
+          explicit.copyWith(heat: heat),
+          includeHeat: true,
+          heatStyle: HeatStyle.lean,
+        );
+        expect(text, contains(lean));
+        expect(text, endsWith('- $adultsOnlyRule'));
+      }
+    });
+
+    test('the standard style is the default and an unknown one falls back', () {
+      for (final heat in Heat.values) {
+        expect(heatText(heat, style: HeatStyle.standard), heatText(heat));
+      }
+      expect(heatText(Heat.explicit), contains('no disclaimers'));
+      expect(HeatStyle.parse('lean'), HeatStyle.lean);
+      expect(HeatStyle.parse('lava'), HeatStyle.standard);
+      expect(HeatStyle.parse(null), HeatStyle.standard);
+    });
+
     test('is not sent without includeHeat or outside Explicit mode', () {
       expect(contentLimitsText(explicit), isNot(contains('Heat is')));
       final off = explicit.copyWith(explicitMode: false);
