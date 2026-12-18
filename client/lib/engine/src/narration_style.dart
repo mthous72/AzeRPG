@@ -8,6 +8,8 @@
 /// `narrationStyle: true`.
 library;
 
+import 'content_limits.dart' show heatPlayerCharacterRule;
+
 /// The narration rules. [userName] is the player character's name.
 ///
 /// With [npcRules] (#834), it also says when characters answer and what the
@@ -132,6 +134,9 @@ String gameMasterWording(String text) {
 }
 
 const _gameMasterWording = [
+  // First: a game master story has no player character, and its characters
+  // may think and feel, so the craft heat style's reminder goes.
+  (heatPlayerCharacterRule, ''),
   ("If the player's action contradicts", 'If the direction contradicts'),
   (
     'Treat player actions as authoritative input, but never decide the player\'s choices.',

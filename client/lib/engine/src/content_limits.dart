@@ -223,18 +223,32 @@ abstract final class HeatStyle {
   /// player's pace.
   static const lean = 'lean';
 
-  static const values = [standard, lean];
+  /// As [lean], with craft guidance for the scene itself: sensation that
+  /// changes the characters, reactions to each other, dialogue and sounds,
+  /// rhythm, tension before release, and a quiet beat after. Nothing
+  /// escalates on its own: the player sets the pace and the limits.
+  static const craft = 'craft';
+
+  static const values = [standard, lean, craft];
 
   /// [style] if it is one of [values], else [standard].
   static String parse(String? style) =>
       values.contains(style) ? style! : standard;
 }
 
+/// The craft heat style's reminder that the narration never writes the
+/// player character's inner life, as the narration contract says. A game
+/// master story has no player character, so `gameMasterWording` drops it.
+const heatPlayerCharacterRule =
+    ' Do not narrate the player character\'s thoughts or feelings; show '
+    'them through what they do and say.';
+
 /// The writing instructions for [heat] (#698), sent in Explicit mode, in
 /// the wording of [style] (a [HeatStyle] value; anything else is
 /// [HeatStyle.standard]).
 String heatText(String heat, {String style = HeatStyle.standard}) {
   if (style == HeatStyle.lean) return _leanHeatText(heat);
+  if (style == HeatStyle.craft) return _craftHeatText(heat);
   const common =
       'Write intimate scenes in full as they unfold: never summarise '
       'them or cut away. Keep each character in their own voice, use physical '
@@ -261,20 +275,35 @@ String _leanHeatText(String heat) {
       'summarising it or cutting away. Keep each character in their own '
       'voice, ground it in physical and sensory detail, and let it build '
       'at the pace the player sets.';
-  final level = switch (heat) {
-    Heat.sensual =>
-      'Heat is sensual: show desire, touch and bodies with '
-          'direct but not graphic wording.',
-    Heat.intense =>
-      'Heat is intense: be graphic and unrestrained in plain, frank '
-          'words, with coarse language and dirty talk in dialogue where it '
-          'suits the character.',
-    _ =>
-      'Heat is explicit: describe bodies and acts graphically, in plain, '
-          'frank words.',
-  };
-  return '$level $common';
+  return '${_levelSentence(heat)} $common';
 }
+
+String _craftHeatText(String heat) {
+  const common =
+      'When a scene turns intimate, write it as it unfolds instead of '
+      'summarising it or cutting away, at the pace the player sets. Keep '
+      'each character in their own voice and let what a touch changes in '
+      'them drive the scene: their reactions to each other, what they say, '
+      'the sounds they make, what they hold back. Ground it in physical and '
+      'sensory detail, let the rhythm follow the moment, and build tension '
+      'before release. Characters respond to each other\'s wants and limits. '
+      'Leave a quiet beat of aftermath.$heatPlayerCharacterRule';
+  return '${_levelSentence(heat)} $common';
+}
+
+/// The level sentence the [HeatStyle.lean] and [HeatStyle.craft] styles share.
+String _levelSentence(String heat) => switch (heat) {
+  Heat.sensual =>
+    'Heat is sensual: show desire, touch and bodies with '
+        'direct but not graphic wording.',
+  Heat.intense =>
+    'Heat is intense: be graphic and unrestrained in plain, frank '
+        'words, with coarse language and dirty talk in dialogue where it '
+        'suits the character.',
+  _ =>
+    'Heat is explicit: describe bodies and acts graphically, in plain, '
+        'frank words.',
+};
 
 /// The protected safety-layer text for [limits]. [adultsOnlyRule] is always
 /// part of it; with no limits stored ([limits] null) it is all there is.

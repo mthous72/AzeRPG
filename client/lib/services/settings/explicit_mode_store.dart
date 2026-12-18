@@ -12,7 +12,8 @@ const explicitModeBuild = bool.fromEnvironment(
 );
 
 /// Which wording Explicit mode's heat text uses in this build: `standard`
-/// (the default) or `lean`, set with `--dart-define=AZERPG_HEAT_STYLE=lean`.
+/// (the default), `lean` or `craft`, set with
+/// `--dart-define=AZERPG_HEAT_STYLE=lean`.
 /// For comparing models in a test run; there is no setting for it. An
 /// unknown value is `standard` (see `HeatStyle.parse`).
 const heatStyleBuild = String.fromEnvironment(
