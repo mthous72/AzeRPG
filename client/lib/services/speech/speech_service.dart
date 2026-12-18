@@ -89,6 +89,10 @@ class SpeechService extends ChangeNotifier {
   /// time, before the passage fails (#898).
   final Duration kokoroStall;
 
+  /// The longest first piece sent to the speech server (#816): the first
+  /// request is short, so playback starts sooner.
+  static const serverFirstChars = 160;
+
   /// The on-device voice (#898); null where it is not offered.
   final KokoroSetup? kokoro;
 
@@ -150,6 +154,10 @@ class SpeechService extends ChangeNotifier {
   /// With a [PreparingSpeechEngine]: whether the current piece's audio has
   /// begun.
   bool _started = false;
+
+  /// Whether a piece of the passage has begun to play. A wait after that is
+  /// buffering (#816).
+  bool _playedAny = false;
 
   /// The engine reading the current passage, once chosen.
   SpeechEngine? _active;
@@ -267,6 +275,11 @@ class SpeechService extends ChangeNotifier {
   String? get loadingKey =>
       _playingKey != null && _preparing && !_started ? _playingKey : null;
 
+  /// The passage being read while it waits for its next clip after audio
+  /// has already played (#816), otherwise null. [loadingKey] is the same
+  /// wait before the first audio.
+  String? get bufferingKey => _playedAny ? loadingKey : null;
+
   /// The last cloud voice failure, not yet dismissed (#770).
   SpeechProblem? get problem => _problem;
 
@@ -285,9 +298,29 @@ class SpeechService extends ChangeNotifier {
     return make(provider).voices();
   }
 
-  /// Reads the narration of [problem] once with the device voice, and
-  /// leaves the voice provider as it is.
+  /// Reads what [problem] left unread once with the device voice, and
+  /// leaves the voice provider as it is (#770). A passage that failed
+  /// partway is read from the piece that failed, not from its start (#816).
   Future<void> useDeviceVoice([SpeechProblem? problem]) async {
+    final failed = problem ?? _problem;
+    if (failed == null) return;
+    _problem = null;
+    final partway = failed.resumeAt > 0 && failed.remainder.isNotEmpty;
+    await _play(
+      failed.passageKey,
+      partway ? failed.remainder : failed.narration,
+      auto: failed.auto,
+      campaignId: failed.campaignId,
+      forceDevice: true,
+      // The remainder has lost the tags that tell the speakers apart.
+      voices: partway ? null : failed.voices,
+    );
+  }
+
+  /// Tries the piece that failed again, and reads on from it (#816). The
+  /// pieces before it are not read again. The player chooses this; nothing
+  /// retries a request by itself.
+  Future<void> retry([SpeechProblem? problem]) async {
     final failed = problem ?? _problem;
     if (failed == null) return;
     _problem = null;
@@ -296,8 +329,8 @@ class SpeechService extends ChangeNotifier {
       failed.narration,
       auto: failed.auto,
       campaignId: failed.campaignId,
-      forceDevice: true,
       voices: failed.voices,
+      startAt: failed.resumeAt,
     );
   }
 
@@ -381,6 +414,7 @@ class SpeechService extends ChangeNotifier {
     bool forceDevice = false,
     SpeechVoices? voices,
     ({SpeechVoice? voice})? asVoice,
+    int startAt = 0,
   }) async {
     final deviceReady = await ensureReady();
     if (_disposed) return;
@@ -407,6 +441,7 @@ class SpeechService extends ChangeNotifier {
     _activeServer = false;
     _activeKokoro = false;
     _progress = null;
+    _playedAny = false;
     _playingKey = key;
     _wasAuto = auto;
     _pieces = pieces;
@@ -491,7 +526,20 @@ class SpeechService extends ChangeNotifier {
         debugPrint('read aloud: story voices not applied: $error');
       }
     }
+    if (useServer) {
+      // The first request is short, so playback starts sooner (#816).
+      final cut = splitFirstPiece(pieces.first, max: serverFirstChars);
+      if (cut.length > 1) {
+        pieces = [...cut, ...pieces.skip(1)];
+        if (pieceVoices != null) {
+          pieceVoices = [pieceVoices.first, ...pieceVoices];
+        }
+      }
+    }
+    // Resuming at the piece that failed (#816).
+    final first = startAt.clamp(0, pieces.length - 1);
     _pieces = pieces;
+    _next = first;
     _pieceVoices = pieceVoices;
     _voiceSet = pieceVoices != null;
     _lastVoice = pieceVoices?.first;
@@ -513,6 +561,7 @@ class SpeechService extends ChangeNotifier {
           campaignId: campaignId,
           pieces: pieces,
           voices: pieceVoices,
+          startAt: first,
         );
       } catch (error) {
         debugPrint('read aloud passage not prepared: $error');
@@ -785,6 +834,7 @@ class SpeechService extends ChangeNotifier {
   void _pieceStarted(Duration? length) {
     if (_playingKey == null || _started) return;
     _started = true;
+    _playedAny = true;
     notifyListeners();
     final piece = _pieces.isEmpty ? '' : _pieces[_next - 1];
     _startSafetyTimer(
@@ -813,6 +863,8 @@ class SpeechService extends ChangeNotifier {
     if (key == null) return;
     debugPrint('read aloud failed: $message');
     if (_activeCloud != null || _activeServer || _activeKokoro) {
+      // The piece that failed was the last one started (#816).
+      final at = (_next - 1).clamp(0, _pieces.length);
       _problem = (
         id: ++_problemId,
         message: shown ?? message,
@@ -821,6 +873,8 @@ class SpeechService extends ChangeNotifier {
         campaignId: _campaignId,
         auto: _wasAuto,
         voices: _voicesOfPassage,
+        resumeAt: at,
+        remainder: _pieces.skip(at).join(' '),
       );
     }
     _generation++;
@@ -916,6 +970,13 @@ typedef SpeechProblem = ({
   String? campaignId,
   bool auto,
   SpeechVoices? voices,
+
+  /// The index of the piece that failed (#816): **Retry** reads on from it.
+  int resumeAt,
+
+  /// What was not read, from that piece on, as plain text: what **Use device
+  /// voice** reads.
+  String remainder,
 });
 
 /// The voices a story's speakers can take with the provider that reads now,

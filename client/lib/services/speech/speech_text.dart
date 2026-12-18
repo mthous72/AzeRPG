@@ -140,3 +140,23 @@ bool _isAbbreviation(String text, int at, String marks) {
   // A single capital letter is an initial ("J. R. Tolkien").
   return _abbreviations.contains(lower) || RegExp(r'^[A-Z]$').hasMatch(word);
 }
+
+/// [piece] cut in two when it is longer than [max], so the first request to
+/// a slow server is short and playback starts sooner (#816). The cut is at
+/// the last comma, semicolon or colon before [max] (and after 40
+/// characters), otherwise at the last space. A short piece, or one with no
+/// place to cut, comes back whole.
+List<String> splitFirstPiece(String piece, {required int max}) {
+  assert(max > 0);
+  if (piece.length <= max) return [piece];
+  var space = -1;
+  for (final mark in const [',', ';', ':']) {
+    final at = piece.lastIndexOf('$mark ', max);
+    if (at >= 40 && at + 1 > space) space = at + 1;
+  }
+  if (space < 0) space = piece.lastIndexOf(' ', max);
+  if (space <= 0) return [piece];
+  final head = piece.substring(0, space).trim();
+  final tail = piece.substring(space).trim();
+  return head.isEmpty || tail.isEmpty ? [piece] : [head, tail];
+}

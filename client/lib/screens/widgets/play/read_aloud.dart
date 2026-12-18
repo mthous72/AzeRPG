@@ -53,7 +53,11 @@ class ReadAloudButton extends StatelessWidget {
       final loading = speech.loadingKey == passageKey;
       // The on-device voice reports how far it is (#898).
       final progress = loading ? speech.preparingProgress : null;
-      final label = progress != null
+      // The next clip is late after audio has played (#816).
+      final buffering = speech.bufferingKey == passageKey;
+      final label = buffering
+          ? 'Buffering, tap to stop'
+          : progress != null
           ? 'Preparing voice (${progress.done} of ${progress.total} '
                 'sentences), tap to stop'
           : loading && speech.preparingKokoro
@@ -983,6 +987,12 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
                   key: const Key('read-aloud-problem'),
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
+                if (_speech.canRead)
+                  TextButton(
+                    key: const Key('read-aloud-retry'),
+                    onPressed: () => unawaited(_speech.retry(tryProblem)),
+                    child: const Text('Retry'),
+                  ),
                 if (_speech.available)
                   TextButton(
                     key: const Key('read-aloud-use-device'),

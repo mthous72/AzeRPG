@@ -883,11 +883,25 @@ from the story provider: its own address, key, model and voice. Plan:
 - **What is sent.** One request per sentence, in order, with `model`, `input`, `voice` and
   `response_format: "wav"`. The reply must be WAV; the bytes are checked before they are kept or
   played. Speed is applied by the player. Clips are cached like cloud clips, so a replay makes no
-  request. A gap between sentences is expected.
-- **Failures.** Each of these shows a message, leaves nothing in the cache and ends the passage: a
-  bad address, HTTP 401 or 403, 404 or 405, 400, 429 or 5xx, HTTP 200 with a JSON error, empty or
-  invalid audio, no connection, no answer in time. Nothing logs the key, the response or the story
-  text. With a device voice, **Use device voice** reads that passage once.
+  request. The first request is short (a long first sentence is cut at a comma or space within 160
+  characters), so audio starts sooner.
+- **Buffering (#816).** While a sentence plays, the next one is requested, one clip ahead and no
+  more. A sentence is never requested twice: if its clip is late, the play button shows
+  **Buffering** and waits for the request already made. **Stop** cancels the request on the server
+  where the server allows it (the connection is closed; a server may finish a request it already
+  accepted) and drops any clip that arrives afterwards. If the next clip fails, the current one
+  finishes first and nothing is retried automatically.
+- **Failures.** Each of these shows a message, leaves nothing in the cache and ends the passage at
+  that sentence: a bad address, HTTP 401 or 403, 404 or 405, 400, 429 or 5xx, HTTP 200 with a JSON
+  error, empty or invalid audio, no connection, no answer in time. Nothing logs the key, the
+  response or the story text. The message offers **Retry** (reads on from that sentence; earlier
+  sentences are not read again), **Use device voice** (reads only what was left, with a device
+  voice) and, by dismissing it, **Stop**.
+- **Benchmark.** `flutter test test/read_aloud_benchmark_test.dart` checks a numbered fixture of
+  8,000 to 10,000 tokens (estimated as characters / 4) through the service. With
+  `AZERPG_BENCH_URL`, `AZERPG_BENCH_MODEL` and `AZERPG_BENCH_VOICE` set it also runs the fixture
+  against a real server and prints the startup delay, longest audible gap, real-time factor,
+  memory and cache growth. If the real-time factor is above 1, one clip ahead is not enough.
 - **No device voice.** The settings show anyway, and the speech server can read by itself. An
   unreachable server never hides an installed device voice.
 - **Not in exports or backups:** the profile (`read_aloud_speech_server`), the choice
