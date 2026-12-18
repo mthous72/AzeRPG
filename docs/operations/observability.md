@@ -338,13 +338,23 @@ A release build has no service to receive `dart:developer`'s log, so the app als
 - The latest 100 are kept in the app's local cache (the local database), newest first. One that cannot be read is skipped.
 - Nothing is sent anywhere. The **Turn events** screen, from **Tools** on the home screen with Advanced features on, lists turns by outcome and category, model changes as "Model changed" with the new model, and outline generations as "Outline · " with the outcome and any category, such as "Outline · error · outline_invalid_reply"; the player can open one, copy them all (a heading, then one JSON line per event) to share with a problem report, or clear them.
 
+## Usage log on the device
+
+The usage log (#967, [ADR-024](../decisions/ADR-024-local-usage-log.md)) records which screens and controls the player uses, so the most common path can be found and simplified. It is **on by default**. Every launch the home screen says so, with a **Turn off** button in the notice; Settings has the switch, **Show most common paths** and **Delete the log**.
+
+- **What a line holds:** the time, a random number for the launch, the kind (`open`, `back` or `tap`), the screen's type name, and for a tap the control's type, its string key, its icon and the nearest surrounding key. One central hook records it (`UsageRecorder`): a navigator observer and one pointer listener. No screen calls it.
+- **What it never holds:** anything typed or read, a control's text, a name, a key, a server address or a file path. A text field is recorded as a `TextField` tap, never its content.
+- **Where:** `usage_log.jsonl` in the app-support folder. It is not in the database, so it is in no backup and no export, and nothing sends it anywhere.
+- **Limits:** 1 MiB, then the oldest half goes; events older than 90 days go when it trims.
+- **Reading it:** Settings › Usage log › Show most common paths lists the screens opened most, the controls used most and the three-step runs that repeat most. It copies the summary, or the whole log as CSV.
+
 ## Retention
 
-The app sends nothing anywhere. The platform log keeps lines as long as the platform does. Crash reports are kept on the device until the player clears them or more than 20 build up, and turn events until the player clears them or more than 100 build up.
+The app sends nothing anywhere. The platform log keeps lines as long as the platform does. Crash reports are kept on the device until the player clears them or more than 20 build up, and turn events until the player clears them or more than 100 build up. The usage log is kept until the player deletes it or it passes its limits (see above).
 
 ## Reviewing reports
 
-There is no telemetry, so review what players and testers share: a request ID with copied turn events or a log excerpt, or a copied crash report. For each release, and when reports come in:
+There is no telemetry (the usage log stays on the device), so review what players and testers share: a request ID with copied turn events or a log excerpt, or a copied crash report. For each release, and when reports come in:
 
 1. **Error mix.** Group the reported `category` values:
    - `provider_auth` or `provider_payment_required` mean keys or credit, usually a player-side fix.

@@ -20,6 +20,7 @@ import 'package:azerpg_client/services/settings/director_mode_store.dart';
 import 'package:azerpg_client/services/settings/read_aloud_settings_store.dart';
 import 'package:azerpg_client/services/settings/story_text_size_store.dart';
 import 'package:azerpg_client/services/settings/theme_choice_store.dart';
+import 'package:azerpg_client/services/usage/usage_log.dart';
 import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -217,6 +218,8 @@ void main() {
         // The on-device voice (#898): a restore must not choose a voice
         // that is not installed here.
         ReadAloudSettingsStore.kokoroVoiceKey: secret,
+        // The usage log choice (#967) belongs to this device.
+        UsageLogStore.enabledKey: secret,
         'turn_events': {'events': secret},
         // Not a setting the app writes; a key must never travel however it
         // was stored.

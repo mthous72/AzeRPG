@@ -82,6 +82,7 @@ import 'speech/story_voices_service.dart';
 import 'settings/story_text_size_store.dart';
 import 'whats_new/whats_new.dart';
 import 'settings/theme_choice_store.dart';
+import 'usage/usage_log.dart';
 import 'turn_stream_client.dart';
 
 /// The services the app's pages share, built once at startup.
@@ -98,6 +99,7 @@ class AppServices {
     this.timeouts = NetworkTimeouts.standard,
     this.explicitModeAvailable = explicitModeBuild,
     this._updateChecker,
+    this._usageLogFile,
   }) : keyStore = keyStore ?? FlutterSecureKeyStore(),
        _ownsHttpClient = httpClient == null,
        httpClient = httpClient ?? http.Client();
@@ -369,6 +371,13 @@ class AppServices {
   /// The app's theme, one setting of this device (#466). The app listens
   /// to it.
   late final ThemeChoiceStore themeChoice = ThemeChoiceStore(database);
+
+  /// The usage log (#967): on by default, shown at launch, local only.
+  late final UsageLogStore usageLog = UsageLogStore(
+    database,
+    file: _usageLogFile,
+  );
+  final UsageLogFile? _usageLogFile;
 
   /// The campaign list, conversation history and pending turns kept for
   /// offline use, in the database.
@@ -773,6 +782,7 @@ class AppServices {
     advancedFeatures.dispose();
     startupMode.dispose();
     themeChoice.dispose();
+    usageLog.dispose();
     automaticUpdateCheck.dispose();
   }
 }

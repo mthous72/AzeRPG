@@ -17,6 +17,7 @@ import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'character_setup_page.dart';
+import 'widgets/draft_character_store.dart';
 import 'widgets/messages.dart';
 import 'widgets/picker_dialog.dart';
 import 'widgets/play_style_choice.dart';
@@ -134,6 +135,10 @@ class GameMasterCreationPage extends StatefulWidget {
 
 class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
   final _npcs = <SavedCharacter>[];
+
+  /// The IDs of the NPCs edited here (#968): each is stored as this story's
+  /// own copy at Start, and the saved character is never written.
+  final _edited = <String>{};
   final _title = TextEditingController();
   final _premise = TextEditingController();
   GameMasterOpening _opening = GameMasterOpening.model;
@@ -326,8 +331,58 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
     });
   }
 
+  /// The story's own copies of the NPCs edited here.
+  Map<String, Map<String, dynamic>> get _copies => {
+    for (final npc in _npcs)
+      if (_edited.contains(npc.id)) npc.id: npc.json,
+  };
+
+  /// Edits [current] in the full character editor (#968). Saving changes only
+  /// this new story's card, kept here until Start; a name another chosen NPC
+  /// has is refused.
+  Future<void> _edit(SavedCharacter current) async {
+    final name = current.name.trim();
+    final edited = await Navigator.of(context).push<SavedCharacter>(
+      MaterialPageRoute(
+        builder: (_) => CharacterSetupPage(
+          campaignStore: DraftCharacterStore(widget.campaignStore, current.id, (
+            card,
+          ) {
+            final taken = SavedCharacter(card).name.trim().toLowerCase();
+            final clash = _npcs.any(
+              (other) =>
+                  !identical(other, current) &&
+                  other.name.trim().toLowerCase() == taken,
+            );
+            return clash
+                ? CharacterImportService.nameTaken(
+                    SavedCharacter(card).name.trim(),
+                  )
+                : null;
+          }),
+          role: CharacterRole.npc,
+          roleLabel: 'NPC',
+          lorebookSuggester: widget.lorebookSuggester,
+          initial: current.json,
+          narrative: true,
+          title: name.isEmpty ? 'Edit NPC' : 'Edit $name',
+          attachLabel: 'Save NPC',
+        ),
+      ),
+    );
+    if (edited == null || !mounted) return;
+    setState(() {
+      final index = _npcs.indexWhere((npc) => identical(npc, current));
+      if (index >= 0) _npcs[index] = edited;
+      _edited.add(edited.id);
+      _error = null;
+      _greeting = null;
+      _pairChanged();
+    });
+  }
+
   void _remove(int index) => setState(() {
-    _npcs.removeAt(index);
+    _edited.remove(_npcs.removeAt(index).id);
     _error = null;
     _greeting = null;
     // The pair is the first two again, and none with fewer than two.
@@ -402,7 +457,7 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
             openingGreeting: byCard && greetings.isNotEmpty
                 ? (greetings.contains(_greeting) ? _greeting : greetings.first)
                 : null,
-            characterCopies: const {},
+            characterCopies: _copies,
           );
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
@@ -449,10 +504,20 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
                   ? 'Leads the story'
                   : 'Joins the cast',
             ),
-            trailing: TextButton(
-              key: Key('gm-npc-remove-$index'),
-              onPressed: _saving ? null : () => _remove(index),
-              child: Text('Remove ${npc.name}'),
+            trailing: Wrap(
+              spacing: StorybookSpacing.small,
+              children: [
+                TextButton(
+                  key: Key('gm-npc-edit-$index'),
+                  onPressed: _saving ? null : () => _edit(npc),
+                  child: Text('Edit ${npc.name}'),
+                ),
+                TextButton(
+                  key: Key('gm-npc-remove-$index'),
+                  onPressed: _saving ? null : () => _remove(index),
+                  child: Text('Remove ${npc.name}'),
+                ),
+              ],
             ),
           ),
         const SizedBox(height: StorybookSpacing.small),
