@@ -236,6 +236,13 @@ abstract final class HeatStyle {
       values.contains(style) ? style! : standard;
 }
 
+/// The craft heat style's reminder that the narration never writes the
+/// player character's inner life, as the narration contract says. A game
+/// master story has no player character, so `gameMasterWording` drops it.
+const heatPlayerCharacterRule =
+    ' Do not narrate the player character\'s thoughts or feelings; show '
+    'them through what they do and say.';
+
 /// The writing instructions for [heat] (#698), sent in Explicit mode, in
 /// the wording of [style] (a [HeatStyle] value; anything else is
 /// [HeatStyle.standard]).
@@ -268,7 +275,7 @@ String _leanHeatText(String heat) {
       'summarising it or cutting away. Keep each character in their own '
       'voice, ground it in physical and sensory detail, and let it build '
       'at the pace the player sets.';
-  return '${_leanLevel(heat)} $common';
+  return '${_levelSentence(heat)} $common';
 }
 
 String _craftHeatText(String heat) {
@@ -280,12 +287,12 @@ String _craftHeatText(String heat) {
       'the sounds they make, what they hold back. Ground it in physical and '
       'sensory detail, let the rhythm follow the moment, and build tension '
       'before release. Characters respond to each other\'s wants and limits. '
-      'Leave a quiet beat of aftermath.';
-  return '${_leanLevel(heat)} $common';
+      'Leave a quiet beat of aftermath.$heatPlayerCharacterRule';
+  return '${_levelSentence(heat)} $common';
 }
 
 /// The level sentence the [HeatStyle.lean] and [HeatStyle.craft] styles share.
-String _leanLevel(String heat) => switch (heat) {
+String _levelSentence(String heat) => switch (heat) {
   Heat.sensual =>
     'Heat is sensual: show desire, touch and bodies with '
         'direct but not graphic wording.',

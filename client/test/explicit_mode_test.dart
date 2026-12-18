@@ -158,6 +158,25 @@ void main() {
       expect(HeatStyle.parse('craft'), HeatStyle.craft);
     });
 
+    test('the craft style keeps the player character\'s inner life out of '
+        'the narration, and a game master story drops that line (#976)', () {
+      for (final heat in Heat.values) {
+        final craft = heatText(heat, style: HeatStyle.craft);
+        expect(craft, contains(heatPlayerCharacterRule.trim()));
+        final text = contentLimitsText(
+          explicit.copyWith(heat: heat),
+          includeHeat: true,
+          heatStyle: HeatStyle.craft,
+        );
+        final gm = gameMasterWording(text);
+        expect(gm, isNot(contains('player character')));
+        expect(gm, isNot(contains('thoughts or feelings')));
+        expect(gm, isNot(contains('  ')));
+        expect(gm, contains('Leave a quiet beat of aftermath.'));
+        expect(gm, endsWith(gameMasterWording('- $adultsOnlyRule')));
+      }
+    });
+
     test('the standard style is the default and an unknown one falls back', () {
       for (final heat in Heat.values) {
         expect(heatText(heat, style: HeatStyle.standard), heatText(heat));
