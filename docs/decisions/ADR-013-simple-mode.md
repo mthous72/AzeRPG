@@ -125,6 +125,15 @@ on.
   state and leaves the campaign's NPC list as it is, so it neither brings the NPC back nor
   removes one added since.
 
+## Amendment: the start-up screen is replaced by starter quests (#936)
+
+The Simple / Advanced screen below no longer shows. The app opens in the mode used last, which
+is Simple on a first install. **Tools › Start-up mode** stays, with **Ask each time** renamed
+**Same as last time** (the stored value is still `ask`); **Always Simple** and **Always
+Advanced** are unchanged, and **Tools › Advanced features** still switches mode. On a first
+install, after the key is saved, a starter-quest screen offers a D&D adventure, a relationship
+story or Skip (see `docs/plans/issue-936-starter-quests.md`). The text below is the history.
+
 ## Amendment: the mode is chosen at start-up (#789)
 
 Nothing asked at start-up, so a new player might never learn that Advanced exists, and a player
