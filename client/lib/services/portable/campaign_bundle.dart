@@ -829,7 +829,7 @@ class BundledCampaign {
       final character = byId[characterId];
       if (characterId is! String || character == null) {
         problem(
-          'is missing its ${role == 'user' ? 'player character' : 'primary NPC'}.',
+          'is missing its ${role == 'user' ? 'player character' : 'main NPC'}.',
         );
       } else if (character['role'] case final String r when r != role) {
         // A campaign with only an NPC card plays it as the player (#717):

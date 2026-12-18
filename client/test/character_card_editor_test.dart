@@ -475,10 +475,10 @@ void main() {
                 .widget<Text>(find.byKey(const Key('character-role-note')))
                 .data,
             slot == CharacterRole.user
-                ? 'This card was made as a primary NPC; it will be used as '
+                ? 'This card was made as a main NPC; it will be used as '
                       'a player character.'
                 : 'This card was made as a player character; it will be '
-                      'used as a primary NPC.',
+                      'used as a main NPC.',
           );
 
           await tapText(tester, 'Attach character');
@@ -491,7 +491,7 @@ void main() {
       await pumpPage(tester, slot: CharacterRole.npc);
       await import(tester);
 
-      expect(find.text('Role: Primary NPC'), findsOneWidget);
+      expect(find.text('Role: Main NPC'), findsOneWidget);
       expect(find.byKey(const Key('character-role-note')), findsNothing);
     });
 
@@ -814,11 +814,11 @@ void main() {
       expect(on(footer, find.text('Attach character')), findsOneWidget);
       expect(on(footer, find.text('Cancel')), findsOneWidget);
       expect(find.byType(AppBar), findsNothing);
-      expect(find.text('Primary NPC'), findsOneWidget);
+      expect(find.text('Main NPC'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(OpenBook),
-          matching: find.text('Primary NPC'),
+          matching: find.text('Main NPC'),
         ),
         findsOneWidget,
       );

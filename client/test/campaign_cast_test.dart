@@ -1025,7 +1025,7 @@ void main() {
             isA<BundleException>().having(
               (e) => e.message,
               'message',
-              contains('missing its primary NPC'),
+              contains('missing its main NPC'),
             ),
           ),
         );
@@ -1086,7 +1086,7 @@ void main() {
 
       expect(find.text('Bram'), findsOneWidget);
       expect(find.text('Bram: 3/8 hit points · prone'), findsOneWidget);
-      expect(find.textContaining('The primary NPC, Edrin,'), findsOneWidget);
+      expect(find.textContaining('The main NPC, Edrin,'), findsOneWidget);
     });
 
     testWidgets('shows what an NPC is doing and pursuing (#923)', (
@@ -1216,7 +1216,7 @@ void main() {
           .widget<Text>(find.byKey(const Key('cast-intro')))
           .data!;
       expect(intro, startsWith('This campaign has no main NPC. Other NPCs '));
-      expect(find.textContaining('The primary NPC'), findsNothing);
+      expect(find.textContaining('The main NPC'), findsNothing);
     });
 
     testWidgets('adds a saved NPC and removes one', (tester) async {
@@ -1771,7 +1771,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        on(page0, find.textContaining('The primary NPC, Edrin,')),
+        on(page0, find.textContaining('The main NPC, Edrin,')),
         findsOneWidget,
       );
       expect(

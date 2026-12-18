@@ -27,6 +27,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/model_router.dart';
+import 'support/play_settings.dart';
 
 /// A catalog whose OpenRouter answers `/models` with [modelsReply], as in
 /// model_picker_test.dart.
@@ -744,6 +745,23 @@ void main() {
       expect(find.byKey(notice), findsOneWidget);
     });
 
+    testWidgets('Change model opens the Model section of the sheet (#953)', (
+      tester,
+    ) async {
+      await seed(
+        tester,
+        defaultModels: const CampaignModelSettings(provider: 'xai'),
+      );
+      await open(tester);
+
+      await tap(tester, 'model-defaults-change');
+
+      expect(find.byKey(const Key('campaign-settings-sheet')), findsOneWidget);
+      expect(find.byKey(const Key('campaign-model-save')), findsOneWidget);
+      // Only the Model section is open.
+      expect(find.byKey(const Key('play-style-save')), findsNothing);
+    });
+
     testWidgets("don't ask lasts until the default models change", (
       tester,
     ) async {
@@ -806,7 +824,7 @@ void main() {
       await open(tester);
       expect(find.byKey(notice), findsOneWidget);
 
-      await tap(tester, 'campaign-model');
+      await openPlaySetting(tester, 'campaign-model');
       await tester.enterText(
         find.widgetWithText(TextField, 'OpenRouter model'),
         'mistral/large',
@@ -871,13 +889,12 @@ void main() {
         (await tester.runAsync(() => service.load(campaignId)))!;
 
     Future<void> openDialog(WidgetTester tester) async {
-      await tester.tap(find.byKey(const Key('campaign-model')));
+      await openPlaySetting(tester, 'campaign-model');
       await tester.pumpAndSettle();
     }
 
     Future<void> save(WidgetTester tester) async {
-      await tester.tap(find.byKey(const Key('campaign-model-save')));
-      await tester.pumpAndSettle();
+      await tapPlaySettingSave(tester, 'campaign-model-save');
     }
 
     testWidgets('the play screen changes the model', (tester) async {
@@ -983,8 +1000,8 @@ void main() {
         find.widgetWithText(TextField, 'OpenRouter model'),
         'mistral/large',
       );
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
+      // Closing the sheet without saving is the cancel.
+      await closePlaySettings(tester);
       expect((await stored(tester)).model, isNull);
 
       await openDialog(tester);

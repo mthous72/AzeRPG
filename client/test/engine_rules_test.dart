@@ -38,6 +38,7 @@ import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/message_text.dart';
 import 'support/sse.dart';
+import 'support/play_settings.dart';
 
 const campaignId = 'c';
 const userId = 'user-c';
@@ -874,7 +875,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('open-house-rules')));
+      await openPlaySetting(tester, 'open-house-rules');
       await tester.pumpAndSettle();
       return service;
     }
@@ -890,8 +891,7 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('engine-rule-armor')));
       await tester.tap(find.byKey(const Key('engine-rule-armor')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('house-rules-save')));
-      await tester.pumpAndSettle();
+      await tapPlaySettingSave(tester, 'house-rules-save');
 
       expect(
         await tester.runAsync(() => service.loadEngineRules(campaignId)),
@@ -910,10 +910,13 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: storybookTheme(),
-          home: const Scaffold(
-            body: HouseRulesDialog(
-              current: '',
-              engineRules: EngineRules.standard,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: HouseRulesPanel(
+                onSave: (_) {},
+                current: '',
+                engineRules: EngineRules.standard,
+              ),
             ),
           ),
         ),

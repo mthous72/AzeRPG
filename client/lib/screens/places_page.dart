@@ -4,7 +4,7 @@ import '../services/picked_file.dart';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/engine.dart' show Location, LocationDiscovery, NewPlaces;
+import '../engine/engine.dart' show Location, LocationDiscovery;
 import '../services/card_import/lorebook_reader.dart';
 import '../services/characters/lorebook_review.dart';
 import '../services/places/lorebook_importer.dart';
@@ -20,7 +20,6 @@ import 'widgets/confirm_dialog.dart';
 import 'widgets/lorebook_review_dialog.dart';
 import 'widgets/loader.dart';
 import 'widgets/messages.dart';
-import 'widgets/new_places_field.dart';
 import 'widgets/place_edit_dialogs.dart';
 import 'widgets/place_labels.dart';
 import 'widgets/places_view_switch.dart';
@@ -52,9 +51,9 @@ class PlacesPage extends StatefulWidget {
   /// pass a fake.
   final Future<PickedFile?> Function()? pickFile;
 
-  /// Whether the **New places** setting and the suggested places are shown:
-  /// only with Advanced features on, since Simple mode adds places by
-  /// itself (#806).
+  /// Whether the suggested places are shown: only with Advanced features on,
+  /// since Simple mode adds places by itself (#806). The **New places**
+  /// setting is on the play settings sheet (#953).
   final bool newPlacesSetting;
 
   @override
@@ -70,7 +69,6 @@ class _PlacesPageState extends State<PlacesPage>
   String? get _error => loadError;
   List<Location> _suggested = const [];
   List<Location> _skipped = const [];
-  String _newPlaces = NewPlaces.auto;
   final _selection = SelectionController();
 
   @override
@@ -134,7 +132,6 @@ class _PlacesPageState extends State<PlacesPage>
     var director = false;
     var suggested = const <Location>[];
     var skipped = const <Location>[];
-    var newPlaces = NewPlaces.auto;
     return runLoad(
       () async {
         director = await widget.places.directorMode.isOn(widget.campaignId);
@@ -148,7 +145,6 @@ class _PlacesPageState extends State<PlacesPage>
             final service = widget.places.suggestions;
             suggested = await service.suggested(widget.campaignId);
             skipped = await service.skipped(widget.campaignId);
-            newPlaces = await service.newPlaces(widget.campaignId);
           } catch (_) {}
         }
         return view;
@@ -160,7 +156,6 @@ class _PlacesPageState extends State<PlacesPage>
         _director = director;
         _suggested = suggested;
         _skipped = skipped;
-        _newPlaces = newPlaces;
       },
     );
   }
@@ -199,22 +194,6 @@ class _PlacesPageState extends State<PlacesPage>
       if (mounted) setState(() => _saving = false);
     }
     if (mounted) await _load();
-  }
-
-  Future<void> _setNewPlaces(String value) async {
-    final before = _newPlaces;
-    setState(() => _newPlaces = value);
-    try {
-      await widget.places.suggestions.setNewPlaces(widget.campaignId, value);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _newPlaces = before);
-      context.showMessage(
-        error is PlaceEditException
-            ? error.message
-            : describeFailure('That did not work', error),
-      );
-    }
   }
 
   String _where(Location place) {
@@ -665,15 +644,6 @@ class _PlacesPageState extends State<PlacesPage>
           onChanged: _setDirector,
           reveals: 'places hidden from the player and their director notes',
         ),
-        if (widget.newPlacesSetting) ...[
-          const SizedBox(height: StorybookSpacing.medium),
-          NewPlacesField(
-            key: const Key('places-new-places'),
-            value: _newPlaces,
-            enabled: !_loading && !_saving,
-            onChanged: _setNewPlaces,
-          ),
-        ],
         if (view != null && !view.grouped) ...[
           const SizedBox(height: StorybookSpacing.medium),
           const Text(

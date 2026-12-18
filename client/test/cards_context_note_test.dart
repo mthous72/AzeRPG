@@ -4,7 +4,7 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
-import 'package:azerpg_client/screens/widgets/campaign_model_dialog.dart';
+import 'package:azerpg_client/screens/widgets/campaign_model_panel.dart';
 import 'package:azerpg_client/services/campaigns/campaign_model_settings_service.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
@@ -53,10 +53,13 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: CampaignModelDialog(
-              current: CampaignModelSettings(provider: 'groq', model: model),
-              router: testRouter(keys),
-              cardTokens: cardTokens,
+            body: SingleChildScrollView(
+              child: CampaignModelPanel(
+                onSave: (_) {},
+                current: CampaignModelSettings(provider: 'groq', model: model),
+                router: testRouter(keys),
+                cardTokens: cardTokens,
+              ),
             ),
           ),
         ),

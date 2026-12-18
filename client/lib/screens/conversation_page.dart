@@ -49,17 +49,14 @@ import 'map_page.dart';
 import 'npc_state_page.dart';
 import 'outline_review_page.dart';
 import 'places_page.dart';
-import 'widgets/campaign_model_dialog.dart';
 import 'widgets/characters_view.dart';
-import 'widgets/house_rules_field.dart';
-import 'widgets/npc_intent_dialog.dart';
 import 'widgets/messages.dart';
+import 'widgets/play/campaign_settings_sheet.dart';
 import 'widgets/play/composer.dart';
 import 'widgets/play/margin_note.dart';
 import 'widgets/play/message_list.dart';
 import 'widgets/play/play_actions.dart';
 import 'widgets/play/play_banners.dart';
-import 'widgets/play/play_dialogs.dart';
 import 'widgets/play/read_aloud.dart';
 import 'widgets/recap_flyout.dart';
 import 'widgets/save_file.dart';
@@ -848,170 +845,45 @@ class _ConversationPageState extends State<ConversationPage>
     if (mounted && !_controller.busy) await _controller.reload();
   }
 
-  /// Lets the player change the campaign's play style, then reloads: the
-  /// status lines and checks shown depend on it.
-  Future<void> _changePlayStyle(PlayStyleService service) async {
-    final String current;
-    try {
-      current = await service.load(widget.campaignId);
-    } catch (_) {
-      return;
-    }
-    if (!mounted) return;
-    final chosen = await showDialog<String>(
-      context: context,
-      builder: (context) => PlayStyleDialog(current: current),
-    );
-    if (chosen == null || chosen == current || !mounted) return;
-    try {
-      await service.set(widget.campaignId, chosen);
-    } on PlayStyleException catch (error) {
-      if (mounted) {
-        context.showMessage(error.message);
-      }
-      return;
-    }
-    if (mounted && !_controller.busy) await _controller.reload();
-  }
-
-  /// Lets the player change the campaign's content limits. They apply from
-  /// the next turn, so nothing is reloaded.
-  Future<void> _changeContentLimits(ContentLimitsService service) async {
-    final ContentLimits? current;
-    try {
-      current = await service.load(widget.campaignId);
-    } catch (_) {
-      return;
-    }
-    // The story model, for the warning when it refused Explicit mode
-    // before (#700). No warning when it cannot be read.
-    final router = widget.providers;
-    final storyModel = await router?.storyModelOf(widget.campaignId);
-    if (!mounted) return;
-    final chosen = await showDialog<ContentLimits>(
-      context: context,
-      builder: (context) => ContentLimitsDialog(
-        current: current ?? const ContentLimits(),
-        explicitMode: service.explicitMode,
-        refusals: router?.refusalFlags,
-        storyModel: storyModel,
-      ),
-    );
-    if (chosen == null || chosen == current || !mounted) return;
-    try {
-      await service.set(widget.campaignId, chosen);
-    } on ContentLimitsException catch (error) {
-      if (mounted) {
-        context.showMessage(error.message);
-      }
-    }
-  }
-
-  /// Lets the player change the campaign's house rules (#670), and a D&D
-  /// 5e campaign's engine rules. They apply from the next turn, so nothing
-  /// is reloaded.
-  Future<void> _changeHouseRules(HouseRulesService service) async {
-    final CampaignHouseRules current;
-    try {
-      current = await service.loadAll(widget.campaignId);
-    } catch (_) {
-      return;
-    }
-    if (!mounted) return;
-    final chosen = await showDialog<HouseRulesChoice>(
-      context: context,
-      builder: (context) => HouseRulesDialog(
-        current: current.text,
-        engineRules: current.engineRules,
-      ),
-    );
-    if (chosen == null || !mounted) return;
-    try {
-      if (chosen.text != current.text) {
-        await service.set(widget.campaignId, chosen.text);
-      }
-      if (chosen.engineRules case final rules?
-          when rules != current.engineRules) {
-        await service.setEngineRules(widget.campaignId, rules);
-      }
-    } on HouseRulesException catch (error) {
-      if (mounted) context.showMessage(error.message);
-    }
-  }
-
-  /// Lets the player turn the NPC action draw on or off (#835). It applies
-  /// from the next turn.
-  Future<void> _changeNpcIntent(NpcIntentStore store) async {
-    final bool current;
-    try {
-      current = await store.isOn(widget.campaignId);
-    } catch (_) {
-      return;
-    }
-    if (!mounted) return;
-    final chosen = await showDialog<bool>(
-      context: context,
-      builder: (context) => NpcIntentDialog(current: current),
-    );
-    if (chosen == null || chosen == current || !mounted) return;
-    try {
-      await store.set(widget.campaignId, on: chosen);
-    } catch (_) {
-      if (mounted) context.showMessage('The setting could not be saved.');
-    }
-  }
-
-  /// Lets the player change the campaign's model. It applies from the next
-  /// turn, so nothing is reloaded.
-  Future<void> _changeModel(CampaignModelSettingsService service) async {
-    final CampaignModelSettings current;
-    int? cardTokens;
-    try {
-      current = await service.load(widget.campaignId);
-    } catch (_) {
-      return;
-    }
-    try {
-      // For the note when the cards are large for the model (#531).
-      cardTokens = await service.cardTokens(widget.campaignId);
-    } catch (_) {
-      // No note.
-    }
-    if (!mounted) return;
+  /// Opens the play settings sheet (#953), on [open] when given: Play style,
+  /// House rules, Content limits, Model, NPC actions and New places. Each
+  /// section saves as its dialog did; the status lines depend on the play
+  /// style, so a change reloads, and a new model may need a connection check.
+  Future<void> _openSettings({CampaignSetting? open}) {
     final defaults = widget.defaultModels;
-    final chosen = await showDialog<CampaignModelSettings>(
-      context: context,
-      builder: (context) => CampaignModelDialog(
-        current: current,
-        catalog: widget.models,
-        router: widget.providers,
+    return showCampaignSettingsSheet(
+      context,
+      CampaignSettingsServices(
+        campaignId: widget.campaignId,
         advanced: widget.advancedFeatures,
-        cardTokens: cardTokens,
+        playStyle: widget.playStyle,
+        contentLimits: widget.contentLimits,
+        houseRules: widget.houseRules,
+        modelSettings: widget.modelSettings,
+        npcIntent: widget.npcIntent,
+        places: widget.places,
+        directorMode: widget.directorMode,
+        models: widget.models,
+        providers: widget.providers,
+        firstUse: widget.firstUse,
         onMakeDefaults: defaults == null
             ? null
             : (models) async {
                 await defaults.makeDefaults(models);
+                // Make these my defaults may have changed the default models.
+                unawaited(_readiness.checkDefaults());
               },
+        onPlayStyleSaved: () async {
+          if (mounted && !_controller.busy) await _controller.reload();
+        },
+        onModelSaved: () async {
+          if (!mounted) return;
+          unawaited(_readiness.checkDefaults());
+          await _recheckConnection();
+        },
       ),
+      open: open,
     );
-    // Make these my defaults may have changed the default models.
-    if (chosen == null) unawaited(_readiness.checkDefaults());
-    if (chosen == null || !mounted) return;
-    try {
-      if (await service.set(widget.campaignId, chosen) && mounted) {
-        context.showMessage('Model saved. Applies from the next turn.');
-      }
-    } on CampaignModelSettingsException catch (error) {
-      if (mounted) {
-        context.showMessage(error.message);
-      }
-      return;
-    }
-    // The provider may have changed, and may have a key where the last
-    // had none (#446).
-    if (!mounted) return;
-    unawaited(_readiness.checkDefaults());
-    await _recheckConnection();
   }
 
   /// Exports the story as Markdown (#548). A cancelled save shows no
@@ -1220,7 +1092,10 @@ class _ConversationPageState extends State<ConversationPage>
   /// an icon. When even those do not fit, it and then Journal go under More
   /// too. In simple
   /// mode (#431), Recap and Characters, with Campaign NPCs and Reload
-  /// campaign under More, at every width. Hidden services are left out
+  /// campaign under More, at every width. Play settings (#953) is one entry
+  /// for Play style, House rules, Content limits, Model, NPC actions and New
+  /// places; in simple mode the Model section opens from the missing-key
+  /// banner. Hidden services are left out
   /// either way, and every action but Recap, Characters and Last prompt is
   /// disabled while a turn plays. Export story (#548) goes beside Reload
   /// campaign in every layout. Last prompt (#471) is shown in direct mode
@@ -1240,10 +1115,6 @@ class _ConversationPageState extends State<ConversationPage>
     final outlines = widget.outlines;
     final npcState = widget.npcState;
     final cast = widget.cast;
-    final playStyle = widget.playStyle;
-    final contentLimits = widget.contentLimits;
-    final houseRules = widget.houseRules;
-    final modelSettings = widget.modelSettings;
     final journal = widget.journal;
     final places = widget.places;
     final outline = outlines == null
@@ -1267,37 +1138,23 @@ class _ConversationPageState extends State<ConversationPage>
             Icons.groups_outlined,
             unlessBusy(() => _openCast(cast)),
           );
-    final style = playStyle == null
+    // One entry for the six per-campaign settings (#953); the sheet leaves
+    // out the ones whose service is missing.
+    final hasSettings =
+        widget.playStyle != null ||
+        widget.contentLimits != null ||
+        widget.houseRules != null ||
+        widget.modelSettings != null ||
+        widget.npcIntent != null;
+    final settings = !hasSettings
         ? null
         : PlayAction(
-            'Play style',
+            'Play settings',
             Icons.tune,
-            unlessBusy(() => _changePlayStyle(playStyle)),
-            key: const Key('play-style'),
-          );
-    final limits = contentLimits == null
-        ? null
-        : PlayAction(
-            'Content limits',
-            Icons.shield_outlined,
-            unlessBusy(() => _changeContentLimits(contentLimits)),
-            key: const Key('content-limits'),
-          );
-    final rules = houseRules == null
-        ? null
-        : PlayAction(
-            'House rules',
-            Icons.gavel_outlined,
-            unlessBusy(() => _changeHouseRules(houseRules)),
-            key: const Key('open-house-rules'),
-          );
-    final model = modelSettings == null
-        ? null
-        : PlayAction(
-            'Model',
-            Icons.smart_toy_outlined,
-            unlessBusy(() => _changeModel(modelSettings)),
-            key: const Key('campaign-model'),
+            unlessBusy(_openSettings),
+            key: const Key('play-settings'),
+            firstUse: widget.firstUse,
+            newDotId: NewDotIds.playSettings,
           );
     final journalAction = journal == null
         ? null
@@ -1361,15 +1218,6 @@ class _ConversationPageState extends State<ConversationPage>
             () => _openLastPrompt(controller, directorMode),
             key: const Key('last-prompt'),
           );
-    final npcIntent = widget.npcIntent;
-    final npcActions = npcIntent == null || !widget.advancedFeatures
-        ? null
-        : PlayAction(
-            'NPC actions',
-            Icons.casino_outlined,
-            unlessBusy(() => _changeNpcIntent(npcIntent)),
-            key: const Key('npc-actions'),
-          );
     final recap = RecapButton(controller: controller);
     // It only reads, so a turn playing is fine (#514).
     final characters = _characters == null
@@ -1393,17 +1241,7 @@ class _ConversationPageState extends State<ConversationPage>
         ),
       ];
     }
-    final before = [
-      outline,
-      npc,
-      npcs,
-      style,
-      rules,
-      limits,
-      model,
-      npcActions,
-      lastPrompt,
-    ].nonNulls.toList();
+    final before = [outline, npc, npcs, settings, lastPrompt].nonNulls.toList();
     final after = [
       characters,
       journalAction,
@@ -1446,14 +1284,7 @@ class _ConversationPageState extends State<ConversationPage>
             readAloud,
           ].nonNulls.toList(),
           [outline, npc, npcs].nonNulls.toList(),
-          [
-            style,
-            rules,
-            limits,
-            model,
-            npcActions,
-            lastPrompt,
-          ].nonNulls.toList(),
+          [settings, lastPrompt].nonNulls.toList(),
         ],
       ),
     ];
@@ -1516,6 +1347,9 @@ class _ConversationPageState extends State<ConversationPage>
           onUse: _useDefaults,
           onKeep: _readiness.keepModels,
           onDontAsk: () => _readiness.dontAskDefaults(check),
+          onChange: widget.modelSettings == null || _controller.busy
+              ? null
+              : () => _openSettings(open: CampaignSetting.model),
         ),
     ];
   }
@@ -1576,7 +1410,7 @@ class _ConversationPageState extends State<ConversationPage>
             unknown: _readiness.providerUnknown,
             onOpenProviders: _openProviders,
             onChooseModel: switch (widget.modelSettings) {
-              final service? => () => _changeModel(service),
+              _? => () => _openSettings(open: CampaignSetting.model),
               null => null,
             },
           )

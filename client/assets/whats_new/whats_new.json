@@ -3,10 +3,10 @@
     {
       "version": "0.3.0",
       "lines": [
-        "New players can start with a ready-made story: a D&D adventure or a relationship story. Find them again under Tools, Starter quests.",
-        "Choosing a provider is simpler. Three free options come first, each with the steps to get a key.",
+        "New players can start with a ready-made story (Tools, Starter quests), and choosing a provider is simpler: three free options come first.",
         "Read-aloud can give each speaker their own voice, and it plays smoothly by loading the next clip ahead.",
         "The play screen is simpler: a short tour shows the four controls that matter, and Map and Places are one entry, Map and places.",
+        "Play style, House rules, Content limits, Model, NPC actions and New places moved from the toolbar and Places into one Play settings sheet.",
         "Settings is a page on the home screen, and on the campaign list a tap plays: Rename, Export, Delete and the rest moved into the menu at the end of each row."
       ],
       "newDots": [
@@ -26,7 +26,14 @@
         "resume-restore-snapshot",
         "resume-edit-characters",
         "resume-duplicate",
-        "resume-delete"
+        "resume-delete",
+        "play-settings",
+        "sheet-play-style",
+        "sheet-house-rules",
+        "sheet-content-limits",
+        "sheet-model",
+        "sheet-npc-actions",
+        "sheet-new-places"
       ]
     }
   ]

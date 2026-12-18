@@ -29,6 +29,7 @@ import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
 import 'support/message_text.dart';
+import 'support/play_settings.dart';
 
 const campaignId = 'c';
 const userId = 'user-c';
@@ -392,7 +393,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('play-style')));
+      await openPlaySetting(tester, 'play-style');
       await tester.pumpAndSettle();
       expect(
         find.textContaining('hidden while the campaign is Story (no dice)'),
@@ -400,8 +401,7 @@ void main() {
       );
       await tester.tap(find.text('Story (no dice)'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('play-style-save')));
-      await tester.pumpAndSettle();
+      await tapPlaySettingSave(tester, 'play-style-save');
 
       expect(
         await tester.runAsync(() => service.load(campaignId)),
@@ -437,12 +437,12 @@ void main() {
       await tester.pumpAndSettle();
 
       Future<void> choose(String label) async {
-        await tester.tap(find.byKey(const Key('play-style')));
+        await openPlaySetting(tester, 'play-style');
         await tester.pumpAndSettle();
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('play-style-save')));
-        await tester.pumpAndSettle();
+        await tapPlaySettingSave(tester, 'play-style-save');
+        await closePlaySettings(tester);
       }
 
       await choose('D&D 5e');

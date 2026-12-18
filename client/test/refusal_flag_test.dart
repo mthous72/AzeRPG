@@ -4,8 +4,8 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart' show ContentLimits;
-import 'package:azerpg_client/screens/widgets/campaign_model_dialog.dart';
-import 'package:azerpg_client/screens/widgets/play/play_dialogs.dart';
+import 'package:azerpg_client/screens/widgets/campaign_model_panel.dart';
+import 'package:azerpg_client/screens/widgets/play/play_panels.dart';
 import 'package:azerpg_client/screens/widgets/refusal_flag_notice.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/portable/campaign_bundle.dart';
@@ -244,9 +244,12 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: CampaignModelDialog(
-              current: CampaignModelSettings(provider: 'groq', model: model),
-              router: testRouter(keys, refusalFlags: store),
+            body: SingleChildScrollView(
+              child: CampaignModelPanel(
+                onSave: (_) {},
+                current: CampaignModelSettings(provider: 'groq', model: model),
+                router: testRouter(keys, refusalFlags: store),
+              ),
             ),
           ),
         ),
@@ -301,11 +304,14 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: ContentLimitsDialog(
-              current: ContentLimits(explicitMode: explicit),
-              explicitMode: ExplicitModeStore(database),
-              refusals: RefusalFlagStore(database),
-              storyModel: const ModelChoice(provider: 'groq', model: 'llama'),
+            body: SingleChildScrollView(
+              child: ContentLimitsPanel(
+                onSave: (_) {},
+                current: ContentLimits(explicitMode: explicit),
+                explicitMode: ExplicitModeStore(database),
+                refusals: RefusalFlagStore(database),
+                storyModel: const ModelChoice(provider: 'groq', model: 'llama'),
+              ),
             ),
           ),
         ),

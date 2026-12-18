@@ -35,6 +35,7 @@ import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/message_text.dart';
 import 'support/sse.dart';
+import 'support/play_settings.dart';
 
 const campaignId = 'c';
 const userId = 'user-c';
@@ -635,15 +636,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('open-house-rules')));
+      await openPlaySetting(tester, 'open-house-rules');
       await tester.pumpAndSettle();
       expect(
         find.textContaining('Applies from the next turn.'),
         findsOneWidget,
       );
       await tester.enterText(find.byKey(const Key('house-rules')), socialRule);
-      await tester.tap(find.byKey(const Key('house-rules-save')));
-      await tester.pumpAndSettle();
+      await tapPlaySettingSave(tester, 'house-rules-save');
 
       expect(await tester.runAsync(() => service.load(campaignId)), socialRule);
     });

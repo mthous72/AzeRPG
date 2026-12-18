@@ -9,8 +9,9 @@ import 'campaign_model_fields.dart';
 import 'cards_context_note.dart';
 import 'messages.dart';
 
-/// Changes one campaign's model, temperature and maximum output tokens
-/// (#334). Pops the settings chosen, or null when cancelled.
+/// One campaign's model, temperature and maximum output tokens (#334), as a
+/// section of the play settings sheet (#953). [onSave] gets the settings
+/// chosen.
 ///
 /// A blank field uses the default. A model that is not in OpenRouter's
 /// list is only a warning, as on the Campaign settings page, so it can be
@@ -19,9 +20,10 @@ import 'messages.dart';
 /// With [advanced] off (#535), as from the missing-key banner in simple
 /// mode, only the story turns' provider and model are shown; the rest are
 /// saved as they were.
-class CampaignModelDialog extends StatefulWidget {
-  const CampaignModelDialog({
+class CampaignModelPanel extends StatefulWidget {
+  const CampaignModelPanel({
     required this.current,
+    required this.onSave,
     this.catalog,
     this.router,
     this.onMakeDefaults,
@@ -32,6 +34,7 @@ class CampaignModelDialog extends StatefulWidget {
 
   /// The campaign's stored model settings, shown in the fields.
   final CampaignModelSettings current;
+  final ValueChanged<CampaignModelSettings> onSave;
 
   /// OpenRouter's model list. Without it the model is typed in.
   final OpenRouterModelCatalog? catalog;
@@ -56,10 +59,10 @@ class CampaignModelDialog extends StatefulWidget {
   final int? cardTokens;
 
   @override
-  State<CampaignModelDialog> createState() => _CampaignModelDialogState();
+  State<CampaignModelPanel> createState() => _CampaignModelPanelState();
 }
 
-class _CampaignModelDialogState extends State<CampaignModelDialog> {
+class _CampaignModelPanelState extends State<CampaignModelPanel> {
   final _form = CampaignSettingsForm();
   String? _error;
 
@@ -84,7 +87,7 @@ class _CampaignModelDialogState extends State<CampaignModelDialog> {
       setState(() => _error = error);
       return;
     }
-    Navigator.of(context).pop(_form.settings.modelSettings);
+    widget.onSave(_form.settings.modelSettings);
   }
 
   /// Saves the dialog's models as the default models; the dialog stays
@@ -110,56 +113,52 @@ class _CampaignModelDialogState extends State<CampaignModelDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Model'),
-    content: SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CampaignModelFields(
-            form: _form,
-            catalog: widget.catalog,
-            router: widget.router,
-            advanced: widget.advanced,
-          ),
-          if ((widget.router, widget.cardTokens) case (
-            final router?,
-            final tokens?,
-          ))
-            CardsContextNote(
-              cardTokens: tokens,
-              model: () =>
-                  router.turnsModelContext(_form.settings.modelSettings),
-              changes: _storyModel,
-            ),
-          const SizedBox(height: StorybookSpacing.medium),
-          if (_error case final error?) ...[
-            ErrorText(error),
-            const SizedBox(height: StorybookSpacing.medium),
-          ],
-          const Text(
-            'Applies from the next turn. Turns already played '
-            'keep the model that wrote them.',
-          ),
-        ],
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      CampaignModelFields(
+        form: _form,
+        catalog: widget.catalog,
+        router: widget.router,
+        advanced: widget.advanced,
       ),
-    ),
-    actions: [
-      if (widget.onMakeDefaults case final save? when widget.advanced)
-        TextButton(
-          key: const Key('campaign-model-make-defaults'),
-          onPressed: () => _makeDefaults(save),
-          child: const Text('Make these my defaults'),
+      if ((widget.router, widget.cardTokens) case (
+        final router?,
+        final tokens?,
+      ))
+        CardsContextNote(
+          cardTokens: tokens,
+          model: () => router.turnsModelContext(_form.settings.modelSettings),
+          changes: _storyModel,
         ),
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancel'),
+      const SizedBox(height: StorybookSpacing.medium),
+      if (_error case final error?) ...[
+        ErrorText(error),
+        const SizedBox(height: StorybookSpacing.medium),
+      ],
+      const Text(
+        'Applies from the next turn. Turns already played '
+        'keep the model that wrote them.',
       ),
-      TextButton(
-        key: const Key('campaign-model-save'),
-        onPressed: _save,
-        child: const Text('Save'),
+      Align(
+        alignment: Alignment.centerRight,
+        child: Wrap(
+          spacing: 8,
+          children: [
+            if (widget.onMakeDefaults case final save? when widget.advanced)
+              TextButton(
+                key: const Key('campaign-model-make-defaults'),
+                onPressed: () => _makeDefaults(save),
+                child: const Text('Make these my defaults'),
+              ),
+            TextButton(
+              key: const Key('campaign-model-save'),
+              onPressed: _save,
+              child: const Text('Save'),
+            ),
+          ],
+        ),
       ),
     ],
   );

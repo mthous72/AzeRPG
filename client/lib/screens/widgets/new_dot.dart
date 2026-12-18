@@ -41,6 +41,26 @@ abstract final class NewDotIds {
     resumeDelete,
   ];
 
+  // The play settings sheet and its sections (#953).
+  static const playSettings = 'play-settings';
+  static const sheetPlayStyle = 'sheet-play-style';
+  static const sheetHouseRules = 'sheet-house-rules';
+  static const sheetContentLimits = 'sheet-content-limits';
+  static const sheetModel = 'sheet-model';
+  static const sheetNpcActions = 'sheet-npc-actions';
+  static const sheetNewPlaces = 'sheet-new-places';
+
+  /// The dots on the play settings sheet's sections, each cleared when its
+  /// section is opened once.
+  static const inPlaySettings = [
+    sheetPlayStyle,
+    sheetHouseRules,
+    sheetContentLimits,
+    sheetModel,
+    sheetNpcActions,
+    sheetNewPlaces,
+  ];
+
   /// The dots inside the Settings screen, cleared when it is closed.
   static const inSettings = [
     settingsTheme,
@@ -72,7 +92,9 @@ class NewDot extends StatelessWidget {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          child,
+          // Wraps at large text on a narrow menu or tile instead of
+          // overflowing (#953).
+          Flexible(child: child),
           const SizedBox(width: 8),
           Semantics(
             label: 'New',

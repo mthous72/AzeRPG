@@ -90,7 +90,7 @@ void main() {
       expect(find.widgetWithText(TextField, 'Mara'), findsOneWidget);
       expect(find.text('Format: png'), findsOneWidget);
       expect(find.text('File: mara.png'), findsOneWidget);
-      expect(find.text('Role: Primary NPC'), findsOneWidget);
+      expect(find.text('Role: Main NPC'), findsOneWidget);
     });
 
     testWidgets('shows a safe error for a damaged PNG and blocks saving', (
