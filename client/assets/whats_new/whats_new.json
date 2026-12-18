@@ -5,8 +5,8 @@
       "lines": [
         "New players can start with a ready-made story (Tools, Starter quests), choosing a provider is simpler, and read-aloud can give each speaker their own voice.",
         "The play screen is simpler: a short tour shows the four controls that matter, and Map and Places are one entry, Map and places.",
-        "Play style, House rules, Content limits, Model, NPC actions and New places moved from the toolbar and Places into one Play settings sheet.",
-        "Characters, Campaign NPCs and NPC state are now one Characters screen, with a tab for each.",
+        "Per-campaign settings are one Play settings sheet, and Characters, Campaign NPCs and NPC state are one Characters screen.",
+        "Recap, Journal and Campaign outline are now one Story page: tap Recap, then pick a tab.",
         "Settings is a page on the home screen, and on the campaign list a tap plays: Rename, Export, Delete and the rest moved into the menu at the end of each row."
       ],
       "newDots": [
@@ -36,7 +36,10 @@
         "sheet-new-places",
         "characters-hub",
         "hub-roster",
-        "hub-main-npc"
+        "hub-main-npc",
+        "story-page",
+        "story-journal",
+        "story-outline"
       ]
     }
   ]

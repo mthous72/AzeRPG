@@ -42,11 +42,9 @@ import '../services/turn_stream_client.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'campaign_character_editing.dart';
-import 'journal_page.dart';
 import 'last_prompt_page.dart';
 import 'map_page.dart';
 import 'characters_hub_page.dart';
-import 'outline_review_page.dart';
 import 'places_page.dart';
 import 'widgets/characters_view.dart';
 import 'widgets/messages.dart';
@@ -57,6 +55,7 @@ import 'widgets/play/message_list.dart';
 import 'widgets/play/play_actions.dart';
 import 'widgets/play/play_banners.dart';
 import 'widgets/play/read_aloud.dart';
+import 'story_page.dart';
 import 'widgets/recap_flyout.dart';
 import 'widgets/save_file.dart';
 import 'widgets/new_dot.dart' show NewDotIds;
@@ -806,13 +805,19 @@ class _ConversationPageState extends State<ConversationPage>
     super.dispose();
   }
 
-  /// Opens the outline, then reloads: approving one changes the scene.
-  Future<void> _openOutline(OutlineService outlines) async {
+  /// Opens the Story page (#955) on [tab]: Recap, Journal and Campaign
+  /// outline. Approving an outline changes the scene, so it reloads after.
+  Future<void> _openStory([StoryTab tab = StoryTab.recap]) async {
+    final advanced = widget.advancedFeatures;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => OutlineReviewPage(
+        builder: (_) => StoryPage(
           campaignId: widget.campaignId,
-          outlines: outlines,
+          controller: _controller,
+          journal: advanced ? widget.journal : null,
+          outlines: advanced ? widget.outlines : null,
+          firstUse: widget.firstUse,
+          initial: tab,
         ),
       ),
     );
@@ -869,15 +874,6 @@ class _ConversationPageState extends State<ConversationPage>
       save: widget.saveStory,
     );
     if (message != null && mounted) context.showMessage(message);
-  }
-
-  void _openJournal(JournalService journal) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            JournalPage(campaignId: widget.campaignId, journal: journal),
-      ),
-    );
   }
 
   /// Opens Map and places on the view last used (#950); the page's own
@@ -1085,17 +1081,8 @@ class _ConversationPageState extends State<ConversationPage>
     VoidCallback? unlessBusy(VoidCallback action) =>
         controller.busy ? null : action;
     bool fits(int icons) => icons * _iconWidth <= width;
-    final outlines = widget.outlines;
     final cast = widget.cast;
-    final journal = widget.journal;
     final places = widget.places;
-    final outline = outlines == null
-        ? null
-        : PlayAction(
-            'Campaign outline',
-            Icons.account_tree_outlined,
-            unlessBusy(() => _openOutline(outlines)),
-          );
     // Simple mode keeps this under More; Advanced has the Characters hub's
     // roster tab instead (#954).
     final npcs = cast == null
@@ -1125,13 +1112,6 @@ class _ConversationPageState extends State<ConversationPage>
             key: const Key('play-settings'),
             firstUse: widget.firstUse,
             newDotId: NewDotIds.playSettings,
-          );
-    final journalAction = journal == null
-        ? null
-        : PlayAction(
-            'Journal',
-            Icons.menu_book_outlined,
-            unlessBusy(() => _openJournal(journal)),
           );
     final placesAction = places == null
         ? null
@@ -1188,7 +1168,18 @@ class _ConversationPageState extends State<ConversationPage>
             () => _openLastPrompt(controller, directorMode),
             key: const Key('last-prompt'),
           );
-    final recap = RecapButton(controller: controller);
+    // Journal and Campaign outline are tabs of the Story page (#955), which
+    // Recap opens; Simple mode has the recap only.
+    final hasMoreStory =
+        widget.advancedFeatures &&
+        (widget.journal != null || widget.outlines != null);
+    final recap = RecapButton(
+      controller: controller,
+      onOpen: _openStory,
+      alwaysOpens: hasMoreStory,
+      firstUse: widget.firstUse,
+      newDotId: hasMoreStory ? NewDotIds.storyPage : null,
+    );
     // It only reads, so a turn playing is fine (#514).
     final hasHub =
         _characters != null || widget.cast != null || widget.npcState != null;
@@ -1221,10 +1212,9 @@ class _ConversationPageState extends State<ConversationPage>
         ),
       ];
     }
-    final before = [outline, settings, lastPrompt].nonNulls.toList();
+    final before = [settings, lastPrompt].nonNulls.toList();
     final after = [
       characters,
-      journalAction,
       placesAction,
       reload,
       exportStory,
@@ -1241,29 +1231,23 @@ class _ConversationPageState extends State<ConversationPage>
     // strip keeps four buttons (#424); Map and places goes under More.
     // What still does not fit follows it.
     var placesIcon = characters == null ? placesAction : null;
-    var journalIcon = journalAction;
     int icons() =>
         2 + // Recap and More
         (characters == null ? 0 : 1) +
-        (journalIcon == null ? 0 : 1) +
         (placesIcon == null ? 0 : 1);
     if (!fits(icons())) placesIcon = null;
-    if (!fits(icons())) journalIcon = null;
     return [
       recap,
       if (characters != null) characters.asIcon(),
-      if (journalIcon != null) journalIcon.asIcon(),
       if (placesIcon != null) placesIcon.asIcon(),
       MoreActions(
         groups: [
           [
-            if (journalIcon == null) journalAction,
             if (placesIcon == null) placesAction,
             reload,
             exportStory,
             readAloud,
           ].nonNulls.toList(),
-          [outline].nonNulls.toList(),
           [settings, lastPrompt].nonNulls.toList(),
         ],
       ),

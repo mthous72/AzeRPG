@@ -1283,7 +1283,11 @@ void main() {
       await openPlay(tester, outlines: service);
       expect(find.byKey(const Key('current-scene')), findsNothing);
 
-      await tester.tap(find.byTooltip('Campaign outline'));
+      // The outline is a tab of the Story page that Recap opens (#955).
+      expect(find.byTooltip('Campaign outline'), findsNothing);
+      await tester.tap(find.byTooltip('Recap'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('story-tab-outline')));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('outline-brief')),
@@ -1293,7 +1297,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Approve'));
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      await tester.tap(find.byKey(const Key('close-recap')));
       await tester.pumpAndSettle();
 
       expect(

@@ -1,3 +1,4 @@
+import 'package:azerpg_client/screens/story_page.dart';
 import 'package:azerpg_client/screens/widgets/recap_flyout.dart';
 import 'package:azerpg_client/services/conversation/conversation_cache.dart';
 import 'package:azerpg_client/services/conversation/conversation_controller.dart';
@@ -13,7 +14,7 @@ void main() {
   const recapKey = Key('recap');
   final longRecap = List.filled(200, 'line').join('\n');
 
-  /// Pumps an app bar holding the recap button, after loading [provider]'s
+  /// Pumps an app bar whose recap button opens the Story page, after loading [provider]'s
   /// recap into a real controller.
   Future<ConversationController> pump(
     WidgetTester tester,
@@ -29,8 +30,22 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: storybookTheme(),
-        home: Scaffold(
-          appBar: AppBar(actions: [RecapButton(controller: controller)]),
+        home: Builder(
+          builder: (context) => Scaffold(
+            appBar: AppBar(
+              actions: [
+                RecapButton(
+                  controller: controller,
+                  onOpen: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          StoryPage(campaignId: 'c', controller: controller),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -49,24 +64,24 @@ void main() {
     await tester.tap(find.byKey(const Key('open-recap')));
     await tester.pumpAndSettle();
     expect(find.byKey(recapKey), findsNothing);
-    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(StoryPage), findsNothing);
   });
 
   testWidgets('opens and shows the recap', (tester) async {
     await pump(tester, FakeTurnProvider(recap: 'Recap: So far.'));
 
     expect(find.byKey(recapKey), findsNothing);
-    await openRecap(tester);
-
-    expect(tester.widget<Text>(find.byKey(recapKey)).data, 'Recap: So far.');
-    expect(find.text('The story so far'), findsOneWidget);
-    expect(find.byKey(const Key('recap-notice')), findsNothing);
     expect(
       tester
           .widget<Badge>(find.byKey(const Key('recap-notice-dot')))
           .isLabelVisible,
       isFalse,
     );
+    await openRecap(tester);
+
+    expect(tester.widget<Text>(find.byKey(recapKey)).data, 'Recap: So far.');
+    expect(find.text('The story so far'), findsOneWidget);
+    expect(find.byKey(const Key('recap-notice')), findsNothing);
   });
 
   testWidgets('closes with the close button', (tester) async {
@@ -74,15 +89,6 @@ void main() {
     await openRecap(tester);
 
     await tester.tap(find.byKey(const Key('close-recap')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(recapKey), findsNothing);
-  });
-
-  testWidgets('closes on a tap outside the sheet', (tester) async {
-    await pump(tester, FakeTurnProvider(recap: 'Recap: So far.'));
-    await openRecap(tester);
-
-    await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     expect(find.byKey(recapKey), findsNothing);
   });
@@ -155,20 +161,8 @@ void main() {
         find.byKey(const Key('close-recap')).hitTestable(),
         findsOneWidget,
       );
-      // The BottomSheet fills the screen width and centres its Material,
-      // capped at the Material 3 default of 640.
-      final width = tester
-          .getSize(
-            find
-                .descendant(
-                  of: find.byType(BottomSheet),
-                  matching: find.byType(Material),
-                )
-                .first,
-          )
-          .width;
-      expect(width, lessThanOrEqualTo(640));
-      if (size.width < 640) expect(width, size.width);
+      // The page fills the screen, with the recap in it.
+      expect(tester.getSize(find.byType(StoryPage)).width, size.width);
 
       await tester.tap(find.byKey(const Key('close-recap')));
       await tester.pumpAndSettle();

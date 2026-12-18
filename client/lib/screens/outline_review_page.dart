@@ -9,6 +9,7 @@ import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'widgets/director_mode.dart';
+import 'widgets/hub_tab_body.dart';
 import 'widgets/messages.dart';
 import 'widgets/confirm_dialog.dart';
 
@@ -24,11 +25,16 @@ class OutlineReviewPage extends StatefulWidget {
   const OutlineReviewPage({
     required this.campaignId,
     required this.outlines,
+    this.embedded = false,
     super.key,
   });
 
   final String campaignId;
   final OutlineService outlines;
+
+  /// Built as a tab of the Story page (#955): a scrolling column, not an
+  /// open book.
+  final bool embedded;
 
   /// Recorded as the reason when the player approves an outline.
   static const approvedReason = 'Approved by the player.';
@@ -468,6 +474,9 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
         : latest == null || _formOpen
         ? _form(latest)
         : _outline(latest);
+    if (widget.embedded) {
+      return hubTabBody(null, [...pages.left, ...pages.right]);
+    }
     return OpenBook.pages(
       title: 'Campaign outline',
       left: pages.left,
