@@ -261,10 +261,12 @@ String contentLimitsText(ContentLimits? limits, {bool includeHeat = false}) {
           'flirting, romantic or sexual content.'
     else if (set.explicitness == Explicitness.suggestive)
       '- Romance is allowed: affection, romantic tension and kissing, '
-          'never explicit sexual content.'
+          'never explicit sexual content. Let it build slowly through '
+          'glances, near-touches, held silences and what is left unsaid.'
     else
       '- Romance is allowed, but fade to black: cut away before anything '
-          'sexual or explicit.',
+          'sexual or explicit. Let the tension build through glances, touch '
+          'and what is left unsaid before the cut.',
     if (themes.isNotEmpty) '- Leave these themes out of the story: $themes.',
     if (set.handling == LimitHandling.stepOut)
       '- If the player pushes past a limit, step out of the story, say '
