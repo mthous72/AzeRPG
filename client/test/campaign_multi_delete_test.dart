@@ -8,6 +8,9 @@ import 'package:azerpg_client/services/portable/campaign_porter.dart';
 import 'package:azerpg_client/services/portable/safety_copies.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/campaign_row_menu.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'campaign_portability_test.dart' show seedCampaign;
@@ -151,7 +154,7 @@ void main() {
       await tapKey(tester, 'campaigns-select');
       expect(find.text('0 selected'), findsOneWidget);
       // The row actions give way to checkboxes.
-      expect(find.byTooltip('Delete Marsh Lights'), findsNothing);
+      expect(rowMenuButton('Marsh Lights'), findsNothing);
 
       await tapKey(tester, 'campaign-select-c1');
       await tapKey(tester, 'campaign-select-c2');
@@ -222,7 +225,7 @@ void main() {
 
       await tapKey(tester, 'selection-cancel');
       expect(find.byKey(const Key('selection-count')), findsNothing);
-      expect(find.byTooltip('Delete Ash Road'), findsOneWidget);
+      expect(rowMenuButton('Ash Road'), findsOneWidget);
     });
   });
 }

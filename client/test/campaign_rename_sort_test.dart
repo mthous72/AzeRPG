@@ -14,6 +14,9 @@ import 'package:azerpg_client/services/portable/campaign_bundle.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/campaign_row_menu.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'campaign_portability_test.dart' show character, seedCampaign, turn;
@@ -418,7 +421,7 @@ void main() {
         (tester) async {
           await open(tester, advanced: advanced);
 
-          await tester.tap(find.byKey(const Key('rename-a')));
+          await tapRowAction(tester, 'Alpha', 'Rename');
           await tester.pumpAndSettle();
           expect(
             find.textContaining('The story model sees the title'),
@@ -441,7 +444,7 @@ void main() {
     testWidgets('a blank title cannot be saved', (tester) async {
       await open(tester, advanced: false);
 
-      await tester.tap(find.byKey(const Key('rename-a')));
+      await tapRowAction(tester, 'Alpha', 'Rename');
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('rename-title')), '   ');
       await tester.pump();

@@ -22,6 +22,7 @@ import 'safety_copies_page.dart';
 import 'snapshot_restore_page.dart';
 import 'widgets/backup_restore.dart' show restoredMessage;
 import 'widgets/messages.dart';
+import 'widgets/new_dot.dart';
 import 'widgets/play_style_choice.dart' show playStyleLabel;
 import 'widgets/confirm_dialog.dart';
 import 'widgets/save_file.dart';
@@ -79,6 +80,18 @@ class ResumeCampaignPage extends StatefulWidget {
 
   @override
   State<ResumeCampaignPage> createState() => _ResumeCampaignPageState();
+}
+
+/// One item of a row's overflow menu (#952): [id] prefixes its key, [dotId]
+/// is its New dot, [run] its action.
+class _RowAction {
+  const _RowAction(this.id, this.label, this.icon, this.dotId, this.run);
+
+  final String id;
+  final String label;
+  final IconData icon;
+  final String dotId;
+  final VoidCallback run;
 }
 
 class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
@@ -665,129 +678,187 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
     CampaignSummary campaign, {
     required bool idle,
     required bool portable,
-  }) => ListTile(
-    title: Text(campaign.title),
-    // The actions go under the title, not beside it: beside it, on a
-    // phone with every action shown, they left the title one letter
-    // wide (#483). Above them, when it was last played, its turns and
-    // its cast (#547).
-    subtitle: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (campaignDetails(
-              campaign,
-              DateTime.now(),
-              playStyle: widget.play.advancedFeatures,
-            )
-            case final details?)
-          Text(details, key: Key('campaign-details-${campaign.id}')),
-        Wrap(
-          children: [
-            // In both modes (#547).
-            IconButton(
-              key: Key('rename-${campaign.id}'),
-              tooltip: 'Rename ${campaign.title}',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: idle ? () => _rename(campaign) : null,
-            ),
-            // In both modes (#548).
-            if (widget.play.story case final story?)
-              IconButton(
-                key: Key('export-story-${campaign.id}'),
-                tooltip: 'Export story of ${campaign.title}',
-                icon: const Icon(Icons.article_outlined),
-                onPressed: idle ? () => _exportStory(story, campaign) : null,
-              ),
-            if (portable)
-              IconButton(
-                tooltip: 'Export ${campaign.title}',
-                icon: const Icon(Icons.save_alt),
-                onPressed: idle ? () => _export([campaign]) : null,
-              ),
-            if (widget.play.outlines case final outlines?
-                when widget.play.advancedFeatures)
-              IconButton(
-                tooltip: 'Outline of ${campaign.title}',
-                icon: const Icon(Icons.account_tree_outlined),
-                onPressed: idle
-                    ? () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => OutlineReviewPage(
-                            campaignId: campaign.id,
-                            outlines: outlines,
-                          ),
-                        ),
-                      )
-                    : null,
-              ),
-            if (widget.play.journal case final journal?
-                when widget.play.advancedFeatures)
-              IconButton(
-                tooltip: 'Journal of ${campaign.title}',
-                icon: const Icon(Icons.menu_book_outlined),
-                onPressed: idle
-                    ? () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => JournalPage(
-                            campaignId: campaign.id,
-                            journal: journal,
-                          ),
-                        ),
-                      )
-                    : null,
-              ),
-            if (widget.play.advancedFeatures)
-              IconButton(
-                tooltip: 'Restore snapshot',
-                icon: const Icon(Icons.history),
-                onPressed: idle ? () => _openSnapshots(campaign) : null,
-              ),
-            // In both modes (#515): it opens the campaign's characters
-            // without starting play.
-            if ((widget.play.characters, widget.play.cast) case (
-              final characters?,
-              final cast?,
-            ))
-              IconButton(
-                key: Key('edit-characters-${campaign.id}'),
-                tooltip: 'Edit characters of ${campaign.title}',
-                icon: const Icon(Icons.manage_accounts_outlined),
-                onPressed: idle
-                    ? () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => CampaignCharactersPage(
-                            campaignId: campaign.id,
-                            title: campaign.title,
-                            characters: characters,
-                            cast: cast,
-                            advancedFeatures: widget.play.advancedFeatures,
-                          ),
-                        ),
-                      )
-                    : null,
-              ),
-            // In both modes (#563).
-            if (widget.duplicator case final duplicator?)
-              IconButton(
-                key: Key('duplicate-${campaign.id}'),
-                tooltip: 'Duplicate ${campaign.title}',
-                icon: const Icon(Icons.copy_all_outlined),
-                onPressed: idle ? () => _duplicate(duplicator, campaign) : null,
-              ),
-            if (widget.deleter != null)
-              IconButton(
-                tooltip: 'Delete ${campaign.title}',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: idle ? () => _delete(campaign) : null,
-              ),
-          ],
+  }) {
+    final details = campaignDetails(
+      campaign,
+      DateTime.now(),
+      playStyle: widget.play.advancedFeatures,
+    );
+    return ListTile(
+      title: Text(campaign.title),
+      // A tap anywhere on the row plays; every other action is one labelled
+      // item in the overflow menu at the end of the row (#952), so a row has
+      // one trailing control instead of six to nine. Under the title, when it
+      // was last played, its turns and its cast (#547).
+      subtitle: details == null
+          ? null
+          : Text(details, key: Key('campaign-details-${campaign.id}')),
+      trailing: _rowMenu(campaign, idle: idle, portable: portable),
+      // Not ListTile(enabled: false), which would grey the title: the
+      // disabled buttons show the page is busy (#539).
+      onTap: idle ? () => _play(campaign) : null,
+    );
+  }
+
+  /// The overflow menu of [campaign]'s row (#952): every action except play,
+  /// each with a text label. The Advanced-only items stay gated.
+  Widget _rowMenu(
+    CampaignSummary campaign, {
+    required bool idle,
+    required bool portable,
+  }) {
+    final play = widget.play;
+    final advanced = play.advancedFeatures;
+    final items = <_RowAction>[
+      _RowAction(
+        'rename',
+        'Rename',
+        Icons.edit_outlined,
+        NewDotIds.resumeRename,
+        () => _rename(campaign),
+      ),
+      // In both modes (#548).
+      if (play.story case final story?)
+        _RowAction(
+          'export-story',
+          'Export story',
+          Icons.article_outlined,
+          NewDotIds.resumeExportStory,
+          () => _exportStory(story, campaign),
         ),
+      // Not the Export all icon of the app bar (#952).
+      if (portable)
+        _RowAction(
+          'export',
+          'Export campaign',
+          Icons.upload_file_outlined,
+          NewDotIds.resumeExport,
+          () => _export([campaign]),
+        ),
+      if (play.outlines case final outlines? when advanced)
+        _RowAction(
+          'outline',
+          'Outline',
+          Icons.account_tree_outlined,
+          NewDotIds.resumeOutline,
+          () => _push(
+            OutlineReviewPage(campaignId: campaign.id, outlines: outlines),
+          ),
+        ),
+      if (play.journal case final journal? when advanced)
+        _RowAction(
+          'journal',
+          'Journal',
+          Icons.menu_book_outlined,
+          NewDotIds.resumeJournal,
+          () => _push(JournalPage(campaignId: campaign.id, journal: journal)),
+        ),
+      if (advanced)
+        _RowAction(
+          'snapshots',
+          'Restore snapshot',
+          Icons.history,
+          NewDotIds.resumeSnapshots,
+          () => _openSnapshots(campaign),
+        ),
+      // In both modes (#515): it opens the campaign's characters without
+      // starting play.
+      if ((play.characters, play.cast) case (final characters?, final cast?))
+        _RowAction(
+          'edit-characters',
+          'Edit characters',
+          Icons.manage_accounts_outlined,
+          NewDotIds.resumeCharacters,
+          () => _push(
+            CampaignCharactersPage(
+              campaignId: campaign.id,
+              title: campaign.title,
+              characters: characters,
+              cast: cast,
+              advancedFeatures: advanced,
+            ),
+          ),
+        ),
+      // In both modes (#563).
+      if (widget.duplicator case final duplicator?)
+        _RowAction(
+          'duplicate',
+          'Duplicate',
+          Icons.copy_all_outlined,
+          NewDotIds.resumeDuplicate,
+          () => _duplicate(duplicator, campaign),
+        ),
+      if (widget.deleter != null)
+        _RowAction(
+          'delete',
+          'Delete',
+          Icons.delete_outline,
+          NewDotIds.resumeDelete,
+          () => _delete(campaign),
+        ),
+    ];
+    final store = play.firstUse;
+    // Like NewDot, but the label may wrap beside the dot at large text.
+    Widget label(_RowAction item) => store == null
+        ? Text(item.label)
+        : ListenableBuilder(
+            listenable: store,
+            builder: (context, _) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: Text(item.label)),
+                if (store.isNew(item.dotId)) ...[
+                  const SizedBox(width: 8),
+                  Semantics(
+                    label: 'New',
+                    child: Badge(
+                      key: Key('new-dot-${item.dotId}'),
+                      smallSize: 8,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+    final button = PopupMenuButton<_RowAction>(
+      key: Key('row-menu-${campaign.id}'),
+      tooltip: 'Actions for ${campaign.title}',
+      enabled: idle,
+      style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+      onSelected: (item) {
+        if (store != null) unawaited(store.markOpened(item.dotId));
+        item.run();
+      },
+      itemBuilder: (_) => [
+        for (final item in items)
+          PopupMenuItem<_RowAction>(
+            key: Key('${item.id}-${campaign.id}'),
+            value: item,
+            child: Row(
+              children: [
+                Icon(item.icon),
+                const SizedBox(width: 12),
+                Flexible(child: label(item)),
+              ],
+            ),
+          ),
       ],
-    ),
-    // Not ListTile(enabled: false), which would grey the title: the
-    // disabled buttons show the page is busy (#539).
-    onTap: idle ? () => _play(campaign) : null,
-  );
+    );
+    if (store == null) return button;
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => store.anyNew(NewDotIds.inResumeMenu)
+          ? Badge(
+              key: Key('row-menu-new-dot-${campaign.id}'),
+              smallSize: 8,
+              child: button,
+            )
+          : button,
+    );
+  }
+
+  Future<void> _push(Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
   /// Opens [campaign] for play.
   Future<void> _play(CampaignSummary campaign) =>

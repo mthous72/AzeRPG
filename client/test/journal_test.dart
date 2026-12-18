@@ -27,6 +27,9 @@ import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:azerpg_client/theme/open_book.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/campaign_row_menu.dart';
+
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -983,9 +986,9 @@ void main() {
         () => play(direct([reply('The gate opens.')]), 'open the gate'),
       );
       await openList(tester, journal: journal);
-      expect(find.byTooltip('Restore snapshot'), findsOneWidget);
+      expect(await rowOffers(tester, 'Ash Coast', 'Restore snapshot'), isTrue);
 
-      await tester.tap(find.byTooltip('Journal of Ash Coast'));
+      await tapRowAction(tester, 'Ash Coast', 'Journal');
       await tester.pumpAndSettle();
 
       expect(find.byType(JournalPage), findsOneWidget);
@@ -998,8 +1001,8 @@ void main() {
       expect(find.byTooltip('Reload campaign'), findsOneWidget);
 
       await openList(tester);
-      expect(find.byTooltip('Journal of Ash Coast'), findsNothing);
-      expect(find.byTooltip('Restore snapshot'), findsOneWidget);
+      expect(await rowOffers(tester, 'Ash Coast', 'Journal'), isFalse);
+      expect(await rowOffers(tester, 'Ash Coast', 'Restore snapshot'), isTrue);
     });
   });
 }

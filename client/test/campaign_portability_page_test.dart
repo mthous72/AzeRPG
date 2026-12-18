@@ -6,6 +6,9 @@ import 'package:azerpg_client/services/portable/campaign_bundle.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
 import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/campaign_row_menu.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/local_cache.dart';
@@ -73,7 +76,7 @@ void main() {
   testWidgets('exports one campaign to the chosen file', (tester) async {
     await open(tester);
 
-    await tester.tap(find.byTooltip('Export Marsh Lights'));
+    await tapRowAction(tester, 'Marsh Lights', 'Export campaign');
     await tester.pumpAndSettle();
 
     final (name, bytes) = saved.single;
@@ -108,7 +111,7 @@ void main() {
     );
     await open(tester);
 
-    await tester.tap(find.byTooltip('Export Long Road'));
+    await tapRowAction(tester, 'Long Road', 'Export campaign');
     await tester.pumpAndSettle();
 
     expect(saved, hasLength(1));
@@ -126,7 +129,7 @@ void main() {
   ) async {
     await open(tester, maxBytes: 1000);
 
-    await tester.tap(find.byTooltip('Export Marsh Lights'));
+    await tapRowAction(tester, 'Marsh Lights', 'Export campaign');
     await tester.pumpAndSettle();
 
     expect(saved, isEmpty, reason: 'no file is written');

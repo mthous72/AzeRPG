@@ -22,6 +22,9 @@ import 'package:azerpg_client/screens/widgets/director_mode.dart';
 import 'package:azerpg_client/theme/open_book.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/campaign_row_menu.dart';
+
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -1231,7 +1234,7 @@ void main() {
       await service.generate(campaignId, parameters);
       await openList(tester, outlines: service);
 
-      await tester.tap(find.byTooltip('Outline of Ash Coast'));
+      await tapRowAction(tester, 'Ash Coast', 'Outline');
       await tester.pumpAndSettle();
 
       expect(find.text('Campaign outline'), findsOneWidget);
@@ -1243,8 +1246,8 @@ void main() {
     ) async {
       await openList(tester);
 
-      expect(find.byTooltip('Outline of Ash Coast'), findsNothing);
-      expect(find.byTooltip('Restore snapshot'), findsOneWidget);
+      expect(await rowOffers(tester, 'Ash Coast', 'Outline'), isFalse);
+      expect(await rowOffers(tester, 'Ash Coast', 'Restore snapshot'), isTrue);
     });
   });
 

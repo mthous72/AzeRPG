@@ -10,6 +10,9 @@ import 'package:azerpg_client/services/local_database_api.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/campaign_row_menu.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'campaign_portability_test.dart' show seedCampaign;
@@ -249,7 +252,7 @@ void main() {
         await seed(tester);
         await openResume(tester, advanced: advanced);
 
-        await tester.tap(find.byTooltip('Duplicate Marsh Lights'));
+        await tapRowAction(tester, 'Marsh Lights', 'Duplicate');
         await tester.pumpAndSettle();
 
         expect(
@@ -276,7 +279,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Duplicate Marsh Lights'), findsNothing);
+      expect(await rowOffers(tester, 'Marsh Lights', 'Duplicate'), isFalse);
     });
 
     testWidgets('Branch on a bookmark starts a new campaign from that turn', (
@@ -353,7 +356,7 @@ void main() {
       addTearDown(tester.view.reset);
       await seed(tester);
       await openResume(tester, advanced: true);
-      await tester.tap(find.byTooltip('Restore snapshot'));
+      await tapRowAction(tester, 'Marsh Lights', 'Restore snapshot');
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Branch from turn 1'));
       await tester.pumpAndSettle();

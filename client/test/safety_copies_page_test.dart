@@ -12,6 +12,9 @@ import 'package:azerpg_client/services/portable/safety_copies.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:azerpg_client/services/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/campaign_row_menu.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'campaign_portability_test.dart' show seedCampaign;
@@ -117,7 +120,7 @@ void main() {
   }
 
   Future<void> delete(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Delete Marsh Lights'));
+    await tapRowAction(tester, 'Marsh Lights', 'Delete');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('delete-confirm')));
     await tester.pumpAndSettle();
@@ -138,7 +141,7 @@ void main() {
     await seed(tester);
     await open(tester);
 
-    await tester.tap(find.byTooltip('Delete Marsh Lights'));
+    await tapRowAction(tester, 'Marsh Lights', 'Delete');
     await tester.pumpAndSettle();
     expect(
       find.textContaining('A safety copy is kept for 7 days'),

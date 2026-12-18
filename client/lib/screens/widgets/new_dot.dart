@@ -16,6 +16,31 @@ abstract final class NewDotIds {
   static const settingsUpdates = 'settings-automatic-updates';
   static const settingsWhatsNew = 'settings-whats-new';
 
+  // The items of a campaign row's overflow menu on the resume list (#952).
+  static const resumeRename = 'resume-rename';
+  static const resumeExportStory = 'resume-export-story';
+  static const resumeExport = 'resume-export';
+  static const resumeOutline = 'resume-outline';
+  static const resumeJournal = 'resume-journal';
+  static const resumeSnapshots = 'resume-restore-snapshot';
+  static const resumeCharacters = 'resume-edit-characters';
+  static const resumeDuplicate = 'resume-duplicate';
+  static const resumeDelete = 'resume-delete';
+
+  /// The dots in a resume row's overflow menu, each cleared when its item is
+  /// used once.
+  static const inResumeMenu = [
+    resumeRename,
+    resumeExportStory,
+    resumeExport,
+    resumeOutline,
+    resumeJournal,
+    resumeSnapshots,
+    resumeCharacters,
+    resumeDuplicate,
+    resumeDelete,
+  ];
+
   /// The dots inside the Settings screen, cleared when it is closed.
   static const inSettings = [
     settingsTheme,

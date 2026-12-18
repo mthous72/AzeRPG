@@ -7,7 +7,7 @@
         "Choosing a provider is simpler. Three free options come first, each with the steps to get a key.",
         "Read-aloud can give each speaker their own voice, and it plays smoothly by loading the next clip ahead.",
         "The play screen is simpler: a short tour shows the four controls that matter, and Map and Places are one entry, Map and places.",
-        "Settings is now a page on the home screen. Theme, Start-up mode, Advanced features, update checks and What's new moved there from Tools."
+        "Settings is a page on the home screen, and on the campaign list a tap plays: Rename, Export, Delete and the rest moved into the menu at the end of each row."
       ],
       "newDots": [
         "starter-quests",
@@ -17,7 +17,16 @@
         "settings-advanced-features",
         "settings-startup-mode",
         "settings-automatic-updates",
-        "settings-whats-new"
+        "settings-whats-new",
+        "resume-rename",
+        "resume-export-story",
+        "resume-export",
+        "resume-outline",
+        "resume-journal",
+        "resume-restore-snapshot",
+        "resume-edit-characters",
+        "resume-duplicate",
+        "resume-delete"
       ]
     }
   ]
