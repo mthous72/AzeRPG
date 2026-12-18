@@ -19,6 +19,7 @@ import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/recap.dart';
 import 'support/settle.dart';
+import 'support/diagnostics.dart';
 
 const campaignId = 'c';
 
@@ -342,8 +343,7 @@ void main() {
         title: 'The Quay',
         objective: 'Find the ship.',
       );
-      await tester.tap(find.byTooltip('Reload campaign'));
-      await tester.pumpAndSettle();
+      await reloadCampaign(tester);
 
       expect(shown(tester), 'Scene: The Quay\nObjective: Find the ship.');
     });
@@ -354,7 +354,9 @@ void main() {
       await open(tester, _SceneFailingProvider());
 
       expect(find.byKey(const Key('current-scene')), findsNothing);
+      await openDiagnostics(tester);
       expect(find.text('Status: ready'), findsOneWidget);
+      await closeDiagnostics(tester);
       await openRecap(tester);
       expect(find.text('Recap: So far.'), findsOneWidget);
     });
@@ -414,7 +416,9 @@ void main() {
       await open(tester, _PlaceFailingProvider());
 
       expect(find.byKey(const Key('current-place')), findsNothing);
+      await openDiagnostics(tester);
       expect(find.text('Status: ready'), findsOneWidget);
+      await closeDiagnostics(tester);
       await openRecap(tester);
       expect(find.text('Recap: So far.'), findsOneWidget);
     });

@@ -22,6 +22,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/diagnostics.dart';
 
 const campaignId = 'c';
 
@@ -258,8 +259,7 @@ void main() {
       expect(find.byKey(const Key('current-scene')), findsOneWidget);
 
       // It stays away while the campaign is on the same beat.
-      await tester.tap(find.byTooltip('Reload campaign'));
-      await tester.pumpAndSettle();
+      await reloadCampaign(tester);
       expect(prompt, findsNothing);
     });
 
@@ -276,8 +276,7 @@ void main() {
         objective: 'Find the ship.',
         pacing: PacingPrompt(beatId: 'beat-2', message: 'Ask a sailor.'),
       );
-      await tester.tap(find.byTooltip('Reload campaign'));
-      await tester.pumpAndSettle();
+      await reloadCampaign(tester);
 
       expect(find.text('Suggestion: Ask a sailor.'), findsOneWidget);
     });

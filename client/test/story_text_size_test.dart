@@ -194,7 +194,6 @@ void main() {
         closeTo(21, 1e-9),
       );
       expect(_scaleOf(tester, find.text('Play')), 14);
-      expect(_scaleOf(tester, find.textContaining('Status:')), 14);
 
       await tester.tap(find.byTooltip('Text size'));
       await tester.pumpAndSettle();
@@ -270,7 +269,6 @@ void main() {
       }
       expect(database.settings[StoryTextSizeStore.key], 150);
       expect(_scaleOf(tester, find.text('The door opens.')), closeTo(42, 1e-9));
-      expect(_scaleOf(tester, find.textContaining('Status:')), 28);
       // The app bar clamps its own title; the story size does not change it.
       expect(_scaleOf(tester, find.text('Play')), title);
     });

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:azerpg_client/main.dart';
+import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/screens/turn_events_page.dart';
 import 'package:azerpg_client/services/app_services.dart';
 import 'package:azerpg_client/services/crash/turn_events.dart';
@@ -23,6 +24,7 @@ import 'support/app_storage.dart';
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/advanced_features.dart';
+import 'support/diagnostics.dart';
 import 'support/turn_stream.dart';
 
 final time = DateTime.utc(2026, 12, 10, 9, 30);
@@ -403,7 +405,29 @@ void main() {
       expect(find.text('Outline · ok'), findsOneWidget);
     });
 
-    testWidgets('opens from the home screen', (tester) async {
+    testWidgets('opens from Behind the scenes on the play screen (#956)', (
+      tester,
+    ) async {
+      final store = TurnEventStore(SecureStorageCacheStore(MemoryStorage()));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConversationPage(
+            campaignId: 'c',
+            cache: SecureStorageCacheStore(MemoryStorage()),
+            streamClient: FakeTurnProvider().client,
+            turnEvents: store,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openDiagnostics(tester);
+      await tester.tap(find.byKey(const Key('turn-events')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TurnEventsPage), findsOneWidget);
+    });
+
+    testWidgets('is no longer under Tools on the home screen', (tester) async {
       final services = AppServices(
         mode: ProviderMode.offline,
         database: withAdvancedFeatures(),
@@ -412,17 +436,11 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(home: CampaignsPage(services: services)),
       );
-
-      // The support screens are under Tools (#337).
       await tester.tap(find.text('Tools'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Turn events'));
-      // The menu closes, then the screen opens.
-      await tester.pump();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.byType(TurnEventsPage), findsOneWidget);
+      expect(find.text('Crash reports'), findsOneWidget);
+      expect(find.text('Turn events'), findsNothing);
     });
   });
 

@@ -28,6 +28,7 @@ import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/npc_entries.dart';
 import 'support/sse.dart';
+import 'support/diagnostics.dart';
 
 const campaignId = 'c';
 const npcId = 'npc-c';
@@ -858,7 +859,7 @@ void main() {
       await openPlay(tester);
 
       expect(find.byTooltip('Characters'), findsNothing);
-      expect(find.byTooltip('Reload campaign'), findsOneWidget);
+      expect(await reloadOffered(tester), isTrue);
     });
   });
 }

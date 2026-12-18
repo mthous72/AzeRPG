@@ -72,7 +72,7 @@ class SessionCost {
   /// The tokens part of [summary]: the total, and when any were read from
   /// the cache, the prompt tokens and how many of them were (#532).
   String get _tokens => [
-    '${formatTokens(totalTokens)} tokens',
+    '${formatTokens(totalTokens)} pieces of text',
     if (cachedTokens > 0)
       '${formatTokens(promptTokens)} in '
           '(${formatTokens(cachedTokens)} cached)',

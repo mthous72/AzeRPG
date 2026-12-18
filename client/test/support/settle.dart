@@ -40,8 +40,9 @@ Future<void> waitForFinder(
 );
 
 /// Default idle check: no turn running. Looks for what the play screen
-/// shows while one does (spinner, turn progress bar, Status connecting or
-/// streaming, Thinking...). The Send button is no signal: it stays
+/// shows while one does (spinner, turn progress bar, the Stop button,
+/// Thinking...). The status line moved to Behind the scenes (#956), so Stop
+/// stands in for it. The Send button is no signal: it stays
 /// disabled after a failed or offline turn.
 bool pageIdle() {
   if (find.byType(CircularProgressIndicator).evaluate().isNotEmpty) {
@@ -51,10 +52,7 @@ bool pageIdle() {
     return false;
   }
   if (find.text('Thinking…').evaluate().isNotEmpty) return false;
-  return find
-      .textContaining(RegExp('Status: (connecting|streaming)'))
-      .evaluate()
-      .isEmpty;
+  return find.byKey(const Key('stop-turn')).evaluate().isEmpty;
 }
 
 /// Lets the turn and the reload after it finish: pumpAndSettle, then waits

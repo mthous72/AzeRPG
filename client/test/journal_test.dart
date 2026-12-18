@@ -37,6 +37,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/diagnostics.dart';
 
 const campaignId = 'c';
 
@@ -1002,7 +1003,7 @@ void main() {
     testWidgets('without a journal service there is no way in', (tester) async {
       await openPlay(tester);
       expect(find.byTooltip('Journal'), findsNothing);
-      expect(find.byTooltip('Reload campaign'), findsOneWidget);
+      expect(await reloadOffered(tester), isTrue);
 
       await openList(tester);
       expect(await rowOffers(tester, 'Ash Coast', 'Journal'), isFalse);

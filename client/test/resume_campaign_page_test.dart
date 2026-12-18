@@ -37,6 +37,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/model_router.dart';
+import 'support/diagnostics.dart';
 
 class OfflineCampaignApi extends FakeCampaignStore {
   OfflineCampaignApi();
@@ -255,8 +256,11 @@ void main() {
       expect(page.directorMode, same(directorMode));
       expect(page.defaultModels, same(defaultModels));
       expect(page.characters, same(characters));
-      // Last prompt shows only with director mode passed (#471).
+      // Last prompt, on Behind the scenes (#956), shows only with director
+      // mode passed (#471).
+      await openDiagnostics(tester);
       expect(find.byKey(const Key('last-prompt')), findsOneWidget);
+      await closeDiagnostics(tester);
       expect(find.byKey(const Key('open-characters')), findsOneWidget);
     });
   });

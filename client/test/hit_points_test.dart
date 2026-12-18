@@ -26,6 +26,7 @@ import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
 import 'support/message_text.dart';
+import 'support/diagnostics.dart';
 
 const campaignId = 'c';
 const userId = 'user-c';
@@ -844,8 +845,7 @@ void main() {
       expect(find.text('Edrin: frightened'), findsOneWidget);
 
       provider.status = const [];
-      await tester.tap(find.byTooltip('Reload campaign'));
-      await tester.pumpAndSettle();
+      await reloadCampaign(tester);
       expect(find.textContaining('hit points'), findsNothing);
     });
   });

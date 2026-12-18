@@ -30,7 +30,10 @@ void main() {
     expect(cost.totalTokens, 11330);
     expect(cost.cost, closeTo(0.0215, 1e-9));
     expect(cost.model, 'b/two');
-    expect(cost.summary, 'Session cost ≈ \$0.022 · 2 requests · 11.3k tokens');
+    expect(
+      cost.summary,
+      'Session cost ≈ \$0.022 · 2 requests · 11.3k pieces of text',
+    );
   });
 
   test('says how many requests were not priced', () {
@@ -49,7 +52,7 @@ void main() {
     expect(cost.hasCost, isTrue);
     expect(
       cost.summary,
-      'Session cost ≈ \$0.0001 · 2 requests · 20 tokens · 1 not priced',
+      'Session cost ≈ \$0.0001 · 2 requests · 20 pieces of text · 1 not priced',
     );
   });
 
@@ -62,7 +65,7 @@ void main() {
 
     expect(cost.cost, 0);
     expect(cost.hasCost, isFalse);
-    expect(cost.summary, 'Session usage · 2 requests · 1.0k tokens');
+    expect(cost.summary, 'Session usage · 2 requests · 1.0k pieces of text');
   });
 
   test('formats small and large amounts', () {

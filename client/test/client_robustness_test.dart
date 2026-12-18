@@ -20,6 +20,7 @@ import 'package:azerpg_client/services/local_cache.dart';
 import 'support/app_storage.dart';
 import 'support/fakes.dart';
 import 'support/recap.dart';
+import 'support/diagnostics.dart';
 
 /// Parses [chunks] (sent as separate network reads) into events.
 Future<List<SseEvent>> _parse(List<String> chunks) =>
@@ -252,7 +253,9 @@ void main() {
       isNotNull,
     );
     expect(find.text('A quiet road.'), findsOneWidget);
+    await openDiagnostics(tester);
     expect(find.text('Status: ready'), findsOneWidget);
+    await closeDiagnostics(tester);
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
 
     await openRecap(tester);

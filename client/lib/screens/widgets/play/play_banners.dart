@@ -193,7 +193,7 @@ class SessionCostBar extends StatelessWidget {
           ? 'An estimate from what OpenRouter reported for each request '
                 'since this screen opened. Your OpenRouter activity page has '
                 'the amounts billed.'
-          : 'The tokens the provider reported for each request since this '
+          : 'The text the provider counted for each request since this '
                 'screen opened. It reported no cost.',
       child: Padding(
         key: const Key('session-cost'),

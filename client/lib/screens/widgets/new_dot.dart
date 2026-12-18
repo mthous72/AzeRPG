@@ -80,6 +80,15 @@ abstract final class NewDotIds {
   /// once.
   static const inStoryPage = [storyJournal, storyOutline];
 
+  // The Behind the scenes page (#956): the entry, and the two tiles that
+  // took over Last prompt and Turn events.
+  static const diagnostics = 'diagnostics';
+  static const diagnosticsLastPrompt = 'diagnostics-last-prompt';
+  static const diagnosticsTurnEvents = 'diagnostics-turn-events';
+
+  /// The dots on the page's tiles, each cleared when its tile is opened.
+  static const inDiagnostics = [diagnosticsLastPrompt, diagnosticsTurnEvents];
+
   /// The dots inside the Settings screen, cleared when it is closed.
   static const inSettings = [
     settingsTheme,

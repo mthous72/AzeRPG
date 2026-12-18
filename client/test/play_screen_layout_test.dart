@@ -8,7 +8,7 @@ import 'dart:async';
 
 import 'package:azerpg_client/screens/campaign_cast_page.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
-import 'package:azerpg_client/screens/last_prompt_page.dart';
+import 'package:azerpg_client/screens/diagnostics_page.dart';
 import 'package:azerpg_client/screens/map_page.dart';
 import 'package:azerpg_client/screens/npc_state_page.dart';
 import 'package:azerpg_client/screens/story_page.dart';
@@ -39,6 +39,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'engine/srd_support.dart';
 import 'support/campaign_rows.dart';
+import 'support/diagnostics.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 
@@ -48,12 +49,16 @@ const _campaignId = 'c';
 /// are tabs of the Story page that Recap opens (#955).
 const _labels = [
   'Play settings',
-  'Last prompt',
   'Recap',
   'Characters',
   'Map and places',
   'Reload campaign',
+  'Behind the scenes',
 ];
+
+/// The actions shown as icons on a wide window (#956); the rest are under
+/// More, so the strip is four icons and More: five buttons.
+const _wideIcons = ['Play settings', 'Recap', 'Characters', 'Map and places'];
 
 /// The actions shown as icons on a narrow window; the rest are under More.
 /// Characters takes Map and places' icon (#514).
@@ -92,14 +97,30 @@ void main() {
       testWidgets('shows every action on ${_name(size)}', (tester) async {
         await _pumpPlay(tester, size: size);
 
-        for (final label in _labels) {
+        for (final label in _wideIcons) {
           expect(
             _within(tester.getRect(find.byTooltip(label)), size),
             isTrue,
             reason: label,
           );
         }
-        expect(find.byKey(const Key('play-more')), findsNothing);
+        // Reload campaign and Behind the scenes (which holds Last prompt,
+        // Turn events, the status line and the cost bar) are under More
+        // (#956).
+        for (final label in _labels) {
+          if (_wideIcons.contains(label)) continue;
+          expect(find.byTooltip(label), findsNothing, reason: label);
+        }
+        expect(find.byKey(const Key('play-more')), findsOneWidget);
+        await _openMore(tester);
+        for (final label in _labels) {
+          if (_wideIcons.contains(label)) continue;
+          expect(
+            find.widgetWithText(MenuItemButton, label),
+            findsOneWidget,
+            reason: label,
+          );
+        }
         for (final label in _goneActions) {
           expect(find.byTooltip(label), findsNothing, reason: label);
         }
@@ -201,7 +222,7 @@ void main() {
     });
 
     testWidgets(
-      'disables the menu items but not Recap, Characters or Last prompt '
+      'disables the menu items but not Recap, Characters or Behind the scenes '
       'while a turn plays',
       (tester) async {
         final provider = _Provider(recap: 'Recap: So far.', hang: true);
@@ -212,7 +233,7 @@ void main() {
 
         await _openMore(tester);
         for (final label in _menuLabels) {
-          if (label == 'Last prompt' || label == 'Characters') continue;
+          if (label == 'Behind the scenes' || label == 'Characters') continue;
           expect(
             tester
                 .widget<MenuItemButton>(
@@ -239,11 +260,11 @@ void main() {
         expect(
           tester
               .widget<MenuItemButton>(
-                find.widgetWithText(MenuItemButton, 'Last prompt'),
+                find.widgetWithText(MenuItemButton, 'Behind the scenes'),
               )
               .onPressed,
           isNotNull,
-          reason: 'it only reads what the play screen holds (#471)',
+          reason: 'it only reads what the play screen holds (#471, #956)',
         );
         await provider.never.close();
         await tester.pumpAndSettle();
@@ -442,6 +463,12 @@ void main() {
           expect(find.byKey(Key(key)), findsOneWidget, reason: key);
         }
         expect(find.textContaining('HP'), findsNWidgets(2));
+        // The cost bar and the status line moved to Behind the scenes
+        // (#956).
+        expect(find.byKey(const Key('session-cost')), findsNothing);
+        expect(find.textContaining('Status:'), findsNothing);
+        await openDiagnostics(tester);
+        expect(find.byKey(const Key('session-cost')), findsOneWidget);
         expect(find.textContaining('Status:'), findsOneWidget);
       });
 
@@ -682,12 +709,7 @@ void main() {
 }
 
 /// The keys of the rows and notices Advanced features off hides (#431).
-const _developerKeys = [
-  'session-cost',
-  'current-place',
-  'current-scene',
-  'continuity-warning',
-];
+const _developerKeys = ['current-place', 'current-scene', 'continuity-warning'];
 
 /// The actions under More on a narrow window.
 final _menuLabels = [
@@ -700,7 +722,7 @@ Finder _target(String label) => switch (label) {
   'NPC state' => find.byType(NpcStatePage),
   'Campaign NPCs' => find.byType(CampaignCastPage),
   'Play settings' => find.byKey(const Key('campaign-settings-sheet')),
-  'Last prompt' => find.byType(LastPromptPage),
+  'Behind the scenes' => find.byType(DiagnosticsPage),
   'Recap' => find.byType(StoryPage),
   'Characters' => find.byKey(const Key('characters-view')),
   'Map and places' => find.byType(MapPage),

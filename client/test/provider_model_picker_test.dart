@@ -23,6 +23,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/model_router.dart';
+import 'support/diagnostics.dart';
 
 const _openRouterKey = 'sk-or-v1-picker0123456789abcdef';
 const _campaignId = 'campaign';
@@ -482,6 +483,7 @@ void main() {
 
       expect(find.byKey(const Key('connect-provider')), findsNothing);
       expect(sendEnabled(tester), isTrue);
+      await openDiagnostics(tester);
       expect(
         find.textContaining('Session usage: no requests yet'),
         findsOneWidget,
