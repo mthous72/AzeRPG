@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../card_import/local_card_parser.dart';
 import '../characters/character_card.dart';
+import '../characters/character_copies.dart';
 import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../../engine/engine.dart'
@@ -446,6 +447,45 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
     final saved = Map<String, dynamic>.from(character)..['id'] = id;
     await store.save(saved);
     return SavedCharacter(saved);
+  }
+
+  @override
+  Future<List<SameNamedCharacter>> charactersNamed(
+    String name,
+    String role,
+  ) async {
+    final key = name.trim().toLowerCase();
+    if (key.isEmpty) return const [];
+    final rows = [
+      for (final row in await _characterStore.list())
+        if (row['id'] case final String id when id.isNotEmpty)
+          if (row['role'] == role &&
+              jsonText(row['name']).trim().toLowerCase() == key)
+            row,
+    ]..sort(compareCopies);
+    if (rows.isEmpty) return const [];
+    final campaigns = await _campaigns.list();
+    List<String> readBy(String id) {
+      final titles = <String>[
+        for (final campaign in campaigns)
+          if ((campaign['user_character_id'] == id ||
+                  campaign['primary_npc_id'] == id ||
+                  additionalNpcIds(campaign).contains(id)) &&
+              campaignCardCopy(campaign, id) == null)
+            jsonText(campaign['title']).trim().isEmpty
+                ? 'an untitled campaign'
+                : jsonText(campaign['title']).trim(),
+      ]..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      return titles;
+    }
+
+    return [
+      for (final row in rows)
+        SameNamedCharacter(
+          SavedCharacter(row),
+          readBy: readBy(row['id'] as String),
+        ),
+    ];
   }
 
   @override

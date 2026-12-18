@@ -8,6 +8,7 @@ import '../local_database_api.dart';
 import '../settings/favorite_characters_store.dart';
 import 'card_characters.dart';
 import 'character_card.dart';
+import 'character_copies.dart';
 
 /// A character cannot be deleted because campaigns still use it. [message]
 /// is shown to the player.
@@ -132,6 +133,80 @@ class CharacterLibraryService {
       ),
     );
     await favorites?.removeAll(wanted);
+  }
+
+  /// The setting that says [removeDuplicatesOnce] has run (#974).
+  static const duplicatesRemovedKey = 'duplicate_characters_removed';
+
+  /// [removeDuplicates], once per device (#974): it clears the copies made
+  /// before the player was asked about a saved name, and later leaves a
+  /// duplicate the player chose to save. Returns how many rows it removed.
+  Future<int> removeDuplicatesOnce() async {
+    if (await _database.getSetting<bool>(duplicatesRemovedKey) == true) {
+      return 0;
+    }
+    final removed = await removeDuplicates();
+    await _database.putSetting(duplicatesRemovedKey, true);
+    return removed;
+  }
+
+  /// Removes the copies of each saved character (#974), such as the same
+  /// card imported twice: of the rows with one [characterCopyKey], the one
+  /// [compareCopies] keeps stays. A copy a campaign uses stays too, as the
+  /// campaign refers to it by ID. Card links to a removed copy, and its
+  /// star, move to the kept one. Returns how many rows were removed.
+  Future<int> removeDuplicates() async {
+    final rows = [
+      for (final row in await _database.list('characters'))
+        if (row['id'] case final String id when id.isNotEmpty) row,
+    ];
+    final byKey = <String, List<Map<String, dynamic>>>{};
+    for (final row in rows) {
+      (byKey[characterCopyKey(row)] ??= []).add(row);
+    }
+    final used = await _usedBy();
+    final moved = <String, String>{};
+    for (final copies in byKey.values) {
+      if (copies.length < 2) continue;
+      copies.sort(compareCopies);
+      final kept = copies.first['id'] as String;
+      for (final copy in copies.skip(1)) {
+        final id = copy['id'] as String;
+        if (!used.containsKey(id)) moved[id] = kept;
+      }
+    }
+    if (moved.isEmpty) return 0;
+    final relinked = <LocalRow>[
+      for (final row in rows)
+        if (!moved.containsKey(row['id']))
+          if (SourceCardLink.of(row) case final link?
+              when moved.containsKey(link.id))
+            (
+              table: 'characters',
+              id: row['id'] as String,
+              payload: {
+                ...row,
+                'extensions': {
+                  ...jsonMap(row['extensions']),
+                  sourceCardKey: SourceCardLink(
+                    id: moved[link.id]!,
+                    name: link.name,
+                    fingerprint: link.fingerprint,
+                  ).toJson(),
+                },
+              },
+            ),
+    ];
+    await _database.applyChanges(
+      LocalChanges(
+        deletedRows: [
+          for (final id in moved.keys) (table: 'characters', id: id),
+        ],
+        rows: relinked,
+      ),
+    );
+    await favorites?.move(moved);
+    return moved.length;
   }
 
   /// Campaign titles by the ID of each character they reference as the

@@ -2,6 +2,17 @@ import '../characters/character_card.dart';
 
 export '../characters/character_card.dart' show CharacterCard, SavedCharacter;
 
+/// A saved character with the name of a new one (#974).
+class SameNamedCharacter {
+  const SameNamedCharacter(this.character, {this.readBy = const []});
+
+  final SavedCharacter character;
+
+  /// Titles of the campaigns that read the character from the library, as
+  /// they keep no copy of their own: overwriting it changes them too.
+  final List<String> readBy;
+}
+
 class CampaignApiException implements Exception {
   const CampaignApiException(this.message);
 
@@ -217,11 +228,17 @@ abstract interface class CampaignStore {
     required String sourceName,
   });
 
-  /// Saves [character] in the slot for [expectedRole].
+  /// Saves [character] in the slot for [expectedRole]. A character with an
+  /// ID is saved over the saved one with that ID.
   Future<SavedCharacter> saveCharacter({
     required Map<String, dynamic> character,
     required String expectedRole,
   });
+
+  /// The saved characters of [role] named [name], ignoring case and spaces
+  /// at either end, oldest first (#974): what a new character of that name
+  /// would overwrite. Empty for a store that saves no library characters.
+  Future<List<SameNamedCharacter>> charactersNamed(String name, String role);
 
   /// A campaign's snapshots in sequence order, each with its turn's action
   /// and narration but not its engine state (#550).

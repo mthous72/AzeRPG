@@ -24,6 +24,7 @@ import '../services/characters/card_character_service.dart';
 import '../services/characters/card_greetings.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
+import '../services/characters/character_copies.dart';
 import '../services/characters/character_import_service.dart';
 import '../services/characters/character_library_service.dart';
 import '../services/context_fit.dart' show cardTokensOf;
@@ -1115,16 +1116,21 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       return mounted ? true : null;
     }
     if (!mounted) return null;
-    final chosen = {
-      for (final character in [..._characters.values, ..._npcs]) character.id,
-    };
-    final candidates = [
-      for (final entry in saved)
-        if (entry.character.json['role'] == role.wire &&
-            !isUnnamedCharacter(jsonText(entry.character.json['name'])) &&
-            !chosen.contains(entry.id))
-          entry.character,
-    ];
+    final picked = [..._characters.values, ..._npcs];
+    final chosen = {for (final character in picked) character.id};
+    // Each saved character once, and none that is a copy of one chosen
+    // (#974).
+    final candidates = distinctCharacters(
+      [
+        for (final entry in saved)
+          if (entry.character.json['role'] == role.wire &&
+              !isUnnamedCharacter(jsonText(entry.character.json['name'])) &&
+              !chosen.contains(entry.id))
+            entry.character,
+      ],
+      (character) => character.json,
+      taken: [for (final character in picked) character.json],
+    );
     if (candidates.isEmpty) return true;
     final player = role == CharacterRole.user;
     final noun = player ? 'characters' : 'NPCs';

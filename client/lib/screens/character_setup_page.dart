@@ -18,6 +18,7 @@ import '../services/characters/character_card_editor.dart';
 import '../services/characters/character_import_service.dart';
 import '../services/characters/lorebook_review.dart';
 import '../services/characters/lorebook_suggester.dart';
+import '../services/json_coerce.dart';
 import '../services/local_randomizer.dart';
 import '../services/srd_rules_loader.dart';
 import '../services/user_messages.dart';
@@ -30,6 +31,7 @@ import 'widgets/card_import_review.dart';
 import 'widgets/discard_changes_dialog.dart';
 import 'widgets/lorebook_review_dialog.dart';
 import 'widgets/messages.dart';
+import 'widgets/same_name_dialog.dart';
 import 'widgets/confirm_dialog.dart';
 
 /// Creates, imports or generates the character for one campaign slot, lets
@@ -642,14 +644,55 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       case AttachBlocked(:final message):
         setState(() => _error = message);
       case AttachReady(:final character):
+        final toSave = await _overwriteOrDuplicate(character);
+        if (toSave == null || !mounted) return;
         await _busyWhile(() async {
           final saved = await widget.campaignStore.saveCharacter(
-            character: character,
+            character: toSave,
             expectedRole: widget.role.wire,
           );
           if (mounted) Navigator.of(context).pop(saved);
         }, 'Could not save this character');
     }
+  }
+
+  /// [character] as it is to be saved (#974): a character not yet saved
+  /// whose name a saved one of its role has is saved over that one or as a
+  /// duplicate, as the player chooses. Null when the player cancels, or the check fails
+  /// and says why.
+  Future<Map<String, dynamic>?> _overwriteOrDuplicate(
+    Map<String, dynamic> character,
+  ) async {
+    final name = jsonText(character['name']).trim();
+    final List<SameNamedCharacter> saved;
+    try {
+      saved = await widget.campaignStore.charactersNamed(
+        name,
+        widget.role.wire,
+      );
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () =>
+              _error = describeFailure('Could not save this character', error),
+        );
+      }
+      return null;
+    }
+    // Saving a saved character again is not a new one.
+    if (saved.isEmpty ||
+        saved.any((other) => other.character.id == character['id'])) {
+      return character;
+    }
+    if (!mounted) return null;
+    return switch (await askSameName(context, name: name, saved: saved)) {
+      SameNameChoice.overwrite => {
+        ...character,
+        'id': saved.first.character.id,
+      },
+      SameNameChoice.duplicate => character,
+      null => null,
+    };
   }
 
   /// Asks before leaving with unsaved edits, with the shared dialog (#537).

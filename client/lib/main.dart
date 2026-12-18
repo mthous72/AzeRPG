@@ -118,6 +118,14 @@ Future<void> startApp() async {
   await _startFirstUse(services);
   // Before any key is read: were saved keys lost in the plugin upgrade?
   await services.checkKeyStore();
+  // Copies of one saved character, such as a card imported twice before
+  // the app asked about saved names, are removed once, before anything
+  // lists them (#974). A failure leaves them, to try at the next start.
+  try {
+    await services.characterLibrary.removeDuplicatesOnce();
+  } catch (error) {
+    debugPrint('duplicate characters not removed: ${error.runtimeType}');
+  }
   runApp(AzeRpgApp(services: services, showFirstRun: firstRun));
 }
 

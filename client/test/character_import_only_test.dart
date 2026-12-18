@@ -319,6 +319,76 @@ void main() {
       expect(saved['extensions']['first_mes'], 'Mara looks up from her maps.');
     });
 
+    group('a name already saved (#974)', () {
+      late MemoryDatabase memory;
+
+      /// Saves an NPC Mara as 'old', read by the campaign Ash Coast, and
+      /// opens the import of another Mara card up to the question.
+      Future<void> askAboutMara(WidgetTester tester) async {
+        memory = MemoryDatabase();
+        await memory.put('characters', 'old', {
+          'id': 'old',
+          'name': 'mara',
+          'role': 'npc',
+          'description': 'The old Mara.',
+        });
+        await memory.put('campaigns', 'c', {
+          'id': 'c',
+          'title': 'Ash Coast',
+          'user_character_id': 'u',
+          'primary_npc_id': 'old',
+        });
+        await pumpImportOnly(
+          tester,
+          files: [jsonFile('Mara')],
+          store: LocalCampaignStore.fromDatabase(memory),
+        );
+        await tapAndSettle(tester, 'Use this character');
+        expect(find.text('Character already saved'), findsOneWidget);
+        expect(
+          find.textContaining('Overwriting also changes Ash Coast'),
+          findsOneWidget,
+        );
+      }
+
+      testWidgets('Overwrite saves over the saved character', (tester) async {
+        await askAboutMara(tester);
+
+        await tester.tap(find.byKey(const Key('same-name-overwrite')));
+        await tester.pumpAndSettle();
+
+        expect(popped, isTrue);
+        expect(result?.id, 'old');
+        final rows = await memory.list('characters');
+        expect(rows, hasLength(1));
+        expect(rows.single['name'], 'Mara');
+        expect(rows.single['description'], 'A wandering cartographer.');
+      });
+
+      testWidgets('Save a duplicate keeps both', (tester) async {
+        await askAboutMara(tester);
+
+        await tester.tap(find.byKey(const Key('same-name-duplicate')));
+        await tester.pumpAndSettle();
+
+        expect(popped, isTrue);
+        expect(result?.id, isNot('old'));
+        expect(await memory.list('characters'), hasLength(2));
+      });
+
+      testWidgets('Cancel saves nothing and stays on the card', (tester) async {
+        await askAboutMara(tester);
+
+        await tester.tap(find.byKey(const Key('same-name-cancel')));
+        await tester.pumpAndSettle();
+
+        expect(popped, isFalse);
+        expect(find.text('Use this character'), findsOneWidget);
+        final rows = await memory.list('characters');
+        expect(rows.single['description'], 'The old Mara.');
+      });
+    });
+
     testWidgets('a Markdown card shows no portrait and is saved as imported', (
       tester,
     ) async {
@@ -535,17 +605,18 @@ void main() {
       testWidgets('Choose another reaches a good card', (tester) async {
         await pumpImportOnly(
           tester,
-          files: [fixture('json_missing_name.json'), jsonFile('Mara')],
+          // A name no earlier test saved: a saved one is asked about (#974).
+          files: [fixture('json_missing_name.json'), jsonFile('Juniper')],
         );
         expectProblem('This card has no name, so it cannot be used.');
 
         await tapAndSettle(tester, 'Choose another');
         expect(find.byKey(const Key('import-problem')), findsNothing);
-        expect(find.text('Mara'), findsOneWidget);
+        expect(find.text('Juniper'), findsOneWidget);
         expectOnlyReviewButtons();
 
         await useCharacter(tester);
-        expect(result?.name, 'Mara');
+        expect(result?.name, 'Juniper');
       });
     });
 

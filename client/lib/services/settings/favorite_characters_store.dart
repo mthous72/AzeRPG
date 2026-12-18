@@ -89,6 +89,23 @@ class FavoriteCharactersStore extends ChangeNotifier {
     await _save();
   }
 
+  /// Moves each star in [moved] from its key to its value, as when a copy
+  /// of a character is removed for the one kept (#974). Nothing is saved
+  /// when none of the keys was starred.
+  Future<void> move(Map<String, String> moved) async {
+    await load();
+    var changed = false;
+    for (final MapEntry(key: from, value: to) in moved.entries) {
+      if (_ids.remove(from)) {
+        _ids.add(to);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    notifyListeners();
+    await _save();
+  }
+
   Future<void> _save() => _database.putSetting(key, _ids.toList()..sort());
 
   @override
