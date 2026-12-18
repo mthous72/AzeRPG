@@ -12,6 +12,7 @@ import 'screens/crash_reports_page.dart';
 import 'screens/turn_events_page.dart';
 import 'screens/providers_page.dart';
 import 'screens/resume_campaign_page.dart';
+import 'screens/settings_page.dart';
 import 'screens/starter_quests_page.dart';
 import 'screens/widgets/new_dot.dart';
 import 'screens/widgets/whats_new_card.dart';
@@ -714,6 +715,27 @@ class _CampaignsPageState extends State<CampaignsPage> {
     ),
   );
 
+  /// Settings (#951): theme, mode, updates and what's new.
+  void _openSettings(BuildContext context) {
+    unawaited(services.firstUse.markOpened(NewDotIds.settings));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsPage(
+          theme: services.themeChoice,
+          onThemeChanged: _setTheme,
+          advancedFeatures: services.advancedFeatures,
+          onAdvancedChanged: _setAdvancedFeatures,
+          startupMode: services.startupMode,
+          onStartupModeChanged: _setStartupMode,
+          automaticUpdates: services.automaticUpdateCheck,
+          onAutomaticUpdatesChanged: _setAutomaticUpdates,
+          firstUse: services.firstUse,
+          releases: services.whatsNew.load,
+        ),
+      ),
+    );
+  }
+
   void _openCredits(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -779,17 +801,6 @@ class _CampaignsPageState extends State<CampaignsPage> {
         unawaited(_openStarterQuests(context));
       },
     );
-    // What changed in the last few releases (#937).
-    final whatsNew = (
-      "What's new",
-      () => unawaited(
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => WhatsNewPage(releases: services.whatsNew.load),
-          ),
-        ),
-      ),
-    );
     // Back up and restore everything, in both modes (#560).
     final backup = [
       ('Back up everything', _backupBusy ? null : () => _backUp(context)),
@@ -818,42 +829,40 @@ class _CampaignsPageState extends State<CampaignsPage> {
           const SizedBox(height: StorybookSpacing.small),
           Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: _ToolsMenu(
-              // Credits stays in both modes: the SRD 5.2.1 CC-BY and font
-              // licenses require attribution (#435).
-              entries: advanced
-                  ? [
-                      providers,
-                      characters,
-                      starterQuests,
-                      ...backup,
-                      ...updates,
-                      whatsNew,
-                      ('Crash reports', () => _openCrashReports(context)),
-                      ('Turn events', () => _openTurnEvents(context)),
-                      ('Credits and licenses', () => _openCredits(context)),
-                    ]
-                  : [
-                      providers,
-                      characters,
-                      starterQuests,
-                      ...backup,
-                      ...updates,
-                      whatsNew,
-                      ('Credits and licenses', () => _openCredits(context)),
-                    ],
-              firstUse: services.firstUse,
-              newDots: const {'Starter quests': NewDotIds.starterQuests},
-              theme: services.themeChoice.mode,
-              onThemeChanged: _setTheme,
-              advanced: advanced,
-              onAdvancedChanged: _setAdvancedFeatures,
-              startupMode: services.startupMode.mode,
-              onStartupModeChanged: _setStartupMode,
-              automaticUpdates: services.automaticUpdateCheck.available
-                  ? services.automaticUpdateCheck.automatic
-                  : null,
-              onAutomaticUpdatesChanged: _setAutomaticUpdates,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _SettingsButton(
+                  firstUse: services.firstUse,
+                  onPressed: () => _openSettings(context),
+                ),
+                _ToolsMenu(
+                  // Credits stays in both modes: the SRD 5.2.1 CC-BY and font
+                  // licenses require attribution (#435).
+                  entries: advanced
+                      ? [
+                          providers,
+                          characters,
+                          starterQuests,
+                          ...backup,
+                          ...updates,
+                          ('Crash reports', () => _openCrashReports(context)),
+                          ('Turn events', () => _openTurnEvents(context)),
+                          ('Credits and licenses', () => _openCredits(context)),
+                        ]
+                      : [
+                          providers,
+                          characters,
+                          starterQuests,
+                          ...backup,
+                          ...updates,
+                          ('Credits and licenses', () => _openCredits(context)),
+                        ],
+                  firstUse: services.firstUse,
+                  newDots: const {'Starter quests': NewDotIds.starterQuests},
+                ),
+              ],
             ),
           ),
         ],
@@ -906,23 +915,37 @@ class _MenuGrid extends StatelessWidget {
   }
 }
 
-/// The support screens, the theme and the Advanced features switch, behind
-/// one quiet "Tools" button. Providers is here in both modes (#449); with
-/// Advanced features on the home shows it too. Back up everything and
-/// Restore from backup are here in both modes (#560).
+/// The Settings entry on the home screen, with a New dot until opened once.
+class _SettingsButton extends StatelessWidget {
+  const _SettingsButton({required this.firstUse, required this.onPressed});
+
+  final FirstUseStore firstUse;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    key: const Key('home-settings'),
+    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+    onPressed: onPressed,
+    icon: const Icon(Icons.settings_outlined),
+    label: NewDot(
+      store: firstUse,
+      id: NewDotIds.settings,
+      child: const Text('Settings'),
+    ),
+  );
+}
+
+/// The support screens, behind one quiet "Tools" button: destinations and
+/// one-shot actions only. The settings are on the Settings screen (#951).
+/// Providers is here in both modes (#449); with Advanced features on the home
+/// shows it too. Back up everything and Restore from backup are here in both
+/// modes (#560).
 class _ToolsMenu extends StatelessWidget {
   const _ToolsMenu({
     required this.entries,
     required this.firstUse,
     required this.newDots,
-    required this.theme,
-    required this.onThemeChanged,
-    required this.advanced,
-    required this.onAdvancedChanged,
-    required this.startupMode,
-    required this.onStartupModeChanged,
-    required this.automaticUpdates,
-    required this.onAutomaticUpdatesChanged,
   });
 
   /// Each entry's label and action; a null action disables it.
@@ -931,37 +954,6 @@ class _ToolsMenu extends StatelessWidget {
   /// Which entries can carry a New dot, by label (#937), and what says so.
   final FirstUseStore firstUse;
   final Map<String, String> newDots;
-
-  /// The chosen theme (#466).
-  final ThemeMode theme;
-  final ValueChanged<ThemeMode> onThemeChanged;
-
-  /// Whether Advanced features is ticked (#430).
-  final bool advanced;
-  final ValueChanged<bool> onAdvancedChanged;
-
-  /// Which mode the app opens in (#789).
-  final StartupMode startupMode;
-  final ValueChanged<StartupMode> onStartupModeChanged;
-
-  /// The start-up choices, in menu order (#789).
-  static const _startupChoices = [
-    (StartupMode.ask, 'Same as last time'),
-    (StartupMode.simple, 'Always Simple'),
-    (StartupMode.advanced, 'Always Advanced'),
-  ];
-
-  /// Whether Check for updates automatically is ticked (#776); null on a
-  /// build that does not check, which hides it.
-  final bool? automaticUpdates;
-  final ValueChanged<bool> onAutomaticUpdatesChanged;
-
-  /// The theme choices, in menu order (#466).
-  static const _themeChoices = [
-    (ThemeMode.system, 'Follow system'),
-    (ThemeMode.light, 'Storybook'),
-    (ThemeMode.dark, 'Candlelight'),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -975,51 +967,6 @@ class _ToolsMenu extends StatelessWidget {
               null => Text(label),
             },
           ),
-        SubmenuButton(
-          key: const Key('theme-menu'),
-          menuChildren: [
-            for (final (mode, label) in _themeChoices)
-              RadioMenuButton<ThemeMode>(
-                key: Key('theme-${mode.name}'),
-                value: mode,
-                groupValue: theme,
-                onChanged: (mode) {
-                  if (mode != null) onThemeChanged(mode);
-                },
-                child: Text(label),
-              ),
-          ],
-          child: const Text('Theme'),
-        ),
-        SubmenuButton(
-          key: const Key('startup-mode-menu'),
-          menuChildren: [
-            for (final (mode, label) in _startupChoices)
-              RadioMenuButton<StartupMode>(
-                key: Key('startup-mode-${mode.name}'),
-                value: mode,
-                groupValue: startupMode,
-                onChanged: (mode) {
-                  if (mode != null) onStartupModeChanged(mode);
-                },
-                child: Text(label),
-              ),
-          ],
-          child: const Text('Start-up mode'),
-        ),
-        if (automaticUpdates case final on?)
-          CheckboxMenuButton(
-            key: const Key('automatic-updates'),
-            value: on,
-            onChanged: (on) => onAutomaticUpdatesChanged(on ?? false),
-            child: const Text('Check for updates automatically'),
-          ),
-        CheckboxMenuButton(
-          key: const Key('advanced-features'),
-          value: advanced,
-          onChanged: (on) => onAdvancedChanged(on ?? false),
-          child: const Text('Advanced features'),
-        ),
       ],
       builder: (context, controller, _) => TextButton.icon(
         style: TextButton.styleFrom(minimumSize: const Size(48, 48)),

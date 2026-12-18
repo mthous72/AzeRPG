@@ -11,7 +11,7 @@
 
 ## Update checks (#773)
 
-The app checks GitHub for a newer release: Tools › Check for updates, the Credits page, and once a day with a home-screen banner (Tools › Check for updates automatically, on by default). It runs on Android, Windows and Linux builds that have an update channel (`tools/check.ps1 -Release` sets `main-pre`); a development build, or a build with an empty channel such as a future Google Play build, makes no request but still shows the link to the releases page. The app gives a download link and installs nothing. See [ADR-017](decisions/ADR-017-update-checks.md) and [release-and-rollback.md](operations/release-and-rollback.md#publishing-a-release-the-update-check-can-read).
+The app checks GitHub for a newer release: Tools › Check for updates, the Credits page, and once a day with a home-screen banner (Settings › Check for updates automatically, on by default). It runs on Android, Windows and Linux builds that have an update channel (`tools/check.ps1 -Release` sets `main-pre`); a development build, or a build with an empty channel such as a future Google Play build, makes no request but still shows the link to the releases page. The app gives a download link and installs nothing. See [ADR-017](decisions/ADR-017-update-checks.md) and [release-and-rollback.md](operations/release-and-rollback.md#publishing-a-release-the-update-check-can-read).
 
 ## Provider modes
 
@@ -1000,7 +1000,7 @@ above) and the speech server (#815, above) make clips. Device voices are unchang
 
 ### Advanced features
 
-**Tools › Advanced features**, a checkbox on the home screen, turns the app's advanced features
+**Settings › Advanced features**, a checkbox on the home screen, turns the app's advanced features
 on or off (#430, [ADR-013](decisions/ADR-013-simple-mode.md)). Off, the app is simple mode:
 import your cards and play. On, it is the full app.
 
@@ -1012,7 +1012,7 @@ import your cards and play. On, it is the full app.
   campaign: an exported bundle does not carry it, and deleting a campaign keeps it.
 - If it cannot be saved, the change still applies until the app closes, and the home says so.
 - **Start-up (#789, #936).** The app opens in the mode used last, Simple on a first install; the
-  Simple / Advanced screen is gone (#936). **Tools › Start-up mode** (**Same as last time**,
+  Simple / Advanced screen is gone (#936). **Settings › Start-up mode** (**Same as last time**,
   **Always Simple**, **Always Advanced**) changes it; the setting is `startup_mode` in the same
   settings, with the same rules (`client/lib/services/settings/startup_mode_store.dart`).
   Unreadable, it is the mode used last.
@@ -1446,7 +1446,7 @@ Run this checklist against a release build with no provider configured.
 
 First, on a fresh install, check the simple home: only **New campaign** and **Continue**, and
 **Tools** holds **Providers**, **Credits and licenses** and **Advanced features**. Then
-tick **Tools › Advanced features**: the numbered steps use the full app.
+tick **Settings › Advanced features**: the numbered steps use the full app.
 
 1. Launch the app and open **Campaign settings**. Use **Randomize settings**, note the seed, apply, undo, then
    enter the same seed again and confirm it reproduces the same proposal.
@@ -1460,7 +1460,7 @@ tick **Tools › Advanced features**: the numbered steps use the full app.
 
 8. On **Resume campaign**, export a campaign, then import the file. Choose **Keep both** and
    confirm the copy opens with the same turns.
-9. Untick **Tools › Advanced features**: the home shows only **New campaign** and **Continue**,
+9. Untick **Settings › Advanced features**: the home shows only **New campaign** and **Continue**,
    **Continue** shows each campaign with **Edit characters** and **Delete** only, and **Tools**
    still has **Credits and licenses**.
 

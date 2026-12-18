@@ -11,9 +11,9 @@ The app sends nothing anywhere. A pilot reports a problem by sharing one or more
 | What | Where the pilot finds it | What it tells us |
 |---|---|---|
 | **The request ID** | Every failed turn ends its message with `(Request <id>)`. | When and how the turn failed. The message names the cause, such as the key, credit, rate limit or network. |
-| **Turn events** | Tick **Tools › Advanced features**, then home screen → **Tools** → **Turn events** → copy. | How each of the latest 100 turns ended: request ID, outcome, failure category, HTTP status, attempt, duration and counts. No keys or story text. Kept until the pilot clears them. |
-| **A crash report** | Tick **Tools › Advanced features**, then home screen → **Tools** → **Crash reports**. Open a report and copy it. | The error's type, where it was caught, and the first 20 stack frames, with file paths cut to file names. The latest 20 reports are kept until the pilot clears them. |
-| **A campaign export** | Tick **Tools › Advanced features**, then **Resume campaign** → export one campaign. | The campaign as the engine sees it, for a problem with play itself. Only ask for one when the pilot agrees to share the story: unlike the others, it holds their campaign text. |
+| **Turn events** | Tick **Settings › Advanced features**, then home screen → **Tools** → **Turn events** → copy. | How each of the latest 100 turns ended: request ID, outcome, failure category, HTTP status, attempt, duration and counts. No keys or story text. Kept until the pilot clears them. |
+| **A crash report** | Tick **Settings › Advanced features**, then home screen → **Tools** → **Crash reports**. Open a report and copy it. | The error's type, where it was caught, and the first 20 stack frames, with file paths cut to file names. The latest 20 reports are kept until the pilot clears them. |
+| **A campaign export** | Tick **Settings › Advanced features**, then **Resume campaign** → export one campaign. | The campaign as the engine sees it, for a problem with play itself. Only ask for one when the pilot agrees to share the story: unlike the others, it holds their campaign text. |
 
 Ask pilots to send reports through the channel agreed for the pilot, such as a GitHub issue or a direct message. A report should say:
 
@@ -68,18 +68,18 @@ The app checks GitHub for newer releases ([ADR-017](../decisions/ADR-017-update-
 
 ## Before publishing: write the what's-new lines
 
-Every release needs its lines in `client/assets/whats_new/whats_new.json` before the build is made (#937). Players see them as a card on the home screen after they update, and under **Tools � What's new**.
+Every release needs its lines in `client/assets/whats_new/whats_new.json` before the build is made (#937). Players see them as a card on the home screen after they update, and under **Settings › What's new**.
 
 1. Bump the version in `client/pubspec.yaml` and `client/lib/services/app_build.dart` (a test keeps them equal).
 2. Add a release at the top of `whats_new.json`: `version` (the same number), and **three to five `lines`** in plain words for a player, each under 160 characters. Say what changed for them, not what the code did. Leave out fixes nobody would notice.
 3. If the release moved or added a menu item, list its id in `newDots` (see `NewDotIds` in `client/lib/screens/widgets/new_dot.dart`; add the id there and show a `NewDot` on the item). The item then carries a New dot until it is opened once. Menu merges (#938) should do this for every entry they move.
 4. Run `pwsh tools/check.ps1`. `test/whats_new_test.dart` fails when the current version has no lines, or not three to five of them.
 
-The card is not shown on a first install, and a player who updates across several versions sees only the newest lines; **Tools � What's new** keeps the last five.
+The card is not shown on a first install, and a player who updates across several versions sees only the newest lines; **Settings › What's new** keeps the last five.
 
 ## Before a pilot installs an update
 
-Ask each pilot to export all their campaigns before installing a new build: tick **Tools › Advanced features**, then **Resume campaign** → **Export all campaigns**. Keep the file somewhere outside the app, such as Downloads or cloud storage.
+Ask each pilot to export all their campaigns before installing a new build: tick **Settings › Advanced features**, then **Resume campaign** → **Export all campaigns**. Keep the file somewhere outside the app, such as Downloads or cloud storage.
 
 That export is the rollback's safety net. The previous build can always import it, because it wrote it. A file exported by a newer build may be in a format the previous build refuses (see [Portable bundle](../architecture/portable-bundle.md)).
 
@@ -108,7 +108,7 @@ When unsure, use [Restore from an export](#restore-from-an-export).
    - **Android:** uninstall the app. This deletes its campaigns and its stored OpenRouter key. When it is installed again, Android may restore the bad build's database from the player's Google backup (#251). If the previous build then says the saved data comes from a newer version, clear the app's storage (Settings → Apps → AzeRPG → Storage → Clear storage) before importing.
    - **Desktop:** quit the app, then move its app-support folder aside (do not delete it) and replace the app with the previous build.
 3. Install and start the previous build.
-4. Tick **Tools › Advanced features** (in a build that has it), then **Resume campaign** → **Import campaigns**: pick the export made before the update. Then try the export from step 1: if the previous build accepts it, it holds the newer turns too.
+4. Tick **Settings › Advanced features** (in a build that has it), then **Resume campaign** → **Import campaigns**: pick the export made before the update. Then try the export from step 1: if the previous build accepts it, it holds the newer turns too.
 5. In direct mode, save the provider's key again on the **Providers** page, under **Tools**.
 6. Open each campaign and check its turns, snapshots and outline.
 

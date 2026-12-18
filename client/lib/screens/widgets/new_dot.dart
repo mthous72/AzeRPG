@@ -9,6 +9,21 @@ import '../../services/settings/first_use_store.dart';
 abstract final class NewDotIds {
   static const starterQuests = 'starter-quests';
   static const mapAndPlaces = 'map-and-places';
+  static const settings = 'settings';
+  static const settingsTheme = 'settings-theme';
+  static const settingsAdvanced = 'settings-advanced-features';
+  static const settingsStartup = 'settings-startup-mode';
+  static const settingsUpdates = 'settings-automatic-updates';
+  static const settingsWhatsNew = 'settings-whats-new';
+
+  /// The dots inside the Settings screen, cleared when it is closed.
+  static const inSettings = [
+    settingsTheme,
+    settingsAdvanced,
+    settingsStartup,
+    settingsUpdates,
+    settingsWhatsNew,
+  ];
 }
 
 /// [child] with a "New" dot after it while [id] is new in [store].

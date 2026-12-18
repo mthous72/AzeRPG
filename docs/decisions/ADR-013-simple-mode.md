@@ -128,9 +128,9 @@ on.
 ## Amendment: the start-up screen is replaced by starter quests (#936)
 
 The Simple / Advanced screen below no longer shows. The app opens in the mode used last, which
-is Simple on a first install. **Tools › Start-up mode** stays, with **Ask each time** renamed
+is Simple on a first install. **Settings › Start-up mode** stays, with **Ask each time** renamed
 **Same as last time** (the stored value is still `ask`); **Always Simple** and **Always
-Advanced** are unchanged, and **Tools › Advanced features** still switches mode. On a first
+Advanced** are unchanged, and **Settings › Advanced features** still switches mode. On a first
 install, after the key is saved, a starter-quest screen offers a D&D adventure, a relationship
 story or Skip (see `docs/plans/issue-936-starter-quests.md`). The text below is the history.
 
@@ -145,8 +145,8 @@ who always uses Advanced had no obvious path. The mode is now chosen when the ap
 - With a default chosen, later launches skip the screen and open in that mode. Without one, the
   screen shows at every launch, the last mode used selected, so one tap on Continue goes on. An
   existing install therefore sees it once, with its current mode selected.
-- **Tools › Start-up mode** (**Ask each time**, **Always Simple**, **Always Advanced**) changes the
-  default. **Tools › Advanced features** still switches mode for the session.
+- **Settings › Start-up mode** (**Ask each time**, **Always Simple**, **Always Advanced**) changes the
+  default. **Settings › Advanced features** still switches mode for the session.
 - It is a second global setting, `startup_mode` (`ask`, `simple` or `advanced`), beside
   `advanced_features` and with the same rules: one setting of this device, not in a bundle, not
   changed by a restore. Missing or unreadable, it is `ask`: the screen shows, never a crash.

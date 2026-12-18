@@ -1,6 +1,8 @@
-// The start-up mode (#789, ADR-013): the setting and Tools › Start-up mode.
+// The start-up mode (#789, ADR-013): the setting and Settings, Start-up mode.
 // The launch-time Simple / Advanced screen is gone (#936): the app opens in
 // the mode used last, Simple on a first install.
+import 'package:azerpg_client/services/whats_new/whats_new.dart';
+import 'package:flutter/services.dart';
 import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/services/app_services.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
@@ -13,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/settings_screen.dart';
 
 /// A database whose settings cannot be read.
 class _UnreadableSettings extends MemoryDatabase {
@@ -55,6 +58,10 @@ Future<AppServices> _start(
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  // The Settings screen reads the what's-new file; the bundle caches what it
+  // reads, so read it once with real I/O, outside the fake clock.
+  setUpAll(() => rootBundle.loadString(whatsNewAsset));
   group('StartupModeStore', () {
     test('is ask when nothing is saved', () async {
       final store = StartupModeStore(MemoryDatabase());
@@ -187,26 +194,21 @@ void main() {
     });
   });
 
-  group('Tools', () {
+  group('Settings', () {
     Future<AppServices> pumpHome(WidgetTester tester) async {
       final services = await _start(
         tester,
         MemoryDatabase()..settings[StartupModeStore.key] = 'simple',
       );
-      await tester.tap(find.text('Tools'));
-      await tester.pumpAndSettle();
+      await openSettings(tester);
       return services;
     }
 
     testWidgets('Start-up mode changes the default', (tester) async {
       final services = await pumpHome(tester);
 
-      await tester.tap(find.widgetWithText(SubmenuButton, 'Start-up mode'));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.widgetWithText(RadioMenuButton<StartupMode>, 'Always Advanced'),
-      );
-      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('startup-mode-advanced')));
+      await pumpSettings(tester);
 
       expect(services.startupMode.mode, StartupMode.advanced);
       expect(
@@ -218,12 +220,8 @@ void main() {
     testWidgets('Same as last time keeps the mode last used', (tester) async {
       final services = await pumpHome(tester);
 
-      await tester.tap(find.widgetWithText(SubmenuButton, 'Start-up mode'));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.widgetWithText(RadioMenuButton<StartupMode>, 'Same as last time'),
-      );
-      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('startup-mode-ask')));
+      await pumpSettings(tester);
 
       expect(services.startupMode.mode, StartupMode.ask);
       final next = StartupModeStore(services.database);
@@ -239,9 +237,10 @@ void main() {
       final services = await pumpHome(tester);
 
       await tester.tap(find.text('Advanced features'));
-      await tester.pumpAndSettle();
+      await pumpSettings(tester);
 
       expect(services.advancedFeatures.isOn, isTrue);
+      await closeSettings(tester);
       expect(find.text('Campaign settings'), findsOneWidget);
     });
   });

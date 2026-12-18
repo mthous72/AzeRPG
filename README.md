@@ -9,7 +9,7 @@ AzeRPG is an independent project. It is not affiliated with, endorsed by, or bas
 ## Why it's easier
 
 - **No server.** Install the app and open it. The whole campaign engine runs on your phone or PC ([ADR-010](docs/decisions/ADR-010-standalone-distributions.md)).
-- **Simple mode by default.** The home screen has **New campaign** and **Continue**. Everything else waits behind one switch, **Tools › Advanced features**. AzeRPG opens in the mode you used last, Simple on a first install; change it under **Tools › Start-up mode** ([ADR-013](docs/decisions/ADR-013-simple-mode.md)). On a first install, once your key is saved, you can start a ready-made **starter quest** (a D&D adventure or a relationship story) in one tap, or **Skip**; they stay under **Tools › Starter quests**.
+- **Simple mode by default.** The home screen has **New campaign** and **Continue**. Everything else waits behind one switch, **Settings › Advanced features**. AzeRPG opens in the mode you used last, Simple on a first install; change it under **Settings › Start-up mode** ([ADR-013](docs/decisions/ADR-013-simple-mode.md)). On a first install, once your key is saved, you can start a ready-made **starter quest** (a D&D adventure or a relationship story) in one tap, or **Skip**; they stay under **Tools › Starter quests**.
 - **Memory without bookkeeping.** The app writes its own story summary, recaps and facts as you play, and puts the relevant ones in each prompt. You don't manage summaries or World Info by hand.
 - **Keys in one place.** **Tools › Providers** lists free and paid providers, links to each one's key page, and tests your key.
 
@@ -30,7 +30,7 @@ Before installing a build that upgrades the database, read its release notes: so
 AzeRPG can tell you when a newer build is out.
 
 - **Check for updates:** in **Tools** and on **Credits and licenses**. It says whether you have the latest version, or shows what changed with a **Download** link for your device. Open the downloaded file to install it: on Android the new APK installs over this one and keeps your campaigns; on Windows run the setup. AzeRPG downloads and installs nothing itself.
-- **Automatically, once a day:** AzeRPG checks after the home screen shows and, if there is a newer build, offers a small banner with **Download**, **See what's new**, **Skip this version** and **Later**. Turn it off with **Tools › Check for updates automatically**.
+- **Automatically, once a day:** AzeRPG checks after the home screen shows and, if there is a newer build, offers a small banner with **Download**, **See what's new**, **Skip this version** and **Later**. Turn it off with **Settings › Check for updates automatically**.
 - **What it sends:** a request to GitHub's public release list, which sees your IP address and the name "AzeRPG". No key, account or campaign data is sent ([ADR-017](docs/decisions/ADR-017-update-checks.md)). With the automatic check off, and without pressing Check for updates, AzeRPG never contacts GitHub.
 - **Always there:** the link to [all releases on GitHub](https://github.com/mthous72/AzeRPG/releases), including when the check fails. Development builds do not check, but still show it.
 

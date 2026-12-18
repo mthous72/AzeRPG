@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 /// hand for each release: see docs/operations/release-and-rollback.md.
 const whatsNewAsset = 'assets/whats_new/whats_new.json';
 
-/// The most releases Tools › What's new lists.
+/// The most releases Settings lists.
 const whatsNewListed = 5;
 
 /// What changed in one release, in a few plain lines.

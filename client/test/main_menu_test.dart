@@ -19,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 import 'support/advanced_features.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
+import 'support/settings_screen.dart';
 import 'support/settle.dart';
 
 const _mainActions = ['New campaign', 'Resume campaign', 'Campaign settings'];
@@ -33,13 +34,7 @@ const _tools = [
 
 const _simpleActions = ['New campaign', 'Continue'];
 
-const _simpleTools = [
-  'Providers',
-  'Characters',
-  'Credits and licenses',
-  'Theme',
-  'Advanced features',
-];
+const _simpleTools = ['Providers', 'Characters', 'Credits and licenses'];
 
 /// Pumps the app with Advanced features off, as on a fresh install. Every
 /// service is in memory: no real storage or key is touched (#389).
@@ -159,7 +154,7 @@ void main() {
         await _pumpMenu(tester, size);
 
         expect(tester.takeException(), isNull);
-        for (final label in [..._mainActions, 'Tools']) {
+        for (final label in [..._mainActions, 'Settings', 'Tools']) {
           final button = find.ancestor(
             of: find.text(label),
             matching: find.bySubtype<ButtonStyleButton>(),
@@ -180,7 +175,7 @@ void main() {
       await _pumpMenu(tester, const Size(412, 915), textScale: 2);
 
       expect(tester.takeException(), isNull);
-      for (final label in [..._mainActions, 'Tools']) {
+      for (final label in [..._mainActions, 'Settings', 'Tools']) {
         await tester.scrollUntilVisible(
           find.text(label),
           100,
@@ -325,7 +320,7 @@ void main() {
         await _pumpSimpleMenu(tester, size);
 
         expect(tester.takeException(), isNull);
-        for (final label in [..._simpleActions, 'Tools']) {
+        for (final label in [..._simpleActions, 'Settings', 'Tools']) {
           final button = find.ancestor(
             of: find.text(label),
             matching: find.bySubtype<ButtonStyleButton>(),
@@ -355,7 +350,7 @@ void main() {
       await _pumpSimpleMenu(tester, const Size(412, 915), textScale: 2);
 
       expect(tester.takeException(), isNull);
-      for (final label in [..._simpleActions, 'Tools']) {
+      for (final label in [..._simpleActions, 'Settings', 'Tools']) {
         await tester.scrollUntilVisible(
           find.text(label),
           100,
@@ -365,7 +360,7 @@ void main() {
       }
     });
 
-    testWidgets('Tools holds Providers, the credits and the switch', (
+    testWidgets('Tools holds Providers and the credits, not the settings', (
       tester,
     ) async {
       await _pumpSimpleMenu(tester, const Size(1280, 800));
@@ -377,9 +372,18 @@ void main() {
       }
       expect(find.text('Crash reports'), findsNothing);
       expect(find.text('Turn events'), findsNothing);
+      // The settings moved to the Settings screen (#951).
+      for (final moved in [
+        'Theme',
+        'Start-up mode',
+        'Advanced features',
+        "What's new",
+      ]) {
+        expect(find.text(moved), findsNothing, reason: moved);
+      }
       // One page for every key, in both modes (#449).
       expect(find.text('OpenRouter settings'), findsNothing);
-      // In that order, with the switch last (#430).
+      // In that order.
       final tops = [
         for (final label in _simpleTools) tester.getRect(find.text(label)).top,
       ];
@@ -526,9 +530,10 @@ void main() {
     ) async {
       await _pumpSimpleMenu(tester, const Size(1280, 800));
 
-      await _openTools(tester);
+      await openSettings(tester);
       await tester.tap(find.text('Advanced features'));
       await tester.pumpAndSettle();
+      await closeSettings(tester);
 
       for (final label in _mainActions) {
         expect(find.text(label), findsOneWidget, reason: label);
@@ -540,9 +545,13 @@ void main() {
       }
       // Providers is in Tools only (#704).
       expect(find.text('Providers'), findsOneWidget);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
 
+      await openSettings(tester);
       await tester.tap(find.text('Advanced features'));
       await tester.pumpAndSettle();
+      await closeSettings(tester);
 
       for (final label in _simpleActions) {
         expect(find.text(label), findsOneWidget, reason: label);
