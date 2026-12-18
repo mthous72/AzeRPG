@@ -53,7 +53,7 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text(smokeCampaignTitle), findsOneWidget);
-    expect(find.byTooltip('Delete $smokeCampaignTitle'), findsOneWidget);
+    expect(find.byTooltip('Actions for $smokeCampaignTitle'), findsOneWidget);
 
     final campaign = (await api.listCampaigns()).singleWhere(
       (item) => item.title == smokeCampaignTitle,
