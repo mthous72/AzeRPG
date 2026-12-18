@@ -1305,6 +1305,9 @@ class _ConversationPageState extends State<ConversationPage>
               speech: speech,
               settings: widget.readAloud!,
               onOpenProviders: _openProviders,
+              storyVoices: widget.storyVoices,
+              campaignId: widget.campaignId,
+              onVoicesChanged: () => unawaited(_loadStoryVoices()),
             ),
             key: const Key('read-aloud-settings'),
           );

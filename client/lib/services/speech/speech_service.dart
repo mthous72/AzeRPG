@@ -380,6 +380,7 @@ class SpeechService extends ChangeNotifier {
     String? campaignId,
     bool forceDevice = false,
     SpeechVoices? voices,
+    ({SpeechVoice? voice})? asVoice,
   }) async {
     final deviceReady = await ensureReady();
     if (_disposed) return;
@@ -462,13 +463,13 @@ class SpeechService extends ChangeNotifier {
     }
     // The voice every piece is read in, as before per-speaker voices. The
     // speech server's voice is in its profile.
-    final base = useServer
-        ? null
-        : useKokoro
-        ? (name: _settings.kokoroVoice, locale: '')
-        : provider == null
-        ? _voiceToUse()
-        : _cloudVoiceToUse(provider);
+    final base = asVoice != null
+        ? asVoice.voice
+        : _baseVoice(
+            provider: provider,
+            useServer: useServer,
+            useKokoro: useKokoro,
+          );
     List<SpeechVoice?>? pieceVoices;
     if (voices != null && !voices.cast.isEmpty) {
       try {
@@ -556,6 +557,33 @@ class SpeechService extends ChangeNotifier {
       max: useKokoro ? kokoroPieceChars : null,
       sentences: useServer,
     );
+    final choices = await _resolveVoices(
+      voices,
+      base: base,
+      provider: provider,
+      useServer: useServer,
+      useKokoro: useKokoro,
+    );
+    return [
+      for (final piece in voicePieces)
+        (
+          text: piece.text,
+          voice: piece.speaker == narratorVoiceKey
+              ? choices.narrator
+              : choices.assignment.npcs[piece.speaker] ?? choices.narrator,
+        ),
+    ];
+  }
+
+  /// The voices to choose from and the picks for [voices] on the provider
+  /// given by [provider], [useServer] and [useKokoro].
+  Future<StoryVoiceChoices> _resolveVoices(
+    SpeechVoices voices, {
+    required SpeechVoice? base,
+    required CloudVoiceProvider? provider,
+    required bool useServer,
+    required bool useKokoro,
+  }) async {
     final providerId = useServer
         ? 'server'
         : useKokoro
@@ -603,16 +631,64 @@ class SpeechService extends ChangeNotifier {
         overrides[narratorVoiceKey] != null || narratorDefault != null
         ? assignment.narrator
         : null;
-    return [
-      for (final piece in voicePieces)
-        (
-          text: piece.text,
-          voice: piece.speaker == narratorVoiceKey
-              ? narrator
-              : assignment.npcs[piece.speaker] ?? narrator,
-        ),
-    ];
+    return StoryVoiceChoices(
+      providerId: providerId,
+      available: available,
+      assignment: assignment,
+      narrator: narrator,
+    );
   }
+
+  /// The voices on offer for [voices]'s speakers with the provider that
+  /// would read now, and the automatic picks (#772). For the settings: it
+  /// follows the same checks as reading, and sends no story text.
+  Future<StoryVoiceChoices> storyVoiceChoices(SpeechVoices voices) async {
+    await ensureReady();
+    final useServer =
+        server != null &&
+        serverEngine != null &&
+        _settings.serverSelected &&
+        (server?.canUse ?? false);
+    final useKokoro = !useServer && kokoroUsable;
+    CloudVoiceProvider? provider;
+    final chosen = _settings.provider;
+    final access = cloud;
+    if (!useServer &&
+        !useKokoro &&
+        chosen != null &&
+        access != null &&
+        cloudEngineFor != null) {
+      try {
+        if (await access.canUse(chosen)) provider = chosen;
+      } catch (error) {
+        debugPrint('read aloud: cloud voice check failed: $error');
+      }
+    }
+    return _resolveVoices(
+      voices,
+      base: _baseVoice(
+        provider: provider,
+        useServer: useServer,
+        useKokoro: useKokoro,
+      ),
+      provider: provider,
+      useServer: useServer,
+      useKokoro: useKokoro,
+    );
+  }
+
+  /// The voice the passage is read in with no per-speaker voices.
+  SpeechVoice? _baseVoice({
+    required CloudVoiceProvider? provider,
+    required bool useServer,
+    required bool useKokoro,
+  }) => useServer
+      ? null
+      : useKokoro
+      ? (name: _settings.kokoroVoice, locale: '')
+      : provider == null
+      ? _voiceToUse()
+      : _cloudVoiceToUse(provider);
 
   final _voiceLists = <String, List<SpeechVoice>>{};
 
@@ -785,6 +861,12 @@ class SpeechService extends ChangeNotifier {
   /// Reads [sample] with the current settings, as **Try it** does.
   Future<void> preview(String sample) => play('preview', sample);
 
+  /// Reads [sample] in [voice] (null for the engine's default) of the
+  /// provider that reads now, as **Try it** does for one story voice
+  /// (#772). [key] names the passage, `preview` followed by a suffix.
+  Future<void> previewVoice(String key, String sample, SpeechVoice? voice) =>
+      _play(key, sample, auto: false, asVoice: (voice: voice));
+
   void _settingsChanged() {
     // Turning Read new replies aloud off stops what is read.
     final was = _autoRead;
@@ -835,6 +917,34 @@ typedef SpeechProblem = ({
   bool auto,
   SpeechVoices? voices,
 });
+
+/// The voices a story's speakers can take with the provider that reads now,
+/// and the automatic picks among them (#772).
+class StoryVoiceChoices {
+  const StoryVoiceChoices({
+    required this.providerId,
+    required this.available,
+    required this.assignment,
+    required this.narrator,
+  });
+
+  /// `device`, `gemini`, `elevenlabs`, `server` or `kokoro`.
+  final String providerId;
+
+  /// The voices a speaker can be given.
+  final List<SpeechVoice> available;
+
+  final VoiceAssignment assignment;
+
+  /// The narrator's voice as reading uses it: null for the engine's default
+  /// when the player chose none.
+  final SpeechVoice? narrator;
+
+  /// The voice [speaker] (`narrator` or a character ID) reads in now.
+  SpeechVoice? voiceOf(String speaker) => speaker == narratorVoiceKey
+      ? narrator
+      : assignment.npcs[speaker] ?? narrator;
+}
 
 /// What a passage needs to be read in several voices (#772): the story's
 /// speakers as the prompt tagged them, the voices the player chose, and the

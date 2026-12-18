@@ -802,6 +802,18 @@ It needs no key and costs nothing. It works offline, and the story text never le
     It never reads a failed, timed-out or cancelled turn, and reads nothing while a screen
     reader is on, which announces the reply itself. Turning it off stops reading;
   - **Try it**.
+- **Story voices (#772).** Opened from a play screen whose story has NPCs, the settings add a
+  **Story voices** section: a row for the narrator and one for each NPC, each **Automatic** or a
+  voice of the provider in use, with **Try it** per row and **All automatic**. A reply is read in
+  more than one voice: narration by the narrator, each NPC's quoted lines by that NPC, using the
+  hidden speaker tags the story model writes (ADR-022). A line that cannot be attributed, and the
+  player's own lines, are read by the narrator, and a model that does not write the tags (some
+  smaller ones) gives a reply read mostly by the narrator. Voices are picked automatically, spread
+  apart, and repeat when there are fewer voices than speakers; then a warning says so and points
+  to the cloud voices. The player's choices (not the automatic picks) are kept per story and per
+  provider in the campaign (`read_aloud_voices`), so they travel with an export or a copy
+  (bundle format 13). With one voice everything is read in it. The existing **Voice** control stays
+  the narrator's voice unless the Narrator row chooses another.
 - **Where the settings are kept.** They are settings of this device, used by every campaign, in
   the local database's settings: `read_aloud_voice`, `read_aloud_speed` (a percent) and
   `read_aloud_auto`. A full backup (#560) carries the speed and the toggle, not the voice, since
