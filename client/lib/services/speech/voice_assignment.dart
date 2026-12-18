@@ -54,10 +54,8 @@ typedef VoiceGroup = String? Function(SpeechVoice voice);
 
 /// Groups a Kokoro voice by its accent and gender prefix (`af`, `am`, `bf`,
 /// `bm`).
-String? kokoroVoiceGroup(SpeechVoice voice) {
-  final cut = voice.name.indexOf('_');
-  return cut > 0 ? voice.name.substring(0, cut) : null;
-}
+String? kokoroVoiceGroup(SpeechVoice voice) =>
+    voice.name.contains('_') ? voice.name.split('_').first : null;
 
 /// Groups a device voice by its locale.
 String? localeVoiceGroup(SpeechVoice voice) =>

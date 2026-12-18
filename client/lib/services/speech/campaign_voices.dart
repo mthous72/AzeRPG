@@ -36,7 +36,7 @@ class CampaignVoices {
   /// Every override of [providerId], by speaker.
   Map<String, SpeechVoice> overridesFor(String providerId) => {
     for (final MapEntry(:key, :value) in chosen.entries)
-      if (value[providerId] case final voice?) key: voice,
+      key: ?value[providerId],
   };
 
   /// These voices with [speaker]'s voice for [providerId] set to [voice], or
