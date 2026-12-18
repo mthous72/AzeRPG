@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/places/places_service.dart';
@@ -33,6 +35,7 @@ class PlacesViewSwitch extends StatelessWidget {
 
   void _show(BuildContext context, PlacesViewKind kind) {
     if (kind == selected) return;
+    unawaited(places.rememberView(kind.name));
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
         transitionDuration: Duration.zero,

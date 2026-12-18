@@ -95,7 +95,7 @@ void main() {
           places: places,
         ),
       );
-      await tester.tap(find.byTooltip('Map'));
+      await tester.tap(find.byTooltip('Map and places'));
       await tester.pumpAndSettle();
       expect(find.byType(MapPage), findsOneWidget);
 
@@ -128,7 +128,7 @@ void main() {
       ),
     );
     await tester.enterText(find.byType(TextField), 'look around');
-    await tester.tap(find.byTooltip('Map'));
+    await tester.tap(find.byTooltip('Map and places'));
     await tester.pumpAndSettle();
     await tester.tap(marker(anchor));
     await tester.pumpAndSettle();

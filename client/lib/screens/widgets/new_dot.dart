@@ -8,6 +8,7 @@ import '../../services/settings/first_use_store.dart';
 /// ones it adds in `assets/whats_new/whats_new.json`.
 abstract final class NewDotIds {
   static const starterQuests = 'starter-quests';
+  static const mapAndPlaces = 'map-and-places';
 }
 
 /// [child] with a "New" dot after it while [id] is new in [store].

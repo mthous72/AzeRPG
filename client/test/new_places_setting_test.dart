@@ -286,7 +286,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byTooltip('Places (2 waiting)'), findsOneWidget);
+      expect(find.byTooltip('Map and places (2 waiting)'), findsOneWidget);
     });
   });
 
