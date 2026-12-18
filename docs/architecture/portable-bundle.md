@@ -162,6 +162,7 @@ A file whose checksum does not match was damaged or edited, and an import refuse
 ## Versions
 
 `format_version` is the bundle format: the oldest that holds what the file has. A file with a
+campaign that has chosen read-aloud voices is 13 (#772); a file with a
 game master story is 12 (#779), so an app from before it refuses the file as a newer one instead of
 reading a campaign with no player character as damaged. A file whose
 snapshots keep only their changes is 11 (#757); otherwise a full backup is 10 and a campaign
@@ -183,6 +184,7 @@ step in `CampaignBundle.upgrade` for each format change.
 | 10 | The full backup (#560): `backup`, the library `characters`, and in `settings` the default models, `theme_mode` and `story_text_size`. Only a backup is written as 10. |
 | 11 | Snapshots as changes (#757): all but each campaign's latest snapshot may keep `changes` and `changes_from` instead of `state`, as the device keeps them (see [Snapshots as changes](data-model.md#snapshots-as-changes)). Only safety copies are written as 11, with every snapshot when they fit; nothing is upgraded for older versions, whose snapshots are whole. |
 | 12 | Game master stories (#779, [ADR-018](../decisions/ADR-018-game-master-stories.md)): a campaign may have `story_kind: "game_master"` and no `user_character_id`. A player story must have one, a game master story must not, and it plays Story (no dice) as an adventure. Only a file with a game master story is written as 12. |
+| 13 | Read-aloud voices (#772): a campaign row may have `read_aloud_voices`, `{<speaker>: {<provider>: {name, locale}}}` where the speaker is `narrator` or a character ID and the provider is `device`, `gemini`, `elevenlabs`, `server` or `kokoro`. Only the player's overrides are kept; an unknown shape is dropped on import, never the campaign. Only a file with a campaign that has voices is written as 13. |
 
 An NPC's memories (#600) are `campaign_facts` rows owned by the NPC, no longer part of its row in
 `engine_state.npc_states`. This was added without a new format version: a file written now is read

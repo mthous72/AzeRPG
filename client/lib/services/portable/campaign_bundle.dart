@@ -21,6 +21,7 @@ import '../engine_campaign.dart'
         storyKindProblem;
 import '../campaigns/campaign_cards.dart' show characterCopiesKey;
 import '../local_database_api.dart' show LocationRows;
+import '../speech/campaign_voices.dart';
 import '../settings/default_engine_rules_store.dart';
 import '../settings/default_new_places_store.dart';
 import '../settings/default_house_rules_store.dart';
@@ -60,8 +61,15 @@ class CampaignBundle {
   /// [backup], its library [characters] and [backupSettings]; version 11
   /// snapshots kept as changes (#757), as the device keeps them (#564);
   /// version 12 game master stories (#779): a campaign with a `story_kind`
-  /// and no player character.
-  static const formatVersion = 12;
+  /// and no player character; version 13 the read-aloud voices chosen for a
+  /// campaign's narrator and NPCs (#772): a campaign with `read_aloud_voices`.
+  static const formatVersion = 13;
+
+  /// The version a bundle with a campaign that has chosen read-aloud voices
+  /// (#772) is written as. An app from before #772 refuses it with the
+  /// message for a newer file. A campaign without voices keeps its older
+  /// version, so older apps still import it.
+  static const readAloudVoicesFormatVersion = 13;
 
   /// The version a bundle with a game master story is written as. An app
   /// from before #779 refuses it with the message for a newer file, instead
@@ -134,12 +142,15 @@ class CampaignBundle {
   final List<Map<String, dynamic>> characters;
 
   /// The format version this bundle is written as: the oldest that holds
-  /// what it has. [gameMasterFormatVersion] when a campaign is a game master
+  /// what it has. [readAloudVoicesFormatVersion] when a campaign has chosen
+  /// voices (#772), else [gameMasterFormatVersion] when a campaign is a game master
   /// story (#779), else [snapshotChangesFormatVersion] when a snapshot keeps
   /// only its changes (#757), else [backupFormatVersion] for a [backup],
   /// else [campaignsFormatVersion].
   int get version =>
-      campaigns.any((campaign) => isGameMasterStory(campaign.campaign))
+      campaigns.any((campaign) => hasReadAloudVoices(campaign.campaign))
+      ? readAloudVoicesFormatVersion
+      : campaigns.any((campaign) => isGameMasterStory(campaign.campaign))
       ? gameMasterFormatVersion
       : campaigns.any(
           (campaign) =>
@@ -258,9 +269,11 @@ class CampaignBundle {
   /// has no `backup`, so they are read as campaigns only. Version 10 and
   /// older keep every snapshot whole (#757): nothing is added. Version 11
   /// and older have no game master stories (#779): a campaign with no
-  /// `story_kind` is a player story, and nothing is added.
+  /// `story_kind` is a player story, and nothing is added. Version 12 and
+  /// older have no read-aloud voices (#772): a campaign with no
+  /// `read_aloud_voices` reads in the automatic voices, and nothing is added.
   ///
-  /// Every version up to 12 may keep a primary NPC's memories in its NPC
+  /// Every version up to 13 may keep a primary NPC's memories in its NPC
   /// state, in the campaign and in each snapshot (#600). The format number
   /// does not change (a file written now is read by every earlier version):
   /// the memories are moved into the campaign facts when the campaign is
@@ -772,6 +785,16 @@ class BundledCampaign {
     if (title is String && title.trim().isNotEmpty) label = '"$title"';
     final before = problems.length;
     if (title is! String || title.trim().isEmpty) problem('has no title.');
+    // A voice setting of a shape this app does not know is dropped, never
+    // the campaign (#772).
+    if (campaign.containsKey(readAloudVoicesKey)) {
+      final voices = CampaignVoices.fromJson(campaign[readAloudVoicesKey]);
+      if (voices.isEmpty) {
+        campaign.remove(readAloudVoicesKey);
+      } else {
+        campaign[readAloudVoicesKey] = voices.toJson();
+      }
+    }
 
     final characters = _maps(raw['characters'], 'characters', problem);
     final byId = <String, Map<String, dynamic>>{};
