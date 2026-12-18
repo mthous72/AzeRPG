@@ -1,6 +1,7 @@
 /// Read-aloud through a player-configured speech server (#815).
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -28,7 +29,7 @@ import 'wav_clip.dart';
 /// - Neither the story text, the key nor a response body is logged. A
 ///   failed request leaves no clip: the engine caches only what this source
 ///   returns.
-class SpeechServerClipSource implements ClipSource {
+class SpeechServerClipSource implements CancellableClipSource {
   SpeechServerClipSource(
     this._client,
     this._profile,
@@ -104,17 +105,40 @@ class SpeechServerClipSource implements ClipSource {
     Uri uri,
     Map<String, String> headers,
     String? body,
-    Duration timeout,
-  ) => sendSpeechServerRequest(() async {
-    final request = http.Request(method, uri)
-      ..followRedirects = false
-      ..headers.addAll(headers);
+    Duration timeout, {
+    Future<void>? abortTrigger,
+  }) => sendSpeechServerRequest(() async {
+    final request = http.AbortableRequest(
+      method,
+      uri,
+      abortTrigger: abortTrigger,
+    )..followRedirects = false;
+    request.headers.addAll(headers);
     if (body != null) request.body = body;
     return http.Response.fromStream(await _client.send(request));
   }, timeout: timeout);
 
   @override
-  Future<Uint8List> synthesize(ClipRequest request) async {
+  Future<Uint8List> synthesize(ClipRequest request) => _synthesize(request);
+
+  /// Closes the connection when [cancel] is cancelled (#816). A server may
+  /// still finish a request it had already accepted.
+  @override
+  Future<Uint8List> synthesizeCancellable(
+    ClipRequest request, {
+    required ClipCancel cancel,
+  }) {
+    final abort = Completer<void>();
+    cancel.onCancel(() {
+      if (!abort.isCompleted) abort.complete();
+    });
+    return _synthesize(request, abortTrigger: abort.future);
+  }
+
+  Future<Uint8List> _synthesize(
+    ClipRequest request, {
+    Future<void>? abortTrigger,
+  }) async {
     final current = _usable();
     final voice = request.voice.trim();
     final response = await _send(
@@ -128,6 +152,7 @@ class SpeechServerClipSource implements ClipSource {
         'response_format': 'wav',
       }),
       synthesisTimeout,
+      abortTrigger: abortTrigger,
     );
     final failure = SpeechServerException.forStatus(response.statusCode);
     if (failure != null) throw failure;

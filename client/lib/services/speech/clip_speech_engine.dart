@@ -107,6 +107,28 @@ abstract interface class ProgressiveClipSource implements ClipSource {
   });
 }
 
+/// A [ClipSource] whose request can be stopped on the network (#816): the
+/// connection is closed when [cancel] is cancelled, so the server stops
+/// work it has not finished where it allows that. A server may still finish
+/// a request it already accepted.
+abstract interface class CancellableClipSource implements ClipSource {
+  /// Like [ClipSource.synthesize]. A cancelled request throws and returns
+  /// nothing.
+  Future<Uint8List> synthesizeCancellable(
+    ClipRequest request, {
+    required ClipCancel cancel,
+  });
+}
+
+/// A clip being fetched, shared by the piece that waits for it and the
+/// prefetch that started it (#816).
+class _Fetch {
+  _Fetch(this.cancel, this.result);
+
+  final ClipCancel cancel;
+  final Future<({ValidClip clip, CachedClip? kept})> result;
+}
+
 /// [PreparingSpeechEngine] on returned clips (#813).
 ///
 /// For each piece: the cached clip, or else a new one from [ClipSource],
@@ -114,12 +136,21 @@ abstract interface class ProgressiveClipSource implements ClipSource {
 /// A clip that cannot be kept in the cache is played from its bytes, so a
 /// full or broken cache does not stop speech. A clip that fails to decode
 /// is removed from the cache and the passage fails: nothing is skipped.
+///
+/// With [prefetchAhead] (#816), the clip of the next piece is requested as
+/// soon as the current one begins to play, so the next sentence is usually
+/// ready when this one ends. At most one clip is ahead. A request is never
+/// made twice for a piece: the next piece waits for the one in flight. A
+/// prefetch that fails is not retried: its error waits until its piece is
+/// reached, so the current clip finishes first. [stop] and a new passage
+/// cancel and discard whatever is in flight.
 class ClipSpeechEngine implements PreparingSpeechEngine {
   ClipSpeechEngine({
     required this._source,
     required this._cache,
     required this._player,
     this.freshPreviews = false,
+    this.prefetchAhead = false,
   }) {
     _player.onCompleted = _clipCompleted;
     _player.onError = _clipFailed;
@@ -134,6 +165,11 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
   /// says nothing about the server (#815).
   final bool freshPreviews;
 
+  /// Whether the next piece's clip is requested while this one plays
+  /// (#816). Not for a [ProgressiveClipSource]: it shares this device's
+  /// processor with playback.
+  final bool prefetchAhead;
+
   VoidCallback? _onDone;
   void Function(String message)? _onError;
   void Function(Duration? length)? _onStarted;
@@ -146,6 +182,14 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
   double _speed = 1.0;
   String? _campaignId;
   List<String> _pieces = const [];
+  List<String> _rawPieces = const [];
+
+  /// Clips being fetched or fetched ahead, by the digest of their key.
+  final _fetches = <String, _Fetch>{};
+
+  /// Raised by every [beginPassage] and [stop]; a prefetch for an older
+  /// value is dropped.
+  int _passage = 0;
 
   /// The voice of each piece of the passage, when it has a voice for each
   /// (#772); null when the whole passage is read in one voice.
@@ -212,12 +256,15 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
     required String? campaignId,
     required List<String> pieces,
     List<SpeechVoice?>? voices,
+    int startAt = 0,
   }) async {
     assert(voices == null || voices.length == pieces.length);
+    _cancelFetches();
     _campaignId = campaignId;
+    _rawPieces = List.of(pieces);
     _pieces = [for (final piece in pieces) normalizeSpokenText(piece)];
     _pieceVoices = voices;
-    _nextPiece = 0;
+    _nextPiece = startAt.clamp(0, pieces.length);
     final keys = [
       for (var i = 0; i < pieces.length; i++)
         _keyWith(pieces[i], voices == null ? _voice : voices[i]).digest,
@@ -281,15 +328,17 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
         prepared = await _player.prepareFile(cached.path);
         length = cached.duration;
       } else {
-        final request = (
-          text: key.text,
-          voice: key.voice,
-          speed: _speed,
-          format: _source.format,
-        );
         final source = _source;
-        final Uint8List bytes;
+        final ValidClip clip;
+        final CachedClip? kept;
         if (source is ProgressiveClipSource) {
+          final request = (
+            text: key.text,
+            voice: key.voice,
+            speed: _speed,
+            format: _source.format,
+          );
+          final Uint8List bytes;
           final cancel = _work = ClipCancel();
           try {
             bytes = await source.synthesizeWithProgress(
@@ -302,11 +351,18 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
           } finally {
             if (identical(_work, cancel)) _work = null;
           }
+          clip = validateClip(bytes, _source.format);
+          kept = await _cache.put(key, clip);
         } else {
-          bytes = await source.synthesize(request);
+          // The clip may already be on its way, fetched ahead (#816).
+          final fetch = _fetchFor(key);
+          final fetched = await fetch.result;
+          if (identical(_fetches[key.digest], fetch)) {
+            _fetches.remove(key.digest);
+          }
+          clip = fetched.clip;
+          kept = fetched.kept;
         }
-        final clip = validateClip(bytes, _source.format);
-        final kept = await _cache.put(key, clip);
         if (!_current(session)) return;
         if (kept != null) {
           cachedAs = key.digest;
@@ -323,6 +379,7 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
       await _player.play();
       if (!_current(session)) return;
       _onStarted?.call(length);
+      _prefetchNext();
     } catch (error) {
       if (error is ClipPlaybackException && cachedAs != null) {
         // A clip that does not decode is not played again from the cache.
@@ -336,6 +393,69 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
             ? error.userMessage
             : 'The voice returned audio that could not be played.',
       );
+    }
+  }
+
+  /// The fetch of [key]'s clip: the one in flight, or a new one. Never
+  /// starts a second request for the same clip (#816).
+  _Fetch _fetchFor(ClipKey key) {
+    final known = _fetches[key.digest];
+    if (known != null) return known;
+    final cancel = ClipCancel();
+    final request = (
+      text: key.text,
+      voice: key.voice,
+      speed: _speed,
+      format: _source.format,
+    );
+    final fetch = _Fetch(cancel, _download(key, request, cancel));
+    // An error is raised where the piece is reached, not here.
+    fetch.result.ignore();
+    _fetches[key.digest] = fetch;
+    return fetch;
+  }
+
+  Future<({ValidClip clip, CachedClip? kept})> _download(
+    ClipKey key,
+    ClipRequest request,
+    ClipCancel cancel,
+  ) async {
+    final source = _source;
+    final bytes = source is CancellableClipSource
+        ? await source.synthesizeCancellable(request, cancel: cancel)
+        : await source.synthesize(request);
+    final clip = validateClip(bytes, _source.format);
+    return (clip: clip, kept: await _cache.put(key, clip));
+  }
+
+  /// Starts the clip of the next piece, once the current one plays (#816).
+  void _prefetchNext() {
+    if (!prefetchAhead || _source is ProgressiveClipSource) return;
+    final at = _nextPiece;
+    if (at >= _rawPieces.length) return;
+    unawaited(_prefetch(_passage, at));
+  }
+
+  Future<void> _prefetch(int passage, int at) async {
+    try {
+      final voice = _pieceVoices == null ? _voice : _pieceVoices![at];
+      final key = _keyWith(_rawPieces[at], voice);
+      if (_fetches.containsKey(key.digest)) return;
+      if (await _cache.lookupDigest(_passageClips[at]) != null) return;
+      if (passage != _passage || _fetches.containsKey(key.digest)) return;
+      _fetchFor(key);
+    } catch (error) {
+      debugPrint('clip prefetch skipped: ${error.runtimeType}');
+    }
+  }
+
+  /// Cancels every fetch and drops what they returned.
+  void _cancelFetches() {
+    _passage++;
+    final fetches = List.of(_fetches.values);
+    _fetches.clear();
+    for (final fetch in fetches) {
+      fetch.cancel.cancel();
     }
   }
 
@@ -380,12 +500,14 @@ class ClipSpeechEngine implements PreparingSpeechEngine {
 
   @override
   Future<void> stop() async {
+    _cancelFetches();
     _end();
     await _player.stop();
   }
 
   /// Releases the player.
   Future<void> dispose() async {
+    _cancelFetches();
     _end();
     _onDone = null;
     _onError = null;

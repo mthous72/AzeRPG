@@ -248,6 +248,9 @@ class AppServices {
         cache: clipCache,
         player: JustAudioClipPlayer(),
         freshPreviews: true,
+        // The server is the player's own and free to ask: the next sentence
+        // is made while this one plays (#816).
+        prefetchAhead: true,
       );
 
   /// The on-device Kokoro voice (#898): its files, the device check and the

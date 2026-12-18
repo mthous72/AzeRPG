@@ -63,10 +63,14 @@ abstract interface class PreparingSpeechEngine implements SpeechEngine {
   /// voice: the service calls [SpeechEngine.setVoice] with that voice before
   /// the piece's [speak], and the engine keys the piece by it. Null reads the
   /// whole passage in the voice set when it began.
+  ///
+  /// [startAt] is the index of the piece read first, when a passage is
+  /// resumed at the piece that failed (#816).
   Future<void> beginPassage({
     required String? campaignId,
     required List<String> pieces,
     List<SpeechVoice?>? voices,
+    int startAt = 0,
   });
 
   set onStarted(void Function(Duration? length)? callback);

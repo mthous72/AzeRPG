@@ -736,8 +736,17 @@ class _ConversationPageState extends State<ConversationPage>
     // The settings dialog shows the failure of **Try it** itself.
     if (problem.passageKey == 'preview' || !mounted) return;
     _shownProblem = problem.id;
+    // Retry, Use device voice for what is left, or dismiss to stop (#816).
     context.showMessage(
       problem.message,
+      trailing: TextButton(
+        key: const Key('read-aloud-retry'),
+        onPressed: () {
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          unawaited(speech.retry(problem));
+        },
+        child: const Text('Retry'),
+      ),
       action: SnackBarAction(
         key: const Key('read-aloud-use-device'),
         label: 'Use device voice',

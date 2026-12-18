@@ -368,6 +368,45 @@ void main() {
       expect(find.byTooltip('Stop reading'), findsOneWidget);
     });
 
+    testWidgets('a late next piece shows Buffering, not Loading (#816)', (
+      tester,
+    ) async {
+      await addKey(CloudVoiceProvider.gemini);
+      await settings.confirm(CloudVoiceProvider.gemini);
+      await settings.setProvider(CloudVoiceProvider.gemini);
+      addTearDown(speech.stop);
+      await speech.ensureReady();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ReadAloudButton(
+              speech: speech,
+              passageKey: 'p1',
+              // Two pieces.
+              text: 'One. ${'x' * 3600}',
+              campaignId: 'c1',
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const Key('read-aloud-p1')));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byTooltip('Loading voice, tap to stop'), findsOneWidget);
+      cloud.start();
+      await tester.pump();
+      expect(find.byTooltip('Stop reading'), findsOneWidget);
+
+      cloud.finish();
+      await tester.pump();
+      await tester.pump();
+      expect(find.byTooltip('Buffering, tap to stop'), findsOneWidget);
+      expect(find.byTooltip('Loading voice, tap to stop'), findsNothing);
+      cloud.start();
+      await tester.pump();
+      expect(find.byTooltip('Stop reading'), findsOneWidget);
+    });
+
     testWidgets('a tap while loading stops', (tester) async {
       await addKey(CloudVoiceProvider.gemini);
       await settings.confirm(CloudVoiceProvider.gemini);
@@ -441,6 +480,32 @@ void main() {
       await tester.pump();
       expect(device.spoken, ['A lantern swings.']);
       expect(settings.provider, CloudVoiceProvider.gemini);
+    });
+
+    testWidgets('a failure also offers Retry, which reads on (#816)', (
+      tester,
+    ) async {
+      await addKey(CloudVoiceProvider.gemini);
+      await settings.confirm(CloudVoiceProvider.gemini);
+      await settings.setProvider(CloudVoiceProvider.gemini);
+      await openPlay(tester);
+
+      await tester.tap(find.byTooltip('Read aloud'));
+      await tester.pump();
+      await tester.pump();
+      cloud.fail('Gemini took too long.');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byKey(const Key('read-aloud-retry')), findsOneWidget);
+      expect(find.byKey(const Key('read-aloud-use-device')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('read-aloud-retry')));
+      await tester.pump();
+      await tester.pump();
+      expect(cloud.passages, ['campaign', 'campaign']);
+      expect(cloud.passageStarts, [0, 0]);
+      expect(device.spoken, isEmpty);
+      expect(speech.playingKey, isNotNull);
     });
   });
 }
