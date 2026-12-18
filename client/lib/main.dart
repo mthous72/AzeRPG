@@ -20,6 +20,7 @@ import 'services/whats_new/whats_new.dart';
 import 'screens/widgets/backup_restore.dart';
 import 'screens/widgets/update_banner.dart';
 import 'screens/widgets/update_dialog.dart';
+import 'screens/widgets/usage_log_notice.dart';
 import 'screens/widgets/messages.dart';
 import 'services/app_build.dart';
 import 'services/app_services.dart';
@@ -32,6 +33,7 @@ import 'services/providers_controller.dart';
 import 'services/provider_mode.dart';
 import 'services/secure_key_store.dart';
 import 'services/settings/startup_mode_store.dart';
+import 'services/usage/usage_recorder.dart';
 import 'theme/book_transitions.dart';
 import 'theme/closed_books.dart';
 import 'theme/open_book.dart';
@@ -100,6 +102,8 @@ Future<void> startApp() async {
     services.advancedFeatures.load(),
     services.startupMode.load(),
     services.themeChoice.load(),
+    // On unless the player turned it off: the notice at launch needs it.
+    services.usageLog.load(),
   ]);
   // A chosen default opens in its mode at once; otherwise the app opens in
   // the mode used last, Simple on a first install (#789, #936).
@@ -230,15 +234,21 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
   /// Tells the book transitions which screens open from the menu (#338).
   final _bookRoutes = BookRouteObserver();
 
+  /// Records screens and taps for the usage log (#967), in one place.
+  late final _usage = UsageRecorder(_services.usageLog);
+
   @override
   void initState() {
     super.initState();
     // Already loaded by startApp; this covers an app built on a database.
     unawaited(_services.themeChoice.load());
+    unawaited(_services.usageLog.load());
+    _usage.start();
   }
 
   @override
   void dispose() {
+    _usage.stop();
     if (widget.services == null) _services.close();
     super.dispose();
   }
@@ -260,7 +270,7 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
       // Follow system, storybook or candlelight, from Tools › Theme (#466).
       themeMode: _services.themeChoice.mode,
       home: _home(),
-      navigatorObservers: [_bookRoutes],
+      navigatorObservers: [_bookRoutes, _usage.observer],
       routes: {
         '/campaigns': (_) => _home(),
         // The one place for providers and keys (#449). The old OpenRouter
@@ -723,6 +733,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
           onAutomaticUpdatesChanged: _setAutomaticUpdates,
           firstUse: services.firstUse,
           releases: services.whatsNew.load,
+          usageLog: services.usageLog,
         ),
       ),
     );
@@ -803,7 +814,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
       if (services.updateChecker.enabled)
         ('Check for updates', () => _checkForUpdates(context)),
     ];
-    return ClosedBooks(
+    final book = ClosedBooks(
       title: appTitle,
       menu: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -858,6 +869,36 @@ class _CampaignsPageState extends State<CampaignsPage> {
           ),
         ],
       ),
+    );
+    // The usage log notice floats over the top, so it takes no room from the
+    // menu on a small screen (#967). It is gone once the player answers it.
+    return Stack(
+      children: [
+        book,
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          child: SafeArea(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: UsageLogNotice(
+                    log: services.usageLog,
+                    onTurnOffFailed: () => context.showMessage(
+                      'The usage log choice could not be saved. '
+                      'It applies until AzeRPG closes.',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
