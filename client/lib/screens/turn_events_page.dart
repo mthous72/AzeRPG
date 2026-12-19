@@ -44,6 +44,7 @@ class _TurnEventsPageState extends State<TurnEventsPage> {
   Future<void> _clear() async {
     final clear = await confirm(
       context,
+      dialogKey: const ValueKey('clear-turn-events'),
       title: 'Clear turn events?',
       message: 'Every turn event on this device is removed.',
       confirmLabel: 'Clear',

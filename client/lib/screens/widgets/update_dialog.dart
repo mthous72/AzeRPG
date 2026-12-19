@@ -147,6 +147,7 @@ class _CheckingDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    key: const ValueKey('update-checking'),
     title: const Text('Checking for updates'),
     content: const Row(
       children: [
@@ -217,6 +218,7 @@ Future<bool?> _showSimple(
 }) => showDialog<bool>(
   context: context,
   builder: (context) => AlertDialog(
+    key: const ValueKey('update-notice'),
     scrollable: true,
     title: Text(title),
     content: Column(
@@ -258,6 +260,7 @@ Future<bool?> showUpdateAvailable(
   return showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      key: const ValueKey('update-available'),
       scrollable: true,
       title: const Text('A new version is available'),
       content: Column(

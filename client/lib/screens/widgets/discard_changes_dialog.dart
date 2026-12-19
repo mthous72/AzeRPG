@@ -10,6 +10,7 @@ import 'confirm_dialog.dart';
 Future<bool> confirmDiscardChanges(BuildContext context, String what) =>
     confirm(
       context,
+      dialogKey: const ValueKey('discard-changes'),
       title: 'Discard unsaved changes?',
       message: 'Your edits to $what have not been saved.',
       confirmLabel: 'Discard',

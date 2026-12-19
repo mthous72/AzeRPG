@@ -472,6 +472,7 @@ Future<Location?> pickPlaceToMerge(
   if (picked == null || !context.mounted) return null;
   final confirmed = await confirm(
     context,
+    dialogKey: const ValueKey('merge-places'),
     title: 'Merge ${picked.name} into ${into.name}?',
     message:
         "${picked.name}'s turns and routes move to ${into.name}, "
@@ -487,6 +488,7 @@ Future<Location?> pickPlaceToMerge(
 Future<bool> confirmRemovePlace(BuildContext context, Location place) =>
     confirm(
       context,
+      dialogKey: const ValueKey('remove-place'),
       title: 'Remove ${place.name}?',
       message: 'Turns played there keep their text.',
       confirmLabel: 'Remove',

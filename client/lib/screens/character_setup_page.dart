@@ -268,6 +268,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     if (!_editor.hasEditsExcept({CardField.description})) return true;
     final replace = await confirm(
       context,
+      dialogKey: const ValueKey('replace-character'),
       title: 'Replace this character?',
       message:
           'A new character replaces the fields you have edited. '

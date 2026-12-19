@@ -15,6 +15,7 @@ Future<bool> confirmWithoutSafetyCopy(
 }) async {
   final confirmed = await confirm(
     context,
+    dialogKey: const ValueKey('no-safety-copy'),
     title: 'No safety copy',
     message:
         'A safety copy could not be kept: $reason Without one, '
@@ -46,6 +47,7 @@ class _SafetyCopiesPageState extends State<SafetyCopiesPage> {
   Future<void> _bringBack(SafetyCopy copy) async {
     final confirmed = await confirm(
       context,
+      dialogKey: const ValueKey('restore-safety-copy'),
       title: 'Bring back this copy?',
       message:
           '${copy.title} will be as it was '

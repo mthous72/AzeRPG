@@ -33,6 +33,7 @@ Future<bool> showSpeechServerConfirm(
   final chosen = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      key: const ValueKey('speech-server-confirm'),
       title: const Text('Send narration to this speech server?'),
       content: SingleChildScrollView(
         child: Column(

@@ -231,6 +231,7 @@ class _CampaignCastPageState extends State<CampaignCastPage>
   Future<void> _remove(CastNpc member) async {
     final remove = await confirm(
       context,
+      dialogKey: const ValueKey('remove-cast-member'),
       title: 'Remove ${member.name}?',
       message:
           '${member.name} leaves this campaign\'s story. The '

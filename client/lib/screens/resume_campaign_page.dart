@@ -372,6 +372,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
     final keeps = deleter.keepsSafetyCopies;
     final confirmed = await confirm(
       context,
+      dialogKey: const ValueKey('delete-campaigns'),
       title: deleteSelectionTitle(chosen.length, 'campaign'),
       message: [
         '${namesSummary([for (final c in chosen) c.title])}.',
@@ -937,6 +938,7 @@ class _RenameCampaignDialogState extends State<RenameCampaignDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    key: const ValueKey('rename-campaign'),
     title: const Text('Rename campaign'),
     content: Column(
       mainAxisSize: MainAxisSize.min,
@@ -996,6 +998,7 @@ class DeleteCampaignDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return AlertDialog(
+      key: const ValueKey('delete-campaign'),
       title: Text('Delete "$title"?'),
       content: Text(
         [
@@ -1069,6 +1072,7 @@ class _ImportConflictDialogState extends State<ImportConflictDialog> {
     final theme = Theme.of(context);
     final total = widget.plan.campaigns.length;
     return AlertDialog(
+      key: const ValueKey('import-conflicts'),
       title: const Text('Campaigns already on this device'),
       content: SizedBox(
         width: 520,

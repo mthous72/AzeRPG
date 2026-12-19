@@ -43,6 +43,7 @@ class _CrashReportsPageState extends State<CrashReportsPage> {
   Future<void> _clear() async {
     final clear = await confirm(
       context,
+      dialogKey: const ValueKey('clear-crash-reports'),
       title: 'Clear crash reports?',
       message: 'Every crash report on this device is removed.',
       confirmLabel: 'Clear',

@@ -88,6 +88,7 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
   Future<void> _delete(LibraryCharacter character) async {
     final delete = await confirm(
       context,
+      dialogKey: const ValueKey('delete-character'),
       title: 'Delete ${character.name}?',
       message:
           'This removes the character from this device. A full backup '
@@ -118,6 +119,7 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
     if (chosen.isEmpty) return;
     final delete = await confirm(
       context,
+      dialogKey: const ValueKey('delete-characters'),
       title: deleteSelectionTitle(chosen.length, 'character'),
       message:
           '${namesSummary([for (final c in chosen) c.name])}. This '

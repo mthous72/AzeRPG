@@ -961,6 +961,7 @@ class _ConversationPageState extends State<ConversationPage>
       final leave = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          key: const ValueKey('stop-turn-and-leave'),
           title: Text(
             opening
                 ? 'Stop the opening scene and leave?'
@@ -1009,6 +1010,7 @@ class _ConversationPageState extends State<ConversationPage>
     final directed = widget.gameMaster;
     final confirmed = await confirm(
       context,
+      dialogKey: const ValueKey('undo-turn'),
       title: opening ? 'Undo the opening scene?' : 'Undo this turn?',
       message: opening
           ? 'The opening scene is removed. Changes made since the story '

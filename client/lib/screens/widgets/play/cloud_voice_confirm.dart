@@ -18,6 +18,7 @@ Future<bool> showCloudVoiceConfirm(
   final chosen = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      key: const ValueKey('cloud-voice-confirm'),
       title: Text('Send narration to ${provider.displayName}?'),
       content: SingleChildScrollView(
         child: Column(

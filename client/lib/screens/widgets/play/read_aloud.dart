@@ -225,6 +225,7 @@ class _ReadAloudDialogState extends State<ReadAloudDialog> {
       final leave = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          key: const ValueKey('read-aloud-unsaved'),
           title: const Text('Unsaved changes'),
           content: const Text(
             'Your speech server changes are not saved, so they will not be '

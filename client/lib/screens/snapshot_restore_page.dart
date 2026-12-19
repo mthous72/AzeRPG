@@ -66,6 +66,7 @@ class _SnapshotRestorePageState extends State<SnapshotRestorePage> {
   Future<void> _restore(CampaignSnapshot snapshot) async {
     final confirmed = await confirm(
       context,
+      dialogKey: const ValueKey('restore-snapshot'),
       title: 'Restore snapshot?',
       message:
           'This will replace the current campaign state with the state '

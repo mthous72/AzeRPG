@@ -178,8 +178,12 @@ class UsageRecorder {
     }
     String? screen;
     for (var i = chain.length - 1; i >= 0 && screen == null; i--) {
-      final name = chain[i].widget.runtimeType.toString();
-      if (_isScreen(name)) screen = name;
+      final widget = chain[i].widget;
+      if (_isScreen(widget.runtimeType.toString())) {
+        // An AlertDialog builds a Dialog, which is met first from below.
+        final outer = i > 0 ? chain[i - 1].widget : null;
+        screen = _screenName(outer is AlertDialog ? outer : widget);
+      }
     }
     return _Target(named, key, _iconOf(chain[index].widget), within, screen);
   }
@@ -262,6 +266,16 @@ class UsageRecorder {
     });
   }
 
+  /// The name a screen is logged under: its type, and for a dialog built
+  /// inline or by `confirm()` (all just an `AlertDialog`) the string key the
+  /// caller gave it, as "AlertDialog #undo-turn". Only the key is read, never
+  /// the title, which can hold a campaign or character name.
+  static String _screenName(Widget widget) {
+    final type = widget.runtimeType.toString();
+    final key = widget is AlertDialog ? _stringKey(widget) : null;
+    return key == null ? type : '$type #$key';
+  }
+
   /// The type name of the page, dialog or sheet [route] shows.
   String? _nameOf(Route<dynamic> route) {
     final context = route is ModalRoute ? route.subtreeContext : null;
@@ -269,9 +283,8 @@ class UsageRecorder {
     String? found;
     void walk(Element element, int depth) {
       if (found != null || depth > 40) return;
-      final name = element.widget.runtimeType.toString();
-      if (_isScreen(name)) {
-        found = name;
+      if (_isScreen(element.widget.runtimeType.toString())) {
+        found = _screenName(element.widget);
         return;
       }
       element.visitChildren((child) => walk(child, depth + 1));
