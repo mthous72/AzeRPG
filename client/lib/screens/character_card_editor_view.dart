@@ -147,6 +147,7 @@ class _EditorForm extends StatelessWidget {
   Future<void> _confirmRemoveSheet(BuildContext context) async {
     final remove = await confirm(
       context,
+      dialogKey: const ValueKey('remove-character-sheet'),
       title: 'Remove the character sheet?',
       message: "The numbers stay; the sheet's choices are removed.",
       confirmLabel: 'Remove',

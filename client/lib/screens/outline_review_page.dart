@@ -234,6 +234,7 @@ class _OutlineReviewPageState extends State<OutlineReviewPage> {
     if (inPlay != null && inPlay != outline.version) {
       final confirmed = await confirm(
         context,
+        dialogKey: const ValueKey('replace-outline'),
         title: 'Replace the outline in play?',
         message:
             'The campaign is being played by version $inPlay. '

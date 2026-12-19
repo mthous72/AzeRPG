@@ -105,6 +105,7 @@ class CustomProviderTile extends StatelessWidget {
   Future<void> _remove(BuildContext context) async {
     final remove = await confirm(
       context,
+      dialogKey: const ValueKey('remove-custom-provider'),
       title: 'Remove ${provider.name}?',
       message:
           'Its address, models and key are deleted from '

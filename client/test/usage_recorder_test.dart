@@ -48,6 +48,23 @@ class DemoPage extends StatelessWidget {
           ),
           child: const Text('Open dialog'),
         ),
+        TextButton(
+          onPressed: () => showDialog<void>(
+            context: context,
+            builder: (_) => AlertDialog(
+              key: const ValueKey('named-dialog'),
+              title: const Text('Delete "Secret Campaign"?'),
+              actions: [
+                TextButton(
+                  key: const Key('named-ok'),
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('OK'),
+                ),
+              ],
+            ),
+          ),
+          child: const Text('Open named dialog'),
+        ),
         const SizedBox(height: 40, child: Text('plain text, not tappable')),
       ],
     ),
@@ -202,6 +219,26 @@ void main() {
       'DemoPage',
       'AlertDialog',
     ]);
+  });
+
+  testWidgets('a dialog with a key is named by it, never by its title', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Open named dialog'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('named-ok')));
+    await tester.pumpAndSettle();
+    final all = await tester.runAsync(events) ?? [];
+    expect(all.where((e) => e.kind == UsageEvent.open).map((e) => e.screen), [
+      'DemoPage',
+      'AlertDialog #named-dialog',
+    ]);
+    expect(
+      all.where((e) => e.kind == UsageEvent.tap).map((e) => e.screen),
+      contains('AlertDialog #named-dialog'),
+    );
+    expect(all.map((e) => e.screen).join(), isNot(contains('Secret')));
   });
 
   testWidgets('nothing is recorded while the log is off', (tester) async {

@@ -6,12 +6,15 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Both buttons are text buttons unless [filledConfirm] or [filledCancel]
 /// says otherwise. [confirmKey] and [cancelKey] name the buttons for tests.
+/// [dialogKey], a string key, names the dialog in the usage log (#967); the
+/// log never reads the title, which can hold a campaign or character name.
 Future<bool> confirm(
   BuildContext context, {
   required String title,
   required String message,
   required String confirmLabel,
   String cancelLabel = 'Cancel',
+  Key? dialogKey,
   Key? confirmKey,
   Key? cancelKey,
   bool filledConfirm = false,
@@ -20,6 +23,7 @@ Future<bool> confirm(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      key: dialogKey,
       title: Text(title),
       content: Text(message),
       actions: [

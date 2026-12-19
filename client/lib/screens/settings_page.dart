@@ -109,6 +109,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _deleteUsage() async {
     final yes = await confirm(
       context,
+      dialogKey: const ValueKey('delete-usage-log'),
       title: 'Delete the usage log?',
       message:
           'Everything recorded so far is removed. '

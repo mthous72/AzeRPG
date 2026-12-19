@@ -93,6 +93,7 @@ class _PlacesPageState extends State<PlacesPage>
     if (chosen.isEmpty) return;
     final remove = await confirm(
       context,
+      dialogKey: const ValueKey('remove-places'),
       title: 'Remove ${countOf(chosen.length, 'place')}?',
       message:
           '${namesSummary([for (final p in chosen) p.name])}. This '

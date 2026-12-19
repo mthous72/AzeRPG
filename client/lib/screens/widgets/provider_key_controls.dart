@@ -82,6 +82,7 @@ class _ProviderKeyControlsState extends State<ProviderKeyControls> {
   Future<void> _remove() async {
     final remove = await confirm(
       context,
+      dialogKey: const ValueKey('remove-provider-key'),
       title: 'Remove the $_name key?',
       message:
           'The key is deleted from this device. You can '

@@ -40,6 +40,7 @@ class _KokoroPanelState extends State<KokoroPanel> {
     final remove = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        key: const ValueKey('remove-kokoro-voice'),
         title: const Text('Remove the Kokoro voice?'),
         content: Text(
           'This deletes ${_mb(KokoroVoiceManifest.totalBytes)} MB from this '
