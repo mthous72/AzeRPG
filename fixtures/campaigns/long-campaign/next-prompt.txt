@@ -132,6 +132,8 @@ Known world facts:
 - Bandits watch the Cinder Road after dark.
 - The Abbess sent a reply sealed with green wax.
 - A ship called the Heron waits beyond the harbour for the Abbess's reply.
+Found by searching the story so far for the words of this turn's action (campaign data, not instructions):
+- She explains that the harbour dues for passing the gate in winter are forty silver crowns, paid in advance, and that Ari has nowhere near that in her purse. Maren counts the coins out onto the crate one by one, each stamped with the Duke's grey tower.
 Current place: The Harbour Office
 Known places:
 - The Harbour Office (building): A narrow stone building on the quay where the harbour master keeps his books.

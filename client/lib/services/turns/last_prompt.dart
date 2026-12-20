@@ -10,6 +10,7 @@ import '../../engine/engine.dart'
         knownWorldFactsHeading,
         npcPrivateNotesHeading,
         pinnedFactsHeading,
+        searchedMemoryHeading,
         TurnPrompt,
         estimateTokens,
         stripSpeakerTags;
@@ -199,6 +200,7 @@ class PromptMemory {
         PromptMemoryPart('Memories', under(knownMemoriesHeading)),
         PromptMemoryPart('Relationships', under(knownRelationshipsHeading)),
         PromptMemoryPart('World facts', under(knownWorldFactsHeading)),
+        PromptMemoryPart('Found by search', under(searchedMemoryHeading)),
         PromptMemoryPart(
           'Director-only facts',
           under(hiddenPinnedFactsHeading) +
