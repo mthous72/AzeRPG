@@ -172,6 +172,15 @@ class StorySummarizer {
           playerName: playerName,
           gameMaster: campaign.isGameMaster,
           previous: previous?.summary ?? '',
+          facts: storySummaryFactsText(
+            facts: await _store.engineState.campaignFacts(
+              campaign.id,
+              env: env,
+            ),
+            names: await engine.factNames(campaign.id),
+            previous: previous?.summary ?? '',
+            turns: batch,
+          ),
           turns: [
             // The opening is turn 0, as the fixture numbers turns.
             for (final turn in batch)

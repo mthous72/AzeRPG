@@ -246,4 +246,68 @@ void main() {
       }
     });
   });
+
+  group('the facts a summary request lists (#1004)', () {
+    String facts(
+      List<CampaignFact> all, {
+      String previous = '',
+      List<Turn> turns = const [],
+    }) => storySummaryFactsText(
+      facts: all,
+      names: _names,
+      previous: previous,
+      turns: turns,
+    );
+
+    test('lists facts that share a word with the summary or the turns', () {
+      final text = facts([
+        _world('The saffron tin is under the loft floor.', at: 1),
+        _world('Gulls nest on the north cliffs.', at: 2),
+      ], previous: 'Ari hid a tin of saffron.');
+      expect(text, '- The saffron tin is under the loft floor.');
+    });
+
+    test('never lists a director-only fact', () {
+      expect(
+        facts([
+          _world('The saffron tin is a trap.', visibility: 'director'),
+        ], previous: 'saffron'),
+        '',
+      );
+    });
+
+    test('lists at most the cap, the best match first', () {
+      final all = [
+        for (var i = 0; i < 20; i++) _world('Barley cask number $i.', at: i),
+        _world('Barley cask of juniper and pearls.', at: 0),
+      ];
+      final lines = facts(
+        all,
+        previous: 'barley cask juniper pearls',
+      ).split('\n');
+      expect(lines, hasLength(storySummaryMaxFacts));
+      expect(lines.first, '- Barley cask of juniper and pearls.');
+    });
+
+    test('is asked for in the request', () {
+      final messages = storySummaryMessages(
+        campaignTitle: 'Ash Coast',
+        playerName: 'Ari',
+        previous: '',
+        turns: const [],
+        facts: '- Gulls nest here.',
+      );
+      expect(messages.last.content, contains('Facts already stored'));
+      expect(messages.last.content, contains('- Gulls nest here.'));
+      expect(
+        storySummaryMessages(
+          campaignTitle: 'x',
+          playerName: 'Ari',
+          previous: '',
+          turns: const [],
+        ).last.content,
+        isNot(contains('Facts already stored')),
+      );
+    });
+  });
 }
