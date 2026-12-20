@@ -53,6 +53,12 @@ class LongCampaign {
         as Map<String, dynamic>,
   );
 
+  /// A campaign from a script built in memory (#985): the same shape as
+  /// `script.json`, for example with more turns, or the campaign row
+  /// changed. Measurement tools use it; the fixture's own tests do not.
+  factory LongCampaign.fromScript(Map<String, dynamic> script) =>
+      LongCampaign._(script);
+
   /// The script as written.
   final Map<String, dynamic> script;
 
@@ -96,7 +102,16 @@ class LongCampaign {
   ///
   /// Fails with the turn number when the engine refused any part of a
   /// reply, so a script change the engine silently drops cannot pass.
-  Future<void> playInto(LocalDatabaseApi database) async {
+  ///
+  /// With [engineFor], the replay's engine is built from the turn store, to
+  /// change what the engine sends (#985); with [afterTurn], it is called
+  /// after each turn and its story summary are saved (turn 0 is the
+  /// opening), so a tool can measure the prompt as the campaign grows.
+  Future<void> playInto(
+    LocalDatabaseApi database, {
+    DeviceTurnEngine Function(LocalTurnStore store)? engineFor,
+    Future<void> Function(int turn)? afterTurn,
+  }) async {
     for (final character in script['characters'] as List) {
       final row = character as Map<String, dynamic>;
       await database.put('characters', row['id'] as String, row);
@@ -122,7 +137,8 @@ class LongCampaign {
       await database.applyChanges(LocalChanges(rows: lorebook));
     }
     final store = LocalTurnStore(database, recapLabel: 'Recap');
-    final engine = DeviceTurnEngine(store, env: FixtureEnv());
+    final engine =
+        engineFor?.call(store) ?? DeviceTurnEngine(store, env: FixtureEnv());
     _replays[database] = engine;
     final requests = _summaryRequests[database] = <SummaryRequest>[];
     final opening =
@@ -137,6 +153,7 @@ class LongCampaign {
       opening: OpeningSource.generated,
     );
     await _summarize(engine, store, 0, requests);
+    await afterTurn?.call(0);
     for (final (index, turn) in turns.indexed) {
       await _save(
         engine,
@@ -146,6 +163,7 @@ class LongCampaign {
         reply: turn['reply'] as Map<String, dynamic>,
       );
       await _summarize(engine, store, index + 1, requests);
+      await afterTurn?.call(index + 1);
     }
     final unused = storySummaries.keys.toSet()
       ..removeAll([for (final request in requests) request.throughTurn]);
@@ -255,6 +273,7 @@ class LongCampaign {
   Future<DeviceTurnPrompt> nextPrompt(
     LocalDatabaseApi database, {
     String? action,
+    int historyBudget = historyTokenBudget,
   }) async {
     final engine = _replays[database];
     if (engine == null) {
@@ -266,6 +285,7 @@ class LongCampaign {
       context: await engine.loadTurn(id, trace),
       existing: await store.listTurns(id),
       playerInput: action ?? nextAction,
+      historyBudget: historyBudget,
       sx5Instructions: Sx5Framework.builtIn.instructions,
       defaults: const ModelOverrides(
         model: defaultModel,
@@ -317,7 +337,8 @@ class Probe {
     : id = json['id'] as String,
       kind = json['kind'] as String,
       hidden = json['hidden'] as bool,
-      needle = json['needle'] as String;
+      needle = json['needle'] as String,
+      introducedTurn = json['introduced_turn'] as int;
 
   final String id;
 
@@ -330,6 +351,9 @@ class Probe {
 
   /// A short piece of its stored text, copied exactly.
   final String needle;
+
+  /// The turn it is planted in; the opening is turn 0.
+  final int introducedTurn;
 }
 
 /// A late question about an early detail (#488): asked as its own turn-41
