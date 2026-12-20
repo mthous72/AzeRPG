@@ -19,7 +19,8 @@ import 'package:azerpg_client/engine/engine.dart'
         hiddenPinnedFactsHeading,
         npcPrivateNotesHeading,
         pinnedFactsHeading,
-        readStorySummary;
+        readStorySummary,
+        searchedMemoryHeading;
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
 import 'package:azerpg_client/services/turns/last_prompt.dart';
@@ -306,6 +307,40 @@ void main() {
     expect(layer(ContextAssembly.turnHeading), contains(hidden));
     expect(hidden, contains(probeById['keeper-tide']!.needle));
     expect(visible, isNot(contains(probeById['keeper-tide']!.needle)));
+  });
+
+  test('the search brings back an old turn by the words of the action '
+      '(#998)', () async {
+    final database = await played();
+    final probe = campaign.probes.singleWhere((p) => p.id == 'maren-arrives');
+
+    String sceneOf(LastPrompt prompt) => [
+      for (final message in prompt.messages)
+        for (final layer in message.layers)
+          if (layer.name == 'scene') layer.content,
+    ].join('\n');
+
+    // An action with nothing to match adds no section.
+    final quiet = sceneOf(
+      LastPrompt.of(await campaign.nextPrompt(database, action: 'I wait.')),
+    );
+    expect(quiet, isNot(contains(searchedMemoryHeading)));
+
+    // A turn's narration no fact holds comes back when the action asks.
+    final asked = sceneOf(
+      LastPrompt.of(
+        await campaign.nextPrompt(
+          database,
+          action: 'I remember how the smuggler stepped out of the fog.',
+        ),
+      ),
+    );
+    expect(asked, contains(searchedMemoryHeading));
+    expect(
+      asked.substring(asked.indexOf(searchedMemoryHeading)),
+      contains('stepped out of the fog'),
+    );
+    expect(probe.hidden, isFalse);
   });
 
   test('lore comes through when its keywords come up (#474)', () async {

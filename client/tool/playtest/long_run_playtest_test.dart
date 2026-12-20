@@ -1014,6 +1014,7 @@ String _section(String content, int offset) {
   for (final line in lines) {
     final trimmed = line.trim();
     if (RegExp(r'^\[[^\]]+\]$').hasMatch(trimmed) ||
+        trimmed.startsWith('Found by searching') ||
         (trimmed.startsWith('Known ') && trimmed.endsWith(':')) ||
         (trimmed.startsWith('Pinned ') && trimmed.endsWith(':'))) {
       return trimmed;

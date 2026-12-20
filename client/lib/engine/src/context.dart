@@ -380,7 +380,9 @@ ModelOverrides effectiveModelSettings(
 /// player may know (see `knownFactsText`), ends the scene context. Both
 /// are the device's own, like [beatProgress]. [pinnedFacts], the visible
 /// pinned facts (see `pinnedFactsText`, #487), goes just before
-/// [knownFacts]; [hiddenPinnedFacts], the hidden ones (see
+/// [knownFacts]; [searchedMemory], the matches of a search of the stored
+/// facts and older turns by the player's action (see `searchedMemoryText`,
+/// #998), follows [knownFacts]; [hiddenPinnedFacts], the hidden ones (see
 /// `hiddenPinnedFactsText`), follows the facts contract in the engine's
 /// protected instructions, only with [campaignFacts], so it never reaches
 /// the player's context. [hiddenFacts], the hidden facts this turn names,
@@ -472,6 +474,7 @@ LoadedCampaignContext loadCampaignContext({
   String storyDetails = '',
   String pinnedFacts = '',
   String knownFacts = '',
+  String searchedMemory = '',
   String hiddenPinnedFacts = '',
   String hiddenFacts = '',
   String npcPrivateNotes = '',
@@ -519,6 +522,7 @@ LoadedCampaignContext loadCampaignContext({
     if (storyDetails.isNotEmpty) storyDetails,
     if (pinnedFacts.isNotEmpty) pinnedFacts,
     if (knownFacts.isNotEmpty) knownFacts,
+    if (searchedMemory.isNotEmpty) searchedMemory,
     if (locations && currentPlace.isNotEmpty) currentPlace,
     if (locations && knownPlaces.isNotEmpty) knownPlaces,
   ].join('\n');

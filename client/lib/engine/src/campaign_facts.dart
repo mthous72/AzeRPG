@@ -994,6 +994,12 @@ String relationshipWord(double value) => switch (value) {
 String? describeFact(CampaignFact fact, Map<String, String> names) =>
     _describe(fact, names, _summaryLength, news: true);
 
+/// [fact] as the prompt's lists write it, on one line and cut to the
+/// prompt's length, or null when a character it names is gone (#998: the
+/// search lists a fact the same way).
+String? factPromptLine(CampaignFact fact, Map<String, String> names) =>
+    _describe(fact, names, _promptLength, news: false);
+
 String? _describe(
   CampaignFact fact,
   Map<String, String> names,

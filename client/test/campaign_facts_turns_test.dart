@@ -150,6 +150,13 @@ void main() {
   String message(int index) =>
       messageText((requests.last['messages'] as List)[index]);
 
+  /// Message [index] without the matches of the search by the action
+  /// (#998), for the tests of the lists' own order.
+  String lists(int index) => message(index).replaceAll(
+    RegExp('${RegExp.escape(searchedMemoryHeading)}\\n(- .*\\n?)*'),
+    '',
+  );
+
   Future<List<CampaignFact>> facts() => state.campaignFacts(campaignId);
 
   group('a turn that proposes facts', () {
@@ -385,24 +392,24 @@ void main() {
 
         // The primary NPC and a hidden place are not names in play.
         await play(provider, 'I talk to Edrin about the Drowned Chapel');
-        expect(message(1), contains(byRecency));
+        expect(lists(1), contains(byRecency));
         for (final text in [tithe, keys, bell]) {
-          expect(message(1), isNot(contains(text)));
+          expect(lists(1), isNot(contains(text)));
         }
 
         await play(provider, 'I walk back to Saltmere');
-        expect(message(1), contains('- $tithe\n'));
-        expect(message(1), isNot(contains(keys)));
-        expect(message(1), isNot(contains(bell)));
+        expect(lists(1), contains('- $tithe\n'));
+        expect(lists(1), isNot(contains(keys)));
+        expect(lists(1), isNot(contains(bell)));
 
         // The last two turns count: the walk is still one of them...
         await play(provider, 'wait');
         await play(provider, 'wait');
-        expect(message(1), contains(tithe));
+        expect(lists(1), contains(tithe));
 
         // ...and three turns on it stays, as a sticky fact (#473).
         await play(provider, 'wait');
-        expect(message(1), contains(tithe));
+        expect(lists(1), contains(tithe));
       },
     );
 

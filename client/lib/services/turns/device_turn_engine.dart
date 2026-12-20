@@ -365,6 +365,31 @@ class DeviceTurnEngine {
         : (current != null && places[current] != null
               ? current
               : latestChangedPlaceId(places.locations));
+    // The story summary (#475) gives the older turns; one whose last
+    // turn is not in the history is not used.
+    final summary = await _store.engineState.storySummary(campaign.id);
+    final turns = historyBudget <= 0
+        ? null
+        : TurnHistory.fromTurns(
+            campaign,
+            history,
+            budget: historyBudget,
+            env: env,
+            summary: summary == null
+                ? null
+                : StorySummary(
+                    summary.summary,
+                    throughTurnId: summary.throughTurnId,
+                  ),
+          );
+    final pinnedFacts = pinnedFactsText(facts, names, sentPinned: sentPinned);
+    final knownFacts = knownFactsText(
+      facts,
+      names,
+      inPlay: inPlay,
+      sticky: sticky,
+      sentPinned: sentPinned,
+    );
     final LoadedCampaignContext loaded;
     try {
       loaded = loadCampaignContext(
@@ -437,7 +462,7 @@ class DeviceTurnEngine {
           ])
             storyDetailsOf(context.card(id)),
         ]),
-        pinnedFacts: pinnedFactsText(facts, names, sentPinned: sentPinned),
+        pinnedFacts: pinnedFacts,
         hiddenPinnedFacts: hiddenPinnedFactsText(
           facts,
           names,
@@ -461,13 +486,20 @@ class DeviceTurnEngine {
             : npcPrivateNotesText(
                 campaign.primaryNpcState?.privateNotes ?? const [],
               ),
-        knownFacts: knownFactsText(
-          facts,
-          names,
-          inPlay: inPlay,
-          sticky: sticky,
-          sentPinned: sentPinned,
-        ),
+        knownFacts: knownFacts,
+        // What the player's action names that the lists above left out
+        // (#998): older turns are those the history does not quote.
+        searchedMemory: opening
+            ? ''
+            : searchedMemoryText(
+                action: playerInput,
+                facts: facts,
+                names: names,
+                olderTurns: turns == null
+                    ? history
+                    : history.sublist(0, history.length - turns.recent.length),
+                shown: '$pinnedFacts\n$knownFacts',
+              ),
         locations: true,
         currentPlace: currentPlaceText(places, current),
         knownPlaces: knownPlacesText(places, focusId: focus),
@@ -496,23 +528,6 @@ class DeviceTurnEngine {
     }
     final model = effectiveModelSettings(campaign, defaults: defaults);
     trace.model = model.model;
-    // The story summary (#475) gives the older turns; one whose last
-    // turn is not in the history is not used.
-    final summary = await _store.engineState.storySummary(campaign.id);
-    final turns = historyBudget <= 0
-        ? null
-        : TurnHistory.fromTurns(
-            campaign,
-            history,
-            budget: historyBudget,
-            env: env,
-            summary: summary == null
-                ? null
-                : StorySummary(
-                    summary.summary,
-                    throughTurnId: summary.throughTurnId,
-                  ),
-          );
     final prompt = loaded.turnPrompt(
       opening ? openingAction : playerInput,
       model: model,
