@@ -1,0 +1,407 @@
+// ignore_for_file: avoid_print
+
+// Memory probes at depth (#994): the recall probes of the long fixture are
+// all planted in the first 9 turns and asked at turn 41, so they cannot show
+// what a 100, 200 or 300-turn campaign loses. This plants details at four
+// depths, turns 1, 50, 100 and 200, one memory, one world fact and one
+// relationship at each, and reports for every detail the turn it leaves the
+// prompt, and whether it is in the prompt when the player asks about it at
+// turns 100, 200 and 300.
+//
+// Deterministic and free, like token_usage_test.dart: it replays a scripted
+// campaign through the engine's own save path and builds each prompt without
+// calling a model. From turn 41 each turn adds a memory and every other turn
+// a world fact (filler, so the lists fill and the caps choose). The recap is
+// the fixture's scripted one, so it never holds a planted detail; a real
+// model's recap might. "In the prompt" is the detail's words found in the
+// next prompt, not proof that a model used them (the long-run playtest,
+// `tool/playtest/`, asks a real model).
+//
+// Run by path, from client/ (it is outside test/, so `flutter test` and the
+// pre-push hook never run it):
+//
+//   flutter test tool/measure/memory_probes_test.dart
+//
+// Settings (environment variables):
+//   AZERPG_MEASURE_OUT    report folder (default ../thoughts/shared/playtests)
+//   AZERPG_MEASURE_LABEL  label in the report name (default 994-memory-probes)
+//   AZERPG_MEASURE_TURNS  the longest campaign, in turns (default 300; the
+//                         last checkpoint is the largest of 100, 200, 300
+//                         that fits)
+//
+// A change to what the prompt keeps (a cap, a ranking, a search, #998) is
+// judged by running this before and after and comparing the tables.
+import 'dart:io';
+
+import 'package:azerpg_client/services/turns/last_prompt.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../test/support/app_storage.dart';
+import '../../test/support/long_campaign.dart';
+import '../../test/support/memory_database.dart';
+
+/// The turns the questions are asked at.
+const _checkpoints = [100, 200, 300];
+
+/// The turns details are planted at.
+const _depths = [1, 50, 100, 200];
+
+/// A cue and a spice word for each depth, unique to it, so a detail's words
+/// cannot come from the filler or from another depth's detail.
+const _words = {
+  1: ('Heron', 'quince'),
+  50: ('Cormorant', 'saffron'),
+  100: ('Plover', 'juniper'),
+  200: ('Kestrel', 'tamarind'),
+};
+
+/// One planted detail: what the turn proposes, a text only it holds
+/// ([needle]), and the player's action that asks about it.
+class _Detail {
+  _Detail(this.id, this.kind, this.depth, this.proposal, this.needle, this.ask);
+
+  final String id;
+  final String kind;
+  final int depth;
+  final Map<String, dynamic> proposal;
+  final String needle;
+  final String ask;
+}
+
+List<_Detail> _details() {
+  final details = <_Detail>[];
+  _words.forEach((depth, words) {
+    final (cue, spice) = words;
+    details
+      ..add(
+        _Detail(
+          'memory@$depth',
+          'memory',
+          depth,
+          {
+            'type': 'memory',
+            'updates': {
+              'character': 'Ari',
+              'content':
+                  'Ari hid a tin of $spice under the loose step of the '
+                  '$cue loft.',
+              'visibility': 'player',
+              'importance': 0.5,
+            },
+            'reason': 'Ari hides it.',
+          },
+          'tin of $spice',
+          'I try to remember what I hid in the $cue loft.',
+        ),
+      )
+      ..add(
+        _Detail(
+          'world-fact@$depth',
+          'world_fact',
+          depth,
+          {
+            'type': 'world_fact',
+            'updates': {
+              'statement': 'The $cue ferry toll in Saltmere is paid in $spice.',
+              'status': 'known',
+              'visibility': 'player',
+            },
+            'reason': 'The ferryman says so.',
+          },
+          'paid in $spice',
+          'I wonder what the toll for the $cue ferry is paid in.',
+        ),
+      )
+      ..add(
+        _Detail(
+          'relationship@$depth',
+          'relationship',
+          depth,
+          {
+            'type': 'relationship',
+            'updates': {
+              'from': 'Cora',
+              'to': 'Ari',
+              'value': 0.3,
+              'label': 'owes Ari a favour for the $spice harvest at $cue farm',
+              'visibility': 'player',
+            },
+            'reason': 'Cora says so.',
+          },
+          '$spice harvest',
+          'I think about which harvest at $cue farm Cora owes me a favour for.',
+        ),
+      );
+  });
+  return details;
+}
+
+/// The fixture's 40 turns repeated to [turns]; each turn past 40 adds filler
+/// facts; each planting turn adds its details' proposals.
+Map<String, dynamic> _script(
+  Map<String, dynamic> base,
+  int turns,
+  List<_Detail> details,
+) {
+  final scripted = (base['turns'] as List).cast<Map<String, dynamic>>();
+  final summaries = (base['story_summaries'] as List)
+      .cast<Map<String, dynamic>>();
+  final built = <Map<String, dynamic>>[];
+  for (var n = 1; n <= turns; n++) {
+    final source = scripted[(n - 1) % scripted.length];
+    final reply = source['reply'] as Map<String, dynamic>;
+    built.add({
+      'player_input': source['player_input'],
+      'reply': {
+        'narration': reply['narration'],
+        'proposals': [
+          ...(n <= scripted.length ? reply['proposals'] as List : _filler(n)),
+          for (final d in details)
+            if (d.depth == n) d.proposal,
+        ],
+      },
+    });
+  }
+  return {
+    ...base,
+    'turns': built,
+    'story_summaries': [
+      for (var through = 9; through <= turns - 8; through += 10)
+        {
+          'through_turn': through,
+          'reply': summaries[((through - 9) ~/ 10) % summaries.length]['reply'],
+        },
+    ],
+  };
+}
+
+List<Map<String, dynamic>> _filler(int n) => [
+  {
+    'type': 'memory',
+    'updates': {
+      'character': 'Ari',
+      'content': 'Ari noted that crate $n on the quay smelled of tar and rope.',
+      'visibility': 'player',
+      'importance': 0.5,
+    },
+    'reason': 'Ari notices it.',
+  },
+  if (n.isEven)
+    {
+      'type': 'world_fact',
+      'updates': {
+        'statement': 'The ferry log for day $n lists a cargo of grey salt.',
+        'status': 'known',
+        'visibility': 'player',
+      },
+      'reason': 'The harbour master says so.',
+    },
+];
+
+const _absent = 'not in the prompt';
+
+/// The scene's list headings, as the engine writes them.
+const _headings = {
+  'Pinned facts:': 'Pinned facts',
+  'Known memories:': 'Memories',
+  'Known relationships:': 'Relationships',
+  'Known world facts:': 'World facts',
+  'Current place:': 'Current place',
+  'Known places:': 'Places',
+};
+
+/// Where in [prompt] the [needle] is: a list of the scene layer, the recap
+/// ("Story so far"), the recent turns, or [_absent].
+String _where(LastPrompt prompt, String needle) {
+  for (final message in prompt.messages) {
+    for (final layer in message.layers) {
+      if (!layer.content.contains(needle)) continue;
+      if (layer.name != 'scene') return layer.name ?? 'text';
+      var list = 'Scene (other)';
+      for (final line in layer.content.split('\n')) {
+        for (final heading in _headings.entries) {
+          if (line.startsWith(heading.key)) list = heading.value;
+        }
+        if (line.contains(needle)) return list;
+      }
+    }
+  }
+  return _absent;
+}
+
+void main() {
+  useIsolatedAppStorage();
+  final base = LongCampaign.load().script;
+  final turns =
+      int.tryParse(Platform.environment['AZERPG_MEASURE_TURNS'] ?? '') ?? 300;
+  final checkpoints = [
+    for (final c in _checkpoints)
+      if (c <= turns) c,
+  ];
+  final details = _details();
+  final script = LongCampaign.fromScript(_script(base, turns, details));
+
+  test('memory probes planted at turns 1, 50, 100 and 200', () async {
+    // turn -> detail id -> where it was in the next prompt.
+    final timeline = <String, Map<int, String>>{
+      for (final d in details) d.id: {},
+    };
+    // checkpoint -> detail id -> where it was when asked about.
+    final asked = <int, Map<String, String>>{};
+    final database = MemoryDatabase();
+    await script.playInto(
+      database,
+      afterTurn: (turn) async {
+        final planted = [
+          for (final d in details)
+            if (d.depth <= turn) d,
+        ];
+        if (planted.isEmpty) return;
+        final prompt = LastPrompt.of(await script.nextPrompt(database));
+        for (final d in planted) {
+          timeline[d.id]![turn] = _where(prompt, d.needle);
+        }
+        if (checkpoints.contains(turn)) {
+          for (final d in planted) {
+            final askedPrompt = LastPrompt.of(
+              await script.nextPrompt(database, action: d.ask),
+            );
+            (asked[turn] ??= {})[d.id] = _where(askedPrompt, d.needle);
+          }
+        }
+      },
+    );
+
+    final rows = <List<Object>>[];
+    for (final d in details) {
+      final seen = timeline[d.id]!;
+      if (seen.isEmpty) continue;
+      final present = [
+        for (final e in seen.entries)
+          if (e.value != _absent) e.key,
+      ];
+      final first = present.isEmpty ? null : present.first;
+      // The last turn of the unbroken stretch from planting: the turn it
+      // leaves the prompt for the first time.
+      var keptThrough = d.depth - 1;
+      for (var t = d.depth; t <= turns && seen[t] != _absent; t++) {
+        keptThrough = t;
+      }
+      final leftAfter = keptThrough >= turns ? null : keptThrough;
+      final lastAt = seen[turns];
+      rows.add([
+        d.id,
+        d.depth,
+        first == null ? 'never' : 'turn $first (${seen[first]})',
+        leftAfter == null
+            ? 'kept to turn $turns'
+            : leftAfter < d.depth
+            ? 'not in the next prompt'
+            : 'left after turn $leftAfter (${leftAfter - d.depth + 1} turns)',
+        leftAfter == null
+            ? '-'
+            : present.any((t) => t > leftAfter + 1)
+            ? 'yes'
+            : 'no',
+        for (final c in checkpoints)
+          if (asked[c]?[d.id] case final where?)
+            where == _absent ? 'no' : 'yes ($where)'
+          else
+            '-',
+        lastAt ?? '-',
+      ]);
+    }
+
+    final counts = <List<Object>>[];
+    for (final c in checkpoints) {
+      final byDepth = <String>[];
+      var kept = 0;
+      var total = 0;
+      for (final depth in _depths.where((x) => x <= c)) {
+        final ofDepth = details.where((d) => d.depth == depth);
+        final keptHere = ofDepth
+            .where((d) => asked[c]![d.id] != _absent)
+            .length;
+        kept += keptHere;
+        total += ofDepth.length;
+        byDepth.add('turn $depth: $keptHere/${ofDepth.length}');
+      }
+      counts.add([c, '$kept/$total', byDepth.join(', ')]);
+    }
+
+    final report = StringBuffer()
+      ..writeln('# Memory probes at depth (#994)')
+      ..writeln()
+      ..writeln(
+        'Written by `client/tool/measure/memory_probes_test.dart`. No model '
+        'was called. A scripted campaign of $turns turns; from turn 41 each '
+        'turn adds a memory and every other turn a world fact (filler). At '
+        'turns ${_depths.join(', ')} the script plants a memory, a world fact '
+        'and a relationship, each with words no other fact has. "In the '
+        'prompt" is the detail\'s words found in the prompt, in which part: '
+        'a list of the scene layer, the recap ("Story so far") or the recent '
+        'turns. The recap is the fixture\'s scripted one, so it never holds a '
+        'planted detail. The narration repeats the fixture\'s 40 turns, so '
+        'the names in play repeat too; a detail that "returns" after '
+        'leaving did so because the repeated narration named its owner, '
+        'which a real story would not.',
+      )
+      ..writeln()
+      ..writeln('## Kept when the player asks about it')
+      ..writeln()
+      ..writeln(
+        'The prompt for the detail\'s own question (for example "I try to '
+        'remember what I hid in the Heron loft"), asked at each checkpoint '
+        'on its own copy of the campaign.',
+      )
+      ..writeln()
+      ..writeln(
+        _table(['Asked at turn', 'In the prompt', 'By planting turn'], counts),
+      )
+      ..writeln()
+      ..writeln('## Where each detail is, and when it leaves')
+      ..writeln()
+      ..writeln(
+        'Looked for in the prompt for the normal next action after every '
+        'turn from its planting.',
+      )
+      ..writeln()
+      ..writeln(
+        _table([
+          'Detail',
+          'Planted',
+          'First in prompt',
+          'Left the prompt',
+          'Returned later',
+          for (final c in checkpoints) 'Asked at $c',
+          'Next prompt at turn $turns',
+        ], rows),
+      );
+    final out =
+        Platform.environment['AZERPG_MEASURE_OUT'] ??
+        '../thoughts/shared/playtests';
+    final label =
+        Platform.environment['AZERPG_MEASURE_LABEL'] ?? '994-memory-probes';
+    final date = DateTime.now().toIso8601String().substring(0, 10);
+    Directory(out).createSync(recursive: true);
+    File('$out/$date-$label.md').writeAsStringSync(report.toString());
+    print(report);
+
+    // Every detail must be in the prompt right after it is planted, or the
+    // probe is blind.
+    for (final d in details) {
+      if (d.depth > turns) continue;
+      expect(
+        timeline[d.id]![d.depth],
+        isNot(_absent),
+        reason: '${d.id} is not in the prompt the turn after it is planted',
+      );
+    }
+  }, timeout: const Timeout(Duration(minutes: 60)));
+}
+
+String _table(List<String> header, List<List<Object>> rows) => [
+  '| ${header.join(' | ')} |',
+  '|${header.map((_) => '---').join('|')}|',
+  for (final row in rows) '| ${row.join(' | ')} |',
+].join('\n');
