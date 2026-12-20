@@ -21,6 +21,7 @@ import 'campaigns/campaign_store.dart';
 import 'campaigns/local_campaign_store.dart';
 import 'characters/card_character_service.dart';
 import 'characters/card_character_suggester.dart';
+import 'characters/card_sheet_hints.dart';
 import 'characters/character_library_service.dart';
 import 'character_generator.dart';
 import 'crash/crash_reports.dart';
@@ -747,6 +748,12 @@ class AppServices {
     database,
     suggester: mode == ProviderMode.direct
         ? ModelCardCharacterSuggester.routed(
+            modelRouter,
+            logger: DiagnosticLogger(sink: turnEvents.sink),
+          )
+        : null,
+    sheetSuggester: mode == ProviderMode.direct
+        ? ModelCardSheetSuggester.routed(
             modelRouter,
             logger: DiagnosticLogger(sink: turnEvents.sink),
           )

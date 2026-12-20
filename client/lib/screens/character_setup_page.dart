@@ -11,6 +11,7 @@ import '../services/campaigns/campaign_store.dart';
 import '../services/card_import/card_link_importer.dart';
 import '../services/card_import/lorebook_reader.dart';
 import '../services/character_generator.dart';
+import '../services/characters/card_sheet_hints.dart';
 import '../services/characters/card_character_service.dart';
 import '../services/characters/card_characters.dart';
 import '../services/characters/card_repair.dart';
@@ -231,6 +232,14 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
           rules: rules,
           initial: _editor.sheet,
           existing: existing,
+          cardHints: _editor.sheet == null
+              ? readCardSheetHints(
+                  _editor.card.character,
+                  totalLevel: existing?.level,
+                )
+              : null,
+          card: _editor.card.character,
+          sheetSuggester: widget.cardCharacters?.sheetSuggester,
           raiseLevel: raise,
           engineRules: widget.engineRules,
         ),
