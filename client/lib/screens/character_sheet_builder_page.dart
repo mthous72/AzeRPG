@@ -17,7 +17,9 @@ import '../engine/engine.dart'
         keepHighestThree,
         maxSheetLevel,
         standardArray;
+import '../services/characters/card_sheet_hints.dart';
 import '../services/characters/character_sheet_builder.dart';
+import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'character_sheet_classes.dart';
@@ -38,6 +40,9 @@ class CharacterSheetBuilderPage extends StatefulWidget {
     this.seed,
     this.raiseLevel = false,
     this.engineRules = EngineRules.standard,
+    this.cardHints,
+    this.card,
+    this.sheetSuggester,
     super.key,
   });
 
@@ -59,6 +64,17 @@ class CharacterSheetBuilderPage extends StatefulWidget {
   /// The campaign's rule switches: whether multiclass prerequisites apply
   /// (#873).
   final EngineRules engineRules;
+
+  /// What the card's fields say about the sheet: its classes (more than one
+  /// for a multiclass character), species and background. Put on a
+  /// new sheet as it opens; ignored with an [initial] sheet.
+  final CardSheetHints? cardHints;
+
+  /// The card's JSON, and a model to suggest a class split, species and
+  /// background from its prose. Both null hides **Suggest from the
+  /// card**.
+  final Map<String, dynamic>? card;
+  final CardSheetSuggester? sheetSuggester;
 
   @override
   State<CharacterSheetBuilderPage> createState() =>
@@ -108,7 +124,88 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
       engineRules: widget.engineRules,
     );
     if (widget.raiseLevel && widget.initial != null) builder.startLevelUp();
+    final hints = widget.cardHints;
+    if (widget.initial == null && hints != null && !hints.isEmpty) {
+      _import = builder.importCardHints(hints);
+    }
     return builder;
+  }
+
+  /// What was put on the sheet from the card, and what could not be.
+  CardSheetImport? _import;
+  bool _suggesting = false;
+  String? _suggestError;
+
+  bool get _canSuggest =>
+      widget.sheetSuggester != null &&
+      widget.card != null &&
+      widget.initial == null;
+
+  Future<void> _suggest() async {
+    final suggester = widget.sheetSuggester;
+    final card = widget.card;
+    if (suggester == null || card == null || _suggesting) return;
+    setState(() {
+      _suggesting = true;
+      _suggestError = null;
+    });
+    try {
+      final hints = await suggester.suggest(card, _rules);
+      if (!mounted) return;
+      setState(() {
+        _suggesting = false;
+        if (hints.isEmpty) {
+          _suggestError =
+              'The model found no class, species or background in '
+              'this card.';
+        } else {
+          _import = _builder.importCardHints(hints);
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _suggesting = false;
+        _suggestError = describeFailure(
+          'Could not suggest from the card',
+          error,
+        );
+      });
+    }
+  }
+
+  /// What the card gave the sheet, the notes on what it did not, and the
+  /// button that asks a model to read the card's prose.
+  List<Widget> _cardSection() {
+    final result = _import;
+    if (result == null && !_canSuggest) return const [];
+    return [
+      const _Heading('From the card'),
+      if (result != null && result.applied.isNotEmpty)
+        Text(
+          key: const Key('card-import-applied'),
+          'Set from the card: ${result.applied.join(', ')}.',
+        ),
+      if (result != null)
+        for (final note in result.notes)
+          Text(key: const Key('card-import-note'), note),
+      if (_canSuggest) ...[
+        const SizedBox(height: StorybookSpacing.small),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton(
+            key: const Key('suggest-from-card'),
+            onPressed: _suggesting ? null : _suggest,
+            child: Text(
+              _suggesting
+                  ? 'Reading the card…'
+                  : 'Suggest class, species and background from the card',
+            ),
+          ),
+        ),
+        if (_suggestError != null) ErrorText(_suggestError!),
+      ],
+    ];
   }
 
   final _spellFilter = TextEditingController();
@@ -865,6 +962,7 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
               'Build a fifth edition character from the SRD 5.2.1 '
               'rules. The sheet on the facing page follows your choices.',
             ),
+            ..._cardSection(),
             ..._classSection(sheet),
             ..._speciesSection(sheet),
             ..._backgroundSection(sheet),

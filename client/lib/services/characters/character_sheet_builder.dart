@@ -33,6 +33,8 @@ import '../../engine/engine.dart'
         standardArray,
         withOverride;
 
+import 'card_sheet_hints.dart';
+
 /// One class on the sheet: its key, subclass and level.
 typedef ClassEntry = ({String classKey, String? subclass, int level});
 
@@ -476,6 +478,157 @@ class CharacterSheetBuilder extends ChangeNotifier {
     _afterLevelsChanged();
     notifyListeners();
     return true;
+  }
+
+  // --- Import from a card ---------------------------------------------
+
+  /// Puts what a card says on the sheet: its classes and levels (more than one
+  /// for a multiclass character), species and background. Each name is matched
+  /// to the rules by its key or name, ignoring case, spaces and hyphens, and
+  /// never to a near miss. What is not in the rules, or does not fit, keeps the
+  /// builder's choice and is named in [CardSheetImport.notes].
+  ///
+  /// A multiclass card is taken as written: the classes' prerequisites are
+  /// reported, not enforced, as the sheet is the card's own (the sheet's
+  /// problems list them too when the campaign enforces them). The total is cut
+  /// at level [maxSheetLevel], the last classes first.
+  CardSheetImport importCardHints(CardSheetHints hints) {
+    final applied = <String>[];
+    final notes = <String>[];
+
+    final entries = <ClassEntry>[];
+    var total = 0;
+    for (final hint in hints.classes) {
+      final cls = _matchName(
+        hint.name,
+        rules.classes,
+        (SrdClass c) => (c.key, c.name),
+      );
+      if (cls == null) {
+        notes.add(
+          'The card says ${hint.name}'
+          '${hint.level == null ? '' : ' ${hint.level}'}, which is not a '
+          'class in the rules.',
+        );
+        continue;
+      }
+      if (entries.any((e) => e.classKey == cls.key)) {
+        notes.add('The card names ${cls.name} twice; it is on the sheet once.');
+        continue;
+      }
+      final wanted = hint.level ?? 1;
+      final room = maxSheetLevel - total;
+      if (room < 1) {
+        notes.add(
+          '${cls.name} is left off: the sheet stops at level '
+          '$maxSheetLevel.',
+        );
+        continue;
+      }
+      final level = wanted > room ? room : wanted;
+      if (level < wanted) {
+        notes.add(
+          '${cls.name} is cut to level $level: the sheet stops at '
+          'level $maxSheetLevel.',
+        );
+      }
+      entries.add((
+        classKey: cls.key,
+        subclass: _subclassKey(cls.key, level),
+        level: level,
+      ));
+      total += level;
+    }
+    if (entries.isNotEmpty) {
+      _applyEntries(entries);
+      applied.add(
+        [
+          for (final e in entries)
+            '${rules.classNamed(e.classKey)!.name} ${e.level}',
+        ].join(' / '),
+      );
+      if (entries.length > 1) {
+        final scores = finalScores(sheet);
+        for (final e in entries) {
+          final cls = rules.classNamed(e.classKey)!;
+          final need = cls.multiclass.prerequisites;
+          if (!need.met((a) => scores[a] ?? 0)) {
+            notes.add(
+              '${cls.name} needs ${need.abilities.map(_title).join(need.any ? ' or ' : ' and ')} '
+              '${need.minimum}; check the ability scores.',
+            );
+          }
+        }
+      }
+    }
+
+    final species = hints.species;
+    if (species != null && species.isNotEmpty) {
+      final match = _matchName(species, rules.species, (s) => (s.key, s.name));
+      if (match == null) {
+        notes.add(
+          'The card says $species, which is not a species in the '
+          'rules.',
+        );
+      } else {
+        setSpecies(match.key);
+        applied.add(match.name);
+      }
+    }
+    final background = hints.background;
+    if (background != null && background.isNotEmpty) {
+      final match = _matchName(
+        background,
+        rules.backgrounds,
+        (b) => (b.key, b.name),
+      );
+      if (match == null) {
+        notes.add(
+          'The card says $background, which is not a background in '
+          'the rules.',
+        );
+      } else {
+        setBackground(match.key);
+        applied.add(match.name);
+      }
+    }
+    notifyListeners();
+    return CardSheetImport(applied: applied, notes: notes);
+  }
+
+  /// The item of [items] whose key or name is [text], ignoring case, spaces
+  /// and hyphens, or null.
+  T? _matchName<T>(
+    String text,
+    Iterable<T> items,
+    (String, String) Function(T) names,
+  ) {
+    String norm(String v) =>
+        v.toLowerCase().replaceAll(RegExp(r'[\s\-_]+'), '');
+    final wanted = norm(text);
+    if (wanted.isEmpty) return null;
+    for (final item in items) {
+      final (key, name) = names(item);
+      if (norm(key) == wanted || norm(name) == wanted) return item;
+    }
+    return null;
+  }
+
+  /// Replaces the sheet's classes with [entries] and clears what hangs on the
+  /// starting class, as [setClass] does.
+  void _applyEntries(List<ClassEntry> entries) {
+    final first = rules.classNamed(entries.first.classKey)!;
+    _setClasses(
+      entries,
+      lastLevelled: entries.length > 1 ? entries.last.classKey : null,
+    );
+    _json['saving_throw_proficiencies'] = [...first.savingThrows];
+    _json['spells'] = <dynamic>[];
+    _classSkills.clear();
+    _replaceOption(classOption: true, option: null);
+    _json['class_equipment'] = null;
+    _updateGold();
+    _afterLevelsChanged();
   }
 
   // --- Level-up (#572, #801, #873) -----------------------------------------
@@ -1010,4 +1163,18 @@ class CharacterSheetBuilder extends ChangeNotifier {
     _json = Map<String, dynamic>.of(next.json);
     notifyListeners();
   }
+}
+
+/// What [CharacterSheetBuilder.importCardHints] did: what it put on the sheet
+/// and what it could not.
+class CardSheetImport {
+  const CardSheetImport({this.applied = const [], this.notes = const []});
+
+  /// The choices set from the card, such as "Fighter 3 / Wizard 2" or "Elf".
+  final List<String> applied;
+
+  /// What the card said that the rules do not hold or that did not fit.
+  final List<String> notes;
+
+  bool get isEmpty => applied.isEmpty && notes.isEmpty;
 }

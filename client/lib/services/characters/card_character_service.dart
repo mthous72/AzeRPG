@@ -1,3 +1,4 @@
+import 'card_sheet_hints.dart';
 import '../campaigns/campaign_store.dart' show CampaignApiException;
 import '../ids.dart';
 import '../json_coerce.dart';
@@ -32,6 +33,7 @@ class CardCharacterService {
   CardCharacterService(
     this._database, {
     this.suggester,
+    this.sheetSuggester,
     DateTime Function()? clock,
     String Function()? newId,
   }) : _clock = clock ?? DateTime.now,
@@ -42,6 +44,11 @@ class CardCharacterService {
   /// Finds the characters with a language model; null, as without a key,
   /// leaves the player to add them by hand.
   final CardCharacterSuggester? suggester;
+
+  /// Suggests a card's class split, species and background for the sheet
+  /// builder; null, as without a key, leaves only what the card's
+  /// fields state.
+  final CardSheetSuggester? sheetSuggester;
 
   final DateTime Function() _clock;
   final String Function() _newId;
