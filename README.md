@@ -76,6 +76,8 @@ What doesn't carry over:
 - Editing a character from a campaign changes only that campaign's copy, not your saved card ([ADR-016](docs/decisions/ADR-016-campaign-character-copies.md)).
 - Card checks with suggested repairs, a full card editor and a random character generator (Advanced).
 
+- How much the story remembers, and what a long campaign costs in tokens: a 300-turn test with Haiku 5.5, Qwen4 and DeepSeek found that the prompt stops growing after about 25 turns, but that memories and world facts held in the prompt are limited to 8 of each, so details from the first 20 turns can drop out of the prompt (they stay saved). [Read the report](thoughts/shared/research/2026-12-20-985-token-trim-ranking.md) (#985).
+
 **Starting a campaign**
 
 - A campaign can start from one character. **Fill in the rest** on the new campaign page asks the campaign's story model to write the empty fields (title, premise, story and tone, world rules, type, relationship start, play style) from the cards. You review them before they apply, and it never overwrites text you typed (#715, #718).
