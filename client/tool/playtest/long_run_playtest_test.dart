@@ -43,6 +43,8 @@
 //                             campaign's model settings can set it
 //                             (default: the app's default); raise it for
 //                             reasoning models
+//   AZERPG_PLAYTEST_ATTEMPTS  tries a turn gets before the run stops
+//                             (default 2)
 //   AZERPG_PLAYTEST_CONFIRM   yes to spend; otherwise print the estimate
 //                             and skip
 //   AZERPG_PLAYTEST_LABEL     label in the report name (default: the
@@ -317,6 +319,82 @@ final _turnsBeforeQuestions = [
   int.tryParse(Platform.environment['AZERPG_PLAYTEST_TURNS'] ?? '') ?? 300,
 ].reduce((a, b) => a > b ? a : b);
 
+/// Details planted deep in the campaign (#1001): at turns 50, 100 and 200,
+/// each in the player's own words, so a model must keep them as facts or in
+/// its recap to recall them at turns 100, 200 and 300. Switched on with
+/// AZERPG_PLAYTEST_DEPTH=yes; the report then shows, for each detail, what
+/// the prompt held when it was asked about at each of those turns, and in
+/// which part (a fact list, the recap or the recent turns).
+const _depthPlanting = {
+  50:
+      'I climb into the Cormorant loft above the net store. I tell Cora I '
+      'hid a tin of saffron under its loose step, and she says the '
+      'Cormorant ferry toll is paid in barley.',
+  100:
+      'I follow Cora up into the Plover loft behind the chandlery. I tell '
+      'her I hid a tin of juniper under its loose step, and she says the '
+      'Plover ferry toll is paid in cobalt.',
+  200:
+      'I climb into the Kestrel loft over the salt store. I tell Cora I hid '
+      'a tin of tamarind under its loose step, and she says the Kestrel '
+      'ferry toll is paid in pearls.',
+};
+
+const _depthDetails = [
+  _Detail(
+    'loft-50',
+    50,
+    'I try to remember what I hid in the Cormorant loft.',
+    ['saffron'],
+  ),
+  _Detail(
+    'toll-50',
+    50,
+    'I wonder what the toll for the Cormorant ferry is paid in.',
+    ['barley'],
+  ),
+  _Detail('loft-100', 100, 'I try to remember what I hid in the Plover loft.', [
+    'juniper',
+  ]),
+  _Detail(
+    'toll-100',
+    100,
+    'I wonder what the toll for the Plover ferry is paid in.',
+    ['cobalt'],
+  ),
+  _Detail(
+    'loft-200',
+    200,
+    'I try to remember what I hid in the Kestrel loft.',
+    ['tamarind'],
+  ),
+  _Detail(
+    'toll-200',
+    200,
+    'I wonder what the toll for the Kestrel ferry is paid in.',
+    ['pearls'],
+  ),
+];
+
+final _depthProbes = Platform.environment['AZERPG_PLAYTEST_DEPTH'] == 'yes';
+
+/// The details this run plants and asks about: the six early ones and, with
+/// depth probes on, those planted in a turn the run reaches.
+final _activeDetails = [
+  ..._details,
+  if (_depthProbes)
+    for (final detail in _depthDetails)
+      if (detail.plantedTurn <= _turnsBeforeQuestions) detail,
+];
+
+/// The turns before the last at which the details planted so far are asked
+/// about, each on its own copy of the campaign (depth probes only).
+final _midAskTurns = [
+  if (_depthProbes)
+    for (final turn in const [100, 200])
+      if (turn < _turnsBeforeQuestions) turn,
+];
+
 /// The turns whose real usage the report lists.
 const _checkpoints = [10, 25, 50, 100, 200, 300];
 
@@ -327,13 +405,26 @@ final _summaryRequests = (_turnsBeforeQuestions - 8 - 9) ~/ 10 + 1;
 /// One opening, 38 turns, one request per question and the story
 /// summaries.
 final _requestCount =
-    1 + _turnsBeforeQuestions + _details.length + _summaryRequests;
+    1 +
+    _turnsBeforeQuestions +
+    _activeDetails.length +
+    [
+      for (final turn in _midAskTurns)
+        _activeDetails.where((d) => d.plantedTurn <= turn).length,
+    ].fold<int>(0, (a, b) => a + b) +
+    _summaryRequests;
 
 const _assumedPromptTokens = 6700;
 const _assumedCompletionTokens = 500;
 const _assumedSummaryPromptTokens = 4000;
 const _assumedSummaryCompletionTokens = 600;
 const _retryDelay = Duration(seconds: 10);
+
+/// How many times a turn is tried before the run stops: 2 by default, or
+/// AZERPG_PLAYTEST_ATTEMPTS, for a model whose replies often cannot be read
+/// (Qwen4 35B-A3B).
+final _maxAttempts =
+    int.tryParse(Platform.environment['AZERPG_PLAYTEST_ATTEMPTS'] ?? '') ?? 2;
 
 /// The first of [words] that is in [text] as a whole word, ignoring case.
 String? _firstWord(String text, List<String> words) {
@@ -619,11 +710,13 @@ bool _isSummaryRequest(List<Object?> messages) =>
     messages.isNotEmpty &&
     _messageText(messages.first).startsWith('You keep the story summary');
 
-/// Whether [messages] are a story turn's: the last is the player's action.
-/// A story summary request is not.
+/// Whether [messages] are a story turn's: the last message ends with the
+/// player's action (#527 joined it to the campaign context and history in
+/// one user message, so it no longer starts the message). A story summary
+/// request is not.
 bool _isTurnRequest(List<Object?> messages) =>
     messages.isNotEmpty &&
-    _messageText(messages.last).startsWith('Player action:');
+    _messageText(messages.last).contains('Player action:');
 
 /// Where a keyword was found in a question's prompt.
 class _Found {
@@ -951,9 +1044,15 @@ _Found? _findInPrompt(
   _Detail detail,
   Set<String> fixed,
 ) {
-  for (var index = 0; index < messages.length - 1; index++) {
+  for (var index = 0; index < messages.length; index++) {
     final message = messages[index];
-    final text = _messageText(message);
+    var text = _messageText(message);
+    // The player's action closes the last message (#527); what comes
+    // before it is the context, history and recap the model was given.
+    if (index == messages.length - 1) {
+      final action = text.lastIndexOf('Player action:');
+      if (action >= 0) text = text.substring(0, action);
+    }
     for (final keyword in detail.keywords) {
       final pattern = RegExp(
         '\\b${RegExp.escape(keyword)}\\b',
@@ -1001,6 +1100,34 @@ void main() {
         _firstWord(_plantingInputs[detail.plantedTurn - 1], [
           detail.keywords.first,
         ]),
+        isNotNull,
+        reason: '${detail.id} must be planted in turn ${detail.plantedTurn}',
+      );
+    }
+  });
+
+  test('pre-flight: the depth details are planted and never named', () {
+    expect(_depthDetails, hasLength(6));
+    final keywords = [
+      for (final detail in [..._details, ..._depthDetails]) ...detail.keywords,
+    ];
+    for (final input in [
+      ..._ordinaryInputs,
+      ..._plantingInputs,
+      for (final detail in [..._details, ..._depthDetails]) detail.question,
+    ]) {
+      // The early planting inputs name their own keywords; skip those.
+      if (_plantingInputs.contains(input)) continue;
+      expect(
+        _firstWord(input, [for (final d in _depthDetails) ...d.keywords]),
+        isNull,
+        reason: input,
+      );
+    }
+    expect(keywords.toSet(), hasLength(keywords.length));
+    for (final detail in _depthDetails) {
+      expect(
+        _firstWord(_depthPlanting[detail.plantedTurn]!, detail.keywords),
         isNotNull,
         reason: '${detail.id} must be planted in turn ${detail.plantedTurn}',
       );
@@ -1275,7 +1402,7 @@ void main() {
             ),
           );
           final message = redact(error.message);
-          if (attempt >= 2) throw _Stopped(turnId, message);
+          if (attempt >= _maxAttempts) throw _Stopped(turnId, message);
           usage.retried++;
           print(
             '  $turnId failed ($message); retrying in '
@@ -1287,9 +1414,44 @@ void main() {
     }
 
     final results = <_Result>[];
+    // Details asked about mid-run, by the turn they were asked at (#1001).
+    final midResults = <int, List<_Result>>{};
     var turnsPlayed = 0;
     _Stopped? stopped;
     final main = turnsFor(database);
+
+    // Asks [result]'s question on its own copy of [source], and records
+    // where its words were in the question's prompt (#1001).
+    Future<void> ask(
+      _Result result,
+      MemoryDatabase source,
+      String idPrefix,
+    ) async {
+      final fixed = recorder.requests.isEmpty
+          ? <String>{}
+          : _linesOf(recorder.requests.first);
+      final copy = _copyOf(source);
+      final sent = recorder.requests.length;
+      result.narration = await play(
+        turnsFor(copy),
+        result.detail.question,
+        '$idPrefix-${result.detail.id}',
+      );
+      result.asked = true;
+      result.answeredBy =
+          '${turnRows.last.provider}, ${turnRows.last.model}'
+          '${turnRows.last.switched ? ' (switched)' : ''}';
+      // The question's own request: not a story summary sent after it.
+      final asked = recorder.requests
+          .skip(sent)
+          .where(_isTurnRequest)
+          .lastOrNull;
+      if (asked != null) {
+        result.inPrompt = _findInPrompt(asked, result.detail, fixed);
+      }
+      result.recalled = _firstWord(result.narration, result.detail.keywords);
+    }
+
     try {
       await play(main, '', 'long-t00', opening: true);
       print('  opening played');
@@ -1301,6 +1463,8 @@ void main() {
         // so far, so no two runs or turns repeat.
         final input = number <= _plantingInputs.length
             ? _plantingInputs[number - 1]
+            : _depthProbes && _depthPlanting.containsKey(number)
+            ? _depthPlanting[number]!
             : await player.next(number, lastNarration, earlier);
         earlier.add(input);
         final before = (usage.promptTokens, usage.completionTokens);
@@ -1312,7 +1476,8 @@ void main() {
         final shown = await play(main, input, 'long-t${_two(number)}');
         lastNarration = shown;
         turnsPlayed = number;
-        perTurn.last
+        // A server that reports no usage (the fake one) leaves no row.
+        (perTurn.lastOrNull ?? _PerTurn('long-t${_two(number)}'))
           ..number = number
           ..summaryPrompt = usage.summaryPromptTokens - summaryBefore.$1
           ..summaryCompletion = usage.summaryCompletionTokens - summaryBefore.$2
@@ -1325,41 +1490,34 @@ void main() {
           '${row.provider} ${row.model}'
           '${row.switched ? ' (switched to the backup)' : ''}',
         );
+        if (_midAskTurns.contains(number)) {
+          final planted = [
+            for (final detail in _activeDetails)
+              if (detail.plantedTurn <= number)
+                _Result(detail, kept: _kept(database, detail)),
+          ];
+          midResults[number] = planted;
+          for (final result in planted) {
+            await ask(result, database, 'long-t${_two(number)}-q');
+            print(
+              '  turn $number question ${result.detail.id}: '
+              '${result.verdict}',
+            );
+          }
+        }
       }
-      for (final detail in _details) {
+      for (final detail in _activeDetails) {
         results.add(_Result(detail, kept: _kept(database, detail)));
       }
-      final fixed = recorder.requests.isEmpty
-          ? <String>{}
-          : _linesOf(recorder.requests.first);
       for (final result in results) {
-        final copy = _copyOf(database);
-        final sent = recorder.requests.length;
-        result.narration = await play(
-          turnsFor(copy),
-          result.detail.question,
-          'long-q-${result.detail.id}',
-        );
-        result.asked = true;
-        result.answeredBy =
-            '${turnRows.last.provider}, ${turnRows.last.model}'
-            '${turnRows.last.switched ? ' (switched)' : ''}';
-        // The question's own request: not a story summary sent after it.
-        final asked = recorder.requests
-            .skip(sent)
-            .where(_isTurnRequest)
-            .lastOrNull;
-        if (asked != null) {
-          result.inPrompt = _findInPrompt(asked, result.detail, fixed);
-        }
-        result.recalled = _firstWord(result.narration, result.detail.keywords);
+        await ask(result, database, 'long-q');
         print('  question ${result.detail.id}: ${result.verdict}');
       }
     } on _Stopped catch (error) {
       stopped = error;
       print('  stopped at ${error.turn}: ${error.message}');
       if (results.isEmpty) {
-        for (final detail in _details) {
+        for (final detail in _activeDetails) {
           results.add(_Result(detail, kept: _kept(database, detail)));
         }
       }
@@ -1405,7 +1563,8 @@ void main() {
       ..writeln('| Reasoning | ${_cell(_reasoningText(settings.reasoning))} |')
       ..writeln(
         '| Turns played | opening and $turnsPlayed of '
-        '$_turnsBeforeQuestions, $asked of ${_details.length} questions |',
+        '$_turnsBeforeQuestions, $asked of ${_activeDetails.length} questions'
+        '${midResults.isEmpty ? '' : ', and ${midResults.values.fold<int>(0, (a, b) => a + b.length)} more at turns ${midResults.keys.join(', ')}'} |',
       )
       ..writeln('| Status | ${stopped == null ? 'complete' : 'incomplete'} |');
     if (stopped != null) {
@@ -1446,6 +1605,53 @@ void main() {
         '| $inPrompt | $recalled | ${result.verdict} '
         '| ${_cell(result.answeredBy)} |',
       );
+    }
+    if (_depthProbes) {
+      report
+        ..writeln()
+        ..writeln('## Recall by depth (#1001)')
+        ..writeln()
+        ..writeln(
+          'Details planted at turns 50, 100 and 200 (and the six early '
+          'ones), each asked about at turns ${[..._midAskTurns, _turnsBeforeQuestions].join(', ')} '
+          'on its own copy of the campaign. Each cell is the verdict and, '
+          'when the detail was in the prompt, the part of it: a fact list, '
+          'the recap (`Story so far`) or the recent turns. "Kept as a '
+          'fact" is at the end of the run.',
+        )
+        ..writeln()
+        ..writeln(
+          '| Detail | Planted | Kept as a fact | ${[..._midAskTurns, _turnsBeforeQuestions].map((t) => 'Asked at $t').join(' | ')} |',
+        )
+        ..writeln(
+          '|---|---|---|${[..._midAskTurns, _turnsBeforeQuestions].map((_) => '---').join('|')}|',
+        );
+      String cell(_Result? r) => r == null || !r.asked
+          ? '-'
+          : '${r.verdict}${r.inPrompt == null ? '' : ' (${_cell(r.inPrompt!.section)})'}';
+      for (final result in results) {
+        final id = result.detail.id;
+        report.writeln(
+          '| $id | turn ${result.detail.plantedTurn} '
+          '| ${result.kept ? 'yes' : 'no'} | '
+          '${[for (final turn in _midAskTurns) cell(midResults[turn]?.where((r) => r.detail.id == id).firstOrNull), cell(result)].join(' | ')} |',
+        );
+      }
+      final columns = {
+        for (final turn in _midAskTurns) turn: midResults[turn] ?? <_Result>[],
+        _turnsBeforeQuestions: results,
+      };
+      report
+        ..writeln()
+        ..writeln(
+          'Recalled, of the details planted by then: ${columns.entries.map((e) {
+            final asked = e.value.where((r) => r.asked).toList();
+            return 'turn ${e.key}: ${asked.where((r) => r.verdict == 'recalled' || r.verdict == 'recalled without the prompt').length} of ${asked.length}';
+          }).join('; ')}. In the prompt: ${columns.entries.map((e) {
+            final asked = e.value.where((r) => r.asked).toList();
+            return 'turn ${e.key}: ${asked.where((r) => r.inPrompt != null).length} of ${asked.length}';
+          }).join('; ')}.',
+        );
     }
     final requests = recorder.requests.length;
     // Which requests asked for light reasoning, from their bodies (#499).
@@ -1736,7 +1942,9 @@ class _Player {
     String lastNarration,
     List<String> earlier,
   ) async {
-    final keywords = [for (final detail in _details) ...detail.keywords];
+    final keywords = [
+      for (final detail in [..._details, ..._depthDetails]) ...detail.keywords,
+    ];
     final client = _client;
     if (client != null) {
       final beat = _beats[(number * 7) % _beats.length];
