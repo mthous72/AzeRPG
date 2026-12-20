@@ -3,6 +3,13 @@ import '../../engine/engine.dart'
         ChatMessage,
         ContextAssembly,
         PromptLayerName,
+        hiddenFactsHeading,
+        hiddenPinnedFactsHeading,
+        knownMemoriesHeading,
+        knownRelationshipsHeading,
+        knownWorldFactsHeading,
+        npcPrivateNotesHeading,
+        pinnedFactsHeading,
         TurnPrompt,
         estimateTokens,
         stripSpeakerTags;
@@ -28,6 +35,9 @@ class LastPrompt {
 
   /// The sum of the messages' estimates.
   int get tokens => messages.fold(0, (sum, message) => sum + message.tokens);
+
+  /// What the prompt spends on what the story remembers (#985).
+  PromptMemory get memory => PromptMemory.of(this);
 
   @override
   String toString() => 'LastPrompt(${messages.length} messages)'; // no content
@@ -151,4 +161,83 @@ List<PromptLayerPart> promptLayers(String content) {
         ),
       ),
   ];
+}
+
+/// What a prompt spends on what the story remembers (#985): the facts of the
+/// scene, the director-only facts, and the story so far (the older turns,
+/// rolled into a summary). The Last prompt view otherwise shows the scene as
+/// one number, with the cast and the places.
+///
+/// Like [LastPrompt], held in memory only: the director-only facts are
+/// hidden from the player.
+class PromptMemory {
+  factory PromptMemory.of(LastPrompt prompt) {
+    int under(String heading) {
+      final lines = <String>[];
+      for (final message in prompt.messages) {
+        for (final layer in message.layers) {
+          final all = layer.content.split('\n');
+          final start = all.indexOf(heading);
+          if (start < 0) continue;
+          lines.addAll(
+            all.skip(start + 1).takeWhile((line) => line.startsWith('- ')),
+          );
+        }
+      }
+      return lines.isEmpty ? 0 : estimateTokens([heading, ...lines].join('\n'));
+    }
+
+    int layerTokens(String name) => [
+      for (final message in prompt.messages)
+        for (final layer in message.layers)
+          if (layer.name == name) layer.tokens,
+    ].fold(0, (sum, tokens) => sum + tokens);
+
+    return PromptMemory._(
+      [
+        PromptMemoryPart('Pinned facts', under(pinnedFactsHeading)),
+        PromptMemoryPart('Memories', under(knownMemoriesHeading)),
+        PromptMemoryPart('Relationships', under(knownRelationshipsHeading)),
+        PromptMemoryPart('World facts', under(knownWorldFactsHeading)),
+        PromptMemoryPart(
+          'Director-only facts',
+          under(hiddenPinnedFactsHeading) +
+              under(hiddenFactsHeading) +
+              under(npcPrivateNotesHeading),
+        ),
+        PromptMemoryPart('Story so far', layerTokens('Story so far')),
+      ],
+      prompt.tokens,
+      layerTokens('Recent turns'),
+    );
+  }
+
+  const PromptMemory._(this.parts, this.promptTokens, this.recentTurnsTokens);
+
+  /// Each kind of memory with its size, in the order the prompt sends them;
+  /// the kinds the prompt has none of are included with 0.
+  final List<PromptMemoryPart> parts;
+
+  /// The whole prompt's estimate.
+  final int promptTokens;
+
+  /// The latest turns, word for word, which memory shares the prompt with.
+  final int recentTurnsTokens;
+
+  /// All the memory parts together.
+  int get tokens => parts.fold(0, (sum, part) => sum + part.tokens);
+
+  /// [tokens] as a share of the prompt, rounded; 0 for an empty prompt.
+  int get percent =>
+      promptTokens == 0 ? 0 : (100 * tokens / promptTokens).round();
+}
+
+/// One kind of memory in a [PromptMemory].
+class PromptMemoryPart {
+  const PromptMemoryPart(this.label, this.tokens);
+
+  final String label;
+
+  /// About how many tokens it is.
+  final int tokens;
 }

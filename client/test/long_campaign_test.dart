@@ -187,6 +187,12 @@ String _storySoFar(LastPrompt prompt) => [
 bool _hasWord(String text, String word) =>
     RegExp('\\b${RegExp.escape(word)}\\b', caseSensitive: false).hasMatch(text);
 
+int _layerTokens(LastPrompt prompt, String name) => [
+  for (final message in prompt.messages)
+    for (final layer in message.layers)
+      if (layer.name == name) layer.tokens,
+].fold(0, (sum, tokens) => sum + tokens);
+
 void main() {
   useIsolatedAppStorage();
   final campaign = LongCampaign.load();
@@ -326,6 +332,27 @@ void main() {
         reason: action,
       );
     }
+  });
+
+  test('the memory breakdown finds the next prompt\'s facts (#985)', () async {
+    final prompt = LastPrompt.of(await campaign.nextPrompt(await played()));
+
+    final memory = prompt.memory;
+    final byLabel = {for (final part in memory.parts) part.label: part.tokens};
+    // Visible lists the scene sends, and the hidden facts of the engine's
+    // per-turn layer (the fixture has all of them).
+    for (final label in [
+      'Pinned facts',
+      'Memories',
+      'Relationships',
+      'World facts',
+      'Director-only facts',
+      'Story so far',
+    ]) {
+      expect(byLabel[label], greaterThan(0), reason: label);
+    }
+    expect(byLabel['Story so far'], _layerTokens(prompt, 'Story so far'));
+    expect(memory.tokens, lessThan(prompt.tokens));
   });
 
   test('the next prompt matches the baseline', () async {

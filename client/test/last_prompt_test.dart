@@ -146,4 +146,87 @@ void main() {
     expect('${last.messages.first}', isNot(contains('SECRET')));
     expect('$engine', isNot(contains('SECRET')));
   });
+
+  group('memory breakdown (#985)', () {
+    const scene =
+        '[scene]\nOther NPCs: Brann.\n$pinnedFactsHeading\n- Ari remembers: a promise.\n'
+        '$knownMemoriesHeading\n- Brann remembers: an oath.\n- Cora remembers: a boat.\n'
+        '$knownRelationshipsHeading\n- Edrin toward Ari: friendly\n'
+        '$knownWorldFactsHeading\n- Saltglass opens the gate.\n'
+        'Current place: The quay\nKnown places:\n- The quay (building): A wall.';
+
+    LastPrompt prompt({String system = '[engine]\nDirect.'}) => LastPrompt.of(
+      TurnPrompt([
+        ChatMessage('system', system),
+        ChatMessage.joined('user', [
+          '[campaign]\nAsh Coast\n\n$scene',
+          '[Story so far]\nAri came ashore.\n\n[Recent turns]\nPlayer: look',
+          'Player action: go',
+        ]),
+      ]),
+    );
+
+    test('splits the scene facts by list and counts the story so far', () {
+      final memory = prompt().memory;
+      final byLabel = {
+        for (final part in memory.parts) part.label: part.tokens,
+      };
+
+      expect(byLabel['Pinned facts'], greaterThan(0));
+      expect(
+        byLabel['Memories'],
+        estimateTokens(
+          '$knownMemoriesHeading\n- Brann remembers: an oath.\n'
+          '- Cora remembers: a boat.',
+        ),
+      );
+      expect(byLabel['Relationships'], greaterThan(0));
+      expect(byLabel['World facts'], greaterThan(0));
+      expect(byLabel['Director-only facts'], 0);
+      expect(byLabel['Story so far'], estimateTokens('Ari came ashore.'));
+      expect(memory.recentTurnsTokens, estimateTokens('Player: look'));
+      expect(memory.tokens, byLabel.values.fold<int>(0, (a, b) => a + b));
+      expect(memory.promptTokens, prompt().tokens);
+      expect(
+        memory.percent,
+        (100 * memory.tokens / memory.promptTokens).round(),
+      );
+    });
+
+    test('places and the cast are not memory', () {
+      final memory = prompt().memory;
+      // Nothing under "Known places:" or the cast line is counted.
+      expect(
+        memory.tokens,
+        lessThan(estimateTokens(scene) + estimateTokens('Ari came ashore.')),
+      );
+      expect([
+        for (final part in memory.parts) part.label,
+      ], isNot(contains('Places')));
+    });
+
+    test('director-only facts are counted from the system message', () {
+      final memory = prompt(
+        system:
+            '[engine]\nDirect.\n$hiddenPinnedFactsHeading\n- The chapel is drowned.\n'
+            '$hiddenFactsHeading\n- Maren owes the grey-coin men.',
+      ).memory;
+
+      expect(
+        memory.parts
+            .singleWhere((p) => p.label == 'Director-only facts')
+            .tokens,
+        greaterThan(0),
+      );
+    });
+
+    test('a prompt with no memory has none, and no share', () {
+      final memory = LastPrompt.of(
+        const TurnPrompt([ChatMessage('user', 'Player action: go')]),
+      ).memory;
+
+      expect(memory.tokens, 0);
+      expect(memory.percent, 0);
+    });
+  });
 }
