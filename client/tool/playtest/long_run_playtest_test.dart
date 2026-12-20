@@ -121,6 +121,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:azerpg_client/engine/engine.dart' show maxFactsPerTurn;
 import 'package:azerpg_client/services/campaign_prompt_settings.dart'
     show
         CampaignModelSettings,
@@ -1348,6 +1349,12 @@ void main() {
       return text;
     }
 
+    // What each played turn recorded and rejected as facts (#999), by turn
+    // ID, from the turn's trace; and whether a detail was a fact right
+    // after the turn that planted it.
+    final factStats = <String, ({int recorded, int rejected, int envelopes})>{};
+    final keptAtPlanting = <String, bool>{};
+
     /// Plays [input]; the last attempt's row is [turnRows]' last.
     Future<String> play(
       DirectTurnProvider turns,
@@ -1387,6 +1394,11 @@ void main() {
               settings.model,
               ok: true,
             ),
+          );
+          factStats[turnId] = (
+            recorded: trace.factsRecorded,
+            rejected: trace.factProposalsRejected,
+            envelopes: trace.proposalEnvelopesRejected,
           );
           // The story summary the saved turn started, before the next turn.
           await _settled(turns);
@@ -1477,6 +1489,11 @@ void main() {
         final shown = await play(main, input, 'long-t${_two(number)}');
         lastNarration = shown;
         turnsPlayed = number;
+        for (final detail in _activeDetails) {
+          if (detail.plantedTurn == number) {
+            keptAtPlanting[detail.id] = _kept(database, detail);
+          }
+        }
         // A server that reports no usage (the fake one) leaves no row.
         (perTurn.lastOrNull ?? _PerTurn('long-t${_two(number)}'))
           ..number = number
@@ -1606,6 +1623,49 @@ void main() {
         '| $inPrompt | $recalled | ${result.verdict} '
         '| ${_cell(result.answeredBy)} |',
       );
+    }
+    {
+      report
+        ..writeln()
+        ..writeln('## Stored as facts (#999)')
+        ..writeln()
+        ..writeln(
+          'Facts the turn recorded, and proposals it had rejected, from the '
+          'turn\'s own trace; "Fact after its turn" is whether the detail '
+          'was a stored fact right after the turn that planted it.',
+        )
+        ..writeln()
+        ..writeln(
+          '| Detail | Planted | Fact after its turn | Fact at the end '
+          '| Facts that turn | Rejected that turn |',
+        )
+        ..writeln('|---|---|---|---|---|---|');
+      for (final result in results) {
+        final id = result.detail.id;
+        final stat = factStats['long-t${_two(result.detail.plantedTurn)}'];
+        report.writeln(
+          '| $id | turn ${result.detail.plantedTurn} '
+          '| ${keptAtPlanting[id] == null ? '-' : (keptAtPlanting[id]! ? 'yes' : 'no')} '
+          '| ${result.kept ? 'yes' : 'no'} '
+          '| ${stat?.recorded ?? '-'} | ${stat == null ? '-' : stat.rejected + stat.envelopes} |',
+        );
+      }
+      final stats = [
+        for (final entry in factStats.entries)
+          if (entry.key.startsWith('long-t')) entry.value,
+      ];
+      final turnsWithFacts = stats.where((e) => e.recorded > 0).length;
+      final atCap = stats.where((e) => e.recorded >= maxFactsPerTurn).length;
+      report
+        ..writeln()
+        ..writeln(
+          '${stats.length} turns: ${stats.fold<int>(0, (n, e) => n + e.recorded)} '
+          'facts recorded, $turnsWithFacts turns recorded at least one, '
+          '$atCap at the cap of $maxFactsPerTurn; '
+          '${stats.fold<int>(0, (n, e) => n + e.rejected)} fact proposals '
+          'and ${stats.fold<int>(0, (n, e) => n + e.envelopes)} proposal '
+          'envelopes rejected.',
+        );
     }
     if (_depthProbes) {
       report
