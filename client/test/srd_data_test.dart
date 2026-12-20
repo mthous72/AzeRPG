@@ -33,7 +33,7 @@ void main() {
 
   test('has the expected numbers of records', () {
     expect(classes, hasLength(12));
-    expect(list('species'), hasLength(9));
+    expect(list('species'), hasLength(15));
     expect(backgrounds, hasLength(4));
     expect(list('feats'), hasLength(17));
     expect(spells, hasLength(339));

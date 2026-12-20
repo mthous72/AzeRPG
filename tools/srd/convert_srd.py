@@ -22,6 +22,14 @@ Options:
   --cache DIR     keep the raw downloads in DIR (one JSON file per request)
   --offline       convert from --cache without the network
   --bits-ref REF  the 5e-bits git ref to cross-check against (default main)
+  --add-species-51 FILE
+                  add or refresh the six SRD 5.1 species in the asset FILE and stop
+
+Six species that are in the SRD 5.1 (the 2014 rules, CC-BY-4.0) but not in the SRD 5.2.1 are added
+from the Open5e document srd-2014: Half-Elf, Half-Orc, High Elf, Hill Dwarf, Lightfoot Halfling and
+Rock Gnome. Each carries "source": "srd-5.1", its ability score increases ("ability_bonuses", and
+"ability_choice" for Half-Elf's two free +1s), size, speed and trait names.
+--add-species-51 FILE merges just those six into an existing asset without redoing the rest.
 
 Running it again gives a byte-identical file apart from meta.retrieved. The license text is
 client/assets/srd/LICENSE.txt; CREDITS.md says what is bundled and how to regenerate it.
@@ -41,6 +49,7 @@ OPEN5E = "https://api.open5e.com"
 DOCUMENT = "srd-2024"
 PREFIX = DOCUMENT + "_"
 LICENSE_KEY = "cc-by-40"
+DOCUMENT_51 = "srd-2014"
 BITS = "https://raw.githubusercontent.com/5e-bits/5e-srd-api/{ref}/packages/5e-database/src/2024/en/{name}"
 USER_AGENT = "azerpg-srd-converter"
 FORMAT = 1
@@ -154,6 +163,7 @@ EXPECTED = {
     "classes": 12,
     "subclasses": 12,
     "species": 9,
+    "species_51": 6,
     "backgrounds": 4,
     "feats": 17,
     "spells": 339,
@@ -551,6 +561,103 @@ def convert_species(raw):
     return {"key": key, "name": raw["name"], "size": size, "speed": speed, "traits": traits}
 
 
+# The SRD 5.1 species the 5.2.1 does not have: Open5e key -> (key, name, parent key).
+SPECIES_51 = {
+    "srd_half-elf": ("half-elf", "Half-Elf", None),
+    "srd_half-orc": ("half-orc", "Half-Orc", None),
+    "srd_high-elf": ("high-elf", "High Elf", "srd_elf"),
+    "srd_hill-dwarf": ("hill-dwarf", "Hill Dwarf", "srd_dwarf"),
+    "srd_lightfoot": ("lightfoot-halfling", "Lightfoot Halfling", "srd_halfling"),
+    "srd_rock-gnome": ("rock-gnome", "Rock Gnome", "srd_gnome"),
+}
+# Traits that are not kept: their numbers are in other fields, or they are flavor.
+SPECIES_51_DROPPED = {"Ability Score Increase", "Speed", "Size", "Age", "Alignment", "Languages"}
+ABILITY_WORDS = ("strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma")
+
+
+def species_51_bonuses(desc, where):
+    """({ability: n}, choice or None) from an "Ability Score Increase" trait."""
+    fixed = {}
+    for ability, amount in re.findall(r"(\w+) score increases by (\d+)", desc):
+        key = ability.lower()
+        if key not in ABILITY_WORDS:
+            fail(f"{where}: unknown ability {ability!r} in {desc!r}")
+        fixed[key] = int(amount)
+    choice = None
+    m = re.search(r"(one|two|three) other ability scores? of your choice increases? by (\d+)", desc)
+    if m:
+        count = {"one": 1, "two": 2, "three": 3}[m.group(1)]
+        choice = {"count": count, "amount": int(m.group(2)), "exclude": sorted(fixed)}
+    if not fixed and not choice:
+        fail(f"{where}: no ability score increase in {desc!r}")
+    return fixed, choice
+
+
+def convert_species_51(source):
+    """The six SRD 5.1 species, with ability score increases (subraces include their race's)."""
+    document = source.get(f"{OPEN5E}/v2/documents/{DOCUMENT_51}/?format=json")
+    licenses = [lic.get("key") for lic in document.get("licenses", [])]
+    if LICENSE_KEY not in licenses:
+        fail(f"document {DOCUMENT_51} does not list license {LICENSE_KEY}: {licenses}")
+    url = f"{OPEN5E}/v2/species/?" + urllib.parse.urlencode(
+        {"document__key": DOCUMENT_51, "limit": 200, "format": "json"})
+    raw = {}
+    while url:
+        page = source.get(url)
+        for r in page["results"]:
+            raw[r["key"]] = r
+        url = page.get("next")
+
+    def parts(record):
+        by_name = {t["name"]: t["desc"] for t in record["traits"]}
+        size = None
+        if "Size" in by_name:
+            m = re.search(r"[Yy]our size is (\w+(?: or \w+)?)", by_name["Size"])
+            size = m.group(1) if m else None
+        speed = None
+        if "Speed" in by_name:
+            speed = int(re.search(r"(\d+)", by_name["Speed"]).group(1))
+        traits = [t["name"] for t in record["traits"] if t["name"] not in SPECIES_51_DROPPED]
+        bonuses, choice = species_51_bonuses(by_name["Ability Score Increase"], record["key"])
+        return size, speed, traits, bonuses, choice
+
+    out = []
+    for open5e_key, (key, name, parent_key) in SPECIES_51.items():
+        if open5e_key not in raw:
+            fail(f"SRD 5.1 species {open5e_key} not found")
+        size, speed, traits, bonuses, choice = parts(raw[open5e_key])
+        if parent_key:
+            p_size, p_speed, p_traits, p_bonuses, p_choice = parts(raw[parent_key])
+            size = size or p_size
+            speed = speed if speed is not None else p_speed
+            traits = p_traits + traits
+            merged = dict(p_bonuses)
+            for ability, amount in bonuses.items():
+                merged[ability] = merged.get(ability, 0) + amount
+            bonuses, choice = merged, choice or p_choice
+        if not size or speed is None:
+            fail(f"species {key}: no size or speed")
+        record = {
+            "key": key, "name": name, "size": size, "speed": speed, "traits": traits,
+            "ability_bonuses": dict(sorted(bonuses.items())), "source": "srd-5.1",
+        }
+        if choice:
+            record["ability_choice"] = choice
+        out.append(record)
+    return sorted(out, key=lambda r: r["key"])
+
+
+def merge_species_51(data, source):
+    """[data] with its SRD 5.1 species replaced by a fresh conversion."""
+    data["species"] = [s for s in data["species"] if s.get("source") != "srd-5.1"]
+    data["species"] += convert_species_51(source)
+    data["species"].sort(key=lambda r: r["key"])
+    data["meta"]["species_51"] = (
+        f"Open5e API v2, document {DOCUMENT_51} (SRD 5.1, CC-BY-4.0): half-elf, half-orc, high-elf, "
+        "hill-dwarf, lightfoot-halfling, rock-gnome")
+    return data
+
+
 def convert_background(raw, index):
     key = strip_key(raw["key"])
     where = f"background {key}"
@@ -786,7 +893,8 @@ def check_counts(data, armor_count):
     actual = {
         "classes": len(data["classes"]),
         "subclasses": len({c["subclass"]["key"] for c in data["classes"]}),
-        "species": len(data["species"]),
+        "species": len([s for s in data["species"] if "source" not in s]),
+        "species_51": len([s for s in data["species"] if s.get("source") == "srd-5.1"]),
         "backgrounds": len(data["backgrounds"]),
         "feats": len(data["feats"]),
         "spells": len(data["spells"]),
@@ -851,6 +959,7 @@ def convert(source, bits_ref):
         "items": items,
         "spells": convert_spells(source.open5e("spells", fields="key,name,level,school,classes")),
     }
+    merge_species_51(data, source)
     for name in ("classes", "species", "backgrounds", "feats", "items", "spells"):
         data[name].sort(key=lambda r: r["key"])
     check_counts(data, len(armor_raw))
@@ -882,7 +991,21 @@ def main():
     parser.add_argument("--cache", help="folder for the raw downloads")
     parser.add_argument("--offline", action="store_true", help="convert from --cache only")
     parser.add_argument("--bits-ref", default="main", help="5e-bits git ref for the cross-check")
+    parser.add_argument("--add-species-51", metavar="FILE",
+                        help="add or refresh the SRD 5.1 species in FILE, then stop")
     args = parser.parse_args()
+    if args.add_species_51:
+        try:
+            path = Path(args.add_species_51)
+            data = merge_species_51(json.loads(path.read_text(encoding="utf-8")),
+                                    Source(args.cache, args.offline))
+        except (ConversionError, OSError, ValueError, KeyError) as error:
+            print(f"convert_srd: {error}", file=sys.stderr)
+            return 1
+        path.write_text(json.dumps(data, sort_keys=True, indent=1, ensure_ascii=False) + "\n",
+                        encoding="utf-8", newline="\n")
+        print(f"Updated {path}: {len(data['species'])} species.")
+        return 0
     try:
         data = convert(Source(args.cache, args.offline), args.bits_ref)
     except (ConversionError, OSError, ValueError, KeyError) as error:

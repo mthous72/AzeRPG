@@ -51,14 +51,16 @@ int keepHighestThree(List<int> dice) {
   return sorted.reversed.take(3).fold(0, (sum, die) => sum + die);
 }
 
-/// [sheet]'s final scores: base score, plus background bonus, plus
-/// improvement points, at most [abilityScoreCap]. A base score above the cap
+/// [sheet]'s final scores: base score, plus species bonus (SRD 5.1
+/// species), plus background bonus, plus improvement points, at most
+/// [abilityScoreCap]. A base score above the cap
 /// (only possible when typed in) is kept as it is.
 Map<String, int> finalScores(CharacterSheet sheet) => {
   for (final ability in abilityKeys)
     ability: _capped(
       sheet.baseScores[ability]!,
-      (sheet.backgroundBonuses[ability] ?? 0) +
+      (sheet.speciesBonuses[ability] ?? 0) +
+          (sheet.backgroundBonuses[ability] ?? 0) +
           (sheet.improvements[ability] ?? 0),
     ),
 };

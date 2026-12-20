@@ -724,8 +724,56 @@ class CharacterSheetBuilder extends ChangeNotifier {
   void setSpecies(String key) {
     if (rules.speciesNamed(key) == null || key == _json['species']) return;
     _json['species'] = key;
+    _setSpeciesBonuses(rules.speciesNamed(key)!.abilityBonuses);
     _speciesSkill = null;
     _syncSkills();
+    notifyListeners();
+  }
+
+  void _setSpeciesBonuses(Map<String, int> bonuses) {
+    if (bonuses.isEmpty) {
+      _json.remove('species_bonuses');
+    } else {
+      _json['species_bonuses'] = Map<String, dynamic>.of(bonuses);
+    }
+  }
+
+  /// The abilities the species raises, fixed and chosen, with the amounts;
+  /// empty for an SRD 5.2.1 species, whose bonuses come from the background.
+  Map<String, int> get speciesBonuses => sheet.speciesBonuses;
+
+  /// The abilities the player picked for the species' choice (Half-Elf's two
+  /// +1s), or none.
+  List<String> get speciesChoices {
+    final fixed = rules.speciesNamed(sheet.species)?.abilityBonuses ?? const {};
+    return [
+      for (final key in speciesBonuses.keys)
+        if (!fixed.containsKey(key)) key,
+    ];
+  }
+
+  /// Puts the species' choice on [abilities]: the first few that the species
+  /// allows, up to its count. Abilities the species fixes or excludes are
+  /// ignored. Does nothing for a species with no choice.
+  void setSpeciesChoices(Iterable<String> abilities) {
+    final species = rules.speciesNamed(sheet.species);
+    final choice = species?.abilityChoice;
+    if (species == null || choice == null) return;
+    final picks = <String>[];
+    for (final a in abilities) {
+      if (!abilityKeys.contains(a) ||
+          choice.exclude.contains(a) ||
+          species.abilityBonuses.containsKey(a) ||
+          picks.contains(a)) {
+        continue;
+      }
+      if (picks.length < choice.count) picks.add(a);
+    }
+    _setSpeciesBonuses({
+      ...species.abilityBonuses,
+      for (final a in picks) a: choice.amount,
+    });
+    _trimImprovements();
     notifyListeners();
   }
 

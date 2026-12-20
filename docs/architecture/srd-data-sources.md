@@ -99,3 +99,22 @@ to the caster level against the SRD's two sentences naming them. `SrdRules` read
 Convert Open5e `srd-2024` (CC-BY-4.0) with a reproducible Python script, cross-check it against
 5e-bits, and commit one trimmed JSON asset of names and numbers. See
 [ADR-012](../decisions/ADR-012-srd-character-sheets.md).
+
+## SRD 5.1 species
+
+Six species are in the SRD 5.1 (2014 rules, CC-BY-4.0) but not in the SRD 5.2.1: Half-Elf, Half-Orc,
+and the subraces High Elf, Hill Dwarf, Lightfoot Halfling and Rock Gnome. They are added to the
+asset from the Open5e document `srd-2014` by `convert_srd.py` (or `--add-species-51 FILE` to
+refresh only these), and carry `"source": "srd-5.1"`. A subrace record includes its race's ability
+bonuses, size, speed and trait names.
+
+- **Ability score increases.** The 5.2.1 species give none (the background does). A 5.1 species
+  stores `ability_bonuses` and, for Half-Elf, an `ability_choice` (two +1s to abilities other than
+  Charisma). The sheet keeps the result in an optional `species_bonuses` map, omitted for a 5.2.1
+  species so its sheet is stored as before; `finalScores` adds it, and `checkSheet` checks it
+  against the species.
+- **Hill Dwarf** gets Dwarven Toughness (+1 hit point per level), as the 5.2.1 Dwarf does.
+- **Not applied yet.** Skill grants (Half-Elf Skill Versatility, Half-Orc Menacing, High Elf Keen
+  Senses), weapon and tool proficiencies, languages and extra cantrips are listed as trait names
+  but are not put on the sheet; the sheet's skill and proficiency pickers still apply.
+- The SRD 5.1 attribution is in `client/assets/srd/LICENSE.txt` and `CREDITS.md`.

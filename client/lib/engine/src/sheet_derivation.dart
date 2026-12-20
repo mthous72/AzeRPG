@@ -244,7 +244,8 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
   var hp = hitPointsForClasses([
     for (final c in taken) (hitDie: c.cls.hitDie, level: c.level),
   ], mods['constitution']!);
-  if (species.key == 'dwarf') hp += totalLevel;
+  // Dwarven Toughness: the SRD 5.2.1 Dwarf, and the SRD 5.1 Hill Dwarf.
+  if (species.key == 'dwarf' || species.key == 'hill-dwarf') hp += totalLevel;
   for (final c in taken) {
     // Draconic Resilience counts Sorcerer levels only.
     if (c.cls.key == 'sorcerer' &&
