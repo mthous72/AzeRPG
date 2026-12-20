@@ -125,6 +125,8 @@ class _LastPromptPageState extends State<LastPromptPage> {
                     'Kept only while this campaign is open.',
                     key: const Key('last-prompt-total'),
                   ),
+                  const SizedBox(height: StorybookSpacing.small),
+                  _MemorySummary(prompt.memory),
                   // Separates the summary from the messages when they
                   // share one page.
                   const SizedBox(height: StorybookSpacing.page),
@@ -190,6 +192,44 @@ class _Layer extends StatelessWidget {
           SelectableText(layer.content, style: theme.textTheme.code),
         ],
       ),
+    );
+  }
+}
+
+/// How much of the prompt is memory (#985): the facts the story remembers
+/// and the older turns rolled into the story so far, apart from the scene's
+/// other text and the latest turns.
+class _MemorySummary extends StatelessWidget {
+  const _MemorySummary(this.memory);
+
+  final PromptMemory memory;
+
+  @override
+  Widget build(BuildContext context) {
+    String size(int tokens) =>
+        'about ${SessionCost.formatTokens(tokens)} pieces of text';
+    return Column(
+      key: const Key('last-prompt-memory'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Memory: ${size(memory.tokens)}, ${memory.percent}% of the '
+          'prompt.',
+          key: const Key('last-prompt-memory-total'),
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        for (final part in memory.parts)
+          if (part.tokens > 0)
+            Text(
+              '${part.label}: ${size(part.tokens)}',
+              key: Key('last-prompt-memory-${part.label}'),
+            ),
+        Text(
+          'For comparison, the latest turns: '
+          '${size(memory.recentTurnsTokens)}.',
+          key: const Key('last-prompt-memory-recent'),
+        ),
+      ],
     );
   }
 }

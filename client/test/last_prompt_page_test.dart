@@ -216,6 +216,13 @@ void main() {
       expect(database.settings[DirectorModeStore.key(_campaignId)], true);
       expect(find.byKey(const Key('last-prompt-total')), findsOneWidget);
       expect(_copyButton(tester).onPressed, isNotNull);
+      // The memory breakdown is part of the summary (#985).
+      expect(find.byKey(const Key('last-prompt-memory')), findsOneWidget);
+      expect(find.byKey(const Key('last-prompt-memory-total')), findsOneWidget);
+      expect(
+        find.byKey(const Key('last-prompt-memory-recent')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('with no turn played says so', (tester) async {

@@ -1051,6 +1051,11 @@ List<CampaignFact> sentPinnedFacts(
 /// The heading of the visible pinned facts in the scene context (#487).
 const pinnedFactsHeading = 'Pinned facts:';
 
+/// The headings of the other fact lists in the scene context.
+const knownMemoriesHeading = 'Known memories:';
+const knownRelationshipsHeading = 'Known relationships:';
+const knownWorldFactsHeading = 'Known world facts:';
+
 /// The heading of hidden pinned facts in the engine's protected
 /// instructions (#487).
 const hiddenPinnedFactsHeading =
@@ -1292,9 +1297,9 @@ String knownFactsText(
 
   return [
     for (final (title, kind) in const [
-      ('Known memories:', FactKind.memory),
-      ('Known relationships:', FactKind.relationship),
-      ('Known world facts:', FactKind.worldFact),
+      (knownMemoriesHeading, FactKind.memory),
+      (knownRelationshipsHeading, FactKind.relationship),
+      (knownWorldFactsHeading, FactKind.worldFact),
     ])
       if (lines(kind) case final items when items.isNotEmpty)
         [title, ...items].join('\n'),
