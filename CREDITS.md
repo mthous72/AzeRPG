@@ -19,13 +19,15 @@ See [Art credits](docs/art/README.md#art-credits).
 
 ## Game rules content
 
+This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
 This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
 The rules-campaign character sheet builder (#406, [ADR-012](docs/decisions/ADR-012-srd-character-sheets.md)) is compatible with fifth edition. It bundles:
 
 | File | What it holds |
 | --- | --- |
-| `client/assets/srd/srd-5.2.1.json` | Names and numbers from the SRD 5.2.1: classes with their levels, subclasses, species, backgrounds, feats, equipment, and spell names, levels, schools and class lists |
+| `client/assets/srd/srd-5.2.1.json` | Names and numbers from the SRD 5.2.1: classes with their levels, subclasses, species, backgrounds, feats, equipment, and spell names, levels, schools and class lists. Six species (Half-Elf, Half-Orc, High Elf, Hill Dwarf, Lightfoot Halfling, Rock Gnome) are from the SRD 5.1: names, size, speed, trait names and ability score increases |
 | `client/assets/srd/LICENSE.txt` | The attribution above, the changes notice and the license's disclaimer, shown under **Tools › Credits and licenses** |
 
 - **Source**: the Open5e API v2, document `srd-2024`, which the API lists as CC-BY-4.0 (`https://api.open5e.com/v2/documents/srd-2024/`).

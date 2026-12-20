@@ -301,10 +301,36 @@ class SrdSpecies {
       name = json['name'] as String,
       size = json['size'] as String,
       speed = json['speed'] as int,
-      traits = _texts(json['traits']);
+      traits = _texts(json['traits']),
+      abilityBonuses = {
+        for (final e in ((json['ability_bonuses'] as Map?) ?? const {}).entries)
+          e.key as String: e.value as int,
+      },
+      abilityChoice = switch (json['ability_choice']) {
+        final Map c => (
+          count: c['count'] as int,
+          amount: c['amount'] as int,
+          exclude: _texts(c['exclude']),
+        ),
+        _ => null,
+      },
+      source = json['source'] as String?;
 
   final String key;
   final String name;
+
+  /// The ability score increases the species gives, such as Half-Orc's +2
+  /// Strength and +1 Constitution. Empty for the SRD 5.2.1 species, whose
+  /// bonuses come from the background.
+  final Map<String, int> abilityBonuses;
+
+  /// A choice of other abilities to raise, such as Half-Elf's two +1s to
+  /// abilities other than Charisma; null when the species has none.
+  final ({int count, int amount, List<String> exclude})? abilityChoice;
+
+  /// `srd-5.1` for a species from the SRD 5.1 (the 2014 rules); null for one
+  /// from the SRD 5.2.1.
+  final String? source;
 
   /// `Medium`, `Small`, or `Medium or Small`.
   final String size;

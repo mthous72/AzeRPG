@@ -205,6 +205,10 @@ class CharacterSheet extends EngineModel {
       Field('base_scores', ModelType(() => AbilityScores.schema)),
       _list('rolled_sets', const ListType(IntType(ge: 1, le: 6))),
       _map('background_bonuses', const IntType(ge: 0, le: 2)),
+      // The species' ability score increases (SRD 5.1 species only): its
+      // fixed ones and the player's picks. Absent for an SRD 5.2.1
+      // species, so such a sheet is stored as before.
+      _nullable('species_bonuses', const MapType(IntType(ge: 0, le: 2))),
       _map('improvements', const IntType(ge: 0, le: 20)),
       _list('skill_proficiencies', _key),
       _list('saving_throw_proficiencies', _key),
@@ -217,7 +221,13 @@ class CharacterSheet extends EngineModel {
       _map('overrides', const IntType()),
       _list('override_history', ModelType(() => SheetOverride.schema)),
     ],
-    omittedWhenNull: const {'class', 'level', 'classes', 'last_levelled_class'},
+    omittedWhenNull: const {
+      'class',
+      'level',
+      'classes',
+      'last_levelled_class',
+      'species_bonuses',
+    },
     after: (value) {
       final classes = value['classes'] as List?;
       if (classes != null) {
@@ -258,6 +268,9 @@ class CharacterSheet extends EngineModel {
         if (problem != null) return problem;
       }
       for (final key in (value['background_bonuses'] as Map).keys) {
+        if (!abilityKeys.contains(key)) return 'unknown ability $key';
+      }
+      for (final key in ((value['species_bonuses'] as Map?) ?? const {}).keys) {
         if (!abilityKeys.contains(key)) return 'unknown ability $key';
       }
       for (final key in (value['improvements'] as Map).keys) {
@@ -363,6 +376,11 @@ class CharacterSheet extends EngineModel {
   ];
   Map<String, int> get backgroundBonuses =>
       (json['background_bonuses'] as Map).cast<String, int>();
+
+  /// The species' ability score increases, fixed and chosen; empty for a
+  /// species that gives none.
+  Map<String, int> get speciesBonuses =>
+      ((json['species_bonuses'] as Map?) ?? const {}).cast<String, int>();
   Map<String, int> get improvements =>
       (json['improvements'] as Map).cast<String, int>();
   List<String> get skillProficiencies =>
@@ -539,6 +557,34 @@ List<String> checkSheet(
           );
         }
       }
+    }
+  }
+
+  // Species ability bonuses (SRD 5.1 species).
+  if (species != null) {
+    final bonuses = sheet.speciesBonuses;
+    final fixed = species.abilityBonuses;
+    final choice = species.abilityChoice;
+    final picked = {
+      for (final e in bonuses.entries)
+        if (!fixed.containsKey(e.key)) e.key: e.value,
+    };
+    String plus(Map<String, int> m) =>
+        m.entries.map((e) => '+${e.value} ${_title(e.key)}').join(', ');
+    if (!fixed.entries.every((e) => bonuses[e.key] == e.value)) {
+      problems.add('${species.name} gives ${plus(fixed)}.');
+    } else if (choice == null) {
+      if (picked.isNotEmpty) {
+        problems.add('${species.name} has no ability choices.');
+      }
+    } else if (picked.length != choice.count ||
+        picked.values.any((v) => v != choice.amount) ||
+        picked.keys.any(choice.exclude.contains)) {
+      problems.add(
+        'Choose ${choice.count} abilities other than '
+        '${choice.exclude.map(_title).join(' or ')} for +${choice.amount} '
+        '(${species.name}).',
+      );
     }
   }
 

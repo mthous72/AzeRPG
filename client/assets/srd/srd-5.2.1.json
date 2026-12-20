@@ -9171,7 +9171,8 @@
   "retrieved": "2026-12-17",
   "ruleset": "srd-5.2.1",
   "source": "Open5e API v2, document srd-2024 (CC-BY-4.0)",
-  "source_url": "https://api.open5e.com/v2/documents/srd-2024/"
+  "source_url": "https://api.open5e.com/v2/documents/srd-2024/",
+  "species_51": "Open5e API v2, document srd-2014 (SRD 5.1, CC-BY-4.0): half-elf, half-orc, high-elf, hill-dwarf, lightfoot-halfling, rock-gnome"
  },
  "multiclass_spell_slots": [
   {
@@ -9609,6 +9610,45 @@
    ]
   },
   {
+   "ability_bonuses": {
+    "charisma": 2
+   },
+   "ability_choice": {
+    "amount": 1,
+    "count": 2,
+    "exclude": [
+     "charisma"
+    ]
+   },
+   "key": "half-elf",
+   "name": "Half-Elf",
+   "size": "Medium",
+   "source": "srd-5.1",
+   "speed": 30,
+   "traits": [
+    "Darkvision",
+    "Fey Ancestry",
+    "Skill Versatility"
+   ]
+  },
+  {
+   "ability_bonuses": {
+    "constitution": 1,
+    "strength": 2
+   },
+   "key": "half-orc",
+   "name": "Half-Orc",
+   "size": "Medium",
+   "source": "srd-5.1",
+   "speed": 30,
+   "traits": [
+    "Darkvision",
+    "Menacing",
+    "Relentless Endurance",
+    "Savage Attacks"
+   ]
+  },
+  {
    "key": "halfling",
    "name": "Halfling",
    "size": "Small",
@@ -9618,6 +9658,45 @@
     "Halfling Nimbleness",
     "Luck",
     "Naturally Stealthy"
+   ]
+  },
+  {
+   "ability_bonuses": {
+    "dexterity": 2,
+    "intelligence": 1
+   },
+   "key": "high-elf",
+   "name": "High Elf",
+   "size": "Medium",
+   "source": "srd-5.1",
+   "speed": 30,
+   "traits": [
+    "Darkvision",
+    "Keen Senses",
+    "Fey Ancestry",
+    "Trance",
+    "Elf Weapon Training",
+    "Cantrip",
+    "Extra Language"
+   ]
+  },
+  {
+   "ability_bonuses": {
+    "constitution": 2,
+    "wisdom": 1
+   },
+   "key": "hill-dwarf",
+   "name": "Hill Dwarf",
+   "size": "Medium",
+   "source": "srd-5.1",
+   "speed": 25,
+   "traits": [
+    "Darkvision",
+    "Dwarven Resilience",
+    "Dwarven Combat Training",
+    "Tool Proficiency",
+    "Stonecunning",
+    "Dwarven Toughness"
    ]
   },
   {
@@ -9632,6 +9711,23 @@
    ]
   },
   {
+   "ability_bonuses": {
+    "charisma": 1,
+    "dexterity": 2
+   },
+   "key": "lightfoot-halfling",
+   "name": "Lightfoot Halfling",
+   "size": "Small",
+   "source": "srd-5.1",
+   "speed": 25,
+   "traits": [
+    "Lucky",
+    "Brave",
+    "Halfling Nimbleness",
+    "Naturally Stealthy"
+   ]
+  },
+  {
    "key": "orc",
    "name": "Orc",
    "size": "Medium",
@@ -9640,6 +9736,23 @@
     "Adrenaline Rush",
     "Darkvision",
     "Relentless Endurance"
+   ]
+  },
+  {
+   "ability_bonuses": {
+    "constitution": 1,
+    "intelligence": 2
+   },
+   "key": "rock-gnome",
+   "name": "Rock Gnome",
+   "size": "Small",
+   "source": "srd-5.1",
+   "speed": 25,
+   "traits": [
+    "Darkvision",
+    "Gnome Cunning",
+    "Artificer's Lore",
+    "Tinker"
    ]
   },
   {

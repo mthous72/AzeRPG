@@ -11,6 +11,7 @@ import '../engine/engine.dart'
         SheetStats,
         SrdEquipmentOption,
         SrdRules,
+        SrdSpecies,
         abilityKeys,
         abilityModifier,
         finalScores,
@@ -323,6 +324,48 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
       ),
       Text('Size: ${species.size}. Speed: ${species.speed} feet.'),
       Text('Traits: ${species.traits.join(', ')}.'),
+      ..._speciesBonusSection(species),
+    ];
+  }
+
+  /// The species' ability score increases (an SRD 5.1 species), and the
+  /// picks its choice asks for, as chips.
+  List<Widget> _speciesBonusSection(SrdSpecies species) {
+    final fixed = species.abilityBonuses;
+    final choice = species.abilityChoice;
+    if (fixed.isEmpty && choice == null) return const [];
+    final picked = _builder.speciesChoices;
+    final applied = _builder.speciesBonuses;
+    return [
+      const SizedBox(height: StorybookSpacing.small),
+      Text(
+        key: const Key('species-bonuses'),
+        'Ability bonuses: ${[for (final e in applied.entries) '+${e.value} ${_title(e.key)}'].join(', ')}'
+        '${applied.isEmpty ? 'none yet' : ''}.',
+      ),
+      if (choice != null) ...[
+        Text(
+          'Choose ${choice.count} more for +${choice.amount} each '
+          '(${picked.length} of ${choice.count}).',
+        ),
+        Wrap(
+          spacing: StorybookSpacing.small,
+          children: [
+            for (final a in abilityKeys)
+              if (!choice.exclude.contains(a) && !fixed.containsKey(a))
+                FilterChip(
+                  key: Key('species-choice-$a'),
+                  label: Text(_abilityShort[a]!),
+                  selected: picked.contains(a),
+                  onSelected: (on) => _builder.setSpeciesChoices([
+                    for (final p in picked)
+                      if (p != a) p,
+                    if (on) a,
+                  ]),
+                ),
+          ],
+        ),
+      ],
     ];
   }
 
