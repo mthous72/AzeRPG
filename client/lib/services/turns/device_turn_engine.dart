@@ -502,7 +502,12 @@ class DeviceTurnEngine {
               ),
         locations: true,
         currentPlace: currentPlaceText(places, current),
-        knownPlaces: knownPlacesText(places, focusId: focus),
+        knownPlaces: knownPlacesText(
+          places,
+          focusId: focus,
+          inPlay: inPlay,
+          sticky: sticky,
+        ),
         hiddenPlaces: hiddenPlacesText(places, focusId: focus),
         scenePlace: scenePlaceText(places, position?.scene.locationId),
         continuity: true,
