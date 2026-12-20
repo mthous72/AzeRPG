@@ -213,21 +213,21 @@
       "after_turn": 17,
       "through_turn": 9,
       "turns": 10,
-      "request_tokens": 2522,
+      "request_tokens": 2779,
       "summary_tokens": 493
     },
     {
       "after_turn": 27,
       "through_turn": 19,
       "turns": 10,
-      "request_tokens": 2892,
+      "request_tokens": 3143,
       "summary_tokens": 506
     },
     {
       "after_turn": 37,
       "through_turn": 29,
       "turns": 10,
-      "request_tokens": 2909,
+      "request_tokens": 3165,
       "summary_tokens": 549
     }
   ]
