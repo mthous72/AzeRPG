@@ -313,6 +313,24 @@ const _details = [
   ),
 ];
 
+/// Continuity of the recent turns (#990): after the last turn, one more
+/// request asks the model to tell what happened lately, and the reply is
+/// checked for names only each of the last 8 turns holds. Switched on with
+/// AZERPG_PLAYTEST_CONTINUITY=yes; the report then shows which turns' names
+/// came back and how many recent turns the prompt held.
+final _continuity = Platform.environment['AZERPG_PLAYTEST_CONTINUITY'] == 'yes';
+
+const _continuityAsk =
+    'I think back over the last few things that happened, and tell whoever '
+    'is with me what happened, oldest first, naming who and what was there.';
+
+final _midSentenceName = RegExp(r"(?<=[a-z,;'\u2019] )[A-Z][a-z]{3,}");
+
+/// Capitalised words in the middle of a sentence of [text]: names.
+Set<String> _namesIn(String text) => {
+  for (final m in _midSentenceName.allMatches(text)) m[0]!,
+};
+
 /// How many turns are played before the questions (#985): from
 /// AZERPG_PLAYTEST_TURNS, at least the 38 of the recall playtest.
 final _turnsBeforeQuestions = [
@@ -379,6 +397,58 @@ const _depthDetails = [
 
 final _depthProbes = Platform.environment['AZERPG_PLAYTEST_DEPTH'] == 'yes';
 
+/// Details planted in the last turns before the questions (#990), so the
+/// questions fall 2 to 7 turns after them: a smaller history budget quotes
+/// fewer of these turns word for word. Switched on with
+/// AZERPG_PLAYTEST_RECENT=yes, with AZERPG_PLAYTEST_TURNS=100.
+final _recentProbes = Platform.environment['AZERPG_PLAYTEST_RECENT'] == 'yes';
+
+const _recentPlanting = {
+  94:
+      'I hand Cora a lantern with a green glass shade, and she tells me she '
+      'bought it from a tinker named Orrin.',
+  95:
+      'I count nine copper bells on the rope at the Larch Pier, and the pier '
+      'keeper says each rings for a drowned sailor.',
+  96:
+      'Brann forges me a small iron key stamped with a wren, and tells me it '
+      'opens the Wren Chest in the abbey.',
+  97:
+      'Edrin tells me the new harbour toll is eleven pence a mast, starting '
+      'at the Lammas moon.',
+  98:
+      'I buy a jar of damson jam for the Abbess from a stallholder called '
+      'Perrin Voss.',
+  99:
+      'Cora whispers that the pilot signal for fog is two red lamps and one '
+      'blue.',
+};
+
+const _recentDetails = [
+  _Detail('lantern-94', 94, 'I wonder who sold Cora her lantern.', ['Orrin']),
+  _Detail(
+    'bells-95',
+    95,
+    'I wonder how many bells hang on the Larch Pier rope.',
+    ['nine'],
+  ),
+  _Detail('key-96', 96, 'I ask myself what Brann\'s iron key opens.', [
+    'Wren Chest',
+  ]),
+  _Detail('toll-97', 97, 'I ask Edrin to repeat the new harbour toll.', [
+    'eleven',
+  ]),
+  _Detail(
+    'jam-98',
+    98,
+    'I try to remember who sold me the jam for the Abbess.',
+    ['Perrin', 'Voss'],
+  ),
+  _Detail('fog-99', 99, 'I try to remember the pilot signal for fog.', [
+    'two red',
+  ]),
+];
+
 /// The details this run plants and asks about: the six early ones and, with
 /// depth probes on, those planted in a turn the run reaches.
 final _activeDetails = [
@@ -386,6 +456,7 @@ final _activeDetails = [
   if (_depthProbes)
     for (final detail in _depthDetails)
       if (detail.plantedTurn <= _turnsBeforeQuestions) detail,
+  if (_recentProbes && _turnsBeforeQuestions >= 100) ..._recentDetails,
 ];
 
 /// The turns before the last at which the details planted so far are asked
@@ -1353,6 +1424,9 @@ void main() {
     // ID, from the turn's trace; and whether a detail was a fact right
     // after the turn that planted it.
     final factStats = <String, ({int recorded, int rejected, int envelopes})>{};
+    final narrations = <String>[];
+    final continuity = <({int age, int turn, List<String> words, bool hit})>[];
+    var continuityHeld = -1;
     final keptAtPlanting = <String, bool>{};
 
     /// Plays [input]; the last attempt's row is [turnRows]' last.
@@ -1478,6 +1552,8 @@ void main() {
             ? _plantingInputs[number - 1]
             : _depthProbes && _depthPlanting.containsKey(number)
             ? _depthPlanting[number]!
+            : _recentProbes && _recentPlanting.containsKey(number)
+            ? _recentPlanting[number]!
             : await player.next(number, lastNarration, earlier);
         earlier.add(input);
         final before = (usage.promptTokens, usage.completionTokens);
@@ -1489,6 +1565,7 @@ void main() {
         final shown = await play(main, input, 'long-t${_two(number)}');
         lastNarration = shown;
         turnsPlayed = number;
+        narrations.add(shown);
         for (final detail in _activeDetails) {
           if (detail.plantedTurn == number) {
             keptAtPlanting[detail.id] = _kept(database, detail);
@@ -1523,6 +1600,57 @@ void main() {
             );
           }
         }
+      }
+      if (_continuity && narrations.length >= 8) {
+        final last = narrations.sublist(narrations.length - 8);
+        final names = [for (final n in last) _namesIn(n)];
+        final sent = recorder.requests.length;
+        final reply = await play(
+          turnsFor(_copyOf(database)),
+          _continuityAsk,
+          'long-continuity',
+        );
+        final asked = recorder.requests
+            .skip(sent)
+            .where(_isTurnRequest)
+            .lastOrNull;
+        if (asked != null) {
+          final text = [
+            for (final m in asked)
+              if (m is Map && m['content'] is String) m['content'] as String,
+          ].join('\n');
+          final at = text.indexOf('[Recent turns]');
+          continuityHeld = at < 0
+              ? 0
+              : RegExp(
+                  r'^Player: ',
+                  multiLine: true,
+                ).allMatches(text.substring(at)).length;
+        }
+        for (var age = 1; age <= 8; age++) {
+          final mine = names[8 - age];
+          final others = {
+            for (var i = 0; i < 8; i++)
+              if (i != 8 - age) ...names[i],
+          };
+          final words = (mine.difference(others).toList()..sort())
+              .take(4)
+              .toList();
+          if (words.isEmpty) continue;
+          continuity.add((
+            age: age,
+            turn: turnsPlayed - age + 1,
+            words: words,
+            hit: words.any(
+              (w) => reply.toLowerCase().contains(w.toLowerCase()),
+            ),
+          ));
+        }
+        print(
+          '  continuity: ${continuity.where((c) => c.hit).length} of '
+          '${continuity.length} turns recalled, $continuityHeld recent '
+          'turns in the prompt',
+        );
       }
       for (final detail in _activeDetails) {
         results.add(_Result(detail, kept: _kept(database, detail)));
@@ -1623,6 +1751,34 @@ void main() {
         '| $inPrompt | $recalled | ${result.verdict} '
         '| ${_cell(result.answeredBy)} |',
       );
+    }
+    if (_continuity) {
+      report
+        ..writeln()
+        ..writeln('## Continuity of the recent turns (#990)')
+        ..writeln()
+        ..writeln(
+          'After turn $turnsPlayed the model was asked to tell what '
+          'happened lately. "Age" 1 is the latest turn. A turn counts as '
+          'recalled when the reply holds one of the names only that turn '
+          'of the last 8 mentions. The prompt held $continuityHeld recent '
+          'turns word for word.',
+        )
+        ..writeln()
+        ..writeln('| Age | Turn | Names only it holds | Recalled |')
+        ..writeln('|---|---|---|---|');
+      for (final c in continuity) {
+        report.writeln(
+          '| ${c.age} | ${c.turn} | ${c.words.join(', ')} '
+          '| ${c.hit ? 'yes' : 'no'} |',
+        );
+      }
+      report
+        ..writeln()
+        ..writeln(
+          'Recalled: ${continuity.where((c) => c.hit).length} of '
+          '${continuity.length} turns that had names of their own.',
+        );
     }
     {
       report

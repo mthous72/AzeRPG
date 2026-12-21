@@ -42,6 +42,7 @@ import 'package:azerpg_client/engine/engine.dart'
         charsPerToken,
         estimateTokens,
         historyTokenBudget,
+        appHistoryTokenBudget,
         historyTurnLimit,
         storySummaryInputBudget,
         storySummaryInterval,
@@ -487,9 +488,9 @@ void main() {
   test('recent turns: history budget against memory kept', () async {
     // Item 4. The fixture's replies are short (see the report), so the
     // turn limit, not the budget, ends the history. A longer reply makes
-    // the budget bind, so each budget is tried at two reply lengths.
+    // the budget bind, so each budget is tried at three reply lengths (x3 is about Haiku, x5 about Qwen: #990).
     final rows = <List<Object>>[];
-    for (final stretch in [1, 3]) {
+    for (final stretch in [1, 3, 5]) {
       final script = LongCampaign.fromScript(
         _script(base, turns: 40, stretch: stretch),
       );
@@ -811,7 +812,7 @@ void main() {
       ..writeln(
         'Written by `client/tool/measure/token_usage_test.dart`. No model '
         'was called. Limits in the engine: history $historyTurnLimit turns '
-        'within $historyTokenBudget tokens; story summary every '
+        'within $appHistoryTokenBudget tokens; story summary every '
         '$storySummaryInterval turns, input up to $storySummaryInputBudget, '
         'output up to $storySummaryOutputTokens tokens.',
       )

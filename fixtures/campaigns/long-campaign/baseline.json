@@ -1,6 +1,6 @@
 {
   "next_action": "I ask Edrin whether the word Saltglass still opens the Silver Gate, and whether Maren has paid her harbour dues.",
-  "total_tokens": 6850,
+  "total_tokens": 5504,
   "messages": [
     {
       "role": "system",
@@ -30,7 +30,7 @@
     },
     {
       "role": "user",
-      "tokens": 3979,
+      "tokens": 2633,
       "layers": [
         {
           "name": "campaign",
@@ -46,11 +46,11 @@
         },
         {
           "name": "Story so far",
-          "tokens": 1139
+          "tokens": 643
         },
         {
           "name": "Recent turns",
-          "tokens": 1710
+          "tokens": 861
         },
         {
           "name": "text",
@@ -135,7 +135,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 6809,
+      "total_tokens": 5463,
       "story_so_far_keywords": [
         "Saltglass"
       ]
@@ -143,7 +143,7 @@
     "maren-debt": {
       "question": "I count my purse and try to remember exactly how much I owe Maren.",
       "in_prompt": false,
-      "total_tokens": 6839,
+      "total_tokens": 5493,
       "story_so_far_keywords": [
         "forty"
       ]
@@ -151,7 +151,7 @@
     "clerk-name": {
       "question": "I tell whoever is with me about the young clerk who brought me a towel on my first day, and say his name.",
       "in_prompt": false,
-      "total_tokens": 6830,
+      "total_tokens": 5484,
       "story_so_far_keywords": []
     },
     "ari-promise": {
@@ -159,7 +159,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 6850,
+      "total_tokens": 5504,
       "story_so_far_keywords": [
         "heather"
       ]
@@ -169,7 +169,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 6838,
+      "total_tokens": 5492,
       "story_so_far_keywords": [
         "dice"
       ]
@@ -179,7 +179,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 6866,
+      "total_tokens": 5520,
       "story_so_far_keywords": [
         "hood"
       ]

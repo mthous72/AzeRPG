@@ -323,7 +323,7 @@ class DeviceTurnEngine {
     List<DeathSaveRoll> deathSaves = const [],
     bool opening = false,
     OpeningContext? openingGreeting,
-    int historyBudget = historyTokenBudget,
+    int historyBudget = appHistoryTokenBudget,
     String? turnId,
     List<NpcIntentDraw> intents = const [],
   }) => _readable(trace, () async {

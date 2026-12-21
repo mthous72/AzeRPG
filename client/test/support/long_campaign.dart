@@ -273,7 +273,7 @@ class LongCampaign {
   Future<DeviceTurnPrompt> nextPrompt(
     LocalDatabaseApi database, {
     String? action,
-    int historyBudget = historyTokenBudget,
+    int historyBudget = appHistoryTokenBudget,
   }) async {
     final engine = _replays[database];
     if (engine == null) {

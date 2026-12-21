@@ -474,7 +474,7 @@ class DirectTurnProvider implements TurnProvider {
     );
     // Fitted to the model's context, when it is known (#531): a null
     // [lowered] keeps the campaign's output limit.
-    final built = await build(historyTokenBudget);
+    final built = await build(appHistoryTokenBudget);
     final (prompt, lowered) = await _fitStory(
       built,
       build,
