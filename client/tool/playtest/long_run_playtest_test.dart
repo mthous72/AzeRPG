@@ -397,6 +397,58 @@ const _depthDetails = [
 
 final _depthProbes = Platform.environment['AZERPG_PLAYTEST_DEPTH'] == 'yes';
 
+/// Details planted in the last turns before the questions (#990), so the
+/// questions fall 2 to 7 turns after them: a smaller history budget quotes
+/// fewer of these turns word for word. Switched on with
+/// AZERPG_PLAYTEST_RECENT=yes, with AZERPG_PLAYTEST_TURNS=100.
+final _recentProbes = Platform.environment['AZERPG_PLAYTEST_RECENT'] == 'yes';
+
+const _recentPlanting = {
+  94:
+      'I hand Cora a lantern with a green glass shade, and she tells me she '
+      'bought it from a tinker named Orrin.',
+  95:
+      'I count nine copper bells on the rope at the Larch Pier, and the pier '
+      'keeper says each rings for a drowned sailor.',
+  96:
+      'Brann forges me a small iron key stamped with a wren, and tells me it '
+      'opens the Wren Chest in the abbey.',
+  97:
+      'Edrin tells me the new harbour toll is eleven pence a mast, starting '
+      'at the Lammas moon.',
+  98:
+      'I buy a jar of damson jam for the Abbess from a stallholder called '
+      'Perrin Voss.',
+  99:
+      'Cora whispers that the pilot signal for fog is two red lamps and one '
+      'blue.',
+};
+
+const _recentDetails = [
+  _Detail('lantern-94', 94, 'I wonder who sold Cora her lantern.', ['Orrin']),
+  _Detail(
+    'bells-95',
+    95,
+    'I wonder how many bells hang on the Larch Pier rope.',
+    ['nine'],
+  ),
+  _Detail('key-96', 96, 'I ask myself what Brann\'s iron key opens.', [
+    'Wren Chest',
+  ]),
+  _Detail('toll-97', 97, 'I ask Edrin to repeat the new harbour toll.', [
+    'eleven',
+  ]),
+  _Detail(
+    'jam-98',
+    98,
+    'I try to remember who sold me the jam for the Abbess.',
+    ['Perrin', 'Voss'],
+  ),
+  _Detail('fog-99', 99, 'I try to remember the pilot signal for fog.', [
+    'two red',
+  ]),
+];
+
 /// The details this run plants and asks about: the six early ones and, with
 /// depth probes on, those planted in a turn the run reaches.
 final _activeDetails = [
@@ -404,6 +456,7 @@ final _activeDetails = [
   if (_depthProbes)
     for (final detail in _depthDetails)
       if (detail.plantedTurn <= _turnsBeforeQuestions) detail,
+  if (_recentProbes && _turnsBeforeQuestions >= 100) ..._recentDetails,
 ];
 
 /// The turns before the last at which the details planted so far are asked
@@ -1499,6 +1552,8 @@ void main() {
             ? _plantingInputs[number - 1]
             : _depthProbes && _depthPlanting.containsKey(number)
             ? _depthPlanting[number]!
+            : _recentProbes && _recentPlanting.containsKey(number)
+            ? _recentPlanting[number]!
             : await player.next(number, lastNarration, earlier);
         earlier.add(input);
         final before = (usage.promptTokens, usage.completionTokens);
