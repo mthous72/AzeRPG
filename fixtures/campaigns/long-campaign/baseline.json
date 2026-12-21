@@ -42,7 +42,7 @@
         },
         {
           "name": "scene",
-          "tokens": 1000
+          "tokens": 1001
         },
         {
           "name": "Story so far",
@@ -64,7 +64,9 @@
       "in_prompt": false
     },
     "silver-gate": {
-      "in_prompt": false
+      "in_prompt": true,
+      "message": 1,
+      "layer": "scene"
     },
     "gate-password": {
       "in_prompt": true,
@@ -133,7 +135,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 6808,
+      "total_tokens": 6809,
       "story_so_far_keywords": [
         "Saltglass"
       ]
@@ -141,7 +143,7 @@
     "maren-debt": {
       "question": "I count my purse and try to remember exactly how much I owe Maren.",
       "in_prompt": false,
-      "total_tokens": 6838,
+      "total_tokens": 6839,
       "story_so_far_keywords": [
         "forty"
       ]
@@ -149,7 +151,7 @@
     "clerk-name": {
       "question": "I tell whoever is with me about the young clerk who brought me a towel on my first day, and say his name.",
       "in_prompt": false,
-      "total_tokens": 6829,
+      "total_tokens": 6830,
       "story_so_far_keywords": []
     },
     "ari-promise": {
@@ -157,7 +159,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 6849,
+      "total_tokens": 6850,
       "story_so_far_keywords": [
         "heather"
       ]
@@ -177,7 +179,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 6865,
+      "total_tokens": 6866,
       "story_so_far_keywords": [
         "hood"
       ]

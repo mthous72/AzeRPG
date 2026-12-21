@@ -47,7 +47,7 @@ import 'package:azerpg_client/engine/engine.dart'
         storySummaryInterval,
         storySummaryOutputTokens;
 import 'package:azerpg_client/engine/engine.dart'
-    show maxFactsInPrompt, maxPinnedFacts, maxStoryPlaces;
+    show maxFactsInPrompt, maxPinnedFacts, maxKnownPlacesInPrompt;
 import 'package:azerpg_client/services/turns/device_turn_engine.dart';
 import 'package:azerpg_client/services/turns/last_prompt.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
@@ -301,7 +301,7 @@ void main() {
         'Its lists, split here, are what the story remembers: pinned facts, '
         'memories, relationships and world facts are capped at '
         '$maxPinnedFacts pinned and $maxFactsInPrompt of each kind '
-        '(`campaign_facts.dart`), and places at $maxStoryPlaces. '
+        '(`campaign_facts.dart`), and places at $maxKnownPlacesInPrompt. '
         '"Recap" is the Story so far layer, the older turns rolled into a '
         'summary; "Recent chat" is the latest turns word for word.',
       )
@@ -678,7 +678,7 @@ void main() {
         'whether the campaign still has it. This is a replay: the '
         'narration is scripted, so the recap is the scripted one, not a '
         'model\'s. The caps are $maxPinnedFacts pinned facts, '
-        '$maxFactsInPrompt of each other kind and $maxStoryPlaces places.',
+        '$maxFactsInPrompt of each other kind and $maxKnownPlacesInPrompt places.',
       )
       ..writeln()
       ..writeln(
@@ -978,7 +978,7 @@ int _listSize(String scene, String kind) {
 
 /// The cap on the list a detail of [kind] is listed in.
 String _capFor(String kind) => switch (kind) {
-  'known_place' => '$maxStoryPlaces',
+  'known_place' => '$maxKnownPlacesInPrompt',
   'memory' || 'relationship' || 'world_fact' => '$maxFactsInPrompt',
   _ => 'none',
 };

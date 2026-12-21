@@ -990,6 +990,57 @@ void main() {
       );
     });
 
+    test('lists a place the action names, though it is old (#993)', () {
+      final many = LocationMap([
+        for (var i = 1; i <= 15; i++)
+          place(id(i), 'Place $i', at: (i * 2.0, 0)),
+        place(
+          id(16),
+          'The Silver Gate',
+          at: (40, 0),
+          time: '2000-01-01T00:00:00Z',
+        ),
+      ]);
+      expect(knownPlacesText(many), isNot(contains('Silver Gate')));
+      final named = NamesInPlay.find('I go to the silver gate.', [
+        const PlayName('The Silver Gate'),
+        const PlayName('Place 3'),
+      ]);
+      final lines = knownPlacesText(many, inPlay: named).split('\n');
+      expect(lines, hasLength(maxKnownPlacesInPrompt + 1));
+      expect(lines[1], startsWith('- The Silver Gate'));
+    });
+
+    test('lists a place the last turns named after the action\'s', () {
+      final many = LocationMap([
+        for (var i = 1; i <= 15; i++)
+          place(id(i), 'Place $i', at: (i * 2.0, 0)),
+        place(
+          id(16),
+          'The Silver Gate',
+          at: (40, 0),
+          time: '2000-01-01T00:00:00Z',
+        ),
+        place(
+          id(17),
+          'The Eelback Channel',
+          at: (42, 0),
+          time: '2000-01-01T00:00:00Z',
+        ),
+      ]);
+      final text = knownPlacesText(
+        many,
+        inPlay: NamesInPlay.find('Eelback Channel', [
+          const PlayName('The Eelback Channel'),
+        ]),
+        sticky: NamesInPlay.find('the Silver Gate', [
+          const PlayName('The Silver Gate'),
+        ]),
+      ).split('\n');
+      expect(text[1], startsWith('- The Eelback Channel'));
+      expect(text[2], startsWith('- The Silver Gate'));
+    });
+
     test('focuses on the place changed last', () {
       expect(latestChangedPlaceId(const []), isNull);
       expect(latestChangedPlaceId(map.locations), cellar);

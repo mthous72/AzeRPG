@@ -137,17 +137,17 @@ Found by searching the story so far for the words of this turn's action (campaig
 Current place: The Harbour Office
 Known places:
 - The Harbour Office (building): A narrow stone building on the quay where the harbour master keeps his books.
+- Brann's Forge (building): A smoky smithy of black stone at the landward end of the quay.
+- Gull Point (wilderness): A windswept headland north of Saltmere with an abandoned lighthouse.
+- The Silver Gate (other): A sea gate of pale iron hung between two stone towers across the harbour mouth.
+- Saltmere (settlement): A fishing town of grey stone around a walled harbour.
+- The Cinder Road (wilderness): An old road of packed black ash climbing inland from the coast.
 - The Lantern Steps (other): A long stair of lantern-lit steps climbing the abbey's bell tower.
 - The Copper Market (building): A covered market under a copper roof by the river landing, selling salvage.
 - Greywater Abbey (building): A walled abbey of pale stone on a hill above the river, with a great library.
 - The Old Toll Bridge (other): An ancient five-arched stone bridge with a tollhouse at its near end.
 - Thornby (settlement): A fearful village of stone cottages and thorn hedges on a river bend.
 - Kelda's Mill (building): A watermill on a fast stream at the edge of the farmland.
-- The Reedmarsh (wilderness): A wide tidal marsh of tall brown reeds and dark channels.
-- Fenwatch Tower (building): A square keep of yellow stone guarding a crossroads in the hills.
-- The Tarred Rope Inn (building, inn): A long, smoky drovers' inn at the edge of Hollowmere.
-- Hollowmere (settlement): A small hill village of turf-roofed houses around a market square.
-- The Cinder Road (wilderness): An old road of packed black ash climbing inland from the coast.
 
 [Story so far]
 Ari, a courier, carried a sealed letter from Saltmere to the Abbess of Greywater in winter, with Brann the smith and Cora the pilot. In Saltmere the harbour master Edrin had given her the keys to the gate towers; the Silver Gate opened only to the secret word Saltglass, which the smuggler Maren had also learned, and only the Duke's seal could change it. Edrin had confided that he lost his father's brass spyglass at dice and let the town believe it stolen, and Ari had promised to bring him white heather from the hills for his wife's grave. Ari owed Maren forty silver crowns, due by the first thaw, and kept the spare tower key sewn into her coat hood. Brann had given up making blades; Cora knew the Eelback Channel, a way past the gate at a spring tide.

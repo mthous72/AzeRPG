@@ -20,9 +20,15 @@ int _latestFirst(Location a, Location b) {
 
 /// The places of [map], most relevant first: the place [focusId] names,
 /// the places it is inside (nearest first), the places inside it, the
-/// places it is linked with, then the rest, the most recently changed
-/// first.
-List<Location> placesByRelevance(LocationMap map, {String? focusId}) {
+/// places it is linked with, then the places [inPlay] names (the turn's
+/// own window of text), then those [sticky] names (the last turns'), then
+/// the rest, each group with the most recently changed first (#993).
+List<Location> placesByRelevance(
+  LocationMap map, {
+  String? focusId,
+  NamesInPlay inPlay = NamesInPlay.none,
+  NamesInPlay sticky = NamesInPlay.none,
+}) {
   final ordered = <String, Location>{};
   void add(Location? location) {
     if (location != null) ordered.putIfAbsent(location.id, () => location);
@@ -37,7 +43,12 @@ List<Location> placesByRelevance(LocationMap map, {String? focusId}) {
       add(map[route.to]);
     }
   }
-  ([...map.locations]..sort(_latestFirst)).forEach(add);
+  final latest = [...map.locations]..sort(_latestFirst);
+  bool named(NamesInPlay names, Location place) =>
+      !names.isEmpty && [place.name, ...place.aliases].any(names.mentionedIn);
+  latest.where((place) => named(inPlay, place)).forEach(add);
+  latest.where((place) => named(sticky, place)).forEach(add);
+  latest.forEach(add);
   return ordered.values.toList();
 }
 
@@ -45,10 +56,20 @@ List<Location> placesByRelevance(LocationMap map, {String? focusId}) {
 /// and a line for each of the first [maxKnownPlacesInPrompt] by relevance
 /// (see [placesByRelevance]), or '' when there are none. A line names only
 /// places the player may know.
-String knownPlacesText(LocationMap? map, {String? focusId}) {
+String knownPlacesText(
+  LocationMap? map, {
+  String? focusId,
+  NamesInPlay inPlay = NamesInPlay.none,
+  NamesInPlay sticky = NamesInPlay.none,
+}) {
   if (map == null) return '';
   final places = [
-    for (final place in placesByRelevance(map, focusId: focusId))
+    for (final place in placesByRelevance(
+      map,
+      focusId: focusId,
+      inPlay: inPlay,
+      sticky: sticky,
+    ))
       if (place.playerVisible) place,
   ].take(maxKnownPlacesInPrompt);
   if (places.isEmpty) return '';
