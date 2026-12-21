@@ -3,7 +3,7 @@
 library;
 
 /// The prompt size the per-turn cost estimate assumes, in tokens: the turn
-/// history budget (`historyTokenBudget`, 3,000) plus the engine, campaign,
+/// history budget (`appHistoryTokenBudget`, 1,500) plus the engine, campaign,
 /// character and scene layers of the prompt.
 const typicalPromptTokens = 4000;
 

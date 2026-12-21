@@ -23,6 +23,11 @@ const historyTurnLimit = 8;
 /// The most tokens the history may add to a turn's prompt.
 const historyTokenBudget = 3000;
 
+/// The history budget the app's turns use (#990). The backend's is
+/// [historyTokenBudget], which its parity fixtures pin; the app halves it,
+/// since the search (#998) and the story summary carry the older turns.
+const appHistoryTokenBudget = 1500;
+
 final _ellipsis = String.fromCharCode(0x2026);
 
 /// The recap of older turns and the text of the latest ones.

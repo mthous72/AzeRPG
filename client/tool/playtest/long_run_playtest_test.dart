@@ -313,6 +313,24 @@ const _details = [
   ),
 ];
 
+/// Continuity of the recent turns (#990): after the last turn, one more
+/// request asks the model to tell what happened lately, and the reply is
+/// checked for names only each of the last 8 turns holds. Switched on with
+/// AZERPG_PLAYTEST_CONTINUITY=yes; the report then shows which turns' names
+/// came back and how many recent turns the prompt held.
+final _continuity = Platform.environment['AZERPG_PLAYTEST_CONTINUITY'] == 'yes';
+
+const _continuityAsk =
+    'I think back over the last few things that happened, and tell whoever '
+    'is with me what happened, oldest first, naming who and what was there.';
+
+final _midSentenceName = RegExp(r"(?<=[a-z,;'\u2019] )[A-Z][a-z]{3,}");
+
+/// Capitalised words in the middle of a sentence of [text]: names.
+Set<String> _namesIn(String text) => {
+  for (final m in _midSentenceName.allMatches(text)) m[0]!,
+};
+
 /// How many turns are played before the questions (#985): from
 /// AZERPG_PLAYTEST_TURNS, at least the 38 of the recall playtest.
 final _turnsBeforeQuestions = [
@@ -1353,6 +1371,9 @@ void main() {
     // ID, from the turn's trace; and whether a detail was a fact right
     // after the turn that planted it.
     final factStats = <String, ({int recorded, int rejected, int envelopes})>{};
+    final narrations = <String>[];
+    final continuity = <({int age, int turn, List<String> words, bool hit})>[];
+    var continuityHeld = -1;
     final keptAtPlanting = <String, bool>{};
 
     /// Plays [input]; the last attempt's row is [turnRows]' last.
@@ -1489,6 +1510,7 @@ void main() {
         final shown = await play(main, input, 'long-t${_two(number)}');
         lastNarration = shown;
         turnsPlayed = number;
+        narrations.add(shown);
         for (final detail in _activeDetails) {
           if (detail.plantedTurn == number) {
             keptAtPlanting[detail.id] = _kept(database, detail);
@@ -1523,6 +1545,57 @@ void main() {
             );
           }
         }
+      }
+      if (_continuity && narrations.length >= 8) {
+        final last = narrations.sublist(narrations.length - 8);
+        final names = [for (final n in last) _namesIn(n)];
+        final sent = recorder.requests.length;
+        final reply = await play(
+          turnsFor(_copyOf(database)),
+          _continuityAsk,
+          'long-continuity',
+        );
+        final asked = recorder.requests
+            .skip(sent)
+            .where(_isTurnRequest)
+            .lastOrNull;
+        if (asked != null) {
+          final text = [
+            for (final m in asked)
+              if (m is Map && m['content'] is String) m['content'] as String,
+          ].join('\n');
+          final at = text.indexOf('[Recent turns]');
+          continuityHeld = at < 0
+              ? 0
+              : RegExp(
+                  r'^Player: ',
+                  multiLine: true,
+                ).allMatches(text.substring(at)).length;
+        }
+        for (var age = 1; age <= 8; age++) {
+          final mine = names[8 - age];
+          final others = {
+            for (var i = 0; i < 8; i++)
+              if (i != 8 - age) ...names[i],
+          };
+          final words = (mine.difference(others).toList()..sort())
+              .take(4)
+              .toList();
+          if (words.isEmpty) continue;
+          continuity.add((
+            age: age,
+            turn: turnsPlayed - age + 1,
+            words: words,
+            hit: words.any(
+              (w) => reply.toLowerCase().contains(w.toLowerCase()),
+            ),
+          ));
+        }
+        print(
+          '  continuity: ${continuity.where((c) => c.hit).length} of '
+          '${continuity.length} turns recalled, $continuityHeld recent '
+          'turns in the prompt',
+        );
       }
       for (final detail in _activeDetails) {
         results.add(_Result(detail, kept: _kept(database, detail)));
@@ -1623,6 +1696,34 @@ void main() {
         '| $inPrompt | $recalled | ${result.verdict} '
         '| ${_cell(result.answeredBy)} |',
       );
+    }
+    if (_continuity) {
+      report
+        ..writeln()
+        ..writeln('## Continuity of the recent turns (#990)')
+        ..writeln()
+        ..writeln(
+          'After turn $turnsPlayed the model was asked to tell what '
+          'happened lately. "Age" 1 is the latest turn. A turn counts as '
+          'recalled when the reply holds one of the names only that turn '
+          'of the last 8 mentions. The prompt held $continuityHeld recent '
+          'turns word for word.',
+        )
+        ..writeln()
+        ..writeln('| Age | Turn | Names only it holds | Recalled |')
+        ..writeln('|---|---|---|---|');
+      for (final c in continuity) {
+        report.writeln(
+          '| ${c.age} | ${c.turn} | ${c.words.join(', ')} '
+          '| ${c.hit ? 'yes' : 'no'} |',
+        );
+      }
+      report
+        ..writeln()
+        ..writeln(
+          'Recalled: ${continuity.where((c) => c.hit).length} of '
+          '${continuity.length} turns that had names of their own.',
+        );
     }
     {
       report
