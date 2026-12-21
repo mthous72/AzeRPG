@@ -34,10 +34,29 @@ At these reply lengths the 3000 budget did not bind (all 8 turns quoted), so 150
 
 After turn 100 each run asked the model to tell what happened lately, and checked the reply for names that only one of the last 8 turns mentions. That check is too weak: three of the four runs had 0 to 3 turns with a name of their own, so there are 0 to 3 data points per run (Haiku at 1500: 1 of 3; DeepSeek at 3000: 1 of 2; the other two had none). It shows no loss and could not have shown one.
 
+### Continuity: the stronger test (details planted in turns 94 to 99)
+
+Six concrete details were planted in turns 94 to 99 (a tinker's name, a bell count, what a key opens, a toll, a seller's name, a fog signal) and asked about after turn 100, so each is 2 to 7 turns old. Same harness and code in both arms; one run each. Reports: `thoughts/shared/playtests/2026-12-20-long-run-990-recent-b1500-*.md` and `...-b3000-*.md`.
+
+| Model | Budget | Recalled | In the prompt | Where the older ones came from |
+|---|---|---|---|---|
+| Haiku 5.5 | 3000 | 6 of 6 | 6 of 6 | recent turns, and facts |
+| Haiku 5.5 | 1500 | 6 of 6 | 6 of 6 | recent turns for the 4 newest; the search (#998) for the 2 oldest (turns 94, 95); the hidden fact list for the key |
+| DeepSeek Pro | 3000 | 4 of 6 | 6 of 6 | recent turns |
+| DeepSeek Pro | 1500 | 4 of 6 | 6 of 6 | recent turns for 2; the search for 3 more; a fact for 1 |
+
+- Nothing was lost at 1500. Every detail reached the prompt in every arm: the turns the smaller budget stops quoting are found by the search (their text is "older turns" to it).
+- DeepSeek's two misses (the lantern seller, what the key opens) are the same in both arms, and in the 3000 arm the lantern detail was in the recent turns it still missed. That is the model, not the budget.
+- Prompt per request at turn 100: Haiku 7,318 against 10,322 (-29%), DeepSeek 5,229 against 6,202 (-16%). Run cost: Haiku $0.086 against $0.126 (-32%), DeepSeek $0.546 against $0.687 (-20%). The arms play different stories (the simulated player differs), so read these as direction.
+
+## Limits
+
+One run per arm; two models; Qwen not tested; the details are stated plainly in a player action, so tone and who-is-where continuity beyond named details is not measured.
+
 ## Reading
 
-The saving is real (12 to 20% of the prompt, 8 to 20% of the cost). Whether narration keeps its continuity with 2 to 4 fewer recent turns is not shown: the replay cannot test it and the real probe was underpowered. The story summary (rewritten every 10 turns) and the search (#998) carry what the dropped turns held, but the last few turns' tone, who is where and what was just said are carried only by the quoted turns.
+The saving is real (12 to 20% of the prompt, 8 to 20% of the cost). With 2 to 4 fewer recent turns quoted, no planted detail was lost in the stronger test: the search (#998) brings back what the dropped turns held. Tone and who-is-where beyond named details are carried only by the quoted turns and are not measured.
 
-A better test would ask about concrete details of turns 2 to 6 back (not only names), planted by the harness, or compare the narrations of both arms on a fixed scripted run. Not done here.
+The stronger test above answers it for concrete details.
 
 This changes how much recent chat the model sees, so the player reviews it before it merges.
