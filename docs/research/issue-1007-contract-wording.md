@@ -10,7 +10,7 @@ Added to the contract, before "Pin a fact only when ...":
 
 > A small named detail lasts too, because someone may ask for it much later: a name, a number, an amount or price, a password, what an object is and where it was put or hidden, what something is paid with. When this turn's narration or the player's action establishes one, record it, unpinned, even if the story does not yet depend on it. Do not record passing scenery or what only matters to this turn.
 
-The app's contract is unchanged. The playtests add the sentence to each request on its way out (`client/tool/playtest/fact_wording.dart`).
+The sentence is now in the app's contract (`smallDetailsContract`), added after this measurement for the player's review. The runs below added it to each request from the test tool; `client/tool/playtest/fact_wording.dart` now does the reverse, taking it out to compare with the old contract.
 
 ## How it was measured
 
