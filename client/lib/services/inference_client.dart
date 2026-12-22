@@ -314,8 +314,13 @@ class InferenceClient extends ChatClient {
     super.temperature,
     super.maxOutputTokens,
     super.timeout,
+    super.replyTimeout,
     super.lightReasoningRejections,
+    this.heartbeatEvery = const Duration(seconds: 10),
   });
+
+  /// How often a waiting local reply is reported as still working (#1017).
+  final Duration heartbeatEvery;
 
   /// Checks the stored key with [provider]'s [KeyCheck]: OpenRouter's `/key`,
   /// otherwise an authenticated model list or a one-token request.
@@ -432,6 +437,16 @@ class InferenceClient extends ChatClient {
     String? model,
     int? maxOutputTokens,
   }) async {
+    // A local model can take minutes to write a long reply, so it is
+    // streamed: the wait then limits silence, not the whole reply (#1017).
+    if (replyTimeout != null) {
+      return _generateStreamed(
+        systemPrompt: systemPrompt,
+        userMessage: userMessage,
+        model: model,
+        maxOutputTokens: maxOutputTokens,
+      );
+    }
     final key = await readKey();
     final (content, finish) = await requestJson(
       () => httpClient.post(
@@ -470,6 +485,35 @@ class InferenceClient extends ChatClient {
     return content;
   }
 
+  /// [generate] over [streamChat], with the same result: a reply cut off
+  /// after some text is returned, and one with no text throws.
+  Future<String> _generateStreamed({
+    required String systemPrompt,
+    required String userMessage,
+    String? model,
+    int? maxOutputTokens,
+  }) async {
+    final reply = StringBuffer();
+    try {
+      await for (final chunk in streamChat(
+        messages: [
+          {'role': 'system', 'content': systemPrompt},
+          {'role': 'user', 'content': userMessage},
+        ],
+        model: model,
+        maxOutputTokens: maxOutputTokens,
+      )) {
+        reply.write(chunk);
+      }
+    } on InferenceException catch (error) {
+      if (error.code != ChatClient.truncatedCode || reply.isEmpty) rethrow;
+    }
+    if (reply.isEmpty) {
+      throw InferenceException('$name returned no generated content');
+    }
+    return reply.toString();
+  }
+
   /// The first choice's `finish_reason` in [json], or null.
   static Object? _finishOf(Object? json) => switch (json) {
     {'choices': [{'finish_reason': final Object? finish}, ...]} => finish,
@@ -483,6 +527,39 @@ class InferenceClient extends ChatClient {
   /// the underlying HTTP stream. A reply is complete with `[DONE]` or a
   /// `finish_reason`; some providers send no `[DONE]`, but every one sends a
   /// finish_reason (#523).
+  /// The response [request] gets, asked again once when light reasoning was
+  /// refused; throws on any other error status.
+  Future<http.StreamedResponse> _accepted(
+    Future<http.StreamedResponse> Function() request,
+    String chosen,
+    bool lightReasoning,
+  ) async {
+    var response = await request();
+    bool failed() => response.statusCode < 200 || response.statusCode >= 300;
+    if (failed()) {
+      final body = await providerRequests.errorBody(response);
+      if (lightReasoning &&
+          providerRequests.offRefused(chosen, response.statusCode, body)) {
+        // A model that must reason: asked again for the lowest effort (#705).
+        response = await request();
+      } else {
+        throw providerRequests.statusError(
+          response.statusCode,
+          body: body,
+          headers: response.headers,
+        );
+      }
+    }
+    if (failed()) {
+      throw providerRequests.statusError(
+        response.statusCode,
+        body: await providerRequests.errorBody(response),
+        headers: response.headers,
+      );
+    }
+    return response;
+  }
+
   @override
   Stream<String> streamChat({
     required List<Map<String, String>> messages,
@@ -523,28 +600,18 @@ class InferenceClient extends ChatClient {
           ),
         );
 
-    var response = await request();
-    bool failed() => response.statusCode < 200 || response.statusCode >= 300;
-    if (failed()) {
-      final body = await providerRequests.errorBody(response);
-      if (lightReasoning &&
-          providerRequests.offRefused(chosen, response.statusCode, body)) {
-        // A model that must reason: asked again for the lowest effort (#705).
-        response = await request();
-      } else {
-        throw providerRequests.statusError(
-          response.statusCode,
-          body: body,
-          headers: response.headers,
-        );
-      }
-    }
-    if (failed()) {
-      throw providerRequests.statusError(
-        response.statusCode,
-        body: await providerRequests.errorBody(response),
-        headers: response.headers,
-      );
+    // A local server sends nothing while it loads or reads the prompt. It is
+    // reported as working until its first output, so no shorter silence limit
+    // ends the turn; [streamTimeout] still ends a server that never answers.
+    final heartbeat = replyTimeout == null || onActivity == null
+        ? null
+        : Timer.periodic(heartbeatEvery, (_) => onActivity());
+    final http.StreamedResponse response;
+    try {
+      response = await _accepted(request, chosen, lightReasoning);
+    } catch (_) {
+      heartbeat?.cancel();
+      rethrow;
     }
 
     final malformed = malformedStream;
@@ -585,7 +652,7 @@ class InferenceClient extends ChatClient {
     bytes
       ..onListen = () {
         reading = response.stream
-            .timeout(timeout)
+            .timeout(streamTimeout)
             .listen(bytes.add, onError: bytes.addError, onDone: bytes.close);
       }
       ..onPause = (() => reading?.pause())
@@ -659,8 +726,10 @@ class InferenceClient extends ChatClient {
         // off: given out first, so a caller that keeps a cut-off reply has
         // all of it (#481).
         if (content is String && content.isNotEmpty) {
+          heartbeat?.cancel();
           yield content;
         } else if (_reasons(delta)) {
+          heartbeat?.cancel();
           onActivity?.call();
         }
         final finish = firstChoice is Map<String, dynamic>
@@ -683,6 +752,7 @@ class InferenceClient extends ChatClient {
       failStream(error, trace);
     } finally {
       usageWait?.cancel();
+      heartbeat?.cancel();
       // As `await for` does, a stream left early is cancelled; the
       // connection is stopped first, so the cancel need not wait on it.
       stopReading();

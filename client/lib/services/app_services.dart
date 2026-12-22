@@ -434,6 +434,7 @@ class AppServices {
             httpClient: httpClient,
             model: model,
             timeout: timeouts.openRouter,
+            replyTimeout: provider.isLocal ? timeouts.localReply : null,
             lightReasoningRejections: lightReasoningRejections,
           ),
         );

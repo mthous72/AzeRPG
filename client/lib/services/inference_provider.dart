@@ -281,6 +281,39 @@ class InferenceProvider {
     promptCaching.name,
   ].join('|');
 
+  /// Whether [baseUrl] is on this device or a private network, such as a
+  /// model server on the player's own computer (#1017).
+  bool get isLocal {
+    final host = (Uri.tryParse(baseUrl)?.host ?? '').toLowerCase();
+    if (host.isEmpty) return false;
+    if (host.contains(':')) {
+      // IPv6: loopback, unique local and link local.
+      return host == '::1' || RegExp(r'^(f[cd]|fe[89ab])').hasMatch(host);
+    }
+    final ip = RegExp(r'^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$')
+        .firstMatch(host);
+    if (ip != null) {
+      final a = int.parse(ip.group(1)!);
+      final b = int.parse(ip.group(2)!);
+      return a == 10 ||
+          a == 127 ||
+          (a == 172 && b >= 16 && b <= 31) ||
+          (a == 192 && b == 168) ||
+          (a == 169 && b == 254) ||
+          // Carrier-grade NAT, which Tailscale uses.
+          (a == 100 && b >= 64 && b <= 127);
+    }
+    // A machine's bare name, or a name only a local network resolves.
+    return !host.contains('.') ||
+        const [
+          '.local',
+          '.lan',
+          '.localhost',
+          '.home.arpa',
+          '.ts.net',
+        ].any(host.endsWith);
+  }
+
   @override
   String toString() => 'InferenceProvider($id, $baseUrl)';
 }

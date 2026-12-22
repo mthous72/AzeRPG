@@ -40,6 +40,7 @@ class AnthropicClient extends ChatClient {
     super.temperature,
     super.maxOutputTokens,
     super.timeout,
+    super.replyTimeout,
     super.lightReasoningRejections,
   });
 
