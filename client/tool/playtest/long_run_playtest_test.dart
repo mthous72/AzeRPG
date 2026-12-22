@@ -52,8 +52,8 @@
 //   AZERPG_PLAYTEST_OUT       report folder (default:
 //                             ../thoughts/shared/playtests)
 //   AZERPG_PLAYTEST_BASE_URL  the provider's base URL, for a fake server
-//   AZERPG_PLAYTEST_CONTRACT  details to add the wording #1007 tests
-//                             (fact_wording.dart) to the fact contract
+//   AZERPG_PLAYTEST_CONTRACT  before-1007 to take #1007's wording out of the
+//                             fact contract (fact_wording.dart), to compare
 //   AZERPG_PLAYTEST_REASONING  light (default) or model: how much a model
 //                             that reasons first may reason (#481, #499),
 //                             as the campaign's reasoning switch sets it
@@ -1279,10 +1279,10 @@ void main() {
           'model_settings': {'reasoning': true},
         },
     });
-    // The fact contract wording under test (#1007), added on the way out.
+    // The fact contract before #1007, to compare with the app's.
     final wording =
-        Platform.environment['AZERPG_PLAYTEST_CONTRACT'] == 'details'
-        ? FactWordingClient(http.Client())
+        Platform.environment['AZERPG_PLAYTEST_CONTRACT'] == 'before-1007'
+        ? OldContractClient(http.Client())
         : null;
     final recorder = _Recorder(wording ?? http.Client());
     // The keys from the environment only, in memory: never the device's
@@ -1700,8 +1700,8 @@ void main() {
       )
       ..writeln('| Temperature | $defaultTemperature |')
       ..writeln(
-        '| Fact contract | ${wording == null ? 'the app\'s' : 'with the '
-                  '#1007 wording, added to ${wording.rewritten} requests'} |',
+        '| Fact contract | ${wording == null ? 'the app\'s' : 'without the '
+                  '#1007 wording, taken out of ${wording.rewritten} requests'} |',
       )
       ..writeln('| Max output | ${settings.maxOutputTokens} |')
       ..writeln('| Reasoning | ${_cell(_reasoningText(settings.reasoning))} |')

@@ -126,6 +126,16 @@ abstract final class FactKind {
   static const values = [memory, relationship, worldFact];
 }
 
+/// The part of [campaignFactsContract] that asks for small named details
+/// (#1007): without it the models left most of them unrecorded.
+const smallDetailsContract =
+    'A small named detail lasts too, because someone may ask for it much later: '
+    'a name, a number, an amount or price, a password, what an object is and '
+    'where it was put or hidden, what something is paid with. '
+    'When this turn\'s narration or the player\'s action establishes one, '
+    'record it, unpinned, even if the story does not yet depend on it. '
+    'Do not record passing scenery or what only matters to this turn. ';
+
 /// Added to the engine's instructions on a turn played on the device, so
 /// the model knows how to propose campaign facts.
 const campaignFactsContract =
@@ -137,6 +147,7 @@ const campaignFactsContract =
     'Record what the primary NPC remembers the same way, with a "memory" proposal, never inside an "npc_state" proposal. '
     'Characters are named as the character context names them, and only those characters may be named. '
     'Use "player" visibility only for what the player character saw or was told; use "director" for anything the player must not learn yet. '
+    '$smallDetailsContract'
     'Pin a fact only when the story depends on it later, such as who the villain is, an oath, a promise or a secret the player learned: '
     'a pinned fact is sent in every prompt, and only the latest $maxPinnedFacts pinned are, so pin sparingly and leave "pinned" out otherwise. '
     'A memory with importance 0.9 or more is pinned too, so give ordinary memories less. '

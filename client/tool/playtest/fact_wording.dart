@@ -1,52 +1,34 @@
-// The fact contract wording #1007 tests. The app's `campaignFactsContract`
-// is a const, so a playtest tries other wording by rewriting the request on
-// its way out: nothing the app sends changes.
+// The fact contract as it was before #1007, for comparing with the app's.
+// The app's `campaignFactsContract` is a const, so a playtest takes the
+// added wording out of each request on its way out: nothing the app sends
+// changes.
 import 'dart:convert';
 
+import 'package:azerpg_client/engine/engine.dart' show smallDetailsContract;
 import 'package:http/http.dart' as http;
 
-/// The contract's sentence the added wording goes in front of.
-const _anchor = 'Pin a fact only when';
-
-/// The wording under test.
-const smallDetailsWording =
-    'A small named detail lasts too, because someone may ask for it much later: '
-    'a name, a number, an amount or price, a password, what an object is and '
-    'where it was put or hidden, what something is paid with. '
-    'When this turn\'s narration or the player\'s action establishes one, '
-    'record it, unpinned, even if the story does not yet depend on it. '
-    'Do not record passing scenery or what only matters to this turn. ';
-
-/// Sends each request on to [_inner] with [smallDetailsWording] added to the
-/// fact contract, where the request has one.
-class FactWordingClient extends http.BaseClient {
-  FactWordingClient(this._inner);
+/// Sends each request on to [_inner] with [smallDetailsContract] taken out of
+/// the fact contract, where the request has it.
+class OldContractClient extends http.BaseClient {
+  OldContractClient(this._inner);
 
   final http.Client _inner;
 
-  /// The requests the wording was added to.
+  /// The requests the wording was taken out of.
   var rewritten = 0;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) {
-    if (request is! http.Request || !request.body.contains(_anchor)) {
+    // The body is JSON, so look for the sentence as JSON writes it.
+    final encoded = jsonEncode(smallDetailsContract);
+    final sentence = encoded.substring(1, encoded.length - 1);
+    if (request is! http.Request || !request.body.contains(sentence)) {
       return _inner.send(request);
     }
-    Object? add(Object? node) => switch (node) {
-      final String text => text.replaceFirst(
-        _anchor,
-        '$smallDetailsWording$_anchor',
-      ),
-      final List<Object?> list => [for (final item in list) add(item)],
-      final Map<String, Object?> map => {
-        for (final MapEntry(:key, :value) in map.entries) key: add(value),
-      },
-      _ => node,
-    };
     rewritten++;
     final copy = http.Request(request.method, request.url)
       ..headers.addAll(request.headers)
-      ..body = jsonEncode(add(jsonDecode(request.body)));
+      ..body = request.body.replaceFirst(sentence, '');
     return _inner.send(copy);
   }
 

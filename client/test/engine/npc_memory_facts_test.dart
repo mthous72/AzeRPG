@@ -246,6 +246,13 @@ void main() {
       expect(campaignFactsContract, contains('primary NPC remembers'));
       expect(campaignFactsContract, contains('never inside an "npc_state"'));
     });
+
+    test('asks for small named details, ahead of what to pin (#1007)', () {
+      expect(
+        campaignFactsContract,
+        contains('${smallDetailsContract}Pin a fact only when'),
+      );
+    });
   });
 
   group('the prompt', () {

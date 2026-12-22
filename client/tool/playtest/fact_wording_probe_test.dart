@@ -1,8 +1,8 @@
 // ignore_for_file: avoid_print
 
 // The stored-rate probe (#1007): how often a model stores a small named
-// detail as a fact, with the app's fact contract and with the wording in
-// fact_wording.dart. It warms one campaign up with ordinary turns, then
+// detail as a fact, with the app's fact contract and with the contract as it
+// was before #1007 (fact_wording.dart). It warms one campaign up with ordinary turns, then
 // plays each planting turn of the long-run playtest (#985), and some
 // ordinary turns that plant nothing, on their own copies of that campaign,
 // several times with each wording. So one planting turn costs one request,
@@ -286,7 +286,7 @@ void main() {
     }
 
     // One warm campaign for every model and wording, played by the first
-    // model with the app's own wording.
+    // model with the app's wording.
     final warm = MemoryDatabase();
     for (final character in _characters) {
       await warm.put(
@@ -315,9 +315,9 @@ void main() {
       );
     for (final model in models) {
       final results = <String, Map<String, List<_Result>>>{};
-      for (final wording in ['app', 'details']) {
+      for (final wording in ['before', 'app']) {
         final base = http.Client();
-        final client = wording == 'app' ? base : FactWordingClient(base);
+        final client = wording == 'before' ? base : OldContractClient(base);
         final mine = results[wording] = {};
         // Probes sharing an input (two details of one turn) share its turns.
         final inputs = {for (final probe in _probes) probe.input};
@@ -361,7 +361,7 @@ void main() {
           }
           print('  $model $wording: ${sharing.map((p) => p.id).join(', ')}');
         }
-        if (client is FactWordingClient) {
+        if (client is OldContractClient) {
           expect(client.rewritten, greaterThan(0));
         }
         base.close();
@@ -371,8 +371,8 @@ void main() {
         ..writeln('## $model')
         ..writeln()
         ..writeln(
-          '| Turn | Stored, app | Stored, details | Facts, app '
-          '| Facts, details |',
+          '| Turn | Stored, before | Stored, app | Facts, before '
+          '| Facts, app |',
         )
         ..writeln('|---|---|---|---|---|');
       List<_Result> ok(String wording, String id) => [
@@ -391,13 +391,13 @@ void main() {
         final planted = probe.keywords.isNotEmpty;
         report.writeln(
           '| ${probe.id} '
+          '| ${planted ? stored('before', probe.id) : '-'} '
           '| ${planted ? stored('app', probe.id) : '-'} '
-          '| ${planted ? stored('details', probe.id) : '-'} '
-          '| ${facts('app', probe.id)} | ${facts('details', probe.id)} |',
+          '| ${facts('before', probe.id)} | ${facts('app', probe.id)} |',
         );
       }
       report.writeln();
-      for (final wording in ['app', 'details']) {
+      for (final wording in ['before', 'app']) {
         String rate(Iterable<String> ids) {
           final all = [for (final id in ids) ...ok(wording, id)];
           final hit = all.where((r) => r.stored).length;
