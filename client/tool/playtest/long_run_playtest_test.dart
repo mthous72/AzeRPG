@@ -141,6 +141,7 @@ import 'package:http/http.dart' as http;
 
 import '../../test/support/fakes.dart' show InMemorySecureKeyStore;
 import '../../test/support/memory_database.dart';
+import '../../test/support/paraphrase_questions.dart';
 
 const _campaignId = 'long-campaign';
 
@@ -191,22 +192,6 @@ const _campaign = <String, Object?>{
   'play_style': 'narrative',
   'campaign_type': 'adventure',
 };
-
-/// Turns 1-5: each plants details in the player's own words.
-const _plantingInputs = [
-  'I shelter from the storm in the harbour office. The young clerk tells me '
-      'his name is Oswin and brings me a towel, and I thank him by name.',
-  'I ask Edrin how ships leave the harbour in winter. When he asks me to '
-      'bring him back white heather from the hills for his wife\'s grave, I '
-      'promise I will.',
-  'I go down to the quay to look at the gate. A smuggler named Maren tells '
-      'me the word that opens it is Saltglass.',
-  'I tell Edrin what Maren said. He gives me the tower keys and confides his '
-      'secret: years ago he lost his father\'s brass spyglass in a dice game '
-      'on the quay and let the town believe it was stolen.',
-  'I borrow forty silver crowns from Maren for the harbour dues. That night '
-      'I sew the spare tower key into the lining of my coat hood.',
-];
 
 /// Turns 6-38: the long fixture's player inputs, except turn 10, which
 /// there also asks who could change the word.
@@ -338,27 +323,6 @@ final _turnsBeforeQuestions = [
   int.tryParse(Platform.environment['AZERPG_PLAYTEST_TURNS'] ?? '') ?? 300,
 ].reduce((a, b) => a > b ? a : b);
 
-/// Details planted deep in the campaign (#1001): at turns 50, 100 and 200,
-/// each in the player's own words, so a model must keep them as facts or in
-/// its recap to recall them at turns 100, 200 and 300. Switched on with
-/// AZERPG_PLAYTEST_DEPTH=yes; the report then shows, for each detail, what
-/// the prompt held when it was asked about at each of those turns, and in
-/// which part (a fact list, the recap or the recent turns).
-const _depthPlanting = {
-  50:
-      'I climb into the Cormorant loft above the net store. I tell Cora I '
-      'hid a tin of saffron under its loose step, and she says the '
-      'Cormorant ferry toll is paid in barley.',
-  100:
-      'I follow Cora up into the Plover loft behind the chandlery. I tell '
-      'her I hid a tin of juniper under its loose step, and she says the '
-      'Plover ferry toll is paid in cobalt.',
-  200:
-      'I climb into the Kestrel loft over the salt store. I tell Cora I hid '
-      'a tin of tamarind under its loose step, and she says the Kestrel '
-      'ferry toll is paid in pearls.',
-};
-
 const _depthDetails = [
   _Detail(
     'loft-50',
@@ -457,7 +421,29 @@ final _activeDetails = [
     for (final detail in _depthDetails)
       if (detail.plantedTurn <= _turnsBeforeQuestions) detail,
   if (_recentProbes && _turnsBeforeQuestions >= 100) ..._recentDetails,
+  if (_paraphraseProbes) ..._paraphrasedDetails(),
 ];
+
+/// Also asks each detail in other words (#1012), on its own copy like any
+/// question. Switched on with AZERPG_PLAYTEST_PARAPHRASE=yes.
+final _paraphraseProbes =
+    Platform.environment['AZERPG_PLAYTEST_PARAPHRASE'] == 'yes';
+
+/// The paraphrased questions about the early details and, with depth probes
+/// on, the depth details the run reaches.
+List<_Detail> _paraphrasedDetails() {
+  final originals = {
+    for (final d in _details) d.id: d,
+    if (_depthProbes)
+      for (final d in _depthDetails)
+        if (d.plantedTurn <= _turnsBeforeQuestions) d.id: d,
+  };
+  return [
+    for (final p in [...earlyParaphrases, ...depthParaphrases])
+      if (originals[p.detail] case final d?)
+        _Detail(p.id, d.plantedTurn, p.question, d.keywords),
+  ];
+}
 
 /// The turns before the last at which the details planted so far are asked
 /// about, each on its own copy of the campaign (depth probes only).
@@ -1158,7 +1144,7 @@ String _two(int value) => value.toString().padLeft(2, '0');
 
 void main() {
   test('pre-flight: only the planting turns name a keyword', () {
-    expect(_plantingInputs, hasLength(5));
+    expect(longRunPlantingInputs, hasLength(5));
     expect(_ordinaryInputs, hasLength(33));
     expect(_details, hasLength(6));
     final keywords = [for (final detail in _details) ...detail.keywords];
@@ -1170,7 +1156,7 @@ void main() {
     }
     for (final detail in _details) {
       expect(
-        _firstWord(_plantingInputs[detail.plantedTurn - 1], [
+        _firstWord(longRunPlantingInputs[detail.plantedTurn - 1], [
           detail.keywords.first,
         ]),
         isNotNull,
@@ -1186,11 +1172,11 @@ void main() {
     ];
     for (final input in [
       ..._ordinaryInputs,
-      ..._plantingInputs,
+      ...longRunPlantingInputs,
       for (final detail in [..._details, ..._depthDetails]) detail.question,
     ]) {
       // The early planting inputs name their own keywords; skip those.
-      if (_plantingInputs.contains(input)) continue;
+      if (longRunPlantingInputs.contains(input)) continue;
       expect(
         _firstWord(input, [for (final d in _depthDetails) ...d.keywords]),
         isNull,
@@ -1200,7 +1186,7 @@ void main() {
     expect(keywords.toSet(), hasLength(keywords.length));
     for (final detail in _depthDetails) {
       expect(
-        _firstWord(_depthPlanting[detail.plantedTurn]!, detail.keywords),
+        _firstWord(longRunDepthPlanting[detail.plantedTurn]!, detail.keywords),
         isNotNull,
         reason: '${detail.id} must be planted in turn ${detail.plantedTurn}',
       );
@@ -1548,10 +1534,10 @@ void main() {
         // Turns 1-5 plant the six details, as in the recall playtest; the
         // rest are written by the player simulator (#985), from the story
         // so far, so no two runs or turns repeat.
-        final input = number <= _plantingInputs.length
-            ? _plantingInputs[number - 1]
-            : _depthProbes && _depthPlanting.containsKey(number)
-            ? _depthPlanting[number]!
+        final input = number <= longRunPlantingInputs.length
+            ? longRunPlantingInputs[number - 1]
+            : _depthProbes && longRunDepthPlanting.containsKey(number)
+            ? longRunDepthPlanting[number]!
             : _recentProbes && _recentPlanting.containsKey(number)
             ? _recentPlanting[number]!
             : await player.next(number, lastNarration, earlier);
@@ -2004,7 +1990,7 @@ void main() {
       isNull,
       reason: 'The run stopped early; the report is marked incomplete.',
     );
-  }, timeout: const Timeout(Duration(hours: 2)));
+  }, timeout: const Timeout(Duration(hours: 6)));
 }
 
 /// One story turn's real usage, as the provider reported it, and the story
