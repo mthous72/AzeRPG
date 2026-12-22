@@ -338,6 +338,14 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   /// With Advanced features off: the NPCs imported, the main NPC first.
   final List<SavedCharacter> _npcs = [];
 
+  /// With Advanced features on: the NPCs who join the main NPC's cast
+  /// (#1021).
+  final List<SavedCharacter> _otherNpcs = [];
+
+  /// Whether the advanced form can take other NPCs: they join a main NPC,
+  /// which is stored only beside the player's own character.
+  bool get _takesOtherNpcs => _characters.length == 2;
+
   /// The IDs of the chosen characters edited on this page (#736). Their
   /// cards become the campaign's own copies at Create or Play; the saved
   /// characters are never written.
@@ -391,9 +399,41 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   }
 
   Future<void> _setup(CharacterRole role) async {
+    final character = await _obtain(role);
+    if (character != null && mounted) {
+      setState(() {
+        _forget(_characters[role]);
+        _characters[role] = character;
+        // A new card brings its own greetings: start from the first one.
+        _greeting = null;
+      });
+    }
+  }
+
+  Future<void> _addOtherNpc() async {
+    final npc = await _obtain(CharacterRole.npc);
+    if (npc == null || !mounted) return;
+    setState(() {
+      _error = _clash(npc);
+      if (_error == null && _otherNpcs.length < maxCampaignNpcs - 1) {
+        _otherNpcs.add(npc);
+      }
+    });
+  }
+
+  void _removeOtherNpc(int index) {
+    setState(() {
+      _forget(_otherNpcs.removeAt(index));
+      _error = null;
+    });
+  }
+
+  /// A character of [role] with Advanced features on: a saved one, or one
+  /// from the character step. Null when the player cancelled.
+  Future<SavedCharacter?> _obtain(CharacterRole role) async {
     final choice = await _chooseSaved(role, 'Create or import a new one');
-    if (choice == null || !mounted) return;
-    final character = choice is SavedCharacter
+    if (choice == null || !mounted) return null;
+    return choice is SavedCharacter
         ? choice
         : await Navigator.of(context).push<SavedCharacter>(
             MaterialPageRoute(
@@ -409,14 +449,6 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               ),
             ),
           );
-    if (character != null && mounted) {
-      setState(() {
-        _forget(_characters[role]);
-        _characters[role] = character;
-        // A new card brings its own greetings: start from the first one.
-        _greeting = null;
-      });
-    }
   }
 
   /// The main NPC: the one set up, or with Advanced features off the first
@@ -963,6 +995,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         premise: _premise.text.trim(),
         userCharacterId: sole!.id,
         primaryNpcId: user == null ? null : npc?.id,
+        additionalNpcIds: [
+          if (hasBothCharacters)
+            for (final other in _otherNpcs) other.id,
+        ],
         playStyle: _playStyle,
         contentLimits: _limits?.toJson(),
         campaignType: campaignType,
@@ -1116,7 +1152,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       return mounted ? true : null;
     }
     if (!mounted) return null;
-    final picked = [..._characters.values, ..._npcs];
+    final picked = [..._characters.values, ..._npcs, ..._otherNpcs];
     final chosen = {for (final character in picked) character.id};
     // Each saved character once, and none that is a copy of one chosen
     // (#974).
@@ -1189,7 +1225,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   /// case: the story could not tell them apart. Null when none does.
   String? _clash(SavedCharacter character, {SavedCharacter? replacing}) {
     final name = character.name.trim();
-    final others = [..._characters.values, ..._npcs];
+    final others = [..._characters.values, ..._npcs, ..._otherNpcs];
     for (final other in others) {
       if (identical(other, replacing)) continue;
       if (other.name.trim().toLowerCase() == name.toLowerCase()) {
@@ -1232,7 +1268,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
 
   /// The campaign's own copies of the characters edited here (#736).
   Map<String, Map<String, dynamic>> get _copies => {
-    for (final character in [..._characters.values, ..._npcs])
+    for (final character in [..._characters.values, ..._npcs, ..._otherNpcs])
       if (_edited.contains(character.id)) character.id: character.json,
   };
 
@@ -1273,8 +1309,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       for (final MapEntry(:key, :value) in [..._characters.entries]) {
         if (identical(value, current)) _characters[key] = edited;
       }
-      final index = _npcs.indexWhere((npc) => identical(npc, current));
-      if (index >= 0) _npcs[index] = edited;
+      for (final npcs in [_npcs, _otherNpcs]) {
+        final index = npcs.indexWhere((npc) => identical(npc, current));
+        if (index >= 0) npcs[index] = edited;
+      }
       _edited.add(edited.id);
       _error = null;
       // The edited card may bring other greetings.
@@ -1521,6 +1559,41 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   }
 
   /// With Advanced features on: every choice, as before #432.
+  /// The other NPCs of the advanced form (#1021), and the button that adds
+  /// one.
+  List<Widget> _otherNpcRows() {
+    final full = _otherNpcs.length >= maxCampaignNpcs - 1;
+    return [
+      for (final (index, npc) in _otherNpcs.indexed)
+        ListTile(
+          key: Key('setup-other-npc-$index'),
+          title: Text(npc.name),
+          subtitle: _withEdit(
+            'Joins the cast',
+            key: Key('setup-other-npc-edit-$index'),
+            onEdit: () => _edit(npc, CharacterRole.npc, roleLabel: 'NPC'),
+          ),
+          trailing: TextButton(
+            key: Key('setup-other-npc-remove-$index'),
+            onPressed: _saving ? null : () => _removeOtherNpc(index),
+            child: const Text('Remove'),
+          ),
+        ),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: OutlinedButton(
+          key: const Key('setup-add-npc'),
+          onPressed: _saving || full ? null : _addOtherNpc,
+          child: const Text('Add another NPC'),
+        ),
+      ),
+      if (full)
+        const Text(
+          'A new campaign can start with up to $maxCampaignNpcs NPCs.',
+        ),
+    ];
+  }
+
   Widget _advanced() => OpenBook.pages(
     title: 'New campaign',
     // The campaign's details on the left page; its cast and Create on
@@ -1682,6 +1755,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             child: Text(_characters.containsKey(role) ? 'Change' : 'Set up'),
           ),
         ),
+      if (_takesOtherNpcs) ..._otherNpcRows(),
       ?_greetingChoice(),
       ?_cardsNote(),
       if (_error case final error?) ErrorText(error),
