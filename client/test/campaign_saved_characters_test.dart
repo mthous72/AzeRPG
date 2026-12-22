@@ -373,4 +373,39 @@ void main() {
     await tapKey(tester, 'saved-character-new');
     expect(find.byType(CharacterSetupPage), findsOneWidget);
   });
+
+  testWidgets('with Advanced features on, several NPCs join the cast', (
+    tester,
+  ) async {
+    await seed(tester);
+    await tester.runAsync(
+      () => database.put('characters', 'dex', _character('dex', 'Dex', 'npc')),
+    );
+    await open(tester, advanced: true);
+    // Nothing to join until there is a player character and a main NPC.
+    expect(find.byKey(const Key('setup-add-npc')), findsNothing);
+    await tap(tester, find.text('Set up').first);
+    await tapKey(tester, 'saved-character-aria');
+    await tap(tester, find.text('Set up'));
+    await tapKey(tester, 'saved-character-brann');
+    await tapKey(tester, 'setup-add-npc');
+    // The main NPC is not offered again.
+    expect(find.byKey(const Key('saved-character-brann')), findsNothing);
+    await tapKey(tester, 'saved-character-cora');
+    await tapKey(tester, 'setup-add-npc');
+    await tapKey(tester, 'saved-character-dex');
+    expect(find.byKey(const Key('setup-other-npc-1')), findsOneWidget);
+    await tapKey(tester, 'setup-other-npc-remove-0');
+    await tapKey(tester, 'setup-add-npc');
+    await tapKey(tester, 'saved-character-cora');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Campaign title'),
+      'A crowd',
+    );
+    await tap(tester, find.text('Create and play'));
+
+    final campaign = await row(tester, 'campaigns', created!.id);
+    expect(campaign['primary_npc_id'], 'brann');
+    expect(campaign['additional_npc_ids'], ['dex', 'cora']);
+  });
 }
