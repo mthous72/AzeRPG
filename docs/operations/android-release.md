@@ -66,7 +66,7 @@ in the summary table shows the number.
 libraries (`useLegacyPackaging` in `client/android/app/build.gradle.kts`), and leaves out the unused
 `libsherpa-onnx-cxx-api.so`. Measured on 2026-12-17: the universal APK was 150.5 MB; the per-ABI
 APKs are about 24 MB (arm64-v8a 24.3, armeabi-v7a 23.2, x86_64 25.7). The arm64 APK keeps the name
-`azerpg-android-<commit>.apk`; the others add `-armeabi-v7a` or `-x86_64`. Compressed libraries are
+`azerpg-android-<commit>.apk`; the others add `.armeabi-v7a` or `.x86_64`. The dot matters: a release lists its files by name, and builds before #1015 offer the first `.apk`, which must be the arm64 one. Compressed libraries are
 extracted at install, so the app takes about 55 MB on the phone besides the APK.
 
 ## Play and direct installs

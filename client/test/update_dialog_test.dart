@@ -163,6 +163,28 @@ void main() {
       expect(find.byKey(const Key('update-database-warning')), findsNothing);
     });
 
+    testWidgets('names the CPU type the APK is for', (tester) async {
+      final update = UpdateAvailable(
+        tag: 'main-pre.3',
+        name: 'Main pre-release 3',
+        publishedAt: null,
+        notes: '',
+        downloadUrl: _file,
+        releaseUrl: '$_releases/tag/main-pre.3',
+        abi: 'arm64-v8a',
+      );
+      await _pumpCheck(tester, _FakeChecker([update]), _Opener());
+      expect(
+        find.text('This download is for arm64 (64-bit ARM).'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('says when no APK matches the device', (tester) async {
+      await _pumpCheck(tester, _FakeChecker([_available()]), _Opener());
+      expect(find.textContaining('could not match an APK'), findsOneWidget);
+    });
+
     testWidgets('Download opens the platform file', (tester) async {
       final opener = _Opener();
       await _pumpCheck(tester, _FakeChecker([_available()]), opener);

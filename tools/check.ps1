@@ -487,13 +487,14 @@ try {
                 }
                 Invoke-Step 'Android release APK' {
                     # One APK per ABI (a universal APK was 150 MB, a per-ABI one is about 24 MB). The
-                    # arm64 APK, which nearly every phone needs, keeps the plain name; the others get
-                    # an ABI suffix. The native libraries are compressed (build.gradle.kts).
+                    # arm64 APK, which nearly every phone needs, keeps the plain name; the others add
+                    # `.<abi>`, so they are listed after it: builds before #1015 take the first
+                    # .apk listed. The native libraries are compressed (build.gradle.kts).
                     Invoke-Native flutter build apk --release --split-per-abi $modeDefine $buildDefine $channelDefine $buildNumberArg
                     $apk = Join-Path $artifacts "azerpg-android-$tag.apk"
                     Copy-Item 'build\app\outputs\flutter-apk\app-arm64-v8a-release.apk' $apk -Force
                     foreach ($abi in 'armeabi-v7a', 'x86_64') {
-                        Copy-Item "build\app\outputs\flutter-apk\app-$abi-release.apk" (Join-Path $artifacts "azerpg-android-$tag-$abi.apk") -Force
+                        Copy-Item "build\app\outputs\flutter-apk\app-$abi-release.apk" (Join-Path $artifacts "azerpg-android-$tag.$abi.apk") -Force
                     }
                     "$apk (arm64; build $BuildNumber)"
                 }

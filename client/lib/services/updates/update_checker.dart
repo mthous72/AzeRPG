@@ -10,9 +10,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../app_build.dart';
+import '../device_capacity.dart';
 
 /// The page that lists every release. Set at build time with
 /// `--dart-define=AZERPG_RELEASES_URL=<url>`.
@@ -45,6 +47,30 @@ enum UpdatePlatform {
   };
 }
 
+/// The CPU types an APK is built for, by their Android names, each with the
+/// name the player sees.
+const apkAbis = {
+  'arm64-v8a': 'arm64 (64-bit ARM)',
+  'armeabi-v7a': 'armeabi-v7a (32-bit ARM)',
+  'x86_64': 'x86_64',
+};
+
+/// The CPU types this Android device runs, best first: `Build.SUPPORTED_ABIS`,
+/// not the running build's own, so a device with the 32-bit APK installed by
+/// mistake is offered the 64-bit one (#1015). Empty when it cannot be read.
+Future<List<String>> androidSupportedAbis() async {
+  try {
+    return await deviceCapacityChannel.invokeListMethod<String>(
+          'supportedAbis',
+        ) ??
+        const [];
+  } on PlatformException {
+    return const [];
+  } on MissingPluginException {
+    return const [];
+  }
+}
+
 /// What a check found. Every result carries [releasesPage], the link to all
 /// releases, for when the check failed or no file matches.
 sealed class UpdateResult {
@@ -71,6 +97,7 @@ class UpdateAvailable extends UpdateResult {
     required this.downloadUrl,
     required this.releaseUrl,
     this.diverged = false,
+    this.abi,
     super.releasesPage,
   });
 
@@ -83,6 +110,10 @@ class UpdateAvailable extends UpdateResult {
 
   /// The release's file for this platform, or [releaseUrl] when it has none.
   final String downloadUrl;
+
+  /// The CPU type of the APK [downloadUrl] links, a key of [apkAbis]. Null on
+  /// other platforms, and when no APK could be matched to the device.
+  final String? abi;
 
   /// The release's own page.
   final String releaseUrl;
@@ -115,6 +146,7 @@ class UpdateChecker {
     this.releasesPage = releasesPageUrl,
     this.timeout = const Duration(seconds: 10),
     this.apiBase = _apiBase,
+    this.supportedAbis = androidSupportedAbis,
   }) : _client = client ?? http.Client(),
        platform = platform ?? UpdatePlatform.current;
 
@@ -129,6 +161,9 @@ class UpdateChecker {
   final String releasesPage;
   final Duration timeout;
   final String apiBase;
+
+  /// The device's CPU types, asked for only on Android.
+  final Future<List<String>> Function() supportedAbis;
 
   /// Whether [check] contacts GitHub at all.
   bool get enabled => channel.isNotEmpty && build.isNotEmpty;
@@ -193,7 +228,10 @@ class UpdateChecker {
       case 'identical' || 'behind':
         return UpToDate(tag: tag, releasesPage: releasesPage);
       case 'ahead' || 'diverged':
-        return _available(release, diverged: status == 'diverged');
+        final abi = platform == UpdatePlatform.android
+            ? (await supportedAbis()).where(apkAbis.containsKey).firstOrNull
+            : null;
+        return _available(release, abi: abi, diverged: status == 'diverged');
       default:
         throw const _CheckFailure(_unexpected);
     }
@@ -202,26 +240,31 @@ class UpdateChecker {
   UpdateAvailable _available(
     Map<String, dynamic> release, {
     required bool diverged,
+    required String? abi,
   }) {
     final tag = release['tag_name'] as String;
     final page = release['html_url'];
     final releaseUrl = page is String && page.isNotEmpty ? page : releasesPage;
     final name = release['name'];
     final notes = release['body'];
+    final file = _downloadUrl(release, abi);
     return UpdateAvailable(
       tag: tag,
       name: name is String && name.isNotEmpty ? name : tag,
       publishedAt: DateTime.tryParse('${release['published_at']}'),
       notes: notes is String ? notes : '',
-      downloadUrl: _downloadUrl(release) ?? releaseUrl,
+      downloadUrl: file ?? releaseUrl,
+      abi: file == null ? null : abi,
       releaseUrl: releaseUrl,
       diverged: diverged,
       releasesPage: releasesPage,
     );
   }
 
-  /// The link to the release's file for this platform, if it has one.
-  String? _downloadUrl(Map<String, dynamic> release) {
+  /// The link to the release's file for this platform, if it has one. On
+  /// Android only the APK for [abi] will do: another CPU type's is never
+  /// offered in its place.
+  String? _downloadUrl(Map<String, dynamic> release, String? abi) {
     final assets = <(String, String)>[];
     final raw = release['assets'];
     if (raw is List) {
@@ -242,7 +285,8 @@ class UpdateChecker {
     }
 
     return switch (platform) {
-      UpdatePlatform.android => first((n) => n.endsWith('.apk')),
+      UpdatePlatform.android =>
+        abi == null ? null : first((n) => _isApkFor(n, abi)),
       UpdatePlatform.windows =>
         first((n) => n.contains('-setup-') && n.endsWith('.exe')) ??
             first((n) => n.contains('windows') && n.endsWith('.zip')),
@@ -275,6 +319,15 @@ class UpdateChecker {
     }
   }
 }
+
+final _arm64Apk = RegExp(r'^azerpg-android-(?:offline-)?[0-9a-f]{7,40}\.apk$');
+
+/// Whether the release file [name] is the APK for [abi]. The arm64 APK has the
+/// plain name; the others end in their CPU type, after a `.`, or after a `-`
+/// in releases up to main-pre.11.
+bool _isApkFor(String name, String abi) => abi == 'arm64-v8a'
+    ? _arm64Apk.hasMatch(name)
+    : name.endsWith('.$abi.apk') || name.endsWith('-$abi.apk');
 
 final _commitInFile = RegExp(
   r'^azerpg-(?:android|windows-setup|windows|linux)-(?:offline-)?([0-9a-f]{7,40})\.',

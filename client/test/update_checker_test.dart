@@ -64,8 +64,10 @@ UpdateChecker _checker(
   String build = 'aaaaaaa',
   String channel = 'main-pre',
   UpdatePlatform platform = UpdatePlatform.android,
+  List<String> abis = const ['arm64-v8a', 'armeabi-v7a', 'armeabi'],
 }) => UpdateChecker(
   client: client,
+  supportedAbis: () async => abis,
   build: build,
   channel: channel,
   platform: platform,
@@ -170,6 +172,70 @@ void main() {
       final github = _Github(releases: newer, compare: 'diverged');
       final update = await _checker(github.client).check() as UpdateAvailable;
       expect(update.diverged, isTrue);
+    });
+  });
+
+  group('the APK for the device', () {
+    // In the order GitHub lists them: by name.
+    const before = [
+      'azerpg-android-ccccccc-armeabi-v7a.apk',
+      'azerpg-android-ccccccc-x86_64.apk',
+      'azerpg-android-ccccccc.aab',
+      'azerpg-android-ccccccc.apk',
+    ];
+    const now = [
+      'azerpg-android-ccccccc.aab',
+      'azerpg-android-ccccccc.apk',
+      'azerpg-android-ccccccc.armeabi-v7a.apk',
+      'azerpg-android-ccccccc.x86_64.apk',
+    ];
+
+    Future<UpdateAvailable> check(List<String> files, List<String> abis) async {
+      final github = _Github(
+        releases: [_release('main-pre.3', 'ccccccc', files: files)],
+      );
+      return await _checker(github.client, abis: abis).check()
+          as UpdateAvailable;
+    }
+
+    const download = '$_releases/download/main-pre.3';
+    const page = '$_releases/tag/main-pre.3';
+
+    for (final (files, abis, abi, file) in [
+      (before, ['arm64-v8a', 'armeabi-v7a'], 'arm64-v8a', before[3]),
+      (before, ['armeabi-v7a', 'armeabi'], 'armeabi-v7a', before[0]),
+      (before, ['x86_64', 'arm64-v8a'], 'x86_64', before[1]),
+      (now, ['arm64-v8a', 'armeabi-v7a'], 'arm64-v8a', now[1]),
+      (now, ['armeabi-v7a'], 'armeabi-v7a', now[2]),
+      (now, ['x86_64'], 'x86_64', now[3]),
+    ]) {
+      test('links $file to $abi', () async {
+        final update = await check(files, abis);
+        expect(update.downloadUrl, '$download/$file');
+        expect(update.abi, abi);
+      });
+    }
+
+    for (final abis in [
+      <String>[],
+      ['riscv64'],
+    ]) {
+      test('links the release page for the CPU types $abis', () async {
+        final update = await check(now, abis);
+        expect(update.downloadUrl, page);
+        expect(update.abi, isNull);
+      });
+    }
+
+    test('never offers another CPU type than the best one', () async {
+      final update = await check([now[2]], ['arm64-v8a', 'armeabi-v7a']);
+      expect(update.downloadUrl, page);
+      expect(update.abi, isNull);
+    });
+
+    test('the new names list the arm64 APK first', () {
+      final apks = now.where((n) => n.endsWith('.apk')).toList()..sort();
+      expect(apks.first, 'azerpg-android-ccccccc.apk');
     });
   });
 
