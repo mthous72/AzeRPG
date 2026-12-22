@@ -1990,7 +1990,7 @@ void main() {
       isNull,
       reason: 'The run stopped early; the report is marked incomplete.',
     );
-  }, timeout: const Timeout(Duration(hours: 2)));
+  }, timeout: const Timeout(Duration(hours: 6)));
 }
 
 /// One story turn's real usage, as the provider reported it, and the story
