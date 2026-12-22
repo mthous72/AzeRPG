@@ -397,6 +397,8 @@ ModelOverrides effectiveModelSettings(
 /// context before the known facts; it is the device's own too.
 /// [storyDetails], the characters' backgrounds and speech styles (see
 /// `storyDetailsText`), goes after the cast, the same way.
+/// [exampleDialogue], the primary NPC's example lines (see
+/// `exampleDialogueText`, #1031), goes after [storyDetails].
 ///
 /// With [locations], the model is also told how to propose places (see
 /// `applyLocationProposals`), and [knownPlaces], the places the player may
@@ -472,6 +474,7 @@ LoadedCampaignContext loadCampaignContext({
   bool campaignFacts = false,
   String cast = '',
   String storyDetails = '',
+  String exampleDialogue = '',
   String pinnedFacts = '',
   String knownFacts = '',
   String searchedMemory = '',
@@ -520,6 +523,7 @@ LoadedCampaignContext loadCampaignContext({
     if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
     if (cast.isNotEmpty) cast,
     if (storyDetails.isNotEmpty) storyDetails,
+    if (exampleDialogue.isNotEmpty) exampleDialogue,
     if (pinnedFacts.isNotEmpty) pinnedFacts,
     if (knownFacts.isNotEmpty) knownFacts,
     if (searchedMemory.isNotEmpty) searchedMemory,

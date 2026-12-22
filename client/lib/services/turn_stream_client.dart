@@ -268,6 +268,7 @@ class TurnStreamClient {
           'output_tokens_lowered': trace.outputTokensLowered,
         if (trace.historyBudgetShrunk != null)
           'history_budget_shrunk': trace.historyBudgetShrunk,
+        if (trace.examplesDropped) 'examples_dropped': true,
         // A limit (#448), or a failure that may clear (#530).
         if (trace.backup != null) ...{
           'backup': trace.backup,

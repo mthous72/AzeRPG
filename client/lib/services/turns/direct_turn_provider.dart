@@ -105,7 +105,8 @@ const storySummaryTimeLimit = Duration(minutes: 2);
 /// the story prompt are estimated first (see `estimatePromptTokens`). One
 /// whose prompt and output limit do not fit is sent with a lower output
 /// limit, not below [minFittedOutputTokens]; a story prompt that still does
-/// not fit is built again with less history, then none. One that cannot fit
+/// not fit is built again without the card's example lines (#1031), then
+/// with less history, then none. One that cannot fit
 /// even so fails before anything is sent, with
 /// [InferenceException.contextExceeded]. [TurnTrace] records what was
 /// shrunk. With an unknown context the request is sent as built, and a
@@ -455,7 +456,10 @@ class DirectTurnProvider implements TurnProvider {
         yield used;
       }
     }
-    Future<DeviceTurnPrompt> build(int historyBudget) => engine.prompt(
+    Future<DeviceTurnPrompt> build(
+      int historyBudget, {
+      bool exampleDialogue = true,
+    }) => engine.prompt(
       context: context,
       existing: existing,
       playerInput: playerInput,
@@ -471,6 +475,7 @@ class DirectTurnProvider implements TurnProvider {
       historyBudget: historyBudget,
       turnId: id,
       intents: intents,
+      exampleDialogue: exampleDialogue,
     );
     // Fitted to the model's context, when it is known (#531): a null
     // [lowered] keeps the campaign's output limit.
@@ -970,12 +975,14 @@ class DirectTurnProvider implements TurnProvider {
   ///
   /// When the two do not fit, the output limit is lowered first (see
   /// [fitOutputTokens]). When that is not enough, the prompt is built again
-  /// with [build] and less history, then with none. A prompt that cannot
+  /// with [build] without the card's example lines (#1031), then also with
+  /// less history, then with none. A prompt that cannot
   /// fit even so fails the turn before anything is sent. [trace] records
   /// the context, the estimate and what was shrunk.
   static Future<(DeviceTurnPrompt, int?)> _fitStory(
     DeviceTurnPrompt prompt,
-    Future<DeviceTurnPrompt> Function(int historyBudget) build, {
+    Future<DeviceTurnPrompt> Function(int historyBudget, {bool exampleDialogue})
+    build, {
     required TaskModel task,
     required String model,
     required int requested,
@@ -990,6 +997,18 @@ class DirectTurnProvider implements TurnProvider {
       requested: requested,
       contextLength: limit,
     );
+    // The card's example lines go before any of the history (#1031).
+    final examplesDropped = fitted == null && prompt.hasExamples;
+    if (examplesDropped) {
+      prompt = await build(appHistoryTokenBudget, exampleDialogue: false);
+      tokens = estimatePromptTokens(prompt.messages);
+      fitted = fitOutputTokens(
+        promptTokens: tokens,
+        requested: requested,
+        contextLength: limit,
+      );
+      trace.examplesDropped = true;
+    }
     if (fitted == null && prompt.historyTokens > 0) {
       var budget = shrunkHistoryBudget(
         historyTokens: prompt.historyTokens,
@@ -998,7 +1017,7 @@ class DirectTurnProvider implements TurnProvider {
         contextLength: limit,
       );
       while (true) {
-        prompt = await build(budget);
+        prompt = await build(budget, exampleDialogue: !examplesDropped);
         tokens = estimatePromptTokens(prompt.messages);
         fitted = fitOutputTokens(
           promptTokens: tokens,

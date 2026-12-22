@@ -46,6 +46,7 @@ Matcher get wholeText => isA<String>().having(
 /// ASCII slug). Keyed by file and the cut's end.
 const _safeCuts = {
   'lib/engine/src/context.dart: cachedPrefixLength',
+  'lib/engine/src/example_dialogue.dart: lineEnd',
   'lib/engine/src/outline_reply.dart: key.length - 1',
   'lib/engine/src/py_text.dart: end',
   'lib/engine/src/py_text.dart: point',

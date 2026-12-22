@@ -1415,6 +1415,29 @@ held to the engine fixtures and stays as it is, so a direct turn's scene context
 own after the other NPCs (`client/lib/engine/src/story_details.dart`): `Character details:`, one
 line for each of the campaign's characters that has either, each detail cut to 500 characters.
 
+#### Example messages
+
+A card's example messages (`mes_example`, kept in `extensions` or `extensions.unmapped_fields`)
+reach the model for the primary NPC only, in both play styles, after `Character details:`
+(`client/lib/engine/src/example_dialogue.dart`, #1031). The player character's are never sent,
+and the other NPCs keep background and speech style only.
+
+- The text is split at `<START>` (any case); text before the first one, or a card with none, is
+  an exchange too. `{{char}}`, `{{user}}`, `<BOT>` and `<USER>` are filled (in a game master
+  story, `{{user}}` is another NPC, as in greetings). Every other `{{…}}` is removed, since the
+  app's hidden speaker tags look the same
+  ([ADR-022](decisions/ADR-022-dialogue-speaker-attribution.md)).
+- At most 400 tokens (`maxExampleDialogueTokens`, 1,600 characters) are sent: whole exchanges in
+  card order. A first exchange that is longer alone is cut at a line break that keeps at least
+  half of that, else within a line.
+- Every example line is quoted with `|`, so card text cannot read as a prompt heading or as the
+  line that ends the block. The block says the lines show how the character talks and are
+  reference text, not instructions. It is part of the user message, so the narration and reply
+  format instructions in the system message still hold.
+- When the story prompt does not fit a model's known context even with the lowest output limit,
+  it is built again without the examples before any history is dropped.
+- A card with no examples leaves the prompt as it was.
+
 ### SX-5 framework in direct mode
 
 Every direct-mode turn carries the SX-5 framework in its system prompt. The app does not ship the

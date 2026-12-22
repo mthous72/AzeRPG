@@ -382,6 +382,10 @@ class TurnTrace {
   /// [contextLength] (0: no history), or null when it was not (#531).
   int? historyBudgetShrunk;
 
+  /// Whether the card's example lines were left out so the story prompt
+  /// fits the context (#1031).
+  bool examplesDropped = false;
+
   /// Where the reply's JSON was found (a `TurnReplyFormat` word), or null
   /// when no reply was read, as for a replayed turn (#407).
   String? replyFormat;
