@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.5.1",
+      "lines": [
+        "Choose the story model while making a campaign, for a character story or one you direct.",
+        "With Advanced features on, add several NPCs while making a campaign.",
+        "The narrator is now asked to remember small named details, such as names, amounts, passwords and hiding places."
+      ],
+      "newDots": []
+    },
+    {
       "version": "0.5.0",
       "lines": [
         "Long campaigns remember more: the app searches stored facts and older turns for what you ask about, so details can come back.",
