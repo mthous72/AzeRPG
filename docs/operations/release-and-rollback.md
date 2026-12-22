@@ -73,8 +73,9 @@ security on the release computer may block their Debug build (#1019): the tests 
 225, Windows' code for a file blocked as a virus or unwanted software, and the CMake `INSTALL` step
 has failed with "Permission denied" copying a plugin DLL into `runner/Debug`. Ask whoever manages
 the security software to check its quarantine and allow the build folder; do not work around it.
-Until then, take the Windows results from the `desktop-builds` run of the same commit, and say so in
-the release notes. That run has no audio output, so it skips the clip playback tests.
+GitHub Actions is switched off for this repository: builds and checks run on the release computer.
+While the run is blocked, the Windows integration tests are not run at all, so say so in the release
+notes.
 
 ## Before publishing: write the what's-new lines
 
