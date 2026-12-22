@@ -1,3 +1,5 @@
+// ignore_for_file: avoid_print
+
 // The stored-rate probe (#1007): how often a model stores a small named
 // detail as a fact, with the app's fact contract and with the wording in
 // fact_wording.dart. It warms one campaign up with ordinary turns, then
