@@ -35,7 +35,9 @@ builds apart; a build is told apart by its commit (`AZERPG_BUILD`).
    no request. A future Google Play build leaves the channel empty, because Play updates the
    app ([#251](https://github.com/mthous72/AzeRPG/issues/251), on hold).
 4. **The download link is never built into the app.** Each check reads it from the newest
-   release's files for the platform: the `.apk` on Android (never the `.aab`), the `-setup-`
+   release's files for the platform: on Android
+   the `.apk` for the device's CPU type (`Build.SUPPORTED_ABIS`, never the `.aab`; the release
+   page when none matches, [#1015](https://github.com/mthous72/AzeRPG/issues/1015)), the `-setup-`
    `.exe` and then the `.zip` on Windows, the `.tar.gz` on Linux. A link fixed at build time
    would point at the version the player already has. The one fixed link is the fallback,
    `https://github.com/mthous72/AzeRPG/releases` (`AZERPG_RELEASES_URL` overrides it at build

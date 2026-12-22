@@ -306,6 +306,16 @@ Future<bool?> showUpdateAvailable(
           const SizedBox(height: StorybookSpacing.small),
           Text(installNote(platform)),
           const SizedBox(height: StorybookSpacing.small),
+          if (platform == UpdatePlatform.android) ...[
+            Text(
+              update.abi == null
+                  ? 'The app could not match an APK to this device. Choose it '
+                        'on the release page.'
+                  : 'This download is for ${apkAbis[update.abi]}.',
+              key: const Key('update-abi'),
+            ),
+            const SizedBox(height: StorybookSpacing.small),
+          ],
           Text('Download link', style: textTheme.titleSmall),
           SelectableText(
             update.downloadUrl,
