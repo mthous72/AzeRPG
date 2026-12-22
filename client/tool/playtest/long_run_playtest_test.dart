@@ -52,6 +52,8 @@
 //   AZERPG_PLAYTEST_OUT       report folder (default:
 //                             ../thoughts/shared/playtests)
 //   AZERPG_PLAYTEST_BASE_URL  the provider's base URL, for a fake server
+//   AZERPG_PLAYTEST_CONTRACT  details to add the wording #1007 tests
+//                             (fact_wording.dart) to the fact contract
 //   AZERPG_PLAYTEST_REASONING  light (default) or model: how much a model
 //                             that reasons first may reason (#481, #499),
 //                             as the campaign's reasoning switch sets it
@@ -142,6 +144,7 @@ import 'package:http/http.dart' as http;
 import '../../test/support/fakes.dart' show InMemorySecureKeyStore;
 import '../../test/support/memory_database.dart';
 import '../../test/support/paraphrase_questions.dart';
+import 'fact_wording.dart';
 
 const _campaignId = 'long-campaign';
 
@@ -1276,7 +1279,12 @@ void main() {
           'model_settings': {'reasoning': true},
         },
     });
-    final recorder = _Recorder(http.Client());
+    // The fact contract wording under test (#1007), added on the way out.
+    final wording =
+        Platform.environment['AZERPG_PLAYTEST_CONTRACT'] == 'details'
+        ? FactWordingClient(http.Client())
+        : null;
+    final recorder = _Recorder(wording ?? http.Client());
     // The keys from the environment only, in memory: never the device's
     // key store.
     final keyStore = InMemorySecureKeyStore();
@@ -1691,6 +1699,10 @@ void main() {
                   '${settings.backupOnMain || settings.backupBaseUrl.isEmpty ? '' : ', base URL overridden'}'} |',
       )
       ..writeln('| Temperature | $defaultTemperature |')
+      ..writeln(
+        '| Fact contract | ${wording == null ? 'the app\'s' : 'with the '
+                  '#1007 wording, added to ${wording.rewritten} requests'} |',
+      )
       ..writeln('| Max output | ${settings.maxOutputTokens} |')
       ..writeln('| Reasoning | ${_cell(_reasoningText(settings.reasoning))} |')
       ..writeln(
