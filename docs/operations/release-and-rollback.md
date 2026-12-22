@@ -66,6 +66,16 @@ The app checks GitHub for newer releases ([ADR-017](../decisions/ADR-017-update-
 - **Warn about a database upgrade.** When the database `schemaVersion` or the bundle format changes, add a line to the release notes that starts with `Database upgrade:`, for example `Database upgrade: back up before installing.` The update dialog looks for such a line (any case) and warns the player to back up, with a button to the backup. Without it there is no warning.
 - **The empty channel.** A build made with an empty channel never checks. A Google Play build is made that way, since Play updates the app.
 
+## When the Windows integration tests are blocked
+
+`tools/check.ps1 -Release` runs them from the build folder (`C:\azerpg-build` by default). Endpoint
+security on the release computer may block their Debug build (#1019): the tests have exited with
+225, Windows' code for a file blocked as a virus or unwanted software, and the CMake `INSTALL` step
+has failed with "Permission denied" copying a plugin DLL into `runner/Debug`. Ask whoever manages
+the security software to check its quarantine and allow the build folder; do not work around it.
+Until then, take the Windows results from the `desktop-builds` run of the same commit, and say so in
+the release notes. That run has no audio output, so it skips the clip playback tests.
+
 ## Before publishing: write the what's-new lines
 
 Every release needs its lines in `client/assets/whats_new/whats_new.json` before the build is made (#937). Players see them as a card on the home screen after they update, and under **Settings › What's new**.
