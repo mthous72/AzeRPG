@@ -14,6 +14,9 @@
 /// to a fact over a passage, then the newest, then the text. No clock, no
 /// randomness.
 ///
+/// A fact is matched by its line and by its search words (#1014), which
+/// count a little less and are never sent.
+///
 /// Only text the player has seen is searched: facts that are
 /// [CampaignFact.playerVisible] and the turns' own input and narration with
 /// hidden speaker tags removed. A director-only fact is never a candidate.
@@ -42,6 +45,10 @@ const searchTokenCeiling = 100;
 /// match must share, so a passage that holds one incidental word of the
 /// action is not returned.
 const _minCoverage = 0.3;
+
+/// What a match on a fact's search words (#1014) is worth beside a match on
+/// its own words.
+const _searchWordWeight = 0.8;
 
 /// The longest a passage of turn text is, in characters.
 const _passageLength = 300;
@@ -144,8 +151,15 @@ Set<String> searchTerms(String text) {
 
 /// One thing the search can return: a fact's line, or a passage of a turn.
 class _Candidate {
-  _Candidate(this.text, {required this.fact, required this.order, this.turn})
-    : terms = searchTerms(text);
+  _Candidate(
+    this.text, {
+    required this.fact,
+    required this.order,
+    this.turn,
+    Iterable<String> searchWords = const [],
+  }) : ownTerms = searchTerms(text) {
+    terms = {...ownTerms, ...searchTerms(searchWords.join(' '))};
+  }
 
   final String text;
   final bool fact;
@@ -156,7 +170,12 @@ class _Candidate {
 
   /// The index of the turn a passage is from; null for a fact.
   final int? turn;
-  final Set<String> terms;
+
+  /// The terms of [text].
+  final Set<String> ownTerms;
+
+  /// [ownTerms] and those of the fact's search words.
+  late final Set<String> terms;
 }
 
 /// The matches for [action], as the scene context's text: [searchedMemoryHeading]
@@ -194,7 +213,9 @@ String searchedMemoryText({
   for (final (index, fact) in visible.indexed) {
     final line = factPromptLine(fact, names);
     if (line == null || shown.contains(line)) continue;
-    add(_Candidate(line, fact: true, order: index));
+    add(
+      _Candidate(line, fact: true, order: index, searchWords: fact.searchWords),
+    );
   }
   for (final (index, turn) in olderTurns.indexed) {
     final sentences = [
@@ -246,7 +267,13 @@ String searchedMemoryText({
     // One common word is noise: it takes two shared terms, or one that only
     // a few candidates hold.
     if (shared.length < 2 && holding[shared.first]! > 3) continue;
-    final score = shared.fold<double>(0, (sum, term) => sum + weight(term));
+    final score = shared.fold<double>(
+      0,
+      (sum, term) =>
+          sum +
+          weight(term) *
+              (candidate.ownTerms.contains(term) ? 1 : _searchWordWeight),
+    );
     if (score < total * _minCoverage) continue;
     scored.add((candidate, score));
   }

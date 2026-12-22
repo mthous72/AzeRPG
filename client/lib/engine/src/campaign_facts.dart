@@ -118,6 +118,39 @@ const _summaryLength = 120;
 /// The longest text the prompt gives from one fact.
 const _promptLength = 300;
 
+/// The most search words a fact keeps (#1014).
+const maxSearchWords = 5;
+
+/// The longest one search word or phrase, in characters.
+const maxSearchWordLength = 40;
+
+/// Marks a search word must not hold: it is matched as plain words only.
+final _markup = RegExp(r'[<>\[\]{}*_`#|\\]');
+
+/// The search words in [value], a proposal's `keywords` or a stored row's
+/// `search_words` (#1014): each on one line, the first [maxSearchWords]
+/// different ones that are short and hold no markup. A value that is not a
+/// list, and an entry that is not text, give nothing: search words are
+/// optional, and never a reason to refuse a fact.
+List<String> searchWordsFrom(Object? value) {
+  if (value is! List) return const [];
+  final words = <String>[];
+  final seen = <String>{};
+  for (final entry in value) {
+    if (words.length == maxSearchWords) break;
+    if (entry is! String) continue;
+    final word = pyStrip(entry).split(RegExp(r'\s+')).join(' ');
+    if (word.isEmpty ||
+        pyLen(word) > maxSearchWordLength ||
+        _markup.hasMatch(word) ||
+        !seen.add(word.toLowerCase())) {
+      continue;
+    }
+    words.add(word);
+  }
+  return List.unmodifiable(words);
+}
+
 /// The kinds of campaign fact, as stored in a row's `kind`.
 abstract final class FactKind {
   static const memory = 'memory';
@@ -131,10 +164,11 @@ abstract final class FactKind {
 const campaignFactsContract =
     'The engine also keeps memories, relationships and world facts for the whole campaign. '
     'When this turn\'s narration establishes one that should last, add a proposal for it:\n'
-    '{"type": "memory", "updates": {"character": "<name of the character who remembers>", "content": "<what they remember>", "visibility": "player" or "director", "importance": <0.0 to 1.0>, "pinned": true or false}, "reason": "<why>"}\n'
-    '{"type": "relationship", "updates": {"from": "<character name>", "to": "<another character name>", "value": <-1.0 hostile to 1.0 close>, "label": "<a few words>", "visibility": "player" or "director", "pinned": true or false}, "reason": "<why>"}\n'
-    '{"type": "world_fact", "updates": {"statement": "<the fact>", "status": "known", "unknown" or "private", "visibility": "player" or "director", "pinned": true or false}, "reason": "<why>"}\n'
+    '{"type": "memory", "updates": {"character": "<name of the character who remembers>", "content": "<what they remember>", "visibility": "player" or "director", "importance": <0.0 to 1.0>, "pinned": true or false, "keywords": ["<search word>"]}, "reason": "<why>"}\n'
+    '{"type": "relationship", "updates": {"from": "<character name>", "to": "<another character name>", "value": <-1.0 hostile to 1.0 close>, "label": "<a few words>", "visibility": "player" or "director", "pinned": true or false, "keywords": ["<search word>"]}, "reason": "<why>"}\n'
+    '{"type": "world_fact", "updates": {"statement": "<the fact>", "status": "known", "unknown" or "private", "visibility": "player" or "director", "pinned": true or false, "keywords": ["<search word>"]}, "reason": "<why>"}\n'
     'Record what the primary NPC remembers the same way, with a "memory" proposal, never inside an "npc_state" proposal. '
+    'Give each fact "keywords": up to $maxSearchWords other words or short phrases someone might later use to ask about it, not words the fact already says, such as synonyms, the kind of thing it is, or another name for who it concerns. '
     'Characters are named as the character context names them, and only those characters may be named. '
     'Use "player" visibility only for what the player character saw or was told; use "director" for anything the player must not learn yet. '
     'Pin a fact only when the story depends on it later, such as who the villain is, an oath, a promise or a secret the player learned: '
@@ -247,6 +281,7 @@ class CampaignFact {
     this.playerPinned = false,
     this.playerUnpinned = false,
     this.lore,
+    this.searchWords = const [],
   });
 
   CampaignFact.memory(
@@ -362,9 +397,10 @@ class CampaignFact {
     if (fact.ownerId != owner) {
       throw const InvalidInputError("A campaign fact's owner does not match.");
     }
-    return playerPinned
+    final pinnedFact = playerPinned
         ? fact._withPin(pinned: true, pinnedAt: at, playerPinned: true)
         : fact;
+    return pinnedFact.withSearchWords(searchWordsFrom(row['search_words']));
   }
 
   final String campaignId;
@@ -398,6 +434,25 @@ class CampaignFact {
 
   /// Whether the fact was copied from a lorebook entry (#474).
   bool get isLore => lore != null;
+
+  /// Other words a player might ask after the fact with (#1014), written by
+  /// the model that proposed it. Only the search reads them: they are never
+  /// sent in a prompt or shown. Kept on the row, as [lore] is.
+  final List<String> searchWords;
+
+  /// This fact with [words] as its search words.
+  CampaignFact withSearchWords(List<String> words) => CampaignFact._(
+    campaignId,
+    kind,
+    ownerId,
+    record,
+    pinned: pinned,
+    pinnedAt: pinnedAt,
+    playerPinned: playerPinned,
+    playerUnpinned: playerUnpinned,
+    lore: lore,
+    searchWords: words,
+  );
 
   String get id => record.json['id'] as String;
 
@@ -437,6 +492,7 @@ class CampaignFact {
     playerPinned: playerPinned,
     playerUnpinned: playerUnpinned,
     lore: lore,
+    searchWords: searchWords,
   );
 
   /// The fact pinned by the player at [now]. A fact already pinned keeps
@@ -464,6 +520,7 @@ class CampaignFact {
     if (playerPinned) 'player_pinned': true,
     if (playerUnpinned) 'player_unpinned': true,
     if (lore case final lore?) 'lore': lore.toJson(),
+    if (searchWords.isNotEmpty) 'search_words': [...searchWords],
   };
 }
 
@@ -795,6 +852,7 @@ CampaignFact _fact(
       'visibility',
       'importance',
       'pinned',
+      'keywords',
     },
     relationshipProposal => const {
       'from',
@@ -803,8 +861,9 @@ CampaignFact _fact(
       'label',
       'visibility',
       'pinned',
+      'keywords',
     },
-    _ => const {'statement', 'status', 'visibility', 'pinned'},
+    _ => const {'statement', 'status', 'visibility', 'pinned', 'keywords'},
   };
   if (!payload.keys.every(allowed.contains)) {
     throw const ProposalRejection('it has fields a fact does not');
@@ -813,6 +872,7 @@ CampaignFact _fact(
     throw const ProposalRejection('its "pinned" is not true or false');
   }
   final pinWanted = payload['pinned'] == true;
+  final words = searchWordsFrom(payload['keywords']);
   Character character(String key) {
     final reference = payload[key];
     if (reference is! String) {
@@ -853,7 +913,11 @@ CampaignFact _fact(
         throw const ProposalRejection('it is already recorded');
       }
       return _pinned(
-        CampaignFact.memory(turn.campaignId, owner.id, memory),
+        CampaignFact.memory(
+          turn.campaignId,
+          owner.id,
+          memory,
+        ).withSearchWords(words),
         pinWanted || memory.importance >= pinImportance,
         null,
       );
@@ -882,7 +946,10 @@ CampaignFact _fact(
         if (payload.containsKey('label')) 'label': payload['label'],
       }, env);
       return _pinned(
-        CampaignFact.relationship(turn.campaignId, relationship),
+        CampaignFact.relationship(
+          turn.campaignId,
+          relationship,
+        ).withSearchWords(words),
         pinWanted,
         earlier.isEmpty ? null : earlier.last,
       );
@@ -901,7 +968,7 @@ CampaignFact _fact(
         throw const ProposalRejection('it is already recorded');
       }
       return _pinned(
-        CampaignFact.worldFact(turn.campaignId, fact),
+        CampaignFact.worldFact(turn.campaignId, fact).withSearchWords(words),
         pinWanted,
         null,
       );

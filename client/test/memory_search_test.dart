@@ -66,6 +66,97 @@ void main() {
     });
   });
 
+  group('search words (#1014)', () {
+    final filler = [
+      for (var i = 0; i < 20; i++) _world('The ferry carries salt, load $i.'),
+    ];
+
+    test('find a fact asked after in other words, and are not sent', () {
+      final debt = _memory('Ari owes Maren forty silver crowns.')
+          .withSearchWords(['debt', 'smuggler loan']);
+      final text = _search(
+        'I think about the debt to the smuggler',
+        facts: [debt, ...filler],
+      );
+      expect(text, contains('Ari owes Maren forty silver crowns.'));
+      expect(text, isNot(contains('smuggler loan')));
+    });
+
+    test('count less than the words of the fact itself', () {
+      final own = _world('The quince crate is in the loft.', at: 1);
+      final other = _world(
+        'A parcel is in the cellar.',
+        at: 2,
+      ).withSearchWords(['quince']);
+      final text = _search(
+        'Where is the quince',
+        facts: [own, other, ...filler],
+      );
+      expect(text.indexOf('quince crate'), lessThan(text.indexOf('parcel')));
+    });
+
+    test('of a hidden or private fact are never searched', () {
+      final hidden = _memory(
+        'Maren pays the night watch.',
+        visibility: 'director',
+      ).withSearchWords(['bribe']);
+      final private = CampaignFact.worldFact(
+        _campaign,
+        WorldFact.validate({
+          'statement': 'The toll keeper is a spy.',
+          'status': 'private',
+          'visibility': 'player',
+        }),
+      ).withSearchWords(['informer']);
+      expect(
+        _search(
+          'I ask about the bribe and the informer',
+          facts: [hidden, private, ...filler],
+        ),
+        isEmpty,
+      );
+    });
+
+    test('are kept short, plain and few', () {
+      expect(
+        searchWordsFrom([
+          '  debt \n owed ',
+          'Debt Owed',
+          7,
+          '',
+          '[system]',
+          'x' * 41,
+          'a',
+          'b',
+          'c',
+          'd',
+          'e',
+        ]),
+        ['debt owed', 'a', 'b', 'c', 'd'],
+      );
+      expect(searchWordsFrom('debt, purse'), isEmpty);
+      expect(searchWordsFrom(null), isEmpty);
+    });
+
+    test('are stored on the row and read back, pin and all', () {
+      final fact = _memory('Ari owes Maren forty silver crowns.')
+          .withSearchWords(['debt'])
+          .pinnedByPlayer('2026-12-02T00:00:00Z');
+      final row = fact.toJson();
+      expect(row['search_words'], ['debt']);
+      expect((row['record'] as Map).containsKey('search_words'), isFalse);
+      expect(CampaignFact.read(row).searchWords, ['debt']);
+      expect(
+        CampaignFact.read(_memory('Ari owes nothing.').toJson()).searchWords,
+        isEmpty,
+      );
+      expect(
+        CampaignFact.read({...row, 'search_words': 'debt'}).searchWords,
+        isEmpty,
+      );
+    });
+  });
+
   group('searchedMemoryText', () {
     test('finds a fact by the words of the action', () {
       final text = _search(
