@@ -3,7 +3,7 @@
 
 /// The app's version, as in pubspec.yaml (test/app_build_test.dart checks
 /// they match).
-const appVersion = '0.5.0';
+const appVersion = '0.5.1';
 
 /// The commit a release build was made from, set by tools/check.ps1 with
 /// `--dart-define=AZERPG_BUILD=<short hash>`. Empty in a development build.
