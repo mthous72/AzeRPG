@@ -12,6 +12,7 @@ import 'screens/crash_reports_page.dart';
 import 'screens/providers_page.dart';
 import 'screens/resume_campaign_page.dart';
 import 'screens/settings_page.dart';
+import 'screens/widgets/new_campaign_model.dart';
 import 'screens/starter_quests_page.dart';
 import 'screens/widgets/new_dot.dart';
 import 'screens/widgets/whats_new_card.dart';
@@ -524,6 +525,20 @@ class _CampaignsPageState extends State<CampaignsPage> {
     );
   }
 
+  /// The story model choice of the New campaign screens (#1024); null
+  /// offline, which asks no model.
+  NewCampaignModels? get _newCampaignModels {
+    final settings = services.campaignModelSettingsService;
+    if (settings == null) return null;
+    return NewCampaignModels(
+      defaults: () async =>
+          (await services.defaultPromptSettings.load())?.modelSettings,
+      save: settings.set,
+      router: services.directModels,
+      catalog: services.modelCatalog,
+    );
+  }
+
   /// New campaign: first Play a character or Direct a story (#781), when the
   /// store can make one; else straight to Play a character.
   MaterialPageRoute<void> _creationRoute(BuildContext context) {
@@ -537,6 +552,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
           lorebookSuggester: services.lorebookSuggester,
           cardCharacters: services.cardCharacters,
           library: services.characterLibrary,
+          models: _newCampaignModels,
           onCreated: (campaign) {
             _openConversation(
               context,
@@ -578,6 +594,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
             storyModel: services.directModels == null
                 ? null
                 : _defaultStoryModel,
+            models: _newCampaignModels,
             onCreated: (campaign) {
               // One page turn from creation to play, not a close and an open.
               _openConversation(
