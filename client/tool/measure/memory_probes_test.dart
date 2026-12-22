@@ -17,6 +17,10 @@
 // next prompt, not proof that a model used them (the long-run playtest,
 // `tool/playtest/`, asks a real model).
 //
+// Each detail, and the long fixture's six early ones, is also asked about in
+// other words (#1012, `test/support/paraphrase_questions.dart`), and the
+// report compares the two.
+//
 // Run by path, from client/ (it is outside test/, so `flutter test` and the
 // pre-push hook never run it):
 //
@@ -33,12 +37,15 @@
 // judged by running this before and after and comparing the tables.
 import 'dart:io';
 
+import 'package:azerpg_client/engine/src/memory_search.dart'
+    show searchedMemoryHeading;
 import 'package:azerpg_client/services/turns/last_prompt.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../test/support/app_storage.dart';
 import '../../test/support/long_campaign.dart';
 import '../../test/support/memory_database.dart';
+import '../../test/support/paraphrase_questions.dart';
 
 /// The turns the questions are asked at.
 const _checkpoints = [100, 200, 300];
@@ -57,8 +64,15 @@ const _words = {
 
 /// One planted detail: what the turn proposes, a text only it holds
 /// ([needle]), and the player's action that asks about it.
-class _Detail {
-  _Detail(this.id, this.kind, this.depth, this.proposal, this.needle, this.ask);
+class ReplayDetail {
+  ReplayDetail(
+    this.id,
+    this.kind,
+    this.depth,
+    this.proposal,
+    this.needle,
+    this.ask,
+  );
 
   final String id;
   final String kind;
@@ -68,13 +82,13 @@ class _Detail {
   final String ask;
 }
 
-List<_Detail> _details() {
-  final details = <_Detail>[];
+List<ReplayDetail> replayDetails() {
+  final details = <ReplayDetail>[];
   _words.forEach((depth, words) {
     final (cue, spice) = words;
     details
       ..add(
-        _Detail(
+        ReplayDetail(
           'memory@$depth',
           'memory',
           depth,
@@ -95,7 +109,7 @@ List<_Detail> _details() {
         ),
       )
       ..add(
-        _Detail(
+        ReplayDetail(
           'world-fact@$depth',
           'world_fact',
           depth,
@@ -113,7 +127,7 @@ List<_Detail> _details() {
         ),
       )
       ..add(
-        _Detail(
+        ReplayDetail(
           'relationship@$depth',
           'relationship',
           depth,
@@ -141,7 +155,7 @@ List<_Detail> _details() {
 Map<String, dynamic> _script(
   Map<String, dynamic> base,
   int turns,
-  List<_Detail> details,
+  List<ReplayDetail> details,
 ) {
   final scripted = (base['turns'] as List).cast<Map<String, dynamic>>();
   final summaries = (base['story_summaries'] as List)
@@ -208,6 +222,7 @@ const _headings = {
   'Known world facts:': 'World facts',
   'Current place:': 'Current place',
   'Known places:': 'Places',
+  searchedMemoryHeading: 'Found by search',
 };
 
 /// Where in [prompt] the [needle] is: a list of the scene layer, the recap
@@ -229,6 +244,42 @@ String _where(LastPrompt prompt, String needle) {
   return _absent;
 }
 
+/// A detail asked about both ways.
+typedef _Pair = ({
+  String id,
+  String group,
+  String kind,
+  int depth,
+  String needle,
+  String ask,
+  String other,
+});
+
+List<_Pair> _pairs(LongCampaign fixture, List<ReplayDetail> details) => [
+  for (final p in earlyParaphrases)
+    (
+      id: p.detail,
+      group: 'early',
+      kind: p.kind.name,
+      depth: fixture.probes.firstWhere((x) => x.id == p.detail).introducedTurn,
+      needle: fixture.probes.firstWhere((x) => x.id == p.detail).needle,
+      ask: fixture.recall.firstWhere((x) => x.probe == p.detail).question,
+      other: p.question,
+    ),
+  for (final p in replayParaphrases)
+    for (final d in details)
+      if (d.id == p.detail)
+        (
+          id: d.id,
+          group: 'depth',
+          kind: p.kind.name,
+          depth: d.depth,
+          needle: d.needle,
+          ask: d.ask,
+          other: p.question,
+        ),
+];
+
 void main() {
   useIsolatedAppStorage();
   final base = LongCampaign.load().script;
@@ -238,8 +289,9 @@ void main() {
     for (final c in _checkpoints)
       if (c <= turns) c,
   ];
-  final details = _details();
+  final details = replayDetails();
   final script = LongCampaign.fromScript(_script(base, turns, details));
+  final pairs = _pairs(script, details);
 
   test('memory probes planted at turns 1, 50, 100 and 200', () async {
     // turn -> detail id -> where it was in the next prompt.
@@ -248,6 +300,8 @@ void main() {
     };
     // checkpoint -> detail id -> where it was when asked about.
     final asked = <int, Map<String, String>>{};
+    // checkpoint -> pair -> where the detail was, asked each way.
+    final ways = <int, Map<_Pair, (String, String)>>{};
     final database = MemoryDatabase();
     await script.playInto(
       database,
@@ -267,6 +321,17 @@ void main() {
               await script.nextPrompt(database, action: d.ask),
             );
             (asked[turn] ??= {})[d.id] = _where(askedPrompt, d.needle);
+          }
+          for (final pair in pairs) {
+            if (pair.depth > turn) continue;
+            final where = <String>[];
+            for (final action in [pair.ask, pair.other]) {
+              final prompt = LastPrompt.of(
+                await script.nextPrompt(database, action: action),
+              );
+              where.add(_where(prompt, pair.needle));
+            }
+            (ways[turn] ??= {})[pair] = (where[0], where[1]);
           }
         }
       },
@@ -329,6 +394,39 @@ void main() {
       counts.add([c, '$kept/$total', byDepth.join(', ')]);
     }
 
+    String kept(int checkpoint, String group, bool other) {
+      final of = [
+        for (final e in ways[checkpoint]!.entries)
+          if (e.key.group == group) other ? e.value.$2 : e.value.$1,
+      ];
+      return '${of.where((w) => w != _absent).length}/${of.length}';
+    }
+
+    final wayCounts = <List<Object>>[
+      for (final c in checkpoints)
+        [
+          c,
+          for (final group in ['early', 'depth']) ...[
+            kept(c, group, false),
+            kept(c, group, true),
+          ],
+        ],
+    ];
+    final wayRows = <List<Object>>[
+      for (final pair in pairs)
+        [
+          pair.id,
+          pair.kind,
+          pair.other,
+          for (final c in checkpoints)
+            if (ways[c]?[pair] case final w?)
+              '${w.$1 == _absent ? 'no' : w.$1} / '
+                  '${w.$2 == _absent ? 'no' : w.$2}'
+            else
+              '-',
+        ],
+    ];
+
     final report = StringBuffer()
       ..writeln('# Memory probes at depth (#994)')
       ..writeln()
@@ -357,6 +455,37 @@ void main() {
       ..writeln()
       ..writeln(
         _table(['Asked at turn', 'In the prompt', 'By planting turn'], counts),
+      )
+      ..writeln()
+      ..writeln('## Asked in other words (#1012)')
+      ..writeln()
+      ..writeln(
+        'Each detail asked with its own question and with one that shares no '
+        'content word with the planting or the stored fact. "Early" are the '
+        'long fixture\'s six details (turns 1-5), "depth" the ones above.',
+      )
+      ..writeln()
+      ..writeln(
+        _table([
+          'Asked at turn',
+          'Early, own words',
+          'Early, other words',
+          'Depth, own words',
+          'Depth, other words',
+        ], wayCounts),
+      )
+      ..writeln()
+      ..writeln(
+        'Each cell: own words / other words, as the part of the prompt.',
+      )
+      ..writeln()
+      ..writeln(
+        _table([
+          'Detail',
+          'Kind',
+          'Other-words question',
+          for (final c in checkpoints) 'Asked at $c',
+        ], wayRows),
       )
       ..writeln()
       ..writeln('## Where each detail is, and when it leaves')
