@@ -822,23 +822,54 @@ class StoryText extends StatelessWidget {
 
 /// Shown in the streaming card while the model works before its first
 /// words (#520). A live region, so a screen reader says the same text.
-class ThinkingLine extends StatelessWidget {
+class ThinkingLine extends StatefulWidget {
   const ThinkingLine({super.key});
 
   static const text = 'Thinking…';
 
+  /// Shown after [patience], so a slow model does not look stuck (#1017).
+  static const waitingText = 'Still waiting for the model…';
+  static const patience = Duration(seconds: 30);
+
   @override
-  Widget build(BuildContext context) => Semantics(
-    key: const Key('turn-thinking'),
-    liveRegion: true,
-    label: text,
-    excludeSemantics: true,
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.bodyMedium
-          ?.copyWith(fontStyle: FontStyle.italic),
-    ),
-  );
+  State<ThinkingLine> createState() => _ThinkingLineState();
+}
+
+class _ThinkingLineState extends State<ThinkingLine> {
+  late final Timer _tick;
+  int _seconds = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => setState(() => _seconds++),
+    );
+  }
+
+  @override
+  void dispose() {
+    _tick.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final waiting = _seconds >= ThinkingLine.patience.inSeconds;
+    return Semantics(
+      key: const Key('turn-thinking'),
+      liveRegion: true,
+      // Without the count, so a screen reader is told once, not each second.
+      label: waiting ? ThinkingLine.waitingText : ThinkingLine.text,
+      excludeSemantics: true,
+      child: Text(
+        waiting ? '${ThinkingLine.waitingText} $_seconds s' : ThinkingLine.text,
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(fontStyle: FontStyle.italic),
+      ),
+    );
+  }
 }
 
 /// Shown while the campaign's opening turn plays (#325).

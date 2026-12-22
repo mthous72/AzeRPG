@@ -3,6 +3,7 @@ class NetworkTimeouts {
   const NetworkTimeouts({
     this.openRouter = const Duration(seconds: 30),
     this.turnSilence = const Duration(seconds: 45),
+    this.localReply = const Duration(minutes: 5),
   });
 
   /// The values the app uses.
@@ -16,4 +17,9 @@ class NetworkTimeouts {
   /// it as timed out, in every mode. It limits the silence between events,
   /// not the length of the turn: a turn that keeps streaming never times out.
   final Duration turnSilence;
+
+  /// For a model server on this device or the local network, instead of
+  /// [openRouter]: it sends nothing while it loads a model or reads the
+  /// prompt, which can take minutes (#1017).
+  final Duration localReply;
 }

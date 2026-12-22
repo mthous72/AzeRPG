@@ -22,6 +22,7 @@ ChatClient buildInferenceClient(
   double? temperature,
   int? maxOutputTokens,
   Duration? timeout,
+  Duration? replyTimeout,
   LightReasoningRejections? lightReasoningRejections,
 }) {
   final chosen = model ?? paidProvider(provider.id)?.defaultModel;
@@ -34,6 +35,7 @@ ChatClient buildInferenceClient(
       temperature: temperature ?? defaultTemperature,
       maxOutputTokens: maxOutputTokens ?? defaultMaxOutputTokens,
       timeout: timeout,
+      replyTimeout: replyTimeout,
       lightReasoningRejections: lightReasoningRejections,
     ),
     InferenceApi.chatCompletions => InferenceClient(
@@ -44,6 +46,7 @@ ChatClient buildInferenceClient(
       temperature: temperature ?? defaultTemperature,
       maxOutputTokens: maxOutputTokens ?? defaultMaxOutputTokens,
       timeout: timeout,
+      replyTimeout: replyTimeout,
       lightReasoningRejections: lightReasoningRejections,
     ),
   };

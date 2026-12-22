@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "0.5.0",
+      "lines": [
+        "Long campaigns remember more: the app searches stored facts and older turns for what you ask about, so details can come back.",
+        "Character cards can be imported from a link, and a card's class, species and background carry into the sheet builder.",
+        "Models on your own computer or network now get time to load and write, so a slow reply is no longer cut off.",
+        "On Android, an update now offers the APK that matches your phone.",
+        "Narration is richer, with a slower build toward romantic scenes."
+      ],
+      "newDots": []
+    },
+    {
       "version": "0.4.0",
       "lines": [
         "New players can start with a ready-made story (Tools, Starter quests), choosing a provider is simpler, and read-aloud can give each speaker their own voice.",

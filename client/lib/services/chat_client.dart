@@ -39,6 +39,7 @@ abstract class ChatClient {
     this.temperature = defaultTemperature,
     this.maxOutputTokens = defaultMaxOutputTokens,
     Duration? timeout,
+    this.replyTimeout,
     LightReasoningRejections? lightReasoningRejections,
   }) : timeout = timeout ?? NetworkTimeouts.standard.openRouter,
        lightReasoningRejections =
@@ -61,6 +62,14 @@ abstract class ChatClient {
   /// How long to wait for a response, and between two parts of a stream.
   final Duration timeout;
 
+  /// The longer wait for a reply from a slow, local model server (#1017).
+  /// Null for every other provider.
+  final Duration? replyTimeout;
+
+  /// How long to wait for a reply: [replyTimeout] when given.
+  @protected
+  Duration get streamTimeout => replyTimeout ?? timeout;
+
   /// The models that rejected the light-reasoning fields, shared with every
   /// client `AppServices` builds (#525); this client's own when none is
   /// given.
@@ -78,7 +87,7 @@ abstract class ChatClient {
   @protected
   late final ProviderRequests providerRequests = ProviderRequests(
     provider,
-    timeout: timeout,
+    timeout: streamTimeout,
     rejections: lightReasoningRejections,
   );
 
