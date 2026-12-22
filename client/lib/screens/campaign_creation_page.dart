@@ -49,6 +49,7 @@ import 'widgets/picker_dialog.dart';
 import 'widgets/play_style_choice.dart';
 import 'widgets/relationship_start_choice.dart';
 import 'widgets/messages.dart';
+import 'widgets/new_campaign_model.dart';
 
 export '../services/characters/character_card.dart' show CharacterRole;
 export 'character_setup_page.dart';
@@ -94,6 +95,7 @@ class CampaignCreationPage extends StatefulWidget {
     this.cardCharacters,
     this.relationshipSuggester,
     this.storyModel,
+    this.models,
     this.defaultHouseRules,
     this.defaultEngineRules,
     this.defaultNewPlaces,
@@ -153,6 +155,9 @@ class CampaignCreationPage extends StatefulWidget {
   /// more than half that context. Null, as in offline mode: no note.
   final Future<ModelContext?> Function()? storyModel;
 
+  /// Offers a story model for this campaign (#1024). Null hides it.
+  final NewCampaignModels? models;
+
   /// Reads the default house rules (#670), which fill the House rules box
   /// when the page opens; the player may edit or clear them. Null, or with
   /// Advanced features off: the box starts empty.
@@ -202,6 +207,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   @override
   void initState() {
     super.initState();
+    // Load the defaults now, before the section is opened.
+    _model;
     if (widget.defaultHouseRules case final load?
         when widget.advancedFeatures) {
       unawaited(_fillHouseRules(load));
@@ -342,6 +349,12 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   /// (#1021).
   final List<SavedCharacter> _otherNpcs = [];
 
+  /// The story model chosen for this campaign (#1024).
+  late final _model = switch (widget.models) {
+    final models? => NewCampaignModelChoice(models),
+    null => null,
+  };
+
   /// Whether the advanced form can take other NPCs: they join a main NPC,
   /// which is stored only beside the player's own character.
   bool get _takesOtherNpcs => _characters.length == 2;
@@ -358,6 +371,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     _storyTone,
     _worldRules,
     _houseRules,
+    ?_model?.form.edits,
   ]);
 
   /// Whether any choice differs from how the page opened (#537).
@@ -376,7 +390,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       _relationshipStart != RelationshipBand.uncertain ||
       _feeling != null ||
       _limits != null ||
-      _greeting != null;
+      _greeting != null ||
+      (_model?.isChanged ?? false);
 
   /// Asks before leaving a campaign not yet created (#537); Discard leaves.
   Future<void> _confirmLeave() async {
@@ -387,6 +402,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
 
   @override
   void dispose() {
+    _model?.dispose();
     _title.dispose();
     _premise.dispose();
     _storyTone.dispose();
@@ -464,9 +480,16 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     final user = _characters[CharacterRole.user];
     final npc = _mainNpc;
     if (model == null || (user == null && npc == null)) return null;
+    final choice = _model;
+    final router = choice?.models.router;
     return CardsContextNote(
       cardTokens: cardTokensOf([user?.json, npc?.json]),
-      model: model,
+      model: choice == null || router == null
+          ? model
+          : () => choice.isChanged
+                ? router.turnsModelContext(choice.settings)
+                : model(),
+      changes: choice?.form.edits,
     );
   }
 
@@ -970,6 +993,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       setState(() => _error = 'Enter a campaign title.');
       return;
     }
+    if (_model?.validate() case final problem?) {
+      setState(() => _error = problem);
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -1013,6 +1040,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         worldRules: _worldRules.text.trim(),
         characterCopies: _copies,
       );
+      if (!mounted) return;
+      // Before the campaign opens, so its opening uses the model.
+      await NewCampaignModelChoice.applyOrTell(context, _model, campaign.id);
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
       if (mounted) {
@@ -1400,6 +1430,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     // How the main NPC feels about the player makes a relationship (#648);
     // Off, or no main NPC, an adventure as before.
     final feeling = _npcs.isEmpty ? null : _feeling;
+    if (_model?.validate() case final problem?) {
+      setState(() => _error = problem);
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -1422,6 +1456,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         relationshipStart: feeling ?? RelationshipBand.uncertain,
         characterCopies: _copies,
       );
+      if (!mounted) return;
+      // Before the campaign opens, so its opening uses the model.
+      await NewCampaignModelChoice.applyOrTell(context, _model, campaign.id);
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
       if (mounted) {
@@ -1547,6 +1584,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
           ),
         ?_greetingChoice(),
         ?_cardsNote(),
+        if (_model case final model?)
+          NewCampaignModelSection(choice: model, enabled: !_saving),
         const SizedBox(height: StorybookSpacing.medium),
         if (_error case final error?) ErrorText(error),
         FilledButton(
@@ -1713,6 +1752,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             ),
           ],
         ),
+      if (_model case final model?)
+        NewCampaignModelSection(choice: model, enabled: !_saving),
       if (widget.contentLimits)
         ExpansionTile(
           key: const Key('content-limits-section'),

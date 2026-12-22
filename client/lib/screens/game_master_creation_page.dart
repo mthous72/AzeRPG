@@ -20,6 +20,7 @@ import '../theme/storybook_theme.dart';
 import 'character_setup_page.dart';
 import 'widgets/draft_character_store.dart';
 import 'widgets/messages.dart';
+import 'widgets/new_campaign_model.dart';
 import 'widgets/picker_dialog.dart';
 import 'widgets/play_style_choice.dart';
 
@@ -109,6 +110,7 @@ class GameMasterCreationPage extends StatefulWidget {
     this.lorebookSuggester,
     this.cardCharacters,
     this.pickFile,
+    this.models,
     super.key,
   });
 
@@ -130,6 +132,9 @@ class GameMasterCreationPage extends StatefulWidget {
   /// Picks a card file for an import; the platform's picker by default.
   final Future<PickedFile?> Function()? pickFile;
 
+  /// Offers a story model for this story (#1024). Null hides it.
+  final NewCampaignModels? models;
+
   @override
   State<GameMasterCreationPage> createState() => _GameMasterCreationPageState();
 }
@@ -142,6 +147,12 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
   final _edited = <String>{};
   final _title = TextEditingController();
   final _premise = TextEditingController();
+
+  /// The story model chosen for this story (#1024).
+  late final _model = switch (widget.models) {
+    final models? => NewCampaignModelChoice(models),
+    null => null,
+  };
   GameMasterOpening _opening = GameMasterOpening.model;
   int? _greeting;
 
@@ -158,11 +169,13 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
   @override
   void initState() {
     super.initState();
+    _model;
     _premise.addListener(_changed);
   }
 
   @override
   void dispose() {
+    _model?.dispose();
     _title.dispose();
     _premise.dispose();
     super.dispose();
@@ -440,6 +453,10 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
   Future<void> _start() async {
     final store = widget.campaignStore;
     if (store is! GameMasterStoryStore || _problem != null) return;
+    if (_model?.validate() case final problem?) {
+      setState(() => _error = problem);
+      return;
+    }
     final byCard = _opening == GameMasterOpening.greeting;
     final greetings = _greetings;
     final lead = _lead!;
@@ -465,6 +482,9 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
                 : null,
             characterCopies: _copies,
           );
+      if (!mounted) return;
+      // Before the story opens, so its opening uses the model.
+      await NewCampaignModelChoice.applyOrTell(context, _model, campaign.id);
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
       if (mounted) {
@@ -591,6 +611,8 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
             hintText: _npcs.length >= 2 ? _defaultTitle : null,
           ),
         ),
+        if (_model case final model?)
+          NewCampaignModelSection(choice: model, enabled: !_saving),
       ],
       right: [
         Text('How the story opens', style: theme.textTheme.titleMedium),
