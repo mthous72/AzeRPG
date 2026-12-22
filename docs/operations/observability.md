@@ -84,6 +84,7 @@ One per turn, in both provider modes, logged when the turn ends.
 | `context_length` | Present when the device knows the story model's context (#531): the most tokens it reads and writes in one request, from OpenRouter's kept model list, a paid provider's suggested model or the catalog. Absent for an unknown context, when the prompt is sent as built. |
 | `prompt_tokens_estimate` | With `context_length`: the story prompt's estimated tokens, with a 15% margin (about four ASCII characters a token, one for any other character). |
 | `output_tokens_lowered` | Present when the story request's output limit was lowered so the prompt fits `context_length` (#531): the limit sent, never below 1,024 (or the campaign's own, when lower). |
+| `examples_dropped` | Present, and `true`, when the story prompt was built again without the primary NPC's example lines so it fits `context_length` (#1031). |
 | `history_budget_shrunk` | Present when the story prompt was built again with less history so it fits `context_length` (#531): the history budget used, `0` for none (the usual budget is 3,000). |
 
 The place and reply fields hold counts and fixed words only: a place's name may come from the model, so it is never logged, and neither is the narration.

@@ -25,6 +25,20 @@ List<String> cardGreetings(Map<String, dynamic>? characterRow) {
   ];
 }
 
+/// A card's example messages (`mes_example`, #1031) as written, or '' when
+/// it has none: the first of `extensions.mes_example` and
+/// `extensions.unmapped_fields.mes_example` that is text and not blank.
+String cardExampleDialogue(Map<String, dynamic>? characterRow) {
+  final extensions = jsonMap(characterRow?['extensions']);
+  for (final value in [
+    extensions['mes_example'],
+    jsonMap(extensions['unmapped_fields'])['mes_example'],
+  ]) {
+    if (value is String && value.trim().isNotEmpty) return value;
+  }
+  return '';
+}
+
 /// The greeting to open with: the one at [chosen] when it is in range and not
 /// blank, else the first non-blank greeting (first_mes, then alternates), else
 /// null.

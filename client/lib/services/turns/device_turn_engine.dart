@@ -309,6 +309,11 @@ class DeviceTurnEngine {
   /// `TurnHistory.fromTurns`); a turn lowers it to fit its model's context
   /// (#531). At 0 the prompt has no history. The result's
   /// [DeviceTurnPrompt.historyTokens] says how much the history took.
+  ///
+  /// The primary NPC's example lines (see `exampleDialogueText`, #1031) are
+  /// sent unless [exampleDialogue] is false, as a turn asks when the prompt
+  /// does not fit its model's context. [DeviceTurnPrompt.hasExamples] says
+  /// whether the prompt has them.
   Future<DeviceTurnPrompt> prompt({
     required TurnContext context,
     required List<Map<String, dynamic>> existing,
@@ -326,6 +331,7 @@ class DeviceTurnEngine {
     int historyBudget = appHistoryTokenBudget,
     String? turnId,
     List<NpcIntentDraw> intents = const [],
+    bool exampleDialogue = true,
   }) => _readable(trace, () async {
     final campaign = context.campaign;
     // The single [deathSave] is the one-element list (#847).
@@ -390,6 +396,20 @@ class DeviceTurnEngine {
       sticky: sticky,
       sentPinned: sentPinned,
     );
+    // Only the primary NPC's card is read for examples (#1031). A game
+    // master story has no player, so `{{user}}` there is another NPC, as in
+    // its greetings.
+    final examples = !exampleDialogue || npc == null
+        ? ''
+        : exampleDialogueText(
+            npc.name,
+            fillCardMacros(
+              cardExampleDialogue(context.card(campaign.primaryNpcId)),
+              npcName: npc.name,
+              userName:
+                  user?.name ?? cast.firstOrNull?.character.name ?? 'someone',
+            ),
+          );
     final LoadedCampaignContext loaded;
     try {
       loaded = loadCampaignContext(
@@ -462,6 +482,7 @@ class DeviceTurnEngine {
           ])
             storyDetailsOf(context.card(id)),
         ]),
+        exampleDialogue: examples,
         pinnedFacts: pinnedFacts,
         hiddenPinnedFacts: hiddenPinnedFactsText(
           facts,
@@ -584,6 +605,7 @@ class DeviceTurnEngine {
       prompt.model,
       beatId: beat?.status == BeatStatus.active ? beat?.id : null,
       historyTokens: historyText.isEmpty ? 0 : estimateTokens(historyText),
+      hasExamples: examples.isNotEmpty,
     );
   });
 
@@ -2107,6 +2129,7 @@ class DeviceTurnPrompt extends TurnPrompt {
     super.model, {
     this.beatId,
     this.historyTokens = 0,
+    this.hasExamples = false,
   });
 
   /// The beat the prompt named as active and asked the model to say is
@@ -2116,6 +2139,9 @@ class DeviceTurnPrompt extends TurnPrompt {
   /// The tokens the earlier turns took in the prompt, as `estimateTokens`
   /// counts them; 0 with no history (#531).
   final int historyTokens;
+
+  /// Whether the prompt has the primary NPC's example lines (#1031).
+  final bool hasExamples;
 }
 
 /// What saving a turn changed.
