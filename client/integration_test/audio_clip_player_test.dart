@@ -5,20 +5,41 @@
 //
 //   flutter test integration_test/audio_clip_player_test.dart -d windows
 //
-// It checks the player's signals, not what was heard.
+// It checks the player's signals, not what was heard. On a Windows computer
+// with no audio output device, as a hosted CI runner, nothing ever finishes
+// playing (#1019), so the tests that play are skipped there and say so.
 import 'dart:async';
+import 'dart:ffi';
 import 'dart:io';
 
 import 'package:azerpg_client/services/speech/clip_cache.dart';
 import 'package:azerpg_client/services/speech/clip_player.dart';
 import 'package:azerpg_client/services/speech/wav_clip.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 import '../test/support/wav_fixtures.dart';
 
+/// The audio output devices Windows has, or null on another system.
+int? _windowsOutputDevices() => Platform.isWindows
+    ? DynamicLibrary.open(
+        'winmm.dll',
+      ).lookupFunction<Uint32 Function(), int Function()>('waveOutGetNumDevs')()
+    : null;
+
+/// Marks the running test skipped, and returns true, when there is nothing
+/// to play through.
+bool _skippedWithNoOutput() {
+  if (_windowsOutputDevices() != 0) return false;
+  markTestSkipped('No audio output device, so nothing can be played.');
+  return true;
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  // In the log of a run, to tell a missing device from a player fault.
+  debugPrint('Audio output devices: ${_windowsOutputDevices() ?? 'unknown'}');
 
   final supported = Platform.isAndroid || Platform.isWindows;
   late Directory dir;
@@ -49,6 +70,7 @@ void main() {
   testWidgets('plays a cached fixture clip, stops, and plays it again', (
     _,
   ) async {
+    if (_skippedWithNoOutput()) return;
     final clip = validateClip(
       kokoroWav(length: const Duration(milliseconds: 1500)),
       ClipFormat.wav,
@@ -95,6 +117,7 @@ void main() {
 
   // Cloud voices have no speed of their own; the player applies it (#770).
   testWidgets('plays a clip faster when the speed is raised', (_) async {
+    if (_skippedWithNoOutput()) return;
     final clip = validateClip(
       kokoroWav(length: const Duration(milliseconds: 2000)),
       ClipFormat.wav,
@@ -116,6 +139,7 @@ void main() {
   }, skip: !supported);
 
   testWidgets('plays a clip from its bytes', (_) async {
+    if (_skippedWithNoOutput()) return;
     final clip = validateClip(kokoroWav(), ClipFormat.wav);
     final prepared = await player.prepareBytes(clip.bytes, clip.format);
     await player.play();
