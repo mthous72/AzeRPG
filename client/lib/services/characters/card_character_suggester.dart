@@ -1,4 +1,5 @@
-import '../../engine/engine.dart' show cutText, pyPromptLine, readReplyObject;
+import '../../engine/engine.dart'
+    show withAdultsOnlyRule, cutText, pyPromptLine, readReplyObject;
 import '../diagnostic_logger.dart';
 import '../inference_client.dart';
 import '../json_coerce.dart';
@@ -60,7 +61,7 @@ class ModelCardCharacterSuggester implements CardCharacterSuggester {
       try {
         reply = await task.client.generate(
           model: task.modelOrDefault,
-          systemPrompt: cardCharactersInstructions,
+          systemPrompt: withAdultsOnlyRule(cardCharactersInstructions),
           userMessage: cardCharactersMessage(card),
         );
       } on InferenceException catch (error) {

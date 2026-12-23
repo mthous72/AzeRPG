@@ -268,16 +268,21 @@ class CampaignSettingsSheet extends StatelessWidget {
   Widget _contentLimits(ContentLimitsService service) {
     final id = services.campaignId;
     final router = services.providers;
-    return _Loaded<(ContentLimits?, ModelChoice?)>(
+    return _Loaded<(ContentLimits?, ModelChoice?, bool)>(
       load: () async {
         final current = await service.load(id);
         // The story model, for the warning when it refused Explicit mode
         // before (#700). No warning when it cannot be read.
-        return (current, await router?.storyModelOf(id));
+        return (
+          current,
+          await router?.storyModelOf(id),
+          await service.hasMinor(id),
+        );
       },
       builder: (context, loaded) {
-        final (current, storyModel) = loaded;
+        final (current, storyModel, minor) = loaded;
         return ContentLimitsPanel(
+          minor: minor,
           current: current ?? const ContentLimits(),
           explicitMode: service.explicitMode,
           refusals: router?.refusalFlags,

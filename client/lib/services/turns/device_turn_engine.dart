@@ -138,6 +138,15 @@ class DeviceTurnEngine {
 
     final user = await character(campaign.userCharacterId);
     final npc = await character(campaign.primaryNpcId);
+    // Every character of the campaign, not only those a turn uses (#1049).
+    var minor = false;
+    for (final id in [
+      ?campaign.userCharacterId,
+      ?campaign.primaryNpcId,
+      ...additionalNpcIds(row),
+    ]) {
+      minor = minor || isMinor(await card(id));
+    }
     return TurnContext(
       campaign: campaign,
       row: row,
@@ -146,6 +155,7 @@ class DeviceTurnEngine {
       cast: await _cast(row, [user, npc], card),
       cards: cards,
       charactersReadable: readable,
+      minor: minor,
       explicitModeAllowed: explicitModeAllowed,
     );
   }

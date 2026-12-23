@@ -1,5 +1,6 @@
 import '../../engine/engine.dart'
     show
+        isMinor,
         EngineEnv,
         EngineValueError,
         MechanicalState,
@@ -70,6 +71,16 @@ class CampaignCards {
     if (characterId is! String) return null;
     return campaignCardCopy(campaign, characterId) ??
         await _database.get('characters', characterId);
+  }
+
+  /// Whether one of [campaign]'s characters is under 18 (#1049), from the
+  /// cards the campaign plays with.
+  Future<bool> hasMinor(Map<String, dynamic>? campaign) async {
+    if (campaign == null) return false;
+    for (final id in _memberIds(campaign)) {
+      if (isMinor(await cardIn(campaign, id))) return true;
+    }
+    return false;
   }
 
   /// [characterId]'s card in [campaignId] for the editor: the campaign card,

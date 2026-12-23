@@ -521,7 +521,15 @@ The limits are written as text in the protected safety layer of every direct tur
 after the content boundaries. Campaign instructions are player text in a separate user message,
 so they cannot override them (ADR-006). The safety layer always ends with an adults-only rule:
 romantic or sexual content only between adult characters, never with a child or a character who
-is or seems under 18, whatever the settings, the campaign or the player say. A campaign with no
+is or seems under 18, whatever the settings, the campaign or the player say. The requests that
+write character or story text (campaign fill, character generation and card reading, the story
+summary and the NPC action draw) carry the same rule (#1049).
+
+A card can also record a character's **age** (`extensions.story.age`), and an age the card's text
+states (an `Age: 17` line, or "she is 17 years old") is read too (`character_age.dart`). While any
+character of a campaign is under 18, turns, outlines and story maps are sent with romance and
+Explicit mode off, whatever is stored, and the settings say so. A character with no age recorded
+or stated is left to the rule. A campaign with no
 limits stored gets that rule alone. A new campaign stores the defaults its settings show (romance
 on, fade to black, steer away) when none are chosen (#1048); campaigns saved without limits stay
 as they are. Characters have

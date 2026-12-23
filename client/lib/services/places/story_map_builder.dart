@@ -1,3 +1,4 @@
+import '../campaigns/campaign_cards.dart';
 import '../../engine/engine.dart';
 import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
@@ -245,9 +246,12 @@ class StoryMapBuilder {
             'content': storyMapSystemPrompt(
               campaign,
               contentLimits: contentLimitsText(
-                campaignContentLimits(
-                  row,
-                  explicitModeAllowed: explicitModeAllowed,
+                limitsForAges(
+                  campaignContentLimits(
+                    row,
+                    explicitModeAllowed: explicitModeAllowed,
+                  ),
+                  minor: await CampaignCards(_database).hasMinor(row),
                 ),
               ),
             ),

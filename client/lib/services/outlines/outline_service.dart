@@ -259,9 +259,9 @@ class OutlineService {
       final start = relationship
           ? campaignRelationshipStart(row)
           : RelationshipBand.uncertain;
-      final contentLimits = campaignContentLimits(
-        row,
-        explicitModeAllowed: explicitModeAllowed,
+      final contentLimits = limitsForAges(
+        campaignContentLimits(row, explicitModeAllowed: explicitModeAllowed),
+        minor: await CampaignCards(_database).hasMinor(row),
       );
       final limits = contentLimitsText(contentLimits);
       final cast = mode == ProviderMode.direct

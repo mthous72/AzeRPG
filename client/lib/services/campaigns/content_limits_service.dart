@@ -1,4 +1,5 @@
 import '../../engine/engine.dart' show ContentLimits;
+import 'campaign_cards.dart';
 import 'campaign_row_repository.dart';
 import '../engine_campaign.dart';
 import '../local_database.dart';
@@ -45,6 +46,11 @@ class ContentLimitsService {
     await _rows.get(campaignId),
     explicitModeAllowed: explicitModeAllowed,
   );
+
+  /// Whether a character of [campaignId] is under 18, which keeps romance
+  /// and Explicit mode off whatever is stored (#1049).
+  Future<bool> hasMinor(String campaignId) async =>
+      CampaignCards(_database).hasMinor(await _rows.get(campaignId));
 
   /// Stores [limits] as [campaignId]'s content limits.
   Future<void> set(String campaignId, ContentLimits limits) async {

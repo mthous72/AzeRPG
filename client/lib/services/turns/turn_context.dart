@@ -25,6 +25,7 @@ class TurnContext {
     this.cast = const [],
     this.cards = const {},
     this.charactersReadable = true,
+    this.minor = false,
     this.explicitModeAllowed = false,
   });
 
@@ -56,6 +57,9 @@ class TurnContext {
   /// Whether this build offers Explicit mode (#676).
   final bool explicitModeAllowed;
 
+  /// Whether one of the campaign's characters is under 18 (#1049).
+  final bool minor;
+
   String get id => campaign.id;
 
   /// The handles the story model tags spoken lines with (#895): the primary
@@ -83,8 +87,10 @@ class TurnContext {
   EngineRules get engineRules => campaignEngineRules(row);
 
   /// The campaign's content limits as this build plays them, or null.
-  ContentLimits? get contentLimits =>
-      campaignContentLimits(row, explicitModeAllowed: explicitModeAllowed);
+  ContentLimits? get contentLimits => limitsForAges(
+    campaignContentLimits(row, explicitModeAllowed: explicitModeAllowed),
+    minor: minor,
+  );
 
   /// The NPC a game master relationship story follows with its primary NPC
   /// (#783), or null for any other campaign or when it is not in [cast].

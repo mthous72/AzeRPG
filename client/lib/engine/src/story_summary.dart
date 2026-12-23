@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'campaign_facts.dart';
+import 'content_limits.dart' show withAdultsOnlyRule;
 import 'context.dart';
 import 'memory_search.dart' show searchTerms;
 import 'models.dart';
@@ -232,10 +233,12 @@ List<ChatMessage> storySummaryMessages({
   return [
     ChatMessage(
       'system',
-      storySummaryInstructions(
-        campaignTitle: campaignTitle,
-        playerName: playerName,
-        gameMaster: gameMaster,
+      withAdultsOnlyRule(
+        storySummaryInstructions(
+          campaignTitle: campaignTitle,
+          playerName: playerName,
+          gameMaster: gameMaster,
+        ),
       ),
     ),
     ChatMessage(
