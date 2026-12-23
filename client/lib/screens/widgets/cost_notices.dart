@@ -21,7 +21,8 @@ class NoticeScope extends InheritedWidget {
   bool updateShouldNotify(NoticeScope oldWidget) => store != oldWidget.store;
 }
 
-/// Says that provider costs are the player's, unless they hid the notice.
+/// Says that provider costs are the player's, and that using a provider
+/// takes data, unless they hid the notice.
 Future<void> showProviderCostNotice(BuildContext context) async {
   final store = NoticeScope.maybeOf(context);
   if (store == null || await store.isHidden(Notice.providerCosts)) return;
@@ -30,11 +31,13 @@ Future<void> showProviderCostNotice(BuildContext context) async {
     context: context,
     builder: (context) => _NoticeDialog(
       key: const Key('provider-cost-notice'),
-      title: 'You pay your provider costs',
+      title: 'Provider and data costs are yours',
       message:
           'AI providers can charge for what you use. You are responsible '
           'for your own costs and for monitoring your usage. AzeRPG takes '
-          'no responsibility for them.',
+          'no responsibility for them.\n\n'
+          'Every prompt sent to a provider uses data. Carrier data rates '
+          'may apply.',
       store: store,
       notice: Notice.providerCosts,
       actions: [

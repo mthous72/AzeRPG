@@ -59,6 +59,7 @@ void main() {
     await tap(tester, find.text('providers'));
     expect(find.textContaining('monitoring your usage'), findsOneWidget);
     expect(find.textContaining('AzeRPG takes no'), findsOneWidget);
+    expect(find.textContaining('Carrier data rates'), findsOneWidget);
 
     await tap(tester, find.byKey(const Key('notice-close')));
     await tap(tester, find.text('providers'));

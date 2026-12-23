@@ -15,7 +15,7 @@ The app checks GitHub for a newer release: Tools › Check for updates, the Cred
 
 ## Cost notices (#1059)
 
-Opening Providers says that provider costs and usage monitoring are the player's, and that AzeRPG takes no responsibility. Before the Kokoro voice download, an app update download or a character card import from a link, a notice says carrier data rates may apply, with Cancel and Continue. Each notice has **Don't show this again**, which saves the choice on this device and closes it (ticking it on the data notice also starts the download). The two are hidden separately.
+Opening Providers says that provider costs and usage monitoring are the player's, that AzeRPG takes no responsibility, and that every prompt sent to a provider uses data, so carrier data rates may apply. Before the Kokoro voice download, an app update download or a character card import from a link, a notice says carrier data rates may apply, with Cancel and Continue. Each notice has **Don't show this again**, which saves the choice on this device and closes it (ticking it on the data notice also starts the download). The two are hidden separately.
 
 ## Provider modes
 
