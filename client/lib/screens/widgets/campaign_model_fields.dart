@@ -6,6 +6,7 @@ import '../../services/openrouter_model_catalog.dart';
 import '../../services/settings/campaign_settings_form.dart';
 import '../../theme/storybook_theme.dart';
 import 'model_picker.dart';
+import 'model_slot_row.dart';
 import 'provider_model_picker.dart';
 
 /// The provider and model pickers for story turns and, with
@@ -18,8 +19,13 @@ class ModelTaskPickers extends StatelessWidget {
     required this.router,
     this.catalog,
     this.showSeparateTasks = true,
+    this.rows = false,
     super.key,
   });
+
+  /// Whether each slot is a row that opens the model page (#1058), as it
+  /// is everywhere but the Providers page.
+  final bool rows;
 
   final CampaignSettingsForm form;
   final ModelRouter router;
@@ -33,41 +39,60 @@ class ModelTaskPickers extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     mainAxisSize: MainAxisSize.min,
     children: [
-      ProviderModelField(
-        router: router,
+      _slot(
         provider: form.provider,
         model: form.model,
-        maxOutputTokens: form.maxOutputTokens,
-        openRouterModels: catalog,
-        label: 'Story turns: provider',
+        label: 'Story turns',
         fieldKey: 'turns',
       ),
       if (showSeparateTasks) ...[
-        const SizedBox(height: StorybookSpacing.medium),
-        ProviderModelField(
-          router: router,
+        if (!rows) const SizedBox(height: StorybookSpacing.medium),
+        _slot(
           provider: form.taskProviders[ModelTask.outline]!,
           model: form.taskModels[ModelTask.outline]!,
-          maxOutputTokens: form.maxOutputTokens,
-          openRouterModels: catalog,
-          label: 'Outline: provider',
+          label: 'Outline',
           fieldKey: 'outline',
           sameAsLabel: 'Same as story turns',
         ),
-        const SizedBox(height: StorybookSpacing.medium),
-        ProviderModelField(
-          router: router,
+        if (!rows) const SizedBox(height: StorybookSpacing.medium),
+        _slot(
           provider: form.taskProviders[ModelTask.characters]!,
           model: form.taskModels[ModelTask.characters]!,
-          maxOutputTokens: form.maxOutputTokens,
-          openRouterModels: catalog,
-          label: 'Character cards: provider',
+          label: 'Character cards',
           fieldKey: 'characters',
           sameAsLabel: "Story turns' provider, default model",
         ),
       ],
     ],
   );
+
+  Widget _slot({
+    required ValueNotifier<String?> provider,
+    required TextEditingController model,
+    required String label,
+    required String fieldKey,
+    String? sameAsLabel,
+  }) => rows
+      ? ModelSlotRow(
+          router: router,
+          provider: provider,
+          model: model,
+          maxOutputTokens: form.maxOutputTokens,
+          openRouterModels: catalog,
+          label: label,
+          fieldKey: fieldKey,
+          noneLabel: sameAsLabel,
+        )
+      : ProviderModelField(
+          router: router,
+          provider: provider,
+          model: model,
+          maxOutputTokens: form.maxOutputTokens,
+          openRouterModels: catalog,
+          label: '$label: provider',
+          fieldKey: fieldKey,
+          sameAsLabel: sameAsLabel,
+        );
 }
 
 /// A campaign's model, temperature and maximum output tokens, in [form]'s
@@ -115,6 +140,7 @@ class CampaignModelFields extends StatelessWidget {
         router: router,
         catalog: catalog,
         showSeparateTasks: advanced,
+        rows: true,
       ),
       if (advanced) const SizedBox(height: StorybookSpacing.medium),
     ],
@@ -126,15 +152,15 @@ class CampaignModelFields extends StatelessWidget {
   List<Widget> _backup(BuildContext context, ModelRouter router) => [
     // Used once for a story turn when the story turns' provider says a
     // free limit was reached (#448).
-    ProviderModelField(
+    ModelSlotRow(
       router: router,
       provider: form.backupProvider,
       model: form.backupModel,
       maxOutputTokens: form.maxOutputTokens,
       openRouterModels: catalog,
-      label: 'Backup for story turns: provider',
+      label: 'Backup for story turns',
       fieldKey: 'backup',
-      sameAsLabel: 'No backup',
+      noneLabel: 'No backup',
     ),
     Padding(
       padding: const EdgeInsets.only(top: StorybookSpacing.small),
@@ -150,15 +176,15 @@ class CampaignModelFields extends StatelessWidget {
   /// The fallback provider and model for story turns a model refuses.
   List<Widget> _nsfwFallback(BuildContext context, ModelRouter router) => [
     const SizedBox(height: StorybookSpacing.medium),
-    ProviderModelField(
+    ModelSlotRow(
       router: router,
       provider: form.nsfwFallbackProvider,
       model: form.nsfwFallbackModel,
       maxOutputTokens: form.maxOutputTokens,
       openRouterModels: catalog,
-      label: 'Fallback when a model refuses: provider',
+      label: 'Fallback when a model refuses',
       fieldKey: 'nsfw-fallback',
-      sameAsLabel: 'No fallback',
+      noneLabel: 'No fallback',
     ),
     Padding(
       padding: const EdgeInsets.only(top: StorybookSpacing.small),

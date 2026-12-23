@@ -17,6 +17,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/model_router.dart';
+import 'support/model_slot.dart';
 import 'support/png_fixtures.dart';
 
 const _note = Key('cards-context-note');
@@ -86,9 +87,7 @@ void main() {
       expect(find.byKey(_note), findsOneWidget);
 
       // Mistral's default model has no known context.
-      await _tap(tester, find.byKey(const Key('turns-provider')));
-      await tester.tap(find.text('Mistral').last);
-      await tester.pumpAndSettle();
+      await chooseProvider(tester, 'turns', 'Mistral');
 
       expect(find.byKey(_note), findsNothing);
     });

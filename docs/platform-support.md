@@ -110,6 +110,12 @@ the card marked **Used for stories** follows the story turns' provider. **Use fo
 card sets the story turns' default to that provider and its default model, and the section shows
 it. The section is not shown in the key step (**Connect a provider**) or in an offline build.
 
+Outside this section, on the Model panel, the Campaign settings page and the New campaign screens,
+each model choice is one row naming the model and provider, with any warning, and a tap opens one
+full-screen model page (#1058). The page offers the providers that can be used, then every model
+the chosen one offers, free or paid. A saved provider or model that is no longer offered stays
+named on its row, with a warning.
+
 The default models are the model choices of the default campaign settings
 (`default_campaign_prompt_settings_v2`). They are a setting of this device: an export leaves them
 out and an import ignores them ([portable-bundle.md](architecture/portable-bundle.md)). Only a
