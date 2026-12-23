@@ -13,6 +13,10 @@
 
 The app checks GitHub for a newer release: Tools › Check for updates, the Credits page, and once a day with a home-screen banner (Settings › Check for updates automatically, on by default). It runs on Android, Windows and Linux builds that have an update channel (`tools/check.ps1 -Release` sets `main-pre`); a development build, or a build with an empty channel such as a future Google Play build, makes no request but still shows the link to the releases page. The app gives a download link and installs nothing. See [ADR-017](decisions/ADR-017-update-checks.md) and [release-and-rollback.md](operations/release-and-rollback.md#publishing-a-release-the-update-check-can-read).
 
+## Cost notices (#1059)
+
+Opening Providers says that provider costs and usage monitoring are the player's, and that AzeRPG takes no responsibility. Before the Kokoro voice download, an app update download or a character card import from a link, a notice says carrier data rates may apply, with Cancel and Continue. Each notice has **Don't show this again**, which saves the choice on this device and closes it (ticking it on the data notice also starts the download). The two are hidden separately.
+
 ## Provider modes
 
 Set at build time with `--dart-define=AZERPG_PROVIDER_MODE=<mode>`:
