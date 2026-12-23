@@ -28,6 +28,7 @@ import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'character_card_editor_view.dart';
 import 'character_sheet_builder_page.dart';
+import 'widgets/cost_notices.dart';
 import 'widgets/card_characters_review_dialog.dart';
 import 'widgets/card_import_review.dart';
 import 'widgets/card_link_dialog.dart';
@@ -394,6 +395,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   Future<_CardSource?> _linkSource() async {
     final link = await CardLinkDialog.show(context);
     if (link == null || !mounted) return null;
+    if (!await confirmDownload(context) || !mounted) return null;
     setState(() {
       _busy = true;
       _busyLabel = 'Downloading the character card';

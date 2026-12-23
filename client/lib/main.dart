@@ -19,6 +19,7 @@ import 'screens/widgets/whats_new_card.dart';
 import 'services/settings/first_use_store.dart';
 import 'services/whats_new/whats_new.dart';
 import 'screens/widgets/backup_restore.dart';
+import 'screens/widgets/cost_notices.dart';
 import 'screens/widgets/update_banner.dart';
 import 'screens/widgets/update_dialog.dart';
 import 'screens/widgets/usage_log_notice.dart';
@@ -272,21 +273,26 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _services.themeChoice,
-    builder: (context, _) => MaterialApp(
-      title: appTitle,
-      theme: storybookTheme(),
-      darkTheme: candlelightTheme(),
-      // Follow system, storybook or candlelight, from Tools › Theme (#466).
-      themeMode: _services.themeChoice.mode,
-      home: _home(),
-      navigatorObservers: [_bookRoutes, _usage.observer],
-      routes: {
-        '/campaigns': (_) => _home(),
-        // The one place for providers and keys (#449). The old OpenRouter
-        // page and its '/settings' route are gone: OpenRouter is a card
-        // here.
-        '/providers': (_) => _ProvidersRoute(services: _services),
-      },
+    // The scope is above the navigator, so every screen and dialog can reach
+    // it (#1059).
+    builder: (context, _) => NoticeScope(
+      store: _services.notices,
+      child: MaterialApp(
+        title: appTitle,
+        theme: storybookTheme(),
+        darkTheme: candlelightTheme(),
+        // Follow system, storybook or candlelight, from Tools › Theme (#466).
+        themeMode: _services.themeChoice.mode,
+        home: _home(),
+        navigatorObservers: [_bookRoutes, _usage.observer],
+        routes: {
+          '/campaigns': (_) => _home(),
+          // The one place for providers and keys (#449). The old OpenRouter
+          // page and its '/settings' route are gone: OpenRouter is a card
+          // here.
+          '/providers': (_) => _ProvidersRoute(services: _services),
+        },
+      ),
     ),
   );
 }

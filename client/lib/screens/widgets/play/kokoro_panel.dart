@@ -6,6 +6,7 @@ import '../../../services/speech/kokoro/kokoro_setup.dart';
 import '../../../services/speech/kokoro/kokoro_voice_manifest.dart';
 import '../../../services/speech/kokoro/kokoro_voice_store.dart';
 import '../../../theme/storybook_theme.dart';
+import '../cost_notices.dart';
 
 /// What the player sees under the **Kokoro (on this device)** choice
 /// (#898): whether this device can have the voice, the download with its
@@ -64,6 +65,10 @@ class _KokoroPanelState extends State<KokoroPanel> {
     if (remove == true) await _store.remove();
   }
 
+  Future<void> _install() async {
+    if (await confirmDownload(context)) await _store.install();
+  }
+
   Widget _removeProblem(BuildContext context) => Text(
     kokoroRemoveProblem,
     key: const Key('kokoro-remove-failed'),
@@ -110,7 +115,7 @@ class _KokoroPanelState extends State<KokoroPanel> {
                   alignment: Alignment.centerLeft,
                   child: FilledButton(
                     key: const Key('kokoro-download'),
-                    onPressed: () => unawaited(_store.install()),
+                    onPressed: () => unawaited(_install()),
                     child: const Text('Download'),
                   ),
                 ),
@@ -177,7 +182,7 @@ class _KokoroPanelState extends State<KokoroPanel> {
                 ),
                 TextButton(
                   key: const Key('kokoro-retry'),
-                  onPressed: () => unawaited(_store.install()),
+                  onPressed: () => unawaited(_install()),
                   child: Text(
                     problem == KokoroInstallProblem.broken
                         ? 'Install again'

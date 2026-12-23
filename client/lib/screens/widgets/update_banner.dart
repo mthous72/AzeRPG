@@ -56,8 +56,11 @@ class UpdateBanner extends StatelessWidget {
                     children: [
                       FilledButton(
                         key: const Key('banner-download'),
-                        onPressed: () =>
-                            openOrCopy(context, openLink, update.downloadUrl),
+                        onPressed: () => downloadUpdate(
+                          context,
+                          openLink,
+                          update.downloadUrl,
+                        ),
                         child: const Text('Download'),
                       ),
                       OutlinedButton(
