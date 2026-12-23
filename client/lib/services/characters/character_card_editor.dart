@@ -133,7 +133,7 @@ enum CardField {
   final bool ability;
 
   /// A story field the engine's character has no place for, kept under the
-  /// card's `extensions.story` and edited only in a narrative campaign.
+  /// card's `extensions.story`.
   final bool storyExtra;
 
   /// Fields stored in the character's `mechanical` state.
@@ -173,10 +173,15 @@ enum CardField {
     charisma,
   ];
 
-  /// The fields the editor shows: the story fields and, in a rules
-  /// campaign, the mechanics; in a [narrative] one, the extra story fields
-  /// instead.
+  /// The fields the editor shows: the story fields, the extra ones
+  /// included, and, unless the campaign is [narrative], the mechanics.
   static List<CardField> editable({required bool narrative}) => narrative
+      ? const [...story, ...storyExtras]
+      : const [...story, ...storyExtras, ...mechanics, ...abilities];
+
+  /// The fields card repair asks about and may fix. A rules campaign leaves
+  /// out the extra story fields.
+  static List<CardField> repairable({required bool narrative}) => narrative
       ? const [...story, ...storyExtras]
       : const [...story, ...mechanics, ...abilities];
 }
@@ -491,16 +496,16 @@ class CharacterCardEditor extends ChangeNotifier {
     if (age.isNotEmpty && int.tryParse(age) == null) {
       result[CardField.age] = 'Enter a whole number, or leave it blank.';
     }
-    if (narrative) {
-      // The mechanics are kept as they are, so none is checked.
-      for (final field in CardField.storyExtras) {
-        if (text(field).trim().length > CardField.maxStoryLength) {
-          result[field] =
-              'Use ${CardField.maxStoryLength} characters or fewer.';
-        }
+    for (final field in CardField.storyExtras) {
+      // A rules campaign leaves a value it did not change as it is, so a
+      // long one from the card does not stop the player saving.
+      if ((narrative || _storyChanged(field)) &&
+          text(field).trim().length > CardField.maxStoryLength) {
+        result[field] = 'Use ${CardField.maxStoryLength} characters or fewer.';
       }
-      return result;
     }
+    // The mechanics are kept as they are, so none is checked.
+    if (narrative) return result;
     if (text(CardField.hitDice).trim().length > 50) {
       result[CardField.hitDice] = 'Use 50 characters or fewer.';
     }
@@ -657,6 +662,10 @@ class CharacterCardEditor extends ChangeNotifier {
     );
   }
 
+  /// Whether the draft's [field] differs from the original card's.
+  bool _storyChanged(CardField field) =>
+      text(field) != (_draftOf(_original).fields[field] ?? '');
+
   Map<String, dynamic> _characterFromDraft() {
     final character = Map<String, dynamic>.from(_original.character)
       ..['name'] = text(CardField.name).trim()
@@ -670,9 +679,11 @@ class CharacterCardEditor extends ChangeNotifier {
       character[field.key] = _list(text(field), field);
     }
     _writeReview(character);
-    // A rules campaign edits no other story extra.
+    // A rules campaign writes only the extra story fields the player
+    // changed, so what the card holds in the others stays as it is.
     _writeStory(character, [
-      if (narrative) ...CardField.storyExtras,
+      for (final field in CardField.storyExtras)
+        if (narrative || _storyChanged(field)) field,
       CardField.age,
     ]);
     if (narrative) {

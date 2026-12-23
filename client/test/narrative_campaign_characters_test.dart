@@ -217,7 +217,7 @@ void main() {
       await setUpPlayer(tester, narrative: false);
 
       expect(find.text('Mechanics'), findsOneWidget);
-      expect(find.widgetWithText(TextField, 'Background'), findsNothing);
+      expect(find.widgetWithText(TextField, 'Background'), findsOneWidget);
     });
   });
 }
