@@ -166,7 +166,8 @@ class CampaignModelFields extends StatelessWidget {
         'In Explicit mode, when the story turns\' model refuses a turn, '
         'the turn is tried once with this provider and model, which '
         'should be one built for the content. It is used for refusals '
-        'only; the backup above is for limits and outages.',
+        'only; the backup above is for limits and outages. An outline '
+        'that is refused is asked for once here too.',
         style: Theme.of(context).textTheme.bodySmall,
       ),
     ),

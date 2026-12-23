@@ -250,15 +250,20 @@ class OutlineService {
       map = null;
     }
     final GeneratedOutline generated;
+    // Who is being asked: the outline's model, or once it has refused, the
+    // campaign's fallback for refusals.
+    var asked = task;
     try {
       final row = await _database.get('campaigns', campaignId);
       final relationship = campaignTypeOf(row) == CampaignType.relationship;
       final start = relationship
           ? campaignRelationshipStart(row)
           : RelationshipBand.uncertain;
-      final limits = contentLimitsText(
-        campaignContentLimits(row, explicitModeAllowed: explicitModeAllowed),
+      final contentLimits = campaignContentLimits(
+        row,
+        explicitModeAllowed: explicitModeAllowed,
       );
+      final limits = contentLimitsText(contentLimits);
       final cast = mode == ProviderMode.direct
           ? await _readCast(row)
           : const <OutlineCastCard>[];
@@ -284,6 +289,13 @@ class OutlineService {
           story: story,
           pair: pair,
           onAct: onAct,
+          // In Explicit mode a refusal in plain prose is read as one (#699).
+          explicit: contentLimits?.explicitMode ?? false,
+          onFallback: (other) {
+            asked = other;
+            fields['fallback'] = 'used';
+            fields['model'] = _modelSettings(campaign, other).model;
+          },
         ),
       ).generate(campaign, request);
       if (mode == ProviderMode.direct) {
@@ -294,7 +306,7 @@ class OutlineService {
       throw OutlineException(error.message, code: error.code);
     } on InferenceException catch (error) {
       // A free limit's message names the provider's limits (#448).
-      final explained = await task?.explain(error) ?? error;
+      final explained = await asked?.explain(error) ?? error;
       throw OutlineException(
         explained.message,
         code: error.code,
@@ -353,6 +365,7 @@ class OutlineService {
       'problem': fields['problem'],
       'provider_mode': fields['provider_mode'],
       'model': fields['model'],
+      'fallback': fields['fallback'],
       'act_count': fields['act_count'],
       'scenes_per_act': fields['scenes_per_act'],
       'beats_per_scene': fields['beats_per_scene'],
@@ -958,6 +971,16 @@ class OutlineService {
     );
   }
 
+  /// The campaign's fallback for refusals (#699), which an outline uses as a
+  /// turn does. [TurnBackup.none] when it cannot be read.
+  Future<TurnBackup> _refusalFallback(String campaignId) async {
+    try {
+      return await _models?.nsfwFallbackFor(campaignId) ?? TurnBackup.none;
+    } catch (_) {
+      return TurnBackup.none;
+    }
+  }
+
   OutlineProvider _provider(
     Campaign campaign,
     TaskModel? task,
@@ -969,6 +992,8 @@ class OutlineService {
     String story = '',
     (String, String)? pair,
     OutlineActProgress? onAct,
+    bool explicit = false,
+    void Function(TaskModel fallback)? onFallback,
   }) {
     if (mode != ProviderMode.direct) {
       return relationship
@@ -981,43 +1006,100 @@ class OutlineService {
         code: OutlineException.directNotConfigured,
       );
     }
-    final client = task.client;
-    final settings = _modelSettings(campaign, task);
+    // Once the outline's model has refused, the rest is asked of the
+    // fallback, so it is not asked again for every act.
+    var route = task;
+    var switched = false;
+    Future<String> ask(String prompt, OutlineRequest one) async {
+      final client = route.client;
+      final settings = _modelSettings(campaign, route);
+      // Each act of an outline gets `outlineActOutputTokens` (#412),
+      // whatever the campaign's limit for a turn.
+      // Streamed, so a long reply is held to the idle timeout, not to the
+      // timeout of one whole request, and a cut-off reply is reported.
+      final reply = StringBuffer();
+      // A model left to reason can spend the whole output limit before it
+      // writes the outline, so reasoning is kept light except for Claude.
+      await for (final chunk in client.streamStructured(
+        schema: outlineReplySchema(one),
+        lightReasoning: !outlineKeepsReasoning(settings.model),
+        messages: [
+          {
+            'role': 'system',
+            'content': outlineSystemPrompt(
+              campaign,
+              relationship: relationship,
+              relationshipStart: start,
+              relationshipPair: pair,
+              contentLimits: contentLimits,
+              places: places,
+              cast: cast,
+              story: story,
+            ),
+          },
+          {'role': 'user', 'content': prompt},
+        ],
+        model: settings.model,
+        temperature: settings.temperature,
+        maxOutputTokens: outlineActOutputTokens,
+      )) {
+        reply.write(chunk);
+      }
+      return reply.toString();
+    }
+
     return ModelOutlineProvider(
       (prompt, one) async {
-        // Each act of an outline gets `outlineActOutputTokens` (#412),
-        // whatever the campaign's limit for a turn.
-        // Streamed, so a long reply is held to the idle timeout, not to the
-        // timeout of one whole request, and a cut-off reply is reported.
-        final reply = StringBuffer();
-        // A model left to reason can spend the whole output limit before it
-        // writes the outline, so reasoning is kept light except for Claude.
-        await for (final chunk in client.streamStructured(
-          schema: outlineReplySchema(one),
-          lightReasoning: !outlineKeepsReasoning(settings.model),
-          messages: [
-            {
-              'role': 'system',
-              'content': outlineSystemPrompt(
-                campaign,
-                relationship: relationship,
-                relationshipStart: start,
-                relationshipPair: pair,
-                contentLimits: contentLimits,
-                places: places,
-                cast: cast,
-                story: story,
-              ),
-            },
-            {'role': 'user', 'content': prompt},
-          ],
-          model: settings.model,
-          temperature: settings.temperature,
-          maxOutputTokens: outlineActOutputTokens,
-        )) {
-          reply.write(chunk);
+        while (true) {
+          InferenceException refusal;
+          try {
+            final reply = await ask(prompt, one);
+            if (!explicit || !looksLikeRefusal(reply)) return reply;
+            refusal = InferenceException(
+              'The model declined to write this outline.',
+              code: ChatClient.refusedCode,
+            );
+          } on InferenceException catch (error) {
+            if (error.code != ChatClient.refusedCode) rethrow;
+            refusal = error;
+          }
+          final name = route.client.provider.name;
+          OutlineException declined(String message) => OutlineException(
+            message,
+            code: ChatClient.refusedCode,
+            httpStatus: refusal.httpStatus,
+          );
+          if (switched) {
+            throw declined(
+              '$name declined this outline too. Choose another model in the '
+              "campaign's settings.",
+            );
+          }
+          final fallback = await _refusalFallback(campaign.id);
+          final next = fallback.task;
+          if (fallback.state == BackupState.notReady) {
+            throw declined(
+              '$name declined this outline. The fallback for refusals, '
+              '${fallback.providerName ?? fallback.providerId}, cannot play '
+              'now (no key saved, or not on this device), so it was not '
+              'tried.',
+            );
+          }
+          // A fallback that is the model just asked is no other choice.
+          if (fallback.state != BackupState.ready ||
+              next == null ||
+              (next.client.provider.id == route.client.provider.id &&
+                  _modelSettings(campaign, next).model ==
+                      _modelSettings(campaign, route).model)) {
+            throw declined(
+              '$name declined this outline. Choose another model, or a '
+              "fallback for refusals, in the campaign's settings.",
+            );
+          }
+          route = next;
+          switched = true;
+          onFallback?.call(next);
         }
-        return reply.toString();
       },
       env: env,
       onAct: onAct,

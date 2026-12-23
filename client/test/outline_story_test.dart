@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
+import 'package:azerpg_client/services/model_router.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/outlines/outline_service.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
@@ -16,6 +17,9 @@ import 'support/memory_database.dart';
 import 'support/sse.dart';
 
 const id = 'c';
+
+/// A refusal as OpenRouter gives one: plain prose, with nothing to flag it.
+const refusal = "I'm sorry, but I can't create this content.";
 
 const parameters = <String, dynamic>{
   'mode': 'guided',
@@ -299,4 +303,116 @@ void main() {
     expect(text, isNot(contains('Step 1.')));
     expect(text, contains('End 100.'));
   });
+
+  Future<OutlineDraft> outline(_Models models, {int acts = 1}) =>
+      OutlineService(
+        database: database,
+        mode: ProviderMode.direct,
+        models: models,
+        explicitModeAllowed: true,
+      ).generate(id, {...parameters, 'act_count': acts});
+
+  Matcher refused(String words) => throwsA(
+    isA<OutlineException>()
+        .having((e) => e.code, 'code', ChatClient.refusedCode)
+        .having((e) => e.message, 'message', contains(words)),
+  );
+
+  Future<void> explicit() => saveCampaignRows(
+    database,
+    id,
+    campaign: {
+      'content_limits': {'explicit_mode': true},
+    },
+  );
+
+  test('a refused outline is asked for on the fallback for refusals', () async {
+    await explicit();
+    final models = _Models(first: 'refused', second: reply);
+
+    await outline(models, acts: 2);
+
+    // The model that refused is not asked for the second act.
+    expect(models.asked, ['first/model', 'second/model', 'second/model']);
+  });
+
+  test('with no fallback, or one that also refuses, it says so', () async {
+    await explicit();
+    await expectLater(
+      outline(_Models(first: 'refused')),
+      refused('or a fallback for refusals'),
+    );
+    final both = _Models(first: 'refused', second: 'refused');
+    await expectLater(outline(both), refused('declined this outline too'));
+    expect(both.asked, ['first/model', 'second/model']);
+  });
+
+  test(
+    'outside Explicit mode, prose is only a reply that cannot be read',
+    () async {
+      final models = _Models(first: 'refused', second: reply);
+
+      await expectLater(
+        outline(models),
+        throwsA(
+          isA<OutlineException>().having(
+            (e) => e.code,
+            'code',
+            outlineInvalidReply,
+          ),
+        ),
+      );
+      expect(models.asked, ['first/model']);
+    },
+  );
+}
+
+/// The outline's model and the fallback for refusals, each with a client
+/// that answers [_Models.answers] and counts its requests.
+class _Models implements TaskModels {
+  _Models({required this.first, this.second});
+
+  final String first;
+  final String? second;
+  final asked = <String>[];
+
+  TaskModel _task(String model, String answer) => TaskModel(
+    client: OpenRouterClient(
+      keyStore: FakeKeyStore(key: 'sk-test'),
+      httpClient: MockClient.streaming((request, body) async {
+        await body.toBytes();
+        asked.add(model);
+        return sseResponse([
+          openRouterDelta(answer == 'refused' ? refusal : answer),
+          openRouterDone,
+        ]);
+      }),
+      model: model,
+    ),
+    defaultModel: model,
+    model: model,
+  );
+
+  @override
+  Future<TaskModel> forCampaign(String campaignId, ModelTask task) async =>
+      _task('first/model', first);
+
+  @override
+  Future<TaskModel> forDefaults(ModelTask task) => forCampaign(id, task);
+
+  @override
+  Future<TurnBackup> backupFor(String campaignId) async => TurnBackup.none;
+
+  @override
+  Future<TurnBackup> nsfwFallbackFor(String campaignId) async {
+    final answer = second;
+    return answer == null
+        ? TurnBackup.none
+        : TurnBackup(
+            BackupState.ready,
+            providerId: 'openrouter',
+            providerName: 'OpenRouter',
+            task: _task('second/model', answer),
+          );
+  }
 }
