@@ -994,9 +994,7 @@ class OutlineService {
         // writes the outline, so reasoning is kept light except for Claude.
         await for (final chunk in client.streamStructured(
           schema: outlineReplySchema(one),
-          lightReasoning: !outlineKeepsReasoning(
-            settings.model ?? client.model,
-          ),
+          lightReasoning: !outlineKeepsReasoning(settings.model),
           messages: [
             {
               'role': 'system',
