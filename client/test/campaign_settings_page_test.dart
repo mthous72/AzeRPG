@@ -230,7 +230,7 @@ void main() {
       expect(find.byKey(const Key('turns-provider')), findsNothing);
       expect(find.byKey(const Key('outline-provider')), findsNothing);
       expect(find.byKey(const Key('characters-provider')), findsNothing);
-      expect(find.byKey(const Key('backup-provider')), findsOneWidget);
+      expect(find.byKey(const Key('backup-slot')), findsOneWidget);
       expect(
         find.byKey(const Key('campaign-settings-models-elsewhere')),
         findsOneWidget,

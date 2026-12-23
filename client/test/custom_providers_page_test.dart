@@ -23,6 +23,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/model_router.dart';
+import 'support/model_slot.dart';
 
 const _campaignId = 'campaign';
 
@@ -425,11 +426,9 @@ void main() {
         expect(sendEnabled(tester), isFalse);
 
         await _tap(tester, find.byKey(const Key('connect-provider-choose')));
-        expect(find.text('custom-ollama (not on this device)'), findsWidgets);
+        expect(slotValue(tester, 'turns'), contains('custom-ollama'));
         expect(find.byKey(const Key('turns-no-key')), findsOneWidget);
-        await _tap(tester, find.byKey(const Key('turns-provider')));
-        await tester.tap(find.text('OpenRouter').last);
-        await tester.pumpAndSettle();
+        await chooseProvider(tester, 'turns', 'OpenRouter');
         await _tap(tester, find.byKey(const Key('campaign-model-save')));
 
         expect(find.byKey(const Key('connect-provider')), findsNothing);

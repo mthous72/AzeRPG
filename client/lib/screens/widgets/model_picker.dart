@@ -131,7 +131,7 @@ class _ModelPickerFieldState extends State<ModelPickerField> {
           Text(effectiveId, style: theme.textTheme.bodySmall),
         if (model != null) ...[
           Text(priceLine(model), key: const Key('model-price')),
-          _CostEstimate(model: model, outputTokens: _outputTokens),
+          ModelCostEstimate(model: model, outputTokens: _outputTokens),
         ],
         if (list != null && model == null)
           const ErrorText(
@@ -216,10 +216,7 @@ class _ModelPickerDialogState extends State<ModelPickerDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final fetched = _list.fetchedAt.toLocal().toIso8601String().substring(
-      0,
-      10,
-    );
+    final fetched = listDate(_list.fetchedAt);
     return SearchablePickerDialog<OpenRouterModel>(
       title: 'Choose a model',
       searchKey: const Key('model-search'),
@@ -254,7 +251,7 @@ class _ModelPickerDialogState extends State<ModelPickerDialog> {
         selected: widget.selected == null,
         onTap: () => Navigator.of(context).pop(''),
       ),
-      tileBuilder: (context, model) => _ModelTile(
+      tileBuilder: (context, model) => ModelTile(
         model: model,
         selected: model.id == widget.selected,
         expensive: model.isExpensive(outputTokens: widget.outputTokens),
@@ -264,12 +261,15 @@ class _ModelPickerDialogState extends State<ModelPickerDialog> {
   }
 }
 
-class _ModelTile extends StatelessWidget {
-  const _ModelTile({
+/// One of OpenRouter's models in a list: name, ID, prices and whether it
+/// is free or expensive.
+class ModelTile extends StatelessWidget {
+  const ModelTile({
     required this.model,
     required this.selected,
     required this.expensive,
     required this.onTap,
+    super.key,
   });
 
   final OpenRouterModel model;
@@ -331,8 +331,12 @@ class _Tag extends StatelessWidget {
 
 /// The rough cost of a turn with the chosen model, flagged when it is
 /// expensive.
-class _CostEstimate extends StatelessWidget {
-  const _CostEstimate({required this.model, required this.outputTokens});
+class ModelCostEstimate extends StatelessWidget {
+  const ModelCostEstimate({
+    required this.model,
+    required this.outputTokens,
+    super.key,
+  });
 
   final OpenRouterModel model;
   final int outputTokens;
@@ -379,6 +383,10 @@ class _CostEstimate extends StatelessWidget {
     );
   }
 }
+
+/// The day a model list was fetched, as `2026-12-23`.
+String listDate(DateTime fetchedAt) =>
+    fetchedAt.toLocal().toIso8601String().substring(0, 10);
 
 /// A model's prices and context length on one line.
 String priceLine(OpenRouterModel model) {

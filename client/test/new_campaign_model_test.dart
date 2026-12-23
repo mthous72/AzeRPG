@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/model_router.dart';
+import 'support/model_slot.dart';
 
 Map<String, dynamic> _character(String id, String name, String role) => {
   'id': id,
@@ -191,8 +192,7 @@ void main() {
     await tapKey(tester, 'simple-character');
     await tapKey(tester, 'saved-character-aria');
     await tap(tester, find.text('Story model'));
-    await tapKey(tester, 'turns-provider');
-    await tap(tester, find.text('Groq').last);
+    await chooseProvider(tester, 'turns', 'Groq');
     await tapKey(tester, 'simple-play');
 
     final stored = await tester.runAsync(() => settings.load(created!.id));

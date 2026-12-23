@@ -23,6 +23,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/model_router.dart';
+import 'support/model_slot.dart';
 import 'support/diagnostics.dart';
 
 const _openRouterKey = 'sk-or-v1-picker0123456789abcdef';
@@ -38,21 +39,11 @@ OpenRouterModelCatalog _openRouterModels() => OpenRouterModelCatalog(
   now: () => DateTime.utc(2026, 12, 10, 9),
 );
 
-String _text(WidgetTester tester, String key) =>
-    tester.widget<Text>(find.byKey(Key(key))).data!;
-
 /// Taps [finder] once it is scrolled into view; a missed tap fails.
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
   await tester.tap(finder);
-  await tester.pumpAndSettle();
-}
-
-/// Opens the provider field [key] and picks [name] from its menu.
-Future<void> _pickProvider(WidgetTester tester, String key, String name) async {
-  await _tap(tester, find.byKey(Key('$key-provider')));
-  await tester.tap(find.text(name).last);
   await tester.pumpAndSettle();
 }
 
@@ -107,34 +98,27 @@ void main() {
       CampaignPromptSettings? saved;
       await open(tester, onSave: (settings) => saved = settings);
 
-      // OpenRouter, as before, with its priced list.
+      // OpenRouter, as before.
       expect(
-        _text(tester, 'model-chosen'),
-        'Default: Anthropic: Claude Haiku 5.5',
+        slotValue(tester, 'turns'),
+        'Default: Anthropic: Claude Haiku 5.5 · OpenRouter',
       );
 
-      await _tap(tester, find.byKey(const Key('turns-provider')));
+      await openSlot(tester, 'turns');
+      await _tap(tester, find.byKey(const Key('model-page-provider')));
       // Only providers with a key: Mistral and Cloudflare have none.
       expect(find.text('Mistral'), findsNothing);
       expect(find.text('Cloudflare Workers AI'), findsNothing);
       await tester.tap(find.text('Groq').last);
       await tester.pumpAndSettle();
-
-      expect(_text(tester, 'turns-model-chosen'), 'Default: Llama 3.3 70B');
-      expect(_text(tester, 'turns-model-details'), 'Free · 131K context');
-
-      await _tap(tester, find.byKey(const Key('turns-choose-model')));
-      expect(find.text('Choose a model'), findsOneWidget);
+      expect(
+        find.textContaining('Free · 8K context · Reads images'),
+        findsOneWidget,
+      );
       await _tap(tester, find.byKey(const Key('provider-model-vision-1')));
 
-      expect(_text(tester, 'turns-model-chosen'), 'Vision One');
-      expect(
-        _text(tester, 'turns-model-details'),
-        'Free · 8K context · Reads images',
-      );
-
-      await _pickProvider(tester, 'outline', 'OpenRouter');
-      expect(find.byKey(const ValueKey('outline-openrouter')), findsOneWidget);
+      expect(slotValue(tester, 'turns'), 'Vision One · Groq');
+      await chooseProvider(tester, 'outline', 'OpenRouter');
 
       await _tap(tester, find.text('Save settings'));
 
@@ -156,17 +140,15 @@ void main() {
         CampaignPromptSettings? saved;
         await open(tester, onSave: (settings) => saved = settings);
 
-        await _pickProvider(tester, 'turns', 'OpenAI');
-
-        expect(_text(tester, 'turns-model-chosen'), 'Default: GPT-5.4 mini');
-        expect(_text(tester, 'turns-model-details'), 'Paid (your account)');
+        await openSlot(tester, 'turns');
+        await showProvider(tester, 'OpenAI');
+        expect(find.textContaining('Paid (your account)'), findsWidgets);
         // The fake network lists no models: the suggested ones only.
-        await _tap(tester, find.byKey(const Key('turns-choose-model')));
         await _tap(
           tester,
           find.byKey(const Key('provider-model-gpt-5.6-terra')),
         );
-        expect(_text(tester, 'turns-model-chosen'), 'GPT-5.6 Terra');
+        expect(slotValue(tester, 'turns'), 'GPT-5.6 Terra · OpenAI');
 
         await _tap(tester, find.text('Save settings'));
         expect(saved!.modelSettings.provider, 'openai');
@@ -184,9 +166,9 @@ void main() {
         network: MockClient((_) async => http.Response('', 503)),
       );
 
-      await _pickProvider(tester, 'turns', 'xAI (Grok)');
+      await openSlot(tester, 'turns');
+      await showProvider(tester, 'xAI (Grok)');
 
-      expect(_text(tester, 'turns-model-chosen'), 'Default: Grok 4.3');
       expect(
         find.textContaining(
           'Showing the models AzeRPG suggests. '
@@ -204,9 +186,8 @@ void main() {
       await open(tester, onSave: (settings) => saved = settings);
 
       expect(find.text('No backup'), findsOneWidget);
-      await _pickProvider(tester, 'turns', 'Groq');
-      await _pickProvider(tester, 'backup', 'OpenRouter');
-      expect(find.byKey(const ValueKey('backup-openrouter')), findsOneWidget);
+      await chooseProvider(tester, 'turns', 'Groq');
+      await chooseProvider(tester, 'backup', 'OpenRouter');
       await _tap(tester, find.text('Save settings'));
 
       expect(saved!.modelSettings.provider, 'groq');
@@ -216,7 +197,7 @@ void main() {
         'model': null,
       });
 
-      await _pickProvider(tester, 'backup', 'No backup');
+      await chooseNone(tester, 'backup');
       await _tap(tester, find.text('Save settings'));
 
       expect(saved!.modelSettings.backup, isNull);
@@ -239,7 +220,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('backup-provider')), findsNothing);
+      expect(find.byKey(const Key('backup-slot')), findsNothing);
       expect(find.text('No backup'), findsNothing);
     });
 
@@ -248,10 +229,10 @@ void main() {
       CampaignPromptSettings? saved;
       await open(tester, onSave: (settings) => saved = settings);
 
-      await _pickProvider(tester, 'turns', 'Groq');
-      await _tap(tester, find.byKey(const Key('turns-choose-model')));
+      await openSlot(tester, 'turns');
+      await showProvider(tester, 'Groq');
       await _tap(tester, find.byKey(const Key('provider-model-vision-1')));
-      await _pickProvider(tester, 'turns', 'OpenRouter');
+      await chooseProvider(tester, 'turns', 'OpenRouter');
       await _tap(tester, find.text('Save settings'));
 
       expect(saved!.modelSettings.provider, openRouterProviderId);
@@ -261,6 +242,64 @@ void main() {
         'temperature': null,
         'max_output_tokens': null,
       });
+    });
+  });
+
+  group('the model page (#1058)', () {
+    Future<TextEditingController> open(
+      WidgetTester tester, {
+      required String provider,
+      String model = '',
+    }) async {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final form = CampaignSettingsForm()
+        ..provider.value = provider
+        ..model.text = model;
+      addTearDown(form.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CampaignModelFields(
+              form: form,
+              catalog: _openRouterModels(),
+              router: testRouter(keys),
+              advanced: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return form.model;
+    }
+
+    testWidgets('a saved choice that cannot be used is named on its row and '
+        'not offered again', (tester) async {
+      await open(tester, provider: 'mistral');
+
+      expect(slotValue(tester, 'turns'), contains('Mistral'));
+      expect(find.byKey(const Key('turns-no-key')), findsOneWidget);
+      await openSlot(tester, 'turns');
+      expect(find.byKey(const Key('model-page-unusable')), findsOneWidget);
+      await _tap(tester, find.byKey(const Key('model-page-provider')));
+      expect(find.text('Mistral'), findsNothing);
+    });
+
+    testWidgets('a model no longer listed is marked, and Back keeps it', (
+      tester,
+    ) async {
+      await keys.writeProviderKey('groq', 'gsk-picker');
+      final model = await open(tester, provider: 'groq', model: 'gone-1');
+
+      expect(find.byKey(const Key('turns-not-listed')), findsOneWidget);
+      await openSlot(tester, 'turns');
+      expect(find.byKey(const Key('model-page-not-listed')), findsOneWidget);
+      expect(find.byKey(const Key('provider-model-gone-1')), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(model.text, 'gone-1');
     });
   });
 
@@ -363,9 +402,9 @@ void main() {
         expect(sendEnabled(tester), isFalse);
 
         await _tap(tester, find.byKey(const Key('connect-provider-choose')));
-        expect(find.text('Mistral (no key saved)'), findsWidgets);
+        expect(slotValue(tester, 'turns'), contains('Mistral'));
         expect(find.byKey(const Key('turns-no-key')), findsOneWidget);
-        await _pickProvider(tester, 'turns', 'OpenRouter');
+        await chooseProvider(tester, 'turns', 'OpenRouter');
         await _tap(tester, find.byKey(const Key('campaign-model-save')));
 
         expect(find.byKey(const Key('connect-provider')), findsNothing);
@@ -401,9 +440,9 @@ void main() {
 
     /// The Model dialog's fields beyond the story turns' provider and model.
     const advancedKeys = [
-      Key('outline-provider'),
-      Key('characters-provider'),
-      Key('backup-provider'),
+      Key('outline-slot'),
+      Key('characters-slot'),
+      Key('backup-slot'),
       Key('campaign-model-reasoning'),
       Key('campaign-model-make-defaults'),
     ];
@@ -420,7 +459,7 @@ void main() {
 
       await _tap(tester, find.byKey(const Key('connect-provider-choose')));
 
-      expect(find.byKey(const Key('turns-provider')), findsOneWidget);
+      expect(find.byKey(const Key('turns-slot')), findsOneWidget);
       for (final key in advancedKeys) {
         expect(find.byKey(key), findsNothing, reason: '$key');
       }
@@ -439,7 +478,7 @@ void main() {
         expect(turns.openings, isEmpty);
 
         await _tap(tester, find.byKey(const Key('connect-provider-choose')));
-        await _pickProvider(tester, 'turns', 'OpenRouter');
+        await chooseProvider(tester, 'turns', 'OpenRouter');
         // Not settled: the opening shows its progress while it plays.
         await tester.tap(find.byKey(const Key('campaign-model-save')));
         await tester.pump();
@@ -466,7 +505,7 @@ void main() {
 
       await _tap(tester, find.byKey(const Key('connect-provider-choose')));
 
-      expect(find.byKey(const Key('turns-provider')), findsOneWidget);
+      expect(find.byKey(const Key('turns-slot')), findsOneWidget);
       for (final key in advancedKeys) {
         expect(find.byKey(key), findsOneWidget, reason: '$key');
       }
