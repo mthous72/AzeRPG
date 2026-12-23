@@ -1466,7 +1466,7 @@ The character editor has a narrative form for campaigns with no game mechanics
 **Campaign NPCs** screen the campaign's style, which also hides the NPCs' hit points in a Narrative
 campaign. Changing a campaign's style later does not change its characters.
 
-- The form shows no mechanics or ability scores. It gives the story fields more room and adds
+- The form shows no mechanics or ability scores. It gives the story fields more room, with
   **Background** and **Speech style**, kept in the card's `extensions.story` (the engine's
   `Character` has no field for them, and `extensions` is already kept and exported). A story field
   may hold up to 2,000 characters.
@@ -1478,8 +1478,9 @@ campaign. Changing a campaign's style later does not change its characters.
   what it could not read. Any other error still blocks.
 - **Suggest fixes** asks only for the narrative form's fields and keeps only fixes for them, and
   the request carries no mechanics.
-- In the rules form, background and speech style are not edited; they are listed under
-  **Preserved data** and kept.
+- The rules form has **Background** and **Speech style** too (#1034). It writes one only when the
+  player changes it, so otherwise the card's value stays exactly as it was. **Suggest fixes**
+  does not ask about them in a rules campaign.
 
 Background and speech style reach the model in both play styles. The prompt's character layer is
 held to the engine fixtures and stays as it is, so a direct turn's scene context gets a section of its

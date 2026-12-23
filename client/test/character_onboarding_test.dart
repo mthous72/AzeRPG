@@ -240,6 +240,8 @@ void main() {
         );
         await tester.pump();
         expect(find.text('Unsaved changes'), findsOneWidget);
+        await tester.ensureVisible(find.text('Save changes'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Save changes'));
         await tester.pumpAndSettle();
         // Only Save changes produces these; Attach would save too (#401).
