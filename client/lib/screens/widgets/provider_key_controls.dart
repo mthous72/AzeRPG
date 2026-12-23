@@ -276,3 +276,26 @@ class KeyStatusBadge extends StatelessWidget {
     );
   }
 }
+
+/// The card of a provider's page: its summary and badges, then the rest.
+class ProviderCard extends StatelessWidget {
+  const ProviderCard({super.key, required this.header, required this.children});
+
+  final List<Widget> header;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(StorybookSpacing.medium),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ...header,
+          const SizedBox(height: StorybookSpacing.small),
+          ...children,
+        ],
+      ),
+    ),
+  );
+}
