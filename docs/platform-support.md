@@ -1475,6 +1475,13 @@ campaign. Changing a campaign's style later does not change its characters.
   player changes it, so otherwise the card's value stays exactly as it was. **Suggest fixes**
   does not ask about them in a rules campaign.
 
+**Randomize** rolls a full Character Card V2 from built-in tables, with no model request
+(`client/lib/services/local_randomizer.dart`, #1035): name, description, goals, personality,
+scenario, example messages, background, speech style and, for an NPC, a greeting. An adult age is
+rolled only when the description is rolled too; a description the player wrote keeps the age
+unknown, so Explicit mode stays off until one is entered. The greeting, scenario and example
+messages are not edited in the form; they are listed under **Preserved data**.
+
 Background and speech style reach the model in both play styles. The prompt's character layer is
 held to the engine fixtures and stays as it is, so a direct turn's scene context gets a section of its
 own after the other NPCs (`client/lib/engine/src/story_details.dart`): `Character details:`, one
