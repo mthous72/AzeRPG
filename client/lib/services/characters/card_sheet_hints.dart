@@ -1,4 +1,5 @@
-import '../../engine/engine.dart' show SrdRules, cutText, readReplyObject;
+import '../../engine/engine.dart'
+    show withAdultsOnlyRule, SrdRules, cutText, readReplyObject;
 import '../diagnostic_logger.dart';
 import '../inference_client.dart';
 import '../json_coerce.dart';
@@ -229,7 +230,7 @@ class ModelCardSheetSuggester implements CardSheetSuggester {
       try {
         reply = await task.client.generate(
           model: task.modelOrDefault,
-          systemPrompt: cardSheetInstructions(rules),
+          systemPrompt: withAdultsOnlyRule(cardSheetInstructions(rules)),
           userMessage: cardSheetMessage(card),
         );
       } on InferenceException catch (error) {

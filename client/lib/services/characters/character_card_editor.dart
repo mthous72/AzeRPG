@@ -34,6 +34,9 @@ enum CardField {
   personality('Personality', 'personality', kind: CardFieldKind.list),
   background('Background', 'background', storyExtra: true),
   speechStyle('Speech style', 'speech_style', storyExtra: true),
+  // Shown in every campaign, and not offered to card repair: a model must
+  // not choose a character's age (#1049).
+  age('Age', 'age', storyExtra: true),
   level('Level', 'level', kind: CardFieldKind.number, min: 1, max: 20),
   armorClass('Armor class', 'armor_class', kind: CardFieldKind.number, min: 0),
   hitPointsCurrent(
@@ -476,6 +479,10 @@ class CharacterCardEditor extends ChangeNotifier {
     } else if (name.length > 200) {
       result[CardField.name] = 'Use 200 characters or fewer.';
     }
+    final age = text(CardField.age).trim();
+    if (age.isNotEmpty && int.tryParse(age) == null) {
+      result[CardField.age] = 'Enter a whole number, or leave it blank.';
+    }
     if (narrative) {
       // The mechanics are kept as they are, so none is checked.
       for (final field in CardField.storyExtras) {
@@ -632,8 +639,9 @@ class CharacterCardEditor extends ChangeNotifier {
           field: mechanical[field.key]?.toString() ?? '',
         for (final field in CardField.abilities)
           field: abilities[field.key]?.toString() ?? '',
-        for (final field in CardField.storyExtras)
+        for (final field in [...CardField.storyExtras, CardField.age])
           field: switch (story[field.key]) {
+            final int value => '$value',
             final String value => value,
             _ => '',
           },
@@ -654,8 +662,12 @@ class CharacterCardEditor extends ChangeNotifier {
       character[field.key] = _list(text(field), field);
     }
     _writeReview(character);
+    // A rules campaign edits no other story extra.
+    _writeStory(character, [
+      if (narrative) ...CardField.storyExtras,
+      CardField.age,
+    ]);
     if (narrative) {
-      _writeStory(character);
       // The card's mechanics are kept exactly as they are.
       return character;
     }
@@ -755,13 +767,13 @@ class CharacterCardEditor extends ChangeNotifier {
 
   /// Puts the extra story fields in [character]'s `extensions.story`,
   /// leaving out the empty ones, and the rest of its extensions as they are.
-  void _writeStory(Map<String, dynamic> character) {
+  void _writeStory(Map<String, dynamic> character, List<CardField> fields) {
     final hadExtensions = character['extensions'] is Map;
     final extensions = Map<String, dynamic>.from(
       jsonMap(character['extensions']),
     );
     final story = Map<String, dynamic>.from(jsonMap(extensions['story']));
-    for (final field in CardField.storyExtras) {
+    for (final field in fields) {
       final value = text(field).trim();
       if (value.isEmpty) {
         story.remove(field.key);

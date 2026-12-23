@@ -1,11 +1,24 @@
-import '../../engine/engine.dart' show ContentLimits;
+import '../../engine/engine.dart'
+    show
+        CastAges,
+        ContentLimits,
+        ScenePresence,
+        sceneEdit,
+        sceneEditKey,
+        scenePresence;
+import 'campaign_cards.dart';
 import 'campaign_row_repository.dart';
 import '../engine_campaign.dart';
 import '../local_database.dart';
 import '../settings/explicit_mode_store.dart';
 
-export '../../engine/engine.dart' show ContentLimits;
+export '../../engine/engine.dart'
+    show CastAges, CastRole, ContentLimits, SceneMember, ScenePresence;
 export '../settings/explicit_mode_store.dart' show ExplicitModeStore;
+
+/// A campaign's characters under 18 or of unknown age, and which of the
+/// children are in the scene (#1049).
+typedef CampaignCastState = ({CastAges ages, ScenePresence presence});
 
 class ContentLimitsException implements Exception {
   const ContentLimitsException(this.message);
@@ -45,6 +58,45 @@ class ContentLimitsService {
     await _rows.get(campaignId),
     explicitModeAllowed: explicitModeAllowed,
   );
+
+  /// Who of [campaignId]'s characters the age rules hold something against,
+  /// and the children in the scene, which limit what is played whatever is
+  /// stored (#1049).
+  Future<CampaignCastState> castState(String campaignId) async {
+    final row = await _rows.get(campaignId);
+    final ages = await CampaignCards(_database).ages(row);
+    final turns = await LocalTurnRepository(_database)
+        .listForCampaign(campaignId);
+    return (
+      ages: ages,
+      presence: scenePresence(ages.minors, turns, row?[sceneEditKey]),
+    );
+  }
+
+  /// Records what the player says about who is in [campaignId]'s scene now:
+  /// the children there ([childIds]) and whether one with no card is
+  /// ([otherChild]). The story's later turns carry on from it.
+  Future<void> setScene(
+    String campaignId, {
+    required Set<String> childIds,
+    required bool otherChild,
+  }) async {
+    final turns = await LocalTurnRepository(_database)
+        .listForCampaign(campaignId);
+    await _rows.update(
+      campaignId,
+      (campaign) => {
+        ...campaign,
+        sceneEditKey: sceneEdit(
+          afterTurn: turns.isEmpty ? '' : '${turns.last['id']}',
+          childIds: childIds,
+          otherChild: otherChild,
+        ),
+      },
+      notFound: () =>
+          const ContentLimitsException('This campaign is not on this device.'),
+    );
+  }
 
   /// Stores [limits] as [campaignId]'s content limits.
   Future<void> set(String campaignId, ContentLimits limits) async {

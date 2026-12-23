@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../../engine/engine.dart' show cutText;
+import '../../engine/engine.dart' show withAdultsOnlyRule, cutText;
 import '../inference_client.dart';
 import '../model_router.dart';
 import 'character_card.dart';
@@ -249,8 +249,8 @@ class OpenRouterCardRepairer implements CardRepairer {
     try {
       reply = await task.client.generate(
         model: task.modelOrDefault,
-        systemPrompt: cardRepairInstructionsFor(
-          CardField.editable(narrative: narrative),
+        systemPrompt: withAdultsOnlyRule(
+          cardRepairInstructionsFor(CardField.editable(narrative: narrative)),
         ),
         userMessage: cardRepairMessage(
           fields: fields,

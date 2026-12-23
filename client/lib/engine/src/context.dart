@@ -495,6 +495,7 @@ LoadedCampaignContext loadCampaignContext({
   bool narrative = false,
   String houseRules = '',
   String contentLimits = '',
+  String whosThere = '',
   bool relationship = false,
   String relationshipStart = RelationshipBand.uncertain,
   double? partnerScore,
@@ -618,6 +619,8 @@ LoadedCampaignContext loadCampaignContext({
         relationshipNowInstructions(partner.name, primary.name, partnerScore),
       ],
       if (mechanics.isNotEmpty) mechanics,
+      // Who is in the scene, when a child could be (#1049).
+      if (whosThere.isNotEmpty) whosThere,
       if (campaignFacts && hiddenPinnedFacts.isNotEmpty) hiddenPinnedFacts,
       if (campaignFacts && hiddenFacts.isNotEmpty) hiddenFacts,
       if (primary != null && npcPrivateNotes.isNotEmpty) npcPrivateNotes,

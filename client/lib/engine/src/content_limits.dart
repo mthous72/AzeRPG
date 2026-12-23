@@ -305,6 +305,12 @@ String _levelSentence(String heat) => switch (heat) {
         'frank words.',
 };
 
+/// [instructions] followed by [adultsOnlyRule] (#1049), for the model
+/// requests other than a turn or an outline that write character or story
+/// text.
+String withAdultsOnlyRule(String instructions) =>
+    '$instructions\n\n$adultsOnlyRule';
+
 /// The protected safety-layer text for [limits]. [adultsOnlyRule] is always
 /// part of it; with no limits stored ([limits] null) it is all there is.
 /// With [ContentLimits.explicitMode] on it holds only the themes to avoid

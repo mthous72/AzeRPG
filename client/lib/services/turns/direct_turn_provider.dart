@@ -111,6 +111,9 @@ const storySummaryTimeLimit = Duration(minutes: 2);
 /// [InferenceException.contextExceeded]. [TurnTrace] records what was
 /// shrunk. With an unknown context the request is sent as built, and a
 /// provider's own context error gets the same message.
+/// The code of the failure when a turn is stopped by the age rule (#1049).
+const ageRuleCode = 'age_rule';
+
 class DirectTurnProvider implements TurnProvider {
   /// [models] picks each campaign's provider and model (#446). Without it,
   /// every campaign plays through [openRouter], as before #446.
@@ -488,6 +491,18 @@ class DirectTurnProvider implements TurnProvider {
       requested: built.model?.maxOutputTokens ?? client.maxOutputTokens,
       trace: trace,
     );
+    // No sexual content with a minor (#1049), checked here in code: on the
+    // player's input before anything is sent, then on the reply.
+    bool breaksRule(String text) => breaksAgeRule(
+      text,
+      childInScene: context.childInScene('$playerInput\n$text'),
+    );
+    TurnStreamException stopped() => TurnStreamException(
+      ageRuleMessage,
+      requestId: trace.requestId,
+      code: ageRuleCode,
+    );
+    if (breaksRule(playerInput)) throw stopped();
     // What the turn sends, for the play screen's Last prompt view (#471).
     // Once: a resend to the backup sends the same messages.
     yield TurnPromptSent(prompt);
@@ -498,6 +513,11 @@ class DirectTurnProvider implements TurnProvider {
     // Hides a short lead-in before the reply's JSON (#407), and JSON on a
     // line after longer text (#653).
     var narration = TurnReplyStream();
+    // With a minor in the campaign, or Explicit mode chosen, a sentence is
+    // shown only once it has passed the age check; other campaigns are
+    // checked as a whole below.
+    final gated = context.ages.minors.isNotEmpty || context.explicitChosen;
+    var held = '';
     // Sent again at most once after a failure that may clear (#530), and
     // at most once on the backup, only while no narration has been shown,
     // so none is shown twice (see [_transientWait] and [_switchOrFail]).
@@ -520,7 +540,18 @@ class DirectTurnProvider implements TurnProvider {
           abortTrigger: abortTrigger,
         )) {
           raw.write(chunk);
-          final text = narration.feed(chunk);
+          var text = narration.feed(chunk);
+          if (gated && text.isNotEmpty) {
+            if (breaksRule(narration.emitted)) {
+              yield const TurnEvent.restart();
+              throw stopped();
+            }
+            held += text;
+            final end = held.lastIndexOf(RegExp(r'[.!?\n]["”\x27)*]*\s'));
+            final cut = end < 0 ? 0 : end + 1;
+            text = held.substring(0, cut);
+            held = held.substring(cut);
+          }
           if (text.isNotEmpty) {
             yield TurnEvent.narration(text);
           } else {
@@ -555,8 +586,7 @@ class DirectTurnProvider implements TurnProvider {
         // story, and leave out the state updates that did not arrive whole
         // (#481). Cut off before any story, the turn fails as before.
         if (error.code == ChatClient.truncatedCode) {
-          final rest = narration.finish();
-          if (rest.isNotEmpty) yield TurnEvent.narration(rest);
+          held += narration.finish();
           if (narration.emitted.trim().isNotEmpty) {
             trace.cutOff = true;
             break;
@@ -580,6 +610,7 @@ class DirectTurnProvider implements TurnProvider {
         if (resend == _Resend.afterWait) {
           raw.clear();
           narration = TurnReplyStream();
+          held = '';
           continue;
         }
         // A refused reply that showed text is discarded before the replay
@@ -590,6 +621,7 @@ class DirectTurnProvider implements TurnProvider {
         }
         raw.clear();
         narration = TurnReplyStream();
+        held = '';
         trace.model = route.model;
         yield TurnEvent.stateOutcome(route.notice);
       }
@@ -605,7 +637,11 @@ class DirectTurnProvider implements TurnProvider {
       );
     }
     // A short reply is held back until its format is known.
-    final rest = narration.finish();
+    final rest = held + narration.finish();
+    if (breaksRule(narration.emitted)) {
+      yield const TurnEvent.restart();
+      throw stopped();
+    }
     if (rest.isNotEmpty) yield TurnEvent.narration(rest);
     // As JSON, so the cut-off reply's narration is read as it was shown.
     var saveRaw = trace.cutOff
@@ -639,6 +675,16 @@ class DirectTurnProvider implements TurnProvider {
           'proposals': recovered.proposals,
         });
       }
+    }
+    // The whole reply, its updates included, before any of it is saved.
+    // And a child the reply itself reports as there.
+    if (breaksRule(raw.toString()) ||
+        breaksRule(saveRaw) ||
+        (hasSexualContent(narration.emitted) &&
+            (sceneReportIn(readTurnReply(saveRaw).proposals)?.childPresent ??
+                false))) {
+      yield const TurnEvent.restart();
+      throw stopped();
     }
     final saved = await engine.save(
       context: context,

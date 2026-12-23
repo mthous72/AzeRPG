@@ -1,5 +1,6 @@
 // The request that finds the separate characters one card describes (#785).
 // No real model is asked: the client and the model router are fakes.
+import 'package:azerpg_client/engine/engine.dart' show withAdultsOnlyRule;
 import 'package:azerpg_client/services/characters/card_character_suggester.dart';
 import 'package:azerpg_client/services/diagnostic_logger.dart';
 import 'package:azerpg_client/services/model_router.dart';
@@ -70,7 +71,10 @@ void main() {
 
     expect(models.asked, ['defaults:characters']);
     expect(client.requests.single.model, 'test/default');
-    expect(client.requests.single.system, cardCharactersInstructions);
+    expect(
+      client.requests.single.system,
+      withAdultsOnlyRule(cardCharactersInstructions),
+    );
     expect(found.dropped, 0);
     expect(
       [for (final c in found.characters) c.name],

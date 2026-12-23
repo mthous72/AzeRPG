@@ -1,4 +1,5 @@
-import '../../engine/engine.dart' show pyPromptLine, readReplyObject;
+import '../../engine/engine.dart'
+    show withAdultsOnlyRule, pyPromptLine, readReplyObject;
 import '../card_import/lorebook_reader.dart';
 import '../diagnostic_logger.dart';
 import '../inference_client.dart';
@@ -54,9 +55,11 @@ class ModelLorebookSuggester implements LorebookSuggester {
       try {
         reply = await task.client.generate(
           model: task.modelOrDefault,
-          systemPrompt: characters
-              ? lorebookSuggestInstructionsWithCharacters
-              : lorebookSuggestInstructions,
+          systemPrompt: withAdultsOnlyRule(
+            characters
+                ? lorebookSuggestInstructionsWithCharacters
+                : lorebookSuggestInstructions,
+          ),
           userMessage: lorebookSuggestMessage(shown, characterName),
         );
       } on InferenceException catch (error) {

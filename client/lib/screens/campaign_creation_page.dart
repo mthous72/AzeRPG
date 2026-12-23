@@ -15,6 +15,7 @@ import '../services/campaigns/campaign_fill_failure.dart';
 import '../services/campaigns/campaign_fill_generator.dart';
 import '../services/campaigns/campaign_store.dart';
 import '../services/campaigns/campaign_title.dart';
+import '../engine/engine.dart' show characterAge, isMinor;
 import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/character_generator.dart';
@@ -1302,6 +1303,29 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       if (_edited.contains(character.id)) character.id: character.json,
   };
 
+  /// The chosen characters and the parts they play.
+  List<(SavedCharacter, CharacterRole, String)> get _chosen => [
+    for (final MapEntry(:key, :value) in _characters.entries)
+      (value, key, key.label),
+    for (final npc in [..._npcs, ..._otherNpcs])
+      (npc, CharacterRole.npc, 'NPC'),
+  ];
+
+  /// Those with no age on their card, which keeps Explicit mode off (#1049).
+  List<SceneMember> get _missingAges => [
+    for (final (character, _, _) in _chosen)
+      if (!isMinor(character.json) && characterAge(character.json) == null)
+        SceneMember(id: character.id, name: character.name),
+  ];
+
+  Future<void> _addAge(SceneMember member) async {
+    for (final (character, role, label) in _chosen) {
+      if (character.id == member.id) {
+        return _edit(character, role, roleLabel: label);
+      }
+    }
+  }
+
   /// Edits [current], a chosen character, in the full character editor
   /// (#736). Saving changes only this new campaign's card: it is kept on
   /// the page and stored as the campaign's own copy at Create or Play, so
@@ -1765,6 +1789,8 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               value: _limits ?? const ContentLimits(),
               explicitMode: widget.explicitMode,
               enabled: !_saving,
+              missingAges: _missingAges,
+              onAddAge: _addAge,
               onChanged: (limits) => setState(() => _limits = limits),
             ),
           ],

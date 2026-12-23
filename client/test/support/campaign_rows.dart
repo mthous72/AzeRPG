@@ -16,12 +16,19 @@ Future<void> saveCampaignRows(
     'name': 'Ari',
     'role': 'user',
     'description': 'A courier.',
+    // Adults, as Explicit mode needs (#1049).
+    'extensions': {
+      'story': {'age': 30},
+    },
   });
   await database.put('characters', 'npc-$id', {
     'id': 'npc-$id',
     'name': 'Edrin',
     'role': 'npc',
     'description': 'The harbor master.',
+    'extensions': {
+      'story': {'age': 45},
+    },
   });
   await database.put('campaigns', id, {
     'id': id,

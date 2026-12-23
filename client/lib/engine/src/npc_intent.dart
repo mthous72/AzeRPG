@@ -16,6 +16,7 @@ library;
 import 'dart:convert';
 
 import 'check_decision.dart' show checkSeed;
+import 'content_limits.dart' show withAdultsOnlyRule;
 import 'context.dart' show ChatMessage;
 import 'py_random.dart';
 import 'py_text.dart' show cutText;
@@ -125,7 +126,10 @@ List<ChatMessage> npcIntentMessages({
         ? "The game master's direction: $playerInput"
         : "$player's action: $playerInput",
   ].join('\n');
-  return [ChatMessage('system', system), ChatMessage('user', user)];
+  return [
+    ChatMessage('system', withAdultsOnlyRule(system)),
+    ChatMessage('user', user),
+  ];
 }
 
 /// What [text] holds, for the NPCs named in [names] (any other name is
