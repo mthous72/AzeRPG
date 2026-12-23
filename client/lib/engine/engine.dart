@@ -58,6 +58,7 @@ export 'src/outline_edits.dart';
 export 'src/outline_position.dart';
 export 'src/outline_progress.dart';
 export 'src/outline_reply.dart';
+export 'src/outline_story.dart';
 export 'src/pacing.dart';
 export 'src/play_style.dart';
 export 'src/py_json.dart' show pyJsonDecode;

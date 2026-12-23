@@ -162,63 +162,55 @@ class DeviceTurnEngine {
   /// the primary NPC's card (with the campaign's `opening_greeting`), else
   /// from the player character's card. Within a card, `chooseCardGreeting`
   /// picks it. A campaign with no primary NPC (#432) has no NPC name.
-  Future<OpeningContext> openingContext(
-    TurnContext context,
-    TurnTrace trace,
-  ) => _readable(trace, () async {
-    if (!context.charactersReadable) throw _invalid(trace);
-    final campaign = context.campaign;
-    final user = context.user;
-    final npcId = campaign.primaryNpcId;
-    final npc = context.npc;
-    if (campaign.isGameMaster) return _gameMasterOpening(context, trace);
-    if (user == null || user.role != CharacterRole.user) {
-      throw TurnStreamException(
-        "The campaign's player character is missing.",
-        requestId: trace.requestId,
-        code: TurnContextError.characterMissing,
-      );
-    }
-    if (npcId != null && (npc == null || npc.role != CharacterRole.npc)) {
-      throw TurnStreamException(
-        "The campaign's main NPC is missing.",
-        requestId: trace.requestId,
-        code: TurnContextError.characterMissing,
-      );
-    }
-    final row = context.row;
-    final npcGreetings = npcId == null || npc == null
-        ? const <String>[]
-        : cardGreetings(context.card(npcId));
-    final userGreetings = cardGreetings(context.card(campaign.userCharacterId));
-    // The chosen card's greeting; with none there, the other card's.
-    final userChosen = campaignOpeningUserGreeting(row);
-    final npcGreeting = chooseCardGreeting(
-      npcGreetings,
-      chosen: userChosen == null ? campaignOpeningGreeting(row) : null,
-    );
-    final userGreeting = chooseCardGreeting(userGreetings, chosen: userChosen);
-    final fromUser =
-        (userChosen != null && userGreeting != null) || npcGreeting == null;
-    final greeting = fromUser ? userGreeting : npcGreeting;
-    return OpeningContext(
-      userName: user.name,
-      npcName: npc?.name,
-      premise: campaign.premise,
-      hook: CampaignSettingsRandomizer.openingHook(
-        campaign.promptSettings.storyTone,
-      ),
-      cardGreeting: greeting == null
-          ? null
-          : fillGreetingMacros(
-              greeting,
-              fromUser: fromUser,
-              userName: user.name,
-              npcName: npc?.name,
-            ),
-      greetingFromUser: greeting != null && fromUser,
-    );
-  });
+  Future<OpeningContext> openingContext(TurnContext context, TurnTrace trace) =>
+      _readable(trace, () async {
+        if (!context.charactersReadable) throw _invalid(trace);
+        final campaign = context.campaign;
+        final user = context.user;
+        final npcId = campaign.primaryNpcId;
+        final npc = context.npc;
+        if (campaign.isGameMaster) return _gameMasterOpening(context, trace);
+        if (user == null || user.role != CharacterRole.user) {
+          throw TurnStreamException(
+            "The campaign's player character is missing.",
+            requestId: trace.requestId,
+            code: TurnContextError.characterMissing,
+          );
+        }
+        if (npcId != null && (npc == null || npc.role != CharacterRole.npc)) {
+          throw TurnStreamException(
+            "The campaign's main NPC is missing.",
+            requestId: trace.requestId,
+            code: TurnContextError.characterMissing,
+          );
+        }
+        final row = context.row;
+        final chosen = openingCardGreeting(
+          user: context.card(campaign.userCharacterId),
+          npc: npcId == null || npc == null ? null : context.card(npcId),
+          chosen: campaignOpeningGreeting(row),
+          chosenFromUser: campaignOpeningUserGreeting(row),
+        );
+        final greeting = chosen?.text;
+        final fromUser = chosen?.fromUser ?? false;
+        return OpeningContext(
+          userName: user.name,
+          npcName: npc?.name,
+          premise: campaign.premise,
+          hook: CampaignSettingsRandomizer.openingHook(
+            campaign.promptSettings.storyTone,
+          ),
+          cardGreeting: greeting == null
+              ? null
+              : fillGreetingMacros(
+                  greeting,
+                  fromUser: fromUser,
+                  userName: user.name,
+                  npcName: npc?.name,
+                ),
+          greetingFromUser: greeting != null && fromUser,
+        );
+      });
 
   /// What a game master story's opening is made from (#780): the premise
   /// and opening hook, and a card greeting with its macros filled, where

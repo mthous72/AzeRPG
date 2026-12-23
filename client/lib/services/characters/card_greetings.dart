@@ -25,6 +25,45 @@ List<String> cardGreetings(Map<String, dynamic>? characterRow) {
   ];
 }
 
+/// A card's scenario as written, or '' when it has none: the first of
+/// `extensions.scenario` and `extensions.unmapped_fields.scenario` that is
+/// text and not blank.
+String cardScenario(Map<String, dynamic>? characterRow) {
+  final extensions = jsonMap(characterRow?['extensions']);
+  for (final value in [
+    extensions['scenario'],
+    jsonMap(extensions['unmapped_fields'])['scenario'],
+  ]) {
+    if (value is String && value.trim().isNotEmpty) return value;
+  }
+  return '';
+}
+
+/// The greeting a campaign opens with, from the primary NPC's card [npc]
+/// (at [chosen]) or the player character's card [user] (at
+/// [chosenFromUser], #477): the user's when [chosenFromUser] is set and that
+/// card has one, else the NPC's, else the user's. Null when neither card has
+/// one.
+({String text, bool fromUser})? openingCardGreeting({
+  Map<String, dynamic>? user,
+  Map<String, dynamic>? npc,
+  int? chosen,
+  int? chosenFromUser,
+}) {
+  final npcGreeting = chooseCardGreeting(
+    cardGreetings(npc),
+    chosen: chosenFromUser == null ? chosen : null,
+  );
+  final userGreeting = chooseCardGreeting(
+    cardGreetings(user),
+    chosen: chosenFromUser,
+  );
+  final fromUser =
+      (chosenFromUser != null && userGreeting != null) || npcGreeting == null;
+  final text = fromUser ? userGreeting : npcGreeting;
+  return text == null ? null : (text: text, fromUser: fromUser);
+}
+
 /// A card's example messages (`mes_example`, #1031) as written, or '' when
 /// it has none: the first of `extensions.mes_example` and
 /// `extensions.unmapped_fields.mes_example` that is text and not blank.
