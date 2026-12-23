@@ -1,0 +1,272 @@
+// An outline request says how the story starts and where it is now (#1041).
+import 'dart:convert';
+
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/engine_state_store.dart';
+import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/outlines/outline_service.dart';
+import 'package:azerpg_client/services/provider_mode.dart';
+import 'package:azerpg_client/services/turns/campaign_opening.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
+
+import 'support/campaign_rows.dart';
+import 'support/fakes.dart';
+import 'support/memory_database.dart';
+import 'support/sse.dart';
+
+const id = 'c';
+
+const parameters = <String, dynamic>{
+  'mode': 'guided',
+  'brief': 'Reach the harbour.',
+  'act_count': 1,
+  'scenes_per_act': 1,
+  'beats_per_scene': 1,
+};
+
+final reply = jsonEncode({
+  'acts': [
+    {
+      'title': 'The Storm Road',
+      'purpose': 'Get to the harbour.',
+      'scenes': [
+        {
+          'title': 'The Gate',
+          'objective': 'Get past the gate.',
+          'director_notes': 'It closes at dusk.',
+          'beats': [
+            {
+              'title': 'Offer',
+              'objective': 'Decide whether to trust Edrin.',
+              'player_summary': 'Edrin offers a way through.',
+              'director_notes': 'Edrin is paid off.',
+            },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
+void main() {
+  late MemoryDatabase database;
+  late List<Map<String, dynamic>> requests;
+
+  setUp(() async {
+    database = MemoryDatabase();
+    requests = [];
+    await saveCampaignRows(database, id);
+  });
+
+  /// The system and user messages of the outline request.
+  Future<(String, String)> ask() async {
+    await OutlineService(
+      database: database,
+      mode: ProviderMode.direct,
+      openRouter: OpenRouterClient(
+        keyStore: FakeKeyStore(key: 'sk-test'),
+        httpClient: MockClient.streaming((request, body) async {
+          requests.add(
+            jsonDecode(await utf8.decoder.bind(body).join())
+                as Map<String, dynamic>,
+          );
+          return sseResponse([openRouterDelta(reply), openRouterDone]);
+        }),
+      ),
+    ).generate(id, parameters);
+    final messages = requests.single['messages'] as List;
+    return (
+      (messages.first as Map)['content'] as String,
+      (messages.last as Map)['content'] as String,
+    );
+  }
+
+  /// The story part's line [label], decoded, or null when it has none.
+  String? part(String system, String label) {
+    final prefix = '- $label: ';
+    final found = system.split('\n').where((line) => line.startsWith(prefix));
+    return found.isEmpty
+        ? null
+        : jsonDecode(found.single.substring(prefix.length)) as String;
+  }
+
+  Future<void> npc(Map<String, dynamic> extensions) =>
+      database.put('characters', 'npc-$id', {
+        'id': 'npc-$id',
+        'name': 'Edrin',
+        'role': 'npc',
+        'description': 'The harbor master.',
+        'extensions': extensions,
+      });
+
+  Future<void> turn(int sequence, String input, String narration) =>
+      database.put('turns', 't$sequence', {
+        'id': 't$sequence',
+        'campaign_id': id,
+        'sequence': sequence,
+        'player_input': input,
+        'narration': narration,
+        if (input.isEmpty) openingKey: 'card',
+      });
+
+  test('a blank premise sends no Premise line, and the card says how the '
+      'story starts', () async {
+    await saveCampaignRows(database, id, campaign: {'premise': ''});
+    await npc({
+      'scenario': '{{char}} finds {{user}} at the gate.',
+      'first_mes': '"You are late, {{user}}," {{char}} says.',
+    });
+
+    final (system, user) = await ask();
+
+    expect(user, isNot(contains('Premise:')));
+    expect(part(system, 'scenario'), 'Edrin finds Ari at the gate.');
+    expect(part(system, 'opening'), '"You are late, Ari," Edrin says.');
+    expect(system, contains(outlineStoryContinues));
+    expect(part(system, 'so far'), isNull);
+  });
+
+  test('a long scenario is shortened, not dropped, and given once', () async {
+    await npc({'scenario': 'A storm. ${'x' * 5000}'});
+
+    final (system, _) = await ask();
+
+    final scenario = part(system, 'scenario')!;
+    expect(scenario, startsWith('A storm. '));
+    expect(scenario, endsWith('...'));
+    expect(scenario.length, maxOutlineScenarioLength);
+    expect('A storm. '.allMatches(system).length, 1);
+    expect(system, isNot(contains(outlineStoryContinues)));
+  });
+
+  test('fields under unmapped_fields are pruned one by one', () async {
+    await npc({
+      'unmapped_fields': {
+        'scenario': 'The tide is out.',
+        'mes_example': 'EXAMPLE ${'x' * 900}',
+        'system_prompt': 'SYSTEM',
+        'tags': ['harbour'],
+      },
+    });
+
+    final (system, _) = await ask();
+
+    expect(part(system, 'scenario'), 'The tide is out.');
+    expect(system, contains('"tags":["harbour"]'));
+    expect(system, isNot(contains('EXAMPLE')));
+    expect(system, isNot(contains('SYSTEM')));
+  });
+
+  test('the greeting the player picked is the opening', () async {
+    await saveCampaignRows(database, id, campaign: {'opening_greeting': 1});
+    await npc({
+      'first_mes': 'The first greeting.',
+      'alternate_greetings': ['The picked greeting.'],
+    });
+
+    final (system, _) = await ask();
+
+    expect(part(system, 'opening'), 'The picked greeting.');
+    expect(system, isNot(contains('The first greeting.')));
+  });
+
+  test(
+    'a story in progress gives its opening, summary and latest turns',
+    () async {
+      await npc({'first_mes': 'The card greeting.'});
+      await turn(0, '', 'The narrated opening.');
+      for (var n = 1; n <= 5; n++) {
+        await turn(n, 'I take step $n.', 'Result $n.');
+      }
+      await EngineStateStore(database).saveStorySummary(
+        id,
+        const StoredStorySummary(
+          summary: 'Ari reached the gate.',
+          throughSequence: 2,
+          throughTurnId: 't2',
+        ),
+      );
+
+      final (system, _) = await ask();
+
+      expect(part(system, 'opening'), 'The narrated opening.');
+      expect(system, isNot(contains('The card greeting.')));
+      final soFar = part(system, 'so far')!;
+      expect(soFar, startsWith('Ari reached the gate.'));
+      expect(soFar, contains('Player: I take step 3.\nNarration: Result 3.'));
+      expect(soFar, endsWith('Player: I take step 5.\nNarration: Result 5.'));
+      expect(soFar, isNot(contains('step 2.')));
+    },
+  );
+
+  test('a game master story fills {{user}} with another NPC, and a written '
+      'premise stands in for the greeting', () async {
+    Future<void> story(String premise) => saveCampaignRows(
+      database,
+      id,
+      campaign: {
+        'premise': premise,
+        'story_kind': StoryKind.gameMaster,
+        'user_character_id': null,
+        'additional_npc_ids': ['npc-bram'],
+        'opening_greeting': 0,
+      },
+    );
+    await story('');
+    await database.put('characters', 'npc-bram', {
+      'id': 'npc-bram',
+      'name': 'Bram',
+      'role': 'npc',
+      'description': 'A smuggler.',
+    });
+    await npc({
+      'scenario': '{{char}} owes {{user}}.',
+      'first_mes': '{{char}} waits for {{user}}.',
+    });
+
+    final (system, _) = await ask();
+
+    expect(part(system, 'scenario'), 'Edrin owes Bram.');
+    expect(part(system, 'opening'), 'Edrin waits for Bram.');
+
+    requests.clear();
+    await story('A debt comes due.');
+    final (written, user) = await ask();
+
+    expect(user, contains('Premise: A debt comes due.'));
+    expect(part(written, 'opening'), isNull);
+  });
+
+  test('story tone and world rules are given', () async {
+    await saveCampaignRows(
+      database,
+      id,
+      campaign: {
+        'prompt_settings': {
+          'story_tone': 'Grim and slow.',
+          'world_rules': 'Iron burns the fae.',
+        },
+      },
+    );
+
+    final (system, _) = await ask();
+
+    expect(part(system, 'story and tone'), 'Grim and slow.');
+    expect(part(system, 'world rules'), 'Iron burns the fae.');
+  });
+
+  test('the newest turn keeps its end when it is too long', () {
+    final text = outlineSoFarText(
+      turns: [
+        (input: 'I wait.', narration: 'Old.'),
+        (input: 'I run.', narration: '${'y' * 6000} The bridge falls.'),
+      ],
+    );
+
+    expect(text.length, lessThanOrEqualTo(maxOutlineSoFarLength));
+    expect(text, startsWith('...'));
+    expect(text, endsWith('The bridge falls.'));
+    expect(text, isNot(contains('Old.')));
+  });
+}

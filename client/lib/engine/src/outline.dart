@@ -73,7 +73,9 @@ class OutlineGenerator {
     final listed = request.constraints.map((item) => '- $item').join('\n');
     final constraints = listed.isEmpty ? '- None' : listed;
     return 'Create a reviewable campaign outline. Return structured data only.\n'
-        'Campaign: ${campaign.title}\nPremise: ${campaign.premise}\n'
+        'Campaign: ${campaign.title}\n'
+        // A blank premise is left out (#1041).
+        '${campaign.premise.trim().isEmpty ? '' : 'Premise: ${campaign.premise}\n'}'
         'Mode: ${request.mode}\nBrief: ${request.brief}\n'
         'Acts: ${request.actCount}; scenes per act: ${request.scenesPerAct}; '
         'beats per scene: ${request.beatsPerScene}\n$modeInstruction\n'

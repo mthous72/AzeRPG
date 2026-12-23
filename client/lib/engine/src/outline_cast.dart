@@ -126,8 +126,14 @@ Map<String, dynamic>? outlineCardJson(Map<String, dynamic>? row) {
       final description = pyPromptLine(value, maxOutlineCardDescriptionLength);
       if (description.isNotEmpty) card[key] = description;
     } else if (key == _extensionsKey && value is Map) {
+      // A card saved by the editor keeps its extra fields together under
+      // `unmapped_fields`. They are pruned one by one, like the others
+      // (#1041); a field also held directly is the direct one.
+      final unmapped = value['unmapped_fields'];
+      final fields = {if (unmapped is Map) ...unmapped, ...value}
+        ..remove('unmapped_fields');
       final extensions = _prune({
-        for (final MapEntry(:key, :value) in value.entries)
+        for (final MapEntry(:key, :value) in fields.entries)
           if (!_deniedExtensions.contains(key)) key: value,
       }, limited: false);
       if (!identical(extensions, _drop)) card[key] = extensions;

@@ -82,7 +82,8 @@ class OutlineReplyError extends EngineError {
 /// them instead (#783).
 /// [places] (see `outlinePlacesText`), when not empty, follows the
 /// instructions, and [cast] (see `outlineCastText`), when not empty,
-/// follows the places, before the safety part.
+/// follows the places, and [story] (see `outlineStoryText`), when not empty,
+/// follows the cast, all before the safety part.
 String outlineSystemPrompt(
   Campaign campaign, {
   bool relationship = false,
@@ -91,6 +92,7 @@ String outlineSystemPrompt(
   String contentLimits = '',
   String places = '',
   String cast = '',
+  String story = '',
 }) {
   final start = relationship ? relationshipOutlineStart(relationshipStart) : '';
   final arc = relationshipPair == null
@@ -105,7 +107,8 @@ String outlineSystemPrompt(
             : '$outlineInstructions\n\n$arc\n\n$start'
       : outlineInstructions;
   final placed = places.isEmpty ? planned : '$planned\n\n$places';
-  final instructions = cast.isEmpty ? placed : '$placed\n\n$cast';
+  final peopled = cast.isEmpty ? placed : '$placed\n\n$cast';
+  final instructions = story.isEmpty ? peopled : '$peopled\n\n$story';
   final safety = withContentLimits(
     campaign.promptSettings.contentBoundaries,
     contentLimits,

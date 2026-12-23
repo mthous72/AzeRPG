@@ -1,15 +1,18 @@
 import '../../engine/engine.dart';
 import '../crash/turn_events.dart';
 import '../campaigns/campaign_cards.dart';
+import '../characters/card_greetings.dart';
 import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../local_database.dart';
 import '../inference_client.dart';
+import '../json_coerce.dart';
 import '../model_router.dart';
 import '../provider_mode.dart';
 import '../settings/director_mode_store.dart';
 import '../settings/explicit_mode_store.dart';
+import '../turns/campaign_opening.dart';
 
 /// An outline could not be generated. [message] is safe to show the
 /// player; [code] is the category for diagnostics.
@@ -258,6 +261,9 @@ class OutlineService {
       final cast = mode == ProviderMode.direct
           ? await _readCast(row)
           : const <OutlineCastCard>[];
+      final story = mode == ProviderMode.direct
+          ? await _readStory(campaign, row)
+          : '';
       if (mode == ProviderMode.direct) fields['cast_cards'] = cast.length;
       void onAct(int act, int total) {
         fields['acts_written'] = act - 1;
@@ -274,6 +280,7 @@ class OutlineService {
           limits,
           outlinePlacesText(map),
           outlineCastText(cast),
+          story: story,
           pair: pair,
           onAct: onAct,
         ),
@@ -752,6 +759,7 @@ class OutlineService {
     Map<String, dynamic>? campaign,
   ) async {
     final cards = CampaignCards(_database);
+    final scenarioFrom = (await _scenarioCard(campaign))?['id'];
     Future<Map<String, dynamic>?> card(
       Object? id, {
       bool npcOnly = false,
@@ -761,7 +769,10 @@ class OutlineService {
         final row = await cards.cardIn(campaign, id);
         if (row == null) return null;
         if (npcOnly && row['role'] != CharacterRole.npc) return null;
-        return outlineCardJson(row);
+        // The scenario the story part gives is not given twice (#1041).
+        return outlineCardJson(
+          id == scenarioFrom ? _withoutScenario(row) : row,
+        );
       } on EngineValueError {
         return null;
       } on TypeError {
@@ -795,6 +806,129 @@ class OutlineService {
       others++;
     }
     return cast;
+  }
+
+  /// The card [id] as [campaign] has it, or null when there is none or it
+  /// cannot be read.
+  Future<Map<String, dynamic>?> _card(
+    Map<String, dynamic>? campaign,
+    Object? id,
+  ) async {
+    if (id is! String || id.isEmpty) return null;
+    try {
+      return await CampaignCards(_database).cardIn(campaign, id);
+    } on EngineValueError {
+      return null;
+    } on TypeError {
+      return null;
+    }
+  }
+
+  /// The card whose scenario the outline is told: the primary NPC's, else
+  /// the player character's. Null when neither has one.
+  Future<Map<String, dynamic>?> _scenarioCard(
+    Map<String, dynamic>? campaign,
+  ) async {
+    for (final key in ['primary_npc_id', 'user_character_id']) {
+      final row = await _card(campaign, campaign?[key]);
+      if (row != null && cardScenario(row).isNotEmpty) return row;
+    }
+    return null;
+  }
+
+  static Map<String, dynamic> _withoutScenario(Map<String, dynamic> row) {
+    final extensions = {...jsonMap(row['extensions'])}..remove('scenario');
+    if (extensions['unmapped_fields'] case final Map unmapped) {
+      extensions['unmapped_fields'] = {...unmapped}..remove('scenario');
+    }
+    return {...row, 'extensions': extensions};
+  }
+
+  /// Where the story of [campaign] (stored as [row]) starts and is now, as
+  /// `outlineStoryText` (#1041): its story tone and world rules, a card's
+  /// scenario, the opening (as narrated once the story has started, else the
+  /// card greeting it will open with) and the play since.
+  Future<String> _readStory(
+    Campaign campaign,
+    Map<String, dynamic>? row,
+  ) async {
+    final user = await _card(row, row?['user_character_id']);
+    final npc = await _card(row, row?['primary_npc_id']);
+    final gameMaster = campaign.isGameMaster;
+    var userName = jsonText(user?['name']).trim();
+    // A game master story has no player: `{{user}}` is another NPC.
+    for (final id in additionalNpcIds(row)) {
+      if (userName.isNotEmpty) break;
+      userName = jsonText((await _card(row, id))?['name']).trim();
+    }
+    if (userName.isEmpty) userName = 'someone';
+    final npcName = npc == null ? null : jsonText(npc['name']).trim();
+
+    final source = await _scenarioCard(row);
+    final scenario = source == null
+        ? ''
+        : fillGreetingMacros(
+            cardScenario(source),
+            fromUser: source['id'] == row?['user_character_id'],
+            userName: userName,
+            npcName: npcName,
+          );
+
+    int sequence(Map<String, dynamic> turn) =>
+        turn['sequence'] is num ? (turn['sequence'] as num).toInt() : 0;
+    final turns = [...await _database.listCampaignItems('turns', campaign.id)]
+      ..sort((a, b) => sequence(a).compareTo(sequence(b)));
+
+    var opening = '';
+    // Before the story starts: a premise the game master wrote opens it, and
+    // a greeting only when one was chosen (#781).
+    if (turns.isEmpty &&
+        (!gameMaster ||
+            (campaign.premise.trim().isEmpty &&
+                campaignOpeningGreeting(row) != null))) {
+      final greeting = openingCardGreeting(
+        user: user,
+        npc: npc,
+        chosen: campaignOpeningGreeting(row),
+        chosenFromUser: campaignOpeningUserGreeting(row),
+      );
+      if (greeting != null) {
+        opening = fillGreetingMacros(
+          greeting.text,
+          fromUser: greeting.fromUser,
+          userName: userName,
+          npcName: npcName,
+        );
+      }
+    }
+    final ids = <String>[];
+    final played = <({String input, String narration})>[];
+    for (final turn in turns) {
+      final narration = stripSpeakerTags(jsonText(turn['narration']));
+      final input = jsonText(turn['player_input']);
+      if (input.trim().isNotEmpty) {
+        ids.add(jsonText(turn['id']));
+        played.add((input: input, narration: narration));
+      } else if (turn[openingKey] is String) {
+        opening = narration;
+      }
+    }
+
+    // A summary whose last turn is gone is not used.
+    final summary = await _state.storySummary(campaign.id);
+    return outlineStoryText(
+      storyTone: campaign.promptSettings.storyTone,
+      worldRules: campaign.promptSettings.worldRules,
+      scenario: scenario,
+      opening: opening,
+      soFar: outlineSoFarText(
+        summary: summary != null && ids.contains(summary.throughTurnId)
+            ? summary.summary
+            : '',
+        turns: played,
+        gameMaster: gameMaster,
+      ),
+    );
   }
 
   static const _unreadable = "This campaign's saved data could not be read.";
@@ -831,6 +965,7 @@ class OutlineService {
     String contentLimits,
     String places,
     String cast, {
+    String story = '',
     (String, String)? pair,
     OutlineActProgress? onAct,
   }) {
@@ -866,6 +1001,7 @@ class OutlineService {
                 contentLimits: contentLimits,
                 places: places,
                 cast: cast,
+                story: story,
               ),
             },
             {'role': 'user', 'content': prompt},
