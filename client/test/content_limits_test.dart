@@ -355,7 +355,11 @@ void main() {
       );
 
       expect(campaignContentLimits(campaigns.saved.first), strict);
-      expect(campaigns.saved.last.containsKey(contentLimitsKey), isFalse);
+      // With none chosen, the defaults the settings show are stored (#1048).
+      expect(
+        campaignContentLimits(campaigns.saved.last),
+        const ContentLimits(),
+      );
     });
 
     test('travel in a bundle, and unreadable ones are refused', () async {

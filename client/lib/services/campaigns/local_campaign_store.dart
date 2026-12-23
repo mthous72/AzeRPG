@@ -341,8 +341,9 @@ class LocalCampaignStore implements CampaignStore, GameMasterStoryStore {
           type == CampaignType.relationship &&
           relationshipPartnerId != null)
         relationshipPartnerKey: relationshipPartnerId,
-      if (contentLimits != null)
-        contentLimitsKey: ContentLimits.fromJson(contentLimits).toJson(),
+      // A new campaign keeps the limits its settings show, so the model is
+      // told them (#1048). Campaigns saved before this have none stored.
+      contentLimitsKey: ContentLimits.fromJson(contentLimits).toJson(),
       if (cleanHouseRules(houseRules) case final rules when rules.isNotEmpty)
         houseRulesKey: rules,
       if (EngineRules.fromJson(engineRules) case final rules

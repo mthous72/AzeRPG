@@ -522,7 +522,9 @@ after the content boundaries. Campaign instructions are player text in a separat
 so they cannot override them (ADR-006). The safety layer always ends with an adults-only rule:
 romantic or sexual content only between adult characters, never with a child or a character who
 is or seems under 18, whatever the settings, the campaign or the player say. A campaign with no
-limits stored, including every campaign made before them, gets that rule alone. Characters have
+limits stored gets that rule alone. A new campaign stores the defaults its settings show (romance
+on, fade to black, steer away) when none are chosen (#1048); campaigns saved without limits stay
+as they are. Characters have
 no recorded age, so the engine cannot check ages itself: the protected rule is the guarantee.
 
 The limits are set, optionally, on the new campaign page, and changed from the play screen's

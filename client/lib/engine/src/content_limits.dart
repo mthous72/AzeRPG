@@ -65,8 +65,8 @@ const adultsOnlyRule =
 
 /// A campaign's content limits. The defaults are what a player starts
 /// from when setting them: romance on, fade to black, no themes, steering
-/// away and Explicit mode off. A campaign with none stored has only
-/// [adultsOnlyRule].
+/// away and Explicit mode off. A new campaign stores them (#1048); an older
+/// one with none stored has only [adultsOnlyRule].
 class ContentLimits {
   const ContentLimits({
     this.romance = true,
