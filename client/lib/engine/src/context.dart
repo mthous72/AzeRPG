@@ -440,7 +440,8 @@ ModelOverrides effectiveModelSettings(
 /// relationship. While the relationship is one the player set during play,
 /// [relationshipSetInstructions] join the turn's instructions; otherwise
 /// [relationshipNowInstructions] do, so every turn states how the NPC feels
-/// now (#1045).
+/// now (#1045). [relationshipRecentInstructions] follows, with why it stands
+/// there (#1047).
 ///
 /// A game master story that is a relationship follows [npc] and [partner],
 /// two NPCs (#783): [gameMasterRelationshipInstructions] take
@@ -598,6 +599,16 @@ LoadedCampaignContext loadCampaignContext({
           ),
           final set => set,
         },
+      // Why it stands there (#1047). Director only: the reasons are not the
+      // player's to read.
+      if (relationship && primary != null && (user ?? partner) != null)
+        if (relationshipRecentInstructions(
+              campaign.primaryNpcState,
+              primary.name,
+              (user ?? partner)!.name,
+            )
+            case final recent when recent.isNotEmpty)
+          recent,
       if (pair) ...[
         relationshipNowInstructions(
           primary.name,

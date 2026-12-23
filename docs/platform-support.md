@@ -484,6 +484,9 @@ In a relationship campaign the player can follow the relationship while playing
   per-turn instructions, so the fixed text stays cacheable (#1045). A game master pair states both
   directions. A relationship that did not start between strangers also has a fixed line saying how
   it stood when the story began.
+  The latest three changes to the score go with it, each with its recorded reason, in the protected
+  instructions only (#1047). In a game master pair this covers the primary NPC's feeling; the
+  other direction is a fact and keeps no history.
 - **On the play screen.** The first status line says how the NPC feels, in one of five bands, and
   how the last turn moved it, with no numbers: for example "Mara is warming to you (closer this
   turn)". The bands are *hostile* (-1.0 to -0.5), *wary* (to -0.15), *unsure* (between -0.15 and
