@@ -237,6 +237,7 @@ A less exact model's reply is read where that is safe, and each repair is record
 | `title_shortened` | A title or outcome label over 200 characters was cut. |
 | `objective_from_title` | A missing or empty beat objective became the beat's title. |
 | `placeholder_notes_cleared` | Director notes such as "None" or "n/a" were taken as no notes. |
+| `placeholder_text_cleared` | Optional text that only copied the reply template, such as `<director-only guidance>`, was taken as empty. |
 | `outcomes_repaired` | `possible_outcomes` was not a list of objects: text items became labels, one object became a list, anything else was dropped. |
 
 ## `snapshot_rows_skipped`

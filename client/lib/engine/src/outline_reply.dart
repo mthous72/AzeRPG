@@ -263,6 +263,7 @@ const outlineReplyRepairs = {
   _titleShortened,
   _objectiveFromTitle,
   _placeholderNotesCleared,
+  _placeholderTextCleared,
   _outcomesRepaired,
 };
 
@@ -274,6 +275,7 @@ const _titleShortened = 'title_shortened';
 const _objectiveFromTitle = 'objective_from_title';
 const _placeholderNotesCleared = 'placeholder_notes_cleared';
 const _outcomesRepaired = 'outcomes_repaired';
+const _placeholderTextCleared = 'placeholder_text_cleared';
 
 /// The outline in the model's whole reply, [raw], for [request].
 ///
@@ -290,7 +292,8 @@ const _outcomesRepaired = 'outcomes_repaired';
 /// Throws an [OutlineReplyError] when the reply holds no JSON object in
 /// the contract's shape, has fewer acts, scenes or beats than asked for,
 /// is missing a title or label, has an object or list where text belongs,
-/// or repeats director notes in a player summary.
+/// leaves a title, objective or label as the template's placeholder, or
+/// repeats director notes in a player summary.
 OutlineDraft parseOutlineReply(
   String raw,
   OutlineRequest request, {
@@ -317,13 +320,17 @@ OutlineDraft parseOutlineReply(
 ///    beat's title;
 ///  - `placeholder_notes_cleared`: director notes such as "None" or "n/a"
 ///    were taken as no notes;
+///  - `placeholder_text_cleared`: a purpose, player summary, director notes,
+///    place field or generation note that only copied its placeholder from
+///    [outlineOutputContract] was taken as empty (#1038);
 ///  - `outcomes_repaired`: `possible_outcomes` was not a list of objects;
 ///    text items became labels, one object became a list and anything else
 ///    was dropped.
 ///
 /// It never repairs JSON syntax, invents titles or accepts fewer items
 /// than asked for, and real director notes are never let into a player
-/// summary.
+/// summary. A title, objective or label that only copies its placeholder
+/// refuses the outline.
 GeneratedOutline readOutlineReply(
   String raw,
   OutlineRequest request, {
@@ -364,8 +371,8 @@ GeneratedOutline readOutlineReply(
       repairs,
     )) {
       final act = Act.schema.validate({
-        'title': _titleText(actReply, 'title', repairs),
-        'purpose': _text(actReply, 'purpose', repairs),
+        'title': _written(_titleText(actReply, 'title', repairs), 'an act'),
+        'purpose': _cleared(_text(actReply, 'purpose', repairs), repairs),
       }, env);
       acts.add(act);
       for (final sceneReply in _items(
@@ -376,13 +383,19 @@ GeneratedOutline readOutlineReply(
         repairs,
       )) {
         final scene = Scene.schema.validate({
-          'title': _titleText(sceneReply, 'title', repairs),
-          'objective': _text(sceneReply, 'objective', repairs),
+          'title': _written(
+            _titleText(sceneReply, 'title', repairs),
+            'a scene',
+          ),
+          'objective': _written(
+            _text(sceneReply, 'objective', repairs),
+            'a scene',
+          ),
           'director_notes': _notes(sceneReply, repairs),
         }, env);
         scenes.add(scene);
         (act['scene_ids'] as List).add(scene['id']);
-        if (_scenePlace(sceneReply) case final place?) {
+        if (_scenePlace(sceneReply, repairs) case final place?) {
           scenePlaces[scene['id'] as String] = place;
         }
         for (final beatReply in _items(
@@ -393,10 +406,19 @@ GeneratedOutline readOutlineReply(
           repairs,
         )) {
           final notes = _notes(beatReply, repairs);
-          final summary = _text(beatReply, 'player_summary', repairs);
+          final summary = _cleared(
+            _text(beatReply, 'player_summary', repairs),
+            repairs,
+          );
           _checkNoLeak(notes, summary, 'a beat');
-          final title = _titleText(beatReply, 'title', repairs);
-          var objective = _text(beatReply, 'objective', repairs);
+          final title = _written(
+            _titleText(beatReply, 'title', repairs),
+            'a beat',
+          );
+          var objective = _written(
+            _text(beatReply, 'objective', repairs),
+            'a beat',
+          );
           if (objective is String && pyStrip(objective).isEmpty) {
             objective = title;
             repairs.add(_objectiveFromTitle);
@@ -404,8 +426,14 @@ GeneratedOutline readOutlineReply(
           final outcomes = [
             for (final outcome in _outcomes(beatReply, repairs))
               {
-                'label': _titleText(outcome, 'label', repairs),
-                'player_summary': _text(outcome, 'player_summary', repairs),
+                'label': _written(
+                  _titleText(outcome, 'label', repairs),
+                  'a possible outcome',
+                ),
+                'player_summary': _cleared(
+                  _text(outcome, 'player_summary', repairs),
+                  repairs,
+                ),
                 'director_notes': _notes(outcome, repairs),
               },
           ];
@@ -442,7 +470,8 @@ GeneratedOutline readOutlineReply(
       'generation_notes': [
         if (notes is List)
           for (final note in notes)
-            if (note is String && pyStrip(note).isNotEmpty) note,
+            if (note is String && pyStrip(note).isNotEmpty)
+              if (_cleared(note, repairs) != '') note,
       ],
     }, env);
     return GeneratedOutline(draft, scenePlaces: scenePlaces, repairs: repairs);
@@ -488,19 +517,26 @@ const _scenePlaceFields = ['kind', 'building_type', 'description'];
 
 /// The place [scene] names under `location`, as a location proposal's
 /// `updates`: a name alone, or a name with any of [_scenePlaceFields].
-/// Null when it names no place; this never throws.
-Map<String, dynamic>? _scenePlace(Map<String, dynamic> scene) {
+/// Null when it names no place; this never throws. A name or field that
+/// only copies its placeholder is left out, recording that in [repairs].
+Map<String, dynamic>? _scenePlace(
+  Map<String, dynamic> scene,
+  Set<String> repairs,
+) {
   final location = scene['location'];
   if (location is String) {
-    return pyStrip(location).isEmpty ? null : {'name': location};
+    if (pyStrip(location).isEmpty) return null;
+    return _cleared(location, repairs) == '' ? null : {'name': location};
   }
   if (location is! Map) return null;
   final name = location['name'];
   if (name is! String || pyStrip(name).isEmpty) return null;
+  if (_cleared(name, repairs) == '') return null;
   return {
     'name': name,
     for (final key in _scenePlaceFields)
-      if (location.containsKey(key)) key: location[key],
+      if (location.containsKey(key))
+        if (_cleared(location[key], repairs) != '') key: location[key],
   };
 }
 
@@ -537,6 +573,37 @@ Object? _titleText(Map<String, dynamic> item, String key, Set<String> repairs) {
   return '${String.fromCharCodes(title.runes.take(_titleMax - 1))}…';
 }
 
+/// The placeholders of [outlineOutputContract], lower-cased.
+final _templatePlaceholders = {
+  for (final match in RegExp('<[^<>]+>').allMatches(outlineOutputContract))
+    match[0]!.toLowerCase(),
+};
+
+/// Whether [value] is nothing but one of the template's placeholders. Text
+/// that only contains `<` or `>` is not.
+bool _isPlaceholder(Object? value) {
+  if (value is! String) return false;
+  var key = pyStrip(value).toLowerCase();
+  if (key.endsWith('.')) key = key.substring(0, key.length - 1);
+  return _templatePlaceholders.contains(key);
+}
+
+/// [value], a title, objective or label of [where], refused when the model
+/// did not write it.
+Object? _written(Object? value, String where) {
+  if (_isPlaceholder(value)) {
+    throw OutlineReplyError('$where copies the reply template');
+  }
+  return value;
+}
+
+/// [value], or '' when it only copies a placeholder.
+Object? _cleared(Object? value, Set<String> repairs) {
+  if (!_isPlaceholder(value)) return value;
+  repairs.add(_placeholderTextCleared);
+  return '';
+}
+
 /// Director notes that only say there are none.
 const _placeholderNotes = {
   'none',
@@ -562,7 +629,7 @@ Object? _notes(Map<String, dynamic> item, Set<String> repairs) {
       return '';
     }
   }
-  return _text(item, 'director_notes', repairs);
+  return _cleared(_text(item, 'director_notes', repairs), repairs);
 }
 
 /// The possible outcomes of [beat] as objects. Text items become labels,

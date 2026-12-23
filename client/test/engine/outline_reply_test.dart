@@ -948,4 +948,88 @@ void main() {
       },
     );
   });
+
+  group('the reply template copied back (#1038)', () {
+    Map<String, dynamic> sceneOf(Map<String, dynamic> reply) =>
+        (reply['acts'] as List).first['scenes'][0] as Map<String, dynamic>;
+    Map<String, dynamic> beatOf(Map<String, dynamic> reply) =>
+        sceneOf(reply)['beats'][0] as Map<String, dynamic>;
+
+    test('a reply that is only the template is refused', () {
+      // The structure as the model is shown it, with one scene and one beat.
+      final template = outlineOutputContract.substring(
+        outlineOutputContract.indexOf('{"acts"'),
+        outlineOutputContract.indexOf('\nGive exactly'),
+      );
+
+      expect(
+        () => readOutlineReply(template, request(scenes: 1, beats: 1)),
+        refused('copies the reply template'),
+      );
+    });
+
+    test('one placeholder title, objective or label refuses the outline', () {
+      final edits = <String, void Function(Map<String, dynamic>)>{
+        'an act': (reply) =>
+            (reply['acts'] as List).first['title'] = '<act title>',
+        'a scene': (reply) =>
+            sceneOf(reply)['objective'] = '<what the scene should achieve>.',
+        'a beat': (reply) => beatOf(reply)['title'] = ' <Beat Title> ',
+        'a possible outcome': (reply) =>
+            beatOf(reply)['possible_outcomes'][0]['label'] = '<short name>',
+      };
+      for (final MapEntry(key: where, value: edit) in edits.entries) {
+        final reply = outline();
+        edit(reply);
+
+        expect(
+          () => readOutlineReply(jsonEncode(reply), request()),
+          refused('$where copies the reply template'),
+          reason: where,
+        );
+      }
+    });
+
+    test('placeholders in optional text and places are cleared', () {
+      final reply = outline();
+      (reply['acts'] as List).first['purpose'] = '<what the act is for>';
+      sceneOf(reply)['location'] = {
+        'name': 'The Gate',
+        'description':
+            '<what the player may read about the place once they find it>',
+      };
+      (reply['acts'] as List).first['scenes'][1]['location'] = {
+        'name': '<the place where the scene happens>',
+      };
+      beatOf(reply)
+        ..['player_summary'] = '<what the player may be told>'
+        ..['director_notes'] = '<director-only guidance>';
+      reply['generation_notes'] = ['<optional note about the outline>'];
+
+      final generated = readOutlineReply(jsonEncode(reply), request());
+
+      final draft = generated.draft;
+      expect(draft.acts.single.purpose, '');
+      expect(draft.beats.first.playerSummary, '');
+      expect(draft.beats.first.directorNotes, '');
+      expect(draft.generationNotes, isEmpty);
+      expect(generated.scenePlaces.values, [
+        {'name': 'The Gate'},
+      ]);
+      expect(generated.repairs, {'placeholder_text_cleared'});
+      expect(outlineReplyRepairs.containsAll(generated.repairs), isTrue);
+    });
+
+    test('real text with angle brackets is kept', () {
+      final reply = outline();
+      beatOf(reply)
+        ..['title'] = 'The <Black> Gate'
+        ..['objective'] = 'Keep the guard count < 3 and > 0.';
+
+      final generated = readOutlineReply(jsonEncode(reply), request());
+
+      expect(generated.draft.beats.first.title, 'The <Black> Gate');
+      expect(generated.repairs, isEmpty);
+    });
+  });
 }
