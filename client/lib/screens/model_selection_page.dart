@@ -280,7 +280,7 @@ class _ModelSelectionPageState extends State<ModelSelectionPage> {
         if (list != null)
           Text(
             '${list.models.length} models, updated '
-            '${list.fetchedAt.toLocal().toIso8601String().substring(0, 10)}. '
+            '${listDate(list.fetchedAt)}. '
             'Prices are per million tokens.',
             style: small,
           ),

@@ -216,10 +216,7 @@ class _ModelPickerDialogState extends State<ModelPickerDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final fetched = _list.fetchedAt.toLocal().toIso8601String().substring(
-      0,
-      10,
-    );
+    final fetched = listDate(_list.fetchedAt);
     return SearchablePickerDialog<OpenRouterModel>(
       title: 'Choose a model',
       searchKey: const Key('model-search'),
@@ -386,6 +383,10 @@ class ModelCostEstimate extends StatelessWidget {
     );
   }
 }
+
+/// The day a model list was fetched, as `2026-12-23`.
+String listDate(DateTime fetchedAt) =>
+    fetchedAt.toLocal().toIso8601String().substring(0, 10);
 
 /// A model's prices and context length on one line.
 String priceLine(OpenRouterModel model) {
