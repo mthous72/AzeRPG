@@ -82,7 +82,11 @@ void main() {
         rules,
         containsAll([...CardField.mechanics, ...CardField.abilities]),
       );
-      expect(rules, isNot(contains(CardField.background)));
+      expect(rules, containsAll(CardField.storyExtras));
+      expect(
+        CardField.repairable(narrative: false),
+        isNot(contains(CardField.speechStyle)),
+      );
       expect(
         CardField.background.path,
         'character.extensions.story.background',
@@ -189,6 +193,53 @@ void main() {
       expect((rules.card.character['extensions'] as Map)['story'], {
         'background': 'Raised on a lighthouse.',
       });
+    });
+  });
+
+  group('a rules editor', () {
+    test('saves speech style and keeps the card\'s other data', () {
+      final editor = editorFor(
+        cardJson(
+          extensions: {
+            'depth_prompt': 'Speaks softly.',
+            'story': {'background': '  As written. ', 'other': 1},
+          },
+        ),
+        narrative: false,
+      );
+      editor.setText(CardField.speechStyle, ' Clipped. ');
+
+      expect(editor.save(), isTrue);
+      expect(editor.card.character['extensions'], {
+        'depth_prompt': 'Speaks softly.',
+        'story': {
+          'background': '  As written. ',
+          'other': 1,
+          'speech_style': 'Clipped.',
+        },
+      });
+
+      // A later save keeps the earlier edit.
+      editor.setText(CardField.description, 'A cartographer.');
+      expect(editor.save(), isTrue);
+      final story =
+          (editor.card.character['extensions'] as Map)['story'] as Map;
+      expect(story['speech_style'], 'Clipped.');
+    });
+
+    test('a long value from the card does not stop a save', () {
+      final editor = editorFor(
+        cardJson(
+          extensions: {
+            'story': {'background': 'x' * 3000},
+          },
+        ),
+        narrative: false,
+      );
+
+      expect(editor.errors, isNot(contains(CardField.background)));
+      editor.setText(CardField.background, 'y' * 3000);
+      expect(editor.errors, contains(CardField.background));
     });
   });
 
@@ -353,7 +404,7 @@ void main() {
 
       expect(find.text('Mechanics'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Strength'), findsOneWidget);
-      expect(find.widgetWithText(TextField, 'Background'), findsNothing);
+      expect(find.widgetWithText(TextField, 'Background'), findsOneWidget);
       expect(find.text('Invalid numeric stat: speed'), findsOneWidget);
       expect(find.text('mechanical.skills'), findsOneWidget);
 

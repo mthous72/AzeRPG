@@ -318,18 +318,17 @@ class _EditorForm extends StatelessWidget {
         _field(CardField.aliases, helper: 'Separate with commas.'),
         _field(CardField.goals, helper: 'One per line.', maxLines: long),
         _field(CardField.personality, helper: 'One per line.', maxLines: long),
-        if (editor.narrative) ...[
-          _field(
-            CardField.background,
-            helper: 'Where they come from and what shaped them.',
-            maxLines: long,
-          ),
-          _field(
-            CardField.speechStyle,
-            helper: 'How they talk: tone, habits, favourite words.',
-            maxLines: 3,
-          ),
-        ] else ...[
+        _field(
+          CardField.background,
+          helper: 'Where they come from and what shaped them.',
+          maxLines: long,
+        ),
+        _field(
+          CardField.speechStyle,
+          helper: 'How they talk: tone, habits, favourite words.',
+          maxLines: 3,
+        ),
+        if (!editor.narrative) ...[
           ..._sheetSection(context),
           const _Heading('Mechanics'),
           const Text('Leave a field blank if the card does not use it.'),
@@ -479,7 +478,7 @@ class _CardDetails extends StatelessWidget {
   /// [CharacterCardEditor.diagnostics]).
   final List<CardDiagnostic> diagnostics;
 
-  /// Hides the mechanics, and the story fields the form already edits.
+  /// Hides the mechanics, and all of `extensions.story`.
   final bool narrative;
 
   static const _editedMechanics = {
@@ -491,6 +490,10 @@ class _CardDetails extends StatelessWidget {
     'proficiency_bonus',
     'speed',
     'hit_dice',
+  };
+
+  static final _editedStory = {
+    for (final field in [...CardField.storyExtras, CardField.age]) field.key,
   };
 
   static String _preview(Object? value) {
@@ -555,7 +558,11 @@ class _CardDetails extends StatelessWidget {
             ...const <(String, Object?)>[]
           else if (entry.value is Map && (entry.value as Map).isNotEmpty)
             for (final inner in (entry.value as Map).entries)
-              ('${entry.key}.${inner.key}', inner.value)
+              // The form edits these.
+              if (!(entry.key == 'story' && _editedStory.contains(inner.key)))
+                ('${entry.key}.${inner.key}', inner.value)
+              else
+                ...const <(String, Object?)>[]
           else if (!_isEmpty(entry.value))
             (entry.key.toString(), entry.value),
       if (mechanical is Map && !narrative)
