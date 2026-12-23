@@ -164,7 +164,7 @@ void main() {
       // Background and speech style are edited only in narrative play.
       expect(
         suggestions,
-        hasLength(CardField.editable(narrative: false).length),
+        hasLength(CardField.repairable(narrative: false).length),
       );
       expect(suggestions.length, lessThanOrEqualTo(maxRepairSuggestions));
       expect(suggestions.first.reason.length, maxRepairReasonLength + 1);
@@ -183,7 +183,7 @@ void main() {
     });
 
     test('the instructions name every field the editor has', () {
-      for (final field in CardField.editable(narrative: false)) {
+      for (final field in CardField.repairable(narrative: false)) {
         expect(cardRepairInstructions, contains('- ${field.key}: '));
       }
       expect(cardRepairInstructions, contains('from 1 to 30'));

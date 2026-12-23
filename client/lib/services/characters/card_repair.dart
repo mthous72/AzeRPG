@@ -59,7 +59,7 @@ abstract interface class CardRepairer {
 /// The instructions that ask for fixes in a rules campaign, naming each
 /// field the editor has there.
 final String cardRepairInstructions = cardRepairInstructionsFor(
-  CardField.editable(narrative: false),
+  CardField.repairable(narrative: false),
 );
 
 /// The instructions that ask for fixes to [fields] only.
@@ -102,7 +102,7 @@ String cardRepairMessage({
       ? 'the player character'
       : 'a non-player character',
   'fields': {
-    for (final field in CardField.editable(narrative: narrative))
+    for (final field in CardField.repairable(narrative: narrative))
       field.key: fields[field] ?? '',
   },
   'problems': [
@@ -123,7 +123,7 @@ String cardRepairMessage({
 /// A fix for an unknown field, with a value the field cannot hold, for a
 /// field already proposed, or that leaves the field as it is, is left
 /// out, as is one for a field the editor does not show (see
-/// [CardField.editable]). Throws a [FormatException] when the reply is not
+/// [CardField.repairable]). Throws a [FormatException] when the reply is not
 /// the JSON asked for.
 List<CardRepairSuggestion> parseCardRepair(
   String reply,
@@ -141,7 +141,7 @@ List<CardRepairSuggestion> parseCardRepair(
     _ => throw const FormatException('The repair reply has no proposals'),
   };
   final byKey = {
-    for (final field in CardField.editable(narrative: narrative))
+    for (final field in CardField.repairable(narrative: narrative))
       field.key: field,
   };
   final seen = <CardField>{};
@@ -250,7 +250,7 @@ class OpenRouterCardRepairer implements CardRepairer {
       reply = await task.client.generate(
         model: task.modelOrDefault,
         systemPrompt: withAdultsOnlyRule(
-          cardRepairInstructionsFor(CardField.editable(narrative: narrative)),
+          cardRepairInstructionsFor(CardField.repairable(narrative: narrative)),
         ),
         userMessage: cardRepairMessage(
           fields: fields,
