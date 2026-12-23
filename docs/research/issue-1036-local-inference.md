@@ -1,6 +1,6 @@
 # A built-in local inference engine (#1036)
 
-Research, 2026-12-22, with a PC run of small models the same day. No result from a phone yet.
+Research, 2026-12-22, with runs of small models on a PC and a Pixel the same day.
 
 The owner's scope, given after the first draft: Android is required; the local model is for campaign
 (outline) and character or card requests, **not story turns**; models are at most 1 GB and are not
@@ -8,12 +8,13 @@ shipped in the APK.
 
 ## Recommendation
 
-1. **Hold the feature until the phone results are in.** On a PC, small models can fill the app's
-   reply formats when held to a schema, but what they write is mostly weak.
-2. **Any local engine must constrain replies** to a JSON schema, not only ask for JSON.
-3. **Do not build on `mthous72/jan`.** Read it for ideas.
-4. **[`llamadart`](https://pub.dev/packages/llamadart)** (llama.cpp through Dart FFI) worked on
-   Windows and builds for Android arm64.
+1. **Do not build it yet, with models of 1 GB or less.** On the Pixel the wait is bearable, but
+   what the best model wrote is weak: see [Pixel run](#pixel-run). Players keep Ollama or LM Studio.
+2. **Look again when a better model fits in 1 GB**, by running the same seven requests.
+3. **Any local engine must constrain replies** to a JSON schema, not only ask for JSON.
+4. **Do not build on `mthous72/jan`.** Read it for ideas.
+5. **[`llamadart`](https://pub.dev/packages/llamadart)** (llama.cpp through Dart FFI) worked on
+   Windows, an Android emulator and the Pixel. It is the engine to use if the feature goes ahead.
 
 ## What the engine has to handle
 
@@ -103,11 +104,30 @@ the parser. Reading those outlines:
   correctly, and the sheet hints read for one card were wrong.
 - **Memory** on the PC ran from about 0.4 GB (the smallest) to 1.1 GB (the largest).
 
-## Speed on a phone
+## Pixel run
 
-Not measured yet. A test app (separate from AzeRPG) downloads Gemma 3 1B, LFM2.5 1.2B or
-Qwen3.5 0.8B, checks its hash, runs the seven requests and shares the timings and replies. Its APK
-is 17.5 MB with compressed native libraries (42 MB without), CPU backend only.
+Gemma 3 1B (Q4_K_M, 806 MB) on the owner's Pixel, CPU only, through a separate test app. One run.
+The outline was held to a JSON schema, the other requests to any JSON object. Loading took 3.6 s
+and memory peaked at 1.8 GB. All seven replies passed the app's parsers.
+
+| Request | Time | Content, read by a person |
+| --- | --- | --- |
+| Outline (one act) | 3 min 15 s | Weak rough draft: see below |
+| Character | 13 s | Reasonable, but left out the concept's secret signalling to smugglers |
+| Card split | 31 s | Good: copies the card faithfully |
+| Card repair | 28 s | Bad: made up six ability scores and proposed no goals |
+| Sheet hints | 19 s | Bad: a harbourmaster as a half-elf criminal ranger |
+| Lorebook sorting | 17 s | One of three right (all called places) |
+| Relationship | 19 s | Right |
+
+- **Speed:** about 47 tokens a second read and 10 written on the outline.
+- **The outline** barely addresses the brief, leaves out the character's brother, puts both scenes
+  in the same tavern and decides what the player character does. Some texts stop mid-word at the
+  240-character limit of the test's schema.
+- **A longer outline** is written one act at a time, so three acts would take about 10 minutes or
+  more. That is an estimate, not measured.
+- **The test app's APK** was 17.5 MB with compressed native libraries (42 MB without).
+- Not measured: battery use, heat, and the other two models on the phone.
 
 ## Other things a feature would need
 
@@ -119,10 +139,10 @@ is 17.5 MB with compressed native libraries (42 MB without), CPU backend only.
 - **Settings:** the model's context must reach `context_fit`, and the output limit stays small.
 - **Play Store** (on hold): generative AI apps need in-app reporting (#656).
 
-## Next
+## Open decision
 
-1. Run the test app on the Pixel 7 Pro and record load time, time per request and peak memory.
-2. Decide whether an outline that takes that long, at Gemma 3 1B's quality, is worth offering.
+Whether a local model that is only fit for character drafts and card splitting is worth an engine,
+a model download and their upkeep. This note recommends not.
 
 ## Sources
 
