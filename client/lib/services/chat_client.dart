@@ -147,6 +147,24 @@ abstract class ChatClient {
     Future<void>? abortTrigger,
   });
 
+  /// As [streamChat], asking for a reply in the shape of the JSON schema
+  /// [schema] where the provider can be asked for one. A client that cannot
+  /// ask streams as [streamChat] does, so the reply must still be checked.
+  Stream<String> streamStructured({
+    required List<Map<String, String>> messages,
+    required Map<String, Object?> schema,
+    String? model,
+    double? temperature,
+    int? maxOutputTokens,
+    bool lightReasoning = false,
+  }) => streamChat(
+    messages: messages,
+    model: model,
+    temperature: temperature,
+    maxOutputTokens: maxOutputTokens,
+    lightReasoning: lightReasoning,
+  );
+
   /// As [streamChat], for a system prompt and one user message.
   Stream<String> streamGenerate({
     required String systemPrompt,
