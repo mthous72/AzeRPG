@@ -291,6 +291,16 @@ void main() {
       ]);
 
       await play(provider, id, 't2');
+      // The turn after the move states both feelings as they now are (#1045).
+      final told = systemOf(requests.last);
+      expect(
+        told,
+        contains('Edrin is warming to Mara (a relationship score of 0.3).'),
+      );
+      expect(
+        told,
+        contains('Mara is wary of Edrin (a relationship score of -0.3).'),
+      );
       expect(await provider.loadStatus(id), [
         'Edrin is warming to Mara',
         'Mara is wary of Edrin',

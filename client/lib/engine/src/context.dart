@@ -438,13 +438,17 @@ ModelOverrides effectiveModelSettings(
 /// [relationshipStartInstructions] when it is not
 /// [RelationshipBand.uncertain], so the model narrates an existing
 /// relationship. While the relationship is one the player set during play,
-/// [relationshipSetInstructions] join the turn's instructions.
+/// [relationshipSetInstructions] join the turn's instructions; otherwise
+/// [relationshipNowInstructions] do, so every turn states how the NPC feels
+/// now (#1045).
 ///
 /// A game master story that is a relationship follows [npc] and [partner],
 /// two NPCs (#783): [gameMasterRelationshipInstructions] take
 /// [relationshipInstructions]' place, and how each feels about the other is
 /// kept ([relationshipScoreContract] for [npc], and
-/// [gameMasterRelationshipReverseContract] for [partner]).
+/// [gameMasterRelationshipReverseContract] for [partner]). Each turn states
+/// both feelings; [partnerScore] is how [partner] feels about [npc], from
+/// their relationship fact, or null when there is none.
 ///
 /// With [narrationStyle], the model is told how to write the narration
 /// ([narrationStyleContract]): third person, answering the action, with no
@@ -492,6 +496,7 @@ LoadedCampaignContext loadCampaignContext({
   String contentLimits = '',
   bool relationship = false,
   String relationshipStart = RelationshipBand.uncertain,
+  double? partnerScore,
   bool narrationStyle = false,
   bool npcRules = true,
   bool npcActivity = false,
@@ -577,16 +582,30 @@ LoadedCampaignContext loadCampaignContext({
       if (speakers != null) speakerListText(speakers),
       if (activeBeat) beatProgressContract,
       if (relationship && activeBeat) relationshipBeatContract,
-      // The status the player set during play (#648), until a turn moves
-      // it on.
+      // How the relationship stands now (#1045), per turn so the fixed text
+      // does not change with it. Until a turn moves it on, a status the
+      // player set during play (#648) is stated as theirs.
       if (relationship && primary != null && user != null)
-        if (relationshipSetInstructions(
-              campaign.primaryNpcState,
-              primary.name,
-              user.name,
-            )
-            case final set when set.isNotEmpty)
-          set,
+        switch (relationshipSetInstructions(
+          campaign.primaryNpcState,
+          primary.name,
+          user.name,
+        )) {
+          '' => relationshipNowInstructions(
+            primary.name,
+            user.name,
+            playerScore(campaign.primaryNpcState?.relationships, user.name),
+          ),
+          final set => set,
+        },
+      if (pair) ...[
+        relationshipNowInstructions(
+          primary.name,
+          partner.name,
+          playerScore(campaign.primaryNpcState?.relationships, partner.name),
+        ),
+        relationshipNowInstructions(partner.name, primary.name, partnerScore),
+      ],
       if (mechanics.isNotEmpty) mechanics,
       if (campaignFacts && hiddenPinnedFacts.isNotEmpty) hiddenPinnedFacts,
       if (campaignFacts && hiddenFacts.isNotEmpty) hiddenFacts,

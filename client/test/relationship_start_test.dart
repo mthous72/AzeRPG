@@ -396,18 +396,15 @@ void main() {
           relationshipStartInstructions('Mara', 'Ari', RelationshipBand.close),
         ),
       );
-      expect(
-        text,
-        contains('Mara is close to Ari (a relationship score of 0.75)'),
-      );
+      expect(text, contains('when the story began, Mara was close to Ari.'));
       expect(text, contains('never a first meeting'));
       expect(
         system(start: RelationshipBand.hostile),
-        contains('Mara is hostile toward Ari (a relationship score of -0.75)'),
+        contains('when the story began, Mara was hostile toward Ari.'),
       );
     });
 
-    test('of a Strangers start is exactly as before', () {
+    test('of a Strangers start says nothing of a shared past', () {
       expect(system(start: RelationshipBand.uncertain), system());
       expect(system(), isNot(contains('are not strangers')));
       expect(

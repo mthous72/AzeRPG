@@ -477,6 +477,10 @@ In a relationship campaign the player can follow the relationship while playing
   player character in its `npc_state` proposals' `relationships`, under the player character's
   name, from -1.0 to 1.0, changed in small steps. A score under `player`, `the player`, `you` or
   `user` is read too.
+- **What the model is told.** Every turn states how the NPC feels now, with the score, in the
+  per-turn instructions, so the fixed text stays cacheable (#1045). A game master pair states both
+  directions. A relationship that did not start between strangers also has a fixed line saying how
+  it stood when the story began.
 - **On the play screen.** The first status line says how the NPC feels, in one of five bands, and
   how the last turn moved it, with no numbers: for example "Mara is warming to you (closer this
   turn)". The bands are *hostile* (-1.0 to -0.5), *wary* (to -0.15), *unsure* (between -0.15 and
