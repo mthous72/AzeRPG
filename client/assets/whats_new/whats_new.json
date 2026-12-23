@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "0.5.3",
+      "lines": [
+        "Providers is shorter: it lists only your providers, and All providers lets you add or remove others.",
+        "Choose a campaign's models on one page, with search, warnings and the estimated cost per turn.",
+        "Explicit mode now needs an age for every character (fade to black until added), and is off with anyone under 18 present.",
+        "Relationships change more steadily, and you can choose a slow burn, steady or quick pace.",
+        "Notices now remind you that provider costs are yours and that carrier data rates may apply."
+      ],
+      "newDots": []
+    },
+    {
       "version": "0.5.1",
       "lines": [
         "Choose the story model while making a campaign, for a character story or one you direct.",
