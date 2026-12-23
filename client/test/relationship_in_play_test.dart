@@ -211,6 +211,107 @@ void main() {
     });
   });
 
+  group('the step a turn may take (#1046)', () {
+    Turn turn(List<Map<String, Object?>> relationships) => Turn.validate({
+      'campaign_id': 'c',
+      'player_input': 'hello',
+      'narration': 'Edrin nods.',
+      'proposed_updates': [
+        for (final scores in relationships)
+          {
+            'type': 'npc_state',
+            'payload': {'relationships': scores},
+            'reason': 'A turn.',
+          },
+      ],
+    });
+
+    Map<String, double> after(
+      NpcState state,
+      List<Map<String, Object?>> relationships,
+    ) => applyNpcProposals(
+      turn(relationships),
+      state,
+      relationshipWith: 'Ari',
+    ).$1.relationships;
+
+    final close = seedRelationshipStart(null, 'n', RelationshipBand.close)!;
+
+    test('cuts a large move short, from the seeded score', () {
+      expect(
+        after(close, [
+          {'Ari': -1.0},
+        ]),
+        {'Ari': 0.6},
+      );
+    });
+
+    test('holds over several proposals of one turn', () {
+      expect(
+        after(close, [
+          {'Ari': 0.6},
+          {'Ari': -0.5},
+        ]),
+        {'Ari': 0.6},
+      );
+    });
+
+    test('leaves a small move and other characters as they are', () {
+      expect(
+        after(close, [
+          {'player': 0.7, 'Teo': -1.0},
+        ]),
+        {'player': 0.7, 'Teo': -1.0},
+      );
+    });
+
+    test('keeps a score a proposal leaves out', () {
+      expect(
+        after(close, [
+          {'Teo': 0.2},
+        ]),
+        {'Teo': 0.2, 'player': 0.75},
+      );
+    });
+
+    test('starts from 0.0 when there is no score', () {
+      expect(
+        after(NpcState.validate({'character_id': 'n'}), [
+          {'Ari': 0.9},
+        ]),
+        {'Ari': 0.15},
+      );
+    });
+
+    test('still refuses a score out of range', () {
+      expect(
+        after(close, [
+          {'Ari': 4},
+        ]),
+        {'player': 0.75},
+      );
+    });
+
+    test('is not applied without a relationship, or to the player', () {
+      final adventure = applyNpcProposals(
+        turn([
+          {'Ari': -1.0},
+        ]),
+        close,
+      );
+      expect(adventure.$1.relationships, {'Ari': -1.0});
+      expect(
+        setRelationshipBand(
+          close,
+          'n',
+          'Ari',
+          RelationshipBand.hostile,
+        ).relationships,
+        {'player': -0.75},
+      );
+    });
+  });
+
   group('during play', () {
     late MemoryDatabase database;
     late LocalCampaignStore campaigns;
