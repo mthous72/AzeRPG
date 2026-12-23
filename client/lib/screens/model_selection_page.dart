@@ -10,6 +10,7 @@ import '../theme/storybook_theme.dart';
 import 'widgets/messages.dart';
 import 'widgets/model_picker.dart';
 import 'widgets/provider_model_picker.dart' show modelDetails;
+import 'widgets/refusal_flag_notice.dart';
 
 /// What [ModelSelectionPage] pops: a provider and one of its models. A null
 /// [provider] is the slot's "none" choice ("Same as story turns"); a blank
@@ -278,7 +279,9 @@ class _ModelSelectionPageState extends State<ModelSelectionPage> {
       return [
         if (list != null)
           Text(
-            '${list.models.length} models. Prices are per million tokens.',
+            '${list.models.length} models, updated '
+            '${list.fetchedAt.toLocal().toIso8601String().substring(0, 10)}. '
+            'Prices are per million tokens.',
             style: small,
           ),
         if (list != null)
@@ -301,8 +304,10 @@ class _ModelSelectionPageState extends State<ModelSelectionPage> {
             "The chosen model is not in OpenRouter's current list.",
             key: Key('model-page-not-listed'),
           ),
+        if (saved && model != null) Text('Chosen: ${model.name}'),
         if (saved && model != null)
           ModelCostEstimate(model: model, outputTokens: widget.outputTokens),
+        if (saved) ?_flag(id),
       ];
     }
     final list = _list;
@@ -322,7 +327,20 @@ class _ModelSelectionPageState extends State<ModelSelectionPage> {
           "The chosen model is not in this provider's list.",
           key: Key('model-page-not-listed'),
         ),
+      if (saved)
+        ?_flag(
+          widget.model.isEmpty ? list.models.firstOrNull?.id : widget.model,
+        ),
     ];
+  }
+
+  /// The refused-Explicit warning for the saved model [id] (#700).
+  Widget? _flag(String? id) {
+    final store = widget.router.refusalFlags;
+    final provider = _provider;
+    return store == null || provider == null || id == null
+        ? null
+        : RefusalFlagNotice(store: store, provider: provider, model: id);
   }
 
   /// The default model's row, then the models that match the search.
