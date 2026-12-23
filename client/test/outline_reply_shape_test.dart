@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/reasoning_forms.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 
@@ -47,7 +48,7 @@ void main() {
     expect(sent['response_format']['json_schema']['schema'], {
       'type': 'object',
     });
-    expect(sent['provider'], {'require_parameters': true});
+    expect(sent.containsKey('provider'), isFalse);
   });
 
   for (final status in [400, 404, 422]) {
@@ -73,6 +74,19 @@ void main() {
     await expectLater(ask(client([500])), throwsException);
 
     expect(requests, hasLength(1));
+  });
+
+  test('only a Claude model keeps its reasoning for an outline', () {
+    for (final claude in [
+      'anthropic/claude-haiku-5.5',
+      '~anthropic/claude-sonnet-latest',
+      'claude-opus-5-6',
+    ]) {
+      expect(outlineKeepsReasoning(claude), isTrue, reason: claude);
+    }
+    for (final other in ['qwen/qwen4-35b-a3b', 'deepseek/deepseek-v4']) {
+      expect(outlineKeepsReasoning(other), isFalse, reason: other);
+    }
   });
 
   test('the schema asks for the counts of the request', () {

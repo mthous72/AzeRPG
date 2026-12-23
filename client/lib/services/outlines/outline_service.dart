@@ -10,6 +10,7 @@ import '../inference_client.dart';
 import '../json_coerce.dart';
 import '../model_router.dart';
 import '../provider_mode.dart';
+import '../reasoning_forms.dart';
 import '../settings/director_mode_store.dart';
 import '../settings/explicit_mode_store.dart';
 import '../turns/campaign_opening.dart';
@@ -989,11 +990,13 @@ class OutlineService {
         // Streamed, so a long reply is held to the idle timeout, not to the
         // timeout of one whole request, and a cut-off reply is reported.
         final reply = StringBuffer();
-        // Reasoning is kept light: a model left to reason can spend the
-        // whole output limit before it writes the outline.
+        // A model left to reason can spend the whole output limit before it
+        // writes the outline, so reasoning is kept light except for Claude.
         await for (final chunk in client.streamStructured(
           schema: outlineReplySchema(one),
-          lightReasoning: true,
+          lightReasoning: !outlineKeepsReasoning(
+            settings.model ?? client.model,
+          ),
           messages: [
             {
               'role': 'system',

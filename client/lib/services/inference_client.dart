@@ -851,14 +851,14 @@ class InferenceClient extends ChatClient {
   /// [streamChat] send them. [messages] are sent as [wireMessages] gives
   /// them for [model].
   /// The request fields that ask for a reply in the shape of [schema].
-  /// OpenRouter is also asked to route only to hosts that apply it.
+  /// OpenRouter is not asked to require them of a host: that also requires
+  /// every other parameter, and no host of a Claude model takes the
+  /// temperature the app sends.
   Map<String, Object?> _schemaFields(Map<String, Object?> schema) => {
     'response_format': {
       'type': 'json_schema',
       'json_schema': {'name': 'reply', 'strict': true, 'schema': schema},
     },
-    if (provider.reasoning == ReasoningControl.openRouter)
-      'provider': {'require_parameters': true},
   };
 
   Map<String, Object?> _chatBody({
