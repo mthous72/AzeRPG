@@ -164,6 +164,53 @@ void main() {
     });
   });
 
+  group('the current feeling in the prompt (#1045)', () {
+    TurnPrompt prompt(NpcState? state) => loadCampaignContext(
+      campaign: Campaign.validate({
+        'id': 'c',
+        'title': 'Ash Coast',
+        'user_character_id': 'u',
+        'primary_npc_id': 'n',
+        'primary_npc_state': ?state?.toJson(),
+      }),
+      user: Character.validate({'id': 'u', 'name': 'Ari', 'role': 'user'}),
+      npc: Character.validate({'id': 'n', 'name': 'Edrin', 'role': 'npc'}),
+      sx5Instructions: 'SX-5',
+      relationship: true,
+      relationshipStart: RelationshipBand.close,
+    ).turnPrompt('hello');
+
+    test('follows a score the model has moved', () {
+      final seeded = seedRelationshipStart(null, 'n', RelationshipBand.close)!;
+      final moved = prompt(modelTurn(seeded, -0.2));
+
+      expect(
+        moved.messages.first.content,
+        contains(
+          'How Edrin feels about Ari now: Edrin is wary of Ari '
+          '(a relationship score of -0.2).',
+        ),
+      );
+      expect(moved.messages.first.content, isNot(contains('score of 0.75')));
+    });
+
+    test('reads as strangers before any score', () {
+      expect(
+        prompt(null).messages.first.content,
+        contains('Edrin is unsure about Ari (a relationship score of 0.0).'),
+      );
+    });
+
+    test('is in the per-turn text, not the fixed text', () {
+      final before = prompt(modelTurn(null, 0.1)).messages.first.content;
+      final after = prompt(modelTurn(null, 0.6)).messages.first.content;
+      const heading = '[${ContextAssembly.turnHeading}]';
+
+      expect(before.split(heading).first, after.split(heading).first);
+      expect(after.split(heading).last, contains('score of 0.6'));
+    });
+  });
+
   group('during play', () {
     late MemoryDatabase database;
     late LocalCampaignStore campaigns;

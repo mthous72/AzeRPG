@@ -528,6 +528,10 @@ class DeviceTurnEngine {
         relationship: relationship,
         relationshipStart: context.relationshipStart,
         partner: context.partner,
+        partnerScore: switch ((context.partner, npc)) {
+          (final partner?, final npc?) => _factScore(facts, partner.id, npc.id),
+          _ => null,
+        },
         // The device's own settings: house rules (#670), content limits.
         houseRules: houseRulesText(context.houseRules),
         contentLimits: contentLimitsText(
@@ -1764,6 +1768,22 @@ class DeviceTurnEngine {
     });
   }
 
+  /// The value of the relationship fact from [from] to [to], or null.
+  static double? _factScore(
+    Iterable<CampaignFact> facts,
+    String from,
+    String to,
+  ) {
+    double? score;
+    for (final fact in facts) {
+      if (fact.record case final Relationship relationship
+          when relationship.subjectId == from && relationship.objectId == to) {
+        score = relationship.value;
+      }
+    }
+    return score;
+  }
+
   /// The lines of a game master relationship story (#783): how [npc] feels
   /// about [partner] and how the last turn moved it, then how [partner]
   /// feels about [npc]. The first is the primary NPC's state, the second the
@@ -1795,14 +1815,7 @@ class DeviceTurnEngine {
             context.id,
             env: env,
           );
-          double? back;
-          for (final fact in facts) {
-            if (fact.record case final Relationship relationship
-                when relationship.subjectId == partner.id &&
-                    relationship.objectId == npc.id) {
-              back = relationship.value;
-            }
-          }
+          final back = _factScore(facts, partner.id, npc.id);
           final forward = relationshipStatusLine(
             npc.name,
             lastRelationshipMove(

@@ -114,6 +114,7 @@ void main() {
         rest2,
         '\n\n[${ContextAssembly.turnHeading}]\n'
         '$beatProgressContract\n\n$relationshipBeatContract\n\n'
+        '${relationshipNowInstructions('Edrin', 'Ari', null)}\n\n'
         'Current state, kept by the engine:\n- Ari: 8 HP\n\n'
         'Hidden pinned 2.\n\nHidden lore 2.\n\nHidden places 2.\n\n'
         'Planned at place 2.',

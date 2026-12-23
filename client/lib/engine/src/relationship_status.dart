@@ -117,21 +117,36 @@ NpcState? seedRelationshipStart(
 
 /// Added to a relationship campaign's engine instructions when the
 /// relationship did not start between strangers (#648): how [npcName]
-/// felt about [playerName] when the story began, with the seeded score, so
-/// the model narrates a relationship that already exists. Empty for
-/// [RelationshipBand.uncertain], so a campaign that starts between
-/// strangers sends what it always has.
+/// felt about [playerName] when the story began, so the model narrates a
+/// relationship that already exists. It is history: how they feel now, with
+/// the score, is stated each turn ([relationshipNowInstructions], #1045).
+/// Empty for [RelationshipBand.uncertain].
 String relationshipStartInstructions(
   String npcName,
   String playerName,
   String band,
 ) {
-  final score = RelationshipBand.seed(band);
-  if (score == null) return '';
-  return '$npcName and $playerName are not strangers: when the story begins, '
-      '$npcName ${_feeling(band)} $playerName (a relationship score of ${pyFloatRepr(score)}). '
-      'Narrate a relationship that already exists, with a shared history, never a first meeting.';
+  if (RelationshipBand.seed(band) == null) return '';
+  final felt = _feeling(band).replaceFirst('is ', 'was ');
+  return '$npcName and $playerName are not strangers: when the story began, '
+      '$npcName $felt $playerName. '
+      'Narrate a relationship that already exists, with a shared history, never a first meeting. '
+      'How $npcName feels now may have changed since.';
 }
+
+/// Added to a relationship campaign's turn instructions on every turn
+/// (#1045): how [npcName] feels about [otherName] now, with the score the
+/// model moves in small steps. [score] is null when none is recorded yet,
+/// which reads as [RelationshipBand.uncertain] at 0.0.
+String relationshipNowInstructions(
+  String npcName,
+  String otherName,
+  double? score,
+) =>
+    'How $npcName feels about $otherName now: '
+    '$npcName ${_feeling(RelationshipBand.of(score))} $otherName '
+    '(a relationship score of ${pyFloatRepr(score ?? 0.0)}). '
+    'Narrate the relationship as it is now, and change the score from there.';
 
 /// How an NPC in [band] feels, as words that go before the player
 /// character's name, such as "is wary of".
