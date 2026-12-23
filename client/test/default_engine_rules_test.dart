@@ -161,7 +161,7 @@ void main() {
       return store;
     }
 
-    Future<void> create(WidgetTester tester) async {
+    Future<void> create(WidgetTester tester, {bool chooseRules = false}) async {
       await tester.enterText(
         find.widgetWithText(TextField, 'Campaign title'),
         'Ash Coast',
@@ -176,6 +176,12 @@ void main() {
         await tester.tap(find.text('Attach character'));
         await tester.pumpAndSettle();
       }
+      // Two characters make a relationship, Story (no dice), by default.
+      if (chooseRules) {
+        await tester.ensureVisible(find.text('D&D 5e'));
+        await tester.tap(find.text('D&D 5e'));
+        await tester.pumpAndSettle();
+      }
       await tester.ensureVisible(find.text('Create and play'));
       await tester.tap(find.text('Create and play'));
       await tester.pumpAndSettle();
@@ -187,7 +193,7 @@ void main() {
       final store = await openCreation(tester, defaults: () async => harder);
 
       expect(find.text('Your default'), findsOneWidget);
-      await create(tester);
+      await create(tester, chooseRules: true);
       expect(store.created, isTrue);
       expect(store.engineRules, harder.toJson());
     });

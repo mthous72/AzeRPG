@@ -43,7 +43,8 @@ on.
    play screen's connect banner stays as the fallback. During play, **Campaign NPCs** under More
    adds NPC cards with the same import-only step, up to 6 NPCs counting the main NPC
    ([#436](https://github.com/mthous72/AzeRPG/issues/436)).
-3. **Simple-mode defaults.** Campaign type adventure. Play style narrative, so imported cards are
+3. **Simple-mode defaults.** Campaign type adventure (since #1067, relationship when there is an
+   NPC; see the amendment). Play style narrative, so imported cards are
    not blocked by rules-mode stat checks: the simple creation page sets both
    ([#432](https://github.com/mthous72/AzeRPG/issues/432)). Model: the default,
    `anthropic/claude-haiku-5.5` (`openai/gpt-4o-mini` before 2026-12-11). Content
@@ -124,6 +125,13 @@ on.
   keys, so a removed NPC mostly goes quiet. A removal is not a turn: Undo (#546) restores turn
   state and leaves the campaign's NPC list as it is, so it neither brings the NPC back nor
   removes one added since.
+
+## Amendment: new campaigns default to a relationship (#1067)
+
+Decision 3 set the campaign type to adventure. A new campaign with an NPC is now a relationship that
+starts at Strangers; **Off (adventure)** on the creation screen, or a card suggested as an adventure
+(#667), makes an adventure. With no NPC it is still an adventure. The play style stays narrative.
+Existing campaigns keep their type.
 
 ## Amendment: the start-up screen is replaced by starter quests (#936)
 
