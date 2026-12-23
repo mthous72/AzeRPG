@@ -1,17 +1,19 @@
 # A built-in local inference engine (#1036)
 
-Research, 2026-12-22. Nothing was built or run: no model has played an AzeRPG turn for this note.
+Research, 2026-12-22, with a PC run of small models the same day. No result from a phone yet.
+
+The owner's scope, given after the first draft: Android is required; the local model is for campaign
+(outline) and character or card requests, **not story turns**; models are at most 1 GB and are not
+shipped in the APK.
 
 ## Recommendation
 
-1. **Worth a spike, not yet a feature.** Whether it is usable depends on two things nobody has
-   measured: speed on a phone, and whether a small model follows AzeRPG's reply format.
-2. **Do not build on `mthous72/jan`.** Read it for ideas.
-3. **Spike [`llamadart`](https://pub.dev/packages/llamadart)** (llama.cpp through Dart FFI) on the
-   Pixel 7 Pro and a Windows PC. It is the one option found that could serve Android, Windows and
-   Linux from one code path.
-4. **If phones are too slow, ship desktop only** by running llama.cpp's own `llama-server` beside
-   the app, or keep the current answer (the player runs Ollama or LM Studio).
+1. **Hold the feature until the phone results are in.** On a PC, small models can fill the app's
+   reply formats when held to a schema, but what they write is mostly weak.
+2. **Any local engine must constrain replies** to a JSON schema, not only ask for JSON.
+3. **Do not build on `mthous72/jan`.** Read it for ideas.
+4. **[`llamadart`](https://pub.dev/packages/llamadart)** (llama.cpp through Dart FFI) worked on
+   Windows and builds for Android arm64.
 
 ## What the engine has to handle
 
@@ -69,37 +71,43 @@ Worth borrowing as design:
 - Also seen: `llm_llamacpp` (MIT, much less used) and `llama_cpp_dart` (MIT, last published
   January 2026). `fllama` on pub.dev has one release, from 2024.
 
-## Models
+## PC run
 
-Sizes are the Q4_K_M files; licences are what Hugging Face lists for the original model. None has
-been tried with AzeRPG.
+The app's own seven requests (outline, character, card repair, card split, sheet hints, lorebook
+sorting, relationship) were recorded and each reply read back through the app's parsers. Q4_K_M
+files, 8,192-token context, replies capped at 4,096 tokens, one reply per case. The run used the
+PC's GPU, so its timings say nothing about a phone.
 
-| Model | Download | Licence | Likely home |
+Without a constraint, no model returned an outline that was JSON. Held to any JSON object, none
+returned the counts asked for. Held to a JSON schema (counts and required fields), all nine passed
+the parser. Reading those outlines:
+
+| Model | Download | Licence | Outline, read by a person |
 | --- | --- | --- | --- |
-| Qwen3.5 4B | 2.7 GB | Apache 2.0 | Phone |
-| Gemma 4 E2B | 3.1 GB | Apache 2.0 | Phone |
-| Gemma 4 E4B | 5.0 GB | Apache 2.0 | High-end phone, laptop |
-| Qwen3.5 9B | 5.7 GB | Apache 2.0 | PC with 8 GB of GPU memory |
-| Mistral Nemo 12B | 7.5 GB | Apache 2.0 | PC with 12 GB of GPU memory |
+| Gemma 3 1B | 806 MB | Gemma terms | The only usable one |
+| LFM2.5 1.2B | 731 MB | LFM Open License | Thin; drifts into notes about itself |
+| LFM2.5 350M | 229 MB | LFM Open License | Nonsense |
+| Qwen3.5 0.8B | 533 MB | Apache 2.0 | Muddled |
+| Granite 4.0 H 1B | 901 MB | Apache 2.0 | Filler about the act itself |
+| Llama 3.2 1B | 808 MB | Llama 3.2 Community | Mostly the prompt's placeholders |
+| Qwen3 0.6B | 397 MB | Apache 2.0 | Only the prompt's placeholders |
+| Qwen2.5 0.5B | 491 MB | Apache 2.0 | Repeats itself |
+| SmolLM2 360M | 271 MB | Apache 2.0 | Only the prompt's placeholders |
+
+- **The Gemma, LFM and Llama licences are not open-source licences.** AzeRPG would link to the
+  files, not ship them.
+- **The outline parser accepts placeholders.** A reply whose titles are `<act title>` and so on is
+  read as a valid outline. This applies to any provider.
+- **Other requests:** held to a JSON object, character, sheet, split and relationship replies
+  parsed for every model. Parsing is not correctness: no model sorted the three lorebook entries
+  correctly, and the sheet hints read for one card were wrong.
+- **Memory** on the PC ran from about 0.4 GB (the smallest) to 1.1 GB (the largest).
 
 ## Speed on a phone
 
-This is the main doubt. The best published figures found are PocketPal's
-[engine leaderboard](https://pocketpal.dev/leaderboard/engines): a Pixel 9 on CPU reads a Gemma 3
-**1B** prompt at about 300 tokens a second and writes about 19.
-
-Extrapolating, **not measured**, to a 4B model at a third to a quarter of that: about 75 to 100
-read and 5 to 7 written a second. For the prompt above and a 400-token reply:
-
-| | Reading | Writing | Whole turn |
-| --- | --- | --- | --- |
-| First turn | 56 to 75 s | 57 to 80 s | about 2 to 2.5 minutes |
-| Later, if the fixed 2,523 tokens stay cached | 31 to 41 s | 57 to 80 s | about 1.5 to 2 minutes |
-
-The Pixel 7 Pro is older than the phone measured. A GPU or NPU backend could be much faster, but
-`llamadart` marks Android Vulkan experimental.
-
-A PC with a suitable GPU should be comfortable; that is also unmeasured.
+Not measured yet. A test app (separate from AzeRPG) downloads Gemma 3 1B, LFM2.5 1.2B or
+Qwen3.5 0.8B, checks its hash, runs the seven requests and shares the timings and replies. Its APK
+is 17.5 MB with compressed native libraries (42 MB without), CPU backend only.
 
 ## Other things a feature would need
 
@@ -111,28 +119,10 @@ A PC with a suitable GPU should be comfortable; that is also unmeasured.
 - **Settings:** the model's context must reach `context_fit`, and the output limit stays small.
 - **Play Store** (on hold): generative AI apps need in-app reporting (#656).
 
-## The spike
+## Next
 
-Two days or so, throwaway code, no paid model calls.
-
-1. A test screen or command that loads a GGUF with `llamadart` and sends the long fixture's prompt.
-2. On the Pixel 7 Pro and a Windows PC, for Qwen3.5 4B and Gemma 4 E2B (and a 9B or 12B on the PC),
-   record: load time, peak memory, reading and writing speed, time for a second turn with the fixed
-   text cached, and the app size added.
-3. Play 20 turns and count replies that are not valid, and proposals the engine rejects. Read the
-   narration for third person and for speaking as the player.
-
-Suggested bar to go on (to agree before the spike):
-
-- A later turn under 60 seconds on the phone, with the first words under 30.
-- At least 19 of 20 replies valid.
-- No crash or out-of-memory kill.
-
-## Questions for the owner
-
-1. Is Android required, or would a desktop-only local model be worth having?
-2. What wait per turn is acceptable on a phone?
-3. Is a 3 GB download acceptable to offer?
+1. Run the test app on the Pixel 7 Pro and record load time, time per request and peak memory.
+2. Decide whether an outline that takes that long, at Gemma 3 1B's quality, is worth offering.
 
 ## Sources
 
