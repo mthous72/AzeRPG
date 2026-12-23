@@ -80,6 +80,10 @@ Future<void> _waitForProviders(WidgetTester tester) async {
     reason: 'the Providers page to load',
   );
   await tester.pumpAndSettle();
+  // The cost notice opens over the page (#1059).
+  expect(find.byKey(const Key('provider-cost-notice')), findsOneWidget);
+  await tester.tap(find.byKey(const Key('notice-close')));
+  await tester.pumpAndSettle();
 }
 
 Future<void> _openTools(WidgetTester tester) async {

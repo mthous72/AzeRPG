@@ -12,6 +12,7 @@ import '../theme/storybook_theme.dart';
 import 'default_models_page.dart';
 import 'manage_providers_page.dart';
 import 'provider_detail_page.dart';
+import 'widgets/cost_notices.dart';
 import 'widgets/link_opener.dart';
 import 'widgets/messages.dart';
 import 'widgets/provider_entries.dart';
@@ -74,6 +75,9 @@ class _ProvidersPageState extends State<ProvidersPage> {
     super.initState();
     _controller.addListener(_onChanged);
     unawaited(_load());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(showProviderCostNotice(context));
+    });
   }
 
   Future<void> _load() async {

@@ -36,6 +36,7 @@ import 'local_cache.dart';
 import 'json_coerce.dart';
 import 'local_database.dart';
 import 'settings/my_providers_store.dart';
+import 'settings/notice_store.dart';
 import 'inference_client_factory.dart';
 import 'model_router.dart';
 import 'openrouter_client.dart';
@@ -360,6 +361,9 @@ class AppServices {
   /// What this device has been shown of the app's own guidance: the
   /// what's-new card, New dots and the coach marks (#937).
   late final FirstUseStore firstUse = FirstUseStore(database);
+
+  /// The cost and data-rate notices the player hid (#1059).
+  late final NoticeStore notices = NoticeStore(database);
 
   /// The bundled what's-new lines (#937).
   final WhatsNewLibrary whatsNew = WhatsNewLibrary();
