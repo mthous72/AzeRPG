@@ -147,6 +147,11 @@ void main() {
       expect(offer, findsNothing);
     });
 
+    testWidgets('offers it in the rules form too', (tester) async {
+      await open(tester, FakeWriter(), narrative: false);
+      expect(offer, findsOneWidget);
+    });
+
     testWidgets('never offers to replace a speech style', (tester) async {
       await open(tester, FakeWriter(), speechStyle: 'Formal.');
       expect(offer, findsNothing);
