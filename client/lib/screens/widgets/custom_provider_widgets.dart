@@ -6,71 +6,15 @@ import '../../services/custom_providers.dart';
 import '../../services/providers_controller.dart';
 import '../../theme/storybook_theme.dart';
 import 'messages.dart';
+import 'provider_key_controls.dart';
 import 'server_models_dialog.dart';
 import 'story_provider_widgets.dart';
 import 'confirm_dialog.dart';
 
-/// The custom providers on the Providers page (#447): a heading, the "Add a
-/// custom provider" button and one tile per provider.
-class CustomProvidersSection extends StatelessWidget {
-  const CustomProvidersSection({super.key, required this.controller});
-
-  final ProvidersController controller;
-
-  Future<void> _add(BuildContext context) async {
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (_) => CustomProviderDialog(controller: controller),
-    );
-    if (saved == true && context.mounted) {
-      context.showMessage('Custom provider saved');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(
-            top: StorybookSpacing.medium,
-            bottom: StorybookSpacing.small,
-          ),
-          child: Text(
-            'Your own providers',
-            key: const Key('providers-custom-heading'),
-            style: textTheme.titleMedium,
-          ),
-        ),
-        const Text(
-          'Add a server that speaks the OpenAI chat API, such as Ollama or '
-          'LM Studio on this computer, or a provider not in the list yet.',
-        ),
-        const SizedBox(height: StorybookSpacing.small),
-        FilledButton.tonalIcon(
-          key: const Key('providers-add-custom'),
-          onPressed: () => _add(context),
-          icon: const Icon(Icons.add),
-          label: const Text('Add a custom provider'),
-        ),
-        const SizedBox(height: StorybookSpacing.small),
-        for (final provider in controller.customProviders)
-          CustomProviderTile(
-            key: ValueKey('custom-${provider.id}'),
-            provider: provider,
-            controller: controller,
-          ),
-      ],
-    );
-  }
-}
-
 /// One custom provider: its address, models and key, with Test, Edit and
 /// Remove.
-class CustomProviderTile extends StatelessWidget {
-  const CustomProviderTile({
+class CustomProviderDetail extends StatelessWidget {
+  const CustomProviderDetail({
     super.key,
     required this.provider,
     required this.controller,
@@ -116,8 +60,13 @@ class CustomProviderTile extends StatelessWidget {
       confirmKey: const Key('custom-remove-confirm'),
     );
     if (remove != true || !context.mounted) return;
-    if (await controller.removeCustom(provider) && context.mounted) {
-      context.showMessage('${provider.name} removed from this device');
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (await controller.removeCustom(provider)) {
+      navigator.pop();
+      messenger.showSnackBar(
+        SnackBar(content: Text('${provider.name} removed from this device')),
+      );
     }
   }
 
@@ -141,98 +90,80 @@ class CustomProviderTile extends StatelessWidget {
       ProviderKeyStatus.rejected => ('Key rejected', Icons.error_outline),
       ProviderKeyStatus.untested => ('Not tested', Icons.help_outline),
     };
-    return Card(
-      child: ExpansionTile(
-        key: Key('custom-tile-$_id'),
-        title: Text(provider.name),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return ProviderCard(
+      header: [
+        Text(provider.baseUrl, maxLines: 1, overflow: TextOverflow.ellipsis),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
           children: [
-            Text(
-              provider.baseUrl,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            if (controller.isStoryProvider(_id))
+              UsedForStoriesBadge(providerId: _id),
+            Chip(
+              key: Key('custom-status-$_id'),
+              avatar: Icon(statusIcon, size: 16),
+              label: Text(statusLabel),
+              visualDensity: VisualDensity.compact,
             ),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                if (controller.isStoryProvider(_id))
-                  UsedForStoriesBadge(providerId: _id),
-                Chip(
-                  key: Key('custom-status-$_id'),
-                  avatar: Icon(statusIcon, size: 16),
-                  label: Text(statusLabel),
-                  visualDensity: VisualDensity.compact,
-                ),
-                if (warning != null)
-                  const Chip(
-                    avatar: Icon(Icons.warning_amber, size: 16),
-                    label: Text('Unencrypted http'),
-                    visualDensity: VisualDensity.compact,
-                  ),
-              ],
-            ),
+            if (warning != null)
+              const Chip(
+                avatar: Icon(Icons.warning_amber, size: 16),
+                label: Text('Unencrypted http'),
+                visualDensity: VisualDensity.compact,
+              ),
           ],
         ),
-        childrenPadding: const EdgeInsets.fromLTRB(
-          StorybookSpacing.medium,
-          0,
-          StorybookSpacing.medium,
-          StorybookSpacing.medium,
+      ],
+      children: [
+        Text(
+          'Models: ${provider.models.join(', ')}',
+          key: Key('custom-models-$_id'),
         ),
-        expandedCrossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Models: ${provider.models.join(', ')}',
-            key: Key('custom-models-$_id'),
-          ),
-          if (warning != null) ...[
-            const SizedBox(height: StorybookSpacing.small),
-            Text(warning, key: Key('custom-warning-$_id')),
-          ],
+        if (warning != null) ...[
           const SizedBox(height: StorybookSpacing.small),
-          Wrap(
-            spacing: StorybookSpacing.small,
-            runSpacing: StorybookSpacing.small,
-            children: [
-              OutlinedButton(
-                key: Key('custom-test-$_id'),
-                onPressed: testing ? null : () => _test(context),
-                child: testing
-                    ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(provider.needsKey ? 'Test key' : 'Test connection'),
-              ),
-              OutlinedButton(
-                key: Key('custom-edit-$_id'),
-                onPressed: testing ? null : () => _edit(context),
-                child: const Text('Edit'),
-              ),
-              TextButton(
-                key: Key('custom-remove-$_id'),
-                onPressed: testing ? null : () => _remove(context),
-                child: const Text('Remove'),
-              ),
-            ],
-          ),
-          if (controller.message(_id) case final error?)
-            Padding(
-              padding: const EdgeInsets.only(top: StorybookSpacing.small),
-              child: ErrorText(error),
-            ),
-          const SizedBox(height: StorybookSpacing.small),
-          UseForStoriesButton(
-            controller: controller,
-            providerId: _id,
-            providerName: provider.name,
-          ),
+          Text(warning, key: Key('custom-warning-$_id')),
         ],
-      ),
+        const SizedBox(height: StorybookSpacing.small),
+        Wrap(
+          spacing: StorybookSpacing.small,
+          runSpacing: StorybookSpacing.small,
+          children: [
+            OutlinedButton(
+              key: Key('custom-test-$_id'),
+              onPressed: testing ? null : () => _test(context),
+              child: testing
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(provider.needsKey ? 'Test key' : 'Test connection'),
+            ),
+            OutlinedButton(
+              key: Key('custom-edit-$_id'),
+              onPressed: testing ? null : () => _edit(context),
+              child: const Text('Edit'),
+            ),
+            TextButton(
+              key: Key('custom-remove-$_id'),
+              onPressed: testing ? null : () => _remove(context),
+              child: const Text('Remove'),
+            ),
+          ],
+        ),
+        if (controller.message(_id) case final error?)
+          Padding(
+            padding: const EdgeInsets.only(top: StorybookSpacing.small),
+            child: ErrorText(error),
+          ),
+        const SizedBox(height: StorybookSpacing.small),
+        UseForStoriesButton(
+          controller: controller,
+          providerId: _id,
+          providerName: provider.name,
+        ),
+      ],
     );
   }
 }

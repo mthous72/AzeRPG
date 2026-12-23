@@ -110,12 +110,14 @@ void main() {
     await settle(tester);
   }
 
-  /// Opens [id]'s card on the step and saves [key] there.
+  /// Opens [id]'s page from the step, saves [key] there and comes back.
   Future<void> saveKey(WidgetTester tester, String id, String key) async {
     await tap(tester, find.byKey(Key('provider-tile-$id')));
     await tester.enterText(find.byKey(Key('provider-key-$id')), key);
     await tester.pump();
     await tap(tester, find.byKey(Key('provider-save-$id')));
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await settle(tester);
   }
 
   final keyStep = find.byType(ProvidersPage, skipOffstage: false);
@@ -158,7 +160,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const Key('providers-where-keys')), findsOneWidget);
-      expect(find.byKey(const Key('providers-easy')), findsOneWidget);
+      expect(find.byKey(const Key('providers-mine')), findsOneWidget);
       expect(find.text('OpenRouter settings'), findsNothing);
       expect(continueWidget(tester).onPressed, isNull);
       expect(creation, findsNothing);
