@@ -570,9 +570,55 @@ class InferenceClient extends ChatClient {
     bool lightReasoning = false,
     void Function()? onActivity,
     Future<void>? abortTrigger,
+  }) => _stream(
+    messages: messages,
+    model: model,
+    temperature: temperature,
+    maxOutputTokens: maxOutputTokens,
+    onUsage: onUsage,
+    lightReasoning: lightReasoning,
+    onActivity: onActivity,
+    abortTrigger: abortTrigger,
+  );
+
+  @override
+  Stream<String> streamStructured({
+    required List<Map<String, String>> messages,
+    required Map<String, Object?> schema,
+    String? model,
+    double? temperature,
+    int? maxOutputTokens,
+    bool lightReasoning = false,
+  }) => _stream(
+    messages: messages,
+    // OpenAI and xAI are sent none: it has not been tried with them.
+    schema: switch (provider.reasoning) {
+      ReasoningControl.openRouter || ReasoningControl.none => schema,
+      _ => null,
+    },
+    model: model,
+    temperature: temperature,
+    maxOutputTokens: maxOutputTokens,
+    lightReasoning: lightReasoning,
+  );
+
+  /// The models that refused a reply schema.
+  final _schemaRefused = <String>{};
+
+  Stream<String> _stream({
+    required List<Map<String, String>> messages,
+    Map<String, Object?>? schema,
+    String? model,
+    double? temperature,
+    int? maxOutputTokens,
+    void Function(InferenceUsage usage)? onUsage,
+    bool lightReasoning = false,
+    void Function()? onActivity,
+    Future<void>? abortTrigger,
   }) async* {
     final key = await readKey();
     final chosen = model ?? this.model;
+    var shaped = schema != null && !_schemaRefused.contains(chosen);
     Future<http.StreamedResponse> request() =>
         providerRequests.sendWithLightReasoning(
           model: chosen,
@@ -593,6 +639,7 @@ class InferenceClient extends ChatClient {
                 ),
                 'stream': true,
                 ...reasoning,
+                if (shaped) ..._schemaFields(schema!),
                 // Asks for the request's tokens (and OpenRouter's cost) in the
                 // last chunk, in the form this provider understands.
                 ..._usageRequest,
@@ -606,9 +653,20 @@ class InferenceClient extends ChatClient {
     final heartbeat = replyTimeout == null || onActivity == null
         ? null
         : Timer.periodic(heartbeatEvery, (_) => onActivity());
-    final http.StreamedResponse response;
+    http.StreamedResponse response;
     try {
-      response = await _accepted(request, chosen, lightReasoning);
+      try {
+        response = await _accepted(request, chosen, lightReasoning);
+      } on InferenceException catch (error) {
+        // A model or provider that cannot be held to a schema: asked again
+        // without one, and not offered one after that.
+        if (!shaped || !const {400, 404, 422}.contains(error.httpStatus)) {
+          rethrow;
+        }
+        shaped = false;
+        response = await _accepted(request, chosen, lightReasoning);
+        _schemaRefused.add(chosen);
+      }
     } catch (_) {
       heartbeat?.cancel();
       rethrow;
@@ -792,6 +850,17 @@ class InferenceClient extends ChatClient {
   /// one) and output limit (in [provider]'s field), as [generate] and
   /// [streamChat] send them. [messages] are sent as [wireMessages] gives
   /// them for [model].
+  /// The request fields that ask for a reply in the shape of [schema].
+  /// OpenRouter is also asked to route only to hosts that apply it.
+  Map<String, Object?> _schemaFields(Map<String, Object?> schema) => {
+    'response_format': {
+      'type': 'json_schema',
+      'json_schema': {'name': 'reply', 'strict': true, 'schema': schema},
+    },
+    if (provider.reasoning == ReasoningControl.openRouter)
+      'provider': {'require_parameters': true},
+  };
+
   Map<String, Object?> _chatBody({
     required String model,
     required List<Map<String, String>> messages,

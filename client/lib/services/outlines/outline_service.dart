@@ -983,13 +983,17 @@ class OutlineService {
     final client = task.client;
     final settings = _modelSettings(campaign, task);
     return ModelOutlineProvider(
-      (prompt, _) async {
+      (prompt, one) async {
         // Each act of an outline gets `outlineActOutputTokens` (#412),
         // whatever the campaign's limit for a turn.
         // Streamed, so a long reply is held to the idle timeout, not to the
         // timeout of one whole request, and a cut-off reply is reported.
         final reply = StringBuffer();
-        await for (final chunk in client.streamChat(
+        // Reasoning is kept light: a model left to reason can spend the
+        // whole output limit before it writes the outline.
+        await for (final chunk in client.streamStructured(
+          schema: outlineReplySchema(one),
+          lightReasoning: true,
           messages: [
             {
               'role': 'system',
