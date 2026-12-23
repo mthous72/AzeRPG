@@ -16,6 +16,10 @@ shipped in the APK.
 5. **[`llamadart`](https://pub.dev/packages/llamadart)** (llama.cpp through Dart FFI) worked on
    Windows, an Android emulator and the Pixel. It is the engine to use if the feature goes ahead.
 
+**Update, same day:** the first five points are about models of 1 GB or less. The owner then raised
+the limit to 1.5 GB and asked about the campaign screen: see
+[Second round](#second-round-the-campaign-screen).
+
 ## What the engine has to handle
 
 Measured on the long fixture campaign (`fixtures/campaigns/long-campaign`, the prompt after turn 40):
@@ -128,6 +132,67 @@ and memory peaked at 1.8 GB. All seven replies passed the app's parsers.
   more. That is an estimate, not measured.
 - **The test app's APK** was 17.5 MB with compressed native libraries (42 MB without).
 - Not measured: battery use, heat, and the other two models on the phone.
+
+## Second round: the campaign screen
+
+The first round never ran the campaign screen's **fill** and per-field **regenerate**. This round
+did, with the app's own request for both, on three made-up characters (a harbourmaster, an
+estranged childhood friend, a station engineer). One run each, judged by reading.
+
+### PC, with the app's prompt
+
+| Model | Size | What it wrote |
+| --- | --- | --- |
+| Gemma 3 1B Q4_K_M | 806 MB | Fluent but ignored the card; some regenerated premises were one line |
+| Qwen3.5 2B Q2_K_XL | 967 MB | Long and rambling; invented ghosts and creatures |
+| Qwen3.5 2B IQ3_XXS | 932 MB | Calmer, but basic facts wrong |
+| LFM2 2.6B Q4_0 | 1.48 GB | Mostly on the card's setting; drafts to edit |
+| Qwen3.5 2B Q5_K_M | 1.44 GB | Mostly on the card's setting; drafts to edit |
+
+Squeezing a 2B model under 1 GB did not help. None of the models chose a relationship campaign for
+the childhood friend. LFM2's licence is not open source; Qwen's is Apache 2.0.
+
+A published "character card creator" agent skill was also read (not installed) and its prompt given
+to both 1.5 GB models. They wrote 1,400 to 1,900 tokens against 110 to 510, in fields AzeRPG does
+not read, with contradictions.
+
+### Pixel, Qwen3.5 2B Q5_K_M, app's prompt
+
+CPU only, 4,096-token context, replies held to a JSON schema. All seven replies passed the app's
+readers.
+
+| | |
+| --- | --- |
+| Full fill | 38 to 45 s |
+| Premise regenerate | 32 to 40 s |
+| Character from a concept | 21 s |
+| Model load | 10 s |
+| Peak memory | 3.2 GB |
+
+Of six fills, one needed only light edits, two needed rework and three were not worth keeping:
+invented bandits and magic, the player renamed, the card's main character left out. The character
+was usable, apart from a broken goal.
+
+### PC, one short request per field
+
+Qwen3.5 2B Q5_K_M, the same three cards as plain text, one field per request, with a rule to use
+only what the card says. Each field was written at temperature 0.3 and 0.8.
+
+- **At 0.3** 11 of the 12 titles, premises, tones and world rules could be kept with at most a small
+  edit. All three premises were close to their cards.
+- **At 0.8** it invented again (a guild rule, stairs, a crew member's death).
+- **Campaign type** was "adventure" all six times, wrong for the childhood friend. The model should
+  not make this choice; ask the player, or decide it some other way.
+
+Not tried: this prompt on a phone, relationship start, play style, cards with lorebooks, or filling
+around text the player already wrote. By the Pixel's speeds a full fill would take about a minute
+and one field about 20 s; that is an estimate.
+
+### Where it stands
+
+A local fill looks possible with a 2B model at about 1.5 GB, short per-field prompts and a low
+temperature. It needs about 3 GB of free memory, which many phones will not have. Three cards,
+written for this test, are too few to decide on.
 
 ## Other things a feature would need
 
