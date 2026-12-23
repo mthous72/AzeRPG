@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../engine/engine.dart' show cutText;
 import '../../services/updates/update_checker.dart';
 import '../../theme/storybook_theme.dart';
+import 'cost_notices.dart';
 import 'link_opener.dart';
 import 'messages.dart';
 
@@ -244,6 +245,17 @@ Future<bool?> _showSimple(
   ),
 );
 
+/// Opens the release file's [url] once the player accepts that data rates
+/// may apply.
+Future<void> downloadUpdate(
+  BuildContext context,
+  LinkOpener openLink,
+  String url,
+) async {
+  if (!await confirmDownload(context) || !context.mounted) return;
+  await openOrCopy(context, openLink, url);
+}
+
 /// The dialog for a newer release: what it is, its notes, **Download**, the
 /// link to copy, how to install it, and a backup warning when the release
 /// upgrades the database. Returns false when closed.
@@ -328,7 +340,8 @@ Future<bool?> showUpdateAvailable(
       actions: [
         FilledButton.icon(
           key: const Key('update-download'),
-          onPressed: () => openOrCopy(context, openLink, update.downloadUrl),
+          onPressed: () =>
+              downloadUpdate(context, openLink, update.downloadUrl),
           icon: const Icon(Icons.download),
           label: const Text('Download'),
         ),
