@@ -1,10 +1,12 @@
 import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/screens/widgets/play/campaign_settings_sheet.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/relationship_pace_service.dart';
 import 'package:azerpg_client/services/engine_campaign.dart';
 import 'package:azerpg_client/services/portable/campaign_bundle.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/memory_database.dart';
 
@@ -70,6 +72,65 @@ void main() {
       expect(steady, isNot(contains(line)));
     }
     expect(RelationshipPace.instructions(RelationshipPace.steady), isEmpty);
+  });
+
+  testWidgets('the play settings offer it in a relationship campaign only', (
+    tester,
+  ) async {
+    final database = MemoryDatabase();
+    final campaigns = LocalCampaignStore.fromDatabase(database);
+    final ids = <String, String>{};
+    for (final type in [CampaignType.relationship, CampaignType.adventure]) {
+      final id = ids[type] = (await campaigns.createCampaign(
+        title: type,
+        premise: '',
+        userCharacterId: 'u',
+        primaryNpcId: 'n',
+        campaignType: type,
+      )).id;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CampaignSettingsSheet(
+            key: ValueKey(id),
+            services: CampaignSettingsServices(
+              campaignId: id,
+              advanced: true,
+              relationshipPace: RelationshipPaceService(database),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Relationship pace'),
+        type == CampaignType.relationship ? findsOneWidget : findsNothing,
+        reason: type,
+      );
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CampaignSettingsSheet(
+          key: const ValueKey('again'),
+          services: CampaignSettingsServices(
+            campaignId: ids[CampaignType.relationship]!,
+            advanced: true,
+            relationshipPace: RelationshipPaceService(database),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Relationship pace'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('relationship-pace-slow')));
+    await tester.pumpAndSettle();
+
+    expect(
+      await RelationshipPaceService(database)
+          .load(ids[CampaignType.relationship]!),
+      RelationshipPace.slow,
+    );
   });
 
   test(

@@ -38,7 +38,6 @@ enum CampaignSetting {
   playStyle,
   houseRules,
   contentLimits,
-  relationshipPace,
   model,
   npcActions,
   newPlaces,
@@ -115,7 +114,6 @@ const _dotOf = {
   CampaignSetting.playStyle: NewDotIds.sheetPlayStyle,
   CampaignSetting.houseRules: NewDotIds.sheetHouseRules,
   CampaignSetting.contentLimits: NewDotIds.sheetContentLimits,
-  CampaignSetting.relationshipPace: NewDotIds.sheetRelationshipPace,
   CampaignSetting.model: NewDotIds.sheetModel,
   CampaignSetting.npcActions: NewDotIds.sheetNpcActions,
   CampaignSetting.newPlaces: NewDotIds.sheetNewPlaces,
@@ -168,10 +166,12 @@ class CampaignSettingsSheet extends StatelessWidget {
           loading: const SizedBox.shrink(),
           builder: (context, current) => current == null
               ? const SizedBox.shrink()
-              : _section(
-                  setting: CampaignSetting.relationshipPace,
-                  sectionKey: 'open-relationship-pace',
-                  dotId: NewDotIds.sheetRelationshipPace,
+              // No New dot: those are listed with a release (#937).
+              : _SettingSection(
+                  key: const Key('open-relationship-pace'),
+                  firstUse: null,
+                  dotId: '',
+                  initiallyExpanded: false,
                   title: 'Relationship pace',
                   body: _RelationshipPacePanel(
                     campaignId: s.campaignId,
@@ -499,7 +499,7 @@ class _LoadedState<T> extends State<_Loaded<T>> {
           child: LoadingSpinner(),
         );
       }
-      return widget.builder(context, snapshot.requireData);
+      return widget.builder(context, snapshot.data as T);
     },
   );
 }
