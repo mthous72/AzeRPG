@@ -480,6 +480,10 @@ In a relationship campaign the player can follow the relationship while playing
 - **How fast it moves.** A turn moves the score at most 0.15 from where it began (#1046). A larger
   change the model proposes is cut to that, and the rest of the turn's updates stand. A game master
   pair is limited in both directions. The starting score and a status the player sets are not.
+- **Pace.** A relationship campaign can be a *slow burn* (0.07 a turn), *steady* (0.15, the
+  default) or *quick* (0.3), chosen when it is made and changed in Play settings (with Advanced
+  features on). Slow burn and quick also add a line to the engine's instructions. It is kept in the
+  campaign's row as `relationship_pace` (#1050).
 - **What the model is told.** Every turn states how the NPC feels now, with the score, in the
   per-turn instructions, so the fixed text stays cacheable (#1045). A game master pair states both
   directions. A relationship that did not start between strangers also has a fixed line saying how

@@ -563,6 +563,7 @@ class DeviceTurnEngine {
         narrative: narrative,
         relationship: relationship,
         relationshipStart: context.relationshipStart,
+        relationshipPace: context.relationshipPace,
         partner: context.partner,
         partnerScore: switch ((context.partner, npc)) {
           (final partner?, final npc?) => _factScore(facts, partner.id, npc.id),
@@ -1012,6 +1013,7 @@ class DeviceTurnEngine {
         relationshipWith: context.relationship
             ? (context.user ?? context.partner)?.name
             : null,
+        step: RelationshipPace.step(context.relationshipPace),
         env: env,
         onRejected: (_, rejection) => npcRejections.add(rejection.problem),
       );
@@ -1346,6 +1348,7 @@ class DeviceTurnEngine {
           (from: partner.id, to: npc.id),
         _ => null,
       },
+      step: RelationshipPace.step(context.relationshipPace),
       env: env,
     );
     return (changes, _names(characters));

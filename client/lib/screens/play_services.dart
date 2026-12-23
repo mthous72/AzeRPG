@@ -8,6 +8,7 @@ import '../services/campaigns/default_models_service.dart';
 import '../services/campaigns/house_rules_service.dart';
 import '../services/campaigns/level_up_service.dart';
 import '../services/campaigns/play_style_service.dart';
+import '../services/campaigns/relationship_pace_service.dart';
 import '../services/journal/journal_service.dart';
 import '../services/local_cache.dart';
 import '../services/model_router.dart';
@@ -61,6 +62,7 @@ class PlayServices {
     this.directorMode,
     this.turnEvents,
     this.npcIntent,
+    this.relationshipPace,
     this.defaultModels,
     this.story,
     this.saveStory,
@@ -94,6 +96,7 @@ class PlayServices {
   /// The turn events, for Behind the scenes (#956).
   final TurnEventStore? turnEvents;
   final NpcIntentStore? npcIntent;
+  final RelationshipPaceService? relationshipPace;
   final DefaultModelsService? defaultModels;
   final StoryExporter? story;
   final SaveBundle? saveStory;
@@ -132,6 +135,7 @@ class PlayServices {
     playStyle: playStyle,
     levelUps: levelUps,
     contentLimits: contentLimits,
+    relationshipPace: relationshipPace,
     houseRules: houseRules,
     modelSettings: modelSettings,
     models: models,

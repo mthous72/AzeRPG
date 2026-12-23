@@ -48,6 +48,8 @@ import 'widgets/favorite_star.dart';
 import 'widgets/house_rules_field.dart';
 import 'widgets/picker_dialog.dart';
 import 'widgets/play_style_choice.dart';
+import '../services/campaigns/relationship_pace_service.dart';
+import 'widgets/relationship_pace_choice.dart';
 import 'widgets/relationship_start_choice.dart';
 import 'widgets/messages.dart';
 import 'widgets/new_campaign_model.dart';
@@ -102,8 +104,12 @@ class CampaignCreationPage extends StatefulWidget {
     this.defaultNewPlaces,
     this.fillGenerator,
     this.library,
+    this.relationshipPace,
     super.key,
   });
+
+  /// Saves the pace chosen for a relationship (#1050); null offers none.
+  final RelationshipPaceService? relationshipPace;
 
   final CampaignStore campaignStore;
   final ValueChanged<CampaignSummary> onCreated;
@@ -319,6 +325,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   /// Where a relationship campaign's relationship starts (#648), with
   /// Advanced features on: Strangers unless the player chose otherwise.
   String _relationshipStart = RelationshipBand.uncertain;
+  String _pace = RelationshipPace.steady;
 
   /// With Advanced features off: how the main NPC feels about the player
   /// character (#648), or null for Off, an adventure.
@@ -390,6 +397,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       _newPlaces != _defaultNewPlaces ||
       _relationshipStart != RelationshipBand.uncertain ||
       _feeling != null ||
+      _pace != RelationshipPace.steady ||
       _limits != null ||
       _greeting != null ||
       (_model?.isChanged ?? false);
@@ -1044,6 +1052,14 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       if (!mounted) return;
       // Before the campaign opens, so its opening uses the model.
       await NewCampaignModelChoice.applyOrTell(context, _model, campaign.id);
+      if (mounted && _campaignType == CampaignType.relationship) {
+        await savePaceOrTell(
+          context,
+          widget.relationshipPace,
+          campaign.id,
+          _pace,
+        );
+      }
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
       if (mounted) {
@@ -1483,6 +1499,14 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       if (!mounted) return;
       // Before the campaign opens, so its opening uses the model.
       await NewCampaignModelChoice.applyOrTell(context, _model, campaign.id);
+      if (mounted && feeling != null) {
+        await savePaceOrTell(
+          context,
+          widget.relationshipPace,
+          campaign.id,
+          _pace,
+        );
+      }
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
       if (mounted) {
@@ -1498,6 +1522,18 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
 
   /// Back and Esc ask first while anything is chosen (#537). Creating
   /// replaces the page, which the PopScope does not stop.
+  /// How fast the relationship moves (#1050), where it can be saved.
+  Widget? _paceChoice() => widget.relationshipPace == null
+      ? null
+      : Padding(
+          padding: const EdgeInsets.only(top: StorybookSpacing.medium),
+          child: RelationshipPaceChoice(
+            value: _pace,
+            enabled: !_saving,
+            onChanged: (pace) => setState(() => _pace = pace),
+          ),
+        );
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _typed,
@@ -1606,6 +1642,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
               }),
             ),
           ),
+        if (_npcs.isNotEmpty && _feeling != null) ?_paceChoice(),
         ?_greetingChoice(),
         ?_cardsNote(),
         if (_model case final model?)
@@ -1713,6 +1750,10 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             }),
           ),
         ),
+      if (widget.playStyles &&
+          _campaignType == CampaignType.relationship &&
+          _characters.length == 2)
+        ?_paceChoice(),
       if (widget.fillGenerator != null) _fillButton(),
       if (_fillMessage case final message?)
         Padding(

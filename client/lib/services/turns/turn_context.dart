@@ -124,6 +124,9 @@ class TurnContext {
   /// Where a relationship campaign's relationship starts (#648).
   String get relationshipStart => campaignRelationshipStart(row);
 
+  /// How fast the relationship moves (#1050).
+  String get relationshipPace => campaignRelationshipPace(row);
+
   /// Whether a model that reasons first is asked to reason as little as it
   /// can: unless the campaign lets it (#481).
   bool get lightReasoning =>

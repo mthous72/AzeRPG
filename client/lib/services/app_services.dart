@@ -54,6 +54,7 @@ import 'settings/advanced_features_store.dart';
 import 'settings/starter_quests_store.dart';
 import 'settings/startup_mode_store.dart';
 import 'starter_quests/starter_quests.dart';
+import 'campaigns/relationship_pace_service.dart';
 import 'settings/default_engine_rules_store.dart';
 import 'settings/default_new_places_store.dart';
 import 'settings/default_house_rules_store.dart';
@@ -575,6 +576,9 @@ class AppServices {
 
   /// Each campaign's house rules (#670).
   late final HouseRulesService houseRulesService = HouseRulesService(database);
+
+  late final RelationshipPaceService relationshipPaceService =
+      RelationshipPaceService(database);
 
   /// Each campaign's model settings. Null in offline mode, whose turns use
   /// no model, which hides the play screen's Model button.

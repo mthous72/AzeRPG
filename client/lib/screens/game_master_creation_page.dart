@@ -20,7 +20,9 @@ import '../theme/storybook_theme.dart';
 import 'character_setup_page.dart';
 import 'widgets/draft_character_store.dart';
 import 'widgets/messages.dart';
+import '../services/campaigns/relationship_pace_service.dart';
 import 'widgets/new_campaign_model.dart';
+import 'widgets/relationship_pace_choice.dart';
 import 'widgets/picker_dialog.dart';
 import 'widgets/play_style_choice.dart';
 
@@ -111,8 +113,12 @@ class GameMasterCreationPage extends StatefulWidget {
     this.cardCharacters,
     this.pickFile,
     this.models,
+    this.relationshipPace,
     super.key,
   });
+
+  /// Saves the pace chosen for a relationship (#1050); null offers none.
+  final RelationshipPaceService? relationshipPace;
 
   /// Must be a [GameMasterStoryStore] to create the story.
   final CampaignStore campaignStore;
@@ -160,6 +166,7 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
   /// (#783), and which two, by ID. A null ID is the default: the first two
   /// chosen.
   bool _relationship = false;
+  String _pace = RelationshipPace.steady;
   String _playStyle = PlayStyle.narrative;
   String? _firstId;
   String? _secondId;
@@ -485,6 +492,14 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
       if (!mounted) return;
       // Before the story opens, so its opening uses the model.
       await NewCampaignModelChoice.applyOrTell(context, _model, campaign.id);
+      if (mounted && _relationship) {
+        await savePaceOrTell(
+          context,
+          widget.relationshipPace,
+          campaign.id,
+          _pace,
+        );
+      }
       if (mounted) widget.onCreated(campaign);
     } catch (error) {
       if (mounted) {
@@ -579,6 +594,12 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
                   }),
           ),
           if (_relationship) ...[
+            if (widget.relationshipPace != null)
+              RelationshipPaceChoice(
+                value: _pace,
+                enabled: !_saving,
+                onChanged: (pace) => setState(() => _pace = pace),
+              ),
             _pairChoice(
               const Key('gm-pair-first'),
               'First NPC',
