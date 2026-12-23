@@ -139,14 +139,28 @@ class DeviceTurnEngine {
     final user = await character(campaign.userCharacterId);
     final npc = await character(campaign.primaryNpcId);
     // Every character of the campaign, not only those a turn uses (#1049).
-    final ages = campaignAges([
+    final ages = castAges([
       for (final id in [
         ?campaign.userCharacterId,
         ?campaign.primaryNpcId,
         ...additionalNpcIds(row),
       ])
-        await card(id),
+        (
+          id: id,
+          role: id == campaign.userCharacterId
+              ? CastRole.player
+              : id == campaign.primaryNpcId
+              ? CastRole.primaryNpc
+              : CastRole.npc,
+          card: await card(id),
+        ),
     ]);
+    // Who of the children is there, from the turns so far.
+    final presence = scenePresence(
+      ages.minors,
+      await _store.listTurns(campaignId),
+      row[sceneEditKey],
+    );
     return TurnContext(
       campaign: campaign,
       row: row,
@@ -156,6 +170,7 @@ class DeviceTurnEngine {
       cards: cards,
       charactersReadable: readable,
       ages: ages,
+      presence: presence,
       explicitModeAllowed: explicitModeAllowed,
     );
   }
@@ -225,8 +240,7 @@ class DeviceTurnEngine {
   /// [text], a card's greeting or example lines, or null when it is sexual
   /// and not every character is a known adult (#1049).
   static String? _allowedCardText(TurnContext context, String? text) =>
-      text == null ||
-          (context.ages != CampaignAges.adults && hasSexualContent(text))
+      text == null || (!context.ages.allAdults && hasSexualContent(text))
       ? null
       : text;
 
@@ -557,6 +571,11 @@ class DeviceTurnEngine {
         },
         // The device's own settings: house rules (#670), content limits.
         houseRules: houseRulesText(context.houseRules),
+        whosThere: sceneText(
+          children: context.ages.minors,
+          presence: context.presence,
+          explicitChosen: context.explicitChosen,
+        ),
         contentLimits: contentLimitsText(
           context.contentLimits,
           includeHeat: true,

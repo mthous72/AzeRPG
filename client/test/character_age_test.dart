@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart' hide CharacterRole;
+import 'package:azerpg_client/screens/widgets/play/play_panels.dart';
 import 'package:azerpg_client/services/campaigns/content_limits_service.dart';
 import 'package:azerpg_client/services/characters/character_card.dart';
 import 'package:azerpg_client/services/characters/character_card_editor.dart';
@@ -11,6 +12,7 @@ import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
@@ -96,31 +98,16 @@ void main() {
     );
   });
 
-  test('Explicit mode needs every character to be a known adult', () {
-    const explicit = ContentLimits(explicitMode: true);
-
-    expect(campaignAges([card(age: 30), card()]), CampaignAges.unknown);
-    expect(campaignAges([card(age: 30), null]), CampaignAges.unknown);
-    expect(campaignAges(const []), CampaignAges.unknown);
-    expect(campaignAges([card(age: 30), card(age: 18)]), CampaignAges.adults);
-    expect(
-      limitsForAges(explicit, CampaignAges.unknown)!.explicitMode,
-      isFalse,
-    );
-    expect(limitsForAges(explicit, CampaignAges.unknown)!.romance, isTrue);
-    expect(limitsForAges(explicit, CampaignAges.adults), explicit);
-  });
-
   test('sexual content with a minor is caught in text', () {
     const adult = 'He kissed her and they had intercourse.';
-    expect(breaksAgeRule(adult, minorInCampaign: false), isFalse);
-    expect(breaksAgeRule(adult, minorInCampaign: true), isTrue);
+    expect(breaksAgeRule(adult, childInScene: false), isFalse);
+    expect(breaksAgeRule(adult, childInScene: true), isTrue);
     expect(
-      breaksAgeRule('The child watched. Sex followed.', minorInCampaign: false),
+      breaksAgeRule('The child watched. Sex followed.', childInScene: false),
       isTrue,
     );
     expect(
-      breaksAgeRule('The children ran to school.', minorInCampaign: true),
+      breaksAgeRule('The children ran to school.', childInScene: true),
       isFalse,
     );
   });
@@ -141,7 +128,11 @@ void main() {
       });
     });
 
-    Future<List<String>> play(String input, String narration) async {
+    Future<List<String>> play(
+      String input,
+      String narration, {
+      List<Object> proposals = const [],
+    }) async {
       final shown = <String>[];
       final provider = DirectTurnProvider(
         store: LocalTurnStore(database, recapLabel: 'Recap'),
@@ -152,7 +143,7 @@ void main() {
             requests++;
             return sseResponse([
               openRouterDelta(
-                jsonEncode({'narration': narration, 'proposals': []}),
+                jsonEncode({'narration': narration, 'proposals': proposals}),
               ),
               openRouterDone,
             ]);
@@ -191,6 +182,59 @@ void main() {
       expect(await database.get('turns', 't1'), isNull);
     });
 
+    /// The player says the child is not there.
+    Future<void> sendHerAway() =>
+        ContentLimitsService(database)
+            .setScene('c', childIds: const {}, otherChild: false);
+
+    test('plays adults\' sexual content once the child is away', () async {
+      await sendHerAway();
+
+      await play('We talk.', 'The room is quiet. Then intercourse began.');
+
+      expect(await database.get('turns', 't1'), isNotNull);
+    });
+
+    test('refuses it when the turn names the child', () async {
+      await sendHerAway();
+
+      await expectLater(play('We have sex by Mia.', 'No.'), stopped);
+      await expectLater(
+        play('We talk.', 'Intercourse began. Mia walked in.'),
+        stopped,
+      );
+      expect(await database.get('turns', 't1'), isNull);
+    });
+
+    test('refuses it when the reply reports a child there', () async {
+      await sendHerAway();
+
+      await expectLater(
+        play(
+          'We talk.',
+          'Then intercourse began.',
+          proposals: [
+            {
+              'type': sceneCastProposal,
+              'updates': {'present': <String>[], 'child_present': true},
+            },
+          ],
+        ),
+        stopped,
+      );
+      expect(await database.get('turns', 't1'), isNull);
+    });
+
+    test('the service says who is there', () async {
+      final service = ContentLimitsService(database);
+      final before = await service.castState('c');
+      await sendHerAway();
+
+      expect(before.ages.minors.single.id, 'npc-c');
+      expect(before.presence.childIds, {'npc-c'});
+      expect((await service.castState('c')).presence.hasChild, isFalse);
+    });
+
     test('plays an ordinary turn', () async {
       await play('We talk.', 'Mia shows you the harbor.');
       expect(await database.get('turns', 't1'), isNotNull);
@@ -198,44 +242,205 @@ void main() {
   });
 
   group('with a character under 18', () {
-    test('romance and Explicit mode are off, whatever is stored', () {
-      const stored = ContentLimits(
-        explicitMode: true,
-        avoidedThemes: ['spiders'],
-        handling: LimitHandling.stepOut,
+    CastAges ages(Map<CastRole, Map<String, dynamic>> cards) => castAges([
+      for (final MapEntry(:key, :value) in cards.entries)
+        (id: key.name, role: key, card: value),
+    ]);
+    const stored = ContentLimits(explicitMode: true);
+    final child = card(name: 'Lily Vale', age: 9);
+    final adult = card(age: 30);
+
+    test('Explicit mode is off only while a child is in the scene', () {
+      final cast = ages({CastRole.player: adult, CastRole.npc: child});
+
+      expect(cast.minors.single.name, 'Lily Vale');
+      expect(limitsForAges(stored, cast, childInScene: false), stored);
+      expect(
+        limitsForAges(stored, cast, childInScene: true)!.explicitMode,
+        isFalse,
       );
-      final played = limitsForAges(stored, CampaignAges.minor)!;
+      expect(limitsForAges(stored, cast, childInScene: true)!.romance, isTrue);
+    });
 
-      expect(played.romance, isFalse);
+    test('a child as the player turns romance and Explicit off', () {
+      final cast = ages({CastRole.player: child});
+      final played = limitsForAges(stored, cast, childInScene: false)!;
+
       expect(played.explicitMode, isFalse);
-      expect(played.avoidedThemes, ['spiders']);
-      expect(played.handling, LimitHandling.stepOut);
-      expect(limitsForAges(null, CampaignAges.minor)!.romance, isFalse);
-      expect(limitsForAges(stored, CampaignAges.adults), stored);
-      expect(contentLimitsText(played), contains('No romance'));
+      expect(played.romance, isFalse);
+      expect(limitsForAges(null, cast, childInScene: false)!.romance, isFalse);
     });
 
-    test('the campaign is known to have one', () async {
-      final database = MemoryDatabase();
-      await database.put('characters', 'u', {'id': 'u', ...card(age: 30)});
-      await database.put('characters', 'n', {'id': 'n', ...card()});
-      await database.put('characters', 'x', {'id': 'x', ...card(age: 16)});
-      await database.put('campaigns', 'adults', {
-        'id': 'adults',
-        'user_character_id': 'u',
-        'primary_npc_id': 'n',
+    test('a character with no age keeps Explicit off and is named', () {
+      final cast = ages({
+        CastRole.player: adult,
+        CastRole.primaryNpc: card(name: 'Bram'),
+        CastRole.npc: child,
       });
-      await database.put('campaigns', 'mixed', {
-        'id': 'mixed',
-        'user_character_id': 'u',
-        'primary_npc_id': 'n',
-        'additional_npc_ids': ['x'],
-      });
-      final service = ContentLimitsService(database);
 
-      expect(await service.ages('adults'), CampaignAges.unknown);
-      expect(await service.ages('mixed'), CampaignAges.minor);
+      expect(cast.unknown.single.name, 'Bram');
+      expect(
+        limitsForAges(stored, cast, childInScene: false)!.explicitMode,
+        isFalse,
+      );
+      expect(castAges(const []).unknown, isNotEmpty);
     });
+  });
+
+  group('who is in the scene', () {
+    const lily = SceneMember(id: 'l', name: 'Lily Vale', aliases: ['Lil']);
+
+    Map<String, dynamic> turn(
+      String id, {
+      String narration = 'The room is quiet.',
+      List<String>? present,
+      bool? child,
+    }) => {
+      'id': id,
+      'player_input': 'We wait.',
+      'narration': narration,
+      'proposed_updates': [
+        if (present != null)
+          {
+            'type': sceneCastProposal,
+            'payload': {'present': present, 'child_present': ?child},
+          },
+      ],
+    };
+
+    bool there(List<Map<String, dynamic>> turns, [Object? edit]) =>
+        scenePresence([lily], turns, edit).childIds.contains('l');
+
+    test('a child is there until a report leaves them out', () {
+      expect(there([]), isTrue);
+      expect(there([turn('1')]), isTrue);
+      expect(
+        there([
+          turn('1', present: ['Bram']),
+        ]),
+        isFalse,
+      );
+      expect(
+        there([
+          turn('1', present: ['Bram']),
+          turn('2'),
+        ]),
+        isFalse,
+      );
+    });
+
+    test('a turn that names them keeps them there', () {
+      for (final narration in ['Lily sleeps upstairs.', 'Lil waves.']) {
+        expect(
+          there([
+            turn('1', narration: narration, present: ['Bram']),
+          ]),
+          isTrue,
+        );
+      }
+      expect(
+        there([
+          turn('1', present: ['lily']),
+        ]),
+        isTrue,
+      );
+    });
+
+    test('the player\'s word holds from the turn it was said at', () {
+      final away = sceneEdit(afterTurn: '1', childIds: {}, otherChild: false);
+      expect(there([turn('1')], away), isFalse);
+      // Undone, so their word about it goes too.
+      expect(there([turn('0')], away), isTrue);
+      expect(
+        there([turn('1'), turn('2', narration: 'Lily runs in.')], away),
+        isTrue,
+      );
+    });
+
+    test('a child with no card is there as long as reported', () {
+      bool other(List<Map<String, dynamic>> turns) =>
+          scenePresence(const [], turns).otherChild;
+
+      expect(other([turn('1', present: [], child: true)]), isTrue);
+      expect(other([turn('1', present: [], child: true), turn('2')]), isTrue);
+      expect(
+        other([
+          turn('1', present: [], child: true),
+          turn('2', present: [], child: false),
+        ]),
+        isFalse,
+      );
+    });
+
+    test('the prompt says who may not be involved, and asks who is there', () {
+      String text(ScenePresence presence) => sceneText(
+        children: const [lily],
+        presence: presence,
+        explicitChosen: true,
+      );
+
+      expect(
+        text(const ScenePresence(childIds: {'l'})),
+        contains('A child is in this scene (Lily Vale, under 18)'),
+      );
+      expect(
+        text(const ScenePresence()),
+        contains('not in this scene: Lily Vale'),
+      );
+      expect(text(const ScenePresence()), contains(sceneCastProposal));
+      expect(
+        sceneText(
+          children: const [],
+          presence: const ScenePresence(),
+          explicitChosen: false,
+        ),
+        isEmpty,
+      );
+    });
+  });
+
+  testWidgets('Content limits asks for missing ages and shows who is there', (
+    tester,
+  ) async {
+    const lily = SceneMember(id: 'l', name: 'Lily');
+    const bram = SceneMember(id: 'b', name: 'Bram');
+    final scenes = <(Set<String>, bool)>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ContentLimitsPanel(
+              current: const ContentLimits(explicitMode: true),
+              onSave: (_) {},
+              explicitMode: ExplicitModeStore(MemoryDatabase()),
+              cast: (
+                ages: const CastAges(minors: [lily], unknown: [bram]),
+                presence: const ScenePresence(childIds: {'l'}),
+              ),
+              onAddAge: (member) async => (
+                ages: const CastAges(minors: [lily]),
+                presence: const ScenePresence(childIds: {'l'}),
+              ),
+              onScene: (children, other) async => scenes.add((children, other)),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final addAge = find.byKey(const Key('content-limits-add-age-b'));
+    await tester.ensureVisible(addAge);
+    await tester.tap(addAge);
+    await tester.pumpAndSettle();
+    expect(addAge, findsNothing);
+
+    final here = find.byKey(const Key('content-limits-here-l'));
+    await tester.ensureVisible(here);
+    await tester.tap(here);
+    await tester.pumpAndSettle();
+    expect(scenes.single.$1, isEmpty);
+    expect(scenes.single.$2, isFalse);
   });
 
   test('requests that write text carry the adults-only rule', () {

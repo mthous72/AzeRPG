@@ -638,6 +638,30 @@ class _ConversationPageState extends State<ConversationPage>
     if (mounted && !_controller.busy) await _controller.reload();
   }
 
+  /// Opens [member]'s card in this campaign, to add an age (#1049).
+  Future<void> _addAge(SceneMember member) async {
+    final cast = widget.cast;
+    if (cast == null) return;
+    final (role, label) = editorRoleOf(switch (member.role) {
+      CastRole.player => PlayCharacterRole.player,
+      CastRole.primaryNpc => PlayCharacterRole.primaryNpc,
+      CastRole.npc => PlayCharacterRole.npc,
+    });
+    final engineRules = await _campaignEngineRules();
+    if (!mounted) return;
+    await editCampaignCharacter(
+      context,
+      campaignId: widget.campaignId,
+      characterId: member.id,
+      role: role,
+      roleLabel: label,
+      narrative: _characters?.characters?.narrative ?? false,
+      cast: cast,
+      advancedFeatures: widget.advancedFeatures,
+      engineRules: engineRules,
+    );
+  }
+
   /// Gives up the level for the finished act (#572).
   Future<void> _skipLevelUp(LevelUpOffer offer) async {
     await widget.levelUps?.settle(offer, widget.campaignId);
@@ -867,6 +891,7 @@ class _ConversationPageState extends State<ConversationPage>
         onPlayStyleSaved: () async {
           if (mounted && !_controller.busy) await _controller.reload();
         },
+        editCharacter: widget.cast == null ? null : _addAge,
         onModelSaved: () async {
           if (!mounted) return;
           unawaited(_readiness.checkDefaults());

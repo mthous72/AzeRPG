@@ -63,12 +63,20 @@ class ContentLimitsPanel extends StatefulWidget {
     this.explicitMode,
     this.refusals,
     this.storyModel,
-    this.ages = CampaignAges.adults,
+    this.cast,
+    this.onAddAge,
+    this.onScene,
   });
 
-  /// What is known of the characters' ages, which limits what is played
-  /// (#1049).
-  final CampaignAges ages;
+  /// The characters under 18 or of unknown age, and the children in the
+  /// scene (#1049); null when not known.
+  final CampaignCastState? cast;
+
+  /// Opens a character to add their age, and returns [cast] as it then is.
+  final Future<CampaignCastState> Function(SceneMember member)? onAddAge;
+
+  /// Records the children in the scene, as the player says.
+  final Future<void> Function(Set<String> childIds, bool otherChild)? onScene;
 
   final ContentLimits current;
   final ValueChanged<ContentLimits> onSave;
@@ -88,35 +96,82 @@ class ContentLimitsPanel extends StatefulWidget {
 
 class _ContentLimitsPanelState extends State<ContentLimitsPanel> {
   late ContentLimits _limits = widget.current;
+  late CampaignCastState? _cast = widget.cast;
+
+  Future<void> _addAge(SceneMember member) async {
+    final cast = await widget.onAddAge!(member);
+    if (mounted) setState(() => _cast = cast);
+  }
+
+  Future<void> _setScene(Set<String> childIds, bool otherChild) async {
+    final cast = _cast!;
+    setState(
+      () => _cast = (
+        ages: cast.ages,
+        presence: ScenePresence(childIds: childIds, otherChild: otherChild),
+      ),
+    );
+    await widget.onScene?.call(childIds, otherChild);
+  }
+
+  /// Who of the children is in the scene, for the player to correct.
+  List<Widget> _whosHere(CampaignCastState cast) {
+    final presence = cast.presence;
+    return [
+      const SizedBox(height: 8),
+      const Text('Who\'s here', key: Key('content-limits-whos-here')),
+      Text(
+        'Nothing sexual is played while anyone under 18 is in the scene.',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      for (final child in cast.ages.minors)
+        if (child.role != CastRole.player)
+          SwitchListTile(
+            key: Key('content-limits-here-${child.id}'),
+            contentPadding: EdgeInsets.zero,
+            title: Text('${child.name} is in the scene'),
+            value: presence.childIds.contains(child.id),
+            onChanged: (here) => _setScene({
+              for (final id in presence.childIds)
+                if (id != child.id) id,
+              if (here) child.id,
+            }, presence.otherChild),
+          ),
+      SwitchListTile(
+        key: const Key('content-limits-here-other'),
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Another child is in the scene'),
+        value: presence.otherChild,
+        onChanged: (here) => _setScene(presence.childIds, here),
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      if (widget.ages == CampaignAges.minor)
+      if (_cast?.ages.playerIsMinor ?? false)
         const Padding(
           padding: EdgeInsets.only(bottom: 12),
           child: Text(
-            'A character in this campaign is under 18, so romance and '
-            'Explicit mode stay off, whatever is chosen here.',
+            'Your character is under 18, so romance and Explicit mode stay '
+            'off, whatever is chosen here.',
             key: Key('content-limits-minor'),
-          ),
-        )
-      else if (widget.ages == CampaignAges.unknown && _limits.explicitMode)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 12),
-          child: Text(
-            'Explicit mode stays off until every character in this campaign '
-            'has an age of 18 or over on their card.',
-            key: Key('content-limits-unknown-age'),
           ),
         ),
       ContentLimitsEditor(
         value: _limits,
         explicitMode: widget.explicitMode,
+        missingAges: _cast?.ages.unknown ?? const [],
+        onAddAge: widget.onAddAge == null ? null : _addAge,
         onChanged: (limits) => setState(() => _limits = limits),
       ),
+      if (_cast case final cast?
+          when !cast.ages.playerIsMinor &&
+              (cast.ages.minors.isNotEmpty || cast.presence.otherChild))
+        ..._whosHere(cast),
       if (_limits.explicitMode &&
           widget.refusals != null &&
           widget.storyModel?.model != null)

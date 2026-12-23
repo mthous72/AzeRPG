@@ -259,9 +259,13 @@ class OutlineService {
       final start = relationship
           ? campaignRelationshipStart(row)
           : RelationshipBand.uncertain;
+      // An outline has no scene to be absent from, so any child in the
+      // campaign keeps it from being Explicit.
+      final ages = await CampaignCards(_database).ages(row);
       final contentLimits = limitsForAges(
         campaignContentLimits(row, explicitModeAllowed: explicitModeAllowed),
-        await CampaignCards(_database).ages(row),
+        ages,
+        childInScene: ages.minors.isNotEmpty,
       );
       final limits = contentLimitsText(contentLimits);
       final cast = mode == ProviderMode.direct

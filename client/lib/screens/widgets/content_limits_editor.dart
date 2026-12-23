@@ -1,7 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart'
-    show ContentLimits, Explicitness, LimitHandling, maxAvoidedThemes;
+    show
+        ContentLimits,
+        Explicitness,
+        LimitHandling,
+        SceneMember,
+        maxAvoidedThemes;
 import '../../services/settings/explicit_mode_store.dart';
 import 'explicit_mode_section.dart';
 
@@ -16,6 +21,8 @@ class ContentLimitsEditor extends StatefulWidget {
     required this.onChanged,
     this.enabled = true,
     this.explicitMode,
+    this.missingAges = const [],
+    this.onAddAge,
     super.key,
   });
 
@@ -26,6 +33,12 @@ class ContentLimitsEditor extends StatefulWidget {
   /// This device's 18+ confirmation, in a build that offers Explicit mode.
   /// Null hides the sub-menu.
   final ExplicitModeStore? explicitMode;
+
+  /// The characters with no age, which keeps Explicit mode off (#1049).
+  final List<SceneMember> missingAges;
+
+  /// Opens one of [missingAges] to add their age; null offers no button.
+  final ValueChanged<SceneMember>? onAddAge;
 
   @override
   State<ContentLimitsEditor> createState() => _ContentLimitsEditorState();
@@ -82,6 +95,26 @@ class _ContentLimitsEditorState extends State<ContentLimitsEditor> {
               'Explicit mode is on',
               key: Key('content-limits-explicit-on'),
             ),
+            if (widget.missingAges.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'Explicit mode starts once every character has an age. Add one '
+                'for:',
+                key: Key('content-limits-missing-ages'),
+              ),
+              for (final member in widget.missingAges)
+                Row(
+                  children: [
+                    Expanded(child: Text(member.name)),
+                    if (widget.onAddAge case final add?)
+                      TextButton(
+                        key: Key('content-limits-add-age-${member.id}'),
+                        onPressed: enabled ? () => add(member) : null,
+                        child: const Text('Add age'),
+                      ),
+                  ],
+                ),
+            ],
             const SizedBox(height: 12),
           ] else
             SwitchListTile(

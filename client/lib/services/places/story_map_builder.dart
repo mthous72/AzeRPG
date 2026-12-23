@@ -224,6 +224,9 @@ class StoryMapBuilder {
         httpStatus: error.httpStatus,
       );
     }
+    // A story map has no scene to be absent from, so any child in the
+    // campaign keeps it from being Explicit.
+    final ages = await CampaignCards(_database).ages(row);
     final client = task.client;
     final settings = effectiveModelSettings(
       campaign,
@@ -251,7 +254,8 @@ class StoryMapBuilder {
                     row,
                     explicitModeAllowed: explicitModeAllowed,
                   ),
-                  await CampaignCards(_database).ages(row),
+                  ages,
+                  childInScene: ages.minors.isNotEmpty,
                 ),
               ),
             ),

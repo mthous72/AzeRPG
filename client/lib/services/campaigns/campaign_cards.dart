@@ -1,7 +1,8 @@
 import '../../engine/engine.dart'
     show
-        CampaignAges,
-        campaignAges,
+        CastAges,
+        CastRole,
+        castAges,
         EngineEnv,
         EngineValueError,
         MechanicalState,
@@ -74,13 +75,21 @@ class CampaignCards {
         await _database.get('characters', characterId);
   }
 
-  /// What is known of the ages of [campaign]'s characters (#1049), from the
+  /// [campaign]'s characters under 18 or of unknown age (#1049), from the
   /// cards the campaign plays with.
-  Future<CampaignAges> ages(Map<String, dynamic>? campaign) async =>
-      campaignAges([
-        if (campaign != null)
-          for (final id in _memberIds(campaign)) await cardIn(campaign, id),
-      ]);
+  Future<CastAges> ages(Map<String, dynamic>? campaign) async => castAges([
+    if (campaign != null)
+      for (final id in _memberIds(campaign))
+        (
+          id: id,
+          role: id == campaign['user_character_id']
+              ? CastRole.player
+              : id == campaign['primary_npc_id']
+              ? CastRole.primaryNpc
+              : CastRole.npc,
+          card: await cardIn(campaign, id),
+        ),
+  ]);
 
   /// [characterId]'s card in [campaignId] for the editor: the campaign card,
   /// with `mechanical.hit_points_current` set to the campaign state's current
