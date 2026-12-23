@@ -260,13 +260,43 @@ void main() {
     final text = outlineSoFarText(
       turns: [
         (input: 'I wait.', narration: 'Old.'),
-        (input: 'I run.', narration: '${'y' * 6000} The bridge falls.'),
+        (input: 'I run.', narration: '${'y' * 9000} The bridge falls.'),
       ],
     );
 
     expect(text.length, lessThanOrEqualTo(maxOutlineSoFarLength));
-    expect(text, startsWith('...'));
+    expect(text, startsWith('Player: I wait.\nNarration: Old.'));
+    expect(text, contains('Player: I run.\nNarration: ...y'));
     expect(text, endsWith('The bridge falls.'));
-    expect(text, isNot(contains('Old.')));
+  });
+
+  test('every turn a summary leaves out is given, long ones shortened', () {
+    // The most there are before a summary takes some: 8 kept and 9 more.
+    final text = outlineSoFarText(
+      summary: 'S' * 3000,
+      turns: [
+        for (var n = 1; n <= 17; n++)
+          (input: 'Step $n. ${'i' * 400}', narration: '${'y' * 3000} End $n.'),
+      ],
+    );
+
+    expect(text.length, lessThanOrEqualTo(maxOutlineSoFarLength));
+    for (var n = 1; n <= 17; n++) {
+      expect(text, contains('Player: Step $n. '));
+      expect(text, contains('End $n.'));
+    }
+  });
+
+  test('past the shortest length the oldest turns are left out', () {
+    final text = outlineSoFarText(
+      turns: [
+        for (var n = 1; n <= 100; n++)
+          (input: 'Step $n.', narration: '${'y' * 500} End $n.'),
+      ],
+    );
+
+    expect(text.length, lessThanOrEqualTo(maxOutlineSoFarLength));
+    expect(text, isNot(contains('Step 1.')));
+    expect(text, contains('End 100.'));
   });
 }

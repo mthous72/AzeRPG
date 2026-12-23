@@ -916,16 +916,16 @@ class OutlineService {
 
     // A summary whose last turn is gone is not used.
     final summary = await _state.storySummary(campaign.id);
+    final through = summary == null ? -1 : ids.indexOf(summary.throughTurnId);
     return outlineStoryText(
       storyTone: campaign.promptSettings.storyTone,
       worldRules: campaign.promptSettings.worldRules,
       scenario: scenario,
       opening: opening,
       soFar: outlineSoFarText(
-        summary: summary != null && ids.contains(summary.throughTurnId)
-            ? summary.summary
-            : '',
-        turns: played,
+        summary: summary != null && through >= 0 ? summary.summary : '',
+        // The turns the summary covers are not given again.
+        turns: played.sublist(through + 1),
         gameMaster: gameMaster,
       ),
     );
