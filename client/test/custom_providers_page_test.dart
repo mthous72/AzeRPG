@@ -82,6 +82,15 @@ void main() {
       );
     });
 
+    /// Opens Add or remove providers, where servers are added.
+    Future<void> manage(WidgetTester tester) =>
+        _tap(tester, find.byKey(const Key('providers-manage')));
+
+    Future<void> home(WidgetTester tester) async {
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+    }
+
     Future<void> open(WidgetTester tester) async {
       tester.view.physicalSize = const Size(1280, 2000);
       tester.view.devicePixelRatio = 1;
@@ -103,10 +112,8 @@ void main() {
       'and removes it',
       (tester) async {
         await open(tester);
-        expect(
-          find.byKey(const Key('providers-custom-heading')),
-          findsOneWidget,
-        );
+        await manage(tester);
+        expect(find.byKey(const Key('providers-group-custom')), findsOneWidget);
 
         await _tap(tester, find.byKey(const Key('providers-add-custom')));
         await _enter(tester, 'custom-name', 'Ollama');
@@ -140,6 +147,9 @@ void main() {
         expect(saved.models, ['llama3.2', 'qwen2.5']);
         expect(saved.needsKey, isFalse);
         expect(find.text('Ollama'), findsOneWidget);
+        await home(tester);
+        expect(find.text('No key needed'), findsOneWidget);
+        await _tap(tester, find.text('Ollama'));
         expect(
           find.descendant(
             of: find.byKey(const Key('custom-status-custom-ollama')),
@@ -149,7 +159,6 @@ void main() {
         );
 
         // Edit: a key is now needed.
-        await _tap(tester, find.text('Ollama'));
         await _tap(tester, find.byKey(const Key('custom-edit-custom-ollama')));
         await _enter(tester, 'custom-name', 'Ollama box');
         await _tap(tester, find.byKey(const Key('custom-needs-key')));
@@ -191,6 +200,7 @@ void main() {
 
     Future<void> openFetch(WidgetTester tester) async {
       await open(tester);
+      await manage(tester);
       await _tap(tester, find.byKey(const Key('providers-add-custom')));
       await _enter(tester, 'custom-url', 'http://localhost:1234/v1');
       await _tap(tester, find.byKey(const Key('custom-fetch-models')));
@@ -299,8 +309,8 @@ void main() {
       );
       await open(tester);
 
-      expect(find.text('Unencrypted http'), findsOneWidget);
       await _tap(tester, find.text('LAN box'));
+      expect(find.text('Unencrypted http'), findsOneWidget);
       expect(
         find.byKey(const Key('custom-warning-custom-lan')),
         findsOneWidget,
@@ -317,6 +327,7 @@ void main() {
 
     testWidgets('on Android, localhost is explained', (tester) async {
       await open(tester);
+      await manage(tester);
       await _tap(tester, find.byKey(const Key('providers-add-custom')));
       await _enter(tester, 'custom-url', 'http://localhost:11434/v1');
       expect(find.byKey(const Key('custom-android-note')), findsOneWidget);

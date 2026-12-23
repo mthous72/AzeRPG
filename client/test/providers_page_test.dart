@@ -1,6 +1,6 @@
-// The Providers page (#445, epic #449): the bundled catalog grouped by tier,
-// filters, sign-up links, and saving, testing and removing a key for each
-// provider. Keys go to an in-memory store and links to a fake opener: no
+// The Providers page (#445, epic #449, #1057): My providers, adding and
+// removing them, sign-up links, and saving, testing and removing a key for
+// each provider. Keys go to an in-memory store and links to a fake opener: no
 // test touches real secure storage, %APPDATA% or a browser.
 import 'package:azerpg_client/screens/providers_page.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
@@ -10,6 +10,7 @@ import 'package:azerpg_client/services/provider_catalog.dart';
 import 'package:azerpg_client/services/providers_controller.dart';
 import 'package:azerpg_client/services/secure_key_store.dart';
 import 'package:azerpg_client/services/settings/default_prompt_settings_store.dart';
+import 'package:azerpg_client/services/settings/my_providers_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -110,6 +111,7 @@ class _Harness {
     this.paid = false,
     this.withRouter = false,
     this.advanced = false,
+    this.listed,
   }) : catalog = catalog ?? _catalog,
        keys = keyStore ?? InMemorySecureKeyStore();
 
@@ -142,6 +144,13 @@ class _Harness {
   /// Whether the advanced features are on.
   final bool advanced;
 
+  /// What the player added to My providers; null adds every provider of
+  /// [catalog] and the paid and voice ones, and empty adds nothing.
+  final Set<String>? listed;
+
+  /// Where the added providers are kept.
+  final settings = MemoryDatabase();
+
   /// What a paid provider's key test is answered with.
   int paidStatus = 200;
 
@@ -160,6 +169,7 @@ class _Harness {
       return FakeOpenRouterClient(accepts: accepts, unreachable: unreachable);
     },
     defaults: defaults,
+    myProviders: MyProvidersStore(settings),
     // As AppServices.clientForPaid, over a fake network.
     paidClientFor: paid
         ? (provider) => buildInferenceClient(
@@ -181,6 +191,16 @@ class _Harness {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     addTearDown(controller.dispose);
+    await MyProvidersStore(settings).save(
+      listed ??
+          {
+            for (final provider in catalog.providers) provider.id,
+            'anthropic',
+            'openai',
+            'xai',
+            'elevenlabs',
+          },
+    );
     await tester.pumpWidget(
       MaterialApp(
         home: ProvidersPage(
@@ -206,8 +226,30 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _expand(WidgetTester tester, String name) =>
-    _tap(tester, find.text(name));
+/// Back to the Providers page from any page opened over it.
+Future<void> _home(WidgetTester tester) async {
+  final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+  while (navigator.canPop()) {
+    navigator.pop();
+    await tester.pumpAndSettle();
+  }
+}
+
+/// Opens [name]'s page from My providers.
+Future<void> _expand(WidgetTester tester, String name) async {
+  await _home(tester);
+  await _tap(tester, find.text(name));
+}
+
+Future<void> _manage(WidgetTester tester) async {
+  await _home(tester);
+  await _tap(tester, find.byKey(const Key('providers-manage')));
+}
+
+Finder _check(String id) => find.byKey(Key('provider-check-$id'));
+
+bool? _checked(WidgetTester tester, String id) =>
+    tester.widget<CheckboxListTile>(_check(id)).value;
 
 Finder _status(String id, String label) => find.descendant(
   of: find.byKey(Key('provider-status-$id')),
@@ -217,55 +259,101 @@ Finder _status(String id, String label) => find.descendant(
 Finder _tile(String id) => find.byKey(ValueKey('provider-$id'));
 
 void main() {
-  testWidgets('groups providers by tier, in order, with sign-up badges', (
+  testWidgets('lists only the suggested providers at first, a line each', (
     tester,
   ) async {
-    await _Harness().pump(tester);
+    await _Harness(listed: const {'groq', 'openrouter'}).pump(tester);
 
-    final headings = [
-      for (final tier in tierHeadings.keys)
-        tester.getTopLeft(find.byKey(Key('providers-tier-${tier.name}'))).dy,
-    ];
-    expect(headings, orderedEquals([...headings]..sort()));
     double top(String id) => tester.getTopLeft(_tile(id)).dy;
-    // The easy first picks lead, in their own order, before every tier.
     expect(top('groq'), lessThan(top('openrouter')));
-    expect(top('openrouter'), lessThan(headings.first));
-    expect(
-      tester.getTopLeft(find.byKey(const Key('providers-easy'))).dy,
-      lessThan(top('groq')),
-    );
-    expect(
-      tester.getTopLeft(find.text('Free allowance that refills')).dy,
-      allOf(greaterThan(top('cloudflare-workers-ai')), lessThan(top('phoney'))),
-    );
-    expect(
-      top('trialco'),
-      greaterThan(
-        tester.getTopLeft(find.byKey(const Key('providers-tier-trial'))).dy,
-      ),
-    );
+    expect(_tile('trialco'), findsNothing);
+    expect(_status('groq', 'No key'), findsOneWidget);
+    // The facts are on the provider's own page.
+    expect(find.text('No card'), findsNothing);
+    expect(find.byKey(const Key('provider-key-groq')), findsNothing);
+  });
 
-    expect(
-      find.descendant(of: _tile('trialco'), matching: find.text('Card needed')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: _tile('phoney'), matching: find.text('Phone needed')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: _tile('groq'), matching: find.text('No card')),
-      findsOneWidget,
-    );
+  testWidgets('a provider with a key is listed though never added', (
+    tester,
+  ) async {
+    final harness = _Harness(listed: const {});
+    await harness.store.writeProviderKey('trialco', 't-1');
+    await harness.pump(tester);
+
+    expect(_tile('trialco'), findsOneWidget);
+    expect(_tile('groq'), findsNothing);
+  });
+
+  testWidgets('ticking adds a provider and unticking takes it out, kept', (
+    tester,
+  ) async {
+    final harness = _Harness(listed: const {'groq'});
+    await harness.pump(tester);
+    await _manage(tester);
+
+    expect(_checked(tester, 'groq'), isTrue);
+    expect(_checked(tester, 'phoney'), isFalse);
     expect(
       find.descendant(
-        of: _tile('phoney'),
+        of: _check('phoney'),
         matching: find.text('Logs your prompts'),
       ),
       findsOneWidget,
     );
-    expect(_status('groq', 'No key'), findsOneWidget);
+    await _tap(tester, _check('phoney'));
+    await _tap(tester, _check('groq'));
+    await _home(tester);
+
+    expect(_tile('phoney'), findsOneWidget);
+    expect(_tile('groq'), findsNothing);
+    expect(await MyProvidersStore(harness.settings).load(), {'phoney'});
+  });
+
+  testWidgets('unticking one with a key asks, then deletes the key', (
+    tester,
+  ) async {
+    final harness = _Harness(listed: const {'groq'});
+    await harness.store.writeProviderKey('groq', 'gsk-1');
+    await harness.pump(tester);
+    await _manage(tester);
+
+    await _tap(tester, _check('groq'));
+    await _tap(tester, find.text('Keep'));
+    expect(await harness.store.readProviderKey('groq'), 'gsk-1');
+    expect(_checked(tester, 'groq'), isTrue);
+
+    await _tap(tester, _check('groq'));
+    await _tap(tester, find.byKey(const Key('providers-unlist-confirm')));
+    expect(await harness.store.readProviderKey('groq'), isNull);
+    expect(_checked(tester, 'groq'), isFalse);
+  });
+
+  testWidgets('the provider used for stories cannot be unticked', (
+    tester,
+  ) async {
+    final harness = _Harness(
+      defaults: DefaultPromptSettingsStore(
+        LocalSettingsRepository(MemoryDatabase()),
+      ),
+      listed: const {},
+    );
+    await harness.pump(tester);
+    await _manage(tester);
+
+    final box = tester.widget<CheckboxListTile>(_check('openrouter'));
+    expect(box.value, isTrue);
+    expect(box.onChanged, isNull);
+  });
+
+  testWidgets('a provider not added can be read about before adding', (
+    tester,
+  ) async {
+    await _Harness(listed: const {}).pump(tester);
+    await _manage(tester);
+
+    await _tap(tester, find.byKey(const Key('provider-info-trialco')));
+
+    expect(find.byKey(const Key('provider-key-trialco')), findsOneWidget);
   });
 
   testWidgets('shows limits in plain words, notes and flag warnings', (
@@ -290,12 +378,18 @@ void main() {
     expect(find.text('Limited time offer'), findsWidgets);
   });
 
-  testWidgets('shows the catalog date, attribution and the free tier note', (
+  testWidgets('the credits are under the list, the notes behind help', (
     tester,
   ) async {
     final harness = _Harness();
     await harness.pump(tester);
 
+    await _tap(tester, find.byKey(const Key('providers-help')));
+    expect(find.byKey(const Key('providers-change-note')), findsOneWidget);
+    expect(find.textContaining('train their models'), findsOneWidget);
+    await _tap(tester, find.text('Close'));
+
+    await _manage(tester);
     expect(
       find.text('Provider list last checked 10 December 2026.'),
       findsOneWidget,
@@ -304,9 +398,6 @@ void main() {
       find.text('From Awesome Free AI APIs by @RitOnchain, CC BY 4.0.'),
       findsOneWidget,
     );
-    expect(find.byKey(const Key('providers-change-note')), findsOneWidget);
-    expect(find.textContaining('train their models'), findsOneWidget);
-
     await _tap(tester, find.byKey(const Key('providers-license')));
     expect(
       harness.opened.single.toString(),
@@ -314,31 +405,38 @@ void main() {
     );
   });
 
-  testWidgets('filters: has a key, no card needed, always free', (
-    tester,
-  ) async {
-    final harness = _Harness();
-    await harness.store.writeProviderKey('phoney', 'pk-1');
-    await harness.pump(tester);
+  testWidgets('the Add list groups, searches and filters', (tester) async {
+    await _Harness(paid: true).pump(tester);
+    await _manage(tester);
 
-    await _tap(tester, find.byKey(const Key('providers-filter-key')));
-    expect(_tile('phoney'), findsOneWidget);
-    expect(_tile('groq'), findsNothing);
-    expect(find.byKey(const Key('providers-tier-permanent')), findsNothing);
-    await _tap(tester, find.byKey(const Key('providers-filter-key')));
+    double top(String group) =>
+        tester.getTopLeft(find.byKey(Key('providers-group-$group'))).dy;
+    final tops = [top('suggested'), top('free'), top('paid'), top('trial')];
+    expect(tops, orderedEquals([...tops]..sort()));
 
     await _tap(tester, find.byKey(const Key('providers-filter-no-card')));
-    expect(_tile('trialco'), findsNothing);
-    expect(_tile('groq'), findsOneWidget);
-    expect(find.byKey(const Key('providers-tier-trial')), findsNothing);
+    expect(_check('trialco'), findsNothing);
+    expect(_check('anthropic'), findsNothing);
+    expect(_check('groq'), findsOneWidget);
+    await _tap(tester, find.byKey(const Key('providers-filter-no-card')));
 
     await _tap(tester, find.byKey(const Key('providers-filter-always-free')));
-    expect(_tile('groq'), findsOneWidget);
-    expect(_tile('cloudflare-workers-ai'), findsOneWidget);
-    expect(_tile('openrouter'), findsNothing);
-    expect(_tile('phoney'), findsNothing);
+    expect(_check('cloudflare-workers-ai'), findsOneWidget);
+    expect(_check('openrouter'), findsNothing);
+    await _tap(tester, find.byKey(const Key('providers-filter-always-free')));
 
-    await _tap(tester, find.byKey(const Key('providers-filter-key')));
+    await _tap(tester, find.byKey(const Key('providers-filter-paid')));
+    expect(_check('xai'), findsOneWidget);
+    expect(_check('elevenlabs'), findsOneWidget);
+    expect(_check('groq'), findsNothing);
+    await _tap(tester, find.byKey(const Key('providers-filter-paid')));
+
+    await tester.enterText(find.byKey(const Key('providers-search')), 'cloud');
+    await tester.pumpAndSettle();
+    expect(_check('cloudflare-workers-ai'), findsOneWidget);
+    expect(_check('groq'), findsNothing);
+    await tester.enterText(find.byKey(const Key('providers-search')), 'zzz');
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('providers-none')), findsOneWidget);
   });
 
@@ -522,26 +620,15 @@ void main() {
       final catalog = await tester.runAsync(
         () => ProviderCatalogLoader().load(),
       );
-      final harness = _Harness(catalog: catalog);
+      final harness = _Harness(
+        catalog: catalog,
+        listed: recommendedProviderIds.toSet(),
+      );
       // An OpenRouter key saved by an older version shows as saved.
       await harness.store.writeOpenRouterKey('sk-or-v1-old');
-      // One page, so the whole list is in one scroll view.
-      await harness.pump(tester, size: const Size(600, 1000));
-
-      // The list is built as it scrolls.
-      final list = find
-          .descendant(
-            of: find.byKey(const Key('open-book-page-0')),
-            matching: find.byType(Scrollable),
-          )
-          .first;
-      await tester.scrollUntilVisible(
-        _tile('openrouter'),
-        300,
-        scrollable: list,
-      );
+      // A phone: the three suggested providers, without scrolling far.
+      await harness.pump(tester, size: const Size(400, 800));
       expect(_status('openrouter', 'Key saved'), findsOneWidget);
-      await tester.scrollUntilVisible(_tile('groq'), -300, scrollable: list);
       await _expand(tester, 'Groq');
       await _tap(tester, find.byKey(const Key('provider-get-key-groq')));
       expect(harness.opened.single.host, 'console.groq.com');
@@ -672,13 +759,7 @@ void main() {
       final harness = _Harness(defaults: defaults);
       await harness.pump(tester);
 
-      expect(
-        find.text(
-          'Save a key for any provider below. Stories use the '
-          "provider marked 'Used for stories'.",
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Tap a provider to add its key.'), findsOneWidget);
       expect(
         find.byKey(const Key('provider-story-openrouter')),
         findsOneWidget,
@@ -733,10 +814,12 @@ void main() {
         await tester.enterText(find.byKey(const Key('provider-key-groq')), 'g');
         await tester.pump();
         await _tap(tester, find.byKey(const Key('provider-save-groq')));
+        await _home(tester);
         expect(
           find.byKey(const Key('provider-story-openrouter')),
           findsOneWidget,
         );
+        await _expand(tester, 'Groq');
         expect((await defaults.load())!.modelSettings.provider, 'openrouter');
 
         await _tap(tester, find.byKey(const Key('provider-use-groq')));
@@ -782,7 +865,7 @@ void main() {
       );
       expect(next().onPressed, isNull);
       expect(
-        find.text('Save a key for a provider below to continue.'),
+        find.text('Save a key for a provider to continue.'),
         findsOneWidget,
       );
 
@@ -791,6 +874,7 @@ void main() {
       await tester.pump();
       await _tap(tester, find.byKey(const Key('provider-save-groq')));
 
+      await _home(tester);
       expect(find.text('Your story will use Groq.'), findsOneWidget);
       await _tap(tester, find.byKey(const Key('providers-continue')));
       expect(continued, 1);
@@ -810,11 +894,17 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Future<void> storyModel(WidgetTester tester) async {
+      await _home(tester);
+      await _tap(tester, find.byKey(const Key('providers-story-model')));
+    }
+
     testWidgets('simple mode shows story turns only', (tester) async {
       await _Harness(
         defaults: defaultsIn(MemoryDatabase()),
         withRouter: true,
       ).pump(tester);
+      await storyModel(tester);
 
       expect(find.byKey(const Key('default-models')), findsOneWidget);
       expect(find.byKey(const Key('turns-provider')), findsOneWidget);
@@ -830,6 +920,7 @@ void main() {
         withRouter: true,
         advanced: true,
       ).pump(tester);
+      await storyModel(tester);
 
       expect(find.byKey(const Key('turns-provider')), findsOneWidget);
       expect(find.byKey(const Key('outline-provider')), findsOneWidget);
@@ -839,7 +930,7 @@ void main() {
 
     testWidgets('hidden without a router', (tester) async {
       await _Harness(defaults: defaultsIn(MemoryDatabase())).pump(tester);
-      expect(find.byKey(const Key('default-models')), findsNothing);
+      expect(find.byKey(const Key('providers-story-model')), findsNothing);
     });
 
     testWidgets('hidden in the key step', (tester) async {
@@ -848,7 +939,7 @@ void main() {
         withRouter: true,
         onContinue: () {},
       ).pump(tester);
-      expect(find.byKey(const Key('default-models')), findsNothing);
+      expect(find.byKey(const Key('providers-story-model')), findsNothing);
     });
 
     testWidgets(
@@ -879,6 +970,7 @@ void main() {
           findsOneWidget,
         );
 
+        await storyModel(tester);
         await pick(tester, 'turns', 'Groq');
         await _tap(tester, find.byKey(const Key('turns-choose-model')));
         await _tap(tester, find.byKey(const Key('provider-model-vision-1')));
@@ -899,6 +991,7 @@ void main() {
         expect(saved.modelSettings.backup, const ModelChoice(provider: 'groq'));
         expect(saved.modelSettings.temperature, 0.9);
         expect(saved.modelSettings.reasoning, isTrue);
+        await _home(tester);
         expect(find.byKey(const Key('provider-story-groq')), findsOneWidget);
         expect(
           find.byKey(const Key('provider-story-openrouter')),
@@ -915,10 +1008,12 @@ void main() {
       await harness.store.writeOpenRouterKey('sk-or-v1-defaults');
       await harness.store.writeProviderKey('groq', 'g');
       await harness.pump(tester);
+      await storyModel(tester);
       expect(find.byKey(const Key('turns-model-chosen')), findsNothing);
 
       await _expand(tester, 'Groq');
       await _tap(tester, find.byKey(const Key('provider-use-groq')));
+      await storyModel(tester);
 
       expect(text(tester, 'turns-model-chosen'), 'Default: Llama 3.3 70B');
     });
@@ -928,34 +1023,25 @@ void main() {
     DefaultPromptSettingsStore defaultsIn(MemoryDatabase database) =>
         DefaultPromptSettingsStore(LocalSettingsRepository(database));
 
-    testWidgets('a group of three after Easy to start, before the tiers', (
-      tester,
-    ) async {
+    testWidgets('a line each, marked paid in the Add list', (tester) async {
       await _Harness(paid: true).pump(tester);
-
-      double top(Finder finder) => tester.getTopLeft(finder).dy;
-      final paid = find.byKey(const Key('providers-paid'));
-      expect(paid, findsOneWidget);
-      expect(find.byKey(const Key('providers-paid-note')), findsOneWidget);
-      expect(top(paid), greaterThan(top(_tile('openrouter'))));
-      expect(top(_tile('anthropic')), greaterThan(top(paid)));
-      expect(top(_tile('openai')), greaterThan(top(_tile('anthropic'))));
-      expect(top(_tile('xai')), greaterThan(top(_tile('openai'))));
-      expect(
-        top(find.byKey(const Key('providers-tier-permanent'))),
-        greaterThan(top(_tile('xai'))),
-      );
+      for (final id in ['anthropic', 'openai', 'xai']) {
+        expect(_tile(id), findsOneWidget);
+      }
       expect(find.text('xAI (Grok)'), findsOneWidget);
-      expect(find.text('Paid · needs a card'), findsNWidgets(3));
       expect(_status('openai', 'No key'), findsOneWidget);
+
+      await _manage(tester);
+      expect(find.text('Paid · needs a card'), findsNWidgets(3));
     });
 
     testWidgets('not offered where the app gives no paid clients', (
       tester,
     ) async {
       await _Harness().pump(tester);
-      expect(find.byKey(const Key('providers-paid')), findsNothing);
       expect(_tile('anthropic'), findsNothing);
+      await _manage(tester);
+      expect(find.byKey(const Key('providers-group-paid')), findsNothing);
     });
 
     testWidgets('save makes the first playable key the one for stories; test, '
@@ -1046,36 +1132,6 @@ void main() {
       ]);
     });
 
-    testWidgets(
-      'filters: no card or always free hide the group; has a key shows '
-      'only paid cards with a key',
-      (tester) async {
-        final harness = _Harness(paid: true);
-        await harness.store.writeProviderKey('xai', 'xai-1');
-        await harness.pump(tester);
-
-        await _tap(tester, find.byKey(const Key('providers-filter-no-card')));
-        expect(find.byKey(const Key('providers-paid')), findsNothing);
-        expect(_tile('xai'), findsNothing);
-        await _tap(tester, find.byKey(const Key('providers-filter-no-card')));
-
-        await _tap(
-          tester,
-          find.byKey(const Key('providers-filter-always-free')),
-        );
-        expect(find.byKey(const Key('providers-paid')), findsNothing);
-        await _tap(
-          tester,
-          find.byKey(const Key('providers-filter-always-free')),
-        );
-
-        await _tap(tester, find.byKey(const Key('providers-filter-key')));
-        expect(_tile('xai'), findsOneWidget);
-        expect(_tile('openai'), findsNothing);
-        expect(_tile('anthropic'), findsNothing);
-      },
-    );
-
     testWidgets('Continue is enabled after an xAI key', (tester) async {
       var continued = 0;
       final harness = _Harness(
@@ -1090,6 +1146,7 @@ void main() {
       await tester.pump();
       await _tap(tester, find.byKey(const Key('provider-save-xai')));
 
+      await _home(tester);
       expect(find.text('Your story will use xAI (Grok).'), findsOneWidget);
       await _tap(tester, find.byKey(const Key('providers-continue')));
       expect(continued, 1);
@@ -1100,17 +1157,8 @@ void main() {
     DefaultPromptSettingsStore defaultsIn(MemoryDatabase database) =>
         DefaultPromptSettingsStore(LocalSettingsRepository(database));
 
-    testWidgets('a group with the ElevenLabs tile after the paid group', (
-      tester,
-    ) async {
+    testWidgets('ElevenLabs is a line like the others', (tester) async {
       await _Harness(paid: true).pump(tester);
-      double top(Finder finder) => tester.getTopLeft(finder).dy;
-      final voice = find.byKey(const Key('providers-voice'));
-      expect(voice, findsOneWidget);
-      expect(find.text('Voice providers'), findsOneWidget);
-      expect(find.byKey(const Key('providers-voice-note')), findsOneWidget);
-      expect(top(voice), greaterThan(top(_tile('xai'))));
-      expect(top(_tile('elevenlabs')), greaterThan(top(voice)));
       expect(_status('elevenlabs', 'No key'), findsOneWidget);
     });
 
@@ -1118,7 +1166,7 @@ void main() {
       tester,
     ) async {
       await _Harness().pump(tester);
-      expect(find.byKey(const Key('providers-voice')), findsNothing);
+      expect(_tile('elevenlabs'), findsNothing);
     });
 
     testWidgets('saving the key stores it securely under elevenlabs only', (
@@ -1169,26 +1217,6 @@ void main() {
         Uri.parse('https://elevenlabs.io/app/settings/api-keys'),
         Uri.parse('https://elevenlabs.io'),
       ]);
-    });
-
-    testWidgets('filters: no card or always free hide it; has a key shows it '
-        'only with a key', (tester) async {
-      final harness = _Harness(paid: true);
-      await harness.pump(tester);
-
-      await _tap(tester, find.byKey(const Key('providers-filter-no-card')));
-      expect(find.byKey(const Key('providers-voice')), findsNothing);
-      await _tap(tester, find.byKey(const Key('providers-filter-no-card')));
-      await _tap(tester, find.byKey(const Key('providers-filter-always-free')));
-      expect(find.byKey(const Key('providers-voice')), findsNothing);
-      await _tap(tester, find.byKey(const Key('providers-filter-always-free')));
-
-      await _tap(tester, find.byKey(const Key('providers-filter-key')));
-      expect(_tile('elevenlabs'), findsNothing);
-      await harness.store.writeProviderKey('elevenlabs', 'sk_x1');
-      await harness.controller.load();
-      await tester.pumpAndSettle();
-      expect(_tile('elevenlabs'), findsOneWidget);
     });
   });
 

@@ -12,6 +12,7 @@ import 'paid_providers.dart' as paid_providers show paidProviders;
 import 'provider_catalog.dart';
 import 'secure_key_store.dart';
 import 'settings/default_prompt_settings_store.dart';
+import 'settings/my_providers_store.dart';
 
 /// Where a provider's key stands, as the Providers page shows it.
 enum ProviderKeyStatus {
@@ -71,6 +72,7 @@ class ProvidersController extends ChangeNotifier {
     this._customClientFor,
     this._defaults,
     this._paidClientFor,
+    this._myProviders,
   });
 
   final SecureKeyStore _keyStore;
@@ -85,6 +87,11 @@ class ProvidersController extends ChangeNotifier {
 
   /// The default campaign settings, where "Use for stories" is kept (#449).
   final DefaultPromptSettingsStore? _defaults;
+
+  /// Where the added providers are kept (#1057); null keeps them for this
+  /// controller's life only.
+  final MyProvidersStore? _myProviders;
+  Set<String> _added = {...recommendedProviderIds};
   List<CustomProvider> _customs = const [];
   String _storyProvider = openRouterProviderId;
   String? _storyError;
@@ -270,9 +277,49 @@ class ProvidersController extends ChangeNotifier {
   Map<String, String> setup(String providerId) =>
       _setups[providerId] ?? const {};
 
+  /// Whether [providerId] is in **My providers** (#1057): added, with a key,
+  /// used for stories, or the player's own.
+  bool isListed(String providerId) =>
+      _added.contains(providerId) || isKept(providerId);
+
+  /// Whether [providerId] is listed whatever the player ticks: it has a key,
+  /// tells the stories, or is one of their own.
+  bool isKept(String providerId) =>
+      hasKey(providerId) ||
+      isStoryProvider(providerId) ||
+      CustomProvider.isCustomId(providerId);
+
+  /// Adds [providerId] to **My providers**, or takes it out. One that has a
+  /// key, or tells the stories, stays listed (see [removeFromList]).
+  Future<void> setAdded(String providerId, bool added) async {
+    if (added == _added.contains(providerId)) return;
+    _added = {..._added};
+    added ? _added.add(providerId) : _added.remove(providerId);
+    _notify();
+    try {
+      await _myProviders?.save(_added);
+    } catch (_) {
+      // The list is a convenience: it still holds for this visit.
+    }
+  }
+
+  /// Takes [providerId] out of **My providers**, deleting its key. False,
+  /// with the key kept, when it tells the stories or storage fails.
+  Future<bool> removeFromList(String providerId) async {
+    if (isStoryProvider(providerId)) return false;
+    if (hasKey(providerId) && !await removeKeyFor(providerId)) return false;
+    await setAdded(providerId, false);
+    return true;
+  }
+
   /// Reads the catalog, which providers have a key and the setup values of
   /// the providers that need them.
   Future<void> load() async {
+    try {
+      _added = await _myProviders?.load() ?? {...recommendedProviderIds};
+    } catch (_) {
+      _added = {...recommendedProviderIds};
+    }
     try {
       final catalog = await _loadCatalog();
       _catalog = catalog;
@@ -335,6 +382,8 @@ class ProvidersController extends ChangeNotifier {
       _withKeys = {..._withKeys, id};
       _tested.remove(id);
       _messages.remove(id);
+      // Stays listed if the key is later removed.
+      await setAdded(id, true);
       // A voice-only key can never become the story provider (#770).
       if (!voiceProviderIds.contains(id)) await _chooseIfNoneReady(id);
       return true;
