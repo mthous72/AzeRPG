@@ -61,6 +61,7 @@ class CampaignSettingsServices {
     this.firstUse,
     this.onPlayStyleSaved,
     this.onModelSaved,
+    this.editCharacter,
   });
 
   final String campaignId;
@@ -85,6 +86,9 @@ class CampaignSettingsServices {
 
   /// The model was saved: the provider may have changed.
   final Future<void> Function()? onModelSaved;
+
+  /// Opens a character's card in this campaign, to add an age (#1049).
+  final Future<void> Function(SceneMember member)? editCharacter;
 }
 
 /// Opens the play settings sheet, on [open] when given (#953).
@@ -268,7 +272,7 @@ class CampaignSettingsSheet extends StatelessWidget {
   Widget _contentLimits(ContentLimitsService service) {
     final id = services.campaignId;
     final router = services.providers;
-    return _Loaded<(ContentLimits?, ModelChoice?, CampaignAges)>(
+    return _Loaded<(ContentLimits?, ModelChoice?, CampaignCastState)>(
       load: () async {
         final current = await service.load(id);
         // The story model, for the warning when it refused Explicit mode
@@ -276,13 +280,31 @@ class CampaignSettingsSheet extends StatelessWidget {
         return (
           current,
           await router?.storyModelOf(id),
-          await service.ages(id),
+          await service.castState(id),
         );
       },
       builder: (context, loaded) {
-        final (current, storyModel, ages) = loaded;
+        final (current, storyModel, cast) = loaded;
+        final edit = services.editCharacter;
         return ContentLimitsPanel(
-          ages: ages,
+          cast: cast,
+          onAddAge: edit == null
+              ? null
+              : (member) async {
+                  await edit(member);
+                  return service.castState(id);
+                },
+          onScene: (childIds, otherChild) async {
+            try {
+              await service.setScene(
+                id,
+                childIds: childIds,
+                otherChild: otherChild,
+              );
+            } on ContentLimitsException catch (error) {
+              if (context.mounted) context.showMessage(error.message);
+            }
+          },
           current: current ?? const ContentLimits(),
           explicitMode: service.explicitMode,
           refusals: router?.refusalFlags,

@@ -35,7 +35,7 @@ final _minor = RegExp(
 bool hasSexualContent(String text) => _sexual.hasMatch(text);
 
 /// Whether [text] puts sexual content with a minor: it has sexual words, and
-/// either a character of the campaign is a minor ([minorInCampaign]) or
+/// either a child is in the scene ([childInScene], see `scenePresence`) or
 /// [text] itself names a child.
-bool breaksAgeRule(String text, {required bool minorInCampaign}) =>
-    hasSexualContent(text) && (minorInCampaign || _minor.hasMatch(text));
+bool breaksAgeRule(String text, {required bool childInScene}) =>
+    hasSexualContent(text) && (childInScene || _minor.hasMatch(text));

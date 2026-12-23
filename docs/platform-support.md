@@ -529,18 +529,25 @@ A card can also record a character's **age** (`extensions.story.age`), and an ag
 states (an `Age: 17` line, "she is 17 years old", "a high school student") is read too
 (`character_age.dart`). No sexual content with a minor, ever, so this fails closed:
 
-- While any character of a campaign is under 18, turns, outlines and story maps are sent with
-  romance and Explicit mode off, whatever is stored.
-- Explicit mode needs **every** character recorded or stated to be 18 or over. With an age unknown
-  the campaign plays fade to black. The settings say which applies.
-- Each turn is also checked in code (`age_gate.dart`): sexual words with a minor in the campaign,
-  or beside a child named in the same text, are refused in the player's input, and in the reply
-  before it is shown or saved. The check matches plain words and does not catch euphemism.
-- A card's sexual greeting or example lines are used only where every character is a known adult. A campaign with no
-limits stored gets that rule alone. A new campaign stores the defaults its settings show (romance
-on, fade to black, steer away) when none are chosen (#1048); campaigns saved without limits stay
-as they are. Characters have
-no recorded age, so the engine cannot check ages itself: the protected rule is the guarantee.
+- Explicit mode needs **every** character recorded or stated to be 18 or over, or under 18. With
+  an age unknown the campaign plays fade to black, and Content limits names each character with no
+  age, with a button that opens their card.
+- A child may be in an Explicit campaign, but never in the scene (`scene_presence.dart`). A child is
+  there until a reply's `scene_cast` report leaves them out without the turn naming them, or the
+  player says so under **Who's here** in Content limits. It is worked out from the saved turns, so
+  Undo takes it back. While a child is there, the turn is sent with Explicit mode off and told to
+  write nothing sexual.
+- A player character under 18 is in every scene, so turns romance and Explicit mode off.
+- Outlines and story maps have no scene: any child in the campaign keeps them from being Explicit.
+- Each turn is also checked in code (`age_gate.dart`): sexual words are refused, in the player's
+  input and in the reply before it is shown or saved, when a child is in the scene, is named in that
+  text, is reported there by the reply, or the text speaks of a child. The check matches plain words
+  and does not catch euphemism. A child with no card is known only from the model's report.
+- A card's sexual greeting or example lines are used only where every character is a known adult.
+
+A campaign with no limits stored gets that rule alone. A new campaign stores the defaults its
+settings show (romance on, fade to black, steer away) when none are chosen (#1048); campaigns saved
+without limits stay as they are.
 
 The limits are set, optionally, on the new campaign page, and changed from the play screen's
 **Content limits** button; a change applies from the next turn. They travel in the portable

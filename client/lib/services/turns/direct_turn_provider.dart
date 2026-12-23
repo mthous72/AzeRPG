@@ -493,13 +493,16 @@ class DirectTurnProvider implements TurnProvider {
     );
     // No sexual content with a minor (#1049), checked here in code: on the
     // player's input before anything is sent, then on the reply.
-    final minor = context.ages == CampaignAges.minor;
+    bool breaksRule(String text) => breaksAgeRule(
+      text,
+      childInScene: context.childInScene('$playerInput\n$text'),
+    );
     TurnStreamException stopped() => TurnStreamException(
       ageRuleMessage,
       requestId: trace.requestId,
       code: ageRuleCode,
     );
-    if (breaksAgeRule(playerInput, minorInCampaign: minor)) throw stopped();
+    if (breaksRule(playerInput)) throw stopped();
     // What the turn sends, for the play screen's Last prompt view (#471).
     // Once: a resend to the backup sends the same messages.
     yield TurnPromptSent(prompt);
@@ -510,9 +513,10 @@ class DirectTurnProvider implements TurnProvider {
     // Hides a short lead-in before the reply's JSON (#407), and JSON on a
     // line after longer text (#653).
     var narration = TurnReplyStream();
-    // With a minor, or in Explicit mode, a sentence is shown only once it has
-    // passed the age check; other campaigns are checked as a whole below.
-    final gated = minor || explicit;
+    // With a minor in the campaign, or Explicit mode chosen, a sentence is
+    // shown only once it has passed the age check; other campaigns are
+    // checked as a whole below.
+    final gated = context.ages.minors.isNotEmpty || context.explicitChosen;
     var held = '';
     // Sent again at most once after a failure that may clear (#530), and
     // at most once on the backup, only while no narration has been shown,
@@ -538,7 +542,7 @@ class DirectTurnProvider implements TurnProvider {
           raw.write(chunk);
           var text = narration.feed(chunk);
           if (gated && text.isNotEmpty) {
-            if (breaksAgeRule(narration.emitted, minorInCampaign: minor)) {
+            if (breaksRule(narration.emitted)) {
               yield const TurnEvent.restart();
               throw stopped();
             }
@@ -634,7 +638,7 @@ class DirectTurnProvider implements TurnProvider {
     }
     // A short reply is held back until its format is known.
     final rest = held + narration.finish();
-    if (breaksAgeRule(narration.emitted, minorInCampaign: minor)) {
+    if (breaksRule(narration.emitted)) {
       yield const TurnEvent.restart();
       throw stopped();
     }
@@ -673,8 +677,12 @@ class DirectTurnProvider implements TurnProvider {
       }
     }
     // The whole reply, its updates included, before any of it is saved.
-    if (breaksAgeRule(raw.toString(), minorInCampaign: minor) ||
-        breaksAgeRule(saveRaw, minorInCampaign: minor)) {
+    // And a child the reply itself reports as there.
+    if (breaksRule(raw.toString()) ||
+        breaksRule(saveRaw) ||
+        (hasSexualContent(narration.emitted) &&
+            (sceneReportIn(readTurnReply(saveRaw).proposals)?.childPresent ??
+                false))) {
       yield const TurnEvent.restart();
       throw stopped();
     }

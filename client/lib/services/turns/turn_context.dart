@@ -25,7 +25,8 @@ class TurnContext {
     this.cast = const [],
     this.cards = const {},
     this.charactersReadable = true,
-    this.ages = CampaignAges.unknown,
+    this.ages = CastAges.unread,
+    this.presence = const ScenePresence(),
     this.explicitModeAllowed = false,
   });
 
@@ -57,8 +58,24 @@ class TurnContext {
   /// Whether this build offers Explicit mode (#676).
   final bool explicitModeAllowed;
 
-  /// What is known of the ages of the campaign's characters (#1049).
-  final CampaignAges ages;
+  /// The campaign's characters under 18 or of unknown age (#1049).
+  final CastAges ages;
+
+  /// The children in the scene as the turn began (#1049).
+  final ScenePresence presence;
+
+  /// Whether the campaign chose Explicit mode, whether or not this turn may
+  /// play it.
+  bool get explicitChosen =>
+      campaignContentLimits(
+        row,
+        explicitModeAllowed: explicitModeAllowed,
+      )?.explicitMode ??
+      false;
+
+  /// Whether a child is in the scene, or [text] names one of the campaign's.
+  bool childInScene(String text) =>
+      presence.hasChild || ages.minors.any((child) => child.namedIn(text));
 
   String get id => campaign.id;
 
@@ -90,6 +107,7 @@ class TurnContext {
   ContentLimits? get contentLimits => limitsForAges(
     campaignContentLimits(row, explicitModeAllowed: explicitModeAllowed),
     ages,
+    childInScene: presence.hasChild,
   );
 
   /// The NPC a game master relationship story follows with its primary NPC

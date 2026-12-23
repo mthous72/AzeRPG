@@ -1,11 +1,11 @@
 /// A character's age, and what it means for a campaign's content limits
-/// (#1049). No sexual content with a minor, ever, so this fails closed: a
-/// character under [adultAge] keeps romance and Explicit mode off, and
-/// Explicit mode also needs every character recorded or stated to be an
-/// adult. None of it rests on the model following [adultsOnlyRule].
+/// (#1049). No sexual content with a minor, ever, so this fails closed:
+/// Explicit mode needs every character recorded or stated to be an adult or
+/// a child, and is off while a child is in the scene. None of it rests on the model following [adultsOnlyRule].
 library;
 
 import 'content_limits.dart';
+import 'scene_presence.dart';
 
 /// The youngest age a character may be for romance.
 const adultAge = 18;
@@ -143,42 +143,81 @@ bool isMinor(Map<String, dynamic>? character) {
   return (age != null && age < adultAge) || _describedAsMinor(character);
 }
 
-/// What is known of the ages of a campaign's characters.
-enum CampaignAges {
-  /// Every character is recorded or stated to be an adult.
-  adults,
+/// The characters of a campaign the age rules hold something against.
+class CastAges {
+  const CastAges({this.minors = const [], this.unknown = const []});
 
-  /// No character is known to be a minor, but not all are known adults.
-  unknown,
-
-  /// A character is under [adultAge].
-  minor,
-}
-
-/// The ages of [characters], a campaign's stored characters. One that is not
-/// stored (null) has no known age.
-CampaignAges campaignAges(Iterable<Map<String, dynamic>?> characters) {
-  var ages = CampaignAges.adults;
-  var any = false;
-  for (final character in characters) {
-    any = true;
-    if (isMinor(character)) return CampaignAges.minor;
-    if (characterAge(character) == null) ages = CampaignAges.unknown;
-  }
-  return any ? ages : CampaignAges.unknown;
-}
-
-/// [limits] as a campaign with [ages] may play them. With a minor, romance
-/// and Explicit mode are off. With an age unknown, Explicit mode is off.
-/// The themes to avoid and how a limit is handled are kept.
-ContentLimits? limitsForAges(ContentLimits? limits, CampaignAges ages) {
-  final restricted =
-      ages == CampaignAges.minor ||
-      (ages == CampaignAges.unknown && (limits?.explicitMode ?? false));
-  if (!restricted) return limits;
-  return ContentLimits(
-    romance: ages != CampaignAges.minor && (limits?.romance ?? true),
-    avoidedThemes: limits?.avoidedThemes ?? const [],
-    handling: limits?.handling ?? LimitHandling.steer,
+  /// Before the cards are read: nobody is known to be an adult.
+  static const unread = CastAges(
+    unknown: [SceneMember(id: '', name: '')],
   );
+
+  /// Those under [adultAge].
+  final List<SceneMember> minors;
+
+  /// Those with no age on their card or in its text.
+  final List<SceneMember> unknown;
+
+  /// Whether every character is a known adult.
+  bool get allAdults => minors.isEmpty && unknown.isEmpty;
+
+  /// Whether the player character is under [adultAge]: they are in every
+  /// scene.
+  bool get playerIsMinor =>
+      minors.any((member) => member.role == CastRole.player);
+}
+
+/// The ages of [cards], a campaign's characters by ID and part. A card that
+/// is missing, or no characters at all, counts as an unknown age.
+CastAges castAges(
+  List<({String id, CastRole role, Map<String, dynamic>? card})> cards,
+) {
+  final minors = <SceneMember>[];
+  final unknown = <SceneMember>[];
+  for (final (:id, :role, :card) in cards) {
+    final stored = card?['name'];
+    final extensions = card?['extensions'];
+    final story = extensions is Map ? extensions['story'] : null;
+    final aliases = story is Map ? story['aliases'] : null;
+    final member = SceneMember(
+      id: id,
+      name: stored is String && stored.trim().isNotEmpty
+          ? stored.trim()
+          : 'A character',
+      aliases: [
+        if (aliases is List)
+          for (final alias in aliases)
+            if (alias is String) alias,
+      ],
+      role: role,
+    );
+    if (isMinor(card)) {
+      minors.add(member);
+    } else if (characterAge(card) == null) {
+      unknown.add(member);
+    }
+  }
+  return cards.isEmpty
+      ? CastAges.unread
+      : CastAges(minors: minors, unknown: unknown);
+}
+
+/// [limits] as [ages] allow them to be played. A player character under
+/// [adultAge] turns romance and Explicit mode off. A character of unknown
+/// age, or a child in the scene ([childInScene]), turns Explicit mode off.
+ContentLimits? limitsForAges(
+  ContentLimits? limits,
+  CastAges ages, {
+  required bool childInScene,
+}) {
+  if (ages.playerIsMinor) {
+    return (limits ?? const ContentLimits()).copyWith(
+      romance: false,
+      explicitMode: false,
+    );
+  }
+  if (ages.unknown.isEmpty && !childInScene) return limits;
+  return limits?.explicitMode == true
+      ? limits!.copyWith(explicitMode: false)
+      : limits;
 }
