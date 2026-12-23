@@ -1479,6 +1479,16 @@ held to the engine fixtures and stays as it is, so a direct turn's scene context
 own after the other NPCs (`client/lib/engine/src/story_details.dart`): `Character details:`, one
 line for each of the campaign's characters that has either, each detail cut to 500 characters.
 
+When the form shows **Speech style**, the field is empty and the card has example messages,
+**Write speech style from examples** asks the provider and model chosen for character cards to
+describe how the character talks (`client/lib/services/characters/speech_style_writer.dart`,
+#1033). Nothing is sent until the button is pressed. The reply is a suggestion the player uses or
+dismisses, then saves; an existing speech style is never replaced. The request holds the
+character's name and up to 4,000 characters of examples as JSON data, with the adults-only rule.
+Text with sexual words is neither sent nor shown unless the character is known to be an adult.
+Offline mode has no button, and neither does the import-only step (Advanced features off), which
+has no form.
+
 #### Example messages
 
 A card's example messages (`mes_example`, kept in `extensions` or `extensions.unmapped_fields`)
