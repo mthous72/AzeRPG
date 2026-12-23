@@ -109,7 +109,7 @@ NpcState? seedRelationshipStart(
     NpcStateUpdateProposal.validate({
       'updates': {'relationships': relationships},
       'source': 'player',
-      'reason': 'Where the relationship starts',
+      'reason': _relationshipSeedReason,
       'status': NpcProposalStatus.approved,
     }, env),
   );
@@ -157,6 +157,12 @@ String _feeling(String band) => switch (band) {
   RelationshipBand.warming => 'is warming to',
   _ => 'is close to',
 };
+
+const _relationshipSeedReason = 'Where the relationship starts';
+
+/// The reason a model's proposal is recorded with when it gave none (see
+/// `applyNpcProposals`).
+const _unexplainedReason = 'accepted turn outcome';
 
 /// The reason kept on the proposal that records a relationship status the
 /// player set during play (#648).
@@ -331,6 +337,50 @@ Map<String, Object?> limitRelationships(
     }
   }
   return limited;
+}
+
+/// How many of the latest changes a turn is told of (#1047).
+const relationshipRecentCount = 3;
+
+/// Each change's reason is cut to this many characters (#1047).
+const relationshipReasonLength = 160;
+
+/// Added to a relationship campaign's turn instructions (#1047): the latest
+/// [relationshipRecentCount] changes in how [npcName] feels about
+/// [otherName], oldest first, each with the reason recorded for it in
+/// [state]'s update history, so the model knows why they stand where they
+/// do. The seeded start and a change with no reason of its own are left out.
+/// Empty when there is none. The reasons were written by the model for no
+/// reader, so this goes in the protected instructions only.
+String relationshipRecentInstructions(
+  NpcState? state,
+  String npcName,
+  String otherName,
+) {
+  final changes = <String>[];
+  double? current;
+  for (final proposal in state?.updateHistory ?? const []) {
+    final relationships = proposal.updates['relationships'];
+    if (relationships is! Map) continue;
+    final after = playerScore(relationships.cast<String, Object?>(), otherName);
+    if (after == null) continue;
+    final moved = after - (current ?? 0.0);
+    current = after;
+    if (moved.abs() <= _moved) continue;
+    if (proposal.reason == _relationshipSeedReason ||
+        proposal.reason == _unexplainedReason) {
+      continue;
+    }
+    final reason = pyPromptLine(proposal.reason, relationshipReasonLength);
+    if (reason.isEmpty) continue;
+    changes.add('- ${moved > 0 ? 'Closer' : 'More distant'}: $reason');
+  }
+  if (changes.isEmpty) return '';
+  final recent = changes.length > relationshipRecentCount
+      ? changes.sublist(changes.length - relationshipRecentCount)
+      : changes;
+  return 'Recent changes in how $npcName feels about $otherName, oldest first:\n'
+      '${recent.join('\n')}';
 }
 
 /// How the relationship stood before and after one turn.

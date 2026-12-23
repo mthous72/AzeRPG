@@ -312,6 +312,77 @@ void main() {
     });
   });
 
+  group('the recent changes in the prompt (#1047)', () {
+    NpcState change(NpcState state, double value, String reason) =>
+        const NpcStateEngine().apply(
+          state,
+          NpcStateUpdateProposal.validate({
+            'updates': {
+              'relationships': {'Ari': value},
+            },
+            'source': 'model',
+            'reason': reason,
+            'status': NpcProposalStatus.approved,
+          }),
+        );
+
+    final start = seedRelationshipStart(null, 'n', RelationshipBand.warming)!;
+
+    test('lists the latest three with their direction, oldest first', () {
+      var state = change(start, 0.4, 'first');
+      state = change(state, 0.5, 'she kept his secret');
+      state = change(state, 0.5, 'nothing moved');
+      state = change(state, 0.4, 'he lied');
+      state = change(state, 0.45, 'accepted turn outcome');
+      state = change(state, 0.55, 'an\napology');
+
+      expect(
+        relationshipRecentInstructions(state, 'Edrin', 'Ari'),
+        'Recent changes in how Edrin feels about Ari, oldest first:\n'
+        '- Closer: she kept his secret\n'
+        '- More distant: he lied\n'
+        '- Closer: an apology',
+      );
+    });
+
+    test('is empty before anything has happened', () {
+      expect(relationshipRecentInstructions(null, 'Edrin', 'Ari'), isEmpty);
+      expect(relationshipRecentInstructions(start, 'Edrin', 'Ari'), isEmpty);
+    });
+
+    test('cuts a long reason', () {
+      final state = change(start, 0.4, 'a' * 900);
+
+      expect(
+        relationshipRecentInstructions(state, 'Edrin', 'Ari').length,
+        lessThan(relationshipReasonLength + 100),
+      );
+    });
+
+    test('reaches the protected text and not the player context', () {
+      final context = loadCampaignContext(
+        campaign: Campaign.validate({
+          'id': 'c',
+          'title': 'Ash Coast',
+          'user_character_id': 'u',
+          'primary_npc_id': 'n',
+          'primary_npc_state': change(
+            start,
+            0.4,
+            'she kept his secret',
+          ).toJson(),
+        }),
+        user: Character.validate({'id': 'u', 'name': 'Ari', 'role': 'user'}),
+        npc: Character.validate({'id': 'n', 'name': 'Edrin', 'role': 'npc'}),
+        sx5Instructions: 'SX-5',
+        relationship: true,
+      );
+
+      expect(context.assembly.turnText, contains('she kept his secret'));
+      expect(context.assembly.contextText, isNot(contains('secret')));
+    });
+  });
+
   group('during play', () {
     late MemoryDatabase database;
     late LocalCampaignStore campaigns;
