@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'campaign_type.dart';
 import 'content_limits.dart';
 import 'errors.dart';
+import 'locations.dart';
 import 'models.dart';
 import 'outline.dart';
 import 'py_text.dart';
@@ -49,6 +50,61 @@ const outlineInstructions =
     'campaign outline of acts, scenes and beats for the player to review. '
     "Plan situations and decisions, never the player's choices.\n\n"
     '$outlineOutputContract';
+
+/// The JSON schema of a reply holding one act of [request]'s outline, the
+/// shape of [outlineOutputContract], for a provider that can hold a model to
+/// one: small and mid-size models otherwise lose brackets in the nesting.
+/// Every property is required and no other is allowed, as strict mode asks;
+/// an empty string or list says there is nothing to give.
+Map<String, Object?> outlineReplySchema(OutlineParameters request) {
+  const text = <String, Object?>{'type': 'string'};
+  Map<String, Object?> object(Map<String, Object?> properties) => {
+    'type': 'object',
+    'properties': properties,
+    'required': properties.keys.toList(),
+    'additionalProperties': false,
+  };
+  Map<String, Object?> list(Map<String, Object?> items, [int? count]) => {
+    'type': 'array',
+    'items': items,
+    'minItems': ?count,
+    'maxItems': ?count,
+  };
+  final outcome = object({
+    'label': text,
+    'player_summary': text,
+    'director_notes': text,
+  });
+  final beat = object({
+    'title': text,
+    'objective': text,
+    'player_summary': text,
+    'director_notes': text,
+    'possible_outcomes': list(outcome),
+  });
+  final location = object({
+    'name': text,
+    'kind': {'type': 'string', 'enum': LocationKind.values},
+    'building_type': {
+      'type': 'string',
+      'enum': ['', ...BuildingType.values],
+    },
+    'description': text,
+  });
+  final scene = object({
+    'title': text,
+    'objective': text,
+    'director_notes': text,
+    'location': location,
+    'beats': list(beat, request.beatsPerScene),
+  });
+  final act = object({
+    'title': text,
+    'purpose': text,
+    'scenes': list(scene, request.scenesPerAct),
+  });
+  return object({'acts': list(act, 1), 'generation_notes': list(text)});
+}
 
 /// The code of an [OutlineReplyError].
 const outlineInvalidReply = 'outline_invalid_reply';
@@ -539,7 +595,8 @@ Map<String, dynamic>? _scenePlace(
     'name': name,
     for (final key in _scenePlaceFields)
       if (location.containsKey(key))
-        if (_cleared(location[key], repairs) != '') key: location[key],
+        if (location[key] != '' && _cleared(location[key], repairs) != '')
+          key: location[key],
   };
 }
 

@@ -62,6 +62,12 @@ Map<String, Object> openRouterLightReasoning(
         'reasoning': {'enabled': false},
       };
 
+/// Whether an outline is asked for with [model]'s own reasoning: a Claude
+/// model left to reason writes the whole outline within the output limit,
+/// and with reasoning off it often writes fewer scenes or beats than asked.
+/// Others (Qwen4 35B) can reason until the limit is used up.
+bool outlineKeepsReasoning(String model) => _bare(model).contains('claude');
+
 /// [model] lower-case and without any `provider/` prefix.
 String _bare(String model) {
   final lower = model.trim().toLowerCase();

@@ -10,6 +10,7 @@ import '../inference_client.dart';
 import '../json_coerce.dart';
 import '../model_router.dart';
 import '../provider_mode.dart';
+import '../reasoning_forms.dart';
 import '../settings/director_mode_store.dart';
 import '../settings/explicit_mode_store.dart';
 import '../turns/campaign_opening.dart';
@@ -1009,7 +1010,7 @@ class OutlineService {
     // fallback, so it is not asked again for every act.
     var route = task;
     var switched = false;
-    Future<String> ask(String prompt) async {
+    Future<String> ask(String prompt, OutlineRequest one) async {
       final client = route.client;
       final settings = _modelSettings(campaign, route);
       // Each act of an outline gets `outlineActOutputTokens` (#412),
@@ -1017,7 +1018,11 @@ class OutlineService {
       // Streamed, so a long reply is held to the idle timeout, not to the
       // timeout of one whole request, and a cut-off reply is reported.
       final reply = StringBuffer();
-      await for (final chunk in client.streamChat(
+      // A model left to reason can spend the whole output limit before it
+      // writes the outline, so reasoning is kept light except for Claude.
+      await for (final chunk in client.streamStructured(
+        schema: outlineReplySchema(one),
+        lightReasoning: !outlineKeepsReasoning(settings.model),
         messages: [
           {
             'role': 'system',
@@ -1044,11 +1049,11 @@ class OutlineService {
     }
 
     return ModelOutlineProvider(
-      (prompt, _) async {
+      (prompt, one) async {
         while (true) {
           InferenceException refusal;
           try {
-            final reply = await ask(prompt);
+            final reply = await ask(prompt, one);
             if (!explicit || !looksLikeRefusal(reply)) return reply;
             refusal = InferenceException(
               'The model declined to write this outline.',
