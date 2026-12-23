@@ -7,12 +7,13 @@ import '../../engine/engine.dart' as engine;
 import '../campaign_prompt_settings.dart';
 import '../custom_providers.dart' show CustomProviderStore;
 import '../../engine/engine.dart'
-    show CampaignType, PlayStyle, isContentLimitsJson;
+    show CampaignType, PlayStyle, RelationshipPace, isContentLimitsJson;
 import '../engine_campaign.dart'
     show
         additionalNpcIdsKey,
         campaignTypeKey,
         contentLimitsKey,
+        relationshipPaceKey,
         engineRulesKey,
         houseRulesKey,
         isGameMasterStory,
@@ -856,6 +857,11 @@ class BundledCampaign {
     if (campaign[campaignTypeKey] case final type?
         when !CampaignType.values.contains(type)) {
       problem('its campaign type is not one this app knows.');
+    }
+    // A campaign with no relationship pace is steady (#1050).
+    if (campaign[relationshipPaceKey] case final pace?
+        when !RelationshipPace.values.contains(pace)) {
+      problem('its relationship pace is not one this app knows.');
     }
     // A campaign with no content limits has only the adults-only rule.
     if (campaign[contentLimitsKey] case final limits?

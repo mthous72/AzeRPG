@@ -12,6 +12,7 @@ import '../../../services/campaigns/campaign_model_settings_service.dart';
 import '../../../services/campaigns/content_limits_service.dart';
 import '../../../services/campaigns/house_rules_service.dart';
 import '../../../services/campaigns/play_style_service.dart';
+import '../../../services/campaigns/relationship_pace_service.dart';
 import '../../../services/model_router.dart';
 import '../../../services/openrouter_model_catalog.dart';
 import '../../../services/places/place_editor.dart' show PlaceEditException;
@@ -29,6 +30,7 @@ import '../messages.dart';
 import '../new_dot.dart';
 import '../new_places_field.dart';
 import '../npc_intent_panel.dart';
+import '../relationship_pace_choice.dart';
 import 'play_panels.dart';
 
 /// The settings a campaign has on the sheet, for opening it on one (#953).
@@ -36,6 +38,7 @@ enum CampaignSetting {
   playStyle,
   houseRules,
   contentLimits,
+  relationshipPace,
   model,
   npcActions,
   newPlaces,
@@ -53,6 +56,7 @@ class CampaignSettingsServices {
     this.houseRules,
     this.modelSettings,
     this.npcIntent,
+    this.relationshipPace,
     this.places,
     this.directorMode,
     this.models,
@@ -73,6 +77,7 @@ class CampaignSettingsServices {
   final HouseRulesService? houseRules;
   final CampaignModelSettingsService? modelSettings;
   final NpcIntentStore? npcIntent;
+  final RelationshipPaceService? relationshipPace;
   final PlacesService? places;
   final DirectorModeStore? directorMode;
   final OpenRouterModelCatalog? models;
@@ -110,6 +115,7 @@ const _dotOf = {
   CampaignSetting.playStyle: NewDotIds.sheetPlayStyle,
   CampaignSetting.houseRules: NewDotIds.sheetHouseRules,
   CampaignSetting.contentLimits: NewDotIds.sheetContentLimits,
+  CampaignSetting.relationshipPace: NewDotIds.sheetRelationshipPace,
   CampaignSetting.model: NewDotIds.sheetModel,
   CampaignSetting.npcActions: NewDotIds.sheetNpcActions,
   CampaignSetting.newPlaces: NewDotIds.sheetNewPlaces,
@@ -154,6 +160,25 @@ class CampaignSettingsSheet extends StatelessWidget {
           dotId: NewDotIds.sheetContentLimits,
           title: 'Content limits',
           body: _contentLimits(s.contentLimits!),
+        ),
+      if (advanced && s.relationshipPace != null)
+        // Only a relationship campaign has a pace.
+        _Loaded<String?>(
+          load: () => s.relationshipPace!.load(s.campaignId),
+          loading: const SizedBox.shrink(),
+          builder: (context, current) => current == null
+              ? const SizedBox.shrink()
+              : _section(
+                  setting: CampaignSetting.relationshipPace,
+                  sectionKey: 'open-relationship-pace',
+                  dotId: NewDotIds.sheetRelationshipPace,
+                  title: 'Relationship pace',
+                  body: _RelationshipPacePanel(
+                    campaignId: s.campaignId,
+                    service: s.relationshipPace!,
+                    current: current,
+                  ),
+                ),
         ),
       if (s.modelSettings != null)
         _section(
@@ -444,7 +469,10 @@ class _SettingSection extends StatelessWidget {
 
 /// Loads a section's setting, then builds its editor from it.
 class _Loaded<T> extends StatefulWidget {
-  const _Loaded({required this.load, required this.builder});
+  const _Loaded({required this.load, required this.builder, this.loading});
+
+  /// Shown while loading; a spinner when null.
+  final Widget? loading;
 
   final Future<T> Function() load;
   final Widget Function(BuildContext context, T value) builder;
@@ -463,7 +491,9 @@ class _LoadedState<T> extends State<_Loaded<T>> {
       if (snapshot.hasError) {
         return const Text('This setting could not be loaded.');
       }
-      if (!snapshot.hasData) {
+      // A loaded value may itself be null.
+      if (snapshot.connectionState != ConnectionState.done) {
+        if (widget.loading case final loading?) return loading;
         return const Padding(
           padding: EdgeInsets.all(StorybookSpacing.medium),
           child: LoadingSpinner(),
@@ -565,4 +595,40 @@ class _DirectorModeRowState extends State<_DirectorModeRow> {
           "outline's director notes",
     ),
   );
+}
+
+/// The pace of a relationship campaign, saved as soon as it is chosen.
+class _RelationshipPacePanel extends StatefulWidget {
+  const _RelationshipPacePanel({
+    required this.campaignId,
+    required this.service,
+    required this.current,
+  });
+
+  final String campaignId;
+  final RelationshipPaceService service;
+  final String current;
+
+  @override
+  State<_RelationshipPacePanel> createState() => _RelationshipPacePanelState();
+}
+
+class _RelationshipPacePanelState extends State<_RelationshipPacePanel> {
+  late String _pace = widget.current;
+
+  Future<void> _choose(String pace) async {
+    try {
+      await widget.service.set(widget.campaignId, pace);
+    } on RelationshipPaceException catch (error) {
+      if (mounted) context.showMessage(error.message);
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _pace = pace);
+    context.showMessage('Relationship pace saved.');
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      RelationshipPaceChoice(value: _pace, onChanged: _choose);
 }

@@ -553,6 +553,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
           cardCharacters: services.cardCharacters,
           library: services.characterLibrary,
           models: _newCampaignModels,
+          relationshipPace: services.relationshipPaceService,
           onCreated: (campaign) {
             _openConversation(
               context,
@@ -595,6 +596,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
                 ? null
                 : _defaultStoryModel,
             models: _newCampaignModels,
+            relationshipPace: services.relationshipPaceService,
             onCreated: (campaign) {
               // One page turn from creation to play, not a close and an open.
               _openConversation(
@@ -622,6 +624,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
     levelUps: services.levelUpService,
     contentLimits: services.contentLimitsService,
     houseRules: services.houseRulesService,
+    relationshipPace: services.relationshipPaceService,
     modelSettings: services.campaignModelSettingsService,
     models: services.modelCatalog,
     providers: services.directModels,

@@ -244,6 +244,15 @@ String campaignTypeOf(Map<String, dynamic>? campaign) {
 /// starts between strangers is stored as before.
 const relationshipStartKey = 'relationship_start';
 
+/// The key of a campaign row that holds how fast its relationship moves
+/// (#1050, see [RelationshipPace]). Like [playStyleKey], it is the device's
+/// own. A steady campaign has no key.
+const relationshipPaceKey = 'relationship_pace';
+
+/// [campaign]'s relationship pace; steady when it has none stored.
+String campaignRelationshipPace(Map<String, dynamic>? campaign) =>
+    RelationshipPace.of(campaign?[relationshipPaceKey]);
+
 /// Where [campaign]'s relationship starts: the stored band, or
 /// [RelationshipBand.uncertain] (Strangers) for a row with none, a value
 /// this app does not know, or a campaign that is not a relationship.

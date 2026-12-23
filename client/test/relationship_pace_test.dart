@@ -1,0 +1,120 @@
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
+import 'package:azerpg_client/services/campaigns/relationship_pace_service.dart';
+import 'package:azerpg_client/services/engine_campaign.dart';
+import 'package:azerpg_client/services/portable/campaign_bundle.dart';
+import 'package:azerpg_client/services/portable/campaign_porter.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/memory_database.dart';
+
+void main() {
+  test('each pace has its own step, and steady is the step limit', () {
+    expect(RelationshipPace.step(RelationshipPace.steady), relationshipStep);
+    expect(
+      RelationshipPace.step(RelationshipPace.slow),
+      lessThan(relationshipStep),
+    );
+    expect(
+      RelationshipPace.step(RelationshipPace.quick),
+      greaterThan(relationshipStep),
+    );
+    expect(RelationshipPace.of('unknown'), RelationshipPace.steady);
+  });
+
+  test('the pace limits how far a turn moves the score', () {
+    final turn = Turn.validate({
+      'campaign_id': 'c',
+      'player_input': 'hello',
+      'narration': 'Edrin nods.',
+      'proposed_updates': [
+        {
+          'type': 'npc_state',
+          'payload': {
+            'relationships': {'Ari': 1.0},
+          },
+          'reason': 'A turn.',
+        },
+      ],
+    });
+    for (final pace in RelationshipPace.values) {
+      final (state, _) = applyNpcProposals(
+        turn,
+        NpcState.validate({'character_id': 'n'}),
+        relationshipWith: 'Ari',
+        step: RelationshipPace.step(pace),
+      );
+      expect(state.relationships, {'Ari': RelationshipPace.step(pace)});
+    }
+  });
+
+  test('only slow and quick add a line to the prompt', () {
+    String system(String pace) => loadCampaignContext(
+      campaign: Campaign.validate({
+        'id': 'c',
+        'title': 'Ash Coast',
+        'user_character_id': 'u',
+        'primary_npc_id': 'n',
+      }),
+      user: Character.validate({'id': 'u', 'name': 'Ari', 'role': 'user'}),
+      npc: Character.validate({'id': 'n', 'name': 'Edrin', 'role': 'npc'}),
+      sx5Instructions: 'SX-5',
+      relationship: true,
+      relationshipPace: pace,
+    ).turnPrompt('hello').messages.first.content;
+
+    final steady = system(RelationshipPace.steady);
+    for (final pace in [RelationshipPace.slow, RelationshipPace.quick]) {
+      final line = RelationshipPace.instructions(pace);
+      expect(system(pace), contains(line));
+      expect(steady, isNot(contains(line)));
+    }
+    expect(RelationshipPace.instructions(RelationshipPace.steady), isEmpty);
+  });
+
+  test(
+    'is saved for a relationship campaign and travels in a bundle',
+    () async {
+      final database = MemoryDatabase();
+      final campaigns = LocalCampaignStore.fromDatabase(database);
+      await database.put('characters', 'u', {
+        'id': 'u',
+        'name': 'Ari',
+        'role': 'user',
+      });
+      await database.put('characters', 'n', {
+        'id': 'n',
+        'name': 'Edrin',
+        'role': 'npc',
+      });
+      Future<String> create(String type) async =>
+          (await campaigns.createCampaign(
+            title: 'Ash Coast',
+            premise: '',
+            userCharacterId: 'u',
+            primaryNpcId: 'n',
+            campaignType: type,
+          )).id;
+      final id = await create(CampaignType.relationship);
+      final service = RelationshipPaceService(database);
+
+      expect(await service.load(id), RelationshipPace.steady);
+      expect(await service.load(await create(CampaignType.adventure)), isNull);
+      await service.set(id, RelationshipPace.slow);
+      expect(await service.load(id), RelationshipPace.slow);
+
+      final porter = CampaignPorter(database);
+      final read = CampaignBundle.decode(await porter.export([id]));
+      expect(
+        campaignRelationshipPace(read.campaigns.single.campaign),
+        RelationshipPace.slow,
+      );
+
+      await service.set(id, RelationshipPace.steady);
+      expect(
+        (await database.get('campaigns', id))!.containsKey(relationshipPaceKey),
+        isFalse,
+      );
+    },
+  );
+}

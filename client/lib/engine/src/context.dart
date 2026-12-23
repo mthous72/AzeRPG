@@ -15,6 +15,7 @@ import 'outline_progress.dart';
 import 'campaign_type.dart';
 import 'npc_activity.dart';
 import 'play_style.dart';
+import 'relationship_pace.dart';
 import 'relationship_status.dart';
 import 'py_text.dart';
 import 'schema.dart';
@@ -498,6 +499,7 @@ LoadedCampaignContext loadCampaignContext({
   bool relationship = false,
   String relationshipStart = RelationshipBand.uncertain,
   double? partnerScore,
+  String relationshipPace = RelationshipPace.steady,
   bool narrationStyle = false,
   bool npcRules = true,
   bool npcActivity = false,
@@ -569,6 +571,10 @@ LoadedCampaignContext loadCampaignContext({
             )
             case final start when start.isNotEmpty)
           start,
+      if (relationship &&
+          primary != null &&
+          RelationshipPace.instructions(relationshipPace).isNotEmpty)
+        RelationshipPace.instructions(relationshipPace),
       if (npcActivity && primary != null) npcActivityContract,
       if (campaignFacts) campaignFactsContract,
       if (locations) locationContract,

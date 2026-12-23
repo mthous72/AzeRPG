@@ -65,6 +65,7 @@ export 'src/play_style.dart';
 export 'src/py_json.dart' show pyJsonDecode;
 export 'src/py_random.dart';
 export 'src/py_text.dart' show cutText, cutTextStart, pyPromptLine;
+export 'src/relationship_pace.dart';
 export 'src/relationship_status.dart';
 export 'src/reply_json.dart';
 export 'src/rules.dart';
