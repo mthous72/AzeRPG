@@ -967,6 +967,10 @@ class DeviceTurnEngine {
         campaign,
         // Seeded, so this is the roll the narration was given.
         ruleChecks: [if (check != null) check.request],
+        // How far a relationship moves in a turn is limited (#1046).
+        relationshipWith: context.relationship
+            ? (context.user ?? context.partner)?.name
+            : null,
         env: env,
         onRejected: (_, rejection) => npcRejections.add(rejection.problem),
       );
@@ -1294,6 +1298,13 @@ class DeviceTurnEngine {
       characters: characters,
       primaryNpcId: context.campaign.primaryNpcId,
       existing: await _store.engineState.campaignFacts(context.id, env: env),
+      // A game master pair's second feeling is a fact (#783, #1046).
+      limited: switch ((context.partner, context.npc)) {
+        (final partner?, final npc?)
+            when context.relationship && context.user == null =>
+          (from: partner.id, to: npc.id),
+        _ => null,
+      },
       env: env,
     );
     return (changes, _names(characters));

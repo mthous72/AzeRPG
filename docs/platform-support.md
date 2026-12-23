@@ -477,6 +477,9 @@ In a relationship campaign the player can follow the relationship while playing
   player character in its `npc_state` proposals' `relationships`, under the player character's
   name, from -1.0 to 1.0, changed in small steps. A score under `player`, `the player`, `you` or
   `user` is read too.
+- **How fast it moves.** A turn moves the score at most 0.15 from where it began (#1046). A larger
+  change the model proposes is cut to that, and the rest of the turn's updates stand. A game master
+  pair is limited in both directions. The starting score and a status the player sets are not.
 - **What the model is told.** Every turn states how the NPC feels now, with the score, in the
   per-turn instructions, so the fixed text stays cacheable (#1045). A game master pair states both
   directions. A relationship that did not start between strangers also has a fixed line saying how

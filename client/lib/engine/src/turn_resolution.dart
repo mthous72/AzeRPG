@@ -10,6 +10,7 @@ import 'errors.dart';
 import 'models.dart';
 import 'npc_state.dart';
 import 'proposal_applier.dart';
+import 'relationship_status.dart';
 import 'rules.dart';
 import 'schema.dart';
 import 'turn_output.dart';
@@ -91,25 +92,45 @@ Map<String, dynamic>? _storable(Map<String, dynamic> proposal, EngineEnv env) {
 /// such as one with an unknown field or a score outside -1 to 1, is passed
 /// to [onRejected] and left out whole, and the next one is applied to the
 /// state as it was before it (#519).
+///
+/// With [relationshipWith], the name of the other character of a
+/// relationship campaign, the score about them moves at most
+/// [relationshipStep] from where [state] has it (#1046). A larger change is
+/// cut short, and the rest of the proposal stands.
 (NpcState state, List<String> applied) applyNpcProposals(
   Turn turn,
   NpcState state, {
+  String? relationshipWith,
   EngineEnv env = const EngineEnv(),
   void Function(TurnProposal proposal)? onSkipped,
   void Function(TurnProposal proposal, ProposalRejection rejection)? onRejected,
 }) {
   var next = state;
+  // Every proposal of the turn is limited from where the turn began.
+  final before = {...state.relationships};
   final applied = applyProposals(
     turn.proposedUpdates,
     accepts: (proposal) => proposal.type == npcStateProposal,
     onSkipped: onSkipped,
     // An update the model was not allowed to make: dropped whole, never
-    // clamped or fixed.
+    // clamped or fixed. A score that moves too fast is allowed, and limited.
     onRejected: (proposal, rejection) => onRejected?.call(proposal, rejection),
     apply: (proposal, _) {
+      var updates = proposal.payload;
+      final relationships = updates['relationships'];
+      if (relationshipWith != null && relationships is Map) {
+        updates = {
+          ...updates,
+          'relationships': limitRelationships(
+            relationships,
+            before,
+            relationshipWith,
+          ),
+        };
+      }
       final npcProposal = NpcStateUpdateProposal.validate({
         'id': proposal.id,
-        'updates': proposal.payload,
+        'updates': updates,
         'source': proposal.source,
         'reason': proposal.reason.isEmpty
             ? 'accepted turn outcome'
@@ -138,13 +159,15 @@ class AppliedTurn {
 /// A campaign with no primary NPC (#432) has no NPC state to change: every
 /// proposal is passed to [onSkipped], none is applied, and the campaign is
 /// returned unchanged. An NPC proposal the engine refuses is passed to
-/// [onRejected] (see [applyNpcProposals]).
+/// [onRejected] (see [applyNpcProposals]). [relationshipWith] limits how
+/// far the relationship moves (#1046).
 ///
 /// Nothing is changed in place. Store the two results together.
 AppliedTurn applyTurn(
   Turn turn,
   Campaign campaign, {
   List<NarrativeCheckRequest> ruleChecks = const [],
+  String? relationshipWith,
   EngineEnv env = const EngineEnv(),
   void Function(TurnProposal proposal)? onSkipped,
   void Function(TurnProposal proposal, ProposalRejection rejection)? onRejected,
@@ -161,6 +184,7 @@ AppliedTurn applyTurn(
           turn,
           campaign.primaryNpcState ??
               NpcState.validate({'character_id': npcId}, env),
+          relationshipWith: relationshipWith,
           env: env,
           onSkipped: onSkipped,
           onRejected: onRejected,

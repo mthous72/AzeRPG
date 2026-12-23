@@ -40,6 +40,7 @@ import 'dart:math' show min;
 import 'errors.dart';
 import 'locations.dart' show locationKey;
 import 'models.dart';
+import 'relationship_status.dart';
 import 'names_in_play.dart';
 import 'proposal_applier.dart';
 import 'py_text.dart';
@@ -754,6 +755,7 @@ FactChanges applyFactProposals(
   required List<Character> characters,
   String? primaryNpcId,
   List<CampaignFact> existing = const [],
+  ({String from, String to})? limited,
   EngineEnv env = const EngineEnv(),
 }) {
   final known = [...existing];
@@ -768,7 +770,14 @@ FactChanges applyFactProposals(
     cap: maxFactsPerTurn,
     overCap: 'more than $maxFactsPerTurn in a turn',
     apply: (proposal, _) {
-      final fact = _fact(turn, proposal, characters, known, env, primaryNpcId);
+      final fact = _fact(
+        turn,
+        _limited(proposal, characters, existing, limited, env),
+        characters,
+        known,
+        env,
+        primaryNpcId,
+      );
       known
         ..removeWhere((other) => other.id == fact.id)
         ..add(fact);
@@ -785,6 +794,50 @@ FactChanges applyFactProposals(
     rejected: rejected,
     unannounced: unannounced,
   );
+}
+
+/// [proposal], with its value limited when it is the relationship [limited]
+/// names by character ID, which moves at most [relationshipStep] a turn
+/// from where [existing] has it (#1046): the second half of a game master
+/// pair. Any other proposal is returned as it is.
+TurnProposal _limited(
+  TurnProposal proposal,
+  List<Character> characters,
+  List<CampaignFact> existing,
+  ({String from, String to})? limited,
+  EngineEnv env,
+) {
+  if (limited == null || proposal.type != relationshipProposal) {
+    return proposal;
+  }
+  final payload = proposal.payload;
+  bool names(Object? reference, String id) =>
+      reference is String &&
+      characters.any(
+        (character) =>
+            character.id == id &&
+            (reference == id ||
+                pyStrip(character.name).toLowerCase() ==
+                    pyStrip(reference).toLowerCase()),
+      );
+  final value = payload['value'];
+  if (value is! num ||
+      !names(payload['from'], limited.from) ||
+      !names(payload['to'], limited.to)) {
+    return proposal;
+  }
+  double? before;
+  for (final fact in existing) {
+    if (fact.record case final Relationship relationship
+        when relationship.subjectId == limited.from &&
+            relationship.objectId == limited.to) {
+      before = relationship.value;
+    }
+  }
+  return TurnProposal.validate({
+    ...proposal.toJson(),
+    'payload': {...payload, 'value': limitRelationshipScore(value, before)},
+  }, env);
 }
 
 CampaignFact _fact(

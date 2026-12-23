@@ -280,6 +280,59 @@ String relationshipScoreContract(String npcName, String playerName) =>
     'Change it in small steps, and only when what happens between them justifies it. '
     '"relationships" replaces the whole object, so repeat every other entry you want to keep.';
 
+/// The furthest a relationship score moves in one turn (#1046). "Small
+/// steps" is in the prompt; this holds the model to it.
+const relationshipStep = 0.15;
+
+/// [score], a model's new score, moved no further than [step] from [from],
+/// the score as the turn found it, where null reads as 0.0. A score outside
+/// -1 to 1 is returned as it is, for validation to refuse.
+num limitRelationshipScore(
+  num score,
+  double? from, {
+  double step = relationshipStep,
+}) {
+  if (score.isNaN || score < -1 || score > 1) return score;
+  final base = from ?? 0.0;
+  // The tolerance lets a move of exactly one step through.
+  if ((score - base).abs() <= step + 1e-9) return score;
+  final limited = score > base ? base + step : base - step;
+  // Without the float tail, which would reach the prompt.
+  return (limited * 10000).round() / 10000;
+}
+
+/// [proposed], a model's `relationships`, with the scores about [otherName]
+/// (under that name or a fallback name) limited to [step] from the score in
+/// [before], the map as the turn found it. When [proposed] leaves every such
+/// score out, those in [before] are kept: the map is replaced whole, so
+/// leaving one out would move it to nothing at once.
+Map<String, Object?> limitRelationships(
+  Map<Object?, Object?> proposed,
+  Map<String, Object?> before,
+  String otherName, {
+  double step = relationshipStep,
+}) {
+  final wanted = otherName.trim().toLowerCase();
+  bool about(Object? key) {
+    final name = '$key'.trim().toLowerCase();
+    return name == wanted || _playerNames.contains(name);
+  }
+
+  final from = playerScore(before, otherName);
+  final limited = <String, Object?>{
+    for (final MapEntry(:key, :value) in proposed.entries)
+      '$key': value is num && about(key)
+          ? limitRelationshipScore(value, from, step: step)
+          : value,
+  };
+  if (from != null && !limited.keys.any(about)) {
+    for (final entry in before.entries) {
+      if (about(entry.key)) limited[entry.key] = entry.value;
+    }
+  }
+  return limited;
+}
+
 /// How the relationship stood before and after one turn.
 class RelationshipMove {
   const RelationshipMove(this.before, this.after);
