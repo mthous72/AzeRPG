@@ -25,7 +25,7 @@ class TurnContext {
     this.cast = const [],
     this.cards = const {},
     this.charactersReadable = true,
-    this.minor = false,
+    this.ages = CampaignAges.unknown,
     this.explicitModeAllowed = false,
   });
 
@@ -57,8 +57,8 @@ class TurnContext {
   /// Whether this build offers Explicit mode (#676).
   final bool explicitModeAllowed;
 
-  /// Whether one of the campaign's characters is under 18 (#1049).
-  final bool minor;
+  /// What is known of the ages of the campaign's characters (#1049).
+  final CampaignAges ages;
 
   String get id => campaign.id;
 
@@ -89,7 +89,7 @@ class TurnContext {
   /// The campaign's content limits as this build plays them, or null.
   ContentLimits? get contentLimits => limitsForAges(
     campaignContentLimits(row, explicitModeAllowed: explicitModeAllowed),
-    minor: minor,
+    ages,
   );
 
   /// The NPC a game master relationship story follows with its primary NPC
