@@ -453,7 +453,7 @@ void main() {
         await _waitForProviders(tester);
 
         expect(find.byType(ProvidersPage), findsOneWidget);
-        expect(find.byKey(const Key('providers-where-keys')), findsOneWidget);
+        expect(find.byKey(const Key('providers-mine')), findsOneWidget);
         final list = find
             .descendant(
               of: find.byKey(const Key('open-book-page-0')),
@@ -491,12 +491,20 @@ void main() {
         );
         await tester.pump();
         await tap(find.byKey(const Key('provider-save-groq')));
+        Future<void> back() async {
+          tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+          await tester.pumpAndSettle();
+        }
+
         // OpenRouter can still play, so it keeps telling stories.
+        await back();
         expect(
           find.byKey(const Key('provider-story-openrouter')),
           findsOneWidget,
         );
+        await tap(find.byKey(const Key('provider-tile-groq')));
         await tap(find.byKey(const Key('provider-use-groq')));
+        await back();
 
         expect(find.byKey(const Key('provider-story-groq')), findsOneWidget);
         expect(

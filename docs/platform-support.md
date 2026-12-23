@@ -40,17 +40,32 @@ app runs the campaign engine itself and keeps everything in its local database, 
 web build. Any other mode name, including the old `backend`, is read as `offline`. The Python backend was
 removed in #304.
 
+### The Providers page (#1057)
+
+**Tools › Providers** lists only **My providers**, a line each: the name, where its key stands, and
+a mark on the one used for stories. Tapping a line opens that provider's page: the key, **Get a
+key**, **Use for stories** and, for a free provider, its limits and notes under the key. A **?**
+button explains keys and free tiers.
+
+**Add or remove providers** (**More providers** on the step before the first campaign) is a search,
+the filters **No card needed**, **Always free** and **Paid**, and a tick box for every provider, in
+groups: Suggested, Your own servers, Free with no card, Paid and voice, Free with a card, One-time
+trials. Providers that log prompts, whose free models are not confirmed, or that use unencrypted
+http are marked. **Add a custom server** is under Your own servers. The catalog's date, attribution
+and licence are at the bottom.
+
+My providers starts as the three suggested ones (Google AI Studio, Groq, OpenRouter), and each can
+be unticked. A provider with a key, one used for stories and the player's own servers are always
+listed. Unticking one with a key asks first, then deletes the key. The ticks are stored on the
+device as the `my_providers` setting.
+
 ### Paid providers (#508)
 
-**Tools › Providers** lists, in order: **Easy to start (free, no card)**, then **Paid
-providers**, then the player's custom providers, then the free catalog by tier. **Paid
-providers** holds Anthropic, OpenAI and xAI (Grok), with the note "Your own account with the
-provider. You pay it for what you use; AzeRPG shows the tokens each session used." Each card says
-"Paid · needs a card", shows **Used for stories** and the key status, the default story model,
-whether a temperature is sent, and has **Get a key** (the provider's key page), **Website**, the
-key field, **Save key** / **Replace key**, **Test key**, **Remove key** (it asks first) and
-**Use for stories**, as the other cards do. **No card needed** and **Always free** hide the group;
-**Has a key** shows only the paid cards with a saved key. Keys are kept as
+The **paid providers** are Anthropic, OpenAI and xAI (Grok). Each one's page says "Paid · needs a
+card", shows **Used for stories** and the key status, the default story model, whether a
+temperature is sent, and has **Get a key** (the provider's key page), **Website**, the key field,
+**Save key** / **Replace key**, **Test key**, **Remove key** (it asks first) and **Use for
+stories**, as the other providers' pages do. Keys are kept as
 `provider_api_key_anthropic`, `provider_api_key_openai` and `provider_api_key_xai` in secure
 storage and are never exported ([ADR-015](decisions/ADR-015-built-in-paid-providers.md)).
 
@@ -101,12 +116,13 @@ and outline and map requests are not retried.
 
 ### Default models (#510)
 
-In `direct` mode, **Tools › Providers** starts its list with **Default models**: "New campaigns
+In `direct` mode, the **Story model** line on **Tools › Providers** (not on the step before the first
+campaign) opens a page with **Default models**: "New campaigns
 start with these. A campaign that uses other models says so when it opens." It has the **Story
 turns** provider and model picker and, with **Advanced features** on, the **Outline** ("Same as
 story turns") and **Character cards** ("Story turns' provider, default model") pickers.
 **Save default models** saves them ("Default models saved. New campaigns start with them.");
-the card marked **Used for stories** follows the story turns' provider. **Use for stories** on a
+the provider marked **Used for stories** follows the story turns' provider. **Use for stories** on a
 card sets the story turns' default to that provider and its default model, and the section shows
 it. The section is not shown in the key step (**Connect a provider**) or in an offline build.
 
@@ -876,7 +892,7 @@ Narration can be read in a cloud voice from Gemini or ElevenLabs, with a key the
 ([ADR-021](decisions/ADR-021-cloud-text-to-speech.md)). Device voices stay the default.
 
 - **Keys.** The Gemini voice uses the Google AI Studio key from the Providers page. ElevenLabs has
-  a **Voice providers** card there (key stored as `elevenlabs`; no Test key, since **Try it** is
+  its own line and page there (key stored as `elevenlabs`; no Test key, since **Try it** is
   the test, and no Use for stories). Keys are in secure storage, are never in exports or backups,
   and are sent only to their own provider.
 - **Read-aloud settings** gain **Voice provider** (Device, Gemini, ElevenLabs) and a voice list:

@@ -35,6 +35,7 @@ import 'journal/journal_service.dart';
 import 'local_cache.dart';
 import 'json_coerce.dart';
 import 'local_database.dart';
+import 'settings/my_providers_store.dart';
 import 'inference_client_factory.dart';
 import 'model_router.dart';
 import 'openrouter_client.dart';
@@ -174,6 +175,7 @@ class AppServices {
   );
 
   /// The default settings new campaigns copy.
+  late final MyProvidersStore myProviders = MyProvidersStore(database);
   late final DefaultPromptSettingsStore defaultPromptSettings =
       DefaultPromptSettingsStore(settingsRepository);
 

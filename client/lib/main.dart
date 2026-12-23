@@ -1073,6 +1073,7 @@ class _ProvidersRouteState extends State<_ProvidersRoute> {
     customClientFor: widget.services.clientForDescription,
     defaults: widget.services.defaultPromptSettings,
     paidClientFor: widget.services.clientForPaid,
+    myProviders: widget.services.myProviders,
   );
 
   @override
