@@ -1,6 +1,7 @@
 import '../../engine/engine.dart'
     show
-        isMinor,
+        CampaignAges,
+        campaignAges,
         EngineEnv,
         EngineValueError,
         MechanicalState,
@@ -73,15 +74,13 @@ class CampaignCards {
         await _database.get('characters', characterId);
   }
 
-  /// Whether one of [campaign]'s characters is under 18 (#1049), from the
+  /// What is known of the ages of [campaign]'s characters (#1049), from the
   /// cards the campaign plays with.
-  Future<bool> hasMinor(Map<String, dynamic>? campaign) async {
-    if (campaign == null) return false;
-    for (final id in _memberIds(campaign)) {
-      if (isMinor(await cardIn(campaign, id))) return true;
-    }
-    return false;
-  }
+  Future<CampaignAges> ages(Map<String, dynamic>? campaign) async =>
+      campaignAges([
+        if (campaign != null)
+          for (final id in _memberIds(campaign)) await cardIn(campaign, id),
+      ]);
 
   /// [characterId]'s card in [campaignId] for the editor: the campaign card,
   /// with `mechanical.hit_points_current` set to the campaign state's current

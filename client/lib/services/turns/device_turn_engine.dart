@@ -139,14 +139,14 @@ class DeviceTurnEngine {
     final user = await character(campaign.userCharacterId);
     final npc = await character(campaign.primaryNpcId);
     // Every character of the campaign, not only those a turn uses (#1049).
-    var minor = false;
-    for (final id in [
-      ?campaign.userCharacterId,
-      ?campaign.primaryNpcId,
-      ...additionalNpcIds(row),
-    ]) {
-      minor = minor || isMinor(await card(id));
-    }
+    final ages = campaignAges([
+      for (final id in [
+        ?campaign.userCharacterId,
+        ?campaign.primaryNpcId,
+        ...additionalNpcIds(row),
+      ])
+        await card(id),
+    ]);
     return TurnContext(
       campaign: campaign,
       row: row,
@@ -155,7 +155,7 @@ class DeviceTurnEngine {
       cast: await _cast(row, [user, npc], card),
       cards: cards,
       charactersReadable: readable,
-      minor: minor,
+      ages: ages,
       explicitModeAllowed: explicitModeAllowed,
     );
   }
@@ -201,7 +201,7 @@ class DeviceTurnEngine {
           chosen: campaignOpeningGreeting(row),
           chosenFromUser: campaignOpeningUserGreeting(row),
         );
-        final greeting = chosen?.text;
+        final greeting = _allowedCardText(context, chosen?.text);
         final fromUser = chosen?.fromUser ?? false;
         return OpeningContext(
           userName: user.name,
@@ -221,6 +221,14 @@ class DeviceTurnEngine {
           greetingFromUser: greeting != null && fromUser,
         );
       });
+
+  /// [text], a card's greeting or example lines, or null when it is sexual
+  /// and not every character is a known adult (#1049).
+  static String? _allowedCardText(TurnContext context, String? text) =>
+      text == null ||
+          (context.ages != CampaignAges.adults && hasSexualContent(text))
+      ? null
+      : text;
 
   /// What a game master story's opening is made from (#780): the premise
   /// and opening hook, and a card greeting with its macros filled, where
@@ -406,7 +414,11 @@ class DeviceTurnEngine {
         : exampleDialogueText(
             npc.name,
             fillCardMacros(
-              cardExampleDialogue(context.card(campaign.primaryNpcId)),
+              _allowedCardText(
+                    context,
+                    cardExampleDialogue(context.card(campaign.primaryNpcId)),
+                  ) ??
+                  '',
               npcName: npc.name,
               userName:
                   user?.name ?? cast.firstOrNull?.character.name ?? 'someone',

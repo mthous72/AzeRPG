@@ -439,14 +439,16 @@ void main() {
           text,
           contains(
             '- player character: '
-            '{"name":"Ari","role":"user","description":"A courier."}',
+            '{"name":"Ari","role":"user","description":"A courier.",'
+            '"extensions":{"story":{"age":30}}}',
           ),
         );
         expect(
           text,
           contains(
             '- primary NPC: '
-            '{"name":"Edrin","role":"npc","description":"The harbor master."}',
+            '{"name":"Edrin","role":"npc","description":"The harbor master.",'
+            '"extensions":{"story":{"age":45}}}',
           ),
         );
         expect(line(OutlineCastRole.otherNpc, 'Bram'), {

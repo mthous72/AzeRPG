@@ -63,11 +63,12 @@ class ContentLimitsPanel extends StatefulWidget {
     this.explicitMode,
     this.refusals,
     this.storyModel,
-    this.minor = false,
+    this.ages = CampaignAges.adults,
   });
 
-  /// Whether a character of the campaign is under 18 (#1049).
-  final bool minor;
+  /// What is known of the characters' ages, which limits what is played
+  /// (#1049).
+  final CampaignAges ages;
 
   final ContentLimits current;
   final ValueChanged<ContentLimits> onSave;
@@ -93,13 +94,22 @@ class _ContentLimitsPanelState extends State<ContentLimitsPanel> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      if (widget.minor)
+      if (widget.ages == CampaignAges.minor)
         const Padding(
           padding: EdgeInsets.only(bottom: 12),
           child: Text(
             'A character in this campaign is under 18, so romance and '
             'Explicit mode stay off, whatever is chosen here.',
             key: Key('content-limits-minor'),
+          ),
+        )
+      else if (widget.ages == CampaignAges.unknown && _limits.explicitMode)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 12),
+          child: Text(
+            'Explicit mode stays off until every character in this campaign '
+            'has an age of 18 or over on their card.',
+            key: Key('content-limits-unknown-age'),
           ),
         ),
       ContentLimitsEditor(

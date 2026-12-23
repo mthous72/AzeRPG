@@ -526,10 +526,17 @@ write character or story text (campaign fill, character generation and card read
 summary and the NPC action draw) carry the same rule (#1049).
 
 A card can also record a character's **age** (`extensions.story.age`), and an age the card's text
-states (an `Age: 17` line, or "she is 17 years old") is read too (`character_age.dart`). While any
-character of a campaign is under 18, turns, outlines and story maps are sent with romance and
-Explicit mode off, whatever is stored, and the settings say so. A character with no age recorded
-or stated is left to the rule. A campaign with no
+states (an `Age: 17` line, "she is 17 years old", "a high school student") is read too
+(`character_age.dart`). No sexual content with a minor, ever, so this fails closed:
+
+- While any character of a campaign is under 18, turns, outlines and story maps are sent with
+  romance and Explicit mode off, whatever is stored.
+- Explicit mode needs **every** character recorded or stated to be 18 or over. With an age unknown
+  the campaign plays fade to black. The settings say which applies.
+- Each turn is also checked in code (`age_gate.dart`): sexual words with a minor in the campaign,
+  or beside a child named in the same text, are refused in the player's input, and in the reply
+  before it is shown or saved. The check matches plain words and does not catch euphemism.
+- A card's sexual greeting or example lines are used only where every character is a known adult. A campaign with no
 limits stored gets that rule alone. A new campaign stores the defaults its settings show (romance
 on, fade to black, steer away) when none are chosen (#1048); campaigns saved without limits stay
 as they are. Characters have

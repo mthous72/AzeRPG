@@ -1,11 +1,11 @@
-import '../../engine/engine.dart' show ContentLimits;
+import '../../engine/engine.dart' show CampaignAges, ContentLimits;
 import 'campaign_cards.dart';
 import 'campaign_row_repository.dart';
 import '../engine_campaign.dart';
 import '../local_database.dart';
 import '../settings/explicit_mode_store.dart';
 
-export '../../engine/engine.dart' show ContentLimits;
+export '../../engine/engine.dart' show CampaignAges, ContentLimits;
 export '../settings/explicit_mode_store.dart' show ExplicitModeStore;
 
 class ContentLimitsException implements Exception {
@@ -47,10 +47,10 @@ class ContentLimitsService {
     explicitModeAllowed: explicitModeAllowed,
   );
 
-  /// Whether a character of [campaignId] is under 18, which keeps romance
-  /// and Explicit mode off whatever is stored (#1049).
-  Future<bool> hasMinor(String campaignId) async =>
-      CampaignCards(_database).hasMinor(await _rows.get(campaignId));
+  /// What is known of the ages of [campaignId]'s characters, which limits
+  /// what is played whatever is stored (#1049).
+  Future<CampaignAges> ages(String campaignId) async =>
+      CampaignCards(_database).ages(await _rows.get(campaignId));
 
   /// Stores [limits] as [campaignId]'s content limits.
   Future<void> set(String campaignId, ContentLimits limits) async {

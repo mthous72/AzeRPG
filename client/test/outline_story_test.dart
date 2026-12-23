@@ -101,7 +101,10 @@ void main() {
         'name': 'Edrin',
         'role': 'npc',
         'description': 'The harbor master.',
-        'extensions': extensions,
+        'extensions': {
+          'story': {'age': 45},
+          ...extensions,
+        },
       });
 
   Future<void> turn(int sequence, String input, String narration) =>

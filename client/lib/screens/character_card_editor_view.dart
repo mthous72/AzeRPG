@@ -313,7 +313,7 @@ class _EditorForm extends StatelessWidget {
         _field(CardField.description, maxLines: long),
         _field(
           CardField.age,
-          helper: 'Optional. Under 18 keeps romance off in campaigns with this character.',
+          helper: 'Explicit mode needs every character 18 or over. Under 18 turns romance off.',
         ),
         _field(CardField.aliases, helper: 'Separate with commas.'),
         _field(CardField.goals, helper: 'One per line.', maxLines: long),

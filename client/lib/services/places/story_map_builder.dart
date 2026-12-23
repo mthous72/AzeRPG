@@ -251,7 +251,7 @@ class StoryMapBuilder {
                     row,
                     explicitModeAllowed: explicitModeAllowed,
                   ),
-                  minor: await CampaignCards(_database).hasMinor(row),
+                  await CampaignCards(_database).ages(row),
                 ),
               ),
             ),

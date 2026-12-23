@@ -253,7 +253,9 @@ void main() {
       )..play();
 
       expect(turn.error, isNull);
-      expect(turn.story, contains("I'm sorry"));
+      // In Explicit mode a sentence is shown once it has passed the age check
+      // (#1049), so this one, the whole reply, never reached the screen.
+      expect(turn.story, isNot(contains("I'm sorry")));
       expect(turn.restarts, 1);
       expect(turn.shown, 'Rain falls.');
       expect(turn.savedTurns, 1);
