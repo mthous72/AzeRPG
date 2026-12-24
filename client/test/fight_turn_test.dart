@@ -30,10 +30,8 @@ String reply([List<Map<String, dynamic>> proposals = const []]) => jsonEncode({
   ],
 });
 
-const scored = {
-  'type': 'scene_danger',
-  'updates': {'danger': 0.5, 'terrain': 'forest'},
-};
+/// The answer to a score request.
+const scored = '{"place": "enemy", "threat": "none", "terrain": "forest"}';
 
 Map<String, dynamic> hurt(String who, Map<String, dynamic> how) => {
   'type': 'mechanical_change',
@@ -58,7 +56,11 @@ void main() {
   late List<Map<String, dynamic>> requests;
   var turnNumber = 0;
 
-  Future<TurnTrace> play(List<String> replies, {bool checks = false}) async {
+  Future<TurnTrace> play(
+    List<String> replies, {
+    bool checks = false,
+    String scoring = 'None.',
+  }) async {
     requests = [];
     final provider = DirectTurnProvider(
       store: LocalTurnStore(database, recapLabel: 'Recap'),
@@ -67,12 +69,16 @@ void main() {
       openRouter: OpenRouterClient(
         keyStore: FakeKeyStore(key: 'sk-test'),
         httpClient: MockClient.streaming((request, body) async {
-          requests.add(
-            jsonDecode(await utf8.decoder.bind(body).join())
-                as Map<String, dynamic>,
-          );
+          final sent = jsonDecode(
+            await utf8.decoder.bind(body).join(),
+          ) as Map<String, dynamic>;
+          // Score requests are answered apart, so reply indexes hold.
+          final isScore = messageText(
+            (sent['messages'] as List).first as Object,
+          ).startsWith('Say where the characters are');
+          if (!isScore) requests.add(sent);
           return sseResponse([
-            openRouterDelta(replies[requests.length - 1]),
+            openRouterDelta(isScore ? scoring : replies[requests.length - 1]),
             openRouterUsage(promptTokens: 10, completionTokens: 5, cost: 0.001),
             openRouterDone,
           ]);
@@ -107,9 +113,7 @@ void main() {
     await database.putSetting(AdvancedFeaturesStore.key, true);
     final encounters = EncountersStore(database);
     await encounters.set(campaignId, on: true);
-    await play([
-      reply([scored]),
-    ]);
+    await play([reply()], scoring: scored);
     await encounters.request(campaignId, on: true);
   }
 

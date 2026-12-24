@@ -231,28 +231,34 @@ void main() {
     }
   });
 
-  test('only a good score is used, and the terrain is kept', () {
-    Turn played(List<Map<String, dynamic>> proposals) => Turn.validate({
-      'id': 't',
-      'campaign_id': 'c',
-      'player_input': 'x',
-      'narration': 'y',
-      'proposed_updates': proposals,
-    });
-    const roll = EncounterRoll(
-      scene: SceneDanger(danger: 0.2, terrain: 'forest'),
+  test('the grid gives the danger, and a bad answer keeps the old one', () {
+    final answer = readSceneScore(
+      '</think> {"place": "Enemy", "threat": "close", "terrain": "moonbase"}',
+    )!;
+    expect((answer.danger, answer.terrain), (1.0, null));
+    expect(readSceneScore('{"place": "enemy"}'), isNull);
+    expect(readSceneScore('{"place": "moon", "threat": "none"}'), isNull);
+    expect(readSceneScore('calm'), isNull);
+    final long = sceneScoreMessages(
+      playerInput: 'Wait.',
+      narration: 'a' * 5000,
     );
-    Map<String, dynamic> proposal(Object? danger, [Object? terrain]) => {
-      'type': 'scene_danger',
-      'updates': {'danger': danger, 'terrain': ?terrain},
-    };
-    final bad = sceneDangerAfter(played([proposal(4), proposal('high')]), roll);
-    expect(bad.payload!['danger'], 0.2);
-    expect(bad.appliedIds, isEmpty);
-    final good = sceneDangerAfter(played([proposal(-1, 'moonbase')]), roll);
-    expect(good.payload!['danger'], -1.0);
-    expect(good.payload!['terrain'], 'forest');
-    expect(good.appliedIds, hasLength(1));
-    expect(sceneDangerAfter(played([]), const EncounterRoll()).payload, isNull);
+    expect(long.last.content.length, lessThan(sceneScorePassageLimit + 40));
+    // Only a refuge, or a guarded place nobody is after, is safe.
+    expect(
+      [
+        for (final MapEntry(key: place, value: row) in sceneDangerGrid.entries)
+          for (final MapEntry(key: threat, value: danger) in row.entries)
+            if (danger <= safeDanger) '$place $threat',
+      ],
+      ['refuge none', 'refuge sought', 'guarded none'],
+    );
+
+    final stored = sceneDangerAfter(
+      const EncounterRoll(scene: SceneDanger(danger: 1, terrain: 'forest'))
+          .scored(answer),
+    )!;
+    expect((stored['danger'], stored['place']), (1.0, 'enemy'));
+    expect(sceneDangerAfter(const EncounterRoll()), isNull);
   });
 }

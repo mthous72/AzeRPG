@@ -24,35 +24,37 @@ import 'support/sse.dart';
 
 const campaignId = 'c';
 
-String reply({double? danger, String? terrain}) => jsonEncode({
-  'narration': 'The trees stir.',
-  'proposals': [
-    if (danger != null)
-      {
-        'type': 'scene_danger',
-        'updates': {'danger': danger, 'terrain': ?terrain},
-        'reason': 'The wood is dark.',
-      },
-  ],
-});
+String reply() =>
+    jsonEncode({'narration': 'The trees stir.', 'proposals': <Object>[]});
+
+/// An answer to the score request.
+String score(String place, String threat, [String? terrain]) =>
+    jsonEncode({'place': place, 'threat': threat, 'terrain': ?terrain});
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late MemoryDatabase database;
   late List<Map<String, dynamic>> requests;
+  late List<Map<String, dynamic>> asked;
 
-  /// Replies in order; a reply of `null` is a refused request.
-  DirectTurnProvider provider(List<String?> replies) => DirectTurnProvider(
+  /// Replies in order; a reply of `null` is a refused request. Each score
+  /// request is answered with [scored], or refused when it is null.
+  DirectTurnProvider provider(
+    List<String?> replies, {
+    String? scored = 'None.',
+  }) => DirectTurnProvider(
     store: LocalTurnStore(database, recapLabel: 'Recap'),
     sx5: Sx5Loader(sourceUrl: ''),
     openRouter: OpenRouterClient(
       keyStore: FakeKeyStore(key: 'sk-test'),
       httpClient: MockClient.streaming((request, body) async {
-        requests.add(
-          jsonDecode(await utf8.decoder.bind(body).join())
-              as Map<String, dynamic>,
-        );
-        final reply = replies[requests.length - 1];
+        final sent = jsonDecode(
+          await utf8.decoder.bind(body).join(),
+        ) as Map<String, dynamic>;
+        final scoring = messageText((sent['messages'] as List).first as Object)
+            .startsWith('Say where the characters are');
+        (scoring ? asked : requests).add(sent);
+        final reply = scoring ? scored : replies[requests.length - 1];
         if (reply == null) {
           return http.StreamedResponse(
             Stream.value(utf8.encode('{"error":{"message":"no"}}')),
@@ -88,6 +90,7 @@ void main() {
   setUp(() async {
     database = MemoryDatabase();
     requests = [];
+    asked = [];
     await saveCampaignRows(database, campaignId);
   });
 
@@ -103,29 +106,50 @@ void main() {
 
   const wood = SceneDanger(danger: 1, terrain: 'forest', quietTurns: 1);
 
+  /// A first turn that rolls nothing in the wood it scores.
+  String calm() => idThat(
+    hits: false,
+    scene: const SceneDanger(danger: 1, terrain: 'forest'),
+  );
+
   test('off by default, and off without Advanced features', () async {
-    await play(provider([reply(danger: 1)]), 'a');
-    expect(system(0), isNot(contains('scene_danger')));
+    await play(provider([reply()]), 'a');
+    expect(requests, hasLength(1));
     expect((await savedTurns()).single.containsKey('outcomes'), isFalse);
     await optionOn(advanced: false);
     requests.clear();
     await play(provider([reply()]), 'b');
-    expect(system(0), isNot(contains('scene_danger')));
+    expect(requests, hasLength(1));
   });
 
-  test('the story is asked for a score, then the engine rolls on it', () async {
+  test('the scene is scored before the reply, and rolled on', () async {
     await optionOn();
-    final first = await play(
-      provider([reply(danger: 1, terrain: 'forest')]),
-      'first',
+    await play(provider([reply()], scored: score('refuge', 'none')), 'first');
+    expect(asked, hasLength(1));
+    expect(requests, hasLength(1));
+    expect(system(0), isNot(contains('danger')));
+
+    asked.clear();
+    requests.clear();
+    await play(
+      provider([reply()], scored: score('open', 'sought', 'forest')),
+      'second',
     );
-    expect(first.encounter, '');
-    expect(system(0), contains('has not been scored'));
+    final messages = asked.single['messages'] as List;
+    expect(messages, hasLength(2));
+    expect(
+      messageText(messages.last as Object),
+      allOf(contains('The trees stir.'), contains('she will take the letter')),
+    );
+    // Stored with the turn it was asked before.
+    expect(savedSceneDanger(await savedTurns())!.danger, 0.4);
 
     requests.clear();
     final id = idThat(hits: true, scene: wood);
-    final trace = await play(provider([reply()]), id);
-    // No extra model call.
+    final trace = await play(
+      provider([reply()], scored: score('enemy', 'close', 'forest')),
+      id,
+    );
     expect(requests, hasLength(1));
     expect(trace.encounter, isNotEmpty);
     expect(system(0), contains('Something unexpected happens this turn'));
@@ -148,13 +172,40 @@ void main() {
         for (final e in await journal.load(campaignId, director: true))
           ...e.directorNotes,
       ].join('\n'),
-      contains('Scene danger 1.0, forest. Encounter chance 44%'),
+      contains(
+        'Scene danger 1.0, forest. Place enemy, trouble close. '
+        'Encounter chance 48%',
+      ),
     );
+  });
+
+  test('a score request that fails keeps the old score', () async {
+    await optionOn();
+    await play(
+      provider([reply()], scored: score('open', 'sought', 'forest')),
+      'first',
+    );
+    for (final (id, answer) in [('refused', null), ('prose', 'No idea.')]) {
+      asked.clear();
+      requests.clear();
+      await play(provider([reply()], scored: answer), id);
+      expect(asked, hasLength(1));
+      expect(savedSceneDanger(await savedTurns())!.danger, 0.4);
+    }
+    expect(await savedTurns(), hasLength(3));
+  });
+
+  test('encounters off asks for no score', () async {
+    await play(provider([reply()]), 'a');
+    expect(asked, isEmpty);
   });
 
   test('a creature from the bundled list reaches the narration', () async {
     await optionOn();
-    await play(provider([reply(danger: 1, terrain: 'forest')]), 'first');
+    await play(
+      provider([reply()], scored: score('enemy', 'close', 'forest')),
+      calm(),
+    );
     final id = [for (var i = 0; i < 500; i++) 'turn-$i'].firstWhere(
       (id) => rollEncounter(wood, id).encounter?.kind == EncounterKind.creature,
     );
@@ -165,18 +216,20 @@ void main() {
 
   test('a safe scene stays quiet whatever the roll', () async {
     await optionOn();
-    await play(provider([reply(danger: -1)]), 'first');
+    await play(provider([reply()], scored: score('refuge', 'none')), 'first');
     requests.clear();
     final id = idThat(hits: true, scene: wood);
     expect((await play(provider([reply()]), id)).encounter, '');
-    expect(system(0), contains("The scene's danger is -1.0."));
     expect(system(0), isNot(contains('Something unexpected')));
   });
 
   test('a requested encounter comes in the cooldown, once', () async {
     await optionOn();
     final store = EncountersStore(database);
-    await play(provider([reply(danger: 1, terrain: 'forest')]), 'first');
+    await play(
+      provider([reply()], scored: score('enemy', 'close', 'forest')),
+      calm(),
+    );
     requests.clear();
     await play(provider([reply()]), idThat(hits: true, scene: wood));
 
@@ -204,7 +257,6 @@ void main() {
     await optionOn();
     await EncountersStore(database).request(campaignId, on: true);
     expect((await play(provider([reply()]), 'a')).encounter, 'creature');
-    expect(system(0), contains('has not been scored'));
     final scene = savedSceneDanger(await savedTurns())!;
     expect((scene.danger, scene.hadEncounter), (0, true));
   });
@@ -219,7 +271,10 @@ void main() {
     await optionOn();
     final store = EncountersStore(database);
     final turns = LocalTurnStore(database, recapLabel: 'Recap');
-    await play(provider([reply(danger: 0.5, terrain: 'forest')]), 'first');
+    await play(
+      provider([reply()], scored: score('open', 'sought', 'forest')),
+      'first',
+    );
     await store.request(campaignId, on: true);
     requests.clear();
     await play(provider([reply()]), 'asked');
@@ -227,7 +282,7 @@ void main() {
 
     expect(await turns.undoLastTurn(campaignId), isNotNull);
     expect(await store.isRequested(campaignId), isTrue);
-    expect(savedSceneDanger(await savedTurns())!.danger, 0.5);
+    expect(savedSceneDanger(await savedTurns())!.danger, 0.4);
     requests.clear();
     expect((await play(provider([reply()]), 'again')).encounter, 'creature');
 

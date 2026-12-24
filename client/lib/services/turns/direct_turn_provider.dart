@@ -494,9 +494,26 @@ class DirectTurnProvider implements TurnProvider {
       context: context,
       existing: existing,
       turnId: id,
+      playerInput: playerInput,
+      defaults: defaults,
+      // An opening has nothing yet to score.
+      askScore: opening
+          ? null
+          : (messages, model) => _askScore(
+              messages,
+              route: route,
+              model: route.model ?? model,
+              onUsage: recordUsage(route.model ?? model),
+              activity: activity,
+              abortTrigger: abortTrigger,
+              trace: trace,
+            ),
       quiet: opening || deathSaves.isNotEmpty,
       plan: plan ?? FightPlan.none,
     );
+    for (final used in takeUsage()) {
+      yield used;
+    }
     final fight = await engine.playRound(
       context: context,
       existing: existing,
@@ -990,6 +1007,44 @@ class DirectTurnProvider implements TurnProvider {
       return null;
     }
     return readRecoveredUpdates(text.toString(), shown);
+  }
+
+  /// How long a turn waits for a score asked for on its own (#1080).
+  static const sceneScoreTimeLimit = Duration(seconds: 20);
+
+  /// The reply to [messages], a request for the scene's score alone, or null
+  /// when it failed: the turn then keeps the score it had.
+  Future<String?> _askScore(
+    List<ChatMessage> messages, {
+    required _Route route,
+    required String? model,
+    required void Function(InferenceUsage) onUsage,
+    required _ActivitySignal activity,
+    required Future<void>? abortTrigger,
+    required TurnTrace trace,
+  }) async {
+    activity.mark();
+    try {
+      return await _collect(
+        route.client.streamChat(
+          messages: [for (final message in messages) message.toJson()],
+          model: model,
+          temperature: 0,
+          // Room for a model that reasons however little it is asked to.
+          maxOutputTokens: checkDecisionOutputTokens,
+          onUsage: onUsage,
+          lightReasoning: true,
+          onActivity: activity.mark,
+          abortTrigger: abortTrigger,
+        ),
+        sceneScoreTimeLimit,
+      );
+    } on InferenceException catch (error) {
+      if (error.code == ChatClient.abortedCode) throw _aborted(trace);
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// How long the provider may ask to wait (`Retry-After`) before a
