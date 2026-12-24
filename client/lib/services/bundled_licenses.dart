@@ -4,7 +4,8 @@
 // rules content's attribution (the SRD 5.2.1, CC-BY-4.0, #406) and the free
 // provider catalog's (Awesome Free AI APIs, CC BY 4.0, #443), and the
 // Android audio player's (AndroidX Media3, Apache-2.0, #813) and the
-// on-device voice's (Kokoro, sherpa-onnx, ONNX Runtime, #898). Flutter's
+// on-device voice's (Kokoro, sherpa-onnx, ONNX Runtime, #898) and the memory
+// model's (bge-base-en-v1.5, #1088). Flutter's
 // license page lists them beside the packages it collects itself. See
 // CREDITS.md.
 import 'package:flutter/foundation.dart';
@@ -43,6 +44,11 @@ const bundledLicenses = <BundledLicense>[
   (
     packages: ['On-device voice (Kokoro, sherpa-onnx, ONNX Runtime)'],
     asset: 'assets/kokoro/NOTICE.txt',
+  ),
+  // The memory model (#1088), downloaded when the player asks.
+  (
+    packages: ['Memory model (bge-base-en-v1.5)'],
+    asset: 'assets/memory/NOTICE.txt',
   ),
 ];
 

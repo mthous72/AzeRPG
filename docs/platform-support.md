@@ -1069,6 +1069,14 @@ above) and the speech server (#815, above) make clips. Device voices are unchang
   fails the passage. The safety timeout starts only when the audio does: one and a half times the
   clip's length, plus 5 seconds.
 
+### Finding memories by meaning (#1088)
+
+**Settings > Memory** offers an optional model that lets the story find a memory when the player
+uses other words for it ([ADR-025](decisions/ADR-025-on-device-memory-model.md)). On Windows and
+Android, on a device with at least 4 GB of memory. The download is 105 MB, can be cancelled,
+turned off and removed, and is kept in `models/` under the app's support folder. Story text never
+leaves the device. Without it, or if it fails, memory works by matching words, as before.
+
 ### Advanced features
 
 **Settings › Advanced features**, a checkbox on the home screen, turns the app's advanced features

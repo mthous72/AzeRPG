@@ -768,6 +768,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
           firstUse: services.firstUse,
           releases: services.whatsNew.load,
           usageLog: services.usageLog,
+          meaningMemory: services.meaningSearch,
         ),
       ),
     );
