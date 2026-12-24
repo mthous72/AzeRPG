@@ -18,6 +18,6 @@ Closes #
 
 List commands run and relevant scenarios.
 
-## Screenshots or API examples
+## Screenshots
 
-Add for UI or public API changes.
+Add for UI changes.

@@ -29,7 +29,8 @@ The codes are the categories listed in [observability.md](../operations/observab
 
 ## Domain glossary
 
-- **Campaign**: durable play container linking one user character, an optional primary NPC (a
+- **Campaign**: durable play container linking one user character (none in a game master story,
+  [ADR-018](../decisions/ADR-018-game-master-stories.md)), an optional primary NPC (a
   campaign made from cards with no NPC has none, #432), prompt settings, and active outline
   references.
 - **Character**: normalized user or NPC identity, optionally with fifth-edition-compatible
@@ -47,18 +48,21 @@ The codes are the categories listed in [observability.md](../operations/observab
   visibility and confidence.
 - **Location**: a place in a campaign, known by what it is inside and what it is linked to, with
   player/director visibility and a visited/heard-of status (ADR-011).
-- **Snapshot**: explicit campaign checkpoint containing campaign and turns plus an integrity digest;
-  snapshots are created on request or named checkpoints, not after every turn.
+- **Snapshot**: a restore point saved with every turn, in the turn's own transaction: its sequence,
+  time and the engine state the turn left. All but the latest keep only their changes (see
+  [data-model.md](data-model.md#snapshots-as-changes)).
 - **Outline draft**: versioned Act/Scene/Beat proposal. Review is optional; regeneration preserves
   the previous version.
 
 ## Character and provider contracts
 
 Character-card input is normalized in priority order: JSON, Markdown, embedded PNG, repair/complete,
-then custom creation. Diagnostics and raw source provenance are preserved. The app talks to
-OpenRouter directly with the player's own key, kept in platform secure storage and never persisted
-anywhere else or logged (ADR-007). The SX-5 source URL and content hash are checked when it is
-loaded.
+then custom creation. Diagnostics and raw source provenance are preserved. The app talks to each
+campaign's provider directly with the player's own key for it: OpenRouter, a catalog provider, a
+built-in paid provider or a custom server ([ADR-014](../decisions/ADR-014-multiple-inference-providers.md),
+[ADR-015](../decisions/ADR-015-built-in-paid-providers.md)). Keys are kept in platform secure storage
+and never persisted anywhere else or logged (ADR-007). The SX-5 source URL and content hash are
+checked when it is loaded.
 
 ## Authority and visibility
 

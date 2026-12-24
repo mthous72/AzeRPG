@@ -11,9 +11,9 @@ The app sends nothing anywhere. A pilot reports a problem by sharing one or more
 | What | Where the pilot finds it | What it tells us |
 |---|---|---|
 | **The request ID** | Every failed turn ends its message with `(Request <id>)`. | When and how the turn failed. The message names the cause, such as the key, credit, rate limit or network. |
-| **Turn events** | Tick **Settings › Advanced features**, then home screen → **Tools** → **Turn events** → copy. | How each of the latest 100 turns ended: request ID, outcome, failure category, HTTP status, attempt, duration and counts. No keys or story text. Kept until the pilot clears them. |
-| **A crash report** | Tick **Settings › Advanced features**, then home screen → **Tools** → **Crash reports**. Open a report and copy it. | The error's type, where it was caught, and the first 20 stack frames, with file paths cut to file names. The latest 20 reports are kept until the pilot clears them. |
-| **A campaign export** | Tick **Settings › Advanced features**, then **Resume campaign** → export one campaign. | The campaign as the engine sees it, for a problem with play itself. Only ask for one when the pilot agrees to share the story: unlike the others, it holds their campaign text. |
+| **Turn events** | Turn on **Advanced features** on **Settings**, open a campaign, then **More** → **Behind the scenes** → **Turn events** → copy. | How each of the latest 100 turns ended: request ID, outcome, failure category, HTTP status, attempt, duration and counts. No keys or story text. Kept until the pilot clears them. |
+| **A crash report** | Turn on **Advanced features** on **Settings**, then home screen → **Tools** → **Crash reports**. Open a report and copy it. | The error's type, where it was caught, and the first 20 stack frames, with file paths cut to file names. The latest 20 reports are kept until the pilot clears them. |
+| **A campaign export** | Turn on **Advanced features** on **Settings**, then **Resume campaign** → export one campaign. | The campaign as the engine sees it, for a problem with play itself. Only ask for one when the pilot agrees to share the story: unlike the others, it holds their campaign text. |
 
 Ask pilots to send reports through the channel agreed for the pilot, such as a GitHub issue or a direct message. A report should say:
 
@@ -39,6 +39,9 @@ Review reports as they come in and again before promoting a build to the next st
 A problem with OpenRouter or a pilot's key is not a reason to roll back. Check OpenRouter's status, and the key and credit, first.
 
 ## The pilot branch
+
+**The pilot is on hold (#252):** no build is out to a pilot user. The pilot steps below are kept for
+when it starts.
 
 Pilot builds come from the `release/pilot` branch, not from `main` (#252). It was cut from `main` after #368, which gave Android release builds network access. M8's storage changes (#345 and later) go to `main` and stay off this branch, so pilots keep database schema 5 and bundle format 4.
 
@@ -95,7 +98,7 @@ The card is not shown on a first install, and a player who updates across severa
 
 ## Before a pilot installs an update
 
-Ask each pilot to export all their campaigns before installing a new build: tick **Settings › Advanced features**, then **Resume campaign** → **Export all campaigns**. Keep the file somewhere outside the app, such as Downloads or cloud storage.
+Ask each pilot to export all their campaigns before installing a new build: turn on **Advanced features** on **Settings**, then **Resume campaign** → **Export all campaigns**. Keep the file somewhere outside the app, such as Downloads or cloud storage.
 
 That export is the rollback's safety net. The previous build can always import it, because it wrote it. A file exported by a newer build may be in a format the previous build refuses (see [Portable bundle](../architecture/portable-bundle.md)).
 
@@ -124,7 +127,7 @@ When unsure, use [Restore from an export](#restore-from-an-export).
    - **Android:** uninstall the app. This deletes its campaigns and its stored OpenRouter key. When it is installed again, Android may restore the bad build's database from the player's Google backup (#251). If the previous build then says the saved data comes from a newer version, clear the app's storage (Settings → Apps → AzeRPG → Storage → Clear storage) before importing.
    - **Desktop:** quit the app, then move its app-support folder aside (do not delete it) and replace the app with the previous build.
 3. Install and start the previous build.
-4. Tick **Settings › Advanced features** (in a build that has it), then **Resume campaign** → **Import campaigns**: pick the export made before the update. Then try the export from step 1: if the previous build accepts it, it holds the newer turns too.
+4. Turn on **Advanced features** (on **Settings**, in a build that has it), then **Resume campaign** → **Import campaigns**: pick the export made before the update. Then try the export from step 1: if the previous build accepts it, it holds the newer turns too.
 5. In direct mode, save the provider's key again on the **Providers** page, under **Tools**.
 6. Open each campaign and check its turns, snapshots and outline.
 
