@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-12-24 (main e7493f89). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
+Last updated 2026-12-24 (main 4be6407b). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
 
 AzeRPG installs directly: an Android APK and a Windows installer from the GitHub Releases page ([ADR-010](decisions/ADR-010-standalone-distributions.md)). Google Play distribution is on hold (#251, #656).
 
@@ -43,7 +43,7 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 - **Local usage log** with a launch notice and opt-out (#967, [ADR-024](decisions/ADR-024-local-usage-log.md)).
 - **Long-campaign memory search:** stored facts and older turn text are searched by the player's action, the recap is told which facts and names to keep, and recall was measured at depth and in other words (#996, #998, #999, #1001, #1004, #1007, #1012). #1013 and #1014 were closed as not planned. An optional on-device model also finds memories by meaning, offered under Tools and on the home screen (#1083, #1085, #1088, #1092, [ADR-025](decisions/ADR-025-on-device-memory-model.md)).
 - **Content and relationships:** the prompt states the NPC's current feeling and why it changed, a score moves a limited amount a turn, new campaigns send the content limits they show, a relationship pace setting, and the adults-only rule on all generating requests with character age recorded (#1045 to #1050). New campaigns default to Relationship (#1067).
-- **Providers and models:** the Providers page lists only your providers, one page chooses a campaign's models, and provider costs and data rates are said up front (#1057, #1058, #1059, #1063).
+- **Providers and models:** the Providers page lists only your providers, one page chooses a campaign's models, and provider costs and data rates are said up front (#1057, #1058, #1059, #1063). Qwen4 35B has a profile that stopped its turns failing in a 300-turn playtest ([#1162](research/issue-1162-qwen4-profile.md)).
 - **Random encounters and fights:** a small request before each reply places the scene on a danger grid (#1080) and the engine rolls encounters (off by default), and in D&D 5e campaigns the engine rolls attacks, damage and healing (epic #1077: #1078, #1079, #1081). A bard can give a companion Bardic Inspiration (#1086), and a battle panel shows what everyone in a fight has left (#1089).
 
 ## Next up
@@ -56,13 +56,13 @@ The owner sets the order. This order was set on 2026-12-24. Relationship play co
 2. **A first turn that works and costs what the player expects (#1164):** test a key when it is saved, and never start a free choice on a paid model.
 3. **Playtests that order the two play epics:** a relationship campaign over a whole arc (#1141), then D&D 5e fights, spells, rests and loot (#1109). Each starts on a free model.
 4. **Small fixes:** trap or fall damage dropped on a turn with a rolled attack (#1113), refused fight proposals shown to the player (#1114), and the user journeys' campaign type (#1161).
-5. **Secure storage upgrade checks:** the manual `flutter_secure_storage` checks on Windows and Android ([plan](plans/issue-590-secure-storage-upgrade.md)). No open issue tracks them.
+5. **Secure storage upgrade checks (#1171):** the manual `flutter_secure_storage` checks on Windows and Android ([plan](plans/issue-590-secure-storage-upgrade.md)).
 
 ### Next
 
 1. **Get started (epic #1163):** the page (#1165), then Memory enhancement (#1167), voice (#1166), backup and reading comfort (#1168), and the rest of the new-player test (#1169).
 2. **In-world time (#1110):** needed by both play epics, for promises, time between scenes, rests and durations.
-3. **Fewer failed and extra requests:** log each request's purpose and failure (#988, with step 1 of #1162), then the Qwen4 35B reliability work (#1162). The owner allowed paid Qwen runs on 2026-12-24; other paid models still need the owner's go-ahead.
+3. **Fewer extra requests per turn (#988):** each request's purpose is now logged (#1162), and Qwen4 35B is down to 1.03 story requests a turn. Left: find why other models, such as Claude Haiku 5.5, ask again. The owner allowed paid Qwen runs on 2026-12-24; other paid models still need the owner's go-ahead.
 4. **What the playtests support, relationship first.** Expected, until the results are in:
    - Relationship: measure the score, its cap and the paces (#1142), a judge request that moves the relationship (#1145), and what the two are to each other (#1146).
    - D&D 5e: check the narration against the rolls (#1111), foes in a fight the story starts (#1120), and healing that spends its spell or potion (#1124).
@@ -71,8 +71,8 @@ The owner sets the order. This order was set on 2026-12-24. Relationship play co
 
 The playtest results may move any of the epic children up.
 
-- **Relationship play (epic #1140):** #1143, #1144, #1147 to #1160. #1149, and the draw #1157 shares with it, need rewriting first: they build on the NPC action draw, which was [removed](research/narration-variety.md).
-- **D&D 5e (epic #1108):** #1112, #1115 to #1119, #1121 to #1123, #1125 to #1137. #1129 looks covered by the danger grid of #1080 and is to be reviewed for closing.
+- **Relationship play (epic #1140):** #1143, #1144, #1147 to #1160. #1149 was rewritten after the NPC action draw was [removed](research/narration-variety.md).
+- **D&D 5e (epic #1108):** #1112, #1115 to #1119, #1121 to #1123, #1125 to #1128, #1130 to #1137.
 - **Cards and pictures:** import Perchance characters from a link (#979), and research image generation (#982).
 - **Maybe (performance):** a longer cacheable prompt prefix (#989), and measuring and trimming the engine instructions (#991).
 
