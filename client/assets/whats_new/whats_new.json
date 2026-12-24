@@ -3,11 +3,11 @@
     {
       "version": "0.5.5",
       "lines": [
-        "Stories open in more varied ways: the app draws from several openings, unless a card's greeting or your own opening hook sets it.",
-        "The narrator is asked to drop phrases and gestures it has just overused. Turn it off in Play settings, with Advanced features on.",
-        "D&D 5e fights have a battle panel with everyone's hit points, spell slots and conditions, and each foe's hit points.",
-        "In D&D 5e, a bard can give another character a Bardic Inspiration die, and the app rolls it when their check, attack or save fails.",
-        "The NPC actions setting is gone: in tests it made stories no better, and often worse."
+        "A battle panel shows everyone in a D&D 5e fight: hit points, spell slots and each foe's health. On a phone, tap Battle.",
+        "Bards can give a companion Bardic Inspiration in D&D 5e. The app keeps the die and rolls it when a check, attack or save fails.",
+        "With a bard in the party, companions can make checks themselves, rolled with their own numbers.",
+        "Stories open in more varied ways, with one extra model request. To turn it off: Advanced features, then Play settings. NPC actions is gone.",
+        "The narrator is asked to drop phrases and gestures it has just overused. The same setting turns this off."
       ],
       "newDots": ["sheet-narration-variety"]
     },

@@ -51,14 +51,19 @@ master instead.
 The fixed part holds, each only when it applies: the base instructions and the structured reply
 contract; how to write the narration and read the player's input; the hidden speaker tags
 (ADR-022); relationship instructions, score contract, starting band and pace; NPC activity; the
-contracts for campaign facts, places, moves, scene danger, fights and continuity warnings.
+contracts for campaign facts, places, moves, fights and continuity warnings.
 
 The per-turn part holds, each only when it applies: the speaker list; the active beat's contract;
 how the relationship stands and why it stands there; hit points and conditions; who is in the
 scene when a child could be; hidden pinned facts, hidden facts this turn names and about the
 primary NPC, the primary NPC's private notes; hidden places and the scene's planned place; what the
-NPC draw chose; scene danger; the fight and its attacks already rolled; and the starting prompts
+NPC draw chose; a random encounter; the fight and its attacks already rolled; and the starting prompts
 dealt for the turn (#834).
+
+With random encounters on, one small request for the scene's score goes before every reply but an
+opening (`sceneScoreMessages`): where the characters will be and how near trouble is, asked of the
+end of the last narration and the player's action, with no premise or history. The engine reads the
+danger from a grid, then rolls.
 
 ## The scene layer
 

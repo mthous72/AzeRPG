@@ -710,25 +710,52 @@ class DeviceTurnEngine {
   });
 
   /// The turn's roll for a random encounter, or null when the campaign has
-  /// none. With [quiet], such as on an opening or while someone is dying,
-  /// the scene is still scored but nothing is rolled. It never blocks the
-  /// turn: with no monster list the narration chooses the creature.
+  /// none. The scene is first scored from the last reply and [playerInput]
+  /// through [askScore], with the campaign's model; without it, or when it
+  /// fails, the score before stands. With [quiet], such as on an opening or
+  /// while someone is dying, nothing is rolled. It never blocks the turn:
+  /// with no monster list the narration chooses the creature.
   Future<EncounterRoll?> rollForEncounter({
     required TurnContext context,
     required List<Map<String, dynamic>> existing,
     required String turnId,
+    required String playerInput,
+    required ModelOverrides defaults,
+    Future<String?> Function(List<ChatMessage> messages, String model)?
+    askScore,
     bool quiet = false,
     FightPlan plan = FightPlan.none,
   }) async {
     if (!await _store.encountersOn(context.id)) return null;
-    final scene = savedSceneDanger(existing);
-    if (quiet) return EncounterRoll(scene: scene);
+    final saved = savedSceneDanger(existing);
+    SceneScore? score;
+    if (askScore != null) {
+      final answer = await askScore(
+        sceneScoreMessages(
+          playerInput: playerInput,
+          narration: existing.isEmpty
+              ? ''
+              : stripSpeakerTags(_text(existing.last['narration'])),
+        ),
+        effectiveModelSettings(context.campaign, defaults: defaults).model,
+      );
+      if (answer != null) score = readSceneScore(answer);
+    }
+    final scene = score == null
+        ? saved
+        : SceneDanger(
+            danger: score.danger,
+            terrain: score.terrain ?? saved?.terrain,
+            quietTurns: saved?.quietTurns ?? 0,
+            hadEncounter: saved?.hadEncounter ?? false,
+          );
+    if (quiet) return EncounterRoll(scene: scene, score: score);
     final requested = await _store.encounterRequested(context.id);
     // Nothing else comes while a fight is on (#1081), unless asked for.
     if (!requested &&
         !context.narrative &&
         (plan.foes.isNotEmpty || savedFight(existing) != null)) {
-      return EncounterRoll(scene: scene);
+      return EncounterRoll(scene: scene, score: score);
     }
     if (scene == null && !requested) return const EncounterRoll();
     return rollEncounter(
@@ -737,7 +764,7 @@ class DeviceTurnEngine {
       monsters: await _monsters(),
       level: await _playerLevel(context),
       requested: requested,
-    );
+    ).scored(score);
   }
 
   /// The fight this turn (#1081), with [plan]'s attacks and the foes' rolled
@@ -1440,7 +1467,7 @@ class DeviceTurnEngine {
         npcIds.isNotEmpty &&
         relationship &&
         _milestone(context, applied.campaign.primaryNpcState);
-    final danger = encounter == null ? null : sceneDangerAfter(turn, encounter);
+    final danger = encounter == null ? null : sceneDangerAfter(encounter);
     final fought = played == null
         ? null
         : fightAfter(
@@ -1449,7 +1476,7 @@ class DeviceTurnEngine {
             before: played.before,
             mechanics: mechanics,
             rolls: played.round.rolls,
-            danger: switch (danger?.payload?['danger']) {
+            danger: switch (danger?['danger']) {
               final num score => score.toDouble(),
               _ => null,
             },
@@ -1480,7 +1507,7 @@ class DeviceTurnEngine {
         for (final roll in saves) roll.turnOutcome(env: env).json,
       // The scene's danger and the encounter roll, for the director only.
       // Kept on the turn, so Undo brings back the score before it.
-      if (danger?.payload case final payload?)
+      if (danger case final payload?)
         TurnOutcome.validate({
           'kind': sceneDangerOutcomeKind,
           'payload': payload,
@@ -1505,7 +1532,6 @@ class DeviceTurnEngine {
       ...facts.appliedIds,
       ...places.appliedIds,
       ...move.appliedIds,
-      ...?danger?.appliedIds,
       ...?started?.appliedIds,
       ...?fought?.appliedIds,
     }.toList();
