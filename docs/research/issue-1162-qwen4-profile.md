@@ -43,9 +43,17 @@ Whole games drift: a habit in the history, such as leaving a second line untagge
 
 ## What the schema costs
 
-An unescaped quote mark used to make the reply unreadable. With a schema it legally ends the narration instead, just as a character is about to speak, and the model may then send blanks up to the output limit. The first schema runs hid this: no reply "failed", but about 2.5% were cut. The app now sees a narration that ends on a speaker tag with no line, stops reading, discards the text and asks again, at most twice. The player sees the text restart. The long run above allowed one more try, not two; no turn in it needed a second. A cut before a quote with no tag is not detected.
+An unescaped quote mark used to make the reply unreadable. With a schema it legally ends the narration instead, just as a character is about to speak, and the model may then send blanks up to the output limit. The first schema runs hid this: no reply "failed", but about 2.5% were cut. The app now sees a narration that ends on a speaker tag with no line, stops reading, discards the text and asks again, at most twice. The player sees the text restart. The long run above allowed one more try, not two; no turn in it needed a second. A quote mark that closes a line leaves no tag behind: see the next section.
 
 Once in about 770 replies the proposals ran on inside the narration. That reply is now unreadable (`proposals_in_narration`).
+
+## On merged `main`, with #1104
+
+A second 300-turn run, on `4be6407`: 0 of 335 attempts failed, 1.03 story requests a turn, recall 7/10, 9/12 and 9/12, 82% of quoted lines tagged, one stray Chinese word, $0.09. It stayed on a cheaper host than the first, so the profile does not cost more in itself.
+
+10 stories were cut at a tag and asked for again. 2 more were kept cut short: there the unescaped quote mark *closed* a line, so no tag was left to see, and blanks ran to the output limit. The app now also gives up on a reply after 200 blanks in a row and asks again; replayed over the 1,204 replies saved with the schema, that finds the 8 that ran to the limit and no other, and the longest run in the rest was 89. That change came after this run.
+
+The run has no random encounters, so it never asks for a scene's score. The encounter playtest does (two runs, 32 scored turns): every request was answered, 26 scores fitted the scene, and 13 of 14 safe turns scored -0.8 or below. Report: `thoughts/shared/playtests/2026-12-24-1162-encounters-merged-qwen-qwen4-35b-a3b.md`.
 
 ## When the model reasons
 
