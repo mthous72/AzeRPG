@@ -2,6 +2,9 @@
 
 Every distribution is standalone ([ADR-010](../decisions/ADR-010-standalone-distributions.md)). There is no server to watch and no telemetry, so monitoring a release means collecting what pilots report. Rolling back means putting the previous build back on their device without losing their campaigns.
 
+**The pilot is on hold (#252):** no build is out to a pilot user. The pilot steps below are kept for
+when it starts.
+
 This page covers both. [observability.md](observability.md) lists the events and categories, and [rollout-plan.md](rollout-plan.md) gives the stages a release goes through.
 
 ## How a pilot's problems reach us
