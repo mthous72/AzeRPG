@@ -28,6 +28,11 @@ const sceneDangerOutcomeKind = 'scene_danger';
 /// that answers -0.9.
 const safeDanger = -0.8;
 
+/// How much further a change of score goes when the characters move to
+/// another place, or leave safety straight into danger (#1080): models move
+/// the score too little on their own.
+const dangerShiftRate = 1.5;
+
 /// The turns after an encounter in which there is no other.
 const encounterCooldownTurns = 3;
 
@@ -62,6 +67,8 @@ final sceneDangerContract =
     '-0.5 a calm, guarded place; 0.0 an ordinary road or wood; 0.5 hostile country, or being hunted; '
     '1.0 the heart of an enemy\'s lair. '
     'Judge the place and the moment, not the mood of the conversation, and move it at once when the scene moves.\n'
+    'Whenever the characters go to another place, send a new score in that same reply, for where they arrive: '
+    'far lower when they reach safety, far higher when they step from safety into danger.\n'
     '"terrain" is one of: ${sceneTerrains.join(', ')}. Leave it out when none fits.\n'
     'The engine uses the score to decide when something unexpected happens. Never mention the score in the narration.';
 
@@ -72,7 +79,8 @@ class SceneDanger {
     this.terrain,
     this.quietTurns = 0,
     this.hadEncounter = false,
-  });
+    double? said,
+  }) : said = said ?? danger;
 
   /// From -1.0 to 1.0.
   final double danger;
@@ -85,19 +93,27 @@ class SceneDanger {
 
   /// Whether [quietTurns] counts from an encounter.
   final bool hadEncounter;
+
+  /// The score as the story gave it; [danger] may have gone further (see
+  /// [dangerAfterShift]).
+  final double said;
 }
 
 /// The scene after the turns [existing], oldest first, or null when the
 /// story has not scored it. Anything unreadable is passed over.
 SceneDanger? savedSceneDanger(List<Map<String, dynamic>> existing) {
   double? danger;
+  double? said;
   String? terrain;
   var quiet = 0;
   for (final turn in existing.reversed) {
     final payload = _payload(turn['outcomes']);
     if (danger == null && payload != null) {
       danger = _score(payload['danger']);
-      if (danger != null) terrain = _terrain(payload['terrain']);
+      if (danger != null) {
+        said = _score(payload['said']);
+        terrain = _terrain(payload['terrain']);
+      }
     }
     if (payload?['encounter'] is Map) {
       return danger == null
@@ -107,13 +123,19 @@ SceneDanger? savedSceneDanger(List<Map<String, dynamic>> existing) {
               terrain: terrain,
               quietTurns: quiet,
               hadEncounter: true,
+              said: said,
             );
     }
     if (payload != null) quiet++;
   }
   return danger == null
       ? null
-      : SceneDanger(danger: danger, terrain: terrain, quietTurns: quiet);
+      : SceneDanger(
+          danger: danger,
+          terrain: terrain,
+          quietTurns: quiet,
+          said: said,
+        );
 }
 
 Map<Object?, Object?>? _payload(Object? outcomes) {
@@ -498,32 +520,62 @@ String sceneDangerText(EncounterRoll roll) {
       '${roll.requested ? 'It must happen in this reply, and not only as a sound or a hint.' : 'Only if this turn\'s action has just moved the characters to a safe or intimate moment, keep it to a distant hint.'}';
 }
 
+/// The score to keep when the story says [said] for [before], on a turn
+/// whose characters [moved] or not. A move, or leaving safety straight into
+/// danger, takes the change [dangerShiftRate] times as far. A score only
+/// said again leaves the kept one as it was, so it does not drift back.
+double dangerAfterShift(
+  SceneDanger? before,
+  double said, {
+  required bool moved,
+}) {
+  if (before == null) return said;
+  if (said == before.said) return before.danger;
+  final leftSafety = before.danger <= safeDanger && said > 0;
+  if (!moved && !leftSafety) return said;
+  final shifted = before.danger + (said - before.danger) * dangerShiftRate;
+  return double.parse(shifted.clamp(-1.0, 1.0).toStringAsFixed(2));
+}
+
 /// What [turn]'s `scene_danger` proposals make of the scene [roll] was made
 /// for: the outcome payload to store, or null when there is no score yet,
 /// and the IDs of the proposals used. A score outside -1 to 1 is ignored,
 /// and so is a terrain the engine does not know. The last good one wins.
 ({Map<String, dynamic>? payload, List<String> appliedIds}) sceneDangerAfter(
   Turn turn,
-  EncounterRoll roll,
-) {
+  EncounterRoll roll, {
+  bool moved = false,
+}) {
   // An encounter the player asked for before the first score still counts
   // from here, in an ordinary scene.
   var danger = roll.scene?.danger ?? (roll.requested ? 0.0 : null);
   var terrain = roll.scene?.terrain;
   final applied = <String>[];
+  double? said;
   for (final proposal in turn.proposedUpdates) {
     if (proposal.type != sceneDangerProposal) continue;
     final score = _score(proposal.payload['danger']);
     if (score == null) continue;
-    danger = score;
+    said = score;
     terrain = _terrain(proposal.payload['terrain']) ?? terrain;
     applied.add(proposal.id);
   }
+  if (said != null) {
+    final from = roll.scene?.terrain;
+    danger = dangerAfterShift(
+      roll.scene,
+      said,
+      // New terrain is a move too, for a campaign that keeps no places.
+      moved: moved || (from != null && terrain != from),
+    );
+  }
+  said ??= roll.scene?.said;
   if (danger == null) return (payload: null, appliedIds: applied);
   final encounter = roll.encounter;
   return (
     payload: {
       'danger': danger,
+      if (said != null && said != danger) 'said': said,
       'terrain': ?terrain,
       'chance': double.parse(roll.chance.toStringAsFixed(4)),
       if (encounter != null)

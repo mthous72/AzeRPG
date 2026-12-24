@@ -1333,7 +1333,13 @@ class DeviceTurnEngine {
         npcIds.isNotEmpty &&
         relationship &&
         _milestone(context, applied.campaign.primaryNpcState);
-    final danger = encounter == null ? null : sceneDangerAfter(turn, encounter);
+    final danger = encounter == null
+        ? null
+        : sceneDangerAfter(
+            turn,
+            encounter,
+            moved: move.previousId != null && move.placeId != move.previousId,
+          );
     final fought = played == null
         ? null
         : fightAfter(

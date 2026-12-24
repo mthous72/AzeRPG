@@ -215,6 +215,35 @@ void main() {
     );
   });
 
+  test('a move, or leaving safety for danger, takes the score further', () {
+    const road = SceneDanger(danger: 0.3, terrain: 'urban');
+    expect(dangerAfterShift(road, -0.5, moved: false), -0.5);
+    expect(dangerAfterShift(road, -0.5, moved: true), -0.9);
+    expect(dangerAfterShift(road, 0.9, moved: true), 1);
+    const safe = SceneDanger(danger: -0.9);
+    expect(dangerAfterShift(safe, 0.4, moved: false), 1);
+    expect(dangerAfterShift(safe, -0.2, moved: false), -0.2);
+    expect(dangerAfterShift(null, 0.4, moved: true), 0.4);
+  });
+
+  test('a score said again keeps the one that went further', () {
+    const kept = SceneDanger(danger: -0.9, said: -0.5);
+    expect(dangerAfterShift(kept, -0.5, moved: false), -0.9);
+    expect(dangerAfterShift(kept, -0.5, moved: true), -0.9);
+    final read = savedSceneDanger([
+      {
+        'outcomes': [
+          {
+            'kind': sceneDangerOutcomeKind,
+            'payload': {'danger': -0.9, 'said': -0.5},
+          },
+        ],
+      },
+    ])!;
+    expect(read.danger, -0.9);
+    expect(read.said, -0.5);
+  });
+
   test('huge creatures and swarms come alone', () {
     for (final m in monsters) {
       if (m.size == 'huge' || m.name.startsWith('Swarm of ')) {
