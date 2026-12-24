@@ -67,7 +67,7 @@ with Qwen (177 / 3 / 0) and with Haiku with the reasoning field omitted (172 / 2
 it adds a request, cost and 0.4 to 4 s to every turn; it sends the whole reply and the cast's
 names to a provider again (the same provider as the story adds no new recipient but doubles the
 requests; another provider is a new recipient and would need the per-provider confirmation that
-ADR-021 (cloud text-to-speech) uses); it was less reliable than tags with Gemma (22 wrong) and
+ADR-026 (cloud text-to-speech) uses); it was less reliable than tags with Gemma (22 wrong) and
 Haiku at the default setting (the nearby-name error on the issue's own fixture, and unusable JSON in
 13 of 69 runs); and a model that guesses breaks the fallback policy. It is kept as the
 fallback if the real-model check in the follow-up shows tags too unreliable on a model

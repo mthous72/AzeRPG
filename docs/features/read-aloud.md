@@ -56,7 +56,7 @@ It needs no key and costs nothing. It works offline, and the story text never le
 ## Cloud voices (#770)
 
 Narration can be read in a cloud voice from Gemini or ElevenLabs, with a key the player brings
-([ADR-021](../decisions/ADR-021-cloud-text-to-speech.md)). Device voices stay the default.
+([ADR-026](../decisions/ADR-026-cloud-text-to-speech.md)). Device voices stay the default.
 
 - **Keys.** The Gemini voice uses the Google AI Studio key from the Providers page. ElevenLabs has
   its own line and page there (key stored as `elevenlabs`; no Test key, since **Try it** is

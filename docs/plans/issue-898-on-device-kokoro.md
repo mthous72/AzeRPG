@@ -9,7 +9,7 @@ Builds on, and does not change the intent of:
 
 - #813 (`ClipSpeechEngine`, `ClipCache`, `AudioClipPlayer`, `validateClip`; ADR-020).
 - #770 (the `SpeechService` engine choice per passage, `SpeechProblem`, **Use device voice**;
-  ADR-021).
+  ADR-026).
 - #815 (PR #890, open): the speech-server choice. **This work starts after #890 merges**, because
   both change `read_aloud.dart`, `ReadAloudSettingsStore`, `SpeechService` and `AppServices`. It
   follows #890's shape: a choice stored in `read_aloud_provider` that is not a
