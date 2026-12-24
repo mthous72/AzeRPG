@@ -601,6 +601,9 @@ class DirectTurnProvider implements TurnProvider {
     // checked as a whole below.
     final gated = context.ages.minors.isNotEmpty || context.explicitChosen;
     var held = '';
+    // Whether a reply cut short at an unescaped quote mark was asked for
+    // again (#1162): once a turn.
+    var cutResent = false;
     // Sent again at most once after a failure that may clear (#530), and
     // at most once on the backup, only while no narration has been shown,
     // so none is shown twice (see [_transientWait] and [_switchOrFail]).
@@ -609,8 +612,10 @@ class DirectTurnProvider implements TurnProvider {
         final storyModel =
             route.model ?? prompt.model?.model ?? task.defaultModel;
         asked = storyModel;
+        final profile = profileFor(route.client.provider, storyModel);
+        var cutShort = false;
         await for (final chunk in route.client.streamStory(
-          profile: profileFor(route.client.provider, storyModel),
+          profile: profile,
           sessionId: _sessionOf(campaignId),
           schema: turnReplySchema(),
           narrates: true,
@@ -631,6 +636,13 @@ class DirectTurnProvider implements TurnProvider {
         )) {
           raw.write(chunk);
           var text = narration.feed(chunk);
+          // A model held to a schema that forgets to escape a quote mark
+          // ends its narration there, and may then send blanks up to the
+          // output limit (#1162): the rest is not waited for.
+          if (profile.replySchema && narration.cutAtTag) {
+            cutShort = true;
+            break;
+          }
           if (gated && text.isNotEmpty) {
             if (breaksRule(narration.emitted)) {
               yield const TurnEvent.restart();
@@ -649,6 +661,22 @@ class DirectTurnProvider implements TurnProvider {
             // around the narration, still shows the model is working.
             activity.mark();
           }
+        }
+        if (cutShort) {
+          // Its usage never came, so its host is not known.
+          trace.recordRequest(TurnRequest.story, null);
+          trace.requestFailures.add('${TurnRequest.story}:cut_at_quote');
+          if (cutResent) {
+            // Kept as a reply cut off at its limit is (#481).
+            trace.cutOff = true;
+            break;
+          }
+          cutResent = true;
+          if (narration.emitted.isNotEmpty) yield const TurnEvent.restart();
+          raw.clear();
+          narration = TurnReplyStream();
+          held = '';
+          continue;
         }
         if (explicit && looksLikeRefusal(_narrationOf(raw.toString()))) {
           // Declined in plain prose (#699): treated as a refusal the

@@ -41,7 +41,7 @@ final class TurnNarration extends TurnEvent {
 
 /// The narration shown so far for this turn is discarded: the model
 /// refused it and the turn is played again on the campaign's fallback
-/// (#699). The play screen clears what it showed; nothing is saved.
+/// (#699), or it was cut short and is asked for again (#1162). The play screen clears what it showed; nothing is saved.
 final class TurnRestart extends TurnEvent {
   const TurnRestart();
 

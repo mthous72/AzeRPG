@@ -141,6 +141,9 @@ class NarrationStream {
   /// Everything given out so far.
   String emitted = '';
 
+  /// Whether the narration's JSON string has ended.
+  bool get closed => _closed;
+
   /// Whether the reply turned out to be a JSON object.
   bool get structured => _structured ?? false;
 

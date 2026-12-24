@@ -21,6 +21,7 @@ library;
 import 'py_json.dart';
 import 'py_text.dart';
 import 'reply_json.dart';
+import 'speaker_tags.dart';
 import 'turn_output.dart';
 
 /// How far into a plain reply a `{"narration"` object may start (#407).
@@ -718,6 +719,13 @@ class TurnReplyStream {
 
   /// Whether the reply turned out to hold a JSON object.
   bool get structured => _first.structured || (_object?.structured ?? false);
+
+  /// Whether the narration's JSON string has ended on the tag of a line
+  /// that never came (see [endsOnOpeningTag]): the story is cut short, and
+  /// what follows is no use.
+  bool get cutAtTag =>
+      (_first.closed || (_object?.closed ?? false)) &&
+      endsOnOpeningTag(_emitted);
 
   /// Adds [chunk] and returns the new text for the player, which may be
   /// empty.

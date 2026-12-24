@@ -237,6 +237,80 @@ void main() {
     });
   });
 
+  group('a story cut short at an unescaped quote mark', () {
+    // The quote mark after the tag ends the narration; blanks follow.
+    const cut = '{"narration": "He looks up. {{c1}}"\n \n \n \n';
+
+    Future<(TurnTrace, List<TurnEvent>)> play(_Game game) async {
+      await game.save('c');
+      final trace = TurnTrace('r');
+      final events = await game.turns
+          .stream(trace, campaignId: 'c', playerInput: 'Hi.', turnId: 't1')
+          .toList();
+      return (trace, events);
+    }
+
+    test('is discarded and asked for once more', () async {
+      final game = _Game(
+        reply: (request) => request == 1 ? _Game.ok(cut) : _Game.ok(),
+      );
+      final (trace, events) = await play(game);
+
+      expect(game.bodies, hasLength(2));
+      expect(trace.requestFailures, ['story:cut_at_quote']);
+      expect(trace.cutOff, isFalse);
+      expect(trace.savedTurnId, 't1');
+      final restart = events.indexWhere((event) => event is TurnRestart);
+      final shown = [
+        for (final event in events.skip(restart + 1))
+          if (event is TurnNarration) event.text,
+      ].join();
+      expect(shown, 'The gate creaks.');
+    });
+
+    test('a second time is kept, as a reply cut off is', () async {
+      final game = _Game(reply: (_) => _Game.ok(cut));
+      final (trace, _) = await play(game);
+
+      expect(game.bodies, hasLength(2));
+      expect(trace.cutOff, isTrue);
+      expect(trace.savedTurnId, 't1');
+    });
+
+    test('is not looked for in another model\'s replies', () async {
+      final game = _Game(
+        model: 'deepseek/deepseek-v4',
+        reply: (_) =>
+            _Game.ok('{"narration": "He looks up. {{c1}}", "proposals": []}'),
+      );
+      final (trace, _) = await play(game);
+
+      expect(game.bodies, hasLength(1));
+      expect(trace.requestFailures, isEmpty);
+    });
+
+    test('is told from a tag that closes a line', () {
+      for (final text in [
+        'The rope holds. {{c2}}',
+        'He nods.\n\n{{?}} ',
+        '{{c1}}',
+      ]) {
+        expect(endsOnOpeningTag(text), isTrue, reason: text);
+      }
+      for (final text in [
+        '{{c1}}"Go."{{c1}}',
+        '{{c1}}"Go." {{?}}',
+        '{{c1}}“Go.”{{c1}}',
+        '{{c1}}"Go."{{/c1}}',
+        'She waits.{{/c1}}',
+        'The rope holds.',
+        '',
+      ]) {
+        expect(endsOnOpeningTag(text), isFalse, reason: text);
+      }
+    });
+  });
+
   test('any other model is sent exactly the fields it was', () async {
     final game = _Game(model: 'deepseek/deepseek-v4');
     await game.save('c');
