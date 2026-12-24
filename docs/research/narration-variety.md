@@ -128,13 +128,29 @@ responds. Replayed the same day, 20 pairs a model, NPC actions alone against off
 | Haiku | 11-4 | 5-9 | 5-10 |
 | Qwen | 6-8 | 8-9 | 8-10 |
 
-The clear harm is gone, but there is no clear gain either, so it stays off. Half the turns now make
-no extra request. The check for speech is a list of English words; names work in any language.
+That looked as if the clear harm was gone. The next replay says otherwise for Haiku. Half the turns
+now make no extra request. The check for speech is a list of English words; names work in any
+language.
+
+**Dropping the rule that two candidates ignore the player.** Tried the same day on top of the fix,
+20 or 21 pairs a comparison, and **not kept**:
+
+| | Repeats less | Follows the player better | Overall |
+| --- | --- | --- | --- |
+| Haiku, no rule against off | 4-8 | **1-10** | 3-10 |
+| Qwen, no rule against off | **3-12** | 5-8 | 4-8 |
+| Haiku, no rule against with rule | 7-5 | 8-5 | 9-6 |
+| Qwen, no rule against with rule | 6-10 | 6-7 | 6-7 |
+
+Without the rule the draw is no better than with it, and still loses to no draw. So that rule was
+not the cause. Over both replays Haiku with the draw follows the player worse, 6-19. What the
+versions share is that the action is fixed before the reply is written, which may be the cause; that
+is not tested.
 
 ## Next
 
-1. Leave NPC actions off unless a change to its candidates shows a gain. What is left to try is
-   dropping the rule that at least two of them ignore the player.
+1. Leave NPC actions off, and consider removing it: three versions have been played and none beat
+   having no draw.
 2. Read the samples. If the opening's fit bothers a reader, have the engine drop ideas that bend the
    premise.
 3. If later replies still feel stock, try a different narrator model before any fine-tuning: wording
