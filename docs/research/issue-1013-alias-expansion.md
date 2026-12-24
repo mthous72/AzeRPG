@@ -3,6 +3,9 @@
 **Result: no measurable gain. The role question it targets still misses, on the replay and with a
 real model. Do not merge for recall.**
 
+Status (2026-12-23): closed as not planned. The code was never merged; it is in the closed pull
+request #1075.
+
 The memory search also looks for the name an action calls by a lore keyword, an NPC's card alias or
 a place's alias, at half the weight of the player's own words. Baseline and method:
 `issue-1012-paraphrase-recall.md`.
