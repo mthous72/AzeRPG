@@ -34,6 +34,17 @@ String stripSpeakerTags(String text, {bool streaming = false}) {
   return streaming ? stripped.replaceFirst(_openTag, '') : stripped;
 }
 
+/// A tag that opens a line, at the end of the text, with no quote before
+/// it: not the `{{/c1}}` or the tag after a line some models close it with.
+final _endsOpening = RegExp(
+  r'(?:^|[^"\u201d\s])\s*\{\{[^/{}\n][^{}\n]{0,39}\}\}\s*$',
+);
+
+/// Whether [text] ends on the tag of a line that never came (#1162): where
+/// a reply's narration stops when the model did not escape the quote mark
+/// after the tag.
+bool endsOnOpeningTag(String text) => _endsOpening.hasMatch(text);
+
 /// Whether [text] holds at least one speaker tag.
 bool hasSpeakerTags(String text) => text.contains(_tag);
 

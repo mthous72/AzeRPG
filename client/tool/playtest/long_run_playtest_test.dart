@@ -51,6 +51,13 @@
 //                             branch, or detached-<short sha>)
 //   AZERPG_PLAYTEST_OUT       report folder (default:
 //                             ../thoughts/shared/playtests)
+//   AZERPG_PLAYTEST_HISTORY   the earlier turns' budget and most turns to
+//                             quote, as tokens:turns (such as 3000:16), in
+//                             place of the model's own (#1162)
+//   AZERPG_PLAYTEST_PRESENCE  the presence penalty, in place of the model's
+//                             own (#1162)
+//   AZERPG_PLAYTEST_REPLIES   a file to add every story reply to, as JSON
+//                             lines, as the model wrote it (#1162)
 //   AZERPG_PLAYTEST_BASE_URL  the provider's base URL, for a fake server
 //   AZERPG_PLAYTEST_CONTRACT  before-1007 to take #1007's wording out of the
 //                             fact contract (fact_wording.dart), to compare
@@ -132,6 +139,7 @@ import 'package:azerpg_client/services/campaign_prompt_settings.dart'
         defaultTemperature;
 import 'package:azerpg_client/services/inference_client.dart';
 import 'package:azerpg_client/services/inference_client_factory.dart';
+import 'package:azerpg_client/services/model_profiles.dart';
 import 'package:azerpg_client/services/model_router.dart';
 import 'package:azerpg_client/services/paid_providers.dart';
 import 'package:azerpg_client/services/provider_catalog.dart';
@@ -535,11 +543,120 @@ class _Recorder extends http.BaseClient {
         );
       }
     }
-    return _inner.send(request);
+    return _keep(
+      _inner.send(request),
+      // Not a story summary's, nor the follow-up's for its updates (#694).
+      story:
+          requests.isNotEmpty &&
+          !_isSummaryRequest(requests.last) &&
+          requests.last.length == 2,
+    );
+  }
+
+  /// The body of the last reply to a story turn (#1162).
+  var storyReply = StringBuffer();
+
+  Future<http.StreamedResponse> _keep(
+    Future<http.StreamedResponse> sent, {
+    required bool story,
+  }) async {
+    final response = await sent;
+    final kept = StringBuffer();
+    if (story) storyReply = kept;
+    return http.StreamedResponse(
+      response.stream.map((bytes) {
+        kept.write(latin1.decode(bytes));
+        return bytes;
+      }),
+      response.statusCode,
+      contentLength: response.contentLength,
+      request: response.request,
+      headers: response.headers,
+      isRedirect: response.isRedirect,
+      persistentConnection: response.persistentConnection,
+      reasonPhrase: response.reasonPhrase,
+    );
+  }
+
+  /// The text of [storyReply]'s chunks, as the model wrote it.
+  String get storyText {
+    final body = utf8.decode(
+      latin1.encode(storyReply.toString()),
+      allowMalformed: true,
+    );
+    final text = StringBuffer();
+    for (final line in const LineSplitter().convert(body)) {
+      if (!line.startsWith('data: {')) continue;
+      try {
+        final chunk = jsonDecode(line.substring(6));
+        if (chunk case {
+          'choices': [{'delta': {'content': final String part}}, ...],
+        }) {
+          text.write(part);
+        }
+      } on FormatException {
+        // Not a whole chunk.
+      }
+    }
+    return text.toString();
   }
 
   @override
   void close() => _inner.close();
+}
+
+/// The earlier turns' budget and turn limit to play with in place of the
+/// model's own (#1162), as `tokens:turns`; null for the model's own.
+final ({int tokens, int turns})? _history = () {
+  final parts = (Platform.environment['AZERPG_PLAYTEST_HISTORY'] ?? '')
+      .split(':')
+      .map(int.tryParse)
+      .toList();
+  return switch (parts) {
+    [final int tokens, final int turns] => (tokens: tokens, turns: turns),
+    _ => null,
+  };
+}();
+
+/// The presence penalty to play with in place of the model's own (#1162);
+/// null for the model's own.
+final _presence = double.tryParse(
+  Platform.environment['AZERPG_PLAYTEST_PRESENCE'] ?? '',
+);
+
+/// The model's profile with what this run compares put in.
+ModelProfile _profileFor(InferenceProvider provider, String model) {
+  final own = modelProfileFor(provider, model);
+  if (_history == null && _presence == null) return own;
+  return ModelProfile(
+    replySchema: own.replySchema,
+    pinHost: own.pinHost,
+    presencePenalty: _presence ?? own.presencePenalty,
+    reasoningEffort: own.reasoningEffort,
+    maxOutputTokens: own.maxOutputTokens,
+    reasoningMaxOutputTokens: own.reasoningMaxOutputTokens,
+    historyTokenBudget: _history?.tokens ?? own.historyTokenBudget,
+    historyTurnLimit: _history?.turns ?? own.historyTurnLimit,
+  );
+}
+
+/// Where every story reply is added as the model wrote it, one JSON line
+/// each, to see what breaks replies (#1162); none when
+/// AZERPG_PLAYTEST_REPLIES is not set.
+final _repliesFile = Platform.environment['AZERPG_PLAYTEST_REPLIES'] ?? '';
+
+void _keepReply(TurnTrace trace, String turnId, int attempt, String text) {
+  if (_repliesFile.isEmpty) return;
+  final line = jsonEncode({
+    'turn': turnId,
+    'attempt': attempt,
+    'problem': trace.replyProblem,
+    'format': trace.replyFormat,
+    'cut_off': trace.cutOff,
+    'requests': trace.requests,
+    'text': text,
+  });
+  File(_repliesFile).writeAsStringSync('$line\n', mode: FileMode.append);
 }
 
 /// The settings, from the environment.
@@ -984,7 +1101,17 @@ class _TurnRow {
        limit = trace.limit == null
            ? '-'
            : '${trace.limit} (${trace.limitProvider ?? '?'})',
-       backup = trace.backup ?? '-';
+       backup = trace.backup ?? '-',
+       requests = List.of(trace.requests),
+       failures = [
+         ...trace.requestFailures,
+         if (trace.replyProblem case final problem?) 'reply:$problem',
+       ];
+
+  /// The requests the attempt made, as purpose@host, and why it failed or
+  /// asked again (#1162).
+  final List<String> requests;
+  final List<String> failures;
 
   final String turnId;
   final int attempt;
@@ -998,6 +1125,44 @@ class _TurnRow {
 
   /// Whether the attempt switched to the backup.
   bool get switched => backup == 'used' || backup == 'limited';
+}
+
+/// How many requests the turns made, by purpose and by host, and why
+/// attempts failed (#1162).
+String _requestsSection(List<_TurnRow> rows) {
+  String counts(Iterable<String> words) {
+    final by = <String, int>{};
+    for (final word in words) {
+      by[word] = (by[word] ?? 0) + 1;
+    }
+    final sorted = by.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return sorted.isEmpty
+        ? 'none'
+        : [for (final e in sorted) '${e.key} ${e.value}'].join(', ');
+  }
+
+  final requests = [for (final row in rows) ...row.requests];
+  final failed = rows.where((row) => !row.ok).toList();
+  String host(String request) => request.substring(request.indexOf('@') + 1);
+  return (StringBuffer()
+        ..writeln(
+          '- Attempts that failed (#1162): ${failed.length} of ${rows.length} '
+          '(${(100 * failed.length / (rows.isEmpty ? 1 : rows.length)).toStringAsFixed(1)}%)',
+        )
+        ..writeln(
+          '- Failures: ${counts([for (final row in rows) ...row.failures])}',
+        )
+        ..writeln(
+          '- Turn requests by purpose: '
+          '${counts([for (final r in requests) r.substring(0, r.indexOf('@'))])}',
+        )
+        ..writeln('- Turn requests by host: ${counts(requests.map(host))}')
+        ..writeln(
+          '- Hosts of attempts that failed: '
+          '${counts([for (final row in failed) ...row.requests.map(host)])}',
+        ))
+      .toString();
 }
 
 Future<String> _git(List<String> args) async {
@@ -1400,6 +1565,7 @@ void main() {
       final turns = DirectTurnProvider(
         store: LocalTurnStore(database, recapLabel: 'Recap'),
         models: models,
+        profileFor: _profileFor,
       );
       if (_summaryUsage(turns, usage.addSummary) case final listener?) {
         listening.add(listener);
@@ -1468,6 +1634,7 @@ void main() {
             rejected: trace.factProposalsRejected,
             envelopes: trace.proposalEnvelopesRejected,
           );
+          _keepReply(trace, turnId, attempt, recorder.storyText);
           // The story summary the saved turn started, before the next turn.
           await _settled(turns);
           return narration.toString();
@@ -1483,6 +1650,7 @@ void main() {
             ),
           );
           final message = redact(error.message);
+          _keepReply(trace, turnId, attempt, recorder.storyText);
           if (attempt >= _maxAttempts) throw _Stopped(turnId, message);
           usage.retried++;
           print(
@@ -1704,6 +1872,10 @@ void main() {
                   '#1007 wording, taken out of ${wording.rewritten} requests'} |',
       )
       ..writeln('| Max output | ${settings.maxOutputTokens} |')
+      ..writeln(
+        "| History (#1162) | ${_history == null ? "the model's own" : '${_history!.tokens} tokens, ${_history!.turns} turns'} |",
+      )
+      ..writeln("| Presence penalty | ${_presence ?? "the model's own"} |")
       ..writeln('| Reasoning | ${_cell(_reasoningText(settings.reasoning))} |')
       ..writeln(
         '| Turns played | opening and $turnsPlayed of '
@@ -1947,6 +2119,7 @@ void main() {
         '$cost',
       );
     }
+    report.write(_requestsSection(turnRows));
     report
       ..writeln()
       ..writeln(
@@ -1971,14 +2144,16 @@ void main() {
       ..writeln()
       ..writeln(
         '| Turn | Attempt | Provider | Model | Limit | Backup | '
-        'Result |',
+        'Result | Requests | Failures |',
       )
-      ..writeln('|---|---|---|---|---|---|---|');
+      ..writeln('|---|---|---|---|---|---|---|---|---|');
     for (final row in turnRows) {
       report.writeln(
         '| ${row.turnId} | ${row.attempt} | ${row.provider} '
         '| ${_cell(row.model)} | ${row.limit} | ${row.backup} '
-        '| ${row.ok ? 'played' : 'failed'} |',
+        '| ${row.ok ? 'played' : 'failed'} '
+        '| ${_cell(row.requests.join(', '))} '
+        '| ${_cell(row.failures.join(', '))} |',
       );
     }
     report

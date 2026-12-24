@@ -11,6 +11,7 @@ import 'inference_client.dart'
     show InferenceException, InferenceUsage, ProviderKeyReader;
 import 'inference_provider.dart';
 import 'json_http.dart';
+import 'model_profiles.dart';
 import 'network_timeouts.dart';
 import 'openrouter_models.dart';
 import 'rate_limits.dart';
@@ -163,6 +164,35 @@ abstract class ChatClient {
     temperature: temperature,
     maxOutputTokens: maxOutputTokens,
     lightReasoning: lightReasoning,
+  );
+
+  /// As [streamChat], for a story request to a model with a [profile]
+  /// (#1162): [schema] is asked for where the profile wants one, and
+  /// [sessionId] keeps the campaign on one host. [narrates] is whether the
+  /// reply is story text, which the profile's presence penalty is for. A
+  /// client that has no use for them streams as [streamChat] does.
+  Stream<String> streamStory({
+    required List<Map<String, String>> messages,
+    required ModelProfile profile,
+    required String sessionId,
+    Map<String, Object?>? schema,
+    bool narrates = false,
+    String? model,
+    double? temperature,
+    int? maxOutputTokens,
+    void Function(InferenceUsage usage)? onUsage,
+    bool lightReasoning = false,
+    void Function()? onActivity,
+    Future<void>? abortTrigger,
+  }) => streamChat(
+    messages: messages,
+    model: model,
+    temperature: temperature,
+    maxOutputTokens: maxOutputTokens,
+    onUsage: onUsage,
+    lightReasoning: lightReasoning,
+    onActivity: onActivity,
+    abortTrigger: abortTrigger,
   );
 
   /// As [streamChat], for a system prompt and one user message.

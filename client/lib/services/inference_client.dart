@@ -7,6 +7,7 @@ import '../engine/engine.dart' show ChatMessage;
 import 'chat_client.dart';
 import 'inference_provider.dart';
 import 'json_http.dart';
+import 'model_profiles.dart';
 import 'openrouter_models.dart';
 import 'rate_limits.dart';
 import 'sse_parser.dart';
@@ -247,6 +248,7 @@ class InferenceUsage {
     this.cost,
     this.cachedTokens = 0,
     this.cacheWriteTokens = 0,
+    this.host,
   });
 
   /// Every prompt token, including those read from or written to the cache.
@@ -263,13 +265,21 @@ class InferenceUsage {
   /// How many of [promptTokens] were written to the provider's cache (#532).
   final int cacheWriteTokens;
 
+  /// The host that served the request, as OpenRouter names it (#1162), or
+  /// null when the provider does not say.
+  final String? host;
+
   /// The usage in a stream chunk's `usage` object, or null when it holds
   /// none that can be read. [readCost] false ignores any `cost`, for a
   /// provider that does not report one in US dollars.
   ///
   /// Cached tokens are read from `prompt_tokens_details`: `cached_tokens`
   /// and, from OpenRouter, `cache_write_tokens` (#532).
-  static InferenceUsage? fromJson(Object? json, {bool readCost = true}) {
+  static InferenceUsage? fromJson(
+    Object? json, {
+    bool readCost = true,
+    Object? host,
+  }) {
     if (json is! Map<String, dynamic>) return null;
     final prompt = json['prompt_tokens'];
     final completion = json['completion_tokens'];
@@ -286,6 +296,7 @@ class InferenceUsage {
       cost: cost is num ? cost.toDouble() : null,
       cachedTokens: detail('cached_tokens'),
       cacheWriteTokens: detail('cache_write_tokens'),
+      host: host is String && host.trim().isNotEmpty ? host.trim() : null,
     );
   }
 
@@ -602,12 +613,58 @@ class InferenceClient extends ChatClient {
     lightReasoning: lightReasoning,
   );
 
+  @override
+  Stream<String> streamStory({
+    required List<Map<String, String>> messages,
+    required ModelProfile profile,
+    required String sessionId,
+    Map<String, Object?>? schema,
+    bool narrates = false,
+    String? model,
+    double? temperature,
+    int? maxOutputTokens,
+    void Function(InferenceUsage usage)? onUsage,
+    bool lightReasoning = false,
+    void Function()? onActivity,
+    Future<void>? abortTrigger,
+  }) => identical(profile, ModelProfile.none)
+      // Exactly the request it always was.
+      ? streamChat(
+          messages: messages,
+          model: model,
+          temperature: temperature,
+          maxOutputTokens: maxOutputTokens,
+          onUsage: onUsage,
+          lightReasoning: lightReasoning,
+          onActivity: onActivity,
+          abortTrigger: abortTrigger,
+        )
+      : _stream(
+          messages: messages,
+          schema: profile.replySchema ? schema : null,
+          extra: {
+            if (narrates) 'presence_penalty': ?profile.presencePenalty,
+            if (profile.pinHost) 'session_id': sessionId,
+            if (!lightReasoning && profile.reasoningEffort != null)
+              'reasoning': {'effort': profile.reasoningEffort},
+          },
+          model: model,
+          temperature: temperature,
+          maxOutputTokens: maxOutputTokens,
+          onUsage: onUsage,
+          lightReasoning: lightReasoning,
+          onActivity: onActivity,
+          abortTrigger: abortTrigger,
+        );
+
   /// The models that refused a reply schema.
   final _schemaRefused = <String>{};
 
   Stream<String> _stream({
     required List<Map<String, String>> messages,
     Map<String, Object?>? schema,
+    // Body fields only this request carries (#1162).
+    Map<String, Object?> extra = const {},
     String? model,
     double? temperature,
     int? maxOutputTokens,
@@ -638,6 +695,7 @@ class InferenceClient extends ChatClient {
                   maxOutputTokens: maxOutputTokens ?? this.maxOutputTokens,
                 ),
                 'stream': true,
+                ...extra,
                 ...reasoning,
                 if (shaped) ..._schemaFields(schema!),
                 // Asks for the request's tokens (and OpenRouter's cost) in the
@@ -688,6 +746,8 @@ class InferenceClient extends ChatClient {
       final usage = InferenceUsage.fromJson(
         chunk['usage'],
         readCost: provider.reportsCost,
+        // OpenRouter names the host that served the request (#1162).
+        host: chunk['provider'],
       );
       if (usage == null) return;
       if (provider.cumulativeUsage) {

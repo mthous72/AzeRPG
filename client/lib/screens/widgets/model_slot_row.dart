@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/campaign_prompt_settings.dart';
+import '../../services/model_profiles.dart';
 import '../../services/model_router.dart';
 import '../../services/openrouter_model_catalog.dart';
 import '../../services/openrouter_models.dart';
@@ -116,7 +117,7 @@ class _ModelSlotRowState extends State<ModelSlotRow> {
     return tokens == null ||
             tokens < minOutputTokens ||
             tokens > maxOutputTokensLimit
-        ? defaultMaxOutputTokens
+        ? defaultOutputTokensFor(widget.provider.value, widget.model.text)
         : tokens;
   }
 

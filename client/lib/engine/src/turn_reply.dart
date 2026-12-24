@@ -21,6 +21,7 @@ library;
 import 'py_json.dart';
 import 'py_text.dart';
 import 'reply_json.dart';
+import 'speaker_tags.dart';
 import 'turn_output.dart';
 
 /// How far into a plain reply a `{"narration"` object may start (#407).
@@ -45,6 +46,42 @@ const knownTurnProposalTypes = [
   'scene_cast',
   'fight',
 ];
+
+/// The most proposals [turnReplySchema] allows, well above what a turn needs.
+const maxSchemaProposals = 20;
+
+/// The JSON schema of a turn reply (#1162), for a provider that can hold a
+/// model to one: the narration first, so it still streams, then proposals
+/// in the shape every contract gives them. What `updates` holds is left
+/// open: the engine checks it, and what it may hold differs by campaign.
+/// With [updatesOnly], the schema of a follow-up that asks for the
+/// proposals alone (#694).
+Map<String, Object?> turnReplySchema({bool updatesOnly = false}) {
+  const proposal = <String, Object?>{
+    'type': 'object',
+    'properties': {
+      'type': {'type': 'string', 'enum': knownTurnProposalTypes},
+      'updates': {'type': 'object'},
+      'reason': {'type': 'string'},
+    },
+    'required': ['type', 'updates', 'reason'],
+    'additionalProperties': false,
+  };
+  return {
+    'type': 'object',
+    'properties': {
+      if (!updatesOnly) 'narration': {'type': 'string'},
+      'proposals': {
+        'type': 'array',
+        'items': proposal,
+        // One host's model filled the reply with empty proposals without it.
+        'maxItems': maxSchemaProposals,
+      },
+    },
+    'required': [if (!updatesOnly) 'narration', 'proposals'],
+    'additionalProperties': false,
+  };
+}
 
 /// Repair words for [TurnReply.repairs]. Never model text.
 abstract final class TurnReplyRepair {
@@ -114,12 +151,17 @@ abstract final class TurnReplyProblem {
   /// A proposal is not an object.
   static const proposalNotObject = 'proposal_not_an_object';
 
+  /// The proposals were written inside the narration's own text (#1162): a
+  /// model held to a schema may forget to end the narration first.
+  static const proposalsInNarration = 'proposals_in_narration';
+
   static const values = [
     notJson,
     cutOff,
     noNarration,
     proposalsNotList,
     proposalNotObject,
+    proposalsInNarration,
   ];
 }
 
@@ -531,6 +573,11 @@ TurnReply _failed(String format, String problem) =>
     TurnReply(narration: '', format: format, problem: problem);
 
 /// The narration and proposals of a decoded reply object.
+/// The reply's own `proposals": [` run into the story text. It has no quote
+/// mark before it: an unescaped one would have ended the text. JSON a player
+/// typed, which the narration may quote, has one.
+final _proposalsKey = RegExp(r'(?<!")proposals"\s*:\s*\[');
+
 TurnReply _read(Object? decoded, String format, Set<String> repairs) {
   TurnReply failed(String problem) => TurnReply(
     narration: '',
@@ -544,6 +591,9 @@ TurnReply _read(Object? decoded, String format, Set<String> repairs) {
   final narration = decoded['narration'];
   if (narration is! String || pyStrip(narration).isEmpty) {
     return failed(TurnReplyProblem.noNarration);
+  }
+  if (_proposalsKey.hasMatch(narration)) {
+    return failed(TurnReplyProblem.proposalsInNarration);
   }
   Object? proposals;
   if (decoded.containsKey('proposals')) {
@@ -670,6 +720,13 @@ class TurnReplyStream {
 
   /// Whether the reply turned out to hold a JSON object.
   bool get structured => _first.structured || (_object?.structured ?? false);
+
+  /// Whether the narration's JSON string has ended on the tag of a line
+  /// that never came (see [endsOnOpeningTag]): the story is cut short, and
+  /// what follows is no use.
+  bool get cutAtTag =>
+      (_first.closed || (_object?.closed ?? false)) &&
+      endsOnOpeningTag(_emitted);
 
   /// Adds [chunk] and returns the new text for the player, which may be
   /// empty.
