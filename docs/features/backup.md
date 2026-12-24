@@ -4,7 +4,8 @@ Full backups and Android automatic backup. Build targets, provider modes and dat
 
 **Tools › Back up everything** (#560), on the home in both modes, saves one file with every
 campaign, every library character and the settings worth keeping: the default campaign settings
-and default models, custom providers, theme, story text size, and read-aloud speed and toggle.
+and default models, custom providers, theme, story text size, default house rules, engine rules
+and new places choice, starred characters, and read-aloud speed and toggle.
 Provider keys are never in
 it. **Tools › Restore from backup** imports such a file: on a new install everything goes in as it
 was; a campaign already on the device asks Merge, Keep both or Replace, as Import does. It then
