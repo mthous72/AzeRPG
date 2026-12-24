@@ -143,13 +143,22 @@ class ClosedBooksGeometry {
 /// the title and the menu are live text and real controls. Use it in place
 /// of a Scaffold with an AppBar.
 class ClosedBooks extends StatelessWidget {
-  const ClosedBooks({required this.title, required this.menu, super.key});
+  const ClosedBooks({
+    required this.title,
+    required this.menu,
+    this.footer,
+    super.key,
+  });
 
   /// The app's name, written on the top cover and read as the page title.
   final String title;
 
   /// The card's content. It scrolls when it does not fit, as at large text.
   final Widget menu;
+
+  /// A strip of desk below the books, such as a banner (#1092). The books are
+  /// laid in the room above it, so it covers nothing.
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -161,67 +170,110 @@ class ClosedBooks extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: _deskFallback,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final size = Size(constraints.maxWidth, constraints.maxHeight);
-          final available = MediaQuery.paddingOf(context)
-              .deflateRect(Offset.zero & size);
-          final geometry = ClosedBooksGeometry.of(
-            Rect.fromLTWH(
-              available.left,
-              available.top,
-              math.max(0, available.width),
-              math.max(0, available.height),
-            ),
-          );
+      body: _withFooter(
+        context,
+        deskTint,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final size = Size(constraints.maxWidth, constraints.maxHeight);
+            final available = MediaQuery.paddingOf(context)
+                .deflateRect(Offset.zero & size);
+            final geometry = ClosedBooksGeometry.of(
+              Rect.fromLTWH(
+                available.left,
+                available.top,
+                math.max(0, available.width),
+                math.max(0, available.height),
+              ),
+            );
 
-          Widget scene = Stack(
-            children: [
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    image: DecorationImage(
-                      image: AssetImage(BookArt.desk),
-                      repeat: ImageRepeat.repeat,
-                      fit: BoxFit.none,
-                      alignment: Alignment.topLeft,
+            Widget scene = Stack(
+              children: [
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      image: DecorationImage(
+                        image: AssetImage(BookArt.desk),
+                        repeat: ImageRepeat.repeat,
+                        fit: BoxFit.none,
+                        alignment: Alignment.topLeft,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              if (geometry.green case final rect?)
-                _book(ClosedBookArt.green, rect, geometry.wide ? -0.035 : 0.04),
-              if (geometry.brown case final rect?)
-                _book(ClosedBookArt.brown, rect, geometry.wide ? 0.05 : -0.03),
-              _book(ClosedBookArt.oxblood, geometry.oxblood, 0),
-            ],
-          );
-          if (deskTint.a > 0) {
-            scene = ColorFiltered(
-              colorFilter: ColorFilter.mode(deskTint, BlendMode.srcATop),
-              child: scene,
+                if (geometry.green case final rect?)
+                  _book(
+                    ClosedBookArt.green,
+                    rect,
+                    geometry.wide ? -0.035 : 0.04,
+                  ),
+                if (geometry.brown case final rect?)
+                  _book(
+                    ClosedBookArt.brown,
+                    rect,
+                    geometry.wide ? 0.05 : -0.03,
+                  ),
+                _book(ClosedBookArt.oxblood, geometry.oxblood, 0),
+              ],
             );
-          }
+            if (deskTint.a > 0) {
+              scene = ColorFiltered(
+                colorFilter: ColorFilter.mode(deskTint, BlendMode.srcATop),
+                child: scene,
+              );
+            }
 
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: RepaintBoundary(child: ExcludeSemantics(child: scene)),
-              ),
-              Positioned.fromRect(
-                rect: geometry.title,
-                child: _CoverTitle(title: title),
-              ),
-              Positioned.fromRect(
-                rect: geometry.card,
-                child: Center(
-                  child: _Card(pageTint: pageTint, child: menu),
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: RepaintBoundary(child: ExcludeSemantics(child: scene)),
                 ),
-              ),
-            ],
-          );
-        },
+                Positioned.fromRect(
+                  rect: geometry.title,
+                  child: _CoverTitle(title: title),
+                ),
+                Positioned.fromRect(
+                  rect: geometry.card,
+                  child: Center(
+                    child: _Card(pageTint: pageTint, child: menu),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
+    );
+  }
+
+  Widget _withFooter(BuildContext context, Color deskTint, Widget books) {
+    final below = footer;
+    if (below == null) return books;
+    return Column(
+      children: [
+        Expanded(
+          // The footer is at the bottom edge, not the books.
+          child: MediaQuery.removePadding(
+            context: context,
+            removeBottom: true,
+            child: books,
+          ),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            image: DecorationImage(
+              image: AssetImage(BookArt.desk),
+              repeat: ImageRepeat.repeat,
+              fit: BoxFit.none,
+              alignment: Alignment.bottomLeft,
+              colorFilter: deskTint.a > 0
+                  ? ColorFilter.mode(deskTint, BlendMode.srcATop)
+                  : null,
+            ),
+          ),
+          child: SafeArea(top: false, child: below),
+        ),
+      ],
     );
   }
 
