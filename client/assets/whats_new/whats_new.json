@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "0.5.5",
+      "lines": [
+        "Stories open in more varied ways: the app draws from several openings, unless a card's greeting or your own opening hook sets it.",
+        "The narrator is asked to drop phrases and gestures it has just overused. Turn it off in Play settings, with Advanced features on.",
+        "D&D 5e fights have a battle panel with everyone's hit points, spell slots and conditions, and each foe's hit points.",
+        "In D&D 5e, a bard can give another character a Bardic Inspiration die, and the app rolls it when their check, attack or save fails.",
+        "The NPC actions setting is gone: in tests it made stories no better, and often worse."
+      ],
+      "newDots": ["sheet-narration-variety"]
+    },
+    {
       "version": "0.5.4",
       "lines": [
         "D&D 5e fights: the app now rolls attacks, damage and healing itself, and keeps track of each foe's hit points.",
@@ -9,7 +20,7 @@
         "New campaigns with a main NPC now start as a relationship. You can still choose an adventure.",
         "The under-18 check on what you type now runs before anything is sent to your model provider."
       ],
-      "newDots": ["sheet-encounters", "sheet-narration-variety"]
+      "newDots": ["sheet-encounters"]
     },
     {
       "version": "0.5.3",
