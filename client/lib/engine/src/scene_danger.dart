@@ -12,9 +12,11 @@
 /// fixtures.
 library;
 
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'check_decision.dart' show checkSeed;
+import 'context.dart' show ChatMessage;
 import 'models.dart';
 import 'py_random.dart';
 
@@ -60,7 +62,7 @@ const sceneTerrains = [
 
 /// Added to the engine's instructions: how to score the scene.
 final sceneDangerContract =
-    'Keep how dangerous the scene is with a proposal, added whenever the danger or the terrain changes:\n'
+    'Keep how dangerous the scene is with a proposal in every reply, even when nothing has changed:\n'
     '{"type": "$sceneDangerProposal", "updates": {"danger": <-1.0 to 1.0>, "terrain": "<terrain>"}, "reason": "<why>"}\n'
     '"danger" says how likely trouble is to find the characters where they are now: '
     '-1.0 is an intimate moment or a truly safe place, such as a locked room at a friendly inn; '
@@ -537,29 +539,102 @@ double dangerAfterShift(
   return double.parse(shifted.clamp(-1.0, 1.0).toStringAsFixed(2));
 }
 
-/// What [turn]'s `scene_danger` proposals make of the scene [roll] was made
-/// for: the outcome payload to store, or null when there is no score yet,
-/// and the IDs of the proposals used. A score outside -1 to 1 is ignored,
-/// and so is a terrain the engine does not know. The last good one wins.
-({Map<String, dynamic>? payload, List<String> appliedIds}) sceneDangerAfter(
-  Turn turn,
-  EncounterRoll roll, {
-  bool moved = false,
-}) {
-  // An encounter the player asked for before the first score still counts
-  // from here, in an ordinary scene.
-  var danger = roll.scene?.danger ?? (roll.requested ? 0.0 : null);
-  var terrain = roll.scene?.terrain;
-  final applied = <String>[];
-  double? said;
+/// The score and terrain [turn]'s `scene_danger` proposals give, and the IDs
+/// of the proposals used. A score outside -1 to 1 is ignored, and so is a
+/// terrain the engine does not know. The last good one wins.
+({double? danger, String? terrain, List<String> ids}) _proposed(Turn turn) {
+  double? danger;
+  String? terrain;
+  final ids = <String>[];
   for (final proposal in turn.proposedUpdates) {
     if (proposal.type != sceneDangerProposal) continue;
     final score = _score(proposal.payload['danger']);
     if (score == null) continue;
-    said = score;
+    danger = score;
     terrain = _terrain(proposal.payload['terrain']) ?? terrain;
-    applied.add(proposal.id);
+    ids.add(proposal.id);
   }
+  return (danger: danger, terrain: terrain, ids: ids);
+}
+
+/// Whether the score has to be asked for after [turn]: its reply sent none,
+/// or the characters moved and it only repeated the one before.
+bool sceneScoreDue(Turn turn, EncounterRoll roll, {bool moved = false}) {
+  final sent = _proposed(turn);
+  if (sent.danger == null) return true;
+  final from = roll.scene?.terrain;
+  final elsewhere =
+      moved || (from != null && sent.terrain != null && sent.terrain != from);
+  return elsewhere && sent.danger == roll.scene?.said;
+}
+
+/// The most of a reply a score request carries: its end, where the
+/// characters now are.
+const sceneScorePassageLimit = 1500;
+
+/// The request for the score alone, after a reply that owed one. It carries
+/// only the action and the end of [narration], so it costs little, and the
+/// story's premise and history cannot colour the score.
+List<ChatMessage> sceneScoreMessages({
+  required String playerInput,
+  required String narration,
+}) {
+  var passage = narration.trim();
+  if (passage.length > sceneScorePassageLimit) {
+    passage = passage.substring(passage.length - sceneScorePassageLimit);
+  }
+  return [
+    ChatMessage(
+      'system',
+      'Score how likely trouble is to find the characters where they are at '
+          'the end of the passage. Reply with JSON only: '
+          '{"danger": <-1.0 to 1.0>, "terrain": "<terrain>"}\n'
+          'danger: -1.0 an intimate moment or a truly safe place, -0.5 a calm, '
+          'guarded place, 0.0 an ordinary road or wood, 0.5 hostile country or '
+          'being hunted, 1.0 the heart of an enemy\'s lair.\n'
+          'terrain: one of ${sceneTerrains.join(', ')}, or leave it out.',
+    ),
+    ChatMessage('user', 'Action: ${playerInput.trim()}\nPassage: $passage'),
+  ];
+}
+
+/// The score in the reply to [sceneScoreMessages], or null.
+({double danger, String? terrain})? readSceneScore(String reply) {
+  // The last flat object, past any reasoning the model wrote first.
+  for (final match in RegExp(
+    r'\{[^{}]*\}',
+  ).allMatches(reply).toList().reversed) {
+    try {
+      final Object? json = jsonDecode(match[0]!);
+      if (json is! Map) continue;
+      final danger = _score(json['danger']);
+      if (danger != null) {
+        return (danger: danger, terrain: _terrain(json['terrain']));
+      }
+    } on FormatException {
+      continue;
+    }
+  }
+  return null;
+}
+
+/// What [turn]'s `scene_danger` proposals make of the scene [roll] was made
+/// for: the outcome payload to store, or null when there is no score yet,
+/// and the IDs of the proposals used. [asked], the answer to
+/// [sceneScoreMessages], replaces what the reply sent.
+({Map<String, dynamic>? payload, List<String> appliedIds}) sceneDangerAfter(
+  Turn turn,
+  EncounterRoll roll, {
+  bool moved = false,
+  ({double danger, String? terrain})? asked,
+}) {
+  // An encounter the player asked for before the first score still counts
+  // from here, in an ordinary scene.
+  var danger = roll.scene?.danger ?? (roll.requested ? 0.0 : null);
+  final sent = _proposed(turn);
+  final applied = sent.ids;
+  var said = asked?.danger ?? sent.danger;
+  final terrain = asked?.terrain ?? sent.terrain ?? roll.scene?.terrain;
   if (said != null) {
     final from = roll.scene?.terrain;
     danger = dangerAfterShift(

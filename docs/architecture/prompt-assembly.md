@@ -60,6 +60,10 @@ primary NPC, the primary NPC's private notes; hidden places and the scene's plan
 NPC draw chose; scene danger; the fight and its attacks already rolled; and the starting prompts
 dealt for the turn (#834).
 
+With random encounters on, a reply that brings no scene danger score, or repeats the old one after
+a move, is followed by one small request for the score alone: the action and the end of the
+narration, with no premise or history (`sceneScoreMessages`).
+
 ## The scene layer
 
 In order, each only when there is something to say:

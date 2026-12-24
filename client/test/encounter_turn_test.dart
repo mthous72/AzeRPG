@@ -52,7 +52,10 @@ void main() {
           jsonDecode(await utf8.decoder.bind(body).join())
               as Map<String, dynamic>,
         );
-        final reply = replies[requests.length - 1];
+        // A score request past the listed replies gets no score.
+        final reply = requests.length > replies.length
+            ? 'None.'
+            : replies[requests.length - 1];
         if (reply == null) {
           return http.StreamedResponse(
             Stream.value(utf8.encode('{"error":{"message":"no"}}')),
@@ -122,10 +125,12 @@ void main() {
     expect(first.encounter, '');
     expect(system(0), contains('has not been scored'));
 
+    // The reply brought its score, so nothing more was asked.
+    expect(requests, hasLength(1));
+
     requests.clear();
     final id = idThat(hits: true, scene: wood);
-    final trace = await play(provider([reply()]), id);
-    // No extra model call.
+    final trace = await play(provider([reply(danger: 1)]), id);
     expect(requests, hasLength(1));
     expect(trace.encounter, isNotEmpty);
     expect(system(0), contains('Something unexpected happens this turn'));
@@ -150,6 +155,44 @@ void main() {
       ].join('\n'),
       contains('Scene danger 1.0, forest. Encounter chance 44%'),
     );
+  });
+
+  test('a reply without a score is asked for one, in short', () async {
+    await optionOn();
+    await play(provider([reply(danger: 0.5, terrain: 'forest')]), 'first');
+    requests.clear();
+    await play(
+      provider([reply(), '{"danger": -0.9, "terrain": "urban"}']),
+      'second',
+    );
+    expect(requests, hasLength(2));
+    final asked = requests[1]['messages'] as List;
+    expect(asked, hasLength(2));
+    expect(system(1), startsWith('Score how likely trouble is'));
+    expect(
+      messageText(asked.last as Object),
+      allOf(contains('she will take the letter'), contains('The trees stir.')),
+    );
+    final scene = savedSceneDanger(await savedTurns())!;
+    // Another terrain is a move, so the change goes further.
+    expect((scene.danger, scene.said, scene.terrain), (-1.0, -0.9, 'urban'));
+  });
+
+  test('a score request that fails keeps the old score', () async {
+    await optionOn();
+    await play(provider([reply(danger: 0.5, terrain: 'forest')]), 'first');
+    for (final (id, answer) in [('refused', null), ('prose', 'No idea.')]) {
+      requests.clear();
+      await play(provider([reply(), answer]), id);
+      expect(requests, hasLength(2));
+      expect(savedSceneDanger(await savedTurns())!.danger, 0.5);
+    }
+    expect(await savedTurns(), hasLength(3));
+  });
+
+  test('encounters off asks for no score', () async {
+    await play(provider([reply()]), 'a');
+    expect(requests, hasLength(1));
   });
 
   test('a creature from the bundled list reaches the narration', () async {

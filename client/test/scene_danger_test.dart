@@ -275,6 +275,26 @@ void main() {
       'type': 'scene_danger',
       'updates': {'danger': danger, 'terrain': ?terrain},
     };
+    expect(readSceneScore('</think> {"danger": -0.9}'), (
+      danger: -0.9,
+      terrain: null,
+    ));
+    expect(readSceneScore('{"danger": 4}'), isNull);
+    expect(readSceneScore('calm'), isNull);
+    final long = sceneScoreMessages(
+      playerInput: 'Wait.',
+      narration: 'a' * 5000,
+    );
+    expect(long.last.content.length, lessThan(sceneScorePassageLimit + 40));
+
+    const before = EncounterRoll(
+      scene: SceneDanger(danger: 0.5, terrain: 'forest'),
+    );
+    expect(sceneScoreDue(played([]), before), isTrue);
+    expect(sceneScoreDue(played([proposal(0.5)]), before), isFalse);
+    expect(sceneScoreDue(played([proposal(0.5)]), before, moved: true), isTrue);
+    expect(sceneScoreDue(played([proposal(-1)]), before, moved: true), isFalse);
+
     final bad = sceneDangerAfter(played([proposal(4), proposal('high')]), roll);
     expect(bad.payload!['danger'], 0.2);
     expect(bad.appliedIds, isEmpty);

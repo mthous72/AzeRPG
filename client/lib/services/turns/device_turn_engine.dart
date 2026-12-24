@@ -1225,6 +1225,8 @@ class DeviceTurnEngine {
     List<DeathSaveRoll> deathSaves = const [],
     List<NpcIntentDraw> intents = const [],
     EncounterRoll? encounter,
+    // Sends a small request and gives its reply, or null when it failed.
+    Future<String?> Function(List<ChatMessage> messages)? askScore,
     FightTurn? fight,
     String? opening,
   }) async {
@@ -1333,13 +1335,21 @@ class DeviceTurnEngine {
         npcIds.isNotEmpty &&
         relationship &&
         _milestone(context, applied.campaign.primaryNpcState);
+    final moved = move.previousId != null && move.placeId != move.previousId;
+    // A score the reply owed and did not bring is asked for on its own
+    // (#1080).
+    ({double danger, String? terrain})? asked;
+    if (encounter != null &&
+        askScore != null &&
+        sceneScoreDue(turn, encounter, moved: moved)) {
+      final answer = await askScore(
+        sceneScoreMessages(playerInput: playerInput, narration: shown),
+      );
+      if (answer != null) asked = readSceneScore(answer);
+    }
     final danger = encounter == null
         ? null
-        : sceneDangerAfter(
-            turn,
-            encounter,
-            moved: move.previousId != null && move.placeId != move.previousId,
-          );
+        : sceneDangerAfter(turn, encounter, moved: moved, asked: asked);
     final fought = played == null
         ? null
         : fightAfter(

@@ -123,6 +123,9 @@ class _Turn {
 
   /// What the reply itself proposed for the scene, or empty when it sent none.
   String sent = '';
+
+  /// The requests the turn made: more than one when the score was asked for.
+  int requests = 0;
   String? failed;
 
   bool get inBand => danger != null && danger! >= low && danger! <= high;
@@ -233,6 +236,7 @@ void main() {
                   text.write(part);
                 case TurnUsage():
                   cost += event.cost ?? 0;
+                  turn.requests++;
                 default:
                   break;
               }
@@ -268,7 +272,7 @@ void main() {
         print(
           'run $run turn $t [${turn.scene}] danger ${turn.danger} '
           '${turn.terrain ?? ''} ${turn.encounter}${turn.failed ?? ''} '
-          'sent: ${turn.sent}',
+          'requests ${turn.requests} sent: ${turn.sent}',
         );
         // The free tier allows 20 requests a minute.
         await Future<void>.delayed(const Duration(seconds: 4));
@@ -288,16 +292,17 @@ void main() {
         ..writeln('## Run ${i + 1}')
         ..writeln()
         ..writeln(
-          '| Turn | Scene | Danger | Fits | Terrain | Chance | Encounter | Reply sent |',
+          '| Turn | Scene | Danger | Fits | Terrain | Chance | Encounter | Requests | Reply sent |',
         )
-        ..writeln('|---|---|---|---|---|---|---|---|');
+        ..writeln('|---|---|---|---|---|---|---|---|---|');
       for (final (t, turn) in script.indexed) {
         report.writeln(
           '| $t | ${turn.scene} | ${turn.danger ?? 'none'} | '
           '${turn.scene == 'opening' ? '' : (turn.inBand ? 'yes' : 'no')} | '
           '${turn.terrain ?? ''} | '
           '${turn.chance == null ? '' : '${(turn.chance! * 100).round()}%'} | '
-          '${turn.failed == null ? turn.encounter : 'FAILED'} | ${turn.sent} |',
+          '${turn.failed == null ? turn.encounter : 'FAILED'} | '
+          '${turn.requests} | ${turn.sent} |',
         );
       }
       report
