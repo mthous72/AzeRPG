@@ -1,5 +1,9 @@
 # Our own small campaign model (2 GB or less)
 
+**The owner's goal is better story replies, not outlines: see
+[narration variety](narration-variety.md).** This note stays for the dataset findings and for a
+possible local model for campaign drafts.
+
 Research, 2026-12-24. Nothing was trained. Scope, from the owner: a model file of at most 2 GB, for
 **campaigns** only (premise, tone, world rules, outline), not rules, mechanics or tool calling.
 Follows [#1036](issue-1036-local-inference.md), which tested stock models.
