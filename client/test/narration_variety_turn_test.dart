@@ -6,7 +6,6 @@ import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
-import 'package:azerpg_client/services/settings/advanced_features_store.dart';
 import 'package:azerpg_client/services/settings/narration_variety_store.dart';
 import 'package:azerpg_client/services/sx5/sx5_loader.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
@@ -110,12 +109,6 @@ void main() {
     }
     expect(trace.openingDrawn, isTrue);
     expect(trace.openingIdeaFailed, isFalse);
-  });
-
-  test('a drawn opening leaves out the NPC draw', () async {
-    await database.putSetting(AdvancedFeaturesStore.key, true);
-    await play(provider([_ideas, _reply('It begins.')]), 'o1', opening: true);
-    expect(requests, hasLength(2));
   });
 
   for (final (name, first) in [

@@ -23,7 +23,6 @@ import '../services/crash/turn_events.dart';
 import '../services/settings/director_mode_store.dart';
 import '../services/settings/encounters_store.dart';
 import '../services/settings/narration_variety_store.dart';
-import '../services/settings/npc_intent_store.dart';
 import '../services/settings/read_aloud_settings_store.dart';
 import '../services/speech/speech_service.dart';
 import '../services/speech/story_voices_service.dart';
@@ -63,7 +62,6 @@ class PlayServices {
     this.storyVoices,
     this.directorMode,
     this.turnEvents,
-    this.npcIntent,
     this.narrationVariety,
     this.encounters,
     this.relationshipPace,
@@ -99,7 +97,6 @@ class PlayServices {
 
   /// The turn events, for Behind the scenes (#956).
   final TurnEventStore? turnEvents;
-  final NpcIntentStore? npcIntent;
   final NarrationVarietyStore? narrationVariety;
   final EncountersStore? encounters;
   final RelationshipPaceService? relationshipPace;
@@ -153,7 +150,6 @@ class PlayServices {
     storyVoices: storyVoices,
     directorMode: directorMode,
     turnEvents: turnEvents,
-    npcIntent: npcIntent,
     narrationVariety: narrationVariety,
     encounters: encounters,
     defaultModels: defaultModels,

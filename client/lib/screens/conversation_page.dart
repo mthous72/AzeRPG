@@ -35,7 +35,6 @@ import '../services/secure_key_store.dart';
 import '../services/settings/director_mode_store.dart';
 import '../services/settings/encounters_store.dart';
 import '../services/settings/narration_variety_store.dart';
-import '../services/settings/npc_intent_store.dart';
 import '../services/settings/read_aloud_settings_store.dart';
 import '../services/settings/first_use_store.dart';
 import '../services/settings/story_text_size_store.dart';
@@ -101,7 +100,6 @@ class ConversationPage extends StatefulWidget {
     this.storyVoices,
     this.directorMode,
     this.turnEvents,
-    this.npcIntent,
     this.narrationVariety,
     this.encounters,
     this.defaultModels,
@@ -206,7 +204,6 @@ class ConversationPage extends StatefulWidget {
 
   /// Each campaign's NPC action draw (#835), offered with Advanced
   /// features. Null hides the action.
-  final NpcIntentStore? npcIntent;
 
   /// Each campaign's narration variety setting.
   final NarrationVarietyStore? narrationVariety;
@@ -870,7 +867,7 @@ class _ConversationPageState extends State<ConversationPage>
   }
 
   /// Opens the play settings sheet (#953), on [open] when given: Play style,
-  /// House rules, Content limits, Model, NPC actions and New places. Each
+  /// House rules, Content limits, Model, Narration variety and New places. Each
   /// section saves as its dialog did; the status lines depend on the play
   /// style, so a change reloads, and a new model may need a connection check.
   Future<void> _openSettings({CampaignSetting? open}) {
@@ -885,7 +882,6 @@ class _ConversationPageState extends State<ConversationPage>
         houseRules: widget.houseRules,
         relationshipPace: widget.relationshipPace,
         modelSettings: widget.modelSettings,
-        npcIntent: widget.npcIntent,
         narrationVariety: widget.narrationVariety,
         encounters: widget.encounters,
         places: widget.places,
@@ -1172,7 +1168,6 @@ class _ConversationPageState extends State<ConversationPage>
         widget.contentLimits != null ||
         widget.houseRules != null ||
         widget.modelSettings != null ||
-        widget.npcIntent != null ||
         widget.narrationVariety != null ||
         widget.encounters != null;
     final settings = !hasSettings

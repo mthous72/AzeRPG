@@ -473,34 +473,6 @@ class DirectTurnProvider implements TurnProvider {
         yield used;
       }
     }
-    // What the NPCs do this turn, drawn before the narration (#835): never
-    // blocks the turn. A drawn opening already says what is going on.
-    var intents = const <NpcIntentDraw>[];
-    if (openingIdea == null &&
-        !deathSaves.any((roll) => roll.outcome == DeathSaveOutcome.dead) &&
-        await store.npcIntentOn(campaignId)) {
-      final watch = Stopwatch()..start();
-      try {
-        intents = await engine.decideIntents(
-          context: context,
-          existing: existing,
-          playerInput: playerInput,
-          turnId: id,
-          defaults: defaults,
-          trace: trace,
-          complete: draw,
-        );
-      } on InferenceException catch (error) {
-        if (error.code == ChatClient.abortedCode) throw _aborted(trace);
-        // The turn is narrated without a draw.
-        trace.npcIntentFailed = true;
-        intents = const [];
-      }
-      trace.npcIntentMilliseconds = watch.elapsedMilliseconds;
-      for (final used in takeUsage()) {
-        yield used;
-      }
-    }
     final encounter = await engine.rollForEncounter(
       context: context,
       existing: existing,
@@ -539,7 +511,6 @@ class DirectTurnProvider implements TurnProvider {
       openingGreeting: openingParts,
       historyBudget: historyBudget,
       turnId: id,
-      intents: intents,
       openingIdea: openingIdea,
       variety: variety,
       encounter: encounter,
@@ -763,7 +734,6 @@ class DirectTurnProvider implements TurnProvider {
       beatId: prompt.beatId,
       check: check,
       deathSaves: deathSaves,
-      intents: intents,
       encounter: encounter,
       fight: fight,
       opening: !opening

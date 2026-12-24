@@ -1,5 +1,5 @@
 // The play screen's one settings sheet (#953, merge 4 of 7 under #938): Play
-// style, House rules, Content limits, Model, NPC actions and New places, in
+// style, House rules, Content limits, Model, Narration variety and New places, in
 // place of five toolbar dialogs and a setting on the Places page. Each
 // section holds the editor the dialog held and saves through the same
 // service, so nothing about how a setting is stored has changed.
@@ -21,7 +21,6 @@ import '../../../services/settings/director_mode_store.dart';
 import '../../../services/settings/encounters_store.dart';
 import '../../../services/settings/first_use_store.dart';
 import '../../../services/settings/narration_variety_store.dart';
-import '../../../services/settings/npc_intent_store.dart';
 import '../../../services/user_messages.dart' show describeFailure;
 import '../../../theme/storybook_theme.dart';
 import '../campaign_model_panel.dart';
@@ -33,7 +32,6 @@ import '../messages.dart';
 import '../narration_variety_panel.dart';
 import '../new_dot.dart';
 import '../new_places_field.dart';
-import '../npc_intent_panel.dart';
 import '../relationship_pace_choice.dart';
 import 'play_panels.dart';
 
@@ -43,7 +41,6 @@ enum CampaignSetting {
   houseRules,
   contentLimits,
   model,
-  npcActions,
   narrationVariety,
   encounters,
   newPlaces,
@@ -60,7 +57,6 @@ class CampaignSettingsServices {
     this.contentLimits,
     this.houseRules,
     this.modelSettings,
-    this.npcIntent,
     this.narrationVariety,
     this.encounters,
     this.relationshipPace,
@@ -84,7 +80,6 @@ class CampaignSettingsServices {
   final ContentLimitsService? contentLimits;
   final HouseRulesService? houseRules;
   final CampaignModelSettingsService? modelSettings;
-  final NpcIntentStore? npcIntent;
   final NarrationVarietyStore? narrationVariety;
   final EncountersStore? encounters;
   final RelationshipPaceService? relationshipPace;
@@ -129,7 +124,6 @@ const _dotOf = {
   CampaignSetting.houseRules: NewDotIds.sheetHouseRules,
   CampaignSetting.contentLimits: NewDotIds.sheetContentLimits,
   CampaignSetting.model: NewDotIds.sheetModel,
-  CampaignSetting.npcActions: NewDotIds.sheetNpcActions,
   CampaignSetting.narrationVariety: NewDotIds.sheetNarrationVariety,
   CampaignSetting.encounters: NewDotIds.sheetEncounters,
   CampaignSetting.newPlaces: NewDotIds.sheetNewPlaces,
@@ -203,14 +197,6 @@ class CampaignSettingsSheet extends StatelessWidget {
           dotId: NewDotIds.sheetModel,
           title: 'Model',
           body: _model(s.modelSettings!),
-        ),
-      if (advanced && s.npcIntent != null)
-        _section(
-          setting: CampaignSetting.npcActions,
-          sectionKey: 'npc-actions',
-          dotId: NewDotIds.sheetNpcActions,
-          title: 'NPC actions',
-          body: _npcActions(s.npcIntent!),
         ),
       if (advanced && s.narrationVariety != null)
         _section(
@@ -397,27 +383,6 @@ class CampaignSettingsSheet extends StatelessWidget {
             if (context.mounted) context.showMessage('House rules saved.');
           } on HouseRulesException catch (error) {
             if (context.mounted) context.showMessage(error.message);
-          }
-        },
-      ),
-    );
-  }
-
-  Widget _npcActions(NpcIntentStore store) {
-    final id = services.campaignId;
-    return _Loaded<bool>(
-      load: () => store.isOn(id),
-      builder: (context, current) => NpcIntentPanel(
-        current: current,
-        onSave: (chosen) async {
-          if (chosen == current) return;
-          try {
-            await store.set(id, on: chosen);
-            if (context.mounted) context.showMessage('NPC actions saved.');
-          } catch (_) {
-            if (context.mounted) {
-              context.showMessage('The setting could not be saved.');
-            }
           }
         },
       ),

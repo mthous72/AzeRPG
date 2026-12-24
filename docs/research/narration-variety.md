@@ -58,8 +58,8 @@ FIREBALL and CRD3 do not help much here: short combat chat and transcribed table
 
 ## Built
 
-- **NPC actions (#835)** was on by default for the playtest, and is off again because of what it
-  found. An NPC the player names or speaks to now gets no draw.
+- **NPC actions (#835)** was on by default for the playtest, and has been removed because of what it
+  found.
 - **Narration variety** is new and on by default, with or without Advanced features. The switch is
   shown only with Advanced features.
   - *Opening draw.* One extra request asks for five openings and the engine draws one, each equally
@@ -120,8 +120,8 @@ The candidate actions are partly made to ignore the player (at least two of them
 winner is drawn without regard to what the player just said. So an NPC who was asked a question may
 walk off or repeat it. It also adds about 3 seconds to each turn and raises its cost by about 60%.
 
-**The fix.** An NPC the player names, or speaks to when alone with them, now gets no draw and just
-responds. Replayed the same day, 20 pairs a model, NPC actions alone against off:
+**The fix.** An NPC the player named, or spoke to when alone with them, got no draw and just
+responded. Replayed the same day, 20 pairs a model, NPC actions alone against off:
 
 | | Repeats less | Follows the player better | Overall |
 | --- | --- | --- | --- |
@@ -129,8 +129,7 @@ responds. Replayed the same day, 20 pairs a model, NPC actions alone against off
 | Qwen | 6-8 | 8-9 | 8-10 |
 
 That looked as if the clear harm was gone. The next replay says otherwise for Haiku. Half the turns
-now make no extra request. The check for speech is a list of English words; names work in any
-language.
+made no extra request.
 
 **Dropping the rule that two candidates ignore the player.** Tried the same day on top of the fix,
 20 or 21 pairs a comparison, and **not kept**:
@@ -149,8 +148,7 @@ is not tested.
 
 ## Next
 
-1. Leave NPC actions off, and consider removing it: three versions have been played and none beat
-   having no draw.
+1. Done: NPC actions was removed, as three versions were played and none beat having no draw.
 2. Read the samples. If the opening's fit bothers a reader, have the engine drop ideas that bend the
    premise.
 3. If later replies still feel stock, try a different narrator model before any fine-tuning: wording

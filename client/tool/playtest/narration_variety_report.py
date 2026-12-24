@@ -14,7 +14,7 @@ import re
 import statistics
 import sys
 
-ARMS = ["off", "npc", "variety", "both"]
+ARMS = ["off", "variety"]
 GESTURES = re.compile(
     r"\b(?:eyes?|gazes?|glanc(?:e|es|ed|ing)|hands?|fingers?|thumbs?|knuckles?|palms?"
     r"|jaws?|quietly|silence|paus(?:e|es|ed)|breath(?:e|es|ed)?|sigh(?:s|ed)?"
@@ -64,14 +64,13 @@ def main():
         samples[arm] = [first_sentence(t) for t in texts]
 
     say("\n## Whole stories (after the opening)\n")
-    say("| Arm | Replies | Wording seen earlier in the story | Phrases in 3+ replies of a story | Gesture words per 100 | Most common first word | End on speech | Words a reply | NPC draws failed | Failed stories |")
-    say("|---|---|---|---|---|---|---|---|---|---|")
+    say("| Arm | Replies | Wording seen earlier in the story | Phrases in 3+ replies of a story | Gesture words per 100 | Most common first word | End on speech | Words a reply | Failed stories |")
+    say("|---|---|---|---|---|---|---|---|---|")
     for arm in ARMS:
         runs = [s for s in stories if s["arm"] == arm and s["part"] == "run"]
         old = total = shared = count = gestures = spoken = 0
         length = []
         first = []
-        failed = 0
         for run in runs:
             seen = set()
             per = collections.Counter()
@@ -88,7 +87,6 @@ def main():
                     gestures += len(GESTURES.findall(text.lower()))
                     spoken += bool(re.search(r"[\"”]\s*$", text))
                     starts[words(text)[0]] += 1
-                    failed += turn["npc_failed"]
                 seen |= here
             shared += sum(n >= 3 for n in per.values())
             if starts:
@@ -97,7 +95,7 @@ def main():
             continue
         say(
             f"| {arm} | {count} | {100 * old / total:.1f}% | {shared} | {100 * gestures / sum(length):.2f} | "
-            f"{100 * statistics.mean(first):.0f}% | {spoken} | {statistics.mean(length):.0f} | {failed} | "
+            f"{100 * statistics.mean(first):.0f}% | {spoken} | {statistics.mean(length):.0f} | "
             f"{sum(bool(r['failed']) for r in runs)} |"
         )
 

@@ -1,8 +1,8 @@
 // ignore_for_file: avoid_print
 
-// The narration variety playtest: the same stories played with neither
-// switch, the NPC action draw (#835) alone, narration variety alone, and
-// both, through the real DirectTurnProvider and a real model.
+// The narration variety playtest: the same stories played with the switch off
+// and on, through the real DirectTurnProvider and a real model. It also
+// played the NPC action draw (#835) until that was removed.
 //
 // Two parts per arm:
 //   openings  one premise opened many times: how alike playthroughs start
@@ -22,7 +22,7 @@
 // AZERPG_PLAYTEST_CONFIRM, AZERPG_PLAYTEST_OUT (default
 // ../thoughts/shared/playtests), AZERPG_PLAYTEST_OPENINGS (default 15),
 // AZERPG_PLAYTEST_RUNS (runs of each premise, default 1),
-// AZERPG_PLAYTEST_ARMS (such as off,both; default all),
+// AZERPG_PLAYTEST_ARMS (off or variety; default both),
 // AZERPG_PLAYTEST_PARALLEL (stories at once, default 12).
 import 'dart:convert';
 import 'dart:io';
@@ -32,9 +32,7 @@ import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/inference_client.dart';
 import 'package:azerpg_client/services/inference_client_factory.dart';
 import 'package:azerpg_client/services/model_router.dart';
-import 'package:azerpg_client/services/settings/advanced_features_store.dart';
 import 'package:azerpg_client/services/settings/narration_variety_store.dart';
-import 'package:azerpg_client/services/settings/npc_intent_store.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
@@ -43,16 +41,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../test/support/fakes.dart' show InMemorySecureKeyStore;
 import '../../test/support/memory_database.dart';
 
-enum _Arm {
-  off(draws: false, varies: false),
-  npc(draws: true, varies: false),
-  variety(draws: false, varies: true),
-  both(draws: true, varies: true);
-
-  const _Arm({required this.draws, required this.varies});
-  final bool draws;
-  final bool varies;
-}
+enum _Arm { off, variety }
 
 typedef _Person = ({String name, String description});
 typedef _Story = ({
@@ -207,9 +196,8 @@ void main() {
             primaryNpcId: 'npc',
             playStyle: PlayStyle.narrative,
           );
-      await database.putSetting(AdvancedFeaturesStore.key, true);
-      await NpcIntentStore(database).set(campaign.id, on: arm.draws);
-      await NarrationVarietyStore(database).set(campaign.id, on: arm.varies);
+      await NarrationVarietyStore(database)
+          .set(campaign.id, on: arm == _Arm.variety);
       final turns = DirectTurnProvider(
         store: LocalTurnStore(database, recapLabel: 'Recap'),
         models: models,
@@ -250,8 +238,6 @@ void main() {
               'cost': cost,
               'opening_drawn': trace.openingDrawn,
               'opening_failed': trace.openingIdeaFailed,
-              'npc_drawn': trace.npcIntentDrawn,
-              'npc_failed': trace.npcIntentFailed,
               'overused': trace.overusedWordings,
             });
             break;

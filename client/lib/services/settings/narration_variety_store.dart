@@ -7,7 +7,7 @@ import '../local_database.dart';
 ///
 /// On unless the player turns it off, with or without Advanced features;
 /// the switch is offered with them. A setting of this device, like
-/// `NpcIntentStore`.
+/// `EncountersStore`.
 class NarrationVarietyStore {
   NarrationVarietyStore(this._database);
 

@@ -77,8 +77,9 @@ abstract final class CampaignSettingKeys {
     effects: _preferenceEffects,
   );
 
-  /// Whether the campaign draws what its NPCs do before each turn (#835),
-  /// a preference: only a delete clears it.
+  /// Whether the campaign drew what its NPCs do before each turn (#835).
+  /// Nothing reads it since the draw was removed; kept so that a delete still
+  /// clears what an earlier version stored.
   static final npcIntent = CampaignSettingKey(
     of: (id) => 'npc_intent:$id',
     effects: _preferenceEffects,

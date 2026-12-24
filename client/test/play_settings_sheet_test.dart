@@ -15,7 +15,6 @@ import 'package:azerpg_client/services/settings/director_mode_store.dart';
 import 'package:azerpg_client/services/settings/first_use_store.dart';
 import 'package:azerpg_client/services/settings/encounters_store.dart';
 import 'package:azerpg_client/services/settings/narration_variety_store.dart';
-import 'package:azerpg_client/services/settings/npc_intent_store.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,7 +32,6 @@ const _oldEntries = [
   'House rules',
   'Content limits',
   'Model',
-  'NPC actions',
   'Narration variety',
   'Encounters',
 ];
@@ -44,7 +42,6 @@ const _sections = [
   'open-house-rules',
   'content-limits',
   'campaign-model',
-  'npc-actions',
   'narration-variety',
   'encounters',
   'campaign-new-places',
@@ -91,7 +88,6 @@ void main() {
           houseRules: HouseRulesService(database),
           contentLimits: ContentLimitsService(database),
           modelSettings: CampaignModelSettingsService(database),
-          npcIntent: NpcIntentStore(database),
           narrationVariety: NarrationVarietyStore(database),
           encounters: EncountersStore(database),
           places: PlacesService(database),
@@ -179,20 +175,6 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('NPC actions', (tester) async {
-      await openPlay(tester);
-      await openPlaySetting(tester, 'npc-actions');
-
-      await tester.tap(find.byKey(const Key('npc-actions-switch')));
-      await tester.pumpAndSettle();
-      await tapPlaySettingSave(tester, 'npc-actions-save');
-
-      expect(
-        await tester.runAsync(() => NpcIntentStore(database).isOn(_id)),
-        isTrue,
-      );
-    });
-
     testWidgets('Narration variety', (tester) async {
       await openPlay(tester);
       await openPlaySetting(tester, 'narration-variety');
@@ -246,16 +228,16 @@ void main() {
 
     testWidgets('Close leaves a change unsaved', (tester) async {
       await openPlay(tester);
-      await openPlaySetting(tester, 'npc-actions');
-      await tester.tap(find.byKey(const Key('npc-actions-switch')));
+      await openPlaySetting(tester, 'narration-variety');
+      await tester.tap(find.byKey(const Key('narration-variety-switch')));
       await tester.pumpAndSettle();
 
       await closePlaySettings(tester);
 
       expect(find.byKey(const Key('campaign-settings-sheet')), findsNothing);
       expect(
-        await tester.runAsync(() => NpcIntentStore(database).isOn(_id)),
-        isFalse,
+        await tester.runAsync(() => NarrationVarietyStore(database).isOn(_id)),
+        isTrue,
       );
     });
   });

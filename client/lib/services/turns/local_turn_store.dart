@@ -9,7 +9,6 @@ import '../local_database.dart';
 import '../settings/advanced_features_store.dart';
 import '../settings/encounters_store.dart';
 import '../settings/narration_variety_store.dart';
-import '../settings/npc_intent_store.dart';
 import '../local_recap.dart';
 import '../snapshot_chain.dart';
 import 'campaign_opening.dart';
@@ -49,13 +48,6 @@ class LocalTurnStore {
     } catch (_) {
       return false;
     }
-  }
-
-  /// Whether [campaignId] draws what its NPCs do before each turn (#835):
-  /// the campaign's choice, and only while advanced features are on.
-  Future<bool> npcIntentOn(String campaignId) async {
-    if (!await advancedFeaturesOn()) return false;
-    return NpcIntentStore(_database).isOn(campaignId);
   }
 
   /// Whether [campaignId] varies its narration: the campaign's choice.

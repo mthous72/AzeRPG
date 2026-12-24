@@ -361,7 +361,6 @@ class DeviceTurnEngine {
     OpeningContext? openingGreeting,
     int historyBudget = appHistoryTokenBudget,
     String? turnId,
-    List<NpcIntentDraw> intents = const [],
     String? openingIdea,
     bool variety = false,
     EncounterRoll? encounter,
@@ -492,7 +491,6 @@ class DeviceTurnEngine {
         narrationStyle: true,
         npcRules: npcRules,
         npcActivity: true,
-        npcIntent: npcIntentText(intents),
         openingIdea: openingIdeaText(openingIdea),
         sceneDanger: encounter == null ? '' : sceneDangerText(encounter),
         // The fight and this turn's attacks, already rolled (#1081).
@@ -885,108 +883,6 @@ class DeviceTurnEngine {
     for (final other in context.cast) other.character.name,
   ];
 
-  /// The draw of what the NPCs do this turn (#835): asks the model for
-  /// candidate actions for each NPC that may act and that the player is not
-  /// speaking to (see `playerAddressesNpc`), reads them, and draws one
-  /// per NPC with a seed from [turnId]. Empty when there is nobody to ask
-  /// for, or the reply could not be used (asked once more first): the turn
-  /// is then narrated without a draw, never blocked.
-  ///
-  /// [complete] sends [messages] and returns the reply's text. It may throw
-  /// an `InferenceException`, which the caller handles: this only reads.
-  Future<List<NpcIntentDraw>> decideIntents({
-    required TurnContext context,
-    required List<Map<String, dynamic>> existing,
-    required String playerInput,
-    required String turnId,
-    required ModelOverrides defaults,
-    required TurnTrace trace,
-    required Future<String> Function(
-      List<ChatMessage> messages,
-      ModelOverrides model,
-    )
-    complete,
-  }) async {
-    final campaign = context.campaign;
-    final cast = [
-      ?context.npc,
-      for (final other in context.cast) other.character,
-    ];
-    // A character at 0 hit points does not act.
-    final down =
-        await _orNull(
-          () async => {
-            for (final character in cast)
-              if (isDown(await _mechanicalState(context, character.id)))
-                character.id,
-          },
-        ) ??
-        const <String>{};
-    final npcs = [
-      for (final character in cast)
-        if (!down.contains(character.id))
-          (
-            name: character.name,
-            description: cutText(character.description, 300),
-            activity: character.id == context.npc?.id
-                ? campaign.primaryNpcState?.currentActivity
-                : null,
-          ),
-    ];
-    // One the player just spoke to responds to that instead.
-    final only = npcs.length == 1;
-    npcs.removeWhere(
-      (npc) => playerAddressesNpc(playerInput, npc.name, only: only),
-    );
-    if (npcs.isEmpty) return const [];
-    final position = await _orNull(
-      () async => outlinePosition(
-        await _store.engineState.approvedOutline(campaign.id),
-      ),
-    );
-    final settings = effectiveModelSettings(campaign, defaults: defaults);
-    final scene = position?.scene;
-    final beat = position?.beat;
-    final messages = npcIntentMessages(
-      npcs: npcs,
-      playerInput: playerInput,
-      player: context.user?.name,
-      sceneContext: [
-        if (scene != null)
-          'Scene: ${scene.title}\nObjective: ${scene.objective}',
-        if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
-      ].join('\n'),
-      lastNarration: existing.isEmpty
-          ? ''
-          : cutTextStart(
-              stripSpeakerTags(_text(existing.last['narration'])),
-              800,
-            ),
-    );
-    final names = [for (final npc in npcs) npc.name];
-    NpcIntentReading? reading;
-    // Asked again once when the reply cannot be used (it may be a slip).
-    for (var attempt = 1; attempt <= 2; attempt++) {
-      final text = await complete(
-        messages,
-        ModelOverrides(
-          model: settings.model,
-          temperature: 0.9,
-          maxOutputTokens: 1200,
-        ),
-      );
-      reading = readNpcIntents(text, names: names);
-      if (reading.sound) break;
-    }
-    final intents = reading?.intents ?? const <NpcIntent>[];
-    if (reading != null && !reading.sound && intents.isEmpty) {
-      trace.npcIntentFailed = true;
-    }
-    final draws = drawNpcIntents(intents, turnId);
-    trace.npcIntentDrawn = draws.length;
-    return draws;
-  }
-
   /// How the story opens, drawn from several openings [complete] is asked
   /// for, or null when its reply cannot be read. A failure of [complete]
   /// itself is the caller's to handle. Only for an opening with no card
@@ -1290,7 +1186,6 @@ class DeviceTurnEngine {
     TurnCheck? check,
     DeathSaveRoll? deathSave,
     List<DeathSaveRoll> deathSaves = const [],
-    List<NpcIntentDraw> intents = const [],
     EncounterRoll? encounter,
     FightTurn? fight,
     String? opening,
@@ -1438,15 +1333,6 @@ class DeviceTurnEngine {
       for (final warning in shownWarnings) warning.outcome(env: env).json,
       if (!narrative)
         for (final roll in saves) roll.turnOutcome(env: env).json,
-      // What was drawn for the NPCs (#835): kept with the turn, so Undo
-      // removes it with the turn. Not authoritative, and for the director
-      // only.
-      if (intents.isNotEmpty)
-        TurnOutcome.validate({
-          'kind': npcIntentOutcomeKind,
-          'payload': npcIntentOutcomePayload(intents),
-          'authoritative': false,
-        }, env).json,
       // The scene's danger and the encounter roll, for the director only.
       // Kept on the turn, so Undo brings back the score before it.
       if (danger?.payload case final payload?)

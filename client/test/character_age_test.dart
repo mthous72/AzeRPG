@@ -446,10 +446,7 @@ void main() {
   test('requests that write text carry the adults-only rule', () {
     expect(withAdultsOnlyRule('Write.'), 'Write.\n\n$adultsOnlyRule');
     expect(
-      npcIntentMessages(
-        npcs: [(name: 'Mara', description: '', activity: null)],
-        playerInput: 'hello',
-      ).first.content,
+      openingIdeaMessages(premise: 'A storm.', cast: const []).first.content,
       contains(adultsOnlyRule),
     );
     expect(

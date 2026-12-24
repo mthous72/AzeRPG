@@ -48,7 +48,7 @@ Work in this order. Each item names what it waits for.
 5. **Two rules-engine epics left,** filed 2026-12-17. They do not depend on each other, so take them in any order; inside each, in this order:
    - **Conditions as rules data (#867):** a conditions table and one condition parser that changes no behaviour (#876); then auto-failed saves, implied conditions and a warning for unknown names (#877), a long rest that lowers exhaustion by one level (#878), and every modifier of a check listed with its source (#879).
    - **The engine offers the legal options and the model picks (#868):** the audit of what the model may propose and what the engine rejects (#880) comes first. Its follow-ups are filed after it, and a closed list of condition names waits for the conditions table (#876).
-6. **NPC behaviour:** narration rules and a random starting prompt (#834), then current activity and pursuit in NPC state (#836), then the weighted-draw experiment (#835), only if the cheaper steps don't fix predictable NPCs.
+6. **NPC behaviour:** narration rules and a random starting prompt (#834), then current activity and pursuit in NPC state (#836), then the weighted-draw experiment (#835), which was played and removed on 2026-12-24 (`docs/research/narration-variety.md`).
 7. **More rule systems (#669),** an epic to split into child issues first.
 8. **The `flutter_secure_storage` manual upgrade checks** on Windows and Android (plan above). No open issue tracks them.
 

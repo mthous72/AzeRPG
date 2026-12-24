@@ -18,7 +18,7 @@ Future<void> openPlaySettings(WidgetTester tester) async {
 
 /// Opens the settings sheet and opens the section with [sectionKey]: one of
 /// `play-style`, `open-house-rules`, `content-limits`, `campaign-model`,
-/// `npc-actions` or `campaign-new-places`. The section's editor has loaded
+/// `encounters` or `campaign-new-places`. The section's editor has loaded
 /// when this returns.
 Future<void> openPlaySetting(WidgetTester tester, String sectionKey) async {
   await openPlaySettings(tester);

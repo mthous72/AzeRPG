@@ -1,5 +1,9 @@
 # Issue #835: weighted NPC action draw
 
+**Removed on 2026-12-24.** Three versions were played and none beat having no draw:
+`docs/research/narration-variety.md`. Only the reader of draws saved by earlier versions is left.
+What follows is the plan as it was built.
+
 ## Outcome
 An optional per-campaign switch ("NPC actions", shown only with Advanced
 features). When on, each turn first asks a cheap call for 3–5 weighted
