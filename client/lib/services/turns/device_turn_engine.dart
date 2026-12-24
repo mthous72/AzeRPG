@@ -336,6 +336,7 @@ class DeviceTurnEngine {
   /// [TurnStreamException]: `context_character_missing` when a character is
   /// gone, [campaignInvalid] when stored data cannot be read.
   ///
+  /// [turnLimit] is the most earlier turns quoted (#1162).
   /// [historyBudget] caps the earlier turns' tokens (see
   /// `TurnHistory.fromTurns`); a turn lowers it to fit its model's context
   /// (#531). At 0 the prompt has no history. The result's
@@ -360,6 +361,7 @@ class DeviceTurnEngine {
     bool opening = false,
     OpeningContext? openingGreeting,
     int historyBudget = appHistoryTokenBudget,
+    int turnLimit = historyTurnLimit,
     String? turnId,
     String? openingIdea,
     bool variety = false,
@@ -415,6 +417,7 @@ class DeviceTurnEngine {
             campaign,
             history,
             budget: historyBudget,
+            turnLimit: turnLimit,
             env: env,
             summary: summary == null
                 ? null

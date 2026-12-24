@@ -51,6 +51,8 @@
 //                             branch, or detached-<short sha>)
 //   AZERPG_PLAYTEST_OUT       report folder (default:
 //                             ../thoughts/shared/playtests)
+//   AZERPG_PLAYTEST_REPLIES   a file to add every story reply to, as JSON
+//                             lines, as the model wrote it (#1162)
 //   AZERPG_PLAYTEST_BASE_URL  the provider's base URL, for a fake server
 //   AZERPG_PLAYTEST_CONTRACT  before-1007 to take #1007's wording out of the
 //                             fact contract (fact_wording.dart), to compare
@@ -535,18 +537,26 @@ class _Recorder extends http.BaseClient {
         );
       }
     }
-    return _keep(_inner.send(request));
+    return _keep(
+      _inner.send(request),
+      // Not a story summary's, nor the follow-up's for its updates (#694).
+      story:
+          requests.isNotEmpty &&
+          !_isSummaryRequest(requests.last) &&
+          requests.last.length == 2,
+    );
   }
 
-  /// The body of the last streamed reply, for a reply that cannot be read
-  /// (#1162).
-  var lastReply = StringBuffer();
+  /// The body of the last reply to a story turn (#1162).
+  var storyReply = StringBuffer();
 
   Future<http.StreamedResponse> _keep(
-    Future<http.StreamedResponse> sent,
-  ) async {
+    Future<http.StreamedResponse> sent, {
+    required bool story,
+  }) async {
     final response = await sent;
-    final kept = lastReply = StringBuffer();
+    final kept = StringBuffer();
+    if (story) storyReply = kept;
     return http.StreamedResponse(
       response.stream.map((bytes) {
         kept.write(latin1.decode(bytes));
@@ -562,10 +572,10 @@ class _Recorder extends http.BaseClient {
     );
   }
 
-  /// The text of [lastReply]'s chunks, as the model wrote it.
-  String get lastText {
+  /// The text of [storyReply]'s chunks, as the model wrote it.
+  String get storyText {
     final body = utf8.decode(
-      latin1.encode(lastReply.toString()),
+      latin1.encode(storyReply.toString()),
       allowMalformed: true,
     );
     final text = StringBuffer();
@@ -589,10 +599,24 @@ class _Recorder extends http.BaseClient {
   void close() => _inner.close();
 }
 
-/// Where replies that could not be read are added, for finding out what
-/// breaks them (#1162); none when AZERPG_PLAYTEST_UNREADABLE is not set.
-final _unreadableFile =
-    Platform.environment['AZERPG_PLAYTEST_UNREADABLE'] ?? '';
+/// Where every story reply is added as the model wrote it, one JSON line
+/// each, to see what breaks replies (#1162); none when
+/// AZERPG_PLAYTEST_REPLIES is not set.
+final _repliesFile = Platform.environment['AZERPG_PLAYTEST_REPLIES'] ?? '';
+
+void _keepReply(TurnTrace trace, String turnId, int attempt, String text) {
+  if (_repliesFile.isEmpty) return;
+  final line = jsonEncode({
+    'turn': turnId,
+    'attempt': attempt,
+    'problem': trace.replyProblem,
+    'format': trace.replyFormat,
+    'cut_off': trace.cutOff,
+    'requests': trace.requests,
+    'text': text,
+  });
+  File(_repliesFile).writeAsStringSync('$line\n', mode: FileMode.append);
+}
 
 /// The settings, from the environment.
 class _Settings {
@@ -1568,6 +1592,7 @@ void main() {
             rejected: trace.factProposalsRejected,
             envelopes: trace.proposalEnvelopesRejected,
           );
+          _keepReply(trace, turnId, attempt, recorder.storyText);
           // The story summary the saved turn started, before the next turn.
           await _settled(turns);
           return narration.toString();
@@ -1583,13 +1608,7 @@ void main() {
             ),
           );
           final message = redact(error.message);
-          if (_unreadableFile.isNotEmpty && trace.replyProblem != null) {
-            File(_unreadableFile).writeAsStringSync(
-              '=== $turnId/$attempt ${trace.replyProblem} '
-              '${trace.requests.join(',')}\n${recorder.lastText}\n',
-              mode: FileMode.append,
-            );
-          }
+          _keepReply(trace, turnId, attempt, recorder.storyText);
           if (attempt >= _maxAttempts) throw _Stopped(turnId, message);
           usage.retried++;
           print(

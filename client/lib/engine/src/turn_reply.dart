@@ -47,6 +47,42 @@ const knownTurnProposalTypes = [
   'fight',
 ];
 
+/// The most proposals [turnReplySchema] allows, well above what a turn needs.
+const maxSchemaProposals = 20;
+
+/// The JSON schema of a turn reply (#1162), for a provider that can hold a
+/// model to one: the narration first, so it still streams, then proposals
+/// in the shape every contract gives them. What `updates` holds is left
+/// open: the engine checks it, and what it may hold differs by campaign.
+/// With [updatesOnly], the schema of a follow-up that asks for the
+/// proposals alone (#694).
+Map<String, Object?> turnReplySchema({bool updatesOnly = false}) {
+  const proposal = <String, Object?>{
+    'type': 'object',
+    'properties': {
+      'type': {'type': 'string', 'enum': knownTurnProposalTypes},
+      'updates': {'type': 'object'},
+      'reason': {'type': 'string'},
+    },
+    'required': ['type', 'updates', 'reason'],
+    'additionalProperties': false,
+  };
+  return {
+    'type': 'object',
+    'properties': {
+      if (!updatesOnly) 'narration': {'type': 'string'},
+      'proposals': {
+        'type': 'array',
+        'items': proposal,
+        // One host's model filled the reply with empty proposals without it.
+        'maxItems': maxSchemaProposals,
+      },
+    },
+    'required': [if (!updatesOnly) 'narration', 'proposals'],
+    'additionalProperties': false,
+  };
+}
+
 /// Repair words for [TurnReply.repairs]. Never model text.
 abstract final class TurnReplyRepair {
   /// Text before the JSON object was hidden and ignored.

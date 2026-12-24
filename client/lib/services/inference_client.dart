@@ -7,6 +7,7 @@ import '../engine/engine.dart' show ChatMessage;
 import 'chat_client.dart';
 import 'inference_provider.dart';
 import 'json_http.dart';
+import 'model_profiles.dart';
 import 'openrouter_models.dart';
 import 'rate_limits.dart';
 import 'sse_parser.dart';
@@ -612,12 +613,59 @@ class InferenceClient extends ChatClient {
     lightReasoning: lightReasoning,
   );
 
+  @override
+  Stream<String> streamStory({
+    required List<Map<String, String>> messages,
+    required ModelProfile profile,
+    required String sessionId,
+    Map<String, Object?>? schema,
+    bool samplers = false,
+    String? model,
+    double? temperature,
+    int? maxOutputTokens,
+    void Function(InferenceUsage usage)? onUsage,
+    bool lightReasoning = false,
+    void Function()? onActivity,
+    Future<void>? abortTrigger,
+  }) => identical(profile, ModelProfile.none)
+      // Exactly the request it always was.
+      ? streamChat(
+          messages: messages,
+          model: model,
+          temperature: temperature,
+          maxOutputTokens: maxOutputTokens,
+          onUsage: onUsage,
+          lightReasoning: lightReasoning,
+          onActivity: onActivity,
+          abortTrigger: abortTrigger,
+        )
+      : _stream(
+          messages: messages,
+          schema: profile.replySchema ? schema : null,
+          extra: {
+            if (samplers)
+              ...profile.samplers(lightReasoning: lightReasoning).fields,
+            if (profile.pinHost) 'session_id': sessionId,
+            if (!lightReasoning && profile.reasoningEffort != null)
+              'reasoning': {'effort': profile.reasoningEffort},
+          },
+          model: model,
+          temperature: temperature,
+          maxOutputTokens: maxOutputTokens,
+          onUsage: onUsage,
+          lightReasoning: lightReasoning,
+          onActivity: onActivity,
+          abortTrigger: abortTrigger,
+        );
+
   /// The models that refused a reply schema.
   final _schemaRefused = <String>{};
 
   Stream<String> _stream({
     required List<Map<String, String>> messages,
     Map<String, Object?>? schema,
+    // Body fields only this request carries (#1162).
+    Map<String, Object?> extra = const {},
     String? model,
     double? temperature,
     int? maxOutputTokens,
@@ -648,6 +696,7 @@ class InferenceClient extends ChatClient {
                   maxOutputTokens: maxOutputTokens ?? this.maxOutputTokens,
                 ),
                 'stream': true,
+                ...extra,
                 ...reasoning,
                 if (shaped) ..._schemaFields(schema!),
                 // Asks for the request's tokens (and OpenRouter's cost) in the
