@@ -32,13 +32,15 @@
 //   AZERPG_MEASURE_TURNS  the longest campaign, in turns (default 300; the
 //                         last checkpoint is the largest of 100, 200, 300
 //                         that fits)
+//   AZERPG_MEASURE_DUMP   a file to write the search's candidates and each
+//                         question to, for embedding_recall.py (#1083)
 //
 // A change to what the prompt keeps (a cap, a ranking, a search, #998) is
 // judged by running this before and after and comparing the tables.
+import 'dart:convert';
 import 'dart:io';
 
-import 'package:azerpg_client/engine/src/memory_search.dart'
-    show searchedMemoryHeading;
+import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/turns/last_prompt.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -280,6 +282,75 @@ List<_Pair> _pairs(LongCampaign fixture, List<ReplayDetail> details) => [
         ),
 ];
 
+/// The turns at the end that the prompt quotes, so the search leaves them out.
+const _quoted = 8;
+
+/// What the search of [database]'s campaign has to choose from, and what the
+/// keyword search picks for each of [asks], as JSON for embedding_recall.py.
+Map<String, dynamic> _dump(
+  MemoryDatabase database,
+  List<Map<String, dynamic>> asks,
+  List<Map<String, dynamic>> cards,
+) {
+  Iterable<Map<String, dynamic>> rows(String table) =>
+      (database.tables[table] ?? const {}).values;
+  final facts = [
+    for (final row in rows('campaign_facts')) CampaignFact.read(row),
+  ];
+  final names = {
+    for (final row in cards) row['id'] as String: '${row['name']}',
+  };
+  final stored = [
+    for (final row in rows('turns'))
+      if ('${row['player_input'] ?? ''}'.isNotEmpty) row,
+  ]..sort((a, b) => (a['sequence'] as num).compareTo(b['sequence'] as num));
+  final older = [
+    for (final row in stored.take(stored.length - _quoted))
+      Turn.validate({
+        'id': row['id'],
+        'campaign_id': row['campaign_id'],
+        'player_input': row['player_input'],
+        'narration': row['narration'] ?? '',
+      }),
+  ];
+  final candidates = <String>{
+    for (final fact in facts)
+      if (fact.playerVisible) ?factPromptLine(fact, names),
+  };
+  // Passages of two sentences, as memory_search.dart makes them.
+  final split = RegExp('(?<=[.!?][\'"\u2019\u201d]?)\\s+|\\n+');
+  for (final turn in older) {
+    final sentences = [
+      for (final sentence
+          in '${turn.playerInput}\n${stripSpeakerTags(turn.narration)}'.split(
+            split,
+          ))
+        if (sentence.trim().length > 12) sentence.trim(),
+    ];
+    for (var i = 0; i < sentences.length; i++) {
+      if (i + 2 > sentences.length && i > 0) break;
+      candidates.add(
+        sentences.skip(i).take(2).join(' ').replaceAll(RegExp(r'\s+'), ' '),
+      );
+    }
+  }
+  return {
+    'candidates': candidates.toList(),
+    'asks': [
+      for (final ask in asks)
+        {
+          ...ask,
+          'keyword': searchedMemoryText(
+            action: ask['action'] as String,
+            facts: facts,
+            names: names,
+            olderTurns: older,
+          ).split('\n').skip(1).toList(),
+        },
+    ],
+  };
+}
+
 void main() {
   useIsolatedAppStorage();
   final base = LongCampaign.load().script;
@@ -303,6 +374,10 @@ void main() {
     // checkpoint -> pair -> where the detail was, asked each way.
     final ways = <int, Map<_Pair, (String, String)>>{};
     final database = MemoryDatabase();
+    final dumps = <String, Object>{};
+    final cards = (script.script['characters'] as List)
+        .cast<Map<String, dynamic>>();
+    final answers = {for (final r in script.recall) r.probe: r.keywords};
     await script.playInto(
       database,
       afterTurn: (turn) async {
@@ -333,9 +408,33 @@ void main() {
             }
             (ways[turn] ??= {})[pair] = (where[0], where[1]);
           }
+          dumps['$turn'] = _dump(database, [
+            for (final MapEntry(key: pair, value: where) in ways[turn]!.entries)
+              for (final (wording, action, found) in [
+                ('own', pair.ask, where.$1),
+                ('other', pair.other, where.$2),
+              ])
+                {
+                  'id': pair.id,
+                  'group': pair.group,
+                  'kind': pair.kind,
+                  'wording': wording,
+                  'action': action,
+                  'needle': pair.needle,
+                  // A number alone would match the filler's crates.
+                  'answers': [
+                    for (final k in answers[pair.id] ?? const <String>[])
+                      if (int.tryParse(k) == null) k,
+                  ],
+                  'inPrompt': found != _absent,
+                },
+          ], cards);
         }
       },
     );
+
+    final dump = Platform.environment['AZERPG_MEASURE_DUMP'];
+    if (dump != null) File(dump).writeAsStringSync(jsonEncode(dumps));
 
     final rows = <List<Object>>[];
     for (final d in details) {
