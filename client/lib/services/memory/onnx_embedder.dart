@@ -1,6 +1,6 @@
 // Runs a BERT-style embedding model (bge) on the ONNX Runtime that
 // sherpa_onnx already ships, so the app needs no second copy of the runtime
-// (#1085). A spike: nothing in the app uses it.
+// (#1085, #1088).
 //
 // The function positions in the API table are those of onnxruntime_c_api.h.
 // The table only ever grows at its end, so they hold for later versions.
@@ -76,9 +76,14 @@ class BertTokenizer {
   }
 }
 
-/// One loaded model. [embed] blocks, so an app would call it off the UI
-/// thread.
-class OnnxEmbedder {
+/// A model that turns a text into a unit vector.
+abstract interface class TextEmbedder {
+  List<double> embed(String text);
+  void close();
+}
+
+/// One loaded model. [embed] blocks, so it is called off the UI thread.
+class OnnxEmbedder implements TextEmbedder {
   /// [library] is the runtime's file name, or its full path.
   OnnxEmbedder(
     String modelPath,
@@ -174,6 +179,7 @@ class OnnxEmbedder {
     throw StateError('ONNX Runtime: $message');
   }
 
+  @override
   /// The unit vector of [text]: the model's first token, as bge is pooled.
   List<double> embed(String text) {
     final ids = tokenizer.encode(text);
@@ -293,6 +299,7 @@ class OnnxEmbedder {
     });
   }
 
+  @override
   void close() {
     _release(94, _memory);
     _release(95, _session);

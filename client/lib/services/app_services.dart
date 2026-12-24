@@ -1,3 +1,6 @@
+import 'memory/meaning_search.dart';
+import 'memory/memory_model_manifest.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show debugPrint;
@@ -705,6 +708,23 @@ class AppServices {
     database,
     safetyCopies: safetyCopies,
     clipCache: clipCache,
+    forget: (id) => meaningSearch.forget(id),
+  );
+
+  /// The on-device model that finds memories by meaning (#1088). Nothing
+  /// loads until the player downloads it.
+  late final MeaningSearch meaningSearch = MeaningSearch(
+    store: KokoroVoiceStore(
+      client: httpClient,
+      files: MemoryModelManifest.files,
+      group: 'models',
+      folderName: MemoryModelManifest.folderName,
+      tag: MemoryModelManifest.tag,
+      urlOf: MemoryModelManifest.urlOf,
+    ),
+    database: database,
+    root: kokoroDeviceRoot,
+    capacity: deviceCapacityForPlatform(),
   );
 
   /// Spoken clips kept on this device (#813), outside the database, so no
@@ -727,6 +747,8 @@ class AppServices {
     explicitModeAllowed: explicitModeAvailable,
     refusalFlags: refusalFlags,
     timeouts: timeouts,
+    meaning: (campaignId, action, candidates) =>
+        meaningSearch.similarity(campaignId, action, candidates),
     logger: DiagnosticLogger(sink: turnEvents.sink),
   );
 
@@ -791,6 +813,7 @@ class AppServices {
     if (_ownsHttpClient) httpClient.close();
     _speech?.dispose();
     unawaited(kokoroSetup.dispose().catchError((Object _) {}));
+    meaningSearch.dispose();
     for (final engine in _cloudEngines.values) {
       unawaited(engine.dispose().catchError((Object _) {}));
     }

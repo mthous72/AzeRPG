@@ -34,6 +34,10 @@
 //                         that fits)
 //   AZERPG_MEASURE_DUMP   a file to write the search's candidates and each
 //                         question to, for embedding_recall.py (#1083)
+//   AZERPG_MEASURE_MODEL  a folder with the on-device memory model (#1088),
+//                         to build the prompts with it, through the app's
+//                         own code
+//   AZERPG_MEASURE_ONNX   the ONNX Runtime library to run it with
 //
 // A change to what the prompt keeps (a cap, a ranking, a search, #998) is
 // judged by running this before and after and comparing the tables.
@@ -41,6 +45,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/memory/meaning_search.dart';
+import 'package:azerpg_client/services/memory/onnx_embedder.dart';
+import 'package:azerpg_client/services/turns/device_turn_engine.dart';
 import 'package:azerpg_client/services/turns/last_prompt.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -282,6 +289,25 @@ List<_Pair> _pairs(LongCampaign fixture, List<ReplayDetail> details) => [
         ),
 ];
 
+/// The app's meaning search over the model in [folder], with no time limit
+/// and no isolate.
+MeaningScores _meaning(String folder, String? library) {
+  final cache = Directory.systemTemp.createTempSync('meaning').path;
+  return (campaignId, action, candidates) async => runMeaningJob(
+    MeaningJob(
+      folder: folder,
+      cacheFile: '$cache/vectors.bin',
+      action: action,
+      texts: candidates,
+      open: (folder) => OnnxEmbedder(
+        '$folder/model.onnx',
+        BertTokenizer(File('$folder/vocab.txt').readAsLinesSync()),
+        library: library,
+      ),
+    ),
+  ).scores;
+}
+
 /// The turns at the end that the prompt quotes, so the search leaves them out.
 const _quoted = 8;
 
@@ -378,8 +404,16 @@ void main() {
     final cards = (script.script['characters'] as List)
         .cast<Map<String, dynamic>>();
     final answers = {for (final r in script.recall) r.probe: r.keywords};
+    final model = Platform.environment['AZERPG_MEASURE_MODEL'];
+    final meaning = model == null
+        ? null
+        : _meaning(model, Platform.environment['AZERPG_MEASURE_ONNX']);
     await script.playInto(
       database,
+      engineFor: meaning == null
+          ? null
+          : (store) =>
+                DeviceTurnEngine(store, env: FixtureEnv(), meaning: meaning),
       afterTurn: (turn) async {
         final planted = [
           for (final d in details)

@@ -14,6 +14,11 @@
 /// to a fact over a passage, then the newest, then the text. No clock, no
 /// randomness.
 ///
+/// With an on-device model (#1088), lines close to the action in meaning
+/// follow the word matches: at most [maxMeaningResults], each at least
+/// [meaningFloor] alike, within a token ceiling of their own. They never
+/// take a word match's place, and without a model nothing changes.
+///
 /// Only text the player has seen is searched: facts that are
 /// [CampaignFact.playerVisible] and the turns' own input and narration with
 /// hidden speaker tags removed. A director-only fact is never a candidate.
@@ -42,6 +47,21 @@ const searchTokenCeiling = 100;
 /// match must share, so a passage that holds one incidental word of the
 /// action is not returned.
 const _minCoverage = 0.3;
+
+/// How alike in meaning a stored line is to each of [candidates] that has
+/// been measured, as a cosine, keyed by the candidate's text (#1088). An
+/// empty map when there is no model or it could not run.
+typedef MeaningScores = Future<Map<String, double>> Function(
+  String campaignId,
+  String action,
+  List<String> candidates,
+);
+
+/// The most lines meaning adds to the word matches (#1088).
+const maxMeaningResults = 2;
+
+/// The least alike a line must be to be added for its meaning (#1085).
+const meaningFloor = 0.47;
 
 /// The longest a passage of turn text is, in characters.
 const _passageLength = 300;
@@ -159,23 +179,26 @@ class _Candidate {
   final Set<String> terms;
 }
 
-/// The matches for [action], as the scene context's text: [searchedMemoryHeading]
-/// and one line each, or '' when nothing matches.
-///
-/// [facts] are all the campaign's facts; [names] is as for `knownFactsText`.
-/// [olderTurns] are the turns the prompt does not quote word for word,
-/// oldest first. [shown] is the prompt's fact text already (the pinned and
-/// known facts), so a fact it already lists is not listed again.
-String searchedMemoryText({
-  required String action,
+/// The texts the search chooses from, for [MeaningScores] (#1088). The
+/// arguments are as for [searchedMemoryText].
+List<String> searchCandidateTexts({
   required List<CampaignFact> facts,
   required Map<String, String> names,
   required List<Turn> olderTurns,
   String shown = '',
-}) {
-  final query = searchTerms(action);
-  if (query.isEmpty) return '';
+}) => [
+  for (final candidate in _candidates(facts, names, olderTurns, shown))
+    candidate.text,
+];
 
+/// What the search can return: the visible facts' lines, oldest first, then
+/// the passages of the older turns.
+List<_Candidate> _candidates(
+  List<CampaignFact> facts,
+  Map<String, String> names,
+  List<Turn> olderTurns,
+  String shown,
+) {
   final candidates = <_Candidate>[];
   final seen = <String>{};
   void add(_Candidate candidate) {
@@ -221,7 +244,80 @@ String searchedMemoryText({
       );
     }
   }
+  return candidates;
+}
+
+/// The matches for [action], as the scene context's text: [searchedMemoryHeading]
+/// and one line each, or '' when nothing matches.
+///
+/// [facts] are all the campaign's facts; [names] is as for `knownFactsText`.
+/// [olderTurns] are the turns the prompt does not quote word for word,
+/// oldest first. [shown] is the prompt's fact text already (the pinned and
+/// known facts), so a fact it already lists is not listed again.
+String searchedMemoryText({
+  required String action,
+  required List<CampaignFact> facts,
+  required Map<String, String> names,
+  required List<Turn> olderTurns,
+  String shown = '',
+  Map<String, double> similarity = const {},
+}) {
+  final candidates = _candidates(facts, names, olderTurns, shown);
   if (candidates.isEmpty) return '';
+  final scored = _wordMatches(action, candidates);
+
+  final lines = <String>[];
+  final turnsUsed = <int>{};
+  final used = <_Candidate>{};
+  // Adds [ranked] in order, at most [most] of them within the ceiling.
+  void take(Iterable<_Candidate> ranked, int most) {
+    var taken = 0;
+    var tokens = 0;
+    for (final candidate in ranked) {
+      if (taken >= most) break;
+      if (used.contains(candidate)) continue;
+      // One passage a turn: neighbouring windows of it overlap.
+      if (candidate.turn != null && turnsUsed.contains(candidate.turn)) {
+        continue;
+      }
+      final line = '- ${candidate.text}';
+      final cost = estimateTokens(line);
+      if (tokens + cost > searchTokenCeiling && taken > 0) break;
+      lines.add(line);
+      used.add(candidate);
+      taken++;
+      tokens += cost;
+      if (candidate.turn != null) turnsUsed.add(candidate.turn!);
+    }
+  }
+
+  take([for (final (candidate, _) in scored) candidate], maxSearchResults);
+  final alike = [
+    for (final candidate in candidates)
+      if (similarity[candidate.text] case final score?
+          when score >= meaningFloor)
+        (candidate, score),
+  ]..sort(_bestFirst);
+  take([for (final (candidate, _) in alike) candidate], maxMeaningResults);
+  return lines.isEmpty ? '' : [searchedMemoryHeading, ...lines].join('\n');
+}
+
+/// Best score first; then a fact before a passage, the newest, the text.
+int _bestFirst((_Candidate, double) a, (_Candidate, double) b) {
+  final byScore = b.$2.compareTo(a.$2);
+  if (byScore != 0) return byScore;
+  if (a.$1.fact != b.$1.fact) return a.$1.fact ? -1 : 1;
+  final byOrder = b.$1.order.compareTo(a.$1.order);
+  return byOrder != 0 ? byOrder : a.$1.text.compareTo(b.$1.text);
+}
+
+/// The candidates that hold enough of [action]'s words, best first.
+List<(_Candidate, double)> _wordMatches(
+  String action,
+  List<_Candidate> candidates,
+) {
+  final query = searchTerms(action);
+  if (query.isEmpty) return const [];
 
   final holding = <String, int>{};
   for (final candidate in candidates) {
@@ -231,7 +327,7 @@ String searchedMemoryText({
   }
   double weight(String term) => log(1 + candidates.length / holding[term]!);
   final known = query.where(holding.containsKey).toList();
-  if (known.isEmpty) return '';
+  if (known.isEmpty) return const [];
   // A word of the action that nothing holds counts half a rare word against
   // a match, so a passage that shares only the common words of an action
   // whose topic is not stored is not returned.
@@ -250,27 +346,5 @@ String searchedMemoryText({
     if (score < total * _minCoverage) continue;
     scored.add((candidate, score));
   }
-  scored.sort((a, b) {
-    final byScore = b.$2.compareTo(a.$2);
-    if (byScore != 0) return byScore;
-    if (a.$1.fact != b.$1.fact) return a.$1.fact ? -1 : 1;
-    final byOrder = b.$1.order.compareTo(a.$1.order);
-    return byOrder != 0 ? byOrder : a.$1.text.compareTo(b.$1.text);
-  });
-
-  final lines = <String>[];
-  final turnsUsed = <int>{};
-  var tokens = 0;
-  for (final (candidate, _) in scored) {
-    if (lines.length >= maxSearchResults) break;
-    // One passage a turn: neighbouring windows of it overlap.
-    if (candidate.turn != null && turnsUsed.contains(candidate.turn)) continue;
-    final line = '- ${candidate.text}';
-    final cost = estimateTokens(line);
-    if (tokens + cost > searchTokenCeiling && lines.isNotEmpty) break;
-    lines.add(line);
-    tokens += cost;
-    if (candidate.turn != null) turnsUsed.add(candidate.turn!);
-  }
-  return lines.isEmpty ? '' : [searchedMemoryHeading, ...lines].join('\n');
+  return scored..sort(_bestFirst);
 }

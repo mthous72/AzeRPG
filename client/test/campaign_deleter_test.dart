@@ -69,6 +69,18 @@ void main() {
       });
       tearDown(() => database.close());
 
+      test(
+        'drops what else is kept for the deleted campaign (#1088)',
+        () async {
+          final forgotten = <String>[];
+          await CampaignDeleter(
+            database,
+            forget: (id) async => forgotten.add(id),
+          ).delete('c1');
+          expect(forgotten, ['c1']);
+        },
+      );
+
       test('deletes every row of the campaign and keeps the other', () async {
         await expectIntact('c1');
 
