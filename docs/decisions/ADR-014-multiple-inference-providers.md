@@ -178,3 +178,9 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
   provider.
 - [#448](https://github.com/mthous72/AzeRPG/issues/448) (done): rate-limit messages and a backup
   provider.
+
+## Note (2026-12-24)
+
+- There is no web build ([ADR-010](ADR-010-standalone-distributions.md)), so the web consequence above no longer applies.
+- Embeddings and speech, out of scope here, were added separately: an on-device memory model ([ADR-025](ADR-025-on-device-memory-model.md)) and read-aloud through a speech server (#815), cloud voices (#770) and Kokoro ([ADR-023](ADR-023-on-device-kokoro.md)).
+- The Providers page now lists only the player's providers, and one page chooses a campaign's models (#1057, #1058).

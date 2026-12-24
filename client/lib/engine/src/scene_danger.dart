@@ -257,6 +257,19 @@ int groupLimit(SrdMonster monster, double most) {
   return (most / monster.challenge).floor().clamp(1, maxGroupSize);
 }
 
+/// Who comes with whom (#1081): a leader drawn brings some of these, when
+/// the limit for one creature has room for at least one of them.
+const encounterFollowers = {
+  'Bandit Captain': 'Bandit',
+  'Cultist Fanatic': 'Cultist',
+  'Ghast': 'Ghoul',
+  'Goblin Boss': 'Goblin Warrior',
+  'Hobgoblin Captain': 'Hobgoblin Warrior',
+  'Knight': 'Guard',
+  'Mummy Lord': 'Mummy',
+  'Werewolf': 'Wolf',
+};
+
 /// The highest challenge rating to meet at [danger] at [level]: a quarter of
 /// the level in an ordinary place, half of it in the deadliest. A lone
 /// character is weaker than the party of four the ratings are written for.
@@ -287,7 +300,13 @@ List<SrdMonster> fittingMonsters(
 
 /// An encounter the engine drew.
 class Encounter {
-  const Encounter(this.kind, {this.monster, this.count = 1});
+  const Encounter(
+    this.kind, {
+    this.monster,
+    this.count = 1,
+    this.follower,
+    this.followers = 0,
+  });
 
   final EncounterKind kind;
 
@@ -297,6 +316,12 @@ class Encounter {
 
   /// How many of [monster] there are.
   final int count;
+
+  /// The creature that comes with a leader [monster], or null.
+  final SrdMonster? follower;
+
+  /// How many of [follower] there are.
+  final int followers;
 }
 
 /// A turn's roll: the scene it was made for, or null when the story has not
@@ -389,6 +414,15 @@ Encounter _drawCreature(
   final monster = fitting.isEmpty
       ? null
       : fitting[random.randint(0, fitting.length - 1)];
+  if (monster != null) {
+    final led = _withFollowers(
+      monster,
+      monsters,
+      maxChallenge(scene.danger, level ?? defaultEncounterLevel),
+      random,
+    );
+    if (led != null) return led;
+  }
   final count = monster == null
       ? 1
       : random.randint(
@@ -399,6 +433,50 @@ Encounter _drawCreature(
           ),
         );
   return Encounter(EncounterKind.creature, monster: monster, count: count);
+}
+
+/// [leader] alone with some of its followers, the two together no harder
+/// than [most], or null when it leads none or there is no room for one.
+Encounter? _withFollowers(
+  SrdMonster leader,
+  List<SrdMonster> monsters,
+  double most,
+  PyRandom random,
+) {
+  final name = encounterFollowers[leader.name];
+  for (final follower in monsters) {
+    if (follower.name != name) continue;
+    final room = math.min(
+      ((most - leader.challenge) / follower.challenge).floor(),
+      maxGroupSize - 1,
+    );
+    if (room < 1) return null;
+    return Encounter(
+      EncounterKind.creature,
+      monster: leader,
+      follower: follower,
+      followers: random.randint(1, room),
+    );
+  }
+  return null;
+}
+
+String _creature(SrdMonster monster) =>
+    '${monster.name} (${monster.size} ${monster.type})';
+
+/// Who the creatures of [encounter] are, and how many: the narration must
+/// keep to it.
+String _cast(Encounter encounter) {
+  final monster = encounter.monster!;
+  final follower = encounter.follower;
+  if (follower != null) {
+    return ' There is exactly 1 ${_creature(monster)}, leading exactly '
+        '${encounter.followers} of this creature: ${_creature(follower)}. '
+        'Describe what the characters see, not the rules names, and keep the '
+        'numbers the same in later turns.';
+  }
+  return ' There ${encounter.count == 1 ? 'is exactly 1' : 'are exactly ${encounter.count}'} of this creature: ${_creature(monster)}. '
+      'Describe what the characters see, not the rules name, and keep the number the same in later turns.';
 }
 
 /// The turn text for [roll]: where the score stands, and the encounter.
@@ -413,7 +491,7 @@ String sceneDangerText(EncounterRoll roll) {
   final monster = encounter.monster;
   return '$now\n'
       'Something unexpected happens this turn, ${roll.requested ? 'asked for by the player' : 'rolled by the engine'}: ${encounter.kind.instruction}'
-      '${monster == null ? '' : ' There ${encounter.count == 1 ? 'is exactly 1' : 'are exactly ${encounter.count}'} of this creature: ${monster.name} (${monster.size} ${monster.type}). Describe what the characters see, not the rules name, and keep the number the same in later turns.'}\n'
+      '${monster == null ? '' : _cast(encounter)}\n'
       'Bring it into this reply as part of the story, fitting the place and what has happened, '
       'and end while it is still unfolding so the characters can answer it. Do not resolve it, '
       'and never mention that the engine chose it. '
@@ -453,6 +531,8 @@ String sceneDangerText(EncounterRoll roll) {
           'kind': encounter.kind.word,
           'monster': ?encounter.monster?.name,
           if (encounter.count > 1) 'count': encounter.count,
+          'follower': ?encounter.follower?.name,
+          if (encounter.followers > 0) 'followers': encounter.followers,
           if (roll.requested) 'requested': true,
         },
     },
@@ -473,7 +553,7 @@ String? savedSceneDangerLine(Object? outcomes) {
   return 'Scene danger $danger'
       '${payload['terrain'] == null ? '' : ', ${payload['terrain']}'}. '
       '${encounter is Map && encounter['requested'] == true ? 'Encounter asked for' : 'Encounter chance ${((chance is num ? chance : 0) * 100).round()}%'}: '
-      '${encounter is Map ? '${encounter['kind']}${monster == null ? '' : ' (${count is int ? '$count × ' : ''}$monster)'}' : 'none'}.';
+      '${encounter is Map ? '${encounter['kind']}${monster == null ? '' : ' (${count is int ? '$count × ' : ''}$monster${encounter['follower'] == null ? '' : ', ${encounter['followers']} × ${encounter['follower']}'})'}' : 'none'}.';
 }
 
 /// Whether a saved turn's [outcomes] hold an encounter the player asked for.

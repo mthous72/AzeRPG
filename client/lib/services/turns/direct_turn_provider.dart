@@ -278,6 +278,19 @@ class DirectTurnProvider implements TurnProvider {
     final context = openingTurn ?? await engine.loadTurn(campaignId, trace);
     // A game master who sends nothing continues the story (#780).
     playerInput = DeviceTurnEngine.turnInput(context, playerInput);
+    // No sexual content with a minor (#1049), checked here in code: on the
+    // player's input now, before a die is rolled or a request carries it,
+    // then on the reply.
+    bool breaksRule(String text) => breaksAgeRule(
+      text,
+      childInScene: context.childInScene('$playerInput\n$text'),
+    );
+    TurnStreamException stopped() => TurnStreamException(
+      ageRuleMessage,
+      requestId: trace.requestId,
+      code: ageRuleCode,
+    );
+    if (breaksRule(playerInput)) throw stopped();
     final Sx5Framework sx5;
     try {
       sx5 = await _sx5.load();
@@ -352,6 +365,7 @@ class DirectTurnProvider implements TurnProvider {
             defaults: defaults,
             trace: trace,
             onPlan: (planned) => plan = planned,
+            deathSaves: deathSaves,
             complete: (messages, model) async {
               final checkModel = route.model ?? model.model;
               asked = checkModel;
@@ -421,7 +435,10 @@ class DirectTurnProvider implements TurnProvider {
         yield used;
       }
       // Shown before the narration that follows from it.
-      if (check != null) yield TurnEvent.stateOutcome(check.summary);
+      // One that used a die given this turn is shown after it (#1086).
+      if (check != null && (plan?.inspire.isEmpty ?? true)) {
+        yield TurnEvent.stateOutcome(check.summary);
+      }
     }
     // The whole reply to a small request made before the narration.
     Future<String> draw(
@@ -486,8 +503,15 @@ class DirectTurnProvider implements TurnProvider {
       encounter: encounter,
       turnId: id,
       plan: plan,
+      check: check,
       deathSaves: deathSaves,
     );
+    for (final line in fight?.inspired ?? const <String>[]) {
+      yield TurnEvent.stateOutcome(line);
+    }
+    if (check != null && (plan?.inspire.isNotEmpty ?? false)) {
+      yield TurnEvent.stateOutcome(check.summary);
+    }
     // Shown before the narration that follows from them, as a check is.
     for (final roll in fight?.round.rolls ?? const <String>[]) {
       yield TurnEvent.stateOutcome(roll);
@@ -528,18 +552,6 @@ class DirectTurnProvider implements TurnProvider {
       requested: built.model?.maxOutputTokens ?? client.maxOutputTokens,
       trace: trace,
     );
-    // No sexual content with a minor (#1049), checked here in code: on the
-    // player's input before anything is sent, then on the reply.
-    bool breaksRule(String text) => breaksAgeRule(
-      text,
-      childInScene: context.childInScene('$playerInput\n$text'),
-    );
-    TurnStreamException stopped() => TurnStreamException(
-      ageRuleMessage,
-      requestId: trace.requestId,
-      code: ageRuleCode,
-    );
-    if (breaksRule(playerInput)) throw stopped();
     // What the turn sends, for the play screen's Last prompt view (#471).
     // Once: a resend to the backup sends the same messages.
     yield TurnPromptSent(prompt);

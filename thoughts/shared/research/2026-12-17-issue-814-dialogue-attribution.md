@@ -132,7 +132,7 @@ Per 1,000 turns a second call costs about 3 to 7 US cents at these prices, but t
 
 ### Privacy and cost of method 3
 
-A second call sends the full reply text and the cast's names and aliases to a model provider on every turn, billed to the player's key. Sending it to the story provider adds no new recipient but doubles the requests (with their rate limits and the player's cost); sending it to a different or cheaper provider is a new recipient of private story content and would need the same per-provider confirmation as cloud voices (ADR-021 cloud text-to-speech). It needs an explicit decision by the player and by the project; this research does not make it. See ADR-022.
+A second call sends the full reply text and the cast's names and aliases to a model provider on every turn, billed to the player's key. Sending it to the story provider adds no new recipient but doubles the requests (with their rate limits and the player's cost); sending it to a different or cheaper provider is a new recipient of private story content and would need the same per-provider confirmation as cloud voices (ADR-026 cloud text-to-speech). It needs an explicit decision by the player and by the project; this research does not make it. See ADR-022.
 
 ## Where labels were debatable
 

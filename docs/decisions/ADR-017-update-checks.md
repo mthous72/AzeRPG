@@ -68,3 +68,7 @@ builds apart; a build is told apart by its commit (`AZERPG_BUILD`).
   offers a download link to a missing file, so the release process publishes last.
 - A build from another branch is told a release from main is available ("diverged"), because it
   is not a descendant of that release.
+
+## Note (2026-12-24)
+
+`appVersion` no longer stays at `0.3.0`: it is `0.5.3` at this date. Builds are still told apart by their commit.

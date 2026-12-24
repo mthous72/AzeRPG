@@ -5,6 +5,10 @@ the build number, Google Play's internal testing track and the check that an upd
 player's campaigns. [release-and-rollback.md](release-and-rollback.md) covers problem reports and
 rollback, and [android-device-smoke.md](../android-device-smoke.md) the device checks.
 
+**Google Play is on hold (#251).** AzeRPG is not published there and nothing is uploaded. The Play
+parts of this page (the Play Console checklist, the testing track and the upgrade check) are kept
+for when the hold is lifted.
+
 ## Signing key
 
 Google Play App Signing keeps the key that signs what players install; the key made here is the
@@ -57,7 +61,7 @@ Play refuses an upload whose version code is not higher than every earlier one. 
 the version code to the UTC build time as `yyDDDHHmm` (year, day of year, hour, minute; for
 example `263441530` is 15:30 UTC on 10 December 2026), so builds from `main` and from
 `release/pilot` both rise. Two builds in the same minute get the same number; pass
-`-BuildNumber` to choose one. The version name stays `0.1.0` from `pubspec.yaml`. The step's note
+`-BuildNumber` to choose one. The version name is `version` in `client/pubspec.yaml`. The step's note
 in the summary table shows the number.
 
 ## APK size
@@ -69,7 +73,7 @@ APKs are about 24 MB (arm64-v8a 24.3, armeabi-v7a 23.2, x86_64 25.7). The arm64 
 `azerpg-android-<commit>.apk`; the others add `.armeabi-v7a` or `.x86_64`. The dot matters: a release lists its files by name, and builds before #1015 offer the first `.apk`, which must be the arm64 one. Compressed libraries are
 extracted at install, so the app takes about 55 MB on the phone besides the APK.
 
-## Play and direct installs
+## Play and direct installs (Play on hold, #251)
 
 Play installs are signed with Google's app signing key; APKs from `check.ps1` with the upload
 key. Android refuses to install one over the other, and refuses a lower version code over a
@@ -87,19 +91,31 @@ on. Backup is limited to 25 MB per app; a larger database is not backed up, and 
 own backups (**Tools › Back up everything**, #560, in both modes) and exports are the safety
 net.
 
-## Play Console checklist (owner)
+## Play Console checklist (owner, on hold, #251)
+
+Before any upload, note that `tools/check.ps1 -Release` builds the bundle like the direct-install
+APKs: with the update check on (pass `-UpdateChannel ''` to leave it out) and with Explicit mode in
+(it has no switch for `AZERPG_EXPLICIT_MODE=false`).
 
 In this order, with a tick and date when done:
 
 1. [ ] Create the app in Play Console: name AzeRPG, app (not game) or game as the owner chooses,
    free.
 2. [ ] App content: privacy policy URL (the owner writes and publishes it), ads (none), app
-   access (play needs the player's own OpenRouter key; offline features need nothing), content
-   rating questionnaire, target audience, Data safety form. Facts for the form: the developer
-   collects no data; campaign content and the OpenRouter key stay on the device; turns are sent
-   over HTTPS to OpenRouter with the player's own key when the player plays; crash reports and
-   turn events stay on the device; the campaign database is included in Android backup to the
-   player's Google account; uninstalling deletes all app data.
+   access (play needs the player's own provider key; offline features need nothing), content
+   rating questionnaire, target audience, Data safety form. Facts for the form:
+   - The developer collects no data. Campaigns, crash reports, turn events and the usage log stay
+     on the device, and keys are in the device's secure storage.
+   - Playing sends the prompt, which holds story and character text, to the provider the campaign
+     uses with the player's own key: OpenRouter, a paid provider (Anthropic, OpenAI, xAI), a
+     catalog provider or the player's own server. A custom server may be reached over plain http.
+   - Read aloud with a cloud voice sends the passage to Gemini or ElevenLabs, or to the player's
+     own speech server. Device and on-device voices send nothing.
+   - Downloads the player asks for: the Kokoro voice and the memory model (Hugging Face), and a
+     character card from a link (the linked site).
+   - With an update channel set, the app asks GitHub's public release list for newer builds.
+   - The campaign database is included in Android backup to the player's Google account.
+   - Uninstalling deletes all app data.
 3. [ ] Test and release → Internal testing → create a release. Accept Play App Signing (Google
    generates and keeps the app signing key). Upload `azerpg-android-<commit>.aab` from
    `C:\azerpg-build\artifacts` (never an `-offline-` bundle). Release notes: the commit.
@@ -114,7 +130,7 @@ In this order, with a tick and date when done:
 | Upload certificate SHA-256 | |
 | App signing certificate SHA-256 | |
 
-## Upgrade check
+## Upgrade check (on hold, #251)
 
 After the first internal release is installed on a device and has a campaign with turns: build
 again (`-Release`, later build number), upload the new bundle to the same track, update the app

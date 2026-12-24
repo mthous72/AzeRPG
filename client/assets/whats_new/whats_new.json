@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "0.5.4",
+      "lines": [
+        "D&D 5e fights: the app now rolls attacks, damage and healing itself, and keeps track of each foe's hit points.",
+        "With Advanced features on, turn on random encounters and creatures can turn up, sometimes a leader with followers.",
+        "An optional memory model (105 MB, under Tools) helps long stories recall details by meaning. Windows and Android.",
+        "New campaigns with a main NPC now start as a relationship. You can still choose an adventure.",
+        "The under-18 check on what you type now runs before anything is sent to your model provider."
+      ],
+      "newDots": ["sheet-encounters", "sheet-narration-variety"]
+    },
+    {
       "version": "0.5.3",
       "lines": [
         "Providers is shorter: it lists only your providers, and All providers lets you add or remove others.",
@@ -9,7 +20,7 @@
         "Relationships change more steadily, and you can choose a slow burn, steady or quick pace.",
         "Notices now remind you that provider costs are yours and that carrier data rates may apply."
       ],
-      "newDots": ["sheet-encounters", "sheet-narration-variety"]
+      "newDots": []
     },
     {
       "version": "0.5.1",

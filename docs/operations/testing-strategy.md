@@ -86,6 +86,12 @@ minute which folder that one runs in; `-NoWait` makes it fail at once instead.
 
 A release build in direct mode is run against `tools/fake_openrouter.py`, a fake OpenRouter that fails on purpose: timeouts, rejected keys, rate limits, malformed streams, disconnects, a retry and recovery. The procedure is in [release-recovery-smoke.md](release-recovery-smoke.md). The automated backend run it replaces was removed with the backend in #304.
 
+## Paid playtests are stopped
+
+By the owner's decision of 2026-12-22, don't spend money on playtest keys: don't run either
+playtest below on a paid model. Dry runs against `tools/fake_openrouter.py` cost nothing. The
+instructions stay for if the decision changes.
+
 ## Recall playtest
 
 `client/tool/playtest/recall_playtest_test.dart` (#488) measures whether a real model remembers

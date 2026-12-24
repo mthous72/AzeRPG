@@ -62,13 +62,16 @@ What doesn't carry over:
 
 **Story and memory**
 
-- Streamed replies, with **Cancel**, and **Retry** or **Dismiss** when a turn fails. A retried turn is never saved or billed twice.
+- Streamed replies, with **Stop**, and **Retry** or **Dismiss** when a turn fails. A retried turn is never saved or billed twice.
 - **Undo** and **Regenerate** for the latest turn, in both modes (#546).
 - Long-campaign memory: a model-written story summary of older turns, facts that stay in the prompt while they matter, pinned facts that are always there, and a **Recap** of the story so far.
 - Hidden facts and the main NPC's private notes reach the model but aren't shown to you (unless you turn on Director mode), so NPCs can keep secrets (#522).
 - Campaign outlines of acts, scenes and beats (Advanced): generated from a brief, editable, and followed turn by turn.
 - Places the story visits, in a list and on a map that builds itself from play (Advanced).
 - A journal of turns, checks and milestones (Advanced). **Director mode** shows the spoilers: outline notes, NPC state and hidden facts.
+- **New places** (Advanced, per campaign): **Ask me** holds a place the story names until you **Add to map** or **Skip** it, or places are added by themselves. New campaigns ask; Simple mode adds them itself (#804, #805, #806).
+- **Memory by meaning** (optional, Windows and Android with at least 4 GB of memory): a model of about 105 MB, run on your device, finds a memory when you use other words for it. Get it under **Settings › Memory** or **Tools › Memory model** ([ADR-025](docs/decisions/ADR-025-on-device-memory-model.md)).
+- **Read aloud:** narration in your device's voices (Android and Windows), or optionally a Gemini or ElevenLabs voice with your own key, your own speech server, or the Kokoro voice that runs on the device ([read aloud](docs/features/read-aloud.md)).
 
 **Characters**
 
@@ -76,8 +79,8 @@ What doesn't carry over:
 - **Characters** on the play screen shows each character's sheet, or the card text when there's no sheet.
 - Editing a character from a campaign changes only that campaign's copy, not your saved card ([ADR-016](docs/decisions/ADR-016-campaign-character-copies.md)).
 - Card checks with suggested repairs, a full card editor and a random character generator (Advanced).
+- Star a saved character to list it first under **Favorites** when you pick one (#787). On the Characters page and in the **Continue** list you can select several and delete them with one confirmation (#809, #810); the Places page does the same for places (#811).
 
-- How much the story remembers, and what a long campaign costs in tokens: a 300-turn test with Haiku 5.5, Qwen4 and DeepSeek found that the prompt stops growing after about 25 turns, but that memories and world facts held in the prompt are limited to 8 of each, so details from the first 20 turns can drop out of the prompt (they stay saved). [Read the report](thoughts/shared/research/2026-12-20-985-token-trim-ranking.md) (#985).
 
 **Starting a campaign**
 
@@ -90,9 +93,16 @@ What doesn't carry over:
 **Play styles and campaign types**
 
 - **Story (no dice)** (the default in Simple mode and for relationship campaigns): no dice, hit points or conditions. Cards need no statistics.
-- **D&D 5e** (Advanced, the default there for an adventure): D&D-style checks, hit points and conditions. Fifth-edition sheets are built from the SRD 5.2.1 rules: class, species, background, equipment and spells ([ADR-012](docs/decisions/ADR-012-srd-character-sheets.md)). Checks use the sheet's skill and save bonuses (#565), the prompt carries a short sheet summary (#566), and a player character at 0 hit points is dying: the engine rolls a death save each turn, three successes make them stable and three failures kill them; healing, or an ally stabilizing them, ends the saves (#567, #568). Casting a levelled spell spends a slot and class resources are spent as the story uses them; a short rest spends hit dice to heal, and a long rest restores hit points, hit dice, slots and resources (#569). Items and gold change as the story picks them up, uses them and loses them, and the prompt and the Characters view show what a character carries (#570). When the story finishes an act, a note offers your character a level: it opens the sheet builder at the next level, and you can skip it (#572). Or choose **Level up by › Experience points** in the campaign's Engine rules (Advanced): the story awards XP, the Characters view shows it with the next threshold, and reaching it offers the level; Milestones stays the default and switching keeps what you earned (#801). Star a saved character (the star in the pickers and on the Characters page) and it is listed first under **Favorites** when you choose your character or an NPC; the Characters page can show favorites only (#787). On the Characters page, **Select** (or a long press, or a right click) picks several characters, and one confirmation deletes them; characters a campaign uses can't be picked (#809). The Continue page works the same way for campaigns: one confirmation, and one safety copy that brings them all back (#810). The Places page does the same for places, taking their routes with them (#811). Under the hood (no screen yet), a campaign can set **New places** to **Ask me**: a turn's new place the player may know is then only suggested, and kept off the map until it is added; skipped places are not offered again (#804). The play screen shows a note under the turn, **New place: The Old Oak**, with **Add to map** and **Skip** (#805). The Places page lists **Suggested places** (with **Add all** and **Skip all**) and **Skipped places** (each with **Add**), and the Places action shows how many wait. **New places** is set per campaign (on the Places page, from the next turn) and in the defaults; new campaigns **Ask me**, older ones keep adding automatically, and Simple mode adds them itself (#806). A story you direct as the game master can play D&D 5e too: choose it when you create the story, or on the play screen. Its NPCs then make the checks, with hit points, conditions, death saves and rests, and each roll shows as a note with the NPC's name (#784).
+- **D&D 5e** (Advanced, the default there for an adventure): D&D-style checks, hit points and conditions, with fifth-edition sheets built from the SRD 5.2.1 rules: class, species, background, equipment and spells ([ADR-012](docs/decisions/ADR-012-srd-character-sheets.md)).
+  - Checks use the sheet's skill and save bonuses, and the prompt carries a short sheet summary (#565, #566).
+  - A player character at 0 hit points is dying: the engine rolls a death save each turn, three successes make them stable and three failures kill them. Healing, or an ally stabilizing them, ends the saves (#567, #568).
+  - Casting a levelled spell spends a slot and class resources are spent as the story uses them. A short rest spends hit dice to heal; a long rest restores hit points, hit dice, slots and resources (#569).
+  - A bard can give a companion Bardic Inspiration: the engine spends the use, keeps the die with the companion and rolls it when a check, attack or save of theirs fails (#1086).
+  - Items and gold change as the story picks them up, uses them and loses them (#570).
+  - Levels come from milestones (a note offers one when the story finishes an act) or, if you choose it in the Engine rules, experience points (#572, #801).
 - **Relationship** campaigns, the default for a new campaign with a main NPC: the story follows a relationship arc, and the play screen says how the main NPC feels about you and how the last turn moved it.
-- **Fights and dice** (D&D 5e campaigns, with or without random encounters): the engine keeps each foe's hit points and armor class and makes every roll: checks, attacks, damage, healing, hit dice and death saves, for the characters and their foes. The story says who attacks whom, how dangerous a fall or a trap is and what heals someone, and never a roll or an amount.
+- **Fights and dice** (D&D 5e campaigns, with or without random encounters): the engine keeps each foe's hit points and armor class and makes every roll: checks, attacks, damage, healing, hit dice and death saves, for the characters and their foes. The story says who attacks whom, how dangerous a fall or a trap is and what heals someone, and never a roll or an amount. During a fight a battle panel shows everyone's hit points, the characters' spell slots and held bonuses, and each foe's hit points: beside the story on a wide window, behind a **Battle** button on a phone (#1089).
+- **Game master stories:** **New campaign** asks **Play a character** or **Direct a story**. When you direct, you play no one: you say what happens and the NPCs act and talk. It plays Story (no dice) or D&D 5e, where the NPCs make the checks ([ADR-018](docs/decisions/ADR-018-game-master-stories.md)).
 - **Random encounters** (Advanced, **Play settings › Encounters**, off by default): the story scores how dangerous each scene is, from -1 (safe or intimate) to 1 (deadly), and the engine rolls for something unexpected before each turn. The chance is zero in safe scenes and grows with the danger and with quiet turns. Creatures come from the SRD 5.2.1, chosen by terrain, danger and level, alone or in a group of up to six of the same kind. **More › Trigger encounter** brings a creature on the next turn, whatever the chance. Encounters work in both play styles and make no extra model call.
 
 **Content limits**
@@ -150,7 +160,7 @@ Explicit mode is for adults who want intimate scenes written in full. It is off 
 - The model proposes state changes as structured output; the engine checks them before applying them ([ADR-003](docs/decisions/ADR-003-llm-authority.md)). Protected engine, rules and safety text goes in the system message, and campaign context in the user message ([ADR-006](docs/decisions/ADR-006-layered-system-prompt.md)).
 - A versioned local database upgrades existing campaigns on startup, tested against data saved by earlier builds (`fixtures/upgrade`). A database from a newer build is refused, not downgraded.
 - `tools/check.ps1`: the quality gate and release builds. `tools/windows_installer.iss`: the Windows installer (Inno Setup 6). `tools/build_linux.sh`: the Linux build in WSL. `tools/fake_openrouter.py`: a failing fake OpenRouter for the [release recovery smoke](docs/operations/release-recovery-smoke.md).
-- `docs/`: [decisions](docs/decisions/), [operations](docs/operations/), [product](docs/product/) and [platform support](docs/platform-support.md).
+- `docs/`: [decisions](docs/decisions/), [operations](docs/operations/), [product](docs/product/), [features](docs/features/) and [platform support](docs/platform-support.md).
 
 The Python backend the engine was ported from was removed in #304; it is in the git history before that.
 
@@ -178,10 +188,12 @@ Any other mode name is read as `offline`. An offline build says on the play scre
 
 - `AZERPG_SX5_SOURCE_URL` and `AZERPG_SX5_SHA256`: download the SX-5 roleplay framework once, check its hash and cache it. Without them the short built-in framework is used.
 - `AZERPG_OPENROUTER_BASE_URL`: point a build at another OpenRouter-compatible endpoint, such as the fake in `tools/`.
+- `AZERPG_EXPLICIT_MODE` (default `true`): `false` leaves Explicit mode out, for a store build that cannot allow explicit content.
+- `AZERPG_UPDATE_CHANNEL`: the release tag prefix the update check follows. Empty, the default for `flutter build` and `flutter run`, turns the check off. `tools/check.ps1 -Release` passes `main-pre` unless `-UpdateChannel` says otherwise.
 
 ### Local checks
 
-GitHub Actions is turned off, so checks and release builds run on a developer's computer with `tools/check.ps1` (PowerShell 7). The workflows in `.github/workflows/` are kept for reference only.
+GitHub Actions is turned off, so checks and release builds run on a developer's computer with `tools/check.ps1` (PowerShell 7).
 
 ```powershell
 pwsh tools/check.ps1            # quality gate: pub get, format, analyze, test
@@ -226,4 +238,4 @@ AzeRPG is free software under the GNU Affero General Public License v3.0 (AGPL-3
 
 ## Roadmap
 
-[docs/roadmap.md](docs/roadmap.md) has the milestones and the order of the remaining work. Next up: the pilot and MVP release gate (#252), the rest of the storybook play screen (#339), and Google Play distribution once it is off hold (#251).
+[docs/roadmap.md](docs/roadmap.md) has the milestones and the order of the remaining work. The pilot and MVP release gate (#252), the rest of the storybook play screen (#339) and Google Play distribution (#251) are on hold.

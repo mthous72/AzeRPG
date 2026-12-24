@@ -23,8 +23,10 @@ score improvements, subclass choice) that a character applies level by level. It
 case, multiclassing included, but its schema is large and tied to Foundry's document model.
 
 5e-bits and Open5e both give a flat table per class: one row per level with the proficiency bonus,
-features gained, spell slots, and cantrip and prepared spell counts. AzeRPG models one class per
-character with a fixed set of derived values (ADR-012), so a flat per-level table is all it needs.
+features gained, spell slots, and cantrip and prepared spell counts. AzeRPG derives a fixed set of
+values from these (ADR-012), for one class or several
+([multiclass](../decisions/ADR-021-multiclass-sheets.md), #866), so a flat per-level table is all
+it needs, with the multiclass fields [below](#multiclass-fields-870).
 The bundled asset keeps that shape: each class has `levels[1..20]` with `proficiency_bonus`,
 `features`, `cantrips`, `prepared_spells`, `spell_slots` (nine counts) and `asi`.
 

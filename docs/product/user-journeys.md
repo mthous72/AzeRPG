@@ -18,6 +18,17 @@
 6. To bring in another NPC, open **More** → **Campaign NPCs** → **Add NPC card** (up to 6 NPCs
    in all).
 
+## Direct a story (game master)
+
+1. Choose **New campaign**, then **Direct a story** (in both modes).
+2. Choose at least two NPC cards, saved or imported. The first leads the story.
+3. Choose how it opens: a premise you write, a greeting from the first NPC's card, or let the
+   model open. Optionally follow the relationship between two of the NPCs, or play D&D 5e
+   instead of Story (no dice).
+4. On the play screen, type a direction, or leave the box empty and choose **Continue**. The NPCs
+   act and talk; you play no one.
+5. **Undo** puts your direction back in the box, and **Regenerate** plays it again.
+
 ## Create and play (Advanced features on)
 
 1. Create a campaign from guided setup, freeform brief, or Surprise Me.
@@ -69,9 +80,9 @@ It uses the journal and **Restore snapshot**, which show with Advanced features 
 
 1. Open the campaign.
 2. Read the latest recap and current objective.
-3. Inspect recent journal and NPC state if needed. On the device, the journal opens from the
-   campaign's row in Resume campaign and from the play screen; the NPC state opens from the
-   play screen.
+3. Inspect recent journal and NPC state if needed. The journal opens from the campaign's row in
+   Resume campaign, and from the play screen as the **Journal** tab under **Recap**; the NPC state
+   is the **Main NPC** tab under **Characters**.
 4. Restore a snapshot if the latest turn is unsatisfactory. The journal numbers each turn, and
    the snapshot list beside it restores to a turn.
 5. Continue play.

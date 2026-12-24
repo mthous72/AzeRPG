@@ -6,6 +6,7 @@ import 'package:azerpg_client/services/campaigns/content_limits_service.dart';
 import 'package:azerpg_client/services/characters/character_card.dart';
 import 'package:azerpg_client/services/characters/character_card_editor.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/settings/advanced_features_store.dart';
 import 'package:azerpg_client/services/sx5/sx5_loader.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
@@ -132,11 +133,13 @@ void main() {
       String input,
       String narration, {
       List<Object> proposals = const [],
+      bool checks = false,
     }) async {
       final shown = <String>[];
       final provider = DirectTurnProvider(
         store: LocalTurnStore(database, recapLabel: 'Recap'),
         sx5: Sx5Loader(sourceUrl: ''),
+        narrativeChecks: checks,
         openRouter: OpenRouterClient(
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
@@ -172,6 +175,17 @@ void main() {
     test('sends nothing when the player asks for sexual content', () async {
       await expectLater(play('We have sex.', 'No.'), stopped);
       expect(requests, 0);
+    });
+
+    test('sends nothing to the check request either', () async {
+      await database.putSetting(AdvancedFeaturesStore.key, true);
+
+      await expectLater(play('We have sex.', 'No.', checks: true), stopped);
+      expect(requests, 0);
+
+      // An ordinary turn asks for the check before the story.
+      await play('We talk.', 'Mia shows you the harbor.', checks: true);
+      expect(requests, greaterThanOrEqualTo(2));
     });
 
     test('shows and saves nothing of a reply with sexual content', () async {

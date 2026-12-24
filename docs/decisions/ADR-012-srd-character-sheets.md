@@ -89,3 +89,12 @@ The rules content must be redistributable offline, with its license. The researc
   script until it is checked against the SRD 5.2.1 PDF and listed in `ALLOWED_DIFFERENCES`.
 - Slot spending, combat, feat selection or multiclassing would need a device-only state for them, or
   a deliberate `MechanicalState` change with its fixtures.
+
+## Note (2026-12-24)
+
+Parts of points 5 and 6 are out of date:
+
+- Spell slots, hit dice and class resources are shown to the model and spent, and characters take rests (#569).
+- Conditions and armor give advantage or disadvantage (#571).
+- NPCs in game master stories roll checks and have hit points, conditions and death saves (#784).
+- In D&D 5e campaigns the engine rolls attacks, damage and healing in fights (#1081).

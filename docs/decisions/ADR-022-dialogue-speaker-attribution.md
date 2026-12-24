@@ -8,6 +8,8 @@ narrator and each NPC). Evidence:
 [the research write-up](../../thoughts/shared/research/2026-12-17-issue-814-dialogue-attribution.md).
 Nothing is built by this ADR. The prompt and parser change is its own issue (draft below).
 
+Built: the prompt layer, parser and stripping (#895, `client/lib/engine/src/speaker_tags.dart`) and the voices that use them (#772). The local matcher for turns without tags is not built; those turns read in the narrator voice. "Nothing is built by this ADR" above records the state when it was accepted.
+
 ## Context
 
 #772 needs to know which cast member says each quoted line. Nothing in the app knows today:
@@ -67,7 +69,7 @@ with Qwen (177 / 3 / 0) and with Haiku with the reasoning field omitted (172 / 2
 it adds a request, cost and 0.4 to 4 s to every turn; it sends the whole reply and the cast's
 names to a provider again (the same provider as the story adds no new recipient but doubles the
 requests; another provider is a new recipient and would need the per-provider confirmation that
-ADR-021 (cloud text-to-speech) uses); it was less reliable than tags with Gemma (22 wrong) and
+ADR-026 (cloud text-to-speech) uses); it was less reliable than tags with Gemma (22 wrong) and
 Haiku at the default setting (the nearby-name error on the issue's own fixture, and unusable JSON in
 13 of 69 runs); and a model that guesses breaks the fallback policy. It is kept as the
 fallback if the real-model check in the follow-up shows tags too unreliable on a model

@@ -37,6 +37,7 @@ export 'src/example_dialogue.dart';
 export 'src/house_rules.dart';
 export 'src/journal.dart';
 export 'src/level_up.dart';
+export 'src/held_bonuses.dart';
 export 'src/history_cap.dart';
 export 'src/memory_search.dart';
 export 'src/legacy_npc_memories.dart';

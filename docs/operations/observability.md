@@ -67,6 +67,8 @@ One per turn, in both provider modes, logged when the turn ends.
 | `encounter` | The kind of random encounter rolled this turn: `creature`, `foes`, `hazard`, `sign`, `traveller` or `discovery`. Empty when there was none or the option is off. |
 | `foes` | How many foes are still up in the fight after the turn (#1081). 0 when there is no fight. |
 | `attacks_rolled` | How many attacks the engine rolled this turn (#1081). |
+| `inspiration_given` | How many Bardic Inspiration dice were given this turn (#1086). |
+| `held_bonuses_rolled` | How many held dice, such as Bardic Inspiration, the engine rolled for a check, an attack or a save (#1086). |
 | `fight_ended` | Why a fight ended this turn: `no foe left`, `the story ended it`, `the scene is safe` or `nothing more happened`. Empty when none did. |
 | `fight_rejection_reasons` | Why proposals about a fight were refused, as fixed phrases such as `it names no foe still fighting`. |
 | `opening_drawn` | `true` when the engine drew how the story opens (narration variety). Only ever on an opening. |
@@ -145,7 +147,7 @@ The engine reads replies from less exact models where it can do so without guess
 
 ## `campaign_model_changed`
 
-One each time the player changes a campaign's model settings from the play screen's **Model** button (#334). A Save that changes nothing logs nothing. The change applies from the campaign's next turn, whose `turn_stream` event names the new `model`.
+One each time the player changes a campaign's model settings from the play screen (**Play settings** > **Model**, #334). A Save that changes nothing logs nothing. The change applies from the campaign's next turn, whose `turn_stream` event names the new `model`.
 
 | Field | Meaning |
 |---|---|
@@ -344,7 +346,7 @@ A release build has no service to receive `dart:developer`'s log, so the app als
 
 - Each is the record the logger writes, already redacted, with the time it was kept added. No other event or message is kept.
 - The latest 100 are kept in the app's local cache (the local database), newest first. One that cannot be read is skipped.
-- Nothing is sent anywhere. The **Turn events** screen, from **Tools** on the home screen with Advanced features on, lists turns by outcome and category, model changes as "Model changed" with the new model, and outline generations as "Outline · " with the outcome and any category, such as "Outline · error · outline_invalid_reply"; the player can open one, copy them all (a heading, then one JSON line per event) to share with a problem report, or clear them.
+- Nothing is sent anywhere. The **Turn events** screen, from a campaign's play screen with Advanced features on (**More** > **Behind the scenes** > **Turn events**), lists turns by outcome and category, model changes as "Model changed" with the new model, and outline generations as "Outline · " with the outcome and any category, such as "Outline · error · outline_invalid_reply"; the player can open one, copy them all (a heading, then one JSON line per event) to share with a problem report, or clear them.
 
 ## Usage log on the device
 

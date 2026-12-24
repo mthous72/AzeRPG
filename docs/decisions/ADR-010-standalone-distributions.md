@@ -53,3 +53,9 @@ plays with an engine that gets no new features, and it would need hosting, accou
   and Linux. No Mac is available to validate a build (#309), and nothing builds it while
   GitHub Actions is off. The macOS workflow job and `client/tool/configure_macos_entitlements.sh`
   were removed; restore them from the git history before #315 to bring macOS back.
+
+### Note (2026-12-24)
+
+The app ships a short built-in SX-5 text and uses it by default. It downloads SX-5 only in a build that sets `AZERPG_SX5_SOURCE_URL` and its hash.
+
+Decision 1 lists OpenRouter and the SX-5 download as the only network services. Network services have been added since: other inference providers ([ADR-014](ADR-014-multiple-inference-providers.md), [ADR-015](ADR-015-built-in-paid-providers.md)), the update check ([ADR-017](ADR-017-update-checks.md)), a player's own speech server (#815) and cloud voices (#770), the Kokoro voice and memory model downloads ([ADR-023](ADR-023-on-device-kokoro.md), [ADR-025](ADR-025-on-device-memory-model.md)), and card import from a link (#973). No AzeRPG server is involved in any of them.

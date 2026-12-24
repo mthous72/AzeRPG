@@ -5,16 +5,21 @@ library;
 
 import '../../engine/engine.dart'
     show
+        HeldBonus,
         MechanicalState,
         SrdRules,
         abilityKeys,
         abilityModifier,
+        bardLevelOf,
+        bardicInspirationDie,
+        bardicInspirationResource,
         experienceForLevel,
         experienceOf,
         goldOf,
         hitDiceResourcePrefix,
         itemEntry,
         itemsOf,
+        pactSlotResourcePrefix,
         parseItem,
         spellSlotResourcePrefix;
 import '../json_coerce.dart';
@@ -108,19 +113,9 @@ PlaySheet playSheetOf(
         character.cardState?.hitPointsMaximum;
     if (maximum != null) vitals.add('Hit point maximum: $maximum');
   } else {
-    final hp = _hitPoints(character, story);
-    if (hp != null) vitals.add('Hit points: $hp');
-    // While dying (#568); stable and dead show as conditions.
-    if ((story?.deathSaveSuccesses, story?.deathSaveFailures) case (
-      final int successes,
-      final int failures,
-    )) {
-      vitals.add(
-        'Death saves: $successes '
-        '${successes == 1 ? 'success' : 'successes'}, $failures '
-        '${failures == 1 ? 'failure' : 'failures'}',
-      );
-    }
+    final hp = hitPointsOf(character);
+    if (hp != null) vitals.add('Hit points: ${hitPointsText(hp)}');
+    if (deathSavesOf(character) case final saves?) vitals.add(saves);
   }
   // The player character's XP and the next level's threshold (#801).
   if (experience &&
@@ -170,10 +165,7 @@ PlaySheet playSheetOf(
   }
 
   // Conditions: the story's, or a text card's own.
-  final conditions = narrative
-      ? const <String>[]
-      : (story ?? (sheet == null ? character.cardState : null))?.conditions ??
-            const <String>[];
+  final conditions = narrative ? const <String>[] : conditionsOf(character);
 
   // Ability scores.
   final scores = stats?.abilityScores.json ?? state?.abilityScores?.json;
@@ -230,12 +222,7 @@ PlaySheet playSheetOf(
     spells.add('Spell attack ${_signed(bonus)}');
   }
   if (stats != null) {
-    final slots = [
-      for (final (index, count) in stats.spellSlots.indexed)
-        if (count > 0)
-          '${_ordinal(index + 1)} '
-              '${_left(state, '$spellSlotResourcePrefix${index + 1}', count)}',
-    ];
+    final slots = spellSlotsOf(character);
     if (slots.isNotEmpty) spells.add('Slots: ${slots.join(', ')}');
   }
   if (sheet != null && sheet.spells.isNotEmpty) {
@@ -335,7 +322,10 @@ PlaySheet playSheetOf(
     for (final MapEntry(:key, :value) in (state?.resources ?? const {}).entries)
       if (!key.startsWith(hitDiceResourcePrefix) &&
           (sheet == null || !key.startsWith(spellSlotResourcePrefix)))
-        '${_words(key)}: ${_left(state, key, value)}',
+        '${_words(key)}: ${_left(state, key, value)}'
+            '${key == bardicInspirationResource && bardLevelOf(sheet) > 0 ? ' (d${bardicInspirationDie(bardLevelOf(sheet))})' : ''}',
+    // Dice others have given them (#1086).
+    if (!narrative) ...heldBonusesOf(character),
   ];
 
   // The card's text.
@@ -382,28 +372,90 @@ PlaySheet playSheetOf(
   );
 }
 
-/// "C/M": the story's when it tracks them, else the sheet's maximum, else
-/// the card's; null when nothing says.
-String? _hitPoints(PlayCharacter character, MechanicalState? story) {
+/// [character]'s hit points now and at most: the story's when it tracks
+/// them, else the sheet's maximum, else the card's; null when nothing says.
+///
+/// This and the functions after it are what the Characters view and the
+/// battle panel (#1089) both show, so the two always agree.
+({int current, int? maximum})? hitPointsOf(PlayCharacter character) {
+  final story = character.story;
   final stats = character.stats;
   final card = character.cardState;
-  final storyCurrent = story?.hitPointsCurrent;
-  if (storyCurrent != null) {
-    final maximum =
-        story!.hitPointsMaximum ??
-        stats?.hitPointsMaximum ??
-        card?.hitPointsMaximum;
-    return maximum == null ? '$storyCurrent' : '$storyCurrent/$maximum';
+  if (story?.hitPointsCurrent case final current?) {
+    return (
+      current: current,
+      maximum:
+          story!.hitPointsMaximum ??
+          stats?.hitPointsMaximum ??
+          card?.hitPointsMaximum,
+    );
   }
   if (stats != null) {
-    return '${stats.hitPointsMaximum}/${stats.hitPointsMaximum}';
+    return (current: stats.hitPointsMaximum, maximum: stats.hitPointsMaximum);
   }
-  final current = card?.hitPointsCurrent;
   final maximum = card?.hitPointsMaximum;
-  if (current == null && maximum == null) return null;
-  if (maximum == null) return '$current';
-  return '${current ?? maximum}/$maximum';
+  final current = card?.hitPointsCurrent ?? maximum;
+  return current == null ? null : (current: current, maximum: maximum);
 }
+
+/// [hitPoints] as `7/11`, or `7` with no maximum known.
+String hitPointsText(({int current, int? maximum}) hitPoints) =>
+    hitPoints.maximum == null
+    ? '${hitPoints.current}'
+    : '${hitPoints.current}/${hitPoints.maximum}';
+
+/// The death saves of a dying [character] (#568), or null. Stable and dead
+/// show as conditions.
+String? deathSavesOf(PlayCharacter character) => switch ((
+  character.story?.deathSaveSuccesses,
+  character.story?.deathSaveFailures,
+)) {
+  (final int successes, final int failures) =>
+    'Death saves: $successes '
+        '${successes == 1 ? 'success' : 'successes'}, $failures '
+        '${failures == 1 ? 'failure' : 'failures'}',
+  _ => null,
+};
+
+/// [character]'s conditions: the story's, or a text card's own.
+List<String> conditionsOf(PlayCharacter character) =>
+    (character.story ?? (character.sheet == null ? character.cardState : null))
+        ?.conditions ??
+    const [];
+
+/// [character]'s spell slots by level, each with what is left, such as
+/// `1st 3 of 4`; empty for a character without any.
+List<String> spellSlotsOf(PlayCharacter character) =>
+    _slotsOf(character, spellSlotResourcePrefix, character.stats?.spellSlots);
+
+/// As [spellSlotsOf], for the Pact Magic slots a warlock of two or more
+/// classes keeps apart.
+List<String> pactSlotsOf(PlayCharacter character) =>
+    _slotsOf(character, pactSlotResourcePrefix, character.stats?.pactSlots);
+
+List<String> _slotsOf(
+  PlayCharacter character,
+  String prefix,
+  List<int>? maximums,
+) {
+  final state = character.story ?? character.cardState;
+  return [
+    for (var level = 1; level <= 9; level++)
+      if (maximums == null
+              ? state?.resources['$prefix$level'] ?? 0
+              : level <= maximums.length
+              ? maximums[level - 1]
+              : 0
+          case final count when count > 0)
+        '${_ordinal(level)} ${_left(state, '$prefix$level', count)}',
+  ];
+}
+
+/// The dice others have given [character] to use (#1086).
+List<String> heldBonusesOf(PlayCharacter character) => [
+  for (final bonus in character.story?.heldBonuses ?? const <HeldBonus>[])
+    'Holds a d${bonus.die} of ${bonus.source} from ${bonus.from}',
+];
 
 String _signed(int value) => value >= 0 ? '+$value' : '$value';
 
