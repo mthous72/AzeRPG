@@ -224,6 +224,21 @@ class SrdMonster {
   final List<String> terrains;
 }
 
+/// The most creatures one encounter brings.
+const maxGroupSize = 6;
+
+/// The most of [monster] that may come together: their challenge ratings
+/// add up to no more than [most], the limit for one creature alone, so a
+/// pack is no harder than the single creature it replaces. Huge creatures
+/// come alone, and so do swarms, which are groups already.
+int groupLimit(SrdMonster monster, double most) {
+  if (const {'huge', 'gargantuan'}.contains(monster.size) ||
+      monster.name.startsWith('Swarm of ')) {
+    return 1;
+  }
+  return (most / monster.challenge).floor().clamp(1, maxGroupSize);
+}
+
 /// The highest challenge rating to meet at [danger] at [level]: a quarter of
 /// the level in an ordinary place, half of it in the deadliest. A lone
 /// character is weaker than the party of four the ratings are written for.
@@ -247,20 +262,23 @@ List<SrdMonster> fittingMonsters(
   ];
   final strong = [
     for (final monster in fit)
-      if (monster.challenge >= most / 4) monster,
+      if (monster.challenge >= most / maxGroupSize) monster,
   ];
   return strong.isEmpty ? fit : strong;
 }
 
 /// An encounter the engine drew.
 class Encounter {
-  const Encounter(this.kind, {this.monster});
+  const Encounter(this.kind, {this.monster, this.count = 1});
 
   final EncounterKind kind;
 
   /// The creature of an [EncounterKind.creature], or null when none is
   /// listed for the place: the narration then chooses one.
   final SrdMonster? monster;
+
+  /// How many of [monster] there are.
+  final int count;
 }
 
 /// A turn's roll: the scene it was made for, or null when the story has not
@@ -303,15 +321,22 @@ EncounterRoll rollEncounter(
           level: level ?? defaultEncounterLevel,
         )
       : const <SrdMonster>[];
+  final monster = fitting.isEmpty
+      ? null
+      : fitting[random.randint(0, fitting.length - 1)];
+  final count = monster == null
+      ? 1
+      : random.randint(
+          1,
+          groupLimit(
+            monster,
+            maxChallenge(scene.danger, level ?? defaultEncounterLevel),
+          ),
+        );
   return EncounterRoll(
     scene: scene,
     chance: chance,
-    encounter: Encounter(
-      kind,
-      monster: fitting.isEmpty
-          ? null
-          : fitting[random.randint(0, fitting.length - 1)],
-    ),
+    encounter: Encounter(kind, monster: monster, count: count),
   );
 }
 
@@ -329,7 +354,7 @@ String sceneDangerText(EncounterRoll roll) {
   final monster = encounter.monster;
   return '$now\n'
       'Something unexpected happens this turn, rolled by the engine: ${encounter.kind.instruction}'
-      '${monster == null ? '' : ' It is a ${monster.name} (${monster.size} ${monster.type}), or a few if they would hunt together: describe it as the characters see it, not by its rules name.'}\n'
+      '${monster == null ? '' : ' There ${encounter.count == 1 ? 'is exactly 1' : 'are exactly ${encounter.count}'} of this creature: ${monster.name} (${monster.size} ${monster.type}). Describe what the characters see, not the rules name, and keep the number the same in later turns.'}\n'
       'Bring it into this reply as part of the story, fitting the place and what has happened, '
       'and end while it is still unfolding so the characters can answer it. Do not resolve it, '
       'and never mention that the engine chose it. '
@@ -366,6 +391,7 @@ String sceneDangerText(EncounterRoll roll) {
         'encounter': {
           'kind': encounter.kind.word,
           'monster': ?encounter.monster?.name,
+          if (encounter.count > 1) 'count': encounter.count,
         },
     },
     appliedIds: applied,
@@ -381,8 +407,9 @@ String? savedSceneDangerLine(Object? outcomes) {
   final chance = payload['chance'];
   final encounter = payload['encounter'];
   final monster = encounter is Map ? encounter['monster'] : null;
+  final count = encounter is Map ? encounter['count'] : null;
   return 'Scene danger $danger'
       '${payload['terrain'] == null ? '' : ', ${payload['terrain']}'}. '
       'Encounter chance ${((chance is num ? chance : 0) * 100).round()}%: '
-      '${encounter is Map ? '${encounter['kind']}${monster == null ? '' : ' ($monster)'}' : 'none'}.';
+      '${encounter is Map ? '${encounter['kind']}${monster == null ? '' : ' (${count is int ? '$count × ' : ''}$monster)'}' : 'none'}.';
 }

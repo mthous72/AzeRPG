@@ -125,6 +125,34 @@ void main() {
     );
   });
 
+  test('a group is drawn, and is no harder than one creature may be', () {
+    const scene = SceneDanger(danger: 0.5, terrain: 'forest');
+    final most = maxChallenge(0.5, 3);
+    final counts = <int>{};
+    for (var i = 0; i < 8000; i++) {
+      final roll = rollEncounter(scene, 't$i', monsters: monsters, level: 3);
+      final e = roll.encounter;
+      final monster = e?.monster;
+      if (e == null || monster == null) continue;
+      counts.add(e.count);
+      expect(e.count * monster.challenge, lessThanOrEqualTo(most));
+      expect(
+        sceneDangerText(roll),
+        contains(e.count == 1 ? 'is exactly 1 ' : 'are exactly ${e.count} '),
+      );
+    }
+    expect(counts, containsAll([1, 2, 3, 4]));
+    expect(counts.every((n) => n <= maxGroupSize), isTrue);
+  });
+
+  test('huge creatures and swarms come alone', () {
+    for (final m in monsters) {
+      if (m.size == 'huge' || m.name.startsWith('Swarm of ')) {
+        expect(groupLimit(m, 100), 1, reason: m.name);
+      }
+    }
+  });
+
   test('the bundled list names known terrains and no harmless creature', () {
     expect(monsters.length, greaterThan(200));
     for (final m in monsters) {

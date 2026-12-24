@@ -160,7 +160,7 @@ void main() {
     );
     requests.clear();
     await play(provider([reply()]), id);
-    expect(system(0), contains('It is a '));
+    expect(system(0), contains('of this creature: '));
   });
 
   test('a safe scene stays quiet whatever the roll', () async {
