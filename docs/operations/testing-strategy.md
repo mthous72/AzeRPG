@@ -92,6 +92,9 @@ By the owner's decision of 2026-12-22, don't spend money on playtest keys: don't
 playtest below on a paid model. Dry runs against `tools/fake_openrouter.py` cost nothing. The
 instructions stay for if the decision changes.
 
+Exception, by the owner on 2026-12-24: `qwen/qwen4-35b-a3b` may be used for paid runs. Any other paid
+model still needs the owner's go-ahead.
+
 ## Recall playtest
 
 `client/tool/playtest/recall_playtest_test.dart` (#488) measures whether a real model remembers
@@ -277,6 +280,15 @@ the fake's replies are not readable fills, and the report shows each as a report
 Reports go to `thoughts/shared/playtests/<date>-campaign-fill-<model-slug>.md`, with a `-raw.md`
 beside it holding every request and reply (no headers, key redacted). A run is one sample per
 scenario, so treat it as an anecdote.
+
+## Relationship playtest
+
+`client/tool/playtest/relationship_playtest_test.dart` (#1141) plays a Relationship campaign for an
+opening and 32 scripted turns: meeting, warmth, a slight, an argument, an apology, time apart and a
+reconciliation. It reports, for each turn, the score the model proposed, the score the engine kept, the
+band and the beat, and saves the raw replies for a reader to judge the rest. The settings are at the top
+of the file; `AZERPG_PLAYTEST_PACE` plays another pace. Results:
+[2026-12-24](../../thoughts/shared/playtests/2026-12-24-1141-relationship.md).
 
 ## Definition of done
 
