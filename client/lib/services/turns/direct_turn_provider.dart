@@ -365,6 +365,7 @@ class DirectTurnProvider implements TurnProvider {
             defaults: defaults,
             trace: trace,
             onPlan: (planned) => plan = planned,
+            deathSaves: deathSaves,
             complete: (messages, model) async {
               final checkModel = route.model ?? model.model;
               asked = checkModel;
@@ -434,48 +435,57 @@ class DirectTurnProvider implements TurnProvider {
         yield used;
       }
       // Shown before the narration that follows from it.
-      if (check != null) yield TurnEvent.stateOutcome(check.summary);
+      // One that used a die given this turn is shown after it (#1086).
+      if (check != null && (plan?.inspire.isEmpty ?? true)) {
+        yield TurnEvent.stateOutcome(check.summary);
+      }
     }
-    // What the NPCs do this turn, drawn before the narration (#835): off
-    // unless the campaign turned it on, and never blocks the turn.
-    var intents = const <NpcIntentDraw>[];
-    if (!deathSaves.any((roll) => roll.outcome == DeathSaveOutcome.dead) &&
-        await store.npcIntentOn(campaignId)) {
+    // The whole reply to a small request made before the narration.
+    Future<String> draw(
+      List<ChatMessage> messages,
+      ModelOverrides model,
+    ) async {
+      final intentModel = route.model ?? model.model;
+      final text = StringBuffer();
+      await for (final chunk in route.client.streamChat(
+        messages: [for (final message in messages) message.toJson()],
+        model: intentModel,
+        temperature: model.temperature,
+        maxOutputTokens: model.maxOutputTokens,
+        onUsage: recordUsage(intentModel),
+        lightReasoning: true,
+        onActivity: activity.mark,
+        abortTrigger: abortTrigger,
+      )) {
+        text.write(chunk);
+        activity.mark();
+      }
+      return text.toString();
+    }
+
+    // How the story opens, drawn before it is written: never blocks the
+    // turn. A card's greeting (#477) or the player's own opening hook
+    // already says how it opens.
+    final variety = await store.narrationVarietyOn(campaignId);
+    String? openingIdea;
+    if (opening &&
+        variety &&
+        openingParts?.cardGreeting == null &&
+        openingParts?.hook == null) {
       final watch = Stopwatch()..start();
       try {
-        intents = await engine.decideIntents(
+        openingIdea = await engine.decideOpening(
           context: context,
-          existing: existing,
-          playerInput: playerInput,
           turnId: id,
           defaults: defaults,
           trace: trace,
-          complete: (messages, model) async {
-            final intentModel = route.model ?? model.model;
-            final text = StringBuffer();
-            await for (final chunk in route.client.streamChat(
-              messages: [for (final message in messages) message.toJson()],
-              model: intentModel,
-              temperature: model.temperature,
-              maxOutputTokens: model.maxOutputTokens,
-              onUsage: recordUsage(intentModel),
-              lightReasoning: true,
-              onActivity: activity.mark,
-              abortTrigger: abortTrigger,
-            )) {
-              text.write(chunk);
-              activity.mark();
-            }
-            return text.toString();
-          },
+          complete: draw,
         );
       } on InferenceException catch (error) {
         if (error.code == ChatClient.abortedCode) throw _aborted(trace);
-        // The turn is narrated without a draw.
-        trace.npcIntentFailed = true;
-        intents = const [];
+        trace.openingIdeaFailed = true;
       }
-      trace.npcIntentMilliseconds = watch.elapsedMilliseconds;
+      trace.openingIdeaMilliseconds = watch.elapsedMilliseconds;
       for (final used in takeUsage()) {
         yield used;
       }
@@ -510,8 +520,15 @@ class DirectTurnProvider implements TurnProvider {
       encounter: encounter,
       turnId: id,
       plan: plan,
+      check: check,
       deathSaves: deathSaves,
     );
+    for (final line in fight?.inspired ?? const <String>[]) {
+      yield TurnEvent.stateOutcome(line);
+    }
+    if (check != null && (plan?.inspire.isNotEmpty ?? false)) {
+      yield TurnEvent.stateOutcome(check.summary);
+    }
     // Shown before the narration that follows from them, as a check is.
     for (final roll in fight?.round.rolls ?? const <String>[]) {
       yield TurnEvent.stateOutcome(roll);
@@ -535,7 +552,8 @@ class DirectTurnProvider implements TurnProvider {
       openingGreeting: openingParts,
       historyBudget: historyBudget,
       turnId: id,
-      intents: intents,
+      openingIdea: openingIdea,
+      variety: variety,
       encounter: encounter,
       fight: fight,
       exampleDialogue: exampleDialogue,
@@ -745,7 +763,6 @@ class DirectTurnProvider implements TurnProvider {
       beatId: prompt.beatId,
       check: check,
       deathSaves: deathSaves,
-      intents: intents,
       encounter: encounter,
       fight: fight,
       opening: !opening

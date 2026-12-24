@@ -64,14 +64,17 @@ One per turn, in both provider modes, logged when the turn ends.
 | `npc_rejection_reasons` | Why NPC state proposals were refused, the same way. An NPC update the engine cannot read as a valid change is `not a valid change`. |
 | `fact_rejection_reasons` | Why memory, relationship and world fact proposals were refused, the same way, such as `it is already recorded`. |
 | `cast_activity_rejection_reasons` | Why cast activity proposals were refused, the same way, such as `it names no other NPC of the campaign` (#923). |
-| `npc_intent_drawn` | How many NPCs the NPC action draw was made for this turn (#835). 0 when the option is off. |
-| `npc_intent_ms` | How long the intent call took, in milliseconds. |
 | `encounter` | The kind of random encounter rolled this turn: `creature`, `foes`, `hazard`, `sign`, `traveller` or `discovery`. Empty when there was none or the option is off. |
 | `foes` | How many foes are still up in the fight after the turn (#1081). 0 when there is no fight. |
 | `attacks_rolled` | How many attacks the engine rolled this turn (#1081). |
+| `inspiration_given` | How many Bardic Inspiration dice were given this turn (#1086). |
+| `held_bonuses_rolled` | How many held dice, such as Bardic Inspiration, the engine rolled for a check, an attack or a save (#1086). |
 | `fight_ended` | Why a fight ended this turn: `no foe left`, `the story ended it`, `the scene is safe` or `nothing more happened`. Empty when none did. |
 | `fight_rejection_reasons` | Why proposals about a fight were refused, as fixed phrases such as `it names no foe still fighting`. |
-| `npc_intent_failed` | `true` when the draw was on but the call failed or could not be read twice, so the turn went without one. |
+| `opening_drawn` | `true` when the engine drew how the story opens (narration variety). Only ever on an opening. |
+| `opening_idea_ms` | How long the call for openings took, in milliseconds. |
+| `opening_idea_failed` | `true` when that call failed or could not be read, so the opening went without one. |
+| `overused_wordings` | How many overused phrases, first words, gestures and endings the turn was told to leave out. A count: never the words. |
 | `duration_ms` | Time from the start of the turn until it ended. |
 | `error_type` | Only for `client_unexpected`: the exception type, never its message. |
 | `opening` | Present only on a campaign's opening turn: `card` (a card's greeting as written: offline mode, and direct mode before #477), `rewritten` (a card's greeting rewritten by the model, direct mode, #477), `generated` (written by the model with no greeting, direct mode) or `template` (offline mode). Kept on replay. |

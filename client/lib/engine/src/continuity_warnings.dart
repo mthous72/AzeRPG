@@ -17,6 +17,7 @@ library;
 
 import 'death_saves.dart';
 import 'experience.dart' show experienceGainedChange;
+import 'held_bonuses.dart' show bonusEndedChange;
 import 'inventory.dart';
 import 'models.dart';
 import 'py_text.dart';
@@ -287,6 +288,7 @@ String _refusedChange(String type, String? name) {
     resourceRestoredChange => 'The story restored a resource of $who',
     shortRestChange => 'The story had $who take a short rest',
     longRestChange => 'The story had $who take a long rest',
+    bonusEndedChange => 'The story ended a bonus of $who',
     experienceGainedChange => 'The story gave $who experience',
     _ => 'The story changed $who',
   };

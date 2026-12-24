@@ -34,7 +34,7 @@ import '../services/provider_mode.dart';
 import '../services/secure_key_store.dart';
 import '../services/settings/director_mode_store.dart';
 import '../services/settings/encounters_store.dart';
-import '../services/settings/npc_intent_store.dart';
+import '../services/settings/narration_variety_store.dart';
 import '../services/settings/read_aloud_settings_store.dart';
 import '../services/settings/first_use_store.dart';
 import '../services/settings/story_text_size_store.dart';
@@ -57,6 +57,7 @@ import 'widgets/play/margin_note.dart';
 import 'widgets/play/message_list.dart';
 import 'widgets/play/play_actions.dart';
 import 'widgets/play/play_banners.dart';
+import 'widgets/play/battle_panel.dart';
 import 'widgets/play/read_aloud.dart';
 import 'story_page.dart';
 import 'widgets/recap_flyout.dart';
@@ -100,7 +101,7 @@ class ConversationPage extends StatefulWidget {
     this.storyVoices,
     this.directorMode,
     this.turnEvents,
-    this.npcIntent,
+    this.narrationVariety,
     this.encounters,
     this.defaultModels,
     this.story,
@@ -204,7 +205,9 @@ class ConversationPage extends StatefulWidget {
 
   /// Each campaign's NPC action draw (#835), offered with Advanced
   /// features. Null hides the action.
-  final NpcIntentStore? npcIntent;
+
+  /// Each campaign's narration variety setting.
+  final NarrationVarietyStore? narrationVariety;
 
   /// Each campaign's random encounters setting.
   final EncountersStore? encounters;
@@ -316,6 +319,12 @@ class _ConversationPageState extends State<ConversationPage>
   /// Whether a turn was playing at the controller's last change: a turn
   /// that ends reloads the Characters view (#514).
   bool _wasBusy = false;
+
+  /// The fight under way (#1089), or null when there is none.
+  final _battle = ValueNotifier<Battle?>(null);
+
+  /// Counts the reads of [_battle], so an older one never replaces a newer.
+  int _battleReads = 0;
 
   /// The level-up the story has earned and the player has not dealt with
   /// yet (#572), or null.
@@ -525,8 +534,25 @@ class _ConversationPageState extends State<ConversationPage>
     if (_wasBusy && !busy) {
       unawaited(_checkLevelUp());
       unawaited(_checkSuggestions());
+      unawaited(_checkBattle());
     }
     _wasBusy = busy;
+  }
+
+  /// Reads the fight under way (#1089): after the history loads, a turn, an
+  /// Undo or a reload. One that cannot be read is not shown, rather than
+  /// shown out of date.
+  Future<void> _checkBattle() async {
+    final service = widget.characters;
+    if (service == null) return;
+    final read = ++_battleReads;
+    Battle? battle;
+    try {
+      battle = await service.battle(widget.campaignId);
+    } catch (_) {
+      battle = null;
+    }
+    if (mounted && read == _battleReads) _battle.value = battle;
   }
 
   /// Reads the places the latest turn suggested and nobody has decided on
@@ -841,6 +867,7 @@ class _ConversationPageState extends State<ConversationPage>
     _controller.dispose();
     _readiness.dispose();
     _characters?.dispose();
+    _battle.dispose();
     _input.dispose();
     super.dispose();
   }
@@ -865,7 +892,7 @@ class _ConversationPageState extends State<ConversationPage>
   }
 
   /// Opens the play settings sheet (#953), on [open] when given: Play style,
-  /// House rules, Content limits, Model, NPC actions and New places. Each
+  /// House rules, Content limits, Model, Narration variety and New places. Each
   /// section saves as its dialog did; the status lines depend on the play
   /// style, so a change reloads, and a new model may need a connection check.
   Future<void> _openSettings({CampaignSetting? open}) {
@@ -880,7 +907,7 @@ class _ConversationPageState extends State<ConversationPage>
         houseRules: widget.houseRules,
         relationshipPace: widget.relationshipPace,
         modelSettings: widget.modelSettings,
-        npcIntent: widget.npcIntent,
+        narrationVariety: widget.narrationVariety,
         encounters: widget.encounters,
         places: widget.places,
         directorMode: widget.directorMode,
@@ -1166,7 +1193,7 @@ class _ConversationPageState extends State<ConversationPage>
         widget.contentLimits != null ||
         widget.houseRules != null ||
         widget.modelSettings != null ||
-        widget.npcIntent != null ||
+        widget.narrationVariety != null ||
         widget.encounters != null;
     final settings = !hasSettings
         ? null
@@ -1335,13 +1362,22 @@ class _ConversationPageState extends State<ConversationPage>
   /// scene and objective, character status, the pacing prompt and the
   /// default models notice. On the book's facing page (#747), or above the
   /// story without the book. [compact] puts each notice's buttons under its
-  /// text (#424).
+  /// text (#424). During a fight a button opens the battle panel (#1089),
+  /// unless it is [docked] beside the story, where the status lines leave
+  /// out what it shows.
   List<Widget> _panels(
     ConversationController controller, {
     required bool compact,
+    Battle? docked,
   }) {
     final advanced = widget.advancedFeatures;
+    final shown = docked == null ? const <String>{} : battleStatusLines(docked);
     return [
+      if (_battle.value case final battle? when docked == null)
+        BattleButton(
+          battle: battle,
+          onPressed: () => showBattleSheet(context, _battle),
+        ),
       if (!_direct) const OfflineNotice(),
       if (controller.place case final place? when advanced)
         Padding(
@@ -1363,12 +1399,13 @@ class _ConversationPageState extends State<ConversationPage>
         // Hit points, conditions and how a relationship stands, as notes
         // in the margin (#750).
         for (final line in controller.characterStatus)
-          MarginNote(
-            line,
-            icon: Icons.favorite_border,
-            speaker: 'Status',
-            indent: StorybookSpacing.medium,
-          ),
+          if (!shown.contains(line))
+            MarginNote(
+              line,
+              icon: Icons.favorite_border,
+              speaker: 'Status',
+              indent: StorybookSpacing.medium,
+            ),
       if (controller.pacingPrompt case final prompt?)
         PacingPromptCard(
           message: prompt.message,
@@ -1514,7 +1551,7 @@ class _ConversationPageState extends State<ConversationPage>
   /// An open book from [_bookWidth] (#747), the window under an app bar
   /// below it.
   Widget _buildPlay(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_controller, _readiness]),
+    listenable: Listenable.merge([_controller, _readiness, _battle]),
     builder: (context, _) => LayoutBuilder(
       builder: (context, constraints) => constraints.maxWidth >= _bookWidth
           ? _buildBook(context, constraints)
@@ -1525,7 +1562,8 @@ class _ConversationPageState extends State<ConversationPage>
   /// Play in the open book (#747): the campaign's title as the book's
   /// heading, the actions in its strip, the panels on the facing page and
   /// the story filling the last page, with the composer pinned under it.
-  /// From [_dockWidth], Characters docks on the facing page.
+  /// During a fight the battle panel (#1089) fills the rest of the facing
+  /// page.
   Widget _buildBook(BuildContext context, BoxConstraints constraints) {
     final controller = _controller;
     final size = Size(constraints.maxWidth, constraints.maxHeight);
@@ -1533,11 +1571,13 @@ class _ConversationPageState extends State<ConversationPage>
       MediaQuery.paddingOf(context).deflateRect(Offset.zero & size),
     );
     final pageHeight = geometry.text.last.height;
+    final battle = _battle.value;
     return OpenBook.canvas(
       title: widget.title ?? 'Play',
       actionsBuilder: (context, width) =>
           _actions(controller, width: width, narrow: false),
-      left: _panels(controller, compact: true),
+      left: _panels(controller, compact: true, docked: battle),
+      leftCanvas: battle == null ? null : BattlePanel(battle: battle),
       canvas: Column(
         children: [
           Expanded(child: _story(controller)),

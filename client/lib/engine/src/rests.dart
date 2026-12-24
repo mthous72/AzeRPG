@@ -10,6 +10,8 @@ import 'ability_generation.dart';
 import 'check_decision.dart';
 import 'conditions.dart';
 import 'death_saves.dart';
+import 'held_bonuses.dart'
+    show bardicInspirationResource, fontOfInspirationLevel;
 import 'mechanics.dart';
 import 'models.dart';
 import 'proposal_applier.dart';
@@ -52,20 +54,31 @@ const pactMagicClasses = {'warlock'};
 /// `spell_slots_<n>`, so a character whose only class is [classKey] `warlock`
 /// and who has no `pact_slots_<n>` also restores those. [multiclass] says the
 /// sheet has two or more classes, whose `spell_slots_<n>` are never Pact slots.
+///
+/// From [bardLevel] 5 a bard's Bardic Inspiration returns too (Font of
+/// Inspiration, #1086).
 Set<String> shortRestResourcesOf(
   String? classKey,
   MechanicalState state, {
   bool multiclass = false,
+  int bardLevel = 0,
 }) {
   final keys = state.resources.keys;
-  final pact = {
+  final restored = {
+    if (bardLevel >= fontOfInspirationLevel &&
+        keys.contains(bardicInspirationResource))
+      bardicInspirationResource,
     for (final key in keys)
       if (key.startsWith(pactSlotResourcePrefix)) key,
   };
-  if (pact.isNotEmpty || multiclass || !pactMagicClasses.contains(classKey)) {
-    return pact;
+  if (multiclass || !pactMagicClasses.contains(classKey)) {
+    return restored;
+  }
+  if (restored.any((key) => key.startsWith(pactSlotResourcePrefix))) {
+    return restored;
   }
   return {
+    ...restored,
     for (final key in keys)
       if (key.startsWith(spellSlotResourcePrefix)) key,
   };

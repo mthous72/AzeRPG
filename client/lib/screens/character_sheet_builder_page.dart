@@ -912,6 +912,12 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
         'Initiative ${_signed(stats.initiative)}. '
         'Hit dice ${stats.hitDice}.',
       ),
+      if (stats.bardicInspiration case final bard?)
+        Text(
+          'Bardic Inspiration: d${bard.die}, ${bard.uses} '
+          '${bard.uses == 1 ? 'use' : 'uses'}.',
+          key: const Key('review-bardic-inspiration'),
+        ),
       _stat(sheet, 'armor_class', 'Armor class', stats.armorClass),
       _stat(
         sheet,

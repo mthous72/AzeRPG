@@ -189,8 +189,8 @@ class JournalService {
       directorNotes: director
           ? [
               ..._directorNotes(scene, beat),
-              // What was drawn for the NPCs that turn (#835): the winner is
-              // marked >>, never shown to the player.
+              // What an earlier version drew for the NPCs that turn (#835):
+              // the winner is marked >>, never shown to the player.
               for (final line in savedNpcIntentLines(turn['outcomes']))
                 'NPC action draw. $line',
               ?savedSceneDangerLine(turn['outcomes']),

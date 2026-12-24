@@ -361,7 +361,8 @@ class DeviceTurnEngine {
     OpeningContext? openingGreeting,
     int historyBudget = appHistoryTokenBudget,
     String? turnId,
-    List<NpcIntentDraw> intents = const [],
+    String? openingIdea,
+    bool variety = false,
     EncounterRoll? encounter,
     FightTurn? fight,
     bool exampleDialogue = true,
@@ -369,6 +370,7 @@ class DeviceTurnEngine {
     final campaign = context.campaign;
     // The single [deathSave] is the one-element list (#847).
     final saves = [?deathSave, ...deathSaves];
+    final inspired = fight?.inspired ?? const <String>[];
     final position = outlinePosition(
       await _store.engineState.approvedOutline(campaign.id),
     );
@@ -447,6 +449,20 @@ class DeviceTurnEngine {
                   user?.name ?? cast.firstOrNull?.character.name ?? 'someone',
             ),
           );
+    final overused = variety && !opening
+        ? overusedWording(
+            [for (final turn in history) turn.narration],
+            names: [
+              campaign.title,
+              ?user?.name,
+              ?npc?.name,
+              for (final other in cast) other.character.name,
+              for (final place in places?.locations ?? const <Location>[])
+                place.name,
+            ],
+          )
+        : const OverusedWording();
+    trace.overusedWordings = overused.count;
     // What the player's action names that the lists above left out
     // (#998): older turns are those the history does not quote.
     final older = turns == null
@@ -476,7 +492,7 @@ class DeviceTurnEngine {
         narrationStyle: true,
         npcRules: npcRules,
         npcActivity: true,
-        npcIntent: npcIntentText(intents),
+        openingIdea: openingIdeaText(openingIdea),
         sceneDanger: encounter == null ? '' : sceneDangerText(encounter),
         // The fight and this turn's attacks, already rolled (#1081).
         fight: fight == null
@@ -634,6 +650,7 @@ class DeviceTurnEngine {
       opening ? openingAction : playerInput,
       model: model,
       history: turns,
+      wordingNote: overusedWordingText(overused),
       // In place of "Player action: …": the player has not acted.
       action: opening
           ? switch (openingGreeting) {
@@ -662,10 +679,14 @@ class DeviceTurnEngine {
       // the check is not the player's to state (#527).
       // A death save (#568) comes first: it decides whether the
       // character can act at all.
-      checkResult: saves.isEmpty && check == null
+      // The dice bards gave (#1086) come before the check they may be used on.
+      checkResult: saves.isEmpty && check == null && inspired.isEmpty
           ? null
           : [
               for (final roll in saves) '[death save]\n${roll.instruction}',
+              if (inspired.isNotEmpty)
+                '[bardic inspiration]\n${inspired.join('\n')}\n'
+                    'This is final. Narrate it that way, and state no number.',
               if (check != null)
                 checkResultInstruction(
                   check,
@@ -756,6 +777,7 @@ class DeviceTurnEngine {
     required EncounterRoll? encounter,
     required String turnId,
     FightPlan? plan,
+    TurnCheck? check,
     List<DeathSaveRoll> deathSaves = const [],
   }) async {
     if (context.narrative) return null;
@@ -771,7 +793,21 @@ class DeviceTurnEngine {
       level: joining.isEmpty ? null : await _playerLevel(context),
     );
     final loaded = await _orNull(() => _targets(context, deathSaves));
-    var round = FightRound(characters: loaded?.characters ?? const {});
+    // The dice given this turn, and the one its check used, come first
+    // (#1086).
+    final gifts = _inspire(context, loaded?.characters ?? const {}, plan);
+    final people = {
+      for (final MapEntry(:key, :value) in gifts.characters.entries)
+        key: value.characterId == check?.bonusUsedBy
+            ? value.withState(check!.stateAfterBonus!)
+            : value,
+    };
+    final touched = {
+      ...gifts.changed,
+      for (final MapEntry(:key, :value) in people.entries)
+        if (value.characterId == check?.bonusUsedBy) key,
+    };
+    var round = FightRound(characters: people, changed: touched);
     // Nothing is read for a turn with nobody to roll for.
     if (plan != null &&
         loaded != null &&
@@ -784,11 +820,11 @@ class DeviceTurnEngine {
         fight: fight,
         ready: {for (final foe in before?.standing ?? const <Foe>[]) foe.name},
         characters: {
-          ...loaded.characters,
+          ...people,
           for (final foe in fight?.standing ?? const <Foe>[])
             foe.name: foe.character(env),
         },
-        sheets: _fighters(context, loaded.characters),
+        sheets: _fighters(context, people),
         turnId: turnId,
         rules: rules,
         spells: spells,
@@ -802,11 +838,13 @@ class DeviceTurnEngine {
             if (!value.creature) key: value,
         },
         changed: {
+          ...touched,
           for (final key in rolled.changed)
             if (!rolled.characters[key]!.creature) key,
         },
         rolls: rolled.rolls,
         casters: rolled.casters,
+        bonusesRolled: rolled.bonusesRolled,
       );
       if (fight != null) {
         fight = Fight([
@@ -821,8 +859,42 @@ class DeviceTurnEngine {
     if (encounter?.encounter case final met?) {
       fight = fightJoinedBy(fight, met, taken: taken);
     }
-    return FightTurn(before: before, fight: fight, round: round);
+    return FightTurn(
+      before: before,
+      fight: fight,
+      round: round,
+      inspired: gifts.lines,
+      inspirationGiven: gifts.given,
+      inspiredBy: {
+        for (final gift in plan?.inspire ?? const <PlannedInspiration>[])
+          gift.by.toLowerCase(),
+      },
+      bonusesRolled: round.bonusesRolled + (check?.bonusUsedBy == null ? 0 : 1),
+    );
   }
+
+  /// What [plan]'s uses of Bardic Inspiration do to [characters] (#1086). The
+  /// same for the same turn, so the check and the round agree on it.
+  static InspirationResult _inspire(
+    TurnContext context,
+    Map<String, MechanicalCharacter> characters,
+    FightPlan? plan,
+  ) => giveInspiration(
+    plan?.inspire ?? const [],
+    characters,
+    bardLevels: _bardLevels(context, characters),
+  );
+
+  /// The bard levels of those of [characters] who have any.
+  static Map<String, int> _bardLevels(
+    TurnContext context,
+    Map<String, MechanicalCharacter> characters,
+  ) => {
+    for (final MapEntry(:key, :value) in characters.entries)
+      if (bardLevelOf(characterSheetOf(context.card(value.characterId)))
+          case final level when level > 0)
+        key: level,
+  };
 
   /// What the engine rolls each of [characters]' attacks and healing with.
   static Map<String, FighterSheet> _fighters(
@@ -894,18 +966,12 @@ class DeviceTurnEngine {
     for (final other in context.cast) other.character.name,
   ];
 
-  /// The draw of what the NPCs do this turn (#835): asks the model for
-  /// candidate actions for each NPC that may act, reads them, and draws one
-  /// per NPC with a seed from [turnId]. Empty when there is nobody to ask
-  /// for, or the reply could not be used (asked once more first): the turn
-  /// is then narrated without a draw, never blocked.
-  ///
-  /// [complete] sends [messages] and returns the reply's text. It may throw
-  /// an `InferenceException`, which the caller handles: this only reads.
-  Future<List<NpcIntentDraw>> decideIntents({
+  /// How the story opens, drawn from several openings [complete] is asked
+  /// for, or null when its reply cannot be read. A failure of [complete]
+  /// itself is the caller's to handle. Only for an opening with no card
+  /// greeting or opening hook, which already say how it opens.
+  Future<String?> decideOpening({
     required TurnContext context,
-    required List<Map<String, dynamic>> existing,
-    required String playerInput,
     required String turnId,
     required ModelOverrides defaults,
     required TurnTrace trace,
@@ -916,78 +982,31 @@ class DeviceTurnEngine {
     complete,
   }) async {
     final campaign = context.campaign;
-    final cast = [
-      ?context.npc,
-      for (final other in context.cast) other.character,
-    ];
-    // A character at 0 hit points does not act.
-    final down =
-        await _orNull(
-          () async => {
-            for (final character in cast)
-              if (isDown(await _mechanicalState(context, character.id)))
-                character.id,
-          },
-        ) ??
-        const <String>{};
-    final npcs = [
-      for (final character in cast)
-        if (!down.contains(character.id))
-          (
-            name: character.name,
-            description: cutText(character.description, 300),
-            activity: character.id == context.npc?.id
-                ? campaign.primaryNpcState?.currentActivity
-                : null,
-          ),
-    ];
-    if (npcs.isEmpty) return const [];
-    final position = await _orNull(
-      () async => outlinePosition(
-        await _store.engineState.approvedOutline(campaign.id),
+    final settings = effectiveModelSettings(campaign, defaults: defaults);
+    final text = await complete(
+      openingIdeaMessages(
+        premise: cutText(campaign.premise, 2000),
+        tone: cutText(campaign.promptSettings.storyTone, 500),
+        player: context.user?.name,
+        cast: [
+          for (final character in [
+            ?context.user,
+            ?context.npc,
+            for (final other in context.cast) other.character,
+          ])
+            '${character.name}: ${cutText(character.description, 300)}',
+        ],
+      ),
+      ModelOverrides(
+        model: settings.model,
+        temperature: 0.9,
+        maxOutputTokens: 1200,
       ),
     );
-    final settings = effectiveModelSettings(campaign, defaults: defaults);
-    final scene = position?.scene;
-    final beat = position?.beat;
-    final messages = npcIntentMessages(
-      npcs: npcs,
-      playerInput: playerInput,
-      player: context.user?.name,
-      sceneContext: [
-        if (scene != null)
-          'Scene: ${scene.title}\nObjective: ${scene.objective}',
-        if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
-      ].join('\n'),
-      lastNarration: existing.isEmpty
-          ? ''
-          : cutTextStart(
-              stripSpeakerTags(_text(existing.last['narration'])),
-              800,
-            ),
-    );
-    final names = [for (final npc in npcs) npc.name];
-    NpcIntentReading? reading;
-    // Asked again once when the reply cannot be used (it may be a slip).
-    for (var attempt = 1; attempt <= 2; attempt++) {
-      final text = await complete(
-        messages,
-        ModelOverrides(
-          model: settings.model,
-          temperature: 0.9,
-          maxOutputTokens: 1200,
-        ),
-      );
-      reading = readNpcIntents(text, names: names);
-      if (reading.sound) break;
-    }
-    final intents = reading?.intents ?? const <NpcIntent>[];
-    if (reading != null && !reading.sound && intents.isEmpty) {
-      trace.npcIntentFailed = true;
-    }
-    final draws = drawNpcIntents(intents, turnId);
-    trace.npcIntentDrawn = draws.length;
-    return draws;
+    final idea = drawOpeningIdea(readOpeningIdeas(text), turnId);
+    trace.openingDrawn = idea != null;
+    trace.openingIdeaFailed = idea == null;
+    return idea;
   }
 
   /// Asks a model whether [playerInput] needs a narrative check before it
@@ -1030,6 +1049,7 @@ class DeviceTurnEngine {
     )
     complete,
     void Function(FightPlan plan)? onPlan,
+    List<DeathSaveRoll> deathSaves = const [],
   }) async {
     // A Narrative campaign rolls nothing, and asks nothing.
     if (context.narrative) return null;
@@ -1072,17 +1092,42 @@ class DeviceTurnEngine {
     trace.model = settings.model;
     // The device's own settings: house rules and engine rules (#670).
     final rules = context.engineRules;
+    // Who is a bard and who holds a die (#1086): only then is a player
+    // story's model asked for them, and whether a companion makes the check.
+    final present =
+        (await _orNull(() => _targets(context, deathSaves)))?.characters ??
+        const <String, MechanicalCharacter>{};
+    final bards = [
+      for (final key in _bardLevels(context, present).keys) present[key]!.name,
+    ];
+    final companions = [
+      if (!gameMaster)
+        for (final MapEntry(:key, :value) in present.entries)
+          if (key != MechanicalTarget.player) value,
+    ];
+    final offered =
+        bards.isNotEmpty ||
+            companions.any((one) => one.state.heldBonuses.isNotEmpty)
+        ? [
+            for (final one in companions)
+              if (!isDown(one.state)) one.name,
+          ]
+        : const <String>[];
     // The turn's attacks are asked for in the same reply (#1081).
     final foes = savedFight(existing)?.standing ?? const <Foe>[];
     final messages = checkDecisionMessages(
-      fighting: fightPlanRequest(
-        allies: [
-          ?context.user?.name,
-          for (final character in cast)
-            if (!down.contains(character.name)) character.name,
-        ],
-        foes: [for (final foe in foes) foe.name],
-      ),
+      fighting: [
+        fightPlanRequest(
+          allies: [
+            ?context.user?.name,
+            for (final character in cast)
+              if (!down.contains(character.name)) character.name,
+          ],
+          foes: [for (final foe in foes) foe.name],
+        ),
+        if (bards.isNotEmpty) inspirationRequest(bards),
+        if (offered.isNotEmpty) companionCheckRequest(offered),
+      ].join('\n\n'),
       playerInput: playerInput,
       sceneContext: [
         if (scene != null)
@@ -1115,7 +1160,15 @@ class DeviceTurnEngine {
       return (
         parseCheckDecision(
           reply.text,
-          cast: gameMaster ? [for (final c in cast) c.name] : null,
+          cast: gameMaster
+              ? [for (final c in cast) c.name]
+              : offered.isEmpty
+              ? null
+              : [
+                  MechanicalTarget.player,
+                  ?context.user?.name,
+                  for (final one in companions) one.name,
+                ],
         ),
         reply.cutOff,
       );
@@ -1132,11 +1185,17 @@ class DeviceTurnEngine {
     final decision = reply.decision;
     if (decision == null) return null;
     // An attack is rolled as one, and is not a check as well.
-    final acting = gameMaster ? decision.character : context.user?.name;
+    final companion = companions
+        .where((one) => one.name == decision.character)
+        .firstOrNull;
+    final acting = gameMaster
+        ? decision.character
+        : companion?.name ?? context.user?.name;
     if (plan?.attacks.any(
           (attack) =>
               attack.attacker.toLowerCase() == acting?.trim().toLowerCase() ||
               (!gameMaster &&
+                  companion == null &&
                   attack.attacker.toLowerCase() == MechanicalTarget.player),
         ) ??
         false) {
@@ -1162,6 +1221,19 @@ class DeviceTurnEngine {
       // An NPC with no sheet or state rolls with scores of 10.
       stats =
           await _orNull(() => _checkStats(context, npc.id)) ?? CheckStats.none;
+    } else if (decision.characterUnknown) {
+      // As above: not the player's roll either (#1086).
+      trace.checkActorUnknown = true;
+      return null;
+    } else if (companion != null) {
+      if (isDown(companion.state)) {
+        trace.checkActorDown = true;
+        return null;
+      }
+      actor = companion.name;
+      stats =
+          await _orNull(() => _checkStats(context, companion.characterId)) ??
+          CheckStats.none;
     }
     final request = checkRequest(
       decision,
@@ -1173,15 +1245,48 @@ class DeviceTurnEngine {
     trace.checkRolled = true;
     final effects = checkAdvantageOf(decision, stats: stats, rules: rules);
     final engine = NarrativeCheckEngine(env: env);
+    final result = switch (effects.autoFail) {
+      // A condition fails the save: no roll (#877).
+      final reason? => engine.autoFail(request, reason),
+      null => engine.resolve(request),
+    };
+    // A die the character holds, one given this turn too, is rolled when the
+    // check fails and could still succeed (#1086).
+    final roller = _inspire(context, present, plan).characters.entries
+        .where(
+          (entry) => actor == null
+              ? entry.key == MechanicalTarget.player
+              : entry.value.name == actor,
+        )
+        .firstOrNull
+        ?.value;
+    final helped =
+        roller == null || effects.autoFail != null || result.breakdown.success
+        ? null
+        : rollHeldBonus(
+            roller.state,
+            shortBy: result.breakdown.dc - result.breakdown.total,
+            turnId: turnId,
+            characterId: roller.characterId,
+          );
+    if (helped == null) {
+      return TurnCheck(request, result, advantage: effects, actor: actor);
+    }
+    // The same seed, so the same d20, with the die among its modifiers.
+    final raised = NarrativeCheckRequest.validate({
+      ...request.json,
+      'other_modifier': (request.otherModifier + helped.bonus.amount).clamp(
+        -100,
+        100,
+      ),
+    }, env);
     return TurnCheck(
-      request,
-      switch (effects.autoFail) {
-        // A condition fails the save: no roll (#877).
-        final reason? => engine.autoFail(request, reason),
-        null => engine.resolve(request),
-      },
-      advantage: effects,
+      raised,
+      engine.resolve(raised),
+      advantage: effects.withAdjustment(helped.bonus),
       actor: actor,
+      bonusUsedBy: roller!.characterId,
+      stateAfterBonus: helped.state,
     );
   }
 
@@ -1250,7 +1355,6 @@ class DeviceTurnEngine {
     TurnCheck? check,
     DeathSaveRoll? deathSave,
     List<DeathSaveRoll> deathSaves = const [],
-    List<NpcIntentDraw> intents = const [],
     EncounterRoll? encounter,
     FightTurn? fight,
     String? opening,
@@ -1398,15 +1502,6 @@ class DeviceTurnEngine {
       for (final warning in shownWarnings) warning.outcome(env: env).json,
       if (!narrative)
         for (final roll in saves) roll.turnOutcome(env: env).json,
-      // What was drawn for the NPCs (#835): kept with the turn, so Undo
-      // removes it with the turn. Not authoritative, and for the director
-      // only.
-      if (intents.isNotEmpty)
-        TurnOutcome.validate({
-          'kind': npcIntentOutcomeKind,
-          'payload': npcIntentOutcomePayload(intents),
-          'authoritative': false,
-        }, env).json,
       // The scene's danger and the encounter roll, for the director only.
       // Kept on the turn, so Undo brings back the score before it.
       if (danger case final payload?)
@@ -1535,6 +1630,8 @@ class DeviceTurnEngine {
         : fought.fight.standing.length;
     trace.fightEnded = fought?.ended ?? '';
     trace.attacksRolled = played?.round.rolls.length ?? 0;
+    trace.inspirationGiven = played?.inspirationGiven ?? 0;
+    trace.heldBonusesRolled = played?.bonusesRolled ?? 0;
     // Fixed words only, never the model's text.
     trace.fightRejectionReasons = TurnTrace.joinedWords([
       ...?started?.rejected,
@@ -1894,6 +1991,13 @@ class DeviceTurnEngine {
         ),
         attacksRolled: round?.rolls.isNotEmpty ?? false,
         slotsSpentBy: round?.casters ?? const {},
+        inspiredBy: {
+          for (final MapEntry(:key, :value) in characters.entries)
+            if ({key, value.name}.any(
+              (name) => fight?.inspiredBy.contains(name.toLowerCase()) ?? false,
+            ))
+              key,
+        },
       ),
     );
     if (saved.isEmpty) return result;
@@ -2107,6 +2211,7 @@ class DeviceTurnEngine {
         sheet?.classKey,
         state,
         multiclass: sheet?.isMulticlass ?? false,
+        bardLevel: bardLevelOf(sheet),
       ),
     );
   }
@@ -2132,7 +2237,10 @@ class DeviceTurnEngine {
     final mechanical = context.card(characterId)?['mechanical'];
     if (mechanical is Map) {
       try {
-        card = MechanicalState.validate(mechanical, env);
+        card = withBardicInspiration(
+          MechanicalState.validate(mechanical, env),
+          characterSheetOf(context.card(characterId)),
+        );
       } on EngineValueError {
         // An unreadable card has no state to start from.
       }
@@ -2580,6 +2688,10 @@ class FightTurn {
     required this.before,
     required this.fight,
     required this.round,
+    this.inspired = const [],
+    this.inspirationGiven = 0,
+    this.inspiredBy = const {},
+    this.bonusesRolled = 0,
   });
 
   /// The fight the turn before left, or null.
@@ -2590,6 +2702,17 @@ class FightTurn {
 
   /// The attacks, with the campaign's characters after them.
   final FightRound round;
+
+  /// Each Bardic Inspiration die given or refused this turn (#1086), as the
+  /// player and the narration are told, and how many were given.
+  final List<String> inspired;
+  final int inspirationGiven;
+
+  /// The names, in lower case, of the bards the plan had give one.
+  final Set<String> inspiredBy;
+
+  /// How many held dice were rolled, for the check and the attacks.
+  final int bonusesRolled;
 }
 
 /// A narrative check rolled for a turn: what was rolled and the result.
@@ -2599,6 +2722,8 @@ class TurnCheck {
     this.result, {
     this.advantage = CheckAdvantage.none,
     this.actor,
+    this.bonusUsedBy,
+    this.stateAfterBonus,
   });
 
   final NarrativeCheckRequest request;
@@ -2608,8 +2733,14 @@ class TurnCheck {
   final CheckAdvantage advantage;
 
   /// The name of the character the check was rolled for, in a game master
-  /// story (#848); null for a player's check.
+  /// story (#848), or a player story's companion (#1086); null for a player's
+  /// check.
   final String? actor;
+
+  /// The ID of the character whose held die the check used (#1086), and their
+  /// state without it; null when it used none.
+  final String? bonusUsedBy;
+  final MechanicalState? stateAfterBonus;
 
   /// The result as the player is shown it.
   String get summary =>
