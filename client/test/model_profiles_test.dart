@@ -120,6 +120,14 @@ void main() {
     }
   });
 
+  test('the default output limit is the profile\'s, else the app\'s', () {
+    expect(defaultOutputTokensFor('openrouter', _qwen), 4096);
+    expect(defaultOutputTokensFor('openrouter', _qwen, reasoning: true), 8192);
+    expect(defaultOutputTokensFor('openrouter', _otherModel), 2048);
+    expect(defaultOutputTokensFor('openrouter', null), 2048);
+    expect(defaultOutputTokensFor('openai', _qwen), 2048);
+  });
+
   group('a Qwen4 story turn', () {
     test('sends the schema, session and limits', () async {
       final game = _Game();
@@ -250,7 +258,7 @@ void main() {
       return (trace, events);
     }
 
-    test('is discarded and asked for once more', () async {
+    test('is discarded and asked for again', () async {
       final game = _Game(
         reply: (request) => request == 1 ? _Game.ok(cut) : _Game.ok(),
       );
@@ -268,11 +276,11 @@ void main() {
       expect(shown, 'The gate creaks.');
     });
 
-    test('a second time is kept, as a reply cut off is', () async {
+    test('every time is kept, as a reply cut off is', () async {
       final game = _Game(reply: (_) => _Game.ok(cut));
       final (trace, _) = await play(game);
 
-      expect(game.bodies, hasLength(2));
+      expect(game.bodies, hasLength(1 + DirectTurnProvider.maxCutResends));
       expect(trace.cutOff, isTrue);
       expect(trace.savedTurnId, 't1');
     });
@@ -393,6 +401,16 @@ void main() {
     );
     expect(reply.problem, TurnReplyProblem.proposalsInNarration);
     expect(reply.narration, isEmpty);
+    // JSON the player typed, quoted back.
+    expect(
+      readTurnReply(
+        jsonEncode({
+          'narration': 'You say {"narration": "x", "proposals": []}.',
+          'proposals': <Object>[],
+        }),
+      ).problem,
+      isNull,
+    );
     expect(
       readTurnReply(
         jsonEncode({

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/campaign_prompt_settings.dart';
 import '../../services/inference_client.dart';
+import '../../services/model_profiles.dart';
 import '../../services/openrouter_model_catalog.dart';
 import '../../services/openrouter_models.dart';
 import '../../theme/storybook_theme.dart';
@@ -84,7 +85,7 @@ class _ModelPickerFieldState extends State<ModelPickerField> {
     return tokens == null ||
             tokens < minOutputTokens ||
             tokens > maxOutputTokensLimit
-        ? defaultMaxOutputTokens
+        ? defaultOutputTokensFor(openRouterProviderId, _chosenId)
         : tokens;
   }
 

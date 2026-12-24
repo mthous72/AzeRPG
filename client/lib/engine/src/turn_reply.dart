@@ -574,8 +574,10 @@ TurnReply _failed(String format, String problem) =>
     TurnReply(narration: '', format: format, problem: problem);
 
 /// The narration and proposals of a decoded reply object.
-/// The reply's own `proposals": [`, which no story text holds.
-final _proposalsKey = RegExp(r'proposals"\s*:\s*\[');
+/// The reply's own `proposals": [` run into the story text. It has no quote
+/// mark before it: an unescaped one would have ended the text. JSON a player
+/// typed, which the narration may quote, has one.
+final _proposalsKey = RegExp(r'(?<!")proposals"\s*:\s*\[');
 
 TurnReply _read(Object? decoded, String format, Set<String> repairs) {
   TurnReply failed(String problem) => TurnReply(

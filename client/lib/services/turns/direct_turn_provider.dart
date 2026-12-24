@@ -601,9 +601,9 @@ class DirectTurnProvider implements TurnProvider {
     // checked as a whole below.
     final gated = context.ages.minors.isNotEmpty || context.explicitChosen;
     var held = '';
-    // Whether a reply cut short at an unescaped quote mark was asked for
-    // again (#1162): once a turn.
-    var cutResent = false;
+    // How many replies cut short at an unescaped quote mark were asked for
+    // again (#1162).
+    var cutResends = 0;
     // Sent again at most once after a failure that may clear (#530), and
     // at most once on the backup, only while no narration has been shown,
     // so none is shown twice (see [_transientWait] and [_switchOrFail]).
@@ -666,12 +666,12 @@ class DirectTurnProvider implements TurnProvider {
           // Its usage never came, so its host is not known.
           trace.recordRequest(TurnRequest.story, null);
           trace.requestFailures.add('${TurnRequest.story}:cut_at_quote');
-          if (cutResent) {
+          if (cutResends == maxCutResends) {
             // Kept as a reply cut off at its limit is (#481).
             trace.cutOff = true;
             break;
           }
-          cutResent = true;
+          cutResends++;
           if (narration.emitted.isNotEmpty) yield const TurnEvent.restart();
           raw.clear();
           narration = TurnReplyStream();
@@ -989,6 +989,11 @@ class DirectTurnProvider implements TurnProvider {
     requestId: trace.requestId,
     code: turnAbortedCode,
   );
+
+  /// The most times a turn asks again for a story cut short at an unescaped
+  /// quote mark (#1162). About one reply in 40 is, and one in 10 when the
+  /// model reasons.
+  static const maxCutResends = 2;
 
   /// What the player is told when a reply was cut off at the output token
   /// limit and kept (#481).

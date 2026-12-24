@@ -44,7 +44,7 @@ One per turn, in both provider modes, logged when the turn ends.
 | `move_proposals_rejected` | How many of the model's move proposals the engine refused. The turn is saved all the same. |
 | `reply_format` | Where the reply's JSON was: `structured` (the reply was the JSON object), `structured_after_text` (a short text came before it and was hidden from the player), `text_then_structured` (longer story text came before it, on its own line: the text is the narration and the JSON was hidden, #653) or `plain` (no JSON object, so no proposals). Offline turns are `structured`. Empty for a replayed turn. |
 | `reply_repairs` | What the reply needed to be read, comma-joined, or empty: see [Repair words](#repair-words). |
-| `reply_problem` | Why the reply could not be read, or empty: `not_json` (the object does not decode), `cut_off` (it never closes), `no_narration` (no narration text), `proposals_not_a_list` or `proposal_not_an_object`. The turn then fails with `model_invalid_output`. |
+| `reply_problem` | Why the reply could not be read, or empty: `not_json` (the object does not decode), `cut_off` (it never closes), `no_narration` (no narration text), `proposals_not_a_list`, `proposal_not_an_object` or `proposals_in_narration` (the proposals were written inside the story text, #1162). The turn then fails with `model_invalid_output`. |
 | `proposals_read` | How many proposals the reply held, of any type. |
 | `location_proposals_read` | How many of them were location proposals. |
 | `move_proposals_read` | How many of them were move proposals. |
@@ -78,7 +78,9 @@ One per turn, in both provider modes, logged when the turn ends.
 | `duration_ms` | Time from the start of the turn until it ended. |
 | `error_type` | Only for `client_unexpected`: the exception type, never its message. |
 | `opening` | Present only on a campaign's opening turn: `card` (a card's greeting as written: offline mode, and direct mode before #477), `rewritten` (a card's greeting rewritten by the model, direct mode, #477), `generated` (written by the model with no greeting, direct mode) or `template` (offline mode). Kept on replay. |
-| `cut_off` | Present only, as `true`, when the provider cut the reply off at the output token limit after narration arrived: the turn kept the narration and skipped its state updates (#481). |
+| `cut_off` | Present only, as `true`, when the provider cut the reply off at the output token limit after narration arrived: the turn kept the narration and skipped its state updates (#481). Also set when a reply was still cut short at a quote mark after two more tries (`cut_at_quote`, #1162). |
+| `requests` | Every model request of the turn that reported its usage, in order, as `purpose@host` (#1162): `check`, `opening`, `story` or `updates` (the follow-up for a reply with no JSON object, #694), and the OpenRouter host that served it, such as `story@DeepInfra`. `-` when no host was named, `other` when the name was not a short plain one. |
+| `request_failures` | Present when a request of the turn failed: each one's purpose and error code, in order, such as `story:provider_timeout` (#1162). `story:cut_at_quote` is a story asked for again because it stopped at an unescaped quote mark. |
 | `object_missing` | Present only, as `true`, when the story reply came whole but with no JSON object, only prose, so it carried no state updates (#694). |
 | `updates_recovered` | With `object_missing`: `true` when one follow-up request recovered the updates (saved with the narration as shown), `false` when it failed or could not be read and the player was told the updates were skipped. |
 | `limit` | Present only when a provider said a free limit was reached during the turn (#448): `rate` (too many requests) or `quota` (a quota used up). |

@@ -120,6 +120,9 @@ and the pre-push hook never run it. It runs only by explicit path, and skips wit
 | `AZERPG_PLAYTEST_LABEL` | label in the report name | the branch, or `detached-<short sha>` |
 | `AZERPG_PLAYTEST_OUT` | report folder | `../thoughts/shared/playtests` (from `client/`) |
 | `AZERPG_PLAYTEST_BASE_URL` | the provider's base URL, for a fake server | none |
+| `AZERPG_PLAYTEST_HISTORY` | the earlier turns' token budget and most turns to quote, as `tokens:turns` (such as `3000:16`), in place of the model's own (#1162) | the model's own |
+| `AZERPG_PLAYTEST_PRESENCE` | the presence penalty on story turns, in place of the model's own (#1162) | the model's own |
+| `AZERPG_PLAYTEST_REPLIES` | a file every story reply is added to as the model wrote it, one JSON line each, to see what breaks replies (#1162) | none |
 | `AZERPG_PLAYTEST_REASONING` | `light`: OpenRouter is asked for minimal reasoning on story turns and story summaries, as the app does by default (#481, #499); `model`: the campaign's reasoning switch is on and the model reasons as it likes. Anything else fails the run before any request. Not supported at `e03036e`, where it is reported as unsupported and ignored | `light` |
 | `AZERPG_PLAYTEST_BACKUP_PROVIDER` | a backup for story turns (#494): `openrouter`, a paid provider ID or a catalog provider ID | none (no backup) |
 | `AZERPG_PLAYTEST_BACKUP_MODEL` | the backup's model ID | the backup provider's first catalog model (OpenRouter: the app's default; a paid provider: its default story model) |
