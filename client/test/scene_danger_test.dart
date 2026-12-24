@@ -165,6 +165,56 @@ void main() {
     }
   });
 
+  test('a leader brings followers, within the limit for one creature', () {
+    final names = {for (final monster in monsters) monster.name};
+    expect(names, containsAll(encounterFollowers.keys));
+    expect(names, containsAll(encounterFollowers.values));
+    SrdMonster named(String name) =>
+        monsters.singleWhere((m) => m.name == name);
+    final boss = named('Goblin Boss');
+    final warrior = named('Goblin Warrior');
+    const scene = SceneDanger(danger: 1, terrain: 'forest');
+    final seen = <int>{};
+    for (var i = 0; i < 200; i++) {
+      final encounter = rollEncounter(
+        scene,
+        'turn-$i',
+        monsters: [boss, warrior],
+        level: 4,
+        requested: true,
+      ).encounter!;
+      if (encounter.monster!.name != boss.name) continue;
+      expect(encounter.count, 1);
+      expect(encounter.follower!.name, warrior.name);
+      expect(
+        boss.challenge + encounter.followers * warrior.challenge,
+        lessThanOrEqualTo(maxChallenge(1, 4)),
+      );
+      seen.add(encounter.followers);
+    }
+    expect(seen, {1, 2, 3, 4});
+  });
+
+  test('the narration and the fight get the leader and the followers', () {
+    SrdMonster named(String name) =>
+        monsters.singleWhere((m) => m.name == name);
+    final encounter = Encounter(
+      EncounterKind.creature,
+      monster: named('Goblin Boss'),
+      follower: named('Goblin Warrior'),
+      followers: 2,
+    );
+    final text = sceneDangerText(EncounterRoll(encounter: encounter));
+    expect(text, contains('exactly 1 Goblin Boss'));
+    expect(text, contains('leading exactly 2'));
+    final fight = fightJoinedBy(null, encounter)!;
+    expect(fight.foes, hasLength(3));
+    expect(
+      fight.foes.where((f) => f.name.startsWith('Goblin Warrior')),
+      hasLength(2),
+    );
+  });
+
   test('huge creatures and swarms come alone', () {
     for (final m in monsters) {
       if (m.size == 'huge' || m.name.startsWith('Swarm of ')) {
