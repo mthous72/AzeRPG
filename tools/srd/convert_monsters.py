@@ -1,8 +1,9 @@
 """Build AzeRPG's bundled monster list for story encounters.
 
-Keeps only a name, size, type, challenge rating, armor class, hit points, one attack and terrains
-for each creature: no other statistics and no text. The attack is the one that does the most damage
-on average, as its name, bonus and damage; a few creatures have none in the data. The creatures are the SRD 5.2.1's, from the Open5e API (document
+Keeps only a name, size, type, challenge rating, armor class, hit points, saving throw bonuses, one
+attack and terrains for each creature: no other statistics and no text. The attack is the one that
+does the most damage on average, as its name, bonus and damage. The saves are in the order strength,
+dexterity, constitution, intelligence, wisdom, charisma. The creatures are the SRD 5.2.1's, from the Open5e API (document
 srd-2024). That document has no terrains, so they are taken from the creature of the same name in
 Open5e's srd-2014 document (SRD 5.1); RENAMED lists the ones the 2024 rules renamed. Open5e lists
 both documents as CC-BY-4.0. A creature with no terrain is left out, and so is one that is no
@@ -15,6 +16,7 @@ Usage, from the repository root (needs the network; standard library only):
 
 import argparse
 import json
+import re
 import urllib.request
 from pathlib import Path
 
@@ -51,6 +53,12 @@ def fetch(document):
     return data["results"]
 
 
+TEXT_ATTACK = re.compile(
+    r"Attack Roll: \+(\d+).*?(\d+d\d+(?: \+ \d+)?)\)? (\w+) damage", re.DOTALL
+)
+SAVES = ("strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma")
+
+
 def attack(creature):
     """The creature's hardest attack, such as 'Bite +4, 1d6+2 piercing', or None."""
     best, most = None, 0
@@ -66,7 +74,15 @@ def attack(creature):
                 kind = (hit.get("damage_type") or {}).get("key", "")
                 damage = f"{count}{die.lower()}" + (f"{bonus:+d}" if bonus else "")
                 best = f"{action['name']} {hit['to_hit_mod']:+d}, {damage} {kind}".strip()
-    return best
+    if best:
+        return best
+    # A few creatures have an attack only in its text.
+    for action in creature["actions"]:
+        found = TEXT_ATTACK.search(action["desc"])
+        if found:
+            hit, damage, kind = found.groups()
+            return f"{action['name']} +{hit}, {damage.replace(' ', '')} {kind.lower()}"
+    return None
 
 
 def main():
@@ -92,7 +108,8 @@ def main():
             continue
         monster = {
             "name": name, "size": creature["size"]["key"], "type": kind, "cr": rating,
-            "ac": creature["armor_class"], "hp": creature["hit_points"], "terrains": found,
+            "ac": creature["armor_class"], "hp": creature["hit_points"],
+            "saves": [creature["saving_throws_all"][a] for a in SAVES], "terrains": found,
         }
         hit = attack(creature)
         if hit:

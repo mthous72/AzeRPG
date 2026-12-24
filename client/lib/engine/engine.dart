@@ -72,6 +72,7 @@ export 'src/reply_json.dart';
 export 'src/rules.dart';
 export 'src/scene_presence.dart';
 export 'src/fight.dart';
+export 'src/fight_round.dart';
 export 'src/scene_danger.dart';
 export 'src/schema.dart';
 export 'src/sheet_derivation.dart';

@@ -239,6 +239,7 @@ class TurnStreamClient {
         'encounter': trace.encounter,
         'foes': trace.foes,
         'fight_ended': trace.fightEnded,
+        'attacks_rolled': trace.attacksRolled,
         'fight_rejection_reasons': trace.fightRejectionReasons,
         'check_decision_unreadable': trace.checkDecisionUnreadable,
         'check_actor_unknown': trace.checkActorUnknown,

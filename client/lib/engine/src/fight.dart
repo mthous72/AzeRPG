@@ -43,9 +43,9 @@ const fightContract =
     'When a fight breaks out with anyone else who is not a listed character, add:\n'
     '{"type": "$fightProposal", "updates": {"change": "started", "foes": [{"name": "<short name, such as Drow scout>", "like": "<the closest D&D monster, such as Scout>", "count": <1 to $maxGroupSize>}]}, "reason": "<why>"}\n'
     'When one flees, surrenders or stops fighting: "updates": {"change": "left", "foe": "<name as listed>"}. When the whole fight is over before every foe is down: "updates": {"change": "ended"}.\n'
-    'When a foe is hurt, healed or gets a condition, add a "mechanical_change" with its name as listed, number included, as "character". One attack hurts one foe. '
-    'Damage fits the weapon or spell, and an attack whose check failed does none. A foe hits a character when its attack would beat their armor class. '
-    'A foe at 0 hit points is dead: do not narrate a death the engine has not been given the damage for.';
+    'The engine rolls every attack, by the characters and by their foes, and all damage. This turn\'s attacks, when there are any, are listed with their results: tell those, and no others. '
+    'Never decide yourself that an attack hits, misses or kills, and never narrate a death the engine has not listed. '
+    'When a foe gets or loses a condition, or is healed, add a "mechanical_change" with its name as listed, number included, as "character".';
 
 /// One creature or person the characters fight.
 class Foe {
@@ -56,6 +56,7 @@ class Foe {
     required this.maximum,
     this.like,
     this.attack,
+    this.saves = const [],
     this.conditions = const [],
     this.left = false,
   });
@@ -71,6 +72,10 @@ class Foe {
 
   /// Its attack, such as `Bite +4, 1d6+2 piercing`.
   final String? attack;
+
+  /// Its saving throw bonuses, in the order of `checkAbilities`; none known
+  /// counts as 0.
+  final List<int> saves;
   final List<String> conditions;
 
   /// Whether it fled, gave up or stopped fighting.
@@ -85,6 +90,7 @@ class Foe {
     hitPoints: hitPoints ?? this.hitPoints,
     maximum: maximum,
     attack: attack,
+    saves: saves,
     conditions: conditions ?? this.conditions,
     left: left ?? this.left,
   );
@@ -96,6 +102,7 @@ class Foe {
     'hit_points': hitPoints,
     'hit_points_maximum': maximum,
     'attack': ?attack,
+    if (saves.isNotEmpty) 'saves': saves,
     if (conditions.isNotEmpty) 'conditions': conditions,
     if (left) 'left': true,
   };
@@ -120,6 +127,7 @@ class Foe {
     final like = json['like'];
     final attack = json['attack'];
     final conditions = json['conditions'];
+    final saves = json['saves'];
     return Foe(
       name: name,
       like: like is String ? like : null,
@@ -127,6 +135,7 @@ class Foe {
       hitPoints: now,
       maximum: most,
       attack: attack is String ? attack : null,
+      saves: saves is List ? saves.whereType<int>().toList() : const [],
       conditions: conditions is List
           ? conditions.whereType<String>().toList()
           : const [],
@@ -210,25 +219,53 @@ Map<Object?, Object?>? _payload(Object? outcomes) {
 /// The fight a turn starts with: the one under way after [existing], and the
 /// creatures [encounter] brings. Null when there is neither. [taken] are the
 /// characters' names, which no foe may have.
+/// [joining], the foes the player's action turns on (see `FightPlan`), join
+/// it with the numbers of [monsters].
 Fight? fightAtStart(
   List<Map<String, dynamic>> existing,
   Encounter? encounter, {
   Iterable<String> taken = const [],
+  List<PlannedFoe> joining = const [],
+  List<SrdMonster> monsters = const [],
+  int? level,
 }) {
-  final fight = savedFight(existing);
-  final monster = encounter?.monster;
+  final fight = joinFight(
+    savedFight(existing),
+    joining,
+    monsters: monsters,
+    taken: taken,
+    level: level,
+  );
+  return encounter == null
+      ? fight
+      : fightJoinedBy(fight, encounter, taken: taken);
+}
+
+/// [fight] with the creatures [encounter] brings, when it is a listed one.
+Fight? fightJoinedBy(
+  Fight? fight,
+  Encounter encounter, {
+  Iterable<String> taken = const [],
+}) {
+  final monster = encounter.monster;
   if (monster == null) return fight;
   return _join(
     fight,
     name: monster.name,
-    count: encounter!.count,
+    count: encounter.count,
     taken: taken,
     stats: _Stats.of(monster),
   );
 }
 
 class _Stats {
-  const _Stats(this.armorClass, this.hitPoints, {this.like, this.attack});
+  const _Stats(
+    this.armorClass,
+    this.hitPoints, {
+    this.like,
+    this.attack,
+    this.saves = const [],
+  });
 
   _Stats.of(SrdMonster monster)
     : this(
@@ -236,12 +273,14 @@ class _Stats {
         monster.hitPoints,
         like: monster.name,
         attack: monster.attack,
+        saves: monster.saves,
       );
 
   final int armorClass;
   final int hitPoints;
   final String? like;
   final String? attack;
+  final List<int> saves;
 }
 
 /// [fight] with [count] more foes called [name], numbered when there is more
@@ -273,6 +312,7 @@ Fight _join(
         hitPoints: stats.hitPoints,
         maximum: stats.hitPoints,
         attack: stats.attack,
+        saves: stats.saves,
       ),
     );
   }
@@ -321,11 +361,21 @@ _Stats _statsFor(
 }
 
 /// The turn text for the [fight] under way, or '' for none.
-String fightText(Fight? fight) => fight == null
-    ? ''
-    : 'The fight under way, kept by the engine:\n'
-          '${[for (final foe in fight.foes) foe.standing ? '- ${foe.name}: ${foe.hitPoints} of ${foe.maximum} hit points; armor class ${foe.armorClass}${foe.attack == null ? '' : '; attack ${foe.attack}'}${foe.conditions.isEmpty ? '' : '; ${foe.conditions.join(', ')}'}' : '- ${foe.name}: ${foe.status}, out of the fight'].join('\n')}\n'
-          'Never state these numbers in the narration.';
+///
+/// [rolls] are the attacks the engine rolled this turn, already in the
+/// numbers: the narration tells them and adds none.
+String fightText(Fight? fight, {List<String> rolls = const []}) => [
+  if (fight != null) _standingText(fight),
+  if (rolls.isNotEmpty)
+    'This turn\'s attacks, rolled by the engine. They are final, and the numbers above already have them:\n'
+        '${[for (final roll in rolls) '- $roll'].join('\n')}\n'
+        'Narrate every one of them, in this order and with this result, as part of the action. Add no other attack, hit or wound, and never state a roll or a number.',
+].join('\n');
+
+String _standingText(Fight fight) =>
+    'The fight under way, kept by the engine:\n'
+    '${[for (final foe in fight.foes) foe.standing ? '- ${foe.name}: ${foe.hitPoints} of ${foe.maximum} hit points; armor class ${foe.armorClass}${foe.attack == null ? '' : '; attack ${foe.attack}'}${foe.conditions.isEmpty ? '' : '; ${foe.conditions.join(', ')}'}' : '- ${foe.name}: ${foe.status}, out of the fight'].join('\n')}\n'
+    'Never state these numbers in the narration.';
 
 /// What [turn]'s proposals to start a fight make of [fight].
 ({Fight? fight, List<String> appliedIds, List<String> rejected}) startFights(
@@ -349,44 +399,62 @@ String fightText(Fight? fight) => fight == null
       if (foes is! List || foes.isEmpty || foes.length > maxGroupSize) {
         throw const ProposalRejection('it lists no foes, or too many');
       }
-      final read = [for (final foe in foes) _readFoe(foe)];
-      final names = {for (final name in taken) pyStrip(name).toLowerCase()};
-      var changed = false;
-      for (final foe in read) {
-        // A character of the campaign has hit points of their own, and one
-        // already in the fight has not joined it again.
-        if (names.contains(foe.name.toLowerCase())) continue;
-        final before = now;
-        if (before != null &&
-            before.standing.any(
-              (other) => _base(other.name) == _base(foe.name),
-            )) {
-          continue;
-        }
-        now = _join(
-          before,
-          name: foe.name,
-          count: foe.count,
-          taken: taken,
-          stats: _statsFor(
-            foe.name,
-            foe.like,
-            monsters,
-            level ?? defaultEncounterLevel,
-          ),
-        );
-        changed = changed || now!.foes.length > (before?.foes.length ?? 0);
-      }
-      return changed;
+      final before = now?.foes.length ?? 0;
+      now = joinFight(
+        now,
+        [for (final foe in foes) readFoe(foe)],
+        monsters: monsters,
+        taken: taken,
+        level: level,
+      );
+      return (now?.foes.length ?? 0) > before;
     },
   );
   return (fight: now, appliedIds: applied, rejected: rejected);
 }
 
+/// [fight] with [joining], but for the characters of the campaign ([taken]),
+/// who have hit points of their own, and those already in it.
+Fight? joinFight(
+  Fight? fight,
+  List<PlannedFoe> joining, {
+  required List<SrdMonster> monsters,
+  required Iterable<String> taken,
+  int? level,
+}) {
+  final names = {for (final name in taken) pyStrip(name).toLowerCase()};
+  var now = fight;
+  for (final foe in joining) {
+    if (names.contains(foe.name.toLowerCase()) ||
+        (now?.standing.any((other) => _base(other.name) == _base(foe.name)) ??
+            false)) {
+      continue;
+    }
+    now = _join(
+      now,
+      name: foe.name,
+      count: foe.count,
+      taken: taken,
+      stats: _statsFor(
+        foe.name,
+        foe.like,
+        monsters,
+        level ?? defaultEncounterLevel,
+      ),
+    );
+  }
+  return now;
+}
+
+/// A foe the model names, with what it is like and how many there are.
+typedef PlannedFoe = ({String name, String? like, int count});
+
 String _base(String name) =>
     name.toLowerCase().replaceFirst(RegExp(r' \d+$'), '');
 
-({String name, String? like, int count}) _readFoe(Object? foe) {
+/// The foe the model wrote as [foe]. Throws a [ProposalRejection] when it
+/// cannot be used.
+PlannedFoe readFoe(Object? foe) {
   if (foe is! Map) throw const ProposalRejection('a foe is not an object');
   final name = foe['name'];
   final like = foe['like'];
@@ -419,6 +487,7 @@ class FightAfter {
     this.appliedIds = const [],
     this.rejected = const [],
     this.summaries = const [],
+    this.rolls = const [],
   });
 
   final Fight fight;
@@ -433,10 +502,14 @@ class FightAfter {
   /// What the player is told.
   final List<String> summaries;
 
+  /// The attacks the engine rolled this turn, as the player is shown them.
+  final List<String> rolls;
+
   Map<String, dynamic> get payload => {
     'foes': [for (final foe in fight.foes) foe.json],
     if (fight.quietTurns > 0) 'quiet_turns': fight.quietTurns,
     'ended': ?ended,
+    if (rolls.isNotEmpty) 'rolls': rolls,
   };
 }
 
@@ -444,13 +517,14 @@ class FightAfter {
 /// did to its foes, then who left it, then whether it is over.
 ///
 /// [before] is the fight the turns before this one left, for telling the
-/// player who has joined. [danger] is the scene's score after the turn.
+/// player who has joined. [rolls] are the attacks the engine rolled. [danger] is the scene's score after the turn.
 FightAfter? fightAfter(
   Turn turn,
   Fight? fight, {
   required Fight? before,
   MechanicalResult? mechanics,
   double? danger,
+  List<String> rolls = const [],
 }) {
   final rejected = <String>[];
   var foes = [
@@ -500,10 +574,10 @@ FightAfter? fightAfter(
     },
   );
   if (fight == null) {
-    // Nothing to keep; the refusals are still reported.
-    return rejected.isEmpty
+    // Nobody to keep; the rolls and refusals still are.
+    return rejected.isEmpty && rolls.isEmpty
         ? null
-        : FightAfter(fight: const Fight([]), rejected: rejected);
+        : FightAfter(fight: const Fight([]), rejected: rejected, rolls: rolls);
   }
   final known = {for (final foe in before?.foes ?? const <Foe>[]) foe.name};
   final joined = [
@@ -512,6 +586,7 @@ FightAfter? fightAfter(
   ];
   final stirred =
       joined.isNotEmpty ||
+      rolls.isNotEmpty ||
       applied.isNotEmpty ||
       (mechanics?.changed.isNotEmpty ?? false);
   final after = Fight(foes, quietTurns: stirred ? 0 : fight.quietTurns + 1);
@@ -527,6 +602,7 @@ FightAfter? fightAfter(
   return FightAfter(
     fight: after,
     ended: ended,
+    rolls: rolls,
     appliedIds: applied,
     rejected: rejected,
     summaries: [
@@ -537,6 +613,14 @@ FightAfter? fightAfter(
     ],
   );
 }
+
+/// The attacks rolled in a saved turn's [outcomes], as the player was shown
+/// them.
+List<String> savedAttackRolls(Object? outcomes) =>
+    switch (_payload(outcomes)?['rolls']) {
+      final List rolls => rolls.whereType<String>().toList(),
+      _ => const [],
+    };
 
 /// The fight saved in a turn's [outcomes] in one line, for the director, or
 /// null when it has none.

@@ -54,6 +54,7 @@ flutter:
     - assets/srd/LICENSE.txt
     - assets/srd/srd-5.2.1.json
     - assets/srd/monsters.json
+    - assets/srd/spell_damage.json
     - assets/starter_quests/starter_quests.json
     # Hand-written release lines for the what's-new card (#937).
     - assets/whats_new/whats_new.json

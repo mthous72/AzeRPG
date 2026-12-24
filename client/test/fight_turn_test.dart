@@ -1,5 +1,5 @@
 // A fight across played turns (#1081): it starts with the encounter, the
-// story's damage reaches each foe, attacks use the armor class, Undo brings
+// engine rolls the attacks and their damage before the narration, Undo brings
 // back the foes as they were, and Story campaigns have none.
 import 'dart:convert';
 
@@ -35,10 +35,22 @@ const scored = {
   'updates': {'danger': 0.5, 'terrain': 'forest'},
 };
 
-Map<String, dynamic> hurt(String who, int amount) => {
+Map<String, dynamic> hurt(String who, Map<String, dynamic> how) => {
   'type': 'mechanical_change',
-  'updates': {'character': who, 'change': 'damage', 'amount': amount},
+  'updates': {'character': who, 'change': 'damage', ...how},
 };
+
+/// The reply that says who attacks whom.
+String plan(
+  List<Map<String, dynamic>> attacks, {
+  List<Map<String, dynamic>> foes = const [],
+  List<String> holding = const [],
+}) => jsonEncode({
+  'check': null,
+  'attacks': attacks,
+  'foes': foes,
+  'holding': holding,
+});
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -106,46 +118,171 @@ void main() {
     turnNumber = 0;
   });
 
-  test('a fight from its first turn to its last, with Undo', () async {
+  test(
+    'a fight the engine starts, and one fought to its end, with Undo',
+    () async {
+      await start();
+      final trace = await play([plan(const []), reply()], checks: true);
+      expect(trace.encounter, 'creature');
+      final begun = (await fight())!;
+      expect(trace.foes, begun.standing.length);
+      // Those who have just come neither strike nor are struck.
+      expect(trace.attacksRolled, 0);
+      final first = begun.foes.first;
+      expect(sent(1), contains('- ${first.name}: ${first.hitPoints} of '));
+      await store().undoLastTurn(campaignId);
+      expect(await fight(), isNull);
+      await EncountersStore(database).request(campaignId, on: false);
+
+      await EngineStateStore(database).saveMechanicalState(
+        campaignId,
+        'user-$campaignId',
+        MechanicalState.validate({
+          'inventory': ['Longbow'],
+          'hit_points_current': 9,
+          'hit_points_maximum': 9,
+        }, const EngineEnv()),
+      );
+      var life = 0;
+      TurnTrace last;
+      do {
+        life = (await fight())?.foes.single.hitPoints ?? 0;
+        last = await play([
+          plan(
+            [
+              {'attacker': 'Ari', 'target': 'Bandit'},
+            ],
+            foes: [
+              {'name': 'Bandit', 'like': 'Bandit'},
+            ],
+            holding: ['Bandit'],
+          ),
+          reply(),
+        ], checks: true);
+        expect(last.attacksRolled, 1);
+      } while (await fight() != null && turnNumber < 40);
+      expect(last.fightEnded, 'no foe left');
+      final turn = (await store().listTurns(campaignId)).last;
+      expect(savedFightLine(turn['outcomes']), endsWith('Over: no foe left.'));
+      // The narration was given the roll, and the turn keeps it.
+      final roll = savedAttackRolls(turn['outcomes']).single;
+      expect(roll, contains('Ari attacks Bandit'));
+      expect(sent(1), contains('- $roll'));
+
+      // Undo: the fight is on again, the foe as it was.
+      await store().undoLastTurn(campaignId);
+      expect((await fight())!.foes.single.hitPoints, life);
+    },
+  );
+
+  test('foes strike back without being told to, and wounds are kept', () async {
     await start();
-    final trace = await play([reply()]);
-    expect(trace.encounter, 'creature');
-    final begun = (await fight())!;
-    expect(trace.foes, begun.standing.length);
-    final first = begun.foes.first;
-    expect(sent(0), contains('- ${first.name}: ${first.hitPoints} of '));
-    expect(sent(0), contains('armor class ${first.armorClass}'));
-
-    await play([
-      reply([hurt(first.name, 1)]),
-    ]);
-    expect((await fight())!.foes.first.hitPoints, first.hitPoints - 1);
-    // The foe is kept with the turn, never as a character of the campaign.
-    expect(
-      (await store().listTurns(campaignId)).last['applied_update_ids'],
-      isNotEmpty,
+    final states = EngineStateStore(database);
+    await states.saveMechanicalState(
+      campaignId,
+      'user-$campaignId',
+      MechanicalState.validate({
+        'armor_class': 1,
+        'hit_points_current': 500,
+        'hit_points_maximum': 500,
+      }, const EngineEnv()),
     );
-    expect(
-      await EngineStateStore(database)
-          .mechanicalState(campaignId, 'foe:${first.name}'),
-      isNull,
-    );
-
-    await play([
-      reply([for (final foe in begun.foes) hurt(foe.name, 500)]),
-    ]);
-    expect(await fight(), isNull);
-    final last = (await store().listTurns(campaignId)).last;
-    expect(savedFightLine(last['outcomes']), endsWith('Over: no foe left.'));
-
-    // Undo: the fight is on again, the foe as it was.
+    Future<int> life() async => (await states.mechanicalState(
+      campaignId,
+      'user-$campaignId',
+    ))!.hitPointsCurrent!;
+    await play([plan(const []), reply()], checks: true);
+    expect(await life(), 500);
+    // A few turns, so that at least one attack hits.
+    var lost = 0;
+    for (var i = 0; i < 4; i++) {
+      final trace = await play([plan(const []), reply()], checks: true);
+      expect(trace.attacksRolled, greaterThan(0));
+      for (final roll in savedAttackRolls(
+        (await store().listTurns(campaignId)).last['outcomes'],
+      )) {
+        expect(roll, contains(' attacks Ari with '));
+        lost += int.parse(RegExp(r'for (\d+) ').firstMatch(roll)?[1] ?? '0');
+      }
+      expect(await life(), 500 - lost);
+      // The narration is given the hit points after the attacks.
+      expect(sent(1), contains('${500 - lost}'));
+    }
+    expect(lost, greaterThan(0));
     await store().undoLastTurn(campaignId);
-    expect((await fight())!.foes.first.hitPoints, first.hitPoints - 1);
-    await store().undoLastTurn(campaignId);
-    expect((await fight())!.foes.first.hitPoints, first.hitPoints);
-    await store().undoLastTurn(campaignId);
-    expect(await fight(), isNull);
+    expect(await life(), greaterThanOrEqualTo(500 - lost));
   });
+
+  test('damage the model proposes never counts', () async {
+    await start();
+    await play([plan(const []), reply()], checks: true);
+    final foe = (await fight())!.foes.first;
+    // An amount of its own is refused, and nothing changes.
+    final trace = await play([
+      reply([
+        hurt(foe.name, {'amount': 5}),
+      ]),
+    ]);
+    expect((await fight())!.foes.first.hitPoints, foe.hitPoints);
+    expect(
+      trace.mechanicalRejectionReasons,
+      contains('the engine rolls damage: it needs a severity'),
+    );
+    // Harm that is no attack: the engine rolls it, whatever the amount said.
+    await play([
+      reply([
+        hurt(foe.name, {'severity': 'minor', 'amount': 900}),
+      ]),
+    ]);
+    final left = (await fight())!.foes.first.hitPoints;
+    expect(foe.hitPoints - left, inInclusiveRange(1, 12));
+    // Told again after a rolled attack, it is not done twice.
+    await play([
+      plan(
+        [
+          {'attacker': 'Ari', 'target': foe.name},
+        ],
+        holding: [foe.name],
+      ),
+      reply([
+        hurt(foe.name, {'severity': 'deadly'}),
+      ]),
+    ], checks: true);
+    final roll = savedAttackRolls(
+      (await store().listTurns(campaignId)).last['outcomes'],
+    ).first;
+    final done = int.parse(RegExp(r'for (\d+) ').firstMatch(roll)?[1] ?? '0');
+    expect((await fight())?.foes.first.hitPoints ?? 0, left - done);
+  });
+
+  test(
+    'an attack on someone new starts the fight before the narration',
+    () async {
+      await start();
+      await EncountersStore(database).request(campaignId, on: false);
+      await play([
+        plan(
+          [
+            {'attacker': 'Ari', 'target': 'Bandit', 'with': 'Longbow'},
+          ],
+          foes: [
+            {'name': 'Bandit', 'like': 'Bandit', 'count': 2},
+          ],
+        ),
+        reply(),
+      ], checks: true);
+      expect(sent(1), contains('- Bandit 1: '));
+      expect(sent(1), contains('Ari attacks Bandit 1'));
+      // They are taken by surprise: none strikes back this turn.
+      expect(
+        savedAttackRolls(
+          (await store().listTurns(campaignId)).last['outcomes'],
+        ),
+        hasLength(1),
+      );
+      expect((await fight())!.foes, hasLength(2));
+    },
+  );
 
   test('no other encounter is rolled while a fight is on', () async {
     await start();
@@ -168,30 +305,6 @@ void main() {
       expect(trace.encounter, '');
     }
     expect([for (final foe in (await fight())!.foes) foe.name], names);
-  });
-
-  test('an attack is rolled against the armor class of its target', () async {
-    await start();
-    await play([reply()]);
-    final foe = (await fight())!.foes.first;
-    await play([
-      jsonEncode({
-        'check': {
-          'kind': 'ability',
-          'ability': 'dexterity',
-          'skill': null,
-          'difficulty': 'very_hard',
-          'reason': 'An arrow.',
-          'target': foe.name,
-        },
-      }),
-      reply(),
-    ], checks: true);
-    expect(sent(0), contains('In the fight: ${foe.name}'));
-    expect(sent(0), contains('"target"'));
-    final results =
-        (await store().listTurns(campaignId)).last['rules_results'] as List;
-    expect(jsonEncode(results), contains('"dc":${foe.armorClass}'));
   });
 
   test('a Story campaign keeps no fight, and is not told of any', () async {

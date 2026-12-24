@@ -218,7 +218,18 @@ String mechanicsInstructions({
   required MechanicalCharacter? npc,
   List<MechanicalCharacter> others = const [],
   bool experience = false,
+  bool rolledHarm = false,
 }) {
+  if (rolledHarm) {
+    return _withRolledHarm(
+      mechanicsInstructions(
+        player: player,
+        npc: npc,
+        others: others,
+        experience: experience,
+      ),
+    );
+  }
   if (player == null) {
     return _gameMasterMechanicsInstructions([?npc, ...others]);
   }
@@ -244,6 +255,27 @@ String mechanicsInstructions({
       '${[player, ?npc, ...others].any((character) => character._hasSheet) ? '\n$sheetSummaryInstruction\n$inventoryInstruction' : ''}'
       '${experience ? '\n${experienceInstruction(player)}' : ''}';
 }
+
+/// [text] for a campaign whose fights the engine rolls (#1081): damage is
+/// proposed with a severity, never an amount.
+String _withRolledHarm(String text) => text
+    .replaceFirst(
+      '"amount": <whole number>, "condition"',
+      '"severity": "<severity>", "amount": <whole number>, "condition"',
+    )
+    .replaceFirst(
+      '"change" is "damage" or "healing" with "amount",',
+      '"change" is "damage" with "severity" and no "amount", "healing" with "amount",',
+    )
+    .replaceFirst(
+      '$conditionInstruction\n',
+      '$conditionInstruction\n$rolledHarmInstruction\n',
+    );
+
+/// Added to [mechanicsInstructions] in place of an amount of damage (#1081).
+const rolledHarmInstruction =
+    'The engine rolls all damage; never give or narrate an amount. Attacks are rolled for you, so propose damage only for harm that is not an attack, such as a fall, fire or a trap, '
+    'with "severity": "minor" (a scrape or a scald), "serious" (it could bring down someone weak) or "deadly" (it could kill).';
 
 /// [mechanicsInstructions] for a game master story (#846): [cast] are its
 /// NPCs, the primary NPC first, each addressed by name. There is no XP.
@@ -330,6 +362,29 @@ class MechanicalOutcome {
   final String summary;
 }
 
+/// How a campaign whose fights the engine rolls (#1081) takes harm the model
+/// proposes: never with an amount, only with how bad it is.
+class RolledHarm {
+  const RolledHarm({
+    required this.roll,
+    this.attacksRolled = false,
+    this.slotsSpentBy = const {},
+  });
+
+  /// The damage of a [harmSeverities] word for the proposal at an index.
+  final int Function(String severity, int index) roll;
+
+  /// Whether the engine rolled this turn's attacks: their damage is done, so
+  /// a proposal for damage only repeats it and is passed over.
+  final bool attacksRolled;
+
+  /// Who cast a spell in those attacks, by target: their slot is spent.
+  final Set<String> slotsSpentBy;
+}
+
+/// How bad harm outside an attack may be.
+const harmSeverities = ['minor', 'serious', 'deadly'];
+
 /// What a turn's mechanical proposals did.
 class MechanicalResult {
   const MechanicalResult({
@@ -387,6 +442,7 @@ MechanicalResult applyMechanicalProposals(
   bool experience = false,
   bool npcsDie = false,
   EngineRules rules = EngineRules.standard,
+  RolledHarm? harm,
 }) {
   final dying = dyingTargets(characters, npcsDie: npcsDie);
   final current = Map.of(characters);
@@ -404,7 +460,35 @@ MechanicalResult applyMechanicalProposals(
     cap: maxMechanicalChanges,
     onRejected: (proposal, rejection) =>
         rejected.add(RejectedMechanicalProposal(proposal, rejection.problem)),
-    apply: (proposal, index) {
+    apply: (proposed, index) {
+      var proposal = proposed;
+      final kind = proposal.payload['change'];
+      if (harm != null && kind == MechanicalChangeType.damage) {
+        if (harm.attacksRolled) return false;
+        final severity = proposal.payload['severity'];
+        if (severity is! String || !harmSeverities.contains(severity)) {
+          throw const ProposalRejection(
+            'the engine rolls damage: it needs a severity',
+          );
+        }
+        proposal = TurnProposal.raw({
+          ...proposal.json,
+          'payload': {
+            for (final MapEntry(:key, :value) in proposal.payload.entries)
+              if (key != 'severity') key: value,
+            'amount': harm.roll(severity, index),
+          },
+        });
+      }
+      if (harm != null && kind == resourceSpentChange) {
+        final named = proposal.payload['character'];
+        final spent = '${proposal.payload['resource']}'.toLowerCase();
+        if (named is String &&
+            spent.replaceAll(RegExp(r'[\s-]+'), '_').contains('slot') &&
+            harm.slotsSpentBy.contains(_target(current, named))) {
+          return false;
+        }
+      }
       // XP (#801).
       if (proposal.payload['change'] == experienceGainedChange) {
         final award = _readExperience(proposal, experience);

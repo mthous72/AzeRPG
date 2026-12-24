@@ -207,6 +207,7 @@ class SrdMonster {
     required this.terrains,
     required this.armorClass,
     required this.hitPoints,
+    this.saves = const [],
     this.attack,
   });
 
@@ -218,6 +219,7 @@ class SrdMonster {
     terrains: (json['terrains'] as List).cast<String>(),
     armorClass: json['ac'] as int,
     hitPoints: json['hp'] as int,
+    saves: (json['saves'] as List).cast<int>(),
     attack: json['attack'] as String?,
   );
 
@@ -232,6 +234,9 @@ class SrdMonster {
 
   /// The average hit points of its kind.
   final int hitPoints;
+
+  /// Its saving throw bonuses, in the order of `checkAbilities`.
+  final List<int> saves;
 
   /// Its hardest attack, such as `Bite +4, 1d6+2 piercing`.
   final String? attack;

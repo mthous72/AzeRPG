@@ -2,9 +2,9 @@
 
 ## Outcome
 In a D&D 5e campaign with Encounters on, the engine keeps who the characters are fighting: each foe
-has its own hit points, armor class, attack and conditions. Damage goes through the same checks as
-for characters, attacks roll against the foe's armor class, and the engine knows when a fight starts
-and ends. The battle panel (#1089) can read it.
+has its own hit points, armor class, attack and conditions. The engine rolls every
+attack and all damage, the characters' and the foes', before the narration, and knows when a fight
+starts and ends. The battle panel (#1089) can read it.
 
 ## What is kept, and where
 - **On the turn, as a `fight` outcome**, like the scene's danger. Every turn of a fight keeps all its
@@ -35,12 +35,38 @@ Turning Encounters off, or switching to Story (no dice), ends it too: the next t
 - A foe goes through `applyMechanicalProposals` as a `MechanicalCharacter` marked `creature`. It dies
   at 0 hit points, with no death saves, and has no items, gold or resources.
 - A foe named without its number is the first of its kind still up.
-- An attack is a plain ability check with a `target`: the difficulty is the target's armor class, and
-  the proficiency bonus is added. The campaign's difficulty adjustment does not change an armor class.
+
+## Attacks and damage (`fight_round.dart`)
+The model says who does what; the engine says what comes of it.
+
+1. **The plan.** The check decision before the narration also returns `attacks` (attacker, target and
+   weapon or spell), `foes` (someone new the action attacks, so the fight starts before the story is
+   told) and `holding` (foes that would not attack). There is no extra request. A number, hit or
+   amount in the reply is not read.
+2. **The rolls**, seeded by the turn's ID: the player, then companions, then every foe still up that
+   does not hold. d20 and the bonus against the armor class; 20 is a critical hit, 1 a miss.
+   Conditions give advantage and disadvantage. Damage is the weapon's, spell's or foe's own dice.
+   A spell with a saving throw is rolled against the caster's save difficulty, and spends its slot.
+3. **The result** goes through `applyMechanicalProposals`, so dying, death and massive damage work as
+   for any damage. The narrator gets the results and the hit points after them, as final. The player
+   sees each roll before the narration, and the turn's `fight` outcome keeps them (`rolls`).
+
+- A weapon must be carried. Otherwise it is the best one that is, or an unarmed strike. A spell must
+  be on the sheet with a slot left. A character with nothing recorded uses what the story gives them.
+- Sneak Attack and Extra Attack are counted.
+- **Damage the model proposes never has its own amount.** After rolled attacks it is passed over, as
+  told twice. Otherwise, for a fall, fire or a trap, it gives a `severity` and the engine rolls:
+  minor 1d4, serious 2d6, deadly 4d6, with more dice every five levels (AzeRPG's own values).
 
 ## Limits
-- The model still proposes how much damage is done, and decides whether a foe's attack hits.
-- An attack always gets the proficiency bonus: weapon proficiency is not checked.
-- No initiative or turn order (ADR-004), and no saving throws for foes.
+- Healing amounts are still the model's.
+- Creatures that have just arrived do not attack until the next turn.
+- While the player character is down there is no plan, so nobody attacks that turn. The same goes for
+  a reply that cannot be read.
+- A foe makes its one listed attack: no Multiattack, breath weapon or spells. Resistances and
+  immunities are not known.
+- An attack always gets the proficiency bonus: weapon proficiency is not checked. Spells are cast at
+  their own level's dice even from a higher slot, and class extras other than the two above, such as
+  Rage or Divine Smite, are not counted.
+- No initiative or turn order (ADR-004).
 - A drawn group is still of one kind. Mixed groups are left in #1081.
-- In a game master story a fight is kept, but its characters' attacks do not use a foe's armor class.

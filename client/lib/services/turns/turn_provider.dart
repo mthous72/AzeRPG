@@ -308,6 +308,9 @@ class TurnTrace {
   /// it were refused (fixed phrases, or null).
   int foes = 0;
   String fightEnded = '';
+
+  /// How many attacks the engine rolled this turn (#1081).
+  int attacksRolled = 0;
   String? fightRejectionReasons;
 
   /// Whether the model's answer on a check could not be read. The turn is
