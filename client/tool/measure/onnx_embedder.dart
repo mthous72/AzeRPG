@@ -89,8 +89,7 @@ class OnnxEmbedder {
     bool arena = true,
   }) {
     final lib = DynamicLibrary.open(
-      library ??
-          (Platform.isWindows ? 'onnxruntime.dll' : 'libonnxruntime.so'),
+      library ?? (Platform.isWindows ? 'onnxruntime.dll' : 'libonnxruntime.so'),
     );
     final base = lib
         .lookupFunction<
@@ -117,20 +116,17 @@ class OnnxEmbedder {
       );
       _env = out.value;
       _check(
-        _fn<NativeFunction<_Ptr Function(_Out)>>(
-          10,
-        ).asFunction<_Ptr Function(_Out)>()(out),
+        _fn<NativeFunction<_Ptr Function(_Out)>>(10)
+            .asFunction<_Ptr Function(_Out)>()(out),
       );
       final options = out.value;
       _check(
-        _fn<NativeFunction<_Ptr Function(_Ptr, Int32)>>(
-          24,
-        ).asFunction<_Ptr Function(_Ptr, int)>()(options, threads),
+        _fn<NativeFunction<_Ptr Function(_Ptr, Int32)>>(24)
+            .asFunction<_Ptr Function(_Ptr, int)>()(options, threads),
       );
       if (!keepArena) {
-        final off = _fn<NativeFunction<_Ptr Function(_Ptr)>>(
-          19,
-        ).asFunction<_Ptr Function(_Ptr)>();
+        final off = _fn<NativeFunction<_Ptr Function(_Ptr)>>(19)
+            .asFunction<_Ptr Function(_Ptr)>();
         _check(off(options));
       }
       // ORTCHAR_T is UTF-16 on Windows and UTF-8 elsewhere.
@@ -149,9 +145,8 @@ class OnnxEmbedder {
       _session = out.value;
       _release(100, options);
       _check(
-        _fn<NativeFunction<_Ptr Function(Int32, Int32, _Out)>>(
-          69,
-        ).asFunction<_Ptr Function(int, int, _Out)>()(1, 0, out),
+        _fn<NativeFunction<_Ptr Function(Int32, Int32, _Out)>>(69)
+            .asFunction<_Ptr Function(int, int, _Out)>()(1, 0, out),
       );
       _memory = out.value;
     });
@@ -167,15 +162,14 @@ class OnnxEmbedder {
   Pointer<T> _fn<T extends NativeType>(int index) =>
       (_api + index).value.cast<T>();
 
-  void _release(int index, _Ptr value) => _fn<NativeFunction<_ReleaseC>>(
-    index,
-  ).asFunction<_Release>()(value);
+  void _release(int index, _Ptr value) =>
+      _fn<NativeFunction<_ReleaseC>>(index).asFunction<_Release>()(value);
 
   void _check(_Ptr status) {
     if (status == nullptr) return;
-    final message = _fn<NativeFunction<Pointer<Utf8> Function(_Ptr)>>(
-      2,
-    ).asFunction<Pointer<Utf8> Function(_Ptr)>()(status).toDartString();
+    final message = _fn<NativeFunction<Pointer<Utf8> Function(_Ptr)>>(2)
+        .asFunction<Pointer<Utf8> Function(_Ptr)>()(status)
+        .toDartString();
     _release(93, status);
     throw StateError('ONNX Runtime: $message');
   }
@@ -202,15 +196,7 @@ class OnnxEmbedder {
                 >
               >(49)
               .asFunction<
-                _Ptr Function(
-                  _Ptr,
-                  _Ptr,
-                  int,
-                  Pointer<Int64>,
-                  int,
-                  int,
-                  _Out,
-                )
+                _Ptr Function(_Ptr, _Ptr, int, Pointer<Int64>, int, int, _Out)
               >();
       const names = ['input_ids', 'attention_mask', 'token_type_ids'];
       final inputNames = arena<Pointer<Utf8>>(names.length);
@@ -280,9 +266,8 @@ class OnnxEmbedder {
         ),
       );
       _check(
-        _fn<NativeFunction<_Ptr Function(_Ptr, _Out)>>(
-          65,
-        ).asFunction<_Ptr Function(_Ptr, _Out)>()(output.value, out),
+        _fn<NativeFunction<_Ptr Function(_Ptr, _Out)>>(65)
+            .asFunction<_Ptr Function(_Ptr, _Out)>()(output.value, out),
       );
       final info = out.value;
       final dims = arena<Int64>(3);
@@ -294,9 +279,8 @@ class OnnxEmbedder {
       final width = dims[2];
       _release(99, info);
       _check(
-        _fn<NativeFunction<_Ptr Function(_Ptr, _Out)>>(
-          51,
-        ).asFunction<_Ptr Function(_Ptr, _Out)>()(output.value, out),
+        _fn<NativeFunction<_Ptr Function(_Ptr, _Out)>>(51)
+            .asFunction<_Ptr Function(_Ptr, _Out)>()(output.value, out),
       );
       final first = out.value.cast<Float>();
       final vector = [for (var i = 0; i < width; i++) first[i]];
