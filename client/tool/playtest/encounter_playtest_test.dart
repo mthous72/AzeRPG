@@ -121,10 +121,10 @@ class _Turn {
   double? chance;
   String encounter = '';
 
-  /// What the reply itself proposed for the scene, or empty when it sent none.
-  String sent = '';
+  /// The place and threat answered for the scene.
+  String answered = '';
 
-  /// The requests the turn made: more than one when the score was asked for.
+  /// The requests the turn made, the score's among them.
   int requests = 0;
   String? failed;
 
@@ -243,17 +243,14 @@ void main() {
             }
             turn.narration = text.toString();
             final saved = (await store.listTurns(campaign.id)).last;
-            turn.sent = [
-              for (final p in (saved['proposed_updates'] as List?) ?? const [])
-                if (p is Map && p['type'] == sceneDangerProposal)
-                  '${(p['payload'] ?? p['updates']) ?? p}',
-            ].join(' ');
             for (final o in (saved['outcomes'] as List?) ?? const []) {
               if (o is! Map || o['kind'] != sceneDangerOutcomeKind) continue;
               final payload = o['payload'] as Map;
               turn
                 ..danger = (payload['danger'] as num?)?.toDouble()
                 ..terrain = payload['terrain'] as String?
+                ..answered =
+                    '${payload['place'] ?? ''} ${payload['threat'] ?? ''}'
                 ..chance = (payload['chance'] as num?)?.toDouble();
               if (payload['encounter'] case final Map e) {
                 turn.encounter =
@@ -272,7 +269,7 @@ void main() {
         print(
           'run $run turn $t [${turn.scene}] danger ${turn.danger} '
           '${turn.terrain ?? ''} ${turn.encounter}${turn.failed ?? ''} '
-          'requests ${turn.requests} sent: ${turn.sent}',
+          'requests ${turn.requests} answered: ${turn.answered}',
         );
         // The free tier allows 20 requests a minute.
         await Future<void>.delayed(const Duration(seconds: 4));
@@ -292,7 +289,7 @@ void main() {
         ..writeln('## Run ${i + 1}')
         ..writeln()
         ..writeln(
-          '| Turn | Scene | Danger | Fits | Terrain | Chance | Encounter | Requests | Reply sent |',
+          '| Turn | Scene | Danger | Fits | Terrain | Chance | Encounter | Requests | Answered |',
         )
         ..writeln('|---|---|---|---|---|---|---|---|---|');
       for (final (t, turn) in script.indexed) {
@@ -302,7 +299,7 @@ void main() {
           '${turn.terrain ?? ''} | '
           '${turn.chance == null ? '' : '${(turn.chance! * 100).round()}%'} | '
           '${turn.failed == null ? turn.encounter : 'FAILED'} | '
-          '${turn.requests} | ${turn.sent} |',
+          '${turn.requests} | ${turn.answered} |',
         );
       }
       report

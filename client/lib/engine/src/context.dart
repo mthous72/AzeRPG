@@ -18,7 +18,6 @@ import 'play_style.dart';
 import 'relationship_pace.dart';
 import 'relationship_status.dart';
 import 'fight.dart' show fightContract;
-import 'scene_danger.dart' show sceneDangerContract;
 import 'py_text.dart';
 import 'schema.dart';
 import 'speaker_tags.dart';
@@ -468,8 +467,7 @@ ModelOverrides effectiveModelSettings(
 /// the model is told about the NPC's `current_activity` and `pursuit`
 /// (#836, see `npcActivityContract`). [npcIntent], what the engine drew for
 /// the NPCs this turn (see `npcIntentText`, #835), goes last in the turn
-/// text. [sceneDanger], the scene's danger and any encounter (see
-/// `sceneDangerText`), goes after it, and adds [sceneDangerContract].
+/// text. [sceneDanger], any encounter (see `sceneDangerText`), goes after it.
 /// [fight], the fight under way (see `fightText`, #1081) or '' for none, adds
 /// [fightContract]; null when the campaign keeps none.
 LoadedCampaignContext loadCampaignContext({
@@ -587,7 +585,6 @@ LoadedCampaignContext loadCampaignContext({
       if (campaignFacts) campaignFactsContract,
       if (locations) locationContract,
       if (locations) moveContract,
-      if (sceneDanger.isNotEmpty) sceneDangerContract,
       if (fight != null) fightContract,
       if (continuity)
         narrative ? narrativeContinuityContract : continuityContract,

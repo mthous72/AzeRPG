@@ -30,10 +30,8 @@ String reply([List<Map<String, dynamic>> proposals = const []]) => jsonEncode({
   ],
 });
 
-const scored = {
-  'type': 'scene_danger',
-  'updates': {'danger': 0.5, 'terrain': 'forest'},
-};
+/// The answer to the score request that follows a reply.
+const scored = '{"place": "enemy", "threat": "none", "terrain": "forest"}';
 
 Map<String, dynamic> hurt(String who, Map<String, dynamic> how) => {
   'type': 'mechanical_change',
@@ -107,9 +105,7 @@ void main() {
     await database.putSetting(AdvancedFeaturesStore.key, true);
     final encounters = EncountersStore(database);
     await encounters.set(campaignId, on: true);
-    await play([
-      reply([scored]),
-    ]);
+    await play([reply(), scored]);
     await encounters.request(campaignId, on: true);
   }
 

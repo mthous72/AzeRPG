@@ -1335,21 +1335,18 @@ class DeviceTurnEngine {
         npcIds.isNotEmpty &&
         relationship &&
         _milestone(context, applied.campaign.primaryNpcState);
-    final moved = move.previousId != null && move.placeId != move.previousId;
-    // A score the reply owed and did not bring is asked for on its own
+    // With encounters on, the scene is scored from the reply, on its own
     // (#1080).
-    ({double danger, String? terrain})? asked;
-    if (encounter != null &&
-        askScore != null &&
-        sceneScoreDue(turn, encounter, moved: moved)) {
-      final answer = await askScore(
+    Map<String, dynamic>? danger;
+    if (encounter != null) {
+      final answer = await askScore?.call(
         sceneScoreMessages(playerInput: playerInput, narration: shown),
       );
-      if (answer != null) asked = readSceneScore(answer);
+      danger = sceneDangerAfter(
+        encounter,
+        answer == null ? null : readSceneScore(answer),
+      );
     }
-    final danger = encounter == null
-        ? null
-        : sceneDangerAfter(turn, encounter, moved: moved, asked: asked);
     final fought = played == null
         ? null
         : fightAfter(
@@ -1358,7 +1355,7 @@ class DeviceTurnEngine {
             before: played.before,
             mechanics: mechanics,
             rolls: played.round.rolls,
-            danger: switch (danger?.payload?['danger']) {
+            danger: switch (danger?['danger']) {
               final num score => score.toDouble(),
               _ => null,
             },
@@ -1398,7 +1395,7 @@ class DeviceTurnEngine {
         }, env).json,
       // The scene's danger and the encounter roll, for the director only.
       // Kept on the turn, so Undo brings back the score before it.
-      if (danger?.payload case final payload?)
+      if (danger case final payload?)
         TurnOutcome.validate({
           'kind': sceneDangerOutcomeKind,
           'payload': payload,
@@ -1423,7 +1420,6 @@ class DeviceTurnEngine {
       ...facts.appliedIds,
       ...places.appliedIds,
       ...move.appliedIds,
-      ...?danger?.appliedIds,
       ...?started?.appliedIds,
       ...?fought?.appliedIds,
     }.toList();
