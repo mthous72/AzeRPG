@@ -47,7 +47,7 @@ Your campaigns are under **Continue**. Keys and providers are under **Tools › 
 What carries over from a card:
 
 - Name and description: these are what the model is told about your character and the main NPC. Other NPCs add their personality and goals.
-- Example messages (`mes_example`), for the main NPC only: story turns send them so the character keeps the voice the card wrote. The model is told to match how the character talks, not to reuse the lines. About the first 400 tokens go, in whole exchanges, and they are the first thing left out when a model's context is too small.
+- Example messages (`mes_example`), for the main NPC only: story turns send them so the character keeps the voice the card wrote. The model is told to match how the character talks, not to reuse the lines. About the first 400 tokens go, in whole exchanges, and they are the first thing left out when a model's context is too small. With Advanced features on, the character editor can also write a short speech style from them for you to check.
 - Every other field (scenario, system prompt, creator notes and so on) is kept with the card but not sent to the model: AzeRPG writes its own prompt.
 - Greetings and alternate greetings, with `{{char}}` and `{{user}}` filled in.
 - The card's embedded lorebook (`character_book`). After import you mark each entry as a **Place**, **Lore** or **Skip**. Lore entries come up when the story mentions their name or keywords; `constant` entries are always known. SillyTavern's other activation settings (secondary keys, regex, order, depth, probability, budget) are ignored: AzeRPG decides what goes in the prompt (#356, #474).

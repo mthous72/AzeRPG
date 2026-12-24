@@ -60,6 +60,7 @@ const _safeCuts = {
   'lib/engine/src/turn_reply.dart: end',
   'lib/screens/widgets/model_picker.dart: 10',
   'lib/services/anthropic_client.dart: cachedEnd',
+  'lib/services/characters/speech_style_writer.dart: sentence + 1',
   'lib/services/card_import/local_card_parser.dart: colon',
   'lib/services/card_import/lorebook_reader.dart: also.start',
   'lib/services/card_import/lorebook_reader.dart: colon',

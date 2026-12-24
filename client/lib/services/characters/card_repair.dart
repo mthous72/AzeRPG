@@ -6,6 +6,7 @@ import '../model_router.dart';
 import 'character_card.dart';
 import 'character_card_editor.dart';
 import 'character_import_service.dart';
+import 'speech_style_writer.dart';
 
 /// The most fixes one request may suggest.
 const maxRepairSuggestions = 20;
@@ -219,7 +220,7 @@ String? _value(CardField field, Object? raw) {
 
 /// Asks the provider and model chosen for character cards for fixes
 /// (#446), with that provider's key.
-class OpenRouterCardRepairer implements CardRepairer {
+class OpenRouterCardRepairer implements CardRepairer, SpeechStyleWriter {
   /// Every fix through [client] with its default model, as before #446.
   OpenRouterCardRepairer(ChatClient client)
     : this.routed(SingleClientModels(client));
@@ -265,5 +266,14 @@ class OpenRouterCardRepairer implements CardRepairer {
       throw await task.explain(error);
     }
     return parseCardRepair(reply, fields, narrative: narrative);
+  }
+
+  @override
+  Future<String> writeSpeechStyle(Map<String, dynamic> character) async {
+    final id = campaignId;
+    final task = id == null
+        ? await _models.forDefaults(ModelTask.characters)
+        : await _models.forCampaign(id, ModelTask.characters);
+    return requestSpeechStyle(task, character);
   }
 }

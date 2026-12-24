@@ -13,6 +13,7 @@ import '../services/card_import/lorebook_reader.dart';
 import '../services/character_generator.dart';
 import '../services/characters/card_sheet_hints.dart';
 import '../services/characters/card_character_service.dart';
+import '../services/characters/card_greetings.dart';
 import '../services/characters/card_characters.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
@@ -20,6 +21,7 @@ import '../services/characters/character_card_editor.dart';
 import '../services/characters/character_import_service.dart';
 import '../services/characters/lorebook_review.dart';
 import '../services/characters/lorebook_suggester.dart';
+import '../services/characters/speech_style_writer.dart';
 import '../services/json_coerce.dart';
 import '../services/local_randomizer.dart';
 import '../services/srd_rules_loader.dart';
@@ -349,6 +351,62 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       'Could not suggest fixes',
       // The provider is chosen for character cards (#446) and resolved by
       // the repairer, so the hint cannot name it (#541).
+      hint: 'Check your provider and its key, then try again.',
+    );
+  }
+
+  /// The writer to offer a speech style with (#1033), or null when there is
+  /// nothing to offer: the form shows Speech style, it is empty (an existing
+  /// one is never replaced) and the card has example messages.
+  SpeechStyleWriter? get _speechWriter {
+    final Object? repairer = widget.repairer;
+    return repairer is SpeechStyleWriter &&
+            _editor.editable.contains(CardField.speechStyle) &&
+            _editor.text(CardField.speechStyle).trim().isEmpty &&
+            cardExampleDialogue(_editor.card.character).isNotEmpty
+        ? repairer
+        : null;
+  }
+
+  /// Asks for a speech style and offers it for the player to use or dismiss.
+  Future<void> _writeSpeechStyle(SpeechStyleWriter writer) async {
+    final card = _editor.card;
+    // The name, description and age as the form holds them now.
+    final extensions = jsonMap(card.character['extensions']);
+    final character = <String, dynamic>{
+      ...card.character,
+      'name': _editor.text(CardField.name).trim(),
+      'description': _editor.text(CardField.description),
+      'extensions': {
+        ...extensions,
+        'story': {
+          ...jsonMap(extensions['story']),
+          'age': _editor.text(CardField.age).trim(),
+        },
+      },
+    };
+    if (!speechTextAllowed(cardExampleDialogue(character), character)) {
+      setState(() => _error = speechStyleRefused);
+      return;
+    }
+    await _busyWhile(
+      () async {
+        final style = await writer.writeSpeechStyle(character);
+        // The page may show another card by now.
+        if (!mounted || !identical(_editor.card, card)) return;
+        if (!speechTextAllowed(style, character)) {
+          setState(() => _error = speechStyleRefused);
+          return;
+        }
+        _editor.offerSuggestion(
+          CardRepairSuggestion(
+            CardField.speechStyle,
+            style,
+            reason: 'Written from the example messages.',
+          ),
+        );
+      },
+      'Could not write a speech style',
       hint: 'Check your provider and its key, then try again.',
     );
   }
@@ -890,6 +948,22 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
                 ?_findButton,
               ],
             ),
+            if (_speechWriter case final writer?) ...[
+              const SizedBox(height: StorybookSpacing.small),
+              const Text(
+                'This card has example messages. A speech style can be '
+                'written from them: they are sent to your provider for '
+                'character cards, and you choose whether to use the result.',
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton(
+                  key: const Key('write-speech-style'),
+                  onPressed: _busy ? null : () => _writeSpeechStyle(writer),
+                  child: const Text('Write speech style from examples'),
+                ),
+              ),
+            ],
             if (_rulesError case final message? when !widget.narrative)
               Padding(
                 padding: const EdgeInsets.only(top: StorybookSpacing.small),
