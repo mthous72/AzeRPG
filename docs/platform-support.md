@@ -467,11 +467,18 @@ which use no mechanics, are the same in both styles.
 Each campaign on the device is one of two types (`client/lib/engine/src/campaign_type.dart`), kept
 in its row's `campaign_type`:
 
-- **Adventure**, the default and the type of every campaign made before campaign types: acts,
+- **Adventure**, the type of a campaign with no main NPC and of every campaign made before campaign types: acts,
   scenes and beats with objectives to reach, as described below.
 - **Relationship**: relationship roleplay, such as a friendship, a romance, a rivalry or family
   drama. The story follows the arc of the relationship between the player character and the
   primary NPC rather than a quest.
+
+A new campaign with both a player character and a main NPC is a relationship that starts at
+Strangers unless the player chooses otherwise (#1067). With Advanced features on, that also makes
+its default play style Story (no dice); an adventure's is D&D 5e. Choosing a play style, or changing
+the engine rules, before adding the second character keeps that choice. In Simple mode, **Off
+(adventure)** makes an adventure, and so does a card suggested as one (#667). A row with no stored
+type is still read as an adventure.
 
 A relationship campaign differs in four places:
 
@@ -1486,6 +1493,16 @@ Background and speech style reach the model in both play styles. The prompt's ch
 held to the engine fixtures and stays as it is, so a direct turn's scene context gets a section of its
 own after the other NPCs (`client/lib/engine/src/story_details.dart`): `Character details:`, one
 line for each of the campaign's characters that has either, each detail cut to 500 characters.
+
+When the form shows **Speech style**, the field is empty and the card has example messages,
+**Write speech style from examples** asks the provider and model chosen for character cards to
+describe how the character talks (`client/lib/services/characters/speech_style_writer.dart`,
+#1033). Nothing is sent until the button is pressed. The reply is a suggestion the player uses or
+dismisses, then saves; an existing speech style is never replaced. The request holds the
+character's name and up to 4,000 characters of examples as JSON data, with the adults-only rule.
+Text with sexual words is neither sent nor shown unless the character is known to be an adult.
+Offline mode has no button, and neither does the import-only step (Advanced features off), which
+has no form.
 
 #### Example messages
 

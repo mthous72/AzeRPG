@@ -223,32 +223,65 @@ void main() {
     expect(created!.title, "Aria's story");
   });
 
-  testWidgets(
-    'the relationship choice is Off, an adventure, by default (#648)',
-    (tester) async {
-      await open(tester);
-      await importCharacter(tester, 'Aria');
-      // With no NPC there is no one to feel anything.
-      expect(find.byKey(const Key('relationship-start-choice')), findsNothing);
-      await addNpc(tester, 'Brann');
+  testWidgets('the relationship choice is Strangers by default (#1067)', (
+    tester,
+  ) async {
+    await open(tester);
+    await importCharacter(tester, 'Aria');
+    // With no NPC there is no one to feel anything.
+    expect(find.byKey(const Key('relationship-start-choice')), findsNothing);
+    await addNpc(tester, 'Brann');
 
-      expect(
-        find.text('Relationship: how do they feel about you?'),
-        findsOneWidget,
-      );
-      expect(
-        tester
-            .widget<ListTile>(find.byKey(const Key('relationship-start-off')))
-            .selected,
-        isTrue,
-      );
-      await play(tester);
+    expect(
+      find.text('Relationship: how do they feel about you?'),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<ListTile>(
+            find.byKey(const Key('relationship-start-uncertain')),
+          )
+          .selected,
+      isTrue,
+    );
+    await play(tester);
 
-      expect(store.calls.single['campaignType'], CampaignType.adventure);
-      expect(store.calls.single['playStyle'], PlayStyle.narrative);
-      expect(store.calls.single['relationshipStart'], 'uncertain');
-    },
-  );
+    expect(store.calls.single['campaignType'], CampaignType.relationship);
+    expect(store.calls.single['playStyle'], PlayStyle.narrative);
+    expect(store.calls.single['relationshipStart'], 'uncertain');
+  });
+
+  testWidgets('choosing Off makes an adventure (#1067)', (tester) async {
+    await open(tester);
+    await importCharacter(tester, 'Aria');
+    await addNpc(tester, 'Brann');
+    await tapKey(tester, const Key('relationship-start-off'));
+    await play(tester);
+
+    expect(store.calls.single['campaignType'], CampaignType.adventure);
+    expect(store.calls.single['playStyle'], PlayStyle.narrative);
+    expect(store.calls.single['relationshipStart'], 'uncertain');
+  });
+
+  testWidgets('the default relationship is not an unsaved change (#1067)', (
+    tester,
+  ) async {
+    await open(tester);
+
+    expect(
+      tester
+          .widget<PopScope>(
+            find
+                .descendant(
+                  of: find.byType(CampaignCreationPage),
+                  matching: find.byWidgetPredicate((w) => w is PopScope),
+                )
+                .first,
+          )
+          .canPop,
+      isTrue,
+    );
+  });
 
   testWidgets('choosing Close makes a relationship that starts close (#648)', (
     tester,

@@ -415,6 +415,14 @@ class CharacterCardEditor extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Adds [suggestion] to those shown, in place of one for the same field.
+  void offerSuggestion(CardRepairSuggestion suggestion) {
+    _suggestions
+      ..removeWhere((shown) => shown.field == suggestion.field)
+      ..add(suggestion);
+    notifyListeners();
+  }
+
   /// Puts [suggestion]'s value in its field of the draft, where the player
   /// can still edit it before saving.
   void useSuggestion(CardRepairSuggestion suggestion) {

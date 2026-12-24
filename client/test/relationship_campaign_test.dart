@@ -490,7 +490,7 @@ void main() {
 
   group('the new campaign page', () {
     testWidgets(
-      'offers the campaign type, and a relationship picks Narrative',
+      'two characters default to a relationship, which picks Narrative (#1067)',
       (tester) async {
         // Wide and tall enough that the details show on the book's left page
         // and the characters on its right.
@@ -521,9 +521,16 @@ void main() {
           await tester.tap(find.text('Attach character'));
           await tester.pumpAndSettle();
         }
+        expect(find.textContaining('friendship, romance'), findsOneWidget);
+        expect(find.textContaining('The story alone decides'), findsOneWidget);
+
+        // An adventure is D&D 5e by default, and a relationship a story.
+        await tester.tap(find.text('Adventure'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Quests, places'), findsOneWidget);
+        expect(find.textContaining('Dice checks'), findsOneWidget);
         await tester.tap(find.text('Relationship'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('friendship, romance'), findsOneWidget);
         expect(find.textContaining('The story alone decides'), findsOneWidget);
 
         // The play style can still be changed back.

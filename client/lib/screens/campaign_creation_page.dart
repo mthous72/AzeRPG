@@ -292,14 +292,44 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   }
 
   final Map<CharacterRole, SavedCharacter> _characters = {};
-  String _campaignType = CampaignType.adventure;
+
+  /// The type the player chose or accepted from Fill in the rest, or null
+  /// for the default.
+  String? _pickedType;
+
+  /// A relationship by default (#1067) once both characters are chosen,
+  /// which it needs; with fewer, or where no type is offered, an adventure.
+  String get _campaignType => widget.playStyles && _characters.length == 2
+      ? _pickedType ?? CampaignType.relationship
+      : CampaignType.adventure;
 
   /// Whether the player chose the type or the relationship start themselves
   /// (#718): the defaults count as empty, so Fill in the rest may suggest
   /// them, and a choice is never replaced.
   bool _typeChosen = false;
   bool _startChosen = false;
-  String _playStyle = PlayStyle.rules;
+
+  /// The play style the player chose, or null for the type's default.
+  String? _pickedPlayStyle;
+
+  /// A relationship is usually played as a story alone, so it is Story (no
+  /// dice) by default, and an adventure D&D 5e.
+  String get _playStyle =>
+      _pickedPlayStyle ??
+      (_campaignType == CampaignType.relationship
+          ? PlayStyle.narrative
+          : PlayStyle.rules);
+
+  /// Sets the type. A relationship also goes back to its default play style,
+  /// Story (no dice); the player can still change it.
+  void _pickType(String type) {
+    _pickedType = type;
+    if (type == CampaignType.relationship) {
+      if (_pickedPlayStyle == PlayStyle.rules) _pickedPlayStyle = null;
+    } else {
+      _relationshipStart = RelationshipBand.uncertain;
+    }
+  }
 
   /// The D&D 5e campaign's engine rules (#670), with Advanced features on;
   /// the default engine rules (#683), or the 5e rules, unless the player
@@ -328,8 +358,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
   String _pace = RelationshipPace.steady;
 
   /// With Advanced features off: how the main NPC feels about the player
-  /// character (#648), or null for Off, an adventure.
-  String? _feeling;
+  /// character (#648), or null for Off, an adventure. Strangers by default
+  /// (#1067); used only with an NPC.
+  String? _feeling = RelationshipBand.uncertain;
 
   /// Whether the player chose [_feeling] themselves: a suggestion from the
   /// card (#667) never replaces their choice.
@@ -396,7 +427,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       _engineRules != _defaultEngineRules ||
       _newPlaces != _defaultNewPlaces ||
       _relationshipStart != RelationshipBand.uncertain ||
-      _feeling != null ||
+      _feelingChosen ||
       _pace != RelationshipPace.steady ||
       _limits != null ||
       _greeting != null ||
@@ -896,14 +927,12 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     final start = _suggestedStart;
     if (_suggestedType case final type? when !_typeChosen) {
       if (type == CampaignType.relationship && both) {
-        _campaignType = type;
-        _playStyle = PlayStyle.narrative;
+        _pickType(type);
         if (!_startChosen) {
           _relationshipStart = start ?? RelationshipBand.uncertain;
         }
       } else if (type == CampaignType.adventure) {
-        _campaignType = type;
-        _relationshipStart = RelationshipBand.uncertain;
+        _pickType(type);
       }
     } else if (start != null &&
         !_startChosen &&
@@ -1018,9 +1047,6 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     // the narrator supplies everyone else (#717).
     final sole = user ?? npc;
     final hasBothCharacters = user != null && npc != null;
-    final campaignType = hasBothCharacters
-        ? _campaignType
-        : CampaignType.adventure;
     final greetingArguments = campaignGreetingArguments(
       hasPlayer: user != null,
       choice: greeting,
@@ -1037,7 +1063,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
         ],
         playStyle: _playStyle,
         contentLimits: _limits?.toJson(),
-        campaignType: campaignType,
+        campaignType: _campaignType,
         openingGreeting: greetingArguments.openingGreeting,
         openingUserGreeting: greetingArguments.openingUserGreeting,
         houseRules: _houseRules.text,
@@ -1420,7 +1446,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
       _error = null;
       _greeting = null;
       if (index == 0 && !_feelingChosen) {
-        _feeling = null;
+        _feeling = RelationshipBand.uncertain;
         _feelingSuggested = false;
       }
     });
@@ -1530,7 +1556,12 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
           child: RelationshipPaceChoice(
             value: _pace,
             enabled: !_saving,
-            onChanged: (pace) => setState(() => _pace = pace),
+            onChanged: (pace) => setState(() {
+              // Choosing a pace chooses a relationship too.
+              _typeChosen = true;
+              _pickedType = CampaignType.relationship;
+              _pace = pace;
+            }),
           ),
         );
 
@@ -1722,17 +1753,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             value: _campaignType,
             enabled: !_saving,
             allowRelationship: _characters.length == 2,
-            // A relationship is usually played as a story alone, so
-            // choosing one also picks Narrative; the player can
-            // still change the play style.
             onChanged: (type) => setState(() {
               _typeChosen = true;
-              _campaignType = type;
-              if (type == CampaignType.relationship) {
-                _playStyle = PlayStyle.narrative;
-              } else {
-                _relationshipStart = RelationshipBand.uncertain;
-              }
+              _pickType(type);
             }),
           ),
         ),
@@ -1745,6 +1768,9 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             value: _relationshipStart,
             enabled: !_saving,
             onChanged: (band) => setState(() {
+              // Choosing where it starts chooses a relationship too.
+              _typeChosen = true;
+              _pickedType = CampaignType.relationship;
               _startChosen = true;
               _relationshipStart = band ?? RelationshipBand.uncertain;
             }),
@@ -1778,7 +1804,7 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
           child: PlayStyleChoice(
             value: _playStyle,
             enabled: !_saving,
-            onChanged: (style) => setState(() => _playStyle = style),
+            onChanged: (style) => setState(() => _pickedPlayStyle = style),
           ),
         ),
       if (widget.playStyles)
@@ -1813,7 +1839,12 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
             EngineRulesEditor(
               rules: _engineRules,
               enabled: !_saving,
-              onChanged: (rules) => setState(() => _engineRules = rules),
+              // Changing the 5e rules chooses D&D 5e, so the default type
+              // does not drop them when the second character is added.
+              onChanged: (rules) => setState(() {
+                _pickedPlayStyle = PlayStyle.rules;
+                _engineRules = rules;
+              }),
             ),
           ],
         ),
