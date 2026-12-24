@@ -323,14 +323,10 @@ class DirectTurnProvider implements TurnProvider {
     );
     final defaults = ModelOverrides(
       model: task.defaultModel,
-      temperature:
-          profile
-              .samplers(lightReasoning: context.lightReasoning)
-              .temperature ??
-          client.temperature,
+      temperature: client.temperature,
       maxOutputTokens: max(
         client.maxOutputTokens,
-        profile.maxOutputTokens ?? 0,
+        profile.outputTokens(lightReasoning: context.lightReasoning) ?? 0,
       ),
     );
     // What each request used, reported when it ends.
@@ -617,7 +613,7 @@ class DirectTurnProvider implements TurnProvider {
           profile: profileFor(route.client.provider, storyModel),
           sessionId: _sessionOf(campaignId),
           schema: turnReplySchema(),
-          samplers: true,
+          narrates: true,
           // With the system message's cached prefix marked (#532).
           messages: [
             for (final message in prompt.messages) message.toRequest(),

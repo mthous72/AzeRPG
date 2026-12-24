@@ -151,12 +151,17 @@ abstract final class TurnReplyProblem {
   /// A proposal is not an object.
   static const proposalNotObject = 'proposal_not_an_object';
 
+  /// The proposals were written inside the narration's own text (#1162): a
+  /// model held to a schema may forget to end the narration first.
+  static const proposalsInNarration = 'proposals_in_narration';
+
   static const values = [
     notJson,
     cutOff,
     noNarration,
     proposalsNotList,
     proposalNotObject,
+    proposalsInNarration,
   ];
 }
 
@@ -568,6 +573,9 @@ TurnReply _failed(String format, String problem) =>
     TurnReply(narration: '', format: format, problem: problem);
 
 /// The narration and proposals of a decoded reply object.
+/// The reply's own `proposals": [`, which no story text holds.
+final _proposalsKey = RegExp(r'proposals"\s*:\s*\[');
+
 TurnReply _read(Object? decoded, String format, Set<String> repairs) {
   TurnReply failed(String problem) => TurnReply(
     narration: '',
@@ -581,6 +589,9 @@ TurnReply _read(Object? decoded, String format, Set<String> repairs) {
   final narration = decoded['narration'];
   if (narration is! String || pyStrip(narration).isEmpty) {
     return failed(TurnReplyProblem.noNarration);
+  }
+  if (_proposalsKey.hasMatch(narration)) {
+    return failed(TurnReplyProblem.proposalsInNarration);
   }
   Object? proposals;
   if (decoded.containsKey('proposals')) {

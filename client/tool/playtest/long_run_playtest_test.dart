@@ -51,6 +51,11 @@
 //                             branch, or detached-<short sha>)
 //   AZERPG_PLAYTEST_OUT       report folder (default:
 //                             ../thoughts/shared/playtests)
+//   AZERPG_PLAYTEST_HISTORY   the earlier turns' budget and most turns to
+//                             quote, as tokens:turns (such as 3000:16), in
+//                             place of the model's own (#1162)
+//   AZERPG_PLAYTEST_PRESENCE  the presence penalty, in place of the model's
+//                             own (#1162)
 //   AZERPG_PLAYTEST_REPLIES   a file to add every story reply to, as JSON
 //                             lines, as the model wrote it (#1162)
 //   AZERPG_PLAYTEST_BASE_URL  the provider's base URL, for a fake server
@@ -134,6 +139,7 @@ import 'package:azerpg_client/services/campaign_prompt_settings.dart'
         defaultTemperature;
 import 'package:azerpg_client/services/inference_client.dart';
 import 'package:azerpg_client/services/inference_client_factory.dart';
+import 'package:azerpg_client/services/model_profiles.dart';
 import 'package:azerpg_client/services/model_router.dart';
 import 'package:azerpg_client/services/paid_providers.dart';
 import 'package:azerpg_client/services/provider_catalog.dart';
@@ -597,6 +603,41 @@ class _Recorder extends http.BaseClient {
 
   @override
   void close() => _inner.close();
+}
+
+/// The earlier turns' budget and turn limit to play with in place of the
+/// model's own (#1162), as `tokens:turns`; null for the model's own.
+final ({int tokens, int turns})? _history = () {
+  final parts = (Platform.environment['AZERPG_PLAYTEST_HISTORY'] ?? '')
+      .split(':')
+      .map(int.tryParse)
+      .toList();
+  return switch (parts) {
+    [final int tokens, final int turns] => (tokens: tokens, turns: turns),
+    _ => null,
+  };
+}();
+
+/// The presence penalty to play with in place of the model's own (#1162);
+/// null for the model's own.
+final _presence = double.tryParse(
+  Platform.environment['AZERPG_PLAYTEST_PRESENCE'] ?? '',
+);
+
+/// The model's profile with what this run compares put in.
+ModelProfile _profileFor(InferenceProvider provider, String model) {
+  final own = modelProfileFor(provider, model);
+  if (_history == null && _presence == null) return own;
+  return ModelProfile(
+    replySchema: own.replySchema,
+    pinHost: own.pinHost,
+    presencePenalty: _presence ?? own.presencePenalty,
+    reasoningEffort: own.reasoningEffort,
+    maxOutputTokens: own.maxOutputTokens,
+    reasoningMaxOutputTokens: own.reasoningMaxOutputTokens,
+    historyTokenBudget: _history?.tokens ?? own.historyTokenBudget,
+    historyTurnLimit: _history?.turns ?? own.historyTurnLimit,
+  );
 }
 
 /// Where every story reply is added as the model wrote it, one JSON line
@@ -1524,6 +1565,7 @@ void main() {
       final turns = DirectTurnProvider(
         store: LocalTurnStore(database, recapLabel: 'Recap'),
         models: models,
+        profileFor: _profileFor,
       );
       if (_summaryUsage(turns, usage.addSummary) case final listener?) {
         listening.add(listener);
@@ -1830,6 +1872,10 @@ void main() {
                   '#1007 wording, taken out of ${wording.rewritten} requests'} |',
       )
       ..writeln('| Max output | ${settings.maxOutputTokens} |')
+      ..writeln(
+        "| History (#1162) | ${_history == null ? "the model's own" : '${_history!.tokens} tokens, ${_history!.turns} turns'} |",
+      )
+      ..writeln("| Presence penalty | ${_presence ?? "the model's own"} |")
       ..writeln('| Reasoning | ${_cell(_reasoningText(settings.reasoning))} |')
       ..writeln(
         '| Turns played | opening and $turnsPlayed of '

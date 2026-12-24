@@ -167,16 +167,16 @@ abstract class ChatClient {
   );
 
   /// As [streamChat], for a story request to a model with a [profile]
-  /// (#1162): [schema] is asked for where the profile wants one,
-  /// [sessionId] keeps the campaign on one host, and with [samplers] the
-  /// profile's sampler settings are sent. A client that has no use for them
-  /// streams as [streamChat] does.
+  /// (#1162): [schema] is asked for where the profile wants one, and
+  /// [sessionId] keeps the campaign on one host. [narrates] is whether the
+  /// reply is story text, which the profile's presence penalty is for. A
+  /// client that has no use for them streams as [streamChat] does.
   Stream<String> streamStory({
     required List<Map<String, String>> messages,
     required ModelProfile profile,
     required String sessionId,
     Map<String, Object?>? schema,
-    bool samplers = false,
+    bool narrates = false,
     String? model,
     double? temperature,
     int? maxOutputTokens,

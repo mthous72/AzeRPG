@@ -619,7 +619,7 @@ class InferenceClient extends ChatClient {
     required ModelProfile profile,
     required String sessionId,
     Map<String, Object?>? schema,
-    bool samplers = false,
+    bool narrates = false,
     String? model,
     double? temperature,
     int? maxOutputTokens,
@@ -643,8 +643,7 @@ class InferenceClient extends ChatClient {
           messages: messages,
           schema: profile.replySchema ? schema : null,
           extra: {
-            if (samplers)
-              ...profile.samplers(lightReasoning: lightReasoning).fields,
+            if (narrates) 'presence_penalty': ?profile.presencePenalty,
             if (profile.pinHost) 'session_id': sessionId,
             if (!lightReasoning && profile.reasoningEffort != null)
               'reasoning': {'effort': profile.reasoningEffort},
