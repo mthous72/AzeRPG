@@ -44,14 +44,13 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 - **Long-campaign memory search:** stored facts and older turn text are searched by the player's action, the recap is told which facts and names to keep, and recall was measured at depth and in other words (#996, #998, #999, #1001, #1004, #1007, #1012). #1013 and #1014 were closed as not planned. An optional on-device model also finds memories by meaning, offered under Tools and on the home screen (#1083, #1085, #1088, #1092, [ADR-025](decisions/ADR-025-on-device-memory-model.md)).
 - **Content and relationships:** the prompt states the NPC's current feeling and why it changed, a score moves a limited amount a turn, new campaigns send the content limits they show, a relationship pace setting, and the adults-only rule on all generating requests with character age recorded (#1045 to #1050). New campaigns default to Relationship (#1067).
 - **Providers and models:** the Providers page lists only your providers, one page chooses a campaign's models, and provider costs and data rates are said up front (#1057, #1058, #1059, #1063).
-- **Random encounters and fights:** the story scores each scene's danger and the engine rolls encounters (off by default), and in D&D 5e campaigns the engine rolls attacks, damage and healing (#1078, merged in #1094 with parts of #1079 and #1081, which are still open).
+- **Random encounters and fights:** the story scores each scene's danger and the engine rolls encounters (off by default), and in D&D 5e campaigns the engine rolls attacks, damage and healing (#1078, #1081, with part of #1079, which is still open). A bard can give a companion Bardic Inspiration (#1086), and a battle panel shows what everyone in a fight has left (#1089).
 
 ## Next up
 
 The owner sets the order. These are the open issues that are not on hold, grouped by subject.
 
-- **Random encounters and fights (epic #1077):** the SRD monster list with terrains (#1079, in progress), playtesting and tuning with real models (#1080, in progress), creature statistics (#1081; mixed groups are left) and a battle panel (#1089).
-- **D&D 5e:** Bardic Inspiration that a companion can hold and use (#1086, in progress).
+- **Random encounters and fights (epic #1077):** the SRD monster list with terrains (#1079, in progress), and playtesting and tuning with real models (#1080, in progress).
 - **Cards and pictures:** import Perchance characters from a link (#979), and research image generation (#982).
 - **Testing:** a clean Windows integration run, locally and on GitHub (#1019).
 - **Maybe (performance):** fewer extra requests per turn (#988), a longer cacheable prompt prefix (#989), and measuring and trimming the engine instructions (#991).

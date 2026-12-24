@@ -155,6 +155,22 @@ offline and direct mode.
   line when they are hurt or have a condition. `npc_state` proposals still change only the
   primary NPC, so other NPCs have no goals, emotions or knowledge of their own beyond their card.
 
+## The battle panel
+
+During a fight in a D&D 5e campaign the play screen shows everyone in it (#1089,
+`client/lib/screens/widgets/play/battle_panel.dart`), with Advanced features on or off.
+
+- **Where.** On the facing page of the open book, from a window width of 1000. Narrower, a
+  **Battle** button above the story opens it as a bottom sheet, which closes when the fight ends.
+- **Characters.** Hit points, death saves, spell slots, conditions and held bonuses such as a
+  Bardic Inspiration die (#1086), worked out by the same functions as the Characters sheets
+  (`play_sheet.dart`). An NPC with nothing recorded is left out. The engine does not record who is
+  in a scene, so every other character of the campaign is listed.
+- **Foes.** One row each, with exact hit points and conditions. The fallen stay, as **Dead** or
+  **Left the fight**. Its armor class, attack and listed creature are not shown.
+- **When.** It reads the fight on the latest turn (#1081) each time the history loads, so it
+  follows turns, **Undo** and **Regenerate** with nothing stored for it. It is read-only.
+
 ## Characters on the play screen
 
 The play screen's **Characters** button (#514) shows the sheets of the campaign's characters,
