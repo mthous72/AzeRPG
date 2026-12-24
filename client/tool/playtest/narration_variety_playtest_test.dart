@@ -2,7 +2,7 @@
 
 // The narration variety playtest: the same stories played with neither
 // switch, the NPC action draw (#835) alone, narration variety alone, and
-// both (the default), through the real DirectTurnProvider and a real model.
+// both, through the real DirectTurnProvider and a real model.
 //
 // Two parts per arm:
 //   openings  one premise opened many times: how alike playthroughs start

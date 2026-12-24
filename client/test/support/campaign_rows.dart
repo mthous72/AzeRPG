@@ -8,7 +8,7 @@ import 'package:azerpg_client/services/settings/npc_intent_store.dart';
 ///
 /// For a test that needs a campaign with an ID it chooses; a turn played
 /// on the device needs its campaign to be stored.
-/// [draws] leaves the campaign's extra draws on, as they are by default.
+/// [draws] leaves the campaign's extra draws at their defaults.
 Future<void> saveCampaignRows(
   LocalDatabaseApi database,
   String id, {
@@ -46,8 +46,8 @@ Future<void> saveCampaignRows(
 }
 
 /// Turns off the NPC action draw and narration variety for campaign [id].
-/// Both are on by default and send requests of their own, which a test that
-/// scripts one reply for each turn does not answer.
+/// They send requests of their own, which a test that scripts one reply for
+/// each turn does not answer.
 Future<void> turnDrawsOff(LocalDatabaseApi database, String id) async {
   await NpcIntentStore(database).set(id, on: false);
   await NarrationVarietyStore(database).set(id, on: false);

@@ -308,4 +308,30 @@ void main() {
       expect(messages.last.content, contains("Ari's action: Ari says hello."));
     });
   });
+
+  group('playerAddressesNpc', () {
+    for (final (input, only, expected) in [
+      ('I ask Edrin about the tide.', false, true),
+      ('I follow edrin.', false, true),
+      ('I look at Edrin\'s ledger.', false, true),
+      ('I ask who came this way.', true, true),
+      ('“Who goes there?”', true, true),
+      // Somebody else may be the one asked.
+      ('I ask who came this way.', false, false),
+      ('I climb the harbour wall.', true, false),
+      // Only whole words count.
+      ('I open the task ledger for the masters.', true, false),
+    ]) {
+      test('$input, ${only ? 'only' : 'one of several'}', () {
+        expect(
+          playerAddressesNpc(input, 'Edrin of the Tower', only: only),
+          expected,
+        );
+      });
+    }
+
+    test('a name in another script', () {
+      expect(playerAddressesNpc('Я иду к Анне', 'Анне', only: false), isTrue);
+    });
+  });
 }

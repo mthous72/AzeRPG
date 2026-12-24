@@ -85,6 +85,32 @@ class NpcIntentReading {
   final bool sound;
 }
 
+/// Words that show the player speaking to somebody.
+final _speech = RegExp(
+  r'["“”?]|\b(?:ask|tell|say|answer|repl(?:y|ies)|whisper|shout|call|greet|'
+  r'thank|beg|plead|demand|warn|offer|promise|speak|talk)s?\b',
+  caseSensitive: false,
+);
+
+/// Whether [playerInput] is aimed at the NPC [name]: it has a word of the
+/// name, or, when that NPC is the [only] one present, the player speaks.
+///
+/// Such an NPC gets no draw and just responds. The candidates are partly
+/// ones that ignore the player, so a draw made an NPC who was asked
+/// something walk off (`docs/research/narration-variety.md`).
+bool playerAddressesNpc(String playerInput, String name, {required bool only}) {
+  Set<String> words(String text) => {
+    for (final word in RegExp(
+      r'[\p{L}\p{N}]+',
+      unicode: true,
+    ).allMatches(text.toLowerCase()))
+      word[0]!,
+  };
+  final named = words(name)..removeAll(const {'the', 'of', 'a', 'an', 'and'});
+  return words(playerInput).any(named.contains) ||
+      (only && _speech.hasMatch(playerInput));
+}
+
 /// The candidates asked for each NPC, as the model's JSON.
 const _shape =
     '{"npcs": [{"name": "<an NPC listed below>", "candidates": ['

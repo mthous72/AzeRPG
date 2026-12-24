@@ -189,7 +189,7 @@ void main() {
 
       expect(
         await tester.runAsync(() => NpcIntentStore(database).isOn(_id)),
-        isFalse,
+        isTrue,
       );
     });
 
@@ -255,7 +255,7 @@ void main() {
       expect(find.byKey(const Key('campaign-settings-sheet')), findsNothing);
       expect(
         await tester.runAsync(() => NpcIntentStore(database).isOn(_id)),
-        isTrue,
+        isFalse,
       );
     });
   });

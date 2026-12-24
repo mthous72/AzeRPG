@@ -1,5 +1,5 @@
-// The NPC action draw in a played turn (#835): on by default, but only
-// with Advanced features; on, the intent call comes first, the engine draws, only
+// The NPC action draw in a played turn (#835): off by default and only with
+// Advanced features; on, the intent call comes first, the engine draws, only
 // the winner reaches the narration, and the draw is stored with the turn and
 // shown to the director alone. A call that fails or cannot be read never
 // blocks the turn.
@@ -93,12 +93,16 @@ void main() {
     ),
   );
 
-  Future<TurnTrace> play(DirectTurnProvider turns, String turnId) async {
+  Future<TurnTrace> play(
+    DirectTurnProvider turns,
+    String turnId, {
+    String input = 'Ari walks along the quay.',
+  }) async {
     final trace = TurnTrace('r');
     await for (final _ in turns.stream(
       trace,
       campaignId: campaignId,
-      playerInput: 'Ari tells Edrin she will take the letter at first light.',
+      playerInput: input,
       turnId: turnId,
     )) {}
     return trace;
@@ -121,7 +125,8 @@ void main() {
     await NpcIntentStore(database).set(campaignId, on: true);
   }
 
-  test('without Advanced features: one request, no draw stored', () async {
+  test('off by default, with Advanced features on: one request', () async {
+    await database.putSetting(AdvancedFeaturesStore.key, true);
     final trace = await play(provider([_narration]), 'turn-1');
     expect(requests, hasLength(1));
     expect(system(0), isNot(contains('What the NPCs do this turn')));
@@ -129,18 +134,16 @@ void main() {
     expect(trace.npcIntentDrawn, 0);
   });
 
-  test('on by default with Advanced features', () async {
-    await database.putSetting(AdvancedFeaturesStore.key, true);
-    final trace = await play(provider([_candidates, _narration]), 'turn-1');
-    expect(requests, hasLength(2));
-    expect(trace.npcIntentDrawn, 1);
-  });
-
-  test('turned off for the campaign: no draw', () async {
+  test('an NPC the player speaks to gets no draw, and no request', () async {
     await optionOn();
-    await NpcIntentStore(database).set(campaignId, on: false);
-    await play(provider([_narration]), 'turn-1');
+    final trace = await play(
+      provider([_narration]),
+      'turn-1',
+      input: 'Ari tells Edrin she will take the letter at first light.',
+    );
     expect(requests, hasLength(1));
+    expect(trace.npcIntentDrawn, 0);
+    expect(trace.npcIntentFailed, isFalse);
   });
 
   test('chosen for the campaign but Advanced features off: no draw', () async {

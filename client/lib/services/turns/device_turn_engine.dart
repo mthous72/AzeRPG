@@ -886,7 +886,8 @@ class DeviceTurnEngine {
   ];
 
   /// The draw of what the NPCs do this turn (#835): asks the model for
-  /// candidate actions for each NPC that may act, reads them, and draws one
+  /// candidate actions for each NPC that may act and that the player is not
+  /// speaking to (see `playerAddressesNpc`), reads them, and draws one
   /// per NPC with a seed from [turnId]. Empty when there is nobody to ask
   /// for, or the reply could not be used (asked once more first): the turn
   /// is then narrated without a draw, never blocked.
@@ -932,6 +933,11 @@ class DeviceTurnEngine {
                 : null,
           ),
     ];
+    // One the player just spoke to responds to that instead.
+    final only = npcs.length == 1;
+    npcs.removeWhere(
+      (npc) => playerAddressesNpc(playerInput, npc.name, only: only),
+    );
     if (npcs.isEmpty) return const [];
     final position = await _orNull(
       () async => outlinePosition(

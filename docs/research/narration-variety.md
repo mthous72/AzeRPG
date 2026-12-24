@@ -58,8 +58,8 @@ FIREBALL and CRD3 do not help much here: short combat chat and transcribed table
 
 ## Built
 
-- **NPC actions (#835)** is now on by default. It still needs Advanced features, because it adds a
-  request and about 3 seconds to every turn.
+- **NPC actions (#835)** was on by default for the playtest, and is off again because of what it
+  found. An NPC the player names or speaks to now gets no draw.
 - **Narration variety** is new and on by default, with or without Advanced features. The switch is
   shown only with Advanced features.
   - *Opening draw.* One extra request asks for five openings and the engine draws one, each equally
@@ -120,10 +120,21 @@ The candidate actions are partly made to ignore the player (at least two of them
 winner is drawn without regard to what the player just said. So an NPC who was asked a question may
 walk off or repeat it. It also adds about 3 seconds to each turn and raises its cost by about 60%.
 
+**The fix.** An NPC the player names, or speaks to when alone with them, now gets no draw and just
+responds. Replayed the same day, 20 pairs a model, NPC actions alone against off:
+
+| | Repeats less | Follows the player better | Overall |
+| --- | --- | --- | --- |
+| Haiku | 11-4 | 5-9 | 5-10 |
+| Qwen | 6-8 | 8-9 | 8-10 |
+
+The clear harm is gone, but there is no clear gain either, so it stays off. Half the turns now make
+no extra request. The check for speech is a list of English words; names work in any language.
+
 ## Next
 
-1. Fix the NPC draw or turn its default off again. The likely fix: skip the draw for an NPC the
-   player has just addressed, then replay.
+1. Leave NPC actions off unless a change to its candidates shows a gain. What is left to try is
+   dropping the rule that at least two of them ignore the player.
 2. Read the samples. If the opening's fit bothers a reader, have the engine drop ideas that bend the
    premise.
 3. If later replies still feel stock, try a different narrator model before any fine-tuning: wording
