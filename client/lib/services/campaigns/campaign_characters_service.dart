@@ -2,6 +2,7 @@ import '../../engine/engine.dart'
     show
         CharacterSheet,
         EngineValueError,
+        Foe,
         InvalidInputError,
         MechanicalState,
         PlayStyle,
@@ -10,7 +11,8 @@ import '../../engine/engine.dart'
         campaignMechanicalState,
         characterSheetOf,
         withBardicInspiration,
-        deriveSheet;
+        deriveSheet,
+        savedFight;
 import '../characters/character_card.dart' show CharacterRole;
 import '../engine_campaign.dart'
     show additionalNpcIds, campaignEngineRules, campaignPlayStyle;
@@ -88,6 +90,21 @@ class CampaignCharacters {
   /// The campaign levels up by experience points (#801), which the
   /// player character's sheet shows.
   final bool experience;
+}
+
+/// The fight under way in a campaign, for the battle panel (#1089).
+class Battle {
+  const Battle({required this.foes, required this.characters});
+
+  /// Everyone the characters fight, the fallen included, as the latest turn
+  /// left them.
+  final List<Foe> foes;
+
+  /// The campaign's characters, as the Characters view shows them.
+  final CampaignCharacters characters;
+
+  /// How many foes are still up.
+  int get standing => foes.where((foe) => foe.standing).length;
 }
 
 /// Reads a campaign's characters for the play screen's Characters view
@@ -191,6 +208,28 @@ class CampaignCharactersService {
       rules: rules,
       experience: campaignEngineRules(campaign).usesExperience,
     );
+  }
+
+  /// The fight under way in [campaignId] (#1089), or null when there is
+  /// none, as in a Story (no dice) campaign. It is the latest turn's (see
+  /// `savedFight`), so an undone turn takes its fight with it. The
+  /// characters are read only when there is one.
+  Future<Battle?> battle(String campaignId) async {
+    final campaign = await _database.get('campaigns', campaignId);
+    if (campaign == null ||
+        campaignPlayStyle(campaign) == PlayStyle.narrative) {
+      return null;
+    }
+    final turns = await _database.listCampaignFields(
+      'turns',
+      campaignId,
+      const ['id'],
+    );
+    final id = turns.lastOrNull?['id'];
+    final latest = id is String ? await _database.get('turns', id) : null;
+    final fight = latest == null ? null : savedFight([latest]);
+    if (fight == null) return null;
+    return Battle(foes: fight.foes, characters: await load(campaignId));
   }
 
   /// The card [campaignId] plays [characterId] with: the campaign's own
