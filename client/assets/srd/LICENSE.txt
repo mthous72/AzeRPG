@@ -11,3 +11,29 @@ AzeRPG bundles names and numbers from the SRD 5.2.1 (classes, levels, species, b
 Disclaimer
 
 The licensed material is provided as-is and as-available, without representations or warranties of any kind, as set out in Section 5 (Disclaimer of Warranties and Limitation of Liability) of the Creative Commons Attribution 4.0 International License: https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Open5e
+
+The creatures' terrains are listed by the Open5e API, which publishes its srd-2014 document under CC-BY-4.0. Where the terrains are Open5e's own additions, they are used under the license of its software (https://github.com/open5e/open5e-api):
+
+Modified MIT License
+
+Copyright (c) 2018 Ean Moody
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files, **excepting artistic images included in this repository and SRD content provided by 3rd-parties** (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
