@@ -482,6 +482,14 @@ class DeviceTurnEngine {
               shown: shown,
             );
           });
+    final cards = [
+      for (final id in [
+        campaign.userCharacterId,
+        ?campaign.primaryNpcId,
+        for (final other in cast) other.character.id,
+      ])
+        context.card(id),
+    ];
     final LoadedCampaignContext loaded;
     try {
       loaded = loadCampaignContext(
@@ -562,14 +570,10 @@ class DeviceTurnEngine {
           beat: position?.beat,
           primaryNpc: npc != null,
         ),
-        storyDetails: storyDetailsText([
-          for (final id in [
-            campaign.userCharacterId,
-            ?campaign.primaryNpcId,
-            for (final other in cast) other.character.id,
-          ])
-            storyDetailsOf(context.card(id)),
-        ]),
+        storyDetails: [
+          storyDetailsText(cards.map(storyDetailsOf)),
+          pronounsText(cards),
+        ].where((section) => section.isNotEmpty).join('\n'),
         exampleDialogue: examples,
         pinnedFacts: pinnedFacts,
         hiddenPinnedFacts: hiddenPinnedFactsText(
