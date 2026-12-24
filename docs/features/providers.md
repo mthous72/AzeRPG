@@ -128,7 +128,7 @@ provider has its key (or needs none), and never in an offline build. Its buttons
   as `model_defaults_dismissed:<campaign>`, removed with the campaign, never exported). A change
   to the temperature or backup alone does not bring it back.
 
-The play screen's **Model** dialog (advanced) has **Make these my defaults**: the dialog's story
+The **Model** section of the play screen's **Play settings** has **Make these my defaults**: its story
 turns, outline and character cards become the default models ("These models are now your
-defaults. New campaigns start with them."), keeping the defaults' other settings; the dialog
+defaults. New campaigns start with them."), keeping the defaults' other settings; the sheet
 stays open.

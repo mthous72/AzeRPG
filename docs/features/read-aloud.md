@@ -16,7 +16,7 @@ It needs no key and costs nothing. It works offline, and the story text never le
   text is read in pieces of at most 3,500 characters, cut between sentences, because Android
   rejects a request over 4,000.
 - **Stops.** Reading stops on sending a turn, Retry, Regenerate, Undo and leaving the play screen.
-- **Read-aloud settings** (in More, or an icon in the app bar when there is room) has:
+- **Read-aloud settings** (under **More** on the play screen) has:
   - the voice: **Device default**, or one of the device's voices in the app's language;
   - the speed: 0.75×, 1.0×, 1.25× or 1.5×;
   - **Read new replies aloud** (off by default), which reads each reply once it has finished.

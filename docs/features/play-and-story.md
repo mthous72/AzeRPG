@@ -156,7 +156,7 @@ The map shows the same places at their laid-out positions, each with its marker 
 routes between them. It opens fitted to the page and centred on the current place. Drag to move
 it, and pinch, scroll or use the zoom buttons to zoom. The current place has a ring and
 `You are here`. Places only heard of are faded. Director mode also shows hidden places. Tap a
-place to open its page. Open the map from the play screen's `Map` button or the `Map | Places`
+place to open its page. Open the map from the play screen's **Map and places** button or the `Map | Places`
 switch.
 
 Before the narration, a direct turn asks the model whether the action needs a narrative check
@@ -288,7 +288,8 @@ kept in its row's `play_style` as `rules` or `narrative`. The app names them **D
   status lines and no check results, and the journal marks no checks.
 
 The style is chosen on the new campaign page, shown in each campaign's details on the resume page
-with Advanced features on, and changed from the play screen's **Play style** button; a change applies from the next turn. Switching keeps everything stored: hit points,
+with Advanced features on, and changed under **Play style** in the play screen's **Play
+settings**; a change applies from the next turn. Switching keeps everything stored: hit points,
 conditions and checks already rolled are hidden and unused while a campaign is Story (no dice), and
 shown again when it goes back to D&D 5e. The style travels in the portable bundle. Offline turns,
 which use no mechanics, are the same in both styles.
@@ -417,8 +418,8 @@ A campaign with no limits stored gets that rule alone. A new campaign stores the
 settings show (romance on, fade to black, steer away) when none are chosen (#1048); campaigns saved
 without limits stay as they are.
 
-The limits are set, optionally, on the new campaign page, and changed from the play screen's
-**Content limits** button; a change applies from the next turn. They travel in the portable
+The limits are set, optionally, on the new campaign page, and changed under **Content limits** in
+the play screen's **Play settings**; a change applies from the next turn. They travel in the portable
 bundle. Offline turns, which ask no model, are unaffected.
 
 **Explicit mode** (#676) is a sub-menu of Content limits, on the new campaign page and in the
@@ -463,7 +464,7 @@ row's `house_rules`, at most 2,000 characters. They work with every play style: 
   rarely change.
 - **Empty** house rules send nothing, so the prompt is exactly as before.
 - **Where**: the new campaign page, under the play style, with Advanced features on, and the play
-  screen's **House rules** button; a change applies from the next turn. The box shows about how many
+  screen's **Play settings**, under **House rules**; a change applies from the next turn. The box shows about how many
   tokens they add, counted as the engine counts (#589). Simple mode shows neither (ADR-013).
 - **Default**: the Campaign settings page (the defaults for new campaigns) has the same box, with
   Advanced features on. Its text, kept in the `default_house_rules` setting rather than the default
@@ -502,7 +503,7 @@ the engine applies to a check today (#565, #571):
   rules: no armor disadvantage; DC +2.` The narrator's `[rules result]` carries the same line, and
   the turn's `rule_check` outcome keeps them in `house_rules`, so a loaded turn shows them again.
 - **Where**: under the House rules box on the new campaign page (Advanced features on) and in the
-  play screen's **House rules** dialog, for the D&D 5e play style only: Story (no dice) rolls
+  **House rules** section of **Play settings**, for the D&D 5e play style only: Story (no dice) rolls
   nothing. A change applies from the next turn.
 - **Carried**: exports, imports and backups carry them; restore points keep them with the house
   rules text, so Undo and a restore put them back, each on its own, and a change not yet played is
@@ -588,7 +589,7 @@ changes the version in place.
 
 The outline review screen (`client/lib/screens/outline_review_page.dart`) is where the player
 does this. It opens from a campaign's row in **Resume campaign** and from the play screen's
-**Campaign outline** button.
+**Outline** tab of the Story page, which **Recap** opens (#955, Advanced).
 
 - A campaign with no outline shows a form: the brief, the mode, and the numbers of acts, scenes
   in each act and beats in each scene.
@@ -632,8 +633,8 @@ relationship records and world facts hidden from the player. Director mode shows
 
 ## Last prompt
 
-With Advanced features on, a campaign played in direct mode has a **Last prompt** action on the
-play screen (#471): an icon on a wide window, under More on a narrow one. It stays enabled while
+With Advanced features on, a campaign played in direct mode has a **Last prompt** entry (#471):
+on the play screen, **More** > **Behind the scenes** > **Last prompt**. It stays enabled while
 a turn plays. It opens a page with the prompt the latest story turn of this play session sent to
 the model.
 
@@ -660,7 +661,7 @@ make the story text larger or smaller (#418).
 - It scales the story text only: the transcript (narration, player turns, the narration being
   streamed, check results, continuity warnings and the empty-state lines) and the input line.
   The app bar, the header rows (recap, place, scene, character status, pacing suggestion), the
-  check summaries and `Status:` line under the transcript, the banners and the panel itself
+  check summaries under the transcript, the banners and the panel itself
   keep their size.
 - The sizes are 80, 90, 100, 110, 125, 150, 175 and 200 percent. The panel has **Smaller
   text**, the size now, **Larger text** and **Reset** (back to 100%). It stays open while the
@@ -693,12 +694,13 @@ player answers it.
 
 ## Advanced features
 
-**Settings › Advanced features**, a checkbox on the home screen, turns the app's advanced features
+**Advanced features**, a switch on the **Settings** screen (**Settings** on the home screen), turns
+the app's advanced features
 on or off (#430, [ADR-013](../decisions/ADR-013-simple-mode.md)). Off, the app is simple mode:
 import your cards and play. On, it is the full app.
 
 - It is off by default, on a new install and also after an upgrade from a build without it.
-  The item is in the Tools menu either way, ticked when it is on.
+  The switch is on the Settings screen either way.
 - It is one setting of this device, used by every campaign. It is kept in the local database's
   settings under `advanced_features`, so it survives a restart
   (`client/lib/services/settings/advanced_features_store.dart`). It is not part of any
@@ -720,29 +722,34 @@ import your cards and play. On, it is the full app.
   turning it on shows everything saved while it was off. The play screen (#431), creation
   (#432, #433), the key step (#434), the home and the campaign list (#435) and the Campaign NPCs
   screen (#436) are simple.
-- **The home.** Off, it shows **New campaign** and **Continue** on the closed books. **Tools**
-  holds **Providers**, **Back up everything**, **Restore from backup** (#560, in both modes; see
-  [Backup and restore](backup.md#backup-and-restore)), **Credits and licenses** and **Advanced features**. **Campaign
-  settings**, **Crash reports** and **Turn events** are hidden. Credits and licenses shows in both
-  modes, because the SRD 5.2.1 CC-BY and the font licenses require attribution. On, the home is
-  **New campaign**, **Resume campaign**, **Campaign settings** and **Providers**, with
-  **Providers**, **Crash reports**, **Turn events** and **Credits and licenses** under **Tools**
-  (#435, #449).
+- **The home.** Both modes have **Settings** and **Tools**. Off, it shows **New campaign** and
+  **Continue** on the closed books. **Tools**
+  holds **Providers**, **Characters**, **Starter quests**, **Memory model**, **Back up
+  everything**, **Restore from backup** (#560, in both modes; see
+  [Backup and restore](backup.md#backup-and-restore)), **Check for updates** (on a build with an
+  update channel) and **Credits and licenses**. **Campaign settings** and **Crash reports** are
+  hidden. Credits and licenses shows in both modes, because the SRD 5.2.1 CC-BY and the font
+  licenses require attribution. On, the home is **New campaign**, **Resume campaign** and
+  **Campaign settings**, and **Tools** adds **Crash reports** (#435, #449). **Turn events** is not
+  on the home screen: it is on the play screen, under **More** > **Behind the scenes** (#956).
 - **Continue.** Off, the campaign list is titled **Continue**: tap a campaign to play it, open
   its **Edit characters** (#515), or **Delete** it (it asks first, without suggesting export). **Refresh campaigns** stays. Import,
   **Export all campaigns**, and each campaign's Export, Outline, Journal and **Restore snapshot**
   are hidden (#435).
 - **The play screen.** Off, it shows the story, the input row with **Text size** and **Send**,
   **Recap** and **Characters** (icons at every window width, #514, with **Edit** on each
-  character, #515), **Cancel**, the pacing
+  character, #515), **Stop** while a turn plays, the pacing
   suggestion, check results in the story, and the banners that
   say play needs OpenRouter or a turn failed (with **Retry** and **Dismiss**). **Dismiss** on a
   failed turn checks whether it was saved; if not, it drops it and puts the action back in the
-  input row (#509). **Campaign NPCs** and **Reload campaign** are under **More actions** at every window width. A thin progress bar
-  shows while a turn plays, in place of the `Status:` line. The session cost, place, scene and
-  objective, character status, turn outcomes, continuity warnings and the Outline, NPC state,
-  Play style, Content limits, Model, Journal, Places and Map buttons are hidden; they are still
-  worked out and saved each turn.
+  input row (#509). **Campaign NPCs**, **Reload campaign**, **Export story** and **Read-aloud
+  settings** are under **More** at every window width. A thin progress bar
+  shows while a turn plays. The place, scene and objective, character status, turn outcomes,
+  continuity warnings, **Play settings**, **Map and places**, **Behind the scenes** and the Story
+  page's Journal and Outline tabs are hidden; the story's state is still worked out and saved
+  each turn. On, the buttons are **Play settings**, **Recap**, **Characters**, **Map and places**
+  and **More**, which holds **Reload campaign**, **Export story**, **Read-aloud settings** and
+  **Behind the scenes** (the status line, session cost, **Last prompt** and **Turn events**).
 - **The character step.** Off, setting up a new character only imports a card (#433). The file
   picker opens as the page appears; cancelling it goes back. A card that can be used shows a short
   review: its portrait when the file is a PNG, its name and the first four lines of its
@@ -789,7 +796,8 @@ is finished, has entries with no place. An entry's `event_type` is `beat_finishe
 the entries of the turns it removes, and the portable bundle carries the journal.
 
 The journal screen (`client/lib/screens/journal_page.dart`) shows the campaign's turns in
-order, oldest first, as its timeline. It opens from the play screen's **Journal** button and
+order, oldest first, as its timeline. It is the **Journal** tab of the Story page, which the
+play screen's **Recap** opens with Advanced features on (#955), and it also opens
 from each campaign's row in **Resume campaign**, beside **Restore snapshot**, in offline and
 direct mode. It reads the local database each time it opens
 (`client/lib/services/journal/journal_service.dart`).

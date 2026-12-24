@@ -95,7 +95,8 @@ previous item's description.
 ## NPC state on the device
 
 The NPC state screen (`client/lib/screens/npc_state_page.dart`) shows what the player may know
-of the campaign's primary NPC. It opens from the play screen's **NPC state** button, in offline
+of the campaign's primary NPC. It is the **Main NPC** tab of the Characters page, which the play
+screen's **Characters** button opens, in offline
 and direct mode, and reads the local database each time it opens
 (`client/lib/services/npc_state/npc_state_service.dart`).
 
@@ -128,7 +129,8 @@ and direct mode, and reads the local database each time it opens
 ## Other NPCs on the device
 
 A campaign kept on the device may have up to 6 other NPCs besides its primary NPC. The play
-screen's **Campaign NPCs** button opens them (`client/lib/screens/campaign_cast_page.dart`), in
+screen reaches them on the **NPC roster** tab of **Characters**, or, with Advanced features off,
+with **More** > **Campaign NPCs** (`client/lib/screens/campaign_cast_page.dart`), in
 offline and direct mode.
 
 - With [Advanced features](play-and-story.md#advanced-features) on, the player adds a saved NPC from the device's
@@ -177,19 +179,18 @@ read-only (`client/lib/screens/widgets/characters_view.dart`,
   whatever numbers the card's or the story's mechanical state holds. When a sheet names a
   class, species or background the rules do not have, or the bundled rules cannot be read, the
   character shows a note saying why its numbers are missing, with the same fallback.
-- **Where it opens.** Below 1120 px wide it opens as a bottom sheet over the story, up to 90%
-  of the height, with **Close**. From 1120 px it docks as a 360 px panel at the right of the
-  story and stays open across turns until it is closed. Either way the typed action and the
-  story's scroll position are kept.
-- **App bar.** With [Advanced features](play-and-story.md#advanced-features) on it comes right after **Recap**.
-  On a narrow window (below 720 px) **Recap**, **Characters** and **Journal** are icons, and
-  **Map** moved under **More actions**, beside **Places**, so the bar keeps four buttons. Off,
-  **Characters** is an icon next to **Recap** at every width.
+- **Where it opens.** **Characters** opens its own page over the play screen, with the tabs
+  **Sheets**, **NPC roster** and **Main NPC** (#954). Closing it returns to the story.
+- **App bar.** With [Advanced features](play-and-story.md#advanced-features) on the buttons are
+  **Play settings**, **Recap**, **Characters**, **Map and places** and **More**. On a narrow
+  window they are **Recap**, **Characters** and **More**, and **Map and places** and **Play
+  settings** are under **More**. With Advanced features off they are **Recap**, **Characters**
+  and **More** at every width.
 - **While a turn plays** it stays enabled, like Recap: it only reads.
 - **Offline.** It reads only rows on the device and the bundled SRD rules, so it works in
   offline and direct mode, with no network.
 - **Refresh.** When a turn ends, a view that has been opened reloads, so new hit points and
-  conditions show without reopening it. It also reloads after **Campaign NPCs** closes and after
+  conditions show without reopening it. It also reloads when the Characters page closes and after
   an edit.
 - **Story (no dice) campaigns** show the sheet's numbers but not the story's hit points or conditions,
   with a note that the campaign is played without game mechanics.

@@ -70,32 +70,33 @@ not use SX-5.
 The campaign engine is on the device ([ADR-009](decisions/ADR-009-engine-on-device.md)): turns
 run through it in `offline` and `direct` mode.
 
-The Android APK is the supported standalone release target today. Desktop targets share
-the same offline-first client and are kept portable by avoiding platform-specific storage
-APIs in application code. Windows is validated (see [Desktop builds](#desktop-builds)).
-macOS is deprecated for now (#315).
+Android, Windows and Linux share the same client, kept portable by avoiding platform-specific
+storage APIs in application code; [Supported targets](#supported-targets) gives the status of
+each.
 
 ## Offline smoke checklist
 
 Run this checklist against a release build with no provider configured.
 
 First, on a fresh install, check the simple home: only **New campaign** and **Continue**, and
-**Tools** holds **Providers**, **Credits and licenses** and **Advanced features**. Then
-tick **Settings › Advanced features**: the numbered steps use the full app.
+**Tools** holds **Providers**, **Characters**, **Starter quests**, **Memory model**, **Back up
+everything**, **Restore from backup** and **Credits and licenses** (and **Check for updates** on a
+build with an update channel). Then turn on **Advanced features** on the **Settings** screen: the
+numbered steps use the full app.
 
 1. Launch the app and open **Campaign settings**. Use **Randomize settings**, note the seed, apply, undo, then
    enter the same seed again and confirm it reproduces the same proposal.
 2. Create or import a local character card.
 3. Generate a character with the deterministic randomizer.
 4. Save the campaign and start a turn.
-5. Kill and relaunch the app; confirm **Advanced features** is still ticked and use **Resume
+5. Kill and relaunch the app; confirm **Advanced features** is still on and use **Resume
    campaign**.
 6. Confirm the turn, recap, snapshots, and restore flow are available.
 7. Interrupt a turn, relaunch, and confirm retry/recovery uses the saved turn ID.
 
 8. On **Resume campaign**, export a campaign, then import the file. Choose **Keep both** and
    confirm the copy opens with the same turns.
-9. Untick **Settings › Advanced features**: the home shows only **New campaign** and **Continue**,
+9. Turn **Advanced features** off on **Settings**: the home shows only **New campaign** and **Continue**,
    **Continue** shows each campaign with **Edit characters** and **Delete** only, and **Tools**
    still has **Credits and licenses**.
 
@@ -108,7 +109,7 @@ picker can read a selected card, that a direct-mode turn reaches OpenRouter, and
 remains available after force-stop/relaunch.
 The app stores its SQLite database (`azerpg.sqlite3`) in a directory chosen by platform:
 
-- **Android and iOS:** `getApplicationDocumentsDirectory()`. On Android this is app-private
+- **Android:** `getApplicationDocumentsDirectory()`. This is app-private
   storage, so no broad external-storage permission is required.
 - **Desktop (Windows, Linux):** `getApplicationSupportDirectory()`, the per-app data
   folder, not the user's Documents folder: `%APPDATA%\io.github.mthous72\AzeRPG` on Windows and
@@ -167,6 +168,7 @@ The Windows and Linux folders are not kept in the repository. Generate the one y
 | Platform | Generate | Build | Output |
 | --- | --- | --- | --- |
 | Windows | `flutter create --org io.github.mthous72 --platforms=windows .`, then `pwsh tool/configure_windows_runner.ps1` | `flutter build windows --release` (plays in direct mode; add `--dart-define=AZERPG_PROVIDER_MODE=offline` for an offline build) | `build/windows/x64/runner/Release/` (ship the whole folder) |
+| Linux | `flutter create --org io.github.mthous72 --platforms=linux .` | `flutter build linux --release` (`tools/build_linux.sh` does both, and sets the application ID `io.github.mthous72.azerpg`) | `build/linux/x64/release/bundle/` |
 
 `tool/configure_windows_runner.ps1` names the app "AzeRPG" in the generated runner: the window
 title, and the description and product name Task Manager shows. It also sets the company name
@@ -186,8 +188,7 @@ Prerequisites:
   `atlstr.h`; without ATL the build fails with `C1083: Cannot open include file: 'atlstr.h'`.
   In the Visual Studio Installer, ATL is listed per toolset: pick the one named
   "C++ ATL for latest v142 build tools" (Build Tools 2019) or "C++ ATL for latest v143 build
-  tools" (2022), not a fixed older version such as 14.20. GitHub's `windows-latest` image
-  already has it.
+  tools" (2022), not a fixed older version such as 14.20.
 - **Windows:** `nuget` on PATH (`winget install Microsoft.NuGet`). `flutter_tts` (#769) fetches
   CppWinRT with it while it builds, and the build fails without it. `tools/check.ps1 -Release`
   stops early with this message when it is missing.
@@ -269,6 +270,8 @@ card**; pick a `.png` or `.json` card, and confirm the preview), and how the rel
 looks. Run them on the release build, not the debug build the smoke uses.
 
 ### Desktop validation results
+
+A record of the checks run on 2026-12-09 and 2026-12-10, not of the current build.
 
 | Check | Windows 11 (x64) |
 | --- | --- |
