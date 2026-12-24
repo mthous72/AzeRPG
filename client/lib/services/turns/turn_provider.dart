@@ -300,6 +300,14 @@ class TurnTrace {
   int npcIntentMilliseconds = 0;
   bool npcIntentFailed = false;
 
+  /// Narration variety: whether an opening was drawn, how long its call took,
+  /// whether it failed, and how many overused wordings the turn was told to
+  /// leave out. Counts and times only: no text.
+  bool openingDrawn = false;
+  int openingIdeaMilliseconds = 0;
+  bool openingIdeaFailed = false;
+  int overusedWordings = 0;
+
   /// The kind of random encounter rolled this turn, a fixed word, or ''.
   String encounter = '';
 

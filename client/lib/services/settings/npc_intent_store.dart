@@ -5,10 +5,10 @@ import '../local_database.dart';
 /// model for candidate actions for each NPC that is due to act, and draws
 /// one before the narration is written.
 ///
-/// It is off unless the player turns it on, and only offered with Advanced
-/// features. It is a setting of this device, kept beside the campaign in
-/// the local database like director mode: an exported bundle does not carry
-/// it and an imported campaign starts with it off.
+/// It is on unless the player turns it off, and only used and offered with
+/// Advanced features. It is a setting of this device, kept beside the
+/// campaign in the local database like director mode: an exported bundle
+/// does not carry it and an imported campaign starts with it on.
 class NpcIntentStore {
   NpcIntentStore(this._database);
 
@@ -18,18 +18,18 @@ class NpcIntentStore {
   static String key(String campaignId) =>
       CampaignSettingKeys.npcIntent.of(campaignId);
 
-  /// Whether the draw is on for [campaignId]. Off when it was never set, or
+  /// Whether the draw is on for [campaignId]. On when it was never set, or
   /// when what is stored is not a yes or a no.
   Future<bool> isOn(String campaignId) async {
     final Object? stored;
     try {
       stored = await _database.getSetting<Object>(key(campaignId));
     } on TypeError {
-      return false;
+      return true;
     } on FormatException {
-      return false;
+      return true;
     }
-    return stored == true;
+    return stored != false;
   }
 
   /// Turns the draw on or off for [campaignId].

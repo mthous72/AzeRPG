@@ -25,7 +25,7 @@ class _NpcIntentPanelState extends State<NpcIntentPanel> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       const Text(
-        'An experiment. Before each turn the model suggests a few things '
+        'Before each turn the model suggests a few things '
         'each NPC might do, the engine draws one at random, and the '
         'narration writes it. Regenerate draws again. It makes one extra '
         'model call per turn, which adds a few seconds and a little cost. '

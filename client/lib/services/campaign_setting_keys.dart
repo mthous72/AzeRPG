@@ -84,6 +84,12 @@ abstract final class CampaignSettingKeys {
     effects: _preferenceEffects,
   );
 
+  /// Whether the campaign varies its narration, a preference.
+  static final narrationVariety = CampaignSettingKey(
+    of: (id) => 'narration_variety:$id',
+    effects: _preferenceEffects,
+  );
+
   /// Whether the campaign has random encounters, a preference.
   static final encounters = CampaignSettingKey(
     of: (id) => 'encounters:$id',
@@ -121,6 +127,7 @@ abstract final class CampaignSettingKeys {
     pending,
     directorMode,
     npcIntent,
+    narrationVariety,
     encounters,
     encounterRequest,
     defaultsDismissed,

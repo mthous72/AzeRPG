@@ -14,6 +14,7 @@ import 'package:azerpg_client/services/places/places_service.dart';
 import 'package:azerpg_client/services/settings/director_mode_store.dart';
 import 'package:azerpg_client/services/settings/first_use_store.dart';
 import 'package:azerpg_client/services/settings/encounters_store.dart';
+import 'package:azerpg_client/services/settings/narration_variety_store.dart';
 import 'package:azerpg_client/services/settings/npc_intent_store.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +34,7 @@ const _oldEntries = [
   'Content limits',
   'Model',
   'NPC actions',
+  'Narration variety',
   'Encounters',
 ];
 
@@ -43,6 +45,7 @@ const _sections = [
   'content-limits',
   'campaign-model',
   'npc-actions',
+  'narration-variety',
   'encounters',
   'campaign-new-places',
 ];
@@ -53,7 +56,7 @@ void main() {
 
   setUp(() async {
     database = MemoryDatabase();
-    await saveCampaignRows(database, _id);
+    await saveCampaignRows(database, _id, draws: true);
     database.settings[FirstUseStore.versionKey] = '0.3.0';
     database.settings[FirstUseStore.dotsKey] = [
       NewDotIds.playSettings,
@@ -89,6 +92,7 @@ void main() {
           contentLimits: ContentLimitsService(database),
           modelSettings: CampaignModelSettingsService(database),
           npcIntent: NpcIntentStore(database),
+          narrationVariety: NarrationVarietyStore(database),
           encounters: EncountersStore(database),
           places: PlacesService(database),
           directorMode: DirectorModeStore(database),
@@ -185,7 +189,21 @@ void main() {
 
       expect(
         await tester.runAsync(() => NpcIntentStore(database).isOn(_id)),
-        isTrue,
+        isFalse,
+      );
+    });
+
+    testWidgets('Narration variety', (tester) async {
+      await openPlay(tester);
+      await openPlaySetting(tester, 'narration-variety');
+
+      await tester.tap(find.byKey(const Key('narration-variety-switch')));
+      await tester.pumpAndSettle();
+      await tapPlaySettingSave(tester, 'narration-variety-save');
+
+      expect(
+        await tester.runAsync(() => NarrationVarietyStore(database).isOn(_id)),
+        isFalse,
       );
     });
 
@@ -237,7 +255,7 @@ void main() {
       expect(find.byKey(const Key('campaign-settings-sheet')), findsNothing);
       expect(
         await tester.runAsync(() => NpcIntentStore(database).isOn(_id)),
-        isFalse,
+        isTrue,
       );
     });
   });

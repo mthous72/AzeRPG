@@ -362,6 +362,8 @@ class DeviceTurnEngine {
     int historyBudget = appHistoryTokenBudget,
     String? turnId,
     List<NpcIntentDraw> intents = const [],
+    String? openingIdea,
+    bool variety = false,
     EncounterRoll? encounter,
     FightTurn? fight,
     bool exampleDialogue = true,
@@ -447,6 +449,20 @@ class DeviceTurnEngine {
                   user?.name ?? cast.firstOrNull?.character.name ?? 'someone',
             ),
           );
+    final overused = variety && !opening
+        ? overusedWording(
+            [for (final turn in history) turn.narration],
+            names: [
+              campaign.title,
+              ?user?.name,
+              ?npc?.name,
+              for (final other in cast) other.character.name,
+              for (final place in places?.locations ?? const <Location>[])
+                place.name,
+            ],
+          )
+        : const OverusedWording();
+    trace.overusedWordings = overused.count;
     // What the player's action names that the lists above left out
     // (#998): older turns are those the history does not quote.
     final older = turns == null
@@ -477,6 +493,7 @@ class DeviceTurnEngine {
         npcRules: npcRules,
         npcActivity: true,
         npcIntent: npcIntentText(intents),
+        openingIdea: openingIdeaText(openingIdea),
         sceneDanger: encounter == null ? '' : sceneDangerText(encounter),
         // The fight and this turn's attacks, already rolled (#1081).
         fight: fight == null
@@ -634,6 +651,7 @@ class DeviceTurnEngine {
       opening ? openingAction : playerInput,
       model: model,
       history: turns,
+      wordingNote: overusedWordingText(overused),
       // In place of "Player action: …": the player has not acted.
       action: opening
           ? switch (openingGreeting) {
@@ -961,6 +979,49 @@ class DeviceTurnEngine {
     final draws = drawNpcIntents(intents, turnId);
     trace.npcIntentDrawn = draws.length;
     return draws;
+  }
+
+  /// How the story opens, drawn from several openings [complete] is asked
+  /// for, or null when its reply cannot be read. A failure of [complete]
+  /// itself is the caller's to handle. Only for an opening with no card
+  /// greeting or opening hook, which already say how it opens.
+  Future<String?> decideOpening({
+    required TurnContext context,
+    required String turnId,
+    required ModelOverrides defaults,
+    required TurnTrace trace,
+    required Future<String> Function(
+      List<ChatMessage> messages,
+      ModelOverrides model,
+    )
+    complete,
+  }) async {
+    final campaign = context.campaign;
+    final settings = effectiveModelSettings(campaign, defaults: defaults);
+    final text = await complete(
+      openingIdeaMessages(
+        premise: cutText(campaign.premise, 2000),
+        tone: cutText(campaign.promptSettings.storyTone, 500),
+        player: context.user?.name,
+        cast: [
+          for (final character in [
+            ?context.user,
+            ?context.npc,
+            for (final other in context.cast) other.character,
+          ])
+            '${character.name}: ${cutText(character.description, 300)}',
+        ],
+      ),
+      ModelOverrides(
+        model: settings.model,
+        temperature: 0.9,
+        maxOutputTokens: 1200,
+      ),
+    );
+    final idea = drawOpeningIdea(readOpeningIdeas(text), turnId);
+    trace.openingDrawn = idea != null;
+    trace.openingIdeaFailed = idea == null;
+    return idea;
   }
 
   /// Asks a model whether [playerInput] needs a narrative check before it

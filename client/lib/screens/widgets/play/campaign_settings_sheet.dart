@@ -20,6 +20,7 @@ import '../../../services/places/places_service.dart';
 import '../../../services/settings/director_mode_store.dart';
 import '../../../services/settings/encounters_store.dart';
 import '../../../services/settings/first_use_store.dart';
+import '../../../services/settings/narration_variety_store.dart';
 import '../../../services/settings/npc_intent_store.dart';
 import '../../../services/user_messages.dart' show describeFailure;
 import '../../../theme/storybook_theme.dart';
@@ -29,6 +30,7 @@ import '../encounters_panel.dart';
 import '../house_rules_field.dart';
 import '../loader.dart';
 import '../messages.dart';
+import '../narration_variety_panel.dart';
 import '../new_dot.dart';
 import '../new_places_field.dart';
 import '../npc_intent_panel.dart';
@@ -42,6 +44,7 @@ enum CampaignSetting {
   contentLimits,
   model,
   npcActions,
+  narrationVariety,
   encounters,
   newPlaces,
 }
@@ -58,6 +61,7 @@ class CampaignSettingsServices {
     this.houseRules,
     this.modelSettings,
     this.npcIntent,
+    this.narrationVariety,
     this.encounters,
     this.relationshipPace,
     this.places,
@@ -81,6 +85,7 @@ class CampaignSettingsServices {
   final HouseRulesService? houseRules;
   final CampaignModelSettingsService? modelSettings;
   final NpcIntentStore? npcIntent;
+  final NarrationVarietyStore? narrationVariety;
   final EncountersStore? encounters;
   final RelationshipPaceService? relationshipPace;
   final PlacesService? places;
@@ -125,6 +130,7 @@ const _dotOf = {
   CampaignSetting.contentLimits: NewDotIds.sheetContentLimits,
   CampaignSetting.model: NewDotIds.sheetModel,
   CampaignSetting.npcActions: NewDotIds.sheetNpcActions,
+  CampaignSetting.narrationVariety: NewDotIds.sheetNarrationVariety,
   CampaignSetting.encounters: NewDotIds.sheetEncounters,
   CampaignSetting.newPlaces: NewDotIds.sheetNewPlaces,
 };
@@ -205,6 +211,14 @@ class CampaignSettingsSheet extends StatelessWidget {
           dotId: NewDotIds.sheetNpcActions,
           title: 'NPC actions',
           body: _npcActions(s.npcIntent!),
+        ),
+      if (advanced && s.narrationVariety != null)
+        _section(
+          setting: CampaignSetting.narrationVariety,
+          sectionKey: 'narration-variety',
+          dotId: NewDotIds.sheetNarrationVariety,
+          title: 'Narration variety',
+          body: _narrationVariety(s.narrationVariety!),
         ),
       if (advanced && s.encounters != null)
         _section(
@@ -400,6 +414,29 @@ class CampaignSettingsSheet extends StatelessWidget {
           try {
             await store.set(id, on: chosen);
             if (context.mounted) context.showMessage('NPC actions saved.');
+          } catch (_) {
+            if (context.mounted) {
+              context.showMessage('The setting could not be saved.');
+            }
+          }
+        },
+      ),
+    );
+  }
+
+  Widget _narrationVariety(NarrationVarietyStore store) {
+    final id = services.campaignId;
+    return _Loaded<bool>(
+      load: () => store.isOn(id),
+      builder: (context, current) => NarrationVarietyPanel(
+        current: current,
+        onSave: (chosen) async {
+          if (chosen == current) return;
+          try {
+            await store.set(id, on: chosen);
+            if (context.mounted) {
+              context.showMessage('Narration variety saved.');
+            }
           } catch (_) {
             if (context.mounted) {
               context.showMessage('The setting could not be saved.');

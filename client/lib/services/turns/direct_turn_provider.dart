@@ -423,10 +423,61 @@ class DirectTurnProvider implements TurnProvider {
       // Shown before the narration that follows from it.
       if (check != null) yield TurnEvent.stateOutcome(check.summary);
     }
-    // What the NPCs do this turn, drawn before the narration (#835): off
-    // unless the campaign turned it on, and never blocks the turn.
+    // The whole reply to a small request made before the narration.
+    Future<String> draw(
+      List<ChatMessage> messages,
+      ModelOverrides model,
+    ) async {
+      final intentModel = route.model ?? model.model;
+      final text = StringBuffer();
+      await for (final chunk in route.client.streamChat(
+        messages: [for (final message in messages) message.toJson()],
+        model: intentModel,
+        temperature: model.temperature,
+        maxOutputTokens: model.maxOutputTokens,
+        onUsage: recordUsage(intentModel),
+        lightReasoning: true,
+        onActivity: activity.mark,
+        abortTrigger: abortTrigger,
+      )) {
+        text.write(chunk);
+        activity.mark();
+      }
+      return text.toString();
+    }
+
+    // How the story opens, drawn before it is written: never blocks the
+    // turn. A card's greeting (#477) or the player's own opening hook
+    // already says how it opens.
+    final variety = await store.narrationVarietyOn(campaignId);
+    String? openingIdea;
+    if (opening &&
+        variety &&
+        openingParts?.cardGreeting == null &&
+        openingParts?.hook == null) {
+      final watch = Stopwatch()..start();
+      try {
+        openingIdea = await engine.decideOpening(
+          context: context,
+          turnId: id,
+          defaults: defaults,
+          trace: trace,
+          complete: draw,
+        );
+      } on InferenceException catch (error) {
+        if (error.code == ChatClient.abortedCode) throw _aborted(trace);
+        trace.openingIdeaFailed = true;
+      }
+      trace.openingIdeaMilliseconds = watch.elapsedMilliseconds;
+      for (final used in takeUsage()) {
+        yield used;
+      }
+    }
+    // What the NPCs do this turn, drawn before the narration (#835): never
+    // blocks the turn. A drawn opening already says what is going on.
     var intents = const <NpcIntentDraw>[];
-    if (!deathSaves.any((roll) => roll.outcome == DeathSaveOutcome.dead) &&
+    if (openingIdea == null &&
+        !deathSaves.any((roll) => roll.outcome == DeathSaveOutcome.dead) &&
         await store.npcIntentOn(campaignId)) {
       final watch = Stopwatch()..start();
       try {
@@ -437,24 +488,7 @@ class DirectTurnProvider implements TurnProvider {
           turnId: id,
           defaults: defaults,
           trace: trace,
-          complete: (messages, model) async {
-            final intentModel = route.model ?? model.model;
-            final text = StringBuffer();
-            await for (final chunk in route.client.streamChat(
-              messages: [for (final message in messages) message.toJson()],
-              model: intentModel,
-              temperature: model.temperature,
-              maxOutputTokens: model.maxOutputTokens,
-              onUsage: recordUsage(intentModel),
-              lightReasoning: true,
-              onActivity: activity.mark,
-              abortTrigger: abortTrigger,
-            )) {
-              text.write(chunk);
-              activity.mark();
-            }
-            return text.toString();
-          },
+          complete: draw,
         );
       } on InferenceException catch (error) {
         if (error.code == ChatClient.abortedCode) throw _aborted(trace);
@@ -506,6 +540,8 @@ class DirectTurnProvider implements TurnProvider {
       historyBudget: historyBudget,
       turnId: id,
       intents: intents,
+      openingIdea: openingIdea,
+      variety: variety,
       encounter: encounter,
       fight: fight,
       exampleDialogue: exampleDialogue,

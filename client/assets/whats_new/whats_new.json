@@ -9,7 +9,7 @@
         "Relationships change more steadily, and you can choose a slow burn, steady or quick pace.",
         "Notices now remind you that provider costs are yours and that carrier data rates may apply."
       ],
-      "newDots": ["sheet-encounters"]
+      "newDots": ["sheet-encounters", "sheet-narration-variety"]
     },
     {
       "version": "0.5.1",

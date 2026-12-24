@@ -1,8 +1,8 @@
 # Repetitive, derivative narration
 
 Research, 2026-12-24. The goal, from the owner: story replies that read more like a fantasy campaign
-and are less repetitive or derivative. No code was changed and no model was called: the counts are
-from saved play-test replies.
+and are less repetitive or derivative. The first part was written before any code, from saved
+play-test replies. Option 1 has since been built and played: see [Results](#results).
 
 ## Recommendation
 
@@ -56,8 +56,75 @@ from ideas made for the scene, not from another fixed list.
 
 FIREBALL and CRD3 do not help much here: short combat chat and transcribed table talk, not prose.
 
-## Test
+## Built
 
-Same premise, 15 openings, then 20-turn runs over three different fantasy premises, on the default
-model and one other. Arms: current, draw, overused list, both. Compare the counts above, phrases
-shared between replies, delay and cost, and have a person read them blind.
+- **NPC actions (#835)** is now on by default. It still needs Advanced features, because it adds a
+  request and about 3 seconds to every turn.
+- **Narration variety** is new and on by default, with or without Advanced features. The switch is
+  shown only with Advanced features.
+  - *Opening draw.* One extra request asks for five openings and the engine draws one, each equally
+    likely. It is skipped when a card greeting or the player's own opening hook is used. If it
+    fails, the story opens as before.
+  - *Wording note.* Code counts what the last replies overused. The note goes last in the prompt.
+    It makes no request.
+
+## Results
+
+2026-12-24, `client/tool/playtest/narration_variety_playtest_test.dart`. A judge from another vendor
+(Gemini 3.8 Flash) read pairs blind, in both orders; a "win" is a pair where both orders lean the
+same way. It is one model's taste, not a person's. Pairs to read yourself:
+`thoughts/shared/playtests/2026-12-24-narration-variety-samples.md`.
+
+### Openings: far less alike, but a looser fit to the premise
+
+One premise opened 20 times.
+
+| | Haiku 5.5 off | Haiku on | Qwen4 35B off | Qwen on |
+| --- | --- | --- | --- | --- |
+| Starts "The wind off ..." | **18** | **0** | **12** | **0** |
+| First sentence has weather or a smell | 20 | 4 | 17 | 5 |
+| Three-word runs shared by two openings | 10.2% | 1.1% | 3.2% | 0.8% |
+
+Judged one against one, on against off: hooks more, Haiku 13-4 and Qwen 6-10; **fits the premise
+better, 2-11 and 4-9**; overall 10-8 and 4-11. Some drawn openings bend a stated fact, such as a
+sealed letter whose seal is broken. Tying the request to the premise helped only slightly. A judge
+of single openings cannot see that the old ones are all the same.
+
+### Later replies: the named habit goes, overall sameness stays
+
+12 player lines, three premises, 12 to 15 stories an arm. Played with narration variety's earlier
+opening request, before it was tied more closely to the premise.
+
+| When a habit was due to be named, the next reply still had it | Haiku off | Haiku on | Qwen off | Qwen on |
+| --- | --- | --- | --- | --- |
+| Stock gesture | 64% | 19% | 70% | 5% |
+| Same first word | 72% | 58% | 33% | 7% |
+| Ends on a spoken line | 46% | 25% | 58% | 33% |
+
+- Placed in `[this turn]`, the note did nothing on Haiku (65% for gestures). Moved to the end of the
+  prompt, it worked.
+- **Overall sameness barely moved**: stock gesture words 1.9 to 1.8 per 100 on Haiku, reused
+  four-word runs 2.4% to 2.3%. One habit is swapped for another. Replies got about 10% shorter.
+- Judged on against off, whole stories: repeats less, Haiku 4-3 and Qwen 7-4; overall 3-8 and 4-3.
+  None of these is a clear difference.
+
+### The NPC action draw made stories worse
+
+| Judged against both switches off | Follows the player better | Overall |
+| --- | --- | --- |
+| Haiku, NPC actions alone | **1-10** | **1-9** |
+| Haiku, both | 3-5 | 3-4 |
+| Qwen, both | **1-10** | **1-8** |
+
+The candidate actions are partly made to ignore the player (at least two of them must), and the
+winner is drawn without regard to what the player just said. So an NPC who was asked a question may
+walk off or repeat it. It also adds about 3 seconds to each turn and raises its cost by about 60%.
+
+## Next
+
+1. Fix the NPC draw or turn its default off again. The likely fix: skip the draw for an NPC the
+   player has just addressed, then replay.
+2. Read the samples. If the opening's fit bothers a reader, have the engine drop ideas that bend the
+   premise.
+3. If later replies still feel stock, try a different narrator model before any fine-tuning: wording
+   notes have reached their limit here.

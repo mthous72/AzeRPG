@@ -23,8 +23,10 @@ worth trying.
   weight, so splitting one goal into many methods does not make it likelier.
 - Seed is `checkSeed('$turnId:npc-intent:$name')`. Regenerate uses a new turn
   ID, so it draws again; a same-ID retry draws the same.
-- The setting is per campaign (`npc_intent:<id>`), off by default, and only
-  works when Advanced features is on. It is cleared when a campaign is
+- The setting is per campaign (`npc_intent:<id>`), on by default since
+  2026-12-24 (off before), and only works when Advanced features is on. The playtest
+  that day found it makes NPCs follow the player worse: see
+  `docs/research/narration-variety.md`. It is cleared when a campaign is
   cleared, kept by safety copies.
 - Stored as a non-authoritative `npc_intent` TurnOutcome in the turn row, so
   Undo removes it. No schema change, and it is not shown in checks or warnings.

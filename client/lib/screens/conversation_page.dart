@@ -34,6 +34,7 @@ import '../services/provider_mode.dart';
 import '../services/secure_key_store.dart';
 import '../services/settings/director_mode_store.dart';
 import '../services/settings/encounters_store.dart';
+import '../services/settings/narration_variety_store.dart';
 import '../services/settings/npc_intent_store.dart';
 import '../services/settings/read_aloud_settings_store.dart';
 import '../services/settings/first_use_store.dart';
@@ -101,6 +102,7 @@ class ConversationPage extends StatefulWidget {
     this.directorMode,
     this.turnEvents,
     this.npcIntent,
+    this.narrationVariety,
     this.encounters,
     this.defaultModels,
     this.story,
@@ -205,6 +207,9 @@ class ConversationPage extends StatefulWidget {
   /// Each campaign's NPC action draw (#835), offered with Advanced
   /// features. Null hides the action.
   final NpcIntentStore? npcIntent;
+
+  /// Each campaign's narration variety setting.
+  final NarrationVarietyStore? narrationVariety;
 
   /// Each campaign's random encounters setting.
   final EncountersStore? encounters;
@@ -881,6 +886,7 @@ class _ConversationPageState extends State<ConversationPage>
         relationshipPace: widget.relationshipPace,
         modelSettings: widget.modelSettings,
         npcIntent: widget.npcIntent,
+        narrationVariety: widget.narrationVariety,
         encounters: widget.encounters,
         places: widget.places,
         directorMode: widget.directorMode,
@@ -1167,6 +1173,7 @@ class _ConversationPageState extends State<ConversationPage>
         widget.houseRules != null ||
         widget.modelSettings != null ||
         widget.npcIntent != null ||
+        widget.narrationVariety != null ||
         widget.encounters != null;
     final settings = !hasSettings
         ? null
