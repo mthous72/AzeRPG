@@ -6,7 +6,8 @@
         "A battle panel shows everyone in a D&D 5e fight: hit points, spell slots and each foe's health. On a phone, tap Battle.",
         "Bards can give a companion Bardic Inspiration in D&D 5e. The app keeps the die and rolls it when a check, attack or save fails.",
         "With a bard in the party, companions can make checks themselves, rolled with their own numbers.",
-        "Stories open in more varied ways, with one extra model request. To turn it off: Advanced features, then Play settings. NPC actions is gone."
+        "Stories open in more varied ways, with one extra model request. To turn it off: Advanced features, then Play settings. NPC actions is gone.",
+        "The narrator is asked to drop phrases and gestures it has just overused. The same setting turns this off."
       ],
       "newDots": ["sheet-narration-variety"]
     },
