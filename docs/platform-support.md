@@ -1726,6 +1726,20 @@ folder is inside `%APPDATA%`, so data a build before #369 left in `%APPDATA%\com
 where it is (#389). `tools/check.ps1 -Release` runs it after the Windows build; run that before
 every release.
 
+#### Antivirus on the release computer (#1019)
+
+The release computer runs Datto AV, which can block files the debug build has just compiled.
+On 2026-12-23 it reported `HEUR/APC.Misc`, a heuristic verdict, on
+`build\windows\x64\runner\Debug\url_launcher_windows_plugin.dll` (built from the Flutter
+`url_launcher` plugin) and removed it. The symptoms are the app not starting in the first test,
+then every later build failing with exit code 225 (Windows' "file contains a virus") or
+`MSB3073` at the CMake `INSTALL` step.
+
+Whoever manages Datto has to allow the build folder, `C:\azerpg-build`, which is where
+`tools/check.ps1 -Release` runs these tests. The detection is in
+`C:\Program Files\Infocyte\Agent\logs\datto-av-<date>.log`. Do not work around it by renaming
+files or changing the build until the scanner stops reporting it.
+
 Two checks need a person: the native file picker dialog (with Advanced features off, **New
 campaign → Import** opens it directly; with it on, **New campaign → Set up → Import character
 card**; pick a `.png` or `.json` card, and confirm the preview), and how the release build
