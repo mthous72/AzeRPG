@@ -331,20 +331,22 @@ class DirectTurnProvider implements TurnProvider {
     );
     // What each request used, reported when it ends.
     final usage = <TurnUsage>[];
-    void Function(InferenceUsage) recordUsage(String model, String purpose) =>
-        (reported) {
-          trace.recordRequest(purpose, reported.host);
-          usage.add(
-            TurnUsage(
-              model: model,
-              promptTokens: reported.promptTokens,
-              completionTokens: reported.completionTokens,
-              cost: reported.cost,
-              cachedTokens: reported.cachedTokens,
-              cacheWriteTokens: reported.cacheWriteTokens,
-            ),
-          );
-        };
+    void Function(InferenceUsage) recordUsage(
+      String model, [
+      String purpose = TurnRequest.other,
+    ]) => (reported) {
+      trace.recordRequest(purpose, reported.host);
+      usage.add(
+        TurnUsage(
+          model: model,
+          promptTokens: reported.promptTokens,
+          completionTokens: reported.completionTokens,
+          cost: reported.cost,
+          cachedTokens: reported.cachedTokens,
+          cacheWriteTokens: reported.cacheWriteTokens,
+        ),
+      );
+    };
     List<TurnUsage> takeUsage() {
       final taken = List.of(usage);
       usage.clear();
@@ -1586,6 +1588,9 @@ enum _SwitchReason {
 /// switches it to the campaign's backup.
 /// What a turn's request was for (#1162), as logged.
 abstract final class TurnRequest {
+  /// A request with no name of its own here.
+  static const other = 'other';
+
   static const check = 'check';
   static const opening = 'opening';
   static const story = 'story';
