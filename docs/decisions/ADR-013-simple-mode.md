@@ -191,3 +191,12 @@ only moves from a checkbox in Tools to the first screen.
 - [#438](https://github.com/mthous72/AzeRPG/issues/438): release builds default to direct mode;
   offline stays for tests, demos and debug runs (done).
 - [#439](https://github.com/mthous72/AzeRPG/issues/439), after the pilot.
+
+## Current behaviour (2026-12-24)
+
+The decision and amendments above are history in places. As the app stands:
+
+- **Advanced features** is on the **Settings** screen, not under **Tools** (#951). Settings also holds **Start-up mode**.
+- There is no start-up mode screen (#936).
+- **Tools** holds actions and destinations in both modes, among them Providers, Characters, Starter quests, Memory model, backup and restore, and Credits and licenses.
+- A new campaign with an NPC defaults to Relationship (#1067).

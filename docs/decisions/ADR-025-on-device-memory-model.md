@@ -62,3 +62,7 @@ Not tried on a real phone.
 - The files are fetched from Hugging Face at a pinned commit and checked
   against a fixed size and SHA-256.
 - English only. Other platforms keep the word search.
+
+## Note (2026-12-24)
+
+Besides **Settings > Memory**, the model is offered under **Tools > Memory model** and by a banner on the home screen (#1092).

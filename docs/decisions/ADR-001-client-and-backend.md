@@ -4,6 +4,8 @@
 
 Accepted. Amended by ADR-009 and [ADR-010](ADR-010-standalone-distributions.md).
 
+FastAPI and its HTTP API are superseded by [ADR-010](ADR-010-standalone-distributions.md). The Flutter client decision stands.
+
 ## Decision
 
 Use Flutter for the shared Android-first client and FastAPI for the backend API and engine services.

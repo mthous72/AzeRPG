@@ -203,3 +203,7 @@ coordinates.
 - #355: build a map from the story so far. Done: decision 13.
 - #788: ask before a turn adds a new place. #804 done: decision 14 (model, engine, setting, no
   screens). #805 (a note under the turn) and #806 (the Places page and the setting screens) remain.
+
+## Note (2026-12-24)
+
+The follow-up issues listed above as open are done: #348, #349, #805 and #806 are closed as completed.

@@ -4,6 +4,8 @@
 
 Accepted. Amended by ADR-009 and [ADR-010](ADR-010-standalone-distributions.md).
 
+The versioned HTTP API is superseded by [ADR-010](ADR-010-standalone-distributions.md): there is no server or API. See the amendments below.
+
 ## Decision
 
 The public HTTP API starts at `/api/v1`. Persisted domain objects expose `schema_version`, while

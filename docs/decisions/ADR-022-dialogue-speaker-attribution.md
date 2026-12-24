@@ -8,6 +8,8 @@ narrator and each NPC). Evidence:
 [the research write-up](../../thoughts/shared/research/2026-12-17-issue-814-dialogue-attribution.md).
 Nothing is built by this ADR. The prompt and parser change is its own issue (draft below).
 
+Built: the prompt layer, parser and stripping (#895, `client/lib/engine/src/speaker_tags.dart`) and the voices that use them (#772). The local matcher for turns without tags is not built; those turns read in the narrator voice. "Nothing is built by this ADR" above records the state when it was accepted.
+
 ## Context
 
 #772 needs to know which cast member says each quoted line. Nothing in the app knows today:

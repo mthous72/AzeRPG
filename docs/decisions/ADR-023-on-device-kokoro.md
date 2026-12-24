@@ -115,3 +115,7 @@ later on Android. Measured sizes are in the pull request.
 - Not verified: where the `misaki` word-list entries came from (the repository states only its own
   Apache-2.0 licence), and the licence of each of the 103 voices (the model card says Apache-2.0
   for the weights).
+
+## Note (2026-12-24)
+
+Prefetching (#816) is built, but only the speech server's engine turns it on. The Kokoro engine does not prefetch the next piece.
