@@ -2,7 +2,7 @@
 
 Every distribution is standalone ([ADR-010](../decisions/ADR-010-standalone-distributions.md)). There is no server to watch and no telemetry, so monitoring a release means collecting what pilots report. Rolling back means putting the previous build back on their device without losing their campaigns.
 
-This page covers both. [observability.md](observability.md) lists the events and categories, and [rollout-plan.md](rollout-plan.md) gives the stages a release goes through.
+This page covers both. [observability.md](observability.md) lists the events and categories.
 
 ## How a pilot's problems reach us
 
@@ -76,6 +76,11 @@ the security software to check its quarantine and allow the build folder; do not
 GitHub Actions is switched off for this repository: builds and checks run on the release computer.
 While the run is blocked, the Windows integration tests are not run at all, so say so in the release
 notes.
+
+## Release checks
+
+- **First session.** Run the offline integration tests on a desktop build (`flutter test integration_test -d windows`; see [platform-support.md](../platform-support.md)). They cover first launch, an offline campaign, a turn interrupted and recovered across a relaunch, and a snapshot restore, with no credentials and no network. If they are blocked, see [above](#when-the-windows-integration-tests-are-blocked).
+- **Upgrade fixtures.** Add the release candidate's device database and campaign export to `fixtures/upgrade`; the upgrade tests check that data from every earlier fixture still loads, restores and plays (see [its README](../../fixtures/upgrade/README.md)).
 
 ## Before publishing: write the what's-new lines
 

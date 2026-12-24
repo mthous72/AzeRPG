@@ -181,7 +181,7 @@ Any other mode name is read as `offline`. An offline build says on the play scre
 
 ### Local checks
 
-GitHub Actions is turned off, so checks and release builds run on a developer's computer with `tools/check.ps1` (PowerShell 7). The workflows in `.github/workflows/` are kept for reference only.
+GitHub Actions is turned off, so checks and release builds run on a developer's computer with `tools/check.ps1` (PowerShell 7).
 
 ```powershell
 pwsh tools/check.ps1            # quality gate: pub get, format, analyze, test
