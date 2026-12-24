@@ -1,6 +1,6 @@
 # ADR-025: An optional on-device model finds memories by meaning
 
-Status: proposed (#1088), 2026-12-24
+Status: accepted (#1088), 2026-12-24
 
 ## Context
 
