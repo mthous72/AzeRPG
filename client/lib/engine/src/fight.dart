@@ -249,12 +249,21 @@ Fight? fightJoinedBy(
 }) {
   final monster = encounter.monster;
   if (monster == null) return fight;
-  return _join(
+  final led = _join(
     fight,
     name: monster.name,
     count: encounter.count,
     taken: taken,
     stats: _Stats.of(monster),
+  );
+  final follower = encounter.follower;
+  if (follower == null) return led;
+  return _join(
+    led,
+    name: follower.name,
+    count: encounter.followers,
+    taken: taken,
+    stats: _Stats.of(follower),
   );
 }
 
