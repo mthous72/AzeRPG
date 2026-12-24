@@ -67,7 +67,10 @@ void main() {
 
   test('a safety copy of the long campaign is about its latest state plus '
       'its changes, not a whole state per turn', () async {
-    final porter = CampaignPorter(phone);
+    // One time for every export: a file holds when it was made, and a time
+    // with no microseconds is written shorter (#1072).
+    final time = DateTime.utc(2026);
+    final porter = CampaignPorter(phone, clock: () => time);
     final compact = (await porter.exportFile(
       [campaign.id],
       allSnapshots: true,
@@ -110,7 +113,7 @@ void main() {
     );
 
     // The safety copy is that file.
-    final copies = SafetyCopies(phone);
+    final copies = SafetyCopies(phone, porter: porter);
     await copies.keep([campaign.id], SafetyCopyReason.restore);
     final [copy] = await copies.list();
     expect(copy.bytes, compact.length);
