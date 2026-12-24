@@ -1,0 +1,123 @@
+# How a turn's prompt is built
+
+This describes the story request of a direct turn, as the code builds it. The order of the whole
+turn, with its other requests, is in [LLM orchestration](llm-orchestration.md).
+
+The pieces:
+
+| Code | Job |
+| --- | --- |
+| `client/lib/services/turns/direct_turn_provider.dart` | Runs the turn and fits the prompt to the model |
+| `client/lib/services/turns/device_turn_engine.dart` (`loadTurn`, `prompt`) | Reads the campaign from the database and works out what each section says |
+| `client/lib/engine/src/context.dart` (`loadCampaignContext`, `turnPrompt`) | Puts the sections in layers and the layers in messages |
+| `client/lib/engine/src/turn_history.dart` | The earlier turns |
+
+## Two messages
+
+A story request is one system message and one user message (#527).
+
+**System message**, in this order:
+
+1. `[engine]`: the engine's instructions that are the same on every turn of a campaign.
+2. `[sx5]`: the SX-5 framework.
+3. `[rules]`: the rules text, or for Story (no dice) the narrative instructions, then the campaign's
+   house rules.
+4. `[safety]`: the content boundaries, then the content limits, ending with the adults-only rule.
+5. `[this turn]`: the engine's instructions that change from turn to turn.
+6. What was rolled for this turn: each death save, then the check result.
+
+Parts 1 to 4 are the same on every turn of a campaign, and are marked as the cacheable prefix
+(#532).
+
+**User message**, in this order:
+
+1. `[campaign]`: title, premise, story tone, world rules and custom instructions.
+2. `[character]`: the player character and the primary NPC, with what the player may know of the
+   NPC's state.
+3. `[scene]`: see below.
+4. `[Story so far]` and `[Recent turns]`.
+5. `Player action: …`. A game master story sends `Game master direction: …`, and an opening sends
+   an instruction to write the opening or to retell a card's greeting.
+
+Text written by the player or a card stays in the user message. The layers in the system message
+are protected: players and cards do not edit them. House rules and content limits are the player's
+settings, which the engine writes into protected layers in its own form.
+
+In a game master story the protected text written for a player says reader, character or game
+master instead.
+
+## The engine layer and the per-turn text
+
+The fixed part holds, each only when it applies: the base instructions and the structured reply
+contract; how to write the narration and read the player's input; the hidden speaker tags
+(ADR-022); relationship instructions, score contract, starting band and pace; NPC activity; the
+contracts for campaign facts, places, moves, scene danger, fights and continuity warnings.
+
+The per-turn part holds, each only when it applies: the speaker list; the active beat's contract;
+how the relationship stands and why it stands there; hit points and conditions; who is in the
+scene when a child could be; hidden pinned facts, hidden facts this turn names and about the
+primary NPC, the primary NPC's private notes; hidden places and the scene's planned place; what the
+NPC draw chose; scene danger; the fight and its attacks already rolled; and the starting prompts
+dealt for the turn (#834).
+
+## The scene layer
+
+In order, each only when there is something to say:
+
+1. The active scene and its objective, then the active beat and its objective.
+2. The campaign's other NPCs.
+3. Character details: background and speech style.
+4. The primary NPC's example messages (#1031).
+5. Pinned facts the player may know.
+6. Known facts: memories, relationships and world facts, at most 8 of each.
+7. Matches from the search of the stored story.
+8. The current place, then the places the player knows.
+
+Which facts are chosen, and how hidden ones are ranked, is described in
+[LLM orchestration](llm-orchestration.md).
+
+## Memory search and meaning matches
+
+The search looks for the words of the player's action in the player-visible facts that the capped
+lists left out and in turns older than the ones quoted (`memory_search.dart`, #998). It adds at
+most 3 lines, within about 100 tokens.
+
+With the optional [memory model](../decisions/ADR-025-on-device-memory-model.md) downloaded, up to
+2 more lines close to the action in meaning follow the word matches, with a token ceiling of their
+own. The model runs on the device. If there is none, or it fails, the word matches stand alone.
+Hidden facts are never searched. An opening searches nothing.
+
+## Earlier turns
+
+The history budget is 1,500 tokens (`appHistoryTokenBudget`). The `historyTokenBudget` of 3,000 in
+the same file is the retired backend's, which the engine fixtures hold.
+
+- The latest turns are quoted in full, newest first, up to 8 turns or the budget. If the latest
+  turn alone is over the budget, its end is kept.
+- Older turns are given as the story summary (#475), at most 600 tokens and reserved before the
+  recent turns are fitted, then a recap of the older turns the summary does not cover, in what is
+  left. With no summary, they are a recap alone.
+
+## Fitting the model's context
+
+When the app knows the model's context length, it estimates the prompt (about 4 ASCII characters a
+token and one token for any other character, plus 15%) and compares it with the output limit
+(`client/lib/services/context_fit.dart`, #531). When they do not fit, it does these in turn until
+they do:
+
+1. Lower the output limit for this request, to no less than 1,024 tokens (or the campaign's limit,
+   if that is lower).
+2. Build the prompt again without the example messages.
+3. Build it again with less history, then with none.
+
+If it still does not fit, the turn fails and the story request is not sent. With an unknown context
+length nothing changes.
+
+## The age gate
+
+The code checks for sexual words with a child in the scene or named (`age_gate.dart`, #1049). The
+player's input is checked at the start of the turn, before a death save is rolled or any request is
+sent. The reply is checked as it streams when the campaign has a minor or has Explicit mode chosen,
+and the whole reply and its updates are checked before anything is saved.
+See
+[Content limits](../features/play-and-story.md#content-limits).

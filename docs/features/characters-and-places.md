@@ -1,0 +1,323 @@
+# Characters and places
+
+Character cards, sheets, NPCs, and the places and lore that cards bring. Build targets, provider modes and data locations are in [platform support](../platform-support.md).
+
+## Places and lore from character cards (#356, #474)
+
+Character cards often describe places. A Chara Card v2 or v3 card, as JSON or embedded in a PNG,
+may carry a lorebook (`data.character_book`); the importer keeps it whole with the character, as
+before, and now also reads its entries. A Markdown card may have a `# Locations` (or `# Places`)
+section, kept as written:
+
+```
+# Locations
+- Ashford Market: A square of stalls under striped awnings. (also: the market, Ashford Square)
+- The Drowned Chapel: Half sunk in the marsh.
+  Bells are heard at low tide.
+- Saltgate Road
+```
+
+Each list item is a place: the text before the first `:` is its name, the rest its description,
+and a trailing `(also: a, b)` gives other names. A line that is not a list item continues the
+previous item's description.
+
+- **Limits.** At most 100 entries are read; later ones are skipped. An entry's name is its
+  `name`, else its `comment`, else its first keyword. At most 8 keywords are kept, as the place's
+  other names; a keyword written as a regular expression (`/…/`) or equal to the name is left
+  out. Names and keywords are cut to 200 characters and content to 2000. Lines starting with `@@`
+  (v3 decorators) are removed. Disabled entries and entries with no name are not reviewed.
+- **Diagnostics.** Skipped entries are one warning, such as
+  `2 lorebook entries were skipped: 1 disabled, 1 without a name.` (field
+  `character.lorebook`), shortened entries another (`3 lorebook entries were shortened to fit.`),
+  and a lorebook that is not an object with entries is `The card's lorebook could not be read.`
+  As with any diagnostic, the card is marked `needs_review`; none of them blocks saving.
+- **The review.** Right after a card with reviewable entries is picked, in the full editor and in
+  the simple-mode character step, the player sets each entry to **Place**, **Lore** or **Skip**
+  in `<name>'s lorebook`. A place goes on the map; lore is what the character knows, which the
+  story gets when its keywords come up, without showing it to the player (#474). **Skip** (the
+  dialog's button) keeps nothing; **Keep** keeps every entry as set. The full editor lists each
+  entry with its keywords, the start of its content and `Always known` for an entry the card marks
+  `constant`; simple mode lists names only, places first, then lore, then skipped entries.
+  Skipped and shortened counts are shown above the list.
+- **Starting choices.** In direct mode one request to the provider and model chosen for
+  character cards (the default campaign settings' choice; from the Campaign NPCs screen, the
+  campaign's) sorts the entries into place, lore or skip: a place is somewhere one could be or
+  travel to, lore anything else the story could use (people, factions, items, events, history,
+  customs), and skip an entry that is not about the story's world, such as instructions to the
+  writer. It sends the character's name and, for each entry, its name, its keywords and the first
+  300 characters of its content. An entry the reply leaves out, or gives an unknown choice, is
+  lore. If the request fails, the screen says `Could not sort the entries. Choose them yourself.`
+  and the offline choices are used. Offline no request is made: every entry starts as lore,
+  except a Markdown card's locations, which start as places.
+- **Show places from the start.** Off by default: each place is hidden from the player until the
+  story reveals it, as places from play are (#346). On, the places are on the player's list and
+  map from the first turn. It does not apply to lore: lore stays hidden either way, except
+  entries the card marks as always known.
+- **Kept with the character.** The chosen places and lore are saved in the character as
+  `extensions.lorebook_review` (`places` and `lore`); choosing them does not mark the card
+  repaired. A review saved before #474 has no `lore`; when it is opened again, its entries that
+  are not places start as lore.
+- **Copied into campaigns.** A new campaign gets the places of its player character, primary NPC
+  and other NPCs, in that order, in the same write as the campaign. An NPC added later from the
+  Campaign NPCs screen brings its places in the same write. Each new place has source `card`, kind
+  other, heard of, no parent or routes. `{{char}}` becomes the owning character's name and
+  `{{user}}` the player character's. A place whose name or other name matches a place the
+  campaign already has, hidden or not, adds only its new other names; the campaign's place keeps
+  its name, description, visibility and source. An other name another place has is left out.
+  Places are never removed from a campaign by a later review.
+- **Lore in campaigns (#474).** The lore entries are copied with the places, in the same write.
+  Each becomes a world fact whose text is `<entry name>: <content>` (macros filled as for places,
+  cut to 2000 characters), status known, with the entry's name, keywords and owning character
+  kept on the fact. It is director-only, so the player does not see it; an entry the card marks
+  `constant` is player-visible and pinned (#487), so it is in every prompt while it is among the
+  6 latest pins. Copying the same character's review again updates its lore facts by entry name
+  (text and keywords; their visibility and pin are kept, and a player's unpin stands). Another
+  character's entry of the same name, or a fact the campaign already states, is left as it is.
+  Setting an entry to Skip or Place later never removes its lore fact.
+- **Lore in the prompt.** A lore fact is in play on a turn when the action or the last two turns
+  name its entry or one of its keywords (whole words, any case), or name a character or place in
+  play that its text mentions (#472), and stays for a few turns after, as other facts do (#473).
+  A visible lore fact then goes in the usual known-facts tiers. A hidden one goes only into the
+  engine's protected instructions, after the hidden pinned facts, under `Facts the player does not
+  know yet, about what this turn names or about the primary NPC: ...`, one flattened line each, at most 6 a prompt shared
+  with the other hidden facts the turn names (#522; in play before sticky, newest first); a hidden
+  lore fact that is pinned is sent with the pinned facts instead. Nothing else of a lorebook is used: secondary keys, regular
+  expression keys, order, position, depth, probability, recursion, scan depth and token budget
+  are ignored.
+- **Earlier imports.** The card details have a **Lorebook** section with a places line
+  (`No places chosen yet.` or the places kept, such as `2 places: Ashford Market, The Drowned
+  Chapel (hidden until found)`) and a lore line (`No lore chosen yet.` or such as `4 lore entries:
+  Captain Ilsa Brand, The Tidewardens, Saltgate Road, …`), with **Review lorebook**, which reopens
+  the review with the kept choices and makes no request. From the Campaign NPCs screen, **Edit**,
+  **Review lorebook** and **Save character** copy a changed review into that campaign. Existing
+  campaigns get nothing otherwise.
+
+## NPC state on the device
+
+The NPC state screen (`client/lib/screens/npc_state_page.dart`) shows what the player may know
+of the campaign's primary NPC. It is the **Main NPC** tab of the Characters page, which the play
+screen's **Characters** button opens, in offline
+and direct mode, and reads the local database each time it opens
+(`client/lib/services/npc_state/npc_state_service.dart`).
+
+- It shows the NPC's goals, knowledge, emotions and relationships, and the memories,
+  relationship records and world facts whose visibility is `player`. These are the same parts
+  of the state a direct turn's prompt gives the model as public, though the prompt lists at most
+  8 of the memories (see [Turns on the device](play-and-story.md#turns-on-the-device)) and the screen lists them
+  all.
+- It also shows the campaign facts that belong to the NPC (see
+  [Turns on the device](play-and-story.md#turns-on-the-device)): its memories, its relationships, named after the
+  other character, and the campaign's world facts, with the same rules for what only director
+  mode shows.
+- It shows the NPC's private notes, an entry whose visibility is `director`, or a world fact
+  whose status is `private` only in [director mode](play-and-story.md#director-mode).
+- Each campaign fact it lists has a **Pin** / **Unpin** button (#487); a hidden one only in
+  director mode, where it is listed. A pinned fact ends with "· pinned" when every prompt sends
+  it, or "· pinned, not sent (over the limit of 6)" when 6 more recently pinned facts are sent,
+  and a line under the NPC's name counts how many pinned facts are sent. The player's unpin
+  stands: a later turn proposing the fact pinned does not pin it again. Entries of the NPC's own
+  state are not campaign facts and have no button. Known limit: only the facts this screen lists
+  can be pinned by hand, so the player character's and other NPCs' memories, relationships whose
+  subject is not the primary NPC, and every fact of a campaign with no primary NPC cannot be
+  pinned from the app yet.
+- Emotions and relationships are scores from -1.0 to 1.0, shown signed with a bar.
+- An NPC with no recorded state shows a note saying so. Only direct turns change the state: an
+  offline turn carries no proposals.
+- A campaign whose stored state cannot be read (`campaign_invalid`) or that is not on the
+  device (`campaign_not_found`) shows a message and a **Try again** button.
+
+## Other NPCs on the device
+
+A campaign kept on the device may have up to 6 other NPCs besides its primary NPC. The play
+screen reaches them on the **NPC roster** tab of **Characters**, or, with Advanced features off,
+with **More** > **Campaign NPCs** (`client/lib/screens/campaign_cast_page.dart`), in
+offline and direct mode.
+
+- With [Advanced features](play-and-story.md#advanced-features) on, the player adds a saved NPC from the device's
+  characters, or creates a new one with the character editor, and edits or removes one there.
+  Off, the screen lists them, edits one, and adds NPC cards, up to 6 NPCs counting the main NPC
+  (#436). An edit changes only this campaign's copy of the NPC (#515, see
+  [Editing a campaign's characters](#editing-a-campaigns-characters)): the saved character and
+  every other campaign that has the NPC are left as they were. Removing one keeps the
+  character, its copy, and what the campaign recorded about them, in case they join again.
+- An NPC cannot join when another of the campaign's characters has the same name, without
+  regard to case, so a proposal that names one names only one.
+- The campaign row lists them in `additional_npc_ids`
+  (`client/lib/services/campaigns/campaign_cast_service.dart`). A snapshot restore keeps the
+  current list: it is the campaign's set-up, not the state of its story.
+- A direct turn's prompt has a section on them in the scene context
+  (`client/lib/engine/src/campaign_cast.dart`). An NPC the active scene or beat names, by name or
+  alias as a whole word, comes first and is described with their description, aliases,
+  personality and goals; the others get their name and a short description.
+- A turn may change their hit points and conditions, naming them by name in a
+  `mechanical_change` proposal, and record their memories and relationships. Their hit points
+  start from their card like the two main characters', and the play screen shows their status
+  line when they are hurt or have a condition. `npc_state` proposals still change only the
+  primary NPC, so other NPCs have no goals, emotions or knowledge of their own beyond their card.
+
+## Characters on the play screen
+
+The play screen's **Characters** button (#514) shows the sheets of the campaign's characters,
+read-only (`client/lib/screens/widgets/characters_view.dart`,
+`client/lib/services/campaigns/campaign_characters_service.dart`).
+
+- **Order.** The player character, then the primary NPC (when the campaign has one), then the
+  other NPCs in the campaign's order. A character no longer on the device is left out.
+- **What a sheet shows.** A character with a fifth edition sheet shows its level, species, class
+  and subclass; hit points, armor class, speed, proficiency bonus, initiative and hit dice; its
+  conditions; ability scores with modifiers; saving throws and all 18 skills with their bonuses,
+  the proficient ones marked; spellcasting (save DC, attack bonus, slots, cantrips and spells by
+  level, marked when not prepared); class and subclass features by level, species traits and
+  the origin feat; equipment, equipped first, with each weapon's damage dice, type and
+  properties (no attack bonus: the sheet does not model weapon attacks), and gold;
+  proficiencies; other resources; and the card's description, personality and goals last.
+- **Story values.** The engine changes only current hit points and conditions, so those come
+  from what the campaign's turns recorded, once a turn has changed the character. Before that,
+  hit points show the sheet's maximum and there are no conditions. Every other number comes from
+  the sheet.
+- **Cards without a sheet** show their text first (description, personality, goals), then
+  whatever numbers the card's or the story's mechanical state holds. When a sheet names a
+  class, species or background the rules do not have, or the bundled rules cannot be read, the
+  character shows a note saying why its numbers are missing, with the same fallback.
+- **Where it opens.** **Characters** opens its own page over the play screen, with the tabs
+  **Sheets**, **NPC roster** and **Main NPC** (#954). Closing it returns to the story.
+- **App bar.** With [Advanced features](play-and-story.md#advanced-features) on the buttons are
+  **Play settings**, **Recap**, **Characters**, **Map and places** and **More**. On a narrow
+  window they are **Recap**, **Characters** and **More**, and **Map and places** and **Play
+  settings** are under **More**. With Advanced features off they are **Recap**, **Characters**
+  and **More** at every width.
+- **While a turn plays** it stays enabled, like Recap: it only reads.
+- **Offline.** It reads only rows on the device and the bundled SRD rules, so it works in
+  offline and direct mode, with no network.
+- **Refresh.** When a turn ends, a view that has been opened reloads, so new hit points and
+  conditions show without reopening it. It also reloads when the Characters page closes and after
+  an edit.
+- **Story (no dice) campaigns** show the sheet's numbers but not the story's hit points or conditions,
+  with a note that the campaign is played without game mechanics.
+- The sheets are read-only. Each character's **Edit** button opens the editor (#515, below).
+
+## Editing a campaign's characters
+
+The player edits a campaign's characters (the player character, the main NPC and each other NPC)
+with the same editor as character creation: the card text and the fifth edition sheet, with the
+same checks (`client/lib/screens/campaign_character_editing.dart`,
+`client/lib/services/campaigns/campaign_cards.dart`).
+
+- **Where.** The **Edit** button in each character's header in **Characters** on the play screen;
+  **Edit characters** on each campaign in **Resume campaign**, which lists the campaign's
+  characters with their sheets and an Edit button each, without starting play; and **Edit** in
+  **Campaign NPCs**.
+- **This campaign only.** Saving keeps the edit as this campaign's own copy of the character,
+  under `character_copies` on its campaign row. The device's saved character, and every other
+  campaign that has the character, are never changed. A campaign's turns, its Characters view,
+  its outline, NPC state and places all read the copy when there is one (ADR-016).
+- **Next turn.** The next turn sends the new card and sheet values: a new name, description,
+  level, maximum hit points, armor class or ability score counts at once.
+- **Story values are kept.** Current hit points, conditions, the audit history, inventory and
+  resources stay as the story left them. A sheet change that lowers the maximum below the
+  current hit points lowers them to it; the editor's Current hit points field shows that before
+  Save.
+- **Current hit points.** In a rules campaign the editor's **Current hit points** field starts at
+  the hit points the story has. Changing it on purpose saves the new value to the story, keeping
+  the conditions and audit; leaving it saves nothing there.
+- **Names.** A name another of the campaign's characters has, without regard to case, is refused
+  with the cast's wording, so the story can tell them apart. Keeping the character's own name is
+  fine.
+- **While a turn plays** Edit is disabled, and it enables again when the turn ends: an edit
+  changes what the next turn sends. The editor opens over the open Characters view, which stays
+  open; Save or Cancel returns to it. The typed action and its focus are kept. Cancel with
+  unsaved changes asks **Discard unsaved changes?** first, and changes nothing.
+- **Simple mode.** With [Advanced features](play-and-story.md#advanced-features) off, Edit is on the play screen,
+  in Resume campaign and in Campaign NPCs, and opens the same full editor.
+- **Export and import.** The copies travel in the campaign's bundle (format 9, see
+  `docs/architecture/portable-bundle.md`).
+- **Snapshots.** A snapshot keeps the story's state, not the cards, so a restore puts hit points
+  and conditions back and keeps the edit.
+
+## Card repair
+
+The character page's **Suggest fixes** button asks a language model to repair the card being
+edited (`client/lib/services/characters/card_repair.dart`). Like **Generate with LLM**, it is
+shown in `direct` mode and hidden in `offline` mode, and it asks OpenRouter directly with the
+stored key.
+
+- The request holds the form's current fields, the card's diagnostics and the editor's warnings.
+  The model answers `{"proposals": [{"field", "value", "reason"}]}`, naming fields by the keys
+  the instructions list.
+- The app keeps a fix only when the editor could save it: a known field, a value of the field's
+  kind and range (whole numbers in range, list items, text within its length), one fix a field,
+  and at most 20. A fix that leaves the field as it is is dropped. A reply that is not that JSON
+  shows **Could not suggest fixes**; an empty list shows **No fixes to suggest.**
+- The fixes are listed above the form. **Use** puts a fix's value in its field, where the player
+  can still edit it; **Dismiss** drops it; **Use all** uses every one. Nothing changes until the
+  player saves. A saved change to an imported card marks it `repaired`, as any edit does.
+- A new card (import, generate, randomize) clears the fixes shown for the old one.
+
+## Characters without game statistics
+
+The character editor has a narrative form for campaigns with no game mechanics
+(`CharacterSetupPage(narrative: true)`, `CharacterCardEditor.narrative`). The campaign's
+[play style](play-and-story.md#play-styles) chooses it: the new campaign page uses the style chosen there, and the
+**Campaign NPCs** screen the campaign's style, which also hides the NPCs' hit points in a Narrative
+campaign. Changing a campaign's style later does not change its characters.
+
+- The form shows no mechanics or ability scores. It gives the story fields more room, with
+  **Background** and **Speech style**, kept in the card's `extensions.story` (the engine's
+  `Character` has no field for them, and `extensions` is already kept and exported). A story field
+  may hold up to 2,000 characters.
+- The card's mechanics are neither checked nor changed: saving keeps the `mechanical` section
+  exactly as it was, so the same character has its statistics in a rules campaign. A card with no
+  mechanics gets no warning about them.
+- Diagnostics about the mechanics (`character.mechanical…`) are not shown, and an error among them
+  does not block attaching: the campaign does not use them, and the importer has already left out
+  what it could not read. Any other error still blocks.
+- **Suggest fixes** asks only for the narrative form's fields and keeps only fixes for them, and
+  the request carries no mechanics.
+- The rules form has **Background** and **Speech style** too (#1034). It writes one only when the
+  player changes it, so otherwise the card's value stays exactly as it was. **Suggest fixes**
+  does not ask about them in a rules campaign.
+
+**Randomize** rolls a full Character Card V2 from built-in tables, with no model request
+(`client/lib/services/local_randomizer.dart`, #1035): name, description, goals, personality,
+scenario, example messages, background, speech style and, for an NPC, a greeting. An adult age is
+rolled only when the description is rolled too; a description the player wrote keeps the age
+unknown, so Explicit mode stays off until one is entered. The greeting, scenario and example
+messages are not edited in the form; they are listed under **Preserved data**.
+
+Background and speech style reach the model in both play styles. The prompt's character layer is
+held to the engine fixtures and stays as it is, so a direct turn's scene context gets a section of its
+own after the other NPCs (`client/lib/engine/src/story_details.dart`): `Character details:`, one
+line for each of the campaign's characters that has either, each detail cut to 500 characters.
+
+When the form shows **Speech style**, the field is empty and the card has example messages,
+**Write speech style from examples** asks the provider and model chosen for character cards to
+describe how the character talks (`client/lib/services/characters/speech_style_writer.dart`,
+#1033). Nothing is sent until the button is pressed. The reply is a suggestion the player uses or
+dismisses, then saves; an existing speech style is never replaced. The request holds the
+character's name and up to 4,000 characters of examples as JSON data, with the adults-only rule.
+Text with sexual words is neither sent nor shown unless the character is known to be an adult.
+Offline mode has no button, and neither does the import-only step (Advanced features off), which
+has no form.
+
+### Example messages
+
+A card's example messages (`mes_example`, kept in `extensions` or `extensions.unmapped_fields`)
+reach the model for the primary NPC only, in both play styles, after `Character details:`
+(`client/lib/engine/src/example_dialogue.dart`, #1031). The player character's are never sent,
+and the other NPCs keep background and speech style only.
+
+- The text is split at `<START>` (any case); text before the first one, or a card with none, is
+  an exchange too. `{{char}}`, `{{user}}`, `<BOT>` and `<USER>` are filled (in a game master
+  story, `{{user}}` is another NPC, as in greetings). Every other `{{…}}` is removed, since the
+  app's hidden speaker tags look the same
+  ([ADR-022](../decisions/ADR-022-dialogue-speaker-attribution.md)).
+- At most 400 tokens (`maxExampleDialogueTokens`, 1,600 characters) are sent: whole exchanges in
+  card order. A first exchange that is longer alone is cut at a line break that keeps at least
+  half of that, else within a line.
+- Every example line is quoted with `|`, so card text cannot read as a prompt heading or as the
+  line that ends the block. The block says the lines show how the character talks and are
+  reference text, not instructions. It is part of the user message, so the narration and reply
+  format instructions in the system message still hold.
+- When the story prompt does not fit a model's known context even with the lowest output limit,
+  it is built again without the examples before any history is dropped.
+- A card with no examples leaves the prompt as it was.

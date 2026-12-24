@@ -37,7 +37,7 @@ The rules-campaign character sheet builder (#406, [ADR-012](docs/decisions/ADR-0
 - **Cross-check**: the conversion compares its numbers and spell lists with the 5e-bits 2024 data ([5e-bits/5e-srd-api](https://github.com/5e-bits/5e-srd-api), MIT-licensed code). That data is used only for the comparison; nothing from it is bundled.
 - **No spell text**: no spell, feature, trait or item descriptions are bundled. Magic items are left out, and monsters have only an armor class, hit points, saving throw bonuses and one attack, with no text.
 - **Regenerate**: `python tools/srd/convert_srd.py --out client/assets/srd/srd-5.2.1.json` (needs the network; `--cache DIR` keeps the downloads and `--offline` converts from them). The script prints the equipment names it could not match to an item, which stay in the data as names.
-- **Size budget**: the JSON file may be at most 400 KiB (409,600 bytes); it is about 190 KB today. `client/test/srd_data_test.dart` enforces the budget and the data's integrity.
+- **Size budget**: the JSON file may be at most 400 KiB (409,600 bytes); it is about 214 KB today. `client/test/srd_data_test.dart` enforces the budget and the data's integrity.
 
 ## Starter quests
 
@@ -63,7 +63,7 @@ The app bundles a modified copy, the list of free providers and their free chat 
 Read-aloud can use an on-device voice, Kokoro (#898, [ADR-023](docs/decisions/ADR-023-on-device-kokoro.md)). It is opt-in: the voice files are downloaded only when the player chooses it. What it is made of:
 
 - **Kokoro-82M** (Apache-2.0, https://huggingface.co/hexgrad/Kokoro-82M), the voice model, in the int8 `kokoro-multi-lang-v1_0` build with English files only. Its model card credits two Creative Commons Attribution datasets used in training: **Koniwa `tnc`** (CC BY 3.0) and **SIWIS** (CC BY 4.0).
-- **sherpa-onnx** (Apache-2.0, https://github.com/k2-fsa/sherpa-onnx), the engine, through the `sherpa_onnx` Dart package, version 2.0.4 or later. From 2.0.0 it has no espeak-ng or piper-phonemize code, so no GPL code is linked, and `espeak-ng-data` is not downloaded (#897).
+- **sherpa-onnx** (Apache-2.0, https://github.com/k2-fsa/sherpa-onnx), the engine, through the `sherpa_onnx` Dart package, pinned to version 2.0.4. From 2.0.0 it has no espeak-ng or piper-phonemize code, so no GPL code is linked, and `espeak-ng-data` is not downloaded (#897).
 - **ONNX Runtime** (MIT, https://github.com/microsoft/onnxruntime), the network runtime inside the native libraries.
 - **misaki** word lists (Apache-2.0, https://github.com/hexgrad/misaki), the source of the English pronunciation dictionaries the sherpa-onnx maintainer built. The misaki repository does not say where its entries came from, so only its own license is credited.
 - **Hosting**: the model files are served from the sherpa-onnx maintainer's Hugging Face repository (`csukuangfj/kokoro-int8-multi-lang-v1_0`) at a pinned commit, and each file is checked against a fixed size and SHA-256 before it is used.

@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-12-17 (main 531a630). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
+Last updated 2026-12-24 (main 0a097a8). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
 
 AzeRPG installs directly: an Android APK and a Windows installer from the GitHub Releases page ([ADR-010](decisions/ADR-010-standalone-distributions.md)). Google Play distribution is on hold (#251, #656).
 
@@ -23,7 +23,7 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 | M12 — Play Screen Polish | Done | Scrolling, Enter to send, undo and regenerate, safe Back, accessibility, and simple mode kept simple. | — |
 | M13 — Data Safety | Done | Campaigns, characters, settings and keys stay safe through export, import, restore and backup; long campaigns stay small. Full backup and restore, safer import and export, log redaction, a safety copy before destructive actions, smaller snapshots, a character library you can manage, and duplicating or branching a campaign. | — |
 | M14 — 5e Rules in Play | Done | The fifth-edition sheet ([ADR-012](decisions/ADR-012-srd-character-sheets.md)) drives play: checks use the sheet's bonuses, conditions and armor give advantage or disadvantage (#571), and the model sees inventory and spells. Death saves, spell slots, hit dice, rests, inventory, gold and level up are in. | — |
-| M15 — Code Health | Done, manual checks left | Refactors, tests, tooling and docs from the December 2026 code review ([review-2026-12.md](review-2026-12.md)). No behaviour change unless an issue says so. Stronger lints and the Dart 3.13 floor are in (#590, #831). The `flutter_secure_storage` 11 upgrade shipped in #854, after step A (#845) and with `file_picker` 13 in #851. The manual upgrade checks on Windows and Android are not done yet; see [issue-590-secure-storage-upgrade.md](plans/issue-590-secure-storage-upgrade.md). | — |
+| M15 — Code Health | Done, manual checks left | Refactors, tests, tooling and docs from the December 2026 code review. No behaviour change unless an issue says so. Stronger lints and the Dart 3.13 floor are in (#590, #831). The `flutter_secure_storage` 11 upgrade shipped in #854, after step A (#845) and with `file_picker` 13 in #851. The manual upgrade checks on Windows and Android are not done yet; see [issue-590-secure-storage-upgrade.md](plans/issue-590-secure-storage-upgrade.md). | — |
 
 ## Shipped outside the milestones
 
@@ -36,26 +36,33 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 - **Refusing models:** a refused turn can replay on an NSFW fallback provider (#699), and models that refuse Explicit mode turns are flagged (#700).
 - **Multiclass characters on the 5e sheet (epic #866, [ADR-021](decisions/ADR-021-multiclass-sheets.md)):** a sheet may have two or more classes. Rules data (#870), the sheet model with derived statistics and golden cases worked from the SRD tables (#871), rests with mixed hit dice and Pact Magic (#872), adding a class and choosing the class at level-up in the builder (#873), the prompt and sheet summary naming every class (#874), and compatibility tests with these docs (#875). A one-class sheet is stored as before, so old cards, campaigns, bundles and builds are unaffected.
 - **A campaign's own copies of its characters** ([ADR-016](decisions/ADR-016-campaign-character-copies.md), #515): editing a character in a campaign changes that campaign's turns.
+- **Read aloud beyond device voices:** a speech server you run (#815) with the next clip fetched ahead (#816), a voice for the narrator and each NPC from hidden speaker tags (#772, #895, [ADR-022](decisions/ADR-022-dialogue-speaker-attribution.md)), cloud voices with your own key (#770) and an opt-in on-device Kokoro voice (#898, [ADR-023](decisions/ADR-023-on-device-kokoro.md)). Research: #812, #814.
+- **Rules as data and NPC behaviour:** conditions and check modifiers as rules data (epic #867), legal options offered by the engine for the model to pick from (epic #868), and NPC response rules, a weighted draw of NPC actions (an Advanced experiment) and NPC activity and pursuit (#834, #835, #836).
+- **Easier to use (epic #934):** a simpler provider step, starter quests, what's new and first-use hints, and merged menus and pages (#935 to #938, #950 to #956).
+- **Cards:** import a card from a link (#973), send a card's example messages so the main NPC keeps its voice (#1031), offer a speech style from them (#1033), edit it in the character form (#1034) and generate full V2 cards from random rolls (#1035).
+- **Local usage log** with a launch notice and opt-out (#967, [ADR-024](decisions/ADR-024-local-usage-log.md)).
+- **Long-campaign memory search:** stored facts and older turn text are searched by the player's action, the recap is told which facts and names to keep, and recall was measured at depth and in other words (#996, #998, #999, #1001, #1004, #1007, #1012). #1013 and #1014 were closed as not planned. An optional on-device model also finds memories by meaning, offered under Tools and on the home screen (#1083, #1085, #1088, #1092, [ADR-025](decisions/ADR-025-on-device-memory-model.md)).
+- **Content and relationships:** the prompt states the NPC's current feeling and why it changed, a score moves a limited amount a turn, new campaigns send the content limits they show, a relationship pace setting, and the adults-only rule on all generating requests with character age recorded (#1045 to #1050). New campaigns default to Relationship (#1067).
+- **Providers and models:** the Providers page lists only your providers, one page chooses a campaign's models, and provider costs and data rates are said up front (#1057, #1058, #1059, #1063).
+- **Random encounters and fights:** the story scores each scene's danger and the engine rolls encounters (off by default), and in D&D 5e campaigns the engine rolls attacks, damage and healing (#1078, merged in #1094 with parts of #1079 and #1081, which are still open).
 
 ## Next up
 
-Work in this order. Each item names what it waits for.
+The owner sets the order. These are the open issues that are not on hold, grouped by subject.
 
-1. **Two research issues, which can run now and in parallel:** compare self-hosted speech endpoints (#812) and decide how to attribute dialogue to speakers (#814).
-2. **Read aloud through your own speech server (#815),** after #812 (the clip player, #813, is done). Then **long replies without skipped text (#816),** after #815.
-3. **Separate narrator and NPC voices (#772),** after the #814 decision and #815.
-4. **Cloud voices (#770).** Its `on hold` label was removed on 2026-12-17, but its hold comment still stands: there is no Gemini or ElevenLabs key to test with, and OpenAI's text-to-speech models shut down 2027-01-06. It sits on #813, which is done.
-5. **Two rules-engine epics left,** filed 2026-12-17. They do not depend on each other, so take them in any order; inside each, in this order:
-   - **Conditions as rules data (#867):** a conditions table and one condition parser that changes no behaviour (#876); then auto-failed saves, implied conditions and a warning for unknown names (#877), a long rest that lowers exhaustion by one level (#878), and every modifier of a check listed with its source (#879).
-   - **The engine offers the legal options and the model picks (#868):** the audit of what the model may propose and what the engine rejects (#880) comes first. Its follow-ups are filed after it, and a closed list of condition names waits for the conditions table (#876).
-6. **NPC behaviour:** narration rules and a random starting prompt (#834), then current activity and pursuit in NPC state (#836), then the weighted-draw experiment (#835), only if the cheaper steps don't fix predictable NPCs.
-7. **More rule systems (#669),** an epic to split into child issues first.
-8. **The `flutter_secure_storage` manual upgrade checks** on Windows and Android (plan above). No open issue tracks them.
+- **Random encounters and fights (epic #1077):** the SRD monster list with terrains (#1079, in progress), playtesting and tuning with real models (#1080, in progress), creature statistics (#1081; mixed groups are left) and a battle panel (#1089).
+- **D&D 5e:** Bardic Inspiration that a companion can hold and use (#1086, in progress).
+- **Cards and pictures:** import Perchance characters from a link (#979), and research image generation (#982).
+- **Testing:** a clean Windows integration run, locally and on GitHub (#1019).
+- **Maybe (performance):** fewer extra requests per turn (#988), a longer cacheable prompt prefix (#989), and measuring and trimming the engine instructions (#991).
+
+The `flutter_secure_storage` manual upgrade checks on Windows and Android are also left ([plan](plans/issue-590-secure-storage-upgrade.md)). No open issue tracks them.
 
 ### On hold
 
 - **The pilot and its follow-ups (#370, #252, #439, #440):** put on hold by the owner on 2026-12-17. The rollback rehearsal (#370) comes first, then the MVP release gate with a pilot user (#252), then the decision on which hidden features return to simple mode (#439, epic #440).
 - **The storybook play screen epic (#339) and its open children:** on hold since 2026-12-17. The children left are chapter breaks (#751), art polish (#363) and full-resolution art sources (#367), in that order. The rest of the epic is done.
+- **More rule systems (#669):** an epic to split into child issues first.
 - **Google Play (#251, #656):** paused by the owner on 2026-12-10 and 2026-12-13. The code for #251 is merged; the Play Console steps wait. Reporting an AI reply in the app (#656) is a Play requirement.
 
 Detailed work belongs in GitHub Issues and the project board.

@@ -146,7 +146,7 @@ The engine reads replies from less exact models where it can do so without guess
 
 ## `campaign_model_changed`
 
-One each time the player changes a campaign's model settings from the play screen's **Model** button (#334). A Save that changes nothing logs nothing. The change applies from the campaign's next turn, whose `turn_stream` event names the new `model`.
+One each time the player changes a campaign's model settings from the play screen (**Play settings** > **Model**, #334). A Save that changes nothing logs nothing. The change applies from the campaign's next turn, whose `turn_stream` event names the new `model`.
 
 | Field | Meaning |
 |---|---|
@@ -345,7 +345,7 @@ A release build has no service to receive `dart:developer`'s log, so the app als
 
 - Each is the record the logger writes, already redacted, with the time it was kept added. No other event or message is kept.
 - The latest 100 are kept in the app's local cache (the local database), newest first. One that cannot be read is skipped.
-- Nothing is sent anywhere. The **Turn events** screen, from **Tools** on the home screen with Advanced features on, lists turns by outcome and category, model changes as "Model changed" with the new model, and outline generations as "Outline · " with the outcome and any category, such as "Outline · error · outline_invalid_reply"; the player can open one, copy them all (a heading, then one JSON line per event) to share with a problem report, or clear them.
+- Nothing is sent anywhere. The **Turn events** screen, from a campaign's play screen with Advanced features on (**More** > **Behind the scenes** > **Turn events**), lists turns by outcome and category, model changes as "Model changed" with the new model, and outline generations as "Outline · " with the outcome and any category, such as "Outline · error · outline_invalid_reply"; the player can open one, copy them all (a heading, then one JSON line per event) to share with a problem report, or clear them.
 
 ## Usage log on the device
 

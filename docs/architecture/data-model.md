@@ -50,11 +50,27 @@ one the campaign is played by, and it records where the campaign is: the beat wh
 `active`, which its scene names in `active_beat_id`. A scene's `location_id` names the place the
 outline sets it at (#352), or is null; an ID that names no stored place reads as no place.
 
+### Setting keys
+
+The `settings` table holds these keys, besides the ones described elsewhere on this page. Unless a
+full backup or an export carries them (see [Portable bundle](portable-bundle.md)), they stay on
+the device. Provider keys and provider setup values are not here: they are in secure storage.
+
+| Keys | Hold |
+|---|---|
+| `default_campaign_prompt_settings_v2`, `default_house_rules`, `default_engine_rules`, `default_new_places` | Defaults for new campaigns (`default_campaign_prompt_settings` is the pre-#159 form) |
+| `custom_inference_providers`, `my_providers`, `openrouter_models`, `refuses_explicit` | Custom providers, the providers listed, the kept model list, models that refused an Explicit turn |
+| `advanced_features`, `startup_mode`, `theme_mode`, `story_text_size`, `places_last_view`, `favorite_characters` | How the app looks and opens |
+| `read_aloud_voice`, `read_aloud_speed`, `read_aloud_auto`, `read_aloud_provider`, `read_aloud_cloud_voices`, `read_aloud_cloud_confirmed`, `read_aloud_kokoro_voice`, `read_aloud_speech_server` | Read aloud |
+| `meaning_memory`, `meaning_memory_offer_dismissed` | The memory model |
+| `update_check_automatic`, `update_check_last`, `update_check_skipped_tag`, `whats_new_seen_version`, `whats_new_card`, `new_dots_pending`, `coach_marks_pending`, `starter_quests_shown` | Update checks and first-use notices |
+| `explicit_mode_adult_confirmed`, `usage_log_enabled`, `crash_reports`, `turn_events`, `sx5_framework`, `safety_copies`, `safety_copy_<id>`, `duplicate_characters_removed` | Confirmations, local records and caches |
+| `campaign_history_<id>`, `campaign_pending_<id>`, `director_mode:<id>`, `npc_intent:<id>`, `encounters:<id>`, `encounter_request:<id>`, `model_defaults_dismissed:<id>`, `campaign_start_state_<id>` | Per campaign, declared in `campaign_setting_keys.dart` |
+
 Deleting a campaign (#413, `CampaignDeleter` in
 `client/lib/services/campaigns/campaign_deleter.dart`) removes its `campaigns` row, its rows in
 every table with a `campaign_id` (`turns`, `snapshots`, `recaps` and the engine tables) and its
-per-campaign settings (`campaign_history_<id>`, `campaign_pending_<id>`,
-`director_mode:<id>` and `campaign_start_state_<id>`) in one `applyChanges` transaction: all of it, or, if that fails, none.
+per-campaign settings (the last row above) in one `applyChanges` transaction: all of it, or, if that fails, none.
 Its characters are kept, because other campaigns may use them; its own copies of them
 (`character_copies`, #515) go with its campaign row.
 
@@ -80,7 +96,7 @@ open JSON, and bundles carry it as it is. A turn saved before #347 has no `locat
 
 Every turn played on the device also writes a `journal_entries` row in that transaction: the
 turn's journal entry, which names the turn and the act, scene and beat the campaign was at
-(see [Journal on the device](../platform-support.md#journal-on-the-device)). A turn saved
+(see [Journal on the device](../features/play-and-story.md#journal-on-the-device)). A turn saved
 before that has no entry.
 
 A snapshot keeps the engine state as its turn left it, in `state`: the latest outline
@@ -197,6 +213,10 @@ their `mechanical_states` rows (see ADR-018). The engine's `Campaign.user_charac
 optional on the device, and `story_kind` is a device-only field. The schema 13 and 15 upgrades change no
 rows; schema 15 only makes an older build refuse a database that may hold a rules game master story.
 A rules game master story is exported as bundle format 12, as any game master story is.
+
+A game master relationship story (#783) also has `relationship_partner_id`: the second NPC of the
+pair, one of `additional_npc_ids`, while `primary_npc_id` is the first. Only a game master
+relationship story may have it, and it needs no schema or bundle change.
 
 ## NPC memories as campaign facts
 

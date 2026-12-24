@@ -9,7 +9,7 @@ Accepted (2026-12-17). Issue [#898](https://github.com/mthous72/AzeRPG/issues/89
 
 ## Context
 
-Read-aloud had device voices (#769), cloud voices with the player's own key (#770, ADR-021) and a
+Read-aloud had device voices (#769), cloud voices with the player's own key (#770, ADR-026) and a
 speech server the player runs (#815). None gave a good voice with no account, no key and nothing
 to run. Kokoro, an 82M-parameter model, does, and `sherpa_onnx` runs it in Dart over FFI on
 Android and Windows. A first idea, a tutorial for installing a server on Windows with WSL2 and
@@ -115,3 +115,7 @@ later on Android. Measured sizes are in the pull request.
 - Not verified: where the `misaki` word-list entries came from (the repository states only its own
   Apache-2.0 licence), and the licence of each of the 103 voices (the model card says Apache-2.0
   for the weights).
+
+## Note (2026-12-24)
+
+Prefetching (#816) is built, but only the speech server's engine turns it on. The Kokoro engine does not prefetch the next piece.

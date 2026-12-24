@@ -121,7 +121,9 @@ with everything on the device worth keeping (`CampaignPorter.backupFile`):
 - `characters`: every library character that none of those campaigns uses, sorted by ID;
 - `settings`: the default campaign settings **with** their `model_settings` (the default models),
   the custom providers, the theme (`theme_mode`: `system`, `light` or `dark`) and the story text
-  size (`story_text_size`: one of 80, 90, 100, 110, 125, 150, 175, 200), and the read-aloud
+  size (`story_text_size`: one of 80, 90, 100, 110, 125, 150, 175, 200), the default house rules,
+  engine rules and new places choice (`default_house_rules`, `default_engine_rules`,
+  `default_new_places`), the starred characters (`favorite_characters`, #787), and the read-aloud
   speed (`read_aloud_speed`: one of 75, 100, 125, 150) and toggle (`read_aloud_auto`: a
   boolean, #769). The read-aloud voice is not included: voices differ between devices. An app
   from before #769 ignores these two keys, as it does any setting it does not know.
@@ -183,7 +185,7 @@ step in `CampaignBundle.upgrade` for each format change.
 | 9 | Adds each campaign's own copies of its characters, `character_copies` on the campaign row (#515). |
 | 10 | The full backup (#560): `backup`, the library `characters`, and in `settings` the default models, `theme_mode` and `story_text_size`. Only a backup is written as 10. |
 | 11 | Snapshots as changes (#757): all but each campaign's latest snapshot may keep `changes` and `changes_from` instead of `state`, as the device keeps them (see [Snapshots as changes](data-model.md#snapshots-as-changes)). Only safety copies are written as 11, with every snapshot when they fit; nothing is upgraded for older versions, whose snapshots are whole. |
-| 12 | Game master stories (#779, [ADR-018](../decisions/ADR-018-game-master-stories.md)): a campaign may have `story_kind: "game_master"` and no `user_character_id`. A player story must have one, a game master story must not, and it plays Story (no dice) as an adventure. Only a file with a game master story is written as 12. |
+| 12 | Game master stories (#779, [ADR-018](../decisions/ADR-018-game-master-stories.md)): a campaign may have `story_kind: "game_master"` and no `user_character_id`. A player story must have one, a game master story must not. It plays Story (no dice) or, from #784, D&D 5e, as an adventure or, from #783, a relationship between two of its NPCs (`relationship_partner_id`). Only a file with a game master story is written as 12. |
 | 13 | Read-aloud voices (#772): a campaign row may have `read_aloud_voices`, `{<speaker>: {<provider>: {name, locale}}}` where the speaker is `narrator` or a character ID and the provider is `device`, `gemini`, `elevenlabs`, `server` or `kokoro`. Only the player's overrides are kept; an unknown shape is dropped on import, never the campaign. Only a file with a campaign that has voices is written as 13. |
 
 An NPC's memories (#600) are `campaign_facts` rows owned by the NPC, no longer part of its row in
