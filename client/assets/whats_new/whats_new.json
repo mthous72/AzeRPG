@@ -9,7 +9,7 @@
         "New campaigns with a main NPC now start as a relationship. You can still choose an adventure.",
         "The under-18 check on what you type now runs before anything is sent to your model provider."
       ],
-      "newDots": ["sheet-encounters"]
+      "newDots": ["sheet-encounters", "sheet-narration-variety"]
     },
     {
       "version": "0.5.3",
@@ -74,7 +74,6 @@
         "sheet-house-rules",
         "sheet-content-limits",
         "sheet-model",
-        "sheet-npc-actions",
         "sheet-new-places",
         "characters-hub",
         "hub-roster",

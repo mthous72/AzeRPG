@@ -5,7 +5,7 @@ import '../local_database.dart';
 /// dangerous the scene is, and the engine rolls against it before each turn.
 ///
 /// Off unless the player turns it on, and only offered with Advanced
-/// features. A setting of this device, like `NpcIntentStore`.
+/// features. A setting of this device, like `NarrationVarietyStore`.
 class EncountersStore {
   EncountersStore(this._database);
 

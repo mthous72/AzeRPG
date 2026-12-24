@@ -1,4 +1,5 @@
 import 'package:azerpg_client/services/local_database.dart';
+import 'package:azerpg_client/services/settings/narration_variety_store.dart';
 
 /// Saves the campaign [id] in [database] as stored rows: "Ash Coast", with
 /// a player character, Ari (`user-<id>`), and a primary NPC, Edrin
@@ -6,10 +7,12 @@ import 'package:azerpg_client/services/local_database.dart';
 ///
 /// For a test that needs a campaign with an ID it chooses; a turn played
 /// on the device needs its campaign to be stored.
+/// [draws] leaves narration variety at its default, on.
 Future<void> saveCampaignRows(
   LocalDatabaseApi database,
   String id, {
   Map<String, dynamic> campaign = const {},
+  bool draws = false,
 }) async {
   await database.put('characters', 'user-$id', {
     'id': 'user-$id',
@@ -38,4 +41,12 @@ Future<void> saveCampaignRows(
     'primary_npc_id': 'npc-$id',
     ...campaign,
   });
+  if (!draws) await turnDrawsOff(database, id);
+}
+
+/// Turns off narration variety for campaign [id]. It draws an opening with a
+/// request of its own, which a test that scripts one reply for each turn does
+/// not answer.
+Future<void> turnDrawsOff(LocalDatabaseApi database, String id) async {
+  await NarrationVarietyStore(database).set(id, on: false);
 }

@@ -67,7 +67,7 @@ import 'settings/default_prompt_settings_store.dart';
 import 'settings/first_use_store.dart';
 import 'settings/director_mode_store.dart';
 import 'settings/encounters_store.dart';
-import 'settings/npc_intent_store.dart';
+import 'settings/narration_variety_store.dart';
 import 'settings/explicit_mode_store.dart';
 import 'settings/favorite_characters_store.dart';
 import 'settings/read_aloud_settings_store.dart';
@@ -345,8 +345,10 @@ class AppServices {
   /// Each campaign's director mode, for the play screen's Last prompt
   /// (#471).
   late final DirectorModeStore directorMode = DirectorModeStore(database);
+  late final NarrationVarietyStore narrationVariety = NarrationVarietyStore(
+    database,
+  );
   late final EncountersStore encounters = EncountersStore(database);
-  late final NpcIntentStore npcIntent = NpcIntentStore(database);
 
   /// Whether the advanced features are shown, one setting of this device
   /// (#430). The home listens to it.

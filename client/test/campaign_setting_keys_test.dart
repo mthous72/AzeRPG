@@ -32,6 +32,10 @@ final _expected = <String, (CampaignSettingKey, List<CampaignKeyEffect>)>{
     [_clear, _keep, _keep, _keep],
   ),
   'npc_intent:': (CampaignSettingKeys.npcIntent, [_clear, _keep, _keep, _keep]),
+  'narration_variety:': (
+    CampaignSettingKeys.narrationVariety,
+    [_clear, _keep, _keep, _keep],
+  ),
   'encounters:': (
     CampaignSettingKeys.encounters,
     [_clear, _keep, _keep, _keep],

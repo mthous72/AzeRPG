@@ -293,12 +293,13 @@ class TurnTrace {
   int mechanicalApplied = 0;
   int mechanicalRejected = 0;
 
-  /// The NPC action draw (#835): how many NPCs a draw was made for, how long
-  /// the intent call took, and whether the turn went without one because the
-  /// call failed or could not be read. Counts and times only: no text.
-  int npcIntentDrawn = 0;
-  int npcIntentMilliseconds = 0;
-  bool npcIntentFailed = false;
+  /// Narration variety: whether an opening was drawn, how long its call took,
+  /// whether it failed, and how many overused wordings the turn was told to
+  /// leave out. Counts and times only: no text.
+  bool openingDrawn = false;
+  int openingIdeaMilliseconds = 0;
+  bool openingIdeaFailed = false;
+  int overusedWordings = 0;
 
   /// The kind of random encounter rolled this turn, a fixed word, or ''.
   String encounter = '';

@@ -15,8 +15,8 @@ together is in [How a turn's prompt is built](prompt-assembly.md).
    turn with no input becomes "continue the story".
 3. Roll death saves for characters who are dying.
 4. Ask the model whether the action needs a check (a separate request), and roll it.
-5. If the campaign has NPC actions on, draw what the NPCs do (another request). A failure does not
-   stop the turn.
+5. On an opening with narration variety on, and no card greeting or opening hook, draw how the story
+   opens (another request). A failure does not stop the turn.
 6. Roll for a random encounter and play the fight round, if the campaign has them.
 7. Build the prompt: state, facts, memory search and meaning matches (the latter from the
    on-device model), places, history.
