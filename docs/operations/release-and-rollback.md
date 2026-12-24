@@ -2,9 +2,6 @@
 
 Every distribution is standalone ([ADR-010](../decisions/ADR-010-standalone-distributions.md)). There is no server to watch and no telemetry, so monitoring a release means collecting what pilots report. Rolling back means putting the previous build back on their device without losing their campaigns.
 
-**The pilot is on hold (#252):** no build is out to a pilot user. The pilot steps below are kept for
-when it starts.
-
 This page covers both. [observability.md](observability.md) lists the events and categories, and [rollout-plan.md](rollout-plan.md) gives the stages a release goes through.
 
 ## How a pilot's problems reach us
@@ -42,6 +39,9 @@ Review reports as they come in and again before promoting a build to the next st
 A problem with OpenRouter or a pilot's key is not a reason to roll back. Check OpenRouter's status, and the key and credit, first.
 
 ## The pilot branch
+
+**The pilot is on hold (#252):** no build is out to a pilot user. The pilot steps below are kept for
+when it starts.
 
 Pilot builds come from the `release/pilot` branch, not from `main` (#252). It was cut from `main` after #368, which gave Android release builds network access. M8's storage changes (#345 and later) go to `main` and stay off this branch, so pilots keep database schema 5 and bundle format 4.
 
