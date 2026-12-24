@@ -80,7 +80,7 @@ open JSON, and bundles carry it as it is. A turn saved before #347 has no `locat
 
 Every turn played on the device also writes a `journal_entries` row in that transaction: the
 turn's journal entry, which names the turn and the act, scene and beat the campaign was at
-(see [Journal on the device](../platform-support.md#journal-on-the-device)). A turn saved
+(see [Journal on the device](../features/play-and-story.md#journal-on-the-device)). A turn saved
 before that has no entry.
 
 A snapshot keeps the engine state as its turn left it, in `state`: the latest outline

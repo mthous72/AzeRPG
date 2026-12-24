@@ -59,7 +59,7 @@ the authority, the device as the authority, and both, each for its own campaigns
   [portable-bundle.md](../architecture/portable-bundle.md)).
 - #265: download, verify and cache the SX-5 text (done).
 - #266: direct-mode turns run through the device engine (done: see
-  [Turns on the device](../platform-support.md#turns-on-the-device)).
+  [Turns on the device](../features/play-and-story.md#turns-on-the-device)).
 - #267: drop `backend` mode from the Android and desktop apps (done: a build with it does not
   start; see [platform support](../platform-support.md#provider-modes)).
 

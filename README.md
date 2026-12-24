@@ -150,7 +150,7 @@ Explicit mode is for adults who want intimate scenes written in full. It is off 
 - The model proposes state changes as structured output; the engine checks them before applying them ([ADR-003](docs/decisions/ADR-003-llm-authority.md)). Protected engine, rules and safety text goes in the system message, and campaign context in the user message ([ADR-006](docs/decisions/ADR-006-layered-system-prompt.md)).
 - A versioned local database upgrades existing campaigns on startup, tested against data saved by earlier builds (`fixtures/upgrade`). A database from a newer build is refused, not downgraded.
 - `tools/check.ps1`: the quality gate and release builds. `tools/windows_installer.iss`: the Windows installer (Inno Setup 6). `tools/build_linux.sh`: the Linux build in WSL. `tools/fake_openrouter.py`: a failing fake OpenRouter for the [release recovery smoke](docs/operations/release-recovery-smoke.md).
-- `docs/`: [decisions](docs/decisions/), [operations](docs/operations/), [product](docs/product/) and [platform support](docs/platform-support.md).
+- `docs/`: [decisions](docs/decisions/), [operations](docs/operations/), [product](docs/product/), [features](docs/features/) and [platform support](docs/platform-support.md).
 
 The Python backend the engine was ported from was removed in #304; it is in the git history before that.
 

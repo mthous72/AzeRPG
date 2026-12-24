@@ -21,7 +21,7 @@ backend's `backend/app/domain` and `backend/app/engine`: the models, prompt asse
 parsing, turn resolution, beat transitions, checks, mechanics, NPC state, recap, pacing and
 outlines. Direct and offline turns run through it
 (`client/lib/services/turns/device_turn_engine.dart`; see
-[Turns on the device](../platform-support.md#turns-on-the-device)). The backend's results
+[Turns on the device](../features/play-and-story.md#turns-on-the-device)). The backend's results
 are frozen in `fixtures/engine`, which the engine is still checked against.
 
 The engine is the authority for mechanical and campaign state, and model output is a

@@ -1,0 +1,810 @@
+# Play and story
+
+How turns are played and remembered: rules, campaign types, content limits, outlines, the journal and the screens around them. Build targets, provider modes and data locations are in [platform support](../platform-support.md).
+
+## Turns on the device
+
+Direct and offline turns run through the campaign engine on the device
+(`client/lib/services/turns/device_turn_engine.dart`), a port of the retired backend's turn flow.
+
+A direct turn sends the engine's prompt. The protected layers (engine instructions with the
+output contract, SX-5, rules, and the campaign's content boundaries) are the system message. The
+campaign, the two characters with what the player may know of the NPC's state, and the active
+scene and beat are user content, followed by the earlier turns and the player's action, all in
+one user message (#527). The
+scene and beat are where the campaign is in its approved outline (see
+[Outlines on the device](#outlines-on-the-device)); a campaign with no approved outline has no
+scene layer.
+
+Older turns reach the prompt through a story summary (#475) in direct mode: after a turn is
+saved, once 10 or more turns older than the latest 8 are not covered by one, the story model is
+asked in the background for a summary of them, extending the one before. It never delays the
+turn, its cost is counted in the session cost, and a failure is not shown: it is asked for again
+after the next turn, then, while it keeps failing, after 2, 4 and at most 8 turns (#500); a saved
+summary resets the wait, which is kept with the summary across restarts and restores. It uses the campaign's reasoning setting as story turns do (#481, #499): on
+OpenRouter a model that reasons first is asked to reason as little as it can, unless the campaign
+lets it reason as it likes. A summary cut off at the output limit is not saved.
+The next prompt's story so far starts with it. The summary is kept on the
+device, travels in campaign exports, and is dropped by a restore to before the last turn it
+covers. Offline turns make no summary and are otherwise unchanged.
+
+Pinned facts (#487) are sent in every direct prompt. The model pins a memory, relationship or
+world fact by proposing it with `"pinned": true`, and a memory proposed with an importance of 0.9
+or more is pinned too; the player pins and unpins facts on the
+[NPC state screen](characters-and-places.md#npc-state-on-the-device). The prompt sends the 6 most recently pinned, ahead
+of the other facts and outside their limit of 8 a kind. Visible ones are listed under
+`Pinned facts:` in the scene context; hidden ones only in the engine's protected instructions.
+Pins are kept on the device, in snapshots and in campaign exports. A memory saved with an
+importance of 0.9 or more before pins existed is pinned when the database is upgraded; a campaign
+imported from an older export has nothing pinned.
+
+The model replies with narration and NPC state proposals. Only the narration is streamed to the
+player. When the reply ends, the engine validates the proposals and applies them to the primary
+NPC's state, and the turn, its snapshot, the recap and the new state are saved in one
+transaction. The player sees `Applied state updates: N` when N proposals changed the state (in a
+relationship campaign, nothing; see
+[How the relationship is going](#how-the-relationship-is-going)). A
+reply that cannot be read (`model_invalid_output`) fails the turn and saves nothing. A
+proposal the engine refuses is left out and the turn is still saved (#519): an NPC state
+proposal with an unknown field or a score outside -1 to 1 is dropped whole while the others
+are applied, and a proposal whose envelope is malformed or holds a number that cannot be
+stored, such as `1e999`, is dropped. The player is not told; the `turn_stream` event counts
+the drops. A reply in plain text is still accepted as narration with no proposals.
+
+The primary NPC's memories are campaign facts (#600), the same as any character's: one memory
+system, not two. The turn contract no longer offers `memory` among an `npc_state` proposal's
+fields; the model records what the NPC remembers with a `memory` proposal. A reply that still
+sends `memory` in an `npc_state` proposal (an older model, or a reply saved by an older build) is
+read as that proposal: the engine records a memory fact owned by the primary NPC, with the visibility
+and importance the proposal gives (`isNpcMemoryAlias` in `client/lib/engine/src/campaign_facts.dart`).
+The NPC's own state keeps nothing of it, neither in its memories nor in its update history, so the
+memory is stored once; the proposal's other fields apply as before, and its ID is listed once in the
+turn's applied updates. The character layer has no `NPC memories:` section (`npcMemoryLines` is
+gone): the memories reach the prompt as known facts, pinned facts, the primary NPC's hidden-facts
+tier and the director-only rules, under the caps of #476. The player can pin them on the NPC state
+screen like any other fact, and the screen and the relationship milestones read only the facts.
+
+When the campaign's approved outline has an active beat, the engine instructions also ask the
+model to say when the turn's narration finishes that beat: a `beat_transition` proposal with the
+status `completed`, `skipped` or `invalidated` and a reason. The engine checks the proposal and
+finishes the beat, with the proposal's source and reason recorded on the beat and in the
+outline's change history. The next planned beat in story order then becomes active, in the next
+scene when the scene's beats are finished, and the outline is saved in the turn's own
+transaction. The player sees, for example, `Beat completed: <beat>. Next: <next beat>`, or
+`The outline is finished.` after the last beat, and the scene shown above the history moves on.
+
+A beat proposal the engine refuses is left out and the turn is still saved, because the story
+the player read stands either way. The engine refuses a status a turn may not set (`replaced`
+needs a new beat, which a turn cannot supply), a second beat proposal in one turn, a proposal on
+a turn that was not asked for one, and a proposal for a beat that is no longer the active one
+(the player approved another outline while the model wrote). The turn's `applied_update_ids`
+names the proposals that were applied, so a refused one is in `proposed_updates` only.
+
+A direct turn can also record memories, relationships and world facts for the whole campaign
+(`client/lib/engine/src/campaign_facts.dart`). The engine instructions ask for them as
+proposals of the types `memory` (a character, what they remember, and optionally an importance),
+`relationship` (one character's feeling about another: a value from -1.0 to 1.0 and a short
+label) and `world_fact` (a statement and a status of `known`, `unknown` or `private`). Each has
+a visibility: `player` for what the player character saw or was told, `director` for anything
+else; a proposal that gives none is `director`. A proposal names a character by name or ID, and
+only the campaign's player character and primary NPC may be named. A memory belongs to the
+character who remembers it, a relationship to its subject, and a world fact to no one. A
+relationship replaces the one between the same two characters, in that direction.
+
+The engine checks each fact proposal and keeps the good ones in the turn's own transaction. It
+refuses, leaves out and counts a proposal with fields a fact does not have, one that names a
+character who is not in the campaign, a relationship of a character with itself, one the fact's
+model refuses (empty text, a value out of range, an unknown visibility or status), a memory or
+world fact already recorded, and any beyond five in one turn. As with a beat proposal, the turn
+is saved either way, because the story the player read stands.
+
+The player sees each fact they may know, in plain words, with the turn's outcome:
+`Edrin remembers: <memory>`, `Edrin toward Ari: friendly (<label>)` (hostile, wary, neutral,
+friendly or close, from the value) and `New fact: <statement>`. A fact whose visibility is
+`director`, and a world fact whose status is `private`, is never mentioned. Later prompts list
+the facts the player may know at the end of the scene context: up to eight memories, eight
+relationships and eight world facts. First come those that refer to another NPC or a known place
+named in the player's action or the last two turns (by name or alias, as whole words, ignoring
+case and punctuation; not the player character or the primary NPC), then those that referred to
+one named in the action or the two turns before it on any of the last three turns, so a name
+keeps its facts in the list for about five turns after it was last said; then the most recently
+changed. They are listed oldest first, each on one line (#521) and cut to 300 characters.
+Nothing is stored for this: it is worked out again from the saved turns each time. The
+retired backend's prompt, which the engine fixtures hold, has neither the request for facts nor
+the list.
+
+A direct turn can also propose places (`client/lib/engine/src/location_proposals.dart`). The
+engine instructions ask for a `location` proposal when the narration names a new place or tells
+something new about a known one. Only `name` is required. A proposal may also give `aliases`,
+`kind`, `building_type`, `description`, `parent` (the place it is inside), `links` (each to
+another place, with a direction and a distance), `visibility` and `discovery`. Other places are
+named by their names. At most 3 apply in a turn.
+
+A proposal whose name or alias matches a known place updates it; otherwise it creates a place
+from play, hidden and heard of unless it says otherwise. An update may add aliases and links,
+reveal the place and mark it visited. When the place came from play, an update may also change
+its kind, building type and description, and give it a parent when it has none. A place from a
+card, a lorebook or the player keeps its own details. No proposal renames a place, hides a place
+the player knows, or sets a visited place back to heard of. An alias another place has, and a
+parent or link that names no known place, are left out, and the rest of the proposal is kept.
+The engine refuses a proposal with other fields, one the place's model refuses, one that changes
+nothing, and any beyond 3. The turn is saved either way, and the log counts each of these
+without quoting the model.
+
+The player sees `New place: <name>` for each new place they may know, and
+`Place revealed: <name>` for each hidden place the turn revealed. A hidden place is never
+mentioned. Later prompts list up to 12 places the player knows at the end of the scene context,
+and up to 8 hidden places only in the protected engine instructions. Each name is cut to 100
+characters, and each alias and description to 200. Offline turns propose no places.
+
+A direct turn can also say where the scene is now with a `move` proposal
+(`client/lib/engine/src/move_proposals.dart`). It names one known place, or one the same turn
+proposed, and has no other field. The place becomes the current place, and is revealed and marked
+visited. When the place changes, the player sees `Now at: <name>`. The turn row keeps the place it
+ended at, and a turn with no move keeps the last one. Offline turns make no move, but they keep
+the place too. The play screen shows `Place: <name>`, and later prompts start the scene context's
+place list with `Current place: <name>`. A hidden current place is never shown.
+
+The Places page lists the places the player knows, each under the nearest place it is inside
+that the player also knows. It marks the current place and places only heard of. A place's page
+shows its kind, description, what it is inside and contains, its routes to known places, its
+first and last visit as turn numbers, and the turns that ended there. Director mode also shows
+hidden places and their director notes. When the stored places do not fit together, the list is
+flat and has no routes.
+
+The map shows the same places at their laid-out positions, each with its marker and name, and the
+routes between them. It opens fitted to the page and centred on the current place. Drag to move
+it, and pinch, scroll or use the zoom buttons to zoom. The current place has a ring and
+`You are here`. Places only heard of are faded. Director mode also shows hidden places. Tap a
+place to open its page. Open the map from the play screen's `Map` button or the `Map | Places`
+switch.
+
+Before the narration, a direct turn asks the model whether the action needs a narrative check
+(`client/lib/engine/src/check_decision.dart`). This is a second, small request: the instructions,
+the scene and beat, the end of the last narration and the action, with no SX-5 text, character
+sheets or history, at most 200 output tokens, and light reasoning whatever the campaign's
+reasoning switch (#517): a check decision never needs reasoning. The model answers that no check
+is needed, or
+names a kind of check (ability, skill or saving throw), an ability and a difficulty. It cannot
+set a number: the engine gives each difficulty its target (easy 10, moderate 15, hard 20, very
+hard 25), takes the player character's ability score from their stored mechanical state (10 when
+none is recorded) and rolls. The dice depend on the turn's ID, so a turn that failed and is
+tried again gets the same roll.
+
+The player sees the roll before the narration, for example
+`Dexterity (stealth) check: d20 12, ability +2 = 14 against 15. Failure.` The narration prompt
+ends its system message with the result, after the protected layers, saying it is final, so
+the narration follows it (#527).
+The check is saved on the turn (`rules_results` and `outcomes`), and the conversation shows it
+between the action and the narration whenever the campaign is opened. An answer that cannot be
+read asks for no check and the turn goes on; if the request itself fails, the turn fails as it
+would for the narration request (a refusal or a missing key; a free limit switches to the backup
+as for the narration). A 5xx, a timeout, a network failure or a dropped stream is sent again
+once first, then switches to the backup or fails, as for the narration (#530). A reply cut off at the output limit is an answer,
+not a failed request (#517): when what arrived can be read, it is used; when it cannot, the
+question is asked once more on the same provider and model with up to 1,500 output tokens
+(`checkDecisionRetryOutputTokens`), and if that cannot be read either the turn goes on with no
+check. The roll's seed is the same either way, and every request's usage counts toward the
+session cost. The bonus comes from the player character's current mechanical state
+(`CheckStats` in `client/lib/engine/src/check_stats.dart`, #565): the current card's ability
+scores, proficiency bonus and skill and saving throw totals, so a level-up or an override on the
+card counts at the next check, while hit points and conditions stay as the story left them. A
+skill check uses the skill's own ability (Stealth is Dexterity, whatever ability the model
+named) and adds the skill's total; a saving throw adds its save's total; an ability check adds the
+named ability's modifier. When the player character has a fifth edition character sheet
+(#406, [ADR-012](../decisions/ADR-012-srd-character-sheets.md)), a skill or saving throw the sheet
+marks proficient shows the proficiency bonus (`proficiency +3`), and the rest of a total above
+the modifier and proficiency, such as Expertise, shows as `other`. A check is rolled with
+advantage or disadvantage (#571, `client/lib/engine/src/check_advantage.dart`) from the player
+character's conditions and worn armor, as the SRD says: poisoned or frightened gives disadvantage
+on ability checks (frightened applies while the condition is recorded, since the engine cannot
+know whether the source is in sight), and armor whose rules give stealth disadvantage on Stealth
+checks; prone hinders only attack rolls, which the engine does not roll. Exhaustion follows SRD
+5.2.1: every check and saving throw takes 2 per level (at most 6), added to the other modifier and
+shown on its own (`exhaustion 2: -4`). The check decision may also add `"advantage":
+"advantage"` or `"disadvantage"` for the situation; any other value is ignored. Any advantage and
+any disadvantage cancel. The roll shown to the player says why (`Dexterity (Stealth) check with
+disadvantage (Chain Mail): ...`), and the turn's `rule_check` outcome keeps the sources and penalties.
+A D&D 5e campaign's engine rules (#670, see House rules below) can turn each of these off and move
+every target number.
+
+Each direct turn also keeps the two characters' hit points and conditions
+(`client/lib/engine/src/turn_mechanics.dart`). The engine instructions give both characters' current
+hit points and conditions and ask for a `mechanical_change` proposal for each change the narration
+makes: damage or healing by a whole number of hit points, or a condition added or removed, for
+`player` or `npc`. The engine checks each proposal and applies it with `MechanicalStateEngine`, which
+records it in the character's audit history with its source and reason. Hit points stay between 0
+and the maximum. Damage that takes a character from above 0 to 0 hit points adds the
+`unconscious` condition, and healing from 0 removes it, whoever added it (#567); the engine
+records both in the audit history with the source `engine`. Conditions are free text,
+matched without regard to case. At most 8 changes apply in a turn.
+
+- A character's state starts as the `mechanical` section of the card the campaign plays them
+  with (its own copy, or the saved character, #515), read when it is first needed. The campaign
+  keeps a row in `mechanical_states` from the first change on, saved in the turn's own
+  transaction, so the card is never changed and the same character can start fresh in another
+  campaign.
+- **Campaign state (#515, ADR-016).** Each turn reads a character's state as the campaign card's
+  sheet values (maximum hit points, armor class, ability scores, level, proficiency and the rest)
+  with the values the story keeps from that row: current hit points, conditions, the audit
+  history, inventory and resources (`campaignMechanicalState` in
+  `client/lib/engine/src/mechanics.dart`). So an edit of the campaign's card reaches the next
+  turn, and what the story did to the character is kept. Current hit points above a lowered
+  maximum are lowered to it.
+- Narrative checks use the ability scores of that state, so a card's scores count from the first
+  turn.
+- A proposal the engine refuses is left out and the turn is saved, as for beat proposals: an
+  unknown character or change, an amount that is not a whole number from 1 to 1000, a condition
+  that is empty or longer than 100 characters, other fields, or damage or healing for a character
+  with no hit points recorded. A proposal that would change nothing, such as healing at full
+  health, is ignored.
+- The player sees each change, for example `Ari takes 5 damage (7/12 hit points).` or
+  `Edrin is now frightened.`, and the play screen shows a line for each character who is below
+  their maximum hit points or has a condition, such as `Ari: 7/12 hit points · poisoned`.
+- A snapshot keeps the states, so a restore puts hit points and conditions back.
+
+Offline turns make no mechanical changes, but the play screen still shows the state the campaign
+has.
+
+A direct turn may also be saved with continuity warnings, where it contradicts what the campaign
+has established (`client/lib/engine/src/continuity_warnings.dart`). They never block play: the
+turn is saved as it would be without them, and the play screen shows each one after the turn's
+narration. The engine notes three contradictions itself, from the state it keeps:
+
+- The turn took the player character to 0 hit points: they are unconscious until healed. This is
+  said once for each fall (#567), not on every turn they stay at 0.
+- The story removed a condition from a character who did not have it.
+- The story put a place more than one compass point away from where the map has it, and the
+  player knows both places. The map is kept.
+
+The engine instructions also ask the model to report others, such as an action that needs an item
+the character does not have or contradicts a known world fact, with a proposal
+`{"type": "continuity_warning", "updates": {"problem": "<one sentence>"}}`. The player reads it, so
+the model is told to keep director-only information out of it. The engine keeps at most 3 a turn
+and refuses one that is empty, longer than 300 characters, has other fields, or repeats another.
+Warnings are saved in the turn's `outcomes` as outcomes that are not authoritative: they change no
+state and are not counted as applied updates. Offline turns have none.
+
+An offline turn runs the same steps with a templated narration in place of a model's reply. It
+has no model to ask, so it rolls no checks. It
+carries no proposals, so it leaves the engine state as it is, and the outline where it was.
+
+A turn needs its campaign to be stored on the device (`campaign_not_found` otherwise), and a
+direct turn needs both of its characters (`context_character_missing`).
+
+## Play styles
+
+Each campaign on the device is played in one of two styles (`client/lib/engine/src/play_style.dart`),
+kept in its row's `play_style` as `rules` or `narrative`. The app names them **D&D 5e** and
+**Story (no dice)** (#668); the stored values are unchanged.
+
+- **D&D 5e** (`rules`), the default and the style of every campaign made before play styles: narrative
+  checks, ability scores, hit points and conditions, as described above.
+- **Story (no dice)** (`narrative`): no game mechanics. A direct turn asks for no check, so it makes one model request
+  instead of two. The prompt's rules layer holds instructions to resolve every action through the
+  story alone, never through dice, checks, hit points, conditions or statistics, in place of the
+  rules text. It lists no hit points or conditions and asks for no `mechanical_change` proposals;
+  any the model sends are ignored. Continuity warnings name no hit points. The play screen shows no
+  status lines and no check results, and the journal marks no checks.
+
+The style is chosen on the new campaign page, shown in each campaign's details on the resume page
+with Advanced features on, and changed from the play screen's **Play style** button; a change applies from the next turn. Switching keeps everything stored: hit points,
+conditions and checks already rolled are hidden and unused while a campaign is Story (no dice), and
+shown again when it goes back to D&D 5e. The style travels in the portable bundle. Offline turns,
+which use no mechanics, are the same in both styles.
+
+## Campaign types
+
+Each campaign on the device is one of two types (`client/lib/engine/src/campaign_type.dart`), kept
+in its row's `campaign_type`:
+
+- **Adventure**, the type of a campaign with no main NPC and of every campaign made before campaign types: acts,
+  scenes and beats with objectives to reach, as described below.
+- **Relationship**: relationship roleplay, such as a friendship, a romance, a rivalry or family
+  drama. The story follows the arc of the relationship between the player character and the
+  primary NPC rather than a quest.
+
+A new campaign with both a player character and a main NPC is a relationship that starts at
+Strangers unless the player chooses otherwise (#1067). With Advanced features on, that also makes
+its default play style Story (no dice); an adventure's is D&D 5e. Choosing a play style, or changing
+the engine rules, before adding the second character keeps that choice. In Simple mode, **Off
+(adventure)** makes an adventure, and so does a card suggested as one (#667). A row with no stored
+type is still read as an adventure.
+
+A relationship campaign differs in four places:
+
+- **Outline.** In direct mode the outline's system message also asks for a relationship arc, such
+  as meeting, growing trust, a test or conflict, a turning point and a resolution, with acts as
+  its stages and beats as emotional milestones (a first confidence, an argument, a
+  reconciliation) whose objectives say how the relationship should change. Offline, a template arc
+  (`RelationshipOutlineProvider`) is spread across the acts, scenes and beats asked for; it always
+  starts with meeting and, with more than one beat, ends with the resolution.
+- **Prompt.** Every turn's engine instructions also tell the model to play the NPC as a person with
+  their own feelings, boundaries and life, never a quest giver, to favour conversation, small
+  moments and time passing, and to let the NPC's feelings change slowly and believably.
+- **Beats.** While a beat is active, the model is also told that a beat is finished when the
+  relationship changes the way its objective describes, not when a task is done.
+- **Pacing.** A stalled scene's suggestion is worded for the relationship ("give the relationship a
+  chance to move: ask a question, share something or let time pass") rather than "keep the scene
+  moving".
+
+The type is chosen on the new campaign page, and is not changed afterwards. Choosing
+**Relationship** also picks the Narrative [play style](#play-styles), which the player can change
+back. The type travels in the portable bundle.
+
+### How the relationship is going
+
+In a relationship campaign the player can follow the relationship while playing
+(`client/lib/engine/src/relationship_status.dart`):
+
+- **Where it is kept.** Every turn tells the model to keep how the primary NPC feels about the
+  player character in its `npc_state` proposals' `relationships`, under the player character's
+  name, from -1.0 to 1.0, changed in small steps. A score under `player`, `the player`, `you` or
+  `user` is read too.
+- **How fast it moves.** A turn moves the score at most 0.15 from where it began (#1046). A larger
+  change the model proposes is cut to that, and the rest of the turn's updates stand. A game master
+  pair is limited in both directions. The starting score and a status the player sets are not.
+- **Pace.** A relationship campaign can be a *slow burn* (0.07 a turn), *steady* (0.15, the
+  default) or *quick* (0.3), chosen when it is made and changed in Play settings (with Advanced
+  features on). Slow burn and quick also add a line to the engine's instructions. It is kept in the
+  campaign's row as `relationship_pace` (#1050).
+- **What the model is told.** Every turn states how the NPC feels now, with the score, in the
+  per-turn instructions, so the fixed text stays cacheable (#1045). A game master pair states both
+  directions. A relationship that did not start between strangers also has a fixed line saying how
+  it stood when the story began.
+  The latest three changes to the score go with it, each with its recorded reason, in the protected
+  instructions only (#1047). In a game master pair this covers the primary NPC's feeling; the
+  other direction is a fact and keeps no history.
+- **On the play screen.** The first status line says how the NPC feels, in one of five bands, and
+  how the last turn moved it, with no numbers: for example "Mara is warming to you (closer this
+  turn)". The bands are *hostile* (-1.0 to -0.5), *wary* (to -0.15), *unsure* (between -0.15 and
+  0.15, and before any score), *warming* (from 0.15) and *close* (from 0.5). The move is worked out
+  from the NPC's update history, so it follows a restore.
+- **After a turn.** Nothing is listed below the story about the NPC, not even
+  `Applied state updates: N` ([#479](https://github.com/mthous72/AzeRPG/issues/479)): the story
+  shows how the NPC feels, and the status line above tracks the relationship. Before #479 each
+  change was listed ("Mara trusts you more", "Mara feels more hope"), which told the player what
+  the narration should show. The NPC state page still shows the NPC's emotions and memories.
+- **In the journal.** A turn that first brings the relationship to *warming* or *close* (a band it
+  never reached before) has the `event_type` `relationship_milestone`, shown as "A milestone in
+  the relationship". A turn that finishes a beat of the arc stays `beat_finished`.
+
+Only the primary NPC is followed; the campaign's other NPCs are not. An adventure is as before.
+
+## Content limits
+
+Besides the free text content boundaries in its settings, each campaign on the device can have
+structured content limits (`client/lib/engine/src/content_limits.dart`), kept in its row's
+`content_limits`:
+
+- **Romance**: on or off. Off keeps every relationship non-romantic.
+- **How explicit**: *fade to black*, which cuts away before anything sexual, or *suggestive*,
+  which allows affection, romantic tension and kissing but nothing explicit. Explicit content is
+  only in Explicit mode, below.
+- **Themes to avoid**: up to 12 short themes the story leaves out.
+- **If a limit is reached**: the NPC *steers away* in character, or the narrator *steps out* of
+  the story, says so plainly and offers to continue another way.
+
+The limits are written as text in the protected safety layer of every direct turn and outline,
+after the content boundaries. Campaign instructions are player text in a separate user message,
+so they cannot override them (ADR-006). The safety layer always ends with an adults-only rule:
+romantic or sexual content only between adult characters, never with a child or a character who
+is or seems under 18, whatever the settings, the campaign or the player say. The requests that
+write character or story text (campaign fill, character generation and card reading, the story
+summary and the NPC action draw) carry the same rule (#1049).
+
+A card can also record a character's **age** (`extensions.story.age`), and an age the card's text
+states (an `Age: 17` line, "she is 17 years old", "a high school student") is read too
+(`character_age.dart`). No sexual content with a minor, ever, so this fails closed:
+
+- Explicit mode needs **every** character recorded or stated to be 18 or over, or under 18. With
+  an age unknown the campaign plays fade to black, and Content limits names each character with no
+  age, with a button that opens their card.
+- A child may be in an Explicit campaign, but never in the scene (`scene_presence.dart`). A child is
+  there until a reply's `scene_cast` report leaves them out without the turn naming them, or the
+  player says so under **Who's here** in Content limits. It is worked out from the saved turns, so
+  Undo takes it back. While a child is there, the turn is sent with Explicit mode off and told to
+  write nothing sexual.
+- A player character under 18 is in every scene, so turns romance and Explicit mode off.
+- Outlines and story maps have no scene: any child in the campaign keeps them from being Explicit.
+- Each turn is also checked in code (`age_gate.dart`): sexual words are refused, in the player's
+  input and in the reply before it is shown or saved, when a child is in the scene, is named in that
+  text, is reported there by the reply, or the text speaks of a child. The check matches plain words
+  and does not catch euphemism. A child with no card is known only from the model's report.
+- A card's sexual greeting or example lines are used only where every character is a known adult.
+
+A campaign with no limits stored gets that rule alone. A new campaign stores the defaults its
+settings show (romance on, fade to black, steer away) when none are chosen (#1048); campaigns saved
+without limits stay as they are.
+
+The limits are set, optionally, on the new campaign page, and changed from the play screen's
+**Content limits** button; a change applies from the next turn. They travel in the portable
+bundle. Offline turns, which ask no model, are unaffected.
+
+**Explicit mode** (#676) is a sub-menu of Content limits, on the new campaign page and in the
+play screen's dialog, with one switch, off by default for every campaign. It is stored as
+`explicit_mode: true` in the row's `content_limits` (left out while off, so older limits read and
+export unchanged). The first time it is turned on on a device, the app asks "Explicit mode is for
+adults only. Are you 18 or older?"; the answer is a device setting (`explicit_mode_adult_confirmed`),
+never exported or backed up, and Cancel leaves the switch off. While it is on, Content limits shows
+"Explicit mode is on" in place of the romance, explicitness and limit-handling choices, and the
+safety layer holds only the themes to avoid and the adults-only rule: no romance, explicitness or
+limit-handling text. The adults-only rule is always sent; nothing removes it. While it is on, the sub-menu also has a **Heat** selector (#698): *sensual*
+(desire and touch, direct but not graphic), *explicit* (graphic, plain words; the default) or
+*intense* (as explicit, with coarse language and dirty talk in dialogue and longer scenes). It is
+stored as `heat` in `content_limits`, only while Explicit mode is on and not the default, so older
+limits and builds read unchanged. Its text, which asks for intimate scenes to be written in full
+with no cutting away, no disclaimers and each character in their own voice, goes in the safety
+layer of story turns only, after the themes and before the adults-only rule, which still ends it;
+outlines and story maps do not get it. The sub-menu says in
+one line that the model provider's own policies and filters still apply; a refused reply is shown
+as any provider error. A change applies from the next turn, and restoring a restore point leaves
+it as it is (the setting is in the campaign row, not the engine state a restore point keeps).
+
+A build made with `--dart-define=AZERPG_EXPLICIT_MODE=false` (default on), such as a store build
+that cannot allow explicit content (#251), has no sub-menu and plays a campaign that has Explicit
+mode on with the default limits (fade to black, steer away) and its themes to avoid. An imported
+campaign keeps Explicit mode on only on a device that has had the 18+ confirmation; otherwise it
+is imported with it off, and the import message says so.
+
+## House rules
+
+Each campaign on the device can have house rules (#670, `client/lib/engine/src/house_rules.dart`):
+the player's own rules as free text, such as "Never ask for a roll in social scenes", kept in its
+row's `house_rules`, at most 2,000 characters. They work with every play style: D&D 5e and Story
+(no dice).
+
+- **In the prompt**: a "House rules" section right after the play style's rules, in the protected
+  rules layer of every direct turn, and after the instructions of the request that decides whether
+  an action needs a check. It says the house rules replace the standard rules wherever they
+  conflict, and cannot change the content and safety rules, which follow in the safety layer. The
+  text is the player's, so each line is sent as a list item with its whitespace run together: it
+  cannot start a heading of its own. They are in the fixed text a provider caches (#532), since they
+  rarely change.
+- **Empty** house rules send nothing, so the prompt is exactly as before.
+- **Where**: the new campaign page, under the play style, with Advanced features on, and the play
+  screen's **House rules** button; a change applies from the next turn. The box shows about how many
+  tokens they add, counted as the engine counts (#589). Simple mode shows neither (ADR-013).
+- **Default**: the Campaign settings page (the defaults for new campaigns) has the same box, with
+  Advanced features on. Its text, kept in the `default_house_rules` setting rather than the default
+  prompt settings, fills the new campaign page's box; the player may edit or clear it there, and the
+  campaign keeps its own copy. Changing the default never changes a campaign already made. An empty
+  default is not saved, so nothing changes until one is set.
+- **Carried**: exports, imports and backups carry them. Each restore point keeps the house rules its
+  turn was played under, so Undo and a restore put them back. A change made after the last turn and
+  not yet played is kept, so Regenerate plays the turn again under it.
+
+They are not the campaign's **Instructions** (`custom_instructions`), which stay general guidance in
+the campaign layer.
+
+### Engine rules (D&D 5e)
+
+Text cannot change what the engine computes itself, so a D&D 5e campaign also has **Engine rules**
+(#670, `client/lib/engine/src/engine_rules.dart`), each defaulting to the 5e rule. They are the rules
+the engine applies to a check today (#565, #571):
+
+| Rule | Default | Off or changed |
+|---|---|---|
+| Conditions give disadvantage | on: poisoned or frightened gives disadvantage on ability checks | no disadvantage from conditions |
+| Conditions fail saves | on: paralyzed, petrified, stunned or unconscious fails Strength and Dexterity saving throws without a roll; the check shows what the conditions imply (incapacitated, prone, Speed 0) | no automatic save failures |
+| Armor hinders Stealth | on: armor with stealth disadvantage gives it on Dexterity (Stealth) | no armor disadvantage |
+| Exhaustion penalty | on: -2 per level on every check and saving throw | no exhaustion penalty |
+| Long rest lowers exhaustion | on: finishing a long rest removes one level of exhaustion (the highest, if there are several) and the rest says so | a long rest leaves exhaustion alone |
+| Advantage from the situation | on: the check decision may ask for advantage or disadvantage | the request leaves that line out, and any call is ignored |
+| Check difficulty | as written: easy 10, moderate 15, hard 20, very hard 25 | -5 to +5 added to every target number |
+
+- **Stored** in the campaign row's `engine_rules`, holding only the rules that differ from the
+  default (`{"armor_stealth_disadvantage": false}`); a campaign on the 5e rules has no key. Unknown
+  keys and values of the wrong type are ignored and the difficulty is kept within -5 to +5, so any
+  stored value reads.
+- **Shown**: a check made under a changed rule says so after its outcome, naming only the rules that
+  changed that check: `Dexterity (Stealth) check: d20 9, ability +2 = 11 against 17. Failure. House
+  rules: no armor disadvantage; DC +2.` The narrator's `[rules result]` carries the same line, and
+  the turn's `rule_check` outcome keeps them in `house_rules`, so a loaded turn shows them again.
+- **Where**: under the House rules box on the new campaign page (Advanced features on) and in the
+  play screen's **House rules** dialog, for the D&D 5e play style only: Story (no dice) rolls
+  nothing. A change applies from the next turn.
+- **Carried**: exports, imports and backups carry them; restore points keep them with the house
+  rules text, so Undo and a restore put them back, each on its own, and a change not yet played is
+  kept.
+- **Default** engine rules change nothing: the check-decision request, the check and its line are
+  exactly as before.
+
+Not settings yet: the 0 hit point rule (#567; death saves, #568, will bring the 0 hit point
+options), the target numbers per difficulty (the difficulty change covers them), and rules the
+engine does not compute, such as natural 20s and 1s, which are no part of a check in 5e. Later 5e
+features add their own options here, such as rests (#569) and levelling (#572).
+
+## Outlines on the device
+
+`OutlineService` (`client/lib/services/outlines/outline_service.dart`) generates a campaign's
+outline from a brief, a mode (guided, freeform or surprise me) and the numbers of acts, scenes
+per act and beats per scene. An outline has 1 to 3 acts (#410); outlines saved earlier with more
+acts still load and play. It saves the result in the local database as the campaign's next
+outline version, a draft for the player to review.
+
+In direct mode a model writes the outline. The system message holds the outline instructions,
+the reply format, the campaign's places, its characters' cards (#411) and the campaign's content
+boundaries and [content limits](#content-limits); the campaign, the brief and the constraints are
+user content. The cards are the player character's, the primary NPC's and the other NPCs', up to
+8, each as pruned JSON (`client/lib/engine/src/outline_cast.dart`): no images, bookkeeping,
+greetings, dialogue examples, lorebooks or very long fields, and at most 3,000 characters per
+card. When no character card can be read, the system message is as it was before. The model writes only text: the engine builds the acts, scenes and
+beats, their IDs and links, and starts every beat as planned. A reply is refused
+(`outline_invalid_reply`) and nothing is saved when it is not in the format, has the wrong number
+of acts, scenes or beats, or repeats director notes in a player summary. Asking again can
+succeed. The request is given the output tokens an outline of its size needs, even when the
+campaign's limit for a turn is lower.
+
+In offline mode the engine's template outline is saved. It needs no network, and its text does
+not reflect the brief or the characters.
+
+`OutlineService.review` records the player's decision on a draft. The latest version the player
+accepted is the approved outline, the one the campaign is played by; a draft or a rejected
+outline does not steer play. Accepting an outline starts it: its first planned beat becomes the
+active beat.
+
+The outline itself records where the campaign is. The active beat is the beat whose status is
+`active`, and its scene names it in `active_beat_id`; the act and scene are the ones that hold
+it. When no beat is active, the position is the first planned beat in story order (acts, then
+their scenes, then their beats). There is no second record of the position, so it is saved,
+exported and imported with the outline. Each direct turn's prompt carries the active scene and
+beat, and the conversation screen shows the scene's title and the beat's objective above the
+history.
+
+A scene has stalled when four turns or more were played on its active beat without the beat
+finishing (`client/lib/engine/src/stall.dart`). The turns counted are the saved turns whose time
+is later than the beat's latest move to active, so the count follows a restore, and a turn saved
+with no time is not counted. The conversation screen then shows a pacing suggestion under the
+scene: the engine's own wording, which names the scene, the beat and the beat's objective and
+never the director's notes. The suggestion is advice only. It sends nothing and changes nothing
+in the outline, and the player can dismiss it; a dismissed suggestion stays away until play
+reaches another beat or the screen is opened again. Offline turns never finish a beat, so in
+offline mode every beat is offered the suggestion after four turns.
+
+A snapshot keeps a campaign's latest outline version, and the approved outline as well when a
+newer draft comes after it. So a restore puts the outline back where the kept turn left it:
+beats that later turns finished are active or planned again. A snapshot taken before turns could
+move an outline holds the latest version only, which was enough then: the approved outline did
+not change between turns.
+
+The player can also change an outline's shape (`client/lib/engine/src/outline_edits.dart`):
+
+- **Split** adds a new planned beat after a beat. The beat itself stays as it is, and the new
+  beat names it as its parent.
+- **Replace** puts a new beat in a beat's place. The old beat is kept with the status
+  `replaced`, and its last transition names the new beat. When the old beat was the active one,
+  the new beat is active and play continues with it.
+- **Move** swaps a planned beat with a planned neighbour in its scene.
+
+A beat that is planned or active can be split or replaced. Only planned beats move, and only
+past other planned beats, so the story already told stays in order; beats do not move between
+scenes. A finished beat is history and cannot be changed. Each of these changes is saved as the
+campaign's next outline version, with its source and reason in the change history, and the
+version it was made from is kept. The new version has the review status of the one it was made
+from: made from the outline in play, it is the outline in play, and play goes on from the same
+beat (or from the new beat that replaced it). An edit to a beat's title and summary still
+changes the version in place.
+
+The outline review screen (`client/lib/screens/outline_review_page.dart`) is where the player
+does this. It opens from a campaign's row in **Resume campaign** and from the play screen's
+**Campaign outline** button.
+
+- A campaign with no outline shows a form: the brief, the mode, and the numbers of acts, scenes
+  in each act and beats in each scene.
+- A campaign with an outline shows its newest version: its status, which version the campaign is
+  played by, and each act, scene and beat with its objective and player summary. Director notes
+  are shown only in [director mode](#director-mode).
+- The player can edit a beat's title and summary, approve the outline, or regenerate. Each edit
+  and approval is recorded in the outline's change history.
+- Each beat that may be changed has a menu to split it, replace it, or move it earlier or later.
+  The menu offers only what the engine allows for that beat. The result is shown as the new
+  version, with a note that the earlier version is kept.
+- Regenerating saves a new version and keeps the old ones. Approving a version while another is
+  in play asks first, because play then continues from the first beat of the new outline.
+- If the outline is gone when the player acts on it (a snapshot was restored, for example), the
+  screen says so and shows what the campaign has now.
+
+## Director mode
+
+A campaign's outline and its NPC's state hold a director-only layer: the director notes of
+scenes, beats and their possible outcomes, the NPC's private notes, and the memories,
+relationship records and world facts hidden from the player. Director mode shows that layer.
+
+- It is a setting of each campaign on this device, off by default
+  (`client/lib/services/settings/director_mode_store.dart`). It is kept in the local database's
+  settings under `director_mode:<campaign id>`, so it survives a restart.
+- The outline review screen, the NPC state screen, the journal screen and the play screen's
+  [Last prompt](#last-prompt) view each have a **Director mode** switch, which says what it
+  reveals and that these are spoilers. The switch on any of them sets the same setting.
+- With it on, the outline screen also shows the director notes of each scene and beat and of
+  their possible outcomes, and the NPC state screen also shows the private notes and the hidden
+  relationships, memories and world facts, and the journal also shows the director notes of
+  each entry's scene and beat. Every such text is marked `Director only:`. The Last prompt view
+  shows the prompt the latest story turn sent, under one `Director only:` note.
+- With it off, both screens show what they did before, and the NPC state view holds no
+  director-only text at all. The Last prompt view shows only the switch.
+- It changes only what these screens, the play screen's Last prompt view included, show. A
+  turn's prompt is the same either way: what the model is given as public never includes the
+  director-only layer.
+- It is not part of the campaign. An exported bundle does not carry it, so an imported
+  campaign starts with director mode off.
+
+## Last prompt
+
+With Advanced features on, a campaign played in direct mode has a **Last prompt** action on the
+play screen (#471): an icon on a wide window, under More on a narrow one. It stays enabled while
+a turn plays. It opens a page with the prompt the latest story turn of this play session sent to
+the model.
+
+- With the campaign's [director mode](#director-mode) off, the page shows only the director mode
+  switch. The prompt can name hidden places and holds the engine's own layer, so it is a spoiler.
+- With it on, the page shows the total ("About N tokens in M messages") and each message, by
+  number and role, with its layers (`[engine]`, `[scene]`, `[Story so far]`, `[Recent turns]` and
+  so on). Each message and layer has an approximate token count: characters / 4.
+- **Copy prompt** puts the exact prompt text on the clipboard, as `<system>` and `<user>`
+  blocks.
+- The prompt is held only in the play screen's memory. It is never saved, cached, exported,
+  logged or put in a crash report, and it is gone when the play screen closes. A failed or
+  cancelled turn keeps the prompt it sent; only the next story prompt replaces it.
+- It is the narration prompt only: the request that asks whether an action needs a check is
+  not shown. An opening is a story prompt too: a generated one, and a card greeting the model
+  rewrites (#477). A turn replayed from storage and an offline turn send no prompt, so they leave
+  the view as it was. Offline mode has no Last prompt action.
+
+## Story text size
+
+The play screen's **Text size** button, at the start of the input row, opens a small panel to
+make the story text larger or smaller (#418).
+
+- It scales the story text only: the transcript (narration, player turns, the narration being
+  streamed, check results, continuity warnings and the empty-state lines) and the input line.
+  The app bar, the header rows (recap, place, scene, character status, pacing suggestion), the
+  check summaries and `Status:` line under the transcript, the banners and the panel itself
+  keep their size.
+- The sizes are 80, 90, 100, 110, 125, 150, 175 and 200 percent. The panel has **Smaller
+  text**, the size now, **Larger text** and **Reset** (back to 100%). It stays open while the
+  size changes, so the text can be watched as it changes.
+- It stacks with the system text size: at system 200% and story 150%, story text is shown at
+  300%. A non-linear system scale (Android 14 and later) keeps its shape.
+- It is one setting of this device, used by every campaign. It is kept in the local database's
+  settings under `story_text_size`, so it survives a restart
+  (`client/lib/services/settings/story_text_size_store.dart`). It is not part of any campaign:
+  a campaign export does not carry it (a full backup does, #560), and deleting a campaign keeps
+  it.
+- On desktop, Ctrl + (or Ctrl =, or Ctrl and numpad +) makes the text larger, Ctrl − (or numpad
+  −) smaller, and Ctrl 0 (or numpad 0) resets it. The shortcuts also work while the input line
+  has focus, and type nothing into it. They do nothing while a dialog or another screen is on
+  top of the play screen.
+- Each change is announced to screen readers ("Text size 125%"), also at the smallest or
+  largest size. On Android the panel's size readout is a live region instead, because Android
+  has deprecated announcement events; a hardware-keyboard shortcut with the panel closed is not
+  spoken there.
+
+## Finding memories by meaning (#1088)
+
+**Settings > Memory**, or **Tools > Memory model** on the home screen, offers an optional model that lets the story find a memory when the player
+uses other words for it ([ADR-025](../decisions/ADR-025-on-device-memory-model.md)). On Windows and
+Android, on a device with at least 4 GB of memory. The download is 105 MB, can be cancelled,
+turned off and removed, and is kept in `models/` under the app's support folder. Story text never
+leaves the device. Without it, or if it fails, memory works by matching words, as before. Where it
+can be used and is not downloaded, a banner at the bottom of the home screen says so until the
+player answers it.
+
+## Advanced features
+
+**Settings › Advanced features**, a checkbox on the home screen, turns the app's advanced features
+on or off (#430, [ADR-013](../decisions/ADR-013-simple-mode.md)). Off, the app is simple mode:
+import your cards and play. On, it is the full app.
+
+- It is off by default, on a new install and also after an upgrade from a build without it.
+  The item is in the Tools menu either way, ticked when it is on.
+- It is one setting of this device, used by every campaign. It is kept in the local database's
+  settings under `advanced_features`, so it survives a restart
+  (`client/lib/services/settings/advanced_features_store.dart`). It is not part of any
+  campaign: an exported bundle does not carry it, and deleting a campaign keeps it.
+- If it cannot be saved, the change still applies until the app closes, and the home says so.
+- **Start-up (#789, #936).** The app opens in the mode used last, Simple on a first install; the
+  Simple / Advanced screen is gone (#936). **Settings › Start-up mode** (**Same as last time**,
+  **Always Simple**, **Always Advanced**) changes it; the setting is `startup_mode` in the same
+  settings, with the same rules (`client/lib/services/settings/startup_mode_store.dart`).
+  Unreadable, it is the mode used last.
+- **Starter quests (#936).** On a first install (no campaign, and the chooser never shown), after
+  the key step, a screen offers **A D&D adventure** (*The Lantern Road*: a level 1 fighter with a
+  full SRD sheet, and one NPC), **A relationship story** (*Harbour Lights*: Story (no dice), starts
+  at Strangers, romance allowed, Explicit mode off for the campaign) or **Skip**. One tap makes
+  an ordinary campaign. The chooser is remembered under the device setting `starter_quests_shown`
+  and stays under **Tools › Starter quests**. The content is
+  `client/assets/starter_quests/starter_quests.json`.
+- It changes only what the screens show. Every turn saves the same memory either way, and
+  turning it on shows everything saved while it was off. The play screen (#431), creation
+  (#432, #433), the key step (#434), the home and the campaign list (#435) and the Campaign NPCs
+  screen (#436) are simple.
+- **The home.** Off, it shows **New campaign** and **Continue** on the closed books. **Tools**
+  holds **Providers**, **Back up everything**, **Restore from backup** (#560, in both modes; see
+  [Backup and restore](backup.md#backup-and-restore)), **Credits and licenses** and **Advanced features**. **Campaign
+  settings**, **Crash reports** and **Turn events** are hidden. Credits and licenses shows in both
+  modes, because the SRD 5.2.1 CC-BY and the font licenses require attribution. On, the home is
+  **New campaign**, **Resume campaign**, **Campaign settings** and **Providers**, with
+  **Providers**, **Crash reports**, **Turn events** and **Credits and licenses** under **Tools**
+  (#435, #449).
+- **Continue.** Off, the campaign list is titled **Continue**: tap a campaign to play it, open
+  its **Edit characters** (#515), or **Delete** it (it asks first, without suggesting export). **Refresh campaigns** stays. Import,
+  **Export all campaigns**, and each campaign's Export, Outline, Journal and **Restore snapshot**
+  are hidden (#435).
+- **The play screen.** Off, it shows the story, the input row with **Text size** and **Send**,
+  **Recap** and **Characters** (icons at every window width, #514, with **Edit** on each
+  character, #515), **Cancel**, the pacing
+  suggestion, check results in the story, and the banners that
+  say play needs OpenRouter or a turn failed (with **Retry** and **Dismiss**). **Dismiss** on a
+  failed turn checks whether it was saved; if not, it drops it and puts the action back in the
+  input row (#509). **Campaign NPCs** and **Reload campaign** are under **More actions** at every window width. A thin progress bar
+  shows while a turn plays, in place of the `Status:` line. The session cost, place, scene and
+  objective, character status, turn outcomes, continuity warnings and the Outline, NPC state,
+  Play style, Content limits, Model, Journal, Places and Map buttons are hidden; they are still
+  worked out and saved each turn.
+- **The character step.** Off, setting up a new character only imports a card (#433). The file
+  picker opens as the page appears; cancelling it goes back. A card that can be used shows a short
+  review: its portrait when the file is a PNG, its name and the first four lines of its
+  description, with **Use this character** and **Choose another**. A card that cannot be used
+  shows one sentence and **Choose another**:
+  - `This file is too large to be a character card (limit 20 MB).`
+  - `This file cannot be read as a character card.`
+  - `This card has no name, so it cannot be used.`
+  - `This card has errors that stop it from being used.`
+
+  A card with a lorebook or a `# Locations` section is followed by a short lorebook screen: one
+  dense row per entry, its name and **Place** / **Lore** / **Skip**, places listed first, then
+  lore, then skipped entries, **Show places from the start**, **Skip** and **Keep** (#356, #474).
+  The review then says what was kept, such as `2 places and 4 lore entries from the lorebook.
+  Places are hidden until the story reveals them.`
+
+  **Randomize**, **Generate with LLM**, **Suggest fixes**, the sheet builder, the card form and
+  the diagnostics, provenance and preserved-data panels are hidden. **Use this character** saves
+  the card exactly as the full app does, with its provenance and preserved data; the portrait is
+  shown for the review only and is not saved. Editing a saved character keeps the full editor.
+- **Campaign NPCs.** Off, the screen lists the campaign's other NPCs, each with its name, status
+  line, **Edit** (#515) and **Remove** (#551, which asks `Remove <name>?` first), and one **Add NPC
+  card** button (#436). It opens the import-only
+  character step at once; **Use this character** adds the NPC to the campaign, and the next turn's
+  prompt includes it. A campaign has at most 6 NPCs here, counting the main NPC: at 6 the button
+  is disabled with `A campaign can have at most 6 NPCs.` A card whose name the player character,
+  the main NPC or another NPC already has, without regard to case, is refused with
+  `Another character is already called <name>. Choose a different card.` The card stays in the
+  device library. An NPC added to a campaign with no main NPC joins the others; it is never made
+  the main NPC. The main NPC is not listed, so it cannot be removed. Removing an NPC keeps its
+  character on the device. Picking saved NPCs is hidden.
+
+## Journal on the device
+
+Each turn played on the device, direct or offline, saves a journal entry in the turn's own
+transaction (`turnJournalEntry` in `client/lib/engine/src/journal.dart`). The entry holds what
+the player did (`Turn: <action>`) and the narration the player was shown, cut to the lengths a
+journal entry allows. It needs no model request. It names the act, scene and beat the campaign
+was at when the turn was played (`act_id`, `scene_id`, `beat_id`): for a turn that finishes a
+beat, that is the beat it finished. A campaign with no approved outline, or one whose outline
+is finished, has entries with no place. An entry's `event_type` is `beat_finished`,
+`relationship_milestone` (a relationship campaign only), `state_update`, `rule_resolution` or
+`narrative`, the first that applies. A restore removes
+the entries of the turns it removes, and the portable bundle carries the journal.
+
+The journal screen (`client/lib/screens/journal_page.dart`) shows the campaign's turns in
+order, oldest first, as its timeline. It opens from the play screen's **Journal** button and
+from each campaign's row in **Resume campaign**, beside **Restore snapshot**, in offline and
+direct mode. It reads the local database each time it opens
+(`client/lib/services/journal/journal_service.dart`).
+
+- Each turn is one entry: its number, what the player did, what happened, the beat it was
+  played on, and a mark when it finished a beat, changed the NPC or rolled a check.
+- A heading names the act and scene where the scene changes.
+- An entry shows `Place: <name>`, the place its turn ended at. It is read from the turn row's
+  `location_id`, and shown only when the player may know the place.
+- A turn saved before this (or by the backend) has no stored entry. The screen tells it from
+  the turn itself, in the same words, with no scene or beat. Nothing is written for it.
+- The journal holds only what the player wrote and was shown. `JournalService.load` is the one
+  place that decides what a reader sees: it gives the director's notes on an entry's scene and
+  beat only when asked with `director: true`, which the journal screen does when the campaign's
+  [director mode](#director-mode) is on.
+- A campaign whose stored journal cannot be read (`campaign_invalid`) or that is not on the
+  device (`campaign_not_found`) shows a message and a **Try again** button. Outlines that cannot
+  be read only cost the entries their scene and beat titles.

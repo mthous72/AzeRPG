@@ -1,6 +1,6 @@
 // The map of a campaign's places (#350): a pan-and-zoom view of the places
 // the reader may know, at their laid-out positions, with the routes
-// between them. See docs/platform-support.md.
+// between them. See docs/features/play-and-story.md.
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
