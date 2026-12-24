@@ -182,6 +182,16 @@ class CheckAdvantage {
     );
   }
 
+  /// This with [adjustment] too, such as a die the character held (#1086).
+  CheckAdvantage withAdjustment(CheckPenalty adjustment) => CheckAdvantage(
+    sources,
+    penalties,
+    houseRules,
+    autoFail,
+    effects,
+    [...adjustments, adjustment],
+  );
+
   static const _maxHouseRules = 10;
   static const _maxHouseRuleLength = 100;
 

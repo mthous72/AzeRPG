@@ -9,6 +9,9 @@ import '../../engine/engine.dart'
         SrdRules,
         abilityKeys,
         abilityModifier,
+        bardLevelOf,
+        bardicInspirationDie,
+        bardicInspirationResource,
         experienceForLevel,
         experienceOf,
         goldOf,
@@ -335,7 +338,12 @@ PlaySheet playSheetOf(
     for (final MapEntry(:key, :value) in (state?.resources ?? const {}).entries)
       if (!key.startsWith(hitDiceResourcePrefix) &&
           (sheet == null || !key.startsWith(spellSlotResourcePrefix)))
-        '${_words(key)}: ${_left(state, key, value)}',
+        '${_words(key)}: ${_left(state, key, value)}'
+            '${key == bardicInspirationResource && bardLevelOf(sheet) > 0 ? ' (d${bardicInspirationDie(bardLevelOf(sheet))})' : ''}',
+    // Dice others have given them (#1086).
+    if (story != null)
+      for (final bonus in story.heldBonuses)
+        'Holds a d${bonus.die} of ${bonus.source} from ${bonus.from}',
   ];
 
   // The card's text.

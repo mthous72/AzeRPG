@@ -11,6 +11,7 @@ import 'conditions.dart';
 import 'death_saves.dart';
 import 'engine_rules.dart';
 import 'experience.dart';
+import 'held_bonuses.dart';
 import 'inventory.dart';
 import 'mechanics.dart';
 import 'models.dart';
@@ -139,8 +140,15 @@ class MechanicalCharacter {
         several
             ? '; hit dice ${[for (final e in left.entries) '${e.value} of ${sizes[e.key]}d${e.key}'].join(', ')}'
             : '; hit dice $dice of ${state.hitDiceTotal}',
+      for (final bonus in state.heldBonuses) '; holds ${bonus.words}',
     ].join();
   }
+
+  /// Whether the character gives or holds dice such as Bardic Inspiration
+  /// (#1086).
+  bool get _inspires =>
+      state.heldBonuses.isNotEmpty ||
+      state.resources.containsKey(bardicInspirationResource);
 
   /// Whether the character has resources or hit dice to spend (#569).
   bool get _spends => state.resources.isNotEmpty || state.hitDiceTotal != null;
@@ -242,6 +250,7 @@ String mechanicsInstructions({
       'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.'
       '${[player, ?npc, ...others].any((character) => character._atZeroHitPoints) ? '\n$deathSaveInstruction' : ''}'
       '${[player, ?npc, ...others].any((character) => character._spends) ? '\n$restInstruction' : ''}'
+      '${[player, ?npc, ...others].any((character) => character._inspires) ? '\n$heldBonusInstruction' : ''}'
       '${[player, ?npc, ...others].any((character) => character._hasSheet) ? '\n$sheetSummaryInstruction\n$inventoryInstruction' : ''}'
       '${experience ? '\n${experienceInstruction(player)}' : ''}';
 }
@@ -267,6 +276,7 @@ String _gameMasterMechanicsInstructions(List<MechanicalCharacter> cast) {
       'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.'
       '${cast.any((character) => character._atZeroHitPoints) ? '\n$gameMasterDeathSaveInstruction' : ''}'
       '${cast.any((character) => character._spends) ? '\n$restInstruction' : ''}'
+      '${cast.any((character) => character._inspires) ? '\n$heldBonusInstruction' : ''}'
       '${cast.any((character) => character._hasSheet) ? '\n$sheetSummaryInstruction\n$inventoryInstruction' : ''}';
 }
 
@@ -325,6 +335,7 @@ String mechanicalChangeWord(RejectedMechanicalProposal rejected) {
     ...MechanicalChangeType.values,
     ...inventoryChangeTypes,
     ...restChangeTypes,
+    bonusEndedChange,
     experienceGainedChange,
   };
   return change is String && known.contains(change) ? change : 'other';
@@ -347,6 +358,7 @@ class RolledHarm {
     required this.heal,
     this.attacksRolled = false,
     this.slotsSpentBy = const {},
+    this.inspiredBy = const {},
   });
 
   /// The damage of a [harmSeverities] word for the proposal at an index.
@@ -362,6 +374,10 @@ class RolledHarm {
 
   /// Who cast a spell in those attacks, by target: their slot is spent.
   final Set<String> slotsSpentBy;
+
+  /// Whose Bardic Inspiration the engine dealt with this turn, by target: the
+  /// use is spent, or was refused (#1086).
+  final Set<String> inspiredBy;
 }
 
 /// How bad harm outside an attack may be.
@@ -436,6 +452,28 @@ MechanicalResult applyMechanicalProposals(
   // The targets the engine woke this turn: removing their unconsciousness
   // again is no contradiction.
   final woken = <String>{};
+  // Ends the dice [targets] hold that last an hour; whether any did.
+  bool endBonuses(List<String> targets) {
+    var ended = false;
+    for (final target in targets) {
+      final before = current[target]!;
+      final after = endHourBonuses(before.state);
+      final gone = before.state.heldBonuses.length - after.heldBonuses.length;
+      if (gone < 1) continue;
+      ended = true;
+      current[target] = before.withState(after);
+      changed.add(target);
+      outcomes.add(
+        MechanicalOutcome(
+          target,
+          '${before.name} no longer holds '
+          '${before.state.heldBonuses.first.words}: its hour is over.',
+        ),
+      );
+    }
+    return ended;
+  }
+
   final applied = applyProposals(
     turn.proposedUpdates,
     accepts: (proposal) => proposal.type == mechanicalChangeProposal,
@@ -489,6 +527,17 @@ MechanicalResult applyMechanicalProposals(
             harm.slotsSpentBy.contains(_target(current, named))) {
           return false;
         }
+        if (named is String &&
+            harm.inspiredBy.contains(_target(current, named)) &&
+            resourceKey(current[_target(current, named)]!.state, spent) ==
+                bardicInspirationResource) {
+          return false;
+        }
+      }
+      // An hour has passed for one who holds a die (#1086).
+      if (kind == bonusEndedChange) {
+        final target = _readBonusEnded(proposal, current);
+        return endBonuses([target]);
       }
       // XP (#801).
       if (proposal.payload['change'] == experienceGainedChange) {
@@ -529,8 +578,14 @@ MechanicalResult applyMechanicalProposals(
           env: env,
           rules: rules,
         );
-        if (result == null) return false;
-        current[rest.target] = before.withState(result.state);
+        // Everyone's hour is over, not only that of the one named (#1086).
+        final ended =
+            (rest.change == shortRestChange || rest.change == longRestChange) &&
+            endBonuses(current.keys.toList());
+        if (result == null) return ended;
+        current[rest.target] = before.withState(
+          ended ? endHourBonuses(result.state) : result.state,
+        );
         changed.add(rest.target);
         outcomes.add(MechanicalOutcome(rest.target, result.summary));
         return true;
@@ -888,6 +943,23 @@ _InventoryChange _readInventory(
   }
 }
 
+/// The target of a `bonus_ended` proposal (#1086).
+String _readBonusEnded(
+  TurnProposal proposal,
+  Map<String, MechanicalCharacter> characters,
+) {
+  final payload = proposal.payload;
+  if (payload.keys.any((key) => !{'character', 'change'}.contains(key))) {
+    throw const ProposalRejection('it has fields a change does not have');
+  }
+  final named = payload['character'];
+  final target = named is String ? _target(characters, named) : null;
+  if (target == null) {
+    throw const ProposalRejection('it names no character of the campaign');
+  }
+  return target;
+}
+
 /// A resource or rest change (#569), read from a proposal.
 typedef _RestChange = ({
   String target,
@@ -1032,8 +1104,13 @@ _RestChange _readRest(
       final hitPoints = result.state.hitPointsCurrent;
       final maximum = result.state.hitPointsMaximum;
       final slots = before.shortRestResources.any(
-        (key) => (state.resourcesSpent[key] ?? 0) > 0,
+        (key) =>
+            key != bardicInspirationResource &&
+            (state.resourcesSpent[key] ?? 0) > 0,
       );
+      final inspiration =
+          before.shortRestResources.contains(bardicInspirationResource) &&
+          (state.resourcesSpent[bardicInspirationResource] ?? 0) > 0;
       return (
         state: result.state,
         summary: [
@@ -1047,6 +1124,7 @@ _RestChange _readRest(
                 )
                 ? 'Pact slots restored.'
                 : 'Spell slots restored.',
+          if (inspiration) 'Bardic Inspiration restored.',
         ].join(' '),
       );
     default:

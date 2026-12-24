@@ -3,6 +3,44 @@
 
 part of 'models.dart';
 
+/// When a [HeldBonus] ends, if it is not used first.
+abstract final class BonusEnd {
+  /// After an hour: a short or long rest ends it too.
+  static const hour = 'hour';
+}
+
+/// A die a character holds from someone else, to add to a d20 roll (#1086),
+/// such as Bardic Inspiration. Device only.
+class HeldBonus extends EngineModel {
+  const HeldBonus.raw(super.json);
+  factory HeldBonus.validate(
+    Object? input, [
+    EngineEnv env = const EngineEnv(),
+  ]) => HeldBonus.raw(schema.validate(input, env));
+
+  static final schema = Schema('HeldBonus', [
+    _required('source', const StrType(min: 1, max: 100)),
+    _required('die', const IntType(ge: 2, le: 20)),
+    _required('from', _someText),
+    _required('ends', const StrType(min: 1, max: 50)),
+  ]);
+
+  /// What gives it, such as `Bardic Inspiration`.
+  String get source => json['source'] as String;
+
+  /// The size of the die.
+  int get die => json['die'] as int;
+
+  /// The name of who gave it.
+  String get from => json['from'] as String;
+
+  /// One of [BonusEnd].
+  String get ends => json['ends'] as String;
+
+  /// Such as `a Bardic Inspiration d6 from Ari`.
+  String get words => 'a $source d$die from $from';
+}
+
 class MechanicalState extends EngineModel {
   const MechanicalState.raw(super.json);
   factory MechanicalState.validate(
@@ -57,6 +95,9 @@ class MechanicalState extends EngineModel {
       // (#836).
       _nullable('current_activity', _activity),
       _nullable('pursuit', _activity),
+      // The dice others have given the character (#1086), device only: null
+      // unless they hold one.
+      _nullable('held_bonuses', ListType(ModelType(() => HeldBonus.schema))),
     ],
     omittedWhenNull: const {
       'death_save_successes',
@@ -66,6 +107,7 @@ class MechanicalState extends EngineModel {
       'experience_points',
       'current_activity',
       'pursuit',
+      'held_bonuses',
     },
     checks: const ['validate_hit_points'],
     after: (value) {
@@ -118,6 +160,11 @@ class MechanicalState extends EngineModel {
   /// What a cast member is doing now and pursuing (#923): '' when unset.
   String get currentActivity => json['current_activity'] as String? ?? '';
   String get pursuit => json['pursuit'] as String? ?? '';
+
+  /// The dice the character holds from others (#1086).
+  List<HeldBonus> get heldBonuses => json['held_bonuses'] == null
+      ? const []
+      : _models('held_bonuses', HeldBonus.raw);
 
   /// The hit dice the story has spent (#569); 0 when none are.
   int get hitDiceSpent => json['hit_dice_spent'] as int? ?? 0;

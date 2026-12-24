@@ -97,6 +97,7 @@ What doesn't carry over:
   - Checks use the sheet's skill and save bonuses, and the prompt carries a short sheet summary (#565, #566).
   - A player character at 0 hit points is dying: the engine rolls a death save each turn, three successes make them stable and three failures kill them. Healing, or an ally stabilizing them, ends the saves (#567, #568).
   - Casting a levelled spell spends a slot and class resources are spent as the story uses them. A short rest spends hit dice to heal; a long rest restores hit points, hit dice, slots and resources (#569).
+  - A bard can give a companion Bardic Inspiration: the engine spends the use, keeps the die with the companion and rolls it when a check, attack or save of theirs fails (#1086).
   - Items and gold change as the story picks them up, uses them and loses them (#570).
   - Levels come from milestones (a note offers one when the story finishes an act) or, if you choose it in the Engine rules, experience points (#572, #801).
 - **Relationship** campaigns, the default for a new campaign with a main NPC: the story follows a relationship arc, and the play screen says how the main NPC feels about you and how the last turn moved it.
