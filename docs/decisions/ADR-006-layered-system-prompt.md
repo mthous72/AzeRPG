@@ -129,3 +129,9 @@ avoid and the adults-only rule (`adultsOnlyRule`), which is always sent in every
 the protected safety layer, so campaign instructions and house rules cannot override it. With it
 off, the prompt is as before. A build without Explicit mode (`AZERPG_EXPLICIT_MODE=false`) sends
 the default limits for such a campaign. The SX-5 text says nothing about content or explicitness.
+
+**Note (2026-12-24).** Current behaviour, where it differs from the text above:
+
+- The age rule is also enforced in code, not only in the prompt: `client/lib/engine/src/age_gate.dart` refuses sexual content involving a minor in the player's input or the reply, and character ages can turn romance or Explicit mode off (#1049).
+- With Explicit mode on, story turns also get the writing instruction for the campaign's heat level in the safety layer (#698).
+- There is no server and no prompt preview endpoint ([ADR-010](ADR-010-standalone-distributions.md)). The **Last prompt** view shows what a story turn sent (#471, now part of Diagnostics, #956).

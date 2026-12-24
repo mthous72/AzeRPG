@@ -4,6 +4,8 @@
 
 Accepted
 
+The reference and licensing boundary stands. The FastAPI backend it names is superseded by [ADR-010](ADR-010-standalone-distributions.md): AzeRPG is now the Flutter client with its on-device engine ([ADR-009](ADR-009-engine-on-device.md)).
+
 ## Decision
 
 Use SillyTavern as a reference implementation and compatibility target for character cards, lorebooks, prompt/context concepts, presets, and message-history behavior. Do not use SillyTavern as an application dependency or copy its implementation into AzeRPG.
