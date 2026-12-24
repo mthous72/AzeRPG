@@ -25,7 +25,7 @@ class _EncountersPanelState extends State<EncountersPanel> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       const Text(
-        'After each reply a short extra request asks the model where the '
+        'Before each reply a short extra request asks the model where the '
         'characters are and how near trouble is. The engine rolls on that for '
         'something unexpected: a creature, foes, a hazard, a stranger or a '
         'discovery. The more dangerous the scene, the likelier it is. '

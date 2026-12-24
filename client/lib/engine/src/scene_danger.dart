@@ -1,7 +1,7 @@
 /// How dangerous the scene is, from -1.0 (safe or intimate) to 1.0 (deadly),
 /// and the random encounters that come of it.
 ///
-/// After each reply a small request asks two multiple-choice questions, where
+/// Before each reply a small request asks two multiple-choice questions, where
 /// the characters are and how near trouble is, and the engine reads the
 /// danger from [sceneDangerGrid]: models pick a choice far better than they
 /// weigh a number. The engine keeps the score and, before each narration, rolls against a chance worked out from it: none in a safe
@@ -328,7 +328,20 @@ class EncounterRoll {
     this.chance = 0,
     this.encounter,
     this.requested = false,
+    this.score,
   });
+
+  /// This roll, with the answer [score] its [scene] was read from.
+  EncounterRoll scored(SceneScore? score) => EncounterRoll(
+    scene: scene,
+    chance: chance,
+    encounter: encounter,
+    requested: requested,
+    score: score,
+  );
+
+  /// The answer to this turn's score request, or null when there was none.
+  final SceneScore? score;
 
   final SceneDanger? scene;
   final double chance;
@@ -488,13 +501,13 @@ String sceneDangerText(EncounterRoll roll) {
       '${roll.requested ? 'It must happen in this reply, and not only as a sound or a hint.' : 'Only if this turn\'s action has just moved the characters to a safe or intimate moment, keep it to a distant hint.'}';
 }
 
-/// The most of a reply a score request carries: its end, where the
+/// The most of the last reply a score request carries: its end, where the
 /// characters now are.
 const sceneScorePassageLimit = 1500;
 
-/// The request for the scene's score, sent after a reply. It carries only the
-/// action and the end of [narration], so it costs little, and the story's
-/// premise and history cannot colour the answer.
+/// The request for the scene's score, sent before a reply. It carries only
+/// the end of [narration], the reply before, and the player's action, so it
+/// costs little, and the story's premise and history cannot colour the answer.
 List<ChatMessage> sceneScoreMessages({
   required String playerInput,
   required String narration,
@@ -505,15 +518,17 @@ List<ChatMessage> sceneScoreMessages({
   }
   return [
     ChatMessage('system', sceneScoreInstructions),
-    ChatMessage('user', 'Action: ${playerInput.trim()}\nPassage: $passage'),
+    ChatMessage('user', 'Passage: $passage\nAction: ${playerInput.trim()}'),
   ];
 }
 
 /// What [sceneScoreMessages] asks: the two questions of [sceneDangerGrid],
 /// and the terrain.
 final sceneScoreInstructions =
-    'Say where the characters are at the end of the passage, and how near '
-    'trouble is. Reply with JSON only: '
+    'Say where the characters are once the action after the passage is taken, '
+    'and how near trouble is then. Where the action takes them somewhere else, '
+    'answer for where they go, not where the passage leaves them. '
+    'Reply with JSON only: '
     '{"place": "<place>", "threat": "<threat>", "terrain": "<terrain>"}\n'
     'place: "refuge" somewhere they are safe and know it, such as their own '
     'barred room, a home, a friendly stronghold or a private moment among '
@@ -525,8 +540,8 @@ final sceneScoreInstructions =
     'quiet it is.\n'
     'threat: "none" nothing is after them here; '
     '"sought" someone is looking for them but has not found them; '
-    '"close" an enemy or dangerous creature is seen or heard here now, or is '
-    'about to strike. Memories, worry and talk of danger do not count.\n'
+    '"close" an enemy or dangerous creature is seen or heard where they are, '
+    'or is about to strike. Memories, worry and talk of danger do not count.\n'
     'terrain: one of ${sceneTerrains.join(', ')}, or leave it out.';
 
 /// A scene's score, read from an answer to [sceneScoreMessages].
@@ -566,22 +581,20 @@ SceneScore? readSceneScore(String reply) {
   return null;
 }
 
-/// The outcome payload to store after [roll]'s turn, or null when there is no
-/// score yet. [score] is what was answered, or null when the request failed:
-/// the score before it is then kept.
-Map<String, dynamic>? sceneDangerAfter(EncounterRoll roll, SceneScore? score) {
+/// The outcome payload to store for [roll]'s turn, or null when there is no
+/// score yet. When the score request failed, the roll's scene still holds the
+/// score before it.
+Map<String, dynamic>? sceneDangerAfter(EncounterRoll roll) {
   // An encounter the player asked for before the first score still counts
   // from here, in an ordinary scene.
-  final danger =
-      score?.danger ?? roll.scene?.danger ?? (roll.requested ? 0.0 : null);
+  final danger = roll.scene?.danger ?? (roll.requested ? 0.0 : null);
   if (danger == null) return null;
-  final terrain = score?.terrain ?? roll.scene?.terrain;
   final encounter = roll.encounter;
   return {
     'danger': danger,
-    'place': ?score?.place,
-    'threat': ?score?.threat,
-    'terrain': ?terrain,
+    'place': ?roll.score?.place,
+    'threat': ?roll.score?.threat,
+    'terrain': ?roll.scene?.terrain,
     'chance': double.parse(roll.chance.toStringAsFixed(4)),
     if (encounter != null)
       'encounter': {

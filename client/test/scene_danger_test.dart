@@ -254,13 +254,11 @@ void main() {
       ['refuge none', 'refuge sought', 'guarded none'],
     );
 
-    const roll = EncounterRoll(
-      scene: SceneDanger(danger: 0.2, terrain: 'forest'),
-    );
-    final kept = sceneDangerAfter(roll, null)!;
-    expect((kept['danger'], kept['terrain']), (0.2, 'forest'));
-    final scored = sceneDangerAfter(roll, answer)!;
-    expect((scored['danger'], scored['place']), (1.0, 'enemy'));
-    expect(sceneDangerAfter(const EncounterRoll(), null), isNull);
+    final stored = sceneDangerAfter(
+      const EncounterRoll(scene: SceneDanger(danger: 1, terrain: 'forest'))
+          .scored(answer),
+    )!;
+    expect((stored['danger'], stored['place']), (1.0, 'enemy'));
+    expect(sceneDangerAfter(const EncounterRoll()), isNull);
   });
 }

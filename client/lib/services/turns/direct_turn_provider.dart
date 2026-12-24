@@ -484,9 +484,26 @@ class DirectTurnProvider implements TurnProvider {
       context: context,
       existing: existing,
       turnId: id,
+      playerInput: playerInput,
+      defaults: defaults,
+      // An opening has nothing yet to score.
+      askScore: opening
+          ? null
+          : (messages, model) => _askScore(
+              messages,
+              route: route,
+              model: route.model ?? model,
+              onUsage: recordUsage(route.model ?? model),
+              activity: activity,
+              abortTrigger: abortTrigger,
+              trace: trace,
+            ),
       quiet: opening || deathSaves.isNotEmpty,
       plan: plan ?? FightPlan.none,
     );
+    for (final used in takeUsage()) {
+      yield used;
+    }
     final fight = await engine.playRound(
       context: context,
       existing: existing,
@@ -730,17 +747,6 @@ class DirectTurnProvider implements TurnProvider {
       deathSaves: deathSaves,
       intents: intents,
       encounter: encounter,
-      askScore: (messages) => _askScore(
-        messages,
-        route: route,
-        model: route.model ?? prompt.model?.model,
-        onUsage: recordUsage(
-          route.model ?? prompt.model?.model ?? task.defaultModel,
-        ),
-        activity: activity,
-        abortTrigger: abortTrigger,
-        trace: trace,
-      ),
       fight: fight,
       opening: !opening
           ? null
@@ -749,10 +755,6 @@ class DirectTurnProvider implements TurnProvider {
           : OpeningSource.generated,
     );
     trace.savedTurnId = id;
-    // What the score request used, when one was sent.
-    for (final used in takeUsage()) {
-      yield used;
-    }
     // After the save, apart from the turn (#475): never delays the narration
     // or the turn's end, and is not under the turn's silence timeout.
     if (storySummaries && route.switchedFrom == null) {

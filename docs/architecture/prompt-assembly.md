@@ -60,9 +60,10 @@ primary NPC, the primary NPC's private notes; hidden places and the scene's plan
 NPC draw chose; a random encounter; the fight and its attacks already rolled; and the starting prompts
 dealt for the turn (#834).
 
-With random encounters on, every reply is followed by one small request for the scene's score
-(`sceneScoreMessages`): where the characters are and how near trouble is, asked of the action and
-the end of the narration, with no premise or history. The engine reads the danger from a grid.
+With random encounters on, one small request for the scene's score goes before every reply but an
+opening (`sceneScoreMessages`): where the characters will be and how near trouble is, asked of the
+end of the last narration and the player's action, with no premise or history. The engine reads the
+danger from a grid, then rolls.
 
 ## The scene layer
 
