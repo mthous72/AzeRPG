@@ -7,7 +7,6 @@ import 'package:azerpg_client/services/characters/character_card.dart';
 import 'package:azerpg_client/services/characters/character_card_editor.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/settings/advanced_features_store.dart';
-import 'package:azerpg_client/services/settings/npc_intent_store.dart';
 import 'package:azerpg_client/services/sx5/sx5_loader.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
@@ -178,16 +177,15 @@ void main() {
       expect(requests, 0);
     });
 
-    test('sends nothing to the check or NPC action requests either', () async {
+    test('sends nothing to the check request either', () async {
       await database.putSetting(AdvancedFeaturesStore.key, true);
-      await NpcIntentStore(database).set('c', on: true);
 
       await expectLater(play('We have sex.', 'No.', checks: true), stopped);
       expect(requests, 0);
 
-      // Both are on: an ordinary turn asks them before the story.
+      // An ordinary turn asks for the check before the story.
       await play('We talk.', 'Mia shows you the harbor.', checks: true);
-      expect(requests, greaterThanOrEqualTo(3));
+      expect(requests, greaterThanOrEqualTo(2));
     });
 
     test('shows and saves nothing of a reply with sexual content', () async {
@@ -462,10 +460,7 @@ void main() {
   test('requests that write text carry the adults-only rule', () {
     expect(withAdultsOnlyRule('Write.'), 'Write.\n\n$adultsOnlyRule');
     expect(
-      npcIntentMessages(
-        npcs: [(name: 'Mara', description: '', activity: null)],
-        playerInput: 'hello',
-      ).first.content,
+      openingIdeaMessages(premise: 'A storm.', cast: const []).first.content,
       contains(adultsOnlyRule),
     );
     expect(

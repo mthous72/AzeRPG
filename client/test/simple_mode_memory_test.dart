@@ -42,6 +42,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/campaign_rows.dart';
 import 'support/app_storage.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
@@ -195,6 +196,7 @@ class _Game {
           campaignType: CampaignType.adventure,
         );
     campaignId = campaign.id;
+    await turnDrawsOff(database, campaignId);
   }
 
   LocalTurnStore store(LocalDatabaseApi database) =>

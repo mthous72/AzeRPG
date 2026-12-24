@@ -440,46 +440,52 @@ class DirectTurnProvider implements TurnProvider {
         yield TurnEvent.stateOutcome(check.summary);
       }
     }
-    // What the NPCs do this turn, drawn before the narration (#835): off
-    // unless the campaign turned it on, and never blocks the turn.
-    var intents = const <NpcIntentDraw>[];
-    if (!deathSaves.any((roll) => roll.outcome == DeathSaveOutcome.dead) &&
-        await store.npcIntentOn(campaignId)) {
+    // The whole reply to a small request made before the narration.
+    Future<String> draw(
+      List<ChatMessage> messages,
+      ModelOverrides model,
+    ) async {
+      final intentModel = route.model ?? model.model;
+      final text = StringBuffer();
+      await for (final chunk in route.client.streamChat(
+        messages: [for (final message in messages) message.toJson()],
+        model: intentModel,
+        temperature: model.temperature,
+        maxOutputTokens: model.maxOutputTokens,
+        onUsage: recordUsage(intentModel),
+        lightReasoning: true,
+        onActivity: activity.mark,
+        abortTrigger: abortTrigger,
+      )) {
+        text.write(chunk);
+        activity.mark();
+      }
+      return text.toString();
+    }
+
+    // How the story opens, drawn before it is written: never blocks the
+    // turn. A card's greeting (#477) or the player's own opening hook
+    // already says how it opens.
+    final variety = await store.narrationVarietyOn(campaignId);
+    String? openingIdea;
+    if (opening &&
+        variety &&
+        openingParts?.cardGreeting == null &&
+        openingParts?.hook == null) {
       final watch = Stopwatch()..start();
       try {
-        intents = await engine.decideIntents(
+        openingIdea = await engine.decideOpening(
           context: context,
-          existing: existing,
-          playerInput: playerInput,
           turnId: id,
           defaults: defaults,
           trace: trace,
-          complete: (messages, model) async {
-            final intentModel = route.model ?? model.model;
-            final text = StringBuffer();
-            await for (final chunk in route.client.streamChat(
-              messages: [for (final message in messages) message.toJson()],
-              model: intentModel,
-              temperature: model.temperature,
-              maxOutputTokens: model.maxOutputTokens,
-              onUsage: recordUsage(intentModel),
-              lightReasoning: true,
-              onActivity: activity.mark,
-              abortTrigger: abortTrigger,
-            )) {
-              text.write(chunk);
-              activity.mark();
-            }
-            return text.toString();
-          },
+          complete: draw,
         );
       } on InferenceException catch (error) {
         if (error.code == ChatClient.abortedCode) throw _aborted(trace);
-        // The turn is narrated without a draw.
-        trace.npcIntentFailed = true;
-        intents = const [];
+        trace.openingIdeaFailed = true;
       }
-      trace.npcIntentMilliseconds = watch.elapsedMilliseconds;
+      trace.openingIdeaMilliseconds = watch.elapsedMilliseconds;
       for (final used in takeUsage()) {
         yield used;
       }
@@ -529,7 +535,8 @@ class DirectTurnProvider implements TurnProvider {
       openingGreeting: openingParts,
       historyBudget: historyBudget,
       turnId: id,
-      intents: intents,
+      openingIdea: openingIdea,
+      variety: variety,
       encounter: encounter,
       fight: fight,
       exampleDialogue: exampleDialogue,
@@ -739,7 +746,6 @@ class DirectTurnProvider implements TurnProvider {
       beatId: prompt.beatId,
       check: check,
       deathSaves: deathSaves,
-      intents: intents,
       encounter: encounter,
       fight: fight,
       opening: !opening

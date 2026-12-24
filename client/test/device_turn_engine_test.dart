@@ -1383,6 +1383,7 @@ void main() {
         campaignType: type,
         openingUserGreeting: greeting,
       );
+      await turnDrawsOff(local, campaign.id);
       return campaign.id;
     }
 

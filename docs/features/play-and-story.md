@@ -692,6 +692,19 @@ leaves the device. Without it, or if it fails, memory works by matching words, a
 can be used and is not downloaded, a banner at the bottom of the home screen says so until the
 player answers it.
 
+## Narration variety
+
+On by default for each campaign, with or without Advanced features. It keeps the narration from
+settling into the model's likeliest wording (`client/lib/engine/src/narration_variety.dart`,
+[playtest](../research/narration-variety.md)):
+
+- **Opening:** when no card greeting or opening hook is used, one extra request asks for five ways
+  to open and the engine draws one. If it fails, the story opens as before.
+- **Later replies:** the app counts the phrases, first words, gestures and endings the last replies
+  overused, and asks the narrator to leave them out. This makes no request.
+- **Where**: the play screen's **Play settings**, under **Narration variety**, with Advanced
+  features on. Kept on this device (`narration_variety:<campaign id>`).
+
 ## Advanced features
 
 **Advanced features**, a switch on the **Settings** screen (**Settings** on the home screen), turns

@@ -319,6 +319,8 @@ class LoadedCampaignContext {
   /// system message: last, after the protected layers, as its own part
   /// (#527).
   ///
+  /// [wordingNote] (see `overusedWordingText`) goes last of all.
+  ///
   /// The system message starts with the fixed protected text
   /// ([ContextAssembly.fixedText]), the same on every turn of the campaign,
   /// marked as its cached prefix (#532); the per-turn instructions and the
@@ -329,6 +331,7 @@ class LoadedCampaignContext {
     TurnHistory? history,
     String? action,
     String? checkResult,
+    String wordingNote = '',
   }) {
     return TurnPrompt([
       ChatMessage.joined('system', [
@@ -341,6 +344,7 @@ class LoadedCampaignContext {
         assembly.contextText,
         history?.text ?? '',
         action ?? 'Player action: $playerInput',
+        wordingNote,
       ]),
     ], model);
   }
@@ -466,10 +470,10 @@ ModelOverrides effectiveModelSettings(
 /// are offered to the model in the turn text. [npcRules] false leaves the
 /// NPC behaviour rules out of [narrationStyleContract]. With [npcActivity]
 /// the model is told about the NPC's `current_activity` and `pursuit`
-/// (#836, see `npcActivityContract`). [npcIntent], what the engine drew for
-/// the NPCs this turn (see `npcIntentText`, #835), goes last in the turn
-/// text. [sceneDanger], the scene's danger and any encounter (see
-/// `sceneDangerText`), goes after it, and adds [sceneDangerContract].
+/// (#836, see `npcActivityContract`). [openingIdea], how the story opens
+/// (see `openingIdeaText`), goes last in the turn text. [sceneDanger], the
+/// scene's danger and any encounter (see `sceneDangerText`), goes after it,
+/// and adds [sceneDangerContract].
 /// [fight], the fight under way (see `fightText`, #1081) or '' for none, adds
 /// [fightContract]; null when the campaign keeps none.
 LoadedCampaignContext loadCampaignContext({
@@ -509,7 +513,7 @@ LoadedCampaignContext loadCampaignContext({
   bool narrationStyle = false,
   bool npcRules = true,
   bool npcActivity = false,
-  String npcIntent = '',
+  String openingIdea = '',
   String sceneDanger = '',
   String? fight,
   List<String> startingPrompts = const [],
@@ -642,7 +646,7 @@ LoadedCampaignContext loadCampaignContext({
       if (locations && hiddenPlaces.isNotEmpty) hiddenPlaces,
       if (locations && scenePlace.isNotEmpty) scenePlace,
       // The engine's draw of what the NPCs do (#835), chosen for this turn.
-      if (npcIntent.isNotEmpty) npcIntent,
+      if (openingIdea.isNotEmpty) openingIdea,
       if (sceneDanger.isNotEmpty) sceneDanger,
       if (fight != null && fight.isNotEmpty) fight,
       // Dealt each turn, so after everything that is cached (#834).

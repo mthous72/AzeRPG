@@ -47,7 +47,7 @@ abstract final class NewDotIds {
   static const sheetHouseRules = 'sheet-house-rules';
   static const sheetContentLimits = 'sheet-content-limits';
   static const sheetModel = 'sheet-model';
-  static const sheetNpcActions = 'sheet-npc-actions';
+  static const sheetNarrationVariety = 'sheet-narration-variety';
   static const sheetEncounters = 'sheet-encounters';
   static const sheetNewPlaces = 'sheet-new-places';
 
@@ -58,7 +58,7 @@ abstract final class NewDotIds {
     sheetHouseRules,
     sheetContentLimits,
     sheetModel,
-    sheetNpcActions,
+    sheetNarrationVariety,
     sheetEncounters,
     sheetNewPlaces,
   ];
