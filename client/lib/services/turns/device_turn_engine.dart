@@ -548,6 +548,17 @@ class DeviceTurnEngine {
                     ? history
                     : history.sublist(0, history.length - turns.recent.length),
                 shown: '$pinnedFacts\n$knownFacts',
+                // Other names for who and where the action may mean
+                // (#1013); the primary NPC is not among [playNames].
+                aliases: [
+                  if (npc != null)
+                    PlayName(
+                      npc.name,
+                      aliases: jsonStrings(context.card(npc.id)?['aliases']),
+                    ),
+                  ...playNames,
+                ],
+                turns: history,
               ),
         locations: true,
         currentPlace: currentPlaceText(places, current),

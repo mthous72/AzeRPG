@@ -66,6 +66,128 @@ void main() {
     });
   });
 
+  group('alias expansion (#1013)', () {
+    CampaignFact lore(
+      String entry,
+      List<String> keys,
+      String statement, {
+      String visibility = 'player',
+    }) => CampaignFact.worldFact(
+      _campaign,
+      WorldFact.validate({
+        'statement': statement,
+        'visibility': visibility,
+        'created_at': '2026-12-01T00:00:00Z',
+      }),
+      lore: FactLore(source: LoreSource.card, entry: entry, keys: keys),
+    );
+
+    // Filler, so the terms that matter are rare.
+    final filler = [
+      for (var i = 0; i < 20; i++) _world('Crate $i smelled of tar.', at: i),
+    ];
+
+    String find(
+      String action, {
+      List<CampaignFact> facts = const [],
+      List<PlayName> aliases = const [],
+      List<Turn> turns = const [],
+      String shown = '',
+    }) => searchedMemoryText(
+      action: action,
+      facts: [...facts, ...filler],
+      names: _names,
+      olderTurns: turns,
+      aliases: aliases,
+      shown: shown,
+    );
+
+    test('a lore keyword finds what names its entry', () {
+      final entry = lore('Maren', ['the smuggler'], 'Maren runs boats.');
+      final debt = _memory('Ari borrowed forty crowns from Maren.');
+      expect(find('I count the smuggler loan', facts: [debt]), isEmpty);
+      expect(
+        find(
+          'I count the smuggler loan',
+          facts: [debt, entry],
+          shown: '- Maren runs boats.',
+        ),
+        contains('forty crowns from Maren'),
+      );
+    });
+
+    test("an NPC's alias and a place's alias find the name", () {
+      final facts = [
+        _memory('Edrin lost the tower keys.'),
+        _world('The floor of Saint Olave is flooded.'),
+      ];
+      const aliases = [
+        PlayName('Edrin', aliases: ['the old keeper']),
+        PlayName('Saint Olave', aliases: ['the chapel']),
+      ];
+      expect(
+        find('I visit the old keeper', facts: facts, aliases: aliases),
+        contains('Edrin lost'),
+      );
+      expect(
+        find('I walk to the chapel', facts: facts, aliases: aliases),
+        contains('Saint Olave is flooded'),
+      );
+    });
+
+    test('a name the player has not seen is never added', () {
+      // Only hidden text and an unrelated turn hold anything of the alias's
+      // NPC, so the alias leads nowhere.
+      final text = find(
+        'I ask about the grey stranger',
+        facts: [
+          _memory('Vorr poisoned the well.', visibility: 'director'),
+          lore(
+            'Vorr',
+            ['the grey stranger'],
+            'Vorr is a spy.',
+            visibility: 'director',
+          ),
+        ],
+        aliases: const [
+          PlayName('Vorr', aliases: ['the grey stranger']),
+        ],
+        turns: [_turn('I wait by the well.', 'Nothing stirs on the road.')],
+      );
+      expect(text, isNot(contains('Vorr')));
+    });
+
+    test("a match on the player's own words ranks first", () {
+      final text = find(
+        'I ask the smuggler about the lantern',
+        facts: [
+          _memory('Ari sold a lantern.', at: 1),
+          _memory('Maren sold a barrel.', at: 2),
+        ],
+        aliases: const [
+          PlayName('Maren', aliases: ['the smuggler']),
+        ],
+      );
+      expect(text, contains('barrel'));
+      expect(text.indexOf('lantern'), lessThan(text.indexOf('barrel')));
+    });
+
+    test('a hidden fact is not found by an alias', () {
+      final text = find(
+        'I find the smuggler',
+        facts: [
+          _memory('Maren waves.'),
+          _memory('Maren hid the gold.', visibility: 'director'),
+        ],
+        aliases: const [
+          PlayName('Maren', aliases: ['the smuggler']),
+        ],
+      );
+      expect(text, contains('Maren waves'));
+      expect(text, isNot(contains('gold')));
+    });
+  });
+
   group('searchedMemoryText', () {
     test('finds a fact by the words of the action', () {
       final text = _search(

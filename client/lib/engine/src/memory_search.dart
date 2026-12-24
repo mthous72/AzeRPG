@@ -14,6 +14,12 @@
 /// to a fact over a passage, then the newest, then the text. No clock, no
 /// randomness.
 ///
+/// The action's aliases add the names they stand for (#1013): a lore
+/// keyword of a player-visible lore fact its entry's name, an NPC's alias
+/// the NPC's name, a place's alias the place's name, one step only. The
+/// name's terms count for less than the player's own, and only a name the
+/// player has already seen in the story or a visible fact is added.
+///
 /// Only text the player has seen is searched: facts that are
 /// [CampaignFact.playerVisible] and the turns' own input and narration with
 /// hidden speaker tags removed. A director-only fact is never a candidate.
@@ -24,6 +30,7 @@ library;
 import 'campaign_facts.dart' show CampaignFact, factPromptLine;
 import 'context.dart' show estimateTokens;
 import 'models.dart' show Turn;
+import 'names_in_play.dart' show PlayName, namePattern;
 import 'timestamp.dart' show compareTimestamps;
 
 import 'dart:math' show log, min;
@@ -42,6 +49,10 @@ const searchTokenCeiling = 100;
 /// match must share, so a passage that holds one incidental word of the
 /// action is not returned.
 const _minCoverage = 0.3;
+
+/// What a term the player did not write, added for an alias, counts for
+/// against one they did (#1013).
+const _aliasWeight = 0.5;
 
 /// The longest a passage of turn text is, in characters.
 const _passageLength = 300;
@@ -159,6 +170,25 @@ class _Candidate {
   final Set<String> terms;
 }
 
+/// The terms of the names that [action] calls by an alias, without those
+/// it already holds. [links] are each name with its aliases; [seen] is the
+/// text the player has seen, and a name not in it is never added.
+Set<String> _aliasTerms(
+  String action,
+  Set<String> query,
+  Iterable<PlayName> links,
+  Iterable<String> seen,
+) {
+  bool says(String name, String text) =>
+      namePattern(name)?.hasMatch(text) ?? false;
+  return {
+    for (final link in links)
+      if (link.aliases.any((alias) => says(alias, action)) &&
+          seen.any((text) => says(link.name, text)))
+        ...searchTerms(link.name),
+  }.difference(query);
+}
+
 /// The matches for [action], as the scene context's text: [searchedMemoryHeading]
 /// and one line each, or '' when nothing matches.
 ///
@@ -166,12 +196,18 @@ class _Candidate {
 /// [olderTurns] are the turns the prompt does not quote word for word,
 /// oldest first. [shown] is the prompt's fact text already (the pinned and
 /// known facts), so a fact it already lists is not listed again.
+///
+/// [aliases] are the NPCs and places with their other names; the lore facts
+/// among [facts] add their own keywords. [turns] are all the story's turns,
+/// for which names the player has seen (default: [olderTurns]).
 String searchedMemoryText({
   required String action,
   required List<CampaignFact> facts,
   required Map<String, String> names,
   required List<Turn> olderTurns,
   String shown = '',
+  List<PlayName> aliases = const [],
+  List<Turn>? turns,
 }) {
   final query = searchTerms(action);
   if (query.isEmpty) return '';
@@ -223,6 +259,24 @@ String searchedMemoryText({
   }
   if (candidates.isEmpty) return '';
 
+  final added = _aliasTerms(
+    action,
+    query,
+    [
+      ...aliases,
+      for (final fact in visible)
+        if (fact.lore case final lore?)
+          PlayName(lore.entry, aliases: lore.keys),
+    ],
+    [
+      for (final fact in visible) ?factPromptLine(fact, names),
+      for (final turn in turns ?? olderTurns) ...[
+        turn.playerInput,
+        stripSpeakerTags(turn.narration),
+      ],
+    ],
+  );
+
   final holding = <String, int>{};
   for (final candidate in candidates) {
     for (final term in candidate.terms) {
@@ -231,7 +285,8 @@ String searchedMemoryText({
   }
   double weight(String term) => log(1 + candidates.length / holding[term]!);
   final known = query.where(holding.containsKey).toList();
-  if (known.isEmpty) return '';
+  final alias = added.where(holding.containsKey).toList();
+  if (known.isEmpty && alias.isEmpty) return '';
   // A word of the action that nothing holds counts half a rare word against
   // a match, so a passage that shares only the common words of an action
   // whose topic is not stored is not returned.
@@ -241,12 +296,18 @@ String searchedMemoryText({
       absent * 0.5 * log(1 + candidates.length);
   final scored = <(_Candidate, double)>[];
   for (final candidate in candidates) {
-    final shared = known.where(candidate.terms.contains).toList();
+    final own = known.where(candidate.terms.contains).toList();
+    final named = alias.where(candidate.terms.contains).toList();
+    final shared = [...own, ...named];
     if (shared.isEmpty) continue;
     // One common word is noise: it takes two shared terms, or one that only
     // a few candidates hold.
     if (shared.length < 2 && holding[shared.first]! > 3) continue;
-    final score = shared.fold<double>(0, (sum, term) => sum + weight(term));
+    // An alias's name never raises the bar ([total] is the player's own
+    // words), and counts for less, so a direct match ranks first.
+    final score =
+        own.fold<double>(0, (sum, term) => sum + weight(term)) +
+        _aliasWeight * named.fold<double>(0, (sum, term) => sum + weight(term));
     if (score < total * _minCoverage) continue;
     scored.add((candidate, score));
   }
