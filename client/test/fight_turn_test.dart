@@ -327,13 +327,61 @@ void main() {
     expect(await fight(), isNull);
   });
 
-  test('with encounters off there is no fight', () async {
+  test('with encounters off, fights are still the engine\'s', () async {
+    await saveCampaignRows(
+      database,
+      campaignId,
+      campaign: {'play_style': 'rules'},
+    );
+    final trace = await play([
+      plan(
+        [
+          {'attacker': 'Ari', 'target': 'Bandit'},
+        ],
+        foes: [
+          {'name': 'Bandit', 'like': 'Bandit', 'count': 2},
+        ],
+      ),
+      reply([
+        hurt('player', {'amount': 7}),
+      ]),
+    ], checks: true);
+    expect(trace.attacksRolled, 1);
+    expect(sent(1), contains('Ari attacks Bandit 1'));
+    expect((await fight())!.foes, hasLength(2));
+    // Nothing comes on its own.
+    expect(trace.encounter, '');
+    expect(
+      (await play([plan(const []), reply()], checks: true)).attacksRolled,
+      2,
+    );
+  });
+
+  test('healing takes no amount from the model', () async {
     await start();
-    await play([reply()]);
-    expect(await fight(), isNotNull);
-    await EncountersStore(database).set(campaignId, on: false);
-    await play([reply()]);
-    expect(sent(0), isNot(contains('Fights: the engine keeps')));
-    expect(await fight(), isNull);
+    final states = EngineStateStore(database);
+    await states.saveMechanicalState(
+      campaignId,
+      'user-$campaignId',
+      MechanicalState.validate({
+        'hit_points_current': 1,
+        'hit_points_maximum': 900,
+      }, const EngineEnv()),
+    );
+    await play([
+      reply([
+        {
+          'type': 'mechanical_change',
+          'updates': {
+            'character': 'player',
+            'change': 'healing',
+            'with': 'Potion of Healing',
+            'amount': 500,
+          },
+        },
+      ]),
+    ]);
+    final state = await states.mechanicalState(campaignId, 'user-$campaignId');
+    expect(state!.hitPointsCurrent, inInclusiveRange(5, 11));
   });
 }

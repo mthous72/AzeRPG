@@ -39,6 +39,7 @@ import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/png_fixtures.dart';
 import 'support/sse.dart';
+import 'support/engine_rolls.dart';
 import 'support/message_text.dart';
 
 const campaignId = 'c';
@@ -805,7 +806,11 @@ void main() {
         reply('A wave knocks Bram down.', [
           {
             'type': 'mechanical_change',
-            'updates': {'character': 'Bram', 'change': 'damage', 'amount': 3},
+            'updates': {
+              'character': 'Bram',
+              'change': 'damage',
+              'severity': 'minor',
+            },
             'reason': 'The wave.',
           },
           {
@@ -822,8 +827,12 @@ void main() {
       ]);
 
       final outcomes = await play(provider, 'pull Bram out');
+      final hurt = harmOf('t1');
 
-      expect(outcomes, contains('Bram takes 3 damage (5/8 hit points).'));
+      expect(
+        outcomes,
+        contains('Bram takes $hurt damage (${8 - hurt}/8 hit points).'),
+      );
       expect(
         outcomes,
         contains('Bram remembers: Ari pulled him from the water.'),
@@ -831,14 +840,14 @@ void main() {
       final state = EngineStateStore(database);
       expect(
         (await state.mechanicalState(campaignId, 'bram'))!.hitPointsCurrent,
-        5,
+        8 - hurt,
       );
       final facts = await state.campaignFacts(campaignId);
       expect(facts.single.ownerId, 'bram');
       expect(
         await DeviceTurnEngine(LocalTurnStore(database, recapLabel: 'R'))
             .status(campaignId),
-        ['Bram: 5/8 hit points'],
+        ['Bram: ${8 - hurt}/8 hit points'],
       );
     });
   });

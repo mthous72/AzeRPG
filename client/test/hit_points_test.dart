@@ -26,6 +26,7 @@ import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
 import 'support/message_text.dart';
+import 'support/engine_rolls.dart';
 import 'support/diagnostics.dart';
 
 const campaignId = 'c';
@@ -36,6 +37,7 @@ Map<String, dynamic> change(
   String character,
   String type, {
   int? amount,
+  String? severity,
   String? condition,
   String reason = 'The blade bit.',
 }) => {
@@ -44,6 +46,7 @@ Map<String, dynamic> change(
     'character': character,
     'change': type,
     'amount': ?amount,
+    'severity': ?severity,
     'condition': ?condition,
   },
   'reason': reason,
@@ -585,23 +588,24 @@ void main() {
     test('applies the changes in the turn and says what they were', () async {
       final provider = direct([
         reply('The blade bites and the smoke stings.', [
-          change('player', 'damage', amount: 5),
+          change('player', 'damage', severity: 'minor'),
           change('player', 'condition_added', condition: 'poisoned'),
           change('npc', 'condition_added', condition: 'frightened'),
         ]),
       ]);
 
       final (outcomes, trace) = await play(provider, 'charge');
+      final hurt = harmOf('t1');
 
       expect(outcomes, [
-        'Ari takes 5 damage (7/12 hit points).',
+        'Ari takes $hurt damage (${12 - hurt}/12 hit points).',
         'Ari is now poisoned.',
         'Edrin is now frightened.',
       ]);
       expect(trace.mechanicalApplied, 3);
       expect(trace.mechanicalRejected, 0);
       final ari = (await state.mechanicalState(campaignId, userId))!;
-      expect(ari.hitPointsCurrent, 7);
+      expect(ari.hitPointsCurrent, 12 - hurt);
       expect(ari.conditions, ['poisoned']);
       expect(ari.abilityScores!.dexterity, 16);
       expect(ari.json['audit_history'], hasLength(2));
@@ -618,14 +622,14 @@ void main() {
       );
 
       expect(await provider.loadStatus(campaignId), [
-        'Ari: 7/12 hit points · poisoned',
+        'Ari: ${12 - hurt}/12 hit points · poisoned',
         'Edrin: frightened',
       ]);
     });
 
     test('the next turn is told the new state', () async {
       final provider = direct([
-        reply('Ouch.', [change('player', 'damage', amount: 5)]),
+        reply('Ouch.', [change('player', 'damage', severity: 'minor')]),
         reply('You rest.'),
       ]);
 
@@ -634,7 +638,9 @@ void main() {
 
       expect(
         system(1),
-        contains('- Ari (the player character): 7 of 12 hit points'),
+        contains(
+          '- Ari (the player character): ${12 - harmOf('t1')} of 12 hit points',
+        ),
       );
     });
 
@@ -642,14 +648,17 @@ void main() {
       final (outcomes, trace) = await play(
         direct([
           reply('Edrin staggers.', [
-            change('npc', 'damage', amount: 3),
-            change('player', 'damage', amount: 1),
+            change('npc', 'damage', severity: 'minor'),
+            change('player', 'damage', severity: 'minor'),
           ]),
         ]),
         'push him',
       );
 
-      expect(outcomes, ['Ari takes 1 damage (11/12 hit points).']);
+      final hurt = harmOf('t1', index: 1);
+      expect(outcomes, [
+        'Ari takes $hurt damage (${12 - hurt}/12 hit points).',
+      ]);
       expect(trace.mechanicalRejected, 1);
       expect(database.tables['turns'], hasLength(1));
       expect(await state.mechanicalState(campaignId, npcId), isNull);
@@ -661,7 +670,7 @@ void main() {
       await expectLater(
         play(
           direct([
-            reply('Ouch.', [change('player', 'damage', amount: 5)]),
+            reply('Ouch.', [change('player', 'damage', severity: 'minor')]),
           ]),
           'charge',
         ),
@@ -675,21 +684,21 @@ void main() {
       'a restore puts hit points back where the kept turn left them',
       () async {
         final provider = direct([
-          reply('Ouch.', [change('player', 'damage', amount: 2)]),
-          reply('Ouch again.', [change('player', 'damage', amount: 3)]),
+          reply('Ouch.', [change('player', 'damage', severity: 'minor')]),
+          reply('Ouch again.', [change('player', 'damage', severity: 'minor')]),
         ]);
         await play(provider, 'one');
         await play(provider, 'two', turnId: 't2');
         expect(
           (await state.mechanicalState(campaignId, userId))!.hitPointsCurrent,
-          7,
+          12 - harmOf('t1') - harmOf('t2'),
         );
 
         await database.restoreCampaignTo(campaignId, 1);
 
         expect(
           (await state.mechanicalState(campaignId, userId))!.hitPointsCurrent,
-          10,
+          12 - harmOf('t1'),
         );
       },
     );
@@ -741,7 +750,7 @@ void main() {
 
       DirectTurnProvider hurting(String second) => direct([
         reply('Ouch.', [
-          change('player', 'damage', amount: 5),
+          change('player', 'damage', severity: 'minor'),
           change('player', 'condition_added', condition: 'poisoned'),
         ]),
         second,
@@ -757,10 +766,10 @@ void main() {
           await edit({'hit_points_maximum': 18, 'level': 4});
           await play(provider, 'rest', turnId: 't2');
 
-          expect(system(1), contains('7 of 18 hit points'));
+          expect(system(1), contains('${12 - harmOf('t1')} of 18 hit points'));
           expect(system(1), contains('poisoned'));
           final ari = (await state.mechanicalState(campaignId, userId))!;
-          expect(ari.hitPointsCurrent, 7);
+          expect(ari.hitPointsCurrent, 12 - harmOf('t1'));
           expect(ari.conditions, ['poisoned']);
           expect(jsonEncode(await database.get('characters', userId)), library);
         },
@@ -778,30 +787,29 @@ void main() {
         expect(jsonEncode(await database.get('characters', userId)), library);
       });
 
-      test(
-        'a restore after the edit puts HP back and keeps the maximum',
-        () async {
-          final library = jsonEncode(await database.get('characters', userId));
-          final provider = hurting(
-            reply('Ouch again.', [change('player', 'damage', amount: 2)]),
-          );
-          await play(provider, 'charge');
-          await edit({'hit_points_maximum': 18, 'level': 4});
-          await play(provider, 'again', turnId: 't2');
-          expect(
-            await provider.loadStatus(campaignId),
-            contains('Ari: 5/18 hit points · poisoned'),
-          );
+      test('a restore after the edit puts HP back and keeps the maximum', () async {
+        final library = jsonEncode(await database.get('characters', userId));
+        final provider = hurting(
+          reply('Ouch again.', [change('player', 'damage', severity: 'minor')]),
+        );
+        await play(provider, 'charge');
+        await edit({'hit_points_maximum': 18, 'level': 4});
+        await play(provider, 'again', turnId: 't2');
+        expect(
+          await provider.loadStatus(campaignId),
+          contains(
+            'Ari: ${12 - harmOf('t1') - harmOf('t2', level: 4)}/18 hit points · poisoned',
+          ),
+        );
 
-          await database.restoreCampaignTo(campaignId, 1);
+        await database.restoreCampaignTo(campaignId, 1);
 
-          expect(
-            await provider.loadStatus(campaignId),
-            contains('Ari: 7/18 hit points · poisoned'),
-          );
-          expect(jsonEncode(await database.get('characters', userId)), library);
-        },
-      );
+        expect(
+          await provider.loadStatus(campaignId),
+          contains('Ari: ${12 - harmOf('t1')}/18 hit points · poisoned'),
+        );
+        expect(jsonEncode(await database.get('characters', userId)), library);
+      });
     });
 
     test('the status shows only what matters', () async {

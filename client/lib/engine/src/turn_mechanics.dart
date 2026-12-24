@@ -218,18 +218,7 @@ String mechanicsInstructions({
   required MechanicalCharacter? npc,
   List<MechanicalCharacter> others = const [],
   bool experience = false,
-  bool rolledHarm = false,
 }) {
-  if (rolledHarm) {
-    return _withRolledHarm(
-      mechanicsInstructions(
-        player: player,
-        npc: npc,
-        others: others,
-        experience: experience,
-      ),
-    );
-  }
   if (player == null) {
     return _gameMasterMechanicsInstructions([?npc, ...others]);
   }
@@ -245,9 +234,10 @@ String mechanicsInstructions({
       '${npc == null ? '' : '- ${npc.name} (the NPC): ${npc._line}\n'}'
       '${[for (final other in others) '- ${other.name} (another NPC): ${other._line}\n'].join()}'
       'When this turn\'s narration hurts, heals or changes the condition of ${listed == 2 ? 'either' : 'any'} of them, add one proposal for each change:\n'
-      '{"type": "mechanical_change", "updates": {"character": $targets, "change": "<change>", "amount": <whole number>, "condition": "<condition>"}, "reason": "<what happened>"}\n'
-      '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition".\n'
+      '{"type": "mechanical_change", "updates": {"character": $targets, "change": "<change>", "severity": "<severity>", "with": "<source>", "by": "<name>", "condition": "<condition>"}, "reason": "<what happened>"}\n'
+      '"change" is "damage" with "severity", "healing" with "with" and "by", or "condition_added" or "condition_removed" with "condition".\n'
       '$conditionInstruction\n'
+      '$rolledHarmInstruction\n'
       'Only propose damage or healing for a character whose hit points are recorded. A character at 0 hit points is unconscious until healed.\n'
       'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.'
       '${[player, ?npc, ...others].any((character) => character._atZeroHitPoints) ? '\n$deathSaveInstruction' : ''}'
@@ -256,26 +246,12 @@ String mechanicsInstructions({
       '${experience ? '\n${experienceInstruction(player)}' : ''}';
 }
 
-/// [text] for a campaign whose fights the engine rolls (#1081): damage is
-/// proposed with a severity, never an amount.
-String _withRolledHarm(String text) => text
-    .replaceFirst(
-      '"amount": <whole number>, "condition"',
-      '"severity": "<severity>", "amount": <whole number>, "condition"',
-    )
-    .replaceFirst(
-      '"change" is "damage" or "healing" with "amount",',
-      '"change" is "damage" with "severity" and no "amount", "healing" with "amount",',
-    )
-    .replaceFirst(
-      '$conditionInstruction\n',
-      '$conditionInstruction\n$rolledHarmInstruction\n',
-    );
-
-/// Added to [mechanicsInstructions] in place of an amount of damage (#1081).
+/// Added to [mechanicsInstructions]: what the model says of harm and healing,
+/// whose dice are the engine's (#1081).
 const rolledHarmInstruction =
-    'The engine rolls all damage; never give or narrate an amount. Attacks are rolled for you, so propose damage only for harm that is not an attack, such as a fall, fire or a trap, '
-    'with "severity": "minor" (a scrape or a scald), "serious" (it could bring down someone weak) or "deadly" (it could kill).';
+    'The engine rolls all dice; never give or narrate a roll or an amount of damage or healing. Attacks are rolled for you, so propose damage only for harm that is not an attack, such as a fall, fire or a trap, '
+    'with "severity": "minor" (a scrape or a scald), "serious" (it could bring down someone weak) or "deadly" (it could kill). '
+    'For healing, "with" is the spell, potion or feature that heals, by its rules name, and "by" is who casts or uses it.';
 
 /// [mechanicsInstructions] for a game master story (#846): [cast] are its
 /// NPCs, the primary NPC first, each addressed by name. There is no XP.
@@ -283,9 +259,10 @@ String _gameMasterMechanicsInstructions(List<MechanicalCharacter> cast) {
   return 'Current state, kept by the engine:\n'
       '${[for (final character in cast) '- ${character.name} (an NPC): ${character._line}\n'].join()}'
       'When this turn\'s narration hurts, heals or changes the condition of ${cast.length == 2 ? 'either' : 'any'} of them, add one proposal for each change:\n'
-      '{"type": "mechanical_change", "updates": {"character": "<the name of a character above>", "change": "<change>", "amount": <whole number>, "condition": "<condition>"}, "reason": "<what happened>"}\n'
-      '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition".\n'
+      '{"type": "mechanical_change", "updates": {"character": "<the name of a character above>", "change": "<change>", "severity": "<severity>", "with": "<source>", "by": "<name>", "condition": "<condition>"}, "reason": "<what happened>"}\n'
+      '"change" is "damage" with "severity", "healing" with "with" and "by", or "condition_added" or "condition_removed" with "condition".\n'
       '$conditionInstruction\n'
+      '$rolledHarmInstruction\n'
       'Only propose damage or healing for a character whose hit points are recorded. A character at 0 hit points is dying.\n'
       'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.'
       '${cast.any((character) => character._atZeroHitPoints) ? '\n$gameMasterDeathSaveInstruction' : ''}'
@@ -362,17 +339,22 @@ class MechanicalOutcome {
   final String summary;
 }
 
-/// How a campaign whose fights the engine rolls (#1081) takes harm the model
-/// proposes: never with an amount, only with how bad it is.
+/// The engine's dice for the harm and healing a model proposes (#1081): never
+/// an amount of its own, only how bad the harm is or what heals.
 class RolledHarm {
   const RolledHarm({
     required this.roll,
+    required this.heal,
     this.attacksRolled = false,
     this.slotsSpentBy = const {},
   });
 
   /// The damage of a [harmSeverities] word for the proposal at an index.
   final int Function(String severity, int index) roll;
+
+  /// The hit points [using] gives back in the proposal at an index, when
+  /// [by] (a key of the characters) casts or uses it.
+  final int Function(String using, String by, int index) heal;
 
   /// Whether the engine rolled this turn's attacks: their damage is done, so
   /// a proposal for damage only repeats it and is passed over.
@@ -477,6 +459,25 @@ MechanicalResult applyMechanicalProposals(
             for (final MapEntry(:key, :value) in proposal.payload.entries)
               if (key != 'severity') key: value,
             'amount': harm.roll(severity, index),
+          },
+        });
+      }
+      if (harm != null && kind == MechanicalChangeType.healing) {
+        final using = proposal.payload['with'];
+        final by = proposal.payload['by'];
+        final named = proposal.payload['character'];
+        final healed = named is String ? _target(current, named) : null;
+        proposal = TurnProposal.raw({
+          ...proposal.json,
+          'payload': {
+            for (final MapEntry(:key, :value) in proposal.payload.entries)
+              if (key != 'with' && key != 'by') key: value,
+            // What is not said is an ordinary draught of their own.
+            'amount': harm.heal(
+              using is String ? using : '',
+              (by is String ? _target(current, by) : null) ?? healed ?? '',
+              index,
+            ),
           },
         });
       }

@@ -482,7 +482,7 @@ void main() {
       expect(check, isNot(contains('House rule')));
       expect(
         messageText((requests[0]['messages'] as List).first),
-        checkDecisionInstructions,
+        startsWith(checkDecisionInstructions),
       );
     });
 
@@ -502,7 +502,7 @@ void main() {
 
       expect(
         messageText((requests[0]['messages'] as List).first),
-        checkDecisionInstructions,
+        startsWith(checkDecisionInstructions),
       );
       expect(
         messageText((requests[2]['messages'] as List).first),

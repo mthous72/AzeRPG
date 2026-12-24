@@ -34,10 +34,6 @@ import 'srd_rules.dart';
 import 'turn_mechanics.dart';
 import 'turn_output.dart' show stripCodeFence;
 
-/// The output token limit of a check decision that also lists the turn's
-/// attacks: `checkDecisionOutputTokens` has no room for a dozen of them.
-const fightPlanOutputTokens = 700;
-
 /// The most attacks one turn may have.
 const maxAttacks = 24;
 
@@ -550,6 +546,45 @@ int rollHarm(String severity, {required int seed, int? level}) {
   }.roll(PyRandom(seed));
 }
 
+/// The dice of what heals, by its name in lower case: the SRD 5.2.1's own.
+/// With `true` the healer's casting modifier is added.
+const _healing = <String, (Dice, bool)>{
+  'cure wounds': (Dice(2, 8), true),
+  'healing word': (Dice(2, 4), true),
+  'mass healing word': (Dice(2, 4), true),
+  'mass cure wounds': (Dice(5, 8), true),
+  'prayer of healing': (Dice(2, 8), false),
+  'regenerate': (Dice(4, 8, 15), false),
+  'power word heal': (Dice(0, 1, maxHitPointChange), false),
+  'heal': (Dice(0, 1, 70), false),
+  'mass heal': (Dice(0, 1, 700), false),
+  'potion of healing': (_ordinaryHealing, false),
+  'potion of greater healing': (Dice(4, 4, 4), false),
+  'potion of superior healing': (Dice(8, 4, 8), false),
+  'potion of supreme healing': (Dice(10, 4, 20), false),
+};
+
+/// Healing the rules have no dice for is a Potion of Healing's.
+const _ordinaryHealing = Dice(2, 4, 2);
+
+/// The hit points [using], a spell, potion or feature, gives back when [by]
+/// casts or uses it. Any amount the model wrote is not read.
+int rollHealing(
+  String using, {
+  required int seed,
+  FighterSheet by = const FighterSheet(),
+  SrdRules? rules,
+}) {
+  final random = PyRandom(seed);
+  final name = pyStrip(using).toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  if (name == 'second wind') {
+    return Dice(1, 10, _levelIn(by.sheet, 'fighter')).roll(random);
+  }
+  final (dice, casts) = _healing[name] ?? (_ordinaryHealing, false);
+  final modifier = casts ? _castingModifier(by, using, rules) : 0;
+  return math.max(1, dice.plus(modifier).roll(random));
+}
+
 String _plus(int bonus) => bonus < 0 ? '- ${-bonus}' : '+ $bonus';
 
 /// Whether [who] has the condition [key], or one that includes it.
@@ -786,32 +821,15 @@ _Form? _spellForm(
     slot = _slot(who.state, spell.level);
     if (slot == null) return null;
   }
-  // The best casting ability of their classes, those with the spell first.
-  final listed = rules?.spells
-      .where((one) => one.name == spell.name)
-      .firstOrNull
-      ?.classes;
-  final casters = [
-    for (final one in sheet.classes)
-      if (rules?.classNamed(one.classKey)?.spellcasting case final casting?)
-        (
-          has: listed?.contains(one.classKey) ?? false,
-          modifier: fighter.stats.modifier(casting.ability),
-        ),
-  ];
-  final usual = casters.where((one) => one.has).toList();
-  final modifier = (usual.isEmpty ? casters : usual).fold<int?>(
-    null,
-    (best, one) => best == null ? one.modifier : math.max(best, one.modifier),
-  );
+  final modifier = _castingModifier(fighter, spell.name, rules);
   final level = who.state.level ?? 1;
   return _Form(
     name: spell.name,
     damage: spell.damageAt(level),
     type: spell.type,
-    toHit: spell.attack ? proficiency + (modifier ?? 0) : null,
+    toHit: spell.attack ? proficiency + modifier : null,
     save: spell.save,
-    dc: 8 + proficiency + (modifier ?? 0),
+    dc: 8 + proficiency + modifier,
     half: spell.half,
     count: spell.countAt(level),
     ranged: !const {
@@ -821,6 +839,30 @@ _Form? _spellForm(
     }.contains(spell.name),
     slot: slot,
   );
+}
+
+/// The casting ability modifier [fighter] uses for [spell].
+int _castingModifier(FighterSheet fighter, String spell, SrdRules? rules) {
+  // The best casting ability of their classes, those with the spell first.
+  final listed = rules?.spells
+      .where((one) => skillKey(one.name) == skillKey(spell))
+      .firstOrNull
+      ?.classes;
+  final casters = [
+    for (final one in fighter.sheet?.classes ?? const [])
+      if (rules?.classNamed(one.classKey)?.spellcasting case final casting?)
+        (
+          has: listed?.contains(one.classKey) ?? false,
+          modifier: fighter.stats.modifier(casting.ability),
+        ),
+  ];
+  final usual = casters.where((one) => one.has).toList();
+  return (usual.isEmpty ? casters : usual).fold<int?>(
+        null,
+        (best, one) =>
+            best == null ? one.modifier : math.max(best, one.modifier),
+      ) ??
+      0;
 }
 
 /// The lowest slot [state] has left for a spell of [level], or null.

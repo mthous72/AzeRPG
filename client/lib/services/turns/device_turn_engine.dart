@@ -475,7 +475,6 @@ class DeviceTurnEngine {
                 (campaign.primaryNpcId != null && npc == null)
             ? ''
             : mechanicsInstructions(
-                rolledHarm: fight != null,
                 // As the turn's death save left them (#568, #847), or its
                 // attacks (#1081).
                 player: user == null
@@ -700,8 +699,9 @@ class DeviceTurnEngine {
   }
 
   /// The fight this turn (#1081), with [plan]'s attacks and the foes' rolled
-  /// and applied: null when the campaign keeps none ([encounter] is null, or
-  /// it is played with no rules). Nothing is stored until [save].
+  /// and applied: null when the campaign is played with no rules. Nothing is
+  /// stored until [save]. It needs no [encounter]: the setting is only about
+  /// those the engine brings.
   ///
   /// A creature [encounter] brings joins after the attacks, so it neither
   /// strikes nor is struck before the story has shown it.
@@ -713,27 +713,27 @@ class DeviceTurnEngine {
     FightPlan? plan,
     List<DeathSaveRoll> deathSaves = const [],
   }) async {
-    if (encounter == null || context.narrative) return null;
+    if (context.narrative) return null;
     final before = savedFight(existing);
     final taken = _characterNames(context);
-    final monsters = await _monsters();
-    final level = await _playerLevel(context);
+    final joining = plan?.foes ?? const <PlannedFoe>[];
     var fight = fightAtStart(
       existing,
       null,
       taken: taken,
-      joining: plan?.foes ?? const [],
-      monsters: monsters,
-      level: level,
+      joining: joining,
+      monsters: joining.isEmpty ? const [] : await _monsters(),
+      level: joining.isEmpty ? null : await _playerLevel(context),
     );
     final loaded = await _orNull(() => _targets(context, deathSaves));
     var round = FightRound(characters: loaded?.characters ?? const {});
-    if (plan != null && loaded != null) {
+    // Nothing is read for a turn with nobody to roll for.
+    if (plan != null &&
+        loaded != null &&
+        (plan.attacks.isNotEmpty || (fight?.standing.isNotEmpty ?? false))) {
       final gameMaster = context.campaign.isGameMaster;
-      final rules = await _orNull(SrdRulesLoader.shared.load);
-      final spells =
-          await _orNull(SrdSpellDamageLoader.shared.load) ??
-          const <SpellDamage>[];
+      final rules = await _rules();
+      final spells = await _spells();
       final rolled = rollRound(
         plan,
         fight: fight,
@@ -743,16 +743,7 @@ class DeviceTurnEngine {
           for (final foe in fight?.standing ?? const <Foe>[])
             foe.name: foe.character(env),
         },
-        sheets: {
-          for (final MapEntry(:key, :value) in loaded.characters.entries)
-            key: FighterSheet(
-              sheet: characterSheetOf(context.card(value.characterId)),
-              stats: CheckStats.of(
-                value.state,
-                sheet: characterSheetOf(context.card(value.characterId)),
-              ),
-            ),
-        },
+        sheets: _fighters(context, loaded.characters),
         turnId: turnId,
         rules: rules,
         spells: spells,
@@ -782,11 +773,27 @@ class DeviceTurnEngine {
         ], quietTurns: fight.quietTurns);
       }
     }
-    if (encounter.encounter case final met?) {
+    if (encounter?.encounter case final met?) {
       fight = fightJoinedBy(fight, met, taken: taken);
     }
     return FightTurn(before: before, fight: fight, round: round);
   }
+
+  /// What the engine rolls each of [characters]' attacks and healing with.
+  static Map<String, FighterSheet> _fighters(
+    TurnContext context,
+    Map<String, MechanicalCharacter> characters,
+  ) => {
+    for (final MapEntry(:key, :value) in characters.entries)
+      if (!value.creature)
+        key: FighterSheet(
+          sheet: characterSheetOf(context.card(value.characterId)),
+          stats: CheckStats.of(
+            value.state,
+            sheet: characterSheetOf(context.card(value.characterId)),
+          ),
+        ),
+  };
 
   /// [character] as this turn's attacks left them (#1081).
   static MechanicalCharacter _fought(
@@ -803,6 +810,25 @@ class DeviceTurnEngine {
   Future<List<SrdMonster>> _monsters() async {
     try {
       return await SrdMonstersLoader.shared.load();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// The SRD rules, or null when they cannot be read: an attack is then
+  /// unarmed, and the turn goes on.
+  Future<SrdRules?> _rules() async {
+    try {
+      return await SrdRulesLoader.shared.load();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The damage of spells, or none when it cannot be read.
+  Future<List<SpellDamage>> _spells() async {
+    try {
+      return await SrdSpellDamageLoader.shared.load();
     } catch (_) {
       return const [];
     }
@@ -944,7 +970,7 @@ class DeviceTurnEngine {
   /// The dice depend on [turnId] alone, so the roll is the same whichever
   /// reply was used. [trace] records the cut-off and the retry.
   ///
-  /// In a campaign whose fights the engine keeps (#1081), the same reply says
+  /// The same reply says (#1081)
   /// who attacks whom: [onPlan] gets it, for [playRound].
   Future<TurnCheck?> decideCheck({
     required TurnContext context,
@@ -1002,19 +1028,16 @@ class DeviceTurnEngine {
     // The device's own settings: house rules and engine rules (#670).
     final rules = context.engineRules;
     // The turn's attacks are asked for in the same reply (#1081).
-    final fighting = await _store.encountersOn(campaign.id);
     final foes = savedFight(existing)?.standing ?? const <Foe>[];
     final messages = checkDecisionMessages(
-      fighting: !fighting
-          ? ''
-          : fightPlanRequest(
-              allies: [
-                ?context.user?.name,
-                for (final character in cast)
-                  if (!down.contains(character.name)) character.name,
-              ],
-              foes: [for (final foe in foes) foe.name],
-            ),
+      fighting: fightPlanRequest(
+        allies: [
+          ?context.user?.name,
+          for (final character in cast)
+            if (!down.contains(character.name)) character.name,
+        ],
+        foes: [for (final foe in foes) foe.name],
+      ),
       playerInput: playerInput,
       sceneContext: [
         if (scene != null)
@@ -1043,7 +1066,7 @@ class DeviceTurnEngine {
         ),
       );
       if (reply.cutOff) trace.checkCutOff = true;
-      if (fighting) plan = FightPlan.read(reply.text);
+      plan = FightPlan.read(reply.text);
       return (
         parseCheckDecision(
           reply.text,
@@ -1053,9 +1076,7 @@ class DeviceTurnEngine {
       );
     }
 
-    var (reply, cutOff) = await ask(
-      fighting ? fightPlanOutputTokens : checkDecisionOutputTokens,
-    );
+    var (reply, cutOff) = await ask(checkDecisionOutputTokens);
     if (cutOff && !reply.readable) {
       // The limit was too small for this model: asked once more, with room.
       trace.checkRetried = true;
@@ -1262,7 +1283,12 @@ class DeviceTurnEngine {
         : startFights(
             turn,
             played.fight,
-            monsters: await _monsters(),
+            monsters:
+                turn.proposedUpdates.any(
+                  (proposal) => proposal.type == fightProposal,
+                )
+                ? await _monsters()
+                : const [],
             taken: _characterNames(context),
             level: await _playerLevel(context),
           );
@@ -1797,6 +1823,11 @@ class DeviceTurnEngine {
     final saved = {...loaded.saved, ...?round?.changed};
     final level = context.user == null ? null : await _playerLevel(context);
     final characters = {...loaded.characters, ...?round?.characters};
+    final fighters = _fighters(context, characters);
+    final heals = turn.proposedUpdates.any(
+      (proposal) => proposal.payload['change'] == MechanicalChangeType.healing,
+    );
+    final rules = heals ? await _rules() : null;
     characters.addAll({for (final foe in foes) foe.name: foe.character(env)});
     final result = applyMechanicalProposals(
       turn,
@@ -1805,17 +1836,21 @@ class DeviceTurnEngine {
       experience: !gameMaster && context.engineRules.usesExperience,
       npcsDie: gameMaster,
       rules: context.engineRules,
-      harm: fight == null
-          ? null
-          : RolledHarm(
-              roll: (severity, index) => rollHarm(
-                severity,
-                seed: checkSeed('${turn.id}:harm:$index'),
-                level: level,
-              ),
-              attacksRolled: fight.round.rolls.isNotEmpty,
-              slotsSpentBy: fight.round.casters,
-            ),
+      harm: RolledHarm(
+        roll: (severity, index) => rollHarm(
+          severity,
+          seed: checkSeed('${turn.id}:harm:$index'),
+          level: level,
+        ),
+        heal: (using, by, index) => rollHealing(
+          using,
+          seed: checkSeed('${turn.id}:heal:$index'),
+          by: fighters[by] ?? const FighterSheet(),
+          rules: rules,
+        ),
+        attacksRolled: round?.rolls.isNotEmpty ?? false,
+        slotsSpentBy: round?.casters ?? const {},
+      ),
     );
     if (saved.isEmpty) return result;
     return MechanicalResult(
@@ -2203,7 +2238,6 @@ class DeviceTurnEngine {
   /// points.
   Future<List<String>> _fightStatus(String campaignId) async =>
       await _orNull(() async {
-        if (!await _store.encountersOn(campaignId)) return const <String>[];
         final fight = savedFight(await _store.listTurns(campaignId));
         return [
           for (final foe in fight?.standing ?? const <Foe>[])

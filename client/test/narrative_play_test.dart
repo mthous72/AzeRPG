@@ -25,6 +25,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/campaign_rows.dart';
+import 'support/engine_rolls.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
@@ -42,9 +43,9 @@ const checkReply =
 String reply(String narration, [List<Object?> proposals = const []]) =>
     jsonEncode({'narration': narration, 'proposals': proposals});
 
-Map<String, dynamic> damage(int amount) => {
+Map<String, dynamic> damage() => {
   'type': 'mechanical_change',
-  'updates': {'character': 'player', 'change': 'damage', 'amount': amount},
+  'updates': {'character': 'player', 'change': 'damage', 'severity': 'minor'},
   'reason': 'A fall.',
 };
 
@@ -164,7 +165,7 @@ void main() {
     test('a Narrative campaign makes one request, with no mechanics', () async {
       await style(PlayStyle.narrative);
       final provider = direct([
-        reply('You climb the cliff and slip.', [damage(4)]),
+        reply('You climb the cliff and slip.', [damage()]),
       ]);
 
       final (outcomes, trace) = await play(provider, 'climb the cliff');
@@ -200,7 +201,7 @@ void main() {
     test('a Rules campaign asks for a check and keeps its mechanics', () async {
       final provider = direct([
         checkReply,
-        reply('You heave.', [damage(1)]),
+        reply('You heave.', [damage()]),
       ]);
 
       final (outcomes, trace) = await play(provider, 'lift the gate');
@@ -209,8 +210,15 @@ void main() {
       expect(trace.checkRolled, isTrue);
       expect(system(1), contains(rulesInstructions));
       expect(system(1), contains('6 of 12 hit points'));
-      expect(outcomes, contains('Ari takes 1 damage (5/12 hit points).'));
-      expect(await provider.loadStatus(campaignId), ['Ari: 5/12 hit points']);
+      expect(
+        outcomes,
+        contains(
+          'Ari takes ${harmOf('t1')} damage (${6 - harmOf('t1')}/12 hit points).',
+        ),
+      );
+      expect(await provider.loadStatus(campaignId), [
+        'Ari: ${6 - harmOf('t1')}/12 hit points',
+      ]);
     });
 
     test('switching keeps what was stored, hidden while Narrative', () async {

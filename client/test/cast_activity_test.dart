@@ -20,6 +20,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/message_text.dart';
+import 'support/engine_rolls.dart';
 import 'support/sse.dart';
 
 const campaignId = 'c';
@@ -405,7 +406,11 @@ void main() {
         reply([
           {
             'type': 'mechanical_change',
-            'updates': {'character': 'Bram', 'change': 'damage', 'amount': 3},
+            'updates': {
+              'character': 'Bram',
+              'change': 'damage',
+              'severity': 'minor',
+            },
             'reason': 'He fell.',
           },
           castUpdate('Bram', activity: 'Nursing a sore leg'),
@@ -421,7 +426,7 @@ void main() {
       final saved = await EngineStateStore(database)
           .mechanicalState(campaignId, 'bram');
       expect(saved!.currentActivity, 'Nursing a sore leg');
-      expect(saved.hitPointsCurrent, 5);
+      expect(saved.hitPointsCurrent, 8 - harmOf('t1'));
     });
 
     test(

@@ -1,7 +1,7 @@
 # Issue #1081: fights with creatures the engine keeps
 
 ## Outcome
-In a D&D 5e campaign with Encounters on, the engine keeps who the characters are fighting: each foe
+In every D&D 5e campaign, whether or not Encounters is on, the engine keeps who the characters are fighting: each foe
 has its own hit points, armor class, attack and conditions. The engine rolls every
 attack and all damage, the characters' and the foes', before the narration, and knows when a fight
 starts and ends. The battle panel (#1089) can read it.
@@ -29,7 +29,9 @@ starts and ends. The battle panel (#1089) can read it.
 3. The scene's danger falls to the safe level (-0.8).
 4. Four turns pass with no change to anyone, so a forgotten fight does not stay for ever.
 
-Turning Encounters off, or switching to Story (no dice), ends it too: the next turn keeps none.
+Switching to Story (no dice) ends it too: the next turn keeps none. Turning Encounters off does not:
+that setting is only about creatures the engine brings. With it off there is no danger score, so 3 does
+not apply.
 
 ## Rules
 - A foe goes through `applyMechanicalProposals` as a `MechanicalCharacter` marked `creature`. It dies
@@ -58,8 +60,19 @@ The model says who does what; the engine says what comes of it.
   told twice. Otherwise, for a fall, fire or a trap, it gives a `severity` and the engine rolls:
   minor 1d4, serious 2d6, deadly 4d6, with more dice every five levels (AzeRPG's own values).
 
+## Healing
+The model names what heals (`with`) and who casts or uses it (`by`); an amount it adds is not read.
+The engine rolls the SRD 5.2.1's dice for healing spells (with the caster's modifier), the four Potions
+of Healing and Second Wind. Anything else, such as a feature with a pool or a magic spring, heals as a
+Potion of Healing: 2d4+2. Rests already rolled hit dice.
+
+## What stays with the model
+Judgments that are no dice: whether a check is needed, its ability and difficulty (the engine holds
+the numbers), whether the situation gives advantage, who attacks whom, which foes hold back, and how
+severe a fall or a trap is. XP and treasure are awards, not rolls.
+
 ## Limits
-- Healing amounts are still the model's.
+- Healing spells are rolled at their own level, even from a higher slot.
 - Creatures that have just arrived do not attack until the next turn.
 - While the player character is down there is no plan, so nobody attacks that turn. The same goes for
   a reply that cannot be read.

@@ -21,6 +21,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/sse.dart';
+import 'support/engine_rolls.dart';
 import 'support/message_text.dart';
 
 const campaignId = 'c';
@@ -37,6 +38,7 @@ Map<String, dynamic> change(
   String character,
   String type, {
   int? amount,
+  String? severity,
   String? condition,
 }) => {
   'type': 'mechanical_change',
@@ -44,6 +46,7 @@ Map<String, dynamic> change(
     'character': character,
     'change': type,
     'amount': ?amount,
+    'severity': ?severity,
     'condition': ?condition,
   },
   'reason': 'The story says so.',
@@ -374,7 +377,7 @@ void main() {
           warning('Ari has no rope to climb with.'),
           warning(''),
           change('npc', 'condition_removed', condition: 'blinded'),
-          change('player', 'damage', amount: 9),
+          change('player', 'damage', severity: 'serious'),
         ]),
       ]);
 
@@ -428,78 +431,78 @@ void main() {
       expect(trace.mechanicalRejected, 1);
     });
 
-    test(
-      'a fall to 0 warns once, and healing wakes the player (#567)',
-      () async {
-        await state.saveMechanicalState(campaignId, userId, hp(5, 12));
-        final provider = direct([
-          reply('The bolt strikes you down.', [
-            change('player', 'damage', amount: 9),
-          ]),
-          reply('You lie still.'),
-          reply('You lie still.', [change('player', 'damage', amount: 2)]),
-          reply('Edrin bandages you and you wake.', [
-            change('player', 'healing', amount: 4),
-            change('player', 'condition_removed', condition: 'Unconscious'),
-          ]),
-        ]);
+    test('a fall to 0 warns once, and healing wakes the player (#567)', () async {
+      await state.saveMechanicalState(campaignId, userId, hp(5, 12));
+      final provider = direct([
+        reply('The bolt strikes you down.', [
+          change('player', 'damage', severity: 'serious'),
+        ]),
+        reply('You lie still.'),
+        reply('You lie still.', [
+          change('player', 'damage', severity: 'minor'),
+        ]),
+        reply('Edrin bandages you and you wake.', [
+          change('player', 'healing'),
+          change('player', 'condition_removed', condition: 'Unconscious'),
+        ]),
+      ]);
 
-        final (fall, _) = await play(provider, 'charge');
-        // Ari is dying (#568): turn t2's death save rolls 5, a failure; t3's
-        // rolls 13, a success, and its damage at 0 is a second failure.
-        final (second, _) = await play(provider, 'get up', turnId: 't2');
-        final (third, _) = await play(provider, 'get up', turnId: 't3');
-        expect(second, ['Death save: 5, a failure (0 successes, 1 failure).']);
-        expect(third, [
-          'Death save: 13, a success (1 success, 1 failure).',
-          'Ari takes 2 damage while dying: a failed death save (2 failures).',
-        ]);
-        final ari = (await state.mechanicalState(campaignId, userId))!;
-        expect(ari.hitPointsCurrent, 0);
-        expect(ari.conditions, ['unconscious']);
-        expect((ari.deathSaveSuccesses, ari.deathSaveFailures), (1, 2));
-        expect(
-          await provider.loadStatus(campaignId),
-          contains('Ari: 0/12 hit points · unconscious'),
-        );
-        expect(
-          fall,
-          contains(
-            'Ari takes 9 damage and falls unconscious '
-            '(0/12 hit points), dying.',
-          ),
-        );
-        final turns = await provider.loadTurns(campaignId);
-        expect(
-          [for (final turn in turns) turn.warnings],
-          [
-            ['Ari is at 0 hit points and dying.'],
-            isEmpty,
-            isEmpty,
-          ],
-        );
+      final (fall, _) = await play(provider, 'charge');
+      // Ari is dying (#568): turn t2's death save rolls 5, a failure; t3's
+      // rolls 13, a success, and its damage at 0 is a second failure.
+      final (second, _) = await play(provider, 'get up', turnId: 't2');
+      final (third, _) = await play(provider, 'get up', turnId: 't3');
+      expect(second, ['Death save: 5, a failure (0 successes, 1 failure).']);
+      expect(third, [
+        'Death save: 13, a success (1 success, 1 failure).',
+        'Ari takes ${harmOf('t3')} damage while dying: a failed death save (2 failures).',
+      ]);
+      final ari = (await state.mechanicalState(campaignId, userId))!;
+      expect(ari.hitPointsCurrent, 0);
+      expect(ari.conditions, ['unconscious']);
+      expect((ari.deathSaveSuccesses, ari.deathSaveFailures), (1, 2));
+      expect(
+        await provider.loadStatus(campaignId),
+        contains('Ari: 0/12 hit points · unconscious'),
+      );
+      expect(
+        fall,
+        contains(
+          'Ari takes ${harmOf('t1', severity: 'serious')} damage and falls unconscious '
+          '(0/12 hit points), dying.',
+        ),
+      );
+      final turns = await provider.loadTurns(campaignId);
+      expect(
+        [for (final turn in turns) turn.warnings],
+        [
+          ['Ari is at 0 hit points and dying.'],
+          isEmpty,
+          isEmpty,
+        ],
+      );
 
-        // Turn t5's save rolls 12, a success; then the healing wakes Ari.
-        final (woke, _) = await play(provider, 'wake', turnId: 't5');
+      // Turn t5's save rolls 12, a success; then the healing wakes Ari.
+      final (woke, _) = await play(provider, 'wake', turnId: 't5');
 
-        expect(woke, [
-          'Death save: 12, a success (2 successes, 2 failures).',
-          'Ari recovers 4 hit points (4/12) and is no longer unconscious.',
-        ]);
-        final healed = (await state.mechanicalState(campaignId, userId))!;
-        expect(healed.hitPointsCurrent, 4);
-        expect(healed.conditions, isEmpty);
-        expect(healed.deathSaveFailures, isNull);
-        // The model's own removal is not a contradiction.
-        expect((await provider.loadTurns(campaignId)).last.warnings, isEmpty);
+      final healing = healingOf('t5');
+      expect(woke, [
+        'Death save: 12, a success (2 successes, 2 failures).',
+        'Ari recovers $healing hit points ($healing/12) and is no longer unconscious.',
+      ]);
+      final healed = (await state.mechanicalState(campaignId, userId))!;
+      expect(healed.hitPointsCurrent, healing);
+      expect(healed.conditions, isEmpty);
+      expect(healed.deathSaveFailures, isNull);
+      // The model's own removal is not a contradiction.
+      expect((await provider.loadTurns(campaignId)).last.warnings, isEmpty);
 
-        // Undo of the healing brings the condition back with the hit points.
-        await database.restoreCampaignTo(campaignId, 3);
-        final restored = (await state.mechanicalState(campaignId, userId))!;
-        expect(restored.hitPointsCurrent, 0);
-        expect(restored.conditions, ['unconscious']);
-      },
-    );
+      // Undo of the healing brings the condition back with the hit points.
+      await database.restoreCampaignTo(campaignId, 3);
+      final restored = (await state.mechanicalState(campaignId, userId))!;
+      expect(restored.hitPointsCurrent, 0);
+      expect(restored.conditions, ['unconscious']);
+    });
 
     test('keeps a check\'s outcomes beside the warnings', () async {
       final provider = direct([

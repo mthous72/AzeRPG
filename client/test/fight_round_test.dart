@@ -416,26 +416,49 @@ void main() {
     expect(many('deadly', 5).every((n) => n >= 8 && n <= 48), isTrue);
   });
 
-  test('the story is asked for a severity, never an amount of damage', () {
+  test('the story is asked for no amount of damage or healing', () {
     final player = hero('Ari');
-    final text = mechanicsInstructions(
-      player: player,
-      npc: null,
-      rolledHarm: true,
-    );
-    expect(text, contains(rolledHarmInstruction));
-    expect(text, contains('"damage" with "severity" and no "amount"'));
-    expect(text, contains('"severity": "<severity>"'));
-    final gameMaster = mechanicsInstructions(
-      player: null,
-      npc: player,
-      rolledHarm: true,
-    );
-    expect(gameMaster, contains(rolledHarmInstruction));
-    expect(gameMaster, contains('"severity": "<severity>"'));
-    expect(
+    for (final text in [
       mechanicsInstructions(player: player, npc: null),
-      isNot(contains('severity')),
+      mechanicsInstructions(player: null, npc: player),
+    ]) {
+      expect(text, contains(rolledHarmInstruction));
+      final form = text
+          .split('\n')
+          .firstWhere(
+            (line) => line.startsWith('{"type": "mechanical_change"'),
+          );
+      expect(form, isNot(contains('amount')));
+      expect(form, contains('"severity": "<severity>"'));
+      expect(form, contains('"with": "<source>"'));
+    }
+  });
+
+  test('healing is rolled from what heals', () {
+    final cleric = FighterSheet(
+      sheet: sheet([('cleric', 5)], ['Cure Wounds']),
+      stats: CheckStats.of(hero('Ari', wisdom: 16).state),
     );
+    List<int> many(String using, [FighterSheet by = const FighterSheet()]) => [
+      for (var i = 0; i < 300; i++)
+        rollHealing(using, seed: i, by: by, rules: rules),
+    ];
+    void within(List<int> rolls, int low, int high) {
+      expect(rolls, everyElement(inInclusiveRange(low, high)));
+      expect(rolls.toSet().length, greaterThan(1));
+    }
+
+    within(many('Potion of Healing'), 4, 10);
+    within(many('potion of greater healing'), 8, 20);
+    // 2d8 and the caster's Wisdom, 16.
+    within(many('Cure Wounds', cleric), 5, 19);
+    within(
+      many('Second Wind', FighterSheet(sheet: sheet([('fighter', 2)]))),
+      3,
+      12,
+    );
+    within(many('a warm spring'), 4, 10);
+    within(many(''), 4, 10);
+    expect(many('Heal').toSet(), {70});
   });
 }
