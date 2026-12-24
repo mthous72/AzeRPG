@@ -145,6 +145,26 @@ void main() {
     expect(counts.every((n) => n <= maxGroupSize), isTrue);
   });
 
+  test('a requested encounter is a creature, whatever the scene', () {
+    for (final scene in [
+      null,
+      const SceneDanger(danger: -1, terrain: 'forest'),
+      const SceneDanger(danger: 0.8, terrain: 'forest', hadEncounter: true),
+    ]) {
+      final roll = rollEncounter(
+        scene,
+        't',
+        monsters: monsters,
+        level: 5,
+        requested: true,
+      );
+      expect(roll.encounter!.kind, EncounterKind.creature);
+      expect(roll.encounter!.monster != null, scene != null);
+      expect(sceneDangerText(roll), contains('asked for by the player'));
+      expect(sceneDangerText(roll), isNot(contains('keep it to a distant')));
+    }
+  });
+
   test('huge creatures and swarms come alone', () {
     for (final m in monsters) {
       if (m.size == 'huge' || m.name.startsWith('Swarm of ')) {

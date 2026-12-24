@@ -1,4 +1,5 @@
-import '../../engine/engine.dart' show Campaign, EngineEnv;
+import '../../engine/engine.dart'
+    show Campaign, EngineEnv, encounterWasRequested;
 import '../campaigns/campaign_cards.dart';
 import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
@@ -62,6 +63,14 @@ class LocalTurnStore {
     if (!await advancedFeaturesOn()) return false;
     return EncountersStore(_database).isOn(campaignId);
   }
+
+  /// Whether the player asked [campaignId] for an encounter next turn.
+  Future<bool> encounterRequested(String campaignId) =>
+      EncountersStore(_database).isRequested(campaignId);
+
+  /// The encounter the player asked for has happened.
+  Future<void> encounterDone(String campaignId) =>
+      EncountersStore(_database).request(campaignId, on: false);
 
   Future<List<Map<String, dynamic>>> listTurns(String campaignId) =>
       _turns.listForCampaign(campaignId);
@@ -294,7 +303,22 @@ class LocalTurnStore {
   Future<Map<String, dynamic>?> undoLastTurn(String campaignId) async {
     final point = await _undoPoint(campaignId);
     if (point == null) return null;
+    // An encounter the player asked for, on this turn or for the next one,
+    // is still wanted: Regenerate plays the turn again. The restore clears it.
+    final encounters = EncountersStore(_database);
+    final encounter =
+        encounterWasRequested(
+          (await listTurns(campaignId)).lastOrNull?['outcomes'],
+        ) ||
+        await encounters.isRequested(campaignId);
     await _database.restoreCampaignTo(campaignId, point.before);
+    if (encounter) {
+      try {
+        await encounters.request(campaignId, on: true);
+      } catch (error) {
+        _logger.error('encounter request could not be kept: $error');
+      }
+    }
     // The restore removed the recap; the next turn would rebuild it, but
     // the player should see a current one now.
     final remaining = await listTurns(campaignId);

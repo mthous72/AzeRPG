@@ -662,7 +662,9 @@ class DeviceTurnEngine {
   }) async {
     if (!await _store.encountersOn(context.id)) return null;
     final scene = savedSceneDanger(existing);
-    if (quiet || scene == null) return EncounterRoll(scene: scene);
+    if (quiet) return EncounterRoll(scene: scene);
+    final requested = await _store.encounterRequested(context.id);
+    if (scene == null && !requested) return const EncounterRoll();
     var monsters = const <SrdMonster>[];
     try {
       monsters = await SrdMonstersLoader.shared.load();
@@ -673,7 +675,13 @@ class DeviceTurnEngine {
     final level = user == null
         ? null
         : (await _orNull(() => _mechanicalState(context, user.id)))?.level;
-    return rollEncounter(scene, turnId, monsters: monsters, level: level);
+    return rollEncounter(
+      scene,
+      turnId,
+      monsters: monsters,
+      level: level,
+      requested: requested,
+    );
   }
 
   /// The draw of what the NPCs do this turn (#835): asks the model for
@@ -1222,6 +1230,10 @@ class DeviceTurnEngine {
       engineRows: engineRows,
       engineTurn: engineTurn,
     );
+    if (encounter?.requested ?? false) {
+      // The turn is saved: failing to clear the request must not fail it.
+      await _orNull(() async => _store.encounterDone(campaign.id));
+    }
     if (opening != null) trace.opening = opening;
     trace.beatAdvanced = advance?.changed ?? false;
     trace.proposalEnvelopesRejected = envelopesRejected;

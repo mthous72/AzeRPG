@@ -172,4 +172,68 @@ void main() {
     expect(system(0), contains("The scene's danger is -1.0."));
     expect(system(0), isNot(contains('Something unexpected')));
   });
+
+  test('a requested encounter comes in the cooldown, once', () async {
+    await optionOn();
+    final store = EncountersStore(database);
+    await play(provider([reply(danger: 1, terrain: 'forest')]), 'first');
+    requests.clear();
+    await play(provider([reply()]), idThat(hits: true, scene: wood));
+
+    await store.request(campaignId, on: true);
+    // A turn that fails keeps the request.
+    requests.clear();
+    await expectLater(play(provider([null]), 'failed'), throwsA(anything));
+    expect(await store.isRequested(campaignId), isTrue);
+
+    requests.clear();
+    expect((await play(provider([reply()]), 'asked')).encounter, 'creature');
+    expect(system(0), contains('asked for by the player'));
+    expect(system(0), contains('of this creature: '));
+    expect(await store.isRequested(campaignId), isFalse);
+    expect(
+      savedSceneDangerLine((await savedTurns()).last['outcomes']),
+      contains('Encounter asked for: creature ('),
+    );
+
+    requests.clear();
+    expect((await play(provider([reply()]), 'after')).encounter, '');
+  });
+
+  test('a request works before the first score', () async {
+    await optionOn();
+    await EncountersStore(database).request(campaignId, on: true);
+    expect((await play(provider([reply()]), 'a')).encounter, 'creature');
+    expect(system(0), contains('has not been scored'));
+    final scene = savedSceneDanger(await savedTurns())!;
+    expect((scene.danger, scene.hadEncounter), (0, true));
+  });
+
+  test('every part of the action is to be shown', () async {
+    await play(provider([reply()]), 'a');
+    expect(system(0), contains('show the effect of each one, in order'));
+    expect(system(0), contains('say what that attack does before a companion'));
+  });
+
+  test('undoing the turn keeps the request, so Regenerate has it', () async {
+    await optionOn();
+    final store = EncountersStore(database);
+    final turns = LocalTurnStore(database, recapLabel: 'Recap');
+    await play(provider([reply(danger: 0.5, terrain: 'forest')]), 'first');
+    await store.request(campaignId, on: true);
+    requests.clear();
+    await play(provider([reply()]), 'asked');
+    expect(await store.isRequested(campaignId), isFalse);
+
+    expect(await turns.undoLastTurn(campaignId), isNotNull);
+    expect(await store.isRequested(campaignId), isTrue);
+    expect(savedSceneDanger(await savedTurns())!.danger, 0.5);
+    requests.clear();
+    expect((await play(provider([reply()]), 'again')).encounter, 'creature');
+
+    // Turning encounters off drops a request.
+    await store.request(campaignId, on: true);
+    await store.set(campaignId, on: false);
+    expect(await store.isRequested(campaignId), isFalse);
+  });
 }

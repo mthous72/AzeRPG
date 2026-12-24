@@ -16,9 +16,20 @@ class EncountersStore {
 
   /// Whether they are on for [campaignId]; off when what is stored is not a
   /// yes or a no.
-  Future<bool> isOn(String campaignId) async {
+  Future<bool> isOn(String campaignId) => _flag(key(campaignId));
+
+  /// Whether the player asked for an encounter on the next turn. It stays
+  /// until a turn with it is saved, so one that fails and is tried again
+  /// still has it.
+  Future<bool> isRequested(String campaignId) =>
+      _flag(CampaignSettingKeys.encounterRequest.of(campaignId));
+
+  Future<void> request(String campaignId, {required bool on}) => _database
+      .putSetting(CampaignSettingKeys.encounterRequest.of(campaignId), on);
+
+  Future<bool> _flag(String key) async {
     try {
-      return await _database.getSetting<Object>(key(campaignId)) == true;
+      return await _database.getSetting<Object>(key) == true;
     } on TypeError {
       return false;
     } on FormatException {
@@ -26,6 +37,9 @@ class EncountersStore {
     }
   }
 
-  Future<void> set(String campaignId, {required bool on}) =>
-      _database.putSetting(key(campaignId), on);
+  /// Turning them off also drops a request for one.
+  Future<void> set(String campaignId, {required bool on}) async {
+    await _database.putSetting(key(campaignId), on);
+    if (!on) await request(campaignId, on: false);
+  }
 }

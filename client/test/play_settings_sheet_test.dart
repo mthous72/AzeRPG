@@ -203,6 +203,29 @@ void main() {
       );
     });
 
+    testWidgets('Trigger encounter asks for one, and cancels it', (
+      tester,
+    ) async {
+      final store = EncountersStore(database);
+      Future<void> trigger() async {
+        await tester.tap(find.byKey(const Key('play-more')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('trigger-encounter')));
+        await tester.pumpAndSettle();
+      }
+
+      await openPlay(tester);
+      await trigger();
+      expect(find.textContaining('Turn on Encounters'), findsOneWidget);
+      expect(await tester.runAsync(() => store.isRequested(_id)), isFalse);
+
+      await tester.runAsync(() => store.set(_id, on: true));
+      await trigger();
+      expect(await tester.runAsync(() => store.isRequested(_id)), isTrue);
+      await trigger();
+      expect(await tester.runAsync(() => store.isRequested(_id)), isFalse);
+    });
+
     testWidgets('Close leaves a change unsaved', (tester) async {
       await openPlay(tester);
       await openPlaySetting(tester, 'npc-actions');

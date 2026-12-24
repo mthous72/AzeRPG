@@ -1088,6 +1088,27 @@ class _ConversationPageState extends State<ConversationPage>
     }
   }
 
+  /// Asks for an encounter on the next turn, or takes the request back when
+  /// there is one already.
+  Future<void> _triggerEncounter(EncountersStore store) async {
+    final id = widget.campaignId;
+    String message;
+    try {
+      if (!await store.isOn(id)) {
+        message = 'Turn on Encounters in Play settings first.';
+      } else {
+        final on = !await store.isRequested(id);
+        await store.request(id, on: on);
+        message = on
+            ? 'A creature will appear on your next turn. Choose this again to cancel.'
+            : 'The encounter is cancelled.';
+      }
+    } catch (_) {
+      message = 'The encounter could not be set.';
+    }
+    if (mounted) context.showMessage(message);
+  }
+
   /// Dismisses the turn error; a dropped turn's action comes back in the
   /// field, unless the player has started typing something else (#509).
   Future<void> _dismissError() async {
@@ -1215,6 +1236,15 @@ class _ConversationPageState extends State<ConversationPage>
             firstUse: widget.firstUse,
             newDotId: NewDotIds.diagnostics,
           );
+    final encounters = widget.encounters;
+    final trigger = encounters == null || !widget.advancedFeatures
+        ? null
+        : PlayAction(
+            'Trigger encounter',
+            Icons.pets_outlined,
+            unlessBusy(() => unawaited(_triggerEncounter(encounters))),
+            key: const Key('trigger-encounter'),
+          );
     // Journal and Campaign outline are tabs of the Story page (#955), which
     // Recap opens; Simple mode has the recap only.
     final hasMoreStory =
@@ -1263,6 +1293,7 @@ class _ConversationPageState extends State<ConversationPage>
     // strip is five buttons: Play settings, Recap, Characters, Map and
     // places and More.
     final rest = [
+      trigger,
       reload,
       exportStory,
       readAloud,

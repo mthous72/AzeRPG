@@ -90,6 +90,13 @@ abstract final class CampaignSettingKeys {
     effects: _preferenceEffects,
   );
 
+  /// Whether the player asked for an encounter on the next turn: cleared
+  /// with the turns it would follow.
+  static final encounterRequest = CampaignSettingKey(
+    of: (id) => 'encounter_request:$id',
+    effects: _playEffects,
+  );
+
   /// The "Don't ask" dismissal of the default models, a preference.
   static final defaultsDismissed = CampaignSettingKey(
     of: (id) => 'model_defaults_dismissed:$id',
@@ -115,6 +122,7 @@ abstract final class CampaignSettingKeys {
     directorMode,
     npcIntent,
     encounters,
+    encounterRequest,
     defaultsDismissed,
     startState,
   ];

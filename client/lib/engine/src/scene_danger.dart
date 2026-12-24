@@ -284,11 +284,19 @@ class Encounter {
 /// A turn's roll: the scene it was made for, or null when the story has not
 /// scored it yet, and what came of it.
 class EncounterRoll {
-  const EncounterRoll({this.scene, this.chance = 0, this.encounter});
+  const EncounterRoll({
+    this.scene,
+    this.chance = 0,
+    this.encounter,
+    this.requested = false,
+  });
 
   final SceneDanger? scene;
   final double chance;
   final Encounter? encounter;
+
+  /// Whether the player asked for the encounter, so nothing was rolled.
+  final bool requested;
 }
 
 /// The roll for turn [turnId] in [scene]: the same for the same turn, so a
@@ -298,7 +306,9 @@ EncounterRoll rollEncounter(
   String turnId, {
   List<SrdMonster> monsters = const [],
   int? level,
+  bool requested = false,
 }) {
+  if (requested) return _requestedEncounter(scene, turnId, monsters, level);
   if (scene == null) return const EncounterRoll();
   final chance = encounterChance(scene);
   final random = PyRandom(checkSeed('$turnId:encounter'));
@@ -313,14 +323,51 @@ EncounterRoll rollEncounter(
   final kind = EncounterKind.values.firstWhere(
     (kind) => (point -= kind.weightAt(scene.danger)) <= 0,
   );
-  final fitting = kind == EncounterKind.creature
-      ? fittingMonsters(
-          monsters,
-          terrain: scene.terrain,
-          danger: scene.danger,
-          level: level ?? defaultEncounterLevel,
-        )
-      : const <SrdMonster>[];
+  return EncounterRoll(
+    scene: scene,
+    chance: chance,
+    encounter: kind == EncounterKind.creature
+        ? _drawCreature(scene, random, monsters, level)
+        : Encounter(kind),
+  );
+}
+
+/// The encounter the player asked for: always a creature, whatever the
+/// chance, the cooldown or the danger, and before the first score too. A
+/// calm scene counts as an ordinary one when choosing it.
+EncounterRoll _requestedEncounter(
+  SceneDanger? scene,
+  String turnId,
+  List<SrdMonster> monsters,
+  int? level,
+) => EncounterRoll(
+  scene: scene,
+  chance: 1,
+  requested: true,
+  encounter: _drawCreature(
+    SceneDanger(
+      danger: math.max(scene?.danger ?? 0, 0),
+      terrain: scene?.terrain,
+    ),
+    PyRandom(checkSeed('$turnId:encounter')),
+    monsters,
+    level,
+  ),
+);
+
+/// A creature that fits [scene] and [level], and how many there are.
+Encounter _drawCreature(
+  SceneDanger scene,
+  PyRandom random,
+  List<SrdMonster> monsters,
+  int? level,
+) {
+  final fitting = fittingMonsters(
+    monsters,
+    terrain: scene.terrain,
+    danger: scene.danger,
+    level: level ?? defaultEncounterLevel,
+  );
   final monster = fitting.isEmpty
       ? null
       : fitting[random.randint(0, fitting.length - 1)];
@@ -333,32 +380,26 @@ EncounterRoll rollEncounter(
             maxChallenge(scene.danger, level ?? defaultEncounterLevel),
           ),
         );
-  return EncounterRoll(
-    scene: scene,
-    chance: chance,
-    encounter: Encounter(kind, monster: monster, count: count),
-  );
+  return Encounter(EncounterKind.creature, monster: monster, count: count);
 }
 
 /// The turn text for [roll]: where the score stands, and the encounter.
 String sceneDangerText(EncounterRoll roll) {
   final scene = roll.scene;
-  if (scene == null) {
-    return 'The scene\'s danger has not been scored. Add a "$sceneDangerProposal" proposal this turn.';
-  }
-  final now =
-      'The scene\'s danger is ${scene.danger}'
-      '${scene.terrain == null ? '' : ' and its terrain ${scene.terrain}'}.';
+  final now = scene == null
+      ? 'The scene\'s danger has not been scored. Add a "$sceneDangerProposal" proposal this turn.'
+      : 'The scene\'s danger is ${scene.danger}'
+            '${scene.terrain == null ? '' : ' and its terrain ${scene.terrain}'}.';
   final encounter = roll.encounter;
   if (encounter == null) return now;
   final monster = encounter.monster;
   return '$now\n'
-      'Something unexpected happens this turn, rolled by the engine: ${encounter.kind.instruction}'
+      'Something unexpected happens this turn, ${roll.requested ? 'asked for by the player' : 'rolled by the engine'}: ${encounter.kind.instruction}'
       '${monster == null ? '' : ' There ${encounter.count == 1 ? 'is exactly 1' : 'are exactly ${encounter.count}'} of this creature: ${monster.name} (${monster.size} ${monster.type}). Describe what the characters see, not the rules name, and keep the number the same in later turns.'}\n'
       'Bring it into this reply as part of the story, fitting the place and what has happened, '
       'and end while it is still unfolding so the characters can answer it. Do not resolve it, '
       'and never mention that the engine chose it. '
-      'Only if this turn\'s action has just moved the characters to a safe or intimate moment, keep it to a distant hint.';
+      '${roll.requested ? 'It must happen in this reply, and not only as a sound or a hint.' : 'Only if this turn\'s action has just moved the characters to a safe or intimate moment, keep it to a distant hint.'}';
 }
 
 /// What [turn]'s `scene_danger` proposals make of the scene [roll] was made
@@ -369,7 +410,9 @@ String sceneDangerText(EncounterRoll roll) {
   Turn turn,
   EncounterRoll roll,
 ) {
-  var danger = roll.scene?.danger;
+  // An encounter the player asked for before the first score still counts
+  // from here, in an ordinary scene.
+  var danger = roll.scene?.danger ?? (roll.requested ? 0.0 : null);
   var terrain = roll.scene?.terrain;
   final applied = <String>[];
   for (final proposal in turn.proposedUpdates) {
@@ -392,6 +435,7 @@ String sceneDangerText(EncounterRoll roll) {
           'kind': encounter.kind.word,
           'monster': ?encounter.monster?.name,
           if (encounter.count > 1) 'count': encounter.count,
+          if (roll.requested) 'requested': true,
         },
     },
     appliedIds: applied,
@@ -410,6 +454,17 @@ String? savedSceneDangerLine(Object? outcomes) {
   final count = encounter is Map ? encounter['count'] : null;
   return 'Scene danger $danger'
       '${payload['terrain'] == null ? '' : ', ${payload['terrain']}'}. '
-      'Encounter chance ${((chance is num ? chance : 0) * 100).round()}%: '
+      '${encounter is Map && encounter['requested'] == true ? 'Encounter asked for' : 'Encounter chance ${((chance is num ? chance : 0) * 100).round()}%'}: '
       '${encounter is Map ? '${encounter['kind']}${monster == null ? '' : ' (${count is int ? '$count × ' : ''}$monster)'}' : 'none'}.';
 }
+
+/// Whether a saved turn's [outcomes] hold an encounter the player asked for.
+bool encounterWasRequested(Object? outcomes) =>
+    outcomes is List &&
+    outcomes.any((outcome) {
+      final payload = outcome is Map && outcome['kind'] == sceneDangerProposal
+          ? outcome['payload']
+          : null;
+      final encounter = payload is Map ? payload['encounter'] : null;
+      return encounter is Map && encounter['requested'] == true;
+    });
