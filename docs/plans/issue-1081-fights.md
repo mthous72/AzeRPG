@@ -23,6 +23,12 @@ starts and ends. The battle panel (#1089) can read it.
   foes: they have hit points already.
 - More may join, up to 12 standing. While a fight is on, no other encounter is rolled.
 
+## Groups of different creatures
+An encounter's creature may lead others: a goblin boss with warriors, a bandit captain with bandits
+and the like (`encounterFollowers`). The leader comes once, with as many followers as keep the two
+together within the limit for one creature, six in all at most. With no room for a follower, the
+leader is drawn as before. Each is its own foe in the fight.
+
 ## When a fight ends
 1. No foe is standing: each is dead or has left (`"change": "left"`).
 2. The model says so (`"change": "ended"`), such as when the characters escape.

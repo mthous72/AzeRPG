@@ -278,6 +278,19 @@ class DirectTurnProvider implements TurnProvider {
     final context = openingTurn ?? await engine.loadTurn(campaignId, trace);
     // A game master who sends nothing continues the story (#780).
     playerInput = DeviceTurnEngine.turnInput(context, playerInput);
+    // No sexual content with a minor (#1049), checked here in code: on the
+    // player's input now, before a die is rolled or a request carries it,
+    // then on the reply.
+    bool breaksRule(String text) => breaksAgeRule(
+      text,
+      childInScene: context.childInScene('$playerInput\n$text'),
+    );
+    TurnStreamException stopped() => TurnStreamException(
+      ageRuleMessage,
+      requestId: trace.requestId,
+      code: ageRuleCode,
+    );
+    if (breaksRule(playerInput)) throw stopped();
     final Sx5Framework sx5;
     try {
       sx5 = await _sx5.load();
@@ -532,18 +545,6 @@ class DirectTurnProvider implements TurnProvider {
       requested: built.model?.maxOutputTokens ?? client.maxOutputTokens,
       trace: trace,
     );
-    // No sexual content with a minor (#1049), checked here in code: on the
-    // player's input before anything is sent, then on the reply.
-    bool breaksRule(String text) => breaksAgeRule(
-      text,
-      childInScene: context.childInScene('$playerInput\n$text'),
-    );
-    TurnStreamException stopped() => TurnStreamException(
-      ageRuleMessage,
-      requestId: trace.requestId,
-      code: ageRuleCode,
-    );
-    if (breaksRule(playerInput)) throw stopped();
     // What the turn sends, for the play screen's Last prompt view (#471).
     // Once: a resend to the backup sends the same messages.
     yield TurnPromptSent(prompt);
