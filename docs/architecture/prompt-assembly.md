@@ -115,9 +115,9 @@ length nothing changes.
 
 ## The age gate
 
-After the prompt is built and before the story request is sent, the code checks the player's input
-for sexual words with a child in the scene or named (`age_gate.dart`, #1049). The check and NPC
-action requests of the same turn have already been sent by then. The reply is checked as it
-streams when the campaign has a minor or has Explicit mode chosen, and the whole reply and its
-updates are checked before anything is saved. See
+The code checks for sexual words with a child in the scene or named (`age_gate.dart`, #1049). The
+player's input is checked at the start of the turn, before a death save is rolled or any request is
+sent. The reply is checked as it streams when the campaign has a minor or has Explicit mode chosen,
+and the whole reply and its updates are checked before anything is saved.
+See
 [Content limits](../features/play-and-story.md#content-limits).
