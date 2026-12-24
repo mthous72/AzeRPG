@@ -193,6 +193,7 @@ class JournalService {
               // marked >>, never shown to the player.
               for (final line in savedNpcIntentLines(turn['outcomes']))
                 'NPC action draw. $line',
+              ?savedSceneDangerLine(turn['outcomes']),
             ]
           : const [],
     );

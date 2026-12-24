@@ -8,6 +8,7 @@ import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
+import '../srd_monsters_loader.dart';
 import '../srd_rules_loader.dart';
 import '../settings/explicit_mode_store.dart';
 import 'campaign_opening.dart';
@@ -355,6 +356,7 @@ class DeviceTurnEngine {
     int historyBudget = appHistoryTokenBudget,
     String? turnId,
     List<NpcIntentDraw> intents = const [],
+    EncounterRoll? encounter,
     bool exampleDialogue = true,
   }) => _readable(trace, () async {
     final campaign = context.campaign;
@@ -452,6 +454,7 @@ class DeviceTurnEngine {
         npcRules: npcRules,
         npcActivity: true,
         npcIntent: npcIntentText(intents),
+        sceneDanger: encounter == null ? '' : sceneDangerText(encounter),
         startingPrompts: dealPrompts && turnId != null
             ? dealStartingPrompts(turnId)
             : const [],
@@ -646,6 +649,32 @@ class DeviceTurnEngine {
       hasExamples: examples.isNotEmpty,
     );
   });
+
+  /// The turn's roll for a random encounter, or null when the campaign has
+  /// none. With [quiet], such as on an opening or while someone is dying,
+  /// the scene is still scored but nothing is rolled. It never blocks the
+  /// turn: with no monster list the narration chooses the creature.
+  Future<EncounterRoll?> rollForEncounter({
+    required TurnContext context,
+    required List<Map<String, dynamic>> existing,
+    required String turnId,
+    bool quiet = false,
+  }) async {
+    if (!await _store.encountersOn(context.id)) return null;
+    final scene = savedSceneDanger(existing);
+    if (quiet || scene == null) return EncounterRoll(scene: scene);
+    var monsters = const <SrdMonster>[];
+    try {
+      monsters = await SrdMonstersLoader.shared.load();
+    } catch (_) {
+      // Unreadable or missing: the narration chooses.
+    }
+    final user = context.user;
+    final level = user == null
+        ? null
+        : (await _orNull(() => _mechanicalState(context, user.id)))?.level;
+    return rollEncounter(scene, turnId, monsters: monsters, level: level);
+  }
 
   /// The draw of what the NPCs do this turn (#835): asks the model for
   /// candidate actions for each NPC that may act, reads them, and draws one
@@ -976,6 +1005,7 @@ class DeviceTurnEngine {
     DeathSaveRoll? deathSave,
     List<DeathSaveRoll> deathSaves = const [],
     List<NpcIntentDraw> intents = const [],
+    EncounterRoll? encounter,
     String? opening,
   }) async {
     final saves = [?deathSave, ...deathSaves];
@@ -1060,6 +1090,7 @@ class DeviceTurnEngine {
         npcIds.isNotEmpty &&
         relationship &&
         _milestone(context, applied.campaign.primaryNpcState);
+    final danger = encounter == null ? null : sceneDangerAfter(turn, encounter);
     final shownWarnings = [...places.warnings, ...warnings.warnings];
     final outcomes = [
       if (turn.rulesResults.isNotEmpty)
@@ -1093,6 +1124,14 @@ class DeviceTurnEngine {
           'payload': npcIntentOutcomePayload(intents),
           'authoritative': false,
         }, env).json,
+      // The scene's danger and the encounter roll, for the director only.
+      // Kept on the turn, so Undo brings back the score before it.
+      if (danger?.payload case final payload?)
+        TurnOutcome.validate({
+          'kind': sceneDangerOutcomeKind,
+          'payload': payload,
+          'authoritative': false,
+        }, env).json,
     ];
     // An NPC state proposal that also carries a memory is applied twice, as
     // the state change and as the memory fact (#600); its ID is listed once.
@@ -1104,6 +1143,7 @@ class DeviceTurnEngine {
       ...facts.appliedIds,
       ...places.appliedIds,
       ...move.appliedIds,
+      ...?danger?.appliedIds,
     }.toList();
     // The move's version of a place wins: it ran on the places after the
     // location proposals.

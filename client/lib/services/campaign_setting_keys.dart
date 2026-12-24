@@ -84,6 +84,12 @@ abstract final class CampaignSettingKeys {
     effects: _preferenceEffects,
   );
 
+  /// Whether the campaign has random encounters, a preference.
+  static final encounters = CampaignSettingKey(
+    of: (id) => 'encounters:$id',
+    effects: _preferenceEffects,
+  );
+
   /// The "Don't ask" dismissal of the default models, a preference.
   static final defaultsDismissed = CampaignSettingKey(
     of: (id) => 'model_defaults_dismissed:$id',
@@ -108,6 +114,7 @@ abstract final class CampaignSettingKeys {
     pending,
     directorMode,
     npcIntent,
+    encounters,
     defaultsDismissed,
     startState,
   ];

@@ -28,11 +28,12 @@ The rules-campaign character sheet builder (#406, [ADR-012](docs/decisions/ADR-0
 | File | What it holds |
 | --- | --- |
 | `client/assets/srd/srd-5.2.1.json` | Names and numbers from the SRD 5.2.1: classes with their levels, subclasses, species, backgrounds, feats, equipment, and spell names, levels, schools and class lists. Six species (Half-Elf, Half-Orc, High Elf, Hill Dwarf, Lightfoot Halfling, Rock Gnome) are from the SRD 5.1: names, size, speed, trait names and ability score increases |
+| `client/assets/srd/monsters.json` | The name, size, type and challenge rating of SRD 5.2.1 creatures, for random encounters, with the terrains Open5e lists for the creature of the same name in its SRD 5.1 document. Made by `python tools/srd/convert_monsters.py --out client/assets/srd/monsters.json` |
 | `client/assets/srd/LICENSE.txt` | The attribution above, the changes notice and the license's disclaimer, shown under **Tools › Credits and licenses** |
 
 - **Source**: the Open5e API v2, document `srd-2024`, which the API lists as CC-BY-4.0 (`https://api.open5e.com/v2/documents/srd-2024/`).
 - **Cross-check**: the conversion compares its numbers and spell lists with the 5e-bits 2024 data ([5e-bits/5e-srd-api](https://github.com/5e-bits/5e-srd-api), MIT-licensed code). That data is used only for the comparison; nothing from it is bundled.
-- **No spell text**: no spell, feature, trait or item descriptions are bundled. Monsters and magic items are left out.
+- **No spell text**: no spell, feature, trait or item descriptions are bundled. Magic items are left out, and monsters have no statistics or text.
 - **Regenerate**: `python tools/srd/convert_srd.py --out client/assets/srd/srd-5.2.1.json` (needs the network; `--cache DIR` keeps the downloads and `--offline` converts from them). The script prints the equipment names it could not match to an item, which stay in the data as names.
 - **Size budget**: the JSON file may be at most 400 KiB (409,600 bytes); it is about 190 KB today. `client/test/srd_data_test.dart` enforces the budget and the data's integrity.
 

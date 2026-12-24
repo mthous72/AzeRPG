@@ -300,6 +300,9 @@ class TurnTrace {
   int npcIntentMilliseconds = 0;
   bool npcIntentFailed = false;
 
+  /// The kind of random encounter rolled this turn, a fixed word, or ''.
+  String encounter = '';
+
   /// Whether the model's answer on a check could not be read. The turn is
   /// then played without a check.
   bool checkDecisionUnreadable = false;

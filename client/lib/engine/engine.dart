@@ -71,6 +71,7 @@ export 'src/relationship_status.dart';
 export 'src/reply_json.dart';
 export 'src/rules.dart';
 export 'src/scene_presence.dart';
+export 'src/scene_danger.dart';
 export 'src/schema.dart';
 export 'src/sheet_derivation.dart';
 export 'src/sheet_summary.dart';

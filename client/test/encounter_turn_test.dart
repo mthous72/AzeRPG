@@ -1,0 +1,175 @@
+// Random encounters in played turns: off by default; on, the story's score is
+// kept with the turn, the next turn rolls against it, and the player is not
+// shown either.
+import 'dart:convert';
+
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/journal/journal_service.dart';
+import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/settings/advanced_features_store.dart';
+import 'package:azerpg_client/services/settings/encounters_store.dart';
+import 'package:azerpg_client/services/sx5/sx5_loader.dart';
+import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
+import 'package:azerpg_client/services/turns/local_turn_store.dart';
+import 'package:azerpg_client/services/turns/turn_provider.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'support/campaign_rows.dart';
+import 'support/fakes.dart';
+import 'support/memory_database.dart';
+import 'support/message_text.dart';
+import 'support/sse.dart';
+
+const campaignId = 'c';
+
+String reply({double? danger, String? terrain}) => jsonEncode({
+  'narration': 'The trees stir.',
+  'proposals': [
+    if (danger != null)
+      {
+        'type': 'scene_danger',
+        'updates': {'danger': danger, 'terrain': ?terrain},
+        'reason': 'The wood is dark.',
+      },
+  ],
+});
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late MemoryDatabase database;
+  late List<Map<String, dynamic>> requests;
+
+  /// Replies in order; a reply of `null` is a refused request.
+  DirectTurnProvider provider(List<String?> replies) => DirectTurnProvider(
+    store: LocalTurnStore(database, recapLabel: 'Recap'),
+    sx5: Sx5Loader(sourceUrl: ''),
+    openRouter: OpenRouterClient(
+      keyStore: FakeKeyStore(key: 'sk-test'),
+      httpClient: MockClient.streaming((request, body) async {
+        requests.add(
+          jsonDecode(await utf8.decoder.bind(body).join())
+              as Map<String, dynamic>,
+        );
+        final reply = replies[requests.length - 1];
+        if (reply == null) {
+          return http.StreamedResponse(
+            Stream.value(utf8.encode('{"error":{"message":"no"}}')),
+            400,
+          );
+        }
+        return sseResponse([
+          openRouterDelta(reply),
+          openRouterUsage(promptTokens: 10, completionTokens: 5, cost: 0.001),
+          openRouterDone,
+        ]);
+      }),
+    ),
+  );
+
+  Future<TurnTrace> play(DirectTurnProvider turns, String turnId) async {
+    final trace = TurnTrace('r');
+    await for (final _ in turns.stream(
+      trace,
+      campaignId: campaignId,
+      playerInput: 'Ari tells Edrin she will take the letter at first light.',
+      turnId: turnId,
+    )) {}
+    return trace;
+  }
+
+  String system(int request) =>
+      messageText((requests[request]['messages'] as List).first as Object);
+
+  Future<List<Map<String, dynamic>>> savedTurns() =>
+      LocalTurnStore(database, recapLabel: 'Recap').listTurns(campaignId);
+
+  setUp(() async {
+    database = MemoryDatabase();
+    requests = [];
+    await saveCampaignRows(database, campaignId);
+  });
+
+  Future<void> optionOn({bool advanced = true}) async {
+    await database.putSetting(AdvancedFeaturesStore.key, advanced);
+    await EncountersStore(database).set(campaignId, on: true);
+  }
+
+  /// A turn ID whose roll in [scene] hits, or misses.
+  String idThat({required bool hits, required SceneDanger scene}) => [
+    for (var i = 0; i < 500; i++) 'turn-$i',
+  ].firstWhere((id) => (rollEncounter(scene, id).encounter != null) == hits);
+
+  const wood = SceneDanger(danger: 1, terrain: 'forest', quietTurns: 1);
+
+  test('off by default, and off without Advanced features', () async {
+    await play(provider([reply(danger: 1)]), 'a');
+    expect(system(0), isNot(contains('scene_danger')));
+    expect((await savedTurns()).single.containsKey('outcomes'), isFalse);
+    await optionOn(advanced: false);
+    requests.clear();
+    await play(provider([reply()]), 'b');
+    expect(system(0), isNot(contains('scene_danger')));
+  });
+
+  test('the story is asked for a score, then the engine rolls on it', () async {
+    await optionOn();
+    final first = await play(
+      provider([reply(danger: 1, terrain: 'forest')]),
+      'first',
+    );
+    expect(first.encounter, '');
+    expect(system(0), contains('has not been scored'));
+
+    requests.clear();
+    final id = idThat(hits: true, scene: wood);
+    final trace = await play(provider([reply()]), id);
+    // No extra model call.
+    expect(requests, hasLength(1));
+    expect(trace.encounter, isNotEmpty);
+    expect(system(0), contains('Something unexpected happens this turn'));
+
+    final turns = await savedTurns();
+    final scene = savedSceneDanger(turns)!;
+    expect(scene.danger, 1);
+    expect(scene.hadEncounter, isTrue);
+    expect(scene.quietTurns, 0);
+
+    final record = TurnRecord.fromJson(turns.last);
+    expect(record.checks, isEmpty);
+    expect(record.warnings, isEmpty);
+    final journal = JournalService(database);
+    for (final entry in await journal.load(campaignId)) {
+      expect(entry.directorNotes, isEmpty);
+    }
+    expect(
+      [
+        for (final e in await journal.load(campaignId, director: true))
+          ...e.directorNotes,
+      ].join('\n'),
+      contains('Scene danger 1.0, forest. Encounter chance 44%'),
+    );
+  });
+
+  test('a creature from the bundled list reaches the narration', () async {
+    await optionOn();
+    await play(provider([reply(danger: 1, terrain: 'forest')]), 'first');
+    final id = [for (var i = 0; i < 500; i++) 'turn-$i'].firstWhere(
+      (id) => rollEncounter(wood, id).encounter?.kind == EncounterKind.creature,
+    );
+    requests.clear();
+    await play(provider([reply()]), id);
+    expect(system(0), contains('It is a '));
+  });
+
+  test('a safe scene stays quiet whatever the roll', () async {
+    await optionOn();
+    await play(provider([reply(danger: -1)]), 'first');
+    requests.clear();
+    final id = idThat(hits: true, scene: wood);
+    expect((await play(provider([reply()]), id)).encounter, '');
+    expect(system(0), contains("The scene's danger is -1.0."));
+    expect(system(0), isNot(contains('Something unexpected')));
+  });
+}

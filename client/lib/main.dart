@@ -642,6 +642,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
     directorMode: services.directorMode,
     turnEvents: services.turnEvents,
     npcIntent: services.npcIntent,
+    encounters: services.encounters,
     defaultModels: services.defaultModels,
     story: services.storyExporter,
     saveStory: widget.saveBundle,

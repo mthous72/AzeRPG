@@ -459,6 +459,13 @@ class DirectTurnProvider implements TurnProvider {
         yield used;
       }
     }
+    final encounter = await engine.rollForEncounter(
+      context: context,
+      existing: existing,
+      turnId: id,
+      quiet: opening || deathSaves.isNotEmpty,
+    );
+    trace.encounter = encounter?.encounter?.kind.word ?? '';
     Future<DeviceTurnPrompt> build(
       int historyBudget, {
       bool exampleDialogue = true,
@@ -478,6 +485,7 @@ class DirectTurnProvider implements TurnProvider {
       historyBudget: historyBudget,
       turnId: id,
       intents: intents,
+      encounter: encounter,
       exampleDialogue: exampleDialogue,
     );
     // Fitted to the model's context, when it is known (#531): a null
@@ -698,6 +706,7 @@ class DirectTurnProvider implements TurnProvider {
       check: check,
       deathSaves: deathSaves,
       intents: intents,
+      encounter: encounter,
       opening: !opening
           ? null
           : openingParts?.cardGreeting != null

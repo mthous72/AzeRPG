@@ -236,6 +236,7 @@ class TurnStreamClient {
         'npc_intent_drawn': trace.npcIntentDrawn,
         'npc_intent_ms': trace.npcIntentMilliseconds,
         'npc_intent_failed': trace.npcIntentFailed,
+        'encounter': trace.encounter,
         'check_decision_unreadable': trace.checkDecisionUnreadable,
         'check_actor_unknown': trace.checkActorUnknown,
         'check_actor_down': trace.checkActorDown,

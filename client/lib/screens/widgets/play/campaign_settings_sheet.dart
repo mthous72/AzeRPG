@@ -18,12 +18,14 @@ import '../../../services/openrouter_model_catalog.dart';
 import '../../../services/places/place_editor.dart' show PlaceEditException;
 import '../../../services/places/places_service.dart';
 import '../../../services/settings/director_mode_store.dart';
+import '../../../services/settings/encounters_store.dart';
 import '../../../services/settings/first_use_store.dart';
 import '../../../services/settings/npc_intent_store.dart';
 import '../../../services/user_messages.dart' show describeFailure;
 import '../../../theme/storybook_theme.dart';
 import '../campaign_model_panel.dart';
 import '../director_mode.dart';
+import '../encounters_panel.dart';
 import '../house_rules_field.dart';
 import '../loader.dart';
 import '../messages.dart';
@@ -40,6 +42,7 @@ enum CampaignSetting {
   contentLimits,
   model,
   npcActions,
+  encounters,
   newPlaces,
 }
 
@@ -55,6 +58,7 @@ class CampaignSettingsServices {
     this.houseRules,
     this.modelSettings,
     this.npcIntent,
+    this.encounters,
     this.relationshipPace,
     this.places,
     this.directorMode,
@@ -77,6 +81,7 @@ class CampaignSettingsServices {
   final HouseRulesService? houseRules;
   final CampaignModelSettingsService? modelSettings;
   final NpcIntentStore? npcIntent;
+  final EncountersStore? encounters;
   final RelationshipPaceService? relationshipPace;
   final PlacesService? places;
   final DirectorModeStore? directorMode;
@@ -120,6 +125,7 @@ const _dotOf = {
   CampaignSetting.contentLimits: NewDotIds.sheetContentLimits,
   CampaignSetting.model: NewDotIds.sheetModel,
   CampaignSetting.npcActions: NewDotIds.sheetNpcActions,
+  CampaignSetting.encounters: NewDotIds.sheetEncounters,
   CampaignSetting.newPlaces: NewDotIds.sheetNewPlaces,
 };
 
@@ -199,6 +205,14 @@ class CampaignSettingsSheet extends StatelessWidget {
           dotId: NewDotIds.sheetNpcActions,
           title: 'NPC actions',
           body: _npcActions(s.npcIntent!),
+        ),
+      if (advanced && s.encounters != null)
+        _section(
+          setting: CampaignSetting.encounters,
+          sectionKey: 'encounters',
+          dotId: NewDotIds.sheetEncounters,
+          title: 'Encounters',
+          body: _encounters(s.encounters!),
         ),
       if (advanced && s.places != null)
         _section(
@@ -386,6 +400,27 @@ class CampaignSettingsSheet extends StatelessWidget {
           try {
             await store.set(id, on: chosen);
             if (context.mounted) context.showMessage('NPC actions saved.');
+          } catch (_) {
+            if (context.mounted) {
+              context.showMessage('The setting could not be saved.');
+            }
+          }
+        },
+      ),
+    );
+  }
+
+  Widget _encounters(EncountersStore store) {
+    final id = services.campaignId;
+    return _Loaded<bool>(
+      load: () => store.isOn(id),
+      builder: (context, current) => EncountersPanel(
+        current: current,
+        onSave: (chosen) async {
+          if (chosen == current) return;
+          try {
+            await store.set(id, on: chosen);
+            if (context.mounted) context.showMessage('Encounters saved.');
           } catch (_) {
             if (context.mounted) {
               context.showMessage('The setting could not be saved.');

@@ -48,6 +48,7 @@ abstract final class NewDotIds {
   static const sheetContentLimits = 'sheet-content-limits';
   static const sheetModel = 'sheet-model';
   static const sheetNpcActions = 'sheet-npc-actions';
+  static const sheetEncounters = 'sheet-encounters';
   static const sheetNewPlaces = 'sheet-new-places';
 
   /// The dots on the play settings sheet's sections, each cleared when its
@@ -58,6 +59,7 @@ abstract final class NewDotIds {
     sheetContentLimits,
     sheetModel,
     sheetNpcActions,
+    sheetEncounters,
     sheetNewPlaces,
   ];
 

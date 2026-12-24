@@ -6,6 +6,7 @@ import '../engine_campaign.dart' as engine_campaign show engineCampaignOf;
 import '../engine_state_store.dart';
 import '../local_database.dart';
 import '../settings/advanced_features_store.dart';
+import '../settings/encounters_store.dart';
 import '../settings/npc_intent_store.dart';
 import '../local_recap.dart';
 import '../snapshot_chain.dart';
@@ -53,6 +54,13 @@ class LocalTurnStore {
   Future<bool> npcIntentOn(String campaignId) async {
     if (!await advancedFeaturesOn()) return false;
     return NpcIntentStore(_database).isOn(campaignId);
+  }
+
+  /// Whether [campaignId] has random encounters: the campaign's choice, and
+  /// only while advanced features are on.
+  Future<bool> encountersOn(String campaignId) async {
+    if (!await advancedFeaturesOn()) return false;
+    return EncountersStore(_database).isOn(campaignId);
   }
 
   Future<List<Map<String, dynamic>>> listTurns(String campaignId) =>

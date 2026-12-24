@@ -33,6 +33,7 @@ import '../services/portable/story_exporter.dart';
 import '../services/provider_mode.dart';
 import '../services/secure_key_store.dart';
 import '../services/settings/director_mode_store.dart';
+import '../services/settings/encounters_store.dart';
 import '../services/settings/npc_intent_store.dart';
 import '../services/settings/read_aloud_settings_store.dart';
 import '../services/settings/first_use_store.dart';
@@ -100,6 +101,7 @@ class ConversationPage extends StatefulWidget {
     this.directorMode,
     this.turnEvents,
     this.npcIntent,
+    this.encounters,
     this.defaultModels,
     this.story,
     this.saveStory,
@@ -203,6 +205,9 @@ class ConversationPage extends StatefulWidget {
   /// Each campaign's NPC action draw (#835), offered with Advanced
   /// features. Null hides the action.
   final NpcIntentStore? npcIntent;
+
+  /// Each campaign's random encounters setting.
+  final EncountersStore? encounters;
 
   /// The default models (#510): in direct mode the screen says when the
   /// campaign's models differ from them, and the Model dialog can make the
@@ -876,6 +881,7 @@ class _ConversationPageState extends State<ConversationPage>
         relationshipPace: widget.relationshipPace,
         modelSettings: widget.modelSettings,
         npcIntent: widget.npcIntent,
+        encounters: widget.encounters,
         places: widget.places,
         directorMode: widget.directorMode,
         models: widget.models,
@@ -1139,7 +1145,8 @@ class _ConversationPageState extends State<ConversationPage>
         widget.contentLimits != null ||
         widget.houseRules != null ||
         widget.modelSettings != null ||
-        widget.npcIntent != null;
+        widget.npcIntent != null ||
+        widget.encounters != null;
     final settings = !hasSettings
         ? null
         : PlayAction(

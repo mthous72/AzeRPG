@@ -31,7 +31,9 @@ The rules content must be redistributable offline, with its license. The researc
    [CREDITS.md](../../CREDITS.md#game-rules-content).
 2. **Trimmed content.** Names and numbers only: classes with their 20 levels, subclasses, species,
    backgrounds, feats, equipment, and spell names, levels, schools and class lists. No spell,
-   feature, trait or item text. Monsters and magic items are left out. A test holds the asset to
+   feature, trait or item text. Monsters and magic items are left out
+   (amended: `client/assets/srd/monsters.json` has creatures' names, sizes, types, challenge ratings
+   and terrains for random encounters, still with no statistics or text). A test holds the asset to
    400 KiB and checks that no spell record carries text.
 3. **Data model.** The sheet (the player's choices and overrides) is a device-only engine model,
    `CharacterSheet` in `client/lib/engine/src/character_sheet.dart`, stored at the card's
