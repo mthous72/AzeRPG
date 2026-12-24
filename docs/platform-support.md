@@ -467,11 +467,18 @@ which use no mechanics, are the same in both styles.
 Each campaign on the device is one of two types (`client/lib/engine/src/campaign_type.dart`), kept
 in its row's `campaign_type`:
 
-- **Adventure**, the default and the type of every campaign made before campaign types: acts,
+- **Adventure**, the type of a campaign with no main NPC and of every campaign made before campaign types: acts,
   scenes and beats with objectives to reach, as described below.
 - **Relationship**: relationship roleplay, such as a friendship, a romance, a rivalry or family
   drama. The story follows the arc of the relationship between the player character and the
   primary NPC rather than a quest.
+
+A new campaign with both a player character and a main NPC is a relationship that starts at
+Strangers unless the player chooses otherwise (#1067). With Advanced features on, that also makes
+its default play style Story (no dice); an adventure's is D&D 5e. Choosing a play style, or changing
+the engine rules, before adding the second character keeps that choice. In Simple mode, **Off
+(adventure)** makes an adventure, and so does a card suggested as one (#667). A row with no stored
+type is still read as an adventure.
 
 A relationship campaign differs in four places:
 

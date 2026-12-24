@@ -191,7 +191,7 @@ void main() {
     expect(row['relationship_start'], 'close');
   });
 
-  testWidgets('a card with no relationship leaves Off', (tester) async {
+  testWidgets('a card with no relationship sets Off', (tester) async {
     await open(tester);
     await importCharacter(tester);
     await addNpc(tester, 'Brann');
@@ -211,19 +211,19 @@ void main() {
           client.reply = (_) => '{"type": "relationship", "start": "married"}',
     ),
   ]) {
-    testWidgets('$name leaves Off and shows no error', (tester) async {
+    testWidgets('$name leaves Strangers and shows no error', (tester) async {
       setUpClient(client);
       await open(tester);
       await importCharacter(tester);
       await addNpc(tester, 'Edrin', scenario: _spouse);
 
       expect(client.users, hasLength(1));
-      expect(selected(tester, 'relationship-start-off'), isTrue);
+      expect(selected(tester, 'relationship-start-uncertain'), isTrue);
       expect(note(), findsNothing);
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
       expect(find.textContaining('unreachable'), findsNothing);
-      expect((await play(tester))['campaign_type'], CampaignType.adventure);
+      expect((await play(tester))['campaign_type'], CampaignType.relationship);
     });
   }
 
@@ -271,6 +271,21 @@ void main() {
     expect((await play(tester))['relationship_start'], 'hostile');
   });
 
+  testWidgets('a late suggestion never replaces Off (#1067)', (tester) async {
+    final reply = Completer<String>();
+    client.pending = reply;
+    await open(tester);
+    await importCharacter(tester);
+    await addNpc(tester, 'Edrin', scenario: _spouse);
+    await tapKey(tester, const Key('relationship-start-off'));
+
+    reply.complete('{"type": "relationship", "start": "close"}');
+    await tester.pumpAndSettle();
+
+    expect(selected(tester, 'relationship-start-off'), isTrue);
+    expect((await play(tester))['campaign_type'], CampaignType.adventure);
+  });
+
   testWidgets('a choice made before an NPC is replaced stays', (tester) async {
     await open(tester);
     await importCharacter(tester);
@@ -315,7 +330,9 @@ void main() {
     reply.complete('{"type": "relationship", "start": "close"}');
     await tester.pumpAndSettle();
 
-    expect(row['campaign_type'], CampaignType.adventure);
+    // The default the player saw, not the late suggestion.
+    expect(row['campaign_type'], CampaignType.relationship);
+    expect(row['relationship_start'], isNot('close'));
   });
 
   testWidgets('without a suggester (offline) no model is asked', (
@@ -326,6 +343,6 @@ void main() {
     await addNpc(tester, 'Edrin', scenario: _spouse);
 
     expect(client.users, isEmpty);
-    expect(selected(tester, 'relationship-start-off'), isTrue);
+    expect(selected(tester, 'relationship-start-uncertain'), isTrue);
   });
 }

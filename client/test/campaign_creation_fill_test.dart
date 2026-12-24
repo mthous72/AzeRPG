@@ -13,6 +13,7 @@ import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/campaigns/campaign_fill_generator.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
+import 'package:azerpg_client/services/campaigns/relationship_pace_service.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -167,6 +168,7 @@ void main() {
           onCreated: (campaign) => created.add(campaign.title),
           playStyles: true,
           fillGenerator: offline ? null : generator,
+          relationshipPace: RelationshipPaceService(MemoryDatabase()),
         ),
       ),
     );
@@ -215,6 +217,80 @@ void main() {
         find.byKey(const Key('campaign-type-choice')).first,
       )
       .selected;
+
+  group('the default type (#1067)', () {
+    Future<Map<String, Object?>> create(WidgetTester tester) async {
+      await enter(tester, field('title'), 'Ash Coast');
+      await tap(tester, find.text('Create and play'));
+      return store.calls.single;
+    }
+
+    testWidgets('two characters make a relationship, Story (no dice)', (
+      tester,
+    ) async {
+      await open(tester);
+      await attach(tester, 'Ari');
+      await attach(tester, 'Edrin');
+
+      final call = await create(tester);
+      expect(call['campaignType'], CampaignType.relationship);
+      expect(call['relationshipStart'], RelationshipBand.uncertain);
+      expect(call['playStyle'], PlayStyle.narrative);
+    });
+
+    testWidgets('one character makes an adventure, D&D 5e', (tester) async {
+      await open(tester);
+      await attach(tester, 'Ari');
+
+      final call = await create(tester);
+      expect(call['campaignType'], CampaignType.adventure);
+      expect(call['playStyle'], PlayStyle.rules);
+    });
+
+    testWidgets('a play style chosen first stays with a second character', (
+      tester,
+    ) async {
+      await open(tester);
+      await attach(tester, 'Ari');
+      await tap(tester, find.text('Story (no dice)'));
+      await tap(tester, find.text('D&D 5e'));
+      await attach(tester, 'Edrin');
+
+      final call = await create(tester);
+      expect(call['campaignType'], CampaignType.relationship);
+      expect(call['playStyle'], PlayStyle.rules);
+    });
+
+    testWidgets('a chosen adventure stays when a character is edited', (
+      tester,
+    ) async {
+      await open(tester);
+      await attach(tester, 'Ari');
+      await attach(tester, 'Edrin');
+      await tap(tester, find.text('Adventure'));
+      await tap(tester, find.text('Edit').last);
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Bree');
+      await tap(tester, find.text('Save character'));
+      expect(find.text('Bree'), findsWidgets);
+
+      final call = await create(tester);
+      expect(call['campaignType'], CampaignType.adventure);
+      expect(call['playStyle'], PlayStyle.rules);
+    });
+
+    testWidgets('choosing a pace keeps the relationship in Fill in the rest', (
+      tester,
+    ) async {
+      await open(tester);
+      await attach(tester, 'Ari');
+      await attach(tester, 'Edrin');
+      await tap(tester, find.byKey(const Key('relationship-pace-slow')));
+
+      await fill(tester);
+
+      expect(fieldsToWrite(0), isNot(contains('campaign_type')));
+    });
+  });
 
   group('Expand and Clear', () {
     const fields = {
@@ -520,8 +596,16 @@ void main() {
           findsOneWidget,
         );
         expect(find.byKey(const Key('fill-start-na')), findsNothing);
-        // Not applied yet.
-        expect(typeSelection(tester), {CampaignType.adventure});
+        // Not applied yet: still the default, starting at Strangers.
+        expect(typeSelection(tester), {CampaignType.relationship});
+        expect(
+          tester
+              .widget<ListTile>(
+                find.byKey(const Key('relationship-start-uncertain')).first,
+              )
+              .selected,
+          isTrue,
+        );
 
         await tap(tester, find.byKey(const Key('fill-accept')));
 
@@ -596,7 +680,8 @@ void main() {
       expect(find.byKey(const Key('fill-type-start')), findsNothing);
       expect(suggestion('premise'), findsOneWidget);
       await tap(tester, find.byKey(const Key('fill-accept')));
-      expect(typeSelection(tester), {CampaignType.adventure});
+      // The cleared suggestion leaves the default.
+      expect(typeSelection(tester), {CampaignType.relationship});
     });
 
     testWidgets('a type the player chose is never replaced', (tester) async {
@@ -604,8 +689,6 @@ void main() {
       await open(tester);
       await attach(tester, 'Ari');
       await attach(tester, 'Edrin');
-      // Chose a relationship, then an adventure.
-      await tap(tester, find.text('Relationship'));
       await tap(tester, find.text('Adventure'));
 
       await fill(tester);
@@ -629,6 +712,8 @@ void main() {
         await open(tester);
         await attach(tester, 'Ari');
         await attach(tester, 'Edrin');
+        // Chose an adventure, then a relationship.
+        await tap(tester, find.text('Adventure'));
         await tap(tester, find.text('Relationship'));
 
         await fill(tester);
@@ -650,15 +735,16 @@ void main() {
     );
 
     testWidgets('a start the player chose is kept', (tester) async {
-      answer['campaign_type'] = 'relationship';
+      answer['campaign_type'] = 'adventure';
       await open(tester);
       await attach(tester, 'Ari');
       await attach(tester, 'Edrin');
-      await tap(tester, find.text('Relationship'));
       await tap(tester, find.byKey(const Key('relationship-start-hostile')));
 
       await fill(tester);
 
+      // Choosing where it starts chooses a relationship too (#1067).
+      expect(fieldsToWrite(0), isNot(contains('campaign_type')));
       expect(fieldsToWrite(0), isNot(contains('relationship_start')));
       expect(find.byKey(const Key('fill-type-start')), findsNothing);
       await tap(tester, find.byKey(const Key('fill-accept')));
