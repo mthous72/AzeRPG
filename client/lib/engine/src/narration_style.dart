@@ -17,6 +17,8 @@ import 'content_limits.dart' show heatPlayerCharacterRule;
 String narrationStyleContract(String userName, {bool npcRules = true}) =>
     'Write the narration as the story\'s narrator. Each reply answers the player\'s latest action.\n'
     '- Start with what happens as a result. Do not restate or paraphrase what the player wrote.\n'
+    '- When $userName does several things at once, show the effect of each one, in order. Whatever they give, use or call on, such as an ability, a spell or an item, visibly does something, and whoever receives it reacts.\n'
+    '- When $userName attacks, say what that attack does before a companion adds to it. Companions help, but they do not take over what $userName set out to do.\n'
     '- Write in the third person and call the player character $userName, even when the player writes "I".\n'
     '- Be concrete. When $userName looks, reads, listens or asks, say what they find: the actual words, names, objects and details. '
     'Reveal something real and let it raise the next question, rather than hinting vaguely.\n'

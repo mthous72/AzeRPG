@@ -305,7 +305,7 @@ void main() {
   });
 
   group('the mechanics text', () {
-    test('a player story reads byte for byte as before', () {
+    test('the text of a player story, byte for byte', () {
       final text = mechanicsInstructions(
         player: npc('Ari', state()),
         npc: npc('Edrin', state(current: 8, maximum: 8)),
@@ -316,9 +316,10 @@ void main() {
         '- Ari (the player character): 10 of 10 hit points; no conditions\n'
         '- Edrin (the NPC): 8 of 8 hit points; no conditions\n'
         'When this turn\'s narration hurts, heals or changes the condition of either of them, add one proposal for each change:\n'
-        '{"type": "mechanical_change", "updates": {"character": "player" or "npc", "change": "<change>", "amount": <whole number>, "condition": "<condition>"}, "reason": "<what happened>"}\n'
-        '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition".\n'
+        '{"type": "mechanical_change", "updates": {"character": "player" or "npc", "change": "<change>", "severity": "<severity>", "with": "<source>", "by": "<name>", "condition": "<condition>"}, "reason": "<what happened>"}\n'
+        '"change" is "damage" with "severity", "healing" with "with" and "by", or "condition_added" or "condition_removed" with "condition".\n'
         '$conditionInstruction\n'
+        '$rolledHarmInstruction\n'
         'Only propose damage or healing for a character whose hit points are recorded. A character at 0 hit points is unconscious until healed.\n'
         'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.',
       );

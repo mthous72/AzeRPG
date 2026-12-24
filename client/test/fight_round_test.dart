@@ -1,0 +1,464 @@
+// The attacks the engine rolls in a fight (#1081): to hit, damage, saves,
+// spells and what each needs, from numbers and dice alone.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'engine/srd_support.dart' show sheetJson;
+
+const env = EngineEnv();
+
+Map<String, dynamic> asset(String name) =>
+    jsonDecode(File('assets/srd/$name').readAsStringSync())
+        as Map<String, dynamic>;
+
+final rules = SrdRules.fromJson(asset('srd-5.2.1.json'));
+final spells = [
+  for (final spell in asset('spell_damage.json')['spells'] as List)
+    SpellDamage.fromJson(spell as Map<String, dynamic>),
+];
+
+MechanicalCharacter hero(
+  String name, {
+  int hitPoints = 40,
+  int armorClass = 14,
+  int strength = 10,
+  int dexterity = 16,
+  int wisdom = 10,
+  List<String> items = const ['Shortsword', 'Shortbow', 'Arrows (x20)', '7 GP'],
+  List<String> conditions = const [],
+  Map<String, int> resources = const {},
+}) => MechanicalCharacter(
+  characterId: 'id-$name',
+  name: name,
+  state: MechanicalState.validate({
+    'level': 5,
+    'proficiency_bonus': 3,
+    'armor_class': armorClass,
+    'hit_points_current': hitPoints,
+    'hit_points_maximum': 40,
+    'inventory': items,
+    'conditions': conditions,
+    'resources': resources,
+    'ability_scores': {
+      'strength': strength,
+      'dexterity': dexterity,
+      'constitution': 10,
+      'intelligence': 10,
+      'wisdom': wisdom,
+      'charisma': 10,
+    },
+  }, env),
+);
+
+Foe wolf(
+  String name, {
+  int hitPoints = 200,
+  int armorClass = 12,
+  String? attack = 'Bite +4, 1d6+2 piercing',
+}) => Foe(
+  name: name,
+  armorClass: armorClass,
+  hitPoints: hitPoints,
+  maximum: 200,
+  attack: attack,
+  saves: const [2, 2, 1, -4, 1, -2],
+);
+
+FightRound roll(
+  List<PlannedAttack> attacks, {
+  required List<Foe> foes,
+  Map<String, MechanicalCharacter>? heroes,
+  Map<String, CharacterSheet> sheets = const {},
+  Set<String> holding = const {},
+  bool ready = true,
+  String turnId = 't',
+}) {
+  final characters = heroes ?? {'player': hero('Ari')};
+  return rollRound(
+    FightPlan(attacks: attacks, holding: holding),
+    fight: Fight(foes),
+    ready: {
+      if (ready)
+        for (final foe in foes) foe.name,
+    },
+    characters: {
+      ...characters,
+      for (final foe in foes) foe.name: foe.character(env),
+    },
+    sheets: {
+      for (final MapEntry(:key, :value) in characters.entries)
+        key: FighterSheet(
+          sheet: sheets[key],
+          stats: CheckStats.of(value.state, sheet: sheets[key]),
+        ),
+    },
+    turnId: turnId,
+    rules: rules,
+    spells: spells,
+  );
+}
+
+PlannedAttack on(String attacker, String target, [String? using]) =>
+    (attacker: attacker, target: target, using: using);
+
+CharacterSheet sheet(
+  List<(String, int)> classes, [
+  List<String> known = const [],
+]) => CharacterSheet.validate({
+  for (final MapEntry(:key, :value) in sheetJson().entries)
+    if (!const {'class', 'level', 'subclass'}.contains(key)) key: value,
+  'classes': [
+    for (final (key, level) in classes)
+      {'class': key, 'level': level, 'subclass': level >= 3 ? 'any' : null},
+  ],
+  'last_levelled_class': classes.last.$1,
+  'spells': [
+    for (final spell in known) {'spell': skillKey(spell)},
+  ],
+});
+
+int hp(FightRound round, String key) =>
+    round.characters[key]!.state.hitPointsCurrent!;
+
+void main() {
+  test('every listed attack and spell can be rolled', () {
+    for (final monster in asset('monsters.json')['monsters'] as List) {
+      final json = monster as Map<String, dynamic>;
+      expect(json['saves'], hasLength(6), reason: json['name'] as String);
+      final attack = json['attack'] as String?;
+      expect(attack, isNotNull, reason: json['name'] as String);
+      final dice = attack!.split(', ').last.split(' ').first;
+      expect(Dice.parse(dice), isNotNull, reason: attack);
+    }
+    expect(spells, hasLength(50));
+    final listed = {for (final spell in rules.spells) spell.name: spell.level};
+    for (final spell in spells) {
+      expect(listed[spell.name], spell.level, reason: spell.name);
+      expect(spell.save == null || checkAbilities.contains(spell.save), isTrue);
+    }
+  });
+
+  test('to hit and damage follow the dice, over many turns', () {
+    var hits = 0, crits = 0;
+    for (var i = 0; i < 1000; i++) {
+      final round = roll(
+        [on('Ari', 'Wolf', 'Shortsword')],
+        foes: [wolf('Wolf')],
+        holding: {'wolf'},
+        turnId: 't$i',
+      );
+      final line = round.rolls.single;
+      final found = RegExp(
+        r'with Shortsword: (\d+) \+ 6 = (\d+) against armor class 12',
+      ).firstMatch(line);
+      expect(found, isNotNull, reason: line);
+      final die = int.parse(found![1]!);
+      final lost = 200 - hp(round, 'Wolf');
+      if (die == 20) {
+        crits++;
+        expect(lost, inInclusiveRange(5, 15));
+      } else if (die != 1 && die + 6 >= 12) {
+        expect(lost, inInclusiveRange(4, 9));
+        expect(line, contains('for $lost piercing damage'));
+      } else {
+        expect(lost, 0);
+        expect(line, endsWith('a miss.'));
+      }
+      if (lost > 0) hits++;
+    }
+    // +6 against 12 hits on a 6 or more: three times in four.
+    expect(hits, inInclusiveRange(690, 810));
+    expect(crits, inInclusiveRange(25, 80));
+  });
+
+  test('the same turn rolls the same, another does not', () {
+    List<String> lines(String id) =>
+        roll([on('Ari', 'Wolf')], foes: [wolf('Wolf')], turnId: id).rolls;
+    expect(lines('a'), lines('a'));
+    expect(
+      {for (var i = 0; i < 9; i++) lines('$i').join()}.length,
+      greaterThan(5),
+    );
+  });
+
+  test('foes strike unless they hold, are new, or have fallen', () {
+    final foes = [wolf('Wolf 1'), wolf('Wolf 2')];
+    expect(roll([], foes: foes).rolls, hasLength(2));
+    expect(roll([], foes: foes, ready: false).rolls, isEmpty);
+    expect(roll([], foes: foes, holding: {'wolf 1'}).rolls, hasLength(1));
+    expect(roll([], foes: foes, holding: {'wolf'}).rolls, isEmpty);
+    final round = roll([], foes: foes);
+    expect(round.rolls.first, contains('Wolf 1 attacks Ari with Bite: '));
+    expect(round.rolls.first, contains('against armor class 14'));
+    // One killed first does not strike back.
+    for (var i = 0; i < 30; i++) {
+      final fight = roll(
+        [on('Ari', 'Wolf')],
+        foes: [wolf('Wolf', hitPoints: 1)],
+        turnId: '$i',
+      );
+      expect(fight.rolls, hasLength(hp(fight, 'Wolf') == 0 ? 1 : 2));
+    }
+  });
+
+  test('a foe with no listed attack, and one that strikes a companion', () {
+    final heroes = {'player': hero('Ari'), 'Bea': hero('Bea')};
+    final round = roll(
+      [on('Thing', 'Bea', 'claws')],
+      heroes: heroes,
+      foes: [wolf('Thing', attack: null)],
+    );
+    expect(round.rolls.single, contains('Thing attacks Bea with its attack'));
+  });
+
+  test('companions fight beside the player, who goes first', () {
+    final round = roll(
+      [on('Bea', 'Wolf', 'bow'), on('Ari', 'Wolf')],
+      heroes: {'player': hero('Ari'), 'Bea': hero('Bea')},
+      foes: [wolf('Wolf')],
+      holding: {'wolf'},
+    );
+    expect(round.rolls.first, startsWith('Ari attacks Wolf with '));
+    expect(round.rolls.last, startsWith('Bea attacks Wolf with Shortbow'));
+  });
+
+  test('those who are down, stunned or unknown do not attack', () {
+    for (final ari in [
+      hero('Ari', hitPoints: 0),
+      hero('Ari', conditions: ['Stunned']),
+    ]) {
+      final round = roll(
+        [on('Ari', 'Wolf')],
+        heroes: {'player': ari},
+        foes: [wolf('Wolf')],
+        holding: {'wolf'},
+      );
+      expect(round.rolls, isEmpty);
+    }
+    expect(
+      roll(
+        [on('Nobody', 'Wolf'), on('Ari', 'Nobody'), on('Ari', 'Ari')],
+        foes: [wolf('Wolf')],
+        holding: {'wolf'},
+      ).rolls,
+      isEmpty,
+    );
+  });
+
+  test('conditions give advantage and disadvantage', () {
+    String line(List<String> own, List<String> theirs, String weapon) => roll(
+      [on('Ari', 'Bea', weapon)],
+      heroes: {
+        'player': hero('Ari', conditions: own),
+        'Bea': hero('Bea', conditions: theirs),
+      },
+      foes: const [],
+    ).rolls.single;
+    expect(line([], ['Prone'], 'Shortsword'), contains('with advantage'));
+    expect(line([], ['Prone'], 'Shortbow'), contains('with disadvantage'));
+    expect(line(['Poisoned'], [], 'Shortsword'), contains('with disadvantage'));
+    expect(
+      line(['Poisoned'], ['Prone'], 'Shortsword'),
+      isNot(contains('advantage')),
+    );
+  });
+
+  test('Sneak Attack needs help or advantage, once a turn', () {
+    FightRound rogue(List<PlannedAttack> attacks, int i) => roll(
+      attacks,
+      heroes: {'player': hero('Ari'), 'Bea': hero('Bea')},
+      sheets: {
+        'player': sheet([('rogue', 4), ('bard', 1)]),
+      },
+      foes: [wolf('Wolf', armorClass: 5)],
+      holding: {'wolf'},
+      turnId: '$i',
+    );
+    var sneaked = 0;
+    for (var i = 0; i < 40; i++) {
+      expect(
+        rogue([on('Ari', 'Wolf')], i).rolls.single,
+        isNot(contains('Sneak')),
+      );
+      final helped = rogue([on('Ari', 'Wolf'), on('Bea', 'Wolf')], i).rolls;
+      if (helped.first.contains('Sneak Attack included')) sneaked++;
+      expect(helped.last, isNot(contains('Sneak')));
+    }
+    expect(sneaked, greaterThan(30));
+  });
+
+  test('a martial class of level 5 attacks twice', () {
+    final round = roll(
+      [on('Ari', 'Wolf')],
+      sheets: {
+        'player': sheet([('fighter', 5)]),
+      },
+      foes: [wolf('Wolf')],
+      holding: {'wolf'},
+    );
+    expect(round.rolls, hasLength(2));
+  });
+
+  test('a weapon they do not carry is not made up', () {
+    String line(String using, List<String> items) => roll(
+      [on('Ari', 'Wolf', using)],
+      heroes: {'player': hero('Ari', items: items)},
+      foes: [wolf('Wolf')],
+      holding: {'wolf'},
+    ).rolls.single;
+    expect(line('Greatsword', ['Dagger']), contains('with Dagger'));
+    expect(line('my trusty bow', ['Dagger', 'Longbow']), contains('Longbow'));
+    expect(line('sword', ['+1 Longsword']), contains('+1 Longsword'));
+    expect(line('Greatsword', ['Rope']), contains('an unarmed strike'));
+  });
+
+  test('a spell: slots, saves, and only those they know', () {
+    final cleric = {
+      'player': sheet([('cleric', 5)], ['Sacred Flame', 'Guiding Bolt']),
+    };
+    FightRound cast(
+      String spell, {
+      Map<String, int> slots = const {},
+      int i = 0,
+    }) => roll(
+      [on('Ari', 'Wolf', spell)],
+      heroes: {'player': hero('Ari', wisdom: 16, resources: slots)},
+      sheets: cleric,
+      foes: [wolf('Wolf')],
+      holding: {'wolf'},
+      turnId: '$i',
+    );
+    for (var i = 0; i < 40; i++) {
+      final round = cast('sacred flame', i: i);
+      // Wisdom 16 and proficiency 3: 14; two dice at level 5.
+      final line = round.rolls.single;
+      expect(line, contains('dexterity save'));
+      expect(line, contains('against 14'));
+      expect(
+        200 - hp(round, 'Wolf'),
+        line.contains('saved') ? 0 : inInclusiveRange(2, 16),
+      );
+    }
+    final slots = {'spell_slots_1': 1};
+    final bolt = cast('Guiding Bolt', slots: slots);
+    expect(bolt.rolls.single, contains('with Guiding Bolt'));
+    expect(
+      bolt.characters['player']!.state.remainingResources['spell_slots_1'],
+      0,
+    );
+    expect(bolt.casters, {'player'});
+    // With no slot, or a spell that is not theirs, a weapon instead.
+    expect(cast('Guiding Bolt').rolls.single, contains('Shortsword'));
+    expect(cast('Fireball', slots: slots).rolls.single, contains('Shortsword'));
+  });
+
+  test('one casting can catch several, and Magic Missile always hits', () {
+    final wizard = {
+      'player': sheet([('wizard', 5)], ['Fireball', 'Magic Missile']),
+    };
+    FightRound cast(String spell, List<String> at) => roll(
+      [for (final foe in at) on('Ari', foe, spell)],
+      heroes: {
+        'player': hero(
+          'Ari',
+          resources: {'spell_slots_1': 1, 'spell_slots_3': 1},
+        ),
+      },
+      sheets: wizard,
+      foes: [wolf('Wolf 1'), wolf('Wolf 2')],
+      holding: {'wolf'},
+    );
+    final ball = cast('Fireball', ['Wolf 1', 'Wolf 2']);
+    expect(ball.rolls, hasLength(2));
+    expect(hp(ball, 'Wolf 1'), lessThan(200));
+    expect(hp(ball, 'Wolf 2'), lessThan(200));
+    expect(
+      ball.characters['player']!.state.remainingResources,
+      containsPair('spell_slots_3', 0),
+    );
+    final darts = cast('Magic Missile', ['Wolf 1']);
+    expect(darts.rolls, hasLength(3));
+    expect(200 - hp(darts, 'Wolf 1'), inInclusiveRange(6, 15));
+  });
+
+  test('a reply gives who attacks whom, and never a number', () {
+    final plan = FightPlan.read(
+      '```json\n${jsonEncode({
+        'check': null,
+        'attacks': [
+          {'attacker': 'Ari', 'target': 'Wolf', 'with': 'Shortbow', 'damage': 99, 'hit': true},
+          {'attacker': 'Ari'},
+          'Bea',
+        ],
+        'foes': [
+          {'name': 'Wolf', 'count': 2},
+          {'name': 7},
+        ],
+        'holding': ['Wolf 2', 3],
+      })}\n```',
+    )!;
+    expect(plan.attacks, [on('Ari', 'Wolf', 'Shortbow')]);
+    expect(plan.foes.single.name, 'Wolf');
+    expect(plan.holding, {'wolf 2'});
+    expect(FightPlan.read('no'), isNull);
+    expect(FightPlan.read('{}')!.attacks, isEmpty);
+  });
+
+  test('other harm grows with its severity and the level', () {
+    List<int> many(String severity, int level) => [
+      for (var i = 0; i < 200; i++) rollHarm(severity, seed: i, level: level),
+    ];
+    expect(many('minor', 1).every((n) => n >= 1 && n <= 4), isTrue);
+    expect(many('serious', 1).every((n) => n >= 2 && n <= 12), isTrue);
+    expect(many('deadly', 5).every((n) => n >= 8 && n <= 48), isTrue);
+  });
+
+  test('the story is asked for no amount of damage or healing', () {
+    final player = hero('Ari');
+    for (final text in [
+      mechanicsInstructions(player: player, npc: null),
+      mechanicsInstructions(player: null, npc: player),
+    ]) {
+      expect(text, contains(rolledHarmInstruction));
+      final form = text
+          .split('\n')
+          .firstWhere(
+            (line) => line.startsWith('{"type": "mechanical_change"'),
+          );
+      expect(form, isNot(contains('amount')));
+      expect(form, contains('"severity": "<severity>"'));
+      expect(form, contains('"with": "<source>"'));
+    }
+  });
+
+  test('healing is rolled from what heals', () {
+    final cleric = FighterSheet(
+      sheet: sheet([('cleric', 5)], ['Cure Wounds']),
+      stats: CheckStats.of(hero('Ari', wisdom: 16).state),
+    );
+    List<int> many(String using, [FighterSheet by = const FighterSheet()]) => [
+      for (var i = 0; i < 300; i++)
+        rollHealing(using, seed: i, by: by, rules: rules),
+    ];
+    void within(List<int> rolls, int low, int high) {
+      expect(rolls, everyElement(inInclusiveRange(low, high)));
+      expect(rolls.toSet().length, greaterThan(1));
+    }
+
+    within(many('Potion of Healing'), 4, 10);
+    within(many('potion of greater healing'), 8, 20);
+    // 2d8 and the caster's Wisdom, 16.
+    within(many('Cure Wounds', cleric), 5, 19);
+    within(
+      many('Second Wind', FighterSheet(sheet: sheet([('fighter', 2)]))),
+      3,
+      12,
+    );
+    within(many('a warm spring'), 4, 10);
+    within(many(''), 4, 10);
+    expect(many('Heal').toSet(), {70});
+  });
+}

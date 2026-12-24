@@ -329,6 +329,8 @@ class DirectTurnProvider implements TurnProvider {
       yield TurnEvent.stateOutcome(roll.summary);
     }
     TurnCheck? check;
+    // Who attacks whom, asked for with the check (#1081).
+    FightPlan? plan;
     // A character still down after the save cannot act, so has no check.
     if (narrativeChecks &&
         !opening &&
@@ -349,6 +351,7 @@ class DirectTurnProvider implements TurnProvider {
             turnId: id,
             defaults: defaults,
             trace: trace,
+            onPlan: (planned) => plan = planned,
             complete: (messages, model) async {
               final checkModel = route.model ?? model.model;
               asked = checkModel;
@@ -464,6 +467,26 @@ class DirectTurnProvider implements TurnProvider {
         yield used;
       }
     }
+    final encounter = await engine.rollForEncounter(
+      context: context,
+      existing: existing,
+      turnId: id,
+      quiet: opening || deathSaves.isNotEmpty,
+      plan: plan ?? FightPlan.none,
+    );
+    final fight = await engine.playRound(
+      context: context,
+      existing: existing,
+      encounter: encounter,
+      turnId: id,
+      plan: plan,
+      deathSaves: deathSaves,
+    );
+    // Shown before the narration that follows from them, as a check is.
+    for (final roll in fight?.round.rolls ?? const <String>[]) {
+      yield TurnEvent.stateOutcome(roll);
+    }
+    trace.encounter = encounter?.encounter?.kind.word ?? '';
     Future<DeviceTurnPrompt> build(
       int historyBudget, {
       bool exampleDialogue = true,
@@ -483,6 +506,8 @@ class DirectTurnProvider implements TurnProvider {
       historyBudget: historyBudget,
       turnId: id,
       intents: intents,
+      encounter: encounter,
+      fight: fight,
       exampleDialogue: exampleDialogue,
     );
     // Fitted to the model's context, when it is known (#531): a null
@@ -703,6 +728,8 @@ class DirectTurnProvider implements TurnProvider {
       check: check,
       deathSaves: deathSaves,
       intents: intents,
+      encounter: encounter,
+      fight: fight,
       opening: !opening
           ? null
           : openingParts?.cardGreeting != null

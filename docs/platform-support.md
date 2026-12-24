@@ -351,7 +351,7 @@ would for the narration request (a refusal or a missing key; a free limit switch
 as for the narration). A 5xx, a timeout, a network failure or a dropped stream is sent again
 once first, then switches to the backup or fails, as for the narration (#530). A reply cut off at the output limit is an answer,
 not a failed request (#517): when what arrived can be read, it is used; when it cannot, the
-question is asked once more on the same provider and model with up to 1,000 output tokens
+question is asked once more on the same provider and model with up to 1,500 output tokens
 (`checkDecisionRetryOutputTokens`), and if that cannot be read either the turn goes on with no
 check. The roll's seed is the same either way, and every request's usage counts toward the
 session cost. The bonus comes from the player character's current mechanical state

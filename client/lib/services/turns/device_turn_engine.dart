@@ -8,7 +8,9 @@ import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
+import '../srd_monsters_loader.dart';
 import '../srd_rules_loader.dart';
+import '../srd_spell_damage_loader.dart';
 import '../settings/explicit_mode_store.dart';
 import 'campaign_opening.dart';
 import 'current_place.dart';
@@ -360,6 +362,8 @@ class DeviceTurnEngine {
     int historyBudget = appHistoryTokenBudget,
     String? turnId,
     List<NpcIntentDraw> intents = const [],
+    EncounterRoll? encounter,
+    FightTurn? fight,
     bool exampleDialogue = true,
   }) => _readable(trace, () async {
     final campaign = context.campaign;
@@ -473,6 +477,11 @@ class DeviceTurnEngine {
         npcRules: npcRules,
         npcActivity: true,
         npcIntent: npcIntentText(intents),
+        sceneDanger: encounter == null ? '' : sceneDangerText(encounter),
+        // The fight and this turn's attacks, already rolled (#1081).
+        fight: fight == null
+            ? null
+            : fightText(fight.fight, rolls: fight.round.rolls),
         startingPrompts: dealPrompts && turnId != null
             ? dealStartingPrompts(turnId)
             : const [],
@@ -487,32 +496,43 @@ class DeviceTurnEngine {
                 (campaign.primaryNpcId != null && npc == null)
             ? ''
             : mechanicsInstructions(
-                // As the turn's death save left them (#568, #847).
+                // As the turn's death save left them (#568, #847), or its
+                // attacks (#1081).
                 player: user == null
                     ? null
                     : switch (saves
                           .where((roll) => roll.characterId == null)
                           .firstOrNull) {
-                        final roll? => (await _mechanicalCharacter(
-                          context,
-                          user,
-                        )).withState(roll.state),
-                        null => await _mechanicalCharacter(context, user),
+                        final roll? when fight == null =>
+                          (await _mechanicalCharacter(
+                            context,
+                            user,
+                          )).withState(roll.state),
+                        _ => _fought(
+                          await _mechanicalCharacter(context, user),
+                          fight,
+                        ),
                       },
                 npc: npc == null
                     ? null
-                    : _savedState(
-                        await _mechanicalCharacter(context, npc),
-                        saves,
-                        npc.id,
+                    : _fought(
+                        _savedState(
+                          await _mechanicalCharacter(context, npc),
+                          saves,
+                          npc.id,
+                        ),
+                        fight,
                       ),
                 experience: user != null && context.engineRules.usesExperience,
                 others: [
                   for (final other in cast)
-                    _savedState(
-                      await _mechanicalCharacter(context, other.character),
-                      saves,
-                      other.character.id,
+                    _fought(
+                      _savedState(
+                        await _mechanicalCharacter(context, other.character),
+                        saves,
+                        other.character.id,
+                      ),
+                      fight,
                     ),
                 ],
               ),
@@ -665,6 +685,188 @@ class DeviceTurnEngine {
     );
   });
 
+  /// The turn's roll for a random encounter, or null when the campaign has
+  /// none. With [quiet], such as on an opening or while someone is dying,
+  /// the scene is still scored but nothing is rolled. It never blocks the
+  /// turn: with no monster list the narration chooses the creature.
+  Future<EncounterRoll?> rollForEncounter({
+    required TurnContext context,
+    required List<Map<String, dynamic>> existing,
+    required String turnId,
+    bool quiet = false,
+    FightPlan plan = FightPlan.none,
+  }) async {
+    if (!await _store.encountersOn(context.id)) return null;
+    final scene = savedSceneDanger(existing);
+    if (quiet) return EncounterRoll(scene: scene);
+    final requested = await _store.encounterRequested(context.id);
+    // Nothing else comes while a fight is on (#1081), unless asked for.
+    if (!requested &&
+        !context.narrative &&
+        (plan.foes.isNotEmpty || savedFight(existing) != null)) {
+      return EncounterRoll(scene: scene);
+    }
+    if (scene == null && !requested) return const EncounterRoll();
+    return rollEncounter(
+      scene,
+      turnId,
+      monsters: await _monsters(),
+      level: await _playerLevel(context),
+      requested: requested,
+    );
+  }
+
+  /// The fight this turn (#1081), with [plan]'s attacks and the foes' rolled
+  /// and applied: null when the campaign is played with no rules. Nothing is
+  /// stored until [save]. It needs no [encounter]: the setting is only about
+  /// those the engine brings.
+  ///
+  /// A creature [encounter] brings joins after the attacks, so it neither
+  /// strikes nor is struck before the story has shown it.
+  Future<FightTurn?> playRound({
+    required TurnContext context,
+    required List<Map<String, dynamic>> existing,
+    required EncounterRoll? encounter,
+    required String turnId,
+    FightPlan? plan,
+    List<DeathSaveRoll> deathSaves = const [],
+  }) async {
+    if (context.narrative) return null;
+    final before = savedFight(existing);
+    final taken = _characterNames(context);
+    final joining = plan?.foes ?? const <PlannedFoe>[];
+    var fight = fightAtStart(
+      existing,
+      null,
+      taken: taken,
+      joining: joining,
+      monsters: joining.isEmpty ? const [] : await _monsters(),
+      level: joining.isEmpty ? null : await _playerLevel(context),
+    );
+    final loaded = await _orNull(() => _targets(context, deathSaves));
+    var round = FightRound(characters: loaded?.characters ?? const {});
+    // Nothing is read for a turn with nobody to roll for.
+    if (plan != null &&
+        loaded != null &&
+        (plan.attacks.isNotEmpty || (fight?.standing.isNotEmpty ?? false))) {
+      final gameMaster = context.campaign.isGameMaster;
+      final rules = await _rules();
+      final spells = await _spells();
+      final rolled = rollRound(
+        plan,
+        fight: fight,
+        ready: {for (final foe in before?.standing ?? const <Foe>[]) foe.name},
+        characters: {
+          ...loaded.characters,
+          for (final foe in fight?.standing ?? const <Foe>[])
+            foe.name: foe.character(env),
+        },
+        sheets: _fighters(context, loaded.characters),
+        turnId: turnId,
+        rules: rules,
+        spells: spells,
+        env: env,
+        npcsDie: gameMaster,
+        engineRules: context.engineRules,
+      );
+      round = FightRound(
+        characters: {
+          for (final MapEntry(:key, :value) in rolled.characters.entries)
+            if (!value.creature) key: value,
+        },
+        changed: {
+          for (final key in rolled.changed)
+            if (!rolled.characters[key]!.creature) key,
+        },
+        rolls: rolled.rolls,
+        casters: rolled.casters,
+      );
+      if (fight != null) {
+        fight = Fight([
+          for (final foe in fight.foes)
+            switch (rolled.characters[foe.name]) {
+              final after? when after.creature => foe.after(after.state),
+              _ => foe,
+            },
+        ], quietTurns: fight.quietTurns);
+      }
+    }
+    if (encounter?.encounter case final met?) {
+      fight = fightJoinedBy(fight, met, taken: taken);
+    }
+    return FightTurn(before: before, fight: fight, round: round);
+  }
+
+  /// What the engine rolls each of [characters]' attacks and healing with.
+  static Map<String, FighterSheet> _fighters(
+    TurnContext context,
+    Map<String, MechanicalCharacter> characters,
+  ) => {
+    for (final MapEntry(:key, :value) in characters.entries)
+      if (!value.creature)
+        key: FighterSheet(
+          sheet: characterSheetOf(context.card(value.characterId)),
+          stats: CheckStats.of(
+            value.state,
+            sheet: characterSheetOf(context.card(value.characterId)),
+          ),
+        ),
+  };
+
+  /// [character] as this turn's attacks left them (#1081).
+  static MechanicalCharacter _fought(
+    MechanicalCharacter character,
+    FightTurn? fight,
+  ) =>
+      fight?.round.characters.values
+          .where((after) => after.characterId == character.characterId)
+          .firstOrNull ??
+      character;
+
+  /// The listed creatures, or none when they cannot be read: the narration
+  /// then chooses, and a foe gets ordinary numbers.
+  Future<List<SrdMonster>> _monsters() async {
+    try {
+      return await SrdMonstersLoader.shared.load();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// The SRD rules, or null when they cannot be read: an attack is then
+  /// unarmed, and the turn goes on.
+  Future<SrdRules?> _rules() async {
+    try {
+      return await SrdRulesLoader.shared.load();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The damage of spells, or none when it cannot be read.
+  Future<List<SpellDamage>> _spells() async {
+    try {
+      return await SrdSpellDamageLoader.shared.load();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<int?> _playerLevel(TurnContext context) async =>
+      switch (context.user) {
+        final user? => (await _orNull(
+          () => _mechanicalState(context, user.id),
+        ))?.level,
+        null => null,
+      };
+
+  /// The names no foe of a fight may have (#1081).
+  static List<String> _characterNames(TurnContext context) => [
+    ?context.user?.name,
+    ?context.npc?.name,
+    for (final other in context.cast) other.character.name,
+  ];
+
   /// The draw of what the NPCs do this turn (#835): asks the model for
   /// candidate actions for each NPC that may act, reads them, and draws one
   /// per NPC with a seed from [turnId]. Empty when there is nobody to ask
@@ -785,6 +987,9 @@ class DeviceTurnEngine {
   /// the same model; if that cannot be read either, no check is asked for.
   /// The dice depend on [turnId] alone, so the roll is the same whichever
   /// reply was used. [trace] records the cut-off and the retry.
+  ///
+  /// The same reply says (#1081)
+  /// who attacks whom: [onPlan] gets it, for [playRound].
   Future<TurnCheck?> decideCheck({
     required TurnContext context,
     required List<Map<String, dynamic>> existing,
@@ -797,6 +1002,7 @@ class DeviceTurnEngine {
       ModelOverrides model,
     )
     complete,
+    void Function(FightPlan plan)? onPlan,
   }) async {
     // A Narrative campaign rolls nothing, and asks nothing.
     if (context.narrative) return null;
@@ -839,7 +1045,17 @@ class DeviceTurnEngine {
     trace.model = settings.model;
     // The device's own settings: house rules and engine rules (#670).
     final rules = context.engineRules;
+    // The turn's attacks are asked for in the same reply (#1081).
+    final foes = savedFight(existing)?.standing ?? const <Foe>[];
     final messages = checkDecisionMessages(
+      fighting: fightPlanRequest(
+        allies: [
+          ?context.user?.name,
+          for (final character in cast)
+            if (!down.contains(character.name)) character.name,
+        ],
+        foes: [for (final foe in foes) foe.name],
+      ),
       playerInput: playerInput,
       sceneContext: [
         if (scene != null)
@@ -857,6 +1073,7 @@ class DeviceTurnEngine {
           if (!down.contains(character.name)) character.name,
       ],
     );
+    FightPlan? plan;
     Future<(CheckDecisionReply, bool)> ask(int outputTokens) async {
       final reply = await complete(
         messages,
@@ -867,6 +1084,7 @@ class DeviceTurnEngine {
         ),
       );
       if (reply.cutOff) trace.checkCutOff = true;
+      plan = FightPlan.read(reply.text);
       return (
         parseCheckDecision(
           reply.text,
@@ -883,8 +1101,20 @@ class DeviceTurnEngine {
       (reply, _) = await ask(checkDecisionRetryOutputTokens);
     }
     trace.checkDecisionUnreadable = !reply.readable;
+    if (plan case final planned?) onPlan?.call(planned);
     final decision = reply.decision;
     if (decision == null) return null;
+    // An attack is rolled as one, and is not a check as well.
+    final acting = gameMaster ? decision.character : context.user?.name;
+    if (plan?.attacks.any(
+          (attack) =>
+              attack.attacker.toLowerCase() == acting?.trim().toLowerCase() ||
+              (!gameMaster &&
+                  attack.attacker.toLowerCase() == MechanicalTarget.player),
+        ) ??
+        false) {
+      return null;
+    }
     String? actor;
     if (gameMaster) {
       // Rolling for the wrong character is worse than no roll: a missing or
@@ -994,6 +1224,8 @@ class DeviceTurnEngine {
     DeathSaveRoll? deathSave,
     List<DeathSaveRoll> deathSaves = const [],
     List<NpcIntentDraw> intents = const [],
+    EncounterRoll? encounter,
+    FightTurn? fight,
     String? opening,
   }) async {
     final saves = [?deathSave, ...deathSaves];
@@ -1063,7 +1295,30 @@ class DeviceTurnEngine {
     // they are, unused, and warns of none.
     final narrative = context.narrative;
     final continuity = narrative ? null : await _continuity(context);
-    final mechanics = narrative ? null : await _mechanics(turn, context, saves);
+    final played = fight;
+    final started = played == null
+        ? null
+        : startFights(
+            turn,
+            played.fight,
+            monsters:
+                turn.proposedUpdates.any(
+                  (proposal) => proposal.type == fightProposal,
+                )
+                ? await _monsters()
+                : const [],
+            taken: _characterNames(context),
+            level: await _playerLevel(context),
+          );
+    final mechanics = narrative
+        ? null
+        : await _mechanics(
+            turn,
+            context,
+            saves,
+            foes: started?.fight?.standing ?? const [],
+            fight: played,
+          );
     final castActivity = await _castActivity(turn, context, mechanics);
     final warnings = continuityWarnings(
       turn,
@@ -1078,6 +1333,20 @@ class DeviceTurnEngine {
         npcIds.isNotEmpty &&
         relationship &&
         _milestone(context, applied.campaign.primaryNpcState);
+    final danger = encounter == null ? null : sceneDangerAfter(turn, encounter);
+    final fought = played == null
+        ? null
+        : fightAfter(
+            turn,
+            started!.fight,
+            before: played.before,
+            mechanics: mechanics,
+            rolls: played.round.rolls,
+            danger: switch (danger?.payload?['danger']) {
+              final num score => score.toDouble(),
+              _ => null,
+            },
+          );
     final shownWarnings = [...places.warnings, ...warnings.warnings];
     final outcomes = [
       if (turn.rulesResults.isNotEmpty)
@@ -1111,6 +1380,22 @@ class DeviceTurnEngine {
           'payload': npcIntentOutcomePayload(intents),
           'authoritative': false,
         }, env).json,
+      // The scene's danger and the encounter roll, for the director only.
+      // Kept on the turn, so Undo brings back the score before it.
+      if (danger?.payload case final payload?)
+        TurnOutcome.validate({
+          'kind': sceneDangerOutcomeKind,
+          'payload': payload,
+          'authoritative': false,
+        }, env).json,
+      // The fight as this turn left it (#1081), for the next turn.
+      if (fought != null &&
+          (fought.fight.foes.isNotEmpty || fought.rolls.isNotEmpty))
+        TurnOutcome.validate({
+          'kind': fightOutcomeKind,
+          'payload': fought.payload,
+          'authoritative': false,
+        }, env).json,
     ];
     // An NPC state proposal that also carries a memory is applied twice, as
     // the state change and as the memory fact (#600); its ID is listed once.
@@ -1122,6 +1407,9 @@ class DeviceTurnEngine {
       ...facts.appliedIds,
       ...places.appliedIds,
       ...move.appliedIds,
+      ...?danger?.appliedIds,
+      ...?started?.appliedIds,
+      ...?fought?.appliedIds,
     }.toList();
     // The move's version of a place wins: it ran on the places after the
     // location proposals.
@@ -1140,14 +1428,15 @@ class DeviceTurnEngine {
         EngineStateStore.outlineRow(advance.outline),
       for (final target in mechanics?.changed ?? const <String>{})
         // A cast member whose lines the turn also changed is saved once
-        // below, with both (#923).
-        if (!(castActivity?.changed.contains(
-              mechanics!.characters[target]!.characterId,
-            ) ??
-            false))
+        // below, with both (#923), and a foe with the fight (#1081).
+        if (!mechanics!.characters[target]!.creature &&
+            !(castActivity?.changed.contains(
+                  mechanics.characters[target]!.characterId,
+                ) ??
+                false))
           EngineStateStore.mechanicalStateRow(
             campaign.id,
-            mechanics!.characters[target]!.characterId,
+            mechanics.characters[target]!.characterId,
             mechanics.characters[target]!.state,
           ),
       for (final id in castActivity?.changed ?? const <String>{})
@@ -1200,6 +1489,10 @@ class DeviceTurnEngine {
       engineRows: engineRows,
       engineTurn: engineTurn,
     );
+    if (encounter?.requested ?? false) {
+      // The turn is saved: failing to clear the request must not fail it.
+      await _orNull(() async => _store.encounterDone(campaign.id));
+    }
     if (opening != null) trace.opening = opening;
     trace.beatAdvanced = advance?.changed ?? false;
     trace.proposalEnvelopesRejected = envelopesRejected;
@@ -1211,6 +1504,16 @@ class DeviceTurnEngine {
     );
     trace.mechanicalApplied = mechanics?.appliedIds.length ?? 0;
     trace.mechanicalRejected = mechanics?.rejected.length ?? 0;
+    trace.foes = fought == null || fought.ended != null
+        ? 0
+        : fought.fight.standing.length;
+    trace.fightEnded = fought?.ended ?? '';
+    trace.attacksRolled = played?.round.rolls.length ?? 0;
+    // Fixed words only, never the model's text.
+    trace.fightRejectionReasons = TurnTrace.joinedWords([
+      ...?started?.rejected,
+      ...?fought?.rejected,
+    ], separator: '; ');
     trace.beatProposalsRejected = advance?.rejected.length ?? 0;
     trace.factsRecorded = facts.appliedIds.length;
     trace.factProposalsRejected = facts.rejected.length;
@@ -1252,6 +1555,7 @@ class DeviceTurnEngine {
       next: advance?.next,
       mechanicalChanges: [
         for (final outcome in mechanics?.outcomes ?? const []) outcome.summary,
+        ...?fought?.summaries,
       ],
       rejectedBeatProposals: [
         for (final rejected in advance?.rejected ?? const []) rejected.problem,
@@ -1518,14 +1822,71 @@ class DeviceTurnEngine {
   Future<MechanicalResult?> _mechanics(
     Turn turn,
     TurnContext context,
-    List<DeathSaveRoll> deathSaves,
-  ) async {
+    List<DeathSaveRoll> deathSaves, {
+    List<Foe> foes = const [],
+    FightTurn? fight,
+  }) async {
+    final round = fight?.round;
     if (deathSaves.isEmpty &&
+        (round?.changed.isEmpty ?? true) &&
         !turn.proposedUpdates.any(
           (proposal) => proposal.type == mechanicalChangeProposal,
         )) {
       return null;
     }
+    final loaded = await _targets(context, deathSaves);
+    if (loaded == null) return null;
+    final gameMaster = context.campaign.isGameMaster;
+    // As this turn's attacks left them (#1081).
+    final saved = {...loaded.saved, ...?round?.changed};
+    final level = context.user == null ? null : await _playerLevel(context);
+    final characters = {...loaded.characters, ...?round?.characters};
+    final fighters = _fighters(context, characters);
+    final heals = turn.proposedUpdates.any(
+      (proposal) => proposal.payload['change'] == MechanicalChangeType.healing,
+    );
+    final rules = heals ? await _rules() : null;
+    characters.addAll({for (final foe in foes) foe.name: foe.character(env)});
+    final result = applyMechanicalProposals(
+      turn,
+      characters,
+      env: env,
+      experience: !gameMaster && context.engineRules.usesExperience,
+      npcsDie: gameMaster,
+      rules: context.engineRules,
+      harm: RolledHarm(
+        roll: (severity, index) => rollHarm(
+          severity,
+          seed: checkSeed('${turn.id}:harm:$index'),
+          level: level,
+        ),
+        heal: (using, by, index) => rollHealing(
+          using,
+          seed: checkSeed('${turn.id}:heal:$index'),
+          by: fighters[by] ?? const FighterSheet(),
+          rules: rules,
+        ),
+        attacksRolled: round?.rolls.isNotEmpty ?? false,
+        slotsSpentBy: round?.casters ?? const {},
+      ),
+    );
+    if (saved.isEmpty) return result;
+    return MechanicalResult(
+      characters: result.characters,
+      changed: {...result.changed, ...saved},
+      appliedIds: result.appliedIds,
+      outcomes: result.outcomes,
+      rejected: result.rejected,
+      missingConditions: result.missingConditions,
+      unknownConditions: result.unknownConditions,
+    );
+  }
+
+  /// The characters a turn's mechanical changes may name, by
+  /// `MechanicalTarget` or name, as [deathSaves] left them, and the keys of
+  /// those that rolled one. Null when a character cannot be read.
+  Future<({Map<String, MechanicalCharacter> characters, Set<String> saved})?>
+  _targets(TurnContext context, List<DeathSaveRoll> deathSaves) async {
     final user = context.user;
     final npc = context.npc;
     final gameMaster = context.campaign.isGameMaster;
@@ -1572,24 +1933,7 @@ class DeviceTurnEngine {
           ),
       };
     }
-    final result = applyMechanicalProposals(
-      turn,
-      characters,
-      env: env,
-      experience: !gameMaster && context.engineRules.usesExperience,
-      npcsDie: gameMaster,
-      rules: context.engineRules,
-    );
-    if (saved.isEmpty) return result;
-    return MechanicalResult(
-      characters: result.characters,
-      changed: {...result.changed, ...saved},
-      appliedIds: result.appliedIds,
-      outcomes: result.outcomes,
-      rejected: result.rejected,
-      missingConditions: result.missingConditions,
-      unknownConditions: result.unknownConditions,
-    );
+    return (characters: characters, saved: saved);
   }
 
   /// The death save of [campaign]'s player character for the turn [turnId]
@@ -1807,7 +2151,7 @@ class DeviceTurnEngine {
     ];
     if (context.narrative) return relationship;
     final mechanics = await _mechanicsStatus(context);
-    return [...relationship, ...mechanics];
+    return [...relationship, ...mechanics, ...await _fightStatus(campaignId)];
   }
 
   /// The relationship line of a relationship campaign, or null for an
@@ -1907,6 +2251,18 @@ class DeviceTurnEngine {
         }) ??
         const [];
   }
+
+  /// A line for each foe still up in the fight (#1081), with exact hit
+  /// points.
+  Future<List<String>> _fightStatus(String campaignId) async =>
+      await _orNull(() async {
+        final fight = savedFight(await _store.listTurns(campaignId));
+        return [
+          for (final foe in fight?.standing ?? const <Foe>[])
+            '${foe.name}: ${foe.status}',
+        ];
+      }) ??
+      const [];
 
   Future<List<String>> _mechanicsStatus(TurnContext context) async {
     if (!context.charactersReadable) return const [];
@@ -2190,6 +2546,24 @@ class OpeningContext {
   /// Whether [cardGreeting] is from the player character's card rather than
   /// the primary NPC's (#477).
   final bool greetingFromUser;
+}
+
+/// The fight in one turn (#1081), as the story is told it.
+class FightTurn {
+  const FightTurn({
+    required this.before,
+    required this.fight,
+    required this.round,
+  });
+
+  /// The fight the turn before left, or null.
+  final Fight? before;
+
+  /// The fight after this turn's attacks, with those who joined, or null.
+  final Fight? fight;
+
+  /// The attacks, with the campaign's characters after them.
+  final FightRound round;
 }
 
 /// A narrative check rolled for a turn: what was rolled and the result.

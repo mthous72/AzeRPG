@@ -32,6 +32,14 @@ final _expected = <String, (CampaignSettingKey, List<CampaignKeyEffect>)>{
     [_clear, _keep, _keep, _keep],
   ),
   'npc_intent:': (CampaignSettingKeys.npcIntent, [_clear, _keep, _keep, _keep]),
+  'encounters:': (
+    CampaignSettingKeys.encounters,
+    [_clear, _keep, _keep, _keep],
+  ),
+  'encounter_request:': (
+    CampaignSettingKeys.encounterRequest,
+    [_clear, _clear, _clear, _keep],
+  ),
   'model_defaults_dismissed:': (
     CampaignSettingKeys.defaultsDismissed,
     [_clear, _keep, _keep, _keep],
@@ -75,6 +83,7 @@ void main() {
     final play = {
       k(CampaignSettingKeys.history),
       k(CampaignSettingKeys.pending),
+      k(CampaignSettingKeys.encounterRequest),
     };
     expect(
       CampaignSettingKeys.clearedBy(CampaignKeyOperation.delete, 'c1'),

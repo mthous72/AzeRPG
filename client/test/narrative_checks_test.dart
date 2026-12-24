@@ -1277,7 +1277,10 @@ void main() {
         [for (final message in messages(0)) message['role']],
         ['system', 'user'],
       );
-      expect(messages(0).first['content'], checkDecisionInstructions);
+      expect(
+        messages(0).first['content'],
+        startsWith(checkDecisionInstructions),
+      );
       expect(messages(0).last['content'], 'Player action: slip past the guard');
       expect(requests[0]['max_tokens'], checkDecisionOutputTokens);
       expect(requests[0]['temperature'], 0);
