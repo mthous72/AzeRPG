@@ -127,6 +127,7 @@ The engine reads replies from less exact models where it can do so without guess
 | `reason_dropped` | A location or move `reason` that was not text was left out, or a long one was cut. |
 | `late_object_read` | A turn-reply object, or a bare list of proposals (#694), on a line after longer story text was read for its proposals and hidden from the player; the text is the narration (#653). |
 | `late_json_removed` | JSON on a line after the story text that looked like a turn reply but could not be read, such as one cut off, was hidden from the player. Nothing in it was applied (#653). |
+| `run_on_proposals_removed` | State updates that ran on from the story on the same line, usually inside the narration's own text, were hidden from the player (#1174). They were used only when whole, and when the reply had no others. |
 
 `location_repairs`:
 

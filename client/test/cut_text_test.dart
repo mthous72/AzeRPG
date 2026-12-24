@@ -58,6 +58,7 @@ const _safeCuts = {
   'lib/engine/src/turn_output.dart: body.length - _fence.length',
   'lib/engine/src/turn_output.dart: decoded.length - 1',
   'lib/engine/src/turn_reply.dart: end',
+  'lib/engine/src/turn_reply.dart: runOn.end',
   'lib/screens/widgets/model_picker.dart: 10',
   'lib/services/anthropic_client.dart: cachedEnd',
   'lib/services/characters/speech_style_writer.dart: sentence + 1',

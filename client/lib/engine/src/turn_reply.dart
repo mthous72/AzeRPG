@@ -11,6 +11,9 @@
 ///   shown: the text is the narration, and the object's proposals are
 ///   applied when it reads as a turn reply (#653), as are those of a bare
 ///   proposals list (#694);
+/// - proposals that run on from the story on the same line, inside the
+///   narration's own text or after plain text, are never shown, and are
+///   read when the reply has no others (#1174);
 /// - text after the object is ignored;
 /// - a single proposal object, a `null` proposals value and a `"Proposals"`
 ///   key are read;
@@ -120,6 +123,10 @@ abstract final class TurnReplyRepair {
   /// it was applied.
   static const lateJsonRemoved = 'late_json_removed';
 
+  /// Proposals that ran on from the story's last line were hidden (#1174).
+  /// They were read only when whole, and when the reply had no others.
+  static const runOnProposalsRemoved = 'run_on_proposals_removed';
+
   static const values = [
     textBeforeRemoved,
     textAfterRemoved,
@@ -131,6 +138,7 @@ abstract final class TurnReplyRepair {
     reasonDropped,
     lateObjectRead,
     lateJsonRemoved,
+    runOnProposalsRemoved,
   ];
 }
 
@@ -343,6 +351,27 @@ TurnReply? readRecoveredUpdates(String reply, String narration) {
 /// saves only the narration the player was shown.
 TurnReply _plainReply(String raw) {
   final (:end, :object) = lateObjectCut(raw, complete: true);
+  // Proposals on the story's own last line (#1174), before any such line.
+  final runOn = runOnProposalsCut(raw.substring(0, end), complete: true);
+  if (runOn.list case final list?) {
+    final narration = raw.substring(0, runOn.end);
+    const repairs = {TurnReplyRepair.runOnProposalsRemoved};
+    final proposals = _listAt(raw, list);
+    final read = _read(
+      {'narration': narration, 'proposals': proposals ?? const <Object>[]},
+      TurnReplyFormat.textThenObject,
+      {...repairs},
+    );
+    if (pyStrip(narration).isEmpty) return read;
+    // Cut off, or not a list of proposals: hidden, and nothing is applied.
+    return proposals != null && read.problem == null
+        ? read
+        : TurnReply(
+            narration: narration,
+            format: TurnReplyFormat.plain,
+            repairs: repairs,
+          );
+  }
   if (object == null) {
     return TurnReply(narration: raw, format: TurnReplyFormat.plain);
   }
@@ -569,15 +598,80 @@ int? _balancedEnd(String text, int start) {
   return null;
 }
 
+/// Where the story in [text] ends when the reply's proposals run on from it
+/// on the same line, as `", "proposals": [{` (#1174), and where their list
+/// starts. A model held to a schema writes this inside the narration when it
+/// escapes the quote mark that should have ended it.
+///
+/// A whole reply quoted in the story, such as JSON the player typed, has its
+/// own `"narration"` key first and is never cut.
+///
+/// [list] is the index of the `[`, or null when there is none (yet). [end]
+/// is where the story ends, or all of [text] when there is none and
+/// [complete] is true. When [complete] is false [end] is how much can be
+/// shown so far: it holds back a quote mark that may still open the
+/// proposals, never goes down as more text comes, and never passes the
+/// [end] of the whole text.
+({int end, int? list}) runOnProposalsCut(
+  String text, {
+  required bool complete,
+}) {
+  final quoted = text.indexOf(_narrationKey);
+  for (var i = text.indexOf('"'); i >= 0; i = text.indexOf('"', i + 1)) {
+    if (quoted >= 0 && quoted <= i) break;
+    switch (_opensRunOn(text, i)) {
+      case true:
+        return (
+          end: _closesSpeech(text, i) ? i + 1 : i,
+          list: text.indexOf('[', i),
+        );
+      case null:
+        if (!complete) return (end: i, list: null);
+      case false:
+        break;
+    }
+  }
+  return (end: text.length, list: null);
+}
+
+/// Whether the quote mark at [quote] is followed by the proposals key and a
+/// list that is empty or holds objects: true, false, or null when [text]
+/// ends before it is known.
+bool? _opensRunOn(String text, int quote) {
+  const key = [',', '"proposals"', ':', '['];
+  final object = _piecesFollow(text, quote + 1, const [...key, '{']);
+  if (object ?? true) return object;
+  return _piecesFollow(text, quote + 1, const [...key, ']']);
+}
+
+/// Whether the quote mark at [quote] also ends a line of speech: its line
+/// has one still open. Not when it follows a speaker tag, where the speech
+/// never came (see [endsOnOpeningTag]).
+bool _closesSpeech(String text, int quote) {
+  final line = text.substring(text.lastIndexOf('\n', quote) + 1, quote);
+  return '"'.allMatches(line).length.isOdd && !endsOnOpeningTag(line);
+}
+
+/// The JSON list that starts at [start] in [text], or null when it is cut
+/// off or does not decode.
+Object? _listAt(String text, int start) {
+  final end = _balancedEnd(text, start);
+  if (end == null) return null;
+  try {
+    return pyJsonDecode(text.substring(start, end));
+  } on FormatException {
+    return null;
+  }
+}
+
 TurnReply _failed(String format, String problem) =>
     TurnReply(narration: '', format: format, problem: problem);
 
-/// The narration and proposals of a decoded reply object.
-/// The reply's own `proposals": [` run into the story text. It has no quote
-/// mark before it: an unescaped one would have ended the text. JSON a player
-/// typed, which the narration may quote, has one.
+/// The reply's own `proposals": [` run into the story text with no quote
+/// mark before it. With one, see [runOnProposalsCut].
 final _proposalsKey = RegExp(r'(?<!")proposals"\s*:\s*\[');
 
+/// The narration and proposals of a decoded reply object.
 TurnReply _read(Object? decoded, String format, Set<String> repairs) {
   TurnReply failed(String problem) => TurnReply(
     narration: '',
@@ -588,8 +682,12 @@ TurnReply _read(Object? decoded, String format, Set<String> repairs) {
   if (decoded is! Map<String, dynamic>) {
     return failed(TurnReplyProblem.notJson);
   }
-  final narration = decoded['narration'];
-  if (narration is! String || pyStrip(narration).isEmpty) {
+  final told = decoded['narration'];
+  if (told is! String) return failed(TurnReplyProblem.noNarration);
+  final (:end, :list) = runOnProposalsCut(told, complete: true);
+  final narration = told.substring(0, end);
+  if (list != null) repairs.add(TurnReplyRepair.runOnProposalsRemoved);
+  if (pyStrip(narration).isEmpty) {
     return failed(TurnReplyProblem.noNarration);
   }
   if (_proposalsKey.hasMatch(narration)) {
@@ -608,6 +706,15 @@ TurnReply _read(Object? decoded, String format, Set<String> repairs) {
     } else {
       proposals = const [];
     }
+  }
+  if (list != null &&
+      (proposals == null || proposals is List && proposals.isEmpty)) {
+    // Left out when it is cut off or not a list of proposals.
+    final runOn = _listAt(told, list);
+    proposals =
+        runOn is List && runOn.every((item) => item is Map<String, dynamic>)
+        ? runOn
+        : const [];
   }
   if (proposals == null) {
     repairs.add(TurnReplyRepair.proposalsNull);
@@ -703,6 +810,9 @@ Map<String, dynamic> _envelope(
 /// turn-reply JSON, which is held back with everything after it, so the
 /// player never sees it (#653). White space at the end of the text so far
 /// waits for more text, as the narration leaves it out before such a line.
+///
+/// In every case the text stops where [runOnProposalsCut] ends it (#1174),
+/// so a quote mark at the end of the text so far waits for what follows it.
 class TurnReplyStream {
   final _first = NarrationStream();
   NarrationStream? _object;
@@ -714,6 +824,9 @@ class TurnReplyStream {
   /// Whether the reply is plain: given out up to any turn-reply JSON.
   var _plain = false;
 
+  /// The story so far, before [runOnProposalsCut].
+  var _story = '';
+
   /// Everything given out so far.
   String get emitted => _emitted;
   var _emitted = '';
@@ -724,9 +837,10 @@ class TurnReplyStream {
   /// Whether the narration's JSON string has ended on the tag of a line
   /// that never came (see [endsOnOpeningTag]): the story is cut short, and
   /// what follows is no use.
-  bool get cutAtTag =>
-      (_first.closed || (_object?.closed ?? false)) &&
-      endsOnOpeningTag(_emitted);
+  bool get cutAtTag => _closed && endsOnOpeningTag(_emitted);
+
+  /// Whether the narration's JSON string has ended.
+  bool get _closed => _first.closed || (_object?.closed ?? false);
 
   /// Adds [chunk] and returns the new text for the player, which may be
   /// empty.
@@ -756,9 +870,11 @@ class TurnReplyStream {
 
   /// Gives out anything held back.
   String finish() {
-    if (_object case final object?) return _out(object.finish());
+    if (_object case final object?) return _out(object.finish(), last: true);
     if (_plain) return _plainOut(complete: true);
-    if (_firstDecided && _first.structured) return _out(_first.finish());
+    if (_firstDecided && _first.structured) {
+      return _out(_first.finish(), last: true);
+    }
     return _leadIn(complete: true);
   }
 
@@ -771,18 +887,29 @@ class TurnReplyStream {
     }
     final object = _object = NarrationStream();
     final text = object.feed(_held.substring(start));
-    return _out(complete ? text + object.finish() : text);
+    return _out(complete ? text + object.finish() : text, last: complete);
   }
 
   /// What of the plain reply can be given out that has not been yet.
   String _plainOut({required bool complete}) {
     final (:end, object: _) = lateObjectCut(_held, complete: complete);
-    if (end <= _emitted.length) return '';
-    return _out(_held.substring(_emitted.length, end));
+    return _out(
+      end <= _story.length ? '' : _held.substring(_story.length, end),
+      last: complete,
+    );
   }
 
-  String _out(String text) {
-    _emitted += text;
-    return text;
+  /// Adds [text] to the story and returns what of it can be given out now.
+  /// Nothing more comes when [last], or once the narration has ended.
+  String _out(String text, {bool last = false}) {
+    _story += text;
+    final (:end, list: _) = runOnProposalsCut(
+      _story,
+      complete: last || _closed,
+    );
+    if (end <= _emitted.length) return '';
+    final shown = _story.substring(_emitted.length, end);
+    _emitted += shown;
+    return shown;
   }
 }
