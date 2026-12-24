@@ -1071,11 +1071,13 @@ above) and the speech server (#815, above) make clips. Device voices are unchang
 
 ### Finding memories by meaning (#1088)
 
-**Settings > Memory** offers an optional model that lets the story find a memory when the player
+**Settings > Memory**, or **Tools > Memory model** on the home screen, offers an optional model that lets the story find a memory when the player
 uses other words for it ([ADR-025](decisions/ADR-025-on-device-memory-model.md)). On Windows and
 Android, on a device with at least 4 GB of memory. The download is 105 MB, can be cancelled,
 turned off and removed, and is kept in `models/` under the app's support folder. Story text never
-leaves the device. Without it, or if it fails, memory works by matching words, as before.
+leaves the device. Without it, or if it fails, memory works by matching words, as before. Where it
+can be used and is not downloaded, a banner at the bottom of the home screen says so until the
+player answers it.
 
 ### Advanced features
 

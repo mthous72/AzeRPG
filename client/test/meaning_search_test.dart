@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/screens/widgets/meaning_memory_settings.dart';
+import 'package:azerpg_client/screens/widgets/memory_model_banner.dart';
 import 'package:azerpg_client/services/device_capacity.dart';
 import 'package:azerpg_client/services/memory/meaning_search.dart';
 import 'package:azerpg_client/services/memory/memory_model_manifest.dart';
@@ -338,6 +339,48 @@ void main() {
       final meaning = search(ram: 3700 * 1024 * 1024);
       await meaning.load();
       expect(meaning.store.state, isA<KokoroNotInstalled>());
+    });
+  });
+
+  group('the offer on the home screen', () {
+    test('is made only while the model can be downloaded', () async {
+      final meaning = search();
+      expect(meaning.offered, isFalse);
+      await meaning.load();
+      expect(meaning.offered, isTrue);
+      await meaning.install();
+      expect(meaning.offered, isFalse);
+      await meaning.remove();
+      expect(meaning.offered, isFalse);
+    });
+
+    test('is not made to a device that cannot use it', () async {
+      final meaning = search(ram: 1024 * 1024 * 1024);
+      await meaning.load();
+      expect(meaning.offered, isFalse);
+    });
+
+    testWidgets('opens the model, and stays away once refused', (tester) async {
+      final database = MemoryDatabase();
+      final meaning = search(database: database);
+      await tester.runAsync(meaning.load);
+      var opened = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MemoryModelBanner(search: meaning, onOpen: () => opened++),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const Key('memory-banner-open')));
+      expect(opened, 1);
+      await tester.tap(find.byKey(const Key('memory-banner-dismiss')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('memory-model-banner')), findsNothing);
+
+      final next = search(database: database);
+      await tester.runAsync(next.load);
+      expect(next.offered, isFalse);
     });
   });
 

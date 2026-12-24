@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'screens/memory_model_page.dart';
 import 'screens/campaign_settings_page.dart';
 import 'screens/campaign_creation_page.dart';
 import 'screens/game_master_creation_page.dart';
@@ -20,6 +21,7 @@ import 'services/settings/first_use_store.dart';
 import 'services/whats_new/whats_new.dart';
 import 'screens/widgets/backup_restore.dart';
 import 'screens/widgets/cost_notices.dart';
+import 'screens/widgets/memory_model_banner.dart';
 import 'screens/widgets/update_banner.dart';
 import 'screens/widgets/update_dialog.dart';
 import 'screens/widgets/usage_log_notice.dart';
@@ -330,6 +332,8 @@ class _CampaignsPageState extends State<CampaignsPage> {
     super.initState();
     // Already loaded by startApp; this covers an app built on a database.
     unawaited(services.advancedFeatures.load());
+    // Says whether the home offers the memory model (#1092).
+    unawaited(services.meaningSearch.load());
     // The daily update check (#776) runs after the first frame, so it never
     // delays start-up.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -774,6 +778,15 @@ class _CampaignsPageState extends State<CampaignsPage> {
     );
   }
 
+  /// Tools › Memory model (#1092), in both modes.
+  void _openMemoryModel(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MemoryModelPage(search: services.meaningSearch),
+      ),
+    );
+  }
+
   void _openCredits(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -796,6 +809,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
       services.startupMode,
       services.themeChoice,
       services.automaticUpdateCheck,
+      services.meaningSearch,
     ]),
     builder: (context, _) => _buildHome(context),
   );
@@ -839,6 +853,8 @@ class _CampaignsPageState extends State<CampaignsPage> {
         unawaited(_openStarterQuests(context));
       },
     );
+    // The model that finds memories by meaning (#1092).
+    final memoryModel = ('Memory model', () => _openMemoryModel(context));
     // Back up and restore everything, in both modes (#560).
     final backup = [
       ('Back up everything', _backupBusy ? null : () => _backUp(context)),
@@ -851,6 +867,19 @@ class _CampaignsPageState extends State<CampaignsPage> {
     ];
     final book = ClosedBooks(
       title: appTitle,
+      // The memory model's offer, in its own strip below the books (#1092).
+      footer: services.meaningSearch.offered
+          ? Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: MemoryModelBanner(
+                  search: services.meaningSearch,
+                  onOpen: () => _openMemoryModel(context),
+                ),
+              ),
+            )
+          : null,
       menu: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -883,6 +912,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
                           providers,
                           characters,
                           starterQuests,
+                          memoryModel,
                           ...backup,
                           ...updates,
                           ('Crash reports', () => _openCrashReports(context)),
@@ -892,6 +922,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
                           providers,
                           characters,
                           starterQuests,
+                          memoryModel,
                           ...backup,
                           ...updates,
                           ('Credits and licenses', () => _openCredits(context)),

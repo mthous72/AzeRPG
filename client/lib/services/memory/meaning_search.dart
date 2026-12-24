@@ -215,6 +215,9 @@ class MeaningSearch extends ChangeNotifier {
   /// The settings key: whether an installed model is used. Global.
   static const enabledKey = 'meaning_memory';
 
+  /// Whether the player has answered the home screen's offer (#1092). Global.
+  static const offerDismissedKey = 'meaning_memory_offer_dismissed';
+
   /// How long a turn may spend on lines not measured yet.
   static const turnBudget = Duration(seconds: 2);
 
@@ -223,6 +226,8 @@ class MeaningSearch extends ChangeNotifier {
 
   bool _enabled = true;
   bool _closedTheApp = false;
+  bool _offerDismissed = false;
+  bool _loaded = false;
   bool _disposed = false;
   Future<void>? _loading;
   Future<void> _queue = Future.value();
@@ -233,6 +238,23 @@ class MeaningSearch extends ChangeNotifier {
 
   /// Whether it was turned off because loading it ended the app.
   bool get closedTheApp => _closedTheApp;
+
+  /// Whether to tell the player the model can be downloaded: this device can
+  /// use it, does not have it, and the player has not answered before.
+  bool get offered =>
+      _loaded && !_offerDismissed && store.state is KokoroNotInstalled;
+
+  /// Stops offering it, for good.
+  Future<void> dismissOffer() async {
+    if (_offerDismissed) return;
+    _offerDismissed = true;
+    _changed();
+    try {
+      await _database.putSetting(offerDismissedKey, true);
+    } on Object catch (error) {
+      debugPrint('memory model offer not saved: ${error.runtimeType}');
+    }
+  }
 
   /// Reads the disk, the setting and the device, once.
   Future<void> load() => _loading ??= _load();
@@ -246,6 +268,9 @@ class MeaningSearch extends ChangeNotifier {
         await _saveEnabled(false);
       }
       if (store.state is! KokoroInstalled) await _checkDevice();
+      _offerDismissed =
+          await _database.getSetting<Object>(offerDismissedKey) == true;
+      _loaded = true;
     } on Object catch (error) {
       debugPrint('memory model check failed: ${error.runtimeType}');
     }
@@ -297,11 +322,16 @@ class MeaningSearch extends ChangeNotifier {
 
   Future<void> install() async {
     await store.install();
-    if (store.state is KokoroInstalled) await setEnabled(on: true);
+    if (store.state is KokoroInstalled) {
+      await setEnabled(on: true);
+      // Having had it, the player knows: removing it brings no banner back.
+      await dismissOffer();
+    }
   }
 
   /// Removes the model and every campaign's vectors.
   Future<void> remove() => _locked(() async {
+    await dismissOffer();
     await store.remove();
     final folder = await _vectorFolder();
     if (folder != null && await folder.exists()) {
