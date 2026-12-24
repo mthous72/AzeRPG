@@ -86,6 +86,12 @@ class KokoroVoiceStore extends ChangeNotifier {
     Future<String?> Function() root = kokoroDeviceRoot,
     http.Client? client,
     List<KokoroVoiceFile> files = KokoroVoiceManifest.files,
+    // What is installed, and where it goes: the memory model (#1088) is
+    // downloaded, checked and removed the same way as the voice.
+    String group = 'voices',
+    String folderName = KokoroVoiceManifest.folderName,
+    String tag = KokoroVoiceManifest.tag,
+    Uri Function(KokoroVoiceFile file) urlOf = KokoroVoiceManifest.urlOf,
     Future<void> Function()? beforeRemove,
     Future<void> Function()? afterRemove,
     Future<void> Function(FileSystemEntity entity) delete = _deleteEntity,
@@ -94,6 +100,10 @@ class KokoroVoiceStore extends ChangeNotifier {
        _client = client ?? http.Client(),
        _ownsClient = client == null,
        _files = files,
+       _group = group,
+       _folderName = folderName,
+       _tag = tag,
+       _urlOf = urlOf,
        _beforeRemove = beforeRemove,
        _afterRemove = afterRemove,
        _delete = delete,
@@ -103,6 +113,10 @@ class KokoroVoiceStore extends ChangeNotifier {
   final http.Client _client;
   final bool _ownsClient;
   final List<KokoroVoiceFile> _files;
+  final String _group;
+  final String _folderName;
+  final String _tag;
+  final Uri Function(KokoroVoiceFile file) _urlOf;
 
   /// Runs before the folder is deleted (frees the engine, which holds the
   /// files open).
@@ -178,7 +192,7 @@ class KokoroVoiceStore extends ChangeNotifier {
   Future<String?> _folder() async {
     final root = await _root();
     if (root == null) return null;
-    return p.join(root, 'voices', KokoroVoiceManifest.folderName);
+    return p.join(root, _group, _folderName);
   }
 
   /// Reads the disk and sets [state]: installed when the marker is there
@@ -212,7 +226,7 @@ class KokoroVoiceStore extends ChangeNotifier {
       final marker = File(p.join(folder, markerName));
       if (!await marker.exists()) return false;
       final json = jsonDecode(await marker.readAsString());
-      if (json is! Map || json['tag'] != KokoroVoiceManifest.tag) return false;
+      if (json is! Map || json['tag'] != _tag) return false;
       for (final f in _files) {
         final file = File(p.join(folder, f.name));
         if (!await file.exists() || await file.length() != f.bytes) {
@@ -257,7 +271,7 @@ class KokoroVoiceStore extends ChangeNotifier {
       }
       await marker.writeAsString(
         jsonEncode({
-          'tag': KokoroVoiceManifest.tag,
+          'tag': _tag,
           'files': {for (final f in _files) f.name: f.sha256},
         }),
         flush: true,
@@ -304,7 +318,7 @@ class KokoroVoiceStore extends ChangeNotifier {
       // Only the manifest's address is asked for. Redirects are followed
       // (the host serves files from a CDN); the hash is what makes that
       // safe.
-      final request = http.Request('GET', KokoroVoiceManifest.urlOf(f))
+      final request = http.Request('GET', _urlOf(f))
         ..followRedirects = true
         ..maxRedirects = 5;
       final response = await _client.send(request);

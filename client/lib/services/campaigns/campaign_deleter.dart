@@ -15,17 +15,25 @@ import '../speech/clip_cache.dart';
 /// delete has committed (#813). They are only a cache: a safety copy does
 /// not keep them, and a failed purge does not fail the delete.
 class CampaignDeleter {
-  CampaignDeleter(this._database, {this._safetyCopies, this._clipCache});
+  CampaignDeleter(
+    this._database, {
+    this._safetyCopies,
+    this._clipCache,
+    this._forget,
+  });
+
+  /// Removes what else is kept for a campaign outside the database: the
+  /// memory model's vectors (#1088).
+  final Future<void> Function(String campaignId)? _forget;
 
   final LocalDatabaseApi _database;
   final SafetyCopies? _safetyCopies;
   final ClipCache? _clipCache;
 
   Future<void> _purgeClips(Iterable<String> campaignIds) async {
-    final cache = _clipCache;
-    if (cache == null) return;
     for (final id in campaignIds) {
-      await cache.purgeCampaign(id);
+      await _clipCache?.purgeCampaign(id);
+      await _forget?.call(id);
     }
   }
 

@@ -52,7 +52,12 @@ class DeviceTurnEngine {
     this.heatStyle = heatStyleBuild,
     this.npcRules = true,
     this.dealPrompts = startingPromptsDefault,
+    this.meaning,
   });
+
+  /// Finds memories close in meaning to the action (#1088); null without
+  /// an on-device model.
+  final MeaningScores? meaning;
 
   /// The NPC behaviour rules in the narration style, and the starting
   /// points dealt each turn (#834).
@@ -442,6 +447,22 @@ class DeviceTurnEngine {
                   user?.name ?? cast.firstOrNull?.character.name ?? 'someone',
             ),
           );
+    // What the player's action names that the lists above left out
+    // (#998): older turns are those the history does not quote.
+    final older = turns == null
+        ? history
+        : history.sublist(0, history.length - turns.recent.length);
+    final shown = '$pinnedFacts\n$knownFacts';
+    final similarity = opening
+        ? const <String, double>{}
+        : await _similarity(campaign.id, playerInput, () {
+            return searchCandidateTexts(
+              facts: facts,
+              names: names,
+              olderTurns: older,
+              shown: shown,
+            );
+          });
     final LoadedCampaignContext loaded;
     try {
       loaded = loadCampaignContext(
@@ -556,18 +577,15 @@ class DeviceTurnEngine {
                 campaign.primaryNpcState?.privateNotes ?? const [],
               ),
         knownFacts: knownFacts,
-        // What the player's action names that the lists above left out
-        // (#998): older turns are those the history does not quote.
         searchedMemory: opening
             ? ''
             : searchedMemoryText(
                 action: playerInput,
                 facts: facts,
                 names: names,
-                olderTurns: turns == null
-                    ? history
-                    : history.sublist(0, history.length - turns.recent.length),
-                shown: '$pinnedFacts\n$knownFacts',
+                olderTurns: older,
+                shown: shown,
+                similarity: similarity,
               ),
         locations: true,
         currentPlace: currentPlaceText(places, current),
@@ -2391,6 +2409,22 @@ class DeviceTurnEngine {
   /// NPCs and the places the player knows. The player character and the
   /// primary NPC are not counted: they are named nearly every turn. Hidden
   /// places are not counted either.
+  /// What [meaning] says of the search's candidates. The turn goes on
+  /// with the word matches alone when it cannot say.
+  Future<Map<String, double>> _similarity(
+    String campaignId,
+    String action,
+    List<String> Function() candidates,
+  ) async {
+    final score = meaning;
+    if (score == null) return const {};
+    try {
+      return await score(campaignId, action, candidates());
+    } on Object {
+      return const {};
+    }
+  }
+
   static List<PlayName> _playNames(
     List<({CastMember member, Character character})> cast,
     LocationMap? places,

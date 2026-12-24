@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:http/http.dart' as http;
 
 import 'diagnostic_logger.dart';
+import '../engine/src/memory_search.dart' show MeaningScores;
 import 'ids.dart';
 import 'local_database.dart';
 import 'network_timeouts.dart';
@@ -52,6 +53,7 @@ class TurnStreamClient {
     bool narrativeChecks = false,
     bool explicitModeAllowed = explicitModeBuild,
     RefusalFlagStore? refusalFlags,
+    MeaningScores? meaning,
     NetworkTimeouts timeouts = NetworkTimeouts.standard,
   }) : this.withProvider(
          switch (mode) {
@@ -70,6 +72,7 @@ class TurnStreamClient {
              narrativeChecks: narrativeChecks,
              explicitModeAllowed: explicitModeAllowed,
              refusalFlags: refusalFlags,
+             meaning: meaning,
              logger: logger,
            ),
            ProviderMode.offline => OfflineTurnProvider(

@@ -70,6 +70,10 @@ Read-aloud can use an on-device voice, Kokoro (#898, [ADR-023](docs/decisions/AD
 
 Flutter does not collect licenses for native libraries or downloaded files, so `client/assets/kokoro/NOTICE.txt` carries the notices and the license texts, shown under **Tools › Credits and licenses**. The `sherpa_onnx` Dart package (Apache-2.0) is collected by Flutter as usual.
 
+## Memory model
+
+The optional on-device model that finds memories by meaning (#1088, [ADR-025](docs/decisions/ADR-025-on-device-memory-model.md)) is **bge-base-en-v1.5** by BAAI (MIT, https://huggingface.co/BAAI/bge-base-en-v1.5), in the int8 ONNX build from `Xenova/bge-base-en-v1.5` at a pinned commit. It is downloaded only when the player asks, and each file is checked against a fixed size and SHA-256. Its notice is `client/assets/memory/NOTICE.txt`.
+
 ## Android audio player
 
 On Android, read-aloud clips (#813, [ADR-020](docs/decisions/ADR-020-audio-clip-player.md)) play through ExoPlayer from AndroidX Media3 (Apache-2.0, https://github.com/androidx/media), a Gradle dependency of the `just_audio` plugin. Flutter does not collect licenses for Gradle dependencies, so `client/assets/android_player/LICENSE.txt` carries the notice and the license text, shown under **Tools › Credits and licenses**. The Dart packages (`just_audio`, `just_audio_windows`) are MIT and are collected by Flutter as usual.

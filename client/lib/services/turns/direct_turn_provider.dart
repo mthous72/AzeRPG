@@ -127,6 +127,7 @@ class DirectTurnProvider implements TurnProvider {
     this.explicitModeAllowed = explicitModeBuild,
     this.recoverMissingUpdates = true,
     this.refusalFlags,
+    this.meaning,
     this.npcRules = true,
     this.dealPrompts = startingPromptsDefault,
     DiagnosticLogger? logger,
@@ -137,6 +138,9 @@ class DirectTurnProvider implements TurnProvider {
        _logger = logger ?? const DiagnosticLogger();
 
   final LocalTurnStore? _store;
+
+  /// Finds memories by meaning (#1088), when there is a model for it.
+  final MeaningScores? meaning;
   final TaskModels? _models;
   final Sx5Loader _sx5;
   final DiagnosticLogger _logger;
@@ -236,6 +240,7 @@ class DirectTurnProvider implements TurnProvider {
       explicitModeAllowed: explicitModeAllowed,
       npcRules: npcRules,
       dealPrompts: dealPrompts,
+      meaning: meaning,
     );
     final id = turnId ?? newRequestId();
     // Read once for the whole turn (#575).

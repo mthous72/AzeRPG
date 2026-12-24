@@ -1069,6 +1069,16 @@ above) and the speech server (#815, above) make clips. Device voices are unchang
   fails the passage. The safety timeout starts only when the audio does: one and a half times the
   clip's length, plus 5 seconds.
 
+### Finding memories by meaning (#1088)
+
+**Settings > Memory**, or **Tools > Memory model** on the home screen, offers an optional model that lets the story find a memory when the player
+uses other words for it ([ADR-025](decisions/ADR-025-on-device-memory-model.md)). On Windows and
+Android, on a device with at least 4 GB of memory. The download is 105 MB, can be cancelled,
+turned off and removed, and is kept in `models/` under the app's support folder. Story text never
+leaves the device. Without it, or if it fails, memory works by matching words, as before. Where it
+can be used and is not downloaded, a banner at the bottom of the home screen says so until the
+player answers it.
+
 ### Advanced features
 
 **Settings › Advanced features**, a checkbox on the home screen, turns the app's advanced features
@@ -1725,6 +1735,20 @@ database as the real app does, but the legacy-folder migration runs only when th
 folder is inside `%APPDATA%`, so data a build before #369 left in `%APPDATA%\com.example` stays
 where it is (#389). `tools/check.ps1 -Release` runs it after the Windows build; run that before
 every release.
+
+#### Antivirus on the release computer (#1019)
+
+The release computer runs Datto AV, which can block files the debug build has just compiled.
+On 2026-12-23 it reported `HEUR/APC.Misc`, a heuristic verdict, on
+`build\windows\x64\runner\Debug\url_launcher_windows_plugin.dll` (built from the Flutter
+`url_launcher` plugin) and removed it. The symptoms are the app not starting in the first test,
+then every later build failing with exit code 225 (Windows' "file contains a virus") or
+`MSB3073` at the CMake `INSTALL` step.
+
+Whoever manages Datto has to allow the build folder, `C:\azerpg-build`, which is where
+`tools/check.ps1 -Release` runs these tests. The detection is in
+`C:\Program Files\Infocyte\Agent\logs\datto-av-<date>.log`. Do not work around it by renaming
+files or changing the build until the scanner stops reporting it.
 
 Two checks need a person: the native file picker dialog (with Advanced features off, **New
 campaign → Import** opens it directly; with it on, **New campaign → Set up → Import character

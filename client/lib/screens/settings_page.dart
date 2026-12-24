@@ -4,6 +4,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../services/memory/meaning_search.dart';
+import 'widgets/meaning_memory_settings.dart';
 import '../services/settings/advanced_features_store.dart';
 import '../services/settings/first_use_store.dart';
 import '../services/settings/startup_mode_store.dart';
@@ -51,6 +53,7 @@ class SettingsPage extends StatefulWidget {
     required this.firstUse,
     required this.releases,
     required this.usageLog,
+    this.meaningMemory,
     super.key,
   });
 
@@ -73,6 +76,9 @@ class SettingsPage extends StatefulWidget {
 
   /// The usage log (#967): its switch, its paths and its delete button.
   final UsageLogStore usageLog;
+
+  /// The model that finds memories by meaning (#1088); null hides it.
+  final MeaningSearch? meaningMemory;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -205,6 +211,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 'Check for updates automatically',
               ),
             ),
+          ],
+          if (widget.meaningMemory case final search?) ...[
+            const SizedBox(height: StorybookSpacing.small),
+            MeaningMemorySettings(search: search),
           ],
           const SizedBox(height: StorybookSpacing.small),
           UsageLogSettings(

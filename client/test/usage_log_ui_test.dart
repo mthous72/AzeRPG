@@ -106,6 +106,7 @@ void main() {
       await openSettings(tester);
       final tile = find.byKey(const Key('usage-log-switch'));
       await tester.ensureVisible(tile);
+      await tester.pump();
       expect(tester.widget<SwitchListTile>(tile).value, isTrue);
       await tester.tap(tile);
       await pumpSettings(tester);

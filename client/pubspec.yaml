@@ -67,6 +67,8 @@ flutter:
     # The on-device voice's notices (#898): native libraries and downloaded
     # files are not collected either.
     - assets/kokoro/NOTICE.txt
+    # The memory model's notice (#1088): a downloaded file.
+    - assets/memory/NOTICE.txt
     # The open-book frame (#335). 2.0x/ and 3.0x/ variants are picked up
     # automatically. Placement: docs/art/README.md. Covers are declared by
     # the screens that draw them (#337, #338).
