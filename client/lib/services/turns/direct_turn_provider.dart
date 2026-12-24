@@ -308,17 +308,20 @@ class DirectTurnProvider implements TurnProvider {
     );
     // What each request used, reported when it ends.
     final usage = <TurnUsage>[];
-    void Function(InferenceUsage) recordUsage(String model) =>
-        (reported) => usage.add(
-          TurnUsage(
-            model: model,
-            promptTokens: reported.promptTokens,
-            completionTokens: reported.completionTokens,
-            cost: reported.cost,
-            cachedTokens: reported.cachedTokens,
-            cacheWriteTokens: reported.cacheWriteTokens,
-          ),
-        );
+    void Function(InferenceUsage) recordUsage(String model, String purpose) =>
+        (reported) {
+          trace.recordRequest(purpose, reported.host);
+          usage.add(
+            TurnUsage(
+              model: model,
+              promptTokens: reported.promptTokens,
+              completionTokens: reported.completionTokens,
+              cost: reported.cost,
+              cachedTokens: reported.cachedTokens,
+              cacheWriteTokens: reported.cacheWriteTokens,
+            ),
+          );
+        };
     List<TurnUsage> takeUsage() {
       final taken = List.of(usage);
       usage.clear();
@@ -385,7 +388,10 @@ class DirectTurnProvider implements TurnProvider {
                   model: checkModel,
                   temperature: model.temperature,
                   maxOutputTokens: outputTokens,
-                  onUsage: recordUsage(route.model ?? model.model),
+                  onUsage: recordUsage(
+                    route.model ?? model.model,
+                    TurnRequest.check,
+                  ),
                   // A check decision never needs reasoning, whatever the
                   // campaign's setting (#517).
                   lightReasoning: true,
@@ -416,6 +422,7 @@ class DirectTurnProvider implements TurnProvider {
           // (#530).
           final resend = await _withBackup(
             error,
+            purpose: TurnRequest.check,
             mayWait: true,
             narrationStarted: false,
             route: route,
@@ -452,7 +459,7 @@ class DirectTurnProvider implements TurnProvider {
         model: intentModel,
         temperature: model.temperature,
         maxOutputTokens: model.maxOutputTokens,
-        onUsage: recordUsage(intentModel),
+        onUsage: recordUsage(intentModel, TurnRequest.opening),
         lightReasoning: true,
         onActivity: activity.mark,
         abortTrigger: abortTrigger,
@@ -484,6 +491,7 @@ class DirectTurnProvider implements TurnProvider {
       } on InferenceException catch (error) {
         if (error.code == ChatClient.abortedCode) throw _aborted(trace);
         trace.openingIdeaFailed = true;
+        trace.requestFailures.add('${TurnRequest.opening}:${error.code}');
       }
       trace.openingIdeaMilliseconds = watch.elapsedMilliseconds;
       for (final used in takeUsage()) {
@@ -583,6 +591,7 @@ class DirectTurnProvider implements TurnProvider {
           maxOutputTokens: lowered ?? prompt.model?.maxOutputTokens,
           onUsage: recordUsage(
             route.model ?? prompt.model?.model ?? task.defaultModel,
+            TurnRequest.story,
           ),
           lightReasoning: lightReasoning,
           onActivity: activity.mark,
@@ -646,6 +655,7 @@ class DirectTurnProvider implements TurnProvider {
         final shown = narration.emitted.isNotEmpty;
         final resend = await _withBackup(
           error,
+          purpose: TurnRequest.story,
           mayWait: !shown,
           narrationStarted: error.isTransient ? shown : raw.isNotEmpty,
           route: route,
@@ -708,6 +718,7 @@ class DirectTurnProvider implements TurnProvider {
               maxOutputTokens: lowered ?? prompt.model?.maxOutputTokens,
               onUsage: recordUsage(
                 route.model ?? prompt.model?.model ?? task.defaultModel,
+                TurnRequest.updates,
               ),
               activity: activity,
               abortTrigger: abortTrigger,
@@ -985,6 +996,7 @@ class DirectTurnProvider implements TurnProvider {
       }
     } on InferenceException catch (error) {
       if (error.code == ChatClient.abortedCode) throw _aborted(trace);
+      trace.requestFailures.add('${TurnRequest.updates}:${error.code}');
       return null;
     } catch (_) {
       return null;
@@ -1151,6 +1163,7 @@ class DirectTurnProvider implements TurnProvider {
   /// fails with. A stop while it waits throws the stopped error.
   static Future<_Resend> _withBackup(
     InferenceException error, {
+    required String purpose,
     required bool mayWait,
     required bool narrationStarted,
     required _Route route,
@@ -1161,6 +1174,7 @@ class DirectTurnProvider implements TurnProvider {
     required _ActivitySignal activity,
     required Future<void>? abortTrigger,
   }) async {
+    trace.requestFailures.add('$purpose:${error.code}');
     if (mayWait) {
       if (_transientWait(error, trace) case final wait?) {
         if (await _waitToRetry(wait, activity, abortTrigger)) {
@@ -1495,6 +1509,16 @@ enum _SwitchReason {
 /// The provider and model a turn plays with: the campaign's, until a free
 /// limit (#448), or a failure that may clear and failed again (#530),
 /// switches it to the campaign's backup.
+/// What a turn's request was for (#1162), as logged.
+abstract final class TurnRequest {
+  static const check = 'check';
+  static const opening = 'opening';
+  static const story = 'story';
+
+  /// The follow-up for the updates of a reply with no JSON object (#694).
+  static const updates = 'updates';
+}
+
 class _Route {
   _Route(this.task);
 

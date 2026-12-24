@@ -264,6 +264,10 @@ class TurnStreamClient {
         },
         // Provider IDs and fixed words only (#448): never a key or text.
         'transient_retries': trace.transientRetries,
+        // What each request was for and the host that served it, and the
+        // ones that failed (#1162): fixed words, codes and host names.
+        'requests': TurnTrace.joinedInOrder(trace.requests),
+        'request_failures': TurnTrace.joinedInOrder(trace.requestFailures),
         if (trace.limit != null) ...{
           'limit': trace.limit,
           'limit_provider': trace.limitProvider,

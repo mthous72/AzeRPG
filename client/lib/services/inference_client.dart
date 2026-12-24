@@ -247,6 +247,7 @@ class InferenceUsage {
     this.cost,
     this.cachedTokens = 0,
     this.cacheWriteTokens = 0,
+    this.host,
   });
 
   /// Every prompt token, including those read from or written to the cache.
@@ -263,13 +264,21 @@ class InferenceUsage {
   /// How many of [promptTokens] were written to the provider's cache (#532).
   final int cacheWriteTokens;
 
+  /// The host that served the request, as OpenRouter names it (#1162), or
+  /// null when the provider does not say.
+  final String? host;
+
   /// The usage in a stream chunk's `usage` object, or null when it holds
   /// none that can be read. [readCost] false ignores any `cost`, for a
   /// provider that does not report one in US dollars.
   ///
   /// Cached tokens are read from `prompt_tokens_details`: `cached_tokens`
   /// and, from OpenRouter, `cache_write_tokens` (#532).
-  static InferenceUsage? fromJson(Object? json, {bool readCost = true}) {
+  static InferenceUsage? fromJson(
+    Object? json, {
+    bool readCost = true,
+    Object? host,
+  }) {
     if (json is! Map<String, dynamic>) return null;
     final prompt = json['prompt_tokens'];
     final completion = json['completion_tokens'];
@@ -286,6 +295,7 @@ class InferenceUsage {
       cost: cost is num ? cost.toDouble() : null,
       cachedTokens: detail('cached_tokens'),
       cacheWriteTokens: detail('cache_write_tokens'),
+      host: host is String && host.trim().isNotEmpty ? host.trim() : null,
     );
   }
 
@@ -688,6 +698,8 @@ class InferenceClient extends ChatClient {
       final usage = InferenceUsage.fromJson(
         chunk['usage'],
         readCost: provider.reportsCost,
+        // OpenRouter names the host that served the request (#1162).
+        host: chunk['provider'],
       );
       if (usage == null) return;
       if (provider.cumulativeUsage) {

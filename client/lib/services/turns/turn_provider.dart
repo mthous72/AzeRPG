@@ -381,6 +381,27 @@ class TurnTrace {
   String? refusedProvider;
   String? refusedModel;
 
+  /// Every request the turn made that reported what it used (#1162), in
+  /// order, each as its purpose and the host that served it, such as
+  /// `story@DeepInfra`; `-` when the provider names no host.
+  final requests = <String>[];
+
+  /// Every request of the turn that failed, as its purpose and the
+  /// failure's code, such as `story:provider_timeout` (#1162).
+  final requestFailures = <String>[];
+
+  /// Adds a request to [requests]. [host] comes from the provider, so only
+  /// a short plain name is kept.
+  void recordRequest(String purpose, String? host) => requests.add(
+    '$purpose@${host == null
+        ? '-'
+        : _hostName.hasMatch(host)
+        ? host
+        : 'other'}',
+  );
+
+  static final _hostName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_. -]{0,39}$');
+
   /// How many times a request of the turn was sent again after a failure
   /// that may clear, before any narration was shown (#530): 0 or 1.
   int transientRetries = 0;
@@ -480,6 +501,10 @@ class TurnTrace {
     final sorted = words.toSet().toList()..sort();
     return sorted.isEmpty ? null : sorted.join(separator);
   }
+
+  /// [words] in order, comma-joined, or null when there are none.
+  static String? joinedInOrder(List<String> words) =>
+      words.isEmpty ? null : words.join(',');
 
   static final _typeWord = RegExp(r'^[a-z0-9_. -]{1,40}$');
 

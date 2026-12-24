@@ -535,12 +535,64 @@ class _Recorder extends http.BaseClient {
         );
       }
     }
-    return _inner.send(request);
+    return _keep(_inner.send(request));
+  }
+
+  /// The body of the last streamed reply, for a reply that cannot be read
+  /// (#1162).
+  var lastReply = StringBuffer();
+
+  Future<http.StreamedResponse> _keep(
+    Future<http.StreamedResponse> sent,
+  ) async {
+    final response = await sent;
+    final kept = lastReply = StringBuffer();
+    return http.StreamedResponse(
+      response.stream.map((bytes) {
+        kept.write(latin1.decode(bytes));
+        return bytes;
+      }),
+      response.statusCode,
+      contentLength: response.contentLength,
+      request: response.request,
+      headers: response.headers,
+      isRedirect: response.isRedirect,
+      persistentConnection: response.persistentConnection,
+      reasonPhrase: response.reasonPhrase,
+    );
+  }
+
+  /// The text of [lastReply]'s chunks, as the model wrote it.
+  String get lastText {
+    final body = utf8.decode(
+      latin1.encode(lastReply.toString()),
+      allowMalformed: true,
+    );
+    final text = StringBuffer();
+    for (final line in const LineSplitter().convert(body)) {
+      if (!line.startsWith('data: {')) continue;
+      try {
+        final chunk = jsonDecode(line.substring(6));
+        if (chunk case {
+          'choices': [{'delta': {'content': final String part}}, ...],
+        }) {
+          text.write(part);
+        }
+      } on FormatException {
+        // Not a whole chunk.
+      }
+    }
+    return text.toString();
   }
 
   @override
   void close() => _inner.close();
 }
+
+/// Where replies that could not be read are added, for finding out what
+/// breaks them (#1162); none when AZERPG_PLAYTEST_UNREADABLE is not set.
+final _unreadableFile =
+    Platform.environment['AZERPG_PLAYTEST_UNREADABLE'] ?? '';
 
 /// The settings, from the environment.
 class _Settings {
@@ -984,7 +1036,17 @@ class _TurnRow {
        limit = trace.limit == null
            ? '-'
            : '${trace.limit} (${trace.limitProvider ?? '?'})',
-       backup = trace.backup ?? '-';
+       backup = trace.backup ?? '-',
+       requests = List.of(trace.requests),
+       failures = [
+         ...trace.requestFailures,
+         if (trace.replyProblem case final problem?) 'reply:$problem',
+       ];
+
+  /// The requests the attempt made, as purpose@host, and why it failed or
+  /// asked again (#1162).
+  final List<String> requests;
+  final List<String> failures;
 
   final String turnId;
   final int attempt;
@@ -998,6 +1060,44 @@ class _TurnRow {
 
   /// Whether the attempt switched to the backup.
   bool get switched => backup == 'used' || backup == 'limited';
+}
+
+/// How many requests the turns made, by purpose and by host, and why
+/// attempts failed (#1162).
+String _requestsSection(List<_TurnRow> rows) {
+  String counts(Iterable<String> words) {
+    final by = <String, int>{};
+    for (final word in words) {
+      by[word] = (by[word] ?? 0) + 1;
+    }
+    final sorted = by.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return sorted.isEmpty
+        ? 'none'
+        : [for (final e in sorted) '${e.key} ${e.value}'].join(', ');
+  }
+
+  final requests = [for (final row in rows) ...row.requests];
+  final failed = rows.where((row) => !row.ok).toList();
+  String host(String request) => request.substring(request.indexOf('@') + 1);
+  return (StringBuffer()
+        ..writeln(
+          '- Attempts that failed (#1162): ${failed.length} of ${rows.length} '
+          '(${(100 * failed.length / (rows.isEmpty ? 1 : rows.length)).toStringAsFixed(1)}%)',
+        )
+        ..writeln(
+          '- Failures: ${counts([for (final row in rows) ...row.failures])}',
+        )
+        ..writeln(
+          '- Turn requests by purpose: '
+          '${counts([for (final r in requests) r.substring(0, r.indexOf('@'))])}',
+        )
+        ..writeln('- Turn requests by host: ${counts(requests.map(host))}')
+        ..writeln(
+          '- Hosts of attempts that failed: '
+          '${counts([for (final row in failed) ...row.requests.map(host)])}',
+        ))
+      .toString();
 }
 
 Future<String> _git(List<String> args) async {
@@ -1483,6 +1583,13 @@ void main() {
             ),
           );
           final message = redact(error.message);
+          if (_unreadableFile.isNotEmpty && trace.replyProblem != null) {
+            File(_unreadableFile).writeAsStringSync(
+              '=== $turnId/$attempt ${trace.replyProblem} '
+              '${trace.requests.join(',')}\n${recorder.lastText}\n',
+              mode: FileMode.append,
+            );
+          }
           if (attempt >= _maxAttempts) throw _Stopped(turnId, message);
           usage.retried++;
           print(
@@ -1947,6 +2054,7 @@ void main() {
         '$cost',
       );
     }
+    report.write(_requestsSection(turnRows));
     report
       ..writeln()
       ..writeln(
@@ -1971,14 +2079,16 @@ void main() {
       ..writeln()
       ..writeln(
         '| Turn | Attempt | Provider | Model | Limit | Backup | '
-        'Result |',
+        'Result | Requests | Failures |',
       )
-      ..writeln('|---|---|---|---|---|---|---|');
+      ..writeln('|---|---|---|---|---|---|---|---|---|');
     for (final row in turnRows) {
       report.writeln(
         '| ${row.turnId} | ${row.attempt} | ${row.provider} '
         '| ${_cell(row.model)} | ${row.limit} | ${row.backup} '
-        '| ${row.ok ? 'played' : 'failed'} |',
+        '| ${row.ok ? 'played' : 'failed'} '
+        '| ${_cell(row.requests.join(', '))} '
+        '| ${_cell(row.failures.join(', '))} |',
       );
     }
     report
