@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.5.5",
+      "lines": [
+        "A battle panel shows everyone in a D&D 5e fight: hit points, spell slots and each foe's health. On a phone, tap Battle.",
+        "Bards can give a companion Bardic Inspiration in D&D 5e. The app keeps the die and rolls it when a check, attack or save fails.",
+        "With a bard in the party, companions can make checks themselves, rolled with their own numbers."
+      ],
+      "newDots": []
+    },
+    {
       "version": "0.5.4",
       "lines": [
         "D&D 5e fights: the app now rolls attacks, damage and healing itself, and keeps track of each foe's hit points.",
