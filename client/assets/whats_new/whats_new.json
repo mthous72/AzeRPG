@@ -5,9 +5,10 @@
       "lines": [
         "A battle panel shows everyone in a D&D 5e fight: hit points, spell slots and each foe's health. On a phone, tap Battle.",
         "Bards can give a companion Bardic Inspiration in D&D 5e. The app keeps the die and rolls it when a check, attack or save fails.",
-        "With a bard in the party, companions can make checks themselves, rolled with their own numbers."
+        "With a bard in the party, companions can make checks themselves, rolled with their own numbers.",
+        "Stories open in more varied ways, with one extra model request. To turn it off: Advanced features, then Play settings. NPC actions is gone."
       ],
-      "newDots": []
+      "newDots": ["sheet-narration-variety"]
     },
     {
       "version": "0.5.4",
@@ -18,7 +19,7 @@
         "New campaigns with a main NPC now start as a relationship. You can still choose an adventure.",
         "The under-18 check on what you type now runs before anything is sent to your model provider."
       ],
-      "newDots": ["sheet-encounters", "sheet-narration-variety"]
+      "newDots": ["sheet-encounters"]
     },
     {
       "version": "0.5.3",
