@@ -98,10 +98,24 @@ What doesn't carry over:
 Every campaign has a protected rule that romantic or sexual content is only ever between adult characters. With Advanced features on, a campaign can also set:
 
 - Romance on or off.
-- How far romantic scenes may go: **Fade to black** or **Suggestive**. There is no explicit setting.
+- How far romantic scenes may go: **Fade to black** or **Suggestive**. Explicit scenes need Explicit mode, below.
 - Themes to avoid, and whether the NPC steers away in character or the narrator steps out when a limit is reached.
 
 These go in the protected part of the prompt, which campaign instructions can't override ([ADR-006](docs/decisions/ADR-006-layered-system-prompt.md)).
+
+**Explicit mode (18+)**
+
+Explicit mode is for adults who want intimate scenes written in full. It is off by default for every campaign. With Advanced features on, turn it on under **Content limits**, when you create a campaign or from the play screen. The first time on a device, AzeRPG asks you to confirm that you are 18 or older.
+
+- **Heat:** **Sensual** (desire and touch, not graphic), **Explicit** (graphic, plain words; the default) or **Intense** (explicit, with coarse language, dirty talk and longer scenes).
+- While it is on, the romance, **Fade to black** or **Suggestive**, and limit-handling choices don't apply. Your themes to avoid and the adults-only rule still do.
+- Your model provider's own policies and filters still apply: some providers and models refuse explicit content.
+
+**No sexual content involving anyone under 18, in any mode.**
+
+- Explicit mode needs an age for every character. Until then the campaign plays as fade to black, and **Content limits** has an **Add age** button for each one missing.
+- A player character under 18 turns romance and Explicit mode off.
+- While a child is in the scene, Explicit mode is off, and sexual words are refused in what you type and in the reply. This check matches plain words and does not catch euphemism. **Who's here** in **Content limits** corrects who is present.
 
 **Providers and models**
 
