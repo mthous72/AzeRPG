@@ -303,6 +303,13 @@ class TurnTrace {
   /// The kind of random encounter rolled this turn, a fixed word, or ''.
   String encounter = '';
 
+  /// The fight under way (#1081): how many foes are still up after the turn,
+  /// why it ended this turn (a fixed phrase, or ''), and why proposals about
+  /// it were refused (fixed phrases, or null).
+  int foes = 0;
+  String fightEnded = '';
+  String? fightRejectionReasons;
+
   /// Whether the model's answer on a check could not be read. The turn is
   /// then played without a check.
   bool checkDecisionUnreadable = false;

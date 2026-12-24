@@ -455,6 +455,16 @@ class DeviceTurnEngine {
         npcActivity: true,
         npcIntent: npcIntentText(intents),
         sceneDanger: encounter == null ? '' : sceneDangerText(encounter),
+        // Kept with the encounters, and only under the rules (#1081).
+        fight: encounter == null || narrative
+            ? null
+            : fightText(
+                fightAtStart(
+                  existing,
+                  encounter.encounter,
+                  taken: _characterNames(context),
+                ),
+              ),
         startingPrompts: dealPrompts && turnId != null
             ? dealStartingPrompts(turnId)
             : const [],
@@ -664,25 +674,44 @@ class DeviceTurnEngine {
     final scene = savedSceneDanger(existing);
     if (quiet) return EncounterRoll(scene: scene);
     final requested = await _store.encounterRequested(context.id);
-    if (scene == null && !requested) return const EncounterRoll();
-    var monsters = const <SrdMonster>[];
-    try {
-      monsters = await SrdMonstersLoader.shared.load();
-    } catch (_) {
-      // Unreadable or missing: the narration chooses.
+    // Nothing else comes while a fight is on (#1081), unless asked for.
+    if (!requested && !context.narrative && savedFight(existing) != null) {
+      return EncounterRoll(scene: scene);
     }
-    final user = context.user;
-    final level = user == null
-        ? null
-        : (await _orNull(() => _mechanicalState(context, user.id)))?.level;
+    if (scene == null && !requested) return const EncounterRoll();
     return rollEncounter(
       scene,
       turnId,
-      monsters: monsters,
-      level: level,
+      monsters: await _monsters(),
+      level: await _playerLevel(context),
       requested: requested,
     );
   }
+
+  /// The listed creatures, or none when they cannot be read: the narration
+  /// then chooses, and a foe gets ordinary numbers.
+  Future<List<SrdMonster>> _monsters() async {
+    try {
+      return await SrdMonstersLoader.shared.load();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<int?> _playerLevel(TurnContext context) async =>
+      switch (context.user) {
+        final user? => (await _orNull(
+          () => _mechanicalState(context, user.id),
+        ))?.level,
+        null => null,
+      };
+
+  /// The names no foe of a fight may have (#1081).
+  static List<String> _characterNames(TurnContext context) => [
+    ?context.user?.name,
+    ?context.npc?.name,
+    for (final other in context.cast) other.character.name,
+  ];
 
   /// The draw of what the NPCs do this turn (#835): asks the model for
   /// candidate actions for each NPC that may act, reads them, and draws one
@@ -858,7 +887,12 @@ class DeviceTurnEngine {
     trace.model = settings.model;
     // The device's own settings: house rules and engine rules (#670).
     final rules = context.engineRules;
+    // Who an attack may be on (#1081).
+    final foes = !gameMaster && await _store.encountersOn(campaign.id)
+        ? savedFight(existing)?.standing ?? const <Foe>[]
+        : const <Foe>[];
     final messages = checkDecisionMessages(
+      foes: [for (final foe in foes) foe.name],
       playerInput: playerInput,
       sceneContext: [
         if (scene != null)
@@ -890,6 +924,7 @@ class DeviceTurnEngine {
         parseCheckDecision(
           reply.text,
           cast: gameMaster ? [for (final c in cast) c.name] : null,
+          foes: [for (final foe in foes) foe.name],
         ),
         reply.cutOff,
       );
@@ -929,6 +964,10 @@ class DeviceTurnEngine {
       decision,
       stats: stats,
       rules: rules,
+      armorClass: foes
+          .where((foe) => foe.name == decision.target)
+          .firstOrNull
+          ?.armorClass,
       seed: checkSeed(turnId),
       env: env,
     );
@@ -1083,7 +1122,25 @@ class DeviceTurnEngine {
     // they are, unused, and warns of none.
     final narrative = context.narrative;
     final continuity = narrative ? null : await _continuity(context);
-    final mechanics = narrative ? null : await _mechanics(turn, context, saves);
+    final fighting = encounter != null && !narrative;
+    final taken = _characterNames(context);
+    final started = !fighting
+        ? null
+        : startFights(
+            turn,
+            fightAtStart(existing, encounter.encounter, taken: taken),
+            monsters: await _monsters(),
+            taken: taken,
+            level: await _playerLevel(context),
+          );
+    final mechanics = narrative
+        ? null
+        : await _mechanics(
+            turn,
+            context,
+            saves,
+            foes: started?.fight?.standing ?? const [],
+          );
     final castActivity = await _castActivity(turn, context, mechanics);
     final warnings = continuityWarnings(
       turn,
@@ -1099,6 +1156,18 @@ class DeviceTurnEngine {
         relationship &&
         _milestone(context, applied.campaign.primaryNpcState);
     final danger = encounter == null ? null : sceneDangerAfter(turn, encounter);
+    final fight = !fighting
+        ? null
+        : fightAfter(
+            turn,
+            started!.fight,
+            before: savedFight(existing),
+            mechanics: mechanics,
+            danger: switch (danger?.payload?['danger']) {
+              final num score => score.toDouble(),
+              _ => null,
+            },
+          );
     final shownWarnings = [...places.warnings, ...warnings.warnings];
     final outcomes = [
       if (turn.rulesResults.isNotEmpty)
@@ -1140,6 +1209,13 @@ class DeviceTurnEngine {
           'payload': payload,
           'authoritative': false,
         }, env).json,
+      // The fight as this turn left it (#1081), for the next turn.
+      if (fight != null && fight.fight.foes.isNotEmpty)
+        TurnOutcome.validate({
+          'kind': fightOutcomeKind,
+          'payload': fight.payload,
+          'authoritative': false,
+        }, env).json,
     ];
     // An NPC state proposal that also carries a memory is applied twice, as
     // the state change and as the memory fact (#600); its ID is listed once.
@@ -1152,6 +1228,8 @@ class DeviceTurnEngine {
       ...places.appliedIds,
       ...move.appliedIds,
       ...?danger?.appliedIds,
+      ...?started?.appliedIds,
+      ...?fight?.appliedIds,
     }.toList();
     // The move's version of a place wins: it ran on the places after the
     // location proposals.
@@ -1170,14 +1248,15 @@ class DeviceTurnEngine {
         EngineStateStore.outlineRow(advance.outline),
       for (final target in mechanics?.changed ?? const <String>{})
         // A cast member whose lines the turn also changed is saved once
-        // below, with both (#923).
-        if (!(castActivity?.changed.contains(
-              mechanics!.characters[target]!.characterId,
-            ) ??
-            false))
+        // below, with both (#923), and a foe with the fight (#1081).
+        if (!mechanics!.characters[target]!.creature &&
+            !(castActivity?.changed.contains(
+                  mechanics.characters[target]!.characterId,
+                ) ??
+                false))
           EngineStateStore.mechanicalStateRow(
             campaign.id,
-            mechanics!.characters[target]!.characterId,
+            mechanics.characters[target]!.characterId,
             mechanics.characters[target]!.state,
           ),
       for (final id in castActivity?.changed ?? const <String>{})
@@ -1245,6 +1324,15 @@ class DeviceTurnEngine {
     );
     trace.mechanicalApplied = mechanics?.appliedIds.length ?? 0;
     trace.mechanicalRejected = mechanics?.rejected.length ?? 0;
+    trace.foes = fight == null || fight.ended != null
+        ? 0
+        : fight.fight.standing.length;
+    trace.fightEnded = fight?.ended ?? '';
+    // Fixed words only, never the model's text.
+    trace.fightRejectionReasons = TurnTrace.joinedWords([
+      ...?started?.rejected,
+      ...?fight?.rejected,
+    ], separator: '; ');
     trace.beatProposalsRejected = advance?.rejected.length ?? 0;
     trace.factsRecorded = facts.appliedIds.length;
     trace.factProposalsRejected = facts.rejected.length;
@@ -1286,6 +1374,7 @@ class DeviceTurnEngine {
       next: advance?.next,
       mechanicalChanges: [
         for (final outcome in mechanics?.outcomes ?? const []) outcome.summary,
+        ...?fight?.summaries,
       ],
       rejectedBeatProposals: [
         for (final rejected in advance?.rejected ?? const []) rejected.problem,
@@ -1552,8 +1641,9 @@ class DeviceTurnEngine {
   Future<MechanicalResult?> _mechanics(
     Turn turn,
     TurnContext context,
-    List<DeathSaveRoll> deathSaves,
-  ) async {
+    List<DeathSaveRoll> deathSaves, {
+    List<Foe> foes = const [],
+  }) async {
     if (deathSaves.isEmpty &&
         !turn.proposedUpdates.any(
           (proposal) => proposal.type == mechanicalChangeProposal,
@@ -1606,6 +1696,7 @@ class DeviceTurnEngine {
           ),
       };
     }
+    characters.addAll({for (final foe in foes) foe.name: foe.character(env)});
     final result = applyMechanicalProposals(
       turn,
       characters,
@@ -1841,7 +1932,7 @@ class DeviceTurnEngine {
     ];
     if (context.narrative) return relationship;
     final mechanics = await _mechanicsStatus(context);
-    return [...relationship, ...mechanics];
+    return [...relationship, ...mechanics, ...await _fightStatus(campaignId)];
   }
 
   /// The relationship line of a relationship campaign, or null for an
@@ -1941,6 +2032,19 @@ class DeviceTurnEngine {
         }) ??
         const [];
   }
+
+  /// A line for each foe still up in the fight (#1081), with exact hit
+  /// points.
+  Future<List<String>> _fightStatus(String campaignId) async =>
+      await _orNull(() async {
+        if (!await _store.encountersOn(campaignId)) return const <String>[];
+        final fight = savedFight(await _store.listTurns(campaignId));
+        return [
+          for (final foe in fight?.standing ?? const <Foe>[])
+            '${foe.name}: ${foe.status}',
+        ];
+      }) ??
+      const [];
 
   Future<List<String>> _mechanicsStatus(TurnContext context) async {
     if (!context.charactersReadable) return const [];

@@ -44,6 +44,7 @@ const knownTurnProposalTypes = [
   'cast_activity',
   'scene_cast',
   'scene_danger',
+  'fight',
 ];
 
 /// Repair words for [TurnReply.repairs]. Never model text.

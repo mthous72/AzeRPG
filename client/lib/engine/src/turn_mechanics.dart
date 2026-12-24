@@ -67,6 +67,7 @@ class MechanicalCharacter {
     this.identity,
     this.sheet,
     this.shortRestResources = const {},
+    this.creature = false,
   });
 
   final String characterId;
@@ -86,6 +87,10 @@ class MechanicalCharacter {
   /// spell slots.
   final Set<String> shortRestResources;
 
+  /// Whether this is a creature of the fight under way (see `Fight`, #1081),
+  /// not a character: it dies at 0 hit points and keeps no items.
+  final bool creature;
+
   MechanicalCharacter withState(MechanicalState state) => MechanicalCharacter(
     characterId: characterId,
     name: name,
@@ -93,6 +98,7 @@ class MechanicalCharacter {
     identity: identity,
     sheet: sheet,
     shortRestResources: shortRestResources,
+    creature: creature,
   );
 
   /// [summary], after [identity] when there is one, then [sheet] on a line
@@ -507,6 +513,7 @@ MechanicalResult applyMechanicalProposals(
         after,
         env,
         player: player,
+        creature: before.creature,
         amount: change.amount,
       );
       if (woke) woken.add(target);
@@ -536,7 +543,10 @@ Set<String> dyingTargets(
   Map<String, MechanicalCharacter> characters, {
   required bool npcsDie,
 }) => npcsDie
-    ? characters.keys.toSet()
+    ? {
+        for (final MapEntry(:key, :value) in characters.entries)
+          if (!value.creature) key,
+      }
     : {
         if (characters.containsKey(MechanicalTarget.player))
           MechanicalTarget.player,
@@ -573,6 +583,7 @@ MechanicalState _atZero(
   MechanicalState after,
   EngineEnv env, {
   bool player = false,
+  bool creature = false,
   int? amount,
 }) {
   final was = before.hitPointsCurrent;
@@ -580,6 +591,9 @@ MechanicalState _atZero(
   if (was == null || now == null) return after;
   final engine = MechanicalStateEngine(env: env);
   if (was > 0 && now == 0) {
+    if (creature) {
+      return killed(after, reason: 'fell to 0 hit points', env: env);
+    }
     var fallen = _unconscious(after) == null
         ? engine.addCondition(
             after,
@@ -723,6 +737,9 @@ _InventoryChange _readInventory(
   if (target == null) {
     throw const ProposalRejection('it names no character of the campaign');
   }
+  if (characters[target]!.creature) {
+    throw const ProposalRejection('a creature keeps no items or resources');
+  }
   final amount = payload['amount'];
   if (change == goldChangedChange) {
     if (amount is! int || amount == 0 || amount.abs() > maxGoldChange) {
@@ -816,6 +833,9 @@ _RestChange _readRest(
   final target = named is String ? _target(characters, named) : null;
   if (target == null) {
     throw const ProposalRejection('it names no character of the campaign');
+  }
+  if (characters[target]!.creature) {
+    throw const ProposalRejection('a creature keeps no items or resources');
   }
   final reason = pyStrip(proposal.reason).isEmpty
       ? defaultMechanicalReason
@@ -1088,6 +1108,14 @@ String? _target(Map<String, MechanicalCharacter> characters, String named) {
   for (final key in characters.keys) {
     if (MechanicalTarget.values.contains(key)) continue;
     if (pyStrip(key).toLowerCase() == name) return key;
+  }
+  // One of several creatures, named without its number: the first still up.
+  for (final MapEntry(:key, :value) in characters.entries) {
+    if (value.creature &&
+        !isDead(value.state) &&
+        key.toLowerCase().replaceFirst(RegExp(r' \d+$'), '') == name) {
+      return key;
+    }
   }
   return null;
 }

@@ -121,6 +121,7 @@ class CheckDecision {
     this.reason = '',
     this.advantage = AdvantageState.normal,
     this.character,
+    this.target,
   });
 
   /// One of `CheckKind.values`.
@@ -146,6 +147,10 @@ class CheckDecision {
   /// set only by a game master story's reply naming a member of the cast
   /// (see [parseCheckDecision]), null otherwise.
   final String? character;
+
+  /// The creature of the fight the check is an attack on (#1081), as the
+  /// engine names it: its armor class is the target number.
+  final String? target;
 }
 
 /// The messages that ask a model whether [playerInput] needs a check:
@@ -169,6 +174,9 @@ class CheckDecision {
 /// [checkDecisionInstructionsGameMaster], the request names the [cast] on a
 /// `Characters:` line, and the input is the game master's direction. A
 /// player story's messages are exactly as before.
+///
+/// [foes], the creatures still up in the fight (#1081), add
+/// [attackCheckInstruction] and a line that names them.
 List<ChatMessage> checkDecisionMessages({
   required String playerInput,
   String sceneContext = '',
@@ -177,6 +185,7 @@ List<ChatMessage> checkDecisionMessages({
   EngineRules rules = EngineRules.standard,
   bool gameMaster = false,
   List<String> cast = const [],
+  List<String> foes = const [],
 }) {
   final before = lastNarration.length > _sceneSoFarLimit
       ? cutTextStart(lastNarration, _sceneSoFarLimit)
@@ -191,11 +200,15 @@ List<ChatMessage> checkDecisionMessages({
       withHouseRules(
         gameMaster
             ? checkDecisionInstructionsGameMasterFor(rules)
-            : checkDecisionInstructionsFor(rules),
+            : foes.isEmpty
+            ? checkDecisionInstructionsFor(rules)
+            : '${checkDecisionInstructionsFor(rules)}\n$attackCheckInstruction',
         houseRules,
       ),
     ),
     if (context.isNotEmpty) ChatMessage('user', context),
+    if (foes.isNotEmpty && !gameMaster)
+      ChatMessage('user', 'In the fight: ${foes.join(', ')}'),
     if (gameMaster) ...[
       ChatMessage('user', 'Characters: ${cast.join(', ')}'),
       ChatMessage('user', 'Direction: $playerInput'),
@@ -203,6 +216,12 @@ List<ChatMessage> checkDecisionMessages({
       ChatMessage('user', 'Player action: $playerInput'),
   ];
 }
+
+/// Added to the instructions while a fight is under way (#1081).
+const attackCheckInstruction =
+    'When the action attacks one of those in the fight with a weapon or a spell attack, a check is always needed: use "kind": "ability", "skill": null, '
+    'the ability the attack uses (strength in melee, dexterity at range or with a light blade, or the spellcasting ability), and add "target": "<the name as listed>". '
+    'The engine then uses its armor class in place of the difficulty.';
 
 /// How a model's reply to [checkDecisionMessages] reads.
 class CheckDecisionReply {
@@ -250,7 +269,14 @@ class CheckDecisionReply {
 /// own spelling. A missing name, one that is not a string and one that is not
 /// in the cast leave it null: the reply is still readable, and the caller
 /// rolls nothing. Without [cast] (a player story) the field is ignored.
-CheckDecisionReply parseCheckDecision(String raw, {List<String>? cast}) {
+///
+/// With [foes] (#1081), a plain ability check whose `target` names one of
+/// them is an attack on it ([CheckDecision.target]).
+CheckDecisionReply parseCheckDecision(
+  String raw, {
+  List<String>? cast,
+  List<String> foes = const [],
+}) {
   final Object? payload;
   try {
     payload = pyJsonDecode(stripCodeFence(raw));
@@ -332,8 +358,25 @@ CheckDecisionReply parseCheckDecision(String raw, {List<String>? cast}) {
           ? asked
           : AdvantageState.normal,
       character: character,
+      target: checked == CheckKind.ability && shown == null
+          ? _foe(check['target'], foes)
+          : null,
     ),
   );
+}
+
+/// The name in [foes] that [named] is, with or without its number.
+String? _foe(Object? named, List<String> foes) {
+  if (named is! String) return null;
+  final wanted = pyStrip(named).toLowerCase();
+  if (wanted.isEmpty) return null;
+  return foes.where((foe) => foe.toLowerCase() == wanted).firstOrNull ??
+      foes
+          .where(
+            (foe) =>
+                foe.toLowerCase().replaceFirst(RegExp(r' \d+$'), '') == wanted,
+          )
+          .firstOrNull;
 }
 
 /// The check to roll for [decision], for a character with [stats] (see
@@ -363,12 +406,16 @@ CheckDecisionReply parseCheckDecision(String raw, {List<String>? cast}) {
 /// add [EngineRules.dcAdjustment] to the target number, which stays at
 /// least 1.
 ///
+/// With [armorClass] the check is an attack (#1081): it is the target number,
+/// and the proficiency bonus is added, as for a weapon the character knows.
+///
 /// With [seed] the roll is always the same, so a turn that is tried again
 /// does not roll again.
 NarrativeCheckRequest checkRequest(
   CheckDecision decision, {
   CheckStats stats = CheckStats.none,
   EngineRules rules = EngineRules.standard,
+  int? armorClass,
   int? seed,
   EngineEnv env = const EngineEnv(),
 }) {
@@ -380,9 +427,10 @@ NarrativeCheckRequest checkRequest(
     'ability': basis.ability,
     'skill_or_save': decision.skill,
     'ability_score': stats.score(basis.ability),
-    'dc': checkDc(decision.difficulty, rules),
+    'dc': armorClass ?? checkDc(decision.difficulty, rules),
     'seed': seed,
-    if (basis.addsProficiency) ...{
+    if (basis.addsProficiency ||
+        (armorClass != null && stats.proficiencyBonus != null)) ...{
       'proficient': true,
       'proficiency_bonus': stats.proficiencyBonus,
     },

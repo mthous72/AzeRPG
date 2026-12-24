@@ -6,7 +6,7 @@ This work includes material taken from the System Reference Document 5.1 ("SRD 5
 
 Changes
 
-AzeRPG bundles names and numbers from the SRD 5.2.1 (classes, levels, species, backgrounds, feats, equipment and spell names, levels, schools and class lists), converted to JSON by tools/srd/convert_srd.py from the Open5e API's srd-2024 document. No spell or feature text is included. Six species (Half-Elf, Half-Orc, High Elf, Hill Dwarf, Lightfoot Halfling and Rock Gnome) come from the SRD 5.1 instead, from the Open5e API's srd-2014 document: their names, size, speed, trait names and ability score increases. The names, sizes, types and challenge ratings of creatures come from the SRD 5.2.1 through the same API, converted by tools/srd/convert_monsters.py; their terrains are those the Open5e API lists for the creature of the same name in its srd-2014 document.
+AzeRPG bundles names and numbers from the SRD 5.2.1 (classes, levels, species, backgrounds, feats, equipment and spell names, levels, schools and class lists), converted to JSON by tools/srd/convert_srd.py from the Open5e API's srd-2024 document. No spell or feature text is included. Six species (Half-Elf, Half-Orc, High Elf, Hill Dwarf, Lightfoot Halfling and Rock Gnome) come from the SRD 5.1 instead, from the Open5e API's srd-2014 document: their names, size, speed, trait names and ability score increases. The names, sizes, types, challenge ratings, armor classes, hit points and one attack each of creatures come from the SRD 5.2.1 through the same API, converted by tools/srd/convert_monsters.py; their terrains are those the Open5e API lists for the creature of the same name in its srd-2014 document.
 
 Disclaimer
 

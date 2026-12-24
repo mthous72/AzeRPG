@@ -17,6 +17,7 @@ import 'npc_activity.dart';
 import 'play_style.dart';
 import 'relationship_pace.dart';
 import 'relationship_status.dart';
+import 'fight.dart' show fightContract;
 import 'scene_danger.dart' show sceneDangerContract;
 import 'py_text.dart';
 import 'schema.dart';
@@ -469,6 +470,8 @@ ModelOverrides effectiveModelSettings(
 /// the NPCs this turn (see `npcIntentText`, #835), goes last in the turn
 /// text. [sceneDanger], the scene's danger and any encounter (see
 /// `sceneDangerText`), goes after it, and adds [sceneDangerContract].
+/// [fight], the fight under way (see `fightText`, #1081) or '' for none, adds
+/// [fightContract]; null when the campaign keeps none.
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -508,6 +511,7 @@ LoadedCampaignContext loadCampaignContext({
   bool npcActivity = false,
   String npcIntent = '',
   String sceneDanger = '',
+  String? fight,
   List<String> startingPrompts = const [],
   SpeakerCast? speakerCast,
   EngineEnv env = const EngineEnv(),
@@ -584,6 +588,7 @@ LoadedCampaignContext loadCampaignContext({
       if (locations) locationContract,
       if (locations) moveContract,
       if (sceneDanger.isNotEmpty) sceneDangerContract,
+      if (fight != null) fightContract,
       if (continuity)
         narrative ? narrativeContinuityContract : continuityContract,
     ].join('\n\n'),
@@ -639,6 +644,7 @@ LoadedCampaignContext loadCampaignContext({
       // The engine's draw of what the NPCs do (#835), chosen for this turn.
       if (npcIntent.isNotEmpty) npcIntent,
       if (sceneDanger.isNotEmpty) sceneDanger,
+      if (fight != null && fight.isNotEmpty) fight,
       // Dealt each turn, so after everything that is cached (#834).
       if (startingPrompts.isNotEmpty) startingPromptsText(startingPrompts),
     ].join('\n\n'),

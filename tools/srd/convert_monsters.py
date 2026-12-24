@@ -1,7 +1,8 @@
 """Build AzeRPG's bundled monster list for story encounters.
 
-Keeps only a name, size, type, challenge rating and terrains for each creature: no statistics
-beyond the rating and no text. The creatures are the SRD 5.2.1's, from the Open5e API (document
+Keeps only a name, size, type, challenge rating, armor class, hit points, one attack and terrains
+for each creature: no other statistics and no text. The attack is the one that does the most damage
+on average, as its name, bonus and damage; a few creatures have none in the data. The creatures are the SRD 5.2.1's, from the Open5e API (document
 srd-2024). That document has no terrains, so they are taken from the creature of the same name in
 Open5e's srd-2014 document (SRD 5.1); RENAMED lists the ones the 2024 rules renamed. Open5e lists
 both documents as CC-BY-4.0. A creature with no terrain is left out, and so is one that is no
@@ -50,6 +51,24 @@ def fetch(document):
     return data["results"]
 
 
+def attack(creature):
+    """The creature's hardest attack, such as 'Bite +4, 1d6+2 piercing', or None."""
+    best, most = None, 0
+    for action in creature["actions"]:
+        for hit in action.get("attacks") or []:
+            count, die = hit["damage_die_count"], hit["damage_die_type"]
+            if not count or not die or hit["to_hit_mod"] is None:
+                continue
+            bonus = hit["damage_bonus"] or 0
+            average = count * (int(die[1:]) + 1) / 2 + bonus
+            if average > most:
+                most = average
+                kind = (hit.get("damage_type") or {}).get("key", "")
+                damage = f"{count}{die.lower()}" + (f"{bonus:+d}" if bonus else "")
+                best = f"{action['name']} {hit['to_hit_mod']:+d}, {damage} {kind}".strip()
+    return best
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, required=True)
@@ -71,9 +90,14 @@ def main():
         if not found:
             left_out.append(name)
             continue
-        monsters.append(
-            {"name": name, "size": creature["size"]["key"], "type": kind, "cr": rating, "terrains": found}
-        )
+        monster = {
+            "name": name, "size": creature["size"]["key"], "type": kind, "cr": rating,
+            "ac": creature["armor_class"], "hp": creature["hit_points"], "terrains": found,
+        }
+        hit = attack(creature)
+        if hit:
+            monster["attack"] = hit
+        monsters.append(monster)
     meta = {
         "format": 1,
         "license": "cc-by-40",

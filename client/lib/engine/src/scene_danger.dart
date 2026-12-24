@@ -205,6 +205,9 @@ class SrdMonster {
     required this.type,
     required this.challenge,
     required this.terrains,
+    required this.armorClass,
+    required this.hitPoints,
+    this.attack,
   });
 
   factory SrdMonster.fromJson(Map<String, dynamic> json) => SrdMonster(
@@ -213,6 +216,9 @@ class SrdMonster {
     type: json['type'] as String,
     challenge: (json['cr'] as num).toDouble(),
     terrains: (json['terrains'] as List).cast<String>(),
+    armorClass: json['ac'] as int,
+    hitPoints: json['hp'] as int,
+    attack: json['attack'] as String?,
   );
 
   final String name;
@@ -222,6 +228,13 @@ class SrdMonster {
   /// The challenge rating, such as 0.25.
   final double challenge;
   final List<String> terrains;
+  final int armorClass;
+
+  /// The average hit points of its kind.
+  final int hitPoints;
+
+  /// Its hardest attack, such as `Bite +4, 1d6+2 piercing`.
+  final String? attack;
 }
 
 /// The most creatures one encounter brings.

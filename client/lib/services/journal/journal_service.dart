@@ -194,6 +194,7 @@ class JournalService {
               for (final line in savedNpcIntentLines(turn['outcomes']))
                 'NPC action draw. $line',
               ?savedSceneDangerLine(turn['outcomes']),
+              ?savedFightLine(turn['outcomes']),
             ]
           : const [],
     );
