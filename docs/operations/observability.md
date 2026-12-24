@@ -69,6 +69,8 @@ One per turn, in both provider modes, logged when the turn ends.
 | `encounter` | The kind of random encounter rolled this turn: `creature`, `foes`, `hazard`, `sign`, `traveller` or `discovery`. Empty when there was none or the option is off. |
 | `foes` | How many foes are still up in the fight after the turn (#1081). 0 when there is no fight. |
 | `attacks_rolled` | How many attacks the engine rolled this turn (#1081). |
+| `inspiration_given` | How many Bardic Inspiration dice were given this turn (#1086). |
+| `held_bonuses_rolled` | How many held dice, such as Bardic Inspiration, the engine rolled for a check, an attack or a save (#1086). |
 | `fight_ended` | Why a fight ended this turn: `no foe left`, `the story ended it`, `the scene is safe` or `nothing more happened`. Empty when none did. |
 | `fight_rejection_reasons` | Why proposals about a fight were refused, as fixed phrases such as `it names no foe still fighting`. |
 | `npc_intent_failed` | `true` when the draw was on but the call failed or could not be read twice, so the turn went without one. |

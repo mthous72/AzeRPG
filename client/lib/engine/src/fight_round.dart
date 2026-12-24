@@ -14,12 +14,14 @@ library;
 import 'dart:math' as math;
 
 import 'character_sheet.dart';
+import 'check_advantage.dart' show CheckPenalty;
 import 'check_decision.dart' show checkAbilities, checkSeed;
 import 'check_stats.dart';
 import 'conditions.dart';
 import 'death_saves.dart' show isDead;
 import 'engine_rules.dart';
 import 'fight.dart';
+import 'held_bonuses.dart';
 import 'inventory.dart' show isGoldEntry, parseItem;
 import 'models.dart';
 import 'proposal_applier.dart';
@@ -46,6 +48,7 @@ class FightPlan {
     this.attacks = const [],
     this.foes = const [],
     this.holding = const {},
+    this.inspire = const [],
   });
 
   static const none = FightPlan();
@@ -57,6 +60,9 @@ class FightPlan {
 
   /// The foes that do not attack this turn, in lower case.
   final Set<String> holding;
+
+  /// Who gives whom Bardic Inspiration (#1086).
+  final List<PlannedInspiration> inspire;
 
   /// The plan in a reply to `checkDecisionMessages`, or null when the reply
   /// cannot be read. A part that cannot be used is left out.
@@ -103,6 +109,16 @@ class FightPlan {
         if (reply['holding'] case final List listed)
           for (final name in listed) ?text(name)?.toLowerCase(),
       },
+      inspire: [
+        if (reply['inspire'] case final List listed)
+          for (final gift in listed.take(6))
+            if (gift is Map)
+              if ((text(gift['by']), text(gift['to'])) case (
+                final by?,
+                final to?,
+              ))
+                (by: by, to: to),
+      ],
     );
   }
 }
@@ -266,6 +282,7 @@ class FightRound {
     this.changed = const {},
     this.rolls = const [],
     this.casters = const {},
+    this.bonusesRolled = 0,
   });
 
   /// Everyone after the attacks, by their key.
@@ -277,6 +294,9 @@ class FightRound {
 
   /// Those who spent a spell slot.
   final Set<String> casters;
+
+  /// How many held dice, such as Bardic Inspiration, were rolled (#1086).
+  final int bonusesRolled;
 }
 
 /// Rolls [plan]'s attacks among [characters], and those of every foe in
@@ -290,6 +310,9 @@ class FightRound {
 /// The characters go first, the player's before the others, then the foes
 /// that are still up. One attack action each: a character's Extra Attack and
 /// a rogue's Sneak Attack are counted, a foe's Multiattack is not.
+///
+/// A character who misses or fails a save by no more than the die they hold
+/// (see `rollHeldBonus`, #1086) rolls it and adds it.
 FightRound rollRound(
   FightPlan plan, {
   required Fight? fight,
@@ -309,6 +332,7 @@ FightRound rollRound(
   final changed = <String>{};
   final rolls = <String>[];
   final casters = <String>{};
+  var bonusesRolled = 0;
   // Sneak Attack is once a turn, and a spell's damage is rolled once for all
   // it catches.
   final sneaked = <String>{};
@@ -332,6 +356,22 @@ FightRound rollRound(
 
   bool up(String key) => now[key]!.state.hitPointsCurrent != 0;
   bool acts(String key) => up(key) && !_has(now[key]!, 'incapacitated');
+
+  // The die [key] holds, rolled for a roll that failed by [shortBy].
+  CheckPenalty? help(String key, int shortBy) {
+    final one = now[key]!;
+    final rolled = rollHeldBonus(
+      one.state,
+      shortBy: shortBy,
+      turnId: turnId,
+      characterId: one.characterId,
+    );
+    if (rolled == null) return null;
+    now[key] = one.withState(rolled.state);
+    changed.add(key);
+    bonusesRolled++;
+    return rolled.bonus;
+  }
 
   void harm(String key, int amount, String line) {
     final target = now[key]!;
@@ -397,7 +437,9 @@ FightRound rollRound(
               condition,
         ];
         final die = random.randint(1, 20);
-        final saved = fails.isEmpty && die + bonus >= form.dc;
+        final helped = fails.isEmpty ? help(to, form.dc - die - bonus) : null;
+        final total = die + bonus + (helped?.amount ?? 0);
+        final saved = fails.isEmpty && total >= form.dc;
         final amount = !saved
             ? full
             : form.half
@@ -407,7 +449,7 @@ FightRound rollRound(
           to,
           amount,
           '${using(target.name)}: $save save '
-          '${fails.isEmpty ? '$die ${_plus(bonus)} = ${die + bonus} against ${form.dc}, ${saved ? 'saved' : 'failed'}' : 'failed (${fails.first})'}. '
+          '${fails.isEmpty ? '$die ${_plus(bonus)}${_helped(helped)} = $total against ${form.dc}, ${saved ? 'saved' : 'failed'}' : 'failed (${fails.first})'}. '
           '${amount == 0 ? 'No damage.' : '$amount ${form.type} damage.'}',
         );
       }
@@ -435,9 +477,14 @@ FightRound rollRound(
       final bonus = form.toHit! - 2 * _exhaustion(who);
       final armor = _armorClass(now[to]!, foes[to], sheets[to]);
       final critical = die == 20;
-      final hit = critical || (die != 1 && die + bonus >= armor);
+      // A natural 1 misses whatever is added.
+      final helped = critical || die == 1
+          ? null
+          : help(from, armor - die - bonus);
+      final total = die + bonus + (helped?.amount ?? 0);
+      final hit = critical || (die != 1 && total >= armor);
       final roll =
-          '${using(target.name)}: $die ${_plus(bonus)} = ${die + bonus} against armor class $armor'
+          '${using(target.name)}: $die ${_plus(bonus)}${_helped(helped)} = $total against armor class $armor'
           '${edge == 0
               ? ''
               : edge > 0
@@ -452,7 +499,7 @@ FightRound rollRound(
       final dice = _sneakAttack(sheets[from]?.sheet);
       if (form.precise && dice > 0 && edge >= 0 && !sneaked.contains(from)) {
         // Advantage, or an ally on the same target.
-        final helped = plan.attacks.any((other) {
+        final flanked = plan.attacks.any((other) {
           final by = find(other.attacker);
           return by != null &&
               by != from &&
@@ -460,7 +507,7 @@ FightRound rollRound(
               acts(by) &&
               find(other.target) == to;
         });
-        if (edge > 0 || helped) {
+        if (edge > 0 || flanked) {
           sneaked.add(from);
           amount += Dice(dice, 6).roll(random, critical: critical);
           sneak = ', Sneak Attack included';
@@ -532,6 +579,7 @@ FightRound rollRound(
     changed: changed,
     rolls: rolls,
     casters: casters,
+    bonusesRolled: bonusesRolled,
   );
 }
 
@@ -584,6 +632,9 @@ int rollHealing(
   final modifier = casts ? _castingModifier(by, using, rules) : 0;
   return math.max(1, dice.plus(modifier).roll(random));
 }
+
+String _helped(CheckPenalty? bonus) =>
+    bonus == null ? '' : ' + ${bonus.amount} (${bonus.reason})';
 
 String _plus(int bonus) => bonus < 0 ? '- ${-bonus}' : '+ $bonus';
 

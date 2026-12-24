@@ -242,6 +242,7 @@ const storyTrackedMechanicalKeys = {
   'experience_points',
   'current_activity',
   'pursuit',
+  'held_bonuses',
 };
 
 /// A character's state in a campaign (#515): [card] (the campaign card's

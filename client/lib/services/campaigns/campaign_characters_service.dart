@@ -9,6 +9,7 @@ import '../../engine/engine.dart'
         SrdRules,
         campaignMechanicalState,
         characterSheetOf,
+        withBardicInspiration,
         deriveSheet;
 import '../characters/character_card.dart' show CharacterRole;
 import '../engine_campaign.dart'
@@ -166,7 +167,10 @@ class CampaignCharactersService {
           }
         }
       }
-      final cardState = _cardState(card);
+      final plain = _cardState(card);
+      final cardState = plain == null
+          ? null
+          : withBardicInspiration(plain, sheet);
       final story = await _story(campaignId, id);
       characters.add(
         PlayCharacter(

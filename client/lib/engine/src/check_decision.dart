@@ -122,6 +122,7 @@ class CheckDecision {
     this.reason = '',
     this.advantage = AdvantageState.normal,
     this.character,
+    this.characterUnknown = false,
   });
 
   /// One of `CheckKind.values`.
@@ -145,8 +146,12 @@ class CheckDecision {
 
   /// The cast member the check is for, as the cast writes the name (#848):
   /// set only by a game master story's reply naming a member of the cast
-  /// (see [parseCheckDecision]), null otherwise.
+  /// (see [parseCheckDecision]), null otherwise. A player story's reply may
+  /// name a companion too, when it is asked to (#1086).
   final String? character;
+
+  /// Whether the reply named a character who is not in the cast.
+  final bool characterUnknown;
 }
 
 /// The messages that ask a model whether [playerInput] needs a check:
@@ -291,11 +296,14 @@ CheckDecisionReply parseCheckDecision(String raw, {List<String>? cast}) {
   }
   final named = skill is String ? pyStrip(skill) : '';
   String? character;
+  var characterUnknown = false;
   if (cast != null && check['character'] is String) {
     final wanted = pyStrip(check['character'] as String).toLowerCase();
+    characterUnknown = wanted.isNotEmpty;
     for (final name in cast) {
       if (wanted.isNotEmpty && pyStrip(name).toLowerCase() == wanted) {
         character = name;
+        characterUnknown = false;
         break;
       }
     }
@@ -340,6 +348,7 @@ CheckDecisionReply parseCheckDecision(String raw, {List<String>? cast}) {
           ? asked
           : AdvantageState.normal,
       character: character,
+      characterUnknown: characterUnknown,
     ),
   );
 }

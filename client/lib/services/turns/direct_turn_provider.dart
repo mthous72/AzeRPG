@@ -352,6 +352,7 @@ class DirectTurnProvider implements TurnProvider {
             defaults: defaults,
             trace: trace,
             onPlan: (planned) => plan = planned,
+            deathSaves: deathSaves,
             complete: (messages, model) async {
               final checkModel = route.model ?? model.model;
               asked = checkModel;
@@ -421,7 +422,10 @@ class DirectTurnProvider implements TurnProvider {
         yield used;
       }
       // Shown before the narration that follows from it.
-      if (check != null) yield TurnEvent.stateOutcome(check.summary);
+      // One that used a die given this turn is shown after it (#1086).
+      if (check != null && (plan?.inspire.isEmpty ?? true)) {
+        yield TurnEvent.stateOutcome(check.summary);
+      }
     }
     // What the NPCs do this turn, drawn before the narration (#835): off
     // unless the campaign turned it on, and never blocks the turn.
@@ -480,8 +484,15 @@ class DirectTurnProvider implements TurnProvider {
       encounter: encounter,
       turnId: id,
       plan: plan,
+      check: check,
       deathSaves: deathSaves,
     );
+    for (final line in fight?.inspired ?? const <String>[]) {
+      yield TurnEvent.stateOutcome(line);
+    }
+    if (check != null && (plan?.inspire.isNotEmpty ?? false)) {
+      yield TurnEvent.stateOutcome(check.summary);
+    }
     // Shown before the narration that follows from them, as a check is.
     for (final roll in fight?.round.rolls ?? const <String>[]) {
       yield TurnEvent.stateOutcome(roll);

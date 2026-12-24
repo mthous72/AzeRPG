@@ -311,6 +311,11 @@ class TurnTrace {
 
   /// How many attacks the engine rolled this turn (#1081).
   int attacksRolled = 0;
+
+  /// How many Bardic Inspiration dice were given this turn, and how many held
+  /// dice were rolled (#1086).
+  int inspirationGiven = 0;
+  int heldBonusesRolled = 0;
   String? fightRejectionReasons;
 
   /// Whether the model's answer on a check could not be read. The turn is
