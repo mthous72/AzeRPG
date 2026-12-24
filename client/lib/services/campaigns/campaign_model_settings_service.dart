@@ -6,6 +6,7 @@ import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
+import '../model_profiles.dart';
 import 'campaign_cards.dart';
 
 export '../campaign_prompt_settings.dart'
@@ -89,7 +90,13 @@ class CampaignModelSettingsService {
       'backup_provider': settings.backup?.provider,
       'nsfw_fallback_provider': settings.nsfwFallback?.provider,
       'temperature': settings.temperature ?? defaultTemperature,
-      'max_output_tokens': settings.maxOutputTokens ?? defaultMaxOutputTokens,
+      'max_output_tokens':
+          settings.maxOutputTokens ??
+          defaultOutputTokensFor(
+            settings.provider,
+            settings.model,
+            reasoning: settings.reasoning,
+          ),
       'reasoning': settings.reasoning,
     });
     return true;
