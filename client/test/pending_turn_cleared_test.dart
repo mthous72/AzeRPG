@@ -115,6 +115,7 @@ void main() {
       {
         CampaignSettingKeys.history.of(_campaignId),
         ConversationCache.pendingKey(_campaignId),
+        CampaignSettingKeys.encounterRequest.of(_campaignId),
       },
     );
     expect(

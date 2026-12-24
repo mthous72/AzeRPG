@@ -1,0 +1,387 @@
+// A fight across played turns (#1081): it starts with the encounter, the
+// engine rolls the attacks and their damage before the narration, Undo brings
+// back the foes as they were, and Story campaigns have none.
+import 'dart:convert';
+
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/engine_state_store.dart';
+import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/settings/advanced_features_store.dart';
+import 'package:azerpg_client/services/settings/encounters_store.dart';
+import 'package:azerpg_client/services/sx5/sx5_loader.dart';
+import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
+import 'package:azerpg_client/services/turns/local_turn_store.dart';
+import 'package:azerpg_client/services/turns/turn_provider.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
+
+import 'support/campaign_rows.dart';
+import 'support/fakes.dart';
+import 'support/memory_database.dart';
+import 'support/message_text.dart';
+import 'support/sse.dart';
+
+const campaignId = 'c';
+
+String reply([List<Map<String, dynamic>> proposals = const []]) => jsonEncode({
+  'narration': 'The trees stir.',
+  'proposals': [
+    for (final proposal in proposals) {...proposal, 'reason': 'It happens.'},
+  ],
+});
+
+const scored = {
+  'type': 'scene_danger',
+  'updates': {'danger': 0.5, 'terrain': 'forest'},
+};
+
+Map<String, dynamic> hurt(String who, Map<String, dynamic> how) => {
+  'type': 'mechanical_change',
+  'updates': {'character': who, 'change': 'damage', ...how},
+};
+
+/// The reply that says who attacks whom.
+String plan(
+  List<Map<String, dynamic>> attacks, {
+  List<Map<String, dynamic>> foes = const [],
+  List<String> holding = const [],
+}) => jsonEncode({
+  'check': null,
+  'attacks': attacks,
+  'foes': foes,
+  'holding': holding,
+});
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late MemoryDatabase database;
+  late List<Map<String, dynamic>> requests;
+  var turnNumber = 0;
+
+  Future<TurnTrace> play(List<String> replies, {bool checks = false}) async {
+    requests = [];
+    final provider = DirectTurnProvider(
+      store: LocalTurnStore(database, recapLabel: 'Recap'),
+      sx5: Sx5Loader(sourceUrl: ''),
+      narrativeChecks: checks,
+      openRouter: OpenRouterClient(
+        keyStore: FakeKeyStore(key: 'sk-test'),
+        httpClient: MockClient.streaming((request, body) async {
+          requests.add(
+            jsonDecode(await utf8.decoder.bind(body).join())
+                as Map<String, dynamic>,
+          );
+          return sseResponse([
+            openRouterDelta(replies[requests.length - 1]),
+            openRouterUsage(promptTokens: 10, completionTokens: 5, cost: 0.001),
+            openRouterDone,
+          ]);
+        }),
+      ),
+    );
+    final trace = TurnTrace('r');
+    await for (final _ in provider.stream(
+      trace,
+      campaignId: campaignId,
+      playerInput: 'Ari looses an arrow.',
+      turnId: 'turn-${++turnNumber}',
+    )) {}
+    return trace;
+  }
+
+  String sent(int request) => [
+    for (final message in requests[request]['messages'] as List)
+      messageText(message as Object),
+  ].join('\n');
+
+  LocalTurnStore store() => LocalTurnStore(database, recapLabel: 'Recap');
+  Future<Fight?> fight() async =>
+      savedFight(await store().listTurns(campaignId));
+
+  Future<void> start({String style = 'rules'}) async {
+    await saveCampaignRows(
+      database,
+      campaignId,
+      campaign: {'play_style': style},
+    );
+    await database.putSetting(AdvancedFeaturesStore.key, true);
+    final encounters = EncountersStore(database);
+    await encounters.set(campaignId, on: true);
+    await play([
+      reply([scored]),
+    ]);
+    await encounters.request(campaignId, on: true);
+  }
+
+  setUp(() {
+    database = MemoryDatabase();
+    turnNumber = 0;
+  });
+
+  test(
+    'a fight the engine starts, and one fought to its end, with Undo',
+    () async {
+      await start();
+      final trace = await play([plan(const []), reply()], checks: true);
+      expect(trace.encounter, 'creature');
+      final begun = (await fight())!;
+      expect(trace.foes, begun.standing.length);
+      // Those who have just come neither strike nor are struck.
+      expect(trace.attacksRolled, 0);
+      final first = begun.foes.first;
+      expect(sent(1), contains('- ${first.name}: ${first.hitPoints} of '));
+      await store().undoLastTurn(campaignId);
+      expect(await fight(), isNull);
+      await EncountersStore(database).request(campaignId, on: false);
+
+      await EngineStateStore(database).saveMechanicalState(
+        campaignId,
+        'user-$campaignId',
+        MechanicalState.validate({
+          'inventory': ['Longbow'],
+          'hit_points_current': 9,
+          'hit_points_maximum': 9,
+        }, const EngineEnv()),
+      );
+      var life = 0;
+      TurnTrace last;
+      do {
+        life = (await fight())?.foes.single.hitPoints ?? 0;
+        last = await play([
+          plan(
+            [
+              {'attacker': 'Ari', 'target': 'Bandit'},
+            ],
+            foes: [
+              {'name': 'Bandit', 'like': 'Bandit'},
+            ],
+            holding: ['Bandit'],
+          ),
+          reply(),
+        ], checks: true);
+        expect(last.attacksRolled, 1);
+      } while (await fight() != null && turnNumber < 40);
+      expect(last.fightEnded, 'no foe left');
+      final turn = (await store().listTurns(campaignId)).last;
+      expect(savedFightLine(turn['outcomes']), endsWith('Over: no foe left.'));
+      // The narration was given the roll, and the turn keeps it.
+      final roll = savedAttackRolls(turn['outcomes']).single;
+      expect(roll, contains('Ari attacks Bandit'));
+      expect(sent(1), contains('- $roll'));
+
+      // Undo: the fight is on again, the foe as it was.
+      await store().undoLastTurn(campaignId);
+      expect((await fight())!.foes.single.hitPoints, life);
+    },
+  );
+
+  test('foes strike back without being told to, and wounds are kept', () async {
+    await start();
+    final states = EngineStateStore(database);
+    await states.saveMechanicalState(
+      campaignId,
+      'user-$campaignId',
+      MechanicalState.validate({
+        'armor_class': 1,
+        'hit_points_current': 500,
+        'hit_points_maximum': 500,
+      }, const EngineEnv()),
+    );
+    Future<int> life() async => (await states.mechanicalState(
+      campaignId,
+      'user-$campaignId',
+    ))!.hitPointsCurrent!;
+    await play([plan(const []), reply()], checks: true);
+    expect(await life(), 500);
+    // A few turns, so that at least one attack hits.
+    var lost = 0;
+    for (var i = 0; i < 4; i++) {
+      final trace = await play([plan(const []), reply()], checks: true);
+      expect(trace.attacksRolled, greaterThan(0));
+      for (final roll in savedAttackRolls(
+        (await store().listTurns(campaignId)).last['outcomes'],
+      )) {
+        expect(roll, contains(' attacks Ari with '));
+        lost += int.parse(RegExp(r'for (\d+) ').firstMatch(roll)?[1] ?? '0');
+      }
+      expect(await life(), 500 - lost);
+      // The narration is given the hit points after the attacks.
+      expect(sent(1), contains('${500 - lost}'));
+    }
+    expect(lost, greaterThan(0));
+    await store().undoLastTurn(campaignId);
+    expect(await life(), greaterThanOrEqualTo(500 - lost));
+  });
+
+  test('damage the model proposes never counts', () async {
+    await start();
+    await play([plan(const []), reply()], checks: true);
+    final foe = (await fight())!.foes.first;
+    // An amount of its own is refused, and nothing changes.
+    final trace = await play([
+      reply([
+        hurt(foe.name, {'amount': 5}),
+      ]),
+    ]);
+    expect((await fight())!.foes.first.hitPoints, foe.hitPoints);
+    expect(
+      trace.mechanicalRejectionReasons,
+      contains('the engine rolls damage: it needs a severity'),
+    );
+    // Harm that is no attack: the engine rolls it, whatever the amount said.
+    await play([
+      reply([
+        hurt(foe.name, {'severity': 'minor', 'amount': 900}),
+      ]),
+    ]);
+    final left = (await fight())!.foes.first.hitPoints;
+    expect(foe.hitPoints - left, inInclusiveRange(1, 12));
+    // Told again after a rolled attack, it is not done twice.
+    await play([
+      plan(
+        [
+          {'attacker': 'Ari', 'target': foe.name},
+        ],
+        holding: [foe.name],
+      ),
+      reply([
+        hurt(foe.name, {'severity': 'deadly'}),
+      ]),
+    ], checks: true);
+    final roll = savedAttackRolls(
+      (await store().listTurns(campaignId)).last['outcomes'],
+    ).first;
+    final done = int.parse(RegExp(r'for (\d+) ').firstMatch(roll)?[1] ?? '0');
+    expect((await fight())?.foes.first.hitPoints ?? 0, left - done);
+  });
+
+  test(
+    'an attack on someone new starts the fight before the narration',
+    () async {
+      await start();
+      await EncountersStore(database).request(campaignId, on: false);
+      await play([
+        plan(
+          [
+            {'attacker': 'Ari', 'target': 'Bandit', 'with': 'Longbow'},
+          ],
+          foes: [
+            {'name': 'Bandit', 'like': 'Bandit', 'count': 2},
+          ],
+        ),
+        reply(),
+      ], checks: true);
+      expect(sent(1), contains('- Bandit 1: '));
+      expect(sent(1), contains('Ari attacks Bandit 1'));
+      // They are taken by surprise: none strikes back this turn.
+      expect(
+        savedAttackRolls(
+          (await store().listTurns(campaignId)).last['outcomes'],
+        ),
+        hasLength(1),
+      );
+      expect((await fight())!.foes, hasLength(2));
+    },
+  );
+
+  test('no other encounter is rolled while a fight is on', () async {
+    await start();
+    await play([reply()]);
+    final names = [for (final foe in (await fight())!.foes) foe.name];
+    // Past the cooldown, with the fight kept alive by damage each turn.
+    for (var i = 0; i < 12; i++) {
+      final trace = await play([
+        reply([
+          {
+            'type': 'mechanical_change',
+            'updates': {
+              'character': names.first,
+              'change': i.isEven ? 'condition_added' : 'condition_removed',
+              'condition': 'prone',
+            },
+          },
+        ]),
+      ]);
+      expect(trace.encounter, '');
+    }
+    expect([for (final foe in (await fight())!.foes) foe.name], names);
+  });
+
+  test('a Story campaign keeps no fight, and is not told of any', () async {
+    await start(style: 'narrative');
+    final trace = await play([
+      reply([
+        {
+          'type': 'fight',
+          'updates': {
+            'change': 'started',
+            'foes': [
+              {'name': 'Wolf'},
+            ],
+          },
+        },
+      ]),
+    ]);
+    expect(trace.encounter, 'creature');
+    expect(sent(0), isNot(contains('Fights: the engine keeps')));
+    expect(await fight(), isNull);
+  });
+
+  test('with encounters off, fights are still the engine\'s', () async {
+    await saveCampaignRows(
+      database,
+      campaignId,
+      campaign: {'play_style': 'rules'},
+    );
+    final trace = await play([
+      plan(
+        [
+          {'attacker': 'Ari', 'target': 'Bandit'},
+        ],
+        foes: [
+          {'name': 'Bandit', 'like': 'Bandit', 'count': 2},
+        ],
+      ),
+      reply([
+        hurt('player', {'amount': 7}),
+      ]),
+    ], checks: true);
+    expect(trace.attacksRolled, 1);
+    expect(sent(1), contains('Ari attacks Bandit 1'));
+    expect((await fight())!.foes, hasLength(2));
+    // Nothing comes on its own.
+    expect(trace.encounter, '');
+    expect(
+      (await play([plan(const []), reply()], checks: true)).attacksRolled,
+      2,
+    );
+  });
+
+  test('healing takes no amount from the model', () async {
+    await start();
+    final states = EngineStateStore(database);
+    await states.saveMechanicalState(
+      campaignId,
+      'user-$campaignId',
+      MechanicalState.validate({
+        'hit_points_current': 1,
+        'hit_points_maximum': 900,
+      }, const EngineEnv()),
+    );
+    await play([
+      reply([
+        {
+          'type': 'mechanical_change',
+          'updates': {
+            'character': 'player',
+            'change': 'healing',
+            'with': 'Potion of Healing',
+            'amount': 500,
+          },
+        },
+      ]),
+    ]);
+    final state = await states.mechanicalState(campaignId, 'user-$campaignId');
+    expect(state!.hitPointsCurrent, inInclusiveRange(5, 11));
+  });
+}

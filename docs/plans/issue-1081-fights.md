@@ -1,0 +1,85 @@
+# Issue #1081: fights with creatures the engine keeps
+
+## Outcome
+In every D&D 5e campaign, whether or not Encounters is on, the engine keeps who the characters are fighting: each foe
+has its own hit points, armor class, attack and conditions. The engine rolls every
+attack and all damage, the characters' and the foes', before the narration, and knows when a fight
+starts and ends. The battle panel (#1089) can read it.
+
+## What is kept, and where
+- **On the turn, as a `fight` outcome**, like the scene's danger. Every turn of a fight keeps all its
+  foes as it left them, the fallen included, and the next turn reads only the last turn. Undo, restore,
+  branches and exports therefore need nothing new, and there is no schema change. A row per creature
+  in the engine state would have needed its own Undo and bundle handling.
+- **A foe:** its name in the fight (`Wolf 2`), the listed creature its numbers come from, armor class,
+  hit points, attack and conditions, and whether it left. Hit points are the list's average, not rolled.
+- **Numbers for foes the story makes up** (`Drow scout`, like `Scout`) come from the listed creature
+  the model names, or one with the name as a word. With none, they are the middle armor class and hit
+  points of the creatures that are an ordinary fight at the character's level.
+
+## When a fight starts
+- The engine brings a listed creature (rolled or asked for with Trigger encounter): it starts at once.
+- The model adds a `fight` proposal with `"change": "started"`. Characters of the campaign cannot be
+  foes: they have hit points already.
+- More may join, up to 12 standing. While a fight is on, no other encounter is rolled.
+
+## When a fight ends
+1. No foe is standing: each is dead or has left (`"change": "left"`).
+2. The model says so (`"change": "ended"`), such as when the characters escape.
+3. The scene's danger falls to the safe level (-0.8).
+4. Four turns pass with no change to anyone, so a forgotten fight does not stay for ever.
+
+Switching to Story (no dice) ends it too: the next turn keeps none. Turning Encounters off does not:
+that setting is only about creatures the engine brings. With it off there is no danger score, so 3 does
+not apply.
+
+## Rules
+- A foe goes through `applyMechanicalProposals` as a `MechanicalCharacter` marked `creature`. It dies
+  at 0 hit points, with no death saves, and has no items, gold or resources.
+- A foe named without its number is the first of its kind still up.
+
+## Attacks and damage (`fight_round.dart`)
+The model says who does what; the engine says what comes of it.
+
+1. **The plan.** The check decision before the narration also returns `attacks` (attacker, target and
+   weapon or spell), `foes` (someone new the action attacks, so the fight starts before the story is
+   told) and `holding` (foes that would not attack). There is no extra request. A number, hit or
+   amount in the reply is not read.
+2. **The rolls**, seeded by the turn's ID: the player, then companions, then every foe still up that
+   does not hold. d20 and the bonus against the armor class; 20 is a critical hit, 1 a miss.
+   Conditions give advantage and disadvantage. Damage is the weapon's, spell's or foe's own dice.
+   A spell with a saving throw is rolled against the caster's save difficulty, and spends its slot.
+3. **The result** goes through `applyMechanicalProposals`, so dying, death and massive damage work as
+   for any damage. The narrator gets the results and the hit points after them, as final. The player
+   sees each roll before the narration, and the turn's `fight` outcome keeps them (`rolls`).
+
+- A weapon must be carried. Otherwise it is the best one that is, or an unarmed strike. A spell must
+  be on the sheet with a slot left. A character with nothing recorded uses what the story gives them.
+- Sneak Attack and Extra Attack are counted.
+- **Damage the model proposes never has its own amount.** After rolled attacks it is passed over, as
+  told twice. Otherwise, for a fall, fire or a trap, it gives a `severity` and the engine rolls:
+  minor 1d4, serious 2d6, deadly 4d6, with more dice every five levels (AzeRPG's own values).
+
+## Healing
+The model names what heals (`with`) and who casts or uses it (`by`); an amount it adds is not read.
+The engine rolls the SRD 5.2.1's dice for healing spells (with the caster's modifier), the four Potions
+of Healing and Second Wind. Anything else, such as a feature with a pool or a magic spring, heals as a
+Potion of Healing: 2d4+2. Rests already rolled hit dice.
+
+## What stays with the model
+Judgments that are no dice: whether a check is needed, its ability and difficulty (the engine holds
+the numbers), whether the situation gives advantage, who attacks whom, which foes hold back, and how
+severe a fall or a trap is. XP and treasure are awards, not rolls.
+
+## Limits
+- Healing spells are rolled at their own level, even from a higher slot.
+- Creatures that have just arrived do not attack until the next turn.
+- While the player character is down there is no plan, so nobody attacks that turn. The same goes for
+  a reply that cannot be read.
+- A foe makes its one listed attack: no Multiattack, breath weapon or spells. Resistances and
+  immunities are not known.
+- An attack always gets the proficiency bonus: weapon proficiency is not checked. Spells are cast at
+  their own level's dice even from a higher slot, and class extras other than the two above, such as
+  Rage or Divine Smite, are not counted.
+- No initiative or turn order (ADR-004).
+- A drawn group is still of one kind. Mixed groups are left in #1081.

@@ -20,6 +20,7 @@ import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
 import 'support/message_text.dart';
+import 'support/engine_rolls.dart';
 import 'support/sse.dart';
 
 const campaignId = 'c';
@@ -288,7 +289,11 @@ void main() {
       'proposals': [
         {
           'type': 'mechanical_change',
-          'updates': {'character': 'Mara', 'change': 'damage', 'amount': 5},
+          'updates': {
+            'character': 'Mara',
+            'change': 'damage',
+            'severity': 'minor',
+          },
           'reason': 'A spring blade.',
         },
       ],
@@ -327,12 +332,18 @@ void main() {
         final decision = (requests[0]['messages'] as List)
             .map(messageText)
             .toList();
-        expect(decision.first, checkDecisionInstructionsGameMaster);
+        expect(decision.first, startsWith(checkDecisionInstructionsGameMaster));
+        // The attacks are asked for in the same request (#1081).
+        expect(decision.first, contains('Characters: Edrin, Mara, Teo.'));
         expect(decision, contains('Characters: Edrin, Mara, Teo'));
         expect(decision.last, 'Direction: $direction');
         // The roll is Teo's, shown first, and told to the narration.
         expect(requests, hasLength(2));
-        expect(shown, [text, 'Mara takes 5 damage (7/12 hit points).']);
+        final hurt = harmOf(turnId);
+        expect(shown, [
+          text,
+          'Mara takes $hurt damage (${12 - hurt}/12 hit points).',
+        ]);
         expect(text, startsWith('Teo: Dexterity (Sleight of Hand) check: '));
         expect(trace.checkRolled, isTrue);
         expect(trace.checkActorUnknown, isFalse);
@@ -352,7 +363,7 @@ void main() {
         expect(record.checks, [text]);
         // The damage for Mara applied.
         final mara = (await state.mechanicalState(campaignId, maraId))!;
-        expect(mara.hitPointsCurrent, 7);
+        expect(mara.hitPointsCurrent, 12 - hurt);
         expect(
           (await state.mechanicalState(campaignId, teoId))!.hitPointsCurrent,
           9,

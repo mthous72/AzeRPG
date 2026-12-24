@@ -13,6 +13,7 @@ import 'package:azerpg_client/services/local_cache.dart';
 import 'package:azerpg_client/services/places/places_service.dart';
 import 'package:azerpg_client/services/settings/director_mode_store.dart';
 import 'package:azerpg_client/services/settings/first_use_store.dart';
+import 'package:azerpg_client/services/settings/encounters_store.dart';
 import 'package:azerpg_client/services/settings/npc_intent_store.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +33,7 @@ const _oldEntries = [
   'Content limits',
   'Model',
   'NPC actions',
+  'Encounters',
 ];
 
 /// The sections' keys, in the sheet's order.
@@ -41,6 +43,7 @@ const _sections = [
   'content-limits',
   'campaign-model',
   'npc-actions',
+  'encounters',
   'campaign-new-places',
 ];
 
@@ -86,6 +89,7 @@ void main() {
           contentLimits: ContentLimitsService(database),
           modelSettings: CampaignModelSettingsService(database),
           npcIntent: NpcIntentStore(database),
+          encounters: EncountersStore(database),
           places: PlacesService(database),
           directorMode: DirectorModeStore(database),
           firstUse: firstUse,
@@ -183,6 +187,43 @@ void main() {
         await tester.runAsync(() => NpcIntentStore(database).isOn(_id)),
         isTrue,
       );
+    });
+
+    testWidgets('Encounters', (tester) async {
+      await openPlay(tester);
+      await openPlaySetting(tester, 'encounters');
+
+      await tester.tap(find.byKey(const Key('encounters-switch')));
+      await tester.pumpAndSettle();
+      await tapPlaySettingSave(tester, 'encounters-save');
+
+      expect(
+        await tester.runAsync(() => EncountersStore(database).isOn(_id)),
+        isTrue,
+      );
+    });
+
+    testWidgets('Trigger encounter asks for one, and cancels it', (
+      tester,
+    ) async {
+      final store = EncountersStore(database);
+      Future<void> trigger() async {
+        await tester.tap(find.byKey(const Key('play-more')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('trigger-encounter')));
+        await tester.pumpAndSettle();
+      }
+
+      await openPlay(tester);
+      await trigger();
+      expect(find.textContaining('Turn on Encounters'), findsOneWidget);
+      expect(await tester.runAsync(() => store.isRequested(_id)), isFalse);
+
+      await tester.runAsync(() => store.set(_id, on: true));
+      await trigger();
+      expect(await tester.runAsync(() => store.isRequested(_id)), isTrue);
+      await trigger();
+      expect(await tester.runAsync(() => store.isRequested(_id)), isFalse);
     });
 
     testWidgets('Close leaves a change unsaved', (tester) async {

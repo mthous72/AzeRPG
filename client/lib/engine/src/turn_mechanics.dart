@@ -67,6 +67,7 @@ class MechanicalCharacter {
     this.identity,
     this.sheet,
     this.shortRestResources = const {},
+    this.creature = false,
   });
 
   final String characterId;
@@ -86,6 +87,10 @@ class MechanicalCharacter {
   /// spell slots.
   final Set<String> shortRestResources;
 
+  /// Whether this is a creature of the fight under way (see `Fight`, #1081),
+  /// not a character: it dies at 0 hit points and keeps no items.
+  final bool creature;
+
   MechanicalCharacter withState(MechanicalState state) => MechanicalCharacter(
     characterId: characterId,
     name: name,
@@ -93,6 +98,7 @@ class MechanicalCharacter {
     identity: identity,
     sheet: sheet,
     shortRestResources: shortRestResources,
+    creature: creature,
   );
 
   /// [summary], after [identity] when there is one, then [sheet] on a line
@@ -228,9 +234,10 @@ String mechanicsInstructions({
       '${npc == null ? '' : '- ${npc.name} (the NPC): ${npc._line}\n'}'
       '${[for (final other in others) '- ${other.name} (another NPC): ${other._line}\n'].join()}'
       'When this turn\'s narration hurts, heals or changes the condition of ${listed == 2 ? 'either' : 'any'} of them, add one proposal for each change:\n'
-      '{"type": "mechanical_change", "updates": {"character": $targets, "change": "<change>", "amount": <whole number>, "condition": "<condition>"}, "reason": "<what happened>"}\n'
-      '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition".\n'
+      '{"type": "mechanical_change", "updates": {"character": $targets, "change": "<change>", "severity": "<severity>", "with": "<source>", "by": "<name>", "condition": "<condition>"}, "reason": "<what happened>"}\n'
+      '"change" is "damage" with "severity", "healing" with "with" and "by", or "condition_added" or "condition_removed" with "condition".\n'
       '$conditionInstruction\n'
+      '$rolledHarmInstruction\n'
       'Only propose damage or healing for a character whose hit points are recorded. A character at 0 hit points is unconscious until healed.\n'
       'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.'
       '${[player, ?npc, ...others].any((character) => character._atZeroHitPoints) ? '\n$deathSaveInstruction' : ''}'
@@ -239,15 +246,23 @@ String mechanicsInstructions({
       '${experience ? '\n${experienceInstruction(player)}' : ''}';
 }
 
+/// Added to [mechanicsInstructions]: what the model says of harm and healing,
+/// whose dice are the engine's (#1081).
+const rolledHarmInstruction =
+    'The engine rolls all dice; never give or narrate a roll or an amount of damage or healing. Attacks are rolled for you, so propose damage only for harm that is not an attack, such as a fall, fire or a trap, '
+    'with "severity": "minor" (a scrape or a scald), "serious" (it could bring down someone weak) or "deadly" (it could kill). '
+    'For healing, "with" is the spell, potion or feature that heals, by its rules name, and "by" is who casts or uses it.';
+
 /// [mechanicsInstructions] for a game master story (#846): [cast] are its
 /// NPCs, the primary NPC first, each addressed by name. There is no XP.
 String _gameMasterMechanicsInstructions(List<MechanicalCharacter> cast) {
   return 'Current state, kept by the engine:\n'
       '${[for (final character in cast) '- ${character.name} (an NPC): ${character._line}\n'].join()}'
       'When this turn\'s narration hurts, heals or changes the condition of ${cast.length == 2 ? 'either' : 'any'} of them, add one proposal for each change:\n'
-      '{"type": "mechanical_change", "updates": {"character": "<the name of a character above>", "change": "<change>", "amount": <whole number>, "condition": "<condition>"}, "reason": "<what happened>"}\n'
-      '"change" is "damage" or "healing" with "amount", or "condition_added" or "condition_removed" with "condition".\n'
+      '{"type": "mechanical_change", "updates": {"character": "<the name of a character above>", "change": "<change>", "severity": "<severity>", "with": "<source>", "by": "<name>", "condition": "<condition>"}, "reason": "<what happened>"}\n'
+      '"change" is "damage" with "severity", "healing" with "with" and "by", or "condition_added" or "condition_removed" with "condition".\n'
       '$conditionInstruction\n'
+      '$rolledHarmInstruction\n'
       'Only propose damage or healing for a character whose hit points are recorded. A character at 0 hit points is dying.\n'
       'Never state a number of hit points in the narration that the engine has not given; propose the change and let the engine apply it.'
       '${cast.any((character) => character._atZeroHitPoints) ? '\n$gameMasterDeathSaveInstruction' : ''}'
@@ -324,6 +339,34 @@ class MechanicalOutcome {
   final String summary;
 }
 
+/// The engine's dice for the harm and healing a model proposes (#1081): never
+/// an amount of its own, only how bad the harm is or what heals.
+class RolledHarm {
+  const RolledHarm({
+    required this.roll,
+    required this.heal,
+    this.attacksRolled = false,
+    this.slotsSpentBy = const {},
+  });
+
+  /// The damage of a [harmSeverities] word for the proposal at an index.
+  final int Function(String severity, int index) roll;
+
+  /// The hit points [using] gives back in the proposal at an index, when
+  /// [by] (a key of the characters) casts or uses it.
+  final int Function(String using, String by, int index) heal;
+
+  /// Whether the engine rolled this turn's attacks: their damage is done, so
+  /// a proposal for damage only repeats it and is passed over.
+  final bool attacksRolled;
+
+  /// Who cast a spell in those attacks, by target: their slot is spent.
+  final Set<String> slotsSpentBy;
+}
+
+/// How bad harm outside an attack may be.
+const harmSeverities = ['minor', 'serious', 'deadly'];
+
 /// What a turn's mechanical proposals did.
 class MechanicalResult {
   const MechanicalResult({
@@ -381,6 +424,7 @@ MechanicalResult applyMechanicalProposals(
   bool experience = false,
   bool npcsDie = false,
   EngineRules rules = EngineRules.standard,
+  RolledHarm? harm,
 }) {
   final dying = dyingTargets(characters, npcsDie: npcsDie);
   final current = Map.of(characters);
@@ -398,7 +442,54 @@ MechanicalResult applyMechanicalProposals(
     cap: maxMechanicalChanges,
     onRejected: (proposal, rejection) =>
         rejected.add(RejectedMechanicalProposal(proposal, rejection.problem)),
-    apply: (proposal, index) {
+    apply: (proposed, index) {
+      var proposal = proposed;
+      final kind = proposal.payload['change'];
+      if (harm != null && kind == MechanicalChangeType.damage) {
+        if (harm.attacksRolled) return false;
+        final severity = proposal.payload['severity'];
+        if (severity is! String || !harmSeverities.contains(severity)) {
+          throw const ProposalRejection(
+            'the engine rolls damage: it needs a severity',
+          );
+        }
+        proposal = TurnProposal.raw({
+          ...proposal.json,
+          'payload': {
+            for (final MapEntry(:key, :value) in proposal.payload.entries)
+              if (key != 'severity') key: value,
+            'amount': harm.roll(severity, index),
+          },
+        });
+      }
+      if (harm != null && kind == MechanicalChangeType.healing) {
+        final using = proposal.payload['with'];
+        final by = proposal.payload['by'];
+        final named = proposal.payload['character'];
+        final healed = named is String ? _target(current, named) : null;
+        proposal = TurnProposal.raw({
+          ...proposal.json,
+          'payload': {
+            for (final MapEntry(:key, :value) in proposal.payload.entries)
+              if (key != 'with' && key != 'by') key: value,
+            // What is not said is an ordinary draught of their own.
+            'amount': harm.heal(
+              using is String ? using : '',
+              (by is String ? _target(current, by) : null) ?? healed ?? '',
+              index,
+            ),
+          },
+        });
+      }
+      if (harm != null && kind == resourceSpentChange) {
+        final named = proposal.payload['character'];
+        final spent = '${proposal.payload['resource']}'.toLowerCase();
+        if (named is String &&
+            spent.replaceAll(RegExp(r'[\s-]+'), '_').contains('slot') &&
+            harm.slotsSpentBy.contains(_target(current, named))) {
+          return false;
+        }
+      }
       // XP (#801).
       if (proposal.payload['change'] == experienceGainedChange) {
         final award = _readExperience(proposal, experience);
@@ -507,6 +598,7 @@ MechanicalResult applyMechanicalProposals(
         after,
         env,
         player: player,
+        creature: before.creature,
         amount: change.amount,
       );
       if (woke) woken.add(target);
@@ -536,7 +628,10 @@ Set<String> dyingTargets(
   Map<String, MechanicalCharacter> characters, {
   required bool npcsDie,
 }) => npcsDie
-    ? characters.keys.toSet()
+    ? {
+        for (final MapEntry(:key, :value) in characters.entries)
+          if (!value.creature) key,
+      }
     : {
         if (characters.containsKey(MechanicalTarget.player))
           MechanicalTarget.player,
@@ -573,6 +668,7 @@ MechanicalState _atZero(
   MechanicalState after,
   EngineEnv env, {
   bool player = false,
+  bool creature = false,
   int? amount,
 }) {
   final was = before.hitPointsCurrent;
@@ -580,6 +676,9 @@ MechanicalState _atZero(
   if (was == null || now == null) return after;
   final engine = MechanicalStateEngine(env: env);
   if (was > 0 && now == 0) {
+    if (creature) {
+      return killed(after, reason: 'fell to 0 hit points', env: env);
+    }
     var fallen = _unconscious(after) == null
         ? engine.addCondition(
             after,
@@ -723,6 +822,9 @@ _InventoryChange _readInventory(
   if (target == null) {
     throw const ProposalRejection('it names no character of the campaign');
   }
+  if (characters[target]!.creature) {
+    throw const ProposalRejection('a creature keeps no items or resources');
+  }
   final amount = payload['amount'];
   if (change == goldChangedChange) {
     if (amount is! int || amount == 0 || amount.abs() > maxGoldChange) {
@@ -816,6 +918,9 @@ _RestChange _readRest(
   final target = named is String ? _target(characters, named) : null;
   if (target == null) {
     throw const ProposalRejection('it names no character of the campaign');
+  }
+  if (characters[target]!.creature) {
+    throw const ProposalRejection('a creature keeps no items or resources');
   }
   final reason = pyStrip(proposal.reason).isEmpty
       ? defaultMechanicalReason
@@ -1088,6 +1193,14 @@ String? _target(Map<String, MechanicalCharacter> characters, String named) {
   for (final key in characters.keys) {
     if (MechanicalTarget.values.contains(key)) continue;
     if (pyStrip(key).toLowerCase() == name) return key;
+  }
+  // One of several creatures, named without its number: the first still up.
+  for (final MapEntry(:key, :value) in characters.entries) {
+    if (value.creature &&
+        !isDead(value.state) &&
+        key.toLowerCase().replaceFirst(RegExp(r' \d+$'), '') == name) {
+      return key;
+    }
   }
   return null;
 }

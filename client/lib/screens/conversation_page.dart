@@ -33,6 +33,7 @@ import '../services/portable/story_exporter.dart';
 import '../services/provider_mode.dart';
 import '../services/secure_key_store.dart';
 import '../services/settings/director_mode_store.dart';
+import '../services/settings/encounters_store.dart';
 import '../services/settings/npc_intent_store.dart';
 import '../services/settings/read_aloud_settings_store.dart';
 import '../services/settings/first_use_store.dart';
@@ -100,6 +101,7 @@ class ConversationPage extends StatefulWidget {
     this.directorMode,
     this.turnEvents,
     this.npcIntent,
+    this.encounters,
     this.defaultModels,
     this.story,
     this.saveStory,
@@ -203,6 +205,9 @@ class ConversationPage extends StatefulWidget {
   /// Each campaign's NPC action draw (#835), offered with Advanced
   /// features. Null hides the action.
   final NpcIntentStore? npcIntent;
+
+  /// Each campaign's random encounters setting.
+  final EncountersStore? encounters;
 
   /// The default models (#510): in direct mode the screen says when the
   /// campaign's models differ from them, and the Model dialog can make the
@@ -876,6 +881,7 @@ class _ConversationPageState extends State<ConversationPage>
         relationshipPace: widget.relationshipPace,
         modelSettings: widget.modelSettings,
         npcIntent: widget.npcIntent,
+        encounters: widget.encounters,
         places: widget.places,
         directorMode: widget.directorMode,
         models: widget.models,
@@ -1082,6 +1088,27 @@ class _ConversationPageState extends State<ConversationPage>
     }
   }
 
+  /// Asks for an encounter on the next turn, or takes the request back when
+  /// there is one already.
+  Future<void> _triggerEncounter(EncountersStore store) async {
+    final id = widget.campaignId;
+    String message;
+    try {
+      if (!await store.isOn(id)) {
+        message = 'Turn on Encounters in Play settings first.';
+      } else {
+        final on = !await store.isRequested(id);
+        await store.request(id, on: on);
+        message = on
+            ? 'A creature will appear on your next turn. Choose this again to cancel.'
+            : 'The encounter is cancelled.';
+      }
+    } catch (_) {
+      message = 'The encounter could not be set.';
+    }
+    if (mounted) context.showMessage(message);
+  }
+
   /// Dismisses the turn error; a dropped turn's action comes back in the
   /// field, unless the player has started typing something else (#509).
   Future<void> _dismissError() async {
@@ -1139,7 +1166,8 @@ class _ConversationPageState extends State<ConversationPage>
         widget.contentLimits != null ||
         widget.houseRules != null ||
         widget.modelSettings != null ||
-        widget.npcIntent != null;
+        widget.npcIntent != null ||
+        widget.encounters != null;
     final settings = !hasSettings
         ? null
         : PlayAction(
@@ -1208,6 +1236,15 @@ class _ConversationPageState extends State<ConversationPage>
             firstUse: widget.firstUse,
             newDotId: NewDotIds.diagnostics,
           );
+    final encounters = widget.encounters;
+    final trigger = encounters == null || !widget.advancedFeatures
+        ? null
+        : PlayAction(
+            'Trigger encounter',
+            Icons.pets_outlined,
+            unlessBusy(() => unawaited(_triggerEncounter(encounters))),
+            key: const Key('trigger-encounter'),
+          );
     // Journal and Campaign outline are tabs of the Story page (#955), which
     // Recap opens; Simple mode has the recap only.
     final hasMoreStory =
@@ -1256,6 +1293,7 @@ class _ConversationPageState extends State<ConversationPage>
     // strip is five buttons: Play settings, Recap, Characters, Map and
     // places and More.
     final rest = [
+      trigger,
       reload,
       exportStory,
       readAloud,

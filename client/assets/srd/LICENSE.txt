@@ -6,8 +6,34 @@ This work includes material taken from the System Reference Document 5.1 ("SRD 5
 
 Changes
 
-AzeRPG bundles names and numbers from the SRD 5.2.1 (classes, levels, species, backgrounds, feats, equipment and spell names, levels, schools and class lists), converted to JSON by tools/srd/convert_srd.py from the Open5e API's srd-2024 document. No spell or feature text is included. Six species (Half-Elf, Half-Orc, High Elf, Hill Dwarf, Lightfoot Halfling and Rock Gnome) come from the SRD 5.1 instead, from the Open5e API's srd-2014 document: their names, size, speed, trait names and ability score increases.
+AzeRPG bundles names and numbers from the SRD 5.2.1 (classes, levels, species, backgrounds, feats, equipment and spell names, levels, schools and class lists), converted to JSON by tools/srd/convert_srd.py from the Open5e API's srd-2024 document. No spell or feature text is included. Six species (Half-Elf, Half-Orc, High Elf, Hill Dwarf, Lightfoot Halfling and Rock Gnome) come from the SRD 5.1 instead, from the Open5e API's srd-2014 document: their names, size, speed, trait names and ability score increases. The names, sizes, types, challenge ratings, armor classes, hit points, saving throw bonuses and one attack each of creatures come from the SRD 5.2.1 through the same API, converted by tools/srd/convert_monsters.py; their terrains are those the Open5e API lists for the creature of the same name in its srd-2014 document. The damage dice, damage types and attack rolls or saving throws of 50 spells come from the SRD 5.2.1 through the same API, converted by tools/srd/convert_spell_damage.py.
 
 Disclaimer
 
 The licensed material is provided as-is and as-available, without representations or warranties of any kind, as set out in Section 5 (Disclaimer of Warranties and Limitation of Liability) of the Creative Commons Attribution 4.0 International License: https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Open5e
+
+The creatures' terrains are listed by the Open5e API, which publishes its srd-2014 document under CC-BY-4.0. Where the terrains are Open5e's own additions, they are used under the license of its software (https://github.com/open5e/open5e-api):
+
+Modified MIT License
+
+Copyright (c) 2018 Ean Moody
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files, **excepting artistic images included in this repository and SRD content provided by 3rd-parties** (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
