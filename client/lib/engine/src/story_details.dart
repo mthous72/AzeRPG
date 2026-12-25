@@ -55,7 +55,8 @@ String pronounsText(Iterable<Map<String, dynamic>?> characters) {
   for (final character in characters) {
     final stored = character?['name'];
     if (stored is! String || stored.trim().isEmpty) continue;
-    final name = pyPromptLine(stored.trim(), 200);
+    // As a stored name is cut (#529), so an emoji at the end is not halved.
+    final name = pyPromptLine(cutText(stored.trim(), 200), 200);
     final extensions = character!['extensions'];
     final story = extensions is Map ? extensions['story'] : null;
     final value = story is Map ? story['pronouns'] : null;
