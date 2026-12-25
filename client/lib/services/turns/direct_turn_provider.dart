@@ -908,7 +908,8 @@ class DirectTurnProvider implements TurnProvider {
   /// provider, and logs the request. Never throws.
   ///
   /// [lightReasoning] is the campaign's reasoning setting, as its story
-  /// turns use it (#481, #499). A reply cut off at the output limit still
+  /// turns use it (#481, #499), unless the model's profile writes summaries
+  /// without it (#1187). A reply cut off at the output limit still
   /// saves nothing: [_collect] ends with the error.
   Future<void> _summarize(
     LocalTurnStore store,
@@ -920,18 +921,23 @@ class DirectTurnProvider implements TurnProvider {
   }) async {
     try {
       final stopwatch = Stopwatch()..start();
+      final profile = profileFor(task.client.provider, model);
+      final light = profile.lightSummaries;
+      final outputTokens = max(maxOutputTokens, storySummaryOutputTokens);
       final result = await StorySummarizer(store).update(
         campaign,
         complete: (request) => _collect(
           task.client.streamStory(
-            profile: profileFor(task.client.provider, model),
+            profile: profile,
             sessionId: _sessionOf(campaign.id),
             messages: [
               for (final message in request.messages) message.toJson(),
             ],
             model: model,
             temperature: storySummaryTemperature,
-            maxOutputTokens: max(maxOutputTokens, storySummaryOutputTokens),
+            maxOutputTokens: light
+                ? min(outputTokens, profile.maxOutputTokens ?? outputTokens)
+                : outputTokens,
             onUsage: (used) => _summaryUsage.add(
               StorySummaryUsage(
                 campaign.id,
@@ -945,7 +951,7 @@ class DirectTurnProvider implements TurnProvider {
                 ),
               ),
             ),
-            lightReasoning: lightReasoning,
+            lightReasoning: light || lightReasoning,
           ),
           storySummaryTimeLimit,
         ),

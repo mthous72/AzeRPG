@@ -122,7 +122,7 @@ void main() {
 
   test('the default output limit is the profile\'s, else the app\'s', () {
     expect(defaultOutputTokensFor('openrouter', _qwen), 4096);
-    expect(defaultOutputTokensFor('openrouter', _qwen, reasoning: true), 8192);
+    expect(defaultOutputTokensFor('openrouter', _qwen, reasoning: true), 12288);
     expect(defaultOutputTokensFor('openrouter', _otherModel), 2048);
     expect(defaultOutputTokensFor('openrouter', null), 2048);
     expect(defaultOutputTokensFor('openai', _qwen), 2048);
@@ -165,7 +165,7 @@ void main() {
       final body = game.bodies.single;
       expect(body['reasoning'], {'effort': 'low'});
       expect(body['temperature'], 0.7);
-      expect(body['max_tokens'], 8192);
+      expect(body['max_tokens'], 12288);
     });
 
     test("keeps the player's temperature and output limit", () async {
