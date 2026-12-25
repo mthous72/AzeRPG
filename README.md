@@ -36,7 +36,7 @@ AzeRPG can tell you when a newer build is out.
 
 ## Start playing
 
-1. **Add a key.** Tap **New campaign**. If you have no key yet, AzeRPG shows **Connect a provider** first: pick a provider (Google AI Studio, Groq and OpenRouter are listed first: free, no card), tap **Get a key**, paste the key, and **Continue**.
+1. **Add a key.** Tap **New campaign**. If you have no key yet, AzeRPG shows **Connect a provider** first: pick a provider (Google AI Studio, which has free models, and OpenRouter, whose default model is paid, are listed first), tap **Get a key**, paste the key, and **Continue**.
 2. **Import your cards.** Choose your own character's card, then the NPC cards you want: none, one, or up to 6. The first NPC is the main one. Cards can be PNG (`chara` or `ccv3`), JSON, or Markdown.
 3. **Play.** If the cards have greetings, pick the one that opens the story (alternate greetings included). The narrator retells it in the story's voice, and you take it from there.
 

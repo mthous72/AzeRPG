@@ -20,10 +20,29 @@ trials. Providers that log prompts, whose free models are not confirmed, or that
 http are marked. **Add a custom server** is under Your own servers. The catalog's date, attribution
 and licence are at the bottom.
 
-My providers starts as the three suggested ones (Google AI Studio, Groq, OpenRouter), and each can
-be unticked. A provider with a key, one used for stories and the player's own servers are always
+My providers starts as the two suggested ones (Google AI Studio and OpenRouter), and each can
+be unticked. Groq is not suggested since #1164, but is in the list to add, and a player with its key
+keeps it. A provider with a key, one used for stories and the player's own servers are always
 listed. Unticking one with a key asks first, then deletes the key. The ticks are stored on the
 device as the `my_providers` setting.
+
+## Saving a key tests it (#1164)
+
+**Save key** asks the provider about the key before it is stored (not for a voice provider, or a
+custom server, which has its own test):
+
+- **Accepted**: the key is saved and marked "Key tested OK".
+- **Rejected** (401, 403, or a 400 that says the key is not valid, as Google AI Studio answers): the
+  key is not saved, any key saved before is kept, and the page says to copy the whole key again or
+  get a new one.
+- **Could not be tested** (no connection, an outage, a missing account ID): the key is saved, marked
+  "Key not tested", and the page says why. **Test key** tries again.
+
+On the step before the first campaign, **Continue** is on for a tested key and for one that could not
+be tested, and off for a rejected one. A saved key that **Test key** finds rejected cannot tell stories
+until it is tested OK or replaced; this is remembered only while the page is open. Under **Continue**
+the page says when the story model is paid: OpenRouter's default model, any other OpenRouter model
+without `:free`, and the paid providers. OpenRouter's own page says its default model is paid.
 
 ## Paid providers (#508)
 

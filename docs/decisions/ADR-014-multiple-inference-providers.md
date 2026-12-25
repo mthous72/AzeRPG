@@ -131,6 +131,9 @@ with OpenRouter's `usage: {include: true}` body field, and the cost read from `u
     `openrouter.ai/keys`; its key keeps the `openrouter_api_key` name). The page's top says
     "Save a key for any provider below. Stories use the provider marked 'Used for stories'."
     and lists Google AI Studio, Groq and OpenRouter first under "Easy to start (free, no card)".
+    Amended by [#1164](https://github.com/mthous72/AzeRPG/issues/1164): Groq is no longer
+    suggested, saving a key tests it, a rejected key is not saved, and the key step says when
+    the story model is paid ([providers.md](../features/providers.md)).
     **Use for stories** on a provider that can play (key saved, or a custom provider that needs
     none) writes its ID into the default campaign settings' `provider`, with a null model (the
     provider's default: OpenRouter's `anthropic/claude-haiku-5.5`, `openai/gpt-4o-mini` before

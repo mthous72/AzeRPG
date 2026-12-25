@@ -192,8 +192,8 @@ class _ProvidersPageState extends State<ProvidersPage> {
             padding: const EdgeInsets.only(bottom: StorybookSpacing.small),
             child: Text(
               keyStep
-                  ? 'Pick a free provider, get a key from its site, paste it '
-                        'here.'
+                  ? 'Pick a provider, get a key from its site, paste it '
+                        'here. Google AI Studio has free models.'
                   : 'Tap a provider to add its key.',
               key: const Key('providers-where-keys'),
             ),
@@ -307,6 +307,9 @@ class _ContinueButton extends StatelessWidget {
               : 'Save a key for a provider to continue.',
           key: const Key('providers-continue-note'),
         ),
+        if (ready)
+          if (controller.storyCostNote case final cost?)
+            Text(cost, key: const Key('providers-continue-cost')),
       ],
     );
   }

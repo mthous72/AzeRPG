@@ -400,7 +400,7 @@ void main() {
 
     testWidgets(
       'Tools › Providers: an old OpenRouter key shows saved, and Use for '
-      'stories makes new campaigns, not old ones, use Groq (#449)',
+      'stories makes new campaigns, not old ones, use Google (#449)',
       (tester) async {
         // One page, so the list is in the page's one scroll view.
         tester.view.physicalSize = const Size(600, 1000);
@@ -488,13 +488,13 @@ void main() {
           findsOneWidget,
         );
 
-        await tap(find.byKey(const Key('provider-tile-groq')));
+        await tap(find.byKey(const Key('provider-tile-google-ai-studio')));
         await tester.enterText(
-          find.byKey(const Key('provider-key-groq')),
-          'gsk-test',
+          find.byKey(const Key('provider-key-google-ai-studio')),
+          'g-test',
         );
         await tester.pump();
-        await tap(find.byKey(const Key('provider-save-groq')));
+        await tap(find.byKey(const Key('provider-save-google-ai-studio')));
         Future<void> back() async {
           tester.state<NavigatorState>(find.byType(Navigator).first).pop();
           await tester.pumpAndSettle();
@@ -506,17 +506,23 @@ void main() {
           find.byKey(const Key('provider-story-openrouter')),
           findsOneWidget,
         );
-        await tap(find.byKey(const Key('provider-tile-groq')));
-        await tap(find.byKey(const Key('provider-use-groq')));
+        await tap(find.byKey(const Key('provider-tile-google-ai-studio')));
+        await tap(find.byKey(const Key('provider-use-google-ai-studio')));
         await back();
 
-        expect(find.byKey(const Key('provider-story-groq')), findsOneWidget);
+        expect(
+          find.byKey(const Key('provider-story-google-ai-studio')),
+          findsOneWidget,
+        );
         expect(
           find.byKey(const Key('provider-story-openrouter')),
           findsNothing,
         );
         final after = await tester.runAsync(() => newCampaign('After'));
-        expect(await tester.runAsync(() => providerOf(after!)), 'groq');
+        expect(
+          await tester.runAsync(() => providerOf(after!)),
+          'google-ai-studio',
+        );
         expect(await tester.runAsync(() => providerOf(before!)), 'openrouter');
       },
     );

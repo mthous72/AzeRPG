@@ -42,6 +42,9 @@ Map<String, dynamic> unsetLegacyModelDefaults(Map<String, dynamic> settings) {
 // setting null uses these in direct mode. The model is not the backend's:
 // Claude Haiku 5.5 replaced gpt-4o-mini on 2026-12-11.
 const defaultModel = 'anthropic/claude-haiku-5.5';
+
+/// [defaultModel] as players know it.
+const defaultModelName = 'Claude Haiku 5.5';
 const defaultTemperature = 0.7;
 const defaultMaxOutputTokens = 2048;
 

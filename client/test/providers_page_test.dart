@@ -130,6 +130,9 @@ class _Harness {
 
   /// The base URL of each client the page asked for, in order.
   final clientUrls = <String>[];
+
+  /// Each key tested before it was saved (#1164).
+  final typedKeys = <String?>[];
   bool accepts = true;
   bool unreachable = false;
   bool linkOpens;
@@ -160,21 +163,22 @@ class _Harness {
   late final controller = ProvidersController(
     keyStore: keys,
     loadCatalog: () async => catalog,
-    clientFor: (provider) async {
+    clientFor: (provider, {readKey}) async {
       // As AppServices.clientForCatalog: setup values from the store.
       final described = provider.toInferenceProvider(
         setup: await keys.readProviderSetup(provider.id),
       );
       clientUrls.add(described.baseUrl);
+      if (readKey != null) typedKeys.add(await readKey());
       return FakeOpenRouterClient(accepts: accepts, unreachable: unreachable);
     },
     defaults: defaults,
     myProviders: MyProvidersStore(settings),
     // As AppServices.clientForPaid, over a fake network.
     paidClientFor: paid
-        ? (provider) => buildInferenceClient(
+        ? (provider, {readKey}) => buildInferenceClient(
             provider.provider,
-            readKey: keys.keyReaderFor(provider.id),
+            readKey: readKey ?? keys.keyReaderFor(provider.id),
             httpClient: MockClient((request) async {
               paidRequests.add(request);
               return http.Response('{"data": []}', paidStatus);
@@ -265,12 +269,28 @@ void main() {
     await _Harness(listed: const {'groq', 'openrouter'}).pump(tester);
 
     double top(String id) => tester.getTopLeft(_tile(id)).dy;
-    expect(top('groq'), lessThan(top('openrouter')));
+    // The suggested ones come first.
+    expect(top('openrouter'), lessThan(top('groq')));
     expect(_tile('trialco'), findsNothing);
     expect(_status('groq', 'No key'), findsOneWidget);
     // The facts are on the provider's own page.
     expect(find.text('No card'), findsNothing);
     expect(find.byKey(const Key('provider-key-groq')), findsNothing);
+  });
+
+  testWidgets('Groq is not suggested, but a player with its key keeps it '
+      '(#1164)', (tester) async {
+    expect(recommendedProviderIds, ['google-ai-studio', 'openrouter']);
+    final fresh = _Harness(listed: recommendedProviderIds.toSet());
+    await fresh.pump(tester);
+    expect(_tile('groq'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    final holder = _Harness(listed: recommendedProviderIds.toSet());
+    await holder.store.writeProviderKey('groq', 'gsk-old');
+    await holder.pump(tester);
+    expect(_tile('groq'), findsOneWidget);
+    expect(holder.controller.canPlay('groq'), isTrue);
   });
 
   testWidgets('a provider with a key is listed though never added', (
@@ -499,13 +519,18 @@ void main() {
     await tester.pump();
     await _tap(tester, find.byKey(const Key('provider-save-groq')));
 
+    // Tested as it was saved (#1164).
+    expect(harness.typedKeys, ['gsk-1']);
     expect(await harness.store.readProviderKey('groq'), 'gsk-1');
-    expect(_status('groq', 'Key saved'), findsOneWidget);
+    expect(_status('groq', 'Key tested OK'), findsOneWidget);
     expect(find.text('Replace Groq key'), findsOneWidget);
 
     await _tap(tester, find.byKey(const Key('provider-test-groq')));
     expect(_status('groq', 'Key tested OK'), findsOneWidget);
-    expect(harness.clientUrls, ['https://api.groq.test/v1']);
+    expect(harness.clientUrls, [
+      'https://api.groq.test/v1',
+      'https://api.groq.test/v1',
+    ]);
 
     harness.accepts = false;
     await _tap(tester, find.byKey(const Key('provider-test-groq')));
@@ -522,8 +547,9 @@ void main() {
     await tester.enterText(find.byKey(const Key('provider-key-groq')), 'gsk-2');
     await tester.pump();
     await _tap(tester, find.byKey(const Key('provider-save-groq')));
+    // Kept though it could not be tested (#1164).
     expect(await harness.store.readProviderKey('groq'), 'gsk-2');
-    expect(_status('groq', 'Key saved'), findsOneWidget);
+    expect(_status('groq', 'Key not tested'), findsOneWidget);
 
     await _tap(tester, find.byKey(const Key('provider-remove-groq')));
     await tester.tap(find.byKey(const Key('provider-remove-confirm')));
@@ -533,6 +559,42 @@ void main() {
     expect(_status('groq', 'No key'), findsOneWidget);
     // Other providers' keys are left alone.
     expect(await harness.store.readProviderKey('phoney'), 'other-key');
+  });
+
+  testWidgets('a rejected key is not saved, and the saved one is kept '
+      '(#1164)', (tester) async {
+    final harness = _Harness()..accepts = false;
+    await harness.pump(tester);
+    await _expand(tester, 'Groq');
+    Future<void> save(String key) async {
+      await tester.enterText(find.byKey(const Key('provider-key-groq')), key);
+      await tester.pump();
+      await _tap(tester, find.byKey(const Key('provider-save-groq')));
+    }
+
+    await save('gsk-typo');
+    expect(await harness.store.readProviderKey('groq'), isNull);
+    expect(_status('groq', 'Key rejected'), findsOneWidget);
+    expect(
+      find.text(
+        'Groq rejected this key, so it was not saved. Copy the whole key and '
+        'paste it again, or get a new one.',
+      ),
+      findsOneWidget,
+    );
+    expect(harness.controller.canPlay('groq'), isFalse);
+
+    harness.accepts = true;
+    await save('gsk-good');
+    expect(_status('groq', 'Key tested OK'), findsOneWidget);
+    expect(find.textContaining('rejected this key'), findsNothing);
+
+    harness.accepts = false;
+    await save('gsk-typo');
+    expect(await harness.store.readProviderKey('groq'), 'gsk-good');
+    expect(find.textContaining('Your saved key was kept.'), findsOneWidget);
+    expect(_status('groq', 'Key tested OK'), findsOneWidget);
+    expect(harness.controller.canPlay('groq'), isTrue);
   });
 
   testWidgets('Keep in the remove dialog keeps the key', (tester) async {
@@ -613,8 +675,8 @@ void main() {
   });
 
   testWidgets(
-    'with the bundled catalog, a player finds Groq, opens its sign-up '
-    'page, pastes a key and sees it ready',
+    'with the bundled catalog, a player finds Google AI Studio, opens its '
+    'sign-up page, pastes a key and sees it ready',
     (tester) async {
       // The asset is read with real I/O, outside the test's fake clock.
       final catalog = await tester.runAsync(
@@ -626,23 +688,30 @@ void main() {
       );
       // An OpenRouter key saved by an older version shows as saved.
       await harness.store.writeOpenRouterKey('sk-or-v1-old');
-      // A phone: the three suggested providers, without scrolling far.
+      // A phone: the two suggested providers, without scrolling far.
       await harness.pump(tester, size: const Size(400, 800));
       expect(_status('openrouter', 'Key saved'), findsOneWidget);
-      await _expand(tester, 'Groq');
-      await _tap(tester, find.byKey(const Key('provider-get-key-groq')));
-      expect(harness.opened.single.host, 'console.groq.com');
+      await _expand(tester, 'Google AI Studio');
+      await _tap(
+        tester,
+        find.byKey(const Key('provider-get-key-google-ai-studio')),
+      );
+      expect(harness.opened.single.host, 'aistudio.google.com');
 
       await tester.enterText(
-        find.byKey(const Key('provider-key-groq')),
-        'gsk-x',
+        find.byKey(const Key('provider-key-google-ai-studio')),
+        'g-x',
       );
       await tester.pump();
-      await _tap(tester, find.byKey(const Key('provider-save-groq')));
-      await _tap(tester, find.byKey(const Key('provider-test-groq')));
+      await _tap(
+        tester,
+        find.byKey(const Key('provider-save-google-ai-studio')),
+      );
 
-      expect(_status('groq', 'Key tested OK'), findsOneWidget);
-      expect(harness.clientUrls, ['https://api.groq.com/openai/v1']);
+      expect(_status('google-ai-studio', 'Key tested OK'), findsOneWidget);
+      expect(harness.clientUrls, [
+        'https://generativelanguage.googleapis.com/v1beta/openai',
+      ]);
       expect(find.textContaining('RPM'), findsNothing);
     },
   );
@@ -693,7 +762,7 @@ void main() {
         find.text('OpenRouter key saved securely on this device'),
         findsOneWidget,
       );
-      expect(_status('openrouter', 'Key saved'), findsOneWidget);
+      expect(_status('openrouter', 'Key tested OK'), findsOneWidget);
     });
 
     testWidgets(
@@ -876,8 +945,81 @@ void main() {
 
       await _home(tester);
       expect(find.text('Your story will use Groq.'), findsOneWidget);
+      // Groq is not known to be paid.
+      expect(find.byKey(const Key('providers-continue-cost')), findsNothing);
       await _tap(tester, find.byKey(const Key('providers-continue')));
       expect(continued, 1);
+    });
+
+    testWidgets('Continue stays off for a rejected key, is on when the '
+        'provider cannot be reached, and names a paid model (#1164)', (
+      tester,
+    ) async {
+      final harness = _Harness(
+        defaults: defaultsIn(MemoryDatabase()),
+        onContinue: () {},
+      )..accepts = false;
+      await harness.pump(tester);
+      final next = find.byKey(const Key('providers-continue'));
+      bool enabled() => tester.widget<ButtonStyleButton>(next).enabled;
+      final cost = find.byKey(const Key('providers-continue-cost'));
+      Future<void> save(String key) async {
+        await _expand(tester, 'OpenRouter');
+        await tester.enterText(
+          find.byKey(const Key('provider-key-openrouter')),
+          key,
+        );
+        await tester.pump();
+        await _tap(tester, find.byKey(const Key('provider-save-openrouter')));
+      }
+
+      await save('sk-or-typo');
+      await _home(tester);
+      expect(enabled(), isFalse);
+      expect(cost, findsNothing);
+
+      harness.unreachable = true;
+      await save('sk-or-1');
+      expect(
+        find.text(
+          'The key is saved, but it could not be tested. Unable to reach '
+          'OpenRouter',
+        ),
+        findsOneWidget,
+      );
+      expect(await harness.store.readOpenRouterKey(), 'sk-or-1');
+      await _home(tester);
+      expect(enabled(), isTrue);
+      expect(
+        tester.widget<Text>(cost).data,
+        'Claude Haiku 5.5 is paid: every turn uses your OpenRouter credit, '
+        'and with no credit it fails.',
+      );
+
+      // Trying again finds the saved key is wrong.
+      harness.unreachable = false;
+      await _expand(tester, 'OpenRouter');
+      await _tap(tester, find.byKey(const Key('provider-test-openrouter')));
+      await _home(tester);
+      expect(enabled(), isFalse);
+    });
+
+    testWidgets('a free OpenRouter model has no cost note (#1164)', (
+      tester,
+    ) async {
+      final defaults = defaultsIn(MemoryDatabase());
+      await defaults.save(
+        const CampaignPromptSettings(
+          modelSettings: CampaignModelSettings(model: 'some/model:free'),
+        ),
+      );
+      final harness = _Harness(defaults: defaults, onContinue: () {});
+      await harness.store.writeOpenRouterKey('sk-or-1');
+      await harness.pump(tester);
+      expect(find.text('Your story will use OpenRouter.'), findsOneWidget);
+      expect(find.byKey(const Key('providers-continue-cost')), findsNothing);
+      // The saved default is untouched.
+      expect((await defaults.load())!.modelSettings.model, 'some/model:free');
     });
   });
 
@@ -1064,7 +1206,12 @@ void main() {
       await _tap(tester, find.byKey(const Key('provider-save-openai')));
 
       expect(await harness.store.readProviderKey('openai'), 'sk-proj-1');
-      expect(_status('openai', 'Key saved'), findsOneWidget);
+      expect(_status('openai', 'Key tested OK'), findsOneWidget);
+      expect(
+        harness.paidRequests.single.headers['Authorization'],
+        'Bearer sk-proj-1',
+      );
+      harness.paidRequests.clear();
       expect(find.byKey(const Key('provider-story-openai')), findsOneWidget);
       expect(
         find.text(
@@ -1148,6 +1295,13 @@ void main() {
 
       await _home(tester);
       expect(find.text('Your story will use xAI (Grok).'), findsOneWidget);
+      expect(
+        find.text(
+          'xAI (Grok) is paid: every turn is charged to your xAI (Grok) '
+          'account.',
+        ),
+        findsOneWidget,
+      );
       await _tap(tester, find.byKey(const Key('providers-continue')));
       expect(continued, 1);
     });
