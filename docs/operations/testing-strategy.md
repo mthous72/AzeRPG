@@ -97,6 +97,9 @@ Exceptions, by the owner: `qwen/qwen4-35b-a3b` (2026-12-24) and `deepseek/deepse
 go-ahead. That includes the long-run playtest's simulated player, which is Claude Haiku 5.5 unless
 `AZERPG_PLAYTEST_PLAYER_MODEL` names another: set it to one of these two.
 
+Claude Haiku is not used in any test or playtest (owner, 2026-12-25). The playtest tools still fall
+back to the app's default model, which is Claude Haiku 5.5, so always set `AZERPG_PLAYTEST_MODEL`.
+
 ## Recall playtest
 
 `client/tool/playtest/recall_playtest_test.dart` (#488) measures whether a real model remembers
