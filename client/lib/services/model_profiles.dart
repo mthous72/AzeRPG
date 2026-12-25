@@ -66,7 +66,7 @@ const qwen4Profile = ModelProfile(
   pinHost: true,
   reasoningEffort: 'low',
   maxOutputTokens: 4096,
-  reasoningMaxOutputTokens: 8192,
+  reasoningMaxOutputTokens: 12288,
 );
 
 /// The profile of [model] on [provider]. Only OpenRouter's models have one:

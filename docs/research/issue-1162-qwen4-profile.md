@@ -67,7 +67,9 @@ The run has no random encounters, so it never asks for a scene's score. The enco
 | `low`, schema, 4096 | 3 of 80 |
 | `low`, schema, 8192 | 0 of 80 |
 
-So the default is 8192 when the campaign lets the model reason. In a 60-turn game with it, no attempt failed, but 7 stories were cut at a quote mark, and 2 turns were cut twice and kept short; the second extra try was added after that game and has not been played in one.
+The default was then 8192. #1187 raised it to 12288: whole replies had come close (7,728 tokens in the test above). Another 60 prompts at each limit gave one reply cut off at 8192 and one at 12288, both runs of blanks, which the app now stops early; the longest whole reply was 6,204 tokens. So 12288 is room to spare, not a measured gain. Every host's own limit is higher (the lowest is 32,768), and a reply costs only the tokens it uses.
+
+In a 60-turn game at 8192, no attempt failed, but 7 stories were cut at a quote mark, and 2 turns were cut twice and kept short; the second extra try was added after that game and has not been played in one.
 
 ## History budget: stays at 1500
 

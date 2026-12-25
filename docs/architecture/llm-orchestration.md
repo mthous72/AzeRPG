@@ -68,7 +68,7 @@ A story reply that arrives whole but with no JSON object, only prose, carries no
 - asks for the reply in the turn reply's JSON schema (`turnReplySchema`), narration first so it still streams. The schema fixes the outer shape and the proposal types and leaves each proposal's `updates` open: the engine checks them as before. A host that refuses the schema is asked again without it.
 - sends a `session_id`, so OpenRouter keeps a campaign on one host and that host's prompt cache is used. It is a random ID kept in memory for each campaign, and names neither the campaign nor the player.
 - asks for `reasoning: {effort: low}` when the campaign lets the model reason. Light reasoning is unchanged.
-- raises the default output limit to 4,096 tokens, or 8,192 when the model reasons.
+- raises the default output limit to 4,096 tokens, or 12,288 when the model reasons.
 
 A schema has a cost: a quote mark the model forgets to escape legally ends the narration, and the model may then send blanks up to the output limit. When a narration ends on a speaker tag with no line after it (`endsOnOpeningTag`), or 200 blanks in a row come after it, the app stops reading, discards the text with `TurnEvent.restart()` and asks again, at most twice; a third one is kept as a cut-off reply is. The measurements are in [the research note](../research/issue-1162-qwen4-profile.md).
 
