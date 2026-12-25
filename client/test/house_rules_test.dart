@@ -258,6 +258,8 @@ void main() {
         narrativeChecks: true,
         openRouter: OpenRouterClient(
           keyStore: FakeKeyStore(key: 'sk-test'),
+          // Only anthropic/ models get the marker cachedText looks for.
+          model: 'anthropic/claude-haiku-5.5',
           httpClient: MockClient.streaming((request, body) async {
             requests.add(
               jsonDecode(await utf8.decoder.bind(body).join())
