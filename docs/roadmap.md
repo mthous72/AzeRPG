@@ -45,6 +45,7 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 - **Content and relationships:** the prompt states the NPC's current feeling and why it changed, a score moves a limited amount a turn, new campaigns send the content limits they show, a relationship pace setting, and the adults-only rule on all generating requests with character age recorded (#1045 to #1050). New campaigns default to Relationship (#1067).
 - **Providers and models:** the Providers page lists only your providers, one page chooses a campaign's models, and provider costs and data rates are said up front (#1057, #1058, #1059, #1063). Qwen4 35B has a profile that stopped its turns failing in a 300-turn playtest ([#1162](research/issue-1162-qwen4-profile.md)).
 - **Random encounters and fights:** a small request before each reply places the scene on a danger grid (#1080) and the engine rolls encounters (off by default), and in D&D 5e campaigns the engine rolls attacks, damage and healing (epic #1077: #1078, #1079, #1081). A bard can give a companion Bardic Inspiration (#1086), and a battle panel shows what everyone in a fight has left (#1089). The danger score moved into the referee request (#1129), trap or fall damage is kept on a turn with a rolled attack (#1113), and the player is told when a fight proposal is refused (#1114).
+- **Replies the app could not read or showed wrongly (2026-12-25, from the relationship playtest #1141):** state updates shown as story text (#1174), a story that opens with a speaker tag (#1181), a line with no closing quote mark (#1175), broken tags (#1176) and stray braces after speech (#1184). Characters have an optional pronouns field (#1177).
 
 ## Next up
 
@@ -54,12 +55,11 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
 
 ### Now
 
-1. **Replies the app cannot read or shows wrongly:** a story that opens with a speaker tag fails the turn (#1181, in progress), which stopped three of four DeepSeek runs. Then a line with no closing quote mark (#1175), a tag with a brace missing (#1176) and a stray `}}` after speech (#1184).
-2. **A first turn that works and costs what the player expects (#1164):** first find which free models can finish a story turn. In the playtest none of four could: three were rate limited and one never finished its opening. Then test a key when it is saved, and never start a free choice on a paid model.
-3. **First-run baseline (#1169, first part only):** count taps, screens and minutes to a first reply before anything changes.
-4. **D&D 5e playtest (#1109):** fights, spells, rests and loot, on Qwen4 35B. Its results order the D&D epic.
-5. **Secure storage upgrade checks (#1171):** the manual `flutter_secure_storage` checks on Windows and Android ([plan](plans/issue-590-secure-storage-upgrade.md)).
-6. **The user journeys' campaign type (#1161).**
+1. **A first turn that works and costs what the player expects (#1164, in progress):** first find which free models can finish a story turn. In the playtest none of four could: three were rate limited and one never finished its opening. Then test a key when it is saved, and never start a free choice on a paid model.
+2. **First-run baseline (#1169, first part only):** count taps, screens and minutes to a first reply before anything changes.
+3. **D&D 5e playtest (#1109):** fights, spells, rests and loot, on Qwen4 35B. Its results order the D&D epic.
+4. **Secure storage upgrade checks (#1171):** the manual `flutter_secure_storage` checks on Windows and Android ([plan](plans/issue-590-secure-storage-upgrade.md)).
+5. **The user journeys' campaign type (#1161).**
 
 ### Next
 
