@@ -57,6 +57,8 @@ const _safeCuts = {
   'lib/engine/src/timestamp.dart: 19',
   'lib/engine/src/turn_output.dart: body.length - _fence.length',
   'lib/engine/src/turn_output.dart: decoded.length - 1',
+  // Right after the punctuation that ends a spoken line.
+  'lib/engine/src/speaker_tags.dart: at',
   'lib/engine/src/turn_reply.dart: end',
   'lib/engine/src/turn_reply.dart: runOn.end',
   'lib/screens/widgets/model_picker.dart: 10',
