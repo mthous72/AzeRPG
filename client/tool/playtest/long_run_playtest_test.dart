@@ -1490,8 +1490,8 @@ void main() {
               httpClient: http.Client(),
               model: _playerModel,
               temperature: 1.0,
-              // Room for a player model that reasons first: at 300 most of
-              // its replies were cut off, and scripted inputs stood in.
+              // Room for a player model that reasons first: at 300 many of
+              // its replies were cut off and asked for again.
               maxOutputTokens: 1024,
             )
           : null,

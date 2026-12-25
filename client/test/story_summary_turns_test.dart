@@ -447,6 +447,34 @@ void main() {
       },
     );
 
+    test('Qwen4 reasons on a turn but never on a summary (#1187)', () async {
+      await saveCampaignRows(
+        database,
+        _campaignId,
+        campaign: {
+          'prompt_settings': {
+            'model_settings': {
+              'model': 'qwen/qwen4-35b-a3b',
+              'reasoning': true,
+            },
+          },
+        },
+      );
+      await seed(17);
+      final provider = direct();
+
+      await play(provider, 'Look around');
+      await provider.summariesSettled();
+
+      final summary = summaryRequests().single;
+      final turn = requests.singleWhere((body) => body != summary);
+      expect(turn['reasoning'], {'effort': 'low'});
+      expect(turn['max_tokens'], 12288);
+      expect(summary['reasoning'], {'enabled': false});
+      expect(summary['max_tokens'], 4096);
+      expect((await stored())?.summary, _summary);
+    });
+
     test('a summary cut off at the output limit saves nothing', () async {
       await seed(17);
       // Part of a summary arrives, then the limit stops the reply.

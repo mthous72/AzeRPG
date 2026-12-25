@@ -22,6 +22,7 @@ class ModelProfile {
     this.reasoningEffort,
     this.maxOutputTokens,
     this.reasoningMaxOutputTokens,
+    this.lightSummaries = false,
     this.historyTokenBudget,
     this.historyTurnLimit,
   });
@@ -49,6 +50,10 @@ class ModelProfile {
   final int? maxOutputTokens;
   final int? reasoningMaxOutputTokens;
 
+  /// Whether a story summary is written without reasoning, and within
+  /// [maxOutputTokens], when the campaign lets the model reason.
+  final bool lightSummaries;
+
   /// The most tokens of earlier turns in a prompt, and the most turns
   /// quoted; null for the app's own.
   final int? historyTokenBudget;
@@ -67,6 +72,9 @@ const qwen4Profile = ModelProfile(
   reasoningEffort: 'low',
   maxOutputTokens: 4096,
   reasoningMaxOutputTokens: 12288,
+  // Reasoning first, 6 of 19 summaries in played games ran on to the limit
+  // and were lost; without it, none of 134 did (#1187).
+  lightSummaries: true,
 );
 
 /// The profile of [model] on [provider]. Only OpenRouter's models have one:
