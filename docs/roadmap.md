@@ -65,7 +65,7 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
 
 1. **The outline follows the story (#1185):** merged (#1202). Left open: 1 finish in 8 runs contradicted its turn, and a reconciliation can finish early.
 2. **Slow the steady relationship pace (#1142):** merged (#1214): 33, 66 and 85 turns to "close", and fights and crises faced together climb faster and are hard to lose. Left open: turns to "close" in play are not measured.
-3. **After those two:** what happens when the arc is finished (#1156) is merged (#1217), not yet tried with a live model. Then the NPC's own goals (#1150), and a scene that is truly stalled (#1157, to be measured again after #1185).
+3. **After those two:** what happens when the arc is finished (#1156) is merged (#1217), not yet tried with a live model. The NPC's own goals (#1150) are merged (#1219): Qwen4 35B came back to the goal when asked in 3 of 5 runs, DeepSeek V4.1 Flash in 5 of 5. A move for a stalled scene (#1157) is built (#1220) and not merged: playtests with and without it show no clear difference.
 4. **Negative attitudes (#1201):** cold, angsty, tsundere and difficult NPCs that stay that way. Measure live models first, then decide what the prompt or the card needs.
 5. **Get started (epic #1163):** the page (#1165), then Memory enhancement (#1167), voice (#1166), backup and reading comfort (#1168), and the rest of the new-player test (#1169).
 6. **In-world time (#1110):** needed by both play epics, for promises, time between scenes, rests and durations.
