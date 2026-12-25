@@ -171,6 +171,12 @@ class _CatalogProviderDetailState extends State<CatalogProviderDetail> {
           },
         ),
         const SizedBox(height: StorybookSpacing.medium),
+        if (_id == openRouterProviderId)
+          const ProviderFact(
+            'Default story model',
+            '$defaultModelName, which is paid. To play for free, use Google '
+                'AI Studio.',
+          ),
         if (_provider.freeOffer.isNotEmpty)
           ProviderFact('Free offer', _provider.freeOffer),
         if (_provider.rateLimit.isNotEmpty)

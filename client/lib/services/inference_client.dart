@@ -374,9 +374,14 @@ class InferenceClient extends ChatClient {
       },
       timeout: timeout,
       onFailure: errorForFailure,
-      accept: (status) => isSuccessStatus(status) || _rejectsKey(status),
+      accept: (status) =>
+          isSuccessStatus(status) || _rejectsKey(status) || status == 400,
       anyError: true,
     );
+    if (response.statusCode == 400) {
+      if (_saysBadKey.hasMatch(response.body)) return false;
+      throw errorForStatus(400, response.body, response.headers);
+    }
     return !_rejectsKey(response.statusCode);
   }
 
@@ -405,6 +410,14 @@ class InferenceClient extends ChatClient {
   );
 
   static bool _rejectsKey(int status) => status == 401 || status == 403;
+
+  /// How a 400 says the key is wrong. Google AI Studio answers a mistyped key
+  /// with "Please pass a valid API key", not with a 401 (#1164).
+  static final _saysBadKey = RegExp(
+    'valid api key|incorrect api key|api key (?:is )?(?:not valid|invalid)|'
+    'api_key_invalid',
+    caseSensitive: false,
+  );
 
   /// The models [provider] offers, from its `/models` list, sorted by name.
   ///

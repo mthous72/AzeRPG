@@ -5,8 +5,6 @@
 // characters without a sheet are as before.
 import 'dart:convert';
 
-import 'package:azerpg_client/services/campaign_prompt_settings.dart'
-    show previousDefaultModel;
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/engine_campaign.dart' show playStyleKey;
 import 'package:azerpg_client/services/engine_state_store.dart';
@@ -238,8 +236,9 @@ void main() {
         store: LocalTurnStore(database, recapLabel: 'Recap'),
         sx5: Sx5Loader(sourceUrl: ''),
         openRouter: OpenRouterClient(
-          model: previousDefaultModel,
           keyStore: FakeKeyStore(key: 'sk-test'),
+          // Only anthropic/ models get the marker cachedText looks for.
+          model: 'anthropic/claude-haiku-5.5',
           httpClient: MockClient.streaming((request, body) async {
             requests.add(
               jsonDecode(await utf8.decoder.bind(body).join())

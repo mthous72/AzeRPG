@@ -255,6 +255,8 @@ void main() {
           store: LocalTurnStore(database, recapLabel: 'Recap'),
           sx5: Sx5Loader(sourceUrl: ''),
           openRouter: OpenRouterClient(
+            // Only anthropic/ models get the marker, and the default is not
+            // one since #1164.
             model: previousDefaultModel,
             keyStore: FakeKeyStore(key: 'sk-test'),
             httpClient: MockClient.streaming((request, body) async {

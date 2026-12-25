@@ -464,20 +464,45 @@ class AppServices {
 
   /// [clientFor] the built-in paid [provider] (#508), with its default
   /// story model.
-  ChatClient clientForPaid(PaidProvider provider) =>
-      clientFor(provider.provider, model: provider.defaultModel);
+  ///
+  /// With [readKey], a new client with that key, to test one that is not
+  /// saved (#1164).
+  ChatClient clientForPaid(
+    PaidProvider provider, {
+    ProviderKeyReader? readKey,
+  }) => readKey == null
+      ? clientFor(provider.provider, model: provider.defaultModel)
+      : _clientToTest(provider.provider, readKey, provider.defaultModel);
+
+  ChatClient _clientToTest(
+    InferenceProvider provider,
+    ProviderKeyReader readKey, [
+    String? model,
+  ]) => buildInferenceClient(
+    provider,
+    readKey: readKey,
+    httpClient: httpClient,
+    model: model,
+    timeout: timeouts.openRouter,
+    lightReasoningRejections: lightReasoningRejections,
+  );
 
   /// [clientFor] the catalog's [provider], with the setup values saved next
   /// to its key, such as Cloudflare's account ID. Throws an [ArgumentError]
-  /// when one is missing.
-  Future<ChatClient> clientForCatalog(CatalogProvider provider) async =>
-      clientFor(
-        provider.toInferenceProvider(
-          setup: provider.setupFields.isEmpty
-              ? const {}
-              : await keyStore.readProviderSetup(provider.id),
-        ),
-      );
+  /// when one is missing. [readKey] is as for [clientForPaid].
+  Future<ChatClient> clientForCatalog(
+    CatalogProvider provider, {
+    ProviderKeyReader? readKey,
+  }) async {
+    final described = provider.toInferenceProvider(
+      setup: provider.setupFields.isEmpty
+          ? const {}
+          : await keyStore.readProviderSetup(provider.id),
+    );
+    return readKey == null
+        ? clientFor(described)
+        : _clientToTest(described, readKey);
+  }
 
   /// The player's custom providers (#447), in [database]; exported with
   /// campaigns. Their keys are in [keyStore].

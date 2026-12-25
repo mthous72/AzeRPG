@@ -72,7 +72,7 @@ void main() {
       controller = ProvidersController(
         keyStore: keys,
         loadCatalog: () async => testCatalog(),
-        clientFor: (provider) async => FakeOpenRouterClient(),
+        clientFor: (provider, {readKey}) async => FakeOpenRouterClient(),
         customStore: store,
         customClientFor: (provider, {readKey, model}) => InferenceClient(
           provider: provider,

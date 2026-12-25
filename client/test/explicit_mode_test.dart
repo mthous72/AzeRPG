@@ -6,8 +6,6 @@
 // carry it, gated on this device's 18+ confirmation.
 import 'dart:convert';
 
-import 'package:azerpg_client/services/campaign_prompt_settings.dart'
-    show previousDefaultModel;
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
@@ -290,8 +288,9 @@ void main() {
         sx5: Sx5Loader(sourceUrl: ''),
         explicitModeAllowed: explicitModeAllowed,
         openRouter: OpenRouterClient(
-          model: previousDefaultModel,
           keyStore: FakeKeyStore(key: 'sk-test'),
+          // Only anthropic/ models get the marker cachedText looks for.
+          model: 'anthropic/claude-haiku-5.5',
           httpClient: MockClient.streaming((request, body) async {
             requests.add(
               jsonDecode(await utf8.decoder.bind(body).join())

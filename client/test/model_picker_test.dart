@@ -13,12 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'openrouter_models_test.dart' show modelsReply;
 import 'support/fakes.dart';
 
-/// [modelsReply] with the default model in Haiku's place.
-final _reply = modelsReply
-    .replaceAll('anthropic/claude-haiku-5.5', 'qwen/qwen4-35b-a3b')
-    .replaceAll('Anthropic: Claude Haiku 5.5', 'Qwen: Qwen4 35B A3B');
-
-/// A catalog whose OpenRouter answers `/models` with [_reply], counting
+/// A catalog whose OpenRouter answers `/models` with [modelsReply], counting
 /// the requests in [requests].
 OpenRouterModelCatalog _catalog({
   String? key = 'sk-or-v1-test',
@@ -29,7 +24,7 @@ OpenRouterModelCatalog _catalog({
     baseUrl: 'https://example.test/api/v1',
     httpClient: MockClient((request) async {
       requests?.add(request);
-      return http.Response(_reply, 200);
+      return http.Response(modelsReply, 200);
     }),
   ),
   cache: SecureStorageCacheStore(MemoryStorage()),
@@ -226,7 +221,7 @@ void main() {
       client: OpenRouterClient(
         keyStore: FakeKeyStore(readError: StateError('storage failed')),
         baseUrl: 'https://example.test/api/v1',
-        httpClient: MockClient((_) async => http.Response(_reply, 200)),
+        httpClient: MockClient((_) async => http.Response(modelsReply, 200)),
       ),
       cache: SecureStorageCacheStore(MemoryStorage()),
       now: () => DateTime.utc(2026, 12, 10, 9),

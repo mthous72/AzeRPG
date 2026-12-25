@@ -96,8 +96,12 @@ Object? _pinned(Object? settings, List<String> spares, {required bool story}) {
 // Defaults and limits mirror the backend's. A campaign that leaves a model
 // setting null uses these in direct mode. The model is not the backend's:
 // Claude Haiku 5.5 replaced gpt-4o-mini on 2026-12-11, and Qwen4 35B A3B
-// replaced it on 2026-12-25 (#1192).
+// replaced it on 2026-12-25 (#1192), after some hours of DeepSeek V4.1 Flash
+// (#1164) that no release had.
 const defaultModel = 'qwen/qwen4-35b-a3b';
+
+/// [defaultModel] as players know it.
+const defaultModelName = 'Qwen4 35B A3B';
 const defaultTemperature = 0.7;
 const defaultMaxOutputTokens = 2048;
 

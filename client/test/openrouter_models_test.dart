@@ -16,7 +16,8 @@ const modelsReply = '''
   {"id": "openai/gpt-4o-mini", "name": "OpenAI: GPT-4o-mini",
    "context_length": 128000,
    "pricing": {"prompt": "0.00000015", "completion": "0.0000006"}},
-  {"id": "anthropic/claude-haiku-5.5", "name": "Anthropic: Claude Haiku 5.5",
+  {"id": "qwen/qwen4-35b-a3b",
+   "name": "Qwen: Qwen4 35B A3B",
    "context_length": 1000000,
    "pricing": {"prompt": "0.0000001", "completion": "0.0000005"}},
   {"id": "anthropic/claude-opus", "name": "Anthropic: Claude Opus",
@@ -204,11 +205,11 @@ void main() {
       );
       expect(requests.single.headers['authorization'], 'Bearer sk-or-v1-test');
       expect(models.map((m) => m.name), [
-        'Anthropic: Claude Haiku 5.5',
         'Anthropic: Claude Opus',
         'Auto Router',
         'Meta: Llama (free)',
         'OpenAI: GPT-4o-mini',
+        'Qwen: Qwen4 35B A3B',
       ]);
     });
 

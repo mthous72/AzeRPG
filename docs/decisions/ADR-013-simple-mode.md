@@ -39,7 +39,8 @@ on.
    before). It says "Pick a free provider, get a key from its site, paste it here", and
    **Continue** is enabled once the provider used for stories has a key; it goes straight to
    creation. The step is skipped when that provider can play and never shown in an `offline`
-   build. It applies with Advanced features on too, and the
+   build. Since [#1164](https://github.com/mthous72/AzeRPG/issues/1164) it no longer says the
+   provider is free, and a rejected key does not enable **Continue**. It applies with Advanced features on too, and the
    play screen's connect banner stays as the fallback. During play, **Campaign NPCs** under More
    adds NPC cards with the same import-only step, up to 6 NPCs counting the main NPC
    ([#436](https://github.com/mthous72/AzeRPG/issues/436)).
