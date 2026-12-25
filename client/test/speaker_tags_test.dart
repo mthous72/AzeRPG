@@ -116,6 +116,95 @@ void main() {
     });
   });
 
+  group('tags models get wrong around a line', () {
+    /// [stored] read whole, and every start of it read as it streams in.
+    void reads(String stored, String shown) {
+      expect(stripSpeakerTags(stored), shown, reason: stored);
+      expect(attributeSpeech(stored, _cast).text, shown, reason: stored);
+      for (var end = 0; end <= stored.length; end++) {
+        final partial = stripSpeakerTags(
+          stored.substring(0, end),
+          streaming: true,
+        );
+        // Nothing wrong shows on the way: only the start of the end result.
+        expect(shown, startsWith(partial.trimRight()), reason: '$end $stored');
+      }
+    }
+
+    test('a tag in place of the closing quote mark becomes it (#1175)', () {
+      reads(
+        '{{c1}}"Fine.{{c1}} He turned. {{c1}}"You want to stay."',
+        '"Fine." He turned. "You want to stay."',
+      );
+      reads('{{c1}}“Fine,{{c1}} he said.', '“Fine,” he said.');
+      reads('{{c1}}*"Go!{{c1}}* He left.', '*"Go!"* He left.');
+      reads('{{c1}}"Fine.{{/c1}} He turned.', '"Fine." He turned.');
+    });
+
+    test('at the end of a line or of the text too', () {
+      expect(stripSpeakerTags('{{c1}}"Fine.{{c1}}'), '"Fine."');
+      reads('{{c1}}"Fine.{{c1}}\n\nHe left.', '"Fine."\n\nHe left.');
+      reads('{{c1}}"Fine.{{c1}}\n\n"Go."', '"Fine."\n\n"Go."');
+    });
+
+    test('the narration after it is not read as speech', () {
+      const stored = '{{c1}}"Fine.{{c1}} He turned. {{c2}}"You stay."';
+      final result = attributeSpeech(stored, _cast);
+
+      expect(
+        [for (final span in result.spans) span.textIn(result.text)],
+        ['"Fine."', ' He turned. ', '"You stay."'],
+      );
+      expect(_voices(stored), [_mara, _ren]);
+    });
+
+    test('a tag before the closing mark goes, and opens nothing', () {
+      const stored = '{{c1}}"Tomas.{{c1}}" He waited. {{c2}}"Who?"';
+      reads(stored, '"Tomas." He waited. "Who?"');
+      expect(_voices(stored), [_mara, _ren]);
+    });
+
+    test('a tag in the middle of a line adds no quote mark', () {
+      reads('{{c1}}"I saw {{c2}} there."', '"I saw  there."');
+    });
+
+    test('a tag after a closed line adds no quote mark', () {
+      reads('{{c1}}"Fine."{{c1}} He turned.', '"Fine." He turned.');
+      reads('{{c1}}"Fine."{{/c1}} He turned.', '"Fine." He turned.');
+      reads('"Fine. He turned.{{c1}} Rain.', '"Fine. He turned. Rain.');
+    });
+
+    test('a tag that lacks a closing brace is hidden (#1176)', () {
+      const stored = '{{c1}"Tolan." He says the name once.';
+      reads(stored, '"Tolan." He says the name once.');
+      expect(_voices(stored), [_mara]);
+      reads('{{?}“Who?”', '“Who?”');
+    });
+
+    test('braces after a tagged line are hidden (#1176)', () {
+      const stored = '{{c1}}"The army."}} Edrin waited. {{c2}}"Well?"}}';
+      reads(stored, '"The army." Edrin waited. "Well?"');
+      expect(_voices(stored), [_mara, _ren]);
+    });
+
+    test('other braces are left alone', () {
+      for (final text in [
+        'She writes {"hi"}.',
+        'A {sigh} and {{sigh}"what".',
+        '"Untagged."}} Rain.',
+        '{{c1} waits.',
+        '{{c1}}"Fine." Rain }} falls.',
+        '{{c1}}"Fine."} Rain.',
+      ]) {
+        expect(
+          stripSpeakerTags(text),
+          text.replaceAll(_anyTag, ''),
+          reason: text,
+        );
+      }
+    });
+  });
+
   group('attributeSpeech', () {
     test('the #814 fixture reads narrator, Mara, narrator, Ren, narrator', () {
       const stored =

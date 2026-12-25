@@ -25,14 +25,119 @@ final _tag = RegExp(r'\{\{([^{}\n]{0,40})\}\}');
 /// streaming in: `{`, `{{`, `{{c`, `{{c2}`.
 final _openTag = RegExp(r'\{(?:\{[^{}\n]{0,40}\}?)?$');
 
-/// [text] without its speaker tags. Only the tokens go, so the visible text
+/// What [_readTags] stops at: a tag, a tag of the prompt's own form with one
+/// closing brace missing before a quote mark (#1176), a quote mark, or the
+/// end of a line.
+final _token = RegExp(
+  r'\{\{([^{}\n]{0,40})\}\}|\{\{((?:[cC]\d{1,3}|[pP]|\?))\}(?=\s?["“])|["“”\n]',
+);
+
+/// Between a tag and the quote mark it stands before: white space or markup.
+final _tagGap = RegExp(r'^[\s*_]*$');
+
+/// The end of a spoken line: punctuation, then any white space.
+final _speechEnd = RegExp(r'[.!?…,;:—–\-]([ \t]*)$');
+
+/// What may follow the tag that stands after a line's closing quote mark.
+final _quoteNext = RegExp(r'[ \t]*["“”]');
+
+final _blank = RegExp(r'^[ \t]*$');
+
+/// A tag that opens a line: its [raw] handle, and where it stood in the
+/// tag-free text.
+typedef _Tag = ({int at, String raw});
+
+/// [stored] without its tags, and the tags that can open a line. It mends
+/// what models get wrong around a line that a tag opened:
+///
+/// - A tag where the closing quote mark belongs becomes that mark (#1175):
+///   `{{c1}}"Fine.{{c1}} He left.` reads `"Fine." He left.` Only after
+///   punctuation, so a tag in the middle of a line just goes. A tag right
+///   before the closing mark goes too, and opens nothing.
+/// - `}}` right after the closing mark goes (#1176).
+///
+/// With [streaming], what more text could still change is held back.
+({String text, List<_Tag> tags, bool tagged}) _readTags(
+  String stored, {
+  bool streaming = false,
+}) {
+  final clean = StringBuffer();
+  final tags = <_Tag>[];
+  var tagged = false;
+  var read = 0;
+  // The last tag with no quote mark after it yet.
+  _Tag? waiting;
+  // The mark that closes the tagged line being read.
+  String? closing;
+
+  for (final match in _token.allMatches(stored)) {
+    // Inside braces already taken.
+    if (match.start < read) continue;
+    clean.write(stored.substring(read, match.start));
+    read = match.end;
+    final raw = match.group(1) ?? match.group(2);
+    if (raw != null) {
+      tagged = true;
+      if (closing != null) {
+        if (_quoteNext.matchAsPrefix(stored, read) != null) continue;
+        // More text may bring the quote mark.
+        if (streaming && _blank.hasMatch(stored.substring(read))) continue;
+        final soFar = clean.toString();
+        final end = _speechEnd.firstMatch(soFar);
+        if (end == null) continue;
+        final at = soFar.length - end.group(1)!.length;
+        clean
+          ..clear()
+          ..write(soFar.substring(0, at))
+          ..write(closing)
+          ..write(soFar.substring(at));
+        closing = null;
+        continue;
+      }
+      final tag = (at: clean.length, raw: raw);
+      tags.add(tag);
+      waiting = tag;
+      continue;
+    }
+    final mark = match[0]!;
+    if (mark == '\n') {
+      waiting = null;
+      closing = null;
+    } else if (closing != null) {
+      // Models mix straight and curly marks, so either closes the line.
+      if (mark != '“') {
+        closing = null;
+        clean.write(mark);
+        if (stored.startsWith('}}', read)) {
+          read += 2;
+        } else if (streaming && stored.substring(read) == '}') {
+          read += 1;
+        }
+        continue;
+      }
+    } else if (waiting != null) {
+      final gap = clean.toString().substring(waiting.at);
+      if (mark != '”' && _tagGap.hasMatch(gap)) {
+        closing = mark == '“' ? '”' : '"';
+      }
+      waiting = null;
+    }
+    clean.write(mark);
+  }
+  clean.write(stored.substring(read));
+  final text = clean.toString();
+  return (
+    text: streaming ? text.replaceFirst(_openTag, '') : text,
+    tags: tags,
+    tagged: tagged,
+  );
+}
+
+/// [text] without its speaker tags, as [_readTags] reads it. Everything else
 /// is untouched. With [streaming], a tag still arriving at the end of the
 /// text is held back too, so a half-written tag never shows.
-String stripSpeakerTags(String text, {bool streaming = false}) {
-  if (!text.contains('{')) return text;
-  final stripped = text.replaceAll(_tag, '');
-  return streaming ? stripped.replaceFirst(_openTag, '') : stripped;
-}
+String stripSpeakerTags(String text, {bool streaming = false}) =>
+    text.contains('{') ? _readTags(text, streaming: streaming).text : text;
 
 /// A tag that opens a line, at the end of the text, with no quote before
 /// it: not the `{{/c1}}` or the tag after a line some models close it with.
@@ -244,17 +349,7 @@ final _sentenceEnd = RegExp(r'[.!?…]');
 /// full stop between two quotes, inherits the first half's speaker.
 /// A tag that is `?`, unknown or malformed gives the narrator.
 AttributedText attributeSpeech(String stored, SpeakerCast cast) {
-  // Strip the tags and record where each stood in the tag-free text.
-  final tags = <({int at, String raw})>[];
-  final clean = StringBuffer();
-  var read = 0;
-  for (final match in _tag.allMatches(stored)) {
-    clean.write(stored.substring(read, match.start));
-    tags.add((at: clean.length, raw: match.group(1)!));
-    read = match.end;
-  }
-  clean.write(stored.substring(read));
-  final text = clean.toString();
+  final (:text, :tags, :tagged) = _readTags(stored);
   final quotes = _quote.allMatches(text).toList();
 
   // The tag(s) in front of each quote, within its paragraph.
@@ -326,5 +421,5 @@ AttributedText attributeSpeech(String stored, SpeakerCast cast) {
       ),
     );
   }
-  return AttributedText(text, spans, tagged: tags.isNotEmpty);
+  return AttributedText(text, spans, tagged: tagged);
 }
