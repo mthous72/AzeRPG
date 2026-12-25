@@ -69,7 +69,22 @@ The run has no random encounters, so it never asks for a scene's score. The enco
 
 The default was then 8192. #1187 raised it to 12288: whole replies had come close (7,728 tokens in the test above). Another 60 prompts at each limit gave one reply cut off at 8192 and one at 12288, both runs of blanks, which the app now stops early; the longest whole reply was 6,204 tokens. So 12288 is room to spare, not a measured gain. Every host's own limit is higher (the lowest is 32,768), and a reply costs only the tokens it uses.
 
-In a 60-turn game at 8192, no attempt failed, but 7 stories were cut at a quote mark, and 2 turns were cut twice and kept short; the second extra try was added after that game and has not been played in one.
+In a 60-turn game at 8192, no attempt failed, but 7 stories were cut at a quote mark, and 2 turns were cut twice and kept short; the second extra try was added after that game.
+
+Two more 60-turn games with reasoning on, on 2026-12-25 (#1187). The simulated player was Qwen4 too, so these are not a like-for-like comparison with the game above.
+
+| | As merged for #1162, 8192 | 12288, summaries without reasoning |
+|---|---|---|
+| Attempts failed | 0 of 67 | 0 of 67 |
+| Stories asked for again | 1 | 2 |
+| Stories kept short | 0 | 0 |
+| Quotes tagged | 87% | 83% |
+| Details recalled at turn 60 | 5 of 6 | 5 of 6 |
+| Story summaries past 4,000 tokens | 5 of 13 | 0 of 5 |
+
+**Summaries are written without reasoning.** With reasoning on, 6 of the 19 summary requests in the first two games ran past 4,000 tokens, most of them to the 8192 limit, and a cut-off summary saves nothing. With it off, none of 134 did (the longest was 1,315). The cause is not known: 70 summary requests with reasoning, built from saved turns and sent outside a game, all ended normally.
+
+Reports: `thoughts/shared/playtests/2026-12-25-long-run-1162-reasoning-fixed-*.md` and `2026-12-25-long-run-1187-final-*.md`.
 
 ## History budget: stays at 1500
 
