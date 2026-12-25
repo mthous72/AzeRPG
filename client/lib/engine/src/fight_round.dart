@@ -22,7 +22,7 @@ import 'death_saves.dart' show isDead;
 import 'engine_rules.dart';
 import 'fight.dart';
 import 'held_bonuses.dart';
-import 'inventory.dart' show isGoldEntry, parseItem;
+import 'inventory.dart' show isGoldEntry, itemsOf, parseItem, removeItem;
 import 'models.dart';
 import 'proposal_applier.dart';
 import 'py_json.dart';
@@ -615,22 +615,151 @@ const _healing = <String, (Dice, bool)>{
 /// Healing the rules have no dice for is a Potion of Healing's.
 const _ordinaryHealing = Dice(2, 4, 2);
 
+/// What healing with a source costs (#1124): the spell slot a caster spends,
+/// or the potion that is used up.
+class HealingCost {
+  const HealingCost({this.slot, this.potion, this.slotLevel = 0});
+
+  static const none = HealingCost();
+
+  /// The resource the cast spends, or null.
+  final String? slot;
+
+  /// The level of [slot], or 0.
+  final int slotLevel;
+
+  /// The carried item used up, or null.
+  final String? potion;
+
+  bool get isFree => slot == null && potion == null;
+
+  /// [state] with the cost paid. A slot or potion that has gone since it was
+  /// checked is left as it is.
+  MechanicalState pay(MechanicalState state) {
+    var after = state;
+    if (slot case final key? when (after.remainingResources[key] ?? 0) > 0) {
+      after = spendResource(after, key, 1);
+    }
+    if (potion case final name?
+        when itemsOf(after).any((entry) => parseItem(entry).name == name)) {
+      after = removeItem(after, name, 1);
+    }
+    return after;
+  }
+}
+
+/// The healing spells and their own levels.
+const _healingSpells = <String, int>{
+  'cure wounds': 1,
+  'healing word': 1,
+  'prayer of healing': 2,
+  'mass healing word': 3,
+  'mass cure wounds': 5,
+  'heal': 6,
+  'regenerate': 7,
+  'mass heal': 9,
+  'power word heal': 9,
+};
+
+/// What each slot level above the spell's own adds (SRD 5.2.1).
+const _higherSlot = <String, Dice>{
+  'cure wounds': Dice(2, 8),
+  'healing word': Dice(2, 4),
+  'prayer of healing': Dice(1, 8),
+  'mass healing word': Dice(1, 4),
+  'mass cure wounds': Dice(1, 8),
+  'heal': Dice(0, 1, 10),
+};
+
+/// Another name the model gives a potion.
+const _healingAliases = {'healing potion': 'potion of healing'};
+
+String _healingName(String using) {
+  final name = pyStrip(using).toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  return _healingAliases[name] ?? name;
+}
+
+/// Whether healing with [using] spends a spell slot.
+bool healsWithSlot(String using) =>
+    _healingSpells.containsKey(_healingName(using));
+
+/// Whether [item] is the potion [using] heals with.
+bool isHealingPotion(String item, String using) {
+  final name = _healingName(using);
+  return name.startsWith('potion of ') && _healingName(item) == name;
+}
+
+/// What [who] pays to heal with [using] (#1124). Throws a
+/// [ProposalRejection] when they cannot pay it. Whoever has no sheet, and no
+/// inventory for a potion, pays nothing, as for an attack: the story gives
+/// it. A source the rules do not know costs nothing.
+HealingCost healingCost(
+  String using,
+  MechanicalCharacter who,
+  FighterSheet by,
+) {
+  final name = _healingName(using);
+  final sheet = by.sheet;
+  if (name == 'second wind') {
+    if (sheet != null && _levelIn(sheet, 'fighter') == 0) {
+      throw const ProposalRejection('only a fighter has Second Wind');
+    }
+    return HealingCost.none;
+  }
+  if (_healingSpells[name] case final level?) {
+    if (sheet == null) return HealingCost.none;
+    if (!sheet.spells.any((one) => skillKey(one.spell) == skillKey(name))) {
+      throw const ProposalRejection('the caster does not have that spell');
+    }
+    final slot = _slot(who.state, level);
+    if (slot == null) {
+      throw const ProposalRejection('no spell slot is left for it');
+    }
+    return HealingCost(
+      slot: slot,
+      slotLevel: int.parse(slot.substring(slot.lastIndexOf('_') + 1)),
+    );
+  }
+  if (name.startsWith('potion of ') && _healing.containsKey(name)) {
+    if (sheet == null && who.state.inventory.isEmpty) return HealingCost.none;
+    final carried = [
+      for (final entry in itemsOf(who.state)) parseItem(entry).name,
+    ].where((item) => _healingName(item) == name).firstOrNull;
+    if (carried == null) {
+      throw const ProposalRejection('the character does not have that potion');
+    }
+    return HealingCost(potion: carried);
+  }
+  return HealingCost.none;
+}
+
 /// The hit points [using], a spell, potion or feature, gives back when [by]
-/// casts or uses it. Any amount the model wrote is not read.
+/// casts or uses it, from a slot of [slotLevel] when that is above the
+/// spell's own. Any amount the model wrote is not read.
 int rollHealing(
   String using, {
   required int seed,
   FighterSheet by = const FighterSheet(),
   SrdRules? rules,
+  int slotLevel = 0,
 }) {
   final random = PyRandom(seed);
-  final name = pyStrip(using).toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  final name = _healingName(using);
   if (name == 'second wind') {
     return Dice(1, 10, _levelIn(by.sheet, 'fighter')).roll(random);
   }
   final (dice, casts) = _healing[name] ?? (_ordinaryHealing, false);
   final modifier = casts ? _castingModifier(by, using, rules) : 0;
-  return math.max(1, dice.plus(modifier).roll(random));
+  var total = dice.plus(modifier).roll(random);
+  final above = slotLevel - (_healingSpells[name] ?? slotLevel);
+  if (_higherSlot[name] case final more? when above > 0) {
+    total += Dice(
+      more.count * above,
+      more.size,
+      more.bonus * above,
+    ).roll(random);
+  }
+  return math.max(1, total);
 }
 
 String _helped(CheckPenalty? bonus) =>

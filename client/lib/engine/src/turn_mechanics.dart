@@ -11,6 +11,7 @@ import 'conditions.dart';
 import 'death_saves.dart';
 import 'engine_rules.dart';
 import 'experience.dart';
+import 'fight_round.dart' show HealingCost, healsWithSlot, isHealingPotion;
 import 'held_bonuses.dart';
 import 'inventory.dart';
 import 'mechanics.dart';
@@ -365,8 +366,18 @@ class RolledHarm {
   final int Function(String severity, int index) roll;
 
   /// The hit points [using] gives back in the proposal at an index, when
-  /// [by] (a key of the characters) casts or uses it.
-  final int Function(String using, String by, int index) heal;
+  /// [by] (a key of the characters) casts or uses it, and what that costs
+  /// [caster], who is them as they are now (#1124). With [paidLevel], the
+  /// slot level of a cast already paid for, nothing more is charged. Throws
+  /// a [ProposalRejection] when they cannot pay.
+  final ({int amount, HealingCost cost}) Function(
+    String using,
+    String by,
+    MechanicalCharacter? caster,
+    int index, {
+    int? paidLevel,
+  })
+  heal;
 
   /// Whether the engine rolled this turn's attacks: their damage is done, so
   /// a proposal for damage only repeats it and is passed over.
@@ -474,6 +485,40 @@ MechanicalResult applyMechanicalProposals(
     return ended;
   }
 
+  // The slot level of each cast paid for, so that a spell that heals
+  // several is paid once (#1124).
+  final casts = <String, int>{};
+  // Whether [proposal] spends what the engine charges for a healing proposal
+  // of this turn: the model's own spending of it is passed over.
+  bool paidByHealing(TurnProposal proposal) {
+    if (harm == null) return false;
+    final kind = proposal.payload['change'];
+    final named = proposal.payload['character'];
+    if (named is! String) return false;
+    final spender = _target(current, named);
+    if (spender == null) return false;
+    for (final other in turn.proposedUpdates) {
+      if (other.type != mechanicalChangeProposal ||
+          other.payload['change'] != MechanicalChangeType.healing) {
+        continue;
+      }
+      final by = other.payload['by'] ?? other.payload['character'];
+      if (by is! String || _target(current, by) != spender) continue;
+      final using = '${other.payload['with'] ?? ''}';
+      if (kind == resourceSpentChange &&
+          current[spender]!.sheet != null &&
+          healsWithSlot(using) &&
+          '${proposal.payload['resource']}'.toLowerCase().contains('slot')) {
+        return true;
+      }
+      if (kind == itemUsedChange &&
+          isHealingPotion('${proposal.payload['item']}', using)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   final applied = applyProposals(
     turn.proposedUpdates,
     accepts: (proposal) => proposal.type == mechanicalChangeProposal,
@@ -500,22 +545,48 @@ MechanicalResult applyMechanicalProposals(
           },
         });
       }
+      void Function()? pay;
+      if (paidByHealing(proposal)) return false;
       if (harm != null && kind == MechanicalChangeType.healing) {
         final using = proposal.payload['with'];
         final by = proposal.payload['by'];
         final named = proposal.payload['character'];
         final healed = named is String ? _target(current, named) : null;
+        // What is not said is an ordinary draught of their own.
+        final source = using is String ? using : '';
+        final from =
+            (by is String ? _target(current, by) : null) ?? healed ?? '';
+        final once = '$from:${source.toLowerCase()}';
+        final dose = harm.heal(
+          source,
+          from,
+          current[from],
+          index,
+          paidLevel: casts[once],
+        );
+        if (!dose.cost.isFree) {
+          pay = () {
+            final caster = current[from]!;
+            current[from] = caster.withState(dose.cost.pay(caster.state));
+            changed.add(from);
+            if (dose.cost.slot != null) casts[once] = dose.cost.slotLevel;
+            outcomes.add(
+              MechanicalOutcome(
+                from,
+                dose.cost.potion == null
+                    ? '${caster.name} spends a level ${dose.cost.slotLevel} '
+                          'spell slot.'
+                    : '${caster.name} uses ${dose.cost.potion}.',
+              ),
+            );
+          };
+        }
         proposal = TurnProposal.raw({
           ...proposal.json,
           'payload': {
             for (final MapEntry(:key, :value) in proposal.payload.entries)
               if (key != 'with' && key != 'by') key: value,
-            // What is not said is an ordinary draught of their own.
-            'amount': harm.heal(
-              using is String ? using : '',
-              (by is String ? _target(current, by) : null) ?? healed ?? '',
-              index,
-            ),
+            'amount': dose.amount,
           },
         });
       }
@@ -631,6 +702,10 @@ MechanicalResult applyMechanicalProposals(
           ? after.hitPointsCurrent == before.state.hitPointsCurrent
           : identical(_lastAudit(after), _lastAudit(before.state));
       if (unchanged) {
+        if (pay != null) {
+          pay();
+          return true;
+        }
         if (change.changeType == MechanicalChangeType.conditionRemoved &&
             !(woken.contains(target) &&
                 change.condition!.toLowerCase() == unconsciousCondition)) {
@@ -662,6 +737,7 @@ MechanicalResult applyMechanicalProposals(
       outcomes.add(
         MechanicalOutcome(target, _describe(before, after, change, woke)),
       );
+      pay?.call();
       return true;
     },
   );

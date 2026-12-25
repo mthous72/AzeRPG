@@ -219,6 +219,13 @@ and the maximum. Damage that takes a character from above 0 to 0 hit points adds
 records both in the audit history with the source `engine`. Conditions are free text,
 matched without regard to case. At most 8 changes apply in a turn.
 
+In a D&D 5e campaign the engine rolls the amount, and healing costs what the rules say (#1124).
+A character with a sheet needs a healing spell on it and a slot of its level or higher, which is
+spent (a higher slot rolls more dice); a potion must be carried and is used up; Second Wind needs
+fighter levels (its uses are not tracked yet, #1133). A heal that cannot be paid for is refused.
+A character with no sheet, and no inventory for a potion, heals as the story gives, and a source
+the rules do not list costs nothing.
+
 - A character's state starts as the `mechanical` section of the card the campaign plays them
   with (its own copy, or the saved character, #515), read when it is first needed. The campaign
   keeps a row in `mechanical_states` from the first change on, saved in the turn's own
