@@ -240,6 +240,19 @@ void main() {
     ]);
     final left = (await fight())!.foes.first.hitPoints;
     expect(foe.hitPoints - left, inInclusiveRange(1, 12));
+    // What healing names is passed over on damage.
+    final named = await play([
+      reply([
+        hurt(foe.name, {
+          'severity': 'minor',
+          'with': 'dart trap',
+          'by': 'trap',
+        }),
+      ]),
+    ]);
+    expect(named.mechanicalRejectionReasons, isNull);
+    final hurtAgain = (await fight())!.foes.first.hitPoints;
+    expect(hurtAgain, lessThan(left));
     // Told again after a rolled attack, it is not done twice.
     await play([
       plan(
@@ -256,7 +269,7 @@ void main() {
       (await store().listTurns(campaignId)).last['outcomes'],
     ).first;
     final done = int.parse(RegExp(r'for (\d+) ').firstMatch(roll)?[1] ?? '0');
-    expect((await fight())?.foes.first.hitPoints ?? 0, left - done);
+    expect((await fight())?.foes.first.hitPoints ?? 0, hurtAgain - done);
   });
 
   test(
