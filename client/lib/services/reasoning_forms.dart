@@ -39,6 +39,9 @@ Map<String, Object> lightReasoningFields(
     null => const {},
   },
   ReasoningControl.anthropicThinking => anthropicLightThinking(model),
+  ReasoningControl.googleEffort => {
+    'reasoning_effort': googleLightestEffort(model),
+  },
 };
 
 /// OpenRouter's light-reasoning field for [model] (#705).
@@ -105,6 +108,24 @@ String? xaiLightestEffort(String model) {
   }
   if (id.startsWith('grok-3-mini')) return 'low';
   return null;
+}
+
+/// The lowest `reasoning_effort` Google AI Studio's [model] accepts (#1164),
+/// measured on 2026-12-25: `minimal`, which stops the thinking, for Gemma 4
+/// and most Flash models; `low` for Gemini 3.8 Flash and Gemini 4, which
+/// refuse `minimal`, and for a model not measured.
+String googleLightestEffort(String model) {
+  final id = _bare(model);
+  for (final prefix in const [
+    'gemma-4',
+    'gemini-3-flash',
+    'gemini-3.1-flash-lite',
+    'gemini-3.5-flash-lite',
+    'gemini-3.6-flash',
+  ]) {
+    if (id.startsWith(prefix)) return 'minimal';
+  }
+  return 'low';
 }
 
 /// The fields that keep Anthropic's [model] from thinking at length:

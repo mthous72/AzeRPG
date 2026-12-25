@@ -76,6 +76,10 @@ enum ReasoningControl {
 
   /// Anthropic's `thinking` / `output_config.effort`.
   anthropicThinking,
+
+  /// Google AI Studio's `reasoning_effort`, at the lowest value the model
+  /// accepts (#1164).
+  googleEffort,
 }
 
 /// How a chat request marks the fixed start of its system message for
@@ -178,6 +182,9 @@ class InferenceProvider {
   /// How the fixed start of a system message is marked for caching
   /// (#532). Anthropic's own API always marks it (`AnthropicClient`).
   final PromptCaching promptCaching;
+
+  /// Google AI Studio's ID in the bundled catalog.
+  static const googleAiStudioId = 'google-ai-studio';
 
   /// OpenRouter's API root.
   static const openRouterBaseUrl = 'https://openrouter.ai/api/v1';

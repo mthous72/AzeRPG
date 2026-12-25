@@ -32,7 +32,24 @@ The three tries were 18 seconds apart. `recursive/flint-v1.1:free` in detail:
 
 #1164 asks for a real story turn on each.
 
-- **Google AI Studio** (`gemini-3-flash-preview`): **not run**, it needs a Google key.
+- **Google AI Studio** (`gemini-3-flash-preview`): done, see below.
 - **OpenRouter** (`deepseek/deepseek-v4.1-flash-1214`, the owner's new default): done, in the [#1141 playtest](2026-12-25-1141-relationship-deepseek.md). Four full runs finished on a copy with a trial fix for the speaker-tag fault. Played again on this branch with main's own fix (#1182): the opening and the first five turns of that script, no turn failed, $0.0022. Turn 2 opened with a speaker tag, which used to fail.
+
+### Google AI Studio
+
+The [#1141 script](2026-12-24-1141-relationship.md) with a real key. That key also answered on Gemini 3.1 Pro, which is paid only, so its project probably has billing on. **These runs do not show that the free tier works, or how many turns it allows.**
+
+| | Before | After |
+| --- | --- | --- |
+| Asked for | nothing | `reasoning_effort: minimal`, 4,096 tokens |
+| Replies (with the opening) | 6 | 13 |
+| Cut off in mid-sentence | 2 | 0 |
+| Whole run, with start-up | 59 seconds | 47 seconds |
+
+**Cause:** the model thinks before it writes, and that counts toward the output limit. The app never asked Google for light reasoning, as it does OpenRouter and the paid providers.
+
+The lightest setting each listed model accepts, one request each: `minimal` stops the thinking on Gemini 3 Flash Preview, 3.1 and 3.5 Flash-Lite, 3.6 Flash and both Gemma 4 models. Gemini 3.8 Flash and Gemini 4 Hydrogen refuse `minimal` and take `low`. Gemma refuses `low`.
+
+### A wrong Google key
 
 Google was asked for its model list with a made-up key. It answers 400 "Please pass a valid API key", not 401, so the app now reads that as a rejected key.

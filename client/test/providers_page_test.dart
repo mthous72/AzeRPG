@@ -730,8 +730,8 @@ void main() {
       // Free players are sent to Google (#1164).
       expect(
         find.textContaining(
-          'DeepSeek V4.1 Flash, which is paid. To play for free, use Google '
-          'AI Studio.',
+          'DeepSeek V4.1 Flash, which is paid. Google AI Studio has a free '
+          'tier.',
         ),
         findsOneWidget,
       );
@@ -935,7 +935,10 @@ void main() {
 
       expect(find.text('Connect a provider'), findsOneWidget);
       expect(
-        find.textContaining('To play for free, pick Google AI Studio.'),
+        find.textContaining(
+          'Google AI Studio has a free tier. If your Google project has '
+          'billing on, turns are charged.',
+        ),
         findsOneWidget,
       );
       FilledButton next() => tester.widget<FilledButton>(

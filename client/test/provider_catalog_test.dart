@@ -125,6 +125,20 @@ void main() {
       }
     });
 
+    test('only Google AI Studio is asked to think lightly (#1164)', () {
+      for (final provider in catalog.providers) {
+        if (provider.id == 'openrouter') continue;
+        final setup = {for (final field in provider.setupFields) field: 'abc'};
+        expect(
+          provider.toInferenceProvider(setup: setup).reasoning,
+          provider.id == 'google-ai-studio'
+              ? ReasoningControl.googleEffort
+              : ReasoningControl.none,
+          reason: provider.id,
+        );
+      }
+    });
+
     test('OpenRouter keeps its built-in description', () {
       final openRouter = catalog.provider('openrouter');
       expect(openRouter, isNotNull);
