@@ -170,6 +170,32 @@ void main() {
     expect(created, isNotNull);
   }
 
+  testWidgets('opened for the player\'s own card (#1165), it asks for the '
+      'file at once', (tester) async {
+    var asked = 0;
+    tester.view.physicalSize = const Size(1400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CampaignCreationPage(
+          campaignStore: store,
+          onCreated: (_) {},
+          advancedFeatures: false,
+          importCardOnOpen: true,
+          pickFile: () async {
+            asked++;
+            return null;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CharacterSetupPage), findsOneWidget);
+    expect(asked, 1);
+  });
+
   testWidgets('shows only the character, the NPCs and Play', (tester) async {
     await open(tester);
 
