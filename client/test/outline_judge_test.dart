@@ -48,6 +48,57 @@ void main() {
     });
   });
 
+  group('a beat\'s own direction', () {
+    bool finishes(JudgeReply judge, String? direction) => applyJudge(
+      [finish()],
+      judge,
+      offeredBeatId: 'beat-1',
+      playerName: 'Ari',
+      npcName: 'Edrin',
+      direction: direction,
+    ).proposals.any((p) => p['type'] == 'beat_transition');
+
+    test('stands over what the judge said the beat needs', () {
+      const warmed = JudgeReply(move: 'warmer');
+      expect(finishes(warmed, 'colder'), isFalse);
+      expect(finishes(warmed, 'warmer'), isTrue);
+      const judged = JudgeReply(needs: 'colder', move: 'warmer');
+      expect(finishes(judged, 'either'), isTrue);
+      expect(finishes(judged, null), isFalse);
+    });
+
+    test('keeps the judge from being asked what the beat needs', () {
+      String asked(String? direction) => judgeMessages(
+        playerInput: 'Hello.',
+        narration: 'Edrin nods.',
+        playerName: 'Ari',
+        beat: 'The characters disagree.',
+        npcName: 'Edrin',
+        direction: direction,
+      ).first.content;
+      expect(asked(null), contains('"needs"'));
+      expect(asked('colder'), isNot(contains('"needs"')));
+    });
+
+    test('is on every beat of the template arc', () {
+      const request = {
+        'campaign_id': '00000000-0000-4000-8000-000000000001',
+        'mode': 'guided',
+        'brief': 'Two strangers.',
+        'act_count': 1,
+        'scenes_per_act': 5,
+        'beats_per_scene': 2,
+      };
+      final draft = const RelationshipOutlineProvider().build(
+        OutlineRequest.validate(request),
+      );
+      expect(
+        draft.beats.map((beat) => beat.relationshipDirection),
+        everyElement(isIn(BeatDirection.values)),
+      );
+    });
+  });
+
   group('the engine', () {
     ({
       List<Map<String, dynamic>> proposals,

@@ -59,6 +59,8 @@ const _deviceOptional = {
 const _deviceChecks = {'Campaign'};
 
 const _deviceOnly = {
+  // The way a relationship has to move for the beat (#1185).
+  'Beat.relationship_direction',
   'Campaign.story_kind',
   'MechanicalState.death_save_successes',
   'MechanicalState.death_save_failures',

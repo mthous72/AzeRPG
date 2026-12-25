@@ -6,7 +6,7 @@
 /// The backend has no counterpart (ADR-009), so this has no parity fixtures.
 library;
 
-import 'models.dart' show BeatStatus;
+import 'models.dart' show BeatDirection, BeatStatus;
 import 'context.dart' show ChatMessage;
 import 'outline_progress.dart';
 import 'py_json.dart';
@@ -19,8 +19,8 @@ import 'turn_output.dart' show stripCodeFence;
 const beatInPlay = 'in_play';
 
 /// Which way a relationship moved, or has to move for a beat to be done.
-const warmer = 'warmer';
-const colder = 'colder';
+const warmer = BeatDirection.warmer;
+const colder = BeatDirection.colder;
 
 /// What the judge said of one turn.
 class JudgeReply {
@@ -41,8 +41,15 @@ class JudgeReply {
   final bool large;
 
   /// Whether this turn moved against what the beat needs, so the beat is not
-  /// finished by it.
-  bool get contradicts => needs != null && move != null && needs != move;
+  /// finished by it. [direction], the beat's own [BeatDirection], stands
+  /// over what the judge said it needs; a beat without one has only that.
+  bool contradicts([String? direction]) {
+    final way = direction ?? needs;
+    return way != null &&
+        way != BeatDirection.either &&
+        move != null &&
+        way != move;
+  }
 
   /// The reply, or null when it cannot be read.
   static JudgeReply? read(String raw) {
@@ -73,7 +80,8 @@ class JudgeReply {
 
 /// The request that judges a turn. [beat] and [next] are the active and
 /// following beats as their objectives, or null without them; [npcName] is
-/// given in a relationship campaign.
+/// given in a relationship campaign. The judge is asked what the beat needs
+/// only when the beat has no [direction] of its own.
 List<ChatMessage> judgeMessages({
   required String playerInput,
   required String narration,
@@ -81,6 +89,7 @@ List<ChatMessage> judgeMessages({
   String? beat,
   String? next,
   String? npcName,
+  String? direction,
 }) {
   final relationship = npcName != null;
   final fields = [
@@ -88,7 +97,7 @@ List<ChatMessage> judgeMessages({
       '"beat": "completed" if this turn met the current beat\'s objective, '
           '"skipped" if the story has moved past it without playing it, else "$beatInPlay". '
           'A turn that goes against the objective has not met it.',
-    if (beat != null && relationship)
+    if (beat != null && relationship && direction == null)
       '"needs": "$warmer" or "$colder" when the objective is met only by the relationship growing that way, else "either".',
     if (relationship)
       '"move": "$warmer", "$colder" or "same": how this turn changed what $npcName feels about $playerName. '
@@ -121,7 +130,7 @@ List<ChatMessage> judgeMessages({
 ///
 /// [offeredBeatId] is null when no beat was offered. [npcName] and
 /// [relationships], the NPC's scores as the turn found them, are given in a
-/// relationship campaign.
+/// relationship campaign. [direction] is the offered beat's own.
 ({
   List<Map<String, dynamic>> proposals,
   bool filledBeat,
@@ -134,6 +143,7 @@ applyJudge(
   required String? offeredBeatId,
   required String playerName,
   String? npcName,
+  String? direction,
   Map<String, Object?> relationships = const {},
   double step = relationshipStep,
 }) {
@@ -142,7 +152,10 @@ applyJudge(
   bool finishes(Map<String, dynamic> proposal) =>
       proposal['type'] == beatTransitionProposal &&
       _updatesOf(proposal)['status'] == BeatStatus.completed;
-  if (judge.contradicts) {
+  // A direction is about the relationship, so it counts only in such a
+  // campaign.
+  final contradicted = npcName != null && judge.contradicts(direction);
+  if (contradicted) {
     final kept = [
       for (final proposal in out)
         if (!finishes(proposal)) proposal,
@@ -157,7 +170,7 @@ applyJudge(
       status != null &&
       status != beatInPlay &&
       !out.any((p) => p['type'] == beatTransitionProposal)) {
-    if (status == BeatStatus.completed && judge.contradicts) {
+    if (status == BeatStatus.completed && contradicted) {
       refused = true;
     } else {
       filledBeat = true;

@@ -1388,12 +1388,21 @@ class DeviceTurnEngine {
           !campaign.isGameMaster &&
           context.npc != null &&
           context.user != null;
+      final offered = beatId == null || !relationship
+          ? null
+          : await _orNull(
+              () => _store.engineState.approvedOutline(campaign.id),
+            );
       final judged = applyJudge(
         proposals,
         judge,
         offeredBeatId: beatId,
         playerName: context.user?.name ?? '',
         npcName: relationship ? context.npc!.name : null,
+        direction: offered?.beats
+            .where((beat) => beat.id == beatId)
+            .firstOrNull
+            ?.relationshipDirection,
         relationships: campaign.primaryNpcState?.relationships ?? const {},
         step: RelationshipPace.step(context.relationshipPace),
       );
@@ -2510,6 +2519,7 @@ class DeviceTurnEngine {
       beat: beat?.objective,
       next: next?.objective,
       npcName: npc?.name,
+      direction: beat?.relationshipDirection,
     );
   }
 

@@ -107,4 +107,18 @@ void main() {
     expect((scenes['minItems'], scenes['maxItems']), (2, 2));
     expect((beats['minItems'], beats['maxItems']), (4, 4));
   });
+
+  test('a relationship outline asks for each beat\'s direction', () {
+    const request = OutlineRequest.raw({
+      'act_count': 1,
+      'scenes_per_act': 1,
+      'beats_per_scene': 1,
+    });
+    const field = '"relationship_direction"';
+    expect(jsonEncode(outlineReplySchema(request)), isNot(contains(field)));
+    expect(
+      jsonEncode(outlineReplySchema(request, directed: true)),
+      contains(field),
+    );
+  });
 }
