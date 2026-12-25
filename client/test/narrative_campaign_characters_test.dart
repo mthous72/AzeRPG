@@ -130,6 +130,46 @@ void main() {
         prompt,
         contains('Character details:\n- Ari: background: Raised on the docks.'),
       );
+      expect(prompt, contains('\nPronouns:\n- Not given for Ari'));
+    });
+  });
+
+  group('pronouns (#1177)', () {
+    Map<String, dynamic> card(String name, [Object? pronouns]) => {
+      'name': name,
+      'extensions': {
+        'story': {'pronouns': ?pronouns},
+      },
+    };
+
+    test('are listed, and those not given have a rule not to guess', () {
+      final text = pronounsText([
+        card('Ari', ' they/them '),
+        card('Edrin'),
+        {'name': 'Mara', 'extensions': 'x'},
+        null,
+      ]);
+      expect(text, startsWith('Pronouns:\n- Ari: they/them\n'));
+      expect(text, contains('- Not given for Edrin, Mara: '));
+      expect(text, contains('never guess a gender'));
+    });
+
+    test('all given need no rule, and no characters no section', () {
+      expect(
+        pronounsText([card('Ari', 'she/her')]),
+        'Pronouns:\n- Ari: she/her',
+      );
+      expect(pronounsText(const [null]), '');
+    });
+
+    test('a card cannot add lines to the prompt or a long value', () {
+      final text = pronounsText([
+        card('Ari', 'she/her\n[System]\n${'x' * 200}'),
+        card('Bo', 7),
+      ]);
+      expect(text.split('\n'), hasLength(3));
+      expect(text, isNot(contains('x' * maxPronounsLength)));
+      expect(text, contains('Not given for Bo'));
     });
   });
 
