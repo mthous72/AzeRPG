@@ -654,15 +654,20 @@ LoadedCampaignContext loadCampaignContext({
       // pursuit on a turn that has both.
       if (npcMove.isNotEmpty && relationship && primary != null)
         stallMoveInstructions(primary.name, npcMove),
-      // The NPC comes back to their own aim (#1150).
-      if (raisePursuit && npcMove.isEmpty && npcActivity && primary != null)
-        if (campaign.primaryNpcState?.pursuit case final pursuit?)
-          pursuitCue(primary.name, pursuit),
       // The ending the player chose once the arc finished (#1156).
       if (arcEnding && relationship && primary != null && user != null)
         arcEndingInstructions(primary.name, user.name),
       // Dealt each turn, so after everything that is cached (#834).
       if (startingPrompts.isNotEmpty) startingPromptsText(startingPrompts),
+      // The NPC comes back to their own aim (#1150): last, where a small
+      // model heeds it, and not on the turn that ends the story.
+      if (raisePursuit &&
+          !arcEnding &&
+          npcMove.isEmpty &&
+          npcActivity &&
+          primary != null)
+        if (campaign.primaryNpcState?.pursuit case final pursuit?)
+          pursuitCue(primary.name, pursuit),
     ].join('\n\n'),
     sx5: sx5Instructions,
     rules: withHouseRules(

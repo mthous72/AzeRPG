@@ -31,7 +31,6 @@ bool pursuitDue(int number) => number % pursuitEvery == 0;
 /// Added to such a turn's instructions for [npcName], who is after
 /// [pursuit].
 String pursuitCue(String npcName, String pursuit) =>
-    'On this turn $npcName comes back to what they are after: $pursuit. '
-    'Answer the action first, then have $npcName act on it or speak of it in '
-    'their own way. Leave it for later only when something urgent is '
-    'happening.';
+    'Required in this reply: $npcName comes back to what they are after: '
+    '$pursuit. Answer the action first, then $npcName says or does something '
+    'about it that names what it is. A reply without this is incomplete.';
