@@ -1990,12 +1990,22 @@ class DeviceTurnEngine {
           seed: checkSeed('${turn.id}:harm:$index'),
           level: level,
         ),
-        heal: (using, by, index) => rollHealing(
-          using,
-          seed: checkSeed('${turn.id}:heal:$index'),
-          by: fighters[by] ?? const FighterSheet(),
-          rules: rules,
-        ),
+        heal: (using, by, caster, index, {paidLevel}) {
+          final sheet = fighters[by] ?? const FighterSheet();
+          final cost = paidLevel != null || caster == null
+              ? HealingCost.none
+              : healingCost(using, caster, sheet);
+          return (
+            amount: rollHealing(
+              using,
+              seed: checkSeed('${turn.id}:heal:$index'),
+              by: sheet,
+              rules: rules,
+              slotLevel: paidLevel ?? cost.slotLevel,
+            ),
+            cost: cost,
+          );
+        },
         attacksRolled: round?.rolls.isNotEmpty ?? false,
         slotsSpentBy: round?.casters ?? const {},
         inspiredBy: {
