@@ -412,8 +412,7 @@ the story offers how to go on (`ArcService`, #1156). A game master story has no 
   first meeting.
 - **Keep playing** plays on with no arc: turns carry no beat instructions. Sending an
   action without choosing does the same.
-- **End the story** has the next turn tell an epilogue that leaves the door open. Undo
-  brings the choice back.
+- **End the story** has the next turn tell an epilogue that leaves the door open. Undoing or regenerating that turn has the ending told again.
 
 The choice is kept in the campaign's row as `arc_end`.
 
