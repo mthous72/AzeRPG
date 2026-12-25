@@ -672,7 +672,20 @@ void main() {
             await turns.summariesSettled();
             break;
           } on TurnStreamException catch (error) {
-            turn.failed = redact('${error.code} ${error.message}');
+            // The problem word says why a reply could not be read; the reply
+            // itself is kept to look at.
+            final problem = trace.replyProblem;
+            turn.failed = redact(
+              '${error.code}${problem == null ? '' : ' ($problem)'} '
+              '${error.message}',
+            );
+            if (recorder.replies.isNotEmpty) {
+              File('$name-unread.md').writeAsStringSync(
+                '## Run $run turn $t attempt $attempt: ${turn.failed}\n\n'
+                '${redact(_Recorder.textOf(recorder.replies.last))}\n\n',
+                mode: FileMode.append,
+              );
+            }
             print('  run $run turn $t attempt $attempt: ${turn.failed}');
             if (attempt >= _attempts) break;
             await Future<void>.delayed(Duration(seconds: 20 * attempt));
