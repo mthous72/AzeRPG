@@ -3,11 +3,11 @@
     {
       "version": "0.5.5",
       "lines": [
-        "A battle panel shows everyone in a D&D 5e fight: hit points, spell slots and each foe's health. On a phone, tap Battle.",
-        "Bards can give a companion Bardic Inspiration in D&D 5e. The app keeps the die and rolls it when a check, attack or save fails.",
-        "With a bard in the party, companions can make checks themselves, rolled with their own numbers.",
-        "Stories open in more varied ways, with one extra model request. To turn it off: Advanced features, then Play settings. NPC actions is gone.",
-        "The narrator is asked to drop phrases and gestures it has just overused. The same setting turns this off."
+        "New campaigns on OpenRouter use Qwen4 35B, a low-cost paid model, unless you pick another. Campaigns you already have keep the model they were using.",
+        "A provider key is tested when you save it, and the app says when the story model is paid.",
+        "Characters can have pronouns, set in the character editor. The narrator is told not to guess them.",
+        "D&D 5e: a battle panel shows hit points and each foe's health in a fight (on a phone, tap Battle), and bards can inspire companions.",
+        "Stories open in more varied ways, with one extra model request. To turn it off: Advanced features, then Play settings. NPC actions is gone."
       ],
       "newDots": ["sheet-narration-variety"]
     },
