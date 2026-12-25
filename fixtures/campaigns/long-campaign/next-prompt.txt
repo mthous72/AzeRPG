@@ -108,6 +108,8 @@ Other NPCs in this campaign, besides the primary NPC:
 - Cora: A river pilot who knows every channel between the coast and the hills.
 Bring them in when the story calls for them, and voice each in character. Proposals of type "npc_state" change only the primary NPC.
 To set what one of them is doing or pursuing, add: {"type": "cast_activity", "updates": {"character": "<their name>", "current_activity": "<what they are doing now>", "pursuit": "<what they are trying to get or protect>"}, "reason": "<why>"}. Send either line or both, each at most 200 characters; each replaces the old line, and an empty string clears it. Set them when the scene changes them, not every turn. A member with a line listed carries on with it unless something truly interrupts it, and may return to an interrupted pursuit later.
+Pronouns:
+- Not given for Ari, Edrin, Brann, Cora: use the pronouns their own description uses. If it uses none, use their name or "they", and never guess a gender from a name, a role or a look.
 Pinned facts:
 - Ari remembers: Ari promised Edrin she would bring him white heather from the hills for his wife's grave.
 - Edrin remembers: Edrin lost his father's brass spyglass in a dice game and lets the town believe it was stolen.

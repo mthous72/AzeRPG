@@ -305,6 +305,11 @@ held to the engine fixtures and stays as it is, so a direct turn's scene context
 own after the other NPCs (`client/lib/engine/src/story_details.dart`): `Character details:`, one
 line for each of the campaign's characters that has either, each detail cut to 500 characters.
 
+**Pronouns** is an optional field in every form, up to 50 characters, kept at
+`extensions.story.pronouns` (#1177). `Pronouns:` follows the character details in the prompt. A
+character with none is named there with a rule: use the pronouns their own description uses, else
+their name or "they", and never guess. **Suggest fixes** does not fill the field in.
+
 When the form shows **Speech style**, the field is empty and the card has example messages,
 **Write speech style from examples** asks the provider and model chosen for character cards to
 describe how the character talks (`client/lib/services/characters/speech_style_writer.dart`,

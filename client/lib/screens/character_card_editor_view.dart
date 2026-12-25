@@ -315,6 +315,10 @@ class _EditorForm extends StatelessWidget {
           CardField.age,
           helper: 'Explicit mode needs every character 18 or over. Under 18 turns romance off.',
         ),
+        _field(
+          CardField.pronouns,
+          helper: 'Such as she/her, he/him or they/them. Blank: the story is told not to guess.',
+        ),
         _field(CardField.aliases, helper: 'Separate with commas.'),
         _field(CardField.goals, helper: 'One per line.', maxLines: long),
         _field(CardField.personality, helper: 'One per line.', maxLines: long),
@@ -493,7 +497,8 @@ class _CardDetails extends StatelessWidget {
   };
 
   static final _editedStory = {
-    for (final field in [...CardField.storyExtras, CardField.age]) field.key,
+    for (final field in [...CardField.storyExtras, ...CardField.personal])
+      field.key,
   };
 
   static String _preview(Object? value) {

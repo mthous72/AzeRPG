@@ -358,7 +358,8 @@ void main() {
 
       final section = exampleDialogueText('Edrin', 'Edrin: Tide waits.');
       expect(sent.system, without.system);
-      expect(sent.user.replaceFirst('\n\n[scene]\n$section', ''), without.user);
+      expect(sent.user, contains('\n$section\n'));
+      expect(sent.user.replaceFirst('\n$section', ''), without.user);
     });
 
     test('drops the examples before any history', () async {

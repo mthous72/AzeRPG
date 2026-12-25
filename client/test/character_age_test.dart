@@ -490,4 +490,34 @@ void main() {
       expect(editor.editable, isNot(contains(CardField.age)));
     }
   });
+
+  test('pronouns are saved in both play styles and never asked of a model '
+      '(#1177)', () {
+    for (final narrative in [true, false]) {
+      final editor = CharacterCardEditor.blank(
+        CharacterRole.user,
+        narrative: narrative,
+      );
+      editor.setText(CardField.name, 'Ari');
+      expect(editor.save(), isTrue);
+      expect(editor.card.character.toString(), isNot(contains('pronouns')));
+
+      editor.setText(CardField.pronouns, 'x' * (maxPronounsLength + 1));
+      expect(editor.errors[CardField.pronouns], isNotNull);
+      editor.setText(CardField.pronouns, ' they/them ');
+      expect(editor.save(), isTrue);
+      final story = (editor.card.character['extensions'] as Map)['story'];
+      expect((story as Map)['pronouns'], 'they/them');
+      expect(editor.text(CardField.pronouns), 'they/them');
+      expect(
+        CardField.repairable(narrative: narrative),
+        isNot(contains(CardField.pronouns)),
+      );
+
+      // Cleared again: the rule not to guess is back.
+      editor.setText(CardField.pronouns, '');
+      expect(editor.save(), isTrue);
+      expect(editor.card.character.toString(), isNot(contains('pronouns')));
+    }
+  });
 }

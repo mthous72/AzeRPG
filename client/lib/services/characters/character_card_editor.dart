@@ -12,6 +12,7 @@ import '../../engine/engine.dart'
         checkSheet,
         deriveSheet,
         formatTimestamp,
+        maxPronounsLength,
         sheetMechanical,
         withOverride;
 import '../json_coerce.dart';
@@ -37,6 +38,9 @@ enum CardField {
   // Shown in every campaign, and not offered to card repair: a model must
   // not choose a character's age (#1049).
   age('Age', 'age', storyExtra: true),
+  // Shown in every campaign, and not offered to card repair: a model must
+  // not choose a character's pronouns (#1177).
+  pronouns('Pronouns', 'pronouns', storyExtra: true),
   level('Level', 'level', kind: CardFieldKind.number, min: 1, max: 20),
   armorClass('Armor class', 'armor_class', kind: CardFieldKind.number, min: 0),
   hitPointsCurrent(
@@ -155,6 +159,9 @@ enum CardField {
 
   /// The story fields kept in the card's extensions.
   static const storyExtras = [background, speechStyle];
+
+  /// The extra story fields every form shows, which a model never fills in.
+  static const personal = [age, pronouns];
   static const mechanics = [
     level,
     armorClass,
@@ -496,6 +503,12 @@ class CharacterCardEditor extends ChangeNotifier {
     if (age.isNotEmpty && int.tryParse(age) == null) {
       result[CardField.age] = 'Enter a whole number, or leave it blank.';
     }
+    // A long value from the card does not stop the player saving.
+    if (_storyChanged(CardField.pronouns) &&
+        text(CardField.pronouns).trim().length > maxPronounsLength) {
+      result[CardField.pronouns] =
+          'Use $maxPronounsLength characters or fewer.';
+    }
     for (final field in CardField.storyExtras) {
       // A rules campaign leaves a value it did not change as it is, so a
       // long one from the card does not stop the player saving.
@@ -652,7 +665,7 @@ class CharacterCardEditor extends ChangeNotifier {
           field: mechanical[field.key]?.toString() ?? '',
         for (final field in CardField.abilities)
           field: abilities[field.key]?.toString() ?? '',
-        for (final field in [...CardField.storyExtras, CardField.age])
+        for (final field in [...CardField.storyExtras, ...CardField.personal])
           field: switch (story[field.key]) {
             final int value => '$value',
             final String value => value,
@@ -685,6 +698,7 @@ class CharacterCardEditor extends ChangeNotifier {
       for (final field in CardField.storyExtras)
         if (narrative || _storyChanged(field)) field,
       CardField.age,
+      if (_storyChanged(CardField.pronouns)) CardField.pronouns,
     ]);
     if (narrative) {
       // The card's mechanics are kept exactly as they are.

@@ -71,7 +71,8 @@ In order, each only when there is something to say:
 
 1. The active scene and its objective, then the active beat and its objective.
 2. The campaign's other NPCs.
-3. Character details: background and speech style.
+3. Character details: background and speech style. Then pronouns, with a rule not to guess for each
+   character whose card gives none (#1177).
 4. The primary NPC's example messages (#1031).
 5. Pinned facts the player may know.
 6. Known facts: memories, relationships and world facts, at most 8 of each.

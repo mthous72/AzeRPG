@@ -783,13 +783,13 @@ void main() {
         await state.saveOutline(draft());
 
         await play(direct(['The gate opens.']), 'open the gate');
-        expect(contents()[1], isNot(contains('[scene]')));
+        expect(contents()[1], isNot(contains('Objective:')));
 
         await state.saveOutline(
           draft().copyWith({'review_status': OutlineReviewStatus.rejected}),
         );
         await play(direct(['The gate opens.']), 'open the gate');
-        expect(contents()[1], isNot(contains('[scene]')));
+        expect(contents()[1], isNot(contains('Objective:')));
       },
     );
 
@@ -813,10 +813,10 @@ void main() {
       expect(contents()[1], contains('Scene: Approved '));
     });
 
-    test('a campaign without an outline has no scene layer', () async {
+    test('a campaign without an outline has no scene or beat', () async {
       await play(direct(['The gate opens.']), 'open the gate');
 
-      expect(contents()[1], isNot(contains('[scene]')));
+      expect(contents()[1], isNot(contains('Objective:')));
     });
   });
 
