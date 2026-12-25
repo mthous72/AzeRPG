@@ -214,3 +214,15 @@ the app's rule text, short handles (`c1`, `c2`, ...) and 1, 2, 4 and 6 NPCs on t
   #895. A turn without a tag reads in the narrator voice.
 - History sent back to the story model keeps its tags (they reinforce the format); only the summary,
   check-decision and journal prompts, and everything shown, copied, spoken or exported, are stripped.
+
+## Update (#1175, #1176, #1184, 2026-12-25): mending a line's tags
+
+Stripping no longer removes only the token. Around a line that a tag opened, the app also mends what Qwen4 35B and
+DeepSeek V4.1 Flash got wrong in the #1141 playtest, the same way for the text shown and for the voices:
+
+- A tag where the closing quote mark belongs, after punctuation, becomes that mark: `{{c1}}"Fine.{{c1}} He left.`
+  A tag right before the closing mark opens nothing, so it no longer makes the next line ambiguous.
+- `{{c1}"` with one closing brace missing is read as the tag, for `c` handles, `p` and `?`.
+- `}}` right after the closing mark is hidden.
+
+The stored text is unchanged, so turns saved before this are mended too when they are shown.
