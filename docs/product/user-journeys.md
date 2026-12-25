@@ -10,8 +10,10 @@
    changed and no new one is saved (#736).
    Optionally choose **Fill in the rest** to have the story model write the empty fields from the
    cards; review them before they apply (#714).
-4. Choose **Play**. The campaign is an adventure played as a story, titled from the cards' names,
-   and opens with a card greeting retold by the narrator, or a generated opening when there is
+4. Choose **Play**. With a main NPC the campaign is a relationship, starting at Strangers or
+   where the NPC's card suggests; choose how the NPC feels about your character before playing, or
+   **Off (adventure)** to make an adventure. With no NPC it is an adventure. Either is played as a
+   story (no dice), titled from the cards' names, and opens with a card greeting retold by the narrator, or a generated opening when there is
    none. When both your card and the main NPC's card have greetings, pick the one to open with
    before choosing **Play**.
 5. Enter freeform dialogue or action.
