@@ -98,6 +98,11 @@ full-screen model page (#1058). The page offers the providers that can be used, 
 the chosen one offers, free or paid. A saved provider or model that is no longer offered stays
 named on its row, with a warning.
 
+In OpenRouter's list one model comes first and is tagged "Recommended: low cost, and reliable in
+long stories" (#1187): Qwen4 35B A3B, `recommendedOpenRouterModel` in
+`client/lib/services/openrouter_models.dart`. The tag also shows in a search. A list without the
+model recommends nothing. It is not the default: a choice left blank still plays Claude Haiku 5.5.
+
 The default models are the model choices of the default campaign settings
 (`default_campaign_prompt_settings_v2`). They are a setting of this device: an export leaves them
 out and an import ignores them ([portable-bundle.md](../architecture/portable-bundle.md)). Only a

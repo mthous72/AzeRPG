@@ -11,6 +11,11 @@ const typicalPromptTokens = 4000;
 /// as expensive: five cents a turn is five dollars every hundred turns.
 const expensiveTurnCost = 0.05;
 
+/// The OpenRouter model the app recommends for stories (#1187): it costs
+/// little and has played long games reliably (#1162). It is not the default,
+/// which campaigns that name no model play on.
+const recommendedOpenRouterModel = 'qwen/qwen4-35b-a3b';
+
 /// One model in OpenRouter's list.
 class OpenRouterModel {
   const OpenRouterModel({
@@ -39,6 +44,10 @@ class OpenRouterModel {
 
   /// Whether both prices are known.
   bool get hasPrice => promptPrice != null && completionPrice != null;
+
+  /// Whether the app recommends it; a variant such as `:free` is another
+  /// model.
+  bool get isRecommended => id == recommendedOpenRouterModel;
 
   /// Whether OpenRouter charges nothing for this model.
   bool get isFree => promptPrice == 0 && completionPrice == 0;
@@ -120,14 +129,18 @@ class OpenRouterModelList {
     return null;
   }
 
-  /// The models whose name or ID holds every word of [query], ignoring case.
+  /// The models whose name or ID holds every word of [query], ignoring case:
+  /// the recommended one first (#1187), then the rest in the list's order.
   List<OpenRouterModel> search(String query) {
     final words = query.toLowerCase().split(RegExp(r'\s+'))
       ..removeWhere((word) => word.isEmpty);
-    if (words.isEmpty) return models;
-    return [
+    final found = [
       for (final model in models)
         if (_matches('${model.name} ${model.id}'.toLowerCase(), words)) model,
+    ];
+    return [
+      ...found.where((model) => model.isRecommended),
+      ...found.where((model) => !model.isRecommended),
     ];
   }
 
