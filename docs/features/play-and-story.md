@@ -371,7 +371,12 @@ In a relationship campaign the player can follow the relationship while playing
   chosen when it is made and changed in Play settings (with Advanced features on). Above neutral the
   score climbs slowly, so strangers become close in no fewer than 85, 66 or 33 turns (#1142), and
   one turn's fall undoes at most four turns of climbing. At and below neutral a fall, and a climb
-  back, go up to 0.07, 0.15 or 0.3 a turn. Slow burn and quick also
+  back, go up to 0.07, 0.15 or 0.3 a turn.
+- **Fights and crises.** When the judge (see *Follow the story*) says the two came through a
+  fight, a rescue or another grave danger together, the score climbs eight turns' worth at once
+  (0.06 at steady). The score reached that way is then hard to lose: at or below it, a turn takes
+  off no more than one turn's climb. At most one counts in six changes of the score, and setting
+  the relationship by hand clears it (#1142). Slow burn and quick also
   add a line to the engine's instructions. It is kept in the campaign's row as `relationship_pace`
   (#1050).
 - **What the model is told.** Every turn states how the NPC feels now, with the score, in the

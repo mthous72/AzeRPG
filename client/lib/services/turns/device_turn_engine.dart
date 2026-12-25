@@ -1406,6 +1406,9 @@ class DeviceTurnEngine {
         relationships: campaign.primaryNpcState?.relationships ?? const {},
         step: RelationshipPace.step(context.relationshipPace),
         rise: RelationshipPace.rise(context.relationshipPace),
+        bondable:
+            !relationship ||
+            !bondedRecently(campaign.primaryNpcState, context.user!.name),
       );
       proposals = judged.proposals;
       trace.judgeFilledBeat = judged.filledBeat;

@@ -99,6 +99,106 @@ void main() {
     }
   });
 
+  group('a fight or crisis faced together (#1142)', () {
+    final rise = RelationshipPace.rise(RelationshipPace.steady);
+
+    NpcState turned(NpcState state, List<Map<String, dynamic>> proposals) =>
+        applyNpcProposals(
+          Turn.validate({
+            'campaign_id': 'c',
+            'player_input': 'hello',
+            'narration': 'Edrin nods.',
+            'proposed_updates': [
+              for (final proposal in proposals)
+                {
+                  'type': proposal['type'],
+                  'payload': proposal['updates'],
+                  'reason': proposal['reason'],
+                },
+            ],
+          }),
+          state,
+          relationshipWith: 'Ari',
+          rise: rise,
+        ).$1;
+
+    List<Map<String, dynamic>> judged(
+      NpcState state,
+      JudgeReply judge, {
+      bool bondable = true,
+    }) => applyJudge(
+      const [],
+      judge,
+      offeredBeatId: null,
+      playerName: 'Ari',
+      npcName: 'Edrin',
+      relationships: state.relationships,
+      rise: rise,
+      bondable: bondable,
+    ).proposals;
+
+    List<Map<String, dynamic>> scoreOf(double value) => [
+      {
+        'type': 'npc_state',
+        'updates': {
+          'relationships': {'Ari': value},
+        },
+        'reason': 'A turn.',
+      },
+    ];
+
+    const saved = JudgeReply(move: 'warmer', shared: true);
+    final start = NpcState.validate({'character_id': 'n'});
+
+    double score(NpcState state) => playerScore(state.relationships, 'Ari')!;
+
+    test('climbs eight turns at once, and is not counted twice over', () {
+      final after = turned(start, judged(start, saved));
+      expect(score(after), closeTo(rise * bondSteps, 1e-4));
+      expect(bondedRecently(after, 'Ari'), isTrue);
+      final next = turned(after, judged(after, saved, bondable: false));
+      // The judge said the move was small, so half a turn.
+      expect(score(next) - score(after), closeTo(rise / 2, 1e-4));
+    });
+
+    test('is hard to lose afterwards', () {
+      final bonded = turned(start, judged(start, saved));
+      expect(bondFloor(bonded, 'Ari'), score(bonded));
+      final hurt = turned(bonded, scoreOf(-1));
+      expect(score(bonded) - score(hurt), closeTo(rise, 1e-4));
+    });
+
+    test('does not count a turn that moved them apart', () {
+      const quarrel = JudgeReply(move: 'colder', shared: true);
+      expect(
+        judged(start, quarrel).map((p) => p['reason']),
+        isNot(contains(bondReason)),
+      );
+    });
+
+    test('is read from the judge, and asked only about the two', () {
+      expect(JudgeReply.read('{"shared": "yes"}')!.shared, isTrue);
+      expect(JudgeReply.read('{"shared": "no"}')!.shared, isFalse);
+      String asked(String? npc) => judgeMessages(
+        playerInput: 'Hello.',
+        narration: 'The roof falls.',
+        playerName: 'Ari',
+        beat: 'They escape.',
+        npcName: npc,
+      ).first.content;
+      expect(asked('Edrin'), contains('"shared"'));
+      expect(asked(null), isNot(contains('"shared"')));
+    });
+
+    test('its mark is kept by the history cap', () {
+      var state = turned(start, judged(start, saved));
+      for (var i = 0; i < maxUpdateHistory + 5; i++) {
+        state = turned(state, scoreOf(score(state)));
+      }
+      expect(bondFloor(state, 'Ari'), isNotNull);
+    });
+  });
+
   test('only slow and quick add a line to the prompt', () {
     String system(String pace) => loadCampaignContext(
       campaign: Campaign.validate({
