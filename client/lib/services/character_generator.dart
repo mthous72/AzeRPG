@@ -32,6 +32,36 @@ class OpenRouterCharacterGenerator implements CharacterGenerator {
   /// The campaign the characters are for; null before one exists.
   final String? campaignId;
 
+  static const _schema = <String, Object?>{
+    'type': 'object',
+    'properties': {
+      'name': {'type': 'string'},
+      'description': {'type': 'string'},
+      'aliases': {
+        'type': 'array',
+        'items': {'type': 'string'},
+      },
+      'goals': {
+        'type': 'array',
+        'items': {'type': 'string'},
+      },
+      'personality': {'type': 'string'},
+      'role': {
+        'type': 'string',
+        'enum': ['user', 'npc'],
+      },
+    },
+    'required': [
+      'name',
+      'description',
+      'aliases',
+      'goals',
+      'personality',
+      'role',
+    ],
+    'additionalProperties': false,
+  };
+
   @override
   Future<Map<String, dynamic>> generate({
     required String role,
@@ -43,7 +73,8 @@ class OpenRouterCharacterGenerator implements CharacterGenerator {
         : await _models.forCampaign(id, ModelTask.characters);
     final String raw;
     try {
-      raw = await task.client.generate(
+      raw = await task.client.generateStructured(
+        schema: _schema,
         model: task.modelOrDefault,
         systemPrompt: withAdultsOnlyRule(
           'Return only valid JSON with name, description, aliases, goals, personality, and role. Role must be user or npc.',

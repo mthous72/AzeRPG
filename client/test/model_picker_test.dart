@@ -82,22 +82,19 @@ void main() {
   ) async {
     await _openPage(tester, catalog: _catalog());
 
-    expect(
-      _text(tester, 'model-chosen'),
-      'Default: DeepSeek: DeepSeek V4.1 Flash 1214',
-    );
+    expect(_text(tester, 'model-chosen'), 'Default: Qwen: Qwen4 35B A3B');
     expect(
       _text(tester, 'model-price'),
       r'$0.10 in, $0.50 out per million tokens · 1M context',
     );
-    // 4,000 x $0.10/M + 2,048 x $0.50/M = $0.0014.
+    // 4,000 x $0.10/M + 4,096 x $0.50/M = $0.0024.
     expect(
       _text(tester, 'model-turn-cost'),
-      r'Estimated cost per turn: about $0.0014',
+      r'Estimated cost per turn: about $0.0024',
     );
     expect(
       find.text(
-        'Estimate for about 4,000 prompt tokens and up to 2,048 '
+        'Estimate for about 4,000 prompt tokens and up to 4,096 '
         'output tokens.',
       ),
       findsOneWidget,
@@ -257,10 +254,7 @@ void main() {
 
     await tester.tap(find.text('Use the default model'));
     await tester.pumpAndSettle();
-    expect(
-      _text(tester, 'model-chosen'),
-      'Default: DeepSeek: DeepSeek V4.1 Flash 1214',
-    );
+    expect(_text(tester, 'model-chosen'), 'Default: Qwen: Qwen4 35B A3B');
   });
 
   testWidgets('an offline build keeps the typed model field', (tester) async {

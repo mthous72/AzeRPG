@@ -11,8 +11,8 @@ import 'support/app_storage.dart';
 void main() {
   useIsolatedAppStorage(perTest: true);
 
-  test('an existing database reads unchanged; the schema stays 15', () async {
-    expect(LocalDatabase.schemaVersion, 15);
+  test('an existing database reads unchanged; the schema stays 16', () async {
+    expect(LocalDatabase.schemaVersion, 16);
     final first = await LocalDatabase.open();
     await first.put('campaigns', 'c1', {
       'id': 'c1',

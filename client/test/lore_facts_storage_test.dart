@@ -103,7 +103,18 @@ void main() {
     expect(await database.database.getVersion(), LocalDatabase.schemaVersion);
     expect(LocalDatabase.schemaVersion, greaterThanOrEqualTo(13));
     final after = await everything(database.database);
-    expect({...after}..remove('snapshots'), {...before}..remove('snapshots'));
+    // Schema v16 (#1192) then names the campaign's model, and nothing else.
+    Map<String, dynamic> campaign(Map<String, List<Map<String, Object?>>> of) =>
+        (jsonDecode(of['campaigns']!.single['payload']! as String)
+              as Map<String, dynamic>)
+          ..remove('prompt_settings');
+    expect(campaign(after), campaign(before));
+    for (final tables in [before, after]) {
+      tables
+        ..remove('snapshots')
+        ..remove('campaigns');
+    }
+    expect(after, before);
     expect(await snapshotStates(database.database), snapshotsBefore);
 
     final facts = await EngineStateStore(database).campaignFacts(_campaignId);

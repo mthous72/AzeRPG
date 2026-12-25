@@ -163,6 +163,8 @@ class _Turn {
     var next = 0;
     return InferenceClient(
       provider: provider,
+      // A model with no profile, so no reply schema is asked for (#1162).
+      model: 'anthropic/claude-haiku-5.5',
       readKey: () async => 'sk-test',
       httpClient: MockClient.streaming((request, body) async {
         sent.add((

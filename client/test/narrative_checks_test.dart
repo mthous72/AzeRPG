@@ -4,6 +4,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:azerpg_client/services/campaign_prompt_settings.dart'
+    show previousDefaultModel;
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/services/conversation/session_cost.dart';
@@ -1049,6 +1051,7 @@ void main() {
         sx5: Sx5Loader(sourceUrl: ''),
         narrativeChecks: checks,
         openRouter: OpenRouterClient(
+          model: previousDefaultModel,
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
             requests.add(

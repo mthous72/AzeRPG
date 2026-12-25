@@ -10,8 +10,8 @@
 // the provider's own count of each turn's prompt, reply, cached tokens and
 // story summary calls, and a table at turns 10, 25, 50, 100, 200 and 300.
 //
-// The player is simulated (#985): a separate model (default Qwen4
-// 35B, AZERPG_PLAYTEST_PLAYER_MODEL) plays Ari, reading the last narration
+// The player is simulated (#985): a separate model (default Qwen4 35B
+// A3B, AZERPG_PLAYTEST_PLAYER_MODEL) plays Ari, reading the last narration
 // and taking a different kind of action each turn, so a long run does not
 // repeat itself as a script would. The same player writes for every model
 // under test; its own calls are not in the report's totals.

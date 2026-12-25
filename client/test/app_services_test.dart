@@ -2,6 +2,8 @@
 // get (#152).
 import 'dart:convert';
 
+import 'package:azerpg_client/services/campaign_prompt_settings.dart'
+    show previousDefaultModel;
 import 'package:azerpg_client/main.dart';
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/services/app_services.dart';
@@ -201,6 +203,7 @@ void main() {
     final keyStore = InMemorySecureKeyStore();
     await keyStore.writeOpenRouterKey('sk-or-v1-test');
     final client = OpenRouterClient(
+      model: previousDefaultModel,
       keyStore: keyStore,
       httpClient: MockClient(
         (_) async => http.Response(

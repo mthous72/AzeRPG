@@ -1,0 +1,129 @@
+# Setup features (#1192) on qwen/qwen4-35b-a3b, 60 tries
+
+## card-people: 58 of 60 worked
+
+- 4 [200/stop/6] FAIL StateError: Bad state: no people found
+- 3 [200/stop/242] ok   3 people
+- 1 [200/stop/245] ok   3 people
+- 0 [200/stop/183] ok   2 people
+- 2 [200/stop/228] ok   2 people
+- 9 [200/stop/178] ok   3 people
+- 5 [200/stop/244] ok   3 people
+- 8 [200/stop/146] ok   2 people
+- 6 [200/stop/254] ok   2 people
+- 7 [200/stop/221] ok   3 people
+- 14 [200/stop/253] ok   2 people
+- 11 [200/stop/228] ok   3 people
+- 12 [200/stop/148] ok   2 people
+- 13 [200/stop/215] ok   3 people
+- 10 [200/stop/276] ok   2 people
+- 15 [200/stop/235] ok   3 people
+- 16 [200/stop/261] ok   2 people
+- 19 [200/stop/194] ok   3 people
+- 17 [200/stop/225] ok   3 people
+- 18 [200/stop/524] FAIL StateError: Bad state: no people found
+- 21 [200/stop/212] ok   3 people
+- 24 [200/stop/281] ok   2 people
+- 23 [200/stop/223] ok   3 people
+- 20 [200/stop/254] ok   2 people
+- 22 [200/stop/981] ok   3 people
+- 29 [200/stop/229] ok   3 people
+- 28 [200/stop/251] ok   2 people
+- 26 [200/stop/254] ok   2 people
+- 27 [200/stop/219] ok   3 people
+- 25 [200/stop/243] ok   3 people
+- 31 [200/stop/238] ok   3 people
+- 32 [200/stop/171] ok   2 people
+- 34 [200/stop/229] ok   2 people
+- 30 [200/stop/280] ok   2 people
+- 33 [200/stop/217] ok   3 people
+- 35 [200/stop/183] ok   3 people
+- 38 [200/stop/262] ok   2 people
+- 39 [200/stop/161] ok   3 people
+- 37 [200/stop/228] ok   3 people
+- 36 [200/stop/179] ok   2 people
+- 41 [200/stop/219] ok   3 people
+- 40 [200/stop/282] ok   2 people
+- 42 [200/stop/235] ok   2 people
+- 44 [200/stop/246] ok   2 people
+- 43 [200/stop/157] ok   3 people
+- 49 [200/stop/215] ok   3 people
+- 45 [200/stop/244] ok   3 people
+- 48 [200/stop/183] ok   2 people
+- 46 [200/stop/234] ok   2 people
+- 47 [200/stop/172] ok   3 people
+- 52 [200/stop/173] ok   2 people
+- 54 [200/stop/170] ok   2 people
+- 50 [200/stop/178] ok   2 people
+- 53 [200/stop/252] ok   3 people
+- 51 [200/stop/164] ok   3 people
+- 57 [200/stop/215] ok   3 people
+- 59 [200/stop/244] ok   3 people
+- 58 [200/stop/252] ok   2 people
+- 55 [200/stop/211] ok   3 people
+- 56 [200/stop/172] ok   2 people
+
+## outline: 58 of 60 worked
+
+- 0 [200/stop/1957] ok   Edrin's Ledger | The Weight of Wax | Boarding the Saint | The Storm's Edge
+- 3 [200/stop/2106] ok   Edrin's Request | Gathering the Road | The Blockage | The Coast in Sight
+- 1 [200/stop/1796, 200/stop/1948] ok   The Harbour Master's Ledger | The Letter and the Departure | Warnings from the Quay | The Gangway and the Last Look Back | Weather Turns | Aboard the Letter | The Contact | The Storm Closes
+- 4 [200/stop/2519, 200/stop/2215] ok   A Summons Before the Tide | The Letter and the Deadline | Choosing a Way Out | Eyes on the Water | The Checkpoint | The Shelter in the Storm | Arrival | What the Storm Leaves Behind
+- 2 [200/stop/2016, 200/stop/1968, 200/stop/1715] ok   Edrin's Warning | Provisions and Passage | A Meeting Uninvited | Before the Crossing | Eyes at Sea | Weather Turns | Landfall Under Pressure | Debts and Openings | What the Letter Carries | The Grey Coat Arrives | The Last Choice | After the Storm
+- 9 [200/stop/2193] ok   Edrin Summons Ari | Terms of Passage | Finding Cael | The Weight of Departure
+- 6 [200/stop/2480] ok   Edrin's Warning | Complications at the Quay | Boarding the Gannet's Rest | Departure into the Storm
+- 7 [200/stop/1852, 200/stop/2300] ok   Edrin Summons Ari | The Letter's Terms | Searching for Passage | The Captain's Refusal | The Storm's Warning | Crossing the Grey Water | The Keeper at the Door | What the Wax Conceals
+- 5 [200/stop/2547, 200/stop/2015, 200/stop/2129] ok   A Quiet Word in the Driftwood Anchor | The Letter and the Storm | Preparing to Leave | Leaving Saltmere | The Broken Bridge | Negotiation at the Lean-To | A Light in the Tower | What Voss Knows | The Wreckage Below | Voss's Warning | Inside the Light | After the Storm
+- 8 [200/stop/2540, 200/stop/2622, 200/stop/2069] ok   Arrival in Saltmere | Missing Contact | An Audience with Edrin | Terms of Passage | Last Preparations in the Harbour District | A Storm's Shadow on the Quay | Underway | What the Sea Reveals | The Northern Shore | The Signal Tower | What the Storm Leaves Behind | A Word from the Harbour Master
+- 12 [200/stop/2204] ok   Edrin's Assessment | A Question of Seals | Navigating the Patrols | Clearing the Meridian
+- 10 [200/stop/1518, 200/stop/1941] ok   Edrin Summons Ari | The Letter Revealed | Choosing Passage | A Warning From an Unseen Hand | Pursuit on the Open Road | The Weather Breaks | The Council House | After the Storm
+- 13 [200/stop/1798, 200/stop/2075] ok   An Unwelcome Visit | A Sealed Charge | Gathering What Is Needed | Departure Under Grey Skies | What Remains of the Bridge | Shelter Before the Storm | The Keeper's Door | What the Seal Breaks
+- 11 [200/stop/1427, 200/stop/1958, 200/stop/2028] ok   Edrin Summons Ari | The Sealed Letter | Provisions and Rumours | The Gate Closes Behind | The Condition of the Bridge | A Fellow Traveller | The Commander's Gate | Delivery Under Pressure | The Chandler's Back Room | What the Storms Leave Behind | Cael's Proposition | The Last Word
+- 14 [200/stop/1769, 200/stop/2294, 200/stop/2285] ok   A Summons Before the Storm | Sealed Letters and Hard Choices | Questions at the Gate | The Road Through the Headlands | A Fire and a Question | The Cliffside Crossing | The Man on the Cove Steps | The Last Boat Out | A Door That May Not Open | What the Letters Cost | Home Through the Same Gate | Edrin's Last Entry
+- 18 [200/stop/1846] ok   Edrin's Summons | The Road South | An Alliance at the Water's Edge | Departure Into Grey
+- 15 [200/stop/2225] ok   Edrin's Warning | Choosing a Ship | The Obstacle at the Pier | Cast Off
+- 16 [200/stop/1700, 200/stop/2148] ok   Edrin's Summons | The Sealed Letter | Unwanted Attention | Boarding the Cormorant | The Turning Weather | A Choice in the Gale | Arrival Through the Surf | Delivery and Departure
+- 19 [200/stop/1542, 200/stop/1929] ok   The Harbour Master's Office | The Morning Tide | Trouble on the Docks | Finding the Morvane | Cast Off | The Gale | The Cliffs of Ashmere | The Letter Delivered
+- 17 [200/stop/1940, 200/stop/2235, 200/stop/1783] FAIL OutlineException: OutlineException(outline_invalid_reply): The model returned an outline that could not be used. Try again, or try another model.
+- 24 [200/stop/2131] ok   Edrin's Refusal | Whispers on the Docks | What the Letter Says | Cast Off
+- 21 [200/stop/2006] ok   The Summons | Words at the North Pier | The Weather Breaks | Wake and Weather
+- 22 [200/stop/1733, 200/stop/2256] ok   Edrin Summons Ari | The Sealed Letter | The Guard's Question | Departure Under Grey Sky | The Flooded Crossing | Halra's Warning | Arrival at the Settlement | The Letter Opened
+- 20 [200/stop/2131, 200/stop/2336, 200/stop/2397] ok   Edrin Summons Ari | The Letter Revealed | Boarding the Gullwren | Counting the Days | The Manifest Problem | Edrin's Warning | The Storm Breaks Early | The Letter Cast Off | Long Days on Grey Water | Landfall Through the Storm | The Letter Opened | The Coast After the Storm
+- 23 [200/stop/2423, 200/stop/2020, 200/stop/2088] ok   A Tired Man's Request | Loose Lips at the Pier | The Gate Begins to Close | Out Into the Storm | Damage on the Southern Approach | Company on the Road | Shelter and Story | The Last Light Before the Pass | The Worst of It | Arrival at the Ash Coast | Handing It Over | What Comes After
+- 27 [200/stop/1817] ok   Edrin Summons Ari | Reading the Weather | An Unexpected Blockade | Cast Off
+- 25 [200/stop/1572, 200/stop/1961] ok   A Summons From Edrin | The Weight of Wax and Paper | Leaving Saltmere Behind | Signs on the Road | Blocked Ahead | Through the Storm | Word Delivered | What Comes After
+- 28 [200/stop/1910, 200/stop/1910] ok   Edrin's Warning | The Sealed Letter | The Gate Guard's Demand | The Watcher Returns | The Rising Water | The Crossing Place | The Hand-Off | What the Storm Takes
+- 26 [200/stop/2158, 200/stop/2069, 200/stop/1758] ok   Edrin Summons Ari | The Weight of Wax and Paper | A Word with the Dockhands | One Last Night in Saltmere | The Captain's Terms | Cast Off | Weather Turns | What Pell Knows | A Name That No One Answers | The Letter's Weight | What Must Be Done | Storm and Salt
+- 29 [200/stop/2223, 200/stop/1861, 200/stop/2136] ok   Edrin's Summons | The Sealed Letter | A Town Scrambling | The Grey Keel | Storm Watch | Signals from the Dark | Landfall | The Handover | Approaching Vethos | Finding Saelen | What Saelen Knows | Sealed or Spoken
+- 30 [200/stop/2192] ok   Edrin's Summons | The Weight of Wax and Paper | Searching for a Way Out | Maren's Price
+- 31 [200/stop/1898, 200/stop/1951] ok   Edrin Seeks Ari Out | The Sealed Letter | Leaving Saltmere | The Blockage | The Final Stretch | Maren's Account | Reporting to Edrin | After the Storm
+- 33 [200/stop/2138] ok   An Uneasy Meeting | The Sealed Letter | The Shale Slide | The Gull's Nest Waystation
+- 34 [200/stop/2255, 200/stop/2327] ok   The Harbour Master's Office at Dusk | The Harbour at Last Light | The Southern Road | The Ash Coast | The Barricade | What the Letter Says | Waiting Out the Storm | Leaving the Coast
+- 32 [200/stop/1445, 200/stop/2272, 200/stop/2079] ok   Edrin Summons Ari | The Sealed Letter | Curfew Patrols | A Warning at the Gate | Shelter from the Storm | The Broken Road | The Dark Lighthouse | The Letter's Contents | What Sael Knows | The Last Decision | Edrin Waits | Letters Unsealed
+- 39 [200/stop/1775] ok   An Audience with Edrin | The Weight of the Seal | One Problem More | Departure
+- 36 [200/stop/1852] ok   Edrin's Reluctance | A Name Unsealed | The Closing Gates | Boarding the Meridian
+- 37 [200/stop/1874, 200/stop/1791] ok   An Old Soldier Called In | The Sealed Letter | Eyes Among the Merchants | Cast Off | The Copper Sky Breaks | A Hand at Ari's Shoulder | The Letter Delivered | What the Soldier Carries
+- 35 [200/stop/1769, 200/stop/2605, 200/stop/2118] FAIL OutlineException: OutlineException(outline_invalid_reply): The model returned an outline that could not be used. Try again, or try another model.
+- 38 [200/stop/1453, 200/stop/2075, 200/stop/2055] ok   Edrin Summons Ari | The Sealed Letter | Loading the Greyfin | Leaving Saltmere | An Unexpected Closure | Information in the Rain | Shelter from the Storm | The Longest Night | The Gate Keeper | What the Wax Sealed | Words Over a Cold Table | First Light on the Water
+- 42 [200/stop/2236] ok   Edrin's Briefing | Preparations at the Docks | Breaking the Mooring | The Open Passage
+- 43 [200/stop/1763, 200/stop/1471] ok   Edrin's Warning | The Sealed Letter | Arrangements for Departure | An Unwanted Face | Breaking Out | The Lighthouse at Ash Point | Delivery | The Storm Breaks
+- 40 [200/stop/2153, 200/stop/2299] ok   The Harbour Master's Summons | The Sealed Letter | The Kestrel's Berth | Resolving the Berth | A Passenger Abroad | Pressure on the Seal | The Contact | What the Storm Left
+- 44 [200/stop/1781, 200/stop/2095, 200/stop/1705] ok   Edrin Seeks Out Ari | The Letter Is Presented | Shipping Schedules Revealed | A Warning About Interference | Word Among Sailors | A Quiet Bargain | Edrin's Final Warning | Lines Cast Off | Rough Water | Landfall Through the Storm | The Recipient | The Seal Broken
+- 41 [200/stop/2215, 200/stop/2851, 200/stop/3164] ok   A Soldier Among Fishermen | An Offer Wrapped in Secrecy | Storm Warnings | Road Out of the Valley | The Ferryman's Price, | Shelter at Dunmoor | The Flooded Road | The Headland | The Door at the Edge of the World | The Letter and the Lamp | What the Storm Left Behind | Saltmere, or What Came of It
+- 45 [200/stop/2140] ok   An Audience with Edrin | The Weight of Wax | A Contested Berth | Into the Grey
+- 48 [200/stop/2720] ok   Edrin's Plea | The Missing Courier | The Toll Bridge | The Storm's Edge
+- 49 [200/stop/1874, 200/stop/1694] ok   Edrin Summons Ari | The Letter Revealed | Passage Arrangements | One Last Look at Saltmere | Weather Turns | Landfall | The Road North | Delivery
+- 47 [200/stop/2526, 200/stop/2128, 200/stop/1801] ok   Edrin Summons Ari | The Letter and Its Deadline | Seeking Passage | Favour Before the Storm | Sea Legs | The Letter Is Exposed | Landfall Through Storm | What the Seal Demands | Maren's Door | The Words Inside | Standing in the Weather | An Unfinished Sentence
+- 46 [200/stop/1894, 200/stop/2204] ok   The Harbour Master's Office | The Docks Under Pressure | The Road Out of Saltmere | Through Thornwood | The Cliffside Passage | The Last Crossing | Edrin's Ledger | Before the Storm Closes
+- 51 [200/stop/1979] ok   Edrin Summons Ari | The Weight of a Sealed Letter | Complications at the Pier | Breaking the Surf Line
+- 54 [200/stop/1990] ok   Edrin Summons Ari | The Weight of Sealed Wax | The Docker's Terms | The Windstrung Departs
+- 50 [200/stop/1968, 200/stop/2330, 200/stop/2804] ok   The Harbour Master's Office | A Letter and a Deadline | Word on the Docks | Preparing to Leave | Passing Days at Sea | Rough Water | Landfall | The Road North | Through the Storm | The Keeper of Dunhaven | What the Storm Left Behind | Edrin's Harbour
+- 53 [200/stop/2489, 200/stop/2491, 200/stop/2290] ok   Edrin's Burden | The Sealed Letter | Last Words in Saltmere | The Southern Road | Tracks Off the Path | Hask's Warning | The Storm Arrives | Maren's Offer | The Cold Light Close | Reaching Thornmouth | The Keeper's Answer | Homeward
+- 52 [200/stop/1828, 200/stop/2755] ok   An Unwelcome Knock | The Sealed Letter | Last Arrangements | Eyes at the Door | Shadow on the Track | What the Wax Seals | Arrival Under Pressure | The Choice of Wax and Weather
+- 57 [200/stop/2493] ok   The Summons | The Assignment | The Blocked Crossing | Eyes on the Road
+- 55 [200/stop/1913, 200/stop/2072] ok   An Unwelcome Summons | The Letter and the Deadline | Provisioning and Warning | A Face in the Crowd | The Broken Span | Signs of Pursuit | Arrival Under Storm | The Weight Lifted
+- 58 [200/stop/2090, 200/stop/2197] ok   Edrin Summons Ari | The Letter's Purpose Discussed | The Inspection Line | Past the Gate | Weather Turns | The Letter Under Pressure | Landfall | Delivery or Reckoning
+- 56 [200/stop/1510, 200/stop/1798, 200/stop/2205] ok   Edrin Summons Ari | The Sealed Letter Explained | Supplies at the Anchor & Lantern | Rumours on the Upper Square | Inspection at the Gate | Company on the Ridge | The Stranded Sergeant | Turning Back or Forging On | The Keeper's Door | Sealed Orders | The Final Miles | The Weight Delivered
+- 59 [200/stop/1688, 200/stop/1595, 200/stop/2175] ok   An Old Comrade's Request | The Harbour Master's Warning | One Passage Left | Cast Off Into Grey Water | Unwelcome Company | The Weather Turns Hard | A Coast Changed | The First Door | The Addressee's Truth | What the Wax Revealed | A Road Forward | The Last Word
+
+Cost: $0.0645

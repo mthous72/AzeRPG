@@ -1,7 +1,5 @@
 // The recommended OpenRouter model (#1187): first and tagged in both model
-// lists and in a search, never a variant, and not the default.
-import 'dart:convert';
-
+// lists and in a search, never a variant.
 import 'package:azerpg_client/screens/model_selection_page.dart';
 import 'package:azerpg_client/screens/widgets/model_picker.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
@@ -44,7 +42,7 @@ double _top(WidgetTester tester, String id) =>
     tester.getTopLeft(find.byKey(Key('model-$id'))).dy;
 
 void main() {
-  test('is one model with a profile, and not the default', () {
+  test('is one model with a profile, and the default (#1192)', () {
     expect([_haiku, _qwen, _variant].where((model) => model.isRecommended), [
       _qwen,
     ]);
@@ -52,7 +50,7 @@ void main() {
       defaultOutputTokensFor(openRouterProviderId, recommendedOpenRouterModel),
       isNot(defaultMaxOutputTokens),
     );
-    expect(defaultModel, 'deepseek/deepseek-v4.1-flash-1214');
+    expect(defaultModel, recommendedOpenRouterModel);
   });
 
   test(
@@ -150,12 +148,6 @@ void main() {
     addTearDown(tester.view.reset);
     final keys = InMemorySecureKeyStore();
     await keys.writeOpenRouterKey(_key);
-    final reply = jsonDecode(modelsReply) as Map<String, dynamic>;
-    (reply['data'] as List).add({
-      'id': _qwen.id,
-      'name': _qwen.name,
-      'pricing': {'prompt': '0.00000003', 'completion': '0.0000002'},
-    });
     await tester.pumpWidget(
       MaterialApp(
         home: ModelSelectionPage(
@@ -169,7 +161,7 @@ void main() {
               keyStore: FakeKeyStore(key: _key),
               baseUrl: 'https://example.test/api/v1',
               httpClient: MockClient(
-                (request) async => http.Response(jsonEncode(reply), 200),
+                (request) async => http.Response(modelsReply, 200),
               ),
             ),
             cache: SecureStorageCacheStore(MemoryStorage()),

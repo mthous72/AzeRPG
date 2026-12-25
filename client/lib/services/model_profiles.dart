@@ -11,7 +11,7 @@
 library;
 
 import 'campaign_prompt_settings.dart'
-    show defaultMaxOutputTokens, openRouterProviderId;
+    show defaultMaxOutputTokens, defaultModel, openRouterProviderId;
 import 'inference_provider.dart';
 
 /// What one model's story requests are sent beyond the usual.
@@ -110,8 +110,8 @@ ModelProfile modelProfileFor(InferenceProvider provider, String model) {
 }
 
 /// The output limit [model] plays with where the player set none; a null
-/// or blank [model] is the provider's own default. OpenRouter's has no
-/// profile; every Google AI Studio model has the same limits.
+/// or blank [model] is the provider's own default. Every Google AI Studio
+/// model has the same limits.
 int defaultOutputTokensFor(
   String? providerId,
   String? model, {
@@ -121,7 +121,7 @@ int defaultOutputTokensFor(
     InferenceProvider.googleAiStudioId => geminiProfile,
     openRouterProviderId => modelProfileFor(
       InferenceProvider.openRouter,
-      model ?? '',
+      model == null || model.trim().isEmpty ? defaultModel : model,
     ),
     _ => ModelProfile.none,
   };

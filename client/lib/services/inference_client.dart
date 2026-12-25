@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show max;
 
 import 'package:http/http.dart' as http;
 
@@ -460,7 +461,50 @@ class InferenceClient extends ChatClient {
     required String userMessage,
     String? model,
     int? maxOutputTokens,
+  }) => _generate(
+    systemPrompt: systemPrompt,
+    userMessage: userMessage,
+    model: model,
+    maxOutputTokens: maxOutputTokens,
+  );
+
+  @override
+  Future<String> generateStructured({
+    required String systemPrompt,
+    required String userMessage,
+    required Map<String, Object?> schema,
+    String? model,
+    int? maxOutputTokens,
+  }) => _generate(
+    systemPrompt: systemPrompt,
+    userMessage: userMessage,
+    schema: schema,
+    model: model,
+    maxOutputTokens: maxOutputTokens,
+  );
+
+  Future<String> _generate({
+    required String systemPrompt,
+    required String userMessage,
+    Map<String, Object?>? schema,
+    String? model,
+    int? maxOutputTokens,
   }) async {
+    // A model with a profile answers without reasoning first, within the
+    // profile's limit, and in [schema] where the profile wants one (#1192).
+    final profile = modelProfileFor(provider, model ?? this.model);
+    if (!identical(profile, ModelProfile.none)) {
+      return _generateStreamed(
+        systemPrompt: systemPrompt,
+        userMessage: userMessage,
+        schema: profile.replySchema ? schema : null,
+        model: model,
+        maxOutputTokens:
+            maxOutputTokens ??
+            max(this.maxOutputTokens, profile.maxOutputTokens ?? 0),
+        lightReasoning: true,
+      );
+    }
     // A local model can take minutes to write a long reply, so it is
     // streamed: the wait then limits silence, not the whole reply (#1017).
     if (replyTimeout != null) {
@@ -514,18 +558,22 @@ class InferenceClient extends ChatClient {
   Future<String> _generateStreamed({
     required String systemPrompt,
     required String userMessage,
+    Map<String, Object?>? schema,
     String? model,
     int? maxOutputTokens,
+    bool lightReasoning = false,
   }) async {
     final reply = StringBuffer();
     try {
-      await for (final chunk in streamChat(
+      await for (final chunk in _stream(
         messages: [
           {'role': 'system', 'content': systemPrompt},
           {'role': 'user', 'content': userMessage},
         ],
+        schema: schema,
         model: model,
         maxOutputTokens: maxOutputTokens,
+        lightReasoning: lightReasoning,
       )) {
         reply.write(chunk);
       }

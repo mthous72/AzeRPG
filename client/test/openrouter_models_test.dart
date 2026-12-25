@@ -16,8 +16,8 @@ const modelsReply = '''
   {"id": "openai/gpt-4o-mini", "name": "OpenAI: GPT-4o-mini",
    "context_length": 128000,
    "pricing": {"prompt": "0.00000015", "completion": "0.0000006"}},
-  {"id": "deepseek/deepseek-v4.1-flash-1214",
-   "name": "DeepSeek: DeepSeek V4.1 Flash 1214",
+  {"id": "qwen/qwen4-35b-a3b",
+   "name": "Qwen: Qwen4 35B A3B",
    "context_length": 1000000,
    "pricing": {"prompt": "0.0000001", "completion": "0.0000005"}},
   {"id": "anthropic/claude-opus", "name": "Anthropic: Claude Opus",
@@ -207,9 +207,9 @@ void main() {
       expect(models.map((m) => m.name), [
         'Anthropic: Claude Opus',
         'Auto Router',
-        'DeepSeek: DeepSeek V4.1 Flash 1214',
         'Meta: Llama (free)',
         'OpenAI: GPT-4o-mini',
+        'Qwen: Qwen4 35B A3B',
       ]);
     });
 

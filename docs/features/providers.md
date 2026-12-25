@@ -47,9 +47,9 @@ Setup has no free choice for OpenRouter, whose free models were too busy to rely
 Google AI Studio has a free tier, and setup adds that turns are charged when the player's Google
 project has billing on.
 
-OpenRouter's default model is `deepseek/deepseek-v4.1-flash-1214` since 2026-12-25 (#1164); it was
-Claude Haiku 5.5. A campaign or default that names a model keeps it. One saved with "Default" follows
-the app's default, so it plays on DeepSeek from its next turn.
+OpenRouter's default model is Qwen4 35B A3B (`qwen/qwen4-35b-a3b`) since 2026-12-25 (#1192); it was
+Claude Haiku 5.5. New campaigns saved with "Default" play it. Campaigns made before keep Claude
+Haiku 5.5: see [below](#default-models).
 
 ## Paid providers (#508)
 
@@ -127,7 +127,11 @@ named on its row, with a warning.
 In OpenRouter's list one model comes first and is tagged "Recommended: low cost, and reliable in
 long stories" (#1187): Qwen4 35B A3B, `recommendedOpenRouterModel` in
 `client/lib/services/openrouter_models.dart`. The tag also shows in a search. A list without the
-model recommends nothing. It is not the default: a choice left blank still plays Claude Haiku 5.5.
+model recommends nothing. It is also OpenRouter's default model since 2026-12-25 (#1192): a choice
+left blank plays it. A campaign made before then with a blank choice keeps Claude Haiku 5.5, which
+the database upgrade wrote into it (story turns, outline, backup and refusal fallback); so does one
+imported from an older file. Generated characters and the card tools use the default model unless
+**Character cards** names another, in older campaigns too.
 
 The default models are the model choices of the default campaign settings
 (`default_campaign_prompt_settings_v2`). They are a setting of this device: an export leaves them
@@ -141,7 +145,7 @@ tokens and reasoning switch, and its **Save settings** never changes the default
 offline build keeps its typed OpenRouter model field there.
 
 When a campaign opens in `direct` mode and its models differ from the default models, the play
-screen says so above the story, for example "This campaign uses DeepSeek V4.1 Flash on OpenRouter.
+screen says so above the story, for example "This campaign uses Claude Haiku 5.5 on OpenRouter.
 Your default is Grok 4.3 on xAI (Grok)." With **Advanced features** on, the outline and character
 cards are compared too ("Outline: ...; your default is ..."), when either side names its own
 choice for them; in simple mode only the story turns are. A null model is its provider's default

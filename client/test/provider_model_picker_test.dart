@@ -101,7 +101,7 @@ void main() {
       // OpenRouter, as before.
       expect(
         slotValue(tester, 'turns'),
-        'Default: DeepSeek: DeepSeek V4.1 Flash 1214 · OpenRouter',
+        'Default: Qwen: Qwen4 35B A3B · OpenRouter',
       );
 
       await openSlot(tester, 'turns');

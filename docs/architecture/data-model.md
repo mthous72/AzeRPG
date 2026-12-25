@@ -212,6 +212,9 @@ D&D 5e (`play_style: rules`), where its NPCs roll checks and have hit points, co
 their `mechanical_states` rows (see ADR-018). The engine's `Campaign.user_character_id` is therefore
 optional on the device, and `story_kind` is a device-only field. The schema 13 and 15 upgrades change no
 rows; schema 15 only makes an older build refuse a database that may hold a rules game master story.
+Schema 16 (#1192) writes `anthropic/claude-haiku-5.5` into the blank OpenRouter model choices of every
+campaign, because the default a blank choice means changed then. A bundle whose `database_schema` is
+older is read the same way; the bundle format does not change.
 A rules game master story is exported as bundle format 12, as any game master story is.
 
 A game master relationship story (#783) also has `relationship_partner_id`: the second NPC of the

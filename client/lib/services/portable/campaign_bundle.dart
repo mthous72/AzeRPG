@@ -236,7 +236,12 @@ class CampaignBundle {
         'changed after it was exported (its checksum does not match).',
       );
     }
-    final upgraded = upgrade(content, from: version);
+    final schema = document['database_schema'];
+    final upgraded = upgrade(
+      content,
+      from: version,
+      schema: schema is int ? schema : 0,
+    );
     final problems = <String>[];
     final bundle = _read(upgraded, problems);
     if (problems.isNotEmpty) throw BundleException.invalid(problems);
@@ -285,10 +290,13 @@ class CampaignBundle {
   ///
   /// Every version also accepts content from older databases: campaigns
   /// without a recap (database schema 2) and default settings under their
-  /// key from before #159, which are converted.
+  /// key from before #159, which are converted. A file from a database
+  /// [schema] before [qwenDefaultSchema] left a blank model to the default
+  /// of then: it is written in, as the database upgrade does (#1192).
   static Map<String, dynamic> upgrade(
     Map<String, dynamic> content, {
     required int from,
+    required int schema,
   }) {
     final upgraded = Map<String, dynamic>.from(content);
     if (from < 10) {
@@ -307,7 +315,37 @@ class CampaignBundle {
         defaultCampaignPromptSettingsKey: unsetLegacyModelDefaults(legacy),
       };
     }
+    if (schema < qwenDefaultSchema) _keepPreviousDefault(upgraded);
     return upgraded;
+  }
+
+  static void _keepPreviousDefault(Map<String, dynamic> content) {
+    if (content['campaigns'] case final List<Object?> campaigns) {
+      content['campaigns'] = [
+        for (final bundled in campaigns)
+          if (bundled case {'campaign': final Map<String, dynamic> campaign})
+            {
+              ...Map<String, dynamic>.from(bundled),
+              'campaign': {
+                ...campaign,
+                'prompt_settings': pinPreviousDefault(
+                  campaign['prompt_settings'],
+                ),
+              },
+            }
+          else
+            bundled,
+      ];
+    }
+    if (content['settings'] case final Map<String, dynamic> settings
+        when settings[defaultCampaignPromptSettingsKey] is Map) {
+      content['settings'] = {
+        ...settings,
+        defaultCampaignPromptSettingsKey: pinPreviousDefaultBackups(
+          settings[defaultCampaignPromptSettingsKey],
+        ),
+      };
+    }
   }
 
   static CampaignBundle _read(

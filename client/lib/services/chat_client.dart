@@ -113,6 +113,22 @@ abstract class ChatClient {
     int? maxOutputTokens,
   });
 
+  /// As [generate], for a reply that is one JSON object of the shape
+  /// [schema]. Only a model whose profile wants a schema is asked for it
+  /// (#1192), so the reply must still be checked.
+  Future<String> generateStructured({
+    required String systemPrompt,
+    required String userMessage,
+    required Map<String, Object?> schema,
+    String? model,
+    int? maxOutputTokens,
+  }) => generate(
+    systemPrompt: systemPrompt,
+    userMessage: userMessage,
+    model: model,
+    maxOutputTokens: maxOutputTokens,
+  );
+
   /// Streams a reply to [messages], each a `role` and its `content`, sent
   /// in order.
   ///

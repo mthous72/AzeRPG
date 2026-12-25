@@ -5,6 +5,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:azerpg_client/services/campaign_prompt_settings.dart'
+    show previousDefaultModel;
 import 'package:azerpg_client/services/conversation/conversation_cache.dart';
 import 'package:azerpg_client/services/conversation/conversation_controller.dart';
 import 'package:azerpg_client/services/diagnostic_logger.dart';
@@ -119,6 +121,7 @@ void main() {
 
   OpenRouterClient client({http.StreamedResponse Function()? turnReply}) =>
       OpenRouterClient(
+        model: previousDefaultModel,
         keyStore: FakeKeyStore(key: 'sk-test'),
         httpClient: MockClient.streaming((request, body) async {
           final sent = jsonDecode(

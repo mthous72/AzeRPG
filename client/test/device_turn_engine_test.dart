@@ -3,6 +3,8 @@
 // NPC state proposals applied in the turn's own transaction.
 import 'dart:convert';
 
+import 'package:azerpg_client/services/campaign_prompt_settings.dart'
+    show previousDefaultModel;
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/diagnostic_logger.dart';
@@ -101,6 +103,7 @@ void main() {
       store: on == null ? store : LocalTurnStore(on, recapLabel: 'Recap'),
       sx5: Sx5Loader(sourceUrl: ''),
       openRouter: OpenRouterClient(
+        model: previousDefaultModel,
         keyStore: keyStore,
         httpClient: MockClient.streaming((request, body) async {
           requests.add(
@@ -675,7 +678,7 @@ void main() {
     test('unset model settings use the OpenRouter client defaults', () async {
       await play(direct(['The gate opens.']), 'open the gate');
 
-      expect(requests.single['model'], 'deepseek/deepseek-v4.1-flash-1214');
+      expect(requests.single['model'], previousDefaultModel);
       expect(requests.single['temperature'], 0.7);
       expect(requests.single['max_tokens'], 2048);
     });
