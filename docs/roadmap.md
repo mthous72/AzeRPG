@@ -57,19 +57,19 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
 ### Now
 
 1. **First-run baseline (#1169, first part only):** count taps, screens and minutes to a first reply before anything changes.
-2. **D&D 5e playtest (#1109):** fights, spells, rests and loot, on Qwen4 35B. Its results order the D&D epic.
+2. **D&D 5e playtest (#1109):** done (#1206). Its faults are #1208 to #1213; trap damage and long rests (#1204) are fixed.
 3. **Secure storage upgrade checks (#1171):** the manual `flutter_secure_storage` checks on Windows and Android ([plan](plans/issue-590-secure-storage-upgrade.md)).
 4. **The user journeys' campaign type (#1161).**
 
 ### Next
 
-1. **The outline follows the story (#1185):** the weakest part of the playtest on both models. Beats were finished at moments that contradict them, or not for 12 to 20 turns. One judge request after the story returns the beat's status and the relationship's move. It takes the place of #1145 and #1155, and adds a request a turn.
-2. **Slow the steady relationship pace (#1142):** strangers were "close" after 7 to 11 turns in seven of nine runs. The owner decided on 2026-12-25 that this is too fast.
+1. **The outline follows the story (#1185):** merged (#1202). Left open: 1 finish in 8 runs contradicted its turn, and a reconciliation can finish early.
+2. **Slow the steady relationship pace (#1142):** the owner set 33, 66 and 85 turns to "close" for quick, steady and slow. Built, in review.
 3. **After those two:** what happens when the arc is finished (#1156), the NPC's own goals (#1150), and a scene that is truly stalled (#1157, to be measured again after #1185).
 4. **Negative attitudes (#1201):** cold, angsty, tsundere and difficult NPCs that stay that way. Measure live models first, then decide what the prompt or the card needs.
 5. **Get started (epic #1163):** the page (#1165), then Memory enhancement (#1167), voice (#1166), backup and reading comfort (#1168), and the rest of the new-player test (#1169).
 6. **In-world time (#1110):** needed by both play epics, for promises, time between scenes, rests and durations.
-7. **D&D 5e, what #1109 supports.** Two faults are known from reading the code: foes in a fight the story starts (#1120), and healing that spends its spell or potion (#1124).
+7. **D&D 5e, what #1109 supports.** A dead character still rolls checks (#1208), the player's attack can go to the companion (#1209), a failed check can give the treasure (#1210), a potion turn can loop (#1211), a trap turn can roll no save (#1212), and a short rest is refused for a wrong hit die (#1213). The story contradicting the dice is #1111.
 
 ### Later
 
