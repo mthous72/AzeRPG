@@ -468,6 +468,142 @@ void main() {
     });
   });
 
+  group('proposals that run on from the story (#1174)', () {
+    const updates = [
+      {
+        'type': 'npc_state',
+        'updates': {
+          'relationships': {'Ari': 0.15},
+        },
+        'reason': 'A flicker of "goodwill".',
+      },
+      {
+        'type': 'memory',
+        'updates': {'content': 'He refused.', 'visibility': 'director'},
+        'reason': 'Said aloud.',
+      },
+    ];
+    final tail = '", "proposals": ${jsonEncode(updates)}}';
+
+    /// A schema reply whose narration swallowed its own proposals.
+    String swallowed(String story, {String after = '', Object? own}) =>
+        jsonEncode({'narration': '$story$tail$after', 'proposals': own ?? []});
+
+    test('inside the narration are hidden and read', () {
+      // As Qwen4 35B wrote it in the #1141 playtest, run 3 turn 4.
+      final reply = readTurnReply(
+        swallowed('He blots a page. {{c1}}"All of it?"', after: ']}assistant{'),
+      );
+      expect(reply.problem, isNull);
+      expect(reply.narration, 'He blots a page. {{c1}}"All of it?"');
+      expect(reply.proposals, updates);
+      expect(reply.repairs, {TurnReplyRepair.runOnProposalsRemoved});
+    });
+
+    test('after plain text on the same line are hidden and read', () {
+      final reply = readTurnReply('$lateProse$tail');
+      expect(reply.narration, lateProse);
+      expect(reply.proposals, updates);
+      expect(reply.format, TurnReplyFormat.textThenObject);
+    });
+
+    test('are not read when the reply has its own', () {
+      final own = [
+        {'type': 'memory', 'updates': <String, Object?>{}},
+      ];
+      final reply = readTurnReply(swallowed('The rain falls.', own: own));
+      expect(reply.narration, 'The rain falls.');
+      expect(reply.proposals, own);
+    });
+
+    test('are hidden and not read when cut off', () {
+      final cut = tail.substring(0, tail.length - 20);
+      final structured = readTurnReply(
+        jsonEncode({'narration': 'The rain falls.$cut', 'proposals': []}),
+      );
+      expect(structured.narration, 'The rain falls.');
+      expect(structured.proposals, isEmpty);
+      final plain = readTurnReply('$lateProse$cut');
+      expect(plain.narration, lateProse);
+      expect(plain.proposals, isEmpty);
+      // So the updates are asked for again (#694).
+      expect(plain.format, TurnReplyFormat.plain);
+    });
+
+    test('an empty list is hidden', () {
+      final reply = readTurnReply(
+        jsonEncode({'narration': 'Rain.", "proposals": []}', 'proposals': []}),
+      );
+      expect(reply.narration, 'Rain.');
+    });
+
+    test('a quote mark that also ends speech is kept', () {
+      expect(
+        readTurnReply(swallowed('{{c1}}"Stay.')).narration,
+        '{{c1}}"Stay."',
+      );
+      expect(
+        readTurnReply(swallowed('"Go."\n\nShe left')).narration,
+        '"Go."\n\nShe left',
+      );
+    });
+
+    test('with no story before them make the reply unreadable', () {
+      expect(
+        readTurnReply(swallowed('')).problem,
+        TurnReplyProblem.noNarration,
+      );
+    });
+
+    test('dialogue and JSON the story quotes are not cut', () {
+      for (final story in [
+        '"Two things", "proposals" and "plans", he said.',
+        '"Fine", "proposals": [three] of them.',
+        'You say {"narration": "x", "proposals": []}.',
+        'You say {"narration": "x", "proposals": [{"type": "move"}]}.',
+        'She draws a {brace} and says "proposals".',
+        'It ends on speech: "Stay."',
+        'It ends on "Stay",',
+      ]) {
+        final raw = jsonEncode({'narration': story, 'proposals': []});
+        expect(readTurnReply(raw).narration, story);
+        for (final chunks in splits(raw)) {
+          expect(streamed(chunks).$2.emitted, story);
+        }
+      }
+    });
+
+    test('the stream shows none of it, however it is cut', () {
+      for (final raw in [
+        swallowed('He nods. {{c1}}"All of it?"', after: ']}assistant{'),
+        swallowed('{{c1}}"Stay.'),
+        '$lateProse$tail',
+      ]) {
+        final reply = readTurnReply(raw);
+        for (final chunks in [
+          ...splits(raw),
+          for (var at = 1; at < raw.length; at++)
+            [raw.substring(0, at), raw.substring(at)],
+        ]) {
+          final (deltas, stream) = streamed(chunks);
+          expect(deltas.join(), reply.narration);
+          expect(stream.emitted, reply.narration);
+        }
+      }
+    });
+
+    test('speech at the end is shown once the narration ends', () {
+      final stream = TurnReplyStream();
+      expect(stream.feed('{"narration": "\\"Stay.\\"'), '"Stay.');
+      expect(stream.feed('"'), '"');
+    });
+
+    test('a line cut short at its tag is still seen as one (#1162)', () {
+      final stream = TurnReplyStream()..feed(swallowed('He turns. {{c1}}'));
+      expect(stream.cutAtTag, isTrue);
+    });
+  });
+
   group('lateObjectCut', () {
     test('waits while a line could still open the JSON', () {
       for (final text in [
@@ -649,6 +785,7 @@ void main() {
         lateReply,
         '$lateReply\nEnjoy!',
         lateCutOffReply,
+        '$lateProse", "proposals": []}',
       ]) {
         expect(TurnReplyRepair.values, containsAll(readTurnReply(raw).repairs));
       }
@@ -712,7 +849,8 @@ void main() {
             port.finish(),
           ];
           final (deltas, _) = streamed(chunks);
-          expect(deltas, expected, reason: name);
+          // The same text; a quote mark may come a chunk later (#1174).
+          expect(deltas.join(), expected.join(), reason: name);
         }
       }
     });
