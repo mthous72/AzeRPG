@@ -3,11 +3,11 @@
     {
       "version": "0.5.5",
       "lines": [
-        "New campaigns on OpenRouter use Qwen4 35B, a low-cost paid model, unless you pick another. Campaigns you already have keep the model they were using.",
-        "A provider key is tested when you save it, and the app says when the story model is paid.",
+        "New OpenRouter campaigns use Qwen4 35B, a low-cost paid model; existing ones keep theirs. A key is tested when you save it.",
         "Characters can have pronouns, set in the character editor. The narrator is told not to guess them.",
         "D&D 5e: a battle panel shows hit points and each foe's health in a fight (on a phone, tap Battle), and bards can inspire companions.",
-        "Openings vary more, and the story now follows what happens; each costs an extra request, set under Play settings. NPC actions is gone."
+        "Openings vary more, and the story now follows what happens; each costs an extra request, set under Play settings. NPC actions is gone.",
+        "Relationships grow more slowly: strangers take about 66 warm turns to become close at the steady pace, 33 at quick and 85 at slow."
       ],
       "newDots": ["sheet-narration-variety", "sheet-outline-judge"]
     },

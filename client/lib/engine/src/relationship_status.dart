@@ -31,6 +31,9 @@ abstract final class RelationshipBand {
   static const warming = 'warming';
   static const close = 'close';
 
+  /// The lowest score that is [close].
+  static const closeFrom = 0.5;
+
   /// Least to most warm.
   static const values = [hostile, wary, uncertain, warming, close];
 
@@ -40,7 +43,7 @@ abstract final class RelationshipBand {
     if (score <= -0.5) return hostile;
     if (score <= -0.15) return wary;
     if (score < 0.15) return uncertain;
-    if (score < 0.5) return warming;
+    if (score < closeFrom) return warming;
     return close;
   }
 
@@ -290,19 +293,90 @@ String relationshipScoreContract(String npcName, String playerName) =>
 /// steps" is in the prompt; this holds the model to it.
 const relationshipStep = 0.15;
 
+/// How many turns of climbing one turn's fall can undo above neutral
+/// (#1142).
+const fallPerRise = 4;
+
+/// How many turns of climbing a fight or crisis faced together is worth
+/// (#1142).
+const bondSteps = 8;
+
+/// A fight or crisis counts only when none of this many latest changes of the
+/// score was one, so a model that calls every turn a crisis does not undo
+/// the pace.
+const bondSpacing = 5;
+
+/// The reason the engine records a change of the score with when the two came
+/// through a fight or crisis together. It marks the change in the history.
+const bondReason = 'They came through danger together.';
+
+/// The highest score about [otherName] that a fight or crisis faced together
+/// brought [state] to, since the player last set the relationship; null when
+/// none has. A turn takes little from a score at or below it (#1142).
+double? bondFloor(NpcState? state, String otherName) {
+  double? floor;
+  for (final proposal in state?.updateHistory ?? const []) {
+    if (_isPlayerSet(proposal)) floor = null;
+    if (proposal.reason != bondReason) continue;
+    final relationships = proposal.updates['relationships'];
+    if (relationships is! Map) continue;
+    final score = playerScore(relationships.cast<String, Object?>(), otherName);
+    if (score != null && (floor == null || score > floor)) floor = score;
+  }
+  return floor;
+}
+
+/// Whether a fight or crisis was among the last [bondSpacing] changes of the
+/// score about [otherName] in [state].
+bool bondedRecently(NpcState? state, String otherName) {
+  var changes = 0;
+  for (final proposal in (state?.updateHistory ?? const []).reversed) {
+    final relationships = proposal.updates['relationships'];
+    if (relationships is! Map) continue;
+    if (playerScore(relationships.cast<String, Object?>(), otherName) == null) {
+      continue;
+    }
+    if (proposal.reason == bondReason) return true;
+    if (++changes >= bondSpacing) break;
+  }
+  return false;
+}
+
 /// [score], a model's new score, moved no further than [step] from [from],
 /// the score as the turn found it, where null reads as 0.0. A score outside
 /// -1 to 1 is returned as it is, for validation to refuse.
+///
+/// With [rise], a climb goes only that far in a turn above neutral (#1142),
+/// and a fall from above neutral only [fallPerRise] times as far. Below
+/// neutral it still climbs back, and falls, by [step]. At or below [floor], a
+/// score above neutral falls only as far as it climbs in a turn.
 num limitRelationshipScore(
   num score,
   double? from, {
   double step = relationshipStep,
+  double? rise,
+  double? floor,
 }) {
   if (score.isNaN || score < -1 || score > 1) return score;
   final base = from ?? 0.0;
+  final up = rise ?? step;
+  var highest = base + up;
+  if (base < 0 && rise != null) {
+    final repaired = base + step < 0 ? base + step : 0.0;
+    if (repaired > highest) highest = repaired;
+  }
+  var down = step;
+  if (rise != null && base > 0 && rise * fallPerRise < down) {
+    down = rise * fallPerRise;
+  }
+  var lowest = base - down;
+  if (rise != null && floor != null && base > 0 && floor > 0) {
+    final held = (base < floor ? base : floor) - rise;
+    if (held > lowest) lowest = held;
+  }
   // The tolerance lets a move of exactly one step through.
-  if ((score - base).abs() <= step + 1e-9) return score;
-  final limited = score > base ? base + step : base - step;
+  if (score <= highest + 1e-9 && score >= lowest - 1e-9) return score;
+  final limited = score > base ? highest : lowest;
   // Without the float tail, which would reach the prompt.
   return (limited * 10000).round() / 10000;
 }
@@ -317,6 +391,8 @@ Map<String, Object?> limitRelationships(
   Map<String, Object?> before,
   String otherName, {
   double step = relationshipStep,
+  double? rise,
+  double? floor,
 }) {
   final wanted = otherName.trim().toLowerCase();
   bool about(Object? key) {
@@ -328,7 +404,13 @@ Map<String, Object?> limitRelationships(
   final limited = <String, Object?>{
     for (final MapEntry(:key, :value) in proposed.entries)
       '$key': value is num && about(key)
-          ? limitRelationshipScore(value, from, step: step)
+          ? limitRelationshipScore(
+              value,
+              from,
+              step: step,
+              rise: rise,
+              floor: floor,
+            )
           : value,
   };
   if (from != null && !limited.keys.any(about)) {
@@ -367,7 +449,10 @@ String relationshipRecentInstructions(
     final moved = after - (current ?? 0.0);
     current = after;
     if (moved.abs() <= _moved) continue;
-    if (proposal.reason == _relationshipSeedReason ||
+    // The mark of a fight or crisis is not shown, so a model cannot copy it
+    // into a proposal of its own.
+    if (proposal.reason == bondReason ||
+        proposal.reason == _relationshipSeedReason ||
         proposal.reason == _unexplainedReason) {
       continue;
     }

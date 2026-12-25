@@ -1405,6 +1405,10 @@ class DeviceTurnEngine {
             ?.relationshipDirection,
         relationships: campaign.primaryNpcState?.relationships ?? const {},
         step: RelationshipPace.step(context.relationshipPace),
+        rise: RelationshipPace.rise(context.relationshipPace),
+        bondable:
+            !relationship ||
+            !bondedRecently(campaign.primaryNpcState, context.user!.name),
       );
       proposals = judged.proposals;
       trace.judgeFilledBeat = judged.filledBeat;
@@ -1434,6 +1438,7 @@ class DeviceTurnEngine {
             ? (context.user ?? context.partner)?.name
             : null,
         step: RelationshipPace.step(context.relationshipPace),
+        rise: RelationshipPace.rise(context.relationshipPace),
         env: env,
         onRejected: (_, rejection) => npcRejections.add(rejection.problem),
       );
@@ -1833,6 +1838,7 @@ class DeviceTurnEngine {
         _ => null,
       },
       step: RelationshipPace.step(context.relationshipPace),
+      rise: RelationshipPace.rise(context.relationshipPace),
       env: env,
     );
     return (changes, _names(characters));

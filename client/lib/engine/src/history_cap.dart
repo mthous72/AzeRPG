@@ -2,7 +2,7 @@
 /// long campaign's turns validate and store a bounded amount.
 library;
 
-import 'relationship_status.dart' show RelationshipBand;
+import 'relationship_status.dart' show RelationshipBand, bondReason;
 
 /// The most mechanical changes a character's `audit_history` keeps, the
 /// newest.
@@ -28,7 +28,9 @@ List<T> capRecent<T>(List<T> items, int max) =>
 ///   player set the relationship (`relationshipSetInstructions`);
 /// - for each name in `relationships`, the first proposal that gave it the
 ///   warmest band it reached, so `warmestBand` counts the bands the dropped
-///   proposals reached. Only bands warmer than uncertain count there.
+///   proposals reached. Only bands warmer than uncertain count there;
+/// - for each name, the proposal that recorded its highest score after a
+///   fight or crisis faced together, which `bondFloor` reads (#1142).
 ///
 /// At most one proposal per name is kept for that, so the list stays
 /// bounded however long the campaign runs.
@@ -38,6 +40,7 @@ List<Object?> capUpdateHistory(List<Object?> history) {
   final uncertain = RelationshipBand.rank(RelationshipBand.uncertain);
   final keep = <int>{};
   final best = <String, (int rank, int index)>{};
+  final bonds = <String, (num score, int index)>{};
   var lastRelationships = -1;
   for (var i = 0; i < cut; i++) {
     final proposal = history[i];
@@ -48,6 +51,11 @@ List<Object?> capUpdateHistory(List<Object?> history) {
     for (final entry in relationships.entries) {
       final score = entry.value;
       if (score is! num) continue;
+      if (proposal is Map && proposal['reason'] == bondReason) {
+        final name = '${entry.key}'.trim().toLowerCase();
+        final known = bonds[name];
+        if (known == null || score > known.$1) bonds[name] = (score, i);
+      }
       final rank = RelationshipBand.rank(RelationshipBand.of(score.toDouble()));
       if (rank <= uncertain) continue;
       final name = '${entry.key}'.trim().toLowerCase();
@@ -57,6 +65,9 @@ List<Object?> capUpdateHistory(List<Object?> history) {
   }
   if (lastRelationships >= 0) keep.add(lastRelationships);
   for (final (_, index) in best.values) {
+    keep.add(index);
+  }
+  for (final (_, index) in bonds.values) {
     keep.add(index);
   }
   return [

@@ -314,7 +314,8 @@ void main() {
       expect(trace.beatAdvanced, isTrue);
       expect(await beat(), isNot(first));
       final npc = (await state.npcState(campaignId, 'npc-c'))!;
-      expect(playerScore(npc.relationships, 'Ari'), 0.15);
+      // A turn's climb at the steady pace (#1142).
+      expect(playerScore(npc.relationships, 'Ari'), 0.0076);
     });
 
     test('an unreadable judge reply does not fail the turn', () async {

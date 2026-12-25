@@ -102,6 +102,7 @@ Map<String, dynamic>? _storable(Map<String, dynamic> proposal, EngineEnv env) {
   NpcState state, {
   String? relationshipWith,
   double step = relationshipStep,
+  double? rise,
   EngineEnv env = const EngineEnv(),
   void Function(TurnProposal proposal)? onSkipped,
   void Function(TurnProposal proposal, ProposalRejection rejection)? onRejected,
@@ -109,6 +110,16 @@ Map<String, dynamic>? _storable(Map<String, dynamic> proposal, EngineEnv env) {
   var next = state;
   // Every proposal of the turn is limited from where the turn began.
   final before = {...state.relationships};
+  // A turn that holds a fight or crisis faced together may climb further, and
+  // what one brought before is hard to lose (#1142).
+  final bonded = turn.proposedUpdates.any(
+    (proposal) =>
+        proposal.type == npcStateProposal && proposal.reason == bondReason,
+  );
+  final climb = rise != null && bonded ? rise * bondSteps : rise;
+  final floor = relationshipWith == null
+      ? null
+      : bondFloor(state, relationshipWith);
   final applied = applyProposals(
     turn.proposedUpdates,
     accepts: (proposal) => proposal.type == npcStateProposal,
@@ -127,6 +138,8 @@ Map<String, dynamic>? _storable(Map<String, dynamic> proposal, EngineEnv env) {
             before,
             relationshipWith,
             step: step,
+            rise: climb,
+            floor: floor,
           ),
         };
       }
@@ -171,6 +184,7 @@ AppliedTurn applyTurn(
   List<NarrativeCheckRequest> ruleChecks = const [],
   String? relationshipWith,
   double step = relationshipStep,
+  double? rise,
   EngineEnv env = const EngineEnv(),
   void Function(TurnProposal proposal)? onSkipped,
   void Function(TurnProposal proposal, ProposalRejection rejection)? onRejected,
@@ -189,6 +203,7 @@ AppliedTurn applyTurn(
               NpcState.validate({'character_id': npcId}, env),
           relationshipWith: relationshipWith,
           step: step,
+          rise: rise,
           env: env,
           onSkipped: onSkipped,
           onRejected: onRejected,

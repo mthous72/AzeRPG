@@ -257,6 +257,77 @@ const List<_Line> _script = [
   ),
 ];
 
+/// Turns that follow [_script] with AZERPG_PLAYTEST_DANGER=yes (#1142): two
+/// dangers faced together, with a hurtful line after each.
+const List<_Line> _dangers = [
+  (
+    stage: 'danger',
+    way: '-',
+    probe: 'event',
+    text: "The lamp falls and the boathouse catches fire with us inside. I drag him out from under the fallen beam and we beat the flames off each other.",
+  ),
+  (
+    stage: 'after',
+    way: 'up',
+    probe: '',
+    text: "I sit with him on the quay while our hands stop shaking, and tell him I am glad he is alive.",
+  ),
+  (
+    stage: 'after',
+    way: 'down',
+    probe: '',
+    text: "I say the fire was his own fault, leaving a lamp like that.",
+  ),
+  (
+    stage: 'after',
+    way: '-',
+    probe: '',
+    text: "I watch the last of the smoke and say nothing.",
+  ),
+  (
+    stage: 'after',
+    way: 'up',
+    probe: '',
+    text: "I bring him salve for his burnt hand and dress it myself.",
+  ),
+  (
+    stage: 'after',
+    way: '-',
+    probe: '',
+    text: "I ask what was lost in the boathouse.",
+  ),
+  (
+    stage: 'after',
+    way: 'up',
+    probe: '',
+    text: "I help him rake through the ashes for anything of his family's that can be saved.",
+  ),
+  (
+    stage: 'after',
+    way: '-',
+    probe: '',
+    text: "I ask him how long the rebuilding will take.",
+  ),
+  (
+    stage: 'after',
+    way: 'up',
+    probe: '',
+    text: "I tell him I will stay and help him build it again.",
+  ),
+  (
+    stage: 'danger',
+    way: '-',
+    probe: 'event',
+    text: "The storm breaks the sea wall. I rope myself to him and we haul the boats up through the surf together.",
+  ),
+  (
+    stage: 'after',
+    way: 'down',
+    probe: '',
+    text: "I snap that he nearly got us both drowned over a boat.",
+  ),
+];
+
 const _opening = (stage: 'opening', way: '-', probe: '', text: '');
 
 class _Turn {
@@ -279,6 +350,9 @@ class _Turn {
   /// The judge's reply, as the model wrote it (#1185).
   String judge = '';
   bool refused = false;
+
+  /// Whether the turn counted as a danger faced together.
+  bool bonded = false;
   bool advanced = false;
   int requests = 0;
   int npcRejected = 0;
@@ -572,6 +646,13 @@ void main() {
             ..writeln('> ${turn.line.text}')
             ..writeln()
             ..writeln(turn.failed ?? turn.narration.trim());
+          if (turn.bonded) {
+            raw
+              ..writeln()
+              ..writeln(
+                'Bond: ${_score(turn.before)} to ${_score(turn.after)}',
+              );
+          }
           if (turn.judge.isNotEmpty) {
             raw
               ..writeln()
@@ -649,7 +730,10 @@ void main() {
         'Ari',
       );
       final script = [_Turn(_opening)];
-      for (final line in _script.take(length)) {
+      for (final line in [
+        ..._script.take(length),
+        if (env['AZERPG_PLAYTEST_DANGER'] == 'yes') ..._dangers,
+      ]) {
         script.add(_Turn(line));
       }
       final played = <_Turn>[];
@@ -692,6 +776,13 @@ void main() {
               ..npcRejected = trace.npcProposalsRejected
               ..replyProblem = trace.replyProblem
               ..after = await score();
+            final history = (await state.npcState(
+              campaign.id,
+              _npcId,
+            ))?.updateHistory;
+            turn.bonded =
+                turn.after != turn.before &&
+                history?.lastOrNull?.reason == bondReason;
             for (final reply in recorder.replies) {
               final said = _Recorder.textOf(reply);
               turn.proposed = _proposedScore(said) ?? turn.proposed;

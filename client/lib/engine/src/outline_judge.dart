@@ -24,7 +24,13 @@ const colder = BeatDirection.colder;
 
 /// What the judge said of one turn.
 class JudgeReply {
-  const JudgeReply({this.beat, this.needs, this.move, this.large = false});
+  const JudgeReply({
+    this.beat,
+    this.needs,
+    this.move,
+    this.large = false,
+    this.shared = false,
+  });
 
   /// `completed`, `skipped` or [beatInPlay]; null when not said.
   final String? beat;
@@ -39,6 +45,10 @@ class JudgeReply {
 
   /// Whether the move was a large one.
   final bool large;
+
+  /// Whether the two came through a fight or crisis together this turn
+  /// (#1142).
+  final bool shared;
 
   /// Whether this turn moved against what the judge said the beat needs, so
   /// the beat is not finished by it.
@@ -67,6 +77,7 @@ class JudgeReply {
       needs: one(reply['needs'], const {warmer, colder}),
       move: one(reply['move'], const {warmer, colder}),
       large: one(reply['size'], const {'large'}) != null,
+      shared: one(reply['shared'], const {'yes'}) != null,
     );
   }
 }
@@ -96,6 +107,9 @@ List<ChatMessage> judgeMessages({
       '"move": "$warmer", "$colder" or "same": how this turn changed what $npcName feels about $playerName. '
           'An insult, a betrayal or a rejection is "$colder" even when $npcName stays polite.',
     if (relationship) '"size": "small" or "large".',
+    if (relationship)
+      '"shared": "yes" only when $npcName and $playerName came through a fight, a rescue or another grave '
+          'danger or crisis together in this turn, else "no". A quarrel between the two is not one.',
   ];
   return [
     ChatMessage(
@@ -129,6 +143,10 @@ List<ChatMessage> judgeMessages({
 /// [offeredBeatId] is null when no beat was offered. [npcName] and
 /// [relationships], the NPC's scores as the turn found them, are given in a
 /// relationship campaign.
+///
+/// A fight or crisis the two came through together raises the score by
+/// [bondSteps] turns' climb, or by the reply's own rise when that is more,
+/// unless [bondable] is false or the turn moved them apart (#1142).
 ({
   List<Map<String, dynamic>> proposals,
   bool filledBeat,
@@ -144,6 +162,8 @@ applyJudge(
   String? direction,
   Map<String, Object?> relationships = const {},
   double step = relationshipStep,
+  double? rise,
+  bool bondable = true,
 }) {
   var out = [...proposals];
   final before = playerScore(relationships, playerName) ?? 0.0;
@@ -163,7 +183,13 @@ applyJudge(
   Map<String, dynamic>? fill;
   final move = judge.move;
   if (npcName != null && move != null && !out.any((p) => scored(p) != null)) {
-    final by = judge.large ? step : step / 2;
+    // Above neutral the score climbs and falls in smaller steps (#1142).
+    var furthest = step;
+    if (rise != null) {
+      if (move == warmer && before >= 0) furthest = rise;
+      if (move == colder && before > 0) furthest = rise * fallPerRise;
+    }
+    final by = judge.large ? furthest : furthest / 2;
     final score = (before + (move == warmer ? by : -by)).clamp(-1.0, 1.0);
     fill = {
       'type': npcStateProposal,
@@ -177,12 +203,39 @@ applyJudge(
     };
   }
 
+  // The score a fight or crisis faced together brings, over any other.
+  Map<String, dynamic>? bond;
+  if (npcName != null && judge.shared && bondable && move != colder) {
+    final said = [...out, ?fill].map(scored).nonNulls.lastOrNull;
+    if (said == null || said >= before) {
+      var score = (before + (rise ?? step) * bondSteps).clamp(-1.0, 1.0);
+      if (said != null && said > score) score = said;
+      final proposed = [
+        ...out,
+        ?fill,
+      ].where((proposal) => scored(proposal) != null).lastOrNull;
+      bond = {
+        'type': npcStateProposal,
+        'updates': {
+          'relationships': {
+            ...relationships,
+            if (proposed != null)
+              ..._updatesOf(proposed)['relationships'] as Map,
+            playerName: (score * 10000).round() / 10000,
+          },
+        },
+        'reason': bondReason,
+      };
+    }
+  }
+
   // A direction is about the relationship, so it counts only in such a
   // campaign.
   final way = npcName == null || direction == BeatDirection.either
       ? null
       : direction;
-  final after = [...out, ?fill].map(scored).nonNulls.lastOrNull ?? before;
+  final after =
+      [...out, ?fill, ?bond].map(scored).nonNulls.lastOrNull ?? before;
   final movedItsWay = switch (way) {
     warmer => after > before || (before >= 1.0 && move == warmer),
     colder => after < before || (before <= -1.0 && move == colder),
@@ -226,6 +279,7 @@ applyJudge(
   }
 
   if (fill != null) out.add(fill);
+  if (bond != null) out.add(bond);
   return (
     proposals: out,
     filledBeat: filledBeat,

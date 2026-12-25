@@ -315,6 +315,16 @@ void main() {
       campaign: {campaignTypeKey: type, playStyleKey: PlayStyle.narrative},
     );
 
+    // One warm turn climbs only a little above neutral (#1142), so the
+    // score starts just under "warming".
+    Future<void> nearlyWarming() => state.saveNpcState(
+      campaignId,
+      NpcState.validate({
+        'character_id': 'npc-$campaignId',
+        'relationships': {'Ari': 0.145},
+      }),
+    );
+
     DirectTurnProvider direct(List<String> replies) {
       var next = 0;
       return DirectTurnProvider(
@@ -354,6 +364,7 @@ void main() {
 
     test('in a relationship campaign lists no NPC changes (#479)', () async {
       await campaign(CampaignType.relationship);
+      await nearlyWarming();
       final provider = direct([
         reply('Edrin smiles.', [warmer]),
       ]);
@@ -371,6 +382,7 @@ void main() {
 
     test('shows the relationship with no move after a quiet turn', () async {
       await campaign(CampaignType.relationship);
+      await nearlyWarming();
       final provider = direct([
         reply('Edrin smiles.', [warmer]),
         reply('Time passes.'),
