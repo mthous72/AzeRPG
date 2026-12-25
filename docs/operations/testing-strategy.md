@@ -92,9 +92,10 @@ By the owner's decision of 2026-12-22, don't spend money on playtest keys: don't
 playtest below on a paid model. Dry runs against `tools/fake_openrouter.py` cost nothing. The
 instructions stay for if the decision changes.
 
-Exception, by the owner on 2026-12-24: `qwen/qwen4-35b-a3b` may be used for paid runs. On 2026-12-25
-the owner also asked for the #1141 playtest on `deepseek/deepseek-v4.1-flash-1214`. Any other paid
-run still needs the owner's go-ahead.
+Exceptions, by the owner: `qwen/qwen4-35b-a3b` (2026-12-24) and `deepseek/deepseek-v4.1-flash-1214`
+(2026-12-25) may be used for paid runs, for any issue. Any other paid run still needs the owner's
+go-ahead. That includes the long-run playtest's simulated player, which is Claude Haiku 5.5 unless
+`AZERPG_PLAYTEST_PLAYER_MODEL` names another: set it to one of these two.
 
 ## Recall playtest
 

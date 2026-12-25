@@ -263,7 +263,7 @@ class _ModelPickerDialogState extends State<ModelPickerDialog> {
 }
 
 /// One of OpenRouter's models in a list: name, ID, prices and whether it
-/// is free or expensive.
+/// is free, expensive or recommended (#1187).
 class ModelTile extends StatelessWidget {
   const ModelTile({
     required this.model,
@@ -297,6 +297,16 @@ class ModelTile extends StatelessWidget {
         children: [
           Text('${model.id}\n${priceLine(model)}'),
           if (tag != null) Wrap(children: [tag]),
+          if (model.isRecommended)
+            Wrap(
+              children: [
+                _Tag(
+                  'Recommended: low cost, and reliable in long stories',
+                  color: colors.primary,
+                  icon: Icons.star_outline,
+                ),
+              ],
+            ),
         ],
       ),
       isThreeLine: true,
