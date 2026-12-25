@@ -509,6 +509,7 @@ LoadedCampaignContext loadCampaignContext({
   double? partnerScore,
   String relationshipPace = RelationshipPace.steady,
   bool arcEnding = false,
+  bool raisePursuit = false,
   bool narrationStyle = false,
   bool npcRules = true,
   bool npcActivity = false,
@@ -647,6 +648,10 @@ LoadedCampaignContext loadCampaignContext({
       if (openingIdea.isNotEmpty) openingIdea,
       if (sceneDanger.isNotEmpty) sceneDanger,
       if (fight != null && fight.isNotEmpty) fight,
+      // The NPC comes back to their own aim (#1150).
+      if (raisePursuit && npcActivity && primary != null)
+        if (campaign.primaryNpcState?.pursuit case final pursuit?)
+          pursuitCue(primary.name, pursuit),
       // The ending the player chose once the arc finished (#1156).
       if (arcEnding && relationship && primary != null && user != null)
         arcEndingInstructions(primary.name, user.name),

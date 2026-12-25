@@ -18,3 +18,20 @@ const npcActivityContract =
     'Each replaces the old line. Set them when the scene changes them, not every turn. '
     'When a line is listed in the character section, the NPC carries on with that activity unless something truly interrupts it, '
     'and may return to an interrupted pursuit later without being prompted.';
+
+/// Every this many turns the narrator is told to bring the NPC back to
+/// their pursuit (#1150). Left in the character section alone, a small model
+/// mostly forgets it.
+const pursuitEvery = 3;
+
+/// Whether turn [number] of a campaign, counted from 1, is one on which the
+/// NPC comes back to their pursuit.
+bool pursuitDue(int number) => number % pursuitEvery == 0;
+
+/// Added to such a turn's instructions for [npcName], who is after
+/// [pursuit].
+String pursuitCue(String npcName, String pursuit) =>
+    'On this turn $npcName comes back to what they are after: $pursuit. '
+    'Answer the action first, then have $npcName act on it or speak of it in '
+    'their own way. Leave it for later only when something urgent is '
+    'happening.';
