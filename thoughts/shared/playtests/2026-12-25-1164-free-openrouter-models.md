@@ -33,6 +33,6 @@ The three tries were 18 seconds apart. `recursive/flint-v1.1:free` in detail:
 #1164 asks for a real story turn on each.
 
 - **Google AI Studio** (`gemini-3-flash-preview`): **not run**, it needs a Google key.
-- **OpenRouter** (`deepseek/deepseek-v4.1-flash-1214`, the owner's new default): done, in the [#1141 playtest](2026-12-25-1141-relationship-deepseek.md). Four full runs finished on a copy with a trial fix for the speaker-tag fault. Main has since had its own fix (#1182), and this model has not been played again on it.
+- **OpenRouter** (`deepseek/deepseek-v4.1-flash-1214`, the owner's new default): done, in the [#1141 playtest](2026-12-25-1141-relationship-deepseek.md). Four full runs finished on a copy with a trial fix for the speaker-tag fault. Played again on this branch with main's own fix (#1182): the opening and the first five turns of that script, no turn failed, $0.0022. Turn 2 opened with a speaker tag, which used to fail.
 
 Google was asked for its model list with a made-up key. It answers 400 "Please pass a valid API key", not 401, so the app now reads that as a rejected key.
