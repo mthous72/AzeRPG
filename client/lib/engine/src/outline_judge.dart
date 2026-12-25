@@ -164,8 +164,12 @@ applyJudge(
   Map<String, dynamic>? fill;
   final move = judge.move;
   if (npcName != null && move != null && !out.any((p) => scored(p) != null)) {
-    // A climb above neutral is slower than a fall (#1142).
-    final furthest = move == warmer && before >= 0 ? rise ?? step : step;
+    // Above neutral the score climbs and falls in smaller steps (#1142).
+    var furthest = step;
+    if (rise != null) {
+      if (move == warmer && before >= 0) furthest = rise;
+      if (move == colder && before > 0) furthest = rise * fallPerRise;
+    }
     final by = judge.large ? furthest : furthest / 2;
     final score = (before + (move == warmer ? by : -by)).clamp(-1.0, 1.0);
     fill = {

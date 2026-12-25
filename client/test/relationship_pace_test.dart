@@ -72,14 +72,31 @@ void main() {
     }
   });
 
-  test('a fall, and a climb back to neutral, keep the pace\'s step', () {
+  test('above neutral one fall undoes at most four turns of climbing', () {
     num moved(num to, double from) =>
         limitRelationshipScore(to, from, step: 0.15, rise: 0.01);
 
-    expect(moved(-1, 0.4), 0.25);
+    expect(moved(-1, 0.4), 0.36);
+    expect(moved(-1, 0), -0.15);
+    expect(moved(-1, -0.4), -0.55);
     expect(moved(1, -0.4), -0.25);
     expect(moved(1, -0.05), 0.0);
     expect(moved(1, 0), 0.01);
+  });
+
+  test('a climb and a fall below neutral keep the pace\'s step', () {
+    for (final pace in RelationshipPace.values) {
+      final step = RelationshipPace.step(pace);
+      num moved(num to) => limitRelationshipScore(
+        to,
+        -0.5,
+        step: step,
+        rise: RelationshipPace.rise(pace),
+      );
+
+      expect(moved(1), closeTo(-0.5 + step, 1e-9), reason: pace);
+      expect(moved(-1), closeTo(-0.5 - step, 1e-9), reason: pace);
+    }
   });
 
   test('only slow and quick add a line to the prompt', () {

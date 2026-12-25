@@ -293,12 +293,17 @@ String relationshipScoreContract(String npcName, String playerName) =>
 /// steps" is in the prompt; this holds the model to it.
 const relationshipStep = 0.15;
 
+/// How many turns of climbing one turn's fall can undo above neutral
+/// (#1142).
+const fallPerRise = 4;
+
 /// [score], a model's new score, moved no further than [step] from [from],
 /// the score as the turn found it, where null reads as 0.0. A score outside
 /// -1 to 1 is returned as it is, for validation to refuse.
 ///
-/// With [rise], a climb goes only that far in a turn above neutral (#1142);
-/// below it, it still climbs back to neutral by [step].
+/// With [rise], a climb goes only that far in a turn above neutral (#1142),
+/// and a fall from above neutral only [fallPerRise] times as far. Below
+/// neutral it still climbs back, and falls, by [step].
 num limitRelationshipScore(
   num score,
   double? from, {
@@ -313,7 +318,11 @@ num limitRelationshipScore(
     final repaired = base + step < 0 ? base + step : 0.0;
     if (repaired > highest) highest = repaired;
   }
-  final lowest = base - step;
+  var down = step;
+  if (rise != null && base > 0 && rise * fallPerRise < down) {
+    down = rise * fallPerRise;
+  }
+  final lowest = base - down;
   // The tolerance lets a move of exactly one step through.
   if (score <= highest + 1e-9 && score >= lowest - 1e-9) return score;
   final limited = score > base ? highest : lowest;
