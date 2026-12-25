@@ -53,6 +53,7 @@ class DeviceTurnEngine {
     this.heatStyle = heatStyleBuild,
     this.npcRules = true,
     this.dealPrompts = startingPromptsDefault,
+    this.stallMoves = true,
     this.meaning,
   });
 
@@ -64,6 +65,10 @@ class DeviceTurnEngine {
   /// points dealt each turn (#834).
   final bool npcRules;
   final bool dealPrompts;
+
+  /// Whether a stalled relationship scene gives the NPC a move (#1157);
+  /// off only for a playtest that compares with none.
+  final bool stallMoves;
 
   /// The campaign is not in the local database.
   static const campaignNotFound = 'campaign_not_found';
@@ -627,7 +632,8 @@ class DeviceTurnEngine {
         relationshipPace: context.relationshipPace,
         // A stalled scene gives the NPC a move (#1157).
         npcMove:
-            !opening &&
+            stallMoves &&
+                !opening &&
                 turnId != null &&
                 relationship &&
                 !campaign.isGameMaster &&

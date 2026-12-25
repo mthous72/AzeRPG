@@ -132,6 +132,7 @@ class DirectTurnProvider implements TurnProvider {
     this.meaning,
     this.npcRules = true,
     this.dealPrompts = startingPromptsDefault,
+    this.stallMoves = true,
     this.profileFor = modelProfileFor,
     DiagnosticLogger? logger,
   }) : _models =
@@ -156,6 +157,9 @@ class DirectTurnProvider implements TurnProvider {
   /// turns them off to play its baselines.
   final bool npcRules;
   final bool dealPrompts;
+
+  /// See [DeviceTurnEngine.stallMoves].
+  final bool stallMoves;
 
   /// Whether a saved turn brings the campaign's story summary up to date
   /// (#475).
@@ -259,6 +263,7 @@ class DirectTurnProvider implements TurnProvider {
       explicitModeAllowed: explicitModeAllowed,
       npcRules: npcRules,
       dealPrompts: dealPrompts,
+      stallMoves: stallMoves,
       meaning: meaning,
     );
     final id = turnId ?? newRequestId();

@@ -29,7 +29,8 @@
 // AZERPG_PLAYTEST_PACE (slow, steady or quick, default steady),
 // AZERPG_PLAYTEST_MAX_OUTPUT (raise it for a model that always reasons) and
 // AZERPG_PLAYTEST_WAIT (seconds between turns, for a free model's limit) and
-// AZERPG_PLAYTEST_JUDGE (yes to judge each turn, #1185).
+// AZERPG_PLAYTEST_JUDGE (yes to judge each turn, #1185) and
+// AZERPG_PLAYTEST_STALL_MOVE (no to give a stalled scene no move, #1157).
 import 'dart:convert';
 import 'dart:io';
 
@@ -724,6 +725,7 @@ void main() {
         store: LocalTurnStore(database, recapLabel: 'Recap'),
         models: SingleClientModels(client),
         outlineJudge: env['AZERPG_PLAYTEST_JUDGE'] == 'yes',
+        stallMoves: env['AZERPG_PLAYTEST_STALL_MOVE'] != 'no',
       );
       Future<double?> score() async => playerScore(
         (await state.npcState(campaign.id, _npcId))?.relationships,
