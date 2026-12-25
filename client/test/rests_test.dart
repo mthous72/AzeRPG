@@ -523,6 +523,15 @@ void main() {
       expect(result.rejected, isEmpty);
     });
 
+    test('an amount of 0 is passed over', () {
+      final result = apply([
+        change(longRestChange, amount: 0),
+      ], player: caster(current: 3));
+
+      expect(result.rejected, isEmpty);
+      expect(ari(result).hitPointsCurrent, 20);
+    });
+
     test('a field it does not have is refused', () {
       final result = apply([
         change(longRestChange, amount: 2),

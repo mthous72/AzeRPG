@@ -540,7 +540,9 @@ MechanicalResult applyMechanicalProposals(
           ...proposal.json,
           'payload': {
             for (final MapEntry(:key, :value) in proposal.payload.entries)
-              if (key != 'severity') key: value,
+              // A trap is often named the way healing is (#1204): the roll
+              // needs neither.
+              if (!const {'severity', 'with', 'by'}.contains(key)) key: value,
             'amount': harm.roll(severity, index),
           },
         });
@@ -1054,6 +1056,12 @@ _RestChange _readRest(
   final payload = proposal.payload;
   final change = payload['change'] as String;
   final allowed = switch (change) {
+    // An amount of 0 says nothing about a long rest (#1204).
+    longRestChange when payload['amount'] == 0 => {
+      'character',
+      'change',
+      'amount',
+    },
     resourceSpentChange ||
     resourceRestoredChange => {'character', 'change', 'resource', 'amount'},
     shortRestChange => {'character', 'change', 'amount', 'hit_die'},
