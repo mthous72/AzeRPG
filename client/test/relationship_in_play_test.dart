@@ -476,6 +476,10 @@ void main() {
         'Edrin is warming to you (closer this turn)',
       ]);
       expect(systemOf(requests.first), isNot(contains('The player has set')));
+      expect(
+        systemOf(requests.first),
+        contains(relationshipMannerInstructions),
+      );
       final entries = await journal(id);
 
       await npcState.setRelationship(id, RelationshipBand.wary);

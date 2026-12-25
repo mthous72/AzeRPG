@@ -36,6 +36,14 @@ const relationshipInstructions =
     'Let the NPC\'s trust, feelings and opinions change slowly and believably, through what happens between them, '
     'and let the NPC disagree, hold back or say no.';
 
+/// Keeps a cold, angry or difficult NPC that way (#1201): without it a
+/// friendly player wears the manner off within a few turns.
+const relationshipMannerInstructions =
+    'Keep the primary NPC\'s manner as their character card describes it, in how they speak and in what they do, '
+    'however long the conversation goes. Friendliness alone does not change it. '
+    'A warmer relationship changes how much they let show, not who they are: '
+    'a guarded or difficult person stays guarded or difficult, and softens in their own way.';
+
 /// [relationshipInstructions] for a game master story (#783): the story
 /// follows the relationship between [first] and [second], two NPCs, and
 /// there is no player character.

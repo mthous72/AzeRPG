@@ -569,6 +569,8 @@ LoadedCampaignContext loadCampaignContext({
       // Hidden tags saying who speaks each quoted line (#895).
       if (speakers != null) speakerTagContract,
       if (relationship && !gameMaster) relationshipInstructions,
+      // The card's manner holds as the relationship grows (#1201).
+      if (relationship && !gameMaster) relationshipMannerInstructions,
       if (pair) gameMasterRelationshipInstructions(primary.name, partner.name),
       if (pair) relationshipScoreContract(primary.name, partner.name),
       if (pair)
