@@ -22,7 +22,8 @@
 //   $env:AZERPG_PLAYTEST_CONFIRM = 'yes'
 //   flutter test tool/playtest/relationship_playtest_test.dart
 //
-// Settings: AZERPG_PLAYTEST_KEY, AZERPG_PLAYTEST_MODEL (an OpenRouter model),
+// Settings: AZERPG_PLAYTEST_KEY, AZERPG_PLAYTEST_MODEL, AZERPG_PLAYTEST_PROVIDER
+// (a bundled catalog ID, such as google-ai-studio; OpenRouter when unset),
 // AZERPG_PLAYTEST_CONFIRM, AZERPG_PLAYTEST_OUT, AZERPG_PLAYTEST_RUNS (default
 // 1), AZERPG_PLAYTEST_TURNS (the first so many of the script),
 // AZERPG_PLAYTEST_PACE (slow, steady or quick, default steady),
@@ -31,6 +32,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:azerpg_client/services/provider_catalog.dart';
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/campaigns/relationship_pace_service.dart';
@@ -514,7 +516,17 @@ void main() {
       return;
     }
     final keyStore = InMemorySecureKeyStore();
-    final provider = InferenceProvider.openRouter;
+    final id = env['AZERPG_PLAYTEST_PROVIDER']?.trim() ?? '';
+    final provider = id.isEmpty
+        ? InferenceProvider.openRouter
+        : ProviderCatalog.fromJson(
+                jsonDecode(
+                  File('assets/providers/free-providers.json')
+                      .readAsStringSync(),
+                ),
+              ).providers
+              .firstWhere((p) => p.id == id)
+              .toInferenceProvider(setup: const {});
     await keyStore.writeProviderKey(provider.id, key);
     final recorder = _Recorder(http.Client());
     final client = buildInferenceClient(

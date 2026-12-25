@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/character_generator.dart';
 import 'package:azerpg_client/services/campaigns/campaign_fill_generator.dart';
+import 'package:azerpg_client/services/inference_client.dart';
+import 'package:azerpg_client/services/inference_provider.dart';
 import 'package:azerpg_client/services/local_database_io.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/portable/campaign_bundle.dart';
@@ -256,6 +258,28 @@ void main() {
         'enum': CampaignField.playStyle.options,
       });
       expect(schema['required'], isNot(contains('relationship_start')));
+    });
+
+    test('a Google model thinks as little as it can, with no schema', () async {
+      final client = InferenceClient(
+        provider: const InferenceProvider(
+          id: InferenceProvider.googleAiStudioId,
+          name: 'Google AI Studio',
+          baseUrl: 'https://example.test/v1',
+          reasoning: ReasoningControl.googleEffort,
+        ),
+        model: 'gemini-3-flash-preview',
+        readKey: () async => 'test',
+        httpClient: answering('{}'),
+      );
+      await client.generateStructured(
+        systemPrompt: 's',
+        userMessage: 'u',
+        schema: const {'type': 'object'},
+      );
+      expect(sent.single['reasoning_effort'], 'minimal');
+      expect(sent.single['max_tokens'], 4096);
+      expect(sent.single, isNot(contains('response_format')));
     });
 
     test('another model is asked as before', () async {

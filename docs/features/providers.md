@@ -43,8 +43,9 @@ be tested, and off for a rejected one. A saved key that **Test key** finds rejec
 until it is tested OK or replaced; this is remembered only while the page is open. Under **Continue**
 the page says when the story model is paid: OpenRouter's default model, any other OpenRouter model
 without `:free`, and the paid providers. OpenRouter's own page says its default model is paid.
-Setup has no free choice for OpenRouter, whose free models were too busy to rely on; both pages send
-a player who wants to play for free to Google AI Studio.
+Setup has no free choice for OpenRouter, whose free models were too busy to rely on. Both pages say
+Google AI Studio has a free tier, and setup adds that turns are charged when the player's Google
+project has billing on.
 
 OpenRouter's default model is Qwen4 35B A3B (`qwen/qwen4-35b-a3b`) since 2026-12-25 (#1192); it was
 Claude Haiku 5.5. New campaigns saved with "Default" play it. Campaigns made before keep Claude

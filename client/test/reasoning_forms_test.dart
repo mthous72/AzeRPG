@@ -63,6 +63,25 @@ void main() {
     expect(anthropicLightThinking('gpt-5'), isEmpty);
   });
 
+  test('Google AI Studio: the lowest effort each model accepts (#1164)', () {
+    for (final (model, effort) in [
+      ('gemini-3-flash-preview', 'minimal'),
+      ('gemini-3.1-flash-lite', 'minimal'),
+      ('gemini-3.5-flash-lite', 'minimal'),
+      ('gemini-3.6-flash', 'minimal'),
+      ('gemma-4-26b-a4b-it', 'minimal'),
+      ('models/Gemma-4-31b-it', 'minimal'),
+      // These refuse `minimal`.
+      ('gemini-3.8-flash', 'low'),
+      ('gemini-4-hydrogen', 'low'),
+      ('gemini-9-new', 'low'),
+    ]) {
+      expect(lightReasoningFields(ReasoningControl.googleEffort, model), {
+        'reasoning_effort': effort,
+      }, reason: model);
+    }
+  });
+
   test('IDs are compared lower-case, without a provider/ prefix', () {
     expect(openAiLightestEffort('openai/GPT-5.4-Mini'), 'none');
     expect(xaiLightestEffort('x-ai/Grok-4.3'), 'none');

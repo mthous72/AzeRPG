@@ -20,7 +20,7 @@ What was wrong before:
 - **Campaign fill:** the prompt shows the allowed values as a list, and the model often answered with a list (`["adventure"]`). The app then left the field empty, without a word.
 - **Generated character:** one reply spent its 2,048 tokens on reasoning, and one was not valid JSON.
 
-Both requests went out without the model's profile. They now carry a JSON schema, no reasoning and a 4,096-token limit. The other one-piece requests lost their reasoning and gained the limit too. Other models are sent what they were.
+Both requests went out without the model's profile. They now carry a JSON schema, no reasoning and a 4,096-token limit. The other one-piece requests lost their reasoning and gained the limit too. Google AI Studio's models, which got a profile the same day (#1164), get the same limit and their lightest thinking, but no schema; that was not measured. Other models are sent what they were.
 
 The outline's request did not change, so its two columns are one measure: 96 of 100. The four failures were one timeout and three replies the app refused after asking three times. For people named in a card, two replies came back all but empty. Before the change none of 20 did and after it 3 of 80 failed, too few to tell whether leaving out the reasoning is why.
 

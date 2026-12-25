@@ -665,7 +665,9 @@ class InferenceClient extends ChatClient {
     messages: messages,
     // OpenAI and xAI are sent none: it has not been tried with them.
     schema: switch (provider.reasoning) {
-      ReasoningControl.openRouter || ReasoningControl.none => schema,
+      ReasoningControl.openRouter ||
+      ReasoningControl.googleEffort ||
+      ReasoningControl.none => schema,
       _ => null,
     },
     model: model,
@@ -707,7 +709,10 @@ class InferenceClient extends ChatClient {
             if (narrates) 'presence_penalty': ?profile.presencePenalty,
             if (profile.pinHost) 'session_id': sessionId,
             if (!lightReasoning && profile.reasoningEffort != null)
-              'reasoning': {'effort': profile.reasoningEffort},
+              if (provider.reasoning == ReasoningControl.openRouter)
+                'reasoning': {'effort': profile.reasoningEffort}
+              else
+                'reasoning_effort': profile.reasoningEffort,
           },
           model: model,
           temperature: temperature,

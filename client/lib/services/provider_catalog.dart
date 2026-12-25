@@ -197,7 +197,16 @@ class CatalogProvider {
       }
       return value;
     });
-    return InferenceProvider(id: id, name: name, baseUrl: url);
+    return InferenceProvider(
+      id: id,
+      name: name,
+      baseUrl: url,
+      // Its models think before they answer, unlike most of the catalog's,
+      // and their thinking counts toward the output limit (#1164).
+      reasoning: id == InferenceProvider.googleAiStudioId
+          ? ReasoningControl.googleEffort
+          : ReasoningControl.none,
+    );
   }
 
   /// The start of every custom provider's ID (#447), which no catalog

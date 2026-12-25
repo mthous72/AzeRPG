@@ -193,7 +193,8 @@ class _ProvidersPageState extends State<ProvidersPage> {
             child: Text(
               keyStep
                   ? 'Pick a provider, get a key from its site, paste it '
-                        'here. To play for free, pick Google AI Studio.'
+                        'here. Google AI Studio has a free tier. If your '
+                        'Google project has billing on, turns are charged.'
                   : 'Tap a provider to add its key.',
               key: const Key('providers-where-keys'),
             ),

@@ -43,23 +43,23 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 - **Local usage log** with a launch notice and opt-out (#967, [ADR-024](decisions/ADR-024-local-usage-log.md)).
 - **Long-campaign memory search:** stored facts and older turn text are searched by the player's action, the recap is told which facts and names to keep, and recall was measured at depth and in other words (#996, #998, #999, #1001, #1004, #1007, #1012). #1013 and #1014 were closed as not planned. An optional on-device model also finds memories by meaning, offered under Tools and on the home screen (#1083, #1085, #1088, #1092, [ADR-025](decisions/ADR-025-on-device-memory-model.md)).
 - **Content and relationships:** the prompt states the NPC's current feeling and why it changed, a score moves a limited amount a turn, new campaigns send the content limits they show, a relationship pace setting, and the adults-only rule on all generating requests with character age recorded (#1045 to #1050). New campaigns default to Relationship (#1067).
-- **Providers and models:** the Providers page lists only your providers, one page chooses a campaign's models, and provider costs and data rates are said up front (#1057, #1058, #1059, #1063). Qwen4 35B has a profile that stopped its turns failing in a 300-turn playtest ([#1162](research/issue-1162-qwen4-profile.md)).
+- **Providers and models:** the Providers page lists only your providers, one page chooses a campaign's models, and provider costs and data rates are said up front (#1057, #1058, #1059, #1063). Qwen4 35B has a profile that stopped its turns failing in a 300-turn playtest ([#1162](research/issue-1162-qwen4-profile.md)), and is OpenRouter's default for new campaigns ([#1192](research/issue-1192-qwen4-default.md)); older campaigns keep Claude Haiku 5.5.
 - **Random encounters and fights:** a small request before each reply places the scene on a danger grid (#1080) and the engine rolls encounters (off by default), and in D&D 5e campaigns the engine rolls attacks, damage and healing (epic #1077: #1078, #1079, #1081). A bard can give a companion Bardic Inspiration (#1086), and a battle panel shows what everyone in a fight has left (#1089). The danger score moved into the referee request (#1129), trap or fall damage is kept on a turn with a rolled attack (#1113), and the player is told when a fight proposal is refused (#1114).
 - **Replies the app could not read or showed wrongly (2026-12-25, from the relationship playtest #1141):** state updates shown as story text (#1174), a story that opens with a speaker tag (#1181), a line with no closing quote mark (#1175), broken tags (#1176) and stray braces after speech (#1184). Characters have an optional pronouns field (#1177).
+- **A first turn that works (#1164):** a key is tested when it is saved, setup says when a model is paid, Groq is no longer suggested, and Google AI Studio's models no longer think until a reply is cut off ([note](../thoughts/shared/playtests/2026-12-25-1164-free-openrouter-models.md)).
 
 ## Next up
 
 The owner sets the order. This order was set on 2026-12-25, after the relationship playtest (#1141) on Qwen4 35B and DeepSeek V4.1 Flash ([first note](../thoughts/shared/playtests/2026-12-24-1141-relationship.md), [second note](../thoughts/shared/playtests/2026-12-25-1141-relationship-deepseek.md)). Relationship play comes before D&D 5e, because Relationship is the default for new campaigns (#1067). Three epics are open: relationship play with depth (#1140), D&D 5e mechanics for a full adventure (#1108) and a Get started page (#1163).
 
-Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on Qwen4 35B are allowed; any other paid run needs the owner's go-ahead.
+Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on Qwen4 35B and DeepSeek V4.1 Flash are allowed; any other paid run needs the owner's go-ahead.
 
 ### Now
 
-1. **A first turn that works and costs what the player expects (#1164, in progress):** first find which free models can finish a story turn. In the playtest none of four could: three were rate limited and one never finished its opening. Then test a key when it is saved, and never start a free choice on a paid model.
-2. **First-run baseline (#1169, first part only):** count taps, screens and minutes to a first reply before anything changes.
-3. **D&D 5e playtest (#1109):** fights, spells, rests and loot, on Qwen4 35B. Its results order the D&D epic.
-4. **Secure storage upgrade checks (#1171):** the manual `flutter_secure_storage` checks on Windows and Android ([plan](plans/issue-590-secure-storage-upgrade.md)).
-5. **The user journeys' campaign type (#1161).**
+1. **First-run baseline (#1169, first part only):** count taps, screens and minutes to a first reply before anything changes.
+2. **D&D 5e playtest (#1109):** fights, spells, rests and loot, on Qwen4 35B. Its results order the D&D epic.
+3. **Secure storage upgrade checks (#1171):** the manual `flutter_secure_storage` checks on Windows and Android ([plan](plans/issue-590-secure-storage-upgrade.md)).
+4. **The user journeys' campaign type (#1161).**
 
 ### Next
 

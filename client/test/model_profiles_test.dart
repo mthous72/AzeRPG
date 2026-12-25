@@ -90,7 +90,7 @@ class _Game {
 }
 
 void main() {
-  test('only Qwen4 35B A3B on OpenRouter has a profile', () {
+  test('on OpenRouter, only Qwen4 35B A3B has a profile', () {
     for (final id in [_qwen, '$_qwen:nitro', ' Qwen/Qwen4-35B-A3B ']) {
       expect(
         modelProfileFor(InferenceProvider.openRouter, id),
@@ -128,6 +128,81 @@ void main() {
     expect(defaultOutputTokensFor('openrouter', null), 4096);
     expect(defaultOutputTokensFor('openrouter', ' '), 4096);
     expect(defaultOutputTokensFor('openai', _qwen), 2048);
+  });
+
+  group('Google AI Studio (#1164)', () {
+    const google = InferenceProvider(
+      id: InferenceProvider.googleAiStudioId,
+      name: 'Google AI Studio',
+      baseUrl: 'https://google.test/v1',
+      reasoning: ReasoningControl.googleEffort,
+    );
+
+    test("has Qwen4's limits on reasoning", () {
+      for (final model in ['gemini-3-flash-preview', 'gemma-4-31b-it']) {
+        final profile = modelProfileFor(google, model);
+        expect(profile.maxOutputTokens, qwen4Profile.maxOutputTokens);
+        expect(
+          profile.reasoningMaxOutputTokens,
+          qwen4Profile.reasoningMaxOutputTokens,
+        );
+        expect(profile.lightSummaries, qwen4Profile.lightSummaries);
+      }
+      expect(
+        modelProfileFor(google, 'gemini-3-flash-preview').reasoningEffort,
+        qwen4Profile.reasoningEffort,
+      );
+      // Gemma refuses it.
+      expect(modelProfileFor(google, 'gemma-4-31b-it').reasoningEffort, isNull);
+
+      const id = InferenceProvider.googleAiStudioId;
+      expect(defaultOutputTokensFor(id, null), 4096);
+      expect(defaultOutputTokensFor(id, 'gemma-4-31b-it'), 4096);
+      expect(defaultOutputTokensFor(id, null, reasoning: true), 12288);
+    });
+
+    test('a story request sends the effort in its own field', () async {
+      final bodies = <Map<String, dynamic>>[];
+      Future<Map<String, dynamic>> ask(
+        String model, {
+        required bool light,
+      }) async {
+        final client = InferenceClient(
+          provider: google,
+          readKey: () async => 'g',
+          httpClient: MockClient.streaming((request, body) async {
+            bodies.add(
+              jsonDecode(await utf8.decoder.bind(body).join())
+                  as Map<String, dynamic>,
+            );
+            return _Game.ok();
+          }),
+        );
+        await client
+            .streamStory(
+              messages: _messages,
+              profile: modelProfileFor(google, model),
+              sessionId: 's',
+              schema: turnReplySchema(),
+              model: model,
+              lightReasoning: light,
+            )
+            .drain<void>();
+        return bodies.last;
+      }
+
+      final light = await ask('gemini-3-flash-preview', light: true);
+      expect(light['reasoning_effort'], 'minimal');
+      // Only what Google takes: none of OpenRouter's fields, and no schema.
+      for (final field in ['reasoning', 'session_id', 'response_format']) {
+        expect(light.keys, isNot(contains(field)));
+      }
+      final full = await ask('gemini-3-flash-preview', light: false);
+      expect(full['reasoning_effort'], 'low');
+      expect(full.keys, isNot(contains('reasoning')));
+      final gemma = await ask('gemma-4-31b-it', light: false);
+      expect(gemma.keys, isNot(contains('reasoning_effort')));
+    });
   });
 
   group('a Qwen4 story turn', () {
