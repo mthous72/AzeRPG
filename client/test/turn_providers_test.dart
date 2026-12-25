@@ -140,12 +140,9 @@ void main() {
       // A replayed turn sends no request, so it names no model.
       await play('t-1');
 
-      expect(requested, [
-        'anthropic/claude-haiku-5.5',
-        'anthropic/claude-3.5-sonnet',
-      ]);
+      expect(requested, ['qwen/qwen4-35b-a3b', 'anthropic/claude-3.5-sonnet']);
       expect(logged(), [
-        'anthropic/claude-haiku-5.5',
+        'qwen/qwen4-35b-a3b',
         'anthropic/claude-3.5-sonnet',
         null,
       ]);

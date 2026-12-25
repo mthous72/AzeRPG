@@ -257,6 +257,7 @@ void main() {
         sx5: Sx5Loader(sourceUrl: ''),
         narrativeChecks: true,
         openRouter: OpenRouterClient(
+          model: previousDefaultModel,
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
             requests.add(

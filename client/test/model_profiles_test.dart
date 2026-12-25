@@ -124,7 +124,9 @@ void main() {
     expect(defaultOutputTokensFor('openrouter', _qwen), 4096);
     expect(defaultOutputTokensFor('openrouter', _qwen, reasoning: true), 12288);
     expect(defaultOutputTokensFor('openrouter', _otherModel), 2048);
-    expect(defaultOutputTokensFor('openrouter', null), 2048);
+    // The default model is Qwen4 (#1192).
+    expect(defaultOutputTokensFor('openrouter', null), 4096);
+    expect(defaultOutputTokensFor('openrouter', ' '), 4096);
     expect(defaultOutputTokensFor('openai', _qwen), 2048);
   });
 

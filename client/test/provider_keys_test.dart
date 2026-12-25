@@ -272,7 +272,11 @@ void main() {
 
       final client = services.clientFor(InferenceProvider.openRouter);
       expect(client, same(services.openRouterClient));
-      await client.generate(systemPrompt: 's', userMessage: 'u');
+      await client.generate(
+        systemPrompt: 's',
+        userMessage: 'u',
+        model: 'openai/gpt-4o-mini',
+      );
 
       expect(store.readIds, ['openrouter']);
       expect(requests.single.url.host, 'openrouter.ai');

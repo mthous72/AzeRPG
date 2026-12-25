@@ -121,7 +121,9 @@ void main() {
     }
 
     test('OpenRouter', () async {
+      // A model with no profile (#1162).
       ChatClient build(http.Client http) => OpenRouterClient(
+        model: 'anthropic/claude-haiku-5.5',
         keyStore: FakeKeyStore(key: 'sk-or-v1-test'),
         httpClient: http,
       );

@@ -218,7 +218,7 @@ void main() {
         final record = records.single;
         expect(record.fields['event'], campaignModelChangedEvent);
         expect(record.fields['model'], 'anthropic/claude-3.5-sonnet');
-        expect(record.fields['previous_model'], 'anthropic/claude-haiku-5.5');
+        expect(record.fields['previous_model'], 'qwen/qwen4-35b-a3b');
         expect(record.fields['temperature'], 0.7);
         expect(record.fields['max_output_tokens'], 2048);
         expect(record.toJson(), isNot(contains(campaignId)));
@@ -244,10 +244,7 @@ void main() {
     test('the next turn reads the new model', () async {
       await saveCampaignRows(database, campaignId);
       final before = await loadEngineCampaign(database, campaignId);
-      expect(
-        effectiveModelSettings(before!).model,
-        'anthropic/claude-haiku-5.5',
-      );
+      expect(effectiveModelSettings(before!).model, 'qwen/qwen4-35b-a3b');
 
       await service.set(
         campaignId,
@@ -421,7 +418,7 @@ void main() {
 
       final difference = check!.differences.single;
       expect(difference.task, ModelTask.turns);
-      expect(difference.campaign, 'anthropic/claude-haiku-5.5 on OpenRouter');
+      expect(difference.campaign, 'qwen/qwen4-35b-a3b on OpenRouter');
       expect(difference.defaults, 'Grok 4.3 on xAI (Grok)');
     });
 
@@ -628,7 +625,7 @@ void main() {
       // sides, so the story turns' line says it all.
       expect(
         tester.widget<Text>(find.byKey(const Key('model-defaults-text'))).data,
-        'This campaign uses anthropic/claude-haiku-5.5 on OpenRouter. '
+        'This campaign uses qwen/qwen4-35b-a3b on OpenRouter. '
         'Your default is Grok 4.3 on xAI (Grok).',
       );
     });
@@ -647,7 +644,7 @@ void main() {
 
       expect(
         tester.widget<Text>(find.byKey(const Key('model-defaults-text'))).data,
-        'This campaign uses anthropic/claude-haiku-5.5 on OpenRouter. '
+        'This campaign uses qwen/qwen4-35b-a3b on OpenRouter. '
         'Your default is Grok 4.3 on xAI (Grok).\n'
         'Character cards: Llama 3.3 70B on Groq; your default is '
         'Grok 4.3 on xAI (Grok).',
@@ -663,7 +660,7 @@ void main() {
 
       expect(
         find.text(
-          'This campaign uses anthropic/claude-haiku-5.5 '
+          'This campaign uses qwen/qwen4-35b-a3b '
           'on OpenRouter. Your default is Grok 4.3 on xAI (Grok).',
         ),
         findsOneWidget,

@@ -12,8 +12,8 @@ const typicalPromptTokens = 4000;
 const expensiveTurnCost = 0.05;
 
 /// The OpenRouter model the app recommends for stories (#1187): it costs
-/// little and has played long games reliably (#1162). It is not the default,
-/// which campaigns that name no model play on.
+/// little and has played long games reliably (#1162). It is also the default
+/// (`defaultModel`) since #1192.
 const recommendedOpenRouterModel = 'qwen/qwen4-35b-a3b';
 
 /// One model in OpenRouter's list.

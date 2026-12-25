@@ -71,6 +71,9 @@ A story reply that arrives whole but with no JSON object, only prose, carries no
 - raises the default output limit to 4,096 tokens, or 12,288 when the model reasons.
 - writes story summaries without reasoning, within 4,096 tokens, even when the campaign lets the
   model reason (#1187).
+- answers the one-piece requests outside a story (`generate`: characters, card tools, campaign fill)
+  without reasoning and within 4,096 tokens unless the request sets its own limit. A character and a
+  campaign fill are asked for in a JSON schema (`generateStructured`, #1192).
 
 A schema has a cost: a quote mark the model forgets to escape legally ends the narration, and the model may then send blanks up to the output limit. When a narration ends on a speaker tag with no line after it (`endsOnOpeningTag`), or 200 blanks in a row come after it, the app stops reading, discards the text with `TurnEvent.restart()` and asks again, at most twice; a third one is kept as a cut-off reply is. The measurements are in [the research note](../research/issue-1162-qwen4-profile.md).
 

@@ -627,7 +627,7 @@ void main() {
       final router = testRouter(keys);
       expect(
         await router.defaultModelOf(openRouterProviderId),
-        'anthropic/claude-haiku-5.5',
+        'qwen/qwen4-35b-a3b',
       );
       expect(await router.defaultModelOf('xai'), 'grok-4.3');
       expect(await router.defaultModelOf('groq'), 'llama-3.3-70b');

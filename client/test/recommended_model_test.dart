@@ -1,5 +1,5 @@
 // The recommended OpenRouter model (#1187): first and tagged in both model
-// lists and in a search, never a variant, and not the default.
+// lists and in a search, never a variant.
 import 'dart:convert';
 
 import 'package:azerpg_client/screens/model_selection_page.dart';
@@ -44,7 +44,7 @@ double _top(WidgetTester tester, String id) =>
     tester.getTopLeft(find.byKey(Key('model-$id'))).dy;
 
 void main() {
-  test('is one model with a profile, and not the default', () {
+  test('is one model with a profile, and the default (#1192)', () {
     expect([_haiku, _qwen, _variant].where((model) => model.isRecommended), [
       _qwen,
     ]);
@@ -52,7 +52,7 @@ void main() {
       defaultOutputTokensFor(openRouterProviderId, recommendedOpenRouterModel),
       isNot(defaultMaxOutputTokens),
     );
-    expect(defaultModel, 'anthropic/claude-haiku-5.5');
+    expect(defaultModel, recommendedOpenRouterModel);
   });
 
   test(

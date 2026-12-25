@@ -10,7 +10,8 @@
 /// `docs/research/issue-1162-qwen4-profile.md`.
 library;
 
-import 'campaign_prompt_settings.dart' show defaultMaxOutputTokens;
+import 'campaign_prompt_settings.dart'
+    show defaultMaxOutputTokens, defaultModel;
 import 'inference_provider.dart';
 
 /// What one model's story requests are sent beyond the usual.
@@ -89,7 +90,7 @@ ModelProfile modelProfileFor(InferenceProvider provider, String model) {
 }
 
 /// The output limit [model] plays with where the player set none; a null
-/// or blank [model] is the provider's own default, which has no profile.
+/// or blank [model] is the provider's own default.
 int defaultOutputTokensFor(
   String? providerId,
   String? model, {
@@ -98,6 +99,6 @@ int defaultOutputTokensFor(
     ? defaultMaxOutputTokens
     : modelProfileFor(
             InferenceProvider.openRouter,
-            model ?? '',
+            model == null || model.trim().isEmpty ? defaultModel : model,
           ).outputTokens(lightReasoning: !reasoning) ??
           defaultMaxOutputTokens;

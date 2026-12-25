@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:azerpg_client/services/campaign_prompt_settings.dart'
+    show previousDefaultModel;
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -14,6 +16,7 @@ void main() {
     String? authorization;
 
     final client = OpenRouterClient(
+      model: previousDefaultModel,
       keyStore: FakeKeyStore(key: 'sk-or-v1-test'),
       baseUrl: 'https://example.test/api/v1',
       httpClient: MockClient((request) async {
@@ -37,6 +40,7 @@ void main() {
   group('generate at the output limit (#735)', () {
     OpenRouterClient client(String body, List<Map<String, dynamic>> sent) =>
         OpenRouterClient(
+          model: previousDefaultModel,
           keyStore: FakeKeyStore(key: 'sk-or-v1-test'),
           baseUrl: 'https://example.test/api/v1',
           httpClient: MockClient((request) async {
@@ -110,6 +114,7 @@ void main() {
 
   test('fails without a configured key', () async {
     final client = OpenRouterClient(
+      model: previousDefaultModel,
       keyStore: FakeKeyStore(key: null),
       httpClient: MockClient((_) async => http.Response('{}', 200)),
     );
@@ -156,6 +161,7 @@ void main() {
 
   test('reports the usage OpenRouter sends at the end of a stream', () async {
     final client = OpenRouterClient(
+      model: previousDefaultModel,
       keyStore: FakeKeyStore(key: 'sk-or-v1-test'),
       httpClient: MockClient(
         (_) async => http.Response(
@@ -205,6 +211,7 @@ void main() {
     'normalizes malformed SSE data without leaking provider details',
     () async {
       final client = OpenRouterClient(
+        model: previousDefaultModel,
         keyStore: FakeKeyStore(key: 'sk-or-v1-test'),
         httpClient: MockClient(
           (_) async => http.Response('data: nope\n\n', 200),
@@ -228,6 +235,7 @@ void main() {
 
   test('redacts provider failures from user-facing errors', () async {
     final client = OpenRouterClient(
+      model: previousDefaultModel,
       keyStore: FakeKeyStore(key: 'sk-or-v1-test'),
       httpClient: MockClient(
         (_) async => http.Response('secret provider details', 500),
@@ -249,6 +257,7 @@ void main() {
   test('tests the key against the authenticated key endpoint', () async {
     late http.BaseRequest sent;
     final client = OpenRouterClient(
+      model: previousDefaultModel,
       keyStore: FakeKeyStore(key: 'sk-or-v1-test'),
       baseUrl: 'https://example.test/api/v1',
       httpClient: MockClient((request) async {
@@ -265,6 +274,7 @@ void main() {
   test('reports a rejected key as false, not as an outage', () async {
     for (final status in [401, 403]) {
       final client = OpenRouterClient(
+        model: previousDefaultModel,
         keyStore: FakeKeyStore(key: 'sk-or-v1-wrong'),
         httpClient: MockClient((_) async => http.Response('{}', status)),
       );
@@ -274,6 +284,7 @@ void main() {
 
   test('throws when OpenRouter cannot be reached', () async {
     final client = OpenRouterClient(
+      model: previousDefaultModel,
       keyStore: FakeKeyStore(key: 'sk-or-v1-test'),
       httpClient: MockClient(
         (_) async => throw http.ClientException('connection refused'),
@@ -294,6 +305,7 @@ void main() {
 
   test('times out a key test that never answers', () async {
     final client = OpenRouterClient(
+      model: previousDefaultModel,
       keyStore: FakeKeyStore(key: 'sk-or-v1-test'),
       timeout: const Duration(milliseconds: 10),
       httpClient: MockClient((_) => Completer<http.Response>().future),

@@ -5,6 +5,8 @@
 // characters without a sheet are as before.
 import 'dart:convert';
 
+import 'package:azerpg_client/services/campaign_prompt_settings.dart'
+    show previousDefaultModel;
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/engine_campaign.dart' show playStyleKey;
 import 'package:azerpg_client/services/engine_state_store.dart';
@@ -236,6 +238,7 @@ void main() {
         store: LocalTurnStore(database, recapLabel: 'Recap'),
         sx5: Sx5Loader(sourceUrl: ''),
         openRouter: OpenRouterClient(
+          model: previousDefaultModel,
           keyStore: FakeKeyStore(key: 'sk-test'),
           httpClient: MockClient.streaming((request, body) async {
             requests.add(

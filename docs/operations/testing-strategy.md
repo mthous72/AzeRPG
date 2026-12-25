@@ -94,11 +94,15 @@ instructions stay for if the decision changes.
 
 Exceptions, by the owner: `qwen/qwen4-35b-a3b` (2026-12-24) and `deepseek/deepseek-v4.1-flash-1214`
 (2026-12-25) may be used for paid runs, for any issue. Any other paid run still needs the owner's
-go-ahead. That includes the long-run playtest's simulated player, which is Claude Haiku 5.5 unless
-`AZERPG_PLAYTEST_PLAYER_MODEL` names another: set it to one of these two.
+go-ahead. That includes the long-run playtest's simulated player (`AZERPG_PLAYTEST_PLAYER_MODEL`),
+which is Qwen4 35B A3B unless another is named.
 
-Claude Haiku is not used in any test or playtest (owner, 2026-12-25). The playtest tools still fall
-back to the app's default model, which is Claude Haiku 5.5, so always set `AZERPG_PLAYTEST_MODEL`.
+Claude Haiku is not used in any test or playtest (owner, 2026-12-25). The playtest tools fall back to
+the app's default model, Qwen4 35B A3B since #1192. Unit tests may name Haiku: they send nothing.
+
+`client/tool/playtest/setup_features_playtest_test.dart` (#1192) counts how often the features around
+a story work on a real model: the outline, a generated character, the card tools, campaign fill and
+the story map. Run it before changing the default model.
 
 ## Recall playtest
 

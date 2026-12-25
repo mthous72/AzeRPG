@@ -3,6 +3,8 @@
 // NPC state proposals applied in the turn's own transaction.
 import 'dart:convert';
 
+import 'package:azerpg_client/services/campaign_prompt_settings.dart'
+    show previousDefaultModel;
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/diagnostic_logger.dart';
@@ -101,6 +103,7 @@ void main() {
       store: on == null ? store : LocalTurnStore(on, recapLabel: 'Recap'),
       sx5: Sx5Loader(sourceUrl: ''),
       openRouter: OpenRouterClient(
+        model: previousDefaultModel,
         keyStore: keyStore,
         httpClient: MockClient.streaming((request, body) async {
           requests.add(

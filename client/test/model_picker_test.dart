@@ -13,7 +13,12 @@ import 'package:material_ui/material_ui.dart';
 import 'openrouter_models_test.dart' show modelsReply;
 import 'support/fakes.dart';
 
-/// A catalog whose OpenRouter answers `/models` with [modelsReply], counting
+/// [modelsReply] with the default model in Haiku's place.
+final _reply = modelsReply
+    .replaceAll('anthropic/claude-haiku-5.5', 'qwen/qwen4-35b-a3b')
+    .replaceAll('Anthropic: Claude Haiku 5.5', 'Qwen: Qwen4 35B A3B');
+
+/// A catalog whose OpenRouter answers `/models` with [_reply], counting
 /// the requests in [requests].
 OpenRouterModelCatalog _catalog({
   String? key = 'sk-or-v1-test',
@@ -24,7 +29,7 @@ OpenRouterModelCatalog _catalog({
     baseUrl: 'https://example.test/api/v1',
     httpClient: MockClient((request) async {
       requests?.add(request);
-      return http.Response(modelsReply, 200);
+      return http.Response(_reply, 200);
     }),
   ),
   cache: SecureStorageCacheStore(MemoryStorage()),
@@ -82,22 +87,19 @@ void main() {
   ) async {
     await _openPage(tester, catalog: _catalog());
 
-    expect(
-      _text(tester, 'model-chosen'),
-      'Default: Anthropic: Claude Haiku 5.5',
-    );
+    expect(_text(tester, 'model-chosen'), 'Default: Qwen: Qwen4 35B A3B');
     expect(
       _text(tester, 'model-price'),
       r'$0.10 in, $0.50 out per million tokens · 1M context',
     );
-    // 4,000 x $0.10/M + 2,048 x $0.50/M = $0.0014.
+    // 4,000 x $0.10/M + 4,096 x $0.50/M = $0.0024.
     expect(
       _text(tester, 'model-turn-cost'),
-      r'Estimated cost per turn: about $0.0014',
+      r'Estimated cost per turn: about $0.0024',
     );
     expect(
       find.text(
-        'Estimate for about 4,000 prompt tokens and up to 2,048 '
+        'Estimate for about 4,000 prompt tokens and up to 4,096 '
         'output tokens.',
       ),
       findsOneWidget,
@@ -224,7 +226,7 @@ void main() {
       client: OpenRouterClient(
         keyStore: FakeKeyStore(readError: StateError('storage failed')),
         baseUrl: 'https://example.test/api/v1',
-        httpClient: MockClient((_) async => http.Response(modelsReply, 200)),
+        httpClient: MockClient((_) async => http.Response(_reply, 200)),
       ),
       cache: SecureStorageCacheStore(MemoryStorage()),
       now: () => DateTime.utc(2026, 12, 10, 9),
@@ -257,10 +259,7 @@ void main() {
 
     await tester.tap(find.text('Use the default model'));
     await tester.pumpAndSettle();
-    expect(
-      _text(tester, 'model-chosen'),
-      'Default: Anthropic: Claude Haiku 5.5',
-    );
+    expect(_text(tester, 'model-chosen'), 'Default: Qwen: Qwen4 35B A3B');
   });
 
   testWidgets('an offline build keeps the typed model field', (tester) async {

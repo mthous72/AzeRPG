@@ -32,9 +32,8 @@ const journalSummaryMaxLength = 2000;
 const maxOutlineActs = 3;
 
 /// The model settings used when neither the campaign nor the app sets them.
-/// Claude Haiku 5.5 since 2026-12-11: in play-tests gpt-4o-mini narrated in
-/// a choose-your-own-adventure style and Haiku did not.
-const defaultModel = 'anthropic/claude-haiku-5.5';
+/// Qwen4 35B A3B since 2026-12-25 (#1192), Claude Haiku 5.5 before it.
+const defaultModel = 'qwen/qwen4-35b-a3b';
 const defaultTemperature = 0.7;
 const defaultMaxOutputTokens = 2048;
 
