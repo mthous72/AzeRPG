@@ -7,11 +7,15 @@
 // either. Does Edrin carry on with the net, and go back to the letter,
 // without being prompted?
 //
+// Since #1150 the campaign is a relationship with the turn judge on, the
+// engine asks for the pursuit on the third turn, and a fourth turn draws
+// Edrin away from the net: does the stored activity line let go of it?
+//
 // Counted per reply (heuristics; the raw replies are saved):
 //   activity  the narration mentions the net
 //   pursuit   the narration mentions the letter or Thornhaven
 //
-// It costs credits (runs x 2 requests per model). It lives outside test/:
+// It costs credits (runs x 8 requests per model: 4 turns and their judge). It lives outside test/:
 //
 //   $env:AZERPG_PLAYTEST_KEY = '<key>'      # never print it
 //   $env:AZERPG_PLAYTEST_CONFIRM = 'yes'
@@ -28,6 +32,7 @@ import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/inference_client.dart';
 import 'package:azerpg_client/services/inference_client_factory.dart';
 import 'package:azerpg_client/services/model_router.dart';
+import 'package:azerpg_client/services/settings/outline_judge_store.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
@@ -48,6 +53,8 @@ const _pursuit =
 const _lines = [
   'Ari asks Edrin whether the tea on the stove is any good.',
   'Ari asks where a person could get a decent meal in Saltmere.',
+  'Ari remarks that the gulls are loud this evening.',
+  'Ari shouts that a skiff is slipping out past the chain and runs to the door.',
 ];
 
 bool _activityMentioned(String text) => RegExp(
@@ -94,6 +101,7 @@ void main() {
     );
     final models = SingleClientModels(client);
     final replies = <List<String>>[];
+    final left = <String?>[];
     final failed = <String>[];
 
     for (var i = 1; i <= runs; i++) {
@@ -120,7 +128,9 @@ void main() {
             userCharacterId: _userId,
             primaryNpcId: _npcId,
             playStyle: PlayStyle.narrative,
+            campaignType: CampaignType.relationship,
           );
+      await OutlineJudgeStore(database).set(campaign.id, on: true);
       await EngineStateStore(database).saveNpcState(
         campaign.id,
         NpcState.validate({
@@ -160,6 +170,11 @@ void main() {
           }
         }
       }
+      left.add(
+        (await EngineStateStore(
+          database,
+        ).npcState(campaign.id, _npcId))?.currentActivity,
+      );
       print('  run $i done');
     }
 
@@ -171,7 +186,8 @@ void main() {
       ..writeln(
         'Date ${DateTime.now().toIso8601String().substring(0, 10)}. $runs runs. '
         'Edrin starts with `current_activity` "$_activity" and `pursuit` '
-        '"$_pursuit". The player changes the subject twice with small talk. '
+        '"$_pursuit". The player makes small talk three times (the engine asks '
+        'for the pursuit on the third), then draws Edrin away. '
         'Counts are keyword heuristics; the raw replies are saved.',
       )
       ..writeln()
@@ -183,6 +199,13 @@ void main() {
         '${count(t, _pursuitMentioned)} of $runs |',
       );
     }
+    report
+      ..writeln()
+      ..writeln(
+        'Stored activity still about the net after the last turn: '
+        '${left.where((line) => line != null && _activityMentioned(line)).length} '
+        'of $runs.',
+      );
     if (failed.isNotEmpty) {
       report
         ..writeln()
@@ -197,6 +220,11 @@ void main() {
           ..writeln(text)
           ..writeln();
       }
+      raw
+        ..writeln('## run ${i + 1} stored activity')
+        ..writeln()
+        ..writeln(left[i] ?? '(none)')
+        ..writeln();
     }
     final name = model.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-');
     final day = DateTime.now().toIso8601String().substring(0, 10);

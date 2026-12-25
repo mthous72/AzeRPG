@@ -509,6 +509,7 @@ LoadedCampaignContext loadCampaignContext({
   double? partnerScore,
   String relationshipPace = RelationshipPace.steady,
   bool arcEnding = false,
+  bool raisePursuit = false,
   bool narrationStyle = false,
   bool npcRules = true,
   bool npcActivity = false,
@@ -652,6 +653,11 @@ LoadedCampaignContext loadCampaignContext({
         arcEndingInstructions(primary.name, user.name),
       // Dealt each turn, so after everything that is cached (#834).
       if (startingPrompts.isNotEmpty) startingPromptsText(startingPrompts),
+      // The NPC comes back to their own aim (#1150): last, where a small
+      // model heeds it, and not on the turn that ends the story.
+      if (raisePursuit && !arcEnding && npcActivity && primary != null)
+        if (campaign.primaryNpcState?.pursuit case final pursuit?)
+          pursuitCue(primary.name, pursuit),
     ].join('\n\n'),
     sx5: sx5Instructions,
     rules: withHouseRules(

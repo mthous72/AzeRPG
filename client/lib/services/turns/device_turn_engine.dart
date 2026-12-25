@@ -625,6 +625,10 @@ class DeviceTurnEngine {
         relationship: relationship,
         relationshipStart: context.relationshipStart,
         relationshipPace: context.relationshipPace,
+        // Every few turns the NPC comes back to their own aim (#1150), but
+        // not in a fight.
+        raisePursuit:
+            !opening && fight?.fight == null && pursuitDue(existing.length + 1),
         // The ending the player chose once the arc finished (#1156).
         arcEnding:
             !opening &&
@@ -1410,6 +1414,9 @@ class DeviceTurnEngine {
         relationships: campaign.primaryNpcState?.relationships ?? const {},
         step: RelationshipPace.step(context.relationshipPace),
         rise: RelationshipPace.rise(context.relationshipPace),
+        activityAsked:
+            !campaign.isGameMaster &&
+            campaign.primaryNpcState?.currentActivity != null,
         bondable:
             !relationship ||
             !bondedRecently(campaign.primaryNpcState, context.user!.name),
@@ -2516,6 +2523,10 @@ class DeviceTurnEngine {
     final at = beats.indexWhere((beat) => beat.id == beatId);
     final beat = at < 0 ? null : beats[at];
     if (beat == null && npc == null) return null;
+    // What the NPC was doing, for the judge to bring up to date (#1150).
+    final doing = campaign.isGameMaster || context.npc == null
+        ? null
+        : campaign.primaryNpcState?.currentActivity;
     final next = at < 0
         ? null
         : beats
@@ -2530,6 +2541,7 @@ class DeviceTurnEngine {
       next: next?.objective,
       npcName: npc?.name,
       direction: beat?.relationshipDirection,
+      activity: doing == null ? null : (name: context.npc!.name, doing: doing),
     );
   }
 

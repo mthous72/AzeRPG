@@ -6,7 +6,7 @@
 /// The backend has no counterpart (ADR-009), so this has no parity fixtures.
 library;
 
-import 'models.dart' show BeatDirection, BeatStatus;
+import 'models.dart' show BeatDirection, BeatStatus, maxNpcActivityLength;
 import 'context.dart' show ChatMessage;
 import 'outline_progress.dart';
 import 'py_json.dart';
@@ -30,6 +30,7 @@ class JudgeReply {
     this.move,
     this.large = false,
     this.shared = false,
+    this.activity,
   });
 
   /// `completed`, `skipped` or [beatInPlay]; null when not said.
@@ -49,6 +50,10 @@ class JudgeReply {
   /// Whether the two came through a fight or crisis together this turn
   /// (#1142).
   final bool shared;
+
+  /// What the NPC is doing after this turn when that changed (#1150), empty
+  /// for nothing; null when it did not change or was not said.
+  final String? activity;
 
   /// Whether this turn moved against what the judge said the beat needs, so
   /// the beat is not finished by it.
@@ -78,8 +83,23 @@ class JudgeReply {
       move: one(reply['move'], const {warmer, colder}),
       large: one(reply['size'], const {'large'}) != null,
       shared: one(reply['shared'], const {'yes'}) != null,
+      activity: _activityOf(reply['activity']),
     );
   }
+}
+
+/// The judge's `activity`: null for "same" or no answer, empty for "none",
+/// else the words, cut to the length the NPC's state holds.
+String? _activityOf(Object? value) {
+  final words = value is String ? pyStrip(value) : '';
+  return switch (words.toLowerCase()) {
+    '' || 'same' => null,
+    'none' => '',
+    _ when words.length > maxNpcActivityLength => pyStrip(
+      cutText(words, maxNpcActivityLength),
+    ),
+    _ => words,
+  };
 }
 
 /// The request that judges a turn. [beat] and [next] are the active and
@@ -94,6 +114,7 @@ List<ChatMessage> judgeMessages({
   String? next,
   String? npcName,
   String? direction,
+  ({String name, String doing})? activity,
 }) {
   final relationship = npcName != null;
   final fields = [
@@ -110,6 +131,9 @@ List<ChatMessage> judgeMessages({
     if (relationship)
       '"shared": "yes" only when $npcName and $playerName came through a fight, a rescue or another grave '
           'danger or crisis together in this turn, else "no". A quarrel between the two is not one.',
+    if (activity != null)
+      '"activity": "same" when ${activity.name} is still doing this at the end of the turn: '
+          '"${activity.doing}". Otherwise what ${activity.name} is doing now, in a few words, or "none".',
   ];
   return [
     ChatMessage(
@@ -164,6 +188,7 @@ applyJudge(
   double step = relationshipStep,
   double? rise,
   bool bondable = true,
+  bool activityAsked = false,
 }) {
   var out = [...proposals];
   final before = playerScore(relationships, playerName) ?? 0.0;
@@ -280,6 +305,22 @@ applyJudge(
 
   if (fill != null) out.add(fill);
   if (bond != null) out.add(bond);
+
+  // A stale activity line, when the story reply did not set it (#1150).
+  final doing = judge.activity;
+  if (activityAsked &&
+      doing != null &&
+      !out.any(
+        (p) =>
+            p['type'] == npcStateProposal &&
+            _updatesOf(p).containsKey('current_activity'),
+      )) {
+    out.add({
+      'type': npcStateProposal,
+      'updates': {'current_activity': doing},
+      'reason': 'The turn showed it.',
+    });
+  }
   return (
     proposals: out,
     filledBeat: filledBeat,

@@ -80,6 +80,12 @@ a turn that was not asked for one, and a proposal for a beat that is no longer t
 (the player approved another outline while the model wrote). The turn's `applied_update_ids`
 names the proposals that were applied, so a refused one is in `proposed_updates` only.
 
+**The NPC's own goals (#1150).** A small model mostly forgets the primary NPC's `pursuit` when
+it is only listed with the character, so on every third turn outside a fight the instructions
+tell the narrator that the NPC comes back to it. The judge below is also asked, when the NPC
+has a `current_activity`, what they are doing now; a changed answer replaces the line, unless
+the story reply set it.
+
 **Follow the story (#1185).** After the story, a direct turn may make one more small request: a
 judge (`client/lib/engine/src/outline_judge.dart`) that says whether the active beat was met and,
 in a relationship campaign, which way and how far the NPC's feeling moved. It fills in only what
