@@ -11,7 +11,7 @@ AzeRPG is an independent project. It is not affiliated with, endorsed by, or bas
 - **No server.** Install the app and open it. The whole campaign engine runs on your phone or PC ([ADR-010](docs/decisions/ADR-010-standalone-distributions.md)).
 - **Simple mode by default.** The home screen has **New campaign** and **Continue**. Everything else waits behind one switch, **Settings › Advanced features**. AzeRPG opens in the mode you used last, Simple on a first install; change it under **Settings › Start-up mode** ([ADR-013](docs/decisions/ADR-013-simple-mode.md)). On a first install, once your key is saved, you can start a ready-made **starter quest** (a D&D adventure or a relationship story) in one tap, or **Skip**; they stay under **Tools › Starter quests**.
 - **Memory without bookkeeping.** The app writes its own story summary, recaps and facts as you play, and puts the relevant ones in each prompt. You don't manage summaries or World Info by hand.
-- **Keys in one place.** **Tools › Providers** lists free and paid providers, links to each one's key page, and tests your key.
+- **Keys in one place.** **Tools › Providers** lists free and paid providers, links to each one's key page, and tests your key when you save it: a rejected key is not saved (#1164).
 
 ## Install
 
@@ -36,7 +36,7 @@ AzeRPG can tell you when a newer build is out.
 
 ## Start playing
 
-1. **Add a key.** Tap **New campaign**. If you have no key yet, AzeRPG shows **Connect a provider** first: pick a provider (Google AI Studio, which has free models, and OpenRouter, whose default model is paid, are listed first), tap **Get a key**, paste the key, and **Continue**.
+1. **Add a key.** Tap **New campaign**. If you have no key yet, AzeRPG shows **Connect a provider** first: pick a provider, tap **Get a key**, paste the key, save it, and **Continue**. Two are listed first: Google AI Studio, which has a free tier (turns are charged if your Google project has billing on), and OpenRouter, whose default model, Qwen4 35B A3B, is paid but low-cost.
 2. **Import your cards.** Choose your own character's card, then the NPC cards you want: none, one, or up to 6. The first NPC is the main one. Cards can be PNG (`chara` or `ccv3`), JSON, or Markdown.
 3. **Play.** If the cards have greetings, pick the one that opens the story (alternate greetings included). The narrator retells it in the story's voice, and you take it from there.
 
@@ -46,7 +46,7 @@ Your campaigns are under **Continue**. Keys and providers are under **Tools › 
 
 What carries over from a card:
 
-- Name and description: these are what the model is told about your character and the main NPC. Other NPCs add their personality and goals.
+- Name and description: these are what the model is told about your character and the main NPC. Other NPCs add their personality and goals. You can add a character's pronouns in the character editor; without them, the narrator uses the ones in the description and is told not to guess (#1177).
 - Example messages (`mes_example`), for the main NPC only: story turns send them so the character keeps the voice the card wrote. The model is told to match how the character talks, not to reuse the lines. About the first 400 tokens go, in whole exchanges, and they are the first thing left out when a model's context is too small. With Advanced features on, the character editor can also write a short speech style from them for you to check.
 - Every other field (scenario, system prompt, creator notes and so on) is kept with the card but not sent to the model: AzeRPG writes its own prompt.
 - Greetings and alternate greetings, with `{{char}}` and `{{user}}` filled in.
@@ -66,6 +66,7 @@ What doesn't carry over:
 - **Undo** and **Regenerate** for the latest turn, in both modes (#546).
 - Long-campaign memory: a model-written story summary of older turns, facts that stay in the prompt while they matter, pinned facts that are always there, and a **Recap** of the story so far.
 - Hidden facts and the main NPC's private notes reach the model but aren't shown to you (unless you turn on Director mode), so NPCs can keep secrets (#522).
+- **Varied narration** (on by default): a new story's opening is drawn from five the model suggests, with one extra request, and later replies are asked to leave out phrases and gestures they overused. Turn it off under **Play settings › Narration variety** (Advanced).
 - Campaign outlines of acts, scenes and beats (Advanced): generated from a brief, editable, and followed turn by turn.
 - Places the story visits, in a list and on a map that builds itself from play (Advanced).
 - A journal of turns, checks and milestones (Advanced). **Director mode** shows the spoilers: outline notes, NPC state and hidden facts.
@@ -80,7 +81,6 @@ What doesn't carry over:
 - Editing a character from a campaign changes only that campaign's copy, not your saved card ([ADR-016](docs/decisions/ADR-016-campaign-character-copies.md)).
 - Card checks with suggested repairs, a full card editor and a random character generator (Advanced).
 - Star a saved character to list it first under **Favorites** when you pick one (#787). On the Characters page and in the **Continue** list you can select several and delete them with one confirmation (#809, #810); the Places page does the same for places (#811).
-
 
 **Starting a campaign**
 
@@ -103,7 +103,7 @@ What doesn't carry over:
 - **Relationship** campaigns, the default for a new campaign with a main NPC: the story follows a relationship arc, and the play screen says how the main NPC feels about you and how the last turn moved it.
 - **Fights and dice** (D&D 5e campaigns, with or without random encounters): the engine keeps each foe's hit points and armor class and makes every roll: checks, attacks, damage, healing, hit dice and death saves, for the characters and their foes. The story says who attacks whom, how dangerous a fall or a trap is and what heals someone, and never a roll or an amount. During a fight a battle panel shows everyone's hit points, the characters' spell slots and held bonuses, and each foe's hit points: beside the story on a wide window, behind a **Battle** button on a phone (#1089).
 - **Game master stories:** **New campaign** asks **Play a character** or **Direct a story**. When you direct, you play no one: you say what happens and the NPCs act and talk. It plays Story (no dice) or D&D 5e, where the NPCs make the checks ([ADR-018](docs/decisions/ADR-018-game-master-stories.md)).
-- **Random encounters** (Advanced, **Play settings › Encounters**, off by default): the story scores how dangerous each scene is, from -1 (safe or intimate) to 1 (deadly), and the engine rolls for something unexpected before each turn. The chance is zero in safe scenes and grows with the danger and with quiet turns. Creatures come from the SRD 5.2.1, chosen by terrain, danger and level, alone or in a group of up to six of the same kind. **More › Trigger encounter** brings a creature on the next turn, whatever the chance. Encounters work in both play styles and make no extra model call.
+- **Random encounters** (Advanced, **Play settings › Encounters**, off by default): the story scores how dangerous each scene is, from -1 (safe or intimate) to 1 (deadly), and the engine rolls for something unexpected before each turn. The chance is zero in safe scenes and grows with the danger and with quiet turns. Creatures come from the SRD 5.2.1, chosen by terrain, danger and level, alone or in a group of up to six of the same kind. **More › Trigger encounter** brings a creature on the next turn, whatever the chance. Encounters work in both play styles. While they are on, a small extra request before each reply asks the model where the scene is and how close danger is (#1080).
 
 **Content limits**
 
@@ -133,6 +133,7 @@ Explicit mode is for adults who want intimate scenes written in full. It is off 
 
 - OpenRouter, a bundled catalog of free providers, and paid providers (Anthropic, OpenAI, xAI) with your own account ([ADR-014](docs/decisions/ADR-014-multiple-inference-providers.md), [ADR-015](docs/decisions/ADR-015-built-in-paid-providers.md)).
 - Your own OpenAI-compatible server, such as Ollama or LM Studio, as a custom provider.
+- On OpenRouter, new campaigns play Qwen4 35B A3B (`qwen/qwen4-35b-a3b`) unless you pick another model. It is marked as recommended in the model list for its low cost and reliability in long stories ([measurements](docs/research/issue-1192-qwen4-default.md)). A campaign made before it became the default keeps Claude Haiku 5.5 if no model was picked (#1192).
 - Default models for new campaigns, and a different model per campaign if you want one.
 - A turn that fails before any text arrives is tried once more, then played with the campaign's backup provider if it has one (#530).
 - Prompt caching for Anthropic models (directly or through OpenRouter): the part of the prompt that is the same every turn is marked for the provider to cache (#532).
