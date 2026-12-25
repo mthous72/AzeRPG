@@ -127,6 +127,7 @@ class DirectTurnProvider implements TurnProvider {
     this.storySummaries = true,
     this.explicitModeAllowed = explicitModeBuild,
     this.recoverMissingUpdates = true,
+    this.outlineJudge = false,
     this.refusalFlags,
     this.meaning,
     this.npcRules = true,
@@ -168,6 +169,10 @@ class DirectTurnProvider implements TurnProvider {
   /// for its state updates (#694). Without it, the player is told they
   /// were skipped.
   final bool recoverMissingUpdates;
+
+  /// Whether a finished turn is judged (#1185) in campaigns that have not
+  /// turned it off.
+  final bool outlineJudge;
 
   /// Where a model that refuses an Explicit-mode turn is flagged (#700).
   /// Null flags nothing.
@@ -836,8 +841,37 @@ class DirectTurnProvider implements TurnProvider {
       yield const TurnEvent.restart();
       throw stopped();
     }
+    // Judged after the story (#1185); a judge that fails changes nothing.
+    JudgeReply? judge;
+    if (outlineJudge && !opening && await store.outlineJudgeOn(campaignId)) {
+      final messages = await engine.judgeRequest(
+        context: context,
+        beatId: prompt.beatId,
+        playerInput: playerInput,
+        narration: narration.emitted,
+      );
+      if (messages != null) {
+        final model = route.model ?? prompt.model?.model ?? task.defaultModel;
+        final answer = await _askScore(
+          messages,
+          route: route,
+          model: model,
+          onUsage: recordUsage(model, TurnRequest.judge),
+          activity: activity,
+          abortTrigger: abortTrigger,
+          trace: trace,
+        );
+        judge = answer == null ? null : JudgeReply.read(answer);
+        trace.judged = judge != null;
+        trace.judgeFailed = judge == null;
+        for (final used in takeUsage()) {
+          yield used;
+        }
+      }
+    }
     final saved = await engine.save(
       context: context,
+      judge: judge,
       existing: existing,
       id: id,
       playerInput: playerInput,
@@ -1673,6 +1707,9 @@ abstract final class TurnRequest {
 
   /// The follow-up for the updates of a reply with no JSON object (#694).
   static const updates = 'updates';
+
+  /// The judge of a finished turn (#1185).
+  static const judge = 'judge';
 }
 
 class _Route {

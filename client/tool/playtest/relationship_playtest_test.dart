@@ -28,7 +28,8 @@
 // 1), AZERPG_PLAYTEST_TURNS (the first so many of the script),
 // AZERPG_PLAYTEST_PACE (slow, steady or quick, default steady),
 // AZERPG_PLAYTEST_MAX_OUTPUT (raise it for a model that always reasons) and
-// AZERPG_PLAYTEST_WAIT (seconds between turns, for a free model's limit).
+// AZERPG_PLAYTEST_WAIT (seconds between turns, for a free model's limit) and
+// AZERPG_PLAYTEST_JUDGE (yes to judge each turn, #1185).
 import 'dart:convert';
 import 'dart:io';
 
@@ -626,6 +627,7 @@ void main() {
       final turns = DirectTurnProvider(
         store: LocalTurnStore(database, recapLabel: 'Recap'),
         models: SingleClientModels(client),
+        outlineJudge: env['AZERPG_PLAYTEST_JUDGE'] == 'yes',
       );
       Future<double?> score() async => playerScore(
         (await state.npcState(campaign.id, _npcId))?.relationships,

@@ -80,6 +80,16 @@ a turn that was not asked for one, and a proposal for a beat that is no longer t
 (the player approved another outline while the model wrote). The turn's `applied_update_ids`
 names the proposals that were applied, so a refused one is in `proposed_updates` only.
 
+**Follow the story (#1185).** After the story, a direct turn may make one more small request: a
+judge (`client/lib/engine/src/outline_judge.dart`) that says whether the active beat was met and,
+in a relationship campaign, which way and how far the NPC's feeling moved. It fills in only what
+the story reply left out: a beat proposal, or a score for the player character (one step of the
+relationship pace for a large move, half for a small one). The engine checks both as it does the
+model's own. It also refuses to complete a beat that needs the relationship to grow warmer on a
+turn that made it colder, or the reverse, whoever proposed it. A judge that fails or cannot be
+read changes nothing. It is on by default, adds a request a turn, and is turned off per campaign
+under Play settings, **Follow the story** (Advanced features).
+
 A direct turn can also record memories, relationships and world facts for the whole campaign
 (`client/lib/engine/src/campaign_facts.dart`). The engine instructions ask for them as
 proposals of the types `memory` (a character, what they remember, and optionally an importance),

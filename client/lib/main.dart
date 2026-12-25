@@ -646,6 +646,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
     directorMode: services.directorMode,
     turnEvents: services.turnEvents,
     narrationVariety: services.narrationVariety,
+    outlineJudge: services.outlineJudge,
     encounters: services.encounters,
     defaultModels: services.defaultModels,
     story: services.storyExporter,

@@ -1365,6 +1365,7 @@ class DeviceTurnEngine {
     EncounterRoll? encounter,
     FightTurn? fight,
     String? opening,
+    JudgeReply? judge,
   }) async {
     final saves = [?deathSave, ...deathSaves];
     final campaign = context.campaign;
@@ -1379,6 +1380,28 @@ class DeviceTurnEngine {
         code: invalidOutput,
       );
     }
+    // The judge fills in what the story reply left out (#1185).
+    var proposals = reply.proposals;
+    if (judge != null) {
+      final relationship =
+          context.relationship &&
+          !campaign.isGameMaster &&
+          context.npc != null &&
+          context.user != null;
+      final judged = applyJudge(
+        proposals,
+        judge,
+        offeredBeatId: beatId,
+        playerName: context.user?.name ?? '',
+        npcName: relationship ? context.npc!.name : null,
+        relationships: campaign.primaryNpcState?.relationships ?? const {},
+        step: RelationshipPace.step(context.relationshipPace),
+      );
+      proposals = judged.proposals;
+      trace.judgeFilledBeat = judged.filledBeat;
+      trace.judgeFilledScore = judged.filledScore;
+      trace.judgeRefused = judged.refused;
+    }
     final AppliedTurn applied;
     var envelopesRejected = 0;
     final npcRejections = <String>[];
@@ -1391,7 +1414,7 @@ class DeviceTurnEngine {
           shown: shown,
           turnId: id,
           env: env,
-          parsed: (narration: reply.narration, proposals: reply.proposals),
+          parsed: (narration: reply.narration, proposals: proposals),
           onDropped: (_) => envelopesRejected++,
         ),
         campaign,
@@ -2451,6 +2474,43 @@ class DeviceTurnEngine {
       ...state.conditions,
     ];
     return '$name: ${parts.join(' · ')}';
+  }
+
+  /// The request that judges a turn once its story is written (#1185), or
+  /// null when there is nothing to judge: no beat was offered and the
+  /// campaign is no relationship.
+  Future<List<ChatMessage>?> judgeRequest({
+    required TurnContext context,
+    required String? beatId,
+    required String playerInput,
+    required String narration,
+  }) async {
+    final campaign = context.campaign;
+    final npc =
+        context.relationship && !campaign.isGameMaster && context.user != null
+        ? context.npc
+        : null;
+    final outline = beatId == null
+        ? null
+        : await _orNull(() => _store.engineState.approvedOutline(campaign.id));
+    final beats = outline?.beats ?? const <Beat>[];
+    final at = beats.indexWhere((beat) => beat.id == beatId);
+    final beat = at < 0 ? null : beats[at];
+    if (beat == null && npc == null) return null;
+    final next = at < 0
+        ? null
+        : beats
+              .skip(at + 1)
+              .where((one) => one.status == BeatStatus.planned)
+              .firstOrNull;
+    return judgeMessages(
+      playerInput: playerInput,
+      narration: narration,
+      playerName: context.user?.name ?? 'The player',
+      beat: beat?.objective,
+      next: next?.objective,
+      npcName: npc?.name,
+    );
   }
 
   /// What [turn]'s beat proposals do to the approved outline, or null when

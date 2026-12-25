@@ -91,6 +91,12 @@ abstract final class CampaignSettingKeys {
     effects: _preferenceEffects,
   );
 
+  /// Whether each finished turn is judged (#1185), a preference.
+  static final outlineJudge = CampaignSettingKey(
+    of: (id) => 'outline_judge:$id',
+    effects: _preferenceEffects,
+  );
+
   /// Whether the campaign has random encounters, a preference.
   static final encounters = CampaignSettingKey(
     of: (id) => 'encounters:$id',
@@ -129,6 +135,7 @@ abstract final class CampaignSettingKeys {
     directorMode,
     npcIntent,
     narrationVariety,
+    outlineJudge,
     encounters,
     encounterRequest,
     defaultsDismissed,

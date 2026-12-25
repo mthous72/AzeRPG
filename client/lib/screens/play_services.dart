@@ -22,6 +22,7 @@ import '../services/settings/advanced_features_store.dart';
 import '../services/crash/turn_events.dart';
 import '../services/settings/director_mode_store.dart';
 import '../services/settings/encounters_store.dart';
+import '../services/settings/outline_judge_store.dart';
 import '../services/settings/narration_variety_store.dart';
 import '../services/settings/read_aloud_settings_store.dart';
 import '../services/speech/speech_service.dart';
@@ -63,6 +64,7 @@ class PlayServices {
     this.directorMode,
     this.turnEvents,
     this.narrationVariety,
+    this.outlineJudge,
     this.encounters,
     this.relationshipPace,
     this.defaultModels,
@@ -98,6 +100,7 @@ class PlayServices {
   /// The turn events, for Behind the scenes (#956).
   final TurnEventStore? turnEvents;
   final NarrationVarietyStore? narrationVariety;
+  final OutlineJudgeStore? outlineJudge;
   final EncountersStore? encounters;
   final RelationshipPaceService? relationshipPace;
   final DefaultModelsService? defaultModels;
@@ -151,6 +154,7 @@ class PlayServices {
     directorMode: directorMode,
     turnEvents: turnEvents,
     narrationVariety: narrationVariety,
+    outlineJudge: outlineJudge,
     encounters: encounters,
     defaultModels: defaultModels,
     story: story,
