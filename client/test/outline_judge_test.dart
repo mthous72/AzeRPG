@@ -49,22 +49,66 @@ void main() {
   });
 
   group('a beat\'s own direction', () {
-    bool finishes(JudgeReply judge, String? direction) => applyJudge(
-      [finish()],
+    bool moves(
+      JudgeReply judge,
+      String? direction, {
+      double? score,
+      double before = 0.2,
+      String status = 'completed',
+    }) => applyJudge(
+      [
+        {
+          'type': 'beat_transition',
+          'updates': {'status': status},
+          'reason': 'Done.',
+        },
+        if (score != null)
+          {
+            'type': 'npc_state',
+            'updates': {
+              'relationships': {'Ari': score},
+            },
+            'reason': 'Done.',
+          },
+      ],
       judge,
       offeredBeatId: 'beat-1',
       playerName: 'Ari',
       npcName: 'Edrin',
+      relationships: {'Ari': before},
       direction: direction,
     ).proposals.any((p) => p['type'] == 'beat_transition');
 
-    test('stands over what the judge said the beat needs', () {
+    test('needs the score to move its way, completed or skipped', () {
+      const silent = JudgeReply();
+      for (final status in ['completed', 'skipped']) {
+        bool at(String direction, double? score) =>
+            moves(silent, direction, score: score, status: status);
+        expect(at('colder', 0.1), isTrue, reason: status);
+        expect(at('colder', 0.3), isFalse, reason: status);
+        expect(at('colder', null), isFalse, reason: status);
+        expect(at('warmer', 0.3), isTrue, reason: status);
+        expect(at('warmer', 0.2), isFalse, reason: status);
+      }
+    });
+
+    test('goes by the story\'s score over the judge\'s move', () {
+      const cooled = JudgeReply(move: 'colder');
+      expect(moves(cooled, 'colder'), isTrue);
+      expect(moves(cooled, 'colder', score: 0.3), isFalse);
+    });
+
+    test('takes the judge\'s move where the score cannot move', () {
       const warmed = JudgeReply(move: 'warmer');
-      expect(finishes(warmed, 'colder'), isFalse);
-      expect(finishes(warmed, 'warmer'), isTrue);
+      expect(moves(warmed, 'warmer', before: 1), isTrue);
+      expect(moves(const JudgeReply(), 'warmer', before: 1), isFalse);
+    });
+
+    test('either way, or none, is judged as before', () {
       const judged = JudgeReply(needs: 'colder', move: 'warmer');
-      expect(finishes(judged, 'either'), isTrue);
-      expect(finishes(judged, null), isFalse);
+      expect(moves(judged, 'either'), isTrue);
+      expect(moves(judged, null), isFalse);
+      expect(moves(judged, null, status: 'skipped'), isTrue);
     });
 
     test('keeps the judge from being asked what the beat needs', () {

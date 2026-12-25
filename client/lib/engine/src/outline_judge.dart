@@ -40,16 +40,9 @@ class JudgeReply {
   /// Whether the move was a large one.
   final bool large;
 
-  /// Whether this turn moved against what the beat needs, so the beat is not
-  /// finished by it. [direction], the beat's own [BeatDirection], stands
-  /// over what the judge said it needs; a beat without one has only that.
-  bool contradicts([String? direction]) {
-    final way = direction ?? needs;
-    return way != null &&
-        way != BeatDirection.either &&
-        move != null &&
-        way != move;
-  }
+  /// Whether this turn moved against what the judge said the beat needs, so
+  /// the beat is not finished by it.
+  bool get contradicts => needs != null && move != null && needs != move;
 
   /// The reply, or null when it cannot be read.
   static JudgeReply? read(String raw) {
@@ -125,12 +118,17 @@ List<ChatMessage> judgeMessages({
 
 /// [proposals], the story reply's, with what [judge] adds: a beat transition
 /// when the reply has none, and a relationship score when the reply has none
-/// about the player. A completion the turn's move contradicts is left out,
-/// whoever proposed it.
+/// about the player.
+///
+/// A beat with a [direction] of [warmer] or [colder] moves on, completed or
+/// skipped, only on a turn whose score for the player moves that way. At the
+/// end of the scale, where the score cannot move, the judge's `move` counts.
+/// A beat without one is not completed on a turn the judge says moved against
+/// it. Both hold whoever proposed the transition.
 ///
 /// [offeredBeatId] is null when no beat was offered. [npcName] and
 /// [relationships], the NPC's scores as the turn found them, are given in a
-/// relationship campaign. [direction] is the offered beat's own.
+/// relationship campaign.
 ({
   List<Map<String, dynamic>> proposals,
   bool filledBeat,
@@ -148,77 +146,90 @@ applyJudge(
   double step = relationshipStep,
 }) {
   var out = [...proposals];
-  var refused = false;
-  bool finishes(Map<String, dynamic> proposal) =>
-      proposal['type'] == beatTransitionProposal &&
-      _updatesOf(proposal)['status'] == BeatStatus.completed;
+  final before = playerScore(relationships, playerName) ?? 0.0;
+
+  /// The score [proposal] gives the player, or null when it gives none.
+  double? scored(Map<String, dynamic> proposal) {
+    if (proposal['type'] != npcStateProposal) return null;
+    final given = _updatesOf(proposal)['relationships'];
+    if (given is! Map) return null;
+    // One that only repeats other entries says nothing of the player.
+    return playerScore({
+      for (final MapEntry(:key, :value) in given.entries) '$key': value,
+    }, playerName);
+  }
+
+  // The judge's score, when the reply gave the player none.
+  Map<String, dynamic>? fill;
+  final move = judge.move;
+  if (npcName != null && move != null && !out.any((p) => scored(p) != null)) {
+    final by = judge.large ? step : step / 2;
+    final score = (before + (move == warmer ? by : -by)).clamp(-1.0, 1.0);
+    fill = {
+      'type': npcStateProposal,
+      'updates': {
+        'relationships': {
+          ...relationships,
+          playerName: (score * 10000).round() / 10000,
+        },
+      },
+      'reason': 'The turn showed it.',
+    };
+  }
+
   // A direction is about the relationship, so it counts only in such a
   // campaign.
-  final contradicted = npcName != null && judge.contradicts(direction);
-  if (contradicted) {
-    final kept = [
-      for (final proposal in out)
-        if (!finishes(proposal)) proposal,
-    ];
-    refused = kept.length != out.length;
-    out = kept;
+  final way = npcName == null || direction == BeatDirection.either
+      ? null
+      : direction;
+  final after = [...out, ?fill].map(scored).nonNulls.lastOrNull ?? before;
+  final movedItsWay = switch (way) {
+    warmer => after > before || (before >= 1.0 && move == warmer),
+    colder => after < before || (before <= -1.0 && move == colder),
+    _ => true,
+  };
+  // Whether this turn may give the beat [status].
+  bool allows(Object? status) {
+    if (way != null) return movedItsWay;
+    return status != BeatStatus.completed ||
+        npcName == null ||
+        direction == BeatDirection.either ||
+        !judge.contradicts;
   }
+
+  final proposed = out.any((p) => p['type'] == beatTransitionProposal);
+  final kept = [
+    for (final proposal in out)
+      if (proposal['type'] != beatTransitionProposal ||
+          allows(_updatesOf(proposal)['status']))
+        proposal,
+  ];
+  var refused = kept.length != out.length;
+  out = kept;
 
   var filledBeat = false;
   final status = judge.beat;
   if (offeredBeatId != null &&
       status != null &&
       status != beatInPlay &&
-      !out.any((p) => p['type'] == beatTransitionProposal)) {
-    if (status == BeatStatus.completed && contradicted) {
-      refused = true;
-    } else {
+      !proposed) {
+    if (allows(status)) {
       filledBeat = true;
       out.add({
         'type': beatTransitionProposal,
         'updates': {'status': status},
         'reason': 'The turn showed it.',
       });
+    } else {
+      refused = true;
     }
   }
 
-  var filledScore = false;
-  final move = judge.move;
-  if (npcName != null && move != null) {
-    bool scores(Map<String, dynamic> proposal) {
-      if (proposal['type'] != npcStateProposal) {
-        return false;
-      }
-      final given = _updatesOf(proposal)['relationships'];
-      if (given is! Map) return false;
-      // One that only repeats other entries says nothing of the player.
-      return playerScore({
-            for (final MapEntry(:key, :value) in given.entries) '$key': value,
-          }, playerName) !=
-          null;
-    }
-
-    if (!out.any(scores)) {
-      final before = playerScore(relationships, playerName) ?? 0.0;
-      final by = judge.large ? step : step / 2;
-      final score = (before + (move == warmer ? by : -by)).clamp(-1.0, 1.0);
-      filledScore = true;
-      out.add({
-        'type': npcStateProposal,
-        'updates': {
-          'relationships': {
-            ...relationships,
-            playerName: (score * 10000).round() / 10000,
-          },
-        },
-        'reason': 'The turn showed it.',
-      });
-    }
-  }
+  if (fill != null) out.add(fill);
   return (
     proposals: out,
     filledBeat: filledBeat,
-    filledScore: filledScore,
+    filledScore: fill != null,
     refused: refused,
   );
 }
