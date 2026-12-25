@@ -256,7 +256,15 @@ class OutlineService {
     try {
       final row = await _database.get('campaigns', campaignId);
       final relationship = campaignTypeOf(row) == CampaignType.relationship;
-      final start = relationship
+      // An arc planned after a finished one starts where the two stand
+      // now (#1156), not where the story began.
+      final chapter =
+          relationship &&
+          !isGameMasterStory(row) &&
+          await _arcIsFinished(campaignId);
+      final start = chapter
+          ? await _standing(campaign, row)
+          : relationship
           ? campaignRelationshipStart(row)
           : RelationshipBand.uncertain;
       // An outline has no scene to be absent from, so any child in the
@@ -292,6 +300,7 @@ class OutlineService {
           outlineCastText(cast),
           story: story,
           pair: pair,
+          chapter: chapter,
           onAct: onAct,
           // In Explicit mode a refusal in plain prose is read as one (#699).
           explicit: contentLimits?.explicitMode ?? false,
@@ -862,6 +871,29 @@ class OutlineService {
     return {...row, 'extensions': extensions};
   }
 
+  /// Whether the outline [campaignId] is played by has no beat left.
+  Future<bool> _arcIsFinished(String campaignId) async {
+    try {
+      final outline = await _state.approvedOutline(campaignId);
+      return outline != null &&
+          outline.beats.isNotEmpty &&
+          outlinePosition(outline) == null;
+    } on EngineValueError {
+      return false;
+    }
+  }
+
+  /// The band the primary NPC's relationship with the player is in now.
+  Future<String> _standing(Campaign campaign, Map<String, dynamic>? row) async {
+    final user = await _card(row, row?['user_character_id']);
+    return RelationshipBand.of(
+      playerScore(
+        campaign.primaryNpcState?.relationships,
+        jsonText(user?['name']),
+      ),
+    );
+  }
+
   /// Where the story of [campaign] (stored as [row]) starts and is now, as
   /// `outlineStoryText` (#1041): its story tone and world rules, a card's
   /// scenario, the opening (as narrated once the story has started, else the
@@ -995,13 +1027,19 @@ class OutlineService {
     String cast, {
     String story = '',
     (String, String)? pair,
+    bool chapter = false,
     OutlineActProgress? onAct,
     bool explicit = false,
     void Function(TaskModel fallback)? onFallback,
   }) {
     if (mode != ProviderMode.direct) {
       return relationship
-          ? RelationshipOutlineProvider(env: env, start: start, pair: pair)
+          ? RelationshipOutlineProvider(
+              env: env,
+              start: start,
+              pair: pair,
+              chapter: chapter,
+            )
           : DeterministicOutlineProvider(env: env);
     }
     if (task == null) {
@@ -1035,6 +1073,7 @@ class OutlineService {
               relationship: relationship,
               relationshipStart: start,
               relationshipPair: pair,
+              chapter: chapter,
               contentLimits: contentLimits,
               places: places,
               cast: cast,

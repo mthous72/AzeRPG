@@ -59,6 +59,7 @@ import 'settings/advanced_features_store.dart';
 import 'settings/starter_quests_store.dart';
 import 'settings/startup_mode_store.dart';
 import 'starter_quests/starter_quests.dart';
+import 'campaigns/arc_service.dart';
 import 'campaigns/relationship_pace_service.dart';
 import 'settings/default_engine_rules_store.dart';
 import 'settings/default_new_places_store.dart';
@@ -679,6 +680,8 @@ class AppServices {
 
   /// Offers the player's character a level for each act the story finishes
   /// (#572).
+  late final ArcService arcService = ArcService(database, outlineService);
+
   late final LevelUpService levelUpService = LevelUpService(
     database,
     outlineService,

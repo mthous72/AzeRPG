@@ -137,6 +137,16 @@ String relationshipStartInstructions(
       'How $npcName feels now may have changed since.';
 }
 
+/// Added to the turn that tells the ending the player chose once the arc
+/// is finished (#1156).
+String arcEndingInstructions(String npcName, String playerName) =>
+    'The story of $npcName and $playerName is complete, and this turn ends '
+    'it. Answer the action, then close with a short epilogue that shows '
+    'where the two of them stand now, as $npcName feels about $playerName '
+    'now: do not make it warmer or colder than that. Leave the door open '
+    'for more. Do not decide what $playerName does, says or feels beyond '
+    'the action given.';
+
 /// Added to a relationship campaign's turn instructions on every turn
 /// (#1045): how [npcName] feels about [otherName] now, with the score the
 /// model moves in small steps. [score] is null when none is recorded yet,
