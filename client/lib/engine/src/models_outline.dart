@@ -47,24 +47,42 @@ class PossibleOutcome extends EngineModel {
   String get directorNotes => json['director_notes'] as String;
 }
 
+/// Which way a relationship has to move for a beat to be finished (#1185).
+abstract final class BeatDirection {
+  static const warmer = 'warmer';
+  static const colder = 'colder';
+  static const either = 'either';
+
+  static const values = [warmer, colder, either];
+}
+
 class Beat extends EngineModel {
   const Beat.raw(super.json);
   factory Beat.validate(Object? input, [EngineEnv env = const EngineEnv()]) =>
       Beat.raw(schema.validate(input, env));
 
-  static final schema = Schema('Beat', [
-    _newId(),
-    _schemaVersion(),
-    _required('title', _title),
-    _required('objective', _someText),
-    _optional('status', const EnumType(BeatStatus.values), BeatStatus.planned),
-    _optional('player_summary', _text, ''),
-    _optional('director_notes', _text, ''),
-    _list('possible_outcomes', ModelType(() => PossibleOutcome.schema)),
-    _nullable('parent_beat_id', _uuid),
-    _list('transition_history', ModelType(() => BeatTransition.schema)),
-    _nullable('revision_reason', _text),
-  ]);
+  static final schema = Schema(
+    'Beat',
+    [
+      _newId(),
+      _schemaVersion(),
+      _required('title', _title),
+      _required('objective', _someText),
+      _optional(
+        'status',
+        const EnumType(BeatStatus.values),
+        BeatStatus.planned,
+      ),
+      _optional('player_summary', _text, ''),
+      _optional('director_notes', _text, ''),
+      _list('possible_outcomes', ModelType(() => PossibleOutcome.schema)),
+      _nullable('parent_beat_id', _uuid),
+      _list('transition_history', ModelType(() => BeatTransition.schema)),
+      _nullable('revision_reason', _text),
+      _nullable('relationship_direction', const EnumType(BeatDirection.values)),
+    ],
+    omittedWhenNull: const {'relationship_direction'},
+  );
 
   Beat copyWith(Map<String, dynamic> changes) =>
       Beat.raw(schema.updated(json, changes));
@@ -82,6 +100,10 @@ class Beat extends EngineModel {
   List<BeatTransition> get transitionHistory =>
       _models('transition_history', BeatTransition.raw);
   String? get revisionReason => json['revision_reason'] as String?;
+
+  /// A [BeatDirection], or null on a beat planned without one.
+  String? get relationshipDirection =>
+      json['relationship_direction'] as String?;
 }
 
 class Scene extends EngineModel {

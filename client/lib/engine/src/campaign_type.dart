@@ -69,6 +69,13 @@ const relationshipOutlineInstructions =
     'an argument or a reconciliation, and its objective says how the relationship should change, never a place to reach '
     'or a task to finish. Plan situations that invite those changes, never how the player character feels.';
 
+/// Follows [relationshipOutlineInstructions] when the player character is one
+/// of the two, so a turn that goes the wrong way does not finish a beat
+/// (#1185). The outline's reply schema asks for the same field.
+const relationshipDirectionInstructions =
+    'Every beat also has "relationship_direction": "warmer" when only the two growing closer can finish it, '
+    '"colder" when only hurt or distance between them can, or "either".';
+
 /// [relationshipOutlineInstructions] for a game master story (#783): the
 /// arc of the relationship between [first] and [second].
 String gameMasterRelationshipOutlineInstructions(String first, String second) =>
@@ -105,7 +112,8 @@ typedef _Stage = ({
 
   /// The generic place the stage's scenes are set at.
   String place,
-  List<({String title, String objective, String summary})> beats,
+  List<({String title, String objective, String summary, String direction})>
+  beats,
 });
 
 const List<_Stage> _arc = [
@@ -121,11 +129,13 @@ const List<_Stage> _arc = [
         title: 'A first impression',
         objective: 'The characters form a first impression of each other.',
         summary: 'Someone new comes into your life.',
+        direction: BeatDirection.either,
       ),
       (
         title: 'Something in common',
         objective: 'The characters find something they share.',
         summary: 'You find you have something in common.',
+        direction: BeatDirection.warmer,
       ),
     ],
   ),
@@ -141,11 +151,13 @@ const List<_Stage> _arc = [
         title: 'A first confidence',
         objective: 'One of them shares something personal with the other.',
         summary: 'A quiet moment invites honesty.',
+        direction: BeatDirection.warmer,
       ),
       (
         title: 'A small kindness',
         objective: 'One of them does something for the other unasked.',
         summary: 'A small gesture says more than words.',
+        direction: BeatDirection.warmer,
       ),
     ],
   ),
@@ -163,11 +175,13 @@ const List<_Stage> _arc = [
             'The characters disagree about something that matters to '
             'them.',
         summary: 'Not everything is easy between you.',
+        direction: BeatDirection.colder,
       ),
       (
         title: 'Distance',
         objective: 'One of them pulls back, and the other notices.',
         summary: 'Something has come between you.',
+        direction: BeatDirection.colder,
       ),
     ],
   ),
@@ -183,11 +197,13 @@ const List<_Stage> _arc = [
         title: 'The truth',
         objective: 'Something left unsaid is finally said.',
         summary: 'It is time to be honest.',
+        direction: BeatDirection.either,
       ),
       (
         title: 'A choice',
         objective: 'The characters choose what they are to each other.',
         summary: 'What happens next is up to you both.',
+        direction: BeatDirection.either,
       ),
     ],
   ),
@@ -203,6 +219,7 @@ const List<_Stage> _arc = [
             'The characters make peace with what happened between '
             'them.',
         summary: 'There is a chance to set things right.',
+        direction: BeatDirection.warmer,
       ),
       (
         title: 'What comes next',
@@ -210,6 +227,7 @@ const List<_Stage> _arc = [
             'The characters look ahead to their future, together or '
             'apart.',
         summary: 'You look ahead.',
+        direction: BeatDirection.either,
       ),
     ],
   ),
@@ -233,6 +251,7 @@ const _Stage _sharedHistory = (
           'Something from their past comes up between the '
           'characters.',
       summary: 'The past is not done with you.',
+      direction: BeatDirection.colder,
     ),
     (
       title: 'A reason to stay',
@@ -240,6 +259,7 @@ const _Stage _sharedHistory = (
           'Something keeps the characters together despite their '
           'history.',
       summary: 'Something keeps you in each other\'s way.',
+      direction: BeatDirection.either,
     ),
   ],
 );
@@ -369,6 +389,7 @@ class RelationshipOutlineProvider implements OutlineProvider {
             'title': milestone.title,
             'objective': milestone.objective,
             'status': BeatStatus.planned,
+            'relationship_direction': milestone.direction,
             'player_summary': pair == null
                 ? milestone.summary
                 : milestone.objective,

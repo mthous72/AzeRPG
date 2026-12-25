@@ -9,6 +9,7 @@ import '../local_database.dart';
 import '../settings/advanced_features_store.dart';
 import '../settings/encounters_store.dart';
 import '../settings/narration_variety_store.dart';
+import '../settings/outline_judge_store.dart';
 import '../local_recap.dart';
 import '../snapshot_chain.dart';
 import 'campaign_opening.dart';
@@ -53,6 +54,10 @@ class LocalTurnStore {
   /// Whether [campaignId] varies its narration: the campaign's choice.
   Future<bool> narrationVarietyOn(String campaignId) =>
       NarrationVarietyStore(_database).isOn(campaignId);
+
+  /// Whether a finished turn of [campaignId] is judged (#1185).
+  Future<bool> outlineJudgeOn(String campaignId) =>
+      OutlineJudgeStore(_database).isOn(campaignId);
 
   /// Whether [campaignId] has random encounters: the campaign's choice, and
   /// only while advanced features are on.

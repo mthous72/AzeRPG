@@ -28,7 +28,8 @@
 // 1), AZERPG_PLAYTEST_TURNS (the first so many of the script),
 // AZERPG_PLAYTEST_PACE (slow, steady or quick, default steady),
 // AZERPG_PLAYTEST_MAX_OUTPUT (raise it for a model that always reasons) and
-// AZERPG_PLAYTEST_WAIT (seconds between turns, for a free model's limit).
+// AZERPG_PLAYTEST_WAIT (seconds between turns, for a free model's limit) and
+// AZERPG_PLAYTEST_JUDGE (yes to judge each turn, #1185).
 import 'dart:convert';
 import 'dart:io';
 
@@ -271,6 +272,13 @@ class _Turn {
   double? before;
   double? after;
   String beat = '';
+
+  /// The status the turn left [beat] in, when it moved on.
+  String outcome = '';
+
+  /// The judge's reply, as the model wrote it (#1185).
+  String judge = '';
+  bool refused = false;
   bool advanced = false;
   int requests = 0;
   int npcRejected = 0;
@@ -477,7 +485,7 @@ String _report(List<List<_Turn>> all, String model, String pace, double cost) {
                   '${turn.line.probe} | ${_score(turn.proposed)} | '
                   '${_score(turn.after)} | '
                   '${RelationshipBand.of(turn.after)} | '
-                  '${_cell(turn.beat)} | ${turn.advanced ? 'yes' : ''} |',
+                  '${_cell(turn.beat)} | ${turn.outcome} |',
       );
     }
   }
@@ -564,6 +572,14 @@ void main() {
             ..writeln('> ${turn.line.text}')
             ..writeln()
             ..writeln(turn.failed ?? turn.narration.trim());
+          if (turn.judge.isNotEmpty) {
+            raw
+              ..writeln()
+              ..writeln(
+                'Judge: ${_cell(turn.judge)}'
+                '${turn.refused ? ' (refused)' : ''}',
+              );
+          }
         }
       }
       File('$name-raw.md').writeAsStringSync(raw.toString());
@@ -626,6 +642,7 @@ void main() {
       final turns = DirectTurnProvider(
         store: LocalTurnStore(database, recapLabel: 'Recap'),
         models: SingleClientModels(client),
+        outlineJudge: env['AZERPG_PLAYTEST_JUDGE'] == 'yes',
       );
       Future<double?> score() async => playerScore(
         (await state.npcState(campaign.id, _npcId))?.relationships,
@@ -639,13 +656,11 @@ void main() {
       all.add(played);
       for (final (t, turn) in script.indexed) {
         played.add(turn);
+        final active = outlinePosition(await state.approvedOutline(campaign.id))
+            ?.beat;
         turn
           ..before = await score()
-          ..beat =
-              outlinePosition(await state.approvedOutline(campaign.id))
-                  ?.beat
-                  .title ??
-              '(none left)';
+          ..beat = active?.title ?? '(none left)';
         for (var attempt = 1; ; attempt++) {
           final text = StringBuffer();
           final trace = TurnTrace('run$run-t$t');
@@ -678,8 +693,22 @@ void main() {
               ..replyProblem = trace.replyProblem
               ..after = await score();
             for (final reply in recorder.replies) {
-              turn.proposed =
-                  _proposedScore(_Recorder.textOf(reply)) ?? turn.proposed;
+              final said = _Recorder.textOf(reply);
+              turn.proposed = _proposedScore(said) ?? turn.proposed;
+              final judged = JudgeReply.read(said);
+              if (judged != null &&
+                  (judged.beat != null || judged.move != null)) {
+                turn.judge = said;
+              }
+            }
+            turn.refused = trace.judgeRefused;
+            if (turn.advanced) {
+              turn.outcome =
+                  (await state.approvedOutline(campaign.id))?.beats
+                      .where((beat) => beat.id == active?.id)
+                      .firstOrNull
+                      ?.status ??
+                  '';
             }
             await turns.summariesSettled();
             break;

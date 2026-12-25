@@ -7,9 +7,9 @@
         "A provider key is tested when you save it, and the app says when the story model is paid.",
         "Characters can have pronouns, set in the character editor. The narrator is told not to guess them.",
         "D&D 5e: a battle panel shows hit points and each foe's health in a fight (on a phone, tap Battle), and bards can inspire companions.",
-        "Stories open in more varied ways, with one extra model request. To turn it off: Advanced features, then Play settings. NPC actions is gone."
+        "Openings vary more, and the story now follows what happens; each costs an extra request, set under Play settings. NPC actions is gone."
       ],
-      "newDots": ["sheet-narration-variety"]
+      "newDots": ["sheet-narration-variety", "sheet-outline-judge"]
     },
     {
       "version": "0.5.4",

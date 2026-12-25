@@ -222,6 +222,14 @@ class TurnTrace {
   int activity = 0;
   bool replayed = false;
 
+  /// The outline judge (#1185): whether it was asked and answered, what it
+  /// filled in, and whether it kept a beat from being finished.
+  bool judged = false;
+  bool judgeFailed = false;
+  bool judgeFilledBeat = false;
+  bool judgeFilledScore = false;
+  bool judgeRefused = false;
+
   /// Whether the turn finished the campaign's active beat.
   bool beatAdvanced = false;
 

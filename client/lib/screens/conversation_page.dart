@@ -34,6 +34,7 @@ import '../services/provider_mode.dart';
 import '../services/secure_key_store.dart';
 import '../services/settings/director_mode_store.dart';
 import '../services/settings/encounters_store.dart';
+import '../services/settings/outline_judge_store.dart';
 import '../services/settings/narration_variety_store.dart';
 import '../services/settings/read_aloud_settings_store.dart';
 import '../services/settings/first_use_store.dart';
@@ -102,6 +103,7 @@ class ConversationPage extends StatefulWidget {
     this.directorMode,
     this.turnEvents,
     this.narrationVariety,
+    this.outlineJudge,
     this.encounters,
     this.defaultModels,
     this.story,
@@ -208,6 +210,9 @@ class ConversationPage extends StatefulWidget {
 
   /// Each campaign's narration variety setting.
   final NarrationVarietyStore? narrationVariety;
+
+  /// Each campaign's outline judge setting (#1185).
+  final OutlineJudgeStore? outlineJudge;
 
   /// Each campaign's random encounters setting.
   final EncountersStore? encounters;
@@ -908,6 +913,7 @@ class _ConversationPageState extends State<ConversationPage>
         relationshipPace: widget.relationshipPace,
         modelSettings: widget.modelSettings,
         narrationVariety: widget.narrationVariety,
+        outlineJudge: widget.outlineJudge,
         encounters: widget.encounters,
         places: widget.places,
         directorMode: widget.directorMode,
@@ -1194,6 +1200,7 @@ class _ConversationPageState extends State<ConversationPage>
         widget.houseRules != null ||
         widget.modelSettings != null ||
         widget.narrationVariety != null ||
+        widget.outlineJudge != null ||
         widget.encounters != null;
     final settings = !hasSettings
         ? null

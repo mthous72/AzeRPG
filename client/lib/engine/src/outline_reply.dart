@@ -56,7 +56,13 @@ const outlineInstructions =
 /// one: small and mid-size models otherwise lose brackets in the nesting.
 /// Every property is required and no other is allowed, as strict mode asks;
 /// an empty string or list says there is nothing to give.
-Map<String, Object?> outlineReplySchema(OutlineParameters request) {
+///
+/// With [directed], every beat also gives its `relationship_direction`
+/// ([relationshipDirectionInstructions]).
+Map<String, Object?> outlineReplySchema(
+  OutlineParameters request, {
+  bool directed = false,
+}) {
   const text = <String, Object?>{'type': 'string'};
   Map<String, Object?> object(Map<String, Object?> properties) => {
     'type': 'object',
@@ -81,6 +87,11 @@ Map<String, Object?> outlineReplySchema(OutlineParameters request) {
     'player_summary': text,
     'director_notes': text,
     'possible_outcomes': list(outcome),
+    if (directed)
+      'relationship_direction': {
+        'type': 'string',
+        'enum': BeatDirection.values,
+      },
   });
   final location = object({
     'name': text,
@@ -162,7 +173,10 @@ String outlineSystemPrompt(
             ? '$outlineInstructions\n\n$arc'
             : '$outlineInstructions\n\n$arc\n\n$start'
       : outlineInstructions;
-  final placed = places.isEmpty ? planned : '$planned\n\n$places';
+  final directed = relationship && relationshipPair == null
+      ? '$planned\n\n$relationshipDirectionInstructions'
+      : planned;
+  final placed = places.isEmpty ? directed : '$directed\n\n$places';
   final peopled = cast.isEmpty ? placed : '$placed\n\n$cast';
   final instructions = story.isEmpty ? peopled : '$peopled\n\n$story';
   final safety = withContentLimits(
@@ -503,6 +517,8 @@ GeneratedOutline readOutlineReply(
             'player_summary': summary,
             'director_notes': notes,
             'possible_outcomes': outcomes,
+            // Read leniently: a beat without one is judged turn by turn.
+            'relationship_direction': ?_direction(beatReply),
           }, env);
           for (final outcome in outcomes) {
             _checkNoLeak(
@@ -690,6 +706,14 @@ Object? _notes(Map<String, dynamic> item, Set<String> repairs) {
     }
   }
   return _cleared(_text(item, 'director_notes', repairs), repairs);
+}
+
+/// The `relationship_direction` of [beat], or null when it gives none of
+/// [BeatDirection.values].
+String? _direction(Map<String, dynamic> beat) {
+  final value = beat['relationship_direction'];
+  final word = value is String ? pyStrip(value).toLowerCase() : '';
+  return BeatDirection.values.contains(word) ? word : null;
 }
 
 /// The possible outcomes of [beat] as objects. Text items become labels,

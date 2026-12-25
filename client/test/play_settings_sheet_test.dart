@@ -14,6 +14,7 @@ import 'package:azerpg_client/services/places/places_service.dart';
 import 'package:azerpg_client/services/settings/director_mode_store.dart';
 import 'package:azerpg_client/services/settings/first_use_store.dart';
 import 'package:azerpg_client/services/settings/encounters_store.dart';
+import 'package:azerpg_client/services/settings/outline_judge_store.dart';
 import 'package:azerpg_client/services/settings/narration_variety_store.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +44,7 @@ const _sections = [
   'content-limits',
   'campaign-model',
   'narration-variety',
+  'outline-judge',
   'encounters',
   'campaign-new-places',
 ];
@@ -90,6 +92,7 @@ void main() {
           modelSettings: CampaignModelSettingsService(database),
           narrationVariety: NarrationVarietyStore(database),
           encounters: EncountersStore(database),
+          outlineJudge: OutlineJudgeStore(database),
           places: PlacesService(database),
           directorMode: DirectorModeStore(database),
           firstUse: firstUse,

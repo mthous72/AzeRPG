@@ -1025,7 +1025,7 @@ class OutlineService {
       // A model left to reason can spend the whole output limit before it
       // writes the outline, so reasoning is kept light except for Claude.
       await for (final chunk in client.streamStructured(
-        schema: outlineReplySchema(one),
+        schema: outlineReplySchema(one, directed: relationship && pair == null),
         lightReasoning: !outlineKeepsReasoning(settings.model),
         messages: [
           {
