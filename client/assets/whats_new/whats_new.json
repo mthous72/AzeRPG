@@ -7,7 +7,7 @@
         "Characters can have pronouns, set in the character editor. The narrator is told not to guess them.",
         "D&D 5e: a battle panel shows hit points and each foe's health in a fight (on a phone, tap Battle), and bards can inspire companions.",
         "Openings vary more, and the story now follows what happens; each costs an extra request, set under Play settings. NPC actions is gone.",
-        "Relationships grow more slowly: strangers take about 66 warm turns to become close at the steady pace, 33 at quick and 85 at slow."
+        "Relationships grow more slowly (about 66 warm turns to close at the steady pace). When a story arc ends, choose a new chapter or an ending."
       ],
       "newDots": ["sheet-narration-variety", "sheet-outline-judge"]
     },

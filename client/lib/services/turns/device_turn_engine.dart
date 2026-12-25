@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import '../campaigns/arc_service.dart' show arcEndingDue, latestSequence;
 import '../../engine/engine.dart';
 import '../campaign_settings_randomizer.dart';
 import '../characters/card_greetings.dart';
@@ -373,9 +374,8 @@ class DeviceTurnEngine {
     // The single [deathSave] is the one-element list (#847).
     final saves = [?deathSave, ...deathSaves];
     final inspired = fight?.inspired ?? const <String>[];
-    final position = outlinePosition(
-      await _store.engineState.approvedOutline(campaign.id),
-    );
+    final approved = await _store.engineState.approvedOutline(campaign.id);
+    final position = outlinePosition(approved);
     if (!context.charactersReadable) throw _invalid(trace);
     final narrative = context.narrative;
     final relationship = context.relationship;
@@ -625,6 +625,10 @@ class DeviceTurnEngine {
         relationship: relationship,
         relationshipStart: context.relationshipStart,
         relationshipPace: context.relationshipPace,
+        // The ending the player chose once the arc finished (#1156).
+        arcEnding:
+            !opening &&
+            arcEndingDue(context.row, approved, latestSequence(existing)),
         partner: context.partner,
         partnerScore: switch ((context.partner, npc)) {
           (final partner?, final npc?) => _factScore(facts, partner.id, npc.id),

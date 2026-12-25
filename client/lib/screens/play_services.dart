@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/campaigns/arc_service.dart';
 import '../services/campaigns/campaign_cast_service.dart';
 import '../services/campaigns/campaign_characters_service.dart';
 import '../services/campaigns/campaign_model_settings_service.dart';
@@ -51,6 +52,7 @@ class PlayServices {
     this.characters,
     this.playStyle,
     this.levelUps,
+    this.arcs,
     this.contentLimits,
     this.houseRules,
     this.modelSettings,
@@ -85,6 +87,7 @@ class PlayServices {
   final CampaignCharactersService? characters;
   final PlayStyleService? playStyle;
   final LevelUpService? levelUps;
+  final ArcService? arcs;
   final ContentLimitsService? contentLimits;
   final HouseRulesService? houseRules;
   final CampaignModelSettingsService? modelSettings;
@@ -140,6 +143,7 @@ class PlayServices {
     characters: characters,
     playStyle: playStyle,
     levelUps: levelUps,
+    arcs: arcs,
     contentLimits: contentLimits,
     relationshipPace: relationshipPace,
     houseRules: houseRules,

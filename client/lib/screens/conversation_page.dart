@@ -13,6 +13,7 @@ import '../services/campaigns/campaign_model_settings_service.dart';
 import '../services/campaigns/content_limits_service.dart';
 import '../services/campaigns/default_models_service.dart';
 import '../services/campaigns/house_rules_service.dart';
+import '../services/campaigns/arc_service.dart';
 import '../services/campaigns/level_up_service.dart';
 import '../services/campaigns/play_style_service.dart';
 import '../services/campaigns/relationship_pace_service.dart';
@@ -89,6 +90,7 @@ class ConversationPage extends StatefulWidget {
     this.characters,
     this.playStyle,
     this.levelUps,
+    this.arcs,
     this.contentLimits,
     this.houseRules,
     this.relationshipPace,
@@ -137,6 +139,9 @@ class ConversationPage extends StatefulWidget {
   /// Offers the player's character a level when the story finishes an act
   /// (#572). Needs [cast] to open the editor. Null offers none.
   final LevelUpService? levelUps;
+
+  /// Offers what comes next when a relationship's arc is finished (#1156).
+  final ArcService? arcs;
 
   /// Changes the campaign's content limits. Null hides the button.
   final ContentLimitsService? contentLimits;
@@ -334,6 +339,8 @@ class _ConversationPageState extends State<ConversationPage>
   /// The level-up the story has earned and the player has not dealt with
   /// yet (#572), or null.
   LevelUpOffer? _levelUp;
+  ArcStage? _arcStage;
+  bool _writingChapter = false;
 
   /// The places the latest turn suggested that are still undecided (#805).
   List<PlaceSuggestion> _suggestions = const [];
@@ -474,6 +481,7 @@ class _ConversationPageState extends State<ConversationPage>
     unawaited(_readiness.checkDefaults());
     await Future.wait([_readiness.checkConnection(), _controller.reload()]);
     unawaited(_checkLevelUp());
+    unawaited(_checkArc());
     unawaited(_checkSuggestions());
     _maybePlayOpening();
   }
@@ -538,6 +546,7 @@ class _ConversationPageState extends State<ConversationPage>
     }
     if (_wasBusy && !busy) {
       unawaited(_checkLevelUp());
+      unawaited(_checkArc());
       unawaited(_checkSuggestions());
       unawaited(_checkBattle());
     }
@@ -619,6 +628,45 @@ class _ConversationPageState extends State<ConversationPage>
       }
     }
     await _checkSuggestions();
+  }
+
+  /// Reads what a finished arc offers (#1156).
+  Future<void> _checkArc() async {
+    final service = widget.arcs;
+    if (service == null) return;
+    ArcStage? stage;
+    try {
+      stage = await service.stage(widget.campaignId);
+    } catch (_) {
+      // The note is extra: a campaign that cannot be read gets none.
+      stage = null;
+    }
+    if (mounted && stage != _arcStage) setState(() => _arcStage = stage);
+  }
+
+  /// Makes the player's choice about a finished arc and reads it again.
+  Future<void> _chooseArc(Future<void> Function(ArcService) choose) async {
+    final service = widget.arcs;
+    if (service == null) return;
+    try {
+      await choose(service);
+    } on OutlineException catch (error) {
+      if (mounted) context.showMessage(error.message);
+    } catch (error) {
+      if (mounted) {
+        context.showMessage(describeFailure('That did not work', error));
+      }
+    }
+    await _checkArc();
+  }
+
+  Future<void> _newChapter() async {
+    if (_writingChapter) return;
+    setState(() => _writingChapter = true);
+    await _chooseArc((arcs) => arcs.newChapter(widget.campaignId));
+    if (!mounted) return;
+    setState(() => _writingChapter = false);
+    if (!_controller.busy) await _controller.reload();
   }
 
   /// Asks whether the story has earned the player a level (#572).
@@ -1064,6 +1112,10 @@ class _ConversationPageState extends State<ConversationPage>
   void _send() {
     if (_readiness.connected == false) return;
     if (_controller.send(_input.text)) {
+      // An action without a choice keeps playing with no arc (#1156).
+      if (_arcStage == ArcStage.offered) {
+        unawaited(_chooseArc((arcs) => arcs.playOn(widget.campaignId)));
+      }
       unawaited(_speech?.stop());
       _input.clear();
       // Even from higher up, the player sees their action and the reply.
@@ -1472,6 +1524,15 @@ class _ConversationPageState extends State<ConversationPage>
           busy: controller.busy,
           onAdd: () => _decideSuggestion(suggestion, add: true),
           onSkip: () => _decideSuggestion(suggestion, add: false),
+        ),
+      if (_arcStage case final stage?)
+        ArcEndNote(
+          stage: stage,
+          busy: controller.busy,
+          writing: _writingChapter,
+          onNewChapter: _newChapter,
+          onPlayOn: () => _chooseArc((arcs) => arcs.playOn(widget.campaignId)),
+          onEnd: () => _chooseArc((arcs) => arcs.end(widget.campaignId)),
         ),
       if (_levelUp case final offer?)
         LevelUpNote(

@@ -156,6 +156,7 @@ String outlineSystemPrompt(
   bool relationship = false,
   String relationshipStart = RelationshipBand.uncertain,
   (String, String)? relationshipPair,
+  bool chapter = false,
   String contentLimits = '',
   String places = '',
   String cast = '',
@@ -173,9 +174,12 @@ String outlineSystemPrompt(
             ? '$outlineInstructions\n\n$arc'
             : '$outlineInstructions\n\n$arc\n\n$start'
       : outlineInstructions;
-  final directed = relationship && relationshipPair == null
-      ? '$planned\n\n$relationshipDirectionInstructions'
+  final chaptered = relationship && chapter
+      ? '$planned\n\n$relationshipChapterInstructions'
       : planned;
+  final directed = relationship && relationshipPair == null
+      ? '$chaptered\n\n$relationshipDirectionInstructions'
+      : chaptered;
   final placed = places.isEmpty ? directed : '$directed\n\n$places';
   final peopled = cast.isEmpty ? placed : '$placed\n\n$cast';
   final instructions = story.isEmpty ? peopled : '$peopled\n\n$story';

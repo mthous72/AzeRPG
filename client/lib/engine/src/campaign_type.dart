@@ -104,6 +104,14 @@ String relationshipOutlineStart(String band) {
       'Plan the arc from there: open with what is already between them and their shared history, never a first meeting.';
 }
 
+/// What a model is told about a new chapter's arc (#1156): the story has
+/// already been played.
+const relationshipChapterInstructions =
+    'This is a new chapter of a story already played. The two characters '
+    'know each other: plan from how the relationship stands now and from '
+    'what has happened, never a first meeting, and do not replay what has '
+    'already happened.';
+
 /// A stage of the template relationship arc.
 typedef _Stage = ({
   String title,
@@ -300,6 +308,7 @@ class RelationshipOutlineProvider implements OutlineProvider {
     this.env = const EngineEnv(),
     this.start = RelationshipBand.uncertain,
     this.pair,
+    this.chapter = false,
   });
 
   final EngineEnv env;
@@ -312,7 +321,13 @@ class RelationshipOutlineProvider implements OutlineProvider {
   /// The band the relationship starts in (see [RelationshipBand]).
   final String start;
 
-  List<_Stage> get _stages => _arcFrom(start);
+  /// A new chapter of a story already played (#1156): the characters have
+  /// met.
+  final bool chapter;
+
+  List<_Stage> get _stages => chapter && start == RelationshipBand.uncertain
+      ? _arc.sublist(1)
+      : _arcFrom(start);
 
   /// The template arc, with each scene set at its stage's generic place.
   @override

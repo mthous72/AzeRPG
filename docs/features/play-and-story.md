@@ -402,6 +402,21 @@ In a relationship campaign the player can follow the relationship while playing
 
 Only the primary NPC is followed; the campaign's other NPCs are not. An adventure is as before.
 
+### When the arc is finished
+
+Once every beat of a relationship campaign's approved outline is finished, a note under
+the story offers how to go on (`ArcService`, #1156). A game master story has no choice.
+
+- **New chapter** plans the next arc with the last outline's shape and starts it at once,
+  with no review page. It is planned from how the relationship stands now, never from a
+  first meeting.
+- **Keep playing** plays on with no arc: turns carry no beat instructions. Sending an
+  action without choosing does the same.
+- **End the story** has the next turn tell an epilogue that leaves the door open. Undo
+  brings the choice back.
+
+The choice is kept in the campaign's row as `arc_end`.
+
 ## Content limits
 
 Besides the free text content boundaries in its settings, each campaign on the device can have

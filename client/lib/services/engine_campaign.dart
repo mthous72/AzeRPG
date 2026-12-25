@@ -249,6 +249,12 @@ const relationshipStartKey = 'relationship_start';
 /// own. A steady campaign has no key.
 const relationshipPaceKey = 'relationship_pace';
 
+/// The key of a campaign row that holds what the player chose when the
+/// arc of a relationship campaign finished (#1156): the outline version,
+/// the choice and the last turn before it. Like [playStyleKey], it is the
+/// device's own.
+const arcEndKey = 'arc_end';
+
 /// [campaign]'s relationship pace; steady when it has none stored.
 String campaignRelationshipPace(Map<String, dynamic>? campaign) =>
     RelationshipPace.of(campaign?[relationshipPaceKey]);

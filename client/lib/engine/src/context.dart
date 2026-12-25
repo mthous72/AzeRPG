@@ -508,6 +508,7 @@ LoadedCampaignContext loadCampaignContext({
   String relationshipStart = RelationshipBand.uncertain,
   double? partnerScore,
   String relationshipPace = RelationshipPace.steady,
+  bool arcEnding = false,
   bool narrationStyle = false,
   bool npcRules = true,
   bool npcActivity = false,
@@ -646,6 +647,9 @@ LoadedCampaignContext loadCampaignContext({
       if (openingIdea.isNotEmpty) openingIdea,
       if (sceneDanger.isNotEmpty) sceneDanger,
       if (fight != null && fight.isNotEmpty) fight,
+      // The ending the player chose once the arc finished (#1156).
+      if (arcEnding && relationship && primary != null && user != null)
+        arcEndingInstructions(primary.name, user.name),
       // Dealt each turn, so after everything that is cached (#834).
       if (startingPrompts.isNotEmpty) startingPromptsText(startingPrompts),
     ].join('\n\n'),
