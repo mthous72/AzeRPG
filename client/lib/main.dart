@@ -10,6 +10,7 @@ import 'services/campaigns/campaign_store.dart' show GameMasterStoryStore;
 import 'screens/credits_page.dart';
 import 'screens/character_library_page.dart';
 import 'screens/crash_reports_page.dart';
+import 'screens/get_started_page.dart';
 import 'screens/providers_page.dart';
 import 'screens/resume_campaign_page.dart';
 import 'screens/settings_page.dart';
@@ -327,6 +328,84 @@ class CampaignsPage extends StatefulWidget {
 class _CampaignsPageState extends State<CampaignsPage> {
   AppServices get services => widget.services;
 
+  /// Whether the home offers **Finish setting up**: no storyteller is
+  /// connected (#1165).
+  bool _needsSetup = false;
+
+  Future<void> _checkSetup() async {
+    final needs = (await _getStartedState()).storyteller == false;
+    if (mounted && needs != _needsSetup) setState(() => _needsSetup = needs);
+  }
+
+  /// What Get started shows as done, read from the saved key and the stories.
+  /// A setting that cannot be read reads as not done.
+  Future<GetStartedState> _getStartedState() async {
+    bool? storyteller;
+    if (services.mode == ProviderMode.direct) {
+      try {
+        storyteller = await _storyProviderReady();
+      } catch (error) {
+        debugPrint('storyteller unreadable: ${error.runtimeType}');
+        storyteller = false;
+      }
+    }
+    var story = false;
+    try {
+      story = (await services.campaignStore.listCampaigns()).isNotEmpty;
+    } catch (error) {
+      debugPrint('campaigns unreadable: ${error.runtimeType}');
+    }
+    return (storyteller: storyteller, story: story);
+  }
+
+  /// Opens Get started (#1165): on a first install, from the home's
+  /// **Finish setting up**, and from Tools. Leaving it in any way but closing
+  /// the app keeps it from opening by itself again.
+  Future<void> _openGetStarted() async {
+    final navigator = Navigator.of(context);
+    // A way into a story closes the page first, so play returns to the home.
+    void leaveFor(Future<void> Function() open) {
+      navigator.pop();
+      unawaited(open());
+    }
+
+    await navigator.push(
+      MaterialPageRoute<void>(
+        builder: (pageContext) => GetStartedPage(
+          load: _getStartedState,
+          onConnect: () => navigator.push(
+            MaterialPageRoute<void>(
+              builder: (_) => _ProvidersRoute(
+                services: services,
+                onContinue: navigator.pop,
+              ),
+            ),
+          ),
+          onStarterQuests: () => leaveFor(() => _openStarterQuests(context)),
+          onOwnCard: () => leaveFor(
+            () => _afterKey(
+              context,
+              (route) => _playCreationRoute(route, importCard: true),
+            ),
+          ),
+          onOwnCampaign: () => leaveFor(() => _openNewCampaign(context)),
+          onExplore: navigator.pop,
+          notice: _usageLogNotice(pageContext),
+        ),
+      ),
+    );
+    await services.starterQuestsShown.markShown();
+    if (mounted) await _checkSetup();
+  }
+
+  Widget _usageLogNotice(BuildContext context) => UsageLogNotice(
+    log: services.usageLog,
+    onTurnOffFailed: () => context.showMessage(
+      'The usage log choice could not be saved. '
+      'It applies until AzeRPG closes.',
+    ),
+  );
+
   @override
   void initState() {
     super.initState();
@@ -338,9 +417,10 @@ class _CampaignsPageState extends State<CampaignsPage> {
     // delays start-up.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.firstRun && mounted) {
-        unawaited(_openStarterQuests(context));
+        unawaited(_openGetStarted());
         return;
       }
+      unawaited(_checkSetup());
       unawaited(services.automaticUpdateCheck.runIfDue());
       // Keys lost in a plugin upgrade read as missing; say so here, once,
       // and point to where they are entered again (#842).
@@ -472,15 +552,17 @@ class _CampaignsPageState extends State<CampaignsPage> {
         return;
       }
       unawaited(
-        navigator.push(
-          MaterialPageRoute<void>(
-            builder: (_) => _ProvidersRoute(
-              services: services,
-              onContinue: () =>
-                  unawaited(navigator.pushReplacement(route(context))),
-            ),
-          ),
-        ),
+        navigator
+            .push(
+              MaterialPageRoute<void>(
+                builder: (_) => _ProvidersRoute(
+                  services: services,
+                  onContinue: () =>
+                      unawaited(navigator.pushReplacement(route(context))),
+                ),
+              ),
+            )
+            .then((_) => _checkSetup()),
       );
     } finally {
       _openingNewCampaign = false;
@@ -577,48 +659,49 @@ class _CampaignsPageState extends State<CampaignsPage> {
     );
   }
 
-  MaterialPageRoute<void> _playCreationRoute(BuildContext context) =>
-      MaterialPageRoute<void>(
-        builder: (_) => _followingAdvanced(
-          (advanced) => CampaignCreationPage(
-            campaignStore: services.campaignStore,
-            characterGenerator: services.characterGenerator,
-            cardRepairer: services.cardRepairer,
-            lorebookSuggester: services.lorebookSuggester,
-            cardCharacters: services.cardCharacters,
-            relationshipSuggester: services.relationshipSuggester,
-            playStyles: true,
-            contentLimits: true,
-            explicitMode: services.explicitMode,
-            advancedFeatures: advanced,
-            // Fills the House rules box (#670).
-            defaultHouseRules: services.defaultHouseRules.load,
-            // Starts a D&D 5e campaign's Engine rules (#683).
-            defaultEngineRules: services.defaultEngineRules.load,
-            defaultNewPlaces: services.defaultNewPlaces.load,
-            // Expand and Fill in the rest (#718); offline asks no model.
-            fillGenerator: services.campaignFillGenerator(),
-            // Offers the characters saved on this device (#736).
-            library: services.characterLibrary,
-            // The default story model, for the note when the cards are large
-            // for its context (#531). Offline asks no model.
-            storyModel: services.directModels == null
-                ? null
-                : _defaultStoryModel,
-            models: _newCampaignModels,
-            relationshipPace: services.relationshipPaceService,
-            onCreated: (campaign) {
-              // One page turn from creation to play, not a close and an open.
-              _openConversation(
-                context,
-                campaign.id,
-                title: campaign.title,
-                replace: true,
-              );
-            },
-          ),
-        ),
-      );
+  MaterialPageRoute<void> _playCreationRoute(
+    BuildContext context, {
+    bool importCard = false,
+  }) => MaterialPageRoute<void>(
+    builder: (_) => _followingAdvanced(
+      (advanced) => CampaignCreationPage(
+        campaignStore: services.campaignStore,
+        characterGenerator: services.characterGenerator,
+        cardRepairer: services.cardRepairer,
+        lorebookSuggester: services.lorebookSuggester,
+        cardCharacters: services.cardCharacters,
+        relationshipSuggester: services.relationshipSuggester,
+        playStyles: true,
+        importCardOnOpen: importCard,
+        contentLimits: true,
+        explicitMode: services.explicitMode,
+        advancedFeatures: advanced,
+        // Fills the House rules box (#670).
+        defaultHouseRules: services.defaultHouseRules.load,
+        // Starts a D&D 5e campaign's Engine rules (#683).
+        defaultEngineRules: services.defaultEngineRules.load,
+        defaultNewPlaces: services.defaultNewPlaces.load,
+        // Expand and Fill in the rest (#718); offline asks no model.
+        fillGenerator: services.campaignFillGenerator(),
+        // Offers the characters saved on this device (#736).
+        library: services.characterLibrary,
+        // The default story model, for the note when the cards are large
+        // for its context (#531). Offline asks no model.
+        storyModel: services.directModels == null ? null : _defaultStoryModel,
+        models: _newCampaignModels,
+        relationshipPace: services.relationshipPaceService,
+        onCreated: (campaign) {
+          // One page turn from creation to play, not a close and an open.
+          _openConversation(
+            context,
+            campaign.id,
+            title: campaign.title,
+            replace: true,
+          );
+        },
+      ),
+    ),
+  );
 
   /// What the play screen needs, the same on every path into play (#573).
   PlayServices get _play => PlayServices(
@@ -844,8 +927,13 @@ class _CampaignsPageState extends State<CampaignsPage> {
     // The one place for providers and keys, in both modes (#449).
     final providers = (
       'Providers',
-      () => unawaited(Navigator.of(context).pushNamed('/providers')),
+      () => unawaited(
+        Navigator.of(context)
+            .pushNamed('/providers')
+            .then((_) => _checkSetup()),
+      ),
     );
+    final getStarted = ('Get started', () => unawaited(_openGetStarted()));
     // The saved characters, in both modes (#561).
     final characters = ('Characters', () => _openCharacters(context));
     // The ready-made stories, offered once on a first install (#936).
@@ -895,6 +983,16 @@ class _CampaignsPageState extends State<CampaignsPage> {
             store: services.firstUse,
             releases: services.whatsNew.load,
           ),
+          if (_needsSetup) ...[
+            FilledButton.tonalIcon(
+              key: const Key('home-finish-setup'),
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => unawaited(_openGetStarted()),
+              icon: const Icon(Icons.checklist),
+              label: const Text('Finish setting up'),
+            ),
+            const SizedBox(height: StorybookSpacing.small),
+          ],
           _MenuGrid(children: actions),
           const SizedBox(height: StorybookSpacing.small),
           Align(
@@ -912,6 +1010,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
                   // licenses require attribution (#435).
                   entries: advanced
                       ? [
+                          getStarted,
                           providers,
                           characters,
                           starterQuests,
@@ -922,6 +1021,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
                           ('Credits and licenses', () => _openCredits(context)),
                         ]
                       : [
+                          getStarted,
                           providers,
                           characters,
                           starterQuests,
@@ -955,13 +1055,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
                 constraints: const BoxConstraints(maxWidth: 560),
                 child: Material(
                   type: MaterialType.transparency,
-                  child: UsageLogNotice(
-                    log: services.usageLog,
-                    onTurnOffFailed: () => context.showMessage(
-                      'The usage log choice could not be saved. '
-                      'It applies until AzeRPG closes.',
-                    ),
-                  ),
+                  child: _usageLogNotice(context),
                 ),
               ),
             ),
