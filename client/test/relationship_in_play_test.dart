@@ -458,6 +458,15 @@ void main() {
     test('Wary shows "wary of you" at once, with no notice or milestone, and '
         'the next turn plays from it', () async {
       final id = await create();
+      // One warm turn climbs only a little above neutral (#1142), so the
+      // score starts just under "warming".
+      await EngineStateStore(database).saveNpcState(
+        id,
+        NpcState.validate({
+          'character_id': 'n',
+          'relationships': {'Ari': 0.145},
+        }),
+      );
       final provider = direct([
         reply('Edrin smiles.', [score(0.3)]),
         reply('Edrin frowns.'),
@@ -515,6 +524,15 @@ void main() {
 
     test('Undo of the next turn puts back the status from before', () async {
       final id = await create();
+      // One warm turn climbs only a little above neutral (#1142), so the
+      // score starts just under "warming".
+      await EngineStateStore(database).saveNpcState(
+        id,
+        NpcState.validate({
+          'character_id': 'n',
+          'relationships': {'Ari': 0.145},
+        }),
+      );
       final provider = direct([
         reply('Edrin smiles.', [score(0.3)]),
         reply('Edrin frowns.'),

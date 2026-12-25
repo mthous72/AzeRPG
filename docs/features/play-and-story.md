@@ -364,13 +364,15 @@ In a relationship campaign the player can follow the relationship while playing
   player character in its `npc_state` proposals' `relationships`, under the player character's
   name, from -1.0 to 1.0, changed in small steps. A score under `player`, `the player`, `you` or
   `user` is read too.
-- **How fast it moves.** A turn moves the score at most 0.15 from where it began (#1046). A larger
-  change the model proposes is cut to that, and the rest of the turn's updates stand. A game master
-  pair is limited in both directions. The starting score and a status the player sets are not.
-- **Pace.** A relationship campaign can be a *slow burn* (0.07 a turn), *steady* (0.15, the
-  default) or *quick* (0.3), chosen when it is made and changed in Play settings (with Advanced
-  features on). Slow burn and quick also add a line to the engine's instructions. It is kept in the
-  campaign's row as `relationship_pace` (#1050).
+- **How fast it moves.** A turn's move from where the score began is limited (#1046). A larger
+  change the model proposes is cut to the limit, and the rest of the turn's updates stand. A game
+  master pair is limited the same way. The starting score and a status the player sets are not.
+- **Pace.** A relationship campaign can be a *slow burn*, *steady* (the default) or *quick*,
+  chosen when it is made and changed in Play settings (with Advanced features on). Above neutral the
+  score climbs slowly, so strangers become close in no fewer than 85, 66 or 33 turns (#1142). A
+  fall, and a climb back up to neutral, go up to 0.07, 0.15 or 0.3 a turn. Slow burn and quick also
+  add a line to the engine's instructions. It is kept in the campaign's row as `relationship_pace`
+  (#1050).
 - **What the model is told.** Every turn states how the NPC feels now, with the score, in the
   per-turn instructions, so the fixed text stays cacheable (#1045). A game master pair states both
   directions. A relationship that did not start between strangers also has a fixed line saying how

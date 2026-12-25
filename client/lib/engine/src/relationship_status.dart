@@ -31,6 +31,9 @@ abstract final class RelationshipBand {
   static const warming = 'warming';
   static const close = 'close';
 
+  /// The lowest score that is [close].
+  static const closeFrom = 0.5;
+
   /// Least to most warm.
   static const values = [hostile, wary, uncertain, warming, close];
 
@@ -40,7 +43,7 @@ abstract final class RelationshipBand {
     if (score <= -0.5) return hostile;
     if (score <= -0.15) return wary;
     if (score < 0.15) return uncertain;
-    if (score < 0.5) return warming;
+    if (score < closeFrom) return warming;
     return close;
   }
 
@@ -293,16 +296,27 @@ const relationshipStep = 0.15;
 /// [score], a model's new score, moved no further than [step] from [from],
 /// the score as the turn found it, where null reads as 0.0. A score outside
 /// -1 to 1 is returned as it is, for validation to refuse.
+///
+/// With [rise], a climb goes only that far in a turn above neutral (#1142);
+/// below it, it still climbs back to neutral by [step].
 num limitRelationshipScore(
   num score,
   double? from, {
   double step = relationshipStep,
+  double? rise,
 }) {
   if (score.isNaN || score < -1 || score > 1) return score;
   final base = from ?? 0.0;
+  final up = rise ?? step;
+  var highest = base + up;
+  if (base < 0 && rise != null) {
+    final repaired = base + step < 0 ? base + step : 0.0;
+    if (repaired > highest) highest = repaired;
+  }
+  final lowest = base - step;
   // The tolerance lets a move of exactly one step through.
-  if ((score - base).abs() <= step + 1e-9) return score;
-  final limited = score > base ? base + step : base - step;
+  if (score <= highest + 1e-9 && score >= lowest - 1e-9) return score;
+  final limited = score > base ? highest : lowest;
   // Without the float tail, which would reach the prompt.
   return (limited * 10000).round() / 10000;
 }
@@ -317,6 +331,7 @@ Map<String, Object?> limitRelationships(
   Map<String, Object?> before,
   String otherName, {
   double step = relationshipStep,
+  double? rise,
 }) {
   final wanted = otherName.trim().toLowerCase();
   bool about(Object? key) {
@@ -328,7 +343,7 @@ Map<String, Object?> limitRelationships(
   final limited = <String, Object?>{
     for (final MapEntry(:key, :value) in proposed.entries)
       '$key': value is num && about(key)
-          ? limitRelationshipScore(value, from, step: step)
+          ? limitRelationshipScore(value, from, step: step, rise: rise)
           : value,
   };
   if (from != null && !limited.keys.any(about)) {

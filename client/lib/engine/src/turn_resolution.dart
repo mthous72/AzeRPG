@@ -102,6 +102,7 @@ Map<String, dynamic>? _storable(Map<String, dynamic> proposal, EngineEnv env) {
   NpcState state, {
   String? relationshipWith,
   double step = relationshipStep,
+  double? rise,
   EngineEnv env = const EngineEnv(),
   void Function(TurnProposal proposal)? onSkipped,
   void Function(TurnProposal proposal, ProposalRejection rejection)? onRejected,
@@ -127,6 +128,7 @@ Map<String, dynamic>? _storable(Map<String, dynamic> proposal, EngineEnv env) {
             before,
             relationshipWith,
             step: step,
+            rise: rise,
           ),
         };
       }
@@ -171,6 +173,7 @@ AppliedTurn applyTurn(
   List<NarrativeCheckRequest> ruleChecks = const [],
   String? relationshipWith,
   double step = relationshipStep,
+  double? rise,
   EngineEnv env = const EngineEnv(),
   void Function(TurnProposal proposal)? onSkipped,
   void Function(TurnProposal proposal, ProposalRejection rejection)? onRejected,
@@ -189,6 +192,7 @@ AppliedTurn applyTurn(
               NpcState.validate({'character_id': npcId}, env),
           relationshipWith: relationshipWith,
           step: step,
+          rise: rise,
           env: env,
           onSkipped: onSkipped,
           onRejected: onRejected,

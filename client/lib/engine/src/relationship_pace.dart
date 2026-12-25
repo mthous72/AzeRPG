@@ -1,9 +1,10 @@
 /// How fast a relationship moves (#1050), a setting of a relationship
-/// campaign: how far its score moves in one turn (#1046), and one line that
-/// tells the model the pace.
+/// campaign: how far its score moves in one turn (#1046), how many turns it
+/// takes strangers to become close (#1142), and one line that tells the model
+/// the pace.
 library;
 
-import 'relationship_status.dart' show relationshipStep;
+import 'relationship_status.dart' show RelationshipBand, relationshipStep;
 
 abstract final class RelationshipPace {
   static const slow = 'slow';
@@ -18,7 +19,22 @@ abstract final class RelationshipPace {
   static String of(Object? stored) =>
       stored is String && values.contains(stored) ? stored : steady;
 
-  /// The furthest the score moves in one turn at [pace].
+  /// The fewest turns in which strangers can become close at [pace]: the
+  /// owner's targets (#1142).
+  static int turnsToClose(String pace) => switch (pace) {
+    slow => 85,
+    quick => 33,
+    _ => 66,
+  };
+
+  /// The furthest the score rises above neutral in one turn at [pace]: the
+  /// way to [RelationshipBand.close] shared over [turnsToClose], rounded up
+  /// to the four places a score is kept to.
+  static double rise(String pace) =>
+      (RelationshipBand.closeFrom / turnsToClose(pace) * 10000).ceil() / 10000;
+
+  /// The furthest the score falls, or climbs back to neutral, in one turn at
+  /// [pace].
   static double step(String pace) => switch (pace) {
     slow => 0.07,
     quick => 0.3,

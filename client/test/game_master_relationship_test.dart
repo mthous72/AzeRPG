@@ -5,6 +5,7 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart'
     show CampaignApiException;
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
@@ -275,6 +276,15 @@ void main() {
 
     test('shows how each of them feels about the other', () async {
       final id = await create();
+      // One warm turn climbs only a little above neutral (#1142), so the
+      // score starts just under "warming".
+      await EngineStateStore(database).saveNpcState(
+        id,
+        NpcState.validate({
+          'character_id': 'a',
+          'relationships': {'Mara': 0.145},
+        }),
+      );
       final provider = direct([
         _reply('Edrin softens.', [_edrinAboutMara(0.3), _maraAboutEdrin(-0.3)]),
         _reply('Mara stays wary.', [_maraAboutEdrin(-0.4)]),
@@ -292,11 +302,11 @@ void main() {
 
       await play(provider, id, 't2');
       // The turn after the move states both feelings as they now are (#1045),
-      // each moved one step of the 0.3 the model asked for (#1046).
+      // each moved one turn's worth of the 0.3 the model asked for (#1046).
       final told = systemOf(requests.last);
       expect(
         told,
-        contains('Edrin is warming to Mara (a relationship score of 0.15).'),
+        contains('Edrin is warming to Mara (a relationship score of 0.1526).'),
       );
       expect(
         told,

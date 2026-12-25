@@ -50,6 +50,38 @@ void main() {
     }
   });
 
+  test('strangers are close no sooner than the pace\'s turns', () {
+    const turns = {
+      RelationshipPace.quick: 33,
+      RelationshipPace.steady: 66,
+      RelationshipPace.slow: 85,
+    };
+    for (final MapEntry(key: pace, value: wanted) in turns.entries) {
+      var score = 0.0;
+      var taken = 0;
+      while (RelationshipBand.of(score) != RelationshipBand.close) {
+        score = limitRelationshipScore(
+          1,
+          score,
+          step: RelationshipPace.step(pace),
+          rise: RelationshipPace.rise(pace),
+        ).toDouble();
+        taken++;
+      }
+      expect(taken, wanted, reason: pace);
+    }
+  });
+
+  test('a fall, and a climb back to neutral, keep the pace\'s step', () {
+    num moved(num to, double from) =>
+        limitRelationshipScore(to, from, step: 0.15, rise: 0.01);
+
+    expect(moved(-1, 0.4), 0.25);
+    expect(moved(1, -0.4), -0.25);
+    expect(moved(1, -0.05), 0.0);
+    expect(moved(1, 0), 0.01);
+  });
+
   test('only slow and quick add a line to the prompt', () {
     String system(String pace) => loadCampaignContext(
       campaign: Campaign.validate({

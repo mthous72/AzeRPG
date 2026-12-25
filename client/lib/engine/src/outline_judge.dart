@@ -144,6 +144,7 @@ applyJudge(
   String? direction,
   Map<String, Object?> relationships = const {},
   double step = relationshipStep,
+  double? rise,
 }) {
   var out = [...proposals];
   final before = playerScore(relationships, playerName) ?? 0.0;
@@ -163,7 +164,9 @@ applyJudge(
   Map<String, dynamic>? fill;
   final move = judge.move;
   if (npcName != null && move != null && !out.any((p) => scored(p) != null)) {
-    final by = judge.large ? step : step / 2;
+    // A climb above neutral is slower than a fall (#1142).
+    final furthest = move == warmer && before >= 0 ? rise ?? step : step;
+    final by = judge.large ? furthest : furthest / 2;
     final score = (before + (move == warmer ? by : -by)).clamp(-1.0, 1.0);
     fill = {
       'type': npcStateProposal,

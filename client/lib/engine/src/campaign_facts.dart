@@ -757,6 +757,7 @@ FactChanges applyFactProposals(
   List<CampaignFact> existing = const [],
   ({String from, String to})? limited,
   double step = relationshipStep,
+  double? rise,
   EngineEnv env = const EngineEnv(),
 }) {
   final known = [...existing];
@@ -773,7 +774,7 @@ FactChanges applyFactProposals(
     apply: (proposal, _) {
       final fact = _fact(
         turn,
-        _limited(proposal, characters, existing, limited, step, env),
+        _limited(proposal, characters, existing, limited, step, rise, env),
         characters,
         known,
         env,
@@ -807,6 +808,7 @@ TurnProposal _limited(
   List<CampaignFact> existing,
   ({String from, String to})? limited,
   double step,
+  double? rise,
   EngineEnv env,
 ) {
   if (limited == null || proposal.type != relationshipProposal) {
@@ -840,7 +842,7 @@ TurnProposal _limited(
     ...proposal.toJson(),
     'payload': {
       ...payload,
-      'value': limitRelationshipScore(value, before, step: step),
+      'value': limitRelationshipScore(value, before, step: step, rise: rise),
     },
   }, env);
 }
