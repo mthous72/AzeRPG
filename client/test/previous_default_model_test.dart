@@ -6,8 +6,6 @@ import 'dart:convert';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/character_generator.dart';
 import 'package:azerpg_client/services/campaigns/campaign_fill_generator.dart';
-import 'package:azerpg_client/services/inference_client.dart';
-import 'package:azerpg_client/services/inference_provider.dart';
 import 'package:azerpg_client/services/local_database_io.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/portable/campaign_bundle.dart';
