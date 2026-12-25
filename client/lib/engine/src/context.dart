@@ -14,6 +14,7 @@ import 'narration_style.dart';
 import 'outline_progress.dart';
 import 'campaign_type.dart';
 import 'npc_activity.dart';
+import 'stall_move.dart';
 import 'play_style.dart';
 import 'relationship_pace.dart';
 import 'relationship_status.dart';
@@ -510,6 +511,7 @@ LoadedCampaignContext loadCampaignContext({
   String relationshipPace = RelationshipPace.steady,
   bool arcEnding = false,
   bool raisePursuit = false,
+  String npcMove = '',
   bool narrationStyle = false,
   bool npcRules = true,
   bool npcActivity = false,
@@ -648,8 +650,12 @@ LoadedCampaignContext loadCampaignContext({
       if (openingIdea.isNotEmpty) openingIdea,
       if (sceneDanger.isNotEmpty) sceneDanger,
       if (fight != null && fight.isNotEmpty) fight,
+      // What the NPC does about a stalled scene (#1157), in place of the
+      // pursuit on a turn that has both.
+      if (npcMove.isNotEmpty && relationship && primary != null)
+        stallMoveInstructions(primary.name, npcMove),
       // The NPC comes back to their own aim (#1150).
-      if (raisePursuit && npcActivity && primary != null)
+      if (raisePursuit && npcMove.isEmpty && npcActivity && primary != null)
         if (campaign.primaryNpcState?.pursuit case final pursuit?)
           pursuitCue(primary.name, pursuit),
       // The ending the player chose once the arc finished (#1156).

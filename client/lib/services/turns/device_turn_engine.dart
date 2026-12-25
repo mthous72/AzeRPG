@@ -625,6 +625,29 @@ class DeviceTurnEngine {
         relationship: relationship,
         relationshipStart: context.relationshipStart,
         relationshipPace: context.relationshipPace,
+        // A stalled scene gives the NPC a move (#1157).
+        npcMove:
+            !opening &&
+                turnId != null &&
+                relationship &&
+                !campaign.isGameMaster &&
+                fight?.fight == null &&
+                position != null &&
+                stallMoveDue(
+                  turnsOnBeat(position.beat, [
+                    for (final turn in existing) turn['created_at'],
+                  ]),
+                )
+            ? stallMove(
+                turnId,
+                RelationshipBand.of(
+                  playerScore(
+                    campaign.primaryNpcState?.relationships,
+                    user?.name ?? '',
+                  ),
+                ),
+              )
+            : '',
         // Every few turns the NPC comes back to their own aim (#1150), but
         // not in a fight.
         raisePursuit:

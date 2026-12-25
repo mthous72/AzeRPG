@@ -86,6 +86,10 @@ tell the narrator that the NPC comes back to it. The judge below is also asked, 
 has a `current_activity`, what they are doing now; a changed answer replaces the line, unless
 the story reply set it.
 
+**A stalled scene (#1157).** In a relationship campaign, the fifth turn on a beat, and every
+third after it, gives the NPC a move drawn by the engine (`stall_move.dart`): toward the player
+or away, weighted by how the NPC feels. The player's pacing suggestion is unchanged.
+
 **Follow the story (#1185).** After the story, a direct turn may make one more small request: a
 judge (`client/lib/engine/src/outline_judge.dart`) that says whether the active beat was met and,
 in a relationship campaign, which way and how far the NPC's feeling moved. It fills in only what
