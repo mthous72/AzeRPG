@@ -837,10 +837,10 @@ class TurnReplyStream {
   /// Whether the narration's JSON string has ended on the tag of a line
   /// that never came (see [endsOnOpeningTag]): the story is cut short, and
   /// what follows is no use.
-  bool get cutAtTag => _closed && endsOnOpeningTag(_emitted);
+  bool get cutAtTag => narrationClosed && endsOnOpeningTag(_emitted);
 
   /// Whether the narration's JSON string has ended.
-  bool get _closed => _first.closed || (_object?.closed ?? false);
+  bool get narrationClosed => _first.closed || (_object?.closed ?? false);
 
   /// Adds [chunk] and returns the new text for the player, which may be
   /// empty.
@@ -905,7 +905,7 @@ class TurnReplyStream {
     _story += text;
     final (:end, list: _) = runOnProposalsCut(
       _story,
-      complete: last || _closed,
+      complete: last || narrationClosed,
     );
     if (end <= _emitted.length) return '';
     final shown = _story.substring(_emitted.length, end);
