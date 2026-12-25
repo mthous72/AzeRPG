@@ -632,7 +632,9 @@ class DirectTurnProvider implements TurnProvider {
             route.model ?? prompt.model?.model ?? task.defaultModel;
         asked = storyModel;
         final profile = profileFor(route.client.provider, storyModel);
-        var cutShort = false;
+        // Why the reply was given up, for the log; null while it was not.
+        String? cutShort;
+        var blanks = 0;
         await for (final chunk in route.client.streamStory(
           profile: profile,
           sessionId: _sessionOf(campaignId),
@@ -657,10 +659,18 @@ class DirectTurnProvider implements TurnProvider {
           var text = narration.feed(chunk);
           // A model held to a schema that forgets to escape a quote mark
           // ends its narration there, and may then send blanks up to the
-          // output limit (#1162): the rest is not waited for.
-          if (profile.replySchema && narration.cutAtTag) {
-            cutShort = true;
-            break;
+          // output limit (#1162): the rest is not waited for. A quote mark
+          // that opens a line leaves its tag behind; one that closes a line
+          // shows only by the blanks.
+          final body = chunk.trimRight();
+          blanks = chunk.length - body.length + (body.isEmpty ? blanks : 0);
+          if (profile.replySchema) {
+            if (narration.cutAtTag) {
+              cutShort = 'cut_at_quote';
+            } else if (narration.narrationClosed && blanks >= maxBlanks) {
+              cutShort = 'blank_run';
+            }
+            if (cutShort != null) break;
           }
           if (gated && text.isNotEmpty) {
             if (breaksRule(narration.emitted)) {
@@ -681,10 +691,10 @@ class DirectTurnProvider implements TurnProvider {
             activity.mark();
           }
         }
-        if (cutShort) {
+        if (cutShort != null) {
           // Its usage never came, so its host is not known.
           trace.recordRequest(TurnRequest.story, null);
-          trace.requestFailures.add('${TurnRequest.story}:cut_at_quote');
+          trace.requestFailures.add('${TurnRequest.story}:$cutShort');
           if (cutResends == maxCutResends) {
             // Kept as a reply cut off at its limit is (#481).
             trace.cutOff = true;
@@ -1008,6 +1018,11 @@ class DirectTurnProvider implements TurnProvider {
     requestId: trace.requestId,
     code: turnAbortedCode,
   );
+
+  /// How many blank characters in a row, after the narration, mean that the
+  /// model will send nothing else (#1162). The longest run in 1,196 whole
+  /// replies was 89; a run that never ended reached 220,000.
+  static const maxBlanks = 200;
 
   /// The most times a turn asks again for a story cut short at an unescaped
   /// quote mark (#1162). About one reply in 40 is, and one in 10 when the

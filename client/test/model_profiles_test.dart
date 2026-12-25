@@ -285,11 +285,62 @@ void main() {
       expect(trace.savedTurnId, 't1');
     });
 
+    // The quote mark that closes a line ends the narration: no tag is left.
+    String blankRun(int blanks) =>
+        '{"narration": "{{c1}}\\"Go now."${' ' * blanks}';
+
+    test('with only blanks after it is asked for again', () async {
+      final game = _Game(
+        // In pieces, as it streams.
+        reply: (request) => request == 1
+            ? sseResponse([
+                openRouterDelta(blankRun(0)),
+                for (var i = 0; i < 30; i++) openRouterDelta(' \t\r\n' * 5),
+                openRouterDone,
+              ])
+            : _Game.ok(),
+      );
+      final (trace, events) = await play(game);
+
+      expect(game.bodies, hasLength(2));
+      expect(trace.requestFailures, ['story:blank_run']);
+      expect(events.whereType<TurnRestart>(), hasLength(1));
+      expect(trace.cutOff, isFalse);
+      expect(trace.savedTurnId, 't1');
+    });
+
+    test('is not mistaken for a reply with some space in it', () async {
+      final game = _Game(
+        reply: (_) => _Game.ok(
+          '${blankRun(DirectTurnProvider.maxBlanks - 1)}, "proposals": []}',
+        ),
+      );
+      final (trace, _) = await play(game);
+
+      expect(game.bodies, hasLength(1));
+      expect(trace.requestFailures, isEmpty);
+    });
+
+    test('a story that itself ends on blanks is kept', () async {
+      final game = _Game(
+        reply: (_) => sseResponse([
+          openRouterDelta('{"narration": "He waits.${' ' * 300}'),
+          openRouterDelta('Then he goes.", "proposals": []}'),
+          openRouterDone,
+        ]),
+      );
+      final (trace, _) = await play(game);
+
+      expect(game.bodies, hasLength(1));
+      expect(trace.requestFailures, isEmpty);
+    });
+
     test('is not looked for in another model\'s replies', () async {
       final game = _Game(
         model: 'deepseek/deepseek-v4',
-        reply: (_) =>
-            _Game.ok('{"narration": "He looks up. {{c1}}", "proposals": []}'),
+        reply: (_) => _Game.ok(
+          '{"narration": "He looks up. {{c1}}",${' ' * 300}"proposals": []}',
+        ),
       );
       final (trace, _) = await play(game);
 
