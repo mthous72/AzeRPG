@@ -10,7 +10,8 @@
 /// `docs/research/issue-1162-qwen4-profile.md`.
 library;
 
-import 'campaign_prompt_settings.dart' show defaultMaxOutputTokens;
+import 'campaign_prompt_settings.dart'
+    show defaultMaxOutputTokens, openRouterProviderId;
 import 'inference_provider.dart';
 
 /// What one model's story requests are sent beyond the usual.
@@ -77,9 +78,29 @@ const qwen4Profile = ModelProfile(
   lightSummaries: true,
 );
 
-/// The profile of [model] on [provider]. Only OpenRouter's models have one:
-/// its hosts take the fields, and other servers may refuse them.
+/// Google AI Studio's Gemini models, with Qwen4's limits on reasoning (the
+/// owner, 2026-12-25). They think before they answer: at the app's own limit
+/// 2 of 5 story replies were cut off (#1164).
+const geminiProfile = ModelProfile(
+  reasoningEffort: 'low',
+  maxOutputTokens: 4096,
+  reasoningMaxOutputTokens: 12288,
+  lightSummaries: true,
+);
+
+/// Google AI Studio's Gemma models: [geminiProfile], but they refuse `low`.
+const gemmaProfile = ModelProfile(
+  maxOutputTokens: 4096,
+  reasoningMaxOutputTokens: 12288,
+  lightSummaries: true,
+);
+
+/// The profile of [model] on [provider]. Only models on OpenRouter and
+/// Google AI Studio have one: other servers may refuse the fields.
 ModelProfile modelProfileFor(InferenceProvider provider, String model) {
+  if (provider.reasoning == ReasoningControl.googleEffort) {
+    return model.toLowerCase().contains('gemma') ? gemmaProfile : geminiProfile;
+  }
   if (provider.reasoning != ReasoningControl.openRouter) {
     return ModelProfile.none;
   }
@@ -89,15 +110,21 @@ ModelProfile modelProfileFor(InferenceProvider provider, String model) {
 }
 
 /// The output limit [model] plays with where the player set none; a null
-/// or blank [model] is the provider's own default, which has no profile.
+/// or blank [model] is the provider's own default. OpenRouter's has no
+/// profile; every Google AI Studio model has the same limits.
 int defaultOutputTokensFor(
   String? providerId,
   String? model, {
   bool reasoning = false,
-}) => providerId != InferenceProvider.openRouter.id
-    ? defaultMaxOutputTokens
-    : modelProfileFor(
-            InferenceProvider.openRouter,
-            model ?? '',
-          ).outputTokens(lightReasoning: !reasoning) ??
-          defaultMaxOutputTokens;
+}) {
+  final profile = switch (providerId) {
+    InferenceProvider.googleAiStudioId => geminiProfile,
+    openRouterProviderId => modelProfileFor(
+      InferenceProvider.openRouter,
+      model ?? '',
+    ),
+    _ => ModelProfile.none,
+  };
+  return profile.outputTokens(lightReasoning: !reasoning) ??
+      defaultMaxOutputTokens;
+}

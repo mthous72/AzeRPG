@@ -174,8 +174,8 @@ class _CatalogProviderDetailState extends State<CatalogProviderDetail> {
         if (_id == openRouterProviderId)
           const ProviderFact(
             'Default story model',
-            '$defaultModelName, which is paid. To play for free, use Google '
-                'AI Studio.',
+            '$defaultModelName, which is paid. Google AI Studio has a free '
+                'tier.',
           ),
         if (_provider.freeOffer.isNotEmpty)
           ProviderFact('Free offer', _provider.freeOffer),
