@@ -174,8 +174,8 @@ class _CatalogProviderDetailState extends State<CatalogProviderDetail> {
         if (_id == openRouterProviderId)
           const ProviderFact(
             'Default story model',
-            '$defaultModelName, which is paid. You can choose a free model '
-                'later, but they are often busy.',
+            '$defaultModelName, which is paid. To play for free, use Google '
+                'AI Studio.',
           ),
         if (_provider.freeOffer.isNotEmpty)
           ProviderFact('Free offer', _provider.freeOffer),

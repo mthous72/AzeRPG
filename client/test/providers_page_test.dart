@@ -727,6 +727,14 @@ void main() {
       expect(_status('openrouter', 'Key saved'), findsOneWidget);
       await _expand(tester, 'OpenRouter');
       expect(find.text('Replace OpenRouter key'), findsOneWidget);
+      // Free players are sent to Google (#1164).
+      expect(
+        find.textContaining(
+          'DeepSeek V4.1 Flash, which is paid. To play for free, use Google '
+          'AI Studio.',
+        ),
+        findsOneWidget,
+      );
       await _tap(tester, find.byKey(const Key('provider-get-key-openrouter')));
       expect(harness.opened.single, Uri.parse(openRouterKeysUrl));
     });
@@ -926,6 +934,10 @@ void main() {
       await harness.pump(tester);
 
       expect(find.text('Connect a provider'), findsOneWidget);
+      expect(
+        find.textContaining('To play for free, pick Google AI Studio.'),
+        findsOneWidget,
+      );
       FilledButton next() => tester.widget<FilledButton>(
         find.ancestor(
           of: find.text('Continue'),
@@ -992,8 +1004,8 @@ void main() {
       expect(enabled(), isTrue);
       expect(
         tester.widget<Text>(cost).data,
-        'Claude Haiku 5.5 is paid: every turn uses your OpenRouter credit, '
-        'and with no credit it fails.',
+        'DeepSeek V4.1 Flash is paid: every turn uses your OpenRouter '
+        'credit, and with no credit it fails.',
       );
 
       // Trying again finds the saved key is wrong.

@@ -84,7 +84,7 @@ void main() {
 
     expect(
       _text(tester, 'model-chosen'),
-      'Default: Anthropic: Claude Haiku 5.5',
+      'Default: DeepSeek: DeepSeek V4.1 Flash 1214',
     );
     expect(
       _text(tester, 'model-price'),
@@ -259,7 +259,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       _text(tester, 'model-chosen'),
-      'Default: Anthropic: Claude Haiku 5.5',
+      'Default: DeepSeek: DeepSeek V4.1 Flash 1214',
     );
   });
 

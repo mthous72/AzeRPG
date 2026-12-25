@@ -101,7 +101,7 @@ void main() {
       // OpenRouter, as before.
       expect(
         slotValue(tester, 'turns'),
-        'Default: Anthropic: Claude Haiku 5.5 · OpenRouter',
+        'Default: DeepSeek: DeepSeek V4.1 Flash 1214 · OpenRouter',
       );
 
       await openSlot(tester, 'turns');

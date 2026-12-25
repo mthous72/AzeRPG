@@ -2,7 +2,7 @@
 
 Measured on 2026-12-25 with small direct requests to OpenRouter, **not story turns through the app**. Cost: nothing.
 
-**Main result: none of them could be relied on that day.** So a "Free" choice on OpenRouter cannot honestly promise a working first turn, and #1164 does not add one until the owner decides what to offer.
+**Main result: none of them could be relied on that day.** So a "Free" choice on OpenRouter cannot honestly promise a working first turn, and the owner decided on 2026-12-25 not to add one: a player who wants to play for free is sent to Google AI Studio.
 
 OpenRouter listed 11 free entries. Five could tell a story:
 
@@ -30,9 +30,9 @@ The three tries were 18 seconds apart. `recursive/flint-v1.1:free` in detail:
 
 ## Suggested providers' default models
 
-#1164 asks for a real story turn on each. Neither has been run:
+#1164 asks for a real story turn on each.
 
-- **Google AI Studio** (`gemini-3-flash-preview`): needs a Google key.
-- **OpenRouter** (Claude Haiku 5.5): the owner does not want Claude Haiku used in tests.
+- **Google AI Studio** (`gemini-3-flash-preview`): **not run**, it needs a Google key.
+- **OpenRouter** (`deepseek/deepseek-v4.1-flash-1214`, the owner's new default): done, in the [#1141 playtest](2026-12-25-1141-relationship-deepseek.md). Four full runs finished on a copy with a trial fix for the speaker-tag fault. Main has since had its own fix (#1182), and this model has not been played again on it.
 
 Google was asked for its model list with a made-up key. It answers 400 "Please pass a valid API key", not 401, so the app now reads that as a rejected key.

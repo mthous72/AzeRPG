@@ -96,8 +96,9 @@ Exception, by the owner on 2026-12-24: `qwen/qwen4-35b-a3b` may be used for paid
 the owner also asked for the #1141 playtest on `deepseek/deepseek-v4.1-flash-1214`. Any other paid
 run still needs the owner's go-ahead.
 
-Claude Haiku is not used in any test or playtest (owner, 2026-12-25). The playtest tools still fall
-back to the app's default model, which is Claude Haiku 5.5, so always set `AZERPG_PLAYTEST_MODEL`.
+Claude Haiku is not used in any test or playtest (owner, 2026-12-25). The playtest tools fall
+back to the app's default model, DeepSeek V4.1 Flash since #1164, so set `AZERPG_PLAYTEST_MODEL` to
+the model the owner approved. The model that plays the player falls back to Qwen4 35B.
 
 ## Recall playtest
 
