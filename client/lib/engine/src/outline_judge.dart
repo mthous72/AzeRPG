@@ -96,7 +96,7 @@ String? _activityOf(Object? value) {
     '' || 'same' => null,
     'none' => '',
     _ when words.length > maxNpcActivityLength => pyStrip(
-      words.substring(0, maxNpcActivityLength),
+      cutText(words, maxNpcActivityLength),
     ),
     _ => words,
   };
