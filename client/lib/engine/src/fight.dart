@@ -632,7 +632,8 @@ List<String> savedAttackRolls(Object? outcomes) =>
     };
 
 /// The fight saved in a turn's [outcomes] in one line, for the director, or
-/// null when it has none.
+/// null when it has none. A foe that fits no listed creature (#1120) says
+/// so: its armor class and hit points are a guess from the level.
 String? savedFightLine(Object? outcomes) {
   final payload = _payload(outcomes);
   final foes = payload?['foes'];
@@ -640,6 +641,9 @@ String? savedFightLine(Object? outcomes) {
   final read = foes.map(Foe.read).nonNulls;
   if (read.isEmpty) return null;
   final ended = payload!['ended'];
-  return 'Fight. ${read.map((foe) => '${foe.name}: ${foe.status}').join('; ')}.'
+  String told(Foe foe) =>
+      '${foe.name}: ${foe.status}'
+      '${foe.like == null ? ' (no listed creature fits: numbers guessed)' : ''}';
+  return 'Fight. ${read.map(told).join('; ')}.'
       '${ended is String ? ' Over: $ended.' : ''}';
 }
