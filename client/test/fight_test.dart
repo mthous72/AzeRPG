@@ -309,4 +309,24 @@ void main() {
     }
     expect(savedFight(const []), isNull);
   });
+
+  test('the director is told when a foe\'s numbers are a guess', () {
+    String line(Map<String, dynamic> foe) {
+      final fought = play(null, [
+        {
+          'change': 'started',
+          'foes': [foe],
+        },
+      ])!;
+      return savedFightLine([
+        {'kind': fightOutcomeKind, 'payload': fought.payload},
+      ])!;
+    }
+
+    expect(
+      line({'name': 'Ash wight', 'like': 'Wolf'}),
+      isNot(contains('guessed')),
+    );
+    expect(line({'name': 'Hollow one'}), contains('numbers guessed'));
+  });
 }
