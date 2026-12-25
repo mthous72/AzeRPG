@@ -66,9 +66,10 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
 1. **The outline follows the story (#1185):** the weakest part of the playtest on both models. Beats were finished at moments that contradict them, or not for 12 to 20 turns. One judge request after the story returns the beat's status and the relationship's move. It takes the place of #1145 and #1155, and adds a request a turn.
 2. **Slow the steady relationship pace (#1142):** strangers were "close" after 7 to 11 turns in seven of nine runs. The owner decided on 2026-12-25 that this is too fast.
 3. **After those two:** what happens when the arc is finished (#1156), the NPC's own goals (#1150), and a scene that is truly stalled (#1157, to be measured again after #1185).
-4. **Get started (epic #1163):** the page (#1165), then Memory enhancement (#1167), voice (#1166), backup and reading comfort (#1168), and the rest of the new-player test (#1169).
-5. **In-world time (#1110):** needed by both play epics, for promises, time between scenes, rests and durations.
-6. **D&D 5e, what #1109 supports.** Two faults are known from reading the code: foes in a fight the story starts (#1120), and healing that spends its spell or potion (#1124).
+4. **Negative attitudes (#1201):** cold, angsty, tsundere and difficult NPCs that stay that way. Measure live models first, then decide what the prompt or the card needs.
+5. **Get started (epic #1163):** the page (#1165), then Memory enhancement (#1167), voice (#1166), backup and reading comfort (#1168), and the rest of the new-player test (#1169).
+6. **In-world time (#1110):** needed by both play epics, for promises, time between scenes, rests and durations.
+7. **D&D 5e, what #1109 supports.** Two faults are known from reading the code: foes in a fight the story starts (#1120), and healing that spends its spell or potion (#1124).
 
 ### Later
 
