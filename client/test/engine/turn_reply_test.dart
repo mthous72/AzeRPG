@@ -82,6 +82,11 @@ final lateBracesReply =
     '"Write {"hi"} on the slate," she says.\n'
     '{"mood": "calm"} is chalked on the door.';
 
+/// A plain-text story whose first words are speech (#1181).
+const tagFirstReply =
+    '{{c1}}"Eleven years," Edrin said, and pulled his coat on. '
+    '{{c1}}"My father kept it before me."';
+
 void main() {
   group('readRecoveredUpdates (#694)', () {
     const shown = 'Edrin nods.';
@@ -792,6 +797,61 @@ void main() {
     });
   });
 
+  group('a story that opens with a speaker tag (#1181)', () {
+    test('is read as plain narration, unchanged', () {
+      for (final tag in ['{{c1}}', '{{?}}', '{{p}}', '{{Edrin}}', '{{c1}']) {
+        final raw = '$tag"Eleven years," Edrin said.';
+        final reply = readTurnReply(raw);
+
+        expect(reply.problem, isNull, reason: tag);
+        expect(reply.format, TurnReplyFormat.plain, reason: tag);
+        expect(reply.narration, raw);
+        expect(reply.repairs, isEmpty);
+      }
+    });
+
+    test('keeps the updates that follow the story', () {
+      final story = '$tagFirstReply ${'The rain falls. ' * 40}'.trim();
+      final reply = readTurnReply('$story\n\n$lateObject');
+
+      expect(reply.problem, isNull);
+      expect(reply.narration.trim(), story);
+      expect(reply.proposals, readTurnReply(lateReply).proposals);
+      expect(reply.proposals, isNotEmpty);
+    });
+
+    test('is not mistaken for a badly written object', () {
+      for (final raw in [
+        '{{"mood": "wary"}}',
+        "{{'mood': 'wary'}}",
+        '{{mood: wary}}',
+        '{{ }}',
+        '{mood}',
+        '{',
+        '{{c1',
+      ]) {
+        expect(readTurnReply(raw).problem, isNotNull, reason: raw);
+      }
+    });
+
+    test('shows nothing until the start is decided, then streams', () {
+      final stream = TurnReplyStream();
+      expect(stream.feed('{'), '');
+      expect(stream.feed('{c1'), '');
+      expect(stream.structured, isFalse);
+      final more = '}}"Eleven years." ${'The rain falls. ' * 40}';
+      expect(stream.feed(more), startsWith('{{c1}}"Eleven years."'));
+      expect(stream.structured, isFalse);
+    });
+
+    test('an object split after its first brace still streams', () {
+      final stream = TurnReplyStream();
+      expect(stream.feed('{'), '');
+      expect(stream.feed('"narration": "The gate'), 'The gate');
+      expect(stream.structured, isTrue);
+    });
+  });
+
   group('the stream agrees with the reader', () {
     final replies = <String, String>{
       for (final MapEntry(key: name, value: item) in parseCases().entries)
@@ -813,6 +873,16 @@ void main() {
       'long text with braces': lateBracesReply,
       'a short lead-in then a later object': 'Sure!\n$lateObject',
       'plain text ending in blank lines': 'The rain falls.\n\n  \n',
+      'a story that opens with a tag (#1181)': tagFirstReply,
+      'a tag first, in a fence': '```\n$tagFirstReply\n```',
+      'a tag first, after white space': '\n $tagFirstReply',
+      'a tag first, then the object': '$tagFirstReply\n\n$lateObject',
+      'a tag first, then the object, long':
+          '$tagFirstReply ${'The rain falls. ' * 40}\n\n$lateObject',
+      'a tag first that lacks a brace': '{{c1}"Tolan." He nods.',
+      'only an open brace': '{',
+      'only half a tag': '{{c1',
+      'an object in two braces': '{{"narration": "x"}}',
     };
 
     for (final MapEntry(key: name, value: raw) in replies.entries) {
@@ -842,6 +912,8 @@ void main() {
     test('a reply that starts with the object streams as the port does', () {
       for (final MapEntry(key: name, value: raw) in replies.entries) {
         if (!stripCodeFence(raw).startsWith('{')) continue;
+        // The port takes a story that opens with a tag for JSON (#1181).
+        if (raw.contains('{{c1')) continue;
         for (final chunks in splits(raw)) {
           final port = NarrationStream();
           final expected = [

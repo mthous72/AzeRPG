@@ -266,20 +266,52 @@ bool? _matchesNarrationKey(String text, int start) {
   return text.codeUnitAt(i) == 0x3a;
 }
 
+/// A speaker tag (see `speaker_tags.dart`), which JSON never starts with. A
+/// quote mark or colon in it would be a badly written object instead. The
+/// second closing brace may be missing (#1176).
+final _tagFirst = RegExp(r'^\{\{[^{}"\x27:\s][^{}"\x27:\n]{0,39}\}');
+
+/// The start of [_tagFirst], cut off.
+final _tagFirstOpen = RegExp(
+  r'^\{(?:\{(?:[^{}"\x27:\s][^{}"\x27:\n]{0,39})?)?$',
+);
+
+/// Whether the reply [text] is a story that opens with a speaker tag, maybe
+/// in a code fence (#1181). Null when [complete] is false and more text
+/// could still make it one.
+bool? _opensOnSpeakerTag(String text, {required bool complete}) {
+  final String body;
+  if (complete) {
+    body = stripCodeFence(text);
+  } else {
+    final stripped = pyLstrip(text);
+    final lineEnd = stripped.indexOf('\n');
+    body = !stripped.startsWith('```')
+        ? stripped
+        : lineEnd < 0
+        ? ''
+        : pyLstrip(stripped.substring(lineEnd + 1));
+  }
+  if (_tagFirst.hasMatch(body)) return true;
+  return !complete && _tagFirstOpen.hasMatch(body) ? null : false;
+}
+
 /// Reads a whole turn reply [raw]. Never throws.
 ///
-/// A reply that starts with `{` (maybe inside a fence) is read as the port
-/// reads it; when that fails, the first balanced object is read and the
-/// text after it ignored. A reply the port keeps as plain text is read
-/// from a `{"narration"` object that starts within [leadInLimit]
-/// characters (see [leadInObjectStart]). With none, turn-reply JSON on a
-/// later line of its own is cut off with everything after it (see
-/// [lateObjectCut]) and read for its proposals when it can be; with none
-/// of that either the reply is plain narration, as the port has it.
+/// A reply that opens with a speaker tag is a story (see
+/// [_opensOnSpeakerTag]) and is read as plain text. Any other reply that
+/// starts with `{` (maybe inside a fence) is read as the port reads it; when
+/// that fails, the first balanced object is read and the text after it
+/// ignored. A reply kept as plain text is read from a `{"narration"` object
+/// that starts within [leadInLimit] characters (see [leadInObjectStart]).
+/// With none, turn-reply JSON on a later line of its own is cut off with
+/// everything after it (see [lateObjectCut]) and read for its proposals when
+/// it can be; with none of that either the reply is plain narration, as the
+/// port has it.
 TurnReply readTurnReply(String raw) {
   final repairs = <String>{};
   final body = stripCodeFence(raw);
-  if (body.startsWith('{')) {
+  if (body.startsWith('{') && !_opensOnSpeakerTag(raw, complete: true)!) {
     Object? decoded;
     try {
       decoded = pyJsonDecode(body);
@@ -818,7 +850,11 @@ class TurnReplyStream {
   NarrationStream? _object;
   var _held = '';
 
-  /// Whether the first stream decided its format.
+  /// How much of [_held] the first stream has had.
+  var _fed = 0;
+
+  /// Whether the format is decided: by the first stream, or by a speaker
+  /// tag at the start.
   var _firstDecided = false;
 
   /// Whether the reply is plain: given out up to any turn-reply JSON.
@@ -857,7 +893,16 @@ class TurnReplyStream {
       return _leadIn(complete: false);
     }
     _held += chunk;
-    final delta = _first.feed(chunk);
+    switch (_opensOnSpeakerTag(_held, complete: false)) {
+      case null:
+        return '';
+      case true:
+        _firstDecided = true;
+        return _leadIn(complete: false);
+      case false:
+        break;
+    }
+    final delta = _feedFirst();
     if (_first.structured) {
       _firstDecided = true;
       return _out(delta);
@@ -868,13 +913,20 @@ class TurnReplyStream {
     return _leadIn(complete: false);
   }
 
+  /// Gives the first stream what it has not had of the reply so far.
+  String _feedFirst() {
+    final text = _held.substring(_fed);
+    _fed = _held.length;
+    return _first.feed(text);
+  }
+
   /// Gives out anything held back.
   String finish() {
     if (_object case final object?) return _out(object.finish(), last: true);
     if (_plain) return _plainOut(complete: true);
-    if (_firstDecided && _first.structured) {
-      return _out(_first.finish(), last: true);
-    }
+    // A reply that ends on what could have become a tag.
+    final held = _firstDecided ? '' : _feedFirst();
+    if (_first.structured) return _out(held + _first.finish(), last: true);
     return _leadIn(complete: true);
   }
 
