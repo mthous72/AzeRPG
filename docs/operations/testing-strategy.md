@@ -289,7 +289,8 @@ opening and 32 scripted turns: meeting, warmth, a slight, an argument, an apolog
 reconciliation. It reports, for each turn, the score the model proposed, the score the engine kept, the
 band and the beat, and saves the raw replies for a reader to judge the rest. The settings are at the top
 of the file; `AZERPG_PLAYTEST_PACE` plays another pace. Results:
-[2026-12-24](../../thoughts/shared/playtests/2026-12-24-1141-relationship.md).
+[2026-12-24](../../thoughts/shared/playtests/2026-12-24-1141-relationship.md) and
+[2026-12-25](../../thoughts/shared/playtests/2026-12-25-1141-relationship-deepseek.md).
 
 ## Definition of done
 

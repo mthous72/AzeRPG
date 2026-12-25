@@ -6,7 +6,7 @@ The playtest of [2026-12-24](2026-12-24-1141-relationship.md) (Qwen4 35B), repea
 
 - **On main this model often cannot be played.** Three of four runs stopped at turn 2 or 13, because the app cannot read a reply that opens with a speaker tag. The cause is in the app, below.
 - **With that fixed in a throwaway copy, four of four runs finished.** Edrin holds his ground and acts by himself. The score moves less reliably than on Qwen.
-- **The outline still lags behind the story**, by up to 19 turns.
+- **The outline still lags behind the story.** One run spent 20 turns on its first beat.
 
 The measures use five full runs: run 1 on main, runs 2 to 5 on the copy with the fix. Reports: runs [1](2026-12-25-1141-relationship-deepseek-v4.1-flash-run-1.md), [2](2026-12-25-1141-relationship-deepseek-v4.1-flash-run-2.md), [3](2026-12-25-1141-relationship-deepseek-v4.1-flash-run-3.md), [4](2026-12-25-1141-relationship-deepseek-v4.1-flash-run-4.md), [5](2026-12-25-1141-relationship-deepseek-v4.1-flash-run-5.md), with raw replies beside them.
 
