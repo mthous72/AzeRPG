@@ -532,81 +532,89 @@ void main() {
       }
     }
 
-    testWidgets('a first install sees the key step first, then the quests, '
-        'and the chooser is marked shown only when it appears', (tester) async {
-      final database = MemoryDatabase();
-      await start(tester, database, firstRun: true);
+    Future<void> openGetStarted(WidgetTester tester) async {
       await waitFor(
         tester,
-        () => find
-            .byType(ProvidersPage, skipOffstage: false)
-            .evaluate()
-            .isNotEmpty,
-        reason: 'the key step',
+        () => find.byKey(const Key('get-started-story')).evaluate().isNotEmpty,
+        reason: 'Get started',
       );
       await settleSlowly(tester);
+    }
 
-      expect(find.byType(StarterQuestsPage), findsNothing);
+    bool enabled(WidgetTester tester, String key) =>
+        tester.widget<ButtonStyleButton>(find.byKey(Key(key))).enabled;
+
+    Future<void> openQuests(WidgetTester tester) async {
+      await openGetStarted(tester);
+      await tester.tap(find.byKey(const Key('get-started-quests')));
+      await waitFor(
+        tester,
+        () => find.byType(StarterQuestsPage).evaluate().isNotEmpty,
+        reason: 'the starter quests',
+      );
+      await settleSlowly(tester);
+    }
+
+    InMemorySecureKeyStore savedKey() =>
+        InMemorySecureKeyStore.withOpenRouterKey('sk-or-test-key-000000');
+
+    testWidgets('a first install opens on Get started, which says the '
+        'storyteller comes first and is not marked shown yet', (tester) async {
+      final database = MemoryDatabase();
+      await start(tester, database, firstRun: true);
+      await openGetStarted(tester);
+
+      expect(find.text('Not connected yet'), findsOneWidget);
+      expect(find.text('Connect your storyteller first'), findsOneWidget);
+      expect(enabled(tester, 'get-started-quests'), isFalse);
+      expect(enabled(tester, 'get-started-card'), isFalse);
+      expect(enabled(tester, 'get-started-campaign'), isFalse);
+      expect(find.byType(ProvidersPage, skipOffstage: false), findsNothing);
       expect(database.settings.containsKey(StarterQuestsStore.key), isFalse);
     });
 
-    testWidgets('with a key already saved, the chooser opens at once and is '
-        'remembered', (tester) async {
-      final database = MemoryDatabase();
-      final keys = InMemorySecureKeyStore.withOpenRouterKey(
-        'sk-or-test-key-000000',
-      );
-      await start(tester, database, firstRun: true, keys: keys);
+    testWidgets('Connect opens the provider step', (tester) async {
+      await start(tester, MemoryDatabase(), firstRun: true);
+      await openGetStarted(tester);
+
+      await tester.tap(find.byKey(const Key('get-started-connect')));
       await waitFor(
         tester,
-        () => find.byType(StarterQuestsPage).evaluate().isNotEmpty,
-        reason: 'the starter quests',
+        () => find.byType(ProvidersPage).evaluate().isNotEmpty,
+        reason: 'the provider step',
+      );
+    });
+
+    testWidgets('Explore first goes home, which offers Finish setting up, and '
+        'the page is remembered', (tester) async {
+      final database = MemoryDatabase();
+      await start(tester, database, firstRun: true);
+      await openGetStarted(tester);
+
+      await tester.tap(find.byKey(const Key('get-started-explore')));
+      await waitFor(
+        tester,
+        () => find.byKey(const Key('home-finish-setup')).evaluate().isNotEmpty,
+        reason: 'Finish setting up',
       );
       await settleSlowly(tester);
 
-      expect(find.text('A D&D adventure'), findsOneWidget);
+      expect(find.byKey(const Key('get-started-story')), findsNothing);
       expect(database.settings[StarterQuestsStore.key], isTrue);
+      await tester.tap(find.byKey(const Key('home-finish-setup')));
+      await openGetStarted(tester);
     });
 
-    testWidgets('Skip goes to the home, where New campaign is still there', (
-      tester,
-    ) async {
+    testWidgets('with a key saved, the storyteller is connected and a starter '
+        'quest is two taps away', (tester) async {
       final database = MemoryDatabase();
-      final keys = InMemorySecureKeyStore.withOpenRouterKey(
-        'sk-or-test-key-000000',
-      );
-      await start(tester, database, firstRun: true, keys: keys);
-      await waitFor(
-        tester,
-        () => find.byType(StarterQuestsPage).evaluate().isNotEmpty,
-        reason: 'the starter quests',
-      );
-      await settleSlowly(tester);
-
-      await tester.tap(find.byKey(const Key('starter-quests-skip')));
-      await settleSlowly(tester);
-
-      expect(find.byType(StarterQuestsPage), findsNothing);
-      expect(find.text('New campaign'), findsOneWidget);
-    });
-
-    testWidgets('a quest tapped on the first run opens play, and the campaign '
-        'is a normal one', (tester) async {
-      final database = MemoryDatabase();
-      final keys = InMemorySecureKeyStore.withOpenRouterKey(
-        'sk-or-test-key-000000',
-      );
       final services = await start(
         tester,
         database,
         firstRun: true,
-        keys: keys,
+        keys: savedKey(),
       );
-      await waitFor(
-        tester,
-        () => find.byType(StarterQuestsPage).evaluate().isNotEmpty,
-        reason: 'the starter quests',
-      );
+      await openQuests(tester);
       await waitFor(
         tester,
         () => find
@@ -631,6 +639,37 @@ void main() {
       );
       expect(campaigns, hasLength(1));
       expect(campaigns!.single.title, 'Harbour Lights');
+      expect(database.settings[StarterQuestsStore.key], isTrue);
+    });
+
+    testWidgets('Skip on the quests goes to the home, with no Finish setting '
+        'up once connected', (tester) async {
+      await start(tester, MemoryDatabase(), firstRun: true, keys: savedKey());
+      await openQuests(tester);
+
+      await tester.tap(find.byKey(const Key('starter-quests-skip')));
+      await settleSlowly(tester);
+
+      expect(find.byType(StarterQuestsPage), findsNothing);
+      expect(find.text('New campaign'), findsOneWidget);
+      expect(find.byKey(const Key('home-finish-setup')), findsNothing);
+    });
+
+    testWidgets('Tools lists Get started, with the states as they are now', (
+      tester,
+    ) async {
+      final database = MemoryDatabase()
+        ..settings[StarterQuestsStore.key] = true;
+      await start(tester, database, firstRun: false, keys: savedKey());
+      await settleSlowly(tester);
+
+      await tester.tap(find.text('Tools'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Get started'));
+      await openGetStarted(tester);
+
+      expect(find.text('Connected'), findsOneWidget);
+      expect(enabled(tester, 'get-started-quests'), isTrue);
     });
 
     testWidgets('not a first run: the home opens with no chooser', (

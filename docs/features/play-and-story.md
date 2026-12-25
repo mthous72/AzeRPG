@@ -774,12 +774,18 @@ import your cards and play. On, it is the full app.
   **Always Simple**, **Always Advanced**) changes it; the setting is `startup_mode` in the same
   settings, with the same rules (`client/lib/services/settings/startup_mode_store.dart`).
   Unreadable, it is the mode used last.
-- **Starter quests (#936).** On a first install (no campaign, and the chooser never shown), after
-  the key step, a screen offers **A D&D adventure** (*The Lantern Road*: a level 1 fighter with a
+- **Get started (#1165).** A first install (no campaign, and `starter_quests_shown` unset) opens
+  on a checklist: **Connect your storyteller** and **Start your first story** (**Starter quests**,
+  **Use my own character card**, **Make my own campaign**, all off until a storyteller is
+  connected). Each state is read from the saved key and the stories, not from a flag. **Explore
+  first** goes home. Until a storyteller is connected the home shows **Finish setting up**; the
+  page is always under **Tools › Get started**. The usage log notice sits at the top of it.
+  Closing the app on the page opens it again next time.
+- **Starter quests (#936).** The screen offers **A D&D adventure** (*The Lantern Road*: a level 1 fighter with a
   full SRD sheet, and one NPC), **A relationship story** (*Harbour Lights*: Story (no dice), starts
   at Strangers, romance allowed, Explicit mode off for the campaign) or **Skip**. One tap makes
-  an ordinary campaign. The chooser is remembered under the device setting `starter_quests_shown`
-  and stays under **Tools › Starter quests**. The content is
+  an ordinary campaign. Showing it sets the device setting `starter_quests_shown`, and it
+  stays under **Tools › Starter quests**. The content is
   `client/assets/starter_quests/starter_quests.json`.
 - It changes only what the screens show. Every turn saves the same memory either way, and
   turning it on shows everything saved while it was off. The play screen (#431), creation
@@ -787,7 +793,7 @@ import your cards and play. On, it is the full app.
   screen (#436) are simple.
 - **The home.** Both modes have **Settings** and **Tools**. Off, it shows **New campaign** and
   **Continue** on the closed books. **Tools**
-  holds **Providers**, **Characters**, **Starter quests**, **Memory model**, **Back up
+  holds **Get started**, **Providers**, **Characters**, **Starter quests**, **Memory model**, **Back up
   everything**, **Restore from backup** (#560, in both modes; see
   [Backup and restore](backup.md#backup-and-restore)), **Check for updates** (on a build with an
   update channel) and **Credits and licenses**. **Campaign settings** and **Crash reports** are

@@ -90,6 +90,7 @@ class CampaignCreationPage extends StatefulWidget {
     this.characterGenerator,
     this.cardRepairer,
     this.playStyles = false,
+    this.importCardOnOpen = false,
     this.contentLimits = false,
     this.explicitMode,
     this.advancedFeatures = true,
@@ -123,6 +124,10 @@ class CampaignCreationPage extends StatefulWidget {
   /// Whether the player chooses the campaign's type and play style. The app
   /// always offers them; false makes an adventure played with rules.
   final bool playStyles;
+
+  /// Asks for the player's character card as soon as the page opens
+  /// (#1165).
+  final bool importCardOnOpen;
 
   /// Whether the player may set the campaign's content limits. The app
   /// always offers them.
@@ -226,6 +231,11 @@ class _CampaignCreationPageState extends State<CampaignCreationPage> {
     }
     if (widget.defaultNewPlaces case final load? when _asksAboutPlaces) {
       unawaited(_fillNewPlaces(load));
+    }
+    if (widget.importCardOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_importCharacter());
+      });
     }
   }
 

@@ -200,5 +200,5 @@ The decision and amendments above are history in places. As the app stands:
 
 - **Advanced features** is on the **Settings** screen, not under **Tools** (#951). Settings also holds **Start-up mode**.
 - There is no start-up mode screen (#936).
-- **Tools** holds actions and destinations in both modes, among them Providers, Characters, Starter quests, Memory model, backup and restore, and Credits and licenses.
+- **Tools** holds actions and destinations in both modes, among them Get started (#1165, which also replaces the first-install jump to starter quests), Providers, Characters, Starter quests, Memory model, backup and restore, and Credits and licenses.
 - A new campaign with an NPC defaults to Relationship (#1067).
