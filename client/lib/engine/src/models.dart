@@ -32,9 +32,10 @@ const journalSummaryMaxLength = 2000;
 const maxOutlineActs = 3;
 
 /// The model settings used when neither the campaign nor the app sets them.
-/// Claude Haiku 5.5 since 2026-12-11: in play-tests gpt-4o-mini narrated in
-/// a choose-your-own-adventure style and Haiku did not.
-const defaultModel = 'anthropic/claude-haiku-5.5';
+/// DeepSeek V4.1 Flash since 2026-12-25, the owner's choice (#1164), after
+/// it played full campaigns in the #1141 playtest. Claude Haiku 5.5 before,
+/// and gpt-4o-mini until 2026-12-11.
+const defaultModel = 'deepseek/deepseek-v4.1-flash-1214';
 const defaultTemperature = 0.7;
 const defaultMaxOutputTokens = 2048;
 

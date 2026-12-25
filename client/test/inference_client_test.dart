@@ -436,6 +436,30 @@ void main() {
       },
     );
 
+    test('a 400 that says the key is wrong is a rejection, as Google AI '
+        'Studio answers (#1164)', () async {
+      Future<bool> answered(String message) => _freeClient(
+        MockClient(
+          (_) async => http.Response(
+            '{"error": {"code": 400, "message": "$message"}}',
+            400,
+          ),
+        ),
+        provider: _freeProvider,
+      ).testConnection();
+
+      expect(await answered('Please pass a valid API key'), isFalse);
+      expect(
+        await answered('API key not valid. Please pass a valid API key.'),
+        isFalse,
+      );
+      // Another 400 says nothing about the key.
+      await expectLater(
+        answered('Unknown parameter'),
+        throwsA(isA<InferenceException>()),
+      );
+    });
+
     test('reports an outage with the provider\'s name', () async {
       await expectLater(
         testKey(_freeProvider, status: 503),

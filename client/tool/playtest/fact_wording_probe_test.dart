@@ -12,7 +12,7 @@
 // path, from client/:
 //
 //   $env:AZERPG_PLAYTEST_KEY = '<OpenRouter key>'
-//   $env:AZERPG_PROBE_MODELS = 'anthropic/claude-haiku-5.5'
+//   $env:AZERPG_PROBE_MODELS = 'qwen/qwen4-35b-a3b'
 //   $env:AZERPG_PROBE_REPS = '5'
 //   flutter test tool/playtest/fact_wording_probe_test.dart
 import 'dart:io';
@@ -204,8 +204,9 @@ void main() {
       markTestSkipped('Set AZERPG_PLAYTEST_KEY (it costs credits).');
       return;
     }
-    final models = (env['AZERPG_PROBE_MODELS'] ?? 'anthropic/claude-haiku-5.5')
-        .split(',');
+    final models = (env['AZERPG_PROBE_MODELS'] ?? 'qwen/qwen4-35b-a3b').split(
+      ',',
+    );
     final reps = int.parse(env['AZERPG_PROBE_REPS'] ?? '3');
     final keyStore = InMemorySecureKeyStore();
     await keyStore.writeProviderKey(InferenceProvider.openRouter.id, key);

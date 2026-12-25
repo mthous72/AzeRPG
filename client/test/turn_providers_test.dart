@@ -141,11 +141,11 @@ void main() {
       await play('t-1');
 
       expect(requested, [
-        'anthropic/claude-haiku-5.5',
+        'deepseek/deepseek-v4.1-flash-1214',
         'anthropic/claude-3.5-sonnet',
       ]);
       expect(logged(), [
-        'anthropic/claude-haiku-5.5',
+        'deepseek/deepseek-v4.1-flash-1214',
         'anthropic/claude-3.5-sonnet',
         null,
       ]);

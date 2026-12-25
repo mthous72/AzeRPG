@@ -37,10 +37,19 @@ enum ProviderKeyStatus {
 }
 
 /// Builds the client that tests [provider]'s key, with its saved setup
-/// values. In the app: [AppServices.clientForCatalog].
+/// values: with [readKey] for a key typed but not saved yet (#1164), else the
+/// saved key. In the app: [AppServices.clientForCatalog].
 typedef CatalogClientFactory = Future<ChatClient> Function(
-  CatalogProvider provider,
-);
+  CatalogProvider provider, {
+  ProviderKeyReader? readKey,
+});
+
+/// The same for a built-in paid provider (#508). In the app:
+/// [AppServices.clientForPaid].
+typedef PaidClientFactory = ChatClient Function(
+  PaidProvider provider, {
+  ProviderKeyReader? readKey,
+});
 
 /// Builds a client for a custom provider's description (#447): with
 /// [readKey] for a key typed but not saved yet, else the saved key; [model]
@@ -81,9 +90,7 @@ class ProvidersController extends ChangeNotifier {
   final CustomProviderStore? _customStore;
   final CustomClientFactory? _customClientFor;
 
-  /// Builds a built-in paid provider's client (#508). In the app:
-  /// [AppServices.clientForPaid].
-  final ChatClient Function(PaidProvider provider)? _paidClientFor;
+  final PaidClientFactory? _paidClientFor;
 
   /// The default campaign settings, where "Use for stories" is kept (#449).
   final DefaultPromptSettingsStore? _defaults;
@@ -187,7 +194,11 @@ class ProvidersController extends ChangeNotifier {
   /// Whether [providerId] can tell a story now: it has a model, and a key
   /// is saved, or it is a custom provider that needs none. A catalog
   /// provider also needs its setup values, such as Cloudflare's account ID.
+  ///
+  /// A key the provider rejected does not count (#1164). One that could not
+  /// be tested does: the player may continue without a connection.
   bool canPlay(String providerId) {
+    if (_tested[providerId] == ProviderKeyStatus.rejected) return false;
     if (CustomProvider.isCustomId(providerId)) {
       final custom = _customs.where((p) => p.id == providerId).firstOrNull;
       return custom != null &&
@@ -209,6 +220,21 @@ class ProvidersController extends ChangeNotifier {
 
   /// Whether the provider marked "Used for stories" can tell a story now.
   bool get storyProviderReady => canPlay(_storyProvider);
+
+  /// What a story turn costs with the provider and model new campaigns use,
+  /// or null when it is not known to be paid (#1164).
+  String? get storyCostNote {
+    final name = providerNameOf(_storyProvider);
+    if (paidProvider(_storyProvider) != null) {
+      return '$name is paid: every turn is charged to your $name account.';
+    }
+    if (_storyProvider != openRouterProviderId) return null;
+    final model = _defaultModels?.model ?? defaultModel;
+    if (model.endsWith(':free')) return null;
+    final modelName = model == defaultModel ? defaultModelName : model;
+    return '$modelName is paid: every turn uses your $name credit, and with '
+        'no credit it fails.';
+  }
 
   /// Makes [providerId] the provider new campaigns use (#449): the default
   /// campaign settings name it with its default model (OpenRouter's default
@@ -369,34 +395,91 @@ class ProvidersController extends ChangeNotifier {
     _notify();
   }
 
-  /// Saves [key] for [provider], replacing any saved one. Returns false and
-  /// sets [message] when the key is blank or storage fails.
+  /// Tests [key] for [provider], then saves it, replacing any saved one.
+  ///
+  /// A key the provider rejects is not saved (#1164), and one saved before is
+  /// kept. A key that could not be tested, such as with no connection, is
+  /// saved and [message] says so. Returns false and sets [message] when the
+  /// key is blank or rejected, or storage fails.
   Future<bool> saveKey(CatalogProvider provider, String key) =>
       saveKeyFor(provider.id, key);
 
   /// Saves [key] for the provider with [id], a catalog or built-in paid
   /// provider (#508), as [saveKey] does.
   Future<bool> saveKeyFor(String id, String key) async {
+    final typed = key.trim();
+    if (typed.isEmpty) {
+      _messages[id] = 'Paste a key first';
+      _notify();
+      return false;
+    }
+    final build = _clientToTest(id, () async => typed);
+    if (build != null) {
+      final before = hasKey(id) ? _tested[id] : null;
+      await _test(
+        id,
+        providerNameOf(id),
+        build,
+        close: true,
+        missingSetup: () => _missingSetup(_catalog!.provider(id)!),
+      );
+      if (_tested[id] == ProviderKeyStatus.rejected) {
+        _messages[id] =
+            '${providerNameOf(id)} rejected this key, so it was not saved. '
+            'Copy the whole key and paste it again, or get a new one.'
+            '${hasKey(id) ? ' Your saved key was kept.' : ''}';
+        if (hasKey(id)) {
+          before == null ? _tested.remove(id) : _tested[id] = before;
+        }
+        _notify();
+        return false;
+      }
+    }
+    final tested = _tested[id];
+    final message = _messages[id];
     try {
-      await _keyStore.writeProviderKey(id, key);
+      await _keyStore.writeProviderKey(id, typed);
       _withKeys = {..._withKeys, id};
-      _tested.remove(id);
-      _messages.remove(id);
+      if (build == null) {
+        _tested.remove(id);
+        _messages.remove(id);
+      } else if (tested == ProviderKeyStatus.untested) {
+        _messages[id] =
+            'The key is saved, but it could not be tested. $message';
+      }
       // Stays listed if the key is later removed.
       await setAdded(id, true);
       // A voice-only key can never become the story provider (#770).
       if (!voiceProviderIds.contains(id)) await _chooseIfNoneReady(id);
       return true;
-    } on ArgumentError {
-      _messages[id] = 'Paste a key first';
-      return false;
     } catch (_) {
+      _tested.remove(id);
       _messages[id] = _storageErrorMessage;
       return false;
     } finally {
       _notify();
     }
   }
+
+  /// Builds the client that tests a key read by [readKey] for the provider
+  /// with [id], or null when its keys cannot be tested (a voice provider).
+  Future<ChatClient> Function()? _clientToTest(
+    String id,
+    ProviderKeyReader readKey,
+  ) {
+    if (voiceProviderIds.contains(id)) return null;
+    if (_paidClientFor case final build? when paidProvider(id) != null) {
+      return () async => build(paidProvider(id)!, readKey: readKey);
+    }
+    final provider = _catalog?.provider(id);
+    return provider == null
+        ? null
+        : () => _clientFor(provider, readKey: readKey);
+  }
+
+  static String _missingSetup(CatalogProvider provider) =>
+      'Save the ${setupLabel(provider.setupFields.firstOrNull ?? 'setup')} '
+      'first';
 
   /// Saves [provider]'s setup values. Returns false and sets [message] when
   /// a value is not valid or storage fails.
@@ -450,9 +533,7 @@ class ProvidersController extends ChangeNotifier {
     () => _clientFor(provider),
     // OpenRouter's shared client belongs to the app; others are ours.
     close: provider.id != SecureKeyStore.openRouterId,
-    missingSetup: () =>
-        'Save the ${setupLabel(provider.setupFields.firstOrNull ?? 'setup')} '
-        'first',
+    missingSetup: () => _missingSetup(provider),
   );
 
   /// Tests a custom provider (#447): `GET /models`, or a one-token request

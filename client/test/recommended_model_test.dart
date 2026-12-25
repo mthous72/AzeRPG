@@ -52,7 +52,7 @@ void main() {
       defaultOutputTokensFor(openRouterProviderId, recommendedOpenRouterModel),
       isNot(defaultMaxOutputTokens),
     );
-    expect(defaultModel, 'anthropic/claude-haiku-5.5');
+    expect(defaultModel, 'deepseek/deepseek-v4.1-flash-1214');
   });
 
   test(

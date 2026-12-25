@@ -39,7 +39,8 @@ on.
    before). It says "Pick a free provider, get a key from its site, paste it here", and
    **Continue** is enabled once the provider used for stories has a key; it goes straight to
    creation. The step is skipped when that provider can play and never shown in an `offline`
-   build. It applies with Advanced features on too, and the
+   build. Since [#1164](https://github.com/mthous72/AzeRPG/issues/1164) it no longer says the
+   provider is free, and a rejected key does not enable **Continue**. It applies with Advanced features on too, and the
    play screen's connect banner stays as the fallback. During play, **Campaign NPCs** under More
    adds NPC cards with the same import-only step, up to 6 NPCs counting the main NPC
    ([#436](https://github.com/mthous72/AzeRPG/issues/436)).
@@ -47,7 +48,8 @@ on.
    NPC; see the amendment). Play style narrative, so imported cards are
    not blocked by rules-mode stat checks: the simple creation page sets both
    ([#432](https://github.com/mthous72/AzeRPG/issues/432)). Model: the default,
-   `anthropic/claude-haiku-5.5` (`openai/gpt-4o-mini` before 2026-12-11). Content
+   `deepseek/deepseek-v4.1-flash-1214` since #1164 (`anthropic/claude-haiku-5.5` from
+   2026-12-11, `openai/gpt-4o-mini` before). Content
    limits: only the adults-only rule. Prompt settings unchanged. A card greeting opens the
    campaign: when both the main NPC's card and the player's card have greetings, the player
    picks one, and otherwise the one card's greeting is used. In direct mode the model rewrites

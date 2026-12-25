@@ -40,8 +40,12 @@ Map<String, dynamic> unsetLegacyModelDefaults(Map<String, dynamic> settings) {
 
 // Defaults and limits mirror the backend's. A campaign that leaves a model
 // setting null uses these in direct mode. The model is not the backend's:
-// Claude Haiku 5.5 replaced gpt-4o-mini on 2026-12-11.
-const defaultModel = 'anthropic/claude-haiku-5.5';
+// DeepSeek V4.1 Flash replaced Claude Haiku 5.5 on 2026-12-25 (#1164), and
+// Haiku gpt-4o-mini on 2026-12-11.
+const defaultModel = 'deepseek/deepseek-v4.1-flash-1214';
+
+/// [defaultModel] as players know it.
+const defaultModelName = 'DeepSeek V4.1 Flash';
 const defaultTemperature = 0.7;
 const defaultMaxOutputTokens = 2048;
 

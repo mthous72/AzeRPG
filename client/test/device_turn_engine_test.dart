@@ -675,7 +675,7 @@ void main() {
     test('unset model settings use the OpenRouter client defaults', () async {
       await play(direct(['The gate opens.']), 'open the gate');
 
-      expect(requests.single['model'], 'anthropic/claude-haiku-5.5');
+      expect(requests.single['model'], 'deepseek/deepseek-v4.1-flash-1214');
       expect(requests.single['temperature'], 0.7);
       expect(requests.single['max_tokens'], 2048);
     });

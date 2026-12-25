@@ -254,6 +254,9 @@ void main() {
           sx5: Sx5Loader(sourceUrl: ''),
           openRouter: OpenRouterClient(
             keyStore: FakeKeyStore(key: 'sk-test'),
+            // Only anthropic/ models get the marker, and the default is not
+            // one since #1164.
+            model: 'anthropic/claude-haiku-5.5',
             httpClient: MockClient.streaming((request, body) async {
               requests.add(
                 jsonDecode(await utf8.decoder.bind(body).join())
@@ -299,7 +302,7 @@ void main() {
           for (final body in requests) (body['messages'] as List).first,
         ];
         for (final body in requests) {
-          expect(body['model'], defaultModel);
+          expect(body['model'], 'anthropic/claude-haiku-5.5');
           expect(
             jsonEncode(body),
             isNot(contains(ChatMessage.cachedPrefixKey)),
