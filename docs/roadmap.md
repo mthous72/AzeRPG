@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-12-25 (main c7d88c98). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
+Last updated 2026-12-26 (main c77fd7dc). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
 
 AzeRPG installs directly: an Android APK and a Windows installer from the GitHub Releases page ([ADR-010](decisions/ADR-010-standalone-distributions.md)). Google Play distribution is on hold (#251, #656).
 
@@ -70,11 +70,12 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
 5. **Get started (epic #1163):** the page (#1165) is merged (#1225), not yet tried by hand on a phone or with a screen reader. Memory enhancement (#1167) is merged (#1227); its device download check is #1228. Voice (#1166, merged in #1229) and backup and reading comfort (#1168, merged in #1230) are in; voice has not been tried on a device. Left: the rest of the new-player test (#1169), which needs a person.
 6. **In-world time (#1110):** in (#1232): a day and time of day that the reply moves, with a least time for plainly stated journeys, sleeps and waits. In playtests most unusual phrasing of a meal or a long journey still moved nothing. Nothing reads the clock for rests or durations yet.
 7. **D&D 5e, what #1109 supports.** A dead character still rolls checks (#1208), the player's attack can go to the companion (#1209), a failed check can give the treasure (#1210), a potion turn can loop (#1211), a trap turn can roll no save (#1212), and a short rest is refused for a wrong hit die (#1213). The story contradicting the dice is #1111.
+8. **Traps and hazards the engine keeps (#1128):** planned, not built ([plan](plans/issue-1128-hazards.md)). A trap the story sets is remembered with its save and severity; the check decision only says which one the player's action meets, and the engine rolls. It adds no request to a turn. First a save written as a skill (#1236) and a trap that becomes a foe (#1237). It is also the way to get rolls for traps late in a campaign (#1238).
 
 ### Later
 
 - **Relationship play (epic #1140):** #1143, #1144, #1146 to #1148, #1152 to #1154, #1158 to #1160. Promises (#1152) were not tested by the playtest.
-- **D&D 5e (epic #1108):** #1111, #1112, #1115 to #1119, #1121 to #1123, #1125 to #1128, #1130 to #1137. None moves up before #1109 reports: the relationship playtest overturned about half of the order expected for its epic.
+- **D&D 5e (epic #1108):** #1111, #1112, #1115 to #1119, #1121 to #1123, #1125 to #1127, #1130 to #1137. None moves up before #1109 reports: the relationship playtest overturned about half of the order expected for its epic.
 - **Cards and pictures:** import Perchance characters from a link (#979), and research image generation (#982).
 
 ### Maybe
