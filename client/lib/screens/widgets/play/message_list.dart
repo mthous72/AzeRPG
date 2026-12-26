@@ -10,6 +10,7 @@ import '../../../engine/engine.dart' show gameMasterContinueDirection;
 import '../../../services/conversation/conversation_cache.dart';
 import '../../../services/conversation/conversation_controller.dart';
 import '../../../services/conversation/roleplay_markup.dart';
+import '../../../services/reports/reply_report_service.dart';
 import '../../../services/settings/read_aloud_settings_store.dart';
 import '../../../services/speech/speech_service.dart';
 import '../../../theme/storybook_theme.dart';
@@ -40,6 +41,8 @@ class PlayMessageList extends StatefulWidget {
     this.voices,
     this.onUndo,
     this.onRegenerate,
+    this.reports,
+    this.onReport,
     super.key,
   });
 
@@ -67,6 +70,11 @@ class PlayMessageList extends StatefulWidget {
   /// as while no key is saved.
   final VoidCallback? onUndo;
   final VoidCallback? onRegenerate;
+
+  /// The player's reports, which mark the narrations they are about, and
+  /// what the flag under each narration does (#656). Null shows no flag.
+  final ReplyReportService? reports;
+  final void Function(ConversationMessage message)? onReport;
 
   @override
   State<PlayMessageList> createState() => PlayMessageListState();
@@ -123,6 +131,7 @@ class PlayMessageListState extends State<PlayMessageList> {
   @override
   void initState() {
     super.initState();
+    unawaited(widget.reports?.load());
     _status = widget.controller.status;
     widget.controller.addListener(_onController);
   }
@@ -315,6 +324,36 @@ class PlayMessageListState extends State<PlayMessageList> {
     italic: true,
     indent: StorybookSpacing.page,
   );
+
+  /// The flag under a narration, or a note once it is reported (#656).
+  Widget? _reportButton(ConversationMessage message) {
+    final reports = widget.reports;
+    final onReport = widget.onReport;
+    final campaignId = widget.campaignId;
+    if (reports == null ||
+        onReport == null ||
+        campaignId == null ||
+        message.isPlayer ||
+        message.turnId == null) {
+      return null;
+    }
+    return ListenableBuilder(
+      listenable: reports,
+      builder: (context, _) => reports.isReported(campaignId, message.turnId)
+          ? TextButton.icon(
+              key: Key('reported-${message.turnId}'),
+              onPressed: null,
+              icon: const Icon(Icons.flag),
+              label: const Text('Reported'),
+            )
+          : IconButton(
+              key: Key('report-turn-${message.turnId}'),
+              onPressed: () => onReport(message),
+              tooltip: 'Report this reply',
+              icon: const Icon(Icons.outlined_flag),
+            ),
+    );
+  }
 
   Widget _withAnnouncement(Widget child) => Stack(
     children: [
@@ -555,8 +594,9 @@ class PlayMessageListState extends State<PlayMessageList> {
               campaignId: widget.campaignId,
               voices: widget.voices,
             );
+      final flag = _reportButton(message);
       if (index != undoAt) {
-        if (play == null) return bubble;
+        if (play == null && flag == null) return bubble;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -565,7 +605,11 @@ class PlayMessageListState extends State<PlayMessageList> {
             SelectionContainer.disabled(
               child: Padding(
                 padding: const EdgeInsets.only(left: StorybookSpacing.small),
-                child: play,
+                child: Wrap(
+                  spacing: StorybookSpacing.small,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [?play, ?flag],
+                ),
               ),
             ),
           ],
@@ -578,6 +622,7 @@ class PlayMessageListState extends State<PlayMessageList> {
           bubble,
           TurnActions(
             leading: play,
+            trailing: flag,
             onUndo: widget.onUndo!,
             onRegenerate: widget.onRegenerate,
           ),
@@ -634,12 +679,16 @@ class TurnActions extends StatelessWidget {
   const TurnActions({
     super.key,
     this.leading,
+    this.trailing,
     required this.onUndo,
     required this.onRegenerate,
   });
 
   /// Shown before Regenerate: the read-aloud button (#769).
   final Widget? leading;
+
+  /// Shown after Undo: the report flag (#656).
+  final Widget? trailing;
 
   final VoidCallback onUndo;
 
@@ -667,6 +716,7 @@ class TurnActions extends StatelessWidget {
             icon: const Icon(Icons.undo),
             label: const Text('Undo'),
           ),
+          ?trailing,
         ],
       ),
     ),

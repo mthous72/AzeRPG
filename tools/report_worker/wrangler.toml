@@ -1,0 +1,20 @@
+# The Cloudflare Worker that receives reports of AI replies (#656). See README.md.
+# The app's address and the Google Play bundle check rely on this name.
+name = "azerpg-reports"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Off, so no request is kept in Cloudflare's logs.
+[observability]
+enabled = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "azerpg-reports"
+# Printed by `npx wrangler d1 create azerpg-reports`. Not a secret.
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# Deletes old reports once a day.
+[triggers]
+crons = ["17 4 * * *"]

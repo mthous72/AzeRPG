@@ -364,13 +364,17 @@ The usage log (#967, [ADR-024](../decisions/ADR-024-local-usage-log.md)) records
 - **Limits:** 1 MiB, then the oldest half goes; events older than 90 days go when it trims.
 - **Reading it:** Settings › Usage log › Show most common paths lists the screens opened most, the controls used most and the three-step runs that repeat most. It copies the summary, or the whole log as CSV.
 
+## Reports of AI replies
+
+The player can report something a model wrote to the developer from inside the app (#656, [ADR-027](../decisions/ADR-027-reports-of-ai-replies.md)). It is the only thing the app sends to the developer, and only when the player presses **Send report**. The latest 50 are kept on the device under **Tools › Reports**. How the developer reads them: [tools/report_worker](../../tools/report_worker/README.md).
+
 ## Retention
 
-The app sends nothing anywhere. The platform log keeps lines as long as the platform does. Crash reports are kept on the device until the player clears them or more than 20 build up, and turn events until the player clears them or more than 100 build up. The usage log is kept until the player deletes it or it passes its limits (see above).
+Apart from the reports above, the app sends the developer nothing. The platform log keeps lines as long as the platform does. Crash reports are kept on the device until the player clears them or more than 20 build up, and turn events until the player clears them or more than 100 build up. The usage log is kept until the player deletes it or it passes its limits (see above).
 
 ## Reviewing reports
 
-There is no telemetry (the usage log stays on the device), so review what players and testers share: a request ID with copied turn events or a log excerpt, or a copied crash report. For each release, and when reports come in:
+There is no telemetry (the usage log stays on the device), so review the reports of AI replies and what players and testers share: a request ID with copied turn events or a log excerpt, or a copied crash report. For each release, and when reports come in:
 
 1. **Error mix.** Group the reported `category` values:
    - `provider_auth` or `provider_payment_required` mean keys or credit, usually a player-side fix.

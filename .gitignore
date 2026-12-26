@@ -21,3 +21,6 @@ build/
 *.jks
 *.keystore
 *key.properties
+
+# Cloudflare's local files (tools/report_worker).
+.wrangler/
