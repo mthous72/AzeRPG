@@ -18,7 +18,7 @@ AzeRPG is an independent project. It is not affiliated with, endorsed by, or bas
 AzeRPG is in pre-release. Builds are on the [Releases page](https://github.com/mthous72/AzeRPG/releases); each release lists its files and what changed.
 
 - **Windows 10/11 (x64):** download `azerpg-windows-setup-<commit>.exe` and run it. It installs for your user only, with no admin rights, and adds a Start menu shortcut. The installer is not code-signed, so Windows SmartScreen warns about an unknown publisher: choose **More info**, then **Run anyway**. The `.zip` is the same app without an installer.
-- **Android:** download `azerpg-android-<commit>.apk` on your phone and open it. Allow installs from this source when Android asks. A newer APK installs over an older one and keeps your campaigns. (The `.aab` file is for Google Play, where AzeRPG is not published yet.)
+- **Android:** download `azerpg-android-<commit>.apk` on your phone and open it. Allow installs from this source when Android asks. A newer APK installs over an older one and keeps your campaigns. (AzeRPG is not on Google Play yet.)
 - **Linux (x64):** `azerpg-linux-<commit>.tar.gz` is built with each release but has not yet been tested on a Linux machine ([platform support](docs/platform-support.md#supported-targets)).
 
 macOS is not built for now (#315), and there is no web version.
@@ -189,7 +189,7 @@ Any other mode name is read as `offline`. An offline build says on the play scre
 
 - `AZERPG_SX5_SOURCE_URL` and `AZERPG_SX5_SHA256`: download the SX-5 roleplay framework once, check its hash and cache it. Without them the short built-in framework is used.
 - `AZERPG_OPENROUTER_BASE_URL`: point a build at another OpenRouter-compatible endpoint, such as the fake in `tools/`.
-- `AZERPG_EXPLICIT_MODE` (default `true`): `false` leaves Explicit mode out, for a store build that cannot allow explicit content.
+- `AZERPG_EXPLICIT_MODE` (default `true`): `false` leaves Explicit mode out, for a store build that cannot allow explicit content. `tools/check.ps1 -Play` sets it and makes the rest of the Google Play build.
 - `AZERPG_UPDATE_CHANNEL`: the release tag prefix the update check follows. Empty, the default for `flutter build` and `flutter run`, turns the check off. `tools/check.ps1 -Release` passes `main-pre` unless `-UpdateChannel` says otherwise.
 
 ### Local checks

@@ -55,7 +55,7 @@ Pilot builds come from the `release/pilot` branch, not from `main` (#252). It wa
 
 A rollback needs the build it returns to.
 
-- **Android:** attach each release's APK and app bundle to its release on the Releases page, and do not delete or replace them after publishing. The internal testing track also lists each upload, but Play cannot go back to a lower version code: a rollback there uploads a new build of the previous release (see [Reinstall over the data](#reinstall-over-the-data)). `tools/check.ps1 -Release` also keeps each build in `C:\azerpg-build\artifacts`, but that folder is on one computer and is not a release record.
+- **Android:** attach each release's APK to its release on the Releases page, and do not delete or replace it after publishing. The Google Play bundle (`-Play`) is not attached. The internal testing track also lists each upload, but Play cannot go back to a lower version code: a rollback there uploads a new build of the previous release (see [Reinstall over the data](#reinstall-over-the-data)). `tools/check.ps1 -Release` also keeps each build in `C:\azerpg-build\artifacts`, but that folder is on one computer and is not a release record.
 - **Desktop:** publish each Windows and Linux build as a release asset beside the APK: for Windows the installer (`azerpg-windows-setup-<commit>.exe`) and the zip, for Linux the bundle archive. Keep the previous release's assets.
 - Note the release tag, the commit and the client's database `schemaVersion` (`client/lib/services/local_database_io.dart`) and portable bundle format in each release's notes. The rollback steps depend on whether those changed.
 
@@ -117,7 +117,7 @@ When unsure, use [Restore from an export](#restore-from-an-export).
 
 1. Ask pilots to export all campaigns from the bad build, if it still starts, as a further copy.
 2. **Desktop:** quit the app. On Windows, run the previous release's installer: it installs over the bad build. With the zip, or on Linux, replace the app folder with the previous build. Then start it. The database stays in the app-support folder (see [platform-support.md](../platform-support.md)).
-3. **Android:** Android refuses a lower version code over a higher one, so the previous APK or bundle cannot be installed over the bad one as it is. Build the previous release's tag again, `pwsh tools/check.ps1 -Release -SkipQuality -Ref <tag>`, which gives it a new, higher build number and the same key. Upload the bundle to the internal testing track and have pilots update from Play; for a direct install, install the new APK over the bad one. A Play install and a direct install are signed with different keys and cannot replace each other (see [Android release](android-release.md)).
+3. **Android:** Android refuses a lower version code over a higher one, so the previous APK or bundle cannot be installed over the bad one as it is. Build the previous release's tag again, `pwsh tools/check.ps1 -Release -SkipQuality -Ref <tag>`, which gives it a new, higher build number and the same key. For Google Play, build it with `-Play` in place of `-Release`, upload the bundle to the internal testing track and have pilots update from Play; for a direct install, install the new APK over the bad one. A Play install and a direct install are signed with different keys and cannot replace each other (see [Android release](android-release.md)).
 4. Open **Continue** (**Resume campaign** with Advanced features on, or in a build before simple mode) and check that the campaigns and their latest turns are there.
 
 ### Restore from an export

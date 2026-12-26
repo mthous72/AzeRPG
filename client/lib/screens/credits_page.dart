@@ -140,10 +140,10 @@ class _CreditsPageState extends State<CreditsPage> {
               label: const Text('Check for updates'),
             ),
           ),
-        ReleasesPageLink(
-          url: widget.updateChecker?.releasesPage ?? releasesPageUrl,
-          openLink: widget.openLink,
-        ),
+        // Empty in a Google Play build, which Play updates itself (#251).
+        if (widget.updateChecker?.releasesPage ?? releasesPageUrl case final url
+            when url.isNotEmpty)
+          ReleasesPageLink(url: url, openLink: widget.openLink),
         const SizedBox(height: StorybookSpacing.small),
         const Text(appLicenseNotice),
         Align(
