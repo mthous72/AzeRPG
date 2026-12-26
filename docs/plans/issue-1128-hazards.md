@@ -91,8 +91,8 @@ traps that were stored.
 ## Steps
 Each is its own pull request, with its own child issue.
 
-1. **Reading fixes first:** a save written as a skill (#1236), and a trap named as an attacker (#1237).
-   #1234, open now, changes the same turn code and should be merged first.
+1. **Reading fixes first:** a save written as a skill (#1236, fixed), and a trap named as an attacker (#1237).
+   #1234, which changed the same turn code, is merged.
 2. **The kept hazard:** `client/lib/engine/src/hazards.dart` with the model, the reading of turns, the
    proposal and its checks. No prompt asks for one yet, so play is unchanged.
 3. **Rolls:** the list and the `hazard` answer in the check decision (`check_decision.dart`,
