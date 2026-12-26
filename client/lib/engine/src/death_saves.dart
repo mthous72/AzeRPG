@@ -66,6 +66,12 @@ bool isDying(MechanicalState state) =>
 /// Whether [state] is dead.
 bool isDead(MechanicalState state) => hasCondition(state, deadCondition);
 
+/// What the narrator is told on a turn of a player story whose character,
+/// [name], is dead (#1208).
+String deadPlayerInstruction(String name) =>
+    '$name is dead. They cannot act, speak or move, and nothing in this turn '
+    'brings them back. Narrate what happens without them.';
+
 /// Whether [state] is down: dead, dying, stable or otherwise at 0 hit points
 /// or unconscious. A character who is down cannot act (#858).
 bool isDown(MechanicalState state) =>

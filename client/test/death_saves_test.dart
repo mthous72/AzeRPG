@@ -401,6 +401,25 @@ void main() {
       expect(requests, hasLength(1));
     });
 
+    test('a dead character makes no check, and the model is told', () async {
+      await state.saveMechanicalState(
+        campaignId,
+        userId,
+        dying(conditions: ['unconscious', 'dead']),
+      );
+      final provider = direct([reply('The others carry on.')], checks: true);
+
+      final shown = await play(provider, 'turn-2');
+
+      expect(shown, isEmpty);
+      expect(requests, hasLength(1));
+      final sent = [
+        for (final message in requests.single['messages'] as List)
+          messageText(message as Object),
+      ].join('\n');
+      expect(sent, contains('is dead. They cannot act, speak or move'));
+    });
+
     test('a Story campaign rolls no saves', () async {
       final row = (await database.get('campaigns', campaignId))!;
       await database.put('campaigns', campaignId, {
