@@ -427,14 +427,14 @@ void main() {
         final turn = _Turn(
           async,
           replies: [
-            _resetAfter([openRouterDelta('{"narration": "Rain falls, and ')]),
+            _resetAfter([openRouterDelta('{"narration": "Rain falls. ')]),
             _answers(_story),
           ],
           backup: [_answers(_story)],
         )..play();
 
         expect(turn.sent, hasLength(1));
-        expect(turn.story, 'Rain falls, and ');
+        expect(turn.story, 'Rain falls. ');
         expect(turn.failure.code, 'provider_disconnected');
         expect(turn.savedTurns, isEmpty);
         expect(turn.models.backupAsked, 0);
