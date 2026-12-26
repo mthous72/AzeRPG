@@ -170,6 +170,10 @@ During a fight in a D&D 5e campaign the play screen shows everyone in it (#1089,
   **Left the fight**. Its armor class, attack and listed creature are not shown.
 - **When.** It reads the fight on the latest turn (#1081) each time the history loads, so it
   follows turns, **Undo** and **Regenerate** with nothing stored for it. It is read-only.
+- **How a fight ends.** No foe is left, the story says it is over, the scene becomes safe,
+  nothing happens for 4 turns, or it is left behind (#1237): the story moves to a new place
+  with nobody attacking, or 4 turns pass in which nobody on your side attacks. A character
+  who is down but alive is not counted as holding back.
 
 ## Characters on the play screen
 

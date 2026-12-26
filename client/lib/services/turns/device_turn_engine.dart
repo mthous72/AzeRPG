@@ -867,15 +867,20 @@ class DeviceTurnEngine {
         rolls: rolled.rolls,
         casters: rolled.casters,
         bonusesRolled: rolled.bonusesRolled,
+        attacked: rolled.attacked,
       );
       if (fight != null) {
-        fight = Fight([
-          for (final foe in fight.foes)
-            switch (rolled.characters[foe.name]) {
-              final after? when after.creature => foe.after(after.state),
-              _ => foe,
-            },
-        ], quietTurns: fight.quietTurns);
+        fight = Fight(
+          [
+            for (final foe in fight.foes)
+              switch (rolled.characters[foe.name]) {
+                final after? when after.creature => foe.after(after.state),
+                _ => foe,
+              },
+          ],
+          quietTurns: fight.quietTurns,
+          heldBack: fight.heldBack,
+        );
       }
     }
     if (encounter?.encounter case final met?) {
@@ -1535,6 +1540,13 @@ class DeviceTurnEngine {
             before: played.before,
             mechanics: mechanics,
             rolls: played.round.rolls,
+            attacked: played.round.attacked,
+            moved: move.moved,
+            helpless: _helpless(
+              (mechanics?.characters[MechanicalTarget.player] ??
+                      played.round.characters[MechanicalTarget.player])
+                  ?.state,
+            ),
             danger: switch (danger?['danger']) {
               final num score => score.toDouble(),
               _ => null,
@@ -2827,6 +2839,11 @@ class OpeningContext {
   /// the primary NPC's (#477).
   final bool greetingFromUser;
 }
+
+/// Whether [state] is down but alive, so holding back was not a choice
+/// (#1237).
+bool _helpless(MechanicalState? state) =>
+    state != null && isDown(state) && !isDead(state);
 
 /// The fight in one turn (#1081), as the story is told it.
 class FightTurn {

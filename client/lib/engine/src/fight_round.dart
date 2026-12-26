@@ -283,7 +283,11 @@ class FightRound {
     this.rolls = const [],
     this.casters = const {},
     this.bonusesRolled = 0,
+    this.attacked = false,
   });
+
+  /// Whether a character attacked a foe (#1237).
+  final bool attacked;
 
   /// Everyone after the attacks, by their key.
   final Map<String, MechanicalCharacter> characters;
@@ -541,6 +545,7 @@ FightRound rollRound(
     for (final key in byAttacker.keys)
       if (key != MechanicalTarget.player && !now[key]!.creature) key,
   ];
+  var attacked = false;
   for (final from in order) {
     if (!acts(from)) continue;
     final wanted = byAttacker[from]!;
@@ -552,7 +557,10 @@ FightRound rollRound(
       spells: spells,
     );
     final targets = {for (final one in wanted) one.to}.where(up).toList();
-    if (targets.isNotEmpty) attack(from, targets, form);
+    if (targets.isNotEmpty) {
+      attacked = attacked || targets.any((to) => now[to]!.creature);
+      attack(from, targets, form);
+    }
   }
 
   // The traps that go off (#1237).
@@ -599,6 +607,7 @@ FightRound rollRound(
     rolls: rolls,
     casters: casters,
     bonusesRolled: bonusesRolled,
+    attacked: attacked,
   );
 }
 

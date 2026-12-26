@@ -331,6 +331,55 @@ void main() {
     expect(play(fight, const [])!.ended, FightEnd.quiet);
   });
 
+  test('a fight nobody attacks in is left behind, though the foes do', () {
+    Fight start() => savedFight([
+      saved(
+        play(null, [
+          {
+            'change': 'started',
+            'foes': [
+              {'name': 'Wolf'},
+            ],
+          },
+        ])!.payload,
+      ),
+    ])!;
+    const bite = ['The wolf attacks: a miss.'];
+    FightAfter turn(
+      Fight fight, {
+      bool attacked = false,
+      bool moved = false,
+      bool helpless = false,
+    }) => fightAfter(
+      Turn.validate({
+        'campaign_id': 'c1',
+        'player_input': 'I walk on.',
+        'narration': 'The road goes on.',
+      }),
+      fight,
+      before: fight,
+      rolls: bite,
+      attacked: attacked,
+      moved: moved,
+      helpless: helpless,
+    )!;
+
+    var fight = start();
+    for (var held = 1; held < turnsWithoutAnAttack; held++) {
+      final after = turn(fight);
+      expect((after.ended, after.fight.heldBack), (null, held));
+      fight = savedFight([saved(after.payload)])!;
+    }
+    expect(turn(fight).ended, FightEnd.leftBehind);
+    // An attack starts the count again, and a character who is down is not
+    // holding back.
+    expect(turn(fight, attacked: true).fight.heldBack, 0);
+    expect(turn(fight, helpless: true).ended, isNull);
+    expect(turn(start(), moved: true).ended, FightEnd.leftBehind);
+    expect(turn(start(), moved: true, attacked: true).ended, isNull);
+    expect(turn(start(), moved: true, helpless: true).ended, isNull);
+  });
+
   test('an unreadable saved fight is passed over', () {
     for (final bad in <Map<String, dynamic>>[
       {},
