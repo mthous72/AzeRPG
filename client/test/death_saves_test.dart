@@ -418,6 +418,8 @@ void main() {
           messageText(message as Object),
       ].join('\n');
       expect(sent, contains('is dead. They cannot act, speak or move'));
+      expect(sent, contains('None of it happens, because'));
+      expect(sent, isNot(contains('Player action:')));
     });
 
     test('a Story campaign rolls no saves', () async {

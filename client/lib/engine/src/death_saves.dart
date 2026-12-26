@@ -70,7 +70,17 @@ bool isDead(MechanicalState state) => hasCondition(state, deadCondition);
 /// [name], is dead (#1208).
 String deadPlayerInstruction(String name) =>
     '$name is dead. They cannot act, speak or move, and nothing in this turn '
-    'brings them back. Narrate what happens without them.';
+    'brings them back. Their body does not breathe, stir or make a sound, not '
+    'even slightly. Narrate what happens without them.';
+
+/// The player's action on such a turn: [playerInput] is what the player
+/// wrote, and the narrator is told beside it that none of it happens, where
+/// a model that follows the action line heeds it.
+String deadPlayerAction(String name, String playerInput) =>
+    'The player wrote: $playerInput\n'
+    'None of it happens, because $name is dead. Do not narrate any of it as '
+    'done, tried or half done. $name does not breathe, move, speak, see or '
+    'feel. Narrate only what the other characters and the world do now.';
 
 /// Whether [state] is down: dead, dying, stable or otherwise at 0 hit points
 /// or unconscious. A character who is down cannot act (#858).

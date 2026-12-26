@@ -692,6 +692,8 @@ class DeviceTurnEngine {
             }
           : campaign.isGameMaster
           ? gameMasterAction(playerInput)
+          : deadName != null
+          ? deadPlayerAction(deadName, playerInput)
           : null,
       // The engine's own words, so in the system message: the result of
       // the check is not the player's to state (#527).
