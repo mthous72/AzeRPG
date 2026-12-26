@@ -1,6 +1,6 @@
 # Issue #1128: traps and hazards the engine keeps
 
-Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 3 are built. Step 3 met the live bar, with one fault left: who is hurt.
+Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 3 are built. Step 3 met the live bar.
 
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
@@ -131,10 +131,20 @@ that does not meet it, and none becoming a foe. Report the tokens and cost added
 The script of #1238 was not kept, so `client/tool/playtest/hazard_playtest_test.dart` is a new one of the
 same shape: 20 rooms, each with a stored trap, in 100 turns.
 
-**Result, 2026-12-26, one run each:** both models rolled 20 of 20, with none on another turn and none a
-foe. But Qwen4 35B gave 11 of the 20 to the companion when the player acted, and DeepSeek did so once in
-a short trial: the check request does not say who the player's "I" is. Not tested: disarming, as every
-search failed (the dice are seeded), and traps the story sets itself, as only one was set in 200 turns.
+**Results, 2026-12-26**, one run each time (`thoughts/shared/playtests/2026-12-26-1128-hazards-*`):
+
+| | Qwen4 35B | DeepSeek V4.1 Flash |
+| --- | --- | --- |
+| Rolled, first run, then second | 20, then 19 of 20 | 20, then 20 of 20 |
+| On another turn, or as a foe | 0 | 0 |
+| Given to the companion when the player acted | 11 of 20, then 0 | 0, then 0 |
+| Searches matched to the trap | 4, then 4 of 4 | 3, then 4 of 4 |
+| Disarmings matched (second run only) | 4 of 4 | 4 of 4 |
+
+Between the runs the check request was told who the player's "I" is. The one miss: the story had already
+moved the scene on, so the trap was not at the current place. Left over: damage the story adds on a
+later turn for a wound already counted (5 turns of 440, once 10 hit points), and one narration that dropped
+a gate the engine said had not gone off. Not tested: traps the story sets itself, as it set one in 440 turns.
 
 ## Decided by the owner (2026-12-26)
 1. A successful save halves the damage, for every hazard.
