@@ -199,8 +199,11 @@ void main() {
     expect(await life(), 500);
     // A few turns, so that at least one attack hits.
     var lost = 0;
-    for (var i = 0; i < 4; i++) {
+    var ended = '';
+    for (var i = 0; i < turnsWithoutAnAttack; i++) {
+      expect(ended, '');
       final trace = await play([plan(const []), reply()], checks: true);
+      ended = trace.fightEnded;
       expect(trace.attacksRolled, greaterThan(0));
       for (final roll in savedAttackRolls(
         (await store().listTurns(campaignId)).last['outcomes'],
@@ -213,6 +216,9 @@ void main() {
       expect(sent(1), contains('${500 - lost}'));
     }
     expect(lost, greaterThan(0));
+    // Ari never struck back, so the fight is left behind (#1237).
+    expect(ended, FightEnd.leftBehind);
+    expect(await fight(), isNull);
     await store().undoLastTurn(campaignId);
     expect(await life(), greaterThanOrEqualTo(500 - lost));
   });

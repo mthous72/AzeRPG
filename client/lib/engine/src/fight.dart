@@ -5,8 +5,10 @@
 /// `rollEncounter`) or the story model says one breaks out with a `fight`
 /// proposal. Its foes are then named in `mechanical_change` proposals like
 /// the characters, and go through the same checks. It ends when no foe is
-/// left standing, when the model says so, when the scene becomes safe, or
-/// after [quietTurnsToEnd] turns in which nothing happened in it.
+/// left standing, when the model says so, when the scene becomes safe,
+/// after [quietTurnsToEnd] turns in which nothing happened in it, or when it
+/// is left behind (#1237): the story moves to a new place, or
+/// [turnsWithoutAnAttack] turns pass, with nobody attacking the foes.
 ///
 /// It lives only on the turns, as the scene's danger does: each turn of a
 /// fight keeps the foes as it left them, so Undo and restore bring back the
@@ -33,6 +35,10 @@ const maxFoes = 12;
 /// The turns with no change to anyone after which a fight is over: a model
 /// that forgets to end one does not keep it for ever.
 const quietTurnsToEnd = 4;
+
+/// The turns in a row nobody attacks a foe after which a fight is left
+/// behind, however hard the foes keep attacking (#1237).
+const turnsWithoutAnAttack = 4;
 
 /// The longest name a proposal may give a foe.
 const maxFoeName = 60;
@@ -176,12 +182,15 @@ class Foe {
 
 /// A fight, as a turn left it or will start with.
 class Fight {
-  const Fight(this.foes, {this.quietTurns = 0});
+  const Fight(this.foes, {this.quietTurns = 0, this.heldBack = 0});
 
   final List<Foe> foes;
 
   /// The turns since anything changed in it.
   final int quietTurns;
+
+  /// The turns since anyone attacked a foe.
+  final int heldBack;
 
   List<Foe> get standing => [
     for (final foe in foes)
@@ -200,7 +209,12 @@ Fight? savedFight(List<Map<String, dynamic>> existing) {
       ? saved.map(Foe.read).nonNulls.toList()
       : const <Foe>[];
   final quiet = payload['quiet_turns'];
-  final fight = Fight(foes, quietTurns: quiet is int && quiet > 0 ? quiet : 0);
+  final heldBack = payload['held_back'];
+  final fight = Fight(
+    foes,
+    quietTurns: quiet is int && quiet > 0 ? quiet : 0,
+    heldBack: heldBack is int && heldBack > 0 ? heldBack : 0,
+  );
   return fight.standing.isEmpty ? null : fight;
 }
 
@@ -486,6 +500,7 @@ abstract final class FightEnd {
   static const story = 'the story ended it';
   static const safe = 'the scene is safe';
   static const quiet = 'nothing more happened';
+  static const leftBehind = 'the fight was left behind';
 }
 
 /// A fight after a turn.
@@ -517,6 +532,7 @@ class FightAfter {
   Map<String, dynamic> get payload => {
     'foes': [for (final foe in fight.foes) foe.json],
     if (fight.quietTurns > 0) 'quiet_turns': fight.quietTurns,
+    if (fight.heldBack > 0) 'held_back': fight.heldBack,
     'ended': ?ended,
     if (rolls.isNotEmpty) 'rolls': rolls,
   };
@@ -534,6 +550,9 @@ FightAfter? fightAfter(
   MechanicalResult? mechanics,
   double? danger,
   List<String> rolls = const [],
+  bool attacked = false,
+  bool moved = false,
+  bool helpless = false,
 }) {
   final rejected = <String>[];
   var foes = [
@@ -598,7 +617,23 @@ FightAfter? fightAfter(
       rolls.isNotEmpty ||
       applied.isNotEmpty ||
       (mechanics?.changed.isNotEmpty ?? false);
-  final after = Fight(foes, quietTurns: stirred ? 0 : fight.quietTurns + 1);
+  // Whether anyone took the fight to the foes: by an attack, by the harm the
+  // story did one, or by its starting or growing.
+  final engaged =
+      attacked ||
+      joined.isNotEmpty ||
+      foes.any((foe) => mechanics?.changed.contains(foe.name) ?? false);
+  // A character who is down has not chosen to hold back.
+  final heldBack = engaged
+      ? 0
+      : helpless
+      ? fight.heldBack
+      : fight.heldBack + 1;
+  final after = Fight(
+    foes,
+    quietTurns: stirred ? 0 : fight.quietTurns + 1,
+    heldBack: heldBack,
+  );
   final ended = after.standing.isEmpty
       ? FightEnd.won
       : over
@@ -607,6 +642,8 @@ FightAfter? fightAfter(
       ? FightEnd.safe
       : after.quietTurns >= quietTurnsToEnd
       ? FightEnd.quiet
+      : !engaged && !helpless && (moved || heldBack >= turnsWithoutAnAttack)
+      ? FightEnd.leftBehind
       : null;
   return FightAfter(
     fight: after,
