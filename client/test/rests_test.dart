@@ -352,16 +352,18 @@ void main() {
       });
     });
 
-    test('a size with none left spends nothing; one it lacks is refused', () {
+    test('a size with none left spends nothing; one it lacks is ignored', () {
       final empty = mixed(spent: {'hit_dice_d6': 2});
 
       expect(
         apply([shortRestOf(1, size: 'd6')], player: empty).outcomes,
         isEmpty,
       );
-      final refused = apply([shortRestOf(1, size: 8)], player: mixed());
-      expect(refused.outcomes, isEmpty);
-      expect(ari(refused).hitDiceRemaining, 5);
+      // As if no size were named: the largest die left is spent (#1213).
+      for (final size in <Object>[8, 'd12', 'large']) {
+        final ignored = apply([shortRestOf(1, size: size)], player: mixed());
+        expect(ari(ignored).resourcesSpent, {'hit_dice_d10': 1});
+      }
     });
 
     test('heals at least 1 a die at a Constitution penalty', () {
