@@ -395,6 +395,9 @@ class _Turn {
   /// The names of hazards not found that the narration says.
   Set<String> named = const {};
 
+  /// The traps the story set itself, with what sets them off.
+  List<String> storySet = const [];
+
   /// The changes to hit points and conditions the story proposed, with its
   /// reasons, and whether the engine applied each (#1251).
   List<String> changes = const [];
@@ -655,6 +658,9 @@ String _report(
         'story set: ${turn.set}; refused: ${turn.refused}',
       )
       ..writeln('- Shown: ${turn.shown.join(' / ')}');
+    for (final one in turn.storySet) {
+      report.writeln('- Story set: $one');
+    }
     for (final change in turn.changes) {
       report.writeln('- Story proposed: $change');
     }
@@ -844,7 +850,14 @@ void main() {
       final applied = saved.last['applied_update_ids'];
       final names = {for (final one in after) one.name.toLowerCase()};
       final narration = turn.narration.toLowerCase();
+      final known = {for (final one in before) one.id};
       turn
+        ..storySet = [
+          for (final one in after)
+            if (!known.contains(one.id))
+              '${one.id} ${one.name}, set off by ${one.trigger}; '
+                  '${one.ability}, ${one.difficulty}, ${one.severity}',
+        ]
         ..sprung = {
           for (final one in after)
             if (one.state == HazardState.sprung && live.contains(one.id))

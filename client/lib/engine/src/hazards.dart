@@ -290,9 +290,9 @@ List<String> savedHazardRolls(Object? outcomes) =>
 /// [changed] is what became of those in [known] this turn, with [rolls], what
 /// the player was shown of it.
 ///
-/// With [met], the turn's action met a hazard, and none is set: in playtests
-/// every one the story then set was the one just met, under another name, and
-/// it went off again.
+/// With [met], the turn's action met a hazard, and none is set: in a
+/// playtest the story then set the one just met again, under another name, and
+/// it went off a second time.
 ///
 /// One live there when the turn began, under the same name, is passed over:
 /// the model only said it again. This never throws for a bad proposal, so the turn can
