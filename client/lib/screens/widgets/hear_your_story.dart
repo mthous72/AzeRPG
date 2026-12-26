@@ -1,4 +1,4 @@
-// **Hear your story** (#1166), the optional voice item on Get started.
+// **Hear your story better** (#1166), the optional voice item on Get started.
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -123,9 +123,15 @@ class _HearYourStoryState extends State<HearYourStory> {
         children: [
           Semantics(
             header: true,
-            child: Text('Hear your story', style: text.titleMedium),
+            child: Text('Hear your story better', style: text.titleMedium),
           ),
-          const Text('Your story can be read aloud. This is optional.'),
+          Text(
+            device
+                ? 'Stories can already be read aloud in this device\'s voice. '
+                      'You can choose a better one. This is optional.'
+                : 'A voice you can download reads your story aloud. This is '
+                      'optional.',
+          ),
           if (other)
             const Text(
               'Another voice is chosen now. Find it under More voices.',

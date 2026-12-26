@@ -221,7 +221,7 @@ above) and the speech server (#815, above) make clips. Device voices are unchang
 
 ## On Get started (#1166)
 
-**Hear your story** is an optional item on the Get started page. It offers **This device's voice**
+**Hear your story better** is an optional item on the Get started page. It offers **This device's voice**
 (no download) and **A more natural voice** (the on-device Kokoro voice, with the same download,
 progress, Cancel and Remove as the read-aloud settings), a **Try it** that reads a bundled line
 only when pressed, the **Read new replies aloud** switch, and **More voices**, which opens the
