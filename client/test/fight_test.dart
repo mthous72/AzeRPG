@@ -183,6 +183,47 @@ void main() {
     expect(after.summaries, ['A fight begins: Bandit 1, Bandit 2.']);
   });
 
+  test('a trap is no foe, and a saved one is dropped (#1237)', () {
+    Fight? joined(String name) => joinFight(
+      null,
+      [(name: name, like: null, count: 1)],
+      monsters: monsters,
+      taken: const [],
+      level: 5,
+    );
+    for (final name in [
+      'Dart Trap',
+      'poison dart trap 2',
+      'Trap (crypt wall)',
+      'darts from the wall',
+      'Pressure plates',
+      'trap of the old king',
+    ]) {
+      expect(joined(name), isNull, reason: name);
+    }
+    for (final name in [
+      'Trapper',
+      'Trap Master',
+      'Goblin in the trap',
+      'Wolf',
+    ]) {
+      expect(joined(name)?.foes, hasLength(1), reason: name);
+    }
+
+    // A campaign that already fights one is rid of it.
+    const trap = Foe(
+      name: 'Dart Trap',
+      armorClass: 12,
+      hitPoints: 18,
+      maximum: 18,
+    );
+    final wolf = wolves(1).foes.single;
+    Fight? read(List<Foe> foes) =>
+        savedFight([saved(FightAfter(fight: Fight(foes)).payload)]);
+    expect(read([trap]), isNull);
+    expect(read([trap, wolf])!.foes.single.name, 'Wolf');
+  });
+
   test('those already there, and characters, do not join', () {
     final after = play(wolves(2), [
       {
