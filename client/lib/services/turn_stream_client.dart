@@ -249,6 +249,8 @@ class TurnStreamClient {
         'inspiration_given': trace.inspirationGiven,
         'held_bonuses_rolled': trace.heldBonusesRolled,
         'fight_rejection_reasons': trace.fightRejectionReasons,
+        'hazards_set': trace.hazardsSet,
+        'hazard_rejection_reasons': trace.hazardRejectionReasons,
         'check_decision_unreadable': trace.checkDecisionUnreadable,
         'check_actor_unknown': trace.checkActorUnknown,
         'check_actor_down': trace.checkActorDown,
