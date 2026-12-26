@@ -104,6 +104,12 @@ void main() {
 
     test('a reply with a check names its kind, ability and difficulty', () {
       final decision = parseCheckDecision(asks()).decision!;
+      // A save written as a skill is a saving throw (#1236).
+      for (final word in ['save', 'saving_throw', 'Saving Throw']) {
+        final save = parseCheckDecision(asks(kind: 'skill', skill: word))
+            .decision!;
+        expect((save.kind, save.skill), (CheckKind.savingThrow, null));
+      }
 
       expect(decision.kind, CheckKind.skill);
       expect(decision.ability, 'dexterity');
