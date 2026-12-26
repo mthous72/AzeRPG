@@ -112,6 +112,13 @@ void main() {
       expect(search.decision(asked).difficulty, 'hard');
       expect(search.decision(asked).advantage, AdvantageState.advantage);
       expect(search.decision(null).skill, 'Perception');
+      const bare = CheckDecision(
+        kind: CheckKind.ability,
+        ability: 'intelligence',
+        difficulty: 'easy',
+      );
+      expect(search.decision(bare).skill, 'Perception');
+      expect(search.decision(bare).ability, 'wisdom');
       final save = HazardAnswer(hazard, HazardMeeting.triggers).decision(asked);
       expect((save.kind, save.ability), (CheckKind.savingThrow, 'dexterity'));
       expect(save.advantage, AdvantageState.normal);

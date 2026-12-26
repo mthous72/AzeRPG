@@ -106,8 +106,8 @@ class HazardAnswer {
   }
 
   /// The check to roll for it: the hazard's save, or the check the model
-  /// [asked] for at the hazard's difficulty. Without one, and for a saving
-  /// throw, a search is Wisdom (Perception) and a disarming Dexterity
+  /// [asked] for at the hazard's difficulty. Without one that names a skill, a
+  /// search is Wisdom (Perception) and a disarming Dexterity
   /// (Sleight of Hand). [character] is the one who rolls.
   CheckDecision decision(CheckDecision? asked, {String? character}) {
     if (how == HazardMeeting.triggers) {
@@ -118,7 +118,12 @@ class HazardAnswer {
         character: character,
       );
     }
-    final usable = asked != null && asked.kind != CheckKind.savingThrow;
+    // A search or disarming is a skill's; a check that names none, as Qwen4
+    // 35B's do, would lose the character's Perception.
+    final usable =
+        asked != null &&
+        asked.kind != CheckKind.savingThrow &&
+        asked.skill != null;
     final searching = how == HazardMeeting.searches;
     return CheckDecision(
       kind: usable ? asked.kind : CheckKind.skill,

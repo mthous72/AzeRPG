@@ -1,6 +1,6 @@
 # Issue #1128: traps and hazards the engine keeps
 
-Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 3 are built. Step 3 has not been played on a live model yet.
+Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 3 are built. Step 3 met the live bar, with one fault left: who is hurt.
 
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
@@ -130,6 +130,11 @@ DeepSeek V4.1 Flash. Proposed bar, to be agreed: a roll on at least 18 of 20, no
 that does not meet it, and none becoming a foe. Report the tokens and cost added to a turn.
 The script of #1238 was not kept, so `client/tool/playtest/hazard_playtest_test.dart` is a new one of the
 same shape: 20 rooms, each with a stored trap, in 100 turns.
+
+**Result, 2026-12-26, one run each:** both models rolled 20 of 20, with none on another turn and none a
+foe. But Qwen4 35B gave 11 of the 20 to the companion when the player acted, and DeepSeek did so once in
+a short trial: the check request does not say who the player's "I" is. Not tested: disarming, as every
+search failed (the dice are seeded), and traps the story sets itself, as only one was set in 200 turns.
 
 ## Decided by the owner (2026-12-26)
 1. A successful save halves the damage, for every hazard.
