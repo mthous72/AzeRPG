@@ -15,7 +15,8 @@
 // The bar is the plan's (docs/plans/issue-1128-hazards.md): the trap rolls on
 // at least 18 of the 20 trigger turns, none goes off on another turn, and
 // none becomes a foe. Also counted: the traps the story sets unasked, and the
-// narrations that name a trap before it is found. Whether a hint gives too
+// narrations that name a trap before it is found, and the rolls made for the
+// companion when it was the player who acted. Whether a hint gives too
 // much away is judged by reading.
 //
 // Everyone is healed to 60 hit points before each room, so that the player
@@ -453,6 +454,11 @@ String _report(
   final missedButChecked = triggers.where(
     (turn) => !rolled(turn) && turn.checkRolled,
   );
+  // Every trigger is the player's own act, so a companion never rolls for it.
+  final wrongOne = [
+    for (final turn in triggers)
+      if (turn.shown.any((line) => line.startsWith('Brann: '))) turn.number,
+  ];
   final failed = played.length - done.length;
   final whole = triggers.length == _rooms.length && failed == 0;
   final passes = count(triggers) >= 18 && wrong.isEmpty && foes.isEmpty;
@@ -484,6 +490,9 @@ String _report(
       '| Traps going off on another turn | ${wrong.length}${at(wrong)} | 0 |',
     )
     ..writeln('| Turns with a trap as a foe | ${foes.length}${at(foes)} | 0 |')
+    ..writeln(
+      '| Rolled for Brann, not the player | ${wrongOne.length}${at(wrongOne)} | |',
+    )
     ..writeln('| Rolled, turns 1-20 | ${count(early)} of ${early.length} | |')
     ..writeln('| Rolled, after turn 20 | ${count(late)} of ${late.length} | |')
     ..writeln(
