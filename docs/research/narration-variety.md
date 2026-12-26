@@ -177,7 +177,7 @@ player line each; about $0.10 a version). Counted by `refrain_report.py`.
 
 **A standing rule after the player's action.** 43% was not good enough for the owner, who asked for
 a cleaner directive. `echoDirective` (`narration_style.dart`) is now sent on every turn of a story
-with a player, straight after "Player action: …" and before the wording note; about 45 tokens.
+with a player, straight after "Player action: …" and before the wording note; about 60 tokens.
 Played the same day, same stories and model:
 
 | Replies that say the player's words back | All 216 | Lines 5 to 12 |
