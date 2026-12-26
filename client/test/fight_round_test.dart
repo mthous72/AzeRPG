@@ -214,6 +214,24 @@ void main() {
     expect(round.rolls.single, contains('Thing attacks Bea with its attack'));
   });
 
+  test('a trap rolls one attack, and is not kept (#1237)', () {
+    final twice = [on('Dart Trap', 'Ari'), on('Dart Trap', 'Ari')];
+    var hits = 0;
+    for (var turn = 0; turn < 40; turn++) {
+      final round = roll(twice, foes: const [], turnId: 'trap-$turn');
+      expect(
+        round.rolls.single,
+        startsWith('Dart Trap attacks Ari with its attack'),
+      );
+      expect(round.characters.keys, ['player']);
+      if (hp(round, 'player') < 40) hits++;
+    }
+    expect(hits, inExclusiveRange(0, 40));
+    // Nobody to hit, and an attacker who is neither a trap nor there.
+    expect(roll([on('Dart Trap', 'Bea')], foes: const []).rolls, isEmpty);
+    expect(roll([on('Ghost', 'Ari')], foes: const []).rolls, isEmpty);
+  });
+
   test('companions fight beside the player, who goes first', () {
     final round = roll(
       [on('Bea', 'Wolf', 'bow'), on('Ari', 'Wolf')],

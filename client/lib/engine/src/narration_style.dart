@@ -55,6 +55,20 @@ String npcBehaviourRules(String userName) =>
     '- Avoid stock bodily tags, ritual eye movements and automatic hesitation.\n'
     '- Do not name a character in the narration until $userName has learned the name.';
 
+/// The standing rule against saying the player's words back (#1241).
+/// [userName] is the player character's name.
+///
+/// It is sent on every turn of a story with a player, straight after the
+/// player's action: the contract's "do not restate" line, in the middle of
+/// the system message, is not followed there (#701), and a note sent only
+/// once the habit showed left it in 43% of replies on DeepSeek flash
+/// (`docs/research/narration-variety.md`).
+String echoDirective(String userName) =>
+    'Do not echo the player action. No character picks a word or phrase out '
+    'of what $userName just said and says it back, alone or at the start of '
+    'a line, as a question, a retort or a quotation. They respond to what '
+    'was meant, in words of their own or with an action.';
+
 /// How to read the player's action (#745): text between asterisks is
 /// something the player character does or thinks, and text between
 /// parentheses is a note to the narrator, never part of the story.

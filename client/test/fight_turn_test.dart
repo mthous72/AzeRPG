@@ -380,6 +380,55 @@ void main() {
     );
   });
 
+  test('a trap attacks once and starts no fight (#1237)', () async {
+    await saveCampaignRows(
+      database,
+      campaignId,
+      campaign: {'play_style': 'rules'},
+    );
+    final attacks = [
+      {'attacker': 'Dart Trap', 'target': 'Ari', 'with': 'darts'},
+    ];
+    final foes = [
+      {'name': 'Dart Trap', 'like': 'Trap'},
+    ];
+    final sprung = await play([
+      plan(attacks, foes: foes),
+      reply([
+        {
+          'type': 'fight',
+          'updates': {'change': 'started', 'foes': foes},
+        },
+      ]),
+    ], checks: true);
+    expect(sprung.attacksRolled, 1);
+    expect(sent(1), contains('Dart Trap attacks Ari'));
+    expect(await fight(), isNull);
+    // It does not strike again by itself.
+    expect(
+      (await play([plan(const []), reply()], checks: true)).attacksRolled,
+      0,
+    );
+
+    // A saving throw is the trap's roll: it does not attack as well.
+    final saved = await play([
+      jsonEncode({
+        'check': {
+          'kind': 'saving_throw',
+          'ability': 'dexterity',
+          'skill': null,
+          'difficulty': 'moderate',
+          'reason': 'Darts fly.',
+        },
+        'attacks': attacks,
+        'foes': foes,
+      }),
+      reply(),
+    ], checks: true);
+    expect(saved.checkRolled, isTrue);
+    expect(saved.attacksRolled, 0);
+  });
+
   test('healing takes no amount from the model', () async {
     await start();
     final states = EngineStateStore(database);

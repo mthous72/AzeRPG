@@ -198,15 +198,34 @@ class Fight {
   ];
 }
 
+/// Whether [name] is a trap's, such as `Poison Dart Trap 2` or `darts from
+/// the wall`, and not a creature's (#1237). Only what the name is about
+/// counts: not a goblin in a trap, nor a trapper.
+bool isTrapName(String name) => _trap.hasMatch(
+  pyStrip(name.toLowerCase().split(_aside).first)
+      .replaceFirst(RegExp(r'\s+\d+$'), ''),
+);
+
+/// What follows the thing a name is about.
+final _aside = RegExp(
+  r'\s*\(|\s(?:in|on|by|at|from|near|of|behind|beside|under|with)\s',
+);
+final _trap = RegExp(
+  r'\b(?:traps?|trip ?wires?|pitfalls?|deadfalls?|pressure plates?|darts|spikes)$',
+);
+
 /// The fight under way after the turns [existing], oldest first, or null
 /// when there is none. Only the last turn counts: a fight is kept on every
-/// turn it lasts.
+/// turn it lasts. A trap an earlier build kept as a foe is left out (#1237).
 Fight? savedFight(List<Map<String, dynamic>> existing) {
   final payload = existing.isEmpty ? null : _payload(existing.last['outcomes']);
   if (payload == null || payload['ended'] != null) return null;
   final saved = payload['foes'];
   final foes = saved is List
-      ? saved.map(Foe.read).nonNulls.toList()
+      ? [
+          for (final foe in saved.map(Foe.read).nonNulls)
+            if (!isTrapName(foe.name)) foe,
+        ]
       : const <Foe>[];
   final quiet = payload['quiet_turns'];
   final heldBack = payload['held_back'];
@@ -437,7 +456,7 @@ String _standingText(Fight fight) =>
 }
 
 /// [fight] with [joining], but for the characters of the campaign ([taken]),
-/// who have hit points of their own, and those already in it.
+/// who have hit points of their own, those already in it, and traps (#1237).
 Fight? joinFight(
   Fight? fight,
   List<PlannedFoe> joining, {
@@ -448,7 +467,8 @@ Fight? joinFight(
   final names = {for (final name in taken) pyStrip(name).toLowerCase()};
   var now = fight;
   for (final foe in joining) {
-    if (names.contains(foe.name.toLowerCase()) ||
+    if (isTrapName(foe.name) ||
+        names.contains(foe.name.toLowerCase()) ||
         (now?.standing.any((other) => _base(other.name) == _base(foe.name)) ??
             false)) {
       continue;

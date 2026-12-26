@@ -463,6 +463,16 @@ class DeviceTurnEngine {
               for (final place in places?.locations ?? const <Location>[])
                 place.name,
             ],
+            people: [
+              ?user?.name,
+              ?npc?.name,
+              for (final other in cast) other.character.name,
+            ],
+            // A game master's directions are not something said (#780).
+            actions: user == null
+                ? const []
+                : [for (final turn in history) turn.playerInput],
+            action: playerInput,
           )
         : const OverusedWording();
     trace.overusedWordings = overused.count;
@@ -669,6 +679,9 @@ class DeviceTurnEngine {
       model: model,
       history: turns,
       wordingNote: overusedWordingText(overused),
+      // A game master's direction is not said to anyone (#780), and an
+      // opening has no action to say back.
+      actionNote: opening || user == null ? '' : echoDirective(user.name),
       // In place of "Player action: …": the player has not acted.
       action: opening
           ? switch (openingGreeting) {
@@ -851,6 +864,8 @@ class DeviceTurnEngine {
         env: env,
         npcsDie: gameMaster,
         engineRules: context.engineRules,
+        // A saving throw is already the roll against a trap (#1237).
+        trapsAttack: check?.result.checkKind != CheckKind.savingThrow,
       );
       round = FightRound(
         characters: {

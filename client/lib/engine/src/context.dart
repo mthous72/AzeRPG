@@ -319,7 +319,8 @@ class LoadedCampaignContext {
   /// system message: last, after the protected layers, as its own part
   /// (#527).
   ///
-  /// [wordingNote] (see `overusedWordingText`) goes last of all.
+  /// [actionNote] (see `echoDirective`, #1241) follows the player's action,
+  /// and [wordingNote] (see `overusedWordingText`) goes last of all.
   ///
   /// The system message starts with the fixed protected text
   /// ([ContextAssembly.fixedText]), the same on every turn of the campaign,
@@ -332,6 +333,7 @@ class LoadedCampaignContext {
     String? action,
     String? checkResult,
     String wordingNote = '',
+    String actionNote = '',
   }) {
     return TurnPrompt([
       ChatMessage.joined('system', [
@@ -344,6 +346,7 @@ class LoadedCampaignContext {
         assembly.contextText,
         history?.text ?? '',
         action ?? 'Player action: $playerInput',
+        actionNote,
         wordingNote,
       ]),
     ], model);
