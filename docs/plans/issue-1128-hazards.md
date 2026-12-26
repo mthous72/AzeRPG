@@ -143,7 +143,7 @@ same shape: 20 rooms, each with a stored trap, in 100 turns.
 
 Between the runs the check request was told who the player's "I" is. The one miss: the story had already
 moved the scene on, so the trap was not at the current place. Left over: damage the story adds on a
-later turn for a wound already counted (5 turns of 440, once 10 hit points), and one narration that dropped
+turn or two after a trap has done its own (5 turns of 440, once 10 hit points), and one narration that dropped
 a gate the engine said had not gone off. Not tested: traps the story sets itself, as it set one in 440 turns.
 
 ## Decided by the owner (2026-12-26)
