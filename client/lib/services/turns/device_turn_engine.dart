@@ -463,6 +463,16 @@ class DeviceTurnEngine {
               for (final place in places?.locations ?? const <Location>[])
                 place.name,
             ],
+            people: [
+              ?user?.name,
+              ?npc?.name,
+              for (final other in cast) other.character.name,
+            ],
+            // A game master's directions are not something said (#780).
+            actions: user == null
+                ? const []
+                : [for (final turn in history) turn.playerInput],
+            action: playerInput,
           )
         : const OverusedWording();
     trace.overusedWordings = overused.count;
