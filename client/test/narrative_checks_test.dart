@@ -109,6 +109,13 @@ void main() {
         final save = parseCheckDecision(asks(kind: 'skill', skill: word))
             .decision!;
         expect((save.kind, save.skill), (CheckKind.savingThrow, null));
+        // Nor is the word shown again on a saving throw.
+        expect(
+          parseCheckDecision(asks(kind: 'saving_throw', skill: word))
+              .decision!
+              .skill,
+          isNull,
+        );
       }
 
       expect(decision.kind, CheckKind.skill);

@@ -259,7 +259,8 @@ const _saveWords = {'save', 'saving-throw'};
 ///   ability, such as Strength (Intimidation) (see [checkRequest]).
 /// - A skill that is not a 5e skill is dropped, and the check is a plain
 ///   ability check of the named ability.
-/// - A saving throw's skill or save is kept as the model wrote it.
+/// - A saving throw's skill or save is kept as the model wrote it, unless it
+///   only says `save` or `saving_throw`, which the line already does.
 /// - A check whose skill is `save` or `saving_throw` is a saving throw of
 ///   the named ability (#1236).
 ///
@@ -318,7 +319,7 @@ CheckDecisionReply parseCheckDecision(String raw, {List<String>? cast}) {
   var rolled = ability;
   String? shown;
   if (kind == CheckKind.savingThrow) {
-    shown = named.isEmpty
+    shown = named.isEmpty || _saveWords.contains(skillKey(named))
         ? null
         : named.length > 100
         ? cutText(named, 100)
