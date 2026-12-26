@@ -1,6 +1,6 @@
 # Issue #1128: traps and hazards the engine keeps
 
-Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 and 2 are built; nothing in play uses them yet.
+Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 3 are built. Step 3 met the live bar.
 
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
@@ -97,8 +97,9 @@ Each is its own pull request, with its own child issue.
 2. **The kept hazard (built):** `client/lib/engine/src/hazards.dart` with the model, the reading of turns, the
    proposal and its checks. No prompt asks for one yet, so play is unchanged. `hazard` is not yet in
    `knownTurnProposalTypes`, as that list is sent to providers in the reply's schema: step 3 adds it.
-3. **Rolls:** the list and the `hazard` answer in the check decision (`check_decision.dart`,
-   `DeviceTurnEngine.decideCheck`), damage in `playRound`, and the narrator's text.
+3. **Rolls (built):** `client/lib/engine/src/hazard_play.dart`. The list and the `hazard` answer in the check decision (`check_decision.dart`,
+   `DeviceTurnEngine.decideCheck`), damage in `playRound`, and the narrator's text. The save after a badly
+   failed disarm does not use a held die, such as Bardic Inspiration.
 4. **Traps nobody set**, described in the check decision.
 5. **Drawn hazards:** when Encounters draws `hazard` (`scene_danger.dart`), a table by terrain and danger
    gives its save and severity. AzeRPG's own values, or the SRD's where it has them.
@@ -127,13 +128,31 @@ Each is its own pull request, with its own child issue.
 **On live models:** the trap script of #1238 again, 100 turns with 20 traps, now stored, on Qwen4 35B and
 DeepSeek V4.1 Flash. Proposed bar, to be agreed: a roll on at least 18 of 20, none going off on a turn
 that does not meet it, and none becoming a foe. Report the tokens and cost added to a turn.
+The script of #1238 was not kept, so `client/tool/playtest/hazard_playtest_test.dart` is a new one of the
+same shape: 20 rooms, each with a stored trap, in 100 turns.
+
+**Results, 2026-12-26**, one run each time (`thoughts/shared/playtests/2026-12-26-1128-hazards-*`):
+
+| | Qwen4 35B | DeepSeek V4.1 Flash |
+| --- | --- | --- |
+| Rolled, first run, then second | 20, then 19 of 20 | 20, then 20 of 20 |
+| On another turn, or as a foe | 0 | 0 |
+| Given to the companion when the player acted | 11 of 20, then 0 | 0, then 0 |
+| Searches matched to the trap | 4, then 4 of 4 | 3, then 4 of 4 |
+| Disarmings matched (second run only) | 4 of 4 | 4 of 4 |
+
+Between the runs the check request was told who the player's "I" is. The one miss: the story had already
+moved the scene on, so the trap was not at the current place. Left over: damage the story adds on a
+turn or two after a trap has done its own (5 turns of 440, once 10 hit points), and one narration that dropped
+a gate the engine said had not gone off. Not tested: traps the story sets itself, as it set one in 440 turns.
 
 ## Decided by the owner (2026-12-26)
 1. A successful save halves the damage, for every hazard.
 2. A disarm that fails by 5 or more sets the trap off.
 3. The story sets a trap only where one fits, with no quota.
 
-Still for the owner: all prompt wording, before it is merged.
+The owner also agreed the wording of step 3, that a failed search shows its roll, and that the narrator
+may hint at a trap not found yet. Wording of later steps is still theirs to agree before it is merged.
 
 ## Not in this plan
 - A local or second model for reading the player's input. If the check decision proves too slow or costly,

@@ -31,6 +31,7 @@ class TurnRecord {
           ? [
               ...savedDeathSaves(json['outcomes']),
               ..._checks(json['rules_results'], json['outcomes']),
+              ...savedHazardRolls(json['outcomes']),
               ...savedAttackRolls(json['outcomes']),
             ]
           : const [],

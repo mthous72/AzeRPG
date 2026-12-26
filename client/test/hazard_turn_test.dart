@@ -139,13 +139,15 @@ void main() {
     final kept = (await hazards()).single;
     expect((kept.id, kept.placeId), ('H1', placeId(1)));
 
-    // Said again it is not set twice, and nothing in a request names it: no
-    // instruction asks for a hazard yet.
+    // Said again it is not set twice. Only the protected instructions name
+    // it, as one the player may not know of.
     final again = await play([setTrap]);
     expect(again.trace.hazardsSet, 0);
     expect(await hazards(), hasLength(1));
-    expect(requests.join(), isNot(contains('Dart Trap')));
-    expect(requests.join(), isNot(contains('hazard')));
+    final messages = (jsonDecode(requests.single) as Map)['messages'] as List;
+    String text(Iterable<Object?> some) => some.join();
+    expect(text(messages.take(1)), contains('- Dart Trap (stepping on'));
+    expect(text(messages.skip(1)), isNot(contains('Dart Trap')));
 
     // In the next place it is another one.
     await play([setTrap, moveTo('Mill')]);

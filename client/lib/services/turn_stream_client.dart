@@ -250,6 +250,7 @@ class TurnStreamClient {
         'held_bonuses_rolled': trace.heldBonusesRolled,
         'fight_rejection_reasons': trace.fightRejectionReasons,
         'hazards_set': trace.hazardsSet,
+        'hazard_met': trace.hazardMet,
         'hazard_rejection_reasons': trace.hazardRejectionReasons,
         'check_decision_unreadable': trace.checkDecisionUnreadable,
         'check_actor_unknown': trace.checkActorUnknown,

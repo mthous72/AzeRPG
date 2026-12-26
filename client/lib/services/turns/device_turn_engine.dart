@@ -358,6 +358,7 @@ class DeviceTurnEngine {
     RuleCheckResult? check,
     CheckAdvantage checkAdvantage = CheckAdvantage.none,
     String? checkActor,
+    HazardRoll? hazard,
     DeathSaveRoll? deathSave,
     List<DeathSaveRoll> deathSaves = const [],
     bool opening = false,
@@ -523,6 +524,14 @@ class DeviceTurnEngine {
         fight: fight == null
             ? null
             : fightText(fight.fight, rolls: fight.round.rolls),
+        // The hazards here, as this turn's roll left them (#1128).
+        hazards: fight == null
+            ? null
+            : hazardsHereText(
+                hazardsAt(switch (savedHazards(existing, placeKey: placeKey)) {
+                  final known => hazard?.after(known) ?? known,
+                }, current),
+              ),
         startingPrompts: dealPrompts && turnId != null
             ? dealStartingPrompts(turnId)
             : const [],
@@ -726,7 +735,9 @@ class DeviceTurnEngine {
               if (inspired.isNotEmpty)
                 '[bardic inspiration]\n${inspired.join('\n')}\n'
                     'This is final. Narrate it that way, and state no number.',
-              if (check != null)
+              if (hazard != null)
+                hazard.instruction
+              else if (check != null)
                 checkResultInstruction(
                   check,
                   advantage: checkAdvantage,
@@ -841,8 +852,37 @@ class DeviceTurnEngine {
             ? value.withState(check!.stateAfterBonus!)
             : value,
     };
+    // A hazard goes off before the attacks (#1128).
+    var hazardLines = const <String>[];
+    final hurt = <String>{};
+    if (check?.hazard case final hazard? when hazard.wentOff) {
+      final key = check!.actor == null
+          ? (people.containsKey(MechanicalTarget.player)
+                ? MechanicalTarget.player
+                : null)
+          : people.entries
+                .where((entry) => entry.value.name == check.actor)
+                .firstOrNull
+                ?.key;
+      if (key != null) {
+        final harm = hazardHarm(
+          hazard,
+          key: key,
+          characters: people,
+          turnId: turnId,
+          level: await _playerLevel(context),
+          npcsDie: context.campaign.isGameMaster,
+          engineRules: context.engineRules,
+          env: env,
+        );
+        hazardLines = harm.lines;
+        people.addAll(harm.result?.characters ?? const {});
+        hurt.addAll(harm.result?.changed ?? const {});
+      }
+    }
     final touched = {
       ...gifts.changed,
+      ...hurt,
       for (final MapEntry(:key, :value) in people.entries)
         if (value.characterId == check?.bonusUsedBy) key,
     };
@@ -871,7 +911,9 @@ class DeviceTurnEngine {
         npcsDie: gameMaster,
         engineRules: context.engineRules,
         // A saving throw is already the roll against a trap (#1237).
-        trapsAttack: check?.result.checkKind != CheckKind.savingThrow,
+        trapsAttack:
+            check?.hazard == null &&
+            check?.result.checkKind != CheckKind.savingThrow,
       );
       round = FightRound(
         characters: {
@@ -916,6 +958,7 @@ class DeviceTurnEngine {
           gift.by.toLowerCase(),
       },
       bonusesRolled: round.bonusesRolled + (check?.bonusUsedBy == null ? 0 : 1),
+      hazardLines: hazardLines,
     );
   }
 
@@ -1161,6 +1204,11 @@ class DeviceTurnEngine {
         : const <String>[];
     // The turn's attacks are asked for in the same reply (#1081).
     final foes = savedFight(existing)?.standing ?? const <Foe>[];
+    // Those a trap or hazard here could meet (#1128).
+    final hazards = hazardsAt(
+      savedHazards(existing, placeKey: placeKey),
+      latestPlaceId(existing),
+    );
     final messages = checkDecisionMessages(
       fighting: [
         fightPlanRequest(
@@ -1173,6 +1221,8 @@ class DeviceTurnEngine {
         ),
         if (bards.isNotEmpty) inspirationRequest(bards),
         if (offered.isNotEmpty) companionCheckRequest(offered),
+        if (hazards.isNotEmpty)
+          hazardRequest(hazards, player: context.user?.name),
       ].join('\n\n'),
       playerInput: playerInput,
       sceneContext: [
@@ -1192,6 +1242,7 @@ class DeviceTurnEngine {
       ],
     );
     FightPlan? plan;
+    HazardAnswer? met;
     Future<(CheckDecisionReply, bool)> ask(int outputTokens) async {
       final reply = await complete(
         messages,
@@ -1203,6 +1254,12 @@ class DeviceTurnEngine {
       );
       if (reply.cutOff) trace.checkCutOff = true;
       plan = FightPlan.read(reply.text);
+      trace.hazardMet = '';
+      met = HazardAnswer.read(
+        reply.text,
+        hazards,
+        ignored: () => trace.hazardMet = 'ignored',
+      );
       return (
         parseCheckDecision(
           reply.text,
@@ -1221,14 +1278,40 @@ class DeviceTurnEngine {
     }
 
     var (reply, cutOff) = await ask(checkDecisionOutputTokens);
-    if (cutOff && !reply.readable) {
+    if (cutOff && !reply.readable && met == null) {
       // The limit was too small for this model: asked once more, with room.
       trace.checkRetried = true;
       (reply, _) = await ask(checkDecisionRetryOutputTokens);
     }
-    trace.checkDecisionUnreadable = !reply.readable;
+    trace.checkDecisionUnreadable = !reply.readable && met == null;
     if (plan case final planned?) onPlan?.call(planned);
-    final decision = reply.decision;
+    var asked = reply.decision;
+    final meeting = met;
+    if (meeting != null) {
+      // Its roll is the turn's check (#1128).
+      final named = meeting.character?.trim().toLowerCase() ?? '';
+      final isPlayer =
+          !gameMaster &&
+          (named.isEmpty ||
+              named == MechanicalTarget.player ||
+              named == context.user?.name.trim().toLowerCase());
+      final name = isPlayer
+          ? null
+          : [
+              if (gameMaster)
+                for (final c in cast) c.name
+              else
+                for (final one in companions) one.name,
+            ].where((name) => name.trim().toLowerCase() == named).firstOrNull;
+      if (!isPlayer && name == null) {
+        // An invented character rolls nothing, as for a check.
+        trace.checkActorUnknown = true;
+        trace.hazardMet = 'ignored';
+        return null;
+      }
+      asked = meeting.decision(asked, character: name);
+    }
+    final decision = asked;
     if (decision == null) return null;
     // An attack is rolled as one, and is not a check as well.
     final companion = companions
@@ -1237,14 +1320,17 @@ class DeviceTurnEngine {
     final acting = gameMaster
         ? decision.character
         : companion?.name ?? context.user?.name;
-    if (plan?.attacks.any(
-          (attack) =>
-              attack.attacker.toLowerCase() == acting?.trim().toLowerCase() ||
-              (!gameMaster &&
-                  companion == null &&
-                  attack.attacker.toLowerCase() == MechanicalTarget.player),
-        ) ??
-        false) {
+    // A save against a hazard is not their action, so they may attack too.
+    if (meeting?.how != HazardMeeting.triggers &&
+        (plan?.attacks.any(
+              (attack) =>
+                  attack.attacker.toLowerCase() ==
+                      acting?.trim().toLowerCase() ||
+                  (!gameMaster &&
+                      companion == null &&
+                      attack.attacker.toLowerCase() == MechanicalTarget.player),
+            ) ??
+            false)) {
       return null;
     }
     String? actor;
@@ -1315,8 +1401,65 @@ class DeviceTurnEngine {
             turnId: turnId,
             characterId: roller.characterId,
           );
+    // What the roll does to the hazard it was for (#1128).
+    HazardRoll? hazard(RuleCheckResult result) {
+      if (meeting == null) return null;
+      final roll = result.breakdown;
+      final who = actor ?? context.user?.name ?? 'The character';
+      // A condition that fails the save fails it whatever its die shows.
+      final success = roll.success && effects.autoFail == null;
+      bool? saved;
+      String? summary;
+      if (meeting.how == HazardMeeting.triggers) {
+        saved = success;
+      } else if (meeting.how == HazardMeeting.disarms &&
+          !success &&
+          roll.dc - roll.total >= disarmSetsOffBy) {
+        // Its own save, with no held die: one roll a turn may use that.
+        final saving = HazardAnswer(
+          meeting.hazard,
+          HazardMeeting.triggers,
+        ).decision(null);
+        final saveEffects = checkAdvantageOf(
+          saving,
+          stats: stats,
+          rules: rules,
+        );
+        final request = checkRequest(
+          saving,
+          stats: stats,
+          rules: rules,
+          seed: checkSeed('$turnId:hazard-save'),
+          env: env,
+        );
+        final save = switch (saveEffects.autoFail) {
+          final reason? => engine.autoFail(request, reason),
+          null => engine.resolve(request),
+        };
+        saved = save.breakdown.success && saveEffects.autoFail == null;
+        summary = describeCheck(save, advantage: saveEffects, actor: actor);
+      }
+      final rolled = HazardRoll(
+        meeting.hazard,
+        meeting.how,
+        who: who,
+        success: success,
+        saved: saved,
+        saveSummary: summary,
+      );
+      trace.hazardMet =
+          '${meeting.how.name}: ${rolled.becomes?.name ?? 'unchanged'}';
+      return rolled;
+    }
+
     if (helped == null) {
-      return TurnCheck(request, result, advantage: effects, actor: actor);
+      return TurnCheck(
+        request,
+        result,
+        advantage: effects,
+        actor: actor,
+        hazard: hazard(result),
+      );
     }
     // The same seed, so the same d20, with the die among its modifiers.
     final raised = NarrativeCheckRequest.validate({
@@ -1326,9 +1469,11 @@ class DeviceTurnEngine {
         100,
       ),
     }, env);
+    final again = engine.resolve(raised);
     return TurnCheck(
       raised,
-      engine.resolve(raised),
+      again,
+      hazard: hazard(again),
       advantage: effects.withAdjustment(helped.bonus),
       actor: actor,
       bonusUsedBy: roller!.characterId,
@@ -1579,6 +1724,10 @@ class DeviceTurnEngine {
             turn,
             known: savedHazards(existing, placeKey: placeKey),
             placeId: move.placeId,
+            changed: {
+              if (check?.hazard case final met?) met.hazard.id: ?met.becomes,
+            },
+            rolls: played?.hazardLines ?? const [],
           );
     final shownWarnings = [...places.warnings, ...warnings.warnings];
     // Time in the story (#1110): what the reply says passed, or a rest took.
@@ -2133,7 +2282,10 @@ class DeviceTurnEngine {
             cost: cost,
           );
         },
-        attacksRolled: round?.rolls.isNotEmpty ?? false,
+        // Nor is a hazard's damage done twice (#1128).
+        attacksRolled:
+            (round?.rolls.isNotEmpty ?? false) ||
+            (fight?.hazardLines.isNotEmpty ?? false),
         slotsSpentBy: round?.casters ?? const {},
         inspiredBy: {
           for (final MapEntry(:key, :value) in characters.entries)
@@ -2897,6 +3049,7 @@ class FightTurn {
     this.inspirationGiven = 0,
     this.inspiredBy = const {},
     this.bonusesRolled = 0,
+    this.hazardLines = const [],
   });
 
   /// The fight the turn before left, or null.
@@ -2918,6 +3071,9 @@ class FightTurn {
 
   /// How many held dice were rolled, for the check and the attacks.
   final int bonusesRolled;
+
+  /// What a hazard that went off did (#1128), as the player is shown it.
+  final List<String> hazardLines;
 }
 
 /// A narrative check rolled for a turn: what was rolled and the result.
@@ -2929,6 +3085,7 @@ class TurnCheck {
     this.actor,
     this.bonusUsedBy,
     this.stateAfterBonus,
+    this.hazard,
   });
 
   final NarrativeCheckRequest request;
@@ -2946,6 +3103,9 @@ class TurnCheck {
   /// state without it; null when it used none.
   final String? bonusUsedBy;
   final MechanicalState? stateAfterBonus;
+
+  /// The hazard the check was rolled for (#1128), or null for any other.
+  final HazardRoll? hazard;
 
   /// The result as the player is shown it.
   String get summary =>
