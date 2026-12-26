@@ -23,6 +23,7 @@ import 'services/whats_new/whats_new.dart';
 import 'screens/widgets/backup_restore.dart';
 import 'screens/widgets/cost_notices.dart';
 import 'screens/widgets/meaning_memory_settings.dart';
+import 'screens/widgets/hear_your_story.dart';
 import 'screens/widgets/memory_model_banner.dart';
 import 'screens/widgets/update_banner.dart';
 import 'screens/widgets/update_dialog.dart';
@@ -393,6 +394,18 @@ class _CampaignsPageState extends State<CampaignsPage> {
           onExplore: navigator.pop,
           notice: _usageLogNotice(pageContext),
           memory: MeaningMemorySettings(search: services.meaningSearch),
+          voice: switch (services.speech) {
+            final speech? => HearYourStory(
+              speech: speech,
+              settings: services.readAloud,
+              onOpenProviders: () => navigator.push(
+                MaterialPageRoute<void>(
+                  builder: (_) => _ProvidersRoute(services: services),
+                ),
+              ),
+            ),
+            null => null,
+          },
         ),
       ),
     );

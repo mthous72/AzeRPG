@@ -218,3 +218,15 @@ above) and the speech server (#815, above) make clips. Device voices are unchang
 - **Timing:** while a clip is being prepared it has its own limit (2 minutes), and running out
   fails the passage. The safety timeout starts only when the audio does: one and a half times the
   clip's length, plus 5 seconds.
+
+## On Get started (#1166)
+
+**Hear your story better** is an optional item on the Get started page. It offers **This device's voice**
+(no download) and **A more natural voice** (the on-device Kokoro voice, with the same download,
+progress, Cancel and Remove as the read-aloud settings), a **Try it** that reads a bundled line
+only when pressed, the **Read new replies aloud** switch, and **More voices**, which opens the
+read-aloud settings. The choices are the same settings as on the play screen. A download goes on
+after the page is left, and the natural voice is chosen when it finishes unless the player chose
+another voice meanwhile. A device that cannot run the natural voice is not offered it; with no
+voice at all the item is not shown.
+
