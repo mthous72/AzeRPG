@@ -58,8 +58,7 @@ String stripCodeFence(String text) => _stripCodeFence(text);
 /// with. It is left as it is when there is no such object.
 String decisionText(String reply) {
   final text = _stripCodeFence(reply);
-  var end = text.trimRight();
-  if (end.endsWith('```')) end = end.substring(0, end.length - 3).trimRight();
+  final end = text.trimRight().replaceFirst(RegExp(r'```$'), '').trimRight();
   if (!end.endsWith('}')) return text;
   // The first brace whose object runs to the end is the outermost.
   for (
