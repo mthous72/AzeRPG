@@ -129,6 +129,14 @@ void main() {
     });
   });
 
+  test('the request says who the player is, when there is one', () {
+    expect(
+      hazardRequest([darts()], player: 'Ari'),
+      contains('the player\'s "I" is Ari.'),
+    );
+    expect(hazardRequest([darts()]), isNot(contains('"I"')));
+  });
+
   test('a save made halves the damage', () {
     int left({required bool saved}) {
       final harm = hazardHarm(
@@ -254,7 +262,9 @@ void main() {
       expect(played.trace.hazardMet, 'triggers: sprung');
       expect(
         requests.first.first,
-        contains(hazardRequest([darts(difficulty: 'very_hard')])),
+        contains(
+          hazardRequest([darts(difficulty: 'very_hard')], player: 'Ari'),
+        ),
       );
       expect(played.shown.first, contains('Dexterity saving throw'));
       final line = played.shown[1];

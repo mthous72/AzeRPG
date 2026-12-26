@@ -38,11 +38,14 @@ String hazardsHereText(List<Hazard> here) => here.isEmpty
           'One not found yet is director-only: you may show a small detail that hints at it, but never name it, explain it or say there is a trap. Never set off, find or disarm any of them yourself: the engine says when that happens.';
 
 /// Asks the check decision which of the hazards [here] the action meets.
-String hazardRequest(List<Hazard> here) =>
+/// [player] is the player character's name, or null in a game master story:
+/// unless told who "I" is, Qwen4 35B gave 11 of 20 traps to the companion.
+String hazardRequest(List<Hazard> here, {String? player}) =>
     'Hazards here, known to you and the engine:\n'
     '${[for (final one in here) '${one.id}: ${one.name}; set off by ${one.trigger}; ${_known(one)}\n'].join()}'
     'Also add to the same JSON object "hazard": {"id": "<id>", "how": "<how>", "character": "<name>"}, or null when the action does not meet one.\n'
     '"how" is "triggers" when the action does what sets it off, even unknowingly; "searches" when they look for traps or danger where it is; "disarms" when they try to make a found one safe.\n'
+    '${player == null ? '' : '"character" is who does it: the player\'s "I" is $player. Name someone else only when the action says they do it.\n'}'
     'Being near one, or avoiding a found one, is null. For "triggers", "check" is null: the engine rolls the save. Never state a roll, a result or damage.';
 
 /// How an action meets a hazard.

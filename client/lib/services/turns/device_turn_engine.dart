@@ -1215,7 +1215,8 @@ class DeviceTurnEngine {
         ),
         if (bards.isNotEmpty) inspirationRequest(bards),
         if (offered.isNotEmpty) companionCheckRequest(offered),
-        if (hazards.isNotEmpty) hazardRequest(hazards),
+        if (hazards.isNotEmpty)
+          hazardRequest(hazards, player: context.user?.name),
       ].join('\n\n'),
       playerInput: playerInput,
       sceneContext: [

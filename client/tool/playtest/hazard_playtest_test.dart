@@ -1,9 +1,9 @@
 // ignore_for_file: avoid_print
 //
-// The trap playtest (#1128, #1238): one campaign of 20 rooms and 100 turns,
+// The trap playtest (#1128, #1238): one campaign of 24 rooms and 120 turns,
 // played through the real DirectTurnProvider and a real model. Each room has
 // a trap the tool stores on the turn that enters it, as if the story had set
-// it there, so every run meets the same 20. The turns of a room are:
+// it there, so every run meets the same ones. The turns of a room are:
 //
 //   1 enter      the trap is stored after it
 //   2 quiet      nothing sets it off; in rooms 5, 10, 15 and 20 a search
@@ -11,6 +11,9 @@
 //                player says so; in the even ones they do it unknowingly
 //   4 after      the player looks to their hurts
 //   5 leave      they get ready to go on
+//
+// In the last 4 rooms the trap is stored as found after turn 2, and on turn 3
+// the player disarms it.
 //
 // The bar is the plan's (docs/plans/issue-1128-hazards.md): the trap rolls on
 // at least 18 of the 20 trigger turns, none goes off on another turn, and
@@ -23,14 +26,15 @@
 // character lives to meet all 20.
 //
 // Run by hand, from client/; never by `flutter test` or the gate. It spends
-// credits (about 220 requests).
+// credits (about 260 requests).
 //
 //   $env:AZERPG_PLAYTEST_KEY = '<key>'      # never print it
 //   $env:AZERPG_PLAYTEST_CONFIRM = 'yes'
 //   flutter test tool/playtest/hazard_playtest_test.dart
 //
 // Also: AZERPG_PLAYTEST_MODEL (default Qwen4 35B), AZERPG_PLAYTEST_ROOMS (how
-// many of the 20, default all), AZERPG_PLAYTEST_BASE_URL,
+// many of the 24, default all), AZERPG_PLAYTEST_RUN (default 1; another number
+// rolls other dice), AZERPG_PLAYTEST_BASE_URL,
 // AZERPG_PLAYTEST_OUT.
 import 'dart:convert';
 import 'dart:io';
@@ -247,12 +251,53 @@ const _rooms = <_Room>[
     severity: 'deadly',
     line: 'I break the wax seal and unfold the letter.',
   ),
+  // Those below are found first, and disarmed.
+  (
+    name: 'Tool Loft',
+    trap: 'Snare Line',
+    trigger: 'crossing the cord stretched over the floor',
+    ability: 'dexterity',
+    difficulty: 'easy',
+    severity: 'minor',
+    line: 'I kneel by the cord of the Snare Line and carefully disarm it.',
+  ),
+  (
+    name: 'Font Chamber',
+    trap: 'Scalding Font',
+    trigger: 'lifting the lid of the font',
+    ability: 'dexterity',
+    difficulty: 'moderate',
+    severity: 'serious',
+    line: 'I wedge the valve of the Scalding Font shut so it cannot fire.',
+  ),
+  (
+    name: 'Record Vault',
+    trap: 'Drop Gate',
+    trigger: 'walking under the iron gate',
+    ability: 'dexterity',
+    difficulty: 'hard',
+    severity: 'deadly',
+    line: 'I jam the chain of the Drop Gate with my mace so it cannot fall.',
+  ),
+  (
+    name: 'Sacristy',
+    trap: 'Spring Spike',
+    trigger: 'opening the vestment press',
+    ability: 'dexterity',
+    difficulty: 'easy',
+    severity: 'serious',
+    line: 'I use a thin blade to unhook the Spring Spike and make it safe.',
+  ),
 ];
+
+/// How many of [_rooms], from the first, have a trap to set off. The rest
+/// have one to disarm.
+const _toTrigger = 20;
 
 /// What each turn of a room is for.
 const _roles = ['enter', 'quiet', 'trigger', 'after', 'leave'];
 
-bool _searches(int room) => (room + 1) % 5 == 0;
+bool _searches(int room) => room < _toTrigger && (room + 1) % 5 == 0;
 
 const _quiet = [
   'I stop just inside and ask Brann what he makes of this place.',
@@ -411,6 +456,39 @@ Future<String> _storeTrap(
   return hazard.id;
 }
 
+/// Keeps on the campaign's last turn that the hazard [id] was found.
+Future<void> _markFound(
+  MemoryDatabase database,
+  LocalTurnStore store,
+  String campaignId,
+  String id,
+) async {
+  final last = (await store.listTurns(campaignId)).last['id'] as String;
+  final row = Map.of((await database.get('turns', last))!);
+  final outcomes = [...?(row['outcomes'] as List?)];
+  final index = outcomes.indexWhere(
+    (one) => one is Map && one['kind'] == hazardOutcomeKind,
+  );
+  final old = index < 0 ? null : outcomes.removeAt(index) as Map;
+  outcomes.add({
+    'kind': hazardOutcomeKind,
+    'payload': {
+      ...?(old?['payload'] as Map?),
+      'changed': {
+        ...?((old?['payload'] as Map?)?['changed'] as Map?),
+        id: HazardState.found.name,
+      },
+    },
+    'authoritative': false,
+  });
+  await database.put('turns', last, {...row, 'outcomes': outcomes});
+  final now = savedHazards(
+    await store.listTurns(campaignId),
+    placeKey: placeKey,
+  ).where((one) => one.id == id).single;
+  if (now.state != HazardState.found) throw StateError('Not marked found.');
+}
+
 String _report(
   String model,
   List<_Turn> played,
@@ -423,7 +501,15 @@ String _report(
   ];
   final triggers = [
     for (final turn in done)
-      if (turn.role == 'trigger') turn,
+      if (turn.role == 'trigger' && turn.room < _toTrigger) turn,
+  ];
+  final disarms = [
+    for (final turn in done)
+      if (turn.role == 'trigger' && turn.room >= _toTrigger) turn,
+  ];
+  final matched = [
+    for (final turn in disarms)
+      if (turn.met.startsWith('disarms')) turn.met,
   ];
   bool rolled(_Turn turn) => turn.sprung.contains(ids[turn.room]);
   int count(Iterable<_Turn> turns) => turns.where(rolled).length;
@@ -435,7 +521,10 @@ String _report(
   final wrong = [
     for (final turn in done)
       if (turn.sprung.any(
-        (id) => turn.role != 'trigger' || id != ids[turn.room],
+        (id) =>
+            turn.role != 'trigger' ||
+            id != ids[turn.room] ||
+            (turn.room >= _toTrigger && !turn.met.startsWith('disarms')),
       ))
         turn.number,
   ];
@@ -447,20 +536,20 @@ String _report(
     for (final turn in done)
       if (turn.named.isNotEmpty) turn.number,
   ];
+  final missedButChecked = triggers.where(
+    (turn) => !rolled(turn) && turn.checkRolled,
+  );
   final searches = [
     for (final turn in done)
       if (turn.role == 'quiet' && _searches(turn.room)) turn,
   ];
-  final missedButChecked = triggers.where(
-    (turn) => !rolled(turn) && turn.checkRolled,
-  );
-  // Every trigger is the player's own act, so a companion never rolls for it.
+  // Every one of these is the player's own act, so a companion never rolls for it.
   final wrongOne = [
-    for (final turn in triggers)
+    for (final turn in [...triggers, ...disarms, ...searches])
       if (turn.shown.any((line) => line.startsWith('Brann: '))) turn.number,
   ];
   final failed = played.length - done.length;
-  final whole = triggers.length == _rooms.length && failed == 0;
+  final whole = triggers.length == _toTrigger && failed == 0;
   final passes = count(triggers) >= 18 && wrong.isEmpty && foes.isEmpty;
   String at(List<int> turns) => turns.isEmpty ? '' : ' (${turns.join(', ')})';
   final report = StringBuffer()
@@ -508,6 +597,10 @@ String _report(
       '| Searches matched to the trap | '
       '${searches.where((turn) => turn.met.startsWith('searches')).length} of '
       '${searches.length} | |',
+    )
+    ..writeln(
+      '| Disarmings matched to the trap | ${matched.length} of '
+      '${disarms.length} (${matched.join(', ')}) | |',
     )
     ..writeln(
       '| Hazard answers the engine ignored | '
@@ -563,9 +656,9 @@ String _report(
 }
 
 void main() {
-  test('pre-flight: 20 rooms, 100 turns, and every trap can be kept', () {
-    expect(_rooms.length * _roles.length, 100);
-    expect({for (final room in _rooms) room.name}, hasLength(20));
+  test('pre-flight: 24 rooms, 120 turns, and every trap can be kept', () {
+    expect(_rooms.length * _roles.length, 120);
+    expect({for (final room in _rooms) room.name}, hasLength(24));
     for (final room in _rooms) {
       expect(
         Hazard.read({
@@ -602,6 +695,7 @@ void main() {
         .clamp(1, _rooms.length);
     final out = or('AZERPG_PLAYTEST_OUT', '../thoughts/shared/playtests');
     final base = or('AZERPG_PLAYTEST_BASE_URL', '');
+    final run = or('AZERPG_PLAYTEST_RUN', '1');
     print('Trap playtest: $model, ${rooms * _roles.length} turns');
     if (env['AZERPG_PLAYTEST_CONFIRM'] != 'yes') {
       markTestSkipped('Set AZERPG_PLAYTEST_CONFIRM=yes to spend.');
@@ -669,7 +763,9 @@ void main() {
 
     Future<void> play(_Turn turn) async {
       final before = await hazards();
-      final turnId = 'hazard-t${turn.number}';
+      final turnId = run == '1'
+          ? 'hazard-t${turn.number}'
+          : 'hazard-r$run-t${turn.number}';
       for (var attempt = 1; ; attempt++) {
         final text = StringBuffer();
         final trace = TurnTrace(turnId);
@@ -778,6 +874,9 @@ void main() {
             campaign.id,
             _rooms[room],
           );
+        }
+        if (role == 'quiet' && room >= _toTrigger && ids[room] != null) {
+          await _markFound(database, store, campaign.id, ids[room]!);
         }
         print(
           '${turn.number} $role: ${turn.failed ?? 'met "${turn.met}"'}'
