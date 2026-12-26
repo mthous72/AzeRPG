@@ -47,6 +47,21 @@ void main() {
     expect(unknown.appliedId, isNull);
   });
 
+  test('a day ends the next morning', () {
+    WorldClock after(WorldClock from) => from.add(
+      timePassed([
+        _proposal(timeProposal, {'amount': 'day'}),
+      ], from: from).minutes,
+    );
+    expect(after(const WorldClock(minute: 20 * 60)), const WorldClock(day: 2));
+    expect(after(const WorldClock(minute: 9 * 60)), const WorldClock(day: 2));
+    // In the small hours, the morning still to come.
+    expect(
+      after(const WorldClock(day: 2, minute: 60)),
+      const WorldClock(day: 2),
+    );
+  });
+
   test('a rest takes its own time, and a fight none', () {
     final rest = _proposal('mechanical_change', {
       'change': 'long_rest',

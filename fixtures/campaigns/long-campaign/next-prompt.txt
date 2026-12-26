@@ -59,7 +59,7 @@ Only "name" is required. To update a known place, use its name or one of its oth
 When the scene moves to another place, add a proposal: {"type": "move", "updates": {"name": "<the place's name>"}, "reason": "<why>"}
 Name a known place, or one this turn proposes. Propose at most one move a turn: the place the turn ends at.
 
-Time in the story: when this turn took longer than a few moments, add one proposal {"type": "time_passed", "updates": {"amount": "minutes|hour|hours|day"}, "reason": ""}. "minutes" is a short walk or talk, "hours" is travel or long work, "day" is until the next day.
+Time in the story: when this turn took longer than a few moments, add one proposal {"type": "time_passed", "updates": {"amount": "minutes|hour|hours|day"}, "reason": ""}. "minutes" is a short walk or talk, "hours" is travel or long work, "day" is until the next morning.
 
 If the player's action contradicts what is established above, such as an item a character does not have, something a character could not know, or a known world fact, keep the narration true to what is established and add a proposal: {"type": "continuity_warning", "updates": {"problem": "<one sentence>"}, "reason": "<why>"}. The player reads the problem, so never put director-only information in it. Report at most 3 a turn, and only real contradictions.
 

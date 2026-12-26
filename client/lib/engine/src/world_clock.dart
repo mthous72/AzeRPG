@@ -32,7 +32,7 @@ const worldClockContract =
     'Time in the story: when this turn took longer than a few moments, add '
     'one proposal {"type": "time_passed", "updates": {"amount": '
     '"minutes|hour|hours|day"}, "reason": ""}. "minutes" is a short walk or '
-    'talk, "hours" is travel or long work, "day" is until the next day.';
+    'talk, "hours" is travel or long work, "day" is until the next morning.';
 
 /// A day, counted from 1, and the minutes since its midnight.
 class WorldClock {
@@ -90,12 +90,22 @@ WorldClock savedWorldClock(List<Map<String, dynamic>> existing) {
   return const WorldClock();
 }
 
-/// How far [proposals] move the clock, and the ID of the `time_passed`
+/// The minutes from [from] to the next morning at 8: the coming one in the
+/// small hours, otherwise tomorrow's.
+int _toMorning(WorldClock from) {
+  const morning = 8 * 60;
+  return from.minute < 5 * 60
+      ? morning - from.minute
+      : 24 * 60 - from.minute + morning;
+}
+
+/// How far [proposals] move the clock [from], and the ID of the `time_passed`
 /// proposal that was read, if one was. A rest among [applied] takes at
 /// least its own time; it is not added on top of what was proposed, since
 /// the model names the rest's hours too. Nothing moves [inFight].
 ({int minutes, String? appliedId}) timePassed(
   List<TurnProposal> proposals, {
+  WorldClock from = const WorldClock(),
   Set<String> applied = const {},
   bool inFight = false,
 }) {
@@ -105,14 +115,13 @@ WorldClock savedWorldClock(List<Map<String, dynamic>> existing) {
   for (final proposal in proposals) {
     if (proposal.type != timeProposal || id != null) continue;
     final amount = proposal.payload['amount'];
-    final named = amount is String
-        ? timeAmounts[amount.trim().toLowerCase().replaceFirst(
-            RegExp(r'^(an?|a few) '),
-            '',
-          )]
+    final word = amount is String
+        ? amount.trim().toLowerCase().replaceFirst(RegExp(r'^(an?|a few) '), '')
         : null;
+    final named = timeAmounts[word];
     if (named == null) continue;
-    minutes = named;
+    // A "day" ends in the morning, not at the same hour a day on.
+    minutes = word == 'day' ? _toMorning(from) : named;
     id = proposal.id;
   }
   for (final proposal in proposals) {

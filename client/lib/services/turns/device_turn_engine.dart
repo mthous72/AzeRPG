@@ -1538,6 +1538,7 @@ class DeviceTurnEngine {
     // Time in the story (#1110): what the reply says passed, or a rest took.
     final time = timePassed(
       turn.proposedUpdates,
+      from: savedWorldClock(existing),
       applied: {...?mechanics?.appliedIds},
       inFight: played?.fight != null,
     );

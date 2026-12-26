@@ -735,7 +735,7 @@ make the story text larger or smaller (#418).
 ## Time in the story (#1110)
 
 Every campaign keeps a day and a time of day, starting on the morning of day 1. The reply may
-propose `time_passed` with `minutes` (10), `hour`, `hours` (4 hours) or `day`; the engine adds it,
+propose `time_passed` with `minutes` (10), `hour`, `hours` (4 hours) or `day` (until 8 the next morning); the engine adds it,
 and a rest takes at least its own time (1 hour short, 8 hours long). The prompt states the day and
 part of day each turn. The clock is kept on the turn that moved it (outcome `world_clock`), so Undo,
 restore, branches and exports need nothing more. It stands still during a fight. No screen shows it

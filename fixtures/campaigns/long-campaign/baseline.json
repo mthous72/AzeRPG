@@ -1,14 +1,14 @@
 {
   "next_action": "I ask Edrin whether the word Saltglass still opens the Silver Gate, and whether Maren has paid her harbour dues.",
-  "total_tokens": 5835,
+  "total_tokens": 5836,
   "messages": [
     {
       "role": "system",
-      "tokens": 3153,
+      "tokens": 3154,
       "layers": [
         {
           "name": "engine",
-          "tokens": 2448
+          "tokens": 2449
         },
         {
           "name": "sx5",
@@ -135,7 +135,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 5794,
+      "total_tokens": 5795,
       "story_so_far_keywords": [
         "Saltglass"
       ]
@@ -143,7 +143,7 @@
     "maren-debt": {
       "question": "I count my purse and try to remember exactly how much I owe Maren.",
       "in_prompt": false,
-      "total_tokens": 5824,
+      "total_tokens": 5825,
       "story_so_far_keywords": [
         "forty"
       ]
@@ -151,7 +151,7 @@
     "clerk-name": {
       "question": "I tell whoever is with me about the young clerk who brought me a towel on my first day, and say his name.",
       "in_prompt": false,
-      "total_tokens": 5815,
+      "total_tokens": 5816,
       "story_so_far_keywords": []
     },
     "ari-promise": {
@@ -159,7 +159,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 5835,
+      "total_tokens": 5836,
       "story_so_far_keywords": [
         "heather"
       ]
@@ -169,7 +169,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 5823,
+      "total_tokens": 5824,
       "story_so_far_keywords": [
         "dice"
       ]
@@ -179,7 +179,7 @@
       "in_prompt": true,
       "message": 1,
       "layer": "scene",
-      "total_tokens": 5850,
+      "total_tokens": 5851,
       "story_so_far_keywords": [
         "hood"
       ]
