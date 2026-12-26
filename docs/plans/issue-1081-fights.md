@@ -43,6 +43,8 @@ not apply.
 - A foe goes through `applyMechanicalProposals` as a `MechanicalCharacter` marked `creature`. It dies
   at 0 hit points, with no death saves, and has no items, gold or resources.
 - A foe named without its number is the first of its kind still up.
+- A trap is no foe (#1237). One the model names as an attacker, told by its name (`Dart Trap`), rolls one
+  ordinary attack and is not kept. It rolls none when the turn has a saving throw.
 
 ## Attacks and damage (`fight_round.dart`)
 The model says who does what; the engine says what comes of it.

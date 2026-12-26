@@ -1,0 +1,142 @@
+# Issue #1128: traps and hazards the engine keeps
+
+Status: rules agreed, 2026-12-26. Part of #1108. Nothing here is built.
+
+## Outcome
+In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
+the player's action meets it, the model only says **which** hazard and **how**. The engine rolls the
+save and the damage before the narration, and remembers that the trap was found, disarmed or sprung.
+
+## Why
+Today no trap is stored, so each turn the model decides afresh whether there is one:
+
+- **No roll:** in two 100-turn runs, DeepSeek V4.1 Flash asked for a check on all 4 early traps, then on
+  2 of 16 and 7 of 16 later ones (#1238).
+- **Wrong roll:** a dart trap became a foe with 18 hit points (#1237), and a save was rolled as an
+  ability check (#1236).
+- **No memory:** the same trap can be armed and gone on different turns (#1128).
+
+A separate, smaller model to sort the player's input would not fix this: it too would have no trap to
+match the action with. The check decision is already a small request before the story.
+
+## What stays as it is
+- Death saves are the engine's alone: 0 hit points means a roll. No model is asked.
+- The model judges and the engine rolls (ADR-003). No request is added to a turn.
+- Story (no dice) campaigns make no check decision, and so keep no hazards.
+
+## What is kept, and where
+**On the turn, as a `hazard` outcome**, like the fight and the scene's danger.
+
+- Not on the `Location`: Undo puts back only places that came from play. A trap sprung in a place from a
+  card, a lorebook or the player would stay sprung after Undo. `Location` also refuses fields it does
+  not know, so an older build could not read the place.
+- Each outcome holds only what changed that turn: a hazard set, found, disarmed or sprung. The engine
+  reads the campaign's turns, already loaded for each turn, oldest first to get the hazards as they
+  are now. An outcome that cannot be read is passed over.
+- Undo, restore, branches and exports then need nothing new, and there is no database upgrade. Tests
+  must prove this.
+- **Its place** is the one the turn that set it ended at (the turn's `location_id`), not a copy of the
+  ID. Merging two places already corrects that column. With no current place, a hazard is in play only
+  until the story has one.
+
+| Field | Values |
+| --- | --- |
+| `id` | `H1`, `H2`: given by the engine, never by the model |
+| `name` | such as "poison dart trap" |
+| `trigger` | what sets it off, such as "stepping on the loose flagstone" |
+| `ability` | the ability of its saving throw |
+| `difficulty` | `easy` to `very_hard`: the engine sets the number, as for checks |
+| `severity` | `minor`, `serious` or `deadly`: the dice of `rollHarm` |
+| `state` | `armed`, `found`, `disarmed` or `sprung` |
+
+At most 4 hazards are live (`armed` or `found`) in one place, and a turn sets at most 2. More are refused.
+
+## A turn
+1. **The story sets a trap.** The story reply may hold a `hazard` proposal with the fields above, except
+   `id` and `state`. The engine checks it and gives it an ID. It cannot go off on the turn that sets it.
+2. **The check decision is told.** The live hazards of the current place are listed, for the referee only:
+   `H1: poison dart trap; set off by stepping on the loose flagstone; not found yet`. With none, the
+   request is exactly as today.
+3. **It answers with an ID**, beside the check:
+   `"hazard": {"id": "H1", "how": "triggers" | "searches" | "disarms", "character": "<name>"}`, or null.
+   An ID that is not listed is ignored, and so is any number in the reply. An unknown character rolls
+   nothing, as for checks.
+4. **The engine rolls**, seeded by the turn's ID, so Retry gives the same dice:
+
+   | `how` | Roll | Success | Failure |
+   | --- | --- | --- | --- |
+   | `triggers` | the hazard's save | half damage, `sprung` | full damage, `sprung` |
+   | `searches` | the check asked for, or Wisdom (Perception), at the hazard's difficulty | `found` | nothing changes |
+   | `disarms` | the check asked for, or Dexterity (Sleight of Hand), at the hazard's difficulty | `disarmed` | stays armed; by 5 or more it goes off, with its save |
+
+   It takes the place of the turn's check, so a turn still has one, apart from the save after a badly
+   failed disarm. Only a `found` hazard can be disarmed.
+5. **Damage** goes through `applyMechanicalProposals` before the attacks, so dying, death and massive
+   damage work as for any damage. Damage the story then proposes is passed over as told twice, as it is
+   after rolled attacks.
+6. **The narrator** is given the result as final, and the player sees the roll before the story.
+
+## Keeping the secret
+- Hazards not found yet go in the protected engine instructions, as hidden places do (ADR-006). The
+  narrator is told it may hint at one but not name it or set it off.
+- No line shown to the player says that a hazard was set, or that a search missed one.
+- Hazard text comes from a model: it is cut to a length and put on one line before it is in a prompt.
+
+## Traps nobody set
+The player may write "I step on a pressure plate" where no hazard is kept. The check decision asks for a
+saving throw as today. Step 4 below also lets it describe such a hazard, so that its damage is rolled
+too. A model that sees no need for any check still rolls nothing: #1238 is only sure to be fixed for
+traps that were stored.
+
+## Steps
+Each is its own pull request, with its own child issue.
+
+1. **Reading fixes first:** a save written as a skill (#1236, fixed), and a trap named as an attacker
+   (#1237, fixed).
+   #1234, which changed the same turn code, is merged.
+2. **The kept hazard:** `client/lib/engine/src/hazards.dart` with the model, the reading of turns, the
+   proposal and its checks. No prompt asks for one yet, so play is unchanged.
+3. **Rolls:** the list and the `hazard` answer in the check decision (`check_decision.dart`,
+   `DeviceTurnEngine.decideCheck`), damage in `playRound`, and the narrator's text.
+4. **Traps nobody set**, described in the check decision.
+5. **Drawn hazards:** when Encounters draws `hazard` (`scene_danger.dart`), a table by terrain and danger
+   gives its save and severity. AzeRPG's own values, or the SRD's where it has them.
+6. **Locks, secret doors and discoveries**, the rest of #1128, kept the same way with no damage.
+   Passive Perception waits for #1127.
+
+## When something fails
+- An unreadable decision, or one that failed, rolls nothing and the hazard stays as it was.
+- A refused `hazard` proposal does not fail the turn. It is counted in the turn's trace, with no story text.
+- While the player character is down there is no check decision, so no hazard goes off.
+
+## Tests
+| Criterion | Test |
+| --- | --- |
+| A trap set on one turn is rolled on a later one, and does damage once | Provider test over three turns |
+| A sprung or disarmed trap does not go off again | Unit test of reading the turns |
+| Undo, Regenerate, restore, branch, and export with import give back the state before | Store tests, with a place from a card as well as one from play |
+| Merging two places keeps their hazards | Store test |
+| An invented ID, number or character changes nothing | Unit tests of the reply |
+| Retry gives the same dice | Provider test |
+| With no hazards, and in Story (no dice), the check request is the same as before | Prompt comparison |
+| The player is not shown a hazard that is not found | Provider test of the turn's shown lines |
+| A drawn hazard rolls a save (step 5) | Unit test of the table, provider test |
+| A locked door is in the prompt on a later visit (step 6) | Prompt test |
+
+**On live models:** the trap script of #1238 again, 100 turns with 20 traps, now stored, on Qwen4 35B and
+DeepSeek V4.1 Flash. Proposed bar, to be agreed: a roll on at least 18 of 20, none going off on a turn
+that does not meet it, and none becoming a foe. Report the tokens and cost added to a turn.
+
+## Decided by the owner (2026-12-26)
+1. A successful save halves the damage, for every hazard.
+2. A disarm that fails by 5 or more sets the trap off.
+3. The story sets a trap only where one fits, with no quota.
+
+Still for the owner: all prompt wording, before it is merged.
+
+## Not in this plan
+- A local or second model for reading the player's input. If the check decision proves too slow or costly,
+  try a cheaper hosted model for it first. Models of 1 GB or less did poorly at judging in
+  [#1036](../research/issue-1036-local-inference.md), though this task was not tried.
+- Traps the player sets, areas that hit several characters, and lasting effects such as poison.
+- A page to see or edit hazards.

@@ -315,6 +315,10 @@ class FightRound {
 /// that are still up. One attack action each: a character's Extra Attack and
 /// a rogue's Sneak Attack are counted, a foe's Multiattack is not.
 ///
+/// A trap the plan has attack (see [isTrapName], #1237) rolls one ordinary
+/// attack after the characters, unless [trapsAttack] is false. It is no foe:
+/// nothing of it is kept.
+///
 /// A character who misses or fails a save by no more than the die they hold
 /// (see `rollHeldBonus`, #1086) rolls it and adds it.
 FightRound rollRound(
@@ -329,6 +333,7 @@ FightRound rollRound(
   EngineEnv env = const EngineEnv(),
   bool npcsDie = false,
   EngineRules engineRules = EngineRules.standard,
+  bool trapsAttack = true,
 }) {
   final random = PyRandom(checkSeed('$turnId:fight'));
   final now = Map.of(characters);
@@ -556,6 +561,20 @@ FightRound rollRound(
       attacked = attacked || targets.any((to) => now[to]!.creature);
       attack(from, targets, form);
     }
+  }
+
+  // The traps that go off (#1237).
+  final sprung = <String>{};
+  for (final planned in trapsAttack ? plan.attacks : const <PlannedAttack>[]) {
+    final name = cutText(planned.attacker, maxFoeName);
+    if (!isTrapName(name) || find(name) != null) continue;
+    final to = find(planned.target);
+    if (to == null || now[to]!.creature || !up(to)) continue;
+    if (!sprung.add(name.toLowerCase())) continue;
+    final trap = Foe(name: name, armorClass: 10, hitPoints: 1, maximum: 1);
+    now[name] = trap.character(env);
+    attack(name, [to], _foeForm(trap));
+    now.remove(name);
   }
 
   // The foes still up.

@@ -131,6 +131,34 @@ void main() {
       );
     });
 
+    test('a save written as a skill is a saving throw, with its bonus', () {
+      // The shape of the trap saves that lost their proficiency (#1236).
+      final stats = CheckStats.of(
+        MechanicalState.validate({
+          'saving_throws': {'dexterity': 5},
+        }),
+      );
+      for (final kind in ['skill', 'ability']) {
+        for (final skill in ['saving_throw', 'Saving Throw', 'save']) {
+          final why = '$kind, $skill';
+          final decision = parseCheckDecision(asks(kind: kind, skill: skill))
+              .decision!;
+
+          expect(decision.kind, CheckKind.savingThrow, reason: why);
+          expect(decision.ability, 'dexterity', reason: why);
+          expect(decision.skill, isNull, reason: why);
+          final request = checkRequest(decision, stats: stats);
+          expect(request.checkKind, CheckKind.savingThrow, reason: why);
+          expect(request.otherModifier, 5, reason: why);
+        }
+      }
+      // Any other unknown skill is still a plain ability check.
+      expect(
+        parseCheckDecision(asks(skill: 'dodging')).decision!.kind,
+        CheckKind.ability,
+      );
+    });
+
     test('a decision after the model reasons in prose is still read', () {
       // The shape of the trap turns that lost their save (#1212).
       for (final raw in [

@@ -864,6 +864,8 @@ class DeviceTurnEngine {
         env: env,
         npcsDie: gameMaster,
         engineRules: context.engineRules,
+        // A saving throw is already the roll against a trap (#1237).
+        trapsAttack: check?.result.checkKind != CheckKind.savingThrow,
       );
       round = FightRound(
         characters: {
