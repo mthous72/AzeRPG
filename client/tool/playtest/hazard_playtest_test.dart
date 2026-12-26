@@ -394,6 +394,13 @@ class _Turn {
 
   /// The names of hazards not found that the narration says.
   Set<String> named = const {};
+
+  /// The traps the story set itself, with what sets them off.
+  List<String> storySet = const [];
+
+  /// The changes to hit points and conditions the story proposed, with its
+  /// reasons, and whether the engine applied each (#1251).
+  List<String> changes = const [];
   String place = '';
   int? hitPoints;
 }
@@ -548,6 +555,17 @@ String _report(
     for (final turn in [...triggers, ...disarms, ...searches])
       if (turn.shown.any((line) => line.startsWith('Brann: '))) turn.number,
   ];
+  // Damage the story added on a turn where no trap went off (#1251).
+  final added = [
+    for (final turn in done)
+      if (turn.sprung.isEmpty &&
+          turn.changes.any(
+            (change) =>
+                change.startsWith('applied') &&
+                change.contains('"change":"${MechanicalChangeType.damage}"'),
+          ))
+        turn.number,
+  ];
   final failed = played.length - done.length;
   final whole = triggers.length == _toTrigger && failed == 0;
   final passes = count(triggers) >= 18 && wrong.isEmpty && foes.isEmpty;
@@ -581,6 +599,9 @@ String _report(
     ..writeln('| Turns with a trap as a foe | ${foes.length}${at(foes)} | 0 |')
     ..writeln(
       '| Rolled for Brann, not the player | ${wrongOne.length}${at(wrongOne)} | |',
+    )
+    ..writeln(
+      '| Turns where the story added damage | ${added.length}${at(added)} | |',
     )
     ..writeln('| Rolled, turns 1-20 | ${count(early)} of ${early.length} | |')
     ..writeln('| Rolled, after turn 20 | ${count(late)} of ${late.length} | |')
@@ -637,6 +658,12 @@ String _report(
         'story set: ${turn.set}; refused: ${turn.refused}',
       )
       ..writeln('- Shown: ${turn.shown.join(' / ')}');
+    for (final one in turn.storySet) {
+      report.writeln('- Story set: $one');
+    }
+    for (final change in turn.changes) {
+      report.writeln('- Story proposed: $change');
+    }
     if (turn.failed case final failed?) report.writeln('- FAILED: $failed');
     if (turn.trapFoes.isNotEmpty) {
       report.writeln('- TRAP AS A FOE: ${turn.trapFoes.join(', ')}');
@@ -820,14 +847,30 @@ void main() {
       };
       final saved = await store.listTurns(campaign.id);
       final placeId = latestPlaceId(saved);
+      final applied = saved.last['applied_update_ids'];
       final names = {for (final one in after) one.name.toLowerCase()};
       final narration = turn.narration.toLowerCase();
+      final known = {for (final one in before) one.id};
       turn
+        ..storySet = [
+          for (final one in after)
+            if (!known.contains(one.id))
+              '${one.id} ${one.name}, set off by ${one.trigger}; '
+                  '${one.ability}, ${one.difficulty}, ${one.severity}',
+        ]
         ..sprung = {
           for (final one in after)
             if (one.state == HazardState.sprung && live.contains(one.id))
               one.id,
         }
+        ..changes = [
+          for (final proposal
+              in (saved.last['proposed_updates'] as List?) ?? const [])
+            if (proposal is Map && proposal['type'] == mechanicalChangeProposal)
+              '${applied is List && applied.contains(proposal['id']) ? 'applied' : 'not applied'}: '
+                  '${jsonEncode(proposal['payload'])}, '
+                  'because ${jsonEncode(proposal['reason'])}',
+        ]
         ..trapFoes = {
           for (final foe in savedFight(saved)?.foes ?? const <Foe>[])
             if (isTrapName(foe.name) || names.contains(foe.name.toLowerCase()))
