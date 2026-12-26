@@ -780,7 +780,9 @@ import your cards and play. On, it is the full app.
   **Use my own character card**, **Make my own campaign**, all off until a storyteller is
   connected), and the optional **Memory enhancement** and **Hear your story better** (#1166: this
   device's voice and the natural voice, each to hear and choose, **Read new replies aloud**, and
-  **More voices** for the full settings; see [Read aloud](read-aloud.md)). Each state is read from the saved key and the stories, not from a flag. **Explore
+  **More voices** for the full settings; see [Read aloud](read-aloud.md)). It also offers
+  **Already have a backup? Restore it** (the same restore as under Tools) and the optional
+  **Make it yours** (#1168: story text size with a sample, theme, Simple or Advanced). Each state is read from the saved key and the stories, not from a flag. **Explore
   first** goes home. Until a storyteller is connected the home shows **Finish setting up**; the
   page is always under **Tools › Get started**. The usage log notice sits at the top of it.
   Closing the app on the page opens it again next time.

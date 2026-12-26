@@ -31,7 +31,8 @@ class HearYourStory extends StatefulWidget {
   State<HearYourStory> createState() => _HearYourStoryState();
 }
 
-class _HearYourStoryState extends State<HearYourStory> {
+class _HearYourStoryState extends State<HearYourStory>
+    with AutomaticKeepAliveClientMixin {
   SpeechService get _speech => widget.speech;
   ReadAloudSettingsStore get _settings => widget.settings;
 
@@ -40,6 +41,10 @@ class _HearYourStoryState extends State<HearYourStory> {
   /// Set once the voices and the device have been looked at, so nothing is
   /// offered that is taken back a moment later.
   bool _checked = false;
+
+  // Scrolling past it does not stop a sample or look everything up again.
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -106,125 +111,133 @@ class _HearYourStoryState extends State<HearYourStory> {
   );
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_speech, _settings, ?_speech.kokoro?.store]),
-    builder: (context, _) {
-      final setup = _speech.kokoro;
-      final device = _speech.available;
-      final natural = setup != null && setup.store.state is! KokoroUnavailable;
-      if (!_checked || !device && !natural) return const SizedBox.shrink();
-      final text = Theme.of(context).textTheme;
-      final other = _settings.provider != null || _settings.serverSelected;
-      final deviceInUse = !other && !_speech.kokoroUsable;
-      return Column(
-        key: const Key('hear-your-story'),
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: StorybookSpacing.small,
-        children: [
-          Semantics(
-            header: true,
-            child: Text('Hear your story better', style: text.titleMedium),
+  Widget build(BuildContext context) {
+    super.build(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        _speech,
+        _settings,
+        ?_speech.kokoro?.store,
+      ]),
+      builder: _content,
+    );
+  }
+
+  Widget _content(BuildContext context, Widget? _) {
+    final setup = _speech.kokoro;
+    final device = _speech.available;
+    final natural = setup != null && setup.store.state is! KokoroUnavailable;
+    if (!_checked || !device && !natural) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    final other = _settings.provider != null || _settings.serverSelected;
+    final deviceInUse = !other && !_speech.kokoroUsable;
+    return Column(
+      key: const Key('hear-your-story'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: StorybookSpacing.small,
+      children: [
+        Semantics(
+          header: true,
+          child: Text('Hear your story better', style: text.titleMedium),
+        ),
+        Text(
+          device
+              ? 'Stories can already be read aloud in this device\'s voice. '
+                    'You can choose a better one. This is optional.'
+              : 'A voice you can download reads your story aloud. This is '
+                    'optional.',
+        ),
+        if (other)
+          const Text(
+            'Another voice is chosen now. Find it under More voices.',
+            key: Key('hear-other-voice'),
           ),
-          Text(
-            device
-                ? 'Stories can already be read aloud in this device\'s voice. '
-                      'You can choose a better one. This is optional.'
-                : 'A voice you can download reads your story aloud. This is '
-                      'optional.',
+        if (device) ...[
+          Text('This device\'s voice', style: text.titleSmall),
+          const Text('Ready now, with no download.'),
+          Wrap(
+            spacing: StorybookSpacing.small,
+            runSpacing: StorybookSpacing.small,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (deviceInUse)
+                _chosen(context)
+              else
+                FilledButton(
+                  key: const Key('hear-use-device'),
+                  onPressed: () => unawaited(
+                    _settings.setProvider(null).catchError((Object _) {}),
+                  ),
+                  child: const Text('Use this voice'),
+                ),
+              _sample(
+                'hear-try-device',
+                _deviceKey,
+                () => unawaited(
+                  _speech.previewDevice(_deviceKey, ReadAloudDialog.sample),
+                ),
+              ),
+            ],
           ),
-          if (other)
-            const Text(
-              'Another voice is chosen now. Find it under More voices.',
-              key: Key('hear-other-voice'),
-            ),
-          if (device) ...[
-            Text('This device\'s voice', style: text.titleSmall),
-            const Text('Ready now, with no download.'),
+        ],
+        if (natural) ...[
+          Text('A more natural voice', style: text.titleSmall),
+          const Text(
+            'A free voice that runs on this device and works offline. '
+            'English only.',
+          ),
+          KokoroPanel(setup: setup, follow: _followDownload),
+          if (setup.installed)
             Wrap(
               spacing: StorybookSpacing.small,
               runSpacing: StorybookSpacing.small,
               crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (deviceInUse)
-                  _chosen(context)
-                else
-                  FilledButton(
-                    key: const Key('hear-use-device'),
-                    onPressed: () => unawaited(
-                      _settings.setProvider(null).catchError((Object _) {}),
-                    ),
-                    child: const Text('Use this voice'),
-                  ),
-                _sample(
-                  'hear-try-device',
-                  _deviceKey,
-                  () => unawaited(
-                    _speech.previewDevice(_deviceKey, ReadAloudDialog.sample),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          if (natural) ...[
-            Text('A more natural voice', style: text.titleSmall),
-            const Text(
-              'A free voice that runs on this device and works offline. '
-              'English only.',
-            ),
-            KokoroPanel(setup: setup, follow: _followDownload),
-            if (setup.installed)
-              Wrap(
-                spacing: StorybookSpacing.small,
-                runSpacing: StorybookSpacing.small,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: _speech.kokoroUsable
-                    ? [
-                        _chosen(context),
-                        _sample(
-                          'hear-try-natural',
-                          'preview',
-                          () => unawaited(
-                            _speech.preview(ReadAloudDialog.sample),
-                          ),
+              children: _speech.kokoroUsable
+                  ? [
+                      _chosen(context),
+                      _sample(
+                        'hear-try-natural',
+                        'preview',
+                        () =>
+                            unawaited(_speech.preview(ReadAloudDialog.sample)),
+                      ),
+                    ]
+                  : [
+                      FilledButton(
+                        key: const Key('hear-use-natural'),
+                        onPressed: () => unawaited(
+                          _settings.selectKokoro().catchError((Object _) {}),
                         ),
-                      ]
-                    : [
-                        FilledButton(
-                          key: const Key('hear-use-natural'),
-                          onPressed: () => unawaited(
-                            _settings.selectKokoro().catchError((Object _) {}),
-                          ),
-                          child: const Text('Use this voice'),
-                        ),
-                      ],
-              ),
-          ],
-          SwitchListTile(
-            key: const Key('hear-auto'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Read new replies aloud'),
-            subtitle: const Text('Off while a screen reader is on.'),
-            value: _settings.autoRead,
-            onChanged: (on) =>
-                unawaited(_settings.setAutoRead(on).catchError((Object _) {})),
-          ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              key: const Key('hear-more-voices'),
-              onPressed: () => unawaited(
-                showReadAloudDialog(
-                  context,
-                  speech: _speech,
-                  settings: _settings,
-                  onOpenProviders: widget.onOpenProviders,
-                ),
-              ),
-              child: const Text('More voices'),
+                        child: const Text('Use this voice'),
+                      ),
+                    ],
             ),
-          ),
         ],
-      );
-    },
-  );
+        SwitchListTile(
+          key: const Key('hear-auto'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Read new replies aloud'),
+          subtitle: const Text('Off while a screen reader is on.'),
+          value: _settings.autoRead,
+          onChanged: (on) =>
+              unawaited(_settings.setAutoRead(on).catchError((Object _) {})),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            key: const Key('hear-more-voices'),
+            onPressed: () => unawaited(
+              showReadAloudDialog(
+                context,
+                speech: _speech,
+                settings: _settings,
+                onOpenProviders: widget.onOpenProviders,
+              ),
+            ),
+            child: const Text('More voices'),
+          ),
+        ),
+      ],
+    );
+  }
 }

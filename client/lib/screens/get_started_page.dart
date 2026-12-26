@@ -30,6 +30,8 @@ class GetStartedPage extends StatefulWidget {
     this.notice,
     this.memory,
     this.voice,
+    this.comfort,
+    this.onRestore,
     super.key,
   });
 
@@ -51,12 +53,24 @@ class GetStartedPage extends StatefulWidget {
   /// The optional Hear your story item (#1166).
   final Widget? voice;
 
+  /// The optional Make it yours item (#1168).
+  final Widget? comfort;
+
+  /// Restores a backup; true when something came back (#1168).
+  final Future<bool> Function()? onRestore;
+
   @override
   State<GetStartedPage> createState() => _GetStartedPageState();
 }
 
 class _GetStartedPageState extends State<GetStartedPage> {
   GetStartedState? _state;
+
+  /// A backup was restored here, so what it could not bring back is said.
+  bool _restored = false;
+
+  /// Counts restores, so the items read the restored settings again.
+  int _restores = 0;
 
   @override
   void initState() {
@@ -74,6 +88,15 @@ class _GetStartedPageState extends State<GetStartedPage> {
     if (mounted) await _load();
   }
 
+  Future<void> _restore() async {
+    if (!await widget.onRestore!() || !mounted) return;
+    setState(() {
+      _restored = true;
+      _restores++;
+    });
+    await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = _state;
@@ -82,6 +105,27 @@ class _GetStartedPageState extends State<GetStartedPage> {
       title: 'Get started',
       left: [
         ?widget.notice,
+        if (widget.onRestore != null) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              key: const Key('get-started-restore'),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: _restore,
+              child: const Text('Already have a backup? Restore it'),
+            ),
+          ),
+          if (_restored && state != null && state.storyteller == false)
+            Semantics(
+              liveRegion: true,
+              child: const Text(
+                'Keys are not in a backup. Connect your storyteller again.',
+                key: Key('get-started-restored'),
+              ),
+            )
+          else
+            const Text('Provider keys are not in a backup.'),
+        ],
         if (state == null)
           const LinearProgressIndicator(semanticsLabel: 'Checking your setup'),
         if (state != null && state.storyteller != null)
@@ -148,6 +192,12 @@ class _GetStartedPageState extends State<GetStartedPage> {
           Padding(
             padding: const EdgeInsets.only(top: StorybookSpacing.medium),
             child: Semantics(container: true, child: widget.voice),
+          ),
+        if (state != null && widget.comfort != null)
+          Padding(
+            key: ValueKey('get-started-comfort-$_restores'),
+            padding: const EdgeInsets.only(top: StorybookSpacing.medium),
+            child: Semantics(container: true, child: widget.comfort),
           ),
       ],
       footer: TextButton(

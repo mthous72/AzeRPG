@@ -10,6 +10,7 @@ void main() {
     Future<void> Function()? onConnect,
     VoidCallback? onExplore,
     VoidCallback? onOwnCard,
+    Future<bool> Function()? onRestore,
     Size size = const Size(1280, 800),
     double textScale = 1,
   }) async {
@@ -30,6 +31,7 @@ void main() {
           onOwnCard: onOwnCard ?? () {},
           onOwnCampaign: () {},
           onExplore: onExplore ?? () {},
+          onRestore: onRestore,
         ),
       ),
     );
@@ -73,6 +75,37 @@ void main() {
 
     expect(find.byKey(const Key('get-started-storyteller')), findsNothing);
     expect(find.text('Ready when you are'), findsOneWidget);
+  });
+
+  testWidgets('after a restore the stories are back and only the storyteller '
+      'is asked for', (tester) async {
+    var story = false;
+    await pump(
+      tester,
+      load: () async => (storyteller: false, story: story),
+      onRestore: () async => story = true,
+    );
+    expect(find.text('Provider keys are not in a backup.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('get-started-restore')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Done'), findsOneWidget);
+    expect(find.byKey(const Key('get-started-restored')), findsOneWidget);
+  });
+
+  testWidgets('a cancelled or failed restore changes nothing', (tester) async {
+    await pump(
+      tester,
+      load: () async => (storyteller: false, story: false),
+      onRestore: () async => false,
+    );
+
+    await tester.tap(find.byKey(const Key('get-started-restore')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('get-started-restored')), findsNothing);
+    expect(find.text('Not connected yet'), findsOneWidget);
   });
 
   testWidgets('works by keyboard, at large text on a narrow screen, with '
