@@ -128,6 +128,8 @@ Each is its own pull request, with its own child issue.
 **On live models:** the trap script of #1238 again, 100 turns with 20 traps, now stored, on Qwen4 35B and
 DeepSeek V4.1 Flash. Proposed bar, to be agreed: a roll on at least 18 of 20, none going off on a turn
 that does not meet it, and none becoming a foe. Report the tokens and cost added to a turn.
+The script of #1238 was not kept, so `client/tool/playtest/hazard_playtest_test.dart` is a new one of the
+same shape: 20 rooms, each with a stored trap, in 100 turns.
 
 ## Decided by the owner (2026-12-26)
 1. A successful save halves the damage, for every hazard.
