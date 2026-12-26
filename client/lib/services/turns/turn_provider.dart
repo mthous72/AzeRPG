@@ -327,6 +327,11 @@ class TurnTrace {
   int heldBonusesRolled = 0;
   String? fightRejectionReasons;
 
+  /// How many traps and hazards the turn set (#1128), and why others were
+  /// refused.
+  int hazardsSet = 0;
+  String? hazardRejectionReasons;
+
   /// Whether the model's answer on a check could not be read. The turn is
   /// then played without a check.
   bool checkDecisionUnreadable = false;

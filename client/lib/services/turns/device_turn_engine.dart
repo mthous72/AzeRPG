@@ -1565,6 +1565,15 @@ class DeviceTurnEngine {
               _ => null,
             },
           );
+    // The traps the story set (#1128), at the place the turn ended at. The
+    // player is told of none.
+    final hazards = narrative
+        ? const HazardChanges()
+        : setHazards(
+            turn,
+            known: savedHazards(existing, placeKey: placeKey),
+            placeId: move.placeId,
+          );
     final shownWarnings = [...places.warnings, ...warnings.warnings];
     // Time in the story (#1110): what the reply says passed, or a rest took.
     final time = timePassed(
@@ -1621,6 +1630,13 @@ class DeviceTurnEngine {
           'payload': fought.payload,
           'authoritative': false,
         }, env).json,
+      // What the turn did to the traps and hazards (#1128).
+      if (!hazards.isEmpty)
+        TurnOutcome.validate({
+          'kind': hazardOutcomeKind,
+          'payload': hazards.payload,
+          'authoritative': false,
+        }, env).json,
     ];
     // An NPC state proposal that also carries a memory is applied twice, as
     // the state change and as the memory fact (#600); its ID is listed once.
@@ -1634,6 +1650,7 @@ class DeviceTurnEngine {
       ...move.appliedIds,
       ...?started?.appliedIds,
       ...?fought?.appliedIds,
+      ...hazards.appliedIds,
       ?time.appliedId,
     }.toList();
     // The move's version of a place wins: it ran on the places after the
@@ -1741,6 +1758,12 @@ class DeviceTurnEngine {
       ...?started?.rejected,
       ...?fought?.rejected,
     ], separator: '; ');
+    trace.hazardsSet = hazards.set.length;
+    // Fixed words only, never the model's text.
+    trace.hazardRejectionReasons = TurnTrace.joinedWords(
+      hazards.rejected,
+      separator: '; ',
+    );
     trace.beatProposalsRejected = advance?.rejected.length ?? 0;
     trace.factsRecorded = facts.appliedIds.length;
     trace.factProposalsRejected = facts.rejected.length;

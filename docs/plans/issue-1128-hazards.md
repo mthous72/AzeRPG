@@ -1,6 +1,6 @@
 # Issue #1128: traps and hazards the engine keeps
 
-Status: rules agreed, 2026-12-26. Part of #1108. Nothing here is built.
+Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 and 2 are built; nothing in play uses them yet.
 
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
@@ -94,8 +94,9 @@ Each is its own pull request, with its own child issue.
 1. **Reading fixes first:** a save written as a skill (#1236, fixed), and a trap named as an attacker
    (#1237, fixed).
    #1234, which changed the same turn code, is merged.
-2. **The kept hazard:** `client/lib/engine/src/hazards.dart` with the model, the reading of turns, the
-   proposal and its checks. No prompt asks for one yet, so play is unchanged.
+2. **The kept hazard (built):** `client/lib/engine/src/hazards.dart` with the model, the reading of turns, the
+   proposal and its checks. No prompt asks for one yet, so play is unchanged. `hazard` is not yet in
+   `knownTurnProposalTypes`, as that list is sent to providers in the reply's schema: step 3 adds it.
 3. **Rolls:** the list and the `hazard` answer in the check decision (`check_decision.dart`,
    `DeviceTurnEngine.decideCheck`), damage in `playRound`, and the narrator's text.
 4. **Traps nobody set**, described in the check decision.
