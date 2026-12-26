@@ -48,6 +48,7 @@ const knownTurnProposalTypes = [
   'cast_activity',
   'scene_cast',
   'fight',
+  'time_passed',
 ];
 
 /// The most proposals [turnReplySchema] allows, well above what a turn needs.

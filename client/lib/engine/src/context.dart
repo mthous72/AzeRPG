@@ -21,6 +21,7 @@ import 'fight.dart' show fightContract;
 import 'py_text.dart';
 import 'schema.dart';
 import 'speaker_tags.dart';
+import 'world_clock.dart';
 import 'starting_prompts.dart' show startingPromptsText;
 import 'turn_history.dart';
 import 'turn_output.dart';
@@ -515,6 +516,7 @@ LoadedCampaignContext loadCampaignContext({
   bool npcActivity = false,
   String openingIdea = '',
   String sceneDanger = '',
+  String worldClock = '',
   String? fight,
   List<String> startingPrompts = const [],
   SpeakerCast? speakerCast,
@@ -592,6 +594,8 @@ LoadedCampaignContext loadCampaignContext({
       if (locations) locationContract,
       if (locations) moveContract,
       if (fight != null) fightContract,
+      // Time in the story (#1110).
+      if (worldClock.isNotEmpty) worldClockContract,
       if (continuity)
         narrative ? narrativeContinuityContract : continuityContract,
     ].join('\n\n'),
@@ -637,6 +641,7 @@ LoadedCampaignContext loadCampaignContext({
         relationshipNowInstructions(partner.name, primary.name, partnerScore),
       ],
       if (mechanics.isNotEmpty) mechanics,
+      if (worldClock.isNotEmpty) worldClock,
       // Who is in the scene, when a child could be (#1049).
       if (whosThere.isNotEmpty) whosThere,
       if (campaignFacts && hiddenPinnedFacts.isNotEmpty) hiddenPinnedFacts,

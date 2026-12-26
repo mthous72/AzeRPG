@@ -6,7 +6,7 @@
         "New OpenRouter campaigns use Qwen4 35B, a low-cost paid model; existing ones keep theirs. A key is tested when you save it.",
         "Characters can have pronouns; the narrator is told not to guess them. Tools has a new Get started page: restore a backup, voices, text size.",
         "D&D 5e: a battle panel shows hit points and each foe's health in a fight (on a phone, tap Battle), and bards can inspire companions.",
-        "Openings vary more, the story follows what happens and NPCs keep to their goals; extra requests, set under Play settings. NPC actions is gone.",
+        "Openings vary more, NPCs keep to their goals and the story keeps track of the day and hour. Extra requests are under Play settings; NPC actions is gone.",
         "Relationships grow more slowly (about 66 warm turns to close at the steady pace). When a story arc ends, choose a new chapter or an ending."
       ],
       "newDots": ["sheet-narration-variety", "sheet-outline-judge"]
