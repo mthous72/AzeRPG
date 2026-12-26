@@ -12,9 +12,13 @@ import '../cost_notices.dart';
 /// (#898): whether this device can have the voice, the download with its
 /// size, progress and Cancel, and Remove voice once it is installed.
 class KokoroPanel extends StatefulWidget {
-  const KokoroPanel({super.key, required this.setup});
+  const KokoroPanel({super.key, required this.setup, this.follow});
 
   final KokoroSetup setup;
+
+  /// Called when a download starts; what it returns runs once the voice is
+  /// installed, even if this panel is gone by then (#1166).
+  final VoidCallback Function()? follow;
 
   @override
   State<KokoroPanel> createState() => _KokoroPanelState();
@@ -66,7 +70,11 @@ class _KokoroPanelState extends State<KokoroPanel> {
   }
 
   Future<void> _install() async {
-    if (await confirmDownload(context)) await _store.install();
+    if (!await confirmDownload(context) || !mounted) return;
+    final store = _store;
+    final installed = widget.follow?.call();
+    await store.install();
+    if (store.state is KokoroInstalled) installed?.call();
   }
 
   Widget _removeProblem(BuildContext context) => Text(

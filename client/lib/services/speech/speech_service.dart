@@ -915,6 +915,11 @@ class SpeechService extends ChangeNotifier {
   /// Reads [sample] with the current settings, as **Try it** does.
   Future<void> preview(String sample) => play('preview', sample);
 
+  /// Reads [sample] in this device's voice, whatever is chosen (#1166).
+  /// [key] is `preview` followed by a suffix.
+  Future<void> previewDevice(String key, String sample) =>
+      _play(key, sample, auto: false, forceDevice: true);
+
   /// Reads [sample] in [voice] (null for the engine's default) of the
   /// provider that reads now, as **Try it** does for one story voice
   /// (#772). [key] names the passage, `preview` followed by a suffix.

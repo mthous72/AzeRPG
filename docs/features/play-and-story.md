@@ -778,7 +778,9 @@ import your cards and play. On, it is the full app.
 - **Get started (#1165).** A first install (no campaign, and `starter_quests_shown` unset) opens
   on a checklist: **Connect your storyteller** and **Start your first story** (**Starter quests**,
   **Use my own character card**, **Make my own campaign**, all off until a storyteller is
-  connected), and the optional **Memory enhancement**. Each state is read from the saved key and the stories, not from a flag. **Explore
+  connected), and the optional **Memory enhancement** and **Hear your story** (#1166: this
+  device's voice and the natural voice, each to hear and choose, **Read new replies aloud**, and
+  **More voices** for the full settings; see [Read aloud](read-aloud.md)). Each state is read from the saved key and the stories, not from a flag. **Explore
   first** goes home. Until a storyteller is connected the home shows **Finish setting up**; the
   page is always under **Tools › Get started**. The usage log notice sits at the top of it.
   Closing the app on the page opens it again next time.

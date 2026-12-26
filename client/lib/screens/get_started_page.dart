@@ -29,6 +29,7 @@ class GetStartedPage extends StatefulWidget {
     required this.onExplore,
     this.notice,
     this.memory,
+    this.voice,
     super.key,
   });
 
@@ -46,6 +47,9 @@ class GetStartedPage extends StatefulWidget {
 
   /// The optional Memory enhancement item (#1167).
   final Widget? memory;
+
+  /// The optional Hear your story item (#1166).
+  final Widget? voice;
 
   @override
   State<GetStartedPage> createState() => _GetStartedPageState();
@@ -139,6 +143,11 @@ class _GetStartedPageState extends State<GetStartedPage> {
             key: const Key('get-started-memory'),
             padding: const EdgeInsets.only(top: StorybookSpacing.medium),
             child: Semantics(container: true, child: widget.memory),
+          ),
+        if (state != null && widget.voice != null)
+          Padding(
+            padding: const EdgeInsets.only(top: StorybookSpacing.medium),
+            child: Semantics(container: true, child: widget.voice),
           ),
       ],
       footer: TextButton(
