@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-12-26 (main c77fd7dc). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
+Last updated 2026-12-26 (main 22268306). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
 
 AzeRPG installs directly: an Android APK and a Windows installer from the GitHub Releases page ([ADR-010](decisions/ADR-010-standalone-distributions.md)). Google Play distribution is on hold (#251, #656).
 
@@ -47,6 +47,7 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 - **Random encounters and fights:** a small request before each reply places the scene on a danger grid (#1080) and the engine rolls encounters (off by default), and in D&D 5e campaigns the engine rolls attacks, damage and healing (epic #1077: #1078, #1079, #1081). A bard can give a companion Bardic Inspiration (#1086), and a battle panel shows what everyone in a fight has left (#1089). The danger score is asked for before the reply instead of with it (#1129), trap or fall damage is kept on a turn with a rolled attack (#1113), and the player is told when a fight proposal is refused (#1114).
 - **Replies the app could not read or showed wrongly (2026-12-25, from the relationship playtest #1141):** state updates shown as story text (#1174), a story that opens with a speaker tag (#1181), a line with no closing quote mark (#1175), broken tags (#1176) and stray braces after speech (#1184). Characters have an optional pronouns field (#1177).
 - **A first turn that works (#1164):** a key is tested when it is saved, setup says when a model is paid, Groq is no longer suggested, and Google AI Studio's models no longer think until a reply is cut off ([note](../thoughts/shared/playtests/2026-12-25-1164-free-openrouter-models.md)).
+- **Repeated phrasing (#1241):** short refrains, full names said aloud and the player's words said back are named to the model, with a standing rule against saying the player's words back.
 
 ## Next up
 
@@ -57,9 +58,7 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
 ### Now
 
 1. **First-run baseline (#1169, first part only):** count taps, screens and minutes to a first reply before anything changes.
-2. **D&D 5e playtest (#1109):** done (#1206). Its faults are #1208 to #1213; trap damage and long rests (#1204) are fixed.
-3. **Secure storage upgrade checks (#1171):** the manual `flutter_secure_storage` checks on Windows and Android ([plan](plans/issue-590-secure-storage-upgrade.md)).
-4. **The user journeys' campaign type (#1161).**
+2. **Secure storage upgrade checks (#1171):** the manual `flutter_secure_storage` checks on Windows and Android ([plan](plans/issue-590-secure-storage-upgrade.md)).
 
 ### Next
 
@@ -69,8 +68,8 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
 4. **Negative attitudes (#1201):** cold, angsty, tsundere and difficult NPCs that stay that way. Closed: measured on live models, a line holding the card's manner made no visible difference and was not merged (#1222). One Difficult run on Qwen4 35B stayed in character on 7 turns of 10.
 5. **Get started (epic #1163):** the page (#1165) is merged (#1225), not yet tried by hand on a phone or with a screen reader. Memory enhancement (#1167) is merged (#1227); its device download check is #1228. Voice (#1166, merged in #1229) and backup and reading comfort (#1168, merged in #1230) are in; voice has not been tried on a device. Left: the rest of the new-player test (#1169), which needs a person.
 6. **In-world time (#1110):** in (#1232): a day and time of day that the reply moves, with a least time for plainly stated journeys, sleeps and waits. In playtests most unusual phrasing of a meal or a long journey still moved nothing. Nothing reads the clock for rests or durations yet.
-7. **D&D 5e, what #1109 supports.** A dead character still rolls checks (#1208), the player's attack can go to the companion (#1209), a failed check can give the treasure (#1210), a potion turn can loop (#1211), a trap turn can roll no save (#1212), and a short rest is refused for a wrong hit die (#1213). The story contradicting the dice is #1111.
-8. **Traps and hazards the engine keeps (#1128):** the engine can keep one, but nothing asks for or rolls one yet ([plan](plans/issue-1128-hazards.md)). A trap the story sets is remembered with its save and severity; the check decision only says which one the player's action meets, and the engine rolls. It adds no request to a turn. The two faults to fix first are fixed: a save written as a skill (#1236) and a trap that became a foe (#1237). It is also the way to get rolls for traps late in a campaign (#1238).
+7. **D&D 5e, what #1109 supports (#1206).** Fixed: a dead character no longer rolls checks or acts (#1208), a trap turn answered in prose still rolls its save (#1212), a short rest is no longer refused for a wrong hit die (#1213), a save written as a skill is rolled as a saving throw (#1236), and a trap is no foe and a fight the player leaves ends (#1237). Open: the player's attack can go to the companion, so nothing is rolled (#1209); a failed check can give the treasure (#1210); a potion turn can loop to the output limit (#1211); DeepSeek V4.1 Flash stops rolling for traps late in a campaign (#1238); and with reasoning on, its story replies can hit the output limit (#1239). The story contradicting the dice is #1111.
+8. **Traps and hazards the engine keeps (#1128):** in progress. Steps 1 and 2 of the [plan](plans/issue-1128-hazards.md) are built, but nothing in play uses them yet: the engine can keep a hazard, and no prompt asks for one or rolls one. A trap the story sets is to be remembered with its save and severity; the check decision only says which one the player's action meets, and the engine rolls, with no added request. It is also the way to get rolls for traps late in a campaign (#1238).
 
 ### Later
 
