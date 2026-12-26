@@ -412,8 +412,12 @@ void main() {
 
   testWidgets('a download goes on after the screen is left, and a failed one '
       'can be tried again', (tester) async {
-    var answer = Completer<http.Response>();
-    final meaning = search(client: MockClient((_) => answer.future));
+    // Made by the request, so it completes in the real zone the download
+    // runs in.
+    Completer<http.Response>? answer;
+    final meaning = search(
+      client: MockClient((_) => (answer = Completer()).future),
+    );
     await tester.runAsync(meaning.load);
 
     Future<void> show() => tester.pumpWidget(
@@ -424,10 +428,12 @@ void main() {
     Future<({Future<void> done})> startDownload() async {
       late Future<void> done;
       await tester.runAsync(() async {
+        answer = null;
         done = meaning.install();
-        while (meaning.store.state is! KokoroDownloading) {
+        for (var i = 0; i < 2000 && answer == null; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 5));
         }
+        expect(answer, isNotNull, reason: 'the download asked for its file');
       });
       return (done: done);
     }
@@ -437,17 +443,16 @@ void main() {
     expect(find.text('Downloading'), findsOneWidget);
     expect(find.byKey(const Key('memory-model-cancel')), findsOneWidget);
     await tester.runAsync(() async {
-      answer.complete(http.Response('', 500));
+      answer!.complete(http.Response('', 500));
       await download.done;
     });
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('memory-model-retry')), findsOneWidget);
 
-    answer = Completer<http.Response>();
     download = await startDownload();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.runAsync(() async {
-      answer.complete(http.Response.bytes(_bytes, 200));
+      answer!.complete(http.Response.bytes(_bytes, 200));
       await download.done;
     });
     await show();
