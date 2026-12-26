@@ -146,6 +146,54 @@ not the cause. Over both replays Haiku with the draw follows the player worse, 6
 versions share is that the action is fixed before the reply is written, which may be the cause; that
 is not tested.
 
+### Refrains, full names and the player's words said back (#1241)
+
+A real story on DeepSeek flash kept returning to two-word refrains and quoting the player; the
+check then counted only runs of four words or more and named nothing in it. #1241 adds refrains of
+two or three words, a full name said aloud, and the player's words said back.
+
+Played 2026-12-26 on `~deepseek/deepseek-flash-latest` with
+`client/tool/playtest/refrain_playtest_test.dart`: three stories in which the player speaks, an
+opening and 12 lines each, 6 runs a story, from `main` and from the #1241 branch (216 replies to a
+player line each; about $0.10 a version). Counted by `refrain_report.py`.
+
+| | main | #1241 |
+| --- | --- | --- |
+| Replies that say the player's words back | 65% | 51% |
+| The same, on turns where the note about it was due | 71% (104 of 146) | 43% (58 of 135) |
+| A refrain that was due to be named is still in the next reply | 23% (78 of 344) | 7% (21 of 298) |
+| The premise's own span of years, when due to be named | 29% (23 of 80) | 2% (1 of 62) |
+| Refrains a story (in 3 or more of its 13 replies) | 8.7 | 6.3 |
+| Words a reply | 170 | 170 |
+
+- **A named refrain goes.** It comes back once it has left the last eight replies: a story still
+  says its premise's span of years in about as many replies overall (67 against 57).
+- **Saying the player's words back falls by about a third where the note is sent, and stays
+  common.** Nearly all of it is a short spoken line made of the player's words.
+- The player's full name was not said aloud in either version (0 and 1 reply), so that part is
+  untested.
+- No reply mentioned the note. Reply length did not change.
+- One model, one run of each version, scripted lines: the size of each difference is rough.
+
+**A standing rule after the player's action.** 43% was not good enough for the owner, who asked for
+a cleaner directive. `echoDirective` (`narration_style.dart`) is now sent on every turn of a story
+with a player, straight after "Player action: …" and before the wording note; about 60 tokens.
+Played the same day, same stories and model:
+
+| Replies that say the player's words back | All 216 | Lines 5 to 12 |
+| --- | --- | --- |
+| main | 65% (141) | 69% |
+| The note alone (above) | 51% (111) | 47% |
+| The rule and the note | **13% (28)** | 13% |
+| The rule alone | 19% (41) | 20% |
+
+- The rule does most of it. With the note as well it was a little lower (28 against 41 replies),
+  which one run of each cannot tell from chance; both are kept.
+- Reply length (171 words) and spoken lines a reply (3.9 against 3.8) did not change, and no reply
+  mentioned the rule. Refrains a story: 6.9.
+- Not tried: other wordings of the rule, other models, and a player who asks about a named thing,
+  where a character has to use the player's word to answer.
+
 ## Next
 
 1. Done: NPC actions was removed, as three versions were played and none beat having no draw.

@@ -144,6 +144,8 @@ void main() {
     await play(provider([_reply('It begins.')]), 'o1', opening: true);
     expect(requests, hasLength(1));
     expect(system(0), isNot(contains(told)));
+    // An opening has no player action to say back (#1241).
+    expect(user(0), isNot(contains('Do not echo')));
   });
 
   test('overused wording is named from the third reply on, for free', () async {
@@ -159,11 +161,16 @@ void main() {
     final trace = await play(turns, 't3');
     expect(requests, hasLength(4));
     expect(trace.overusedWordings, greaterThan(0));
-    // Last of all, after the player's action.
+    // Last of all, after the player's action and the rule that follows it
+    // on every turn (#1241).
+    final directive = RegExp.escape(echoDirective('Ari'));
     expect(
       user(3),
-      matches(RegExp('Player action: Ari walks on.\\n+$overused')),
+      matches(
+        RegExp('Player action: Ari walks on.\\n+$directive\\n+$overused'),
+      ),
     );
+    expect(user(0), endsWith(echoDirective('Ari')));
     expect(user(3), contains('"taps the brass rail with one'));
   });
 

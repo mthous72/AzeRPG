@@ -114,6 +114,8 @@ void main() {
         prompt,
         contains('Game master direction: Edrin hands over the key.'),
       );
+      // A direction is not said to anyone, so nothing can say it back (#1241).
+      expect(prompt, isNot(contains('Do not echo')));
       expect(prompt, contains('Primary NPC: Edrin'));
     });
 

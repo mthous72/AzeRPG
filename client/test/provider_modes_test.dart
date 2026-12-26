@@ -108,7 +108,10 @@ void main() {
       // One system message, then one user message (#527).
       expect([for (final m in messages) m['role']], ['system', 'user']);
       expect(messages[1]['content'], contains('Primary NPC: Edrin'));
-      expect(messages.last['content'], endsWith('Player action: ask Edrin'));
+      expect(
+        messages.last['content'],
+        contains('Player action: ask Edrin\n\nDo not echo the player action.'),
+      );
       final saved = await turns.loadTurns(campaignId);
       expect(saved.single.narration, 'Edrin raises the gate.');
       expect(await turns.loadRecap(campaignId), contains('1 turn'));

@@ -764,7 +764,14 @@ settling into the model's likeliest wording (`client/lib/engine/src/narration_va
 - **Opening:** when no card greeting or opening hook is used, one extra request asks for five ways
   to open and the engine draws one. If it fails, the story opens as before.
 - **Later replies:** the app counts the phrases, first words, gestures and endings the last replies
-  overused, and asks the narrator to leave them out. This makes no request.
+  overused, and asks the narrator to leave them out. This makes no request. It also counts
+  (#1241) refrains of two or three words that three replies share, a character's full name said
+  aloud in three of the last five replies, and replies whose speech says the player's own words
+  back (two of the last five). On DeepSeek flash a named refrain goes from the next reply, and
+  the full-name part is untested. Apart from this setting, every turn of a story with a player
+  ends its player action with a standing rule against saying the player's words back
+  (`echoDirective`), which took that from 65% of replies to 13%
+  ([playtest](../research/narration-variety.md)).
 - **Where**: the play screen's **Play settings**, under **Narration variety**, with Advanced
   features on. Kept on this device (`narration_variety:<campaign id>`).
 

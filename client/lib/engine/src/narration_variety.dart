@@ -6,9 +6,10 @@
 ///   several different ones and the engine draws one, each as likely as the
 ///   next: the same premise otherwise opens on the same sentence again and
 ///   again (`docs/research/narration-variety.md`).
-/// - What the last replies overused (phrases, first words, gestures, a kind
-///   of ending) is counted here, in code, and the model is told to leave it
-///   out of this reply. It makes no request.
+/// - What the last replies overused (phrases and short refrains, first
+///   words, gestures, a kind of ending, a full name said aloud, the player's
+///   words said back) is counted here, in code, and the model is told to
+///   leave it out of this reply. It makes no request.
 ///
 /// A device-only feature (ADR-009), so it has no parity fixtures.
 library;
@@ -34,8 +35,25 @@ const maxOpeningIdeaLength = 300;
 const varietyWindow = 8;
 const minVarietyReplies = 3;
 
-/// The most phrases named in one turn.
+/// The most phrases named in one turn, and the most of them that may be
+/// refrains: runs of fewer than [longPhraseWords] words (#1241).
 const maxOverusedPhrases = 6;
+const maxOverusedRefrains = 3;
+
+/// The fewest words of a phrase, and the fewest of one that is no refrain.
+const minPhraseWords = 2;
+const longPhraseWords = 4;
+
+/// How many of the last five replies must say the player's words back for
+/// it to be a habit (#1241), and the fewest of the player's own words a
+/// reply's speech shares when no short line is made of them.
+const minEchoReplies = 2;
+const minEchoWords = 3;
+
+/// The most words of a spoken line that can be a retort made of the
+/// player's words, and the fewest letters of a word that counts as theirs.
+const maxRetortWords = 3;
+const minEchoWordLength = 4;
 
 /// The messages that ask for different ways to open a story with [premise].
 /// [cast] are its characters, one line each; [player] is the player
@@ -150,12 +168,58 @@ const _plain = {
   'were', 'what', 'who', 'with', 'you', 'your', //
 };
 
+/// Everyday words that, with the plain ones, cannot make a refrain: two or
+/// three words are a habit only when two of them are none of these (#1241).
+const _everyday = {
+  'about', 'again', 'all', 'am', 'back', 'can', 'could', 'did', 'do', //
+  'does', 'down', 'here', 'how', 'i', 'if', 'just', 'like', 'me', 'more',
+  'my', 'no', 'now', 'off', 'only', 'over', 'said', 'say', 'says', 'should',
+  'so', 'still', 'than', 'though', 'too', 'us', 'very', 'we', 'when',
+  'where', 'which', 'why', 'will', 'would', //
+};
+
 final _word = RegExp(r"[\p{L}\p{N}]+(?:['’][\p{L}]+)*", unicode: true);
 
 List<String> _words(String text) => [
   for (final match in _word.allMatches(text.toLowerCase()))
     match[0]!.replaceAll('’', "'"),
 ];
+
+final _spoken = RegExp('["“]([^"”]*)["”]');
+
+/// The spoken lines of [narration]: what stands between quotation marks.
+List<String> _speech(String narration) => [
+  for (final match in _spoken.allMatches(narration)) match[1]!,
+];
+
+/// What the player does or thinks (between asterisks) and their notes to
+/// the narrator (between parentheses): see `playerInputConventions`.
+final _aside = RegExp(r'\*[^*]*\*|\(+[^()]*\)+');
+
+/// Whether the speech of [narration] says back what the player said in
+/// [action]: a short line made of the player's own words, or
+/// [minEchoWords] of them over all its lines. [known] are plain words and
+/// names, which are nobody's own.
+bool _saysBack(String narration, String action, Set<String> known) {
+  final theirs = {
+    for (final word in _words(action.replaceAll(_aside, ' ')))
+      if (word.length >= minEchoWordLength && !known.contains(word)) word,
+  };
+  if (theirs.isEmpty) return false;
+  final shared = <String>{};
+  for (final line in _speech(narration)) {
+    final words = _words(line);
+    final own = words.where((word) => !known.contains(word)).toList();
+    final taken = own.where(theirs.contains).toList();
+    if (taken.isNotEmpty &&
+        taken.length == own.length &&
+        words.length <= maxRetortWords) {
+      return true;
+    }
+    shared.addAll(taken);
+  }
+  return shared.length >= minEchoWords;
+}
 
 /// What the latest of [narrations] (oldest first) overuse.
 class OverusedWording {
@@ -164,9 +228,12 @@ class OverusedWording {
     this.starts = const [],
     this.gestures = const [],
     this.endsOnSpeech = false,
+    this.fullNames = const [],
+    this.saysPlayerBack = false,
   });
 
-  /// Wordings of four words or more that at least three replies share.
+  /// Wordings that at least three replies share: of four words or more,
+  /// and refrains of two or three (#1241).
   final List<String> phrases;
 
   /// First words that at least three of the last five replies share.
@@ -179,42 +246,76 @@ class OverusedWording {
   /// Whether nearly every recent reply ended on a spoken line.
   final bool endsOnSpeech;
 
+  /// Characters whose full name is said aloud in at least three of the
+  /// last five replies (#1241).
+  final List<String> fullNames;
+
+  /// Whether the recent replies keep saying the player's words back to
+  /// them (#1241).
+  final bool saysPlayerBack;
+
   int get count =>
-      phrases.length + starts.length + gestures.length + (endsOnSpeech ? 1 : 0);
+      phrases.length +
+      starts.length +
+      gestures.length +
+      fullNames.length +
+      (endsOnSpeech ? 1 : 0) +
+      (saysPlayerBack ? 1 : 0);
 }
 
 /// Reads [narrations] (oldest first) for what they overuse. [names], the
 /// characters' and places' names, are not wording: a phrase that is a name
 /// and plain words is left out.
+///
+/// [people] are the characters' names: one of several words that the
+/// replies keep saying aloud is named. [actions] are the player's actions
+/// the [narrations] answered, one each, and are read for words the replies
+/// say back; a game master's directions are not given. [action] is the
+/// player's action this turn: a refrain made of its words is what the
+/// player is asking about, and is left out.
 OverusedWording overusedWording(
   List<String> narrations, {
   Iterable<String> names = const [],
+  Iterable<String> people = const [],
+  List<String> actions = const [],
+  String action = '',
 }) {
-  final told = [
-    for (final text in narrations)
-      if (stripSpeakerTags(text).trim() case final plain when plain.isNotEmpty)
-        plain,
-  ];
+  final answered = actions.length == narrations.length;
+  final told = <String>[];
+  final asked = <String>[];
+  for (var i = 0; i < narrations.length; i++) {
+    final plain = stripSpeakerTags(narrations[i]).trim();
+    if (plain.isEmpty) continue;
+    told.add(plain);
+    asked.add(answered ? actions[i] : '');
+  }
   if (told.length < minVarietyReplies) return const OverusedWording();
   final recent = told.length <= varietyWindow
       ? told
       : told.sublist(told.length - varietyWindow);
   final last = recent.length <= 5 ? recent : recent.sublist(recent.length - 5);
+  final lastAsked = asked.sublist(asked.length - last.length);
   final known = {
     ..._plain,
-    for (final name in names)
+    for (final name in [...names, ...people])
       for (final word in _words(name)) ...[word, "$word's"],
   };
+  final current = _words(action).toSet();
 
   // Each phrase counts once a reply, so one reply cannot make a habit.
   final replies = <String, int>{};
   for (final text in recent) {
     final words = _words(text);
     final here = <String>{};
-    for (var size = 4; size <= 6; size++) {
+    for (var size = minPhraseWords; size <= 6; size++) {
       for (var i = 0; i + size <= words.length; i++) {
         final phrase = words.sublist(i, i + size);
-        if (phrase.where((word) => !known.contains(word)).length < 2) continue;
+        final own = phrase.where((word) => !known.contains(word));
+        if (own.length < 2) continue;
+        if (size < longPhraseWords) {
+          final telling = own.where((word) => !_everyday.contains(word));
+          if (telling.length < 2 || telling.every(current.contains)) continue;
+        }
         here.add(phrase.join(' '));
       }
     }
@@ -233,10 +334,15 @@ OverusedWording overusedWording(
         return longest != 0 ? longest : a.$1.compareTo(b.$1);
       });
   final phrases = <String>[];
+  var refrains = 0;
   for (final (phrase, _) in shared) {
     if (phrases.length == maxOverusedPhrases) break;
     // Overlapping cuts of one wording are named once.
     if (phrases.any((kept) => _overlap(kept, phrase))) continue;
+    if (phrase.split(' ').length < longPhraseWords) {
+      if (refrains == maxOverusedRefrains) continue;
+      refrains++;
+    }
     phrases.add(phrase);
   }
 
@@ -261,14 +367,38 @@ OverusedWording overusedWording(
     endsOnSpeech:
         last.where((text) => RegExp('["”]\\s*\$').hasMatch(text)).length >=
         habit,
+    fullNames: [
+      for (final name in {for (final name in people) _words(name).join(' ')})
+        if (name.contains(' ') &&
+            last.where((text) => _saysName(text, name)).length >=
+                minVarietyReplies)
+          name,
+    ],
+    saysPlayerBack:
+        [
+          for (var i = 0; i < last.length; i++)
+            if (_saysBack(last[i], lastAsked[i], known)) i,
+        ].length >=
+        minEchoReplies,
   );
 }
 
-/// Whether [a] and [b] share three words in a row.
+/// Whether a spoken line of [narration] has [name], given in lower case.
+bool _saysName(String narration, String name) =>
+    _speech(narration)
+        .any((line) => ' ${_words(line).join(' ')} '.contains(' $name '));
+
+/// Whether [a] and [b] share three words in a row, or two when either is a
+/// refrain.
 bool _overlap(String a, String b) {
   final words = b.split(' ');
-  for (var i = 0; i + 3 <= words.length; i++) {
-    if (' $a '.contains(' ${words.sublist(i, i + 3).join(' ')} ')) return true;
+  final short =
+      words.length < longPhraseWords || a.split(' ').length < longPhraseWords;
+  final run = short ? 2 : 3;
+  for (var i = 0; i + run <= words.length; i++) {
+    if (' $a '.contains(' ${words.sublist(i, i + run).join(' ')} ')) {
+      return true;
+    }
   }
   return false;
 }
@@ -287,6 +417,11 @@ String overusedWordingText(OverusedWording wording) {
     for (final phrase in wording.phrases) '- the words "$phrase"',
     for (final gesture in wording.gestures) '- $gesture',
     if (wording.endsOnSpeech) '- a spoken line at its end',
+    for (final name in wording.fullNames)
+      '- anyone saying the whole name "$name" aloud',
+    if (wording.saysPlayerBack)
+      '- anyone saying the player\'s words back to them, as a retort, a '
+          'question or a quotation: they answer in words of their own',
     'Do not swap one for a near copy: show something else, particular to '
         'this moment. What the player just asked about or named may still be '
         'said. Never mention this note. Reply in the same format as always.',
