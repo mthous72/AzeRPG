@@ -1,14 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../engine/src/content_limits.dart' show Heat;
-import '../../services/settings/explicit_mode_store.dart';
+import '../engine/src/content_limits.dart' show Heat;
+import '../services/settings/explicit_mode_store.dart';
 
 /// The Explicit mode sub-menu of Content limits (#676): one switch, off by
 /// default, and a line saying the model provider's own policies still
 /// apply.
 ///
 /// The first time it is turned on on this device, it asks for the 18+
-/// confirmation ([ExplicitModeStore.question]); Cancel leaves it off. After
+/// confirmation ([question]); Cancel leaves it off. After
 /// that it just turns on. It is only built when the build offers Explicit
 /// mode: a build without it gets no [ExplicitModeStore].
 class ExplicitModeSection extends StatefulWidget {
@@ -35,6 +35,10 @@ class ExplicitModeSection extends StatefulWidget {
   final ValueChanged<String>? onHeatChanged;
   final bool enabled;
 
+  /// The 18+ confirmation's question.
+  static const question =
+      'Explicit mode is for adults only. Are you 18 or older?';
+
   /// The line about what the app cannot control.
   static const providerNote =
       "Your model provider's own policies and filters "
@@ -60,7 +64,7 @@ class _ExplicitModeSectionState extends State<ExplicitModeSection> {
           context: context,
           builder: (context) => AlertDialog(
             title: const Text('Explicit mode'),
-            content: const Text(ExplicitModeStore.question),
+            content: const Text(ExplicitModeSection.question),
             actions: [
               TextButton(
                 key: const Key('explicit-mode-cancel'),

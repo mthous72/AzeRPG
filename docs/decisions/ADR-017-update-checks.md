@@ -33,7 +33,7 @@ builds apart; a build is told apart by its commit (`AZERPG_BUILD`).
    pilots. Test builds (`pr-…-dev.N`, `epic-…-dev.N`) and drafts are never offered.
 3. **No check without a channel.** A development build, or a build with an empty channel, makes
    no request. A future Google Play build leaves the channel empty, because Play updates the
-   app ([#251](https://github.com/mthous72/AzeRPG/issues/251), on hold).
+   app ([#251](https://github.com/mthous72/AzeRPG/issues/251)).
 4. **The download link is never built into the app.** Each check reads it from the newest
    release's files for the platform: on Android
    the `.apk` for the device's CPU type (`Build.SUPPORTED_ABIS`, never the `.aab`; the release

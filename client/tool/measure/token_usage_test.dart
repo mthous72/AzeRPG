@@ -38,7 +38,6 @@ import 'dart:io';
 import 'package:azerpg_client/engine/engine.dart'
     show
         ContextAssembly,
-        HeatStyle,
         charsPerToken,
         estimateTokens,
         historyTokenBudget,
@@ -49,6 +48,7 @@ import 'package:azerpg_client/engine/engine.dart'
         storySummaryOutputTokens;
 import 'package:azerpg_client/engine/engine.dart'
     show maxFactsInPrompt, maxPinnedFacts, maxKnownPlacesInPrompt;
+import 'package:azerpg_client/explicit/heat_text.dart' show HeatStyle;
 import 'package:azerpg_client/services/turns/device_turn_engine.dart';
 import 'package:azerpg_client/services/turns/last_prompt.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';

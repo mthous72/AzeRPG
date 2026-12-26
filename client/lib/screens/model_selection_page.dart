@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../explicit_feature.dart';
 import '../services/campaign_prompt_settings.dart' show defaultModel;
 import '../services/model_router.dart';
 import '../services/openrouter_model_catalog.dart';
@@ -10,7 +11,6 @@ import '../theme/storybook_theme.dart';
 import 'widgets/messages.dart';
 import 'widgets/model_picker.dart';
 import 'widgets/provider_model_picker.dart' show modelDetails;
-import 'widgets/refusal_flag_notice.dart';
 
 /// What [ModelSelectionPage] pops: a provider and one of its models. A null
 /// [provider] is the slot's "none" choice ("Same as story turns"); a blank
@@ -340,7 +340,11 @@ class _ModelSelectionPageState extends State<ModelSelectionPage> {
     final provider = _provider;
     return store == null || provider == null || id == null
         ? null
-        : RefusalFlagNotice(store: store, provider: provider, model: id);
+        : explicitFeature?.refusalNotice(
+            store: store,
+            provider: provider,
+            model: id,
+          );
   }
 
   /// The default model's row, then the models that match the search.

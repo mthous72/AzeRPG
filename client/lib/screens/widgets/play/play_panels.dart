@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../explicit_feature.dart';
 import '../../../services/campaigns/content_limits_service.dart';
 import '../../../services/campaign_prompt_settings.dart' show ModelChoice;
 import '../../../services/settings/refusal_flag_store.dart';
 import '../content_limits_editor.dart';
 import '../play_style_choice.dart';
-import '../refusal_flag_notice.dart';
 
 /// The campaign's play style, as a section of the play settings sheet
 /// (#953). [onSave] gets the style chosen.
@@ -153,12 +153,13 @@ class _ContentLimitsPanelState extends State<ContentLimitsPanel> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       if (_cast?.ages.playerIsMinor ?? false)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 12),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
           child: Text(
-            'Your character is under 18, so romance and Explicit mode stay '
-            'off, whatever is chosen here.',
-            key: Key('content-limits-minor'),
+            explicitFeature?.playerIsMinorNote ??
+                'Your character is under 18, so romance stays off, whatever '
+                    'is chosen here.',
+            key: const Key('content-limits-minor'),
           ),
         ),
       ContentLimitsEditor(
@@ -175,11 +176,11 @@ class _ContentLimitsPanelState extends State<ContentLimitsPanel> {
       if (_limits.explicitMode &&
           widget.refusals != null &&
           widget.storyModel?.model != null)
-        RefusalFlagNotice(
+        ?explicitFeature?.refusalNotice(
           store: widget.refusals!,
           provider: widget.storyModel!.provider,
           model: widget.storyModel!.model!,
-          message: RefusalFlagNotice.campaignMessage,
+          inCampaign: true,
         ),
       const SizedBox(height: 12),
       const Text('Applies from the next turn.'),

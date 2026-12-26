@@ -239,4 +239,4 @@ AzeRPG is free software under the GNU Affero General Public License v3.0 (AGPL-3
 
 ## Roadmap
 
-[docs/roadmap.md](docs/roadmap.md) has the milestones and the order of the remaining work. The pilot and MVP release gate (#252), the rest of the storybook play screen (#339) and Google Play distribution (#251) are on hold.
+[docs/roadmap.md](docs/roadmap.md) has the milestones and the order of the remaining work. The pilot and MVP release gate (#252) and the rest of the storybook play screen (#339) are on hold. Work towards Google Play distribution (#251) has started.

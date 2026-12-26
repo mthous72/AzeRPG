@@ -2,7 +2,7 @@
 
 Last updated 2026-12-26 (main 22268306). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
 
-AzeRPG installs directly: an Android APK and a Windows installer from the GitHub Releases page ([ADR-010](decisions/ADR-010-standalone-distributions.md)). Google Play distribution is on hold (#251, #656).
+AzeRPG installs directly: an Android APK and a Windows installer from the GitHub Releases page ([ADR-010](decisions/ADR-010-standalone-distributions.md)). Work towards Google Play distribution has started (#251, #656); nothing is published there yet.
 
 ## Milestones
 
@@ -13,7 +13,7 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 | M2 — Character System | Done | Markdown, JSON and PNG card import; validation; repair; provenance; NPC management. | — |
 | M3 — Living Campaign | Done | Campaign briefs, Acts, scenes, beats, outline review, adaptive progression and pacing, run by the on-device engine ([ADR-009](decisions/ADR-009-engine-on-device.md)). | — |
 | M4 — Narrative Rules and Continuity | Done | Narrative checks, NPC state, memories, relationships, journal, timeline, recaps and continuity warnings. | — |
-| M5 — Android Beta | Done, except Google Play (on hold) | Crash reporting, performance checks before and after M7 (#362), and local-first storage. Every build is standalone, so there is no staging deployment. | #251 Play app ID, signing and testing track *(on hold)*; #656 report an AI reply in the app, a Play requirement *(on hold)* |
+| M5 — Android Beta | Done, except Google Play | Crash reporting, performance checks before and after M7 (#362), and local-first storage. Every build is standalone, so there is no staging deployment. | #251 Play app ID, signing and testing track *(started)*; #656 report an AI reply in the app, a Play requirement |
 | M6 — MVP Release | On hold | Rehearse a rollback, run the release gate with a pilot user, and fold in their feedback. See [release-and-rollback.md](operations/release-and-rollback.md). | #370 rollback rehearsal *(on hold)*; #252 pilot and MVP release gate *(on hold)* |
 | M7 — Pretty UI | Mostly done | The storybook look: parchment theme and serif fonts, book art, the open-book frame, a main menu of closed books, page-turn transitions, the credits screen, and the play screen in the open book (#746 to #750: book prose, quill composer, marginal notes). Left: chapter breaks and art polish. | #339 storybook play screen epic and its children #751 chapter breaks, #363 art polish and #367 full-resolution art sources *(all on hold)* |
 | M8 — Interactive Map | Done | Places the story visits, proposed by turns, laid out on a map, listed in a Places page and corrected by hand ([ADR-011](decisions/ADR-011-locations-and-map.md)). Outline scenes name their places (#352), places come from character cards (#356) and lorebook files (#357), and existing campaigns can build a map (#355). | — |

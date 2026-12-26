@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../explicit_feature.dart';
 import '../engine/engine.dart'
     show characterSheetKey, characterSheetOf, cutText;
 import '../services/characters/card_repair.dart';
@@ -313,7 +314,7 @@ class _EditorForm extends StatelessWidget {
         _field(CardField.description, maxLines: long),
         _field(
           CardField.age,
-          helper: 'Explicit mode needs every character 18 or over. Under 18 turns romance off.',
+          helper: explicitFeature?.ageHelper ?? 'Under 18 turns romance off.',
         ),
         _field(
           CardField.pronouns,

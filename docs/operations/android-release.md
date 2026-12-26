@@ -5,9 +5,9 @@ the build number, Google Play's internal testing track and the check that an upd
 player's campaigns. [release-and-rollback.md](release-and-rollback.md) covers problem reports and
 rollback, and [android-device-smoke.md](../android-device-smoke.md) the device checks.
 
-**Google Play is on hold (#251).** AzeRPG is not published there and nothing is uploaded. The Play
-parts of this page (the Play Console checklist, the testing track and the upgrade check) are kept
-for when the hold is lifted.
+**Google Play (#251):** the hold was lifted on 2026-12-26. AzeRPG is not published there yet and
+nothing is uploaded. Do not upload a bundle from `tools/check.ps1 -Release` as it is: it is not a
+Play build (see the checklist below).
 
 ## Signing key
 
@@ -73,7 +73,7 @@ APKs are about 24 MB (arm64-v8a 24.3, armeabi-v7a 23.2, x86_64 25.7). The arm64 
 `azerpg-android-<commit>.apk`; the others add `.armeabi-v7a` or `.x86_64`. The dot matters: a release lists its files by name, and builds before #1015 offer the first `.apk`, which must be the arm64 one. Compressed libraries are
 extracted at install, so the app takes about 55 MB on the phone besides the APK.
 
-## Play and direct installs (Play on hold, #251)
+## Play and direct installs (#251)
 
 Play installs are signed with Google's app signing key; APKs from `check.ps1` with the upload
 key. Android refuses to install one over the other, and refuses a lower version code over a
@@ -91,7 +91,7 @@ on. Backup is limited to 25 MB per app; a larger database is not backed up, and 
 own backups (**Tools › Back up everything**, #560, in both modes) and exports are the safety
 net.
 
-## Play Console checklist (owner, on hold, #251)
+## Play Console checklist (owner, #251)
 
 Before any upload, note that `tools/check.ps1 -Release` builds the bundle like the direct-install
 APKs: with the update check on (pass `-UpdateChannel ''` to leave it out) and with Explicit mode in
@@ -130,7 +130,7 @@ In this order, with a tick and date when done:
 | Upload certificate SHA-256 | |
 | App signing certificate SHA-256 | |
 
-## Upgrade check (on hold, #251)
+## Upgrade check (#251)
 
 After the first internal release is installed on a device and has a campaign with turns: build
 again (`-Release`, later build number), upload the new bundle to the same track, update the app

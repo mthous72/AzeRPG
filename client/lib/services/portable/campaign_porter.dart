@@ -1,3 +1,4 @@
+import '../../explicit_feature.dart';
 import '../campaign_setting_keys.dart';
 
 import 'dart:typed_data';
@@ -113,9 +114,10 @@ class ImportResult {
   /// are none.
   String? get explicitModeMessage => explicitModeOff.isEmpty
       ? null
-      : 'Explicit mode was turned off for '
-            '${explicitModeOff.map((title) => '"$title"').join(', ')}: this '
-            'device has not confirmed that you are 18 or older.';
+      : explicitFeature?.importedOffMessage(explicitModeOff) ??
+            'Content limits were changed for '
+                '${explicitModeOff.map((title) => '"$title"').join(', ')}. '
+                'Check them before you play.';
 
   /// Whether the file was a full backup (#560).
   final bool backup;

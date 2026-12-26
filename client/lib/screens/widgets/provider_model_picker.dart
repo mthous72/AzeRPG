@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../explicit_feature.dart';
 import '../../services/campaign_prompt_settings.dart' show defaultModel;
 import '../../services/model_router.dart';
 import '../../services/openrouter_model_catalog.dart';
@@ -10,7 +11,6 @@ import '../../theme/storybook_theme.dart';
 import 'messages.dart';
 import 'model_picker.dart';
 import 'picker_dialog.dart';
-import 'refusal_flag_notice.dart';
 
 /// A provider and one of its models (#446): the provider, from those with a
 /// saved key, then its model. OpenRouter's models are chosen from its
@@ -128,13 +128,14 @@ class _ProviderModelFieldState extends State<ProviderModelField> {
   /// model is OpenRouter's default.
   Widget _flagNotice(String provider, String model) {
     final store = widget.router.refusalFlags;
-    return store == null
-        ? const SizedBox.shrink()
-        : RefusalFlagNotice(
+    final notice = store == null
+        ? null
+        : explicitFeature?.refusalNotice(
             store: store,
             provider: provider,
             model: model.isEmpty ? defaultModel : model,
           );
+    return notice ?? const SizedBox.shrink();
   }
 
   @override
@@ -338,7 +339,7 @@ class _CatalogModelFieldState extends State<_CatalogModelField> {
           ),
         if (widget.router.refusalFlags case final store?)
           if (model?.id ?? (chosenId.isEmpty ? null : chosenId) case final id?)
-            RefusalFlagNotice(
+            ?explicitFeature?.refusalNotice(
               store: store,
               provider: widget.providerId,
               model: id,

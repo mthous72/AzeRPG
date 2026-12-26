@@ -498,6 +498,12 @@ mode on with the default limits (fade to black, steer away) and its themes to av
 campaign keeps Explicit mode on only on a device that has had the 18+ confirmation; otherwise it
 is imported with it off, and the import message says so.
 
+Explicit mode's own code (the heat text, its switch, the refusal warning and the refusal fallback
+picker) is in `client/lib/explicit/`. Shared code reaches it only through
+`client/lib/explicit_feature.dart`, which is a constant null in a build without Explicit mode, so
+the release compiler leaves that folder out of the app. `client/test/explicit_boundary_test.dart`
+fails when other code imports it.
+
 ## House rules
 
 Each campaign on the device can have house rules (#670, `client/lib/engine/src/house_rules.dart`):
