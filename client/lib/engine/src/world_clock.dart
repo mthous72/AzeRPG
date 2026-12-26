@@ -139,10 +139,21 @@ final _across = RegExp(
 final _halfDay = RegExp(
   r'\b(ride|rode|travel|march|sail|hike|trek|walk|drive|drove|work|dig|dug|'
   r'search|spend|spent|read|train|practi[cs]e|fish|hunt|climb)\w*\b.*'
-  r'\b((until|till) (dusk|dark|nightfall|sundown|sunset|the sun (goes down|'
-  r'sets|went down))|most of the (day|afternoon|morning)|(the )?(whole|entire) '
+  r'\b(most of the (day|afternoon|morning)|(the )?(whole|entire) '
   r'(afternoon|morning|day)|all (afternoon|day)|(full|double) shift)\b',
 );
+
+/// Time spent that the line says runs into the evening.
+final _intoEvening = RegExp(
+  r'\b(ride|rode|travel|march|sail|hike|trek|walk|drive|drove|work|dig|dug|'
+  r'search|spend|spends|spent|wait|sit|sat|read|stud(y|ies)|train|practi[cs]e|'
+  r'fish|hunt|climb)\w*\b.*\b((until|till) (dusk|dark|nightfall|sundown|'
+  r'sunset|evening|the sun (goes down|sets|went down))|most of the evening|'
+  r'all evening|(the )?(whole|entire) evening)\b',
+);
+
+/// When the evening such a line ends in is reached: 7 in the evening.
+const _evening = 19 * 60;
 
 final _meal = RegExp(
   r'\b(eat|eats|eating|ate|have|having|share|shares|shared)\b'
@@ -205,11 +216,13 @@ final _doing = RegExp(
 );
 
 /// The least time [line], the player's own, plainly states is spent on this
-/// turn: minutes, and whether it sleeps to the next morning. Only clear
+/// turn: minutes, whether it sleeps to the next morning and whether it runs
+/// into the evening. Only clear
 /// English wording is read; anything else is left to the model.
-({int minutes, bool toMorning}) statedTime(String line) {
+({int minutes, bool toMorning, bool toEvening}) statedTime(String line) {
   var minutes = 0;
   var toMorning = false;
+  var toEvening = false;
   final spoken = line.toLowerCase().replaceAll('\u2019', "'");
   final sentences = [
     for (final sentence
@@ -220,6 +233,7 @@ final _doing = RegExp(
   // Going to sleep and waking are often two sentences.
   if (_sleeping.hasMatch(sentences.join(' '))) toMorning = true;
   for (final sentence in sentences) {
+    if (_intoEvening.hasMatch(sentence)) toEvening = true;
     if (_journey.hasMatch(sentence) || _halfDay.hasMatch(sentence)) {
       atLeast(timeAmounts['hours']!);
     }
@@ -241,7 +255,7 @@ final _doing = RegExp(
       atLeast(stated > _longest ? _longest : stated);
     }
   }
-  return (minutes: minutes, toMorning: toMorning);
+  return (minutes: minutes, toMorning: toMorning, toEvening: toEvening);
 }
 
 /// The most a player's line can move the clock: a week.
@@ -284,7 +298,12 @@ const _longest = 7 * 24 * 60;
     if (rest > minutes) minutes = rest;
   }
   final stated = statedTime(playerLine);
-  final least = stated.toMorning ? _toMorning(from) : stated.minutes;
+  var least = stated.toMorning ? _toMorning(from) : stated.minutes;
+  // Only from earlier the same day: an evening already reached stays.
+  if (stated.toEvening && !stated.toMorning && from.minute >= 5 * 60) {
+    final until = _evening - from.minute;
+    if (until > least) least = until;
+  }
   if (least > minutes) minutes = least;
   return (minutes: minutes, appliedId: id);
 }

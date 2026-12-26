@@ -67,7 +67,6 @@ void main() {
       'They ride over the pass to the lighthouse village, a long journey.': 240,
       'Ari waits on the dock for a good hour until the ferry comes in.': 60,
       'I spend the whole afternoon in the archives.': 240,
-      'march north until the sun goes down': 240,
       'I walk across town to the smithy.': 10,
       'We sit and share a long supper.': 60,
       'An hour later I have the kitchen clean.': 60,
@@ -111,6 +110,21 @@ void main() {
       timePassed([], playerLine: 'I wait for an hour.', inFight: true).minutes,
       0,
     );
+  });
+
+  test('time said to run into the evening reaches it', () {
+    int moved(String line, [WorldClock from = const WorldClock()]) =>
+        timePassed([], from: from, playerLine: line).minutes;
+    for (final line in [
+      'Ari spends the afternoon and most of the evening in the ledgers.',
+      'We walk until dark.',
+      'march north until the sun goes down',
+    ]) {
+      expect(moved(line), 11 * 60, reason: line);
+    }
+    // Already evening, or only spoken of: the clock is not wound on.
+    expect(moved('We walk until dark.', const WorldClock(minute: 20 * 60)), 0);
+    expect(moved('Shall we walk until dark?'), 0);
   });
 
   test('a rest takes its own time, and a fight none', () {
