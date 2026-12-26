@@ -18,6 +18,7 @@ import 'play_style.dart';
 import 'relationship_pace.dart';
 import 'relationship_status.dart';
 import 'fight.dart' show fightContract;
+import 'hazard_play.dart' show hazardContract;
 import 'py_text.dart';
 import 'schema.dart';
 import 'speaker_tags.dart';
@@ -478,6 +479,8 @@ ModelOverrides effectiveModelSettings(
 /// encounter (see `sceneDangerText`), goes after it.
 /// [fight], the fight under way (see `fightText`, #1081) or '' for none, adds
 /// [fightContract]; null when the campaign keeps none.
+/// [hazards], those at the current place (see `hazardsHereText`, #1128) or ''
+/// for none, adds [hazardContract]; null when the campaign keeps none.
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -522,6 +525,7 @@ LoadedCampaignContext loadCampaignContext({
   String worldClock = '',
   String deadPlayer = '',
   String? fight,
+  String? hazards,
   List<String> startingPrompts = const [],
   SpeakerCast? speakerCast,
   EngineEnv env = const EngineEnv(),
@@ -598,6 +602,7 @@ LoadedCampaignContext loadCampaignContext({
       if (locations) locationContract,
       if (locations) moveContract,
       if (fight != null) fightContract,
+      if (hazards != null) hazardContract,
       // Time in the story (#1110).
       if (worldClock.isNotEmpty) worldClockContract,
       if (continuity)
@@ -653,6 +658,7 @@ LoadedCampaignContext loadCampaignContext({
       if (campaignFacts && hiddenFacts.isNotEmpty) hiddenFacts,
       if (primary != null && npcPrivateNotes.isNotEmpty) npcPrivateNotes,
       if (locations && hiddenPlaces.isNotEmpty) hiddenPlaces,
+      if (hazards != null && hazards.isNotEmpty) hazards,
       if (locations && scenePlace.isNotEmpty) scenePlace,
       // The engine's draw of what the NPCs do (#835), chosen for this turn.
       if (openingIdea.isNotEmpty) openingIdea,

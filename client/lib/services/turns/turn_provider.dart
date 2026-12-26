@@ -330,6 +330,11 @@ class TurnTrace {
   /// How many traps and hazards the turn set (#1128), and why others were
   /// refused.
   int hazardsSet = 0;
+
+  /// How the action met a hazard and what came of it, as fixed words such as
+  /// `triggers: sprung`; `ignored` for an answer that could not be used, and
+  /// '' when it met none.
+  String hazardMet = '';
   String? hazardRejectionReasons;
 
   /// Whether the model's answer on a check could not be read. The turn is

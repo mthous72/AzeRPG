@@ -76,6 +76,7 @@ export 'src/rules.dart';
 export 'src/scene_presence.dart';
 export 'src/fight.dart';
 export 'src/fight_round.dart';
+export 'src/hazard_play.dart';
 export 'src/hazards.dart';
 export 'src/scene_danger.dart';
 export 'src/world_clock.dart';
