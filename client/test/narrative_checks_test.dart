@@ -152,6 +152,15 @@ void main() {
           expect(request.otherModifier, 5, reason: why);
         }
       }
+      // Nor is the word shown again on a saving throw.
+      for (final word in ['save', 'saving_throw']) {
+        expect(
+          parseCheckDecision(asks(kind: 'saving_throw', skill: word))
+              .decision!
+              .skill,
+          isNull,
+        );
+      }
       // Any other unknown skill is still a plain ability check.
       expect(
         parseCheckDecision(asks(skill: 'dodging')).decision!.kind,

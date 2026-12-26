@@ -261,7 +261,8 @@ const _saveNames = {'save', 'saving-throw'};
 ///   ability, whatever the kind (#1236).
 /// - Any other skill that is not a 5e skill is dropped, and the check is a
 ///   plain ability check of the named ability.
-/// - A saving throw's skill or save is kept as the model wrote it.
+/// - A saving throw's skill or save is kept as the model wrote it, unless it
+///   only says `save` or `saving_throw`, which the line already does.
 ///
 /// With [cast] (#848), the names of a game master story's characters, the
 /// reply's optional `character` is matched against them without regard to
@@ -318,7 +319,7 @@ CheckDecisionReply parseCheckDecision(String raw, {List<String>? cast}) {
   var rolled = ability;
   String? shown;
   if (kind == CheckKind.savingThrow) {
-    shown = named.isEmpty
+    shown = named.isEmpty || _saveNames.contains(skillKey(named))
         ? null
         : named.length > 100
         ? cutText(named, 100)
