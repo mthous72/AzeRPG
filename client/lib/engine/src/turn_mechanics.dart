@@ -526,7 +526,7 @@ MechanicalResult applyMechanicalProposals(
     onRejected: (proposal, rejection) =>
         rejected.add(RejectedMechanicalProposal(proposal, rejection.problem)),
     apply: (proposed, index) {
-      var proposal = proposed;
+      var proposal = _withoutUnused(proposed);
       final kind = proposal.payload['change'];
       if (harm != null && kind == MechanicalChangeType.damage) {
         if (harm.attacksRolled) return false;
@@ -900,6 +900,35 @@ String _describeAtZero(
   final failures = after.deathSaveFailures ?? 0;
   return '$name takes ${change.amount} damage while dying: a failed death '
       'save ($failures ${failures == 1 ? 'failure' : 'failures'}).';
+}
+
+/// [proposal] without the fields its change does not use (#1253). The
+/// instructions show the fields of damage, healing and conditions in one
+/// template, and models fill it in whole. An empty field says nothing, for any
+/// change. A condition named with damage or healing is kept, and so refused:
+/// it is a change of its own.
+TurnProposal _withoutUnused(TurnProposal proposal) {
+  final unused = switch (proposal.payload['change']) {
+    MechanicalChangeType.conditionAdded ||
+    MechanicalChangeType.conditionRemoved => const {'severity', 'with', 'by'},
+    MechanicalChangeType.healing => const {'severity'},
+    _ => const <String>{},
+  };
+  bool dropped(String key, Object? value) =>
+      unused.contains(key) ||
+      value == null ||
+      (value is String && pyStrip(value).isEmpty);
+  final payload = proposal.payload;
+  if (!payload.entries.any((entry) => dropped(entry.key, entry.value))) {
+    return proposal;
+  }
+  return TurnProposal.raw({
+    ...proposal.json,
+    'payload': {
+      for (final MapEntry(:key, :value) in payload.entries)
+        if (!dropped(key, value)) key: value,
+    },
+  });
 }
 
 const _allowedKeys = {'character', 'change', 'amount', 'condition'};
