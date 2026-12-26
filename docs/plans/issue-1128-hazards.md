@@ -1,6 +1,6 @@
 # Issue #1128: traps and hazards the engine keeps
 
-Status: proposed, 2026-12-26. Part of #1108. Nothing here is built.
+Status: rules agreed, 2026-12-26. Part of #1108. Nothing here is built.
 
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
@@ -126,11 +126,12 @@ Each is its own pull request, with its own child issue.
 DeepSeek V4.1 Flash. Proposed bar, to be agreed: a roll on at least 18 of 20, none going off on a turn
 that does not meet it, and none becoming a foe. Report the tokens and cost added to a turn.
 
-## For the owner to decide
-1. **All prompt wording**, before it is merged.
-2. **Does a save halve the damage, or avoid it?** The plan halves it for every hazard, which is simple.
-3. **Does a disarm that fails by 5 or more set the trap off?** The plan says yes.
-4. **How often should the story set traps?** The plan has it do so only where one fits, with no quota.
+## Decided by the owner (2026-12-26)
+1. A successful save halves the damage, for every hazard.
+2. A disarm that fails by 5 or more sets the trap off.
+3. The story sets a trap only where one fits, with no quota.
+
+Still for the owner: all prompt wording, before it is merged.
 
 ## Not in this plan
 - A local or second model for reading the player's input. If the check decision proves too slow or costly,
