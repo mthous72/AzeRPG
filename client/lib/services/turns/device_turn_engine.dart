@@ -677,6 +677,9 @@ class DeviceTurnEngine {
       model: model,
       history: turns,
       wordingNote: overusedWordingText(overused),
+      // A game master's direction is not said to anyone (#780), and an
+      // opening has no action to say back.
+      actionNote: opening || user == null ? '' : echoDirective(user.name),
       // In place of "Player action: …": the player has not acted.
       action: opening
           ? switch (openingGreeting) {

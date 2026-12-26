@@ -509,8 +509,11 @@ void main() {
         expect(at, lessThan(narrated));
         expect(asJson(played.prompts.single), sent(requests.last['messages']));
         expect(
-          played.prompts.single.messages.last.parts.last,
-          'Player action: open the gate',
+          played.prompts.single.messages.last.parts,
+          containsAllInOrder([
+            'Player action: open the gate',
+            echoDirective('Ari'),
+          ]),
         );
       },
     );
@@ -577,74 +580,73 @@ void main() {
   });
 
   group('direct prompt', () {
-    test(
-      'protected layers are system text; the campaign is user text',
-      () async {
-        await saveCampaignRows(
-          database,
-          campaignId,
-          campaign: {
-            'prompt_settings': {
-              'story_tone': 'Grim.',
-              'custom_instructions': 'Rhyme everything.',
-              'content_boundaries': 'No gore.',
-              'model_settings': {
-                'model': 'test/model',
-                'temperature': 0.2,
-                'max_output_tokens': 900,
-              },
+    test('protected layers are system text; the campaign is user text', () async {
+      await saveCampaignRows(
+        database,
+        campaignId,
+        campaign: {
+          'prompt_settings': {
+            'story_tone': 'Grim.',
+            'custom_instructions': 'Rhyme everything.',
+            'content_boundaries': 'No gore.',
+            'model_settings': {
+              'model': 'test/model',
+              'temperature': 0.2,
+              'max_output_tokens': 900,
             },
           },
-        );
+        },
+      );
 
-        await play(direct(['The gate opens.']), 'open the gate');
+      await play(direct(['The gate opens.']), 'open the gate');
 
-        // One system message, then one user message (#527).
-        final messages = requests.single['messages'] as List<dynamic>;
-        expect(
-          [for (final message in messages) message['role']],
-          ['system', 'user'],
-        );
-        final system = contents().first;
-        expect(system, startsWith('[engine]\n'));
-        expect(system, contains(structuredOutputContract));
-        expect(system, contains('[sx5]\n${Sx5Framework.builtIn.instructions}'));
-        expect(system, contains('[rules]\n$rulesInstructions'));
-        // Every turn asks for third-person narration with no closing menu.
-        expect(
-          system,
-          contains("Write the narration as the story's narrator."),
-        );
-        // The safety layer: the boundaries, then the always-on content limits.
-        // It ends the fixed text; the engine's per-turn text follows (#532).
-        expect(
-          system,
-          contains(
-            '[safety]\nNo gore.\n\n${contentLimitsText(null)}\n\n'
-            '[${ContextAssembly.turnHeading}]\n',
-          ),
-        );
-        // A model that is not Anthropic's is sent plain text, with no cache
-        // marker (#532).
-        expect(messages.first['content'], isA<String>());
-        expect(jsonEncode(requests.single), isNot(contains('cache_control')));
-        expect(
-          jsonEncode(requests.single),
-          isNot(contains(ChatMessage.cachedPrefixKey)),
-        );
-        expect(system, isNot(contains('Rhyme everything.')));
-        final context = contents()[1];
-        expect(context, contains('[campaign]\nAsh Coast\nA storm is coming.'));
-        expect(context, contains('Grim.'));
-        expect(context, contains('Rhyme everything.'));
-        expect(context, contains('User character: Ari\nA courier.'));
-        expect(context, contains('Primary NPC: Edrin\nThe harbor master.'));
-        expect(contents().last, endsWith('\n\nPlayer action: open the gate'));
-        expect(requests.single['model'], 'test/model');
-        expect(requests.single['temperature'], 0.2);
-        expect(requests.single['max_tokens'], 900);
-      },
-    );
+      // One system message, then one user message (#527).
+      final messages = requests.single['messages'] as List<dynamic>;
+      expect(
+        [for (final message in messages) message['role']],
+        ['system', 'user'],
+      );
+      final system = contents().first;
+      expect(system, startsWith('[engine]\n'));
+      expect(system, contains(structuredOutputContract));
+      expect(system, contains('[sx5]\n${Sx5Framework.builtIn.instructions}'));
+      expect(system, contains('[rules]\n$rulesInstructions'));
+      // Every turn asks for third-person narration with no closing menu.
+      expect(system, contains("Write the narration as the story's narrator."));
+      // The safety layer: the boundaries, then the always-on content limits.
+      // It ends the fixed text; the engine's per-turn text follows (#532).
+      expect(
+        system,
+        contains(
+          '[safety]\nNo gore.\n\n${contentLimitsText(null)}\n\n'
+          '[${ContextAssembly.turnHeading}]\n',
+        ),
+      );
+      // A model that is not Anthropic's is sent plain text, with no cache
+      // marker (#532).
+      expect(messages.first['content'], isA<String>());
+      expect(jsonEncode(requests.single), isNot(contains('cache_control')));
+      expect(
+        jsonEncode(requests.single),
+        isNot(contains(ChatMessage.cachedPrefixKey)),
+      );
+      expect(system, isNot(contains('Rhyme everything.')));
+      final context = contents()[1];
+      expect(context, contains('[campaign]\nAsh Coast\nA storm is coming.'));
+      expect(context, contains('Grim.'));
+      expect(context, contains('Rhyme everything.'));
+      expect(context, contains('User character: Ari\nA courier.'));
+      expect(context, contains('Primary NPC: Edrin\nThe harbor master.'));
+      expect(
+        contents().last,
+        contains(
+          '\n\nPlayer action: open the gate\n\nDo not echo the player action.',
+        ),
+      );
+      expect(requests.single['model'], 'test/model');
+      expect(requests.single['temperature'], 0.2);
+      expect(requests.single['max_tokens'], 900);
+    });
 
     test(
       "a campaign's own copy of a character is what the prompt uses (#515)",
@@ -683,23 +685,25 @@ void main() {
       expect(requests.single['max_tokens'], 2048);
     });
 
-    test(
-      'earlier turns come between the context and the action (#527)',
-      () async {
-        final provider = direct(['The quay is empty.', 'The gate opens.']);
-        await play(provider, 'look around');
-        await play(provider, 'open the gate');
+    test('earlier turns come between the context and the action (#527)', () async {
+      final provider = direct(['The quay is empty.', 'The gate opens.']);
+      await play(provider, 'look around');
+      await play(provider, 'open the gate');
 
-        final sent = contents();
-        expect(sent, hasLength(2));
-        final user = sent.last;
-        final earlier = user.indexOf('\n\n[Recent turns]\n');
-        expect(earlier, greaterThan(user.indexOf('[campaign]\n')));
-        expect(user.substring(earlier), contains('look around'));
-        expect(user.substring(earlier), contains('The quay is empty.'));
-        expect(user, endsWith('\n\nPlayer action: open the gate'));
-      },
-    );
+      final sent = contents();
+      expect(sent, hasLength(2));
+      final user = sent.last;
+      final earlier = user.indexOf('\n\n[Recent turns]\n');
+      expect(earlier, greaterThan(user.indexOf('[campaign]\n')));
+      expect(user.substring(earlier), contains('look around'));
+      expect(user.substring(earlier), contains('The quay is empty.'));
+      expect(
+        user,
+        contains(
+          '\n\nPlayer action: open the gate\n\nDo not echo the player action.',
+        ),
+      );
+    });
 
     test(
       'a stored story summary comes first in the story so far (#475)',
@@ -1447,7 +1451,10 @@ void main() {
         expect(resumedPrompt, contains('User character: $name'));
         expect(resumedPrompt, isNot(contains('Primary NPC:')));
         expect(resumedPrompt, contains('The tide turns for $name.'));
-        expect(contents().last, endsWith('Player action: I wait'));
+        expect(
+          contents().last,
+          contains('Player action: I wait\n\nDo not echo the player action.'),
+        );
         expect(resumed.narration.join(), 'The night is quiet.');
         expect((await local.get('turns', 'resume'))!['sequence'], 2);
       });
@@ -1923,7 +1930,12 @@ void main() {
           contains('Player: The story begins.\nNarrator: Edrin waves.'),
         ),
       );
-      expect(contents().last, endsWith('\n\nPlayer action: open the gate'));
+      expect(
+        contents().last,
+        contains(
+          '\n\nPlayer action: open the gate\n\nDo not echo the player action.',
+        ),
+      );
     });
 
     test('a campaign that has turns gets no opening', () async {

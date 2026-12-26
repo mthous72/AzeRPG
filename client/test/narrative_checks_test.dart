@@ -1318,7 +1318,9 @@ void main() {
       );
       expect(
         messages(1).last['content'],
-        endsWith('\n\nPlayer action: slip past the guard'),
+        contains(
+          '\n\nPlayer action: slip past the guard\n\nDo not echo the player action.',
+        ),
       );
     });
 
