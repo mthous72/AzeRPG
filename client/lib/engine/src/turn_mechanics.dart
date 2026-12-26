@@ -1111,19 +1111,16 @@ _RestChange _readRest(
       count = amount as int? ?? 0;
       final picked = payload['hit_die'];
       if (picked != null) {
-        // A die size the character has (ADR-021 point 7): 8 or "d8".
+        // A die size the character has (ADR-021 point 7): 8 or "d8". Any
+        // other is ignored, so a wrong guess does not lose the rest (#1213).
         final size = picked is int
             ? picked
             : picked is String
             ? int.tryParse(pyStrip(picked).toLowerCase().replaceFirst('d', ''))
             : null;
-        if (size == null ||
-            !characters[target]!.state.hitDiceBySize.containsKey(size)) {
-          throw const ProposalRejection(
-            'the character has no hit dice of that size',
-          );
+        if (characters[target]!.state.hitDiceBySize.containsKey(size)) {
+          dieSize = size;
         }
-        dieSize = size;
       }
     default:
       count = 0;
