@@ -25,7 +25,7 @@ The replay fails, naming the turn, if the engine refuses any proposal in the scr
 | `next-prompt.txt` | the test | The exact next prompt, as `TurnPrompt.text` renders it |
 | `long-campaign.azerpg.json` | the test | The replayed campaign as an importable bundle, for checks in the app |
 
-The bundle is not compared by the test: its snapshots carry the time they were written, so it changes on every rewrite.
+The bundle is not compared by the test: its snapshots carry the time they were written, so it changes on every rewrite. It is the one written before #552, with a snapshot of every turn, and `client/test/campaign_export_size_test.dart` imports it as such. So rewriting the baseline leaves it alone (#1246): see [Rewriting the baseline](#rewriting-the-baseline).
 
 These files are kept with LF line endings (see `.gitattributes`), so the text compares byte for byte on Windows checkouts.
 
@@ -98,7 +98,7 @@ The engine text that changes from turn to turn moved from the engine layer to a 
 
 ### Rewriting the baseline
 
-When a change to the engine changes the prompt on purpose, rewrite the three generated files from `client/`:
+When a change to the engine changes the prompt on purpose, rewrite `baseline.json` and `next-prompt.txt` from `client/`:
 
 ```bash
 UPDATE_LONG_CAMPAIGN=1 flutter test test/long_campaign_test.dart
@@ -109,6 +109,8 @@ $env:UPDATE_LONG_CAMPAIGN='1'; flutter test test/long_campaign_test.dart; Remove
 ```
 
 Then run the test again without the variable: it must pass. Review the diff and commit it with the change.
+
+The bundle is not rewritten, as a prompt change does not change it. To rewrite it too, after a change to `script.json` for example, also set `UPDATE_LONG_CAMPAIGN_BUNDLE=1`. An export today keeps only a campaign's latest snapshots (#552), so the new bundle no longer has one for every turn: "the fixture bundle still round-trips" in `client/test/campaign_export_size_test.dart` then fails where it expects them, and has to be changed in the same PR.
 
 Every PR in epic #476 rewrites the baseline. Its description records the probe table's changes (which probes moved in or out of the prompt, and where) and the change in total tokens, so the epic's effect can be followed PR by PR.
 

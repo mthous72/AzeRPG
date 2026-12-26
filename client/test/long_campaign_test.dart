@@ -7,6 +7,9 @@
 //   UPDATE_LONG_CAMPAIGN=1 flutter test test/long_campaign_test.dart
 //   (PowerShell: $env:UPDATE_LONG_CAMPAIGN='1'; flutter test test/long_campaign_test.dart; Remove-Item Env:UPDATE_LONG_CAMPAIGN)
 //
+// That leaves the bundle, long-campaign.azerpg.json, as it is (#1246); set
+// UPDATE_LONG_CAMPAIGN_BUNDLE=1 as well to rewrite it.
+//
 // See fixtures/campaigns/README.md.
 import 'dart:convert';
 import 'dart:io';
@@ -405,13 +408,20 @@ void main() {
         '${const JsonEncoder.withIndent('  ').convert(actual)}\n',
       );
       await _file('next-prompt.txt').writeAsString('${prompt.text}\n');
-      var ids = 0;
-      final bundle = await CampaignPorter(
-        database,
-        clock: () => DateTime.utc(2026, 1, 2),
-        newId: () => 'bundle-${++ids}',
-      ).export([campaign.id]);
-      await _file('long-campaign.azerpg.json').writeAsBytes(bundle);
+      // The bundle is the one written before #552, with a snapshot of every
+      // turn, which `campaign_export_size_test.dart` imports; an export
+      // today keeps only the latest. A prompt change does not change it,
+      // so it is rewritten only when asked for by name (#1246).
+      if (Platform.environment['UPDATE_LONG_CAMPAIGN_BUNDLE']?.isNotEmpty ??
+          false) {
+        var ids = 0;
+        final bundle = await CampaignPorter(
+          database,
+          clock: () => DateTime.utc(2026, 1, 2),
+          newId: () => 'bundle-${++ids}',
+        ).export([campaign.id]);
+        await _file('long-campaign.azerpg.json').writeAsBytes(bundle);
+      }
       markTestSkipped('Baseline rewritten in ${LongCampaign.directory.path}');
       return;
     }
