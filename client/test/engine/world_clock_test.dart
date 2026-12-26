@@ -62,6 +62,57 @@ void main() {
     );
   });
 
+  test("a player's line that plainly spends time sets the least", () {
+    const minutes = {
+      'They ride over the pass to the lighthouse village, a long journey.': 240,
+      'Ari waits on the dock for a good hour until the ferry comes in.': 60,
+      'I spend the whole afternoon in the archives.': 240,
+      'march north until the sun goes down': 240,
+      'I walk across town to the smithy.': 10,
+      'We sit and share a long supper.': 60,
+      'An hour later I have the kitchen clean.': 60,
+      'I wait for two days.': 2 * 24 * 60,
+    };
+    for (final MapEntry(:key, :value) in minutes.entries) {
+      expect(statedTime(key).minutes, value, reason: key);
+    }
+    for (final line in [
+      'Ari takes a room and sleeps through until the next morning.',
+      'I turn in early. When I wake, it is morning.',
+      'We make camp and set out again at first light.',
+    ]) {
+      expect(statedTime(line).toMorning, isTrue, reason: line);
+    }
+  });
+
+  test('talk, questions, plans and memories spend no time', () {
+    for (final line in [
+      'Ari asks Edrin how his work is going.',
+      'Did you ride all day?',
+      'We could sleep until morning.',
+      'I remember we walked for hours.',
+      '"I waited for an hour," she tells him.',
+      "I won't wait for an hour.",
+      'It has been an hour of nonsense.',
+    ]) {
+      final stated = statedTime(line);
+      expect((stated.minutes, stated.toMorning), (0, false), reason: line);
+    }
+  });
+
+  test('a stated time is a minimum, not added to what was proposed', () {
+    final day = _proposal(timeProposal, {'amount': 'hours'});
+    int moved(String line, [List<TurnProposal> said = const []]) =>
+        timePassed(said, playerLine: line).minutes;
+    expect(moved('I wait for an hour.'), 60);
+    expect(moved('I wait for an hour.', [day]), 240);
+    expect(moved('I sleep until morning.'), 24 * 60);
+    expect(
+      timePassed([], playerLine: 'I wait for an hour.', inFight: true).minutes,
+      0,
+    );
+  });
+
   test('a rest takes its own time, and a fight none', () {
     final rest = _proposal('mechanical_change', {
       'change': 'long_rest',

@@ -1540,6 +1540,8 @@ class DeviceTurnEngine {
       turn.proposedUpdates,
       from: savedWorldClock(existing),
       applied: {...?mechanics?.appliedIds},
+      // The opening has no line of the player's.
+      playerLine: opening != null ? '' : playerInput,
       inFight: played?.fight != null,
     );
     final outcomes = [

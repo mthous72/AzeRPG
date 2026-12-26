@@ -70,11 +70,11 @@ void main() {
         ),
       );
       var turn = 0;
-      Future<void> play() async {
+      Future<void> play([String line = 'We go.']) async {
         await for (final _ in provider.stream(
           TurnTrace('r'),
           campaignId: _campaignId,
-          playerInput: 'We go.',
+          playerInput: line,
           turnId: 'turn-${++turn}',
         )) {}
       }
@@ -99,6 +99,11 @@ void main() {
       expect((await clock()).day, 2);
       await store.undoLastTurn(_campaignId);
       expect(await clock(), const WorldClock(minute: 12 * 60));
+
+      // A journey the player's line states moves it, whatever the reply says.
+      next = _reply('moments');
+      await play('We ride all day.');
+      expect(await clock(), const WorldClock(minute: 16 * 60));
     });
   }
 }
