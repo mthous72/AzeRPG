@@ -47,7 +47,7 @@ const bundledLicenses = <BundledLicense>[
   ),
   // The memory model (#1088), downloaded when the player asks.
   (
-    packages: ['Memory model (bge-base-en-v1.5)'],
+    packages: ['Memory enhancement (bge-base-en-v1.5)'],
     asset: 'assets/memory/NOTICE.txt',
   ),
 ];

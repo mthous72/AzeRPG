@@ -71,7 +71,7 @@ What doesn't carry over:
 - Places the story visits, in a list and on a map that builds itself from play (Advanced).
 - A journal of turns, checks and milestones (Advanced). **Director mode** shows the spoilers: outline notes, NPC state and hidden facts.
 - **New places** (Advanced, per campaign): **Ask me** holds a place the story names until you **Add to map** or **Skip** it, or places are added by themselves. New campaigns ask; Simple mode adds them itself (#804, #805, #806).
-- **Memory by meaning** (optional, Windows and Android with at least 4 GB of memory): a model of about 105 MB, run on your device, finds a memory when you use other words for it. Get it under **Settings › Memory** or **Tools › Memory model** ([ADR-025](docs/decisions/ADR-025-on-device-memory-model.md)).
+- **Memory enhancement** (optional, Windows and Android with at least 4 GB of memory): a model of about 105 MB, run on your device, finds a memory when you use other words for it. Get it under **Settings › Memory enhancement** or **Tools › Memory enhancement** ([ADR-025](docs/decisions/ADR-025-on-device-memory-model.md)).
 - **Read aloud:** narration in your device's voices (Android and Windows), or optionally a Gemini or ElevenLabs voice with your own key, your own speech server, or the Kokoro voice that runs on the device ([read aloud](docs/features/read-aloud.md)).
 
 **Characters**

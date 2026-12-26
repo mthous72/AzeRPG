@@ -1,4 +1,4 @@
-Memory model (bge-base-en-v1.5), licenses and credits
+Memory enhancement (bge-base-en-v1.5), licenses and credits
 
 The optional model that finds memories by meaning (#1088, ADR-025) is not
 shipped with the app: the player downloads it in Settings. It runs on ONNX

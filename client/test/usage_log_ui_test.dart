@@ -101,11 +101,27 @@ void main() {
   });
 
   group('Settings', () {
+    // The section is below the first screen, and the list builds lazily.
+    Future<void> reveal(WidgetTester tester, Finder finder) async {
+      await tester.scrollUntilVisible(
+        finder,
+        200,
+        // The left page, which holds the section above it.
+        scrollable: find
+            .ancestor(
+              of: find.byKey(const Key('memory-model')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.ensureVisible(finder);
+    }
+
     testWidgets('the switch turns recording off and on', (tester) async {
       await pumpApp(tester);
       await openSettings(tester);
       final tile = find.byKey(const Key('usage-log-switch'));
-      await tester.ensureVisible(tile);
+      await reveal(tester, tile);
       await tester.pump();
       expect(tester.widget<SwitchListTile>(tile).value, isTrue);
       await tester.tap(tile);
@@ -123,7 +139,7 @@ void main() {
       await tester.runAsync(services.usageLog.flush);
       expect(file.lines, isNotEmpty);
       final button = find.byKey(const Key('usage-log-delete'));
-      await tester.ensureVisible(button);
+      await reveal(tester, button);
       await tester.pump();
       await tester.tap(button);
       await pumpSettings(tester);
@@ -140,7 +156,7 @@ void main() {
       await openSettings(tester);
       await tester.runAsync(services.usageLog.flush);
       final button = find.byKey(const Key('usage-log-delete'));
-      await tester.ensureVisible(button);
+      await reveal(tester, button);
       await tester.pump();
       await tester.tap(button);
       await pumpSettings(tester);
@@ -160,7 +176,7 @@ void main() {
       await pumpSettings(tester);
       await openSettings(tester);
       final button = find.byKey(const Key('usage-log-paths'));
-      await tester.ensureVisible(button);
+      await reveal(tester, button);
       await tester.pump();
       await tester.tap(button);
       await tester.pump();

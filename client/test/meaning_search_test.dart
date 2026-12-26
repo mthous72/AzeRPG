@@ -1,5 +1,6 @@
 // The on-device model that finds memories by meaning (#1088): what it adds to
 // the search, how its vectors are kept, and that a turn goes on without it.
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -81,9 +82,9 @@ void main() {
   });
   tearDown(() => root.deleteSync(recursive: true));
 
-  KokoroVoiceStore store() => KokoroVoiceStore(
+  KokoroVoiceStore store([http.Client? client]) => KokoroVoiceStore(
     root: () async => root.path,
-    client: MockClient((_) async => http.Response.bytes(_bytes, 200)),
+    client: client ?? MockClient((_) async => http.Response.bytes(_bytes, 200)),
     files: [
       KokoroVoiceFile(
         MemoryModelManifest.modelName,
@@ -101,8 +102,9 @@ void main() {
     MemoryDatabase? database,
     EmbedderFactory open = _openFake,
     int? ram,
+    http.Client? client,
   }) => MeaningSearch(
-    store: store(),
+    store: store(client),
     database: database ?? MemoryDatabase(),
     root: () async => root.path,
     capacity: _Capacity(ram: ram),
@@ -384,6 +386,79 @@ void main() {
     });
   });
 
+  testWidgets('a held offer stays away until the app closes', (tester) async {
+    final database = MemoryDatabase();
+    final meaning = search(database: database);
+    meaning.holdOffer();
+    await tester.runAsync(meaning.load);
+    expect(meaning.offered, isFalse);
+
+    final next = search(database: database);
+    await tester.runAsync(next.load);
+    expect(next.offered, isTrue);
+  });
+
+  testWidgets('a device that cannot run it is told why', (tester) async {
+    final meaning = search(ram: 1024 * 1024 * 1024);
+    await tester.runAsync(meaning.load);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: MeaningMemorySettings(search: meaning)),
+      ),
+    );
+    expect(find.textContaining('at least 4 GB'), findsOneWidget);
+    expect(find.byKey(const Key('memory-model-download')), findsNothing);
+  });
+
+  testWidgets('a download goes on after the screen is left, and a failed one '
+      'can be tried again', (tester) async {
+    // Made by the request, so it completes in the real zone the download
+    // runs in.
+    Completer<http.Response>? answer;
+    final meaning = search(
+      client: MockClient((_) => (answer = Completer()).future),
+    );
+    await tester.runAsync(meaning.load);
+
+    Future<void> show() => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: MeaningMemorySettings(search: meaning)),
+      ),
+    );
+    Future<({Future<void> done})> startDownload() async {
+      late Future<void> done;
+      await tester.runAsync(() async {
+        answer = null;
+        done = meaning.install();
+        for (var i = 0; i < 2000 && answer == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(answer, isNotNull, reason: 'the download asked for its file');
+      });
+      return (done: done);
+    }
+
+    var download = await startDownload();
+    await show();
+    expect(find.text('Downloading'), findsOneWidget);
+    expect(find.byKey(const Key('memory-model-cancel')), findsOneWidget);
+    await tester.runAsync(() async {
+      answer!.complete(http.Response('', 500));
+      await download.done;
+    });
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('memory-model-retry')), findsOneWidget);
+
+    download = await startDownload();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(() async {
+      answer!.complete(http.Response.bytes(_bytes, 200));
+      await download.done;
+    });
+    await show();
+    expect(find.text('On'), findsOneWidget);
+  });
+
   testWidgets('Settings offers the download, then the switch', (tester) async {
     final meaning = search();
     await tester.runAsync(meaning.load);
@@ -393,6 +468,8 @@ void main() {
       ),
     );
     expect(find.byKey(const Key('memory-model-download')), findsOneWidget);
+    expect(find.text('Not downloaded'), findsOneWidget);
+    expect(find.textContaining('A free 105 MB download'), findsOneWidget);
     await tester.runAsync(meaning.install);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('memory-model-on')), findsOneWidget);

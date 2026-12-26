@@ -4,7 +4,7 @@
       "version": "0.5.5",
       "lines": [
         "New OpenRouter campaigns use Qwen4 35B, a low-cost paid model; existing ones keep theirs. A key is tested when you save it.",
-        "Characters can have pronouns; the narrator is told not to guess them. Tools has a new Get started page for what is left to set up.",
+        "Characters can have pronouns; the narrator is told not to guess them. Tools has a new Get started page, which offers Memory enhancement.",
         "D&D 5e: a battle panel shows hit points and each foe's health in a fight (on a phone, tap Battle), and bards can inspire companions.",
         "Openings vary more, the story follows what happens and NPCs keep to their goals; extra requests, set under Play settings. NPC actions is gone.",
         "Relationships grow more slowly (about 66 warm turns to close at the steady pace). When a story arc ends, choose a new chapter or an ending."
@@ -16,7 +16,7 @@
       "lines": [
         "D&D 5e fights: the app now rolls attacks, damage and healing itself, and keeps track of each foe's hit points.",
         "With Advanced features on, turn on random encounters and creatures can turn up, sometimes a leader with followers.",
-        "An optional memory model (105 MB, under Tools) helps long stories recall details by meaning. Windows and Android.",
+        "Optional Memory enhancement (105 MB, under Tools) helps long stories recall details in other words. Windows and Android.",
         "New campaigns with a main NPC now start as a relationship. You can still choose an adventure.",
         "The under-18 check on what you type now runs before anything is sent to your model provider."
       ],

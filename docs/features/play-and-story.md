@@ -732,9 +732,10 @@ make the story text larger or smaller (#418).
   has deprecated announcement events; a hardware-keyboard shortcut with the panel closed is not
   spoken there.
 
-## Finding memories by meaning (#1088)
+## Memory enhancement: finding memories by meaning (#1088, #1167)
 
-**Settings > Memory**, or **Tools > Memory model** on the home screen, offers an optional model that lets the story find a memory when the player
+**Settings > Memory enhancement**, **Tools > Memory enhancement** on the home screen, or the
+optional item on **Get started**, offers an optional model that lets the story find a memory when the player
 uses other words for it ([ADR-025](../decisions/ADR-025-on-device-memory-model.md)). On Windows and
 Android, on a device with at least 4 GB of memory. The download is 105 MB, can be cancelled,
 turned off and removed, and is kept in `models/` under the app's support folder. Story text never
@@ -777,7 +778,7 @@ import your cards and play. On, it is the full app.
 - **Get started (#1165).** A first install (no campaign, and `starter_quests_shown` unset) opens
   on a checklist: **Connect your storyteller** and **Start your first story** (**Starter quests**,
   **Use my own character card**, **Make my own campaign**, all off until a storyteller is
-  connected). Each state is read from the saved key and the stories, not from a flag. **Explore
+  connected), and the optional **Memory enhancement**. Each state is read from the saved key and the stories, not from a flag. **Explore
   first** goes home. Until a storyteller is connected the home shows **Finish setting up**; the
   page is always under **Tools › Get started**. The usage log notice sits at the top of it.
   Closing the app on the page opens it again next time.
@@ -793,7 +794,7 @@ import your cards and play. On, it is the full app.
   screen (#436) are simple.
 - **The home.** Both modes have **Settings** and **Tools**. Off, it shows **New campaign** and
   **Continue** on the closed books. **Tools**
-  holds **Get started**, **Providers**, **Characters**, **Starter quests**, **Memory model**, **Back up
+  holds **Get started**, **Providers**, **Characters**, **Starter quests**, **Memory enhancement**, **Back up
   everything**, **Restore from backup** (#560, in both modes; see
   [Backup and restore](backup.md#backup-and-restore)), **Check for updates** (on a build with an
   update channel) and **Credits and licenses**. **Campaign settings** and **Crash reports** are
