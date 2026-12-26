@@ -2,8 +2,8 @@
 /// saving throw, how bad it is, and whether it was found, disarmed or sprung.
 ///
 /// The story model proposes one with a `hazard` proposal; the engine checks
-/// it and gives it an ID. No instruction asks for one yet, and nothing rolls
-/// for one yet.
+/// it and gives it an ID. `hazard_play.dart` has what the models are told and
+/// what is rolled.
 ///
 /// They live only on the turns, as a fight does. Each turn keeps only what it
 /// changed, and [savedHazards] reads them all, so Undo and restore bring back
@@ -100,7 +100,8 @@ class Hazard {
     'severity': severity,
   };
 
-  Hazard _as(HazardState state) => Hazard(
+  /// It in [state].
+  Hazard as(HazardState state) => Hazard(
     id: id,
     name: name,
     trigger: trigger,
@@ -202,7 +203,7 @@ List<Hazard> savedHazards(
             .firstOrNull;
         final hazard = hazards[key];
         if (hazard != null && next != null && hazard.state.canBecome(next)) {
-          hazards[hazard.id] = hazard._as(next);
+          hazards[hazard.id] = hazard.as(next);
         }
       }
     }
@@ -244,6 +245,7 @@ class HazardChanges {
   const HazardChanges({
     this.set = const [],
     this.changed = const {},
+    this.rolls = const [],
     this.appliedIds = const [],
     this.rejected = const [],
   });
@@ -253,6 +255,9 @@ class HazardChanges {
 
   /// What became of those set before, by their ID.
   final Map<String, HazardState> changed;
+
+  /// What one that went off did, as the player was shown it.
+  final List<String> rolls;
   final List<String> appliedIds;
 
   /// Why proposals were refused, for logs: fixed words.
@@ -267,19 +272,33 @@ class HazardChanges {
       'changed': {
         for (final MapEntry(:key, :value) in changed.entries) key: value.name,
       },
+    if (rolls.isNotEmpty) 'rolls': rolls,
   };
 }
+
+/// What a hazard that went off did in a saved turn's [outcomes], as the
+/// player was shown it.
+List<String> savedHazardRolls(Object? outcomes) =>
+    switch (_payload(outcomes)?['rolls']) {
+      final List rolls => rolls.whereType<String>().toList(),
+      _ => const [],
+    };
 
 /// The hazards [turn] proposes, checked against [known], every one set
 /// before. [placeId] is the place the turn ended at.
 ///
-/// One already live there under the same name is passed over: the model only
-/// said it again. This never throws for a bad proposal, so the turn can
+/// [changed] is what became of those in [known] this turn, with [rolls], what
+/// the player was shown of it.
+///
+/// One live there when the turn began, under the same name, is passed over:
+/// the model only said it again. This never throws for a bad proposal, so the turn can
 /// still be saved.
 HazardChanges setHazards(
   Turn turn, {
   required List<Hazard> known,
   String? placeId,
+  Map<String, HazardState> changed = const {},
+  List<String> rolls = const [],
 }) {
   final set = <Hazard>[];
   final rejected = <String>[];
@@ -307,7 +326,8 @@ HazardChanges setHazards(
       )) {
         return false;
       }
-      if (live.length >= maxHazardsHere) {
+      final over = live.where((other) => !(changed[other.id]?.live ?? true));
+      if (live.length - over.length >= maxHazardsHere) {
         throw const ProposalRejection('too many hazards in one place');
       }
       number++;
@@ -315,5 +335,11 @@ HazardChanges setHazards(
       return true;
     },
   );
-  return HazardChanges(set: set, appliedIds: applied, rejected: rejected);
+  return HazardChanges(
+    set: set,
+    changed: changed,
+    rolls: rolls,
+    appliedIds: applied,
+    rejected: rejected,
+  );
 }

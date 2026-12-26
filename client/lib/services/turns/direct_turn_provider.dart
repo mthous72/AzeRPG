@@ -569,6 +569,9 @@ class DirectTurnProvider implements TurnProvider {
     if (check != null && (plan?.inspire.isNotEmpty ?? false)) {
       yield TurnEvent.stateOutcome(check.summary);
     }
+    for (final line in fight?.hazardLines ?? const <String>[]) {
+      yield TurnEvent.stateOutcome(line);
+    }
     // Shown before the narration that follows from them, as a check is.
     for (final roll in fight?.round.rolls ?? const <String>[]) {
       yield TurnEvent.stateOutcome(roll);
@@ -587,6 +590,7 @@ class DirectTurnProvider implements TurnProvider {
       check: check?.result,
       checkAdvantage: check?.advantage ?? CheckAdvantage.none,
       checkActor: check?.actor,
+      hazard: check?.hazard,
       deathSaves: deathSaves,
       opening: opening,
       openingGreeting: openingParts,

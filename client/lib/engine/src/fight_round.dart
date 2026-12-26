@@ -383,34 +383,19 @@ FightRound rollRound(
   }
 
   void harm(String key, int amount, String line) {
-    final target = now[key]!;
-    if (amount < 1 || target.state.hitPointsCurrent == null) {
+    final result = engineDamage(
+      key,
+      amount,
+      characters: now,
+      reason: 'an attack in a fight',
+      npcsDie: npcsDie,
+      engineRules: engineRules,
+      env: env,
+    );
+    if (result == null) {
       rolls.add(line);
       return;
     }
-    final result = applyMechanicalProposals(
-      Turn.validate({
-        'campaign_id': 'fight',
-        'player_input': '-',
-        'narration': '-',
-        'proposed_updates': [
-          {
-            'type': mechanicalChangeProposal,
-            'payload': {
-              'character': key,
-              'change': MechanicalChangeType.damage,
-              'amount': math.min(amount, maxHitPointChange),
-            },
-            'source': engineMechanicalSource,
-            'reason': 'an attack in a fight',
-          },
-        ],
-      }, env),
-      now,
-      env: env,
-      npcsDie: npcsDie,
-      rules: engineRules,
-    );
     now.addAll(result.characters);
     changed.addAll(result.changed);
     rolls.add(
@@ -610,6 +595,42 @@ FightRound rollRound(
     attacked: attacked,
   );
 }
+
+/// Does [amount] damage the engine rolled to [key], one of [characters], or
+/// null when there is none to do or their hit points are not recorded.
+MechanicalResult? engineDamage(
+  String key,
+  int amount, {
+  required Map<String, MechanicalCharacter> characters,
+  required String reason,
+  bool npcsDie = false,
+  EngineRules engineRules = EngineRules.standard,
+  EngineEnv env = const EngineEnv(),
+}) => amount < 1 || characters[key]!.state.hitPointsCurrent == null
+    ? null
+    : applyMechanicalProposals(
+        Turn.validate({
+          'campaign_id': 'fight',
+          'player_input': '-',
+          'narration': '-',
+          'proposed_updates': [
+            {
+              'type': mechanicalChangeProposal,
+              'payload': {
+                'character': key,
+                'change': MechanicalChangeType.damage,
+                'amount': math.min(amount, maxHitPointChange),
+              },
+              'source': engineMechanicalSource,
+              'reason': reason,
+            },
+          ],
+        }, env),
+        characters,
+        env: env,
+        npcsDie: npcsDie,
+        rules: engineRules,
+      );
 
 /// The damage of harm that is not an attack, by its [severity] (one of
 /// [harmSeverities]) for a character of [level].
