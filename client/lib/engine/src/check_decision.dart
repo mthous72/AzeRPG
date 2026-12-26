@@ -266,7 +266,7 @@ class CheckDecisionReply {
 CheckDecisionReply parseCheckDecision(String raw, {List<String>? cast}) {
   final Object? payload;
   try {
-    payload = pyJsonDecode(stripCodeFence(raw));
+    payload = pyJsonDecode(decisionText(raw));
   } on FormatException {
     return const CheckDecisionReply.unreadable();
   }

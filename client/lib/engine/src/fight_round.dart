@@ -34,7 +34,7 @@ import 'sheet_derivation.dart'
     show pactSlotResourcePrefix, spellSlotResourcePrefix;
 import 'srd_rules.dart';
 import 'turn_mechanics.dart';
-import 'turn_output.dart' show stripCodeFence;
+import 'turn_output.dart' show decisionText;
 
 /// The most attacks one turn may have.
 const maxAttacks = 24;
@@ -69,7 +69,7 @@ class FightPlan {
   static FightPlan? read(String raw) {
     final Object? reply;
     try {
-      reply = pyJsonDecode(stripCodeFence(raw));
+      reply = pyJsonDecode(decisionText(raw));
     } on FormatException {
       return null;
     }

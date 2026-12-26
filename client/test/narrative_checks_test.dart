@@ -131,6 +131,21 @@ void main() {
       );
     });
 
+    test('a decision after the model reasons in prose is still read', () {
+      // The shape of the trap turns that lost their save (#1212).
+      for (final raw in [
+        'The darts {are} flying, so a save makes sense.\n\n${asks()}',
+        'Looking at this:\n```json\n${asks()}\n```',
+      ]) {
+        final reply = parseCheckDecision(raw);
+        expect(reply.decision?.ability, 'dexterity', reason: raw);
+      }
+      // Prose after the object, or no object at its end, stays unreadable.
+      for (final raw in ['${asks()} I hope that helps.', 'Roll {dex}']) {
+        expect(parseCheckDecision(raw).readable, isFalse, reason: raw);
+      }
+    });
+
     test(
       'a reply that is not in the format is unreadable, and asks for none',
       () {
