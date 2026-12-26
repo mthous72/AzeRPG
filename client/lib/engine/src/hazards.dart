@@ -256,14 +256,15 @@ class HazardChanges {
   /// What became of those set before, by their ID.
   final Map<String, HazardState> changed;
 
-  /// What one that went off did, as the player was shown it.
+  /// What one that went off did, or one an encounter brought, as the player
+  /// was shown it.
   final List<String> rolls;
   final List<String> appliedIds;
 
   /// Why proposals were refused, for logs: fixed words.
   final List<String> rejected;
 
-  bool get isEmpty => set.isEmpty && changed.isEmpty;
+  bool get isEmpty => set.isEmpty && changed.isEmpty && rolls.isEmpty;
 
   /// What the turn keeps.
   Map<String, dynamic> get payload => {

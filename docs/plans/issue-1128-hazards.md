@@ -1,6 +1,6 @@
 # Issue #1128: traps and hazards the engine keeps
 
-Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 3 are built. Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
+Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 3 and 5 are built; step 5 has not been played on a live model. Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
 
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
@@ -101,8 +101,17 @@ Each is its own pull request, with its own child issue.
    `DeviceTurnEngine.decideCheck`), damage in `playRound`, and the narrator's text. The save after a badly
    failed disarm does not use a held die, such as Bardic Inspiration.
 4. **Traps nobody set**, described in the check decision.
-5. **Drawn hazards:** when Encounters draws `hazard` (`scene_danger.dart`), a table by terrain and danger
-   gives its save and severity. AzeRPG's own values, or the SRD's where it has them.
+5. **Drawn hazards (built, wording not yet agreed):** `client/lib/engine/src/drawn_hazards.dart`. When Encounters draws
+   `hazard`, a table by terrain (AzeRPG's own values) names it and its save. It strikes that turn: the
+   engine rolls the save and the harm before the narration, and it is over, so nothing is kept but the
+   lines the player was shown.
+   - It strikes the player character, or in a game master story one of the cast who is on their feet.
+   - Danger sets it: easy and minor in a calm scene, moderate and minor in an uneasy one, moderate and
+     serious in a dangerous one. Never deadly, as nothing warned the player.
+   - Story (no dice) campaigns, a scene with no known terrain, and nobody with hit points to lose get the
+     sentence only, as before. A turn that meets a kept hazard draws no encounter.
+   - It is rare. By simulation, one comes about every 73 turns at danger -0.1, 50 at 0.4 and 38 at 1.0,
+     and Encounters is off by default.
 6. **Locks, secret doors and discoveries**, the rest of #1128, kept the same way with no damage.
    Passive Perception waits for #1127.
 

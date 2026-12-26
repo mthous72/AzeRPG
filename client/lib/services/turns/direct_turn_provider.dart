@@ -548,7 +548,8 @@ class DirectTurnProvider implements TurnProvider {
               abortTrigger: abortTrigger,
               trace: trace,
             ),
-      quiet: opening || deathSaves.isNotEmpty,
+      // One danger a turn: a trap met is enough (#1128).
+      quiet: opening || deathSaves.isNotEmpty || check?.hazard != null,
       plan: plan ?? FightPlan.none,
     );
     for (final used in takeUsage()) {
