@@ -517,6 +517,7 @@ LoadedCampaignContext loadCampaignContext({
   String openingIdea = '',
   String sceneDanger = '',
   String worldClock = '',
+  String deadPlayer = '',
   String? fight,
   List<String> startingPrompts = const [],
   SpeakerCast? speakerCast,
@@ -641,6 +642,7 @@ LoadedCampaignContext loadCampaignContext({
         relationshipNowInstructions(partner.name, primary.name, partnerScore),
       ],
       if (mechanics.isNotEmpty) mechanics,
+      if (deadPlayer.isNotEmpty) deadPlayer,
       if (worldClock.isNotEmpty) worldClock,
       // Who is in the scene, when a child could be (#1049).
       if (whosThere.isNotEmpty) whosThere,
