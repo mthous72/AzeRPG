@@ -377,9 +377,11 @@ class DirectTurnProvider implements TurnProvider {
     TurnCheck? check;
     // Who attacks whom, asked for with the check (#1081).
     FightPlan? plan;
-    // A character still down after the save cannot act, so has no check.
+    // A character still down after the save cannot act, so has no check,
+    // and neither has a dead one (#1208).
     if (narrativeChecks &&
         !opening &&
+        await engine.deadPlayer(context) == null &&
         // A game master story's other characters can still act while one
         // is dying (#848).
         (context.campaign.isGameMaster ||

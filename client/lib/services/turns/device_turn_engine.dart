@@ -490,6 +490,7 @@ class DeviceTurnEngine {
       ])
         context.card(id),
     ];
+    final deadName = await deadPlayer(context);
     final LoadedCampaignContext loaded;
     try {
       loaded = loadCampaignContext(
@@ -506,6 +507,7 @@ class DeviceTurnEngine {
         openingIdea: openingIdeaText(openingIdea),
         sceneDanger: encounter == null ? '' : sceneDangerText(encounter),
         worldClock: worldClockText(savedWorldClock(existing)),
+        deadPlayer: deadName == null ? '' : deadPlayerInstruction(deadName),
         // The fight and this turn's attacks, already rolled (#1081).
         fight: fight == null
             ? null
@@ -690,6 +692,8 @@ class DeviceTurnEngine {
             }
           : campaign.isGameMaster
           ? gameMasterAction(playerInput)
+          : deadName != null
+          ? deadPlayerAction(deadName, playerInput)
           : null,
       // The engine's own words, so in the system message: the result of
       // the check is not the player's to state (#527).
@@ -2197,6 +2201,19 @@ class DeviceTurnEngine {
     final roll? => character.withState(roll.state),
     null => character,
   };
+
+  /// The player character's name when a player story's character is dead,
+  /// so their turn rolls nothing and the narrator is told (#1208).
+  Future<String?> deadPlayer(TurnContext context) async {
+    final user = context.user;
+    if (context.narrative || context.campaign.isGameMaster || user == null) {
+      return null;
+    }
+    return _orNull(() async {
+      final player = await _mechanicalCharacter(context, user);
+      return isDead(player.state) ? player.name : null;
+    });
+  }
 
   /// The player character's death save (see [deathSaves]).
   Future<DeathSaveRoll?> deathSave({
