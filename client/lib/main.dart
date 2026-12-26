@@ -24,6 +24,7 @@ import 'screens/widgets/backup_restore.dart';
 import 'screens/widgets/cost_notices.dart';
 import 'screens/widgets/meaning_memory_settings.dart';
 import 'screens/widgets/hear_your_story.dart';
+import 'screens/widgets/make_it_yours.dart';
 import 'screens/widgets/memory_model_banner.dart';
 import 'screens/widgets/update_banner.dart';
 import 'screens/widgets/update_dialog.dart';
@@ -393,6 +394,14 @@ class _CampaignsPageState extends State<CampaignsPage> {
           onOwnCampaign: () => leaveFor(() => _openNewCampaign(context)),
           onExplore: navigator.pop,
           notice: _usageLogNotice(pageContext),
+          onRestore: () => _restoreNow(pageContext),
+          comfort: MakeItYours(
+            textSize: services.storyTextSize,
+            theme: services.themeChoice,
+            onThemeChanged: _setTheme,
+            advanced: services.advancedFeatures,
+            onAdvancedChanged: _setAdvancedFeatures,
+          ),
           memory: MeaningMemorySettings(search: services.meaningSearch),
           voice: switch (services.speech) {
             final speech? => HearYourStory(
@@ -795,19 +804,25 @@ class _CampaignsPageState extends State<CampaignsPage> {
 
   /// Tools › Restore from backup (#560), in both modes. A restored theme
   /// applies at once.
-  void _restore(BuildContext context) => unawaited(
-    _whileBackupBusy(() async {
-      if (await restoreFromBackup(
+  void _restore(BuildContext context) => unawaited(_restoreNow(context));
+
+  /// Restores a backup; true when something came back.
+  Future<bool> _restoreNow(BuildContext context) async {
+    var restored = false;
+    await _whileBackupBusy(() async {
+      restored = await restoreFromBackup(
         context,
         services.campaignPorter,
         pick: widget.pickBundle,
         safetyCopies: services.safetyCopies,
-      )) {
+      );
+      if (restored) {
         await services.themeChoice.reload();
         await services.readAloud.reload();
       }
-    }),
-  );
+    });
+    return restored;
+  }
 
   void _openCrashReports(BuildContext context) {
     Navigator.of(context).push(
