@@ -1722,6 +1722,7 @@ class DeviceTurnEngine {
               if (check?.hazard case final met?) met.hazard.id: ?met.becomes,
             },
             rolls: played?.hazardLines ?? const [],
+            met: check?.hazard != null,
           );
     final shownWarnings = [...places.warnings, ...warnings.warnings];
     // Time in the story (#1110): what the reply says passed, or a rest took.

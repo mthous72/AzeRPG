@@ -340,6 +340,33 @@ void main() {
       },
     );
 
+    test('the trap just met is not set again under another name', () async {
+      await start();
+      final copy = setTrap('moderate');
+      copy['updates'] = {
+        ...copy['updates'] as Map<String, dynamic>,
+        'name': 'Lamp Hall pressure plate',
+      };
+      Future<int> kept() async => savedHazards(
+        await store().listTurns(campaignId),
+        placeKey: placeKey,
+      ).length;
+      final met = await play([
+        meets('triggers'),
+        story([copy]),
+      ], id: 't2');
+      expect(met.trace.hazardsSet, 0);
+      expect(met.trace.hazardRejectionReasons, 'a hazard was met this turn');
+      expect(await kept(), 1);
+
+      // On a turn that meets none, another may be set.
+      await play([
+        '{"check": null}',
+        story([copy]),
+      ], id: 't3');
+      expect(await kept(), 2);
+    });
+
     test('an invented character, hazard or way changes nothing', () async {
       await start();
       for (final (n, bad) in [

@@ -290,6 +290,10 @@ List<String> savedHazardRolls(Object? outcomes) =>
 /// [changed] is what became of those in [known] this turn, with [rolls], what
 /// the player was shown of it.
 ///
+/// With [met], the turn's action met a hazard, and none is set: in playtests
+/// every one the story then set was the one just met, under another name, and
+/// it went off again.
+///
 /// One live there when the turn began, under the same name, is passed over:
 /// the model only said it again. This never throws for a bad proposal, so the turn can
 /// still be saved.
@@ -299,6 +303,7 @@ HazardChanges setHazards(
   String? placeId,
   Map<String, HazardState> changed = const {},
   List<String> rolls = const [],
+  bool met = false,
 }) {
   final set = <Hazard>[];
   final rejected = <String>[];
@@ -315,6 +320,7 @@ HazardChanges setHazards(
     cap: maxHazardsSet,
     onRejected: (_, rejection) => rejected.add(rejection.problem),
     apply: (proposal, _) {
+      if (met) throw const ProposalRejection('a hazard was met this turn');
       final hazard = _checked(
         proposal.payload,
         id: 'H${number + 1}',
