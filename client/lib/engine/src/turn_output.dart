@@ -53,6 +53,31 @@ TurnGenerationError _unreadable() =>
 /// whole reply, and without surrounding white space.
 String stripCodeFence(String text) => _stripCodeFence(text);
 
+/// The text of a check decision in [reply]: without a code fence, and, when
+/// the model reasoned in prose first (#1212), the object the reply ends
+/// with. It is left as it is when there is no such object.
+String decisionText(String reply) {
+  final text = _stripCodeFence(reply);
+  var end = text.trimRight();
+  if (end.endsWith('```')) end = end.substring(0, end.length - 3).trimRight();
+  if (!end.endsWith('}')) return text;
+  // The first brace whose object runs to the end is the outermost.
+  for (
+    var start = end.indexOf('{');
+    start >= 0;
+    start = end.indexOf('{', start + 1)
+  ) {
+    final candidate = end.substring(start);
+    try {
+      final value = pyJsonDecode(candidate);
+      if (value is Map && value.containsKey('check')) return candidate;
+    } on FormatException {
+      // Not the start of the object.
+    }
+  }
+  return text;
+}
+
 /// Removes one Markdown code fence wrapped around the whole response.
 String _stripCodeFence(String text) {
   final stripped = pyStrip(text);
