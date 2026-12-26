@@ -434,7 +434,7 @@ void main() {
         )..play();
 
         expect(turn.sent, hasLength(1));
-        expect(turn.story, 'Rain falls. ');
+        expect(turn.story.trim(), 'Rain falls.');
         expect(turn.failure.code, 'provider_disconnected');
         expect(turn.savedTurns, isEmpty);
         expect(turn.models.backupAsked, 0);

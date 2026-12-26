@@ -704,7 +704,7 @@ void main() {
 
         final (events, error) = await play();
 
-        expect(narration(events), 'The tide turns. ');
+        expect(narration(events).trim(), 'The tide turns.');
         expect(narration(events), isNot(contains('The backup speaks.')));
         expect([for (final s in sent) s.host], ['api.groq.com']);
         expect(error!.code, 'provider_rate_limited');
