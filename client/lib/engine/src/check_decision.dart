@@ -231,6 +231,10 @@ class CheckDecisionReply {
   final bool readable;
 }
 
+/// What a model writes as the skill when it means a saving throw, as
+/// [skillKey] gives it (#1236).
+const _saveNames = {'save', 'saving-throw'};
+
 /// Reads a model's reply to [checkDecisionMessages]. Nothing in a reply
 /// can set a target number, a roll or a result: it names a kind, an
 /// ability and a difficulty from fixed lists, and anything else makes the
@@ -253,8 +257,10 @@ class CheckDecisionReply {
 /// - An ability check of another ability keeps its ability and its kind,
 ///   and names the skill: 5e's variant rule of a skill with a different
 ///   ability, such as Strength (Intimidation) (see [checkRequest]).
-/// - A skill that is not a 5e skill is dropped, and the check is a plain
-///   ability check of the named ability.
+/// - A skill of `save` or `saving_throw` is a saving throw of the named
+///   ability, whatever the kind (#1236).
+/// - Any other skill that is not a 5e skill is dropped, and the check is a
+///   plain ability check of the named ability.
 /// - A saving throw's skill or save is kept as the model wrote it.
 ///
 /// With [cast] (#848), the names of a game master story's characters, the
@@ -330,6 +336,9 @@ CheckDecisionReply parseCheckDecision(String raw, {List<String>? cast}) {
         checked = CheckKind.skill;
         rolled = usual;
       }
+    } else if (_saveNames.contains(key)) {
+      // A save written as a skill (#1236).
+      checked = CheckKind.savingThrow;
     } else {
       // Not a 5e skill: a plain check of the named ability.
       checked = CheckKind.ability;
