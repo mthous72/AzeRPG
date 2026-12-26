@@ -111,6 +111,7 @@ void main() {
     var played = 0;
     var failed = 0;
     var offClock = 0;
+    var omitted = 0;
 
     for (var run = 1; run <= runs; run++) {
       final database = MemoryDatabase();
@@ -161,7 +162,10 @@ void main() {
             if ((proposal as Map)['type'] == timeProposal)
               '${(proposal['payload'] as Map)['amount']}',
         ];
-        final amount = proposed.isEmpty ? 'none' : proposed.join(', ');
+        // "moments" moves nothing; leaving it out is counted apart.
+        if (proposed.isEmpty) omitted++;
+        final said = proposed.isEmpty ? 'omitted' : proposed.join(', ');
+        final amount = said == 'omitted' || said == 'moments' ? 'none' : said;
         final ok = expected.contains(amount);
         if (ok) fits[t]++;
         final after = savedWorldClock(saved);
@@ -175,7 +179,7 @@ void main() {
         ];
         if (wrong.isNotEmpty) offClock++;
         rows.add(
-          '| $run | ${t + 1} | $amount${ok ? '' : ' (unfit)'} | '
+          '| $run | ${t + 1} | $said${ok ? '' : ' (unfit)'} | '
           'day ${after.day}, ${after.partOfDay} | ${wrong.join(', ')} |',
         );
         raw
@@ -201,6 +205,8 @@ void main() {
       );
     }
     report
+      ..writeln()
+      ..writeln('Turns that gave no time at all: $omitted of $played.')
       ..writeln()
       ..writeln(
         'Replies that name a part of the day other than the one before or '

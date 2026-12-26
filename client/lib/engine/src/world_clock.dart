@@ -27,12 +27,15 @@ const timeAmounts = <String, int>{
 const shortRestMinutes = 60;
 const longRestMinutes = 8 * 60;
 
-/// What the model is told it may propose.
+/// What the model is told to propose, on every turn: asked only when time had
+/// passed, models left it out when it had (playtest, 2026-12-25).
 const worldClockContract =
-    'Time in the story: when this turn took longer than a few moments, add '
-    'one proposal {"type": "time_passed", "updates": {"amount": '
-    '"minutes|hour|hours|day"}, "reason": ""}. "minutes" is a short walk or '
-    'talk, "hours" is travel or long work, "day" is until the next morning.';
+    'Time in the story: every reply includes exactly one proposal {"type": '
+    '"time_passed", "updates": {"amount": "moments|minutes|hour|hours|day"}, '
+    '"reason": ""} for how long this turn\'s events took. "moments": talk, a '
+    'question, a look or a sip, which is most turns. "minutes": a walk across '
+    'a town. "hour": a meal, a wait or a job of about an hour. "hours": a '
+    'journey or work of half a day. "day": sleeping until the next morning.';
 
 /// A day, counted from 1, and the minutes since its midnight.
 class WorldClock {
