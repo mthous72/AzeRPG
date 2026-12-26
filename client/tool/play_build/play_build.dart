@@ -7,15 +7,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:azerpg_client/services/model_names.dart';
 
 const providersAsset = 'assets/providers/free-providers.json';
 const whatsNewAsset = 'assets/whats_new/whats_new.json';
-
-/// Names of models and providers sold as having no content filter.
-final _unfiltered = RegExp(
-  'uncensored|abliterated|unfiltered|nsfw',
-  caseSensitive: false,
-);
 
 final _explicitFeature = RegExp(
   'explicit mode|heat level|nsfw',
@@ -29,14 +24,13 @@ String playProviders(String source) {
   final providers = [
     for (final provider
         in (catalog['providers'] as List).cast<Map<String, dynamic>>())
-      if (!_unfiltered.hasMatch('${provider['id']} ${provider['name']}'))
+      if (!namedAsUnfiltered('${provider['id']} ${provider['name']}'))
         {
           ...provider,
           'models': [
             for (final model
                 in (provider['models'] as List).cast<Map<String, dynamic>>())
-              if (!_unfiltered.hasMatch('${model['id']} ${model['name']}'))
-                model,
+              if (!namedAsUnfiltered('${model['id']} ${model['name']}')) model,
           ],
         },
   ];

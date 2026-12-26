@@ -247,9 +247,12 @@ class DeviceTurnEngine {
       });
 
   /// [text], a card's greeting or example lines, or null when it is sexual
-  /// and not every character is a known adult (#1049).
+  /// and not every character is a known adult (#1049), or is explicit in a
+  /// build without Explicit mode (#251).
   static String? _allowedCardText(TurnContext context, String? text) =>
-      text == null || (!context.ages.allAdults && hasSexualContent(text))
+      text == null ||
+          (!context.ages.allAdults && hasSexualContent(text)) ||
+          (!context.explicitModeAllowed && hasExplicitContent(text))
       ? null
       : text;
 

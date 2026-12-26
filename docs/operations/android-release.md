@@ -75,7 +75,11 @@ the direct downloads:
   stays on the Credits and licenses screen, as the AGPL asks for an offer of the source.
 - **A shorter provider list and What's New**, without models and providers named as unfiltered and
   the lines about Explicit mode. `client/tool/play_build/prepare_assets.dart` cuts them down in the
-  build worktree. A provider's own live model list, and OpenRouter's, are not cut down.
+  build worktree. Models named so are also left out of the live lists that OpenRouter and the
+  other providers send. A model ID the player types in themselves is not checked.
+- **No explicit sexual content**, whoever is in the scene. The app checks the player's input before
+  it is sent, and every reply before it is used: see
+  [the sexual content check](../architecture/prompt-assembly.md#the-sexual-content-check).
 
 The suite runs as that build, without the tests tagged `explicit-mode`. Then
 `client/tool/play_build/check_bundle.dart` searches the finished bundle for the text such a build may
@@ -111,8 +115,8 @@ net.
 
 ## Play Console checklist (owner, #251)
 
-Before any upload, a reply must be reportable from inside the app (#656), and nothing yet checks
-replies for sexual content between adults. Build with `tools/check.ps1 -Play`.
+Before any upload, a reply must be reportable from inside the app (#656). Build with
+`tools/check.ps1 -Play`.
 
 In this order, with a tick and date when done:
 

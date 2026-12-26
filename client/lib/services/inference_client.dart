@@ -328,6 +328,7 @@ class InferenceClient extends ChatClient {
     super.timeout,
     super.replyTimeout,
     super.lightReasoningRejections,
+    super.refusesSexualContent,
     this.heartbeatEvery = const Duration(seconds: 10),
   });
 
@@ -445,7 +446,7 @@ class InferenceClient extends ChatClient {
           ?OpenRouterModel.tryParse(item),
       ],
     );
-    return models
+    return allowedModels(models)
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 
@@ -550,7 +551,7 @@ class InferenceClient extends ChatClient {
       if (finish == 'length') throw ChatClient.truncated;
       throw InferenceException('$name returned no generated content');
     }
-    return content;
+    return allowedReply(content);
   }
 
   /// [generate] over [streamChat], with the same result: a reply cut off
@@ -727,6 +728,33 @@ class InferenceClient extends ChatClient {
   final _schemaRefused = <String>{};
 
   Stream<String> _stream({
+    required List<Map<String, String>> messages,
+    Map<String, Object?>? schema,
+    // Body fields only this request carries (#1162).
+    Map<String, Object?> extra = const {},
+    String? model,
+    double? temperature,
+    int? maxOutputTokens,
+    void Function(InferenceUsage usage)? onUsage,
+    bool lightReasoning = false,
+    void Function()? onActivity,
+    Future<void>? abortTrigger,
+  }) => allowedStream(
+    _replyChunks(
+      messages: messages,
+      schema: schema,
+      extra: extra,
+      model: model,
+      temperature: temperature,
+      maxOutputTokens: maxOutputTokens,
+      onUsage: onUsage,
+      lightReasoning: lightReasoning,
+      onActivity: onActivity,
+      abortTrigger: abortTrigger,
+    ),
+  );
+
+  Stream<String> _replyChunks({
     required List<Map<String, String>> messages,
     Map<String, Object?>? schema,
     // Body fields only this request carries (#1162).

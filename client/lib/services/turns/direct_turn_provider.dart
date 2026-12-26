@@ -310,6 +310,17 @@ class DirectTurnProvider implements TurnProvider {
       code: ageRuleCode,
     );
     if (breaksRule(playerInput)) throw stopped();
+    // A build without Explicit mode (Google Play, #251) plays no sexual
+    // content at all, whoever is in the scene.
+    final playsNone = !explicitModeAllowed;
+    TurnStreamException sexual(String message) => TurnStreamException(
+      message,
+      requestId: trace.requestId,
+      code: sexualContentCode,
+    );
+    if (playsNone && hasExplicitContent(playerInput)) {
+      throw sexual(sexualInputMessage);
+    }
     final Sx5Framework sx5;
     try {
       sx5 = await _sx5.load();
@@ -626,10 +637,11 @@ class DirectTurnProvider implements TurnProvider {
     // Hides a short lead-in before the reply's JSON (#407), and JSON on a
     // line after longer text (#653).
     var narration = TurnReplyStream();
-    // With a minor in the campaign, or Explicit mode chosen, a sentence is
-    // shown only once it has passed the age check; other campaigns are
-    // checked as a whole below.
-    final gated = context.ages.minors.isNotEmpty || context.explicitChosen;
+    // With a minor in the campaign, Explicit mode chosen, or a build that
+    // plays no sexual content, a sentence is shown only once it has passed
+    // the checks; other campaigns are checked as a whole below.
+    final gated =
+        playsNone || context.ages.minors.isNotEmpty || context.explicitChosen;
     var held = '';
     // How many replies cut short at an unescaped quote mark were asked for
     // again (#1162).
@@ -693,6 +705,19 @@ class DirectTurnProvider implements TurnProvider {
             final cut = end < 0 ? 0 : end + 1;
             text = held.substring(0, cut);
             held = held.substring(cut);
+            // Whole sentences only: a word still arriving can look like
+            // another ("cum" of "cumbersome").
+            if (playsNone &&
+                text.isNotEmpty &&
+                hasExplicitContent(
+                  narration.emitted.substring(
+                    0,
+                    narration.emitted.length - held.length,
+                  ),
+                )) {
+              yield const TurnEvent.restart();
+              throw sexual(sexualReplyMessage);
+            }
           }
           if (text.isNotEmpty) {
             yield TurnEvent.narration(text);
@@ -739,6 +764,12 @@ class DirectTurnProvider implements TurnProvider {
         }
         for (final used in takeUsage()) {
           yield used;
+        }
+        // The client stopped the reply. Never sent to the backup, which
+        // would be asked for the same scene.
+        if (error.code == sexualContentCode) {
+          if (narration.emitted.isNotEmpty) yield const TurnEvent.restart();
+          throw sexual(error.message);
         }
         // Cut off at the output limit after the story began: keep the
         // story, and leave out the state updates that did not arrive whole
@@ -800,6 +831,11 @@ class DirectTurnProvider implements TurnProvider {
     if (breaksRule(narration.emitted)) {
       yield const TurnEvent.restart();
       throw stopped();
+    }
+    if (playsNone &&
+        (hasExplicitContent(narration.emitted) || hasExplicitContent('$raw'))) {
+      yield const TurnEvent.restart();
+      throw sexual(sexualReplyMessage);
     }
     if (rest.isNotEmpty) yield TurnEvent.narration(rest);
     // As JSON, so the cut-off reply's narration is read as it was shown.
