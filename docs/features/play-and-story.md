@@ -732,6 +732,15 @@ make the story text larger or smaller (#418).
   has deprecated announcement events; a hardware-keyboard shortcut with the panel closed is not
   spoken there.
 
+## Time in the story (#1110)
+
+Every campaign keeps a day and a time of day, starting on the morning of day 1. The reply may
+propose `time_passed` with `minutes` (10), `hour`, `hours` (4 hours) or `day`; the engine adds it,
+and a rest takes at least its own time (1 hour short, 8 hours long). The prompt states the day and
+part of day each turn. The clock is kept on the turn that moved it (outcome `world_clock`), so Undo,
+restore, branches and exports need nothing more. It stands still during a fight. No screen shows it
+yet, and nothing reads it for rest limits or durations yet.
+
 ## Memory enhancement: finding memories by meaning (#1088, #1167)
 
 **Settings > Memory enhancement**, **Tools > Memory enhancement** on the home screen, or the

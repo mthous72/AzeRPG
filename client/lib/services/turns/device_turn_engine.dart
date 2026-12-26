@@ -505,6 +505,7 @@ class DeviceTurnEngine {
         npcActivity: true,
         openingIdea: openingIdeaText(openingIdea),
         sceneDanger: encounter == null ? '' : sceneDangerText(encounter),
+        worldClock: worldClockText(savedWorldClock(existing)),
         // The fight and this turn's attacks, already rolled (#1081).
         fight: fight == null
             ? null
@@ -1534,6 +1535,12 @@ class DeviceTurnEngine {
             },
           );
     final shownWarnings = [...places.warnings, ...warnings.warnings];
+    // Time in the story (#1110): what the reply says passed, or a rest took.
+    final time = timePassed(
+      turn.proposedUpdates,
+      applied: {...?mechanics?.appliedIds},
+      inFight: played?.fight != null,
+    );
     final outcomes = [
       if (turn.rulesResults.isNotEmpty)
         for (final outcome in turn.outcomes)
@@ -1565,6 +1572,13 @@ class DeviceTurnEngine {
           'payload': payload,
           'authoritative': false,
         }, env).json,
+      // The story's day and time, kept on the turn that moved it (#1110).
+      if (time.minutes > 0)
+        TurnOutcome.validate({
+          'kind': worldClockOutcomeKind,
+          'payload': savedWorldClock(existing).add(time.minutes).payload,
+          'authoritative': false,
+        }, env).json,
       // The fight as this turn left it (#1081), for the next turn.
       if (fought != null &&
           (fought.fight.foes.isNotEmpty || fought.rolls.isNotEmpty))
@@ -1586,6 +1600,7 @@ class DeviceTurnEngine {
       ...move.appliedIds,
       ...?started?.appliedIds,
       ...?fought?.appliedIds,
+      ?time.appliedId,
     }.toList();
     // The move's version of a place wins: it ran on the places after the
     // location proposals.
