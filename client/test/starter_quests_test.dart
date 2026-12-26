@@ -570,6 +570,8 @@ void main() {
       expect(enabled(tester, 'get-started-card'), isFalse);
       expect(enabled(tester, 'get-started-campaign'), isFalse);
       expect(find.byType(ProvidersPage, skipOffstage: false), findsNothing);
+      expect(find.byKey(const Key('get-started-memory')), findsOneWidget);
+      expect(find.byKey(const Key('memory-model-banner')), findsNothing);
       expect(database.settings.containsKey(StarterQuestsStore.key), isFalse);
     });
 

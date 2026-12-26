@@ -79,7 +79,7 @@ each.
 Run this checklist against a release build with no provider configured.
 
 First, on a fresh install, check the simple home: only **New campaign** and **Continue**, and
-**Tools** holds **Get started**, **Providers**, **Characters**, **Starter quests**, **Memory model**, **Back up
+**Tools** holds **Get started**, **Providers**, **Characters**, **Starter quests**, **Memory enhancement**, **Back up
 everything**, **Restore from backup** and **Credits and licenses** (and **Check for updates** on a
 build with an update channel). Then turn on **Advanced features** on the **Settings** screen: the
 numbered steps use the full app.

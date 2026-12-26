@@ -227,7 +227,9 @@ class MeaningSearch extends ChangeNotifier {
   bool _enabled = true;
   bool _closedTheApp = false;
   bool _offerDismissed = false;
+  bool _offerHeld = false;
   bool _loaded = false;
+  bool _checked = false;
   bool _disposed = false;
   Future<void>? _loading;
   Future<void> _queue = Future.value();
@@ -239,10 +241,25 @@ class MeaningSearch extends ChangeNotifier {
   /// Whether it was turned off because loading it ended the app.
   bool get closedTheApp => _closedTheApp;
 
+  /// Whether the disk and the device have been looked at, so a download may
+  /// be offered without taking it back a moment later.
+  bool get checked => _checked;
+
   /// Whether to tell the player the model can be downloaded: this device can
   /// use it, does not have it, and the player has not answered before.
   bool get offered =>
-      _loaded && !_offerDismissed && store.state is KokoroNotInstalled;
+      _loaded &&
+      !_offerDismissed &&
+      !_offerHeld &&
+      store.state is KokoroNotInstalled;
+
+  /// Keeps the home screen's offer away until the app closes: a new install
+  /// has just been offered it on Get started (#1167).
+  void holdOffer() {
+    if (_offerHeld) return;
+    _offerHeld = true;
+    _changed();
+  }
 
   /// Stops offering it, for good.
   Future<void> dismissOffer() async {
@@ -274,6 +291,7 @@ class MeaningSearch extends ChangeNotifier {
     } on Object catch (error) {
       debugPrint('memory model check failed: ${error.runtimeType}');
     }
+    _checked = true;
     _changed();
   }
 
@@ -281,16 +299,14 @@ class MeaningSearch extends ChangeNotifier {
     final folder = await store.location();
     if (!_supported || folder == null) {
       store.markUnavailable(
-        'Finding memories by meaning is only available on Android and '
-        'Windows.',
+        'Memory enhancement is only available on Android and Windows.',
       );
       return;
     }
     final ram = await _capacity.totalRamBytes();
     if (ram != null && ram < memoryModelMinRamBytes) {
       store.markUnavailable(
-        'Finding memories by meaning needs a device with at least 4 GB of '
-        'memory.',
+        'Memory enhancement needs a device with at least 4 GB of memory.',
       );
       return;
     }
@@ -298,7 +314,7 @@ class MeaningSearch extends ChangeNotifier {
     if (free != null &&
         free < MemoryModelManifest.totalBytes + 50 * 1024 * 1024) {
       store.markUnavailable(
-        'Finding memories by meaning needs about 160 MB of free space.',
+        'Memory enhancement needs about 160 MB of free space.',
       );
     }
   }

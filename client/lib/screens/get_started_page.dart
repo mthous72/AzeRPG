@@ -28,6 +28,7 @@ class GetStartedPage extends StatefulWidget {
     required this.onOwnCampaign,
     required this.onExplore,
     this.notice,
+    this.memory,
     super.key,
   });
 
@@ -42,6 +43,9 @@ class GetStartedPage extends StatefulWidget {
 
   /// The usage log notice, which must be seen on a first install (#967).
   final Widget? notice;
+
+  /// The optional Memory enhancement item (#1167).
+  final Widget? memory;
 
   @override
   State<GetStartedPage> createState() => _GetStartedPageState();
@@ -127,6 +131,14 @@ class _GetStartedPageState extends State<GetStartedPage> {
                 child: const Text('Make my own campaign'),
               ),
             ],
+          ),
+      ],
+      right: [
+        if (state != null && widget.memory != null)
+          Padding(
+            key: const Key('get-started-memory'),
+            padding: const EdgeInsets.only(top: StorybookSpacing.medium),
+            child: Semantics(container: true, child: widget.memory),
           ),
       ],
       footer: TextButton(

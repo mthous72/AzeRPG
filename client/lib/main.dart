@@ -22,6 +22,7 @@ import 'services/settings/first_use_store.dart';
 import 'services/whats_new/whats_new.dart';
 import 'screens/widgets/backup_restore.dart';
 import 'screens/widgets/cost_notices.dart';
+import 'screens/widgets/meaning_memory_settings.dart';
 import 'screens/widgets/memory_model_banner.dart';
 import 'screens/widgets/update_banner.dart';
 import 'screens/widgets/update_dialog.dart';
@@ -391,6 +392,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
           onOwnCampaign: () => leaveFor(() => _openNewCampaign(context)),
           onExplore: navigator.pop,
           notice: _usageLogNotice(pageContext),
+          memory: MeaningMemorySettings(search: services.meaningSearch),
         ),
       ),
     );
@@ -417,6 +419,8 @@ class _CampaignsPageState extends State<CampaignsPage> {
     // delays start-up.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.firstRun && mounted) {
+        // Get started offers it; the home's banner waits for another day.
+        services.meaningSearch.holdOffer();
         unawaited(_openGetStarted());
         return;
       }
@@ -864,7 +868,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
     );
   }
 
-  /// Tools › Memory model (#1092), in both modes.
+  /// Tools › Memory enhancement (#1092), in both modes.
   void _openMemoryModel(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -945,7 +949,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
       },
     );
     // The model that finds memories by meaning (#1092).
-    final memoryModel = ('Memory model', () => _openMemoryModel(context));
+    final memoryModel = ('Memory enhancement', () => _openMemoryModel(context));
     // Back up and restore everything, in both modes (#560).
     final backup = [
       ('Back up everything', _backupBusy ? null : () => _backUp(context)),

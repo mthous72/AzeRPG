@@ -41,8 +41,8 @@ class MemoryModelBanner extends StatelessWidget {
                 spacing: StorybookSpacing.small,
                 children: [
                   Text(
-                    'New: stories can recall old memories even when you use '
-                    'different words. An optional download.',
+                    'New: Memory enhancement helps your story recall old '
+                    'details, even in other words. An optional download.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   Wrap(
