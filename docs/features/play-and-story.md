@@ -767,7 +767,9 @@ settling into the model's likeliest wording (`client/lib/engine/src/narration_va
   overused, and asks the narrator to leave them out. This makes no request. It also counts
   (#1241) refrains of two or three words that three replies share, a character's full name said
   aloud in three of the last five replies, and replies whose speech says the player's own words
-  back (two of the last five). The last three are not play-tested on a model.
+  back (two of the last five). On DeepSeek flash a named refrain goes from the next reply, and
+  saying the player's words back falls by about a third; the full-name part is untested
+  ([playtest](../research/narration-variety.md)).
 - **Where**: the play screen's **Play settings**, under **Narration variety**, with Advanced
   features on. Kept on this device (`narration_variety:<campaign id>`).
 
