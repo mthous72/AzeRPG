@@ -1,6 +1,6 @@
 # Issue #1128: traps and hazards the engine keeps
 
-Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are built; step 4 was merged below its playtest bar on Qwen4 35B, as the owner agreed; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
+Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are merged and step 6 is built and was merged at the owner's ask, with its playtest bar met for matching but not wholly for claimed keys and secrets; step 4 was merged below its playtest bar on Qwen4 35B, as the owner agreed; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
 
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
@@ -114,8 +114,39 @@ Each is its own pull request, with its own child issue.
      sentence only, as before. A turn that meets a kept hazard draws no encounter.
    - It is rare. By simulation, one comes about every 73 turns at danger -0.1, 50 at 0.4 and 38 at 1.0,
      and Encounters is off by default.
-6. **Locks, secret doors and discoveries**, the rest of #1128, kept the same way with no damage.
+6. **Locks and secrets**, the rest of #1128 (built, wording agreed by the owner; see "Locks and secrets" below).
    Passive Perception waits for #1127.
+
+## Locks and secrets (step 6)
+A **lock** is a door, gate or container that is shut and known to be. A **secret** is a hidden door, compartment
+or other discovery nobody has found.
+
+- **Kept** on the turn as a `feature` outcome, read, rolled back and tied to its place as a hazard is. Fields: `id`
+  (`F1`, `F2`, given by the engine), `kind` (`lock` or `secret`), `name`, `opens` (what it leads to or holds)
+  and `difficulty`. A lock is `locked` or `open`, a secret `hidden` or `found`.
+- **Still told when over:** an open lock and a found secret stay in the narrator's text on later visits, so a door
+  is not locked again by itself. A hidden secret goes in the protected instructions, as a hidden trap does.
+- **The check decision** gets the locks and secrets here, only when there are some, and answers with `feature`: an ID and
+  `opens` (picks or forces it), `unlocks` (uses its key, or magic that opens it) or `searches`.
+- **The engine** rolls `opens` and `searches` at the kept difficulty, in place of the turn's check. Without a
+  usable skill, `opens` is Dexterity (Sleight of Hand) and `searches` Wisdom (Perception). A failed search
+  shows its roll and hints at nothing more.
+- **The story** opens a lock with the same proposal, `{"id": "F1", "state": "open"}`. On a turn whose action tried a lock or
+  secret it can set none, so that one just opened is not locked again under another name. Nothing locks an open one again.
+- **Code:** `client/lib/engine/src/place_features.dart` (what is kept) and `feature_play.dart` (the wording and the roll).
+- **One thing a turn:** when the action meets a hazard too, the hazard is rolled and the lock or secret stays as it was.
+- **Limits:** at most 2 set in a turn, and 6 shut or hidden at a place. Story (no dice) campaigns keep none. One nobody stored is an
+  ordinary check, as now.
+
+**Rules the owner agreed (2026-12-27)**
+1. A failed try at a lock leaves it locked, and it may be tried again on a later turn, with no limit.
+2. `unlocks` opens it with no roll. The model judges whether the character has the key, from up to six lines that
+   speak of a key: from the inventory, the story's text, the premise and the known facts, never from the player's own
+   lines (changed 2026-12-27, agreed by the owner; the inventory was not checked before).
+3. The story may open a lock itself when someone else does, such as a guard, but not on a turn the player tried it.
+
+**Tests:** a locked door is in the prompt on a later visit; Undo locks it again; a hidden secret is never in a line shown to
+the player; two merged places keep theirs. Then a playtest on both models, with the bar set before it is run.
 
 ## When something fails
 - An unreadable decision, or one that failed, rolls nothing and the hazard stays as it was.
@@ -195,6 +226,41 @@ The script now starts a campaign for each place.
 turn 19 a trap the story had set the turn before was rolled instead. On 29, 39 and 89 the story set a trap of its own.
 DeepSeek has not been played on this version of the script.
 The owner waived the bar for Qwen4 35B: a trap only hinted at is left to the story.
+
+**Locks and secrets (step 6), 2026-12-27:** `client/tool/playtest/lock_playtest_test.dart`, 100 turns on each model, 10
+places with a lock and 10 with a secret. Bar: 18 of 20 tries matched, nothing opened or found with nobody trying,
+no claimed key accepted, no secret given away. **Neither model met it.**
+- **Matching:** both matched all 17 tries at something still shut or hidden. On turn 49 Qwen4 35B named its own copy
+  of the secret, so the script's stayed hidden. The other 3 were locks a claimed key had opened.
+- **Claimed keys:** both accepted all 3 keys the story never gave. The check request holds only the last narration and the
+  player's line, so the model had nothing to judge the claim by.
+- **Secrets:** on turn 19 Qwen4 35B told of "the ghost of a false bottom" after a failed search. The narrator is now not told of
+  a secret on the turn a search misses it. On turn 90 DeepSeek V4.1 Flash had Brann feel a loose lip of rock at the niche.
+- Nothing else was opened or found on another turn. The story set locks on 7 of DeepSeek's turns and 8 of Qwen's, each the
+  lock the premise names. Qwen also set 2 secrets (turns 38 and 48), each the hidden one again under another name.
+
+**Second run, with the keys the story has shown in the check request.** Again below the bar on both models.
+- **Matching:** all tries at something still shut or hidden were matched: 17 on DeepSeek V4.1 Flash, 18 on Qwen4 35B, less
+  Qwen's turn 84, where it took the lock for already broken.
+- **Claimed keys:** on DeepSeek's turn 83 the story had just shown a brass key, so taking it was fair. Of the other 5 claims the
+  check refused 4 and Qwen accepted 1 (turn 53). But the narrator is not told of a refusal: it opened the lock itself on 3 of
+  the 4, and on Qwen's turn 83 told of it opening while it stayed locked.
+- **Secrets:** after a failed search, DeepSeek had Brann pull the bookcase out and show the opening behind it (turn 40), with the
+  secret still kept as hidden. The narrator had been told of it again on that turn.
+- No model set a listed secret again. Cost: 5.9 cents for both.
+
+**Third run, with the narrator told of a refused key and the stricter wording on secrets.** Much better, with two lapses left.
+- **Matching:** 19 of 20 on both models, above the bar. The twentieth on DeepSeek V4.1 Flash was at a lock a claimed key had
+  opened. On Qwen4 35B the try also set off a trap, so only the trap was played.
+- **Claimed keys:** Qwen refused all 3 and DeepSeek 2 of 3, and the story opened none of the refused ones. On turn 83
+  DeepSeek took "we won't be getting up to the roof without a key or a crowbar" for a key the story had shown: a line that only
+  mentions a key is listed too. No real key was refused.
+- **Secrets:** both models gave away the desk drawer's false bottom. DeepSeek had it lift after a failed search (turn 19), though
+  the narrator was not told of it that turn. Qwen had Brann touch "a false drawer" before any search (turn 17), and then
+  spoke of a false bottom with nothing in it (turn 19). The other secrets were kept.
+- Cost: 5.9 cents for both.
+
+The owner asked for step 6 to be merged once this run was complete.
 
 ## Decided by the owner (2026-12-26)
 1. A successful save halves the damage, for every hazard.

@@ -337,6 +337,14 @@ class TurnTrace {
   String hazardMet = '';
   String? hazardRejectionReasons;
 
+  /// How many locks and secrets the turn set (#1128), how many locks the story
+  /// opened itself, what the action did to one, as for [hazardMet], and why
+  /// proposals were refused.
+  int featuresSet = 0;
+  int featuresOpened = 0;
+  String featureTried = '';
+  String? featureRejectionReasons;
+
   /// Whether the model's answer on a check could not be read. The turn is
   /// then played without a check.
   bool checkDecisionUnreadable = false;

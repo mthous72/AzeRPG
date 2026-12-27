@@ -361,6 +361,7 @@ class DeviceTurnEngine {
     CheckAdvantage checkAdvantage = CheckAdvantage.none,
     String? checkActor,
     HazardRoll? hazard,
+    FeatureRoll? feature,
     DeathSaveRoll? deathSave,
     List<DeathSaveRoll> deathSaves = const [],
     bool opening = false,
@@ -534,6 +535,17 @@ class DeviceTurnEngine {
             : hazardsHereText(
                 hazardsAt(switch (savedHazards(existing, placeKey: placeKey)) {
                   final known => hazard?.after(known) ?? known,
+                }, current),
+              ),
+        // And the locks and secrets.
+        features: fight == null
+            ? null
+            : featuresHereText(
+                featuresAt(switch (savedFeatures(
+                  existing,
+                  placeKey: placeKey,
+                )) {
+                  final known => feature?.after(known) ?? known,
                 }, current),
               ),
         startingPrompts: dealPrompts && turnId != null
@@ -732,7 +744,8 @@ class DeviceTurnEngine {
       // A death save (#568) comes first: it decides whether the
       // character can act at all.
       // The dice bards gave (#1086) come before the check they may be used on.
-      checkResult: saves.isEmpty && check == null && inspired.isEmpty
+      checkResult:
+          saves.isEmpty && check == null && feature == null && inspired.isEmpty
           ? null
           : [
               for (final roll in saves) '[death save]\n${roll.instruction}',
@@ -741,6 +754,8 @@ class DeviceTurnEngine {
                     'This is final. Narrate it that way, and state no number.',
               if (hazard != null)
                 hazard.instruction
+              else if (feature != null)
+                feature.instruction
               else if (check != null)
                 checkResultInstruction(
                   check,
@@ -1220,7 +1235,9 @@ class DeviceTurnEngine {
   /// reply was used. [trace] records the cut-off and the retry.
   ///
   /// The same reply says (#1081)
-  /// who attacks whom: [onPlan] gets it, for [playRound].
+  /// who attacks whom: [onPlan] gets it, for [playRound]. [onFeature] gets
+  /// what the action did to a lock or secret (#1128): one opened with its key
+  /// has no roll, and so no check.
   Future<TurnCheck?> decideCheck({
     required TurnContext context,
     required List<Map<String, dynamic>> existing,
@@ -1234,6 +1251,7 @@ class DeviceTurnEngine {
     )
     complete,
     void Function(FightPlan plan)? onPlan,
+    void Function(FeatureRoll roll)? onFeature,
     List<DeathSaveRoll> deathSaves = const [],
   }) async {
     // A Narrative campaign rolls nothing, and asks nothing.
@@ -1305,6 +1323,30 @@ class DeviceTurnEngine {
       savedHazards(existing, placeKey: placeKey),
       latestPlaceId(existing),
     );
+    // The locks still shut here, and the secrets still hidden.
+    final features = [
+      for (final one in featuresAt(
+        savedFeatures(existing, placeKey: placeKey),
+        latestPlaceId(existing),
+      ))
+        if (!one.done) one,
+    ];
+    final locks = features.where((one) => one.kind == FeatureKind.lock);
+    // What the story says of keys, never the player's own lines.
+    final keys = locks.isEmpty
+        ? const <String>[]
+        : keyLines([
+            [
+              for (final one in present.values)
+                for (final item in itemsOf(one.state)) '${one.name}: $item',
+            ],
+            [
+              for (final turn in existing.reversed)
+                stripSpeakerTags(_text(turn['narration'])),
+            ],
+            [campaign.premise],
+            await _orNull(() => _knownFacts(context)) ?? const [],
+          ], locks: locks);
     final messages = checkDecisionMessages(
       fighting: [
         fightPlanRequest(
@@ -1323,6 +1365,7 @@ class DeviceTurnEngine {
           listed: hazards.isNotEmpty,
           player: context.user?.name,
         ),
+        if (features.isNotEmpty) featureRequest(features, keys: keys),
       ].join('\n\n'),
       playerInput: playerInput,
       sceneContext: [
@@ -1343,6 +1386,7 @@ class DeviceTurnEngine {
     );
     FightPlan? plan;
     HazardAnswer? met;
+    FeatureAnswer? trying;
     Future<(CheckDecisionReply, bool)> ask(int outputTokens) async {
       final reply = await complete(
         messages,
@@ -1359,6 +1403,13 @@ class DeviceTurnEngine {
         reply.text,
         hazards,
         ignored: () => trace.hazardMet = 'ignored',
+      );
+      trace.featureTried = '';
+      trying = FeatureAnswer.read(
+        reply.text,
+        features,
+        keys: keys,
+        ignored: () => trace.featureTried = 'ignored',
       );
       return (
         parseCheckDecision(
@@ -1378,18 +1429,23 @@ class DeviceTurnEngine {
     }
 
     var (reply, cutOff) = await ask(checkDecisionOutputTokens);
-    if (cutOff && !reply.readable && met == null) {
+    if (cutOff && !reply.readable && met == null && trying == null) {
       // The limit was too small for this model: asked once more, with room.
       trace.checkRetried = true;
       (reply, _) = await ask(checkDecisionRetryOutputTokens);
     }
-    trace.checkDecisionUnreadable = !reply.readable && met == null;
+    trace.checkDecisionUnreadable =
+        !reply.readable && met == null && trying == null;
     if (plan case final planned?) onPlan?.call(planned);
     var asked = reply.decision;
     final meeting = met;
-    if (meeting != null) {
+    // One thing a turn: a hazard comes first.
+    final attempt = meeting == null ? trying : null;
+    if (meeting != null || attempt != null) {
       // Its roll is the turn's check (#1128).
-      final named = meeting.character?.trim().toLowerCase() ?? '';
+      final named =
+          (meeting?.character ?? attempt?.character)?.trim().toLowerCase() ??
+          '';
       final isPlayer =
           !gameMaster &&
           (named.isEmpty ||
@@ -1406,10 +1462,33 @@ class DeviceTurnEngine {
       if (!isPlayer && name == null) {
         // An invented character rolls nothing, as for a check.
         trace.checkActorUnknown = true;
-        trace.hazardMet = 'ignored';
+        if (meeting != null) trace.hazardMet = 'ignored';
+        if (attempt != null) trace.featureTried = 'ignored';
         return null;
       }
-      asked = meeting.decision(asked, character: name);
+      if (attempt != null && attempt.how == FeatureTry.unlocks) {
+        // Its key opens it, and a key the story never gave does not: nothing
+        // is rolled.
+        if (down.contains(name) ||
+            companions.any((one) => one.name == name && isDown(one.state))) {
+          trace.checkActorDown = true;
+          return null;
+        }
+        final roll = FeatureRoll(
+          attempt.feature,
+          attempt.how,
+          who: name ?? context.user?.name ?? 'The character',
+          success: attempt.fits,
+        );
+        trace.featureTried =
+            '${attempt.how.name}: '
+            '${attempt.fits ? attempt.feature.kind.after : 'no key'}';
+        onFeature?.call(roll);
+        return null;
+      }
+      asked =
+          meeting?.decision(asked, character: name) ??
+          attempt!.decision(asked, character: name);
     }
     final decision = asked;
     if (decision == null) return null;
@@ -1501,13 +1580,21 @@ class DeviceTurnEngine {
             turnId: turnId,
             characterId: roller.characterId,
           );
-    // What the roll does to the hazard it was for (#1128).
+    // What the roll does to the hazard, lock or secret it was for (#1128).
     HazardRoll? hazard(RuleCheckResult result) {
-      if (meeting == null) return null;
       final roll = result.breakdown;
       final who = actor ?? context.user?.name ?? 'The character';
       // A condition that fails the save fails it whatever its die shows.
       final success = roll.success && effects.autoFail == null;
+      if (attempt != null) {
+        trace.featureTried =
+            '${attempt.how.name}: '
+            '${success ? attempt.feature.kind.after : 'unchanged'}';
+        onFeature?.call(
+          FeatureRoll(attempt.feature, attempt.how, who: who, success: success),
+        );
+      }
+      if (meeting == null) return null;
       bool? saved;
       String? summary;
       if (meeting.how == HazardMeeting.triggers) {
@@ -1628,6 +1715,7 @@ class DeviceTurnEngine {
     required TurnTrace trace,
     String? beatId,
     TurnCheck? check,
+    FeatureRoll? feature,
     DeathSaveRoll? deathSave,
     List<DeathSaveRoll> deathSaves = const [],
     EncounterRoll? encounter,
@@ -1816,6 +1904,17 @@ class DeviceTurnEngine {
             rolls: played?.hazardLines ?? const [],
             met: check?.hazard != null || played?.struck != null,
           );
+    // And the locks and secrets.
+    final features = narrative
+        ? const FeatureChanges()
+        : setFeatures(
+            turn,
+            known: savedFeatures(existing, placeKey: placeKey),
+            fromId: latestPlaceId(existing),
+            placeId: move.placeId,
+            tried: feature?.feature.id,
+            succeeded: feature?.success ?? false,
+          );
     final shownWarnings = [...places.warnings, ...warnings.warnings];
     // Time in the story (#1110): what the reply says passed, or a rest took.
     final time = timePassed(
@@ -1879,6 +1978,12 @@ class DeviceTurnEngine {
           'payload': hazards.payload,
           'authoritative': false,
         }, env).json,
+      if (!features.isEmpty)
+        TurnOutcome.validate({
+          'kind': featureOutcomeKind,
+          'payload': features.payload,
+          'authoritative': false,
+        }, env).json,
     ];
     // An NPC state proposal that also carries a memory is applied twice, as
     // the state change and as the memory fact (#600); its ID is listed once.
@@ -1893,6 +1998,7 @@ class DeviceTurnEngine {
       ...?started?.appliedIds,
       ...?fought?.appliedIds,
       ...hazards.appliedIds,
+      ...features.appliedIds,
       ?time.appliedId,
     }.toList();
     // The move's version of a place wins: it ran on the places after the
@@ -2004,6 +2110,12 @@ class DeviceTurnEngine {
     // Fixed words only, never the model's text.
     trace.hazardRejectionReasons = TurnTrace.joinedWords(
       hazards.rejected,
+      separator: '; ',
+    );
+    trace.featuresSet = features.set.length;
+    trace.featuresOpened = features.openedByStory;
+    trace.featureRejectionReasons = TurnTrace.joinedWords(
+      features.rejected,
       separator: '; ',
     );
     trace.beatProposalsRejected = advance?.rejected.length ?? 0;
@@ -2642,6 +2754,23 @@ class DeviceTurnEngine {
       }
     }
     return campaignMechanicalState(card: card, story: stored, env: env);
+  }
+
+  /// What [context]'s campaign holds as known to the player, latest first.
+  Future<List<String>> _knownFacts(TurnContext context) async {
+    final facts = [
+      for (final fact in await _store.engineState.campaignFacts(
+        context.campaign.id,
+        env: env,
+      ))
+        if (fact.playerVisible) fact,
+    ]..sort((a, b) => compareTimestamps(b.changedAt, a.changedAt));
+    final names = _names([
+      context.user,
+      context.npc,
+      for (final other in context.cast) other.character,
+    ]);
+    return [for (final fact in facts) ?factPromptLine(fact, names)];
   }
 
   /// [characterId]'s numbers for checks in [context] (#565): their

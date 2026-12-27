@@ -1,4 +1,4 @@
-// Hazards across played turns (#1128): a turn keeps the one the story sets,
+// Hazards, locks and secrets across played turns (#1128): a turn keeps the one the story sets,
 // tells the player nothing, and Undo, a restore, a branch, an export and a
 // merge of places all leave it right.
 import 'dart:convert';
@@ -46,6 +46,21 @@ const setTrap = {
     'difficulty': 'moderate',
     'severity': 'serious',
   },
+};
+
+const setLock = {
+  'type': 'feature',
+  'updates': {
+    'kind': 'lock',
+    'name': 'Iron Gate',
+    'opens': 'the vault',
+    'difficulty': 'hard',
+  },
+};
+
+const openLock = {
+  'type': 'feature',
+  'updates': {'id': 'F1', 'state': 'open'},
 };
 
 Map<String, dynamic> moveTo(String name) => {
@@ -234,5 +249,55 @@ void main() {
     await PlacesService(database).editor
         .merge(campaignId, keepId: placeId(1), mergeId: placeId(2));
     expect(hazardsAt(await hazards(), placeId(1)).single.id, 'H1');
+  });
+
+  test('a locked door is in the prompt on a later visit, and once open it '
+      'stays open', () async {
+    await start();
+    await play([setLock, moveTo('Old Crypt')]);
+    await play([moveTo('Mill')]);
+    expect(requests.last, contains('Iron Gate; locked'));
+    await play();
+    expect(requests.last, isNot(contains('Iron Gate; ')));
+    await play([moveTo('Old Crypt')]);
+    await play([openLock]);
+    expect(requests.last, contains('Iron Gate; locked; leads to'));
+    await play([setLock]);
+    expect(requests.last, contains('Iron Gate; open; leads to'));
+    await play();
+    expect(requests.last, contains('Iron Gate; open; leads to'));
+    expect(requests.last, isNot(contains('F2')));
+  });
+
+  test('Undo, a branch, an export and a merge of places keep a lock as it '
+      'was', () async {
+    await start();
+    await play([setLock, moveTo('Mill')]);
+    await play([openLock]);
+    Future<PlaceFeature> now([String id = campaignId]) async =>
+        savedFeatures(await store().listTurns(id), placeKey: placeKey).single;
+    expect((await now()).done, isTrue);
+
+    final whole = await CampaignDuplicator(database)
+        .branch(campaignId, sequence: 2);
+    final earlier = await CampaignDuplicator(database)
+        .branch(campaignId, sequence: 1);
+    expect((await now(whole.id)).done, isTrue);
+    expect((await now(earlier.id)).done, isFalse);
+
+    final bytes = await CampaignPorter(database).export([campaignId]);
+    final phone = database;
+    database = MemoryDatabase();
+    final porter = CampaignPorter(database);
+    await porter.apply(await porter.plan(CampaignBundle.decode(bytes)));
+    expect((await now()).done, isTrue);
+    expect((await now()).placeId, placeId(2));
+    database = phone;
+
+    await store().undoLastTurn(campaignId);
+    expect((await now()).done, isFalse);
+    await PlacesService(database).editor
+        .merge(campaignId, keepId: placeId(1), mergeId: placeId(2));
+    expect((await now()).placeId, placeId(1));
   });
 }

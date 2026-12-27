@@ -385,6 +385,7 @@ class DirectTurnProvider implements TurnProvider {
       yield TurnEvent.stateOutcome(roll.summary);
     }
     TurnCheck? check;
+    FeatureRoll? feature;
     // Who attacks whom, asked for with the check (#1081).
     FightPlan? plan;
     // A character still down after the save cannot act, so has no check,
@@ -410,6 +411,7 @@ class DirectTurnProvider implements TurnProvider {
             defaults: defaults,
             trace: trace,
             onPlan: (planned) => plan = planned,
+            onFeature: (roll) => feature = roll,
             deathSaves: deathSaves,
             complete: (messages, model) async {
               final checkModel = route.model ?? model.model;
@@ -602,6 +604,7 @@ class DirectTurnProvider implements TurnProvider {
       checkAdvantage: check?.advantage ?? CheckAdvantage.none,
       checkActor: check?.actor,
       hazard: check?.hazard,
+      feature: feature,
       deathSaves: deathSaves,
       opening: opening,
       openingGreeting: openingParts,
@@ -932,6 +935,7 @@ class DirectTurnProvider implements TurnProvider {
       trace: trace,
       beatId: prompt.beatId,
       check: check,
+      feature: feature,
       deathSaves: deathSaves,
       encounter: encounter,
       fight: fight,
