@@ -1,8 +1,9 @@
-/// Items and gold that change during play (#570).
+/// Items and money that change during play (#570, #1275).
 ///
 /// A character's `inventory` is a list of text entries, as the sheet derives
 /// it: an item is its name, with ` (x3)` after it when there are several,
-/// and the gold is one `12 GP` entry. The story keeps the list as it leaves
+/// and money is one entry a coin, such as `12 GP`, `6 SP` and `5 CP`. The
+/// story keeps the list as it leaves
 /// it (see `storyTrackedMechanicalKeys`), so no new field is stored.
 library;
 
@@ -20,8 +21,9 @@ const itemUsedChange = 'item_used';
 /// The `change` that takes an item away: given, sold, dropped or stolen.
 const itemLostChange = 'item_lost';
 
-/// The `change` that adds to or takes from a character's gold: its `amount`
-/// is positive to gain and negative to spend or lose.
+/// The `change` that adds to or takes from a character's money: its `amount`
+/// is positive to gain and negative to spend or lose, in its `coin`, or in
+/// gold when it names none.
 const goldChangedChange = 'gold_changed';
 
 /// The changes this file applies, beside `MechanicalChangeType.values`.
@@ -35,22 +37,52 @@ const inventoryChangeTypes = [
 /// The most of one item a proposal may give or take.
 const maxItemChange = 99;
 
-/// The most gold a proposal may give or take.
-const maxGoldChange = 100000;
+/// The most coins a proposal may give or take.
+const maxCoinChange = 100000;
 
-/// The most entries (items and gold) a character carries.
+/// A coin a change is counted in: how it is written and what it is worth.
+typedef Coin = ({String short, int copper});
+
+/// The coins of the SRD 5.2.1 Coin Values table (`equipment.md`), by the
+/// words a proposal may name one with.
+const _coins = <String, Coin>{
+  'copper': (short: 'CP', copper: 1),
+  'cp': (short: 'CP', copper: 1),
+  'silver': (short: 'SP', copper: 10),
+  'sp': (short: 'SP', copper: 10),
+  'electrum': (short: 'EP', copper: 50),
+  'ep': (short: 'EP', copper: 50),
+  'gold': (short: 'GP', copper: 100),
+  'gp': (short: 'GP', copper: 100),
+  'platinum': (short: 'PP', copper: 1000),
+  'pp': (short: 'PP', copper: 1000),
+};
+
+/// The coin [named] names, gold when it is null, or null when it names none.
+/// `Silver`, `silvers` and `silver pieces` all name silver.
+Coin? coinNamed(Object? named) {
+  if (named == null) return _coins['gold'];
+  if (named is! String) return null;
+  final word = pyStrip(named)
+      .toLowerCase()
+      .replaceFirst(RegExp(r'\s+pieces?$'), '')
+      .replaceFirst(RegExp(r'(?<=\w{3})s$'), '');
+  return _coins[word];
+}
+
+/// The most entries (items and money) a character carries.
 const maxInventoryEntries = 100;
 
 /// The longest item name a proposal may give.
 const maxItemNameLength = 100;
 
-/// An item or gold change the engine refuses; [problem] never holds the
+/// An item or money change the engine refuses; [problem] never holds the
 /// model's own text.
 class InventoryRejection extends ProposalRejection {
   const InventoryRejection(super.problem);
 }
 
-final _gold = RegExp(r'^(\d+) GP$');
+final _money = RegExp(r'^(\d+) (GP|SP|CP)$');
 final _quantity = RegExp(r'^(.*?)\s*\(x(\d+)\)$');
 
 /// An item entry's name and how many there are: `Arrows (x20)` is `Arrows`
@@ -66,41 +98,52 @@ final _quantity = RegExp(r'^(.*?)\s*\(x(\d+)\)$');
 String itemEntry(String name, int quantity) =>
     quantity > 1 ? '$name (x$quantity)' : name;
 
-/// Whether [entry] is the gold entry.
-bool isGoldEntry(String entry) => _gold.hasMatch(pyStrip(entry));
+/// Whether [entry] is money: one coin's entry.
+bool isMoneyEntry(String entry) => _money.hasMatch(pyStrip(entry));
 
-/// The gold [state] carries, adding up its gold entries.
-int goldOf(MechanicalState state) => state.inventory.fold(0, (sum, entry) {
-  final match = _gold.firstMatch(pyStrip(entry));
-  return match == null ? sum : sum + int.parse(match.group(1)!);
+/// The money [state] carries, in copper pieces, adding up its entries.
+int copperOf(MechanicalState state) => state.inventory.fold(0, (sum, entry) {
+  final match = _money.firstMatch(pyStrip(entry));
+  return match == null
+      ? sum
+      : sum + int.parse(match.group(1)!) * coinNamed(match.group(2))!.copper;
 });
+
+/// [copper] as the fewest gold, silver and copper pieces, one entry a coin,
+/// leaving out a coin there is none of. The SRD has no rule for making change:
+/// AzeRPG's own is that it is made freely.
+List<String> moneyEntries(int copper) => [
+  if (copper >= 100) '${copper ~/ 100} GP',
+  if (copper % 100 >= 10) '${copper % 100 ~/ 10} SP',
+  if (copper % 10 > 0) '${copper % 10} CP',
+];
 
 /// [state]'s inventory entries that are items, in order.
 List<String> itemsOf(MechanicalState state) => [
   for (final entry in state.inventory)
-    if (pyStrip(entry).isNotEmpty && !isGoldEntry(entry)) entry,
+    if (pyStrip(entry).isNotEmpty && !isMoneyEntry(entry)) entry,
 ];
 
-/// [state] with [items] and then [gold] as its inventory: one gold entry,
-/// left out at 0, as the sheet derives it.
+/// [state] with [items] and then [copper] pieces' worth of money as its
+/// inventory.
 MechanicalState _withInventory(
   MechanicalState state,
   List<String> items,
-  int gold,
+  int copper,
 ) => state.copyWith({
-  'inventory': [...items, if (gold > 0) '$gold GP'],
+  'inventory': [...items, ...moneyEntries(copper)],
 });
 
 String _plain(String text) =>
     pyStrip(text).toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
 /// Whether [name] is fit to be an item: not empty, not too long, and not
-/// gold.
+/// money.
 bool isItemName(String name) {
   final text = pyStrip(name);
   return text.isNotEmpty &&
       text.length <= maxItemNameLength &&
-      !isGoldEntry(text) &&
+      !isMoneyEntry(text) &&
       !_quantity.hasMatch(text);
 }
 
@@ -122,7 +165,7 @@ MechanicalState addItem(MechanicalState state, String name, int amount) {
     }
     items.add(itemEntry(pyStrip(name), amount));
   }
-  return _withInventory(state, items, goldOf(state));
+  return _withInventory(state, items, copperOf(state));
 }
 
 /// The index in [items] of the one [named] names: the same name without
@@ -168,16 +211,16 @@ MechanicalState removeItem(MechanicalState state, String named, int amount) {
   } else {
     items[index] = itemEntry(held.name, held.quantity - amount);
   }
-  return _withInventory(state, items, goldOf(state));
+  return _withInventory(state, items, copperOf(state));
 }
 
-/// [state] with its gold raised by [change], or lowered when it is
+/// [state] with [copper] pieces' worth of money more, or less when it is
 /// negative. Throws an [InventoryRejection] when the character has less than
 /// that to spend.
-MechanicalState changeGold(MechanicalState state, int change) {
-  final gold = goldOf(state) + change;
-  if (gold < 0) {
-    throw const InventoryRejection('the character has too little gold');
+MechanicalState changeMoney(MechanicalState state, int copper) {
+  final total = copperOf(state) + copper;
+  if (total < 0) {
+    throw const InventoryRejection('the character has too little money');
   }
-  return _withInventory(state, itemsOf(state), gold);
+  return _withInventory(state, itemsOf(state), total);
 }

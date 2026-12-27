@@ -1,6 +1,6 @@
 /// A compact summary of a fifth edition character's sheet for a turn's
 /// prompt (#566): armor class, key skills, prepared spells, spell slots
-/// left, gold and what the character carries, so the model can tell what
+/// left, money and what the character carries, so the model can tell what
 /// a character has and can do.
 ///
 /// It is made from the character's current mechanical state in the
@@ -14,6 +14,7 @@ library;
 import 'character_sheet.dart';
 import 'check_stats.dart';
 import 'context.dart' show charsPerToken, estimateTokens;
+import 'inventory.dart' show copperOf, itemsOf, moneyEntries;
 import 'models.dart';
 import 'py_text.dart';
 import 'sheet_derivation.dart'
@@ -25,7 +26,6 @@ import 'srd_rules.dart';
 /// spells, then fewer skills, saying how many more there are.
 const sheetSummaryTokenBudget = 120;
 
-final _gold = RegExp(r'^(\d+) GP$');
 final _slotLevel = RegExp(r'^[1-9]$');
 
 /// [state]'s summary for the prompt, with the spells [sheet] has, such as
@@ -106,16 +106,8 @@ String sheetSummary(
   };
   final pactLevels = pact.keys.toList()..sort();
 
-  var gold = 0;
-  final items = <String>[];
-  for (final entry in state.inventory) {
-    final coins = _gold.firstMatch(entry.trim());
-    if (coins != null) {
-      gold += int.parse(coins.group(1)!);
-    } else if (entry.trim().isNotEmpty) {
-      items.add(entry.trim());
-    }
-  }
+  final money = moneyEntries(copperOf(state));
+  final items = [for (final entry in itemsOf(state)) entry.trim()];
 
   String list(String label, List<String> shown, int total) {
     final more = total - shown.length;
@@ -136,7 +128,7 @@ String sheetSummary(
         if (pactLevels.isNotEmpty)
           'pact slots ${[for (final level in pactLevels) '${pact[level]} of level $level'].join(', ')}',
       ].join(slotLevels.isNotEmpty ? '; ' : ''),
-    gold > 0 ? '$gold GP' : 'no gold',
+    money.isEmpty ? 'no gold' : money.join(' '),
     items.isEmpty
         ? 'carries nothing'
         : list('carries', shownItems, items.length),

@@ -22,7 +22,7 @@ import 'death_saves.dart' show isDead;
 import 'engine_rules.dart';
 import 'fight.dart';
 import 'held_bonuses.dart';
-import 'inventory.dart' show isGoldEntry, itemsOf, parseItem, removeItem;
+import 'inventory.dart' show isMoneyEntry, itemsOf, parseItem, removeItem;
 import 'models.dart';
 import 'proposal_applier.dart';
 import 'py_json.dart';
@@ -528,7 +528,7 @@ FightRound rollRound(
     bool has(String key) =>
         _hasSpell(sheets[key]?.sheet, wanted) ||
         now[key]!.state.inventory.any((entry) {
-          if (isGoldEntry(entry)) return false;
+          if (isMoneyEntry(entry)) return false;
           final item = parseItem(entry).name;
           return _weapon(item, rules) != null && _isNamed(item, wanted);
         });
@@ -973,7 +973,7 @@ _Form _formOf(
 
   final weapons = <(String, SrdWeapon)>[];
   for (final entry in who.state.inventory) {
-    if (isGoldEntry(entry)) continue;
+    if (isMoneyEntry(entry)) continue;
     final carried = parseItem(entry).name;
     final found = _weapon(carried, rules);
     if (found != null) weapons.add((carried, found));

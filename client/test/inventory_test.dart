@@ -353,7 +353,7 @@ void main() {
       ], player: carrying(['10 GP']));
 
       expect(problems(result), [
-        'the character has too little gold',
+        'the character has too little money',
         'its amount is not a whole number in range',
         'its amount is not a whole number in range',
         'its amount is not a whole number in range',
@@ -377,6 +377,208 @@ void main() {
       ], player: carrying(['Gem', '2 GP']));
 
       expect(inventoryOf(result), ['52 GP']);
+    });
+  });
+
+  group('coins (#1275)', () {
+    Map<String, dynamic> paid(int amount, Object? coin) {
+      final proposal = change(goldChangedChange, amount: amount);
+      (proposal['updates'] as Map)['coin'] = coin;
+      return proposal;
+    }
+
+    test('a price in silver and copper costs that much, with change', () {
+      final result = apply([
+        paid(-4, 'silver'),
+        paid(-3, 'copper pieces'),
+      ], player: carrying(['Rope', '12 GP']));
+
+      expect(inventoryOf(result), ['Rope', '11 GP', '5 SP', '7 CP']);
+      expect(
+        [for (final o in result.outcomes) o.summary],
+        [
+          'Ari loses 4 SP (11 GP, 6 SP left).',
+          'Ari loses 3 CP (11 GP, 5 SP, 7 CP left).',
+        ],
+      );
+    });
+
+    test('coins gained add up into larger ones', () {
+      final result = apply([
+        paid(15, 'Silvers'),
+        paid(1, 'platinum'),
+        paid(1, 'EP'),
+      ], player: carrying(['5 CP']));
+
+      expect(inventoryOf(result), ['12 GP', '5 CP']);
+    });
+
+    test('with no coin named it is gold', () {
+      final result = apply([
+        change(goldChangedChange, amount: -2),
+      ], player: carrying(['3 GP', '1 SP']));
+
+      expect(inventoryOf(result), ['1 GP', '1 SP']);
+    });
+
+    test('more than is carried, or an unknown coin, is refused', () {
+      final result = apply([
+        paid(-11, 'silver'),
+        paid(-1, 'shells'),
+        paid(-1, 7),
+      ], player: carrying(['1 GP']));
+
+      expect(problems(result), [
+        'the character has too little money',
+        'its coin is not one of the coins',
+        'its coin is not one of the coins',
+      ]);
+      expect(inventoryOf(result), ['1 GP']);
+    });
+
+    test('a coin put on an item change is passed over', () {
+      final proposal = change(itemGainedChange, item: 'Bread');
+      (proposal['updates'] as Map)['coin'] = 'copper';
+
+      final result = apply([proposal], player: carrying(const []));
+
+      expect(inventoryOf(result), ['Bread']);
+    });
+
+    test('money is not an item', () {
+      final state = carrying(['Rope', '2 GP', '4 SP', '5 CP']);
+
+      expect(itemsOf(state), ['Rope']);
+      expect(copperOf(state), 245);
+      expect(isItemName('4 SP'), isFalse);
+    });
+  });
+
+  group('the words decide the coin (#1275)', () {
+    MechanicalResult turn(
+      String input, {
+      String narration = 'Done.',
+      List<Map<String, dynamic>> updates = const [],
+      bool payments = true,
+    }) => applyMechanicalProposals(
+      Turn.validate({
+        'id': 'turn-1',
+        'campaign_id': campaignId,
+        'player_input': input,
+        'narration': narration,
+        'proposed_updates': updates,
+      }),
+      {
+        MechanicalTarget.player: MechanicalCharacter(
+          characterId: userId,
+          name: 'Ari',
+          state: carrying(['12 GP']),
+          sheet: '12 GP',
+        ),
+      },
+      payments: payments,
+    );
+
+    Map<String, dynamic> gold(int amount, [String? coin]) {
+      final proposal = change(goldChangedChange, amount: amount);
+      if (coin != null) (proposal['updates'] as Map)['coin'] = coin;
+      return proposal;
+    }
+
+    test('amounts are read in words, figures and short forms', () {
+      List<String> read(String text) => [
+        for (final money in moneyNamed(text))
+          '${money.amount} ${money.coin.short}',
+      ];
+
+      expect(read('the two copper pieces the baker asks'), ['2 CP']);
+      expect(read('one gold and five silver, and we cross'), ['1 GP', '5 SP']);
+      expect(read('"Four silvers," he says.'), ['4 SP']);
+      expect(read('twenty-five gp or a dozen silver coins'), [
+        '25 GP',
+        '12 SP',
+      ]);
+      expect(read('I give her a silver dagger and two gold rings.'), isEmpty);
+    });
+
+    test('a coin the model left off or got wrong is the one named', () {
+      for (final update in [gold(-4), gold(-4, 'gold')]) {
+        final result = turn(
+          'I pay him.',
+          narration: '"Four silvers," he says, and takes them.',
+          updates: [update],
+        );
+
+        expect(inventoryOf(result), ['11 GP', '6 SP']);
+      }
+    });
+
+    test('the stated price is charged whatever the model converted', () {
+      final result = turn(
+        'I pay one gold and five silver.',
+        updates: [gold(-15, 'silver')],
+      );
+
+      expect(inventoryOf(result), ['10 GP', '5 SP']);
+      expect(
+        result.outcomes.single.summary,
+        'Ari pays 1 GP, 5 SP (10 GP, 5 SP left).',
+      );
+    });
+
+    test('a stated payment the model left out is taken', () {
+      final result = turn('I pay the ferryman one gold and five silver.');
+
+      expect(inventoryOf(result), ['10 GP', '5 SP']);
+      expect(
+        result.outcomes.single.summary,
+        'Ari pays 1 GP, 5 SP (10 GP, 5 SP left).',
+      );
+    });
+
+    test('it is charged once, whatever the model records', () {
+      final once = turn(
+        'I pay the innkeeper five silver.',
+        updates: [gold(-5, 'silver'), gold(-5, 'silver'), gold(-50)],
+      );
+      final off = turn('I pay the innkeeper five silver.', payments: false);
+
+      expect(inventoryOf(once), ['11 GP', '5 SP']);
+      expect(off.changed, isEmpty);
+    });
+
+    test('money the action states is given is kept once', () {
+      const action =
+          'A grateful pilgrim presses three silver into my hand and I pocket '
+          'them.';
+      for (final updates in [
+        <Map<String, dynamic>>[],
+        [gold(3, 'silver'), gold(3, 'silver')],
+      ]) {
+        final result = turn(action, updates: updates);
+
+        expect(inventoryOf(result), ['12 GP', '3 SP']);
+      }
+      expect(statedPayment(action), isNull);
+      expect(statedReceipt('I take a room for five silver.'), isNull);
+    });
+
+    test('an unclear or unaffordable payment takes nothing', () {
+      for (final action in [
+        'I offer him five silver.',
+        'Do I pay five silver?',
+        "I won't pay five silver.",
+        'I refuse, and tell him I would not pay five silver.',
+        'I pay him 5 gold instead of 10 gold.',
+        'He says I owe five silver.',
+        'I pay him.',
+      ]) {
+        expect(statedPayment(action), isNull, reason: action);
+      }
+      final poor = turn('I pay him fifty gold.');
+
+      expect(poor.changed, isEmpty);
+      expect(problems(poor), ['the character has too little money']);
     });
   });
 
@@ -527,12 +729,16 @@ void main() {
       );
     }
 
-    Future<List<String>> play(TurnProvider provider, String id) async {
+    Future<List<String>> play(
+      TurnProvider provider,
+      String id, [
+      String input = 'act',
+    ]) async {
       final outcomes = <String>[];
       await for (final event in provider.stream(
         TurnTrace('r'),
         campaignId: campaignId,
-        playerInput: 'act',
+        playerInput: input,
         turnId: id,
       )) {
         if (event case TurnStateOutcome(:final summary)) outcomes.add(summary);
@@ -542,6 +748,16 @@ void main() {
 
     Future<List<String>> inventory() async =>
         (await state.mechanicalState(campaignId, userId))!.inventory;
+
+    test('a stated payment with no money change is taken (#1275)', () async {
+      await giveSheet(database, userId, wizardSheet());
+      final provider = direct([reply('The ferry crosses.')]);
+
+      final outcomes = await play(provider, 't1', 'I pay him five silver.');
+
+      expect(outcomes, ['Ari pays 5 SP (9 GP, 5 SP left).']);
+      expect(await inventory(), ['Rope', '9 GP', '5 SP']);
+    });
 
     test('buys potions, then drinks one', () async {
       final provider = direct([

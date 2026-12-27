@@ -15,11 +15,12 @@ import '../../engine/engine.dart'
         bardicInspirationResource,
         experienceForLevel,
         experienceOf,
-        goldOf,
+        copperOf,
         hitDiceResourcePrefix,
         itemEntry,
         itemsOf,
         pactSlotResourcePrefix,
+        moneyEntries,
         parseItem,
         spellSlotResourcePrefix;
 import '../json_coerce.dart';
@@ -296,8 +297,11 @@ PlaySheet playSheetOf(
         equipment.add(itemEntry(held.name, held.quantity));
       }
     }
-    final gold = carried != null ? goldOf(story!) : sheet.gold;
-    if (gold > 0) equipment.add('$gold GP');
+    if (carried != null) {
+      equipment.addAll(moneyEntries(copperOf(story!)));
+    } else if (sheet.gold > 0) {
+      equipment.add('${sheet.gold} GP');
+    }
   } else if (state != null) {
     equipment.addAll(state.inventory);
   }
