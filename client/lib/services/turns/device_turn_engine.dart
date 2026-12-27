@@ -922,6 +922,26 @@ class DeviceTurnEngine {
   ///
   /// A creature [encounter] brings joins after the attacks, so it neither
   /// strikes nor is struck before the story has shown it.
+  /// The key in [people] of who made [check], when they failed it and [plan]
+  /// says their attack needed it (#1112), else null.
+  String? _stoppedAttacker(
+    FightPlan plan,
+    TurnCheck? check,
+    Map<String, MechanicalCharacter> people,
+  ) {
+    if (check == null ||
+        plan.attacksNeedCheck != true ||
+        check.result.breakdown.success) {
+      return null;
+    }
+    final actor = check.actor;
+    if (actor == null) return MechanicalTarget.player;
+    return people.entries
+        .where((entry) => entry.value.name == actor)
+        .firstOrNull
+        ?.key;
+  }
+
   Future<FightTurn?> playRound({
     required TurnContext context,
     required List<Map<String, dynamic>> existing,
@@ -1033,6 +1053,7 @@ class DeviceTurnEngine {
         trapsAttack:
             check?.hazard == null &&
             check?.result.checkKind != CheckKind.savingThrow,
+        stopped: _stoppedAttacker(plan, check, people),
       );
       round = FightRound(
         characters: {
@@ -1509,7 +1530,9 @@ class DeviceTurnEngine {
         ? decision.character
         : companion?.name ?? context.user?.name;
     // A save against a hazard is not their action, so they may attack too.
+    // Nor is a check the reply says the attack follows (#1112).
     if (meeting?.how != HazardMeeting.triggers &&
+        plan?.attacksNeedCheck == null &&
         (plan?.attacks.any(
               (attack) =>
                   attack.attacker.toLowerCase() ==

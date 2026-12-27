@@ -50,6 +50,7 @@ class FightPlan {
     this.foes = const [],
     this.holding = const {},
     this.inspire = const [],
+    this.attacksNeedCheck,
   });
 
   static const none = FightPlan();
@@ -64,6 +65,11 @@ class FightPlan {
 
   /// Who gives whom Bardic Inspiration (#1086).
   final List<PlannedInspiration> inspire;
+
+  /// Set when the action first does something a check decides and then
+  /// attacks (#1112): whether failing the check stops the attack. Null when
+  /// the reply says neither.
+  final bool? attacksNeedCheck;
 
   /// The plan in a reply to `checkDecisionMessages`, or null when the reply
   /// cannot be read. A part that cannot be used is left out.
@@ -90,8 +96,10 @@ class FightPlan {
         }
       }
     }
+    final needs = reply['attacks_need_check'];
     return FightPlan(
       foes: foes,
+      attacksNeedCheck: needs is bool ? needs : null,
       attacks: [
         if (reply['attacks'] case final List listed)
           for (final attack in listed.take(maxAttacks))
@@ -133,7 +141,8 @@ String fightPlanRequest({
 }) =>
     'Attacks are not checks: the engine rolls them. Add these to the same JSON object, beside "check":\n'
     '"attacks": [{"attacker": "<name>", "target": "<name>", "with": "<weapon or spell, or null>"}], one for each attack made this turn: the action\'s own, and those of companions who would join in. '
-    'A spell that catches several targets has one entry for each. Use [] when nobody attacks. When the action is an attack, "check" is null.\n'
+    'A spell that catches several targets has one entry for each. Use [] when nobody attacks. When the action is only an attack, "check" is null. '
+    'When it first does something that could fail and then attacks, such as leaping a gap to stab someone, give that "check" too, with "attacks_need_check": true when failing it stops the attack and false when the attack happens either way.\n'
     '"foes": [{"name": "<short name>", "like": "<the closest D&D monster>", "count": <number>}], only when the action attacks someone who is not listed below; use the same name in "attacks".\n'
     '"holding": ["<foe>"], the foes that would not attack this turn, such as one that talks, hides, flees or cannot reach anyone. Every other foe attacks.\n'
     'Never state a roll, a hit or damage.\n'
@@ -338,6 +347,8 @@ FightRound rollRound(
   bool npcsDie = false,
   EngineRules engineRules = EngineRules.standard,
   bool trapsAttack = true,
+  // Who failed the check their attack needed (#1112), by key: it is not made.
+  String? stopped,
 }) {
   final random = PyRandom(checkSeed('$turnId:fight'));
   final now = Map.of(characters);
@@ -501,6 +512,7 @@ FightRound rollRound(
           final by = find(other.attacker);
           return by != null &&
               by != from &&
+              by != stopped &&
               !now[by]!.creature &&
               acts(by) &&
               find(other.target) == to;
@@ -566,6 +578,7 @@ FightRound rollRound(
   var attacked = false;
   for (final from in order) {
     if (!acts(from)) continue;
+    if (from == stopped) continue;
     final wanted = byAttacker[from]!;
     final form = _formOf(
       now[from]!,
