@@ -2,6 +2,8 @@
 
 Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are built; step 4 was merged below its playtest bar on Qwen4 35B, as the owner agreed; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
 
+Rules reference: for step 6 and any change to the rules here, read the SRD 5.2.1 text first, in [mthous72/dnd-5e-srd-markdown](https://github.com/mthous72/dnd-5e-srd-markdown): `gameplay-toolbox.md` (Traps, Poison, Environmental Effects), `playing-the-game.md` (Exploration: Hazards, Hiding) and `rules-glossary.md` (Passive Perception, the named hazards). See [srd-data-sources.md](../architecture/srd-data-sources.md#rules-reference-for-decisions).
+
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
 the player's action meets it, the model only says **which** hazard and **how**. The engine rolls the

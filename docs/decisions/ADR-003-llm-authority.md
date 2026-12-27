@@ -42,3 +42,9 @@ Changed by #519. The story the player read stands. A proposal that fails validat
 - A reply that cannot be read at all still fails the turn (`model_invalid_output`): there is no narration to keep. So does narration that differs from what the player was shown.
 
 **Why:** every proposal type added after 2026-12-08 already dropped a bad proposal and kept the turn, and #481 keeps the narration of a reply cut off at its limit. Failing the turn for one bad NPC update threw away the story the player had just read and the request they had paid for, and a retry told a different story. Relationship campaigns, which send NPC updates almost every turn, hit it most. The authority boundary is unchanged: the model proposes, and deterministic engine code decides what is applied.
+
+## Note: what the engine's D&D 5e rules are read from (2026-12-26)
+
+The engine decides, and in a D&D 5e campaign what it decides is the SRD 5.2.1's rule. Read the rule
+in [mthous72/dnd-5e-srd-markdown](https://github.com/mthous72/dnd-5e-srd-markdown) before writing or
+changing one: see [srd-data-sources.md](../architecture/srd-data-sources.md#rules-reference-for-decisions).
