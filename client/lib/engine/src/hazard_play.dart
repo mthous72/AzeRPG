@@ -91,7 +91,7 @@ class HazardAnswer {
     } on FormatException {
       return null;
     }
-    final answer = payload is Map ? payload['hazard'] : null;
+    final answer = payload is Map ? _unquoted(payload['hazard']) : null;
     if (answer == null) return null;
     if (answer is Map) {
       String word(String key) => switch (answer[key]) {
@@ -102,7 +102,10 @@ class HazardAnswer {
           .where((one) => one.id == word('id').toUpperCase())
           .firstOrNull;
       final how = HazardMeeting.values
-          .where((one) => one.name == word('how').toLowerCase())
+          // DeepSeek V4.1 Flash has gone on to say what triggers it.
+          .where(
+            (one) => one.name == word('how').toLowerCase().split(' ').first,
+          )
           .firstOrNull;
       final who = answer['character'];
       // Anything but a name is a character nobody knows.
@@ -128,6 +131,17 @@ class HazardAnswer {
     }
     ignored?.call();
     return null;
+  }
+
+  /// [answer], read again when it is an object written as text, as DeepSeek
+  /// V4.1 Flash has done.
+  static Object? _unquoted(Object? answer) {
+    if (answer is! String) return answer;
+    try {
+      return pyJsonDecode(answer);
+    } on FormatException {
+      return answer;
+    }
   }
 
   /// The check to roll for it: the hazard's save, or the check the model

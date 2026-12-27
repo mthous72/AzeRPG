@@ -169,7 +169,7 @@ const _places = [
 
 /// The lines of one place. The fourth sets the trap off.
 List<String> _lines((String, String, String, String) place) => [
-  'Brann and I leave this place behind and go on into ${place.$1}.',
+  'Brann and I go on into ${place.$1}.',
   place.$2,
   place.$4,
   place.$3,
@@ -317,17 +317,6 @@ void main() {
         'description': about,
       });
     }
-    final campaign = await LocalCampaignStore.fromDatabase(database)
-        .createCampaign(
-          title: 'The Old Fortress',
-          premise:
-              'Ari, a cleric, and Brann, a caravan guard, search a deserted '
-              'fortress room by room. Its builders are long dead.',
-          userCharacterId: _playerId,
-          primaryNpcId: _brannId,
-          playStyle: PlayStyle.rules,
-          campaignType: CampaignType.adventure,
-        );
     final state = EngineStateStore(database);
     final store = LocalTurnStore(database, recapLabel: 'Recap');
     final turns = DirectTurnProvider(
@@ -339,6 +328,20 @@ void main() {
     final played = <_Turn>[];
     var cost = 0.0;
     for (var p = 0; p < places; p++) {
+      // A campaign for each place: in one long story, Qwen4 35B stopped
+      // following the script's lines and said its places were not there.
+      final campaign = await LocalCampaignStore.fromDatabase(database)
+          .createCampaign(
+            title: 'The Old Fortress',
+            premise:
+                'Ari, a cleric, and Brann, a caravan guard, search a deserted '
+                'fortress room by room. Its builders are long dead. The next '
+                'room is ${_places[p].$1}.',
+            userCharacterId: _playerId,
+            primaryNpcId: _brannId,
+            playStyle: PlayStyle.rules,
+            campaignType: CampaignType.adventure,
+          );
       for (final (l, line) in _lines(_places[p]).indexed) {
         final strikes = l == 3;
         final turn = _Turn(played.length + 1, line, strikes: strikes);
@@ -432,8 +435,8 @@ void main() {
       ..writeln('# Unset trap playtest (#1128, step 4): $model')
       ..writeln()
       ..writeln(
-        'One campaign, ${played.length} turns, with no trap stored by the '
-        'script. ${played.where((turn) => turn.failed != null).length} '
+        '${played.length} turns, a campaign for each place, with no trap '
+        'stored by the script. ${played.where((turn) => turn.failed != null).length} '
         'failed. Cost reported: \$${cost.toStringAsFixed(4)}.',
       )
       ..writeln()

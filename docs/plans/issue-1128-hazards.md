@@ -1,6 +1,6 @@
 # Issue #1128: traps and hazards the engine keeps
 
-Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are built; step 4 missed its playtest bar on Qwen4 35B; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
+Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are built; step 4 has not met its playtest bar on Qwen4 35B; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
 
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
@@ -181,6 +181,13 @@ DeepSeek V4.1 Flash met it with 18. Qwen4 35B **missed it** with 15. Neither mad
 (turns 49 and 64) its whole reply was `{"check": null}`, with no `hazard` in it. The story then set turn 64's snare as a trap,
 and that snare was rolled in place of the spikes on turn 69; the report's table counts turn 69 as rolled. On turn 94
 the trap was rolled, but the narration said there was none.
+
+**Second run, with a sentence that asks for the `hazard` key always.** Qwen wrote the key on 99 of 100 turns, but rolled
+12 of 20 and made up 2 (sniffing an open flask, riding a mine cart). DeepSeek rolled 17 and made up none.
+The engine threw away two of its good answers, one with words after `triggers` and one with the object written as text.
+It now reads both, which makes those saved replies 19 of 20. Part of Qwen's result is the script's fault: all 20 places
+were one story, and from about turn 54 the story had Ari poisoned in a pit and said the script's places were not there.
+The script now starts a campaign for each place. **Qwen has not been played on it yet.**
 
 ## Decided by the owner (2026-12-26)
 1. A successful save halves the damage, for every hazard.

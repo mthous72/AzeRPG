@@ -124,9 +124,30 @@ void main() {
       }
       expect(told({'id': null, 'how': null})!.unset, isTrue);
       expect(told({'id': 'H1'}, listed: true)!.unset, isFalse);
+      // As DeepSeek V4.1 Flash wrote two of them.
+      expect(
+        told({'how': 'triggers when the shield is lifted'})!.unset,
+        isTrue,
+      );
+      final whole = jsonDecode(describes()) as Map;
+      final quoted = jsonEncode({
+        'check': null,
+        'hazard': jsonEncode(whole['hazard']),
+      });
+      expect(HazardAnswer.read(quoted, [])!.hazard.name, 'Pit Trap');
+      var ignored = 0;
+      for (final text in ['none', '', '7']) {
+        final reply = jsonEncode({'check': null, 'hazard': text});
+        expect(
+          HazardAnswer.read(reply, [darts()], ignored: () => ignored++),
+          isNull,
+        );
+      }
+      expect(ignored, 3);
       for (final bad in [
         {'how': 'searches'},
         {'how': 'disarms'},
+        {'how': 'disarms what triggers it'},
         {'name': ' '},
         {'ability': 'luck'},
         {'difficulty': '30'},
