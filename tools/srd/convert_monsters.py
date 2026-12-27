@@ -1,7 +1,8 @@
 """Build AzeRPG's bundled monster list for story encounters.
 
 Keeps only a name, size, type, challenge rating, armor class, hit points, saving throw bonuses, the
-attacks of one turn, damage resistances, immunities and vulnerabilities, and terrains for each creature: no other statistics and no text. The attacks are
+attacks of one turn, damage resistances, immunities and vulnerabilities, the recharging attack that takes a saving throw
+and terrains for each creature: no other statistics and no text. The attacks are
 those of its Multiattack, or else the one that does the most damage on average, each as its name,
 bonus and damage. Where a Multiattack leaves a choice, the hardest is taken. The saves are in the order strength,
 dexterity, constitution, intelligence, wisdom, charisma. The creatures are the SRD 5.2.1's, from the Open5e API (document
@@ -227,6 +228,35 @@ def attack(creature):
     return max(attacks.values(), key=lambda one: one[1])[0] if attacks else None
 
 
+def recharging(creature):
+    """The attack that takes a saving throw, does damage and recharges, such as a breath weapon, or
+    None. One that only adds an effect, such as a web, is left out."""
+    for action in creature["actions"]:
+        limits = action.get("usage_limits") or {}
+        if action.get("action_type") != "ACTION" or limits.get("type") != "RECHARGE_ON_ROLL":
+            continue
+        desc = action["desc"]
+        save = re.match(r"(\w+) Saving Throw: DC (\d+)", desc)
+        damage = re.search(r"Failure:[^.]*?\((\d+d\d+(?: [+-] \d+)?)\) (\w+) damage", desc)
+        if not save or not damage:
+            continue
+        found = {
+            "name": action["name"].strip(),
+            "save": save[1].lower(),
+            "dc": int(save[2]),
+            "damage": damage[1].replace(" ", ""),
+            "type": damage[2].lower(),
+            "recharge": limits["param"],
+        }
+        if "Success: Half damage" in desc:
+            found["half"] = True
+        # Everyone in a cone or line, and not one creature.
+        if re.search(r"each (creature|enemy)", desc.split("Failure:")[0]):
+            found["area"] = True
+        return found
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, required=True)
@@ -257,6 +287,9 @@ def main():
         hit = attack(creature)
         if hit:
             monster["attack"] = hit
+        special = recharging(creature)
+        if special:
+            monster["special"] = special
         monsters.append(monster)
     meta = {
         "format": 1,

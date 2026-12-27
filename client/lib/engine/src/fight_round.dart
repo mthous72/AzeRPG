@@ -300,7 +300,12 @@ class FightRound {
     this.casters = const {},
     this.bonusesRolled = 0,
     this.attacked = false,
+    this.spent = const {},
   });
+
+  /// The foes whose recharging attack was used or came back, by name: whether
+  /// it is now used.
+  final Map<String, bool> spent;
 
   /// Whether a character attacked a foe (#1237).
   final bool attacked;
@@ -332,7 +337,10 @@ class FightRound {
 /// a rogue's Sneak Attack are counted. A foe makes every attack of its turn
 /// (#1115), and those left when its target falls go on to another character.
 /// A foe's resistances, immunities and vulnerabilities change what it takes,
-/// and the roll line says why.
+/// and the roll line says why. A foe's recharging attack, such as a breath
+/// weapon, takes the place of its other attacks whenever it is ready, and
+/// catches every character still up when it covers an area. Who stands where
+/// is not tracked, so that is AzeRPG's own.
 ///
 /// A trap the plan has attack (see [isTrapName], #1237) rolls one ordinary
 /// attack after the characters, unless [trapsAttack] is false. It is no foe:
@@ -369,6 +377,7 @@ FightRound rollRound(
   // Sneak Attack is once a turn, and a spell's damage is rolled once for all
   // it catches.
   final sneaked = <String>{};
+  final spent = <String, bool>{};
 
   String? find(String named) {
     final wanted = named.toLowerCase();
@@ -645,7 +654,16 @@ FightRound rollRound(
   // The foes still up.
   for (final foe in fight?.standing ?? const <Foe>[]) {
     final key = foe.name;
-    if (!now.containsKey(key) || !acts(key)) continue;
+    if (!now.containsKey(key) || !up(key)) continue;
+    // A used attack may come back at the start of the foe's turn.
+    var charged = !foe.spent;
+    if (foe.special case final special? when foe.spent) {
+      if (random.randint(1, 6) >= special.recharge) {
+        charged = true;
+        spent[key] = false;
+      }
+    }
+    if (!acts(key)) continue;
     final planned = byAttacker[key]?.map((one) => one.to).where(up).firstOrNull;
     final base = key.toLowerCase().replaceFirst(RegExp(r' \d+$'), '');
     if (planned == null &&
@@ -664,6 +682,32 @@ FightRound rollRound(
         (others.contains(MechanicalTarget.player)
             ? MechanicalTarget.player
             : others[random.randint(0, others.length - 1)]);
+    if (foe.special case final special? when charged) {
+      if (Dice.parse(special.damage) case final damage?) {
+        final caught = [
+          if (special.area) ...[
+            if (others.contains(MechanicalTarget.player))
+              MechanicalTarget.player,
+            ...others.where((other) => other != MechanicalTarget.player),
+          ] else
+            to,
+        ];
+        attack(
+          key,
+          caught,
+          _Form(
+            name: special.name,
+            damage: damage,
+            type: special.type,
+            save: special.save,
+            dc: special.dc,
+            half: special.half,
+          ),
+        );
+        spent[key] = true;
+        continue;
+      }
+    }
     // Those left when the target falls go on to another still up.
     final targets = [to, ...others.where((other) => other != to)];
     for (final form in _foeForms(foe)) {
@@ -677,6 +721,7 @@ FightRound rollRound(
     casters: casters,
     bonusesRolled: bonusesRolled,
     attacked: attacked,
+    spent: spent,
   );
 }
 

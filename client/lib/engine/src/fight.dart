@@ -64,6 +64,8 @@ class Foe {
     this.attack,
     this.saves = const [],
     this.defenses = DamageDefenses.none,
+    this.special,
+    this.spent = false,
     this.conditions = const [],
     this.left = false,
   });
@@ -84,6 +86,10 @@ class Foe {
   /// counts as 0.
   final List<int> saves;
   final DamageDefenses defenses;
+  final SaveAttack? special;
+
+  /// Whether [special] has been used and not yet recharged.
+  final bool spent;
   final List<String> conditions;
 
   /// Whether it fled, gave up or stopped fighting.
@@ -91,7 +97,12 @@ class Foe {
 
   bool get standing => !left && hitPoints > 0;
 
-  Foe copyWith({int? hitPoints, List<String>? conditions, bool? left}) => Foe(
+  Foe copyWith({
+    int? hitPoints,
+    List<String>? conditions,
+    bool? left,
+    bool? spent,
+  }) => Foe(
     name: name,
     like: like,
     armorClass: armorClass,
@@ -100,6 +111,8 @@ class Foe {
     attack: attack,
     saves: saves,
     defenses: defenses,
+    special: special,
+    spent: spent ?? this.spent,
     conditions: conditions ?? this.conditions,
     left: left ?? this.left,
   );
@@ -113,6 +126,8 @@ class Foe {
     'attack': ?attack,
     if (saves.isNotEmpty) 'saves': saves,
     ...defenses.json,
+    'special': ?special?.json,
+    if (spent) 'spent': true,
     if (conditions.isNotEmpty) 'conditions': conditions,
     if (left) 'left': true,
   };
@@ -147,6 +162,8 @@ class Foe {
       attack: attack is String ? attack : null,
       saves: saves is List ? saves.whereType<int>().toList() : const [],
       defenses: DamageDefenses.read(json),
+      special: SaveAttack.read(json['special']),
+      spent: json['spent'] == true,
       conditions: conditions is List
           ? conditions.whereType<String>().toList()
           : const [],
@@ -313,6 +330,7 @@ class _Stats {
     this.attack,
     this.saves = const [],
     this.defenses = DamageDefenses.none,
+    this.special,
   });
 
   _Stats.of(SrdMonster monster)
@@ -323,6 +341,7 @@ class _Stats {
         attack: monster.attack,
         saves: monster.saves,
         defenses: monster.defenses,
+        special: monster.special,
       );
 
   final int armorClass;
@@ -331,6 +350,7 @@ class _Stats {
   final String? attack;
   final List<int> saves;
   final DamageDefenses defenses;
+  final SaveAttack? special;
 }
 
 /// [fight] with [count] more foes called [name], numbered when there is more
@@ -364,6 +384,7 @@ Fight _join(
         attack: stats.attack,
         saves: stats.saves,
         defenses: stats.defenses,
+        special: stats.special,
       ),
     );
   }

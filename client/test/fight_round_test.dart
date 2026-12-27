@@ -59,6 +59,8 @@ Foe wolf(
   int armorClass = 12,
   String? attack = 'Bite +4, 1d6+2 piercing',
   DamageDefenses defenses = DamageDefenses.none,
+  SaveAttack? special,
+  bool spent = false,
 }) => Foe(
   name: name,
   armorClass: armorClass,
@@ -67,6 +69,8 @@ Foe wolf(
   attack: attack,
   saves: const [2, 2, 1, -4, 1, -2],
   defenses: defenses,
+  special: special,
+  spent: spent,
 );
 
 FightRound roll(
@@ -318,6 +322,89 @@ void main() {
     expect(Foe.read(foe.json)!.defenses.immune, ['poison']);
     // A fight saved before has none.
     expect(Foe.read(wolf('Wolf').json)!.defenses.resist, isEmpty);
+  });
+
+  group('a recharging attack (#1115)', () {
+    const breath = SaveAttack(
+      name: 'Fire Breath',
+      save: 'dexterity',
+      dc: 30,
+      damage: '2d6',
+      type: 'fire',
+      recharge: 5,
+      half: true,
+      area: true,
+    );
+    Map<String, MechanicalCharacter> party() => {
+      'player': hero('Ari'),
+      'Brann': hero('Brann'),
+    };
+
+    test('takes the place of the attacks and catches everyone', () {
+      final round = roll(
+        [],
+        foes: [wolf('Drake', special: breath)],
+        heroes: party(),
+      );
+      expect(round.rolls, hasLength(2));
+      expect(round.rolls.first, contains('attacks Ari with Fire Breath'));
+      expect(round.rolls.last, contains('attacks Brann with Fire Breath'));
+      expect(round.spent, {'Drake': true});
+      // Both take the one roll of the damage, having failed.
+      expect(hp(round, 'player'), hp(round, 'Brann'));
+      expect(hp(round, 'player'), lessThan(40));
+    });
+
+    test('comes back on its recharge roll, and until then it bites', () {
+      var back = 0;
+      for (var i = 0; i < 600; i++) {
+        final round = roll(
+          [],
+          foes: [wolf('Drake', special: breath, spent: true)],
+          turnId: 't$i',
+        );
+        if (round.rolls.single.contains('Fire Breath')) {
+          back++;
+          expect(round.spent, {'Drake': true});
+        } else {
+          expect(round.rolls.single, contains('with Bite'));
+          expect(round.spent, isEmpty);
+        }
+      }
+      // A 5 or 6 on a d6: one time in three.
+      expect(back, inInclusiveRange(160, 240));
+    });
+
+    test('is kept for the listed creatures that have it', () {
+      final monsters = [
+        for (final monster in asset('monsters.json')['monsters'] as List)
+          SrdMonster.fromJson(monster as Map<String, dynamic>),
+      ];
+      final foe = joinFight(
+        null,
+        [(name: 'Old Red', like: 'Adult Red Dragon', count: 1)],
+        monsters: monsters,
+        taken: const [],
+      )!.foes.single;
+      expect(foe.special!.json, {
+        'name': 'Fire Breath',
+        'save': 'dexterity',
+        'dc': 21,
+        'damage': '17d6',
+        'type': 'fire',
+        'recharge': 5,
+        'half': true,
+        'area': true,
+      });
+      final kept = Foe.read(foe.copyWith(spent: true).json)!;
+      expect((kept.special!.name, kept.spent), ('Fire Breath', true));
+      for (final monster in monsters) {
+        if (monster.special case final special?) {
+          expect(Dice.parse(special.damage), isNotNull, reason: monster.name);
+          expect(checkAbilities, contains(special.save), reason: monster.name);
+        }
+      }
+    });
   });
 
   test('the same turn rolls the same, another does not', () {

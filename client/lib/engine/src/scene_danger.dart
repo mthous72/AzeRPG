@@ -253,6 +253,74 @@ class DamageDefenses {
   }
 }
 
+/// An attack that takes a saving throw, does damage and recharges, such as a
+/// dragon's breath (#1115).
+class SaveAttack {
+  const SaveAttack({
+    required this.name,
+    required this.save,
+    required this.dc,
+    required this.damage,
+    required this.type,
+    required this.recharge,
+    this.half = false,
+    this.area = false,
+  });
+
+  /// The one written as [json], or null when there is none to read.
+  static SaveAttack? read(Object? json) => switch (json) {
+    {
+      'name': final String name,
+      'save': final String save,
+      'dc': final int dc,
+      'damage': final String damage,
+      'type': final String type,
+      'recharge': final int recharge,
+    } =>
+      SaveAttack(
+        name: name,
+        save: save,
+        dc: dc,
+        damage: damage,
+        type: type,
+        recharge: recharge,
+        half: json['half'] == true,
+        area: json['area'] == true,
+      ),
+    _ => null,
+  };
+
+  final String name;
+
+  /// The ability of the saving throw.
+  final String save;
+  final int dc;
+
+  /// Its dice, such as `12d8`.
+  final String damage;
+  final String type;
+
+  /// A d6 roll of this or more brings it back.
+  final int recharge;
+
+  /// Whether a successful save still takes half.
+  final bool half;
+
+  /// Whether it catches everyone, and not one creature.
+  final bool area;
+
+  Map<String, dynamic> get json => {
+    'name': name,
+    'save': save,
+    'dc': dc,
+    'damage': damage,
+    'type': type,
+    'recharge': recharge,
+    if (half) 'half': true,
+    if (area) 'area': true,
+  };
+}
+
 /// A creature an encounter may bring.
 class SrdMonster {
   const SrdMonster({
@@ -266,6 +334,7 @@ class SrdMonster {
     this.saves = const [],
     this.attack,
     this.defenses = DamageDefenses.none,
+    this.special,
   });
 
   factory SrdMonster.fromJson(Map<String, dynamic> json) => SrdMonster(
@@ -279,6 +348,7 @@ class SrdMonster {
     saves: (json['saves'] as List).cast<int>(),
     attack: json['attack'] as String?,
     defenses: DamageDefenses.read(json),
+    special: SaveAttack.read(json['special']),
   );
 
   final String name;
@@ -300,6 +370,7 @@ class SrdMonster {
   /// different kinds apart by `; `.
   final String? attack;
   final DamageDefenses defenses;
+  final SaveAttack? special;
 }
 
 /// The most creatures one encounter brings.
