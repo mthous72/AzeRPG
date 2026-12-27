@@ -334,6 +334,15 @@ void main() {
       expect(checkResultInstruction(easy), contains('Narrate a success'));
       expect(checkResultInstruction(hopeless), contains('Narrate a failure'));
       expect(checkResultInstruction(hopeless), contains('do not change'));
+      // Only a failure is told that nothing was got (#1210).
+      expect(
+        checkResultInstruction(hopeless),
+        endsWith(failedCheckGainInstruction),
+      );
+      expect(
+        checkResultInstruction(easy),
+        isNot(contains(failedCheckGainInstruction)),
+      );
     });
   });
 

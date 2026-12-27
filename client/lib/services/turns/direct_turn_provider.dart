@@ -691,7 +691,9 @@ class DirectTurnProvider implements TurnProvider {
           final body = chunk.trimRight();
           blanks = chunk.length - body.length + (body.isEmpty ? blanks : 0);
           if (profile.replySchema) {
-            if (narration.cutAtTag) {
+            // The last try is read to its end: it may be whole after
+            // all, updates included (#1211).
+            if (narration.cutAtTag && cutResends < maxCutResends) {
               cutShort = 'cut_at_quote';
             } else if (narration.narrationClosed && blanks >= maxBlanks) {
               cutShort = 'blank_run';
@@ -745,6 +747,14 @@ class DirectTurnProvider implements TurnProvider {
           narration = TurnReplyStream();
           held = '';
           continue;
+        }
+        // The last try ended its narration on a tag and is no whole object:
+        // cut off, as far as its story goes.
+        if (profile.replySchema &&
+            narration.cutAtTag &&
+            !_isWholeObject(raw.toString())) {
+          trace.requestFailures.add('${TurnRequest.story}:cut_at_quote');
+          trace.cutOff = true;
         }
         if (explicit && looksLikeRefusal(_narrationOf(raw.toString()))) {
           // Declined in plain prose (#699): treated as a refusal the
@@ -1139,6 +1149,14 @@ class DirectTurnProvider implements TurnProvider {
   /// Whether the whole reply [raw] has no JSON object, only prose, while
   /// narration was shown (#694). A reply whose object cannot be read is
   /// not one: saving it fails as before.
+  static bool _isWholeObject(String raw) {
+    try {
+      return jsonDecode(raw.trim()) is Map;
+    } on FormatException {
+      return false;
+    }
+  }
+
   static bool _lacksObject(String raw, String shown) {
     if (shown.trim().isEmpty) return false;
     final reply = readTurnReply(raw);
