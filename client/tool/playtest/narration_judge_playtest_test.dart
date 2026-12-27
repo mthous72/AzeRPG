@@ -19,8 +19,8 @@
 import 'dart:io';
 
 import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/inference_client.dart';
 import 'package:azerpg_client/services/inference_client_factory.dart';
-import 'package:azerpg_client/services/inference_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
@@ -409,7 +409,12 @@ void main() {
                         messages: [for (final m in messages) m.toJson()],
                         model: model,
                         temperature: 0,
-                        maxOutputTokens: checkDecisionOutputTokens,
+                        maxOutputTokens: int.parse(
+                          or(
+                            'AZERPG_PLAYTEST_MAX_OUTPUT',
+                            '$checkDecisionOutputTokens',
+                          ),
+                        ),
                         onUsage: (usage) => cost += usage.cost ?? 0,
                         lightReasoning: true,
                       )
@@ -417,7 +422,9 @@ void main() {
                       .timeout(const Duration(seconds: 60)))
                   .join();
         } catch (error) {
-          failure = '${error.runtimeType}';
+          failure = error is InferenceException
+              ? '${error.code}: ${error.message}'
+              : '${error.runtimeType}';
         }
         times.add(watch.elapsedMilliseconds);
         asked++;
@@ -433,7 +440,7 @@ void main() {
         String? note;
         if (got == null) {
           unread++;
-          note = 'not read ${failure.isEmpty ? '' : '($failure)'}';
+          note = 'not read $failure';
           if (pair.expected != 0) missed++;
         } else if (pair.expected == 0 && got != 0) {
           falseWarnings++;
