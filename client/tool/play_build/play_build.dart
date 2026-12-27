@@ -69,6 +69,8 @@ const forbiddenText = [
   'for adults only',
   'explicit mode',
   'fallback when a model refuses',
+  // What a Suggestive campaign is told: this build always fades to black.
+  'near-touches',
   // The bundled lists.
   'uncensored',
   'abliterated',

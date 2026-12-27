@@ -110,7 +110,7 @@ What doesn't carry over:
 Every campaign has a protected rule that romantic or sexual content is only ever between adult characters. With Advanced features on, a campaign can also set:
 
 - Romance on or off.
-- How far romantic scenes may go: **Fade to black** or **Suggestive**. Explicit scenes need Explicit mode, below.
+- How far romantic scenes may go: **Fade to black** or **Suggestive**. Explicit scenes need Explicit mode, below. The Google Play build always fades to black.
 - Themes to avoid, and whether the NPC steers away in character or the narrator steps out when a limit is reached.
 
 These go in the protected part of the prompt, which campaign instructions can't override ([ADR-006](docs/decisions/ADR-006-layered-system-prompt.md)).

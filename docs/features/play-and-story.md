@@ -431,7 +431,8 @@ structured content limits (`client/lib/engine/src/content_limits.dart`), kept in
 - **Romance**: on or off. Off keeps every relationship non-romantic.
 - **How explicit**: *fade to black*, which cuts away before anything sexual, or *suggestive*,
   which allows affection, romantic tension and kissing but nothing explicit. Explicit content is
-  only in Explicit mode, below.
+  only in Explicit mode, below. The Google Play build has no such choice: it always fades to
+  black, also for a campaign set to *suggestive* or with no limits stored.
 - **Themes to avoid**: up to 12 short themes the story leaves out.
 - **If a limit is reached**: the NPC *steers away* in character, or the narrator *steps out* of
   the story, says so plainly and offers to continue another way.

@@ -7,7 +7,6 @@ import '../journal/journal_service.dart';
 import '../local_database.dart';
 import '../inference_client.dart';
 import '../model_router.dart';
-import '../settings/explicit_mode_store.dart';
 import '../turns/current_place.dart';
 
 /// The event logged when the model has proposed places (#355).
