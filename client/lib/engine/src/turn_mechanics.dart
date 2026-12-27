@@ -16,6 +16,7 @@ import 'held_bonuses.dart';
 import 'inventory.dart';
 import 'mechanics.dart';
 import 'models.dart';
+import 'money_text.dart';
 import 'proposal_applier.dart';
 import 'py_text.dart';
 import 'rests.dart';
@@ -453,6 +454,7 @@ MechanicalResult applyMechanicalProposals(
   bool npcsDie = false,
   EngineRules rules = EngineRules.standard,
   RolledHarm? harm,
+  bool payments = false,
 }) {
   final dying = dyingTargets(characters, npcsDie: npcsDie);
   final current = Map.of(characters);
@@ -464,6 +466,18 @@ MechanicalResult applyMechanicalProposals(
   // The targets the engine woke this turn: removing their unconsciousness
   // again is no contradiction.
   final woken = <String>{};
+  // The money the turn's own words name, which decides a change's coin
+  // (#1275).
+  final words = moneyNamed('${turn.playerInput}\n${turn.narration}');
+  // What the player's action states that they pay or are given (#1275): the
+  // app keeps that, and passes over the model's own figure for it. Not on a
+  // failed check, which may have stopped it.
+  final kept =
+      payments &&
+      current[MechanicalTarget.player]?.sheet != null &&
+      turn.rulesResults.every((result) => result.breakdown.success);
+  final paid = kept ? statedPayment(turn.playerInput) : null;
+  final received = kept ? statedReceipt(turn.playerInput) : null;
   // Ends the dice [targets] hold that last an hour; whether any did.
   bool endBonuses(List<String> targets) {
     var ended = false;
@@ -648,8 +662,24 @@ MechanicalResult applyMechanicalProposals(
       // Items and gold (#570).
       if (inventoryChangeTypes.contains(proposal.payload['change'])) {
         final item = _readInventory(proposal, current);
+        if (item.change == goldChangedChange &&
+            item.target == MechanicalTarget.player &&
+            (item.amount < 0 ? paid : received) != null) {
+          return false;
+        }
         final before = current[item.target]!;
-        final result = _applyInventory(before, item);
+        final result = _applyInventory(
+          before,
+          item.change == goldChangedChange
+              ? (
+                  target: item.target,
+                  change: item.change,
+                  item: null,
+                  amount: item.amount,
+                  coin: coinFor(item.amount, item.coin, words),
+                )
+              : item,
+        );
         current[item.target] = before.withState(result.state);
         changed.add(item.target);
         outcomes.add(MechanicalOutcome(item.target, result.summary));
@@ -758,6 +788,36 @@ MechanicalResult applyMechanicalProposals(
       return true;
     },
   );
+  // Given first, so that it can be spent on the same turn.
+  for (final copper in [?received, if (paid != null) -paid]) {
+    final player = current[MechanicalTarget.player]!;
+    try {
+      final after = changeMoney(player.state, copper);
+      current[MechanicalTarget.player] = player.withState(after);
+      changed.add(MechanicalTarget.player);
+      outcomes.add(
+        MechanicalOutcome(
+          MechanicalTarget.player,
+          '${player.name} ${copper > 0 ? 'gains' : 'pays'} '
+          '${moneyEntries(copper.abs()).join(', ')} '
+          '(${_moneyLeft(after)} left).',
+        ),
+      );
+    } on InventoryRejection catch (rejection) {
+      rejected.add(
+        RejectedMechanicalProposal(
+          TurnProposal.raw(const {
+            'type': mechanicalChangeProposal,
+            'payload': {
+              'character': MechanicalTarget.player,
+              'change': goldChangedChange,
+            },
+          }),
+          rejection.problem,
+        ),
+      );
+    }
+  }
   return MechanicalResult(
     characters: current,
     changed: changed,
@@ -1012,8 +1072,9 @@ _InventoryChange _readInventory(
         'its amount is not a whole number in range',
       );
     }
-    final coin = coinNamed(payload['coin']);
-    if (coin == null) {
+    final given = payload['coin'];
+    final coin = given == null ? null : coinNamed(given);
+    if (given != null && coin == null) {
       throw const ProposalRejection('its coin is not one of the coins');
     }
     return (
@@ -1059,8 +1120,7 @@ _InventoryChange _readInventory(
     case goldChangedChange:
       final coin = item.coin!;
       final after = changeMoney(state, item.amount * coin.copper);
-      final held = moneyEntries(copperOf(after));
-      final money = held.isEmpty ? '0 GP' : held.join(', ');
+      final money = _moneyLeft(after);
       return (
         state: after,
         summary: item.amount > 0
@@ -1079,6 +1139,12 @@ _InventoryChange _readInventory(
             : '$name loses $many$carried.',
       );
   }
+}
+
+/// The money [state] carries, as the player is told it.
+String _moneyLeft(MechanicalState state) {
+  final held = moneyEntries(copperOf(state));
+  return held.isEmpty ? '0 GP' : held.join(', ');
 }
 
 /// The target of a `bonus_ended` proposal (#1086).
