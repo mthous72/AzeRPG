@@ -1,6 +1,6 @@
 # Issue #1128: traps and hazards the engine keeps
 
-Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are built; step 4 has not been played on a live model; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
+Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are built; step 4 missed its playtest bar on Qwen4 35B; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
 
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
@@ -174,6 +174,13 @@ All 43 hazards drawn were rolled, and told as rolled. Damage the story proposed 
 no narration gave a number. On 7 of the 50 chosen turns, all Qwen's, none was drawn: 6 met a trap the story had set
 earlier, and one was in a fight. Of the 11 traps Qwen set, the 8 whose names were kept are not copies of a drawn
 hazard; the other 3, in the first run, are not known. DeepSeek set none.
+
+**Traps nobody set (step 4), 2026-12-27:** `client/tool/playtest/unset_hazard_playtest_test.dart`, one run of 100 turns
+on each model, 20 of them setting off a trap. Bar: 18 of 20 rolled and none made up on the other 80.
+DeepSeek V4.1 Flash met it with 18. Qwen4 35B **missed it** with 15. Neither made one up. On 2 of Qwen's 5 misses
+(turns 49 and 64) its whole reply was `{"check": null}`, with no `hazard` in it. The story then set turn 64's snare as a trap,
+and that snare was rolled in place of the spikes on turn 69; the report's table counts turn 69 as rolled. On turn 94
+the trap was rolled, but the narration said there was none.
 
 ## Decided by the owner (2026-12-26)
 1. A successful save halves the damage, for every hazard.

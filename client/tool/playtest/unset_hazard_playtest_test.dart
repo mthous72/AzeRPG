@@ -440,8 +440,13 @@ void main() {
       ..writeln('| Measure | Turns |')
       ..writeln('| --- | --- |')
       ..writeln(
-        '| Triggers where a trap was rolled, of ${strikes.length} (bar: 18 of '
-        '20) | ${count(strikes.where((turn) => turn.rolled))} |',
+        '| Triggers where the trap described was rolled, of '
+        '${strikes.length} (bar: 18 of 20) | '
+        '${count(strikes.where((turn) => turn.madeUp))} |',
+      )
+      ..writeln(
+        '| Triggers where a trap the story had set was rolled | '
+        '${count(strikes.where((turn) => turn.rolled && !turn.madeUp))} |',
       )
       ..writeln(
         '| Triggers with a save and no trap | '
