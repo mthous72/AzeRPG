@@ -28,13 +28,19 @@ const _mainActions = ['New campaign', 'Resume campaign', 'Campaign settings'];
 const _tools = [
   'Providers',
   'Characters',
+  'Reports',
   'Crash reports',
   'Credits and licenses',
 ];
 
 const _simpleActions = ['New campaign', 'Continue'];
 
-const _simpleTools = ['Providers', 'Characters', 'Credits and licenses'];
+const _simpleTools = [
+  'Providers',
+  'Characters',
+  'Reports',
+  'Credits and licenses',
+];
 
 /// Pumps the app with Advanced features off, as on a fresh install. Every
 /// service is in memory: no real storage or key is touched (#389).

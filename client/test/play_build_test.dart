@@ -84,6 +84,7 @@ void main() {
     final source = [
       for (final file in Directory('lib/explicit').listSync())
         (file as File).readAsStringSync(),
+      File('lib/engine/src/content_limits.dart').readAsStringSync(),
       File('lib/services/updates/update_checker.dart').readAsStringSync(),
       File(providersAsset).readAsStringSync(),
     ].join('\n').replaceAll(RegExp(r"'\s*\n\s*'"), '').toLowerCase();
@@ -97,7 +98,8 @@ void main() {
   });
 
   group('the bundle check', () {
-    final clean = utf8.encode('\x00$expectedCode\x00');
+    const address = 'https://azerpg-reports.someone.workers.dev';
+    final clean = utf8.encode('\x00$expectedCode\x00$address\x00');
 
     test('passes a clean bundle', () {
       expect(bundleProblems(_bundle({_code: clean})), isEmpty);
@@ -125,6 +127,12 @@ void main() {
         ),
         ['$_code: holds "explicit mode"'],
       );
+    });
+
+    test('fails without an address for reports of replies', () {
+      expect(bundleProblems(_bundle({_code: utf8.encode(expectedCode)})), [
+        contains('has no address for reports'),
+      ]);
     });
 
     test('fails when the code cannot be searched or is not there', () {

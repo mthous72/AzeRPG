@@ -69,6 +69,8 @@ const forbiddenText = [
   'for adults only',
   'explicit mode',
   'fallback when a model refuses',
+  // What a Suggestive campaign is told: this build always fades to black.
+  'near-touches',
   // The bundled lists.
   'uncensored',
   'abliterated',
@@ -79,6 +81,13 @@ const forbiddenText = [
 /// Text every build holds in its compiled code. Not finding it means the
 /// search cannot read the code, so finding nothing forbidden proves nothing.
 const expectedCode = 'Themes to avoid';
+
+/// Where the app sends reports of replies, as the Worker in
+/// tools/report_worker is named. Google Play requires that a reply can be
+/// reported from inside the app (#656), so a bundle without it is refused.
+final reportAddressPattern = RegExp(
+  r'https://azerpg-reports\.[a-z0-9-]+\.workers\.dev',
+);
 
 /// What is wrong with the app bundle or APK [bytes]; empty when it may go to
 /// Google Play.
@@ -102,6 +111,11 @@ List<String> bundleProblems(Uint8List bytes) {
       code++;
       if (!text.any((form) => form.contains(expectedCode.toLowerCase()))) {
         problems.add('${file.name}: its text could not be searched');
+      } else if (!text.any(reportAddressPattern.hasMatch)) {
+        problems.add(
+          '${file.name}: has no address for reports of replies (see '
+          'tools/report_worker/README.md)',
+        );
       }
     }
   }

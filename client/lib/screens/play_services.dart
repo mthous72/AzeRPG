@@ -21,6 +21,7 @@ import '../services/portable/story_exporter.dart';
 import '../services/secure_key_store.dart';
 import '../services/settings/advanced_features_store.dart';
 import '../services/crash/turn_events.dart';
+import '../services/reports/reply_report_service.dart';
 import '../services/settings/director_mode_store.dart';
 import '../services/settings/encounters_store.dart';
 import '../services/settings/outline_judge_store.dart';
@@ -65,6 +66,7 @@ class PlayServices {
     this.storyVoices,
     this.directorMode,
     this.turnEvents,
+    this.replyReports,
     this.narrationVariety,
     this.outlineJudge,
     this.encounters,
@@ -102,6 +104,9 @@ class PlayServices {
 
   /// The turn events, for Behind the scenes (#956).
   final TurnEventStore? turnEvents;
+
+  /// The player's reports of replies (#656); null offers none.
+  final ReplyReportService? replyReports;
   final NarrationVarietyStore? narrationVariety;
   final OutlineJudgeStore? outlineJudge;
   final EncountersStore? encounters;
@@ -157,6 +162,7 @@ class PlayServices {
     storyVoices: storyVoices,
     directorMode: directorMode,
     turnEvents: turnEvents,
+    replyReports: replyReports,
     narrationVariety: narrationVariety,
     outlineJudge: outlineJudge,
     encounters: encounters,

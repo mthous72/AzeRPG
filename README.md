@@ -110,7 +110,7 @@ What doesn't carry over:
 Every campaign has a protected rule that romantic or sexual content is only ever between adult characters. With Advanced features on, a campaign can also set:
 
 - Romance on or off.
-- How far romantic scenes may go: **Fade to black** or **Suggestive**. Explicit scenes need Explicit mode, below.
+- How far romantic scenes may go: **Fade to black** or **Suggestive**. Explicit scenes need Explicit mode, below. The Google Play build always fades to black.
 - Themes to avoid, and whether the NPC steers away in character or the narrator steps out when a limit is reached.
 
 These go in the protected part of the prompt, which campaign instructions can't override ([ADR-006](docs/decisions/ADR-006-layered-system-prompt.md)).
@@ -190,6 +190,7 @@ Any other mode name is read as `offline`. An offline build says on the play scre
 - `AZERPG_SX5_SOURCE_URL` and `AZERPG_SX5_SHA256`: download the SX-5 roleplay framework once, check its hash and cache it. Without them the short built-in framework is used.
 - `AZERPG_OPENROUTER_BASE_URL`: point a build at another OpenRouter-compatible endpoint, such as the fake in `tools/`.
 - `AZERPG_EXPLICIT_MODE` (default `true`): `false` leaves Explicit mode out, for a store build that cannot allow explicit content. `tools/check.ps1 -Play` sets it and makes the rest of the Google Play build.
+- `AZERPG_REPORT_URL`: where reports of AI replies are sent ([tools/report_worker](tools/report_worker/README.md)). The default is the project's own worker; empty keeps them on the device.
 - `AZERPG_UPDATE_CHANNEL`: the release tag prefix the update check follows. Empty, the default for `flutter build` and `flutter run`, turns the check off. `tools/check.ps1 -Release` passes `main-pre` unless `-UpdateChannel` says otherwise.
 
 ### Local checks
@@ -221,6 +222,7 @@ echo 'export PATH="$HOME/flutter/bin:$PATH"' >> ~/.profile
 
 - Logs are JSON lines with a level, a logger and, for a turn, its request ID. Keys, `Authorization` values, prompts, player input, generated text and game state are never logged.
 - Each turn logs one `turn_stream` event with a failure category and attempt number. The device keeps the latest 100: **Tools › Turn events** (Advanced) lists and copies them. **Tools › Crash reports** does the same for crashes.
+- The flag under a reply reports it to the developer (#656); **Tools › Reports** lists the reports. Nothing else is sent to the developer.
 - A failed turn's message ends with `(Request <id>)`. Include it in a problem report: it finds the turn's log line.
 
 More: [observability](docs/operations/observability.md) (events, fields, error codes), [release recovery smoke](docs/operations/release-recovery-smoke.md) (provider failures and recovery), [release and rollback](docs/operations/release-and-rollback.md) (problem reports and rolling back).

@@ -54,6 +54,7 @@ import 'portable/safety_copies.dart';
 import 'portable/story_exporter.dart';
 import 'provider_catalog.dart';
 import 'provider_mode.dart';
+import 'reports/reply_report_service.dart';
 import 'secure_key_store.dart';
 import 'settings/advanced_features_store.dart';
 import 'settings/starter_quests_store.dart';
@@ -110,6 +111,7 @@ class AppServices {
     this.explicitModeAvailable = explicitModeBuild,
     this._updateChecker,
     this._usageLogFile,
+    this._reportAddress = reportAddress,
   }) : keyStore = keyStore ?? FlutterSecureKeyStore(),
        _ownsHttpClient = httpClient == null,
        httpClient = httpClient ?? http.Client();
@@ -409,6 +411,15 @@ class AppServices {
   /// The latest turn events kept on the device, in [cache], for problem
   /// reports (#310). They are never sent.
   late final TurnEventStore turnEvents = TurnEventStore(cache);
+
+  /// The player's reports of AI replies (#656), kept in [cache] and sent to
+  /// the developer.
+  late final ReplyReportService replyReports = ReplyReportService(
+    cache,
+    client: httpClient,
+    address: _reportAddress,
+  );
+  final String _reportAddress;
 
   /// OpenRouter with the stored key, for direct turns, the connection test
   /// and character generation.

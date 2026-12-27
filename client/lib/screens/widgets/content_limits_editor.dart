@@ -14,7 +14,8 @@ import '../../services/settings/explicit_mode_store.dart';
 /// explicit scenes may be, themes to avoid, and what the story does when
 /// the player goes past a limit. With [explicitMode], it also has the
 /// Explicit mode sub-menu (#676), which while on takes the place of the
-/// romance, explicitness and limit-handling choices.
+/// romance, explicitness and limit-handling choices. A build without
+/// Explicit mode always fades to black, so it has no explicitness choice.
 class ContentLimitsEditor extends StatefulWidget {
   const ContentLimitsEditor({
     required this.value,
@@ -105,7 +106,10 @@ class _ContentLimitsEditorState extends State<ContentLimitsEditor> {
               title: const Text('Romance'),
               subtitle: Text(
                 limits.romance
-                    ? 'Romance may be part of the story.'
+                    ? explicitModeBuild
+                          ? 'Romance may be part of the story.'
+                          : 'Romance may be part of the story. Intimate '
+                                'scenes fade to black.'
                     : 'Relationships stay non-romantic.',
               ),
               value: limits.romance,
@@ -113,7 +117,7 @@ class _ContentLimitsEditorState extends State<ContentLimitsEditor> {
                   ? (on) => widget.onChanged(limits.copyWith(romance: on))
                   : null,
             ),
-          if (!explicit && limits.romance) ...[
+          if (explicitModeBuild && !explicit && limits.romance) ...[
             const Text('How explicit'),
             const SizedBox(height: 4),
             SegmentedButton<String>(

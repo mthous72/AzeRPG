@@ -3,13 +3,12 @@
 // NPC state proposals applied in the turn's own transaction.
 import 'dart:convert';
 
+import 'package:azerpg_client/services/engine_campaign.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart'
     show previousDefaultModel;
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/diagnostic_logger.dart';
-import 'package:azerpg_client/services/engine_campaign.dart'
-    show campaignTypeOf;
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_database.dart';
 import 'package:azerpg_client/services/openrouter_client.dart';
@@ -618,7 +617,7 @@ void main() {
       expect(
         system,
         contains(
-          '[safety]\nNo gore.\n\n${contentLimitsText(null)}\n\n'
+          '[safety]\nNo gore.\n\n${contentLimitsText(campaignContentLimits(null))}\n\n'
           '[${ContextAssembly.turnHeading}]\n',
         ),
       );

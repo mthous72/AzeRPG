@@ -14,16 +14,19 @@ class ConversationMessage {
     required this.isPlayer,
     this.isCheck = false,
     this.isWarning = false,
+    this.turnId,
     String? source,
   }) : source = source ?? text;
 
   /// Story text as stored, with its hidden speaker tags (#895): shown
   /// without them, and kept whole for attribution.
-  factory ConversationMessage.story(String stored) => ConversationMessage(
-    text: stripSpeakerTags(stored),
-    isPlayer: false,
-    source: stored,
-  );
+  factory ConversationMessage.story(String stored, {String? turnId}) =>
+      ConversationMessage(
+        text: stripSpeakerTags(stored),
+        isPlayer: false,
+        turnId: turnId,
+        source: stored,
+      );
 
   /// What the player reads, copies, hears and exports. Never holds a tag.
   final String text;
@@ -37,6 +40,9 @@ class ConversationMessage {
 
   /// Whether this is a continuity warning, not story text.
   final bool isWarning;
+
+  /// The saved turn a narration belongs to, for a report of it (#656).
+  final String? turnId;
 
   factory ConversationMessage.fromJson(Map<String, dynamic> json) =>
       ConversationMessage(
