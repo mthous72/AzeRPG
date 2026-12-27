@@ -187,7 +187,13 @@ the trap was rolled, but the narration said there was none.
 The engine threw away two of its good answers, one with words after `triggers` and one with the object written as text.
 It now reads both, which makes those saved replies 19 of 20. Part of Qwen's result is the script's fault: all 20 places
 were one story, and from about turn 54 the story had Ari poisoned in a pit and said the script's places were not there.
-The script now starts a campaign for each place. **Qwen has not been played on it yet.**
+The script now starts a campaign for each place.
+
+**Third run, Qwen4 35B only, a campaign for each place.** It rolled 15 of 20 and made up none, so it **missed the bar of
+18**. The 5 misses (turns 19, 29, 39, 49 and 89) are lines that name no trap and no harm to the player, such as
+"I pull out the red book, and a click comes from behind the shelf"; every line that names either was rolled. On
+turn 19 a trap the story had set the turn before was rolled instead. On 29, 39 and 89 the story set a trap of its own.
+DeepSeek has not been played on this version of the script.
 
 ## Decided by the owner (2026-12-26)
 1. A successful save halves the damage, for every hazard.
