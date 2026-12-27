@@ -126,7 +126,8 @@ In this order, with a tick and date when done:
 
 1. [ ] Create the app in Play Console: name AzeRPG, app (not game) or game as the owner chooses,
    free.
-2. [ ] App content: privacy policy URL (the owner writes and publishes it), ads (none), app
+2. [ ] App content: privacy policy URL ([privacy.html](../privacy.html), once its
+   name, contact and date are filled in and it is published; keep it in step with the facts below), ads (none), app
    access (play needs the player's own provider key; offline features need nothing), content
    rating questionnaire, target audience, Data safety form. Facts for the form:
    - The developer collects only the reports players choose to send (#656): the reason, an optional
