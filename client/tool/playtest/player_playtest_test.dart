@@ -2,7 +2,8 @@
 
 // The player playtest: one Claude model plays the user and another tells the
 // story, through the real DirectTurnProvider, with the D&D 5e rules, dice,
-// traps, locks and secrets on. Both go straight to the Anthropic API.
+// traps, locks and secrets on. Both go straight to the Anthropic API, or through
+// OpenRouter.
 //
 // The player sees only what a person sees: the story, the lines the app shows
 // under it and the characters' status. It keeps its own notes, says when
@@ -22,6 +23,8 @@
 //   AZERPG_PLAYTEST_LIMIT         the most to spend, in US dollars (5). A
 //                                 request that could pass it is not sent.
 //   AZERPG_PLAYTEST_TURNS         turns to play (40)
+//   AZERPG_PLAYTEST_PROVIDER      anthropic (default) or openrouter, whose names
+//                                 for the models are anthropic/claude-opus-5.6
 //   AZERPG_PLAYTEST_MODEL         who tells the story (claude-opus-5-6)
 //   AZERPG_PLAYTEST_PLAYER_MODEL  who plays (claude-opus-5-6)
 //   AZERPG_PLAYTEST_RUN           another number gives other dice (1)
@@ -72,6 +75,10 @@ const _prices = {
   'claude-sonnet-5-5': (2.0, 10.0),
 };
 
+/// The price of [model], by either provider's name for it, or null.
+(double, double)? priceOf(String model) =>
+    _prices[model.replaceFirst('anthropic/', '').replaceAll('.', '-')];
+
 /// One request, and what it cost or may cost.
 class _Call {
   _Call(this.model, this.worst, {required this.decision});
@@ -103,11 +110,12 @@ class _Call {
   }
 }
 
-/// The text of a streamed Messages API reply, and its token counts, or null
-/// when it ended before they were final.
-(String, Map<String, int>?) readReply(String body) {
+/// The text of a streamed reply, from the Messages API or OpenRouter, and its
+/// token counts (and OpenRouter's cost), or null when it ended before they
+/// were final.
+(String, Map<String, num>?) readReply(String body) {
   final text = StringBuffer();
-  final usage = <String, int>{};
+  final usage = <String, num>{};
   var whole = false;
   for (final line in const LineSplitter().convert(body)) {
     if (!line.startsWith('data:')) continue;
@@ -124,17 +132,23 @@ class _Call {
       _ => const <Object?, Object?>{},
     };
     for (final MapEntry(:key, :value) in counts.entries) {
-      if (value is int) usage['$key'] = value;
+      if (value is num) usage['$key'] = value;
     }
     if (json case {'delta': {'text': final String part}}) text.write(part);
-    if (json['type'] == 'message_delta') whole = true;
+    if (json case {
+      'choices': [{'delta': {'content': final String part}}, ...],
+    }) {
+      text.write(part);
+    }
+    if (json['type'] == 'message_delta' || counts['cost'] is num) whole = true;
   }
   return (text.toString(), whole ? usage : null);
 }
 
-double costOf(String model, Map<String, int> usage) {
-  final (input, output) = _prices[model]!;
-  int count(String name) => usage[name] ?? 0;
+double costOf(String model, Map<String, num> usage) {
+  if (usage['cost'] case final cost?) return cost.toDouble();
+  final (input, output) = priceOf(model)!;
+  num count(String name) => usage[name] ?? 0;
   return (count('input_tokens') * input +
           count('cache_creation_input_tokens') * input * 1.25 +
           count('cache_read_input_tokens') * input * 0.1 +
@@ -155,19 +169,22 @@ class _Purse extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    if (request is! http.Request || !request.url.path.endsWith('/messages')) {
+    if (request is! http.Request ||
+        !(request.url.path.endsWith('/messages') ||
+            request.url.path.endsWith('/chat/completions'))) {
       throw http.ClientException('The playtest sends only messages.');
     }
     final body = jsonDecode(request.body) as Map;
     final model = '${body['model']}';
-    final (input, output) = _prices[model]!;
+    final (input, output) = priceOf(model)!;
     // Never fewer tokens than this: English is about four characters each.
     final call = _Call(
       model,
       (request.body.length / 2 * input * 1.25 +
               (body['max_tokens'] as int) * output) /
           1e6,
-      decision: jsonEncode(body['system']).contains('rules referee'),
+      decision: jsonEncode(body['system'] ?? (body['messages'] as List).first)
+          .contains('rules referee'),
     );
     if (spent + call.worst > limit) {
       empty = true;
@@ -359,6 +376,12 @@ void main() {
       '{"output_tokens":500}}\n\n',
     );
     expect(costOf('claude-opus-5-6', usage!), closeTo(0.018, 1e-9));
+    final (text, routed) = readReply(
+      'data: {"choices":[{"delta":{"content":"Dust."}}]}\n\n'
+      'data: {"choices":[],"usage":{"prompt_tokens":9,"cost":0.02}}\n\n',
+    );
+    expect(text, 'Dust.');
+    expect(costOf('anthropic/claude-opus-5.6', routed!), 0.02);
   });
 
   test('a Claude model plays an adventure', () async {
@@ -376,10 +399,18 @@ void main() {
       markTestSkipped('Set AZERPG_PLAYTEST_KEY (it costs credits).');
       return;
     }
-    final model = or('MODEL', 'claude-opus-5-6');
-    final playerModel = or('PLAYER_MODEL', 'claude-opus-5-6');
+    final service = switch (or('PROVIDER', 'anthropic')) {
+      'anthropic' => InferenceProvider.anthropic,
+      'openrouter' => InferenceProvider.openRouter,
+      final other => fail('Unknown provider $other.'),
+    };
+    final opus = service == InferenceProvider.anthropic
+        ? 'claude-opus-5-6'
+        : 'anthropic/claude-opus-5.6';
+    final model = or('MODEL', opus);
+    final playerModel = or('PLAYER_MODEL', opus);
     for (final name in [model, playerModel]) {
-      if (!_prices.containsKey(name)) {
+      if (priceOf(name) == null) {
         fail('No price is known for $name, so its cost cannot be limited.');
       }
     }
@@ -399,9 +430,7 @@ void main() {
 
     final purse = _Purse(http.Client(), limit);
     final keyStore = InMemorySecureKeyStore();
-    final provider = base.isEmpty
-        ? InferenceProvider.anthropic
-        : InferenceProvider.anthropic.withBaseUrl(base);
+    final provider = base.isEmpty ? service : service.withBaseUrl(base);
     await keyStore.writeProviderKey(provider.id, key);
     ChatClient clientFor(String model) => buildInferenceClient(
       provider,
@@ -451,9 +480,10 @@ void main() {
     );
 
     String clean(Object text) => '$text'.replaceAll(key, '<key>');
-    var file = File('$out/player-$model-r$run.md');
+    final slug = model.replaceAll(RegExp(r'[^a-zA-Z0-9.]+'), '-');
+    var file = File('$out/player-$slug-r$run.md');
     for (var n = 2; file.existsSync(); n++) {
-      file = File('$out/player-$model-r$run-$n.md');
+      file = File('$out/player-$slug-r$run-$n.md');
     }
     file.createSync(recursive: true);
     final played = <_Turn>[];
@@ -466,7 +496,7 @@ void main() {
         ..writeln(
           '${played.length} of $wanted turns: $ended. '
           '${played.where((turn) => turn.failed != null).length} failed. '
-          'Cost, from the token counts: \$${purse.spent.toStringAsFixed(2)} '
+          'Through ${provider.id}. Cost: \$${purse.spent.toStringAsFixed(2)} '
           'of \$${limit.toStringAsFixed(2)}.',
         )
         ..writeln()
@@ -555,6 +585,7 @@ void main() {
           turn.engine = [
             if (trace.checkRolled) 'check rolled',
             if (trace.checkCutOff) 'check cut off',
+            if (trace.checkRetried) 'check asked twice',
             if (trace.checkDecisionUnreadable) 'check unreadable',
             if (trace.cutOff) 'reply cut off',
             if (trace.attacksRolled > 0) '${trace.attacksRolled} attacks',

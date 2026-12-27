@@ -98,7 +98,7 @@ go-ahead. That includes the long-run playtest's simulated player (`AZERPG_PLAYTE
 which is Qwen4 35B A3B unless another is named.
 
 `client/tool/playtest/player_playtest_test.dart` has one Claude model play the user and another tell
-the story, straight through the Anthropic API (owner, 2026-12-27). It refuses to send a request that
+the story, straight through the Anthropic API or through OpenRouter (owner, 2026-12-27). It refuses to send a request that
 could pass its spending limit, $5 unless set. Its settings are at the top of the file.
 
 Claude Haiku is not used in any test or playtest (owner, 2026-12-25). The playtest tools fall back to
