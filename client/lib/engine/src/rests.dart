@@ -8,6 +8,7 @@ library;
 
 import 'ability_generation.dart';
 import 'check_decision.dart';
+import 'class_resources.dart';
 import 'conditions.dart';
 import 'death_saves.dart';
 import 'held_bonuses.dart'
@@ -170,7 +171,8 @@ typedef ShortRest = ({
 /// (SRD 5.2.1): each is rolled with [seed] and adds the Constitution
 /// modifier, at least 1 hit point a die, up to the maximum hit points. The
 /// healing is recorded as `healing`. The keys in [restores] (a Pact Magic
-/// caster's Pact slots) are restored too.
+/// caster's Pact slots) are restored too, and the class features that return
+/// on a short rest (#1133).
 ///
 /// With several die sizes (ADR-021 point 7) [dieSize] is the size the player
 /// picked, and only dice of that size are spent. Without it the largest die
@@ -191,8 +193,11 @@ ShortRest shortRest(
 }) {
   if (isDead(state)) throw const RestRejection('the character is dead');
   var after = state;
-  for (final key in restores) {
+  for (final key in {...restores, ...shortRestRegainsAll}) {
     after = restoreResource(after, key, after.resourcesSpent[key] ?? 0);
+  }
+  for (final key in shortRestRegainsOne) {
+    after = restoreResource(after, key, 1);
   }
   final current = state.hitPointsCurrent;
   final maximum = state.hitPointsMaximum;

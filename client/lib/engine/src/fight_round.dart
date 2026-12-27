@@ -15,6 +15,7 @@ import 'dart:math' as math;
 
 import 'character_sheet.dart';
 import 'check_advantage.dart' show CheckPenalty;
+import 'class_resources.dart';
 import 'check_decision.dart' show checkAbilities, checkSeed;
 import 'check_stats.dart';
 import 'conditions.dart';
@@ -28,7 +29,7 @@ import 'proposal_applier.dart';
 import 'py_json.dart';
 import 'py_random.dart';
 import 'py_text.dart';
-import 'rests.dart' show spendResource;
+import 'rests.dart' show resourceKey, spendResource;
 import 'schema.dart';
 import 'sheet_derivation.dart'
     show pactSlotResourcePrefix, spellSlotResourcePrefix;
@@ -699,7 +700,7 @@ const _ordinaryHealing = Dice(2, 4, 2);
 /// What healing with a source costs (#1124): the spell slot a caster spends,
 /// or the potion that is used up.
 class HealingCost {
-  const HealingCost({this.slot, this.potion, this.slotLevel = 0});
+  const HealingCost({this.slot, this.potion, this.use, this.slotLevel = 0});
 
   static const none = HealingCost();
 
@@ -712,14 +713,19 @@ class HealingCost {
   /// The carried item used up, or null.
   final String? potion;
 
-  bool get isFree => slot == null && potion == null;
+  /// The class feature one use of which is spent, or null.
+  final String? use;
+
+  bool get isFree => slot == null && potion == null && use == null;
 
   /// [state] with the cost paid. A slot or potion that has gone since it was
   /// checked is left as it is.
   MechanicalState pay(MechanicalState state) {
     var after = state;
-    if (slot case final key? when (after.remainingResources[key] ?? 0) > 0) {
-      after = spendResource(after, key, 1);
+    for (final key in [?slot, ?use]) {
+      if ((after.remainingResources[key] ?? 0) > 0) {
+        after = spendResource(after, key, 1);
+      }
     }
     if (potion case final name?
         when itemsOf(after).any((entry) => parseItem(entry).name == name)) {
@@ -764,6 +770,9 @@ String _healingName(String using) {
 bool healsWithSlot(String using) =>
     _healingSpells.containsKey(_healingName(using));
 
+/// Whether healing with [using] spends a use of a class feature.
+bool healsWithUse(String using) => _healingName(using) == 'second wind';
+
 /// Whether [item] is the potion [using] heals with.
 bool isHealingPotion(String item, String using) {
   final name = _healingName(using);
@@ -785,7 +794,13 @@ HealingCost healingCost(
     if (sheet != null && _levelIn(sheet, 'fighter') == 0) {
       throw const ProposalRejection('only a fighter has Second Wind');
     }
-    return HealingCost.none;
+    // A card saved before uses were counted has none to spend (#1133).
+    final key = resourceKey(who.state, secondWindResource);
+    if (key == null) return HealingCost.none;
+    if ((who.state.remainingResources[key] ?? 0) < 1) {
+      throw const ProposalRejection('no use of Second Wind is left');
+    }
+    return HealingCost(use: key);
   }
   if (_healingSpells[name] case final level?) {
     if (sheet == null) return HealingCost.none;
