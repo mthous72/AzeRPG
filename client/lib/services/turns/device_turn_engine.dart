@@ -1075,7 +1075,10 @@ class DeviceTurnEngine {
           [
             for (final foe in fight.foes)
               switch (rolled.characters[foe.name]) {
-                final after? when after.creature => foe.after(after.state),
+                final after? when after.creature =>
+                  foe
+                      .after(after.state)
+                      .copyWith(spent: rolled.spent[foe.name]),
                 _ => foe,
               },
           ],

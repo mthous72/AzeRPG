@@ -223,6 +223,34 @@ void main() {
     expect(await life(), greaterThanOrEqualTo(500 - lost));
   });
 
+  test('a used breath weapon is kept as used on the turn (#1115)', () async {
+    await start();
+    await EngineStateStore(database).saveMechanicalState(
+      campaignId,
+      'user-$campaignId',
+      MechanicalState.validate({
+        'hit_points_current': 500,
+        'hit_points_maximum': 500,
+      }, const EngineEnv()),
+    );
+    final dragon = plan(
+      const [],
+      foes: [
+        {'name': 'Wyrm', 'like': 'Adult Red Dragon'},
+      ],
+    );
+    // It comes on the first turn and strikes from the next.
+    await play([dragon, reply()], checks: true);
+    await play([plan(const []), reply()], checks: true);
+    final turn = (await store().listTurns(campaignId)).last;
+    expect(
+      savedAttackRolls(turn['outcomes']),
+      contains(contains('attacks Ari with Fire Breath')),
+    );
+    final foe = (await fight())!.foes.firstWhere((foe) => foe.name == 'Wyrm');
+    expect(foe.spent, isTrue);
+  });
+
   test('damage the model proposes never counts', () async {
     await start();
     await play([plan(const []), reply()], checks: true);
