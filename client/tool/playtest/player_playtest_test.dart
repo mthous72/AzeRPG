@@ -81,7 +81,12 @@ const _prices = {
 
 /// One request, and what it cost or may cost.
 class _Call {
-  _Call(this.model, this.worst, {required this.decision});
+  _Call(
+    this.model,
+    this.worst, {
+    required this.decision,
+    required this.summary,
+  });
   final String model;
 
   /// The most it can cost, counted until its real usage is known.
@@ -89,6 +94,15 @@ class _Call {
 
   /// Whether it was the check decision.
   final bool decision;
+
+  /// Whether it was the story summary.
+  final bool summary;
+
+  String get kind => decision
+      ? 'check'
+      : summary
+      ? 'summary'
+      : 'story';
   final _body = BytesBuilder(copy: false);
   double? _cost;
   String text = '';
@@ -188,14 +202,17 @@ class _Purse extends http.BaseClient {
     final body = jsonDecode(request.body) as Map;
     final model = '${body['model']}';
     final (input, output) = priceOf(model)!;
+    final system = jsonEncode(
+      body['system'] ?? (body['messages'] as List).first,
+    );
     // Never fewer tokens than this: English is about four characters each.
     final call = _Call(
       model,
       (request.body.length / 2 * input * 1.25 +
               (body['max_tokens'] as int) * output) /
           1e6,
-      decision: jsonEncode(body['system'] ?? (body['messages'] as List).first)
-          .contains('rules referee'),
+      decision: system.contains('rules referee'),
+      summary: system.contains('You keep the story summary'),
     );
     if (spent + call.worst > limit) {
       empty = true;
@@ -242,6 +259,9 @@ class _Turn {
   final shown = <String>[];
   List<String> status = const [];
   String decision = '';
+
+  /// The story summary written after the turn, and the turn it runs to.
+  String summary = '';
   String engine = '';
   String tokens = '';
   String? failed;
@@ -543,6 +563,7 @@ void main() {
           ..writeln('- Errors: ${turn.errors.join(' / ')}')
           ..writeln('- Tokens written, by request: ${turn.tokens}')
           ..writeln('- Check decision: ${turn.decision}')
+          ..writeln('- Story summary: ${turn.summary}')
           ..writeln('- Player\'s notes: ${turn.notes.replaceAll('\n', ' ')}');
       }
       file.writeAsStringSync(clean(report));
@@ -641,9 +662,16 @@ void main() {
         for (final call in purse.calls.skip(sent))
           if (call.decision) call.text,
       ].join(' ');
+      final kept = await store.engineState.storySummary(campaign.id);
+      turn.summary = [
+        for (final call in purse.calls.skip(sent))
+          if (call.summary)
+            '(saved to turn ${kept?.throughSequence}) '
+                '${call.text.replaceAll('\n', ' ')}',
+      ].join(' ');
       turn.tokens = [
         for (final call in purse.calls.skip(sent))
-          '${call.decision ? 'check' : 'story'} ${call.tokens}',
+          '${call.kind} ${call.tokens}',
       ].join(', ');
       dearest = max(dearest, purse.spent - before);
       save();
