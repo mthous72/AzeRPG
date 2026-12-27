@@ -850,7 +850,11 @@ void main() {
         foes: [wolf('Wolf', hitPoints: 1)],
         turnId: '$i',
       );
-      expect(fight.rolls, hasLength(hp(fight, 'Wolf') == 0 ? 1 : 2));
+      // One that flees, or dies as it does, attacks no more.
+      expect(
+        fight.rolls.any((line) => line.startsWith('Wolf attacks')),
+        hp(fight, 'Wolf') != 0 && !fight.broke.containsKey('Wolf'),
+      );
     }
   });
 
@@ -1128,5 +1132,154 @@ void main() {
     within(many('a warm spring'), 4, 10);
     within(many(''), 4, 10);
     expect(many('Heal').toSet(), {70});
+  });
+  group('proficiency, what is held, cover and range (#1121)', () {
+    CharacterSheet sheetOf(
+      List<(String, int)> classes, {
+      List<String> others = const [],
+      List<String> equipped = const [],
+    }) => CharacterSheet.validate({
+      ...sheetJson()
+        ..remove('class')
+        ..remove('level')
+        ..remove('subclass'),
+      'classes': [
+        for (final (key, level) in classes) {'class': key, 'level': level},
+      ],
+      'other_proficiencies': others,
+      'equipment': [
+        for (final name in equipped) {'name': name, 'equipped': true},
+      ],
+    }, env);
+
+    String swing(CharacterSheet? sheet, String weapon, {List<String>? items}) =>
+        roll(
+          [(attacker: 'Ari', target: 'Wolf', using: weapon)],
+          heroes: {
+            'player': hero('Ari', strength: 16, items: items ?? [weapon]),
+          },
+          sheets: {'player': ?sheet},
+          foes: [wolf('Wolf')],
+          ready: false,
+        ).rolls.first;
+
+    test('a weapon without proficiency adds no bonus, and says so', () {
+      final wizard = swing(sheetOf([('wizard', 2)]), 'Longsword');
+      final fighter = swing(sheetOf([('fighter', 2)]), 'Longsword');
+      expect(wizard, contains(' + 3 = '));
+      expect(wizard, contains('not proficient'));
+      expect(fighter, contains(' + 6 = '));
+      expect(fighter, isNot(contains('not proficient')));
+      // No class on record: proficient, as before.
+      expect(swing(null, 'Longsword'), isNot(contains('not proficient')));
+    });
+
+    test('other proficiencies, and a class that names a property', () {
+      bool untrained(CharacterSheet sheet, String weapon) =>
+          swing(sheet, weapon).contains('not proficient');
+      for (final other in ['Longswords', 'Martial weapons', 'Longsword']) {
+        expect(
+          untrained(sheetOf([('wizard', 2)], others: [other]), 'Longsword'),
+          isFalse,
+          reason: other,
+        );
+      }
+      expect(untrained(sheetOf([('rogue', 2)]), 'Rapier'), isFalse);
+      expect(untrained(sheetOf([('rogue', 2)]), 'Longsword'), isTrue);
+      expect(untrained(sheetOf([('monk', 2)]), 'Scimitar'), isFalse);
+      expect(untrained(sheetOf([('monk', 2)]), 'Rapier'), isTrue);
+      expect(
+        untrained(sheetOf([('wizard', 1), ('fighter', 1)]), 'Longsword'),
+        isFalse,
+      );
+    });
+
+    test('the equipped weapon, unless the action names another', () {
+      final sheet = sheetOf([('fighter', 2)], equipped: ['Dagger']);
+      final items = ['Greataxe', 'Dagger'];
+      expect(swing(sheet, 'it', items: items), contains('with Dagger'));
+      expect(swing(sheet, 'Greataxe', items: items), contains('with Greataxe'));
+      expect(
+        swing(sheetOf([('fighter', 2)]), 'it', items: items),
+        contains('with Greataxe'),
+      );
+    });
+
+    FightRound planned(
+      FightPlan plan, {
+      List<String> items = const ['Longbow'],
+    }) {
+      final ari = hero('Ari', items: items);
+      final foe = wolf('Wolf');
+      return rollRound(
+        plan,
+        fight: Fight([foe]),
+        ready: {'Wolf'},
+        characters: {'player': ari, 'Wolf': foe.character(env)},
+        sheets: {'player': FighterSheet(stats: CheckStats.of(ari.state))},
+        turnId: 't',
+        rules: rules,
+        spells: spells,
+      );
+    }
+
+    test('cover adds to armor class, from the plan', () {
+      final plan = FightPlan.read(
+        '{"check": null, "attacks": [{"attacker": "Ari", "target": "Wolf"}], '
+        '"cover": {"Wolf": "half", "Ari": "Three-Quarters", "x": "total"}}',
+      )!;
+      expect(plan.cover, {'wolf': 2, 'ari': 5});
+      final rolled = planned(plan).rolls;
+      expect(
+        rolled.first,
+        contains('against armor class 14, behind half cover'),
+      );
+      expect(
+        rolled.last,
+        contains('against armor class 19, behind three-quarters cover'),
+      );
+    });
+
+    test('a shot at long range has disadvantage, a sword does not', () {
+      final plan = FightPlan.read(
+        '{"attacks": [{"attacker": "Ari", "target": "Wolf"}], '
+        '"long_range": ["Ari"]}',
+      )!;
+      final shot = planned(plan).rolls.first;
+      expect(shot, contains('at long range'));
+      expect(shot, contains('with disadvantage'));
+      expect(
+        planned(plan, items: ['Longsword']).rolls.first,
+        isNot(contains('long range')),
+      );
+    });
+
+    test('a foe that flees gives one opportunity attack in melee', () {
+      var fled = 0, shot = 0;
+      for (var i = 0; i < 60; i++) {
+        for (final weapon in ['Longsword', 'Longbow']) {
+          final round = roll(
+            [on('Ari', 'Wolf', weapon)],
+            heroes: {
+              'player': hero('Ari', items: [weapon]),
+            },
+            foes: [wolf('Wolf', hitPoints: 60)],
+            turnId: '$i',
+          );
+          if (!round.rolls.contains('Wolf flees.')) continue;
+          final after = round.rolls.where((l) => l.contains('as it flees'));
+          if (weapon == 'Longbow') {
+            shot++;
+            expect(after, isEmpty);
+          } else {
+            fled++;
+            expect(after, hasLength(1));
+          }
+          expect(round.rolls.any((l) => l.startsWith('Wolf attacks')), isFalse);
+        }
+      }
+      expect(fled, greaterThan(0));
+      expect(shot, greaterThan(0));
+    });
   });
 }

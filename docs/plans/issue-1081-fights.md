@@ -87,7 +87,16 @@ severe a fall or a trap is. XP and treasure are awards, not rolls.
   (#1116). With a reply that cannot be read, nobody attacks.
 - A foe makes its one listed attack: no Multiattack, breath weapon or spells. Resistances and
   immunities are not known.
-- An attack always gets the proficiency bonus: weapon proficiency is not checked. Spells are cast at
+- A character adds the proficiency bonus only with a weapon a class or their other proficiencies
+  cover (#1121); one with no class on record adds it. The weapon is the one the action names, then
+  an equipped one, then the best carried.
+- The attack plan says who is behind half or three-quarters cover and who shoots or throws at long
+  range (#1121). Total cover, a ranged attack with a foe beside the shooter, the Heavy property and
+  weapon masteries are not counted.
+- The one reaction rolled is an opportunity attack on a foe that flees, by each character who made a
+  melee attack on it that round. No other reaction or bonus action is rolled: without a grid, who
+  is in reach is not known.
+- Spells are cast at
   their own level's dice even from a higher slot, and class extras other than the two above, such as
   Rage or Divine Smite, are not counted.
 - A foe the story gives no target keeps to one until they drop, among the player character and the

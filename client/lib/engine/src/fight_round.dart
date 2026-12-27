@@ -40,6 +40,10 @@ import 'turn_output.dart' show decisionText;
 /// The most attacks one turn may have.
 const maxAttacks = 24;
 
+/// What each degree of cover adds (SRD 5.2.1, `playing-the-game.md`, Cover).
+/// Total cover cannot be targeted, so no attack is planned on it.
+const _coverBonus = {'half': 2, 'three-quarters': 5};
+
 /// One attack the model says is made.
 typedef PlannedAttack = ({String attacker, String target, String? using});
 
@@ -51,6 +55,8 @@ class FightPlan {
     this.holding = const {},
     this.inspire = const [],
     this.attacksNeedCheck,
+    this.cover = const {},
+    this.longRange = const {},
   });
 
   static const none = FightPlan();
@@ -65,6 +71,13 @@ class FightPlan {
 
   /// Who gives whom Bardic Inspiration (#1086).
   final List<PlannedInspiration> inspire;
+
+  /// Who is behind cover this turn (#1121), by name in lower case: what it
+  /// adds to their armor class and Dexterity saves.
+  final Map<String, int> cover;
+
+  /// Who shoots or throws at long range this turn (#1121), in lower case.
+  final Set<String> longRange;
 
   /// Set when the action first does something a check decides and then
   /// attacks (#1112): whether failing the check stops the attack. Null when
@@ -97,8 +110,25 @@ class FightPlan {
       }
     }
     final needs = reply['attacks_need_check'];
+    final cover = <String, int>{};
+    if (reply['cover'] case final Map listed) {
+      for (final MapEntry(:key, :value) in listed.entries) {
+        final degree = text(value)
+            ?.toLowerCase()
+            .replaceAll(RegExp('[_ ]'), '-');
+        final bonus = _coverBonus[degree];
+        if (text(key) case final name? when bonus != null) {
+          cover[name.toLowerCase()] = bonus;
+        }
+      }
+    }
     return FightPlan(
       foes: foes,
+      cover: cover,
+      longRange: {
+        if (reply['long_range'] case final List listed)
+          for (final name in listed) ?text(name)?.toLowerCase(),
+      },
       attacksNeedCheck: needs is bool ? needs : null,
       attacks: [
         if (reply['attacks'] case final List listed)
@@ -145,6 +175,8 @@ String fightPlanRequest({
     'When it first does something that could fail and then attacks, such as leaping a gap to stab someone, give that "check" too, with "attacks_need_check": true when failing it stops the attack and false when the attack happens either way.\n'
     '"foes": [{"name": "<short name>", "like": "<the closest D&D monster>", "count": <number>}], only when the action attacks someone who is not listed below; use the same name in "attacks".\n'
     '"holding": ["<foe>"], the foes that would not attack this turn, such as one that talks, hides, flees or cannot reach anyone. Every other foe attacks.\n'
+    '"cover": {"<name>": "half" or "three-quarters"}, only the characters and foes the story has behind cover from their attackers: half behind a creature or something that hides half of them, three-quarters behind something that hides most of them.\n'
+    '"long_range": [] on almost every turn. Name someone only when they shoot or throw at a target the story puts very far off, such as across a field or a valley: their name, not the target\'s. A target nearby or behind cover is not far off.\n'
     'Never state a roll, a hit or damage.\n'
     'Characters: ${allies.join(', ')}.\n'
     'Foes: ${foes.isEmpty ? 'none' : foes.join(', ')}.';
@@ -266,6 +298,9 @@ class _Form {
     this.slot,
     this.extra,
     this.extraType = '',
+    this.weapon = false,
+    this.thrownOrShot = false,
+    this.untrained = false,
   });
 
   final String name;
@@ -289,6 +324,16 @@ class _Form {
   /// Damage of another type a hit adds, such as a dragon's acid (#1115).
   final Dice? extra;
   final String extraType;
+
+  /// A character's weapon or unarmed strike, which can make an opportunity
+  /// attack (#1121).
+  final bool weapon;
+
+  /// A weapon with ammunition or the Thrown property, which has a long range.
+  final bool thrownOrShot;
+
+  /// A weapon used without proficiency, which adds no bonus (#1121).
+  final bool untrained;
 }
 
 /// What a morale roll must reach for a foe to stay (#1118).
@@ -391,6 +436,13 @@ class FightRound {
 /// An attack given to a companion with a weapon or spell that only the player
 /// character has is the player's, when the plan gives the player none (#1209).
 ///
+/// Cover the plan gives adds to armor class and Dexterity saves, and a shot or
+/// throw it puts at long range has disadvantage (#1121). A character adds the
+/// proficiency bonus only with a weapon their sheet makes them proficient
+/// with. A foe that flees gives each character who made a melee attack on it
+/// this round one opportunity attack; who else is in reach is not tracked, and
+/// no other reaction or bonus action is rolled.
+///
 /// A character who misses or fails a save by no more than the die they hold
 /// (see `rollHeldBonus`, #1086) rolls it and adds it.
 FightRound rollRound(
@@ -426,6 +478,8 @@ FightRound rollRound(
   final tried = <String>{};
   final tested = {...?fight?.tested};
   final morale = <String>[];
+  // Who made a melee attack on each foe, and with what (#1121).
+  final swung = <String, Map<String, _Form>>{};
 
   String? find(String named) {
     final wanted = named.toLowerCase();
@@ -497,7 +551,29 @@ FightRound rollRound(
     return (amount, '');
   }
 
-  void attack(String from, List<String> targets, _Form form) {
+  // What the plan says of [key], by its name or its kind.
+  bool named(Iterable<String> listed, String key) => listed.any((name) {
+    final found = key.toLowerCase();
+    return name == found ||
+        name == now[key]!.name.toLowerCase() ||
+        now[key]!.creature && name == found.replaceFirst(RegExp(r' \d+$'), '');
+  });
+  int coverOf(String key) => plan.cover.entries.fold(
+    0,
+    (most, one) => named([one.key], key) ? math.max(most, one.value) : most,
+  );
+  String covered(int bonus) => switch (bonus) {
+    2 => ', behind half cover',
+    5 => ', behind three-quarters cover',
+    _ => '',
+  };
+
+  void attack(
+    String from,
+    List<String> targets,
+    _Form form, {
+    bool opportunity = false,
+  }) {
     final who = now[from]!;
     if (form.slot case final slot?) {
       now[from] = who.withState(spendResource(who.state, slot, 1));
@@ -524,9 +600,12 @@ FightRound rollRound(
                 false)
               condition,
         ];
+        final cover = save == 'dexterity' ? coverOf(to) : 0;
         final die = random.randint(1, 20);
-        final helped = fails.isEmpty ? help(to, form.dc - die - bonus) : null;
-        final total = die + bonus + (helped?.amount ?? 0);
+        final helped = fails.isEmpty
+            ? help(to, form.dc - die - bonus - cover)
+            : null;
+        final total = die + bonus + cover + (helped?.amount ?? 0);
         final saved = fails.isEmpty && total >= form.dc;
         final amount = !saved
             ? full
@@ -538,14 +617,14 @@ FightRound rollRound(
           to,
           left,
           '${using(target.name)}: $save save '
-          '${fails.isEmpty ? '$die ${_plus(bonus)}${_helped(helped)} = $total against ${form.dc}, ${saved ? 'saved' : 'failed'}' : 'failed (${fails.first})'}. '
+          '${fails.isEmpty ? '$die ${_plus(bonus + cover)}${_helped(helped)} = $total against ${form.dc}, ${saved ? 'saved' : 'failed'}' : 'failed (${fails.first})'}. '
           '${amount == 0 ? 'No damage.' : '$amount ${form.type} damage.$why'}',
         );
       }
       return;
     }
     var to = targets.first;
-    for (var shot = 0; shot < form.count; shot++) {
+    for (var shot = 0; shot < (opportunity ? 1 : form.count); shot++) {
       // The next one still up, when the target has fallen.
       if (!up(to)) {
         final next = targets.where(up).firstOrNull;
@@ -564,12 +643,17 @@ FightRound rollRound(
         );
         continue;
       }
-      final edge = _edge(who, target, ranged: form.ranged);
+      final far = form.thrownOrShot && named(plan.longRange, from);
+      final edge = _edge(who, target, ranged: form.ranged || far, far: far);
+      if (form.weapon && !form.ranged && !far && target.creature) {
+        (swung[to] ??= {})[from] = form;
+      }
       final first = random.randint(1, 20);
       final second = edge == 0 ? first : random.randint(1, 20);
       final die = edge > 0 ? math.max(first, second) : math.min(first, second);
       final bonus = form.toHit! - 2 * _exhaustion(who);
-      final armor = _armorClass(now[to]!, foes[to], sheets[to]);
+      final cover = coverOf(to);
+      final armor = _armorClass(now[to]!, foes[to], sheets[to]) + cover;
       final critical = die == 20;
       // A natural 1 misses whatever is added.
       final helped = critical || die == 1
@@ -578,7 +662,8 @@ FightRound rollRound(
       final total = die + bonus + (helped?.amount ?? 0);
       final hit = critical || (die != 1 && total >= armor);
       final roll =
-          '${using(target.name)}: $die ${_plus(bonus)}${_helped(helped)} = $total against armor class $armor'
+          '${using(target.name)}${opportunity ? ' as it flees' : ''}${far ? ' at long range' : ''}: $die ${_plus(bonus)}${_helped(helped)} = $total against armor class $armor${covered(cover)}'
+          '${form.untrained ? ', not proficient' : ''}'
           '${edge == 0
               ? ''
               : edge > 0
@@ -685,6 +770,9 @@ FightRound rollRound(
     }
   }
 
+  // One reaction each a round.
+  final reacted = <String>{};
+
   // Rolls [die] against the nerve of [foe], which breaks when it falls short.
   void nerve(Foe foe, int die) {
     final wisdom =
@@ -706,6 +794,16 @@ FightRound rollRound(
     if (how == null) return;
     broke[foe.name] = how;
     rolls.add('${foe.name} $does.');
+    if (how != Foe.fled) return;
+    for (final MapEntry(key: from, value: form)
+        in (swung[foe.name] ?? const <String, _Form>{}).entries) {
+      if (!up(foe.name) || !acts(from) || !reacted.add(from)) continue;
+      // Its turn, not theirs, so Sneak Attack can come again.
+      sneaked.remove(from);
+      attack(from, [foe.name], form, opportunity: true);
+    }
+    // One cut down as it ran did not get away.
+    if (!up(foe.name)) broke.remove(foe.name);
   }
 
   // Whether anything has turned against [foe]'s side, or against [foe].
@@ -751,7 +849,8 @@ FightRound rollRound(
     }
     if (!acts(key) || broke.containsKey(key)) return;
     testNerve(foe);
-    if (broke.containsKey(key)) return;
+    // Fled, or cut down as it ran.
+    if (broke.containsKey(key) || !up(key)) return;
     final planned = byAttacker[key]?.map((one) => one.to).where(up).firstOrNull;
     final base = key.toLowerCase().replaceFirst(RegExp(r' \d+$'), '');
     if (planned == null &&
@@ -1137,6 +1236,7 @@ int _edge(
   MechanicalCharacter who,
   MechanicalCharacter target, {
   required bool ranged,
+  bool far = false,
 }) {
   bool any(MechanicalCharacter one, List<String> keys) =>
       keys.any((key) => _has(one, key));
@@ -1153,6 +1253,7 @@ int _edge(
       ]) ||
       (prone && !ranged);
   final worse =
+      far ||
       any(who, const [
         'blinded',
         'frightened',
@@ -1262,6 +1363,10 @@ _Form _formOf(
     final found = _weapon(carried, rules);
     if (found != null) weapons.add((carried, found));
   }
+  final equipped = {
+    for (final item in fighter.sheet?.equipment ?? const <SheetItem>[])
+      if (item.equipped) item.name.toLowerCase(),
+  };
   // Nothing recorded, as for an NPC with no sheet: what the story gives them.
   if (who.state.inventory.isEmpty) {
     if (_weapon(wanted, rules) case final found?) {
@@ -1281,13 +1386,19 @@ _Form _formOf(
     final magic = int.parse(
       RegExp(r'\+([1-3])\b').firstMatch(name)?.group(1) ?? '0',
     );
+    final trained = _proficient(fighter.sheet, rules, name, weapon);
     return _Form(
       name: name,
       damage: (Dice.parse(weapon.damage) ?? const Dice(1, 4)).plus(
         modifier + magic,
       ),
       type: weapon.damageType,
-      toHit: modifier + proficiency + magic,
+      toHit: modifier + (trained ? proficiency : 0) + magic,
+      weapon: true,
+      thrownOrShot: weapon.properties.any(
+        (one) => one.startsWith('Ammunition') || one.startsWith('Thrown'),
+      ),
+      untrained: !trained,
       count: attacks,
       ranged: weapon.ranged,
       precise: finesse || weapon.ranged,
@@ -1309,8 +1420,14 @@ _Form _formOf(
   }
   double average(_Form one) =>
       one.damage.count * (one.damage.size + 1) / 2 + one.damage.bonus;
-  if (forms.isNotEmpty) {
-    return forms.reduce((a, b) => average(b) > average(a) ? b : a);
+  // What they have equipped, before anything else they carry (#1121).
+  final ready = [
+    for (final one in forms)
+      if (equipped.contains(one.name.toLowerCase())) one,
+  ];
+  final choices = ready.isEmpty ? forms : ready;
+  if (choices.isNotEmpty) {
+    return choices.reduce((a, b) => average(b) > average(a) ? b : a);
   }
   final strength = stats.modifier('strength');
   return _Form(
@@ -1319,7 +1436,50 @@ _Form _formOf(
     type: 'bludgeoning',
     toHit: strength + proficiency,
     count: attacks,
+    weapon: true,
   );
+}
+
+/// Whether the character of [sheet] is proficient with [weapon], carried as
+/// [name] (SRD 5.2.1, `equipment.md`, Weapon Proficiency): by a class or by
+/// their other proficiencies. One whose sheet names no class is.
+bool _proficient(
+  CharacterSheet? sheet,
+  SrdRules? rules,
+  String name,
+  SrdWeapon weapon,
+) {
+  if (sheet == null || sheet.classes.isEmpty || rules == null) return true;
+  final given = <String>[
+    ?rules.classNamed(sheet.classes.first.classKey)?.weaponProficiencies,
+    for (final one in sheet.classes.skip(1))
+      for (final kind
+          in rules.classNamed(one.classKey)?.multiclass.proficiencies.weapons ??
+              const <String>[])
+        '$kind weapons',
+    for (final other in sheet.otherProficiencies) ...other.split(','),
+  ];
+  final carried = name.toLowerCase();
+  for (final text in given) {
+    final one = pyStrip(text).toLowerCase();
+    final group = one.contains('weapon') || one == 'simple' || one == 'martial';
+    if (!group) {
+      // A weapon named alone, such as `Longswords`.
+      final single = one.endsWith('s') ? one.substring(0, one.length - 1) : one;
+      if (single.length > 2 && ' $carried '.contains(' $single ')) return true;
+      continue;
+    }
+    if (weapon.simple && one.contains('simple')) return true;
+    if (!weapon.simple && one.contains('martial')) {
+      // A Monk's and a Rogue's: only those with a property they name.
+      final only = one.split('that have').elementAtOrNull(1);
+      if (only == null ||
+          weapon.properties.any((p) => only.contains(p.toLowerCase()))) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /// Whether [wanted], in lower case, names the weapon [carried]: in full, in
