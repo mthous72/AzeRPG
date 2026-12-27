@@ -81,6 +81,15 @@ For engine changes, inspect and consider:
 - Flutter Android-first UX.
 - SillyTavern compatibility boundaries.
 
+For a D&D 5e rule or mechanic, in a review, a plan, an issue or code:
+
+- Read the rule in [mthous72/dnd-5e-srd-markdown](https://github.com/mthous72/dnd-5e-srd-markdown)
+  (the SRD 5.2.1 text) before deciding. Which file answers which question is in
+  `docs/architecture/srd-data-sources.md`, under "Rules reference for decisions".
+- Name the file and section you used in the issue, plan or pull request.
+- Where the SRD has no rule, say the value is AzeRPG's own.
+- It is a reference only: bundle nothing from it. Story (no dice) campaigns have no rules to look up.
+
 For UI changes, include:
 
 - Loading, streaming, offline, retry, and error states.

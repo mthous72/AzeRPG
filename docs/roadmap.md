@@ -60,7 +60,7 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 
 The owner sets the order. This order was set on 2026-12-26: Google Play work waits until the owner is at their PC. Relationship play still comes before new D&D 5e features, because Relationship is the default for new campaigns (#1067); the D&D 5e items under Now are the traps work in progress and faults that affect play. Three epics are open: relationship play with depth (#1140), D&D 5e mechanics for a full adventure (#1108) and a Get started page (#1163).
 
-Story (no dice) is about the adventure and telling an interactive story: its rolls guide the story and are not rules (owner, 2026-12-26). So engine logic there covers when something happens and where the outline stands, and the model decides what happens. Strict rules and SRD tables are for D&D 5e campaigns.
+Story (no dice) is about the adventure and telling an interactive story: its rolls guide the story and are not rules (owner, 2026-12-26). So engine logic there covers when something happens and where the outline stands, and the model decides what happens. Strict rules and SRD tables are for D&D 5e campaigns. A question of a D&D 5e rule or mechanic is decided from the SRD 5.2.1 text in [mthous72/dnd-5e-srd-markdown](https://github.com/mthous72/dnd-5e-srd-markdown) (owner, 2026-12-26): see [srd-data-sources.md](architecture/srd-data-sources.md#rules-reference-for-decisions). The open D&D 5e issues name the files to read.
 
 Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on Qwen4 35B and DeepSeek V4.1 Flash are allowed; any other paid run needs the owner's go-ahead.
 

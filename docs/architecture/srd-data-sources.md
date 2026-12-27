@@ -5,6 +5,45 @@ character sheet data comes from, and why. The decision is recorded in
 [ADR-012](../decisions/ADR-012-srd-character-sheets.md); the attribution and what is bundled are in
 [CREDITS.md](../../CREDITS.md#game-rules-content).
 
+## Rules reference for decisions
+
+For any question of a D&D 5e rule or mechanic, read the rule in
+[mthous72/dnd-5e-srd-markdown](https://github.com/mthous72/dnd-5e-srd-markdown) before deciding
+(owner, 2026-12-26). It is the SRD 5.2.1 text in Markdown, CC-BY-4.0, a fork of
+`downfallx/dnd-5e-srd-markdown`. This covers an issue, a plan, an ADR, a review, and any code or
+prompt text that states a rule.
+
+- **Quote what you used.** An issue, plan or pull request that decides a rule names the file and
+  section it read, so the decision can be checked.
+- **Say when the SRD is silent.** Where the text has no rule, the value is AzeRPG's own, as harm
+  severities are. Say so, and do not present it as the SRD's. A search of its thirteen
+  files on 2026-12-26 found no morale rule and no table of treasure by challenge rating.
+- **It is a reference, not a data source.** Nothing from it is bundled. The bundled data still comes
+  from Open5e `srd-2024` through the scripts in `tools/srd` ([ADR-012](../decisions/ADR-012-srd-character-sheets.md)),
+  and the official SRD 5.2.1 PDF settles a disagreement between sources. Taking text or tables from
+  the reference into the app would need its attribution in `CREDITS.md` first.
+- **D&D 5e campaigns only.** Story (no dice) campaigns have no rules to look up: their rolls guide
+  the story.
+
+Where to look:
+
+| Question | File |
+| --- | --- |
+| Ability checks, saving throws, attack rolls, advantage, proficiency | `playing-the-game.md`: D20 Tests, Proficiency |
+| Actions, bonus actions, reactions, social interaction, hiding, travel | `playing-the-game.md`: Actions, Social Interaction, Exploration |
+| Initiative, the order of combat, cover, ranged and melee attacks | `playing-the-game.md`: Combat |
+| Damage, critical hits, resistance, healing, dying, temporary hit points | `playing-the-game.md`: Damage and Healing |
+| Conditions, rests, concentration, passive Perception, attitudes, the Influence action, opportunity attacks, named hazards such as falling | `rules-glossary.md` |
+| Traps, poison, environmental effects, combat encounter difficulty and its XP budget | `gameplay-toolbox.md` |
+| Coins, prices, weapons and their properties, armor, tools, gear, attunement | `equipment.md` |
+| Stat block parts, challenge rating and its XP, Multiattack, legendary actions | `monsters.md` |
+| A creature's own numbers | `monsters-A-Z.md`, `animals.md` |
+| Class features and class tables | `classes.md` |
+| Spells | `spells.md` |
+| Magic items, rarity, charges | `magic-items.md` |
+| Level advancement and its XP, multiclassing | `character-creation.md` |
+| Species, backgrounds, feats | `character-origins.md`, `feats.md` |
+
 ## Sources compared
 
 | Source | License (code / content) | Format | SRD 5.2.1 coverage | Maintenance |
