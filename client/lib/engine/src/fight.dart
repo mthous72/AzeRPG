@@ -10,15 +10,20 @@
 /// is left behind (#1237): the story moves to a new place, or
 /// [turnsWithoutAnAttack] turns pass, with nobody attacking the foes.
 ///
+/// Everyone in it rolls initiative once, when they come into it (#1116), and
+/// every round follows that order.
+///
 /// It lives only on the turns, as the scene's danger does: each turn of a
 /// fight keeps the foes as it left them, so Undo and restore bring back the
 /// ones before. A device-only feature (ADR-009), so it has no parity
 /// fixtures.
 library;
 
+import 'check_decision.dart' show checkSeed;
 import 'death_saves.dart' show deadCondition, isDead;
 import 'models.dart';
 import 'proposal_applier.dart';
+import 'py_random.dart';
 import 'py_text.dart';
 import 'scene_danger.dart';
 import 'schema.dart';
@@ -66,6 +71,8 @@ class Foe {
     this.defenses = DamageDefenses.none,
     this.special,
     this.spent = false,
+    this.initiativeBonus = 0,
+    this.initiative,
     this.conditions = const [],
     this.left = false,
   });
@@ -90,6 +97,10 @@ class Foe {
 
   /// Whether [special] has been used and not yet recharged.
   final bool spent;
+  final int initiativeBonus;
+
+  /// Its place in the order of the fight, or null before it has rolled.
+  final int? initiative;
   final List<String> conditions;
 
   /// Whether it fled, gave up or stopped fighting.
@@ -102,6 +113,7 @@ class Foe {
     List<String>? conditions,
     bool? left,
     bool? spent,
+    int? initiative,
   }) => Foe(
     name: name,
     like: like,
@@ -113,6 +125,8 @@ class Foe {
     defenses: defenses,
     special: special,
     spent: spent ?? this.spent,
+    initiativeBonus: initiativeBonus,
+    initiative: initiative ?? this.initiative,
     conditions: conditions ?? this.conditions,
     left: left ?? this.left,
   );
@@ -128,6 +142,8 @@ class Foe {
     ...defenses.json,
     'special': ?special?.json,
     if (spent) 'spent': true,
+    if (initiativeBonus != 0) 'initiative_bonus': initiativeBonus,
+    'initiative': ?initiative,
     if (conditions.isNotEmpty) 'conditions': conditions,
     if (left) 'left': true,
   };
@@ -164,6 +180,14 @@ class Foe {
       defenses: DamageDefenses.read(json),
       special: SaveAttack.read(json['special']),
       spent: json['spent'] == true,
+      initiativeBonus: switch (json['initiative_bonus']) {
+        final int bonus => bonus,
+        _ => 0,
+      },
+      initiative: switch (json['initiative']) {
+        final int rolled => rolled,
+        _ => null,
+      },
       conditions: conditions is List
           ? conditions.whereType<String>().toList()
           : const [],
@@ -204,7 +228,12 @@ class Foe {
 
 /// A fight, as a turn left it or will start with.
 class Fight {
-  const Fight(this.foes, {this.quietTurns = 0, this.heldBack = 0});
+  const Fight(
+    this.foes, {
+    this.quietTurns = 0,
+    this.heldBack = 0,
+    this.initiative = const {},
+  });
 
   final List<Foe> foes;
 
@@ -214,10 +243,67 @@ class Fight {
   /// The turns since anyone attacked a foe.
   final int heldBack;
 
+  /// The characters' initiative, by name, the player character first.
+  final Map<String, int> initiative;
+
   List<Foe> get standing => [
     for (final foe in foes)
       if (foe.standing) foe,
   ];
+}
+
+/// [fight] with initiative rolled for those who have none yet: each of
+/// [characters], by name with their bonus, and each kind of foe once, so that
+/// identical creatures share it (SRD 5.2.1). Surprise is not tracked.
+Fight rollInitiative(
+  Fight fight,
+  Map<String, int> characters, {
+  required String turnId,
+}) {
+  int roll(String who, int bonus) =>
+      PyRandom(checkSeed('$turnId:initiative:$who')).randint(1, 20) + bonus;
+  String kind(Foe foe) => foe.like ?? _base(foe.name);
+  final kinds = {
+    for (final foe in fight.foes)
+      if (foe.initiative != null) kind(foe): foe.initiative!,
+  };
+  return Fight(
+    [
+      for (final foe in fight.foes)
+        foe.initiative != null || !foe.standing
+            ? foe
+            : foe.copyWith(
+                initiative: kinds.putIfAbsent(
+                  kind(foe),
+                  () => roll(kind(foe), foe.initiativeBonus),
+                ),
+              ),
+    ],
+    quietTurns: fight.quietTurns,
+    heldBack: fight.heldBack,
+    initiative: {
+      ...fight.initiative,
+      for (final MapEntry(:key, :value) in characters.entries)
+        if (!fight.initiative.containsKey(key)) key: roll(key, value),
+    },
+  );
+}
+
+/// The order of [fight] as the player is shown it, or null before anyone has
+/// rolled. A tie goes to the characters, the player character first.
+String? initiativeLine(Fight fight) {
+  final order = [
+    for (final MapEntry(:key, :value) in fight.initiative.entries) (key, value),
+    for (final foe in fight.standing)
+      if (foe.initiative case final rolled?) (foe.name, rolled),
+  ];
+  if (order.isEmpty) return null;
+  final places = [for (var i = 0; i < order.length; i++) i]
+    ..sort((a, b) {
+      final higher = order[b].$2.compareTo(order[a].$2);
+      return higher != 0 ? higher : a.compareTo(b);
+    });
+  return 'Initiative: ${[for (final i in places) '${order[i].$1} ${order[i].$2}'].join(', ')}.';
 }
 
 /// Whether [name] is a trap's, such as `Poison Dart Trap 2` or `darts from
@@ -251,8 +337,14 @@ Fight? savedFight(List<Map<String, dynamic>> existing) {
       : const <Foe>[];
   final quiet = payload['quiet_turns'];
   final heldBack = payload['held_back'];
+  final order = payload['initiative'];
   final fight = Fight(
     foes,
+    initiative: {
+      if (order is Map)
+        for (final MapEntry(:key, :value) in order.entries)
+          if (key is String && value is int) key: value,
+    },
     quietTurns: quiet is int && quiet > 0 ? quiet : 0,
     heldBack: heldBack is int && heldBack > 0 ? heldBack : 0,
   );
@@ -331,6 +423,7 @@ class _Stats {
     this.saves = const [],
     this.defenses = DamageDefenses.none,
     this.special,
+    this.initiative = 0,
   });
 
   _Stats.of(SrdMonster monster)
@@ -342,6 +435,7 @@ class _Stats {
         saves: monster.saves,
         defenses: monster.defenses,
         special: monster.special,
+        initiative: monster.initiative,
       );
 
   final int armorClass;
@@ -351,6 +445,7 @@ class _Stats {
   final List<int> saves;
   final DamageDefenses defenses;
   final SaveAttack? special;
+  final int initiative;
 }
 
 /// [fight] with [count] more foes called [name], numbered when there is more
@@ -385,10 +480,11 @@ Fight _join(
         saves: stats.saves,
         defenses: stats.defenses,
         special: stats.special,
+        initiativeBonus: stats.initiative,
       ),
     );
   }
-  return Fight(foes);
+  return Fight(foes, initiative: fight?.initiative ?? const {});
 }
 
 /// The numbers for a foe the story calls [name] and says is like [like]:
@@ -581,6 +677,7 @@ class FightAfter {
 
   Map<String, dynamic> get payload => {
     'foes': [for (final foe in fight.foes) foe.json],
+    if (fight.initiative.isNotEmpty) 'initiative': fight.initiative,
     if (fight.quietTurns > 0) 'quiet_turns': fight.quietTurns,
     if (fight.heldBack > 0) 'held_back': fight.heldBack,
     'ended': ?ended,
@@ -681,6 +778,7 @@ FightAfter? fightAfter(
       : fight.heldBack + 1;
   final after = Fight(
     foes,
+    initiative: fight.initiative,
     quietTurns: stirred ? 0 : fight.quietTurns + 1,
     heldBack: heldBack,
   );
@@ -695,6 +793,18 @@ FightAfter? fightAfter(
       : !engaged && !helpless && (moved || heldBack >= turnsWithoutAnAttack)
       ? FightEnd.leftBehind
       : null;
+  // Told when anyone has just taken a place in the order.
+  final placed = {
+    for (final foe in before?.foes ?? const <Foe>[])
+      if (foe.initiative != null) foe.name,
+  };
+  final reordered =
+      after.standing.any(
+        (foe) => foe.initiative != null && !placed.contains(foe.name),
+      ) ||
+      after.initiative.keys.any(
+        (name) => !(before?.initiative.containsKey(name) ?? false),
+      );
   return FightAfter(
     fight: after,
     ended: ended,
@@ -704,6 +814,7 @@ FightAfter? fightAfter(
     summaries: [
       if (joined.isNotEmpty)
         '${before == null ? 'A fight begins' : 'Joining the fight'}: ${joined.join(', ')}.',
+      if (reordered && ended == null) ?initiativeLine(after),
       for (final name in gone) '$name leaves the fight.',
       if (ended != null) 'The fight is over.',
     ],

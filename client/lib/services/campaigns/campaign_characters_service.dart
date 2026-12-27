@@ -12,6 +12,7 @@ import '../../engine/engine.dart'
         characterSheetOf,
         withBardicInspiration,
         deriveSheet,
+        initiativeLine,
         savedFight;
 import '../characters/character_card.dart' show CharacterRole;
 import '../engine_campaign.dart'
@@ -94,11 +95,15 @@ class CampaignCharacters {
 
 /// The fight under way in a campaign, for the battle panel (#1089).
 class Battle {
-  const Battle({required this.foes, required this.characters});
+  const Battle({required this.foes, required this.characters, this.order});
 
   /// Everyone the characters fight, the fallen included, as the latest turn
   /// left them.
   final List<Foe> foes;
+
+  /// The turn order, such as `Initiative: Ari 18, Wolf 12.`, or null before
+  /// anyone has rolled (#1116).
+  final String? order;
 
   /// The campaign's characters, as the Characters view shows them.
   final CampaignCharacters characters;
@@ -229,7 +234,11 @@ class CampaignCharactersService {
     final latest = id is String ? await _database.get('turns', id) : null;
     final fight = latest == null ? null : savedFight([latest]);
     if (fight == null) return null;
-    return Battle(foes: fight.foes, characters: await load(campaignId));
+    return Battle(
+      foes: fight.foes,
+      order: initiativeLine(fight),
+      characters: await load(campaignId),
+    );
   }
 
   /// The card [campaignId] plays [characterId] with: the campaign's own
