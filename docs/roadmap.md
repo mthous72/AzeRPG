@@ -93,6 +93,6 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
 - **The pilot and its follow-ups (#370, #252, #439, #440):** put on hold by the owner on 2026-12-17. The rollback rehearsal (#370) comes first, then the MVP release gate with a pilot user (#252), then the decision on which hidden features return to simple mode (#439, epic #440).
 - **The storybook play screen epic (#339) and its open children:** on hold since 2026-12-17. The children left are chapter breaks (#751), art polish (#363) and full-resolution art sources (#367), in that order. The rest of the epic is done.
 - **More rule systems (#669):** an epic to split into child issues first.
-- **Google Play (#251, #656):** the hold was lifted on 2026-12-26. `tools/check.ps1 -Play` builds the bundle; the Play Console steps wait. Reporting an AI reply in the app (#656) is a Play requirement: it is built, and needs the report Worker deployed ([tools/report_worker](../tools/report_worker/README.md)).
+- **Google Play (#251, #656):** the hold was lifted on 2026-12-26. `tools/check.ps1 -Play` builds the bundle; the Play Console steps wait. Reporting an AI reply in the app (#656) is a Play requirement: it is built, and the report Worker is deployed ([tools/report_worker](../tools/report_worker/README.md)).
 
 Detailed work belongs in GitHub Issues and the project board.

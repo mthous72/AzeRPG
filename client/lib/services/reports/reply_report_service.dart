@@ -8,10 +8,13 @@ import '../local_cache.dart';
 import 'reply_report.dart';
 
 /// Where reports of AI replies go (#656): the Worker in tools/report_worker,
-/// on the developer's own Cloudflare account. Not a secret. Empty until it is
-/// deployed; reports are then only kept on the device, and a Google Play
-/// bundle is refused (tool/play_build).
-const reportAddress = String.fromEnvironment('AZERPG_REPORT_URL');
+/// on the developer's own Cloudflare account. Not a secret. A build given an
+/// empty `AZERPG_REPORT_URL` only keeps reports on the device, and a Google
+/// Play bundle of it is refused (tool/play_build).
+const reportAddress = String.fromEnvironment(
+  'AZERPG_REPORT_URL',
+  defaultValue: 'https://azerpg-reports.azerpg.workers.dev',
+);
 
 /// The most reports kept on the device. The oldest sent ones go first.
 const maxReports = 50;

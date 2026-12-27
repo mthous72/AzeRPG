@@ -13,7 +13,7 @@ enabled = false
 binding = "DB"
 database_name = "azerpg-reports"
 # Printed by `npx wrangler d1 create azerpg-reports`. Not a secret.
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "9a9d5dd4-820c-4544-b55a-e4ee5bf6fce6"
 
 # Deletes old reports once a day.
 [triggers]

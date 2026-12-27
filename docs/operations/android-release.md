@@ -115,8 +115,8 @@ net.
 
 ## Play Console checklist (owner, #251)
 
-Before any upload, deploy the report Worker and put its address in the app, as
-[tools/report_worker](../../tools/report_worker/README.md) says: Google Play requires that a reply can
+The report Worker is deployed and its address is the app's default
+([tools/report_worker](../../tools/report_worker/README.md)): Google Play requires that a reply can
 be reported from inside the app (#656), and the bundle check refuses a bundle without the address.
 Build with `tools/check.ps1 -Play`.
 
