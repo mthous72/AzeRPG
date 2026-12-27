@@ -292,6 +292,60 @@ void main() {
     expect(rolls, everyElement(isNot(contains('attacks Ari'))));
   });
 
+  test('a won fight pays XP and coin once, and Undo takes it back', () async {
+    // No encounters: only the Bandit the action turns on.
+    await saveCampaignRows(
+      database,
+      campaignId,
+      campaign: {
+        'play_style': 'rules',
+        'engine_rules': {'level_up_by': 'experience'},
+      },
+    );
+    final states = EngineStateStore(database);
+    await states.saveMechanicalState(
+      campaignId,
+      'user-$campaignId',
+      MechanicalState.validate({
+        'level': 1,
+        'inventory': ['Longbow'],
+        'hit_points_current': 500,
+        'hit_points_maximum': 500,
+      }, const EngineEnv()),
+    );
+    Future<MechanicalState> ari() async =>
+        (await states.mechanicalState(campaignId, 'user-$campaignId'))!;
+    TurnTrace last;
+    do {
+      last = await play([
+        plan(
+          [
+            {'attacker': 'Ari', 'target': 'Bandit'},
+          ],
+          foes: [
+            {'name': 'Bandit', 'like': 'Bandit'},
+          ],
+          holding: ['Bandit'],
+        ),
+        // The story's own XP for the fight is not counted.
+        reply([
+          hurt('player', {'change': 'xp_gained', 'amount': 500}),
+        ]),
+      ], checks: true);
+    } while (await fight() != null && turnNumber < 40);
+    expect(last.fightEnded, 'no foe left');
+    final after = await ari();
+    // A Bandit is challenge 1/8: 25 XP, and 2d6 silver.
+    expect(after.experiencePoints, 25);
+    expect(sent(1), contains('are found on the fallen'));
+    expect(after.inventory.join(' '), contains('SP'));
+
+    await store().undoLastTurn(campaignId);
+    final before = await ari();
+    expect(before.experiencePoints ?? 0, 0);
+    expect(before.inventory, ['Longbow']);
+  });
+
   test('damage the model proposes never counts', () async {
     await start();
     await play([plan(const []), reply()], checks: true);

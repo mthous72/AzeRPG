@@ -684,6 +684,83 @@ void main() {
     });
   });
 
+  group('what a won fight gives (#1119)', () {
+    Foe fallen(
+      String name, {
+      double? challenge = 0.25,
+      bool coin = false,
+      int hitPoints = 0,
+      String? broke,
+    }) => Foe(
+      name: name,
+      armorClass: 12,
+      hitPoints: hitPoints,
+      maximum: 20,
+      challenge: challenge,
+      carriesCoin: coin,
+      left: broke != null,
+      broke: broke,
+    );
+
+    test('XP by challenge rating, once for each foe overcome', () {
+      final spoils = spoilsOf(
+        Fight([
+          fallen('Wolf 1'),
+          fallen('Wolf 2'),
+          fallen('Ogre', challenge: 2, hitPoints: 5, broke: Foe.fled),
+          // Still up, sent away by the story, and not a listed creature.
+          fallen('Wolf 3', hitPoints: 5),
+          fallen('Stranger', challenge: null),
+        ]),
+        't',
+      );
+      expect(spoils, (experience: 550, gold: 0, silver: 0));
+    });
+
+    test('coin from the dead and surrendered who carry it', () {
+      for (var i = 0; i < 100; i++) {
+        final spoils = spoilsOf(
+          Fight([
+            fallen('Thug', challenge: 0.5, coin: true),
+            fallen(
+              'Giant',
+              challenge: 7,
+              coin: true,
+              hitPoints: 9,
+              broke: Foe.surrendered,
+            ),
+            fallen('Runner', coin: true, hitPoints: 9, broke: Foe.fled),
+          ]),
+          't$i',
+        );
+        expect(spoils.silver, inInclusiveRange(2, 12));
+        expect(spoils.gold, inInclusiveRange(40, 240));
+        expect(spoils.gold % 10, 0);
+      }
+      expect(
+        coinFound((experience: 0, gold: 14, silver: 1)),
+        '14 gold pieces and 1 silver piece',
+      );
+      expect(coinFound((experience: 50, gold: 0, silver: 0)), isNull);
+    });
+
+    test('a listed creature brings its rating, and whether it carries', () {
+      final monsters = [
+        for (final monster in asset('monsters.json')['monsters'] as List)
+          SrdMonster.fromJson(monster as Map<String, dynamic>),
+      ];
+      Foe joined(String name) => joinFight(
+        null,
+        [(name: name, like: name, count: 1)],
+        monsters: monsters,
+        taken: const [],
+      )!.foes.single;
+      expect(joined('Wolf').carriesCoin, isFalse);
+      expect(joined('Goblin Warrior').carriesCoin, isTrue);
+      expect(Foe.read(joined('Wolf').json)!.challenge, 0.25);
+    });
+  });
+
   test('the same turn rolls the same, another does not', () {
     List<String> lines(String id) =>
         roll([on('Ari', 'Wolf')], foes: [wolf('Wolf')], turnId: id).rolls;
