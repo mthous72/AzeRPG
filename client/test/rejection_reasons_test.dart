@@ -78,7 +78,7 @@ void main() {
     expect(reasons, contains('other: '));
     expect(
       reasons,
-      contains('gold_changed: the character has too little gold'),
+      contains('gold_changed: the character has too little money'),
     );
     for (final story in [
       'Moonlit',

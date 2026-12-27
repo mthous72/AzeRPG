@@ -353,7 +353,7 @@ void main() {
       ], player: carrying(['10 GP']));
 
       expect(problems(result), [
-        'the character has too little gold',
+        'the character has too little money',
         'its amount is not a whole number in range',
         'its amount is not a whole number in range',
         'its amount is not a whole number in range',
@@ -377,6 +377,80 @@ void main() {
       ], player: carrying(['Gem', '2 GP']));
 
       expect(inventoryOf(result), ['52 GP']);
+    });
+  });
+
+  group('coins (#1275)', () {
+    Map<String, dynamic> paid(int amount, Object? coin) {
+      final proposal = change(goldChangedChange, amount: amount);
+      (proposal['updates'] as Map)['coin'] = coin;
+      return proposal;
+    }
+
+    test('a price in silver and copper costs that much, with change', () {
+      final result = apply([
+        paid(-4, 'silver'),
+        paid(-3, 'copper pieces'),
+      ], player: carrying(['Rope', '12 GP']));
+
+      expect(inventoryOf(result), ['Rope', '11 GP', '5 SP', '7 CP']);
+      expect(
+        [for (final o in result.outcomes) o.summary],
+        [
+          'Ari loses 4 SP (11 GP, 6 SP left).',
+          'Ari loses 3 CP (11 GP, 5 SP, 7 CP left).',
+        ],
+      );
+    });
+
+    test('coins gained add up into larger ones', () {
+      final result = apply([
+        paid(15, 'Silvers'),
+        paid(1, 'platinum'),
+        paid(1, 'EP'),
+      ], player: carrying(['5 CP']));
+
+      expect(inventoryOf(result), ['12 GP', '5 CP']);
+    });
+
+    test('with no coin named it is gold', () {
+      final result = apply([
+        change(goldChangedChange, amount: -2),
+      ], player: carrying(['3 GP', '1 SP']));
+
+      expect(inventoryOf(result), ['1 GP', '1 SP']);
+    });
+
+    test('more than is carried, or an unknown coin, is refused', () {
+      final result = apply([
+        paid(-11, 'silver'),
+        paid(-1, 'shells'),
+        paid(-1, 7),
+      ], player: carrying(['1 GP']));
+
+      expect(problems(result), [
+        'the character has too little money',
+        'its coin is not one of the coins',
+        'its coin is not one of the coins',
+      ]);
+      expect(inventoryOf(result), ['1 GP']);
+    });
+
+    test('a coin put on an item change is passed over', () {
+      final proposal = change(itemGainedChange, item: 'Bread');
+      (proposal['updates'] as Map)['coin'] = 'copper';
+
+      final result = apply([proposal], player: carrying(const []));
+
+      expect(inventoryOf(result), ['Bread']);
+    });
+
+    test('money is not an item', () {
+      final state = carrying(['Rope', '2 GP', '4 SP', '5 CP']);
+
+      expect(itemsOf(state), ['Rope']);
+      expect(copperOf(state), 245);
+      expect(isItemName('4 SP'), isFalse);
     });
   });
 

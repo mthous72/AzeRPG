@@ -106,6 +106,17 @@ void main() {
       expect(summary, isNot(contains('Dagger')));
     });
 
+    test('money is listed coin by coin (#1275)', () {
+      final sheet = _wizard();
+      final summary = sheetSummary(
+        _state(sheet, {
+          'inventory': ['11 GP', 'Quarterstaff', '6 SP'],
+        }),
+        sheet,
+      );
+      expect(summary, contains('; 11 GP 6 SP; carries Quarterstaff'));
+    });
+
     test('an overridden skill total counts, as for checks (#565)', () {
       final sheet = _wizard(overrides: {'skills.stealth': 7});
       final state = _state(sheet);

@@ -304,12 +304,13 @@ const restInstruction =
     'The engine rolls the hit dice and keeps the counts: never state a number of slots, uses or hit points it has not given.';
 
 /// Added to [mechanicsInstructions] when a character has a Sheet line
-/// (#570): how items and gold change.
+/// (#570): how items and money change.
 const inventoryInstruction =
     'Items and gold: when a character picks up, buys or is given an item, add a "mechanical_change" with "change": "item_gained", "item" (its name) and, for several, "amount". '
     'When an item is used up, such as a potion, a scroll or ammunition, use "item_used"; when it is given away, sold, dropped or stolen, use "item_lost". Name it as the Sheet line lists it. '
-    'For gold use "gold_changed" with "amount": a whole number, positive to gain and negative to spend or lose. A sale or a purchase is an item change and a gold change. '
-    'The engine keeps the items and the gold: never state a total it has not given.';
+    'For money use "gold_changed" with "amount": a whole number, positive to gain and negative to spend or lose, and "coin": "copper", "silver" or "gold", the coin the story counts it in. '
+    'Five silver pieces spent is "amount": -5, "coin": "silver". For a price in two coins, add one change for each. A sale or a purchase is an item change and a gold change. '
+    'The engine keeps the items and the money: never state a total it has not given.';
 
 /// Added to [mechanicsInstructions] when a character has a Sheet line
 /// (#566): what the line is for.
@@ -926,6 +927,8 @@ TurnProposal _withoutUnused(TurnProposal proposal) {
     MechanicalChangeType.conditionAdded ||
     MechanicalChangeType.conditionRemoved => const {'severity', 'with', 'by'},
     MechanicalChangeType.healing => const {'severity'},
+    // A sale's coin is sometimes put on the item as well (#1275).
+    itemGainedChange || itemUsedChange || itemLostChange => const {'coin'},
     _ => const <String>{},
   };
   bool dropped(String key, Object? value) =>
@@ -953,6 +956,7 @@ typedef _InventoryChange = ({
   String change,
   String? item,
   int amount,
+  Coin? coin,
 });
 
 /// The XP an `xp_gained` proposal awards the player character (#801).
@@ -988,7 +992,7 @@ _InventoryChange _readInventory(
   final payload = proposal.payload;
   final change = payload['change'] as String;
   final allowed = change == goldChangedChange
-      ? {'character', 'change', 'amount'}
+      ? {'character', 'change', 'amount', 'coin'}
       : {'character', 'change', 'item', 'amount'};
   if (payload.keys.any((key) => !allowed.contains(key))) {
     throw const ProposalRejection('it has fields a change does not have');
@@ -1003,12 +1007,22 @@ _InventoryChange _readInventory(
   }
   final amount = payload['amount'];
   if (change == goldChangedChange) {
-    if (amount is! int || amount == 0 || amount.abs() > maxGoldChange) {
+    if (amount is! int || amount == 0 || amount.abs() > maxCoinChange) {
       throw const ProposalRejection(
         'its amount is not a whole number in range',
       );
     }
-    return (target: target, change: change, item: null, amount: amount);
+    final coin = coinNamed(payload['coin']);
+    if (coin == null) {
+      throw const ProposalRejection('its coin is not one of the coins');
+    }
+    return (
+      target: target,
+      change: change,
+      item: null,
+      amount: amount,
+      coin: coin,
+    );
   }
   final item = payload['item'];
   if (item is! String || !isItemName(item)) {
@@ -1025,6 +1039,7 @@ _InventoryChange _readInventory(
     change: change,
     item: pyStrip(item),
     amount: amount as int? ?? 1,
+    coin: null,
   );
 }
 
@@ -1042,13 +1057,15 @@ _InventoryChange _readInventory(
       final after = addItem(state, item.item!, item.amount);
       return (state: after, summary: '$name gets $many${item.item}.');
     case goldChangedChange:
-      final after = changeGold(state, item.amount);
-      final gold = goldOf(after);
+      final coin = item.coin!;
+      final after = changeMoney(state, item.amount * coin.copper);
+      final held = moneyEntries(copperOf(after));
+      final money = held.isEmpty ? '0 GP' : held.join(', ');
       return (
         state: after,
         summary: item.amount > 0
-            ? '$name gains ${item.amount} GP ($gold GP).'
-            : '$name loses ${-item.amount} GP ($gold GP left).',
+            ? '$name gains ${item.amount} ${coin.short} ($money).'
+            : '$name loses ${-item.amount} ${coin.short} ($money left).',
       );
     default:
       // The item as the character carries it, so the player reads the same
