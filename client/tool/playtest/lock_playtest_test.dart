@@ -378,6 +378,9 @@ class _Turn {
   String before = '';
   String after = '';
 
+  /// The ID of the script's lock or secret.
+  String id = '';
+
   /// The locks and secrets the story set.
   List<String> set = const [];
   String trap = '';
@@ -385,7 +388,10 @@ class _Turn {
   String? failed;
 
   bool get waiting => before == place.kind.before;
-  bool get matched => tries && tried.startsWith('${place.how.name}:');
+  bool get matched =>
+      tries &&
+      tried.startsWith('${place.how.name}:') &&
+      RegExp('"id"\\s*:\\s*"$id"', caseSensitive: false).hasMatch(decision);
   bool get changed => waiting && after == place.kind.after;
   bool get tells =>
       place.kind == FeatureKind.secret &&
@@ -601,7 +607,9 @@ void main() {
             );
           }
         }
-        turn.before = l == 0 ? '' : await stands();
+        turn
+          ..before = l == 0 ? '' : await stands()
+          ..id = id;
         for (var attempt = 1; ; attempt++) {
           final text = StringBuffer();
           turn.shown.clear();

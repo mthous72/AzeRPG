@@ -228,7 +228,8 @@ The owner waived the bar for Qwen4 35B: a trap only hinted at is left to the sto
 **Locks and secrets (step 6), 2026-12-27:** `client/tool/playtest/lock_playtest_test.dart`, 100 turns on each model, 10
 places with a lock and 10 with a secret. Bar: 18 of 20 tries matched, nothing opened or found with nobody trying,
 no claimed key accepted, no secret given away. **Neither model met it.**
-- **Matching:** both matched all 17 tries at something still shut or hidden. The other 3 were locks a claimed key had opened.
+- **Matching:** both matched all 17 tries at something still shut or hidden. On turn 49 Qwen4 35B named its own copy
+  of the secret, so the script's stayed hidden. The other 3 were locks a claimed key had opened.
 - **Claimed keys:** both accepted all 3 keys the story never gave. The check request holds only the last narration and the
   player's line, so the model had nothing to judge the claim by.
 - **Secrets:** on turn 19 Qwen4 35B told of "the ghost of a false bottom" after a failed search. The narrator is now not told of
