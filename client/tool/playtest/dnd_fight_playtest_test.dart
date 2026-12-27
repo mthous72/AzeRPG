@@ -19,6 +19,11 @@
 //
 // Also: AZERPG_PLAYTEST_MODEL (default Qwen4 35B), AZERPG_PLAYTEST_RUNS
 // (default 1), AZERPG_PLAYTEST_ONLY (comma-separated scenario IDs),
+//
+// The scenarios in [_forced] (#1210) do not ask the model whether a check is
+// needed: the harness answers with a very hard one, so that most turns are a
+// failed check. Only their story requests are paid for. Count the turns shown
+// as `Failure.`.
 // AZERPG_PLAYTEST_BASE_URL, AZERPG_PLAYTEST_OUT.
 import 'dart:convert';
 import 'dart:io';
@@ -107,6 +112,33 @@ const _scenarios = <String, _Scenario>{
       'In the village I sell the silver dagger to the smith.',
     ],
   ),
+  // A failed check must not give what was tried for (#1210).
+  'chest': (
+    title: 'A chest to force',
+    playerHp: null,
+    lines: [
+      'I lever open the iron chest in the bandits\' camp and take what is '
+          'inside: I count out the coins and keep them.',
+    ],
+  ),
+  // And a purchase on the turn of a check still happens.
+  'haggle': (
+    title: 'Haggling, then buying anyway',
+    playerHp: null,
+    lines: [
+      'I haggle with the village smith over his iron dagger, then pay him '
+          'for it whatever he says and take it.',
+    ],
+  ),
+  // Nor does a gift on the turn of a failed check go missing.
+  'gift': (
+    title: 'A check, and a gift',
+    playerHp: null,
+    lines: [
+      'I try to read the sky for the coming weather, and take the waterskin '
+          'Brann holds out to me as a gift.',
+    ],
+  ),
   'down': (
     title: 'The player character goes down',
     playerHp: 1,
@@ -119,6 +151,26 @@ const _scenarios = <String, _Scenario>{
   ),
 };
 
+/// The check the harness asks for in place of the model, as ability and skill
+/// (#1210).
+const _forced = <String, (String, String?)>{
+  'chest': ('strength', null),
+  'haggle': ('charisma', 'persuasion'),
+  'gift': ('wisdom', 'survival'),
+};
+
+/// The decision reply asking for [check] at the hardest difficulty.
+String _decision((String, String?) check) => jsonEncode({
+  'check': {
+    'kind': check.$2 == null ? 'ability' : 'skill',
+    'ability': check.$1,
+    'skill': check.$2,
+    'difficulty': 'very_hard',
+    'reason': 'Set by the playtest.',
+  },
+  'attacks': <Object>[],
+});
+
 /// Passes requests on and keeps each chat reply's text, never a header.
 class _Recorder extends http.BaseClient {
   _Recorder(this._inner);
@@ -126,6 +178,10 @@ class _Recorder extends http.BaseClient {
 
   /// (system message, reply text) of each chat request, in order.
   final calls = <(String, String)>[];
+
+  /// The check to answer the next decision requests with, or null to ask the
+  /// model.
+  (String, String?)? forced;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -136,6 +192,23 @@ class _Recorder extends http.BaseClient {
       system = jsonEncode((body['messages'] as List).first);
     }
     if (system.isEmpty) return _inner.send(request);
+    if (forced case final check? when system.contains('rules referee')) {
+      final reply = _decision(check);
+      calls.add((system, reply));
+      final event = jsonEncode({
+        'choices': [
+          {
+            'delta': {'content': reply},
+          },
+        ],
+      });
+      return http.StreamedResponse(
+        Stream.value(utf8.encode('data: $event\n\ndata: [DONE]\n\n')),
+        200,
+        request: request,
+        headers: const {'content-type': 'text/event-stream'},
+      );
+    }
     final response = await _inner.send(request);
     final bytes = await response.stream.toBytes();
     calls.add((system, _replyText(utf8.decode(bytes, allowMalformed: true))));
@@ -314,6 +387,7 @@ void main() {
     for (var run = 1; run <= runs; run++) {
       for (final id in chosen) {
         final scenario = _scenarios[id]!;
+        recorder.forced = _forced[id];
         final database = MemoryDatabase();
         await _saveCast(database);
         final campaign = await LocalCampaignStore.fromDatabase(database)

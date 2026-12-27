@@ -601,7 +601,17 @@ String checkResultInstruction(
     '${describeCheck(result, advantage: advantage, actor: actor)}\n'
     'Narrate a ${result.breakdown.success ? 'success' : 'failure'} that fits '
     'the scene. Do not roll again, and do not change or contradict the '
-    'result.';
+    'result.'
+    '${result.breakdown.success ? '' : '\n$failedCheckGainInstruction'}';
+
+/// Added to [checkResultInstruction] for a failed check (#1210), so that what
+/// was tried for is not handed over anyway.
+const failedCheckGainInstruction =
+    'The failed action gets nothing it was trying for: do not narrate it as '
+    'obtained, and add no item_gained or gold for it. What is bought or '
+    'freely given on this turn is still received. A failed attempt to get a '
+    'better price or a favor does not stop a purchase the player pays the '
+    'asking price for.';
 
 /// The name a game master story's check outcome payload records for the
 /// character the check was rolled for (#848): the `actor` string, or null
