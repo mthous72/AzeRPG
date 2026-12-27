@@ -96,6 +96,9 @@ severe a fall or a trap is. XP and treasure are awards, not rolls.
 - A foe may flee or surrender (#1118, AzeRPG's own): a d20 and its Wisdom save against 10, once for
   its side when half of it or its leader is gone, and once for itself below half its hit points.
   Constructs, oozes and mindless undead and plants never break.
+- A fight that ends pays (#1119): the SRD's XP for each listed foe dead, surrendered or broken and
+  fled, and coin of AzeRPG's own values from the dead and surrendered of the kinds that carry it. The
+  story's own XP during the fight is passed over.
 - Initiative is rolled once as each comes into the fight, once for each kind of foe, and the round
   follows it (#1116). Surprise is not tracked. A tie goes to the characters (AzeRPG's own).
 - A drawn group is still of one kind. Mixed groups are left in #1081.

@@ -301,8 +301,9 @@ String experienceInstruction(MechanicalCharacter player) {
       ? 'They are at the highest level.'
       : 'Level ${level + 1} needs ${experienceForLevel(level + 1)} XP.';
   return 'Experience: ${player.name} has $xp XP. $next '
-      'When the player character defeats or overcomes a threat, solves a problem or reaches a goal, add a "mechanical_change" with "change": "xp_gained" and "amount": the XP earned, a whole number above 0. '
-      'Only the player character earns XP. A minor win is tens of XP, a hard fight or a major goal hundreds. '
+      'When the player character solves a problem, reaches a goal or gets past a threat without a fight, add a "mechanical_change" with "change": "xp_gained" and "amount": the XP earned, a whole number above 0. '
+      'The engine pays for fights itself: propose none for one. '
+      'Only the player character earns XP. A small success is tens of XP, a major goal hundreds. '
       'The engine keeps the total and offers the level: never state an XP total or a level it has not given.';
 }
 
@@ -465,6 +466,10 @@ MechanicalResult applyMechanicalProposals(
   EngineRules rules = EngineRules.standard,
   RolledHarm? harm,
   bool payments = false,
+  // The fight pays the XP, or the coin, so the story's own is passed over
+  // (#1119).
+  bool fightPaysExperience = false,
+  bool fightPaysCoin = false,
 }) {
   final dying = dyingTargets(characters, npcsDie: npcsDie);
   final current = Map.of(characters);
@@ -689,6 +694,7 @@ MechanicalResult applyMechanicalProposals(
       }
       // XP (#801).
       if (proposal.payload['change'] == experienceGainedChange) {
+        if (fightPaysExperience) return false;
         final award = _readExperience(proposal, experience);
         final before = current[MechanicalTarget.player];
         if (before == null) {
@@ -708,6 +714,12 @@ MechanicalResult applyMechanicalProposals(
       // Items and gold (#570).
       if (inventoryChangeTypes.contains(proposal.payload['change'])) {
         final item = _readInventory(proposal, current);
+        if (fightPaysCoin &&
+            item.change == goldChangedChange &&
+            item.target == MechanicalTarget.player &&
+            item.amount > 0) {
+          return false;
+        }
         if (item.change == goldChangedChange &&
             item.target == MechanicalTarget.player &&
             (item.amount < 0 ? paid : received) != null) {

@@ -532,6 +532,7 @@ class DeviceTurnEngine {
                 fight.fight,
                 rolls: fight.round.rolls,
                 broke: fight.round.broke.isNotEmpty,
+                found: _coinOf(context, fight.fight, turnId),
               ),
         // The hazards here, as this turn's roll left them (#1128).
         hazards: fight == null
@@ -1907,7 +1908,7 @@ class DeviceTurnEngine {
             taken: _characterNames(context),
             level: await _playerLevel(context),
           );
-    final mechanics = narrative
+    var mechanics = narrative
         ? null
         : await _mechanics(
             turn,
@@ -1952,6 +1953,14 @@ class DeviceTurnEngine {
               _ => null,
             },
           );
+    // What a fight that has just ended gives (#1119).
+    mechanics = await _withSpoils(
+      mechanics,
+      fought,
+      context,
+      deathSaves: saves,
+      turnId: turn.id,
+    );
     // The traps the story set (#1128), at the place the turn ended at. The
     // player is told of none.
     final hazards = narrative
@@ -2534,6 +2543,11 @@ class DeviceTurnEngine {
       characters,
       env: env,
       experience: !gameMaster && context.engineRules.usesExperience,
+      fightPaysExperience:
+          fight?.fight?.foes.any((foe) => foe.challenge != null) ?? false,
+      fightPaysCoin:
+          fight?.fight != null &&
+          _coinOf(context, fight!.fight!, turn.id) != null,
       npcsDie: gameMaster,
       rules: context.engineRules,
       payments: payments,
@@ -2582,6 +2596,82 @@ class DeviceTurnEngine {
       rejected: result.rejected,
       missingConditions: result.missingConditions,
       unknownConditions: result.unknownConditions,
+    );
+  }
+
+  /// The coin [fight] gives when this turn's attacks have won it, in words
+  /// (#1119), or null. A game master story has no player character to take it.
+  static String? _coinOf(TurnContext context, Fight? fight, String? turnId) =>
+      context.campaign.isGameMaster ||
+          context.user == null ||
+          turnId == null ||
+          fight == null ||
+          fight.foes.isEmpty ||
+          fight.standing.isNotEmpty
+      ? null
+      : coinFound(spoilsOf(fight, turnId));
+
+  /// [mechanics] with the XP and coin of [fought], when it has just ended
+  /// (#1119): the player character's, in a player's story.
+  Future<MechanicalResult?> _withSpoils(
+    MechanicalResult? mechanics,
+    FightAfter? fought,
+    TurnContext context, {
+    required List<DeathSaveRoll> deathSaves,
+    required String turnId,
+  }) async {
+    if (fought?.ended == null ||
+        context.campaign.isGameMaster ||
+        context.user == null) {
+      return mechanics;
+    }
+    final spoils = spoilsOf(fought!.fight, turnId);
+    final changes = [
+      if (spoils.experience > 0 && context.engineRules.usesExperience)
+        {'change': experienceGainedChange, 'amount': spoils.experience},
+      for (final (coin, amount) in [
+        ('gold', spoils.gold),
+        ('silver', spoils.silver),
+      ])
+        if (amount > 0)
+          {'change': goldChangedChange, 'amount': amount, 'coin': coin},
+    ];
+    if (changes.isEmpty) return mechanics;
+    final characters =
+        mechanics?.characters ??
+        (await _targets(context, deathSaves))?.characters;
+    if (characters == null ||
+        !characters.containsKey(MechanicalTarget.player)) {
+      return mechanics;
+    }
+    final paid = applyMechanicalProposals(
+      Turn.validate({
+        'campaign_id': 'fight',
+        'player_input': '-',
+        'narration': '-',
+        'proposed_updates': [
+          for (final change in changes)
+            {
+              'type': mechanicalChangeProposal,
+              'payload': {'character': MechanicalTarget.player, ...change},
+              'source': engineMechanicalSource,
+              'reason': 'a fight won',
+            },
+        ],
+      }, env),
+      characters,
+      env: env,
+      experience: context.engineRules.usesExperience,
+      rules: context.engineRules,
+    );
+    return MechanicalResult(
+      characters: paid.characters,
+      changed: {...?mechanics?.changed, ...paid.changed},
+      appliedIds: mechanics?.appliedIds ?? const [],
+      outcomes: [...?mechanics?.outcomes, ...paid.outcomes],
+      rejected: mechanics?.rejected ?? const [],
+      missingConditions: mechanics?.missingConditions ?? const [],
+      unknownConditions: mechanics?.unknownConditions ?? const [],
     );
   }
 

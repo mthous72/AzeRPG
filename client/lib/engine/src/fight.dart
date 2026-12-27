@@ -24,6 +24,7 @@ library;
 
 import 'check_decision.dart' show checkSeed;
 import 'death_saves.dart' show deadCondition, isDead;
+import 'fight_spoils.dart' show coinCarriers;
 import 'models.dart';
 import 'proposal_applier.dart';
 import 'py_random.dart';
@@ -80,6 +81,8 @@ class Foe {
     this.steady = false,
     this.tried = false,
     this.broke,
+    this.challenge,
+    this.carriesCoin = false,
     this.conditions = const [],
     this.left = false,
   });
@@ -123,6 +126,10 @@ class Foe {
   final String? broke;
   static const fled = 'fled';
   static const surrendered = 'surrendered';
+
+  /// The challenge rating of its listed creature, or null when none fitted.
+  final double? challenge;
+  final bool carriesCoin;
   final List<String> conditions;
 
   /// Whether it fled, gave up or stopped fighting.
@@ -156,6 +163,8 @@ class Foe {
     steady: steady,
     tried: tried ?? this.tried,
     broke: broke ?? this.broke,
+    challenge: challenge,
+    carriesCoin: carriesCoin,
     conditions: conditions ?? this.conditions,
     left: left ?? this.left,
   );
@@ -177,6 +186,8 @@ class Foe {
     if (steady) 'steady': true,
     if (tried) 'tried': true,
     'broke': ?broke,
+    'cr': ?challenge,
+    if (carriesCoin) 'coin': true,
     if (conditions.isNotEmpty) 'conditions': conditions,
     if (left) 'left': true,
   };
@@ -223,6 +234,11 @@ class Foe {
         final String how => how,
         _ => null,
       },
+      challenge: switch (json['cr']) {
+        final num rating => rating.toDouble(),
+        _ => null,
+      },
+      carriesCoin: json['coin'] == true,
       target: switch (json['target']) {
         final String name => name,
         _ => null,
@@ -487,6 +503,8 @@ class _Stats {
     this.special,
     this.initiative = 0,
     this.steady = false,
+    this.challenge,
+    this.carriesCoin = false,
   });
 
   _Stats.of(SrdMonster monster)
@@ -500,6 +518,8 @@ class _Stats {
         special: monster.special,
         initiative: monster.initiative,
         steady: _neverBreaks(monster),
+        challenge: monster.challenge,
+        carriesCoin: coinCarriers.contains(monster.type),
       );
 
   final int armorClass;
@@ -511,6 +531,8 @@ class _Stats {
   final SaveAttack? special;
   final int initiative;
   final bool steady;
+  final double? challenge;
+  final bool carriesCoin;
 }
 
 /// Constructs and oozes, and the undead and plants with no mind to speak of,
@@ -554,6 +576,8 @@ Fight _join(
         special: stats.special,
         initiativeBonus: stats.initiative,
         steady: stats.steady,
+        challenge: stats.challenge,
+        carriesCoin: stats.carriesCoin,
       ),
     );
   }
@@ -614,6 +638,8 @@ String fightText(
   Fight? fight, {
   List<String> rolls = const [],
   bool broke = false,
+  // The coin found, when this turn's attacks won the fight (#1119).
+  String? found,
 }) => [
   if (fight != null) _standingText(fight),
   if (rolls.isNotEmpty)
@@ -621,6 +647,8 @@ String fightText(
         '${[for (final roll in rolls) '- $roll'].join('\n')}\n'
         'Narrate every one of them, in this order and with this result, as part of the action. Add no other attack, hit or wound, and never state a roll or a number.',
   if (broke) 'A foe listed as fleeing or surrendering does so now: tell it. It fights no more.',
+  if (found != null)
+    'The fight is won, and $found are found on the fallen: tell it. The engine has added them, so propose no "gold_changed" for them.',
 ].join('\n');
 
 String _standingText(Fight fight) =>

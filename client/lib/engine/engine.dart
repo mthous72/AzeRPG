@@ -80,6 +80,7 @@ export 'src/rules.dart';
 export 'src/scene_presence.dart';
 export 'src/fight.dart';
 export 'src/fight_round.dart';
+export 'src/fight_spoils.dart';
 export 'src/drawn_hazards.dart';
 export 'src/feature_play.dart';
 export 'src/hazard_play.dart';
