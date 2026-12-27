@@ -204,10 +204,17 @@ void main() {
           openRouter: OpenRouterClient(
             keyStore: FakeKeyStore(key: 'sk-test'),
             httpClient: MockClient.streaming((request, body) async {
-              requests.add(
-                jsonDecode(await utf8.decoder.bind(body).join())
-                    as Map<String, dynamic>,
-              );
+              final sent = jsonDecode(
+                await utf8.decoder.bind(body).join(),
+              ) as Map<String, dynamic>;
+              // A story summary is no turn: it takes no recorded reply.
+              if (_promptOf(sent).startsWith('You keep the story summary')) {
+                return sseResponse([
+                  openRouterDelta('Edrin crossed the harbor.'),
+                  openRouterDone,
+                ]);
+              }
+              requests.add(sent);
               final reply = (turns[next++] as Map)['reply'] as String;
               return sseResponse([
                 openRouterDelta(_reply(reply)),
