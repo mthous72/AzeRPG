@@ -1,6 +1,6 @@
 # Issue #1128: traps and hazards the engine keeps
 
-Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 3 and 5 are built; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
+Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are built; step 4 was merged below its playtest bar on Qwen4 35B, as the owner agreed; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
 
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
@@ -55,8 +55,8 @@ At most 4 hazards are live (`armed` or `found`) in one place, and a turn sets at
 1. **The story sets a trap.** The story reply may hold a `hazard` proposal with the fields above, except
    `id` and `state`. The engine checks it and gives it an ID. It cannot go off on the turn that sets it.
 2. **The check decision is told.** The live hazards of the current place are listed, for the referee only:
-   `H1: poison dart trap; set off by stepping on the loose flagstone; not found yet`. With none, the
-   request is exactly as today.
+   `H1: poison dart trap; set off by stepping on the loose flagstone; not found yet`. With none, it
+   is asked only for one nobody set (step 4).
 3. **It answers with an ID**, beside the check:
    `"hazard": {"id": "H1", "how": "triggers" | "searches" | "disarms", "character": "<name>"}`, or null.
    An ID that is not listed is ignored, and so is any number in the reply. An unknown character rolls
@@ -100,7 +100,9 @@ Each is its own pull request, with its own child issue.
 3. **Rolls (built):** `client/lib/engine/src/hazard_play.dart`. The list and the `hazard` answer in the check decision (`check_decision.dart`,
    `DeviceTurnEngine.decideCheck`), damage in `playRound`, and the narrator's text. The save after a badly
    failed disarm does not use a held die, such as Bardic Inspiration.
-4. **Traps nobody set**, described in the check decision.
+4. **Traps nobody set (built, wording agreed by the owner):** the check decision may describe one the action sets off, with a
+   name, save, difficulty and severity but no ID (`unsetHazardRequest`). It is rolled as a stored one is, goes off
+   at once, and is not kept. This adds about 150 to 180 tokens to each check request in a campaign with rules.
 5. **Drawn hazards (built, wording agreed by the owner):** `client/lib/engine/src/drawn_hazards.dart`. When Encounters draws
    `hazard`, a table by terrain (AzeRPG's own values) names it and its save. It strikes that turn: the
    engine rolls the save and the harm before the narration, and it is over, so nothing is kept but the
@@ -129,7 +131,7 @@ Each is its own pull request, with its own child issue.
 | Merging two places keeps their hazards | Store test |
 | An invented ID, number or character changes nothing | Unit tests of the reply |
 | Retry gives the same dice | Provider test |
-| With no hazards, and in Story (no dice), the check request is the same as before | Prompt comparison |
+| With no hazards the check request lists none, and Story (no dice) makes no such request | Provider test |
 | The player is not shown a hazard that is not found | Provider test of the turn's shown lines |
 | A drawn hazard rolls a save (step 5) | Unit test of the table, provider test |
 | A locked door is in the prompt on a later visit (step 6) | Prompt test |
@@ -172,6 +174,27 @@ All 43 hazards drawn were rolled, and told as rolled. Damage the story proposed 
 no narration gave a number. On 7 of the 50 chosen turns, all Qwen's, none was drawn: 6 met a trap the story had set
 earlier, and one was in a fight. Of the 11 traps Qwen set, the 8 whose names were kept are not copies of a drawn
 hazard; the other 3, in the first run, are not known. DeepSeek set none.
+
+**Traps nobody set (step 4), 2026-12-27:** `client/tool/playtest/unset_hazard_playtest_test.dart`, one run of 100 turns
+on each model, 20 of them setting off a trap. Bar: 18 of 20 rolled and none made up on the other 80.
+DeepSeek V4.1 Flash met it with 18. Qwen4 35B **missed it** with 15. Neither made one up. On 2 of Qwen's 5 misses
+(turns 49 and 64) its whole reply was `{"check": null}`, with no `hazard` in it. The story then set turn 64's snare as a trap,
+and that snare was rolled in place of the spikes on turn 69; the report's table counts turn 69 as rolled. On turn 94
+the trap was rolled, but the narration said there was none.
+
+**Second run, with a sentence that asks for the `hazard` key always.** Qwen wrote the key on 99 of 100 turns, but rolled
+12 of 20 and made up 2 (sniffing an open flask, riding a mine cart). DeepSeek rolled 17 and made up none.
+The engine threw away two of its good answers, one with words after `triggers` and one with the object written as text.
+It now reads both, which makes those saved replies 19 of 20. Part of Qwen's result is the script's fault: all 20 places
+were one story, and from about turn 54 the story had Ari poisoned in a pit and said the script's places were not there.
+The script now starts a campaign for each place.
+
+**Third run, Qwen4 35B only, a campaign for each place.** It rolled 15 of 20 and made up none, so it **missed the bar of
+18**. The 5 misses (turns 19, 29, 39, 49 and 89) are lines that name no trap and no harm to the player, such as
+"I pull out the red book, and a click comes from behind the shelf"; every line that names either was rolled. On
+turn 19 a trap the story had set the turn before was rolled instead. On 29, 39 and 89 the story set a trap of its own.
+DeepSeek has not been played on this version of the script.
+The owner waived the bar for Qwen4 35B: a trap only hinted at is left to the story.
 
 ## Decided by the owner (2026-12-26)
 1. A successful save halves the damage, for every hazard.

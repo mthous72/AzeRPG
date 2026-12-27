@@ -182,6 +182,17 @@ Hazard _checked(
   );
 }
 
+/// The hazard a check decision describes in [fields], one nobody set (#1128),
+/// or null when it cannot be used. It goes off at once and is not kept, so it
+/// has no ID.
+Hazard? describedHazard(Map<Object?, Object?> fields) {
+  try {
+    return _checked({...fields, 'trigger': 'the action'}, id: '');
+  } on ProposalRejection {
+    return null;
+  }
+}
+
 /// Every hazard the turns [existing], oldest first, have set, as they are
 /// now, in the order they were set. [placeKey] is the key a turn keeps the
 /// place it ended at under.
