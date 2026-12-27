@@ -7,10 +7,11 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/explicit/explicit_mode_section.dart';
+import 'package:azerpg_client/explicit/heat_text.dart';
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/screens/widgets/content_limits_editor.dart';
-import 'package:azerpg_client/screens/widgets/explicit_mode_section.dart';
 import 'package:azerpg_client/services/campaigns/content_limits_service.dart';
 import 'package:azerpg_client/services/engine_campaign.dart';
 import 'package:azerpg_client/services/local_cache.dart';
@@ -107,7 +108,7 @@ void main() {
       for (final heat in Heat.values) {
         final text = contentLimitsText(
           explicit.copyWith(heat: heat),
-          includeHeat: true,
+          heatText: heatText,
         );
         expect(text, contains(heatText(heat)));
         expect(text, endsWith('- $adultsOnlyRule'));
@@ -124,8 +125,7 @@ void main() {
         expect(lean, isNot(contains('disclaimers')));
         final text = contentLimitsText(
           explicit.copyWith(heat: heat),
-          includeHeat: true,
-          heatStyle: HeatStyle.lean,
+          heatText: (heat) => heatText(heat, style: HeatStyle.lean),
         );
         expect(text, contains(lean));
         expect(text, endsWith('- $adultsOnlyRule'));
@@ -149,8 +149,7 @@ void main() {
         }
         final text = contentLimitsText(
           explicit.copyWith(heat: heat),
-          includeHeat: true,
-          heatStyle: HeatStyle.craft,
+          heatText: (heat) => heatText(heat, style: HeatStyle.craft),
         );
         expect(text, contains(craft));
         expect(text, endsWith('- $adultsOnlyRule'));
@@ -165,8 +164,7 @@ void main() {
         expect(craft, contains(heatPlayerCharacterRule.trim()));
         final text = contentLimitsText(
           explicit.copyWith(heat: heat),
-          includeHeat: true,
-          heatStyle: HeatStyle.craft,
+          heatText: (heat) => heatText(heat, style: HeatStyle.craft),
         );
         final gm = gameMasterWording(text);
         expect(gm, isNot(contains('player character')));
@@ -187,11 +185,11 @@ void main() {
       expect(HeatStyle.parse(null), HeatStyle.standard);
     });
 
-    test('is not sent without includeHeat or outside Explicit mode', () {
+    test('is not sent without heatText or outside Explicit mode', () {
       expect(contentLimitsText(explicit), isNot(contains('Heat is')));
       final off = explicit.copyWith(explicitMode: false);
       expect(
-        contentLimitsText(off, includeHeat: true),
+        contentLimitsText(off, heatText: heatText),
         isNot(contains('Heat is')),
       );
     });
@@ -329,7 +327,7 @@ void main() {
         expect(
           system,
           endsWith(
-            '[safety]\n${contentLimitsText(explicit, includeHeat: true)}',
+            '[safety]\n${contentLimitsText(explicit, heatText: heatText)}',
           ),
         );
         expect(system, contains(heatText(Heat.explicit)));
@@ -529,7 +527,7 @@ void main() {
       final changes = await pumpEditor(tester, store: store);
 
       await tapSwitch(tester);
-      expect(find.text(ExplicitModeStore.question), findsOneWidget);
+      expect(find.text(ExplicitModeSection.question), findsOneWidget);
       await tester.tap(find.byKey(const Key('explicit-mode-cancel')));
       await tester.pumpAndSettle();
       expect(changes, isEmpty);
@@ -557,7 +555,7 @@ void main() {
       expect(changes.last.explicitMode, isFalse);
       expect(find.byKey(const Key('content-limits-romance')), findsOneWidget);
       await tapSwitch(tester);
-      expect(find.text(ExplicitModeStore.question), findsNothing);
+      expect(find.text(ExplicitModeSection.question), findsNothing);
       expect(changes.last.explicitMode, isTrue);
     });
 

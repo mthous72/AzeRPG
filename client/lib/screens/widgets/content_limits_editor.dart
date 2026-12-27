@@ -7,8 +7,8 @@ import '../../engine/engine.dart'
         LimitHandling,
         SceneMember,
         maxAvoidedThemes;
+import '../../explicit_feature.dart';
 import '../../services/settings/explicit_mode_store.dart';
-import 'explicit_mode_section.dart';
 
 /// Sets a campaign's content limits in a few taps: romance on or off, how
 /// explicit scenes may be, themes to avoid, and what the story does when
@@ -70,7 +70,8 @@ class _ContentLimitsEditorState extends State<ContentLimitsEditor> {
     final enabled = widget.enabled;
     final small = Theme.of(context).textTheme.bodySmall;
     final full = limits.avoidedThemes.length >= maxAvoidedThemes;
-    final explicitStore = widget.explicitMode;
+    // Null in a build without Explicit mode, whatever the caller gives.
+    final explicitStore = explicitFeature == null ? null : widget.explicitMode;
     final explicit = explicitStore != null && limits.explicitMode;
     return Semantics(
       container: true,
@@ -80,7 +81,7 @@ class _ContentLimitsEditorState extends State<ContentLimitsEditor> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (explicitStore != null)
-            ExplicitModeSection(
+            explicitFeature!.modeSection(
               store: explicitStore,
               value: limits.explicitMode,
               enabled: enabled,
@@ -91,30 +92,11 @@ class _ContentLimitsEditorState extends State<ContentLimitsEditor> {
                   widget.onChanged(limits.copyWith(heat: heat)),
             ),
           if (explicit) ...[
-            const Text(
-              'Explicit mode is on',
-              key: Key('content-limits-explicit-on'),
+            explicitFeature!.modeOnNotice(
+              missingAges: widget.missingAges,
+              onAddAge: enabled ? widget.onAddAge : null,
+              offersAddAge: widget.onAddAge != null,
             ),
-            if (widget.missingAges.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              const Text(
-                'Explicit mode starts once every character has an age. Add one '
-                'for:',
-                key: Key('content-limits-missing-ages'),
-              ),
-              for (final member in widget.missingAges)
-                Row(
-                  children: [
-                    Expanded(child: Text(member.name)),
-                    if (widget.onAddAge case final add?)
-                      TextButton(
-                        key: Key('content-limits-add-age-${member.id}'),
-                        onPressed: enabled ? () => add(member) : null,
-                        child: const Text('Add age'),
-                      ),
-                  ],
-                ),
-            ],
             const SizedBox(height: 12),
           ] else
             SwitchListTile(

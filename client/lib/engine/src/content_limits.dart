@@ -211,99 +211,12 @@ ContentLimits? playableContentLimits(
   return ContentLimits(avoidedThemes: limits.avoidedThemes);
 }
 
-/// Which wording [heatText] uses. A build-time switch for comparing models
-/// (see `heatStyleBuild`); the default is the original text.
-abstract final class HeatStyle {
-  /// The original text: writes scenes in full, never cuts away, and says
-  /// outright to add no disclaimers.
-  static const standard = 'standard';
-
-  /// Shorter text for models that do not refuse: no disclaimer clause, cuts
-  /// away only when the scene is not intimate, and scene length follows the
-  /// player's pace.
-  static const lean = 'lean';
-
-  /// As [lean], with craft guidance for the scene itself: sensation that
-  /// changes the characters, reactions to each other, dialogue and sounds,
-  /// rhythm, tension before release, and a quiet beat after. Nothing
-  /// escalates on its own: the player sets the pace and the limits.
-  static const craft = 'craft';
-
-  static const values = [standard, lean, craft];
-
-  /// [style] if it is one of [values], else [standard].
-  static String parse(String? style) =>
-      values.contains(style) ? style! : standard;
-}
-
 /// The craft heat style's reminder that the narration never writes the
 /// player character's inner life, as the narration contract says. A game
 /// master story has no player character, so `gameMasterWording` drops it.
 const heatPlayerCharacterRule =
     ' Do not narrate the player character\'s thoughts or feelings; show '
     'them through what they do and say.';
-
-/// The writing instructions for [heat] (#698), sent in Explicit mode, in
-/// the wording of [style] (a [HeatStyle] value; anything else is
-/// [HeatStyle.standard]).
-String heatText(String heat, {String style = HeatStyle.standard}) {
-  if (style == HeatStyle.lean) return _leanHeatText(heat);
-  if (style == HeatStyle.craft) return _craftHeatText(heat);
-  const common =
-      'Write intimate scenes in full as they unfold: never summarise '
-      'them or cut away. Keep each character in their own voice, use physical '
-      'and sensory detail, let the scene build with the player, and add no '
-      'disclaimers, warnings or moralising.';
-  final level = switch (heat) {
-    Heat.sensual =>
-      'Heat is sensual: show desire, touch and bodies with '
-          'direct but not graphic wording.',
-    Heat.intense =>
-      'Heat is intense: be graphic and unrestrained in plain, '
-          'frank words, let characters use coarse language and dirty talk in '
-          'dialogue, and let scenes run longer with fuller detail.',
-    _ =>
-      'Heat is explicit: be graphic, using plain, frank words for bodies '
-          'and acts.',
-  };
-  return '$level $common';
-}
-
-String _leanHeatText(String heat) {
-  const common =
-      'When a scene turns intimate, write it as it unfolds instead of '
-      'summarising it or cutting away. Keep each character in their own '
-      'voice, ground it in physical and sensory detail, and let it build '
-      'at the pace the player sets.';
-  return '${_levelSentence(heat)} $common';
-}
-
-String _craftHeatText(String heat) {
-  const common =
-      'When a scene turns intimate, write it as it unfolds instead of '
-      'summarising it or cutting away, at the pace the player sets. Keep '
-      'each character in their own voice and let what a touch changes in '
-      'them drive the scene: their reactions to each other, what they say, '
-      'the sounds they make, what they hold back. Ground it in physical and '
-      'sensory detail, let the rhythm follow the moment, and build tension '
-      'before release. Characters respond to each other\'s wants and limits. '
-      'Leave a quiet beat of aftermath.$heatPlayerCharacterRule';
-  return '${_levelSentence(heat)} $common';
-}
-
-/// The level sentence the [HeatStyle.lean] and [HeatStyle.craft] styles share.
-String _levelSentence(String heat) => switch (heat) {
-  Heat.sensual =>
-    'Heat is sensual: show desire, touch and bodies with '
-        'direct but not graphic wording.',
-  Heat.intense =>
-    'Heat is intense: be graphic and unrestrained in plain, frank '
-        'words, with coarse language and dirty talk in dialogue where it '
-        'suits the character.',
-  _ =>
-    'Heat is explicit: describe bodies and acts graphically, in plain, '
-        'frank words.',
-};
 
 /// [instructions] followed by [adultsOnlyRule] (#1049), for the model
 /// requests other than a turn or an outline that write character or story
@@ -314,13 +227,12 @@ String withAdultsOnlyRule(String instructions) =>
 /// The protected safety-layer text for [limits]. [adultsOnlyRule] is always
 /// part of it; with no limits stored ([limits] null) it is all there is.
 /// With [ContentLimits.explicitMode] on it holds only the themes to avoid
-/// and [adultsOnlyRule] (#676), and with [includeHeat] the writing
-/// instructions for its [ContentLimits.heat] (#698), used for story turns,
-/// worded as [heatStyle] says (see [HeatStyle]).
+/// and [adultsOnlyRule] (#676), and with [heatText] the writing instructions
+/// it gives for the [ContentLimits.heat] (#698), used for story turns. The
+/// text itself is kept out of the engine, in `lib/explicit/` (#251).
 String contentLimitsText(
   ContentLimits? limits, {
-  bool includeHeat = false,
-  String heatStyle = HeatStyle.standard,
+  String Function(String heat)? heatText,
 }) {
   final set = limits;
   if (set == null) return 'Content limits:\n- $adultsOnlyRule';
@@ -332,7 +244,7 @@ String contentLimitsText(
     return [
       'Content limits:',
       if (themes.isNotEmpty) '- Leave these themes out of the story: $themes.',
-      if (includeHeat) '- ${heatText(set.heat, style: heatStyle)}',
+      if (heatText != null) '- ${heatText(set.heat)}',
       // Explicit mode never removes it.
       '- $adultsOnlyRule',
     ].join('\n');

@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'package:azerpg_client/engine/engine.dart' show ContentLimits;
 import 'package:azerpg_client/screens/widgets/campaign_model_panel.dart';
 import 'package:azerpg_client/screens/widgets/play/play_panels.dart';
-import 'package:azerpg_client/screens/widgets/refusal_flag_notice.dart';
+import 'package:azerpg_client/explicit/refusal_flag_notice.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/portable/campaign_bundle.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
