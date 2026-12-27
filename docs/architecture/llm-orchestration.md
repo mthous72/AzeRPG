@@ -75,7 +75,7 @@ A story reply that arrives whole but with no JSON object, only prose, carries no
   without reasoning and within 4,096 tokens unless the request sets its own limit. A character and a
   campaign fill are asked for in a JSON schema (`generateStructured`, #1192).
 
-Claude models that always think (Opus 5.5 and 5.6, Sonnet 5.5 and 5.6, Fable) get only the larger output limits, on OpenRouter and on Anthropic's own API: at 2,048 tokens, 12 of 30 story replies of Opus 5.6 were cut off and lost their state updates.
+Claude models that always think (Opus 5.5 and 5.6, Sonnet 5.5 and 5.6, Fable) get the larger output limits, on OpenRouter and on Anthropic's own API, and answer one-piece requests with their lightest thinking, within 4,096 tokens unless the request sets its own limit: at 2,048 tokens, 12 of 30 story replies of Opus 5.6 were cut off and lost their state updates.
 
 Google AI Studio's models (#1164) get the last four, without the JSON schema: the same output limits, light summaries, one-piece requests with the lightest thinking (#1192, not measured on Google), and `reasoning_effort: low` when the campaign lets the model reason (Gemma refuses it, so it is sent none). Otherwise they are asked for the lightest thinking each accepts (`googleLightestEffort`): `minimal`, which stops it, or `low` for Gemini 3.8 Flash and Gemini 4, which refuse `minimal`. Before this they were asked for nothing, thought for 600 to 1,800 tokens a reply, and 2 of 6 replies were cut off at the 2,048-token limit.
 
