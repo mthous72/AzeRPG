@@ -237,6 +237,10 @@ AzeRPG is free software under the GNU Affero General Public License v3.0 (AGPL-3
 
 [CREDITS.md](CREDITS.md) lists the bundled fonts, the SRD 5.2.1 rules content and the free-provider catalog with their licenses, and links to the art credits.
 
+## Support
+
+AzeRPG is free. If you enjoy it and want to give something, there is a [Ko-fi page](https://ko-fi.com/mhou7272), also linked from **Credits and licenses** in the app. A gift unlocks nothing.
+
 ## Roadmap
 
 [docs/roadmap.md](docs/roadmap.md) has the milestones and the order of the remaining work. The pilot and MVP release gate (#252), the rest of the storybook play screen (#339) and Google Play distribution (#251) are on hold.
