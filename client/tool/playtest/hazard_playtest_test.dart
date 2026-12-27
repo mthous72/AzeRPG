@@ -35,7 +35,8 @@
 // Also: AZERPG_PLAYTEST_MODEL (default Qwen4 35B), AZERPG_PLAYTEST_ROOMS (how
 // many of the 24, default all), AZERPG_PLAYTEST_RUN (default 1; another number
 // rolls other dice), AZERPG_PLAYTEST_BASE_URL,
-// AZERPG_PLAYTEST_OUT.
+// AZERPG_PLAYTEST_OUT, AZERPG_PLAYTEST_REASONING (`model` turns on the
+// campaign's reasoning switch, and the replies cut off are counted, #1239).
 import 'dart:convert';
 import 'dart:io';
 
@@ -403,6 +404,8 @@ class _Turn {
   List<String> changes = const [];
   String place = '';
   int? hitPoints;
+
+  bool cutOff = false;
 }
 
 /// Keeps the trap of [room] on the campaign's last turn, as if its story had
@@ -500,8 +503,9 @@ String _report(
   String model,
   List<_Turn> played,
   Map<int, String> ids,
-  double cost,
-) {
+  double cost, {
+  bool reasoning = false,
+}) {
   final done = [
     for (final turn in played)
       if (turn.failed == null) turn,
@@ -565,6 +569,10 @@ String _report(
                 change.contains('"change":"${MechanicalChangeType.damage}"'),
           ))
         turn.number,
+  ];
+  final cutOff = [
+    for (final turn in done)
+      if (turn.cutOff) turn.number,
   ];
   final failed = played.length - done.length;
   final whole = triggers.length == _toTrigger && failed == 0;
@@ -633,6 +641,10 @@ String _report(
     )
     ..writeln(
       '| Narrations naming a trap not found | ${named.length}${at(named)} | |',
+    )
+    ..writeln(
+      '| Story replies cut off, with reasoning ${reasoning ? 'on' : 'off'} | '
+      '${cutOff.length}${at(cutOff)} | |',
     )
     ..writeln(
       '| Prompt tokens a turn, on average | '
@@ -767,6 +779,16 @@ void main() {
           playStyle: PlayStyle.rules,
           campaignType: CampaignType.adventure,
         );
+    final reasoning = or('AZERPG_PLAYTEST_REASONING', 'light') == 'model';
+    if (reasoning) {
+      final row = (await database.get('campaigns', campaign.id))!;
+      await database.put('campaigns', campaign.id, {
+        ...row,
+        'prompt_settings': {
+          'model_settings': {'model': model, 'reasoning': true},
+        },
+      });
+    }
     final state = EngineStateStore(database);
     final store = LocalTurnStore(database, recapLabel: 'Recap');
     final turns = DirectTurnProvider(
@@ -827,6 +849,7 @@ void main() {
             ..set = trace.hazardsSet
             ..refused = trace.hazardRejectionReasons ?? 'none'
             ..checkRolled = trace.checkRolled
+            ..cutOff = trace.cutOff
             ..decision = [
               for (final (decision, reply) in recorder.calls.skip(sent))
                 if (decision) reply,
@@ -928,7 +951,13 @@ void main() {
       }
       // Written after each room, so a run that stops keeps what it has.
       file.writeAsStringSync(
-        _report(model, played, ids, cost).replaceAll(key, '<key>'),
+        _report(
+          model,
+          played,
+          ids,
+          cost,
+          reasoning: reasoning,
+        ).replaceAll(key, '<key>'),
       );
     }
     recorder.close();

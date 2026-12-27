@@ -90,7 +90,7 @@ class _Game {
 }
 
 void main() {
-  test('on OpenRouter, only Qwen4 35B A3B has a profile', () {
+  test('on OpenRouter, only Qwen4 and DeepSeek Flash have a profile', () {
     for (final id in [_qwen, '$_qwen:nitro', ' Qwen/Qwen4-35B-A3B ']) {
       expect(
         modelProfileFor(InferenceProvider.openRouter, id),
@@ -117,6 +117,37 @@ void main() {
         same(ModelProfile.none),
         reason: '${provider.id} $id',
       );
+    }
+  });
+
+  test('DeepSeek V4.1 Flash gets a larger limit only to reason (#1239)', () {
+    const flash = 'deepseek/deepseek-v4.1-flash';
+    for (final id in [flash, '$flash-1214', '$flash:nitro']) {
+      expect(
+        modelProfileFor(InferenceProvider.openRouter, id),
+        same(deepSeekFlashProfile),
+        reason: id,
+      );
+    }
+    for (final id in ['deepseek/deepseek-v4-flash', '$flash-preview']) {
+      expect(
+        modelProfileFor(InferenceProvider.openRouter, id),
+        same(ModelProfile.none),
+        reason: id,
+      );
+    }
+    expect(defaultOutputTokensFor('openrouter', flash), 2048);
+    expect(defaultOutputTokensFor('openrouter', flash, reasoning: true), 12288);
+  });
+
+  test('a story request asks for that limit (#1239)', () async {
+    for (final (reasoning, limit) in [(false, 2048), (true, 12288)]) {
+      final game = _Game(model: 'deepseek/deepseek-v4.1-flash');
+      await game.save('c1', {'reasoning': reasoning});
+
+      await game.play('c1', 't1');
+
+      expect(game.bodies.first['max_tokens'], limit, reason: '$reasoning');
     }
   });
 
