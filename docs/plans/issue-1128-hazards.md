@@ -1,6 +1,6 @@
 # Issue #1128: traps and hazards the engine keeps
 
-Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are built; step 4 has not met its playtest bar on Qwen4 35B; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
+Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are built; step 4 was merged below its playtest bar on Qwen4 35B, as the owner agreed; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
 
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
@@ -194,6 +194,7 @@ The script now starts a campaign for each place.
 "I pull out the red book, and a click comes from behind the shelf"; every line that names either was rolled. On
 turn 19 a trap the story had set the turn before was rolled instead. On 29, 39 and 89 the story set a trap of its own.
 DeepSeek has not been played on this version of the script.
+The owner waived the bar for Qwen4 35B: a trap only hinted at is left to the story.
 
 ## Decided by the owner (2026-12-26)
 1. A successful save halves the damage, for every hazard.
