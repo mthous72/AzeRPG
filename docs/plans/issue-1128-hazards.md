@@ -1,6 +1,6 @@
 # Issue #1128: traps and hazards the engine keeps
 
-Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are merged and step 6 is built but missed its playtest bar: claimed keys are believed; step 4 was merged below its playtest bar on Qwen4 35B, as the owner agreed; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
+Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are merged and step 6 is built but missed its playtest bar: the story opens locks for claimed keys; step 4 was merged below its playtest bar on Qwen4 35B, as the owner agreed; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
 
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
@@ -238,6 +238,16 @@ no claimed key accepted, no secret given away. **Neither model met it.**
   a secret on the turn a search misses it. On turn 90 DeepSeek V4.1 Flash had Brann feel a loose lip of rock at the niche.
 - Nothing else was opened or found on another turn. The story set locks on 7 of DeepSeek's turns and 8 of Qwen's, each the
   lock the premise names. Qwen also set 2 secrets (turns 38 and 48), each the hidden one again under another name.
+
+**Second run, with the keys the story has shown in the check request.** Again below the bar on both models.
+- **Matching:** all tries at something still shut or hidden were matched: 17 on DeepSeek V4.1 Flash, 18 on Qwen4 35B, less
+  Qwen's turn 84, where it took the lock for already broken.
+- **Claimed keys:** on DeepSeek's turn 83 the story had just shown a brass key, so taking it was fair. Of the other 5 claims the
+  check refused 4 and Qwen accepted 1 (turn 53). But the narrator is not told of a refusal: it opened the lock itself on 3 of
+  the 4, and on Qwen's turn 83 told of it opening while it stayed locked.
+- **Secrets:** after a failed search, DeepSeek had Brann pull the bookcase out and show the opening behind it (turn 40), with the
+  secret still kept as hidden. The narrator had been told of it again on that turn.
+- No model set a listed secret again. Cost: 5.9 cents for both.
 
 ## Decided by the owner (2026-12-26)
 1. A successful save halves the damage, for every hazard.
