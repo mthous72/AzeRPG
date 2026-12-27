@@ -335,6 +335,7 @@ class SrdMonster {
     this.attack,
     this.defenses = DamageDefenses.none,
     this.special,
+    this.initiative = 0,
   });
 
   factory SrdMonster.fromJson(Map<String, dynamic> json) => SrdMonster(
@@ -349,6 +350,7 @@ class SrdMonster {
     attack: json['attack'] as String?,
     defenses: DamageDefenses.read(json),
     special: SaveAttack.read(json['special']),
+    initiative: json['initiative'] as int? ?? 0,
   );
 
   final String name;
@@ -371,6 +373,9 @@ class SrdMonster {
   final String? attack;
   final DamageDefenses defenses;
   final SaveAttack? special;
+
+  /// Its initiative bonus.
+  final int initiative;
 }
 
 /// The most creatures one encounter brings.

@@ -1025,6 +1025,17 @@ class DeviceTurnEngine {
       for (final MapEntry(:key, :value) in people.entries)
         if (value.characterId == check?.bonusUsedBy) key,
     };
+    // Each takes their place in the order as they come into the fight (#1116).
+    Fight? inOrder(Fight? now) {
+      if (now == null || now.standing.isEmpty || loaded == null) return now;
+      final fighters = _fighters(context, people);
+      return rollInitiative(now, {
+        for (final MapEntry(:key, :value) in people.entries)
+          value.name: fighters[key]!.stats.modifier('dexterity'),
+      }, turnId: turnId);
+    }
+
+    fight = inOrder(fight);
     var round = FightRound(characters: people, changed: touched);
     // Nothing is read for a turn with nobody to roll for.
     if (plan != null &&
@@ -1036,7 +1047,8 @@ class DeviceTurnEngine {
       final rolled = rollRound(
         plan,
         fight: fight,
-        ready: {for (final foe in before?.standing ?? const <Foe>[]) foe.name},
+        // Those the player turns on strike in their turn, this one included.
+        ready: {for (final foe in fight?.standing ?? const <Foe>[]) foe.name},
         characters: {
           ...people,
           for (final foe in fight?.standing ?? const <Foe>[])
@@ -1084,11 +1096,12 @@ class DeviceTurnEngine {
           ],
           quietTurns: fight.quietTurns,
           heldBack: fight.heldBack,
+          initiative: fight.initiative,
         );
       }
     }
     if (encounter?.encounter case final met?) {
-      fight = fightJoinedBy(fight, met, taken: taken);
+      fight = inOrder(fightJoinedBy(fight, met, taken: taken));
     }
     return FightTurn(
       before: before,

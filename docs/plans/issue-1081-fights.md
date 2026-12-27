@@ -81,13 +81,15 @@ severe a fall or a trap is. XP and treasure are awards, not rolls.
 
 ## Limits
 - Healing spells are rolled at their own level, even from a higher slot.
-- Creatures that have just arrived do not attack until the next turn.
-- While the player character is down there is no plan, so nobody attacks that turn. The same goes for
-  a reply that cannot be read.
+- Creatures an encounter brings do not attack until the next turn, so the story can introduce them.
+  Those the player attacks act in their turn at once (#1116).
+- While the player character is down there is no plan: the foes still attack whoever else is up
+  (#1116). With a reply that cannot be read, nobody attacks.
 - A foe makes its one listed attack: no Multiattack, breath weapon or spells. Resistances and
   immunities are not known.
 - An attack always gets the proficiency bonus: weapon proficiency is not checked. Spells are cast at
   their own level's dice even from a higher slot, and class extras other than the two above, such as
   Rage or Divine Smite, are not counted.
-- No initiative or turn order (ADR-004).
+- Initiative is rolled once as each comes into the fight, once for each kind of foe, and the round
+  follows it (#1116). Surprise is not tracked. A tie goes to the characters (AzeRPG's own).
 - A drawn group is still of one kind. Mixed groups are left in #1081.

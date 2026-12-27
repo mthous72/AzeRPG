@@ -18,7 +18,7 @@ The first rules release focuses on narrative checks and basic conditions. The ar
 
 This records the scope set for the MVP. Since then:
 
-- Rules go beyond narrative checks and basic conditions: fifth-edition sheets ([ADR-012](ADR-012-srd-character-sheets.md)), conditions as rules data (#867), and fights whose dice the engine rolls (#1081). There is no tactical grid or initiative.
+- Rules go beyond narrative checks and basic conditions: fifth-edition sheets ([ADR-012](ADR-012-srd-character-sheets.md)), conditions as rules data (#867), and fights whose dice the engine rolls (#1081). A fight has a turn order, rolled by initiative (#1116). There is no tactical grid.
 - Read-aloud voices were added (#769). Image generation is only a research issue (#982).
 
 Multiplayer, public sharing and multiple user-controlled characters are still not built.

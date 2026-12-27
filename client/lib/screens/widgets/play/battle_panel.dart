@@ -155,6 +155,8 @@ class BattlePanel extends StatelessWidget {
                 ),
             ],
           ),
+          if (battle.order case final order?)
+            Text(order, key: const Key('battle-order')),
           const _Heading('Characters'),
           for (final character in battle.characters.characters)
             ?_characterRow(character),

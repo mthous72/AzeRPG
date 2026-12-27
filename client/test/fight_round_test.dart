@@ -407,6 +407,72 @@ void main() {
     });
   });
 
+  group('initiative (#1116)', () {
+    FightRound fought(int ari, int drake, {int hitPoints = 1}) => rollRound(
+      FightPlan(attacks: [on('Ari', 'Drake')]),
+      fight: Fight(
+        [
+          wolf(
+            'Drake',
+            attack: 'Rend +30, 10 slashing',
+          ).copyWith(initiative: drake),
+        ],
+        initiative: {'Ari': ari},
+      ),
+      ready: {'Drake'},
+      characters: {
+        'player': hero('Ari', hitPoints: hitPoints),
+        'Drake': wolf('Drake').character(env),
+      },
+      sheets: const {},
+      turnId: 't',
+      rules: rules,
+    );
+
+    test('a faster foe strikes first, and one it drops does not attack', () {
+      final round = fought(5, 18);
+      expect(round.rolls.single, contains('Drake attacks Ari'));
+    });
+
+    test('a faster character goes first, and wins a tie', () {
+      for (final round in [fought(18, 5), fought(9, 9)]) {
+        expect(round.rolls, hasLength(2));
+        expect(round.rolls.first, contains('Ari attacks Drake'));
+      }
+    });
+
+    test('each rolls once, and each kind of foe shares a roll', () {
+      Fight rolled(String id) => rollInitiative(
+        Fight([wolf('Wolf 1'), wolf('Wolf 2'), wolf('Bear')]),
+        const {'Ari': 3},
+        turnId: id,
+      );
+      final fight = rolled('a');
+      expect(fight.foes[0].initiative, fight.foes[1].initiative);
+      expect(fight.initiative['Ari'], inInclusiveRange(4, 23));
+      // Rolled again, nobody moves.
+      final again = rollInitiative(fight, const {'Ari': 3}, turnId: 'b');
+      expect(initiativeLine(again), initiativeLine(fight));
+      // A late arrival of a kind takes its place.
+      final joined = rollInitiative(
+        Fight([...fight.foes, wolf('Wolf 3')], initiative: fight.initiative),
+        const {'Ari': 3},
+        turnId: 'b',
+      );
+      expect(joined.foes.last.initiative, fight.foes.first.initiative);
+      final kept = Foe.read(fight.foes.first.json)!;
+      expect(kept.initiative, fight.foes.first.initiative);
+    });
+
+    test('a listed creature brings its bonus', () {
+      final dragon = [
+        for (final monster in asset('monsters.json')['monsters'] as List)
+          SrdMonster.fromJson(monster as Map<String, dynamic>),
+      ].firstWhere((monster) => monster.name == 'Adult Red Dragon');
+      expect(dragon.initiative, 12);
+    });
+  });
+
   test('the same turn rolls the same, another does not', () {
     List<String> lines(String id) =>
         roll([on('Ari', 'Wolf')], foes: [wolf('Wolf')], turnId: id).rolls;

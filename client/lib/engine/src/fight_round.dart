@@ -332,8 +332,10 @@ class FightRound {
 /// character, by the same keys. A foe the plan gives no target attacks the
 /// player character, or in a game master story anyone still up.
 ///
-/// The characters go first, the player's before the others, then the foes
-/// that are still up. One attack action each: a character's Extra Attack and
+/// Everyone takes their turn in the order of [fight]'s initiative (#1116), so
+/// one who falls before their turn does not attack. A tie goes to the
+/// characters, the player's before the others, which is also the order when
+/// nobody has rolled. One attack action each: a character's Extra Attack and
 /// a rogue's Sneak Attack are counted. A foe makes every attack of its turn
 /// (#1115), and those left when its target falls go on to another character.
 /// A foe's resistances, immunities and vulnerabilities change what it takes,
@@ -343,7 +345,7 @@ class FightRound {
 /// is not tracked, so that is AzeRPG's own.
 ///
 /// A trap the plan has attack (see [isTrapName], #1237) rolls one ordinary
-/// attack after the characters, unless [trapsAttack] is false. It is no foe:
+/// attack at the end of the round, unless [trapsAttack] is false. It is no foe:
 /// nothing of it is kept.
 ///
 /// An attack given to a companion with a weapon or spell that only the player
@@ -619,9 +621,9 @@ FightRound rollRound(
       if (key != MechanicalTarget.player && !now[key]!.creature) key,
   ];
   var attacked = false;
-  for (final from in order) {
-    if (!acts(from)) continue;
-    if (from == stopped) continue;
+  void characterTurn(String from) {
+    if (!acts(from)) return;
+    if (from == stopped) return;
     final wanted = byAttacker[from]!;
     final form = _formOf(
       now[from]!,
@@ -637,24 +639,9 @@ FightRound rollRound(
     }
   }
 
-  // The traps that go off (#1237).
-  final sprung = <String>{};
-  for (final planned in trapsAttack ? plan.attacks : const <PlannedAttack>[]) {
-    final name = cutText(planned.attacker, maxFoeName);
-    if (!isTrapName(name) || find(name) != null) continue;
-    final to = find(planned.target);
-    if (to == null || now[to]!.creature || !up(to)) continue;
-    if (!sprung.add(name.toLowerCase())) continue;
-    final trap = Foe(name: name, armorClass: 10, hitPoints: 1, maximum: 1);
-    now[name] = trap.character(env);
-    attack(name, [to], _foeForms(trap).first);
-    now.remove(name);
-  }
-
-  // The foes still up.
-  for (final foe in fight?.standing ?? const <Foe>[]) {
+  void foeTurn(Foe foe) {
     final key = foe.name;
-    if (!now.containsKey(key) || !up(key)) continue;
+    if (!now.containsKey(key) || !up(key)) return;
     // A used attack may come back at the start of the foe's turn.
     var charged = !foe.spent;
     if (foe.special case final special? when foe.spent) {
@@ -663,20 +650,20 @@ FightRound rollRound(
         spent[key] = false;
       }
     }
-    if (!acts(key)) continue;
+    if (!acts(key)) return;
     final planned = byAttacker[key]?.map((one) => one.to).where(up).firstOrNull;
     final base = key.toLowerCase().replaceFirst(RegExp(r' \d+$'), '');
     if (planned == null &&
         (!ready.contains(key) ||
             plan.holding.contains(key.toLowerCase()) ||
             plan.holding.contains(base))) {
-      continue;
+      return;
     }
     final others = [
       for (final other in now.keys)
         if (!now[other]!.creature && up(other)) other,
     ];
-    if (others.isEmpty) break;
+    if (others.isEmpty) return;
     final to =
         planned ??
         (others.contains(MechanicalTarget.player)
@@ -705,7 +692,7 @@ FightRound rollRound(
           ),
         );
         spent[key] = true;
-        continue;
+        return;
       }
     }
     // Those left when the target falls go on to another still up.
@@ -714,6 +701,37 @@ FightRound rollRound(
       attack(key, targets, form);
     }
   }
+
+  // Everyone in the order of their initiative, a tie in the order listed.
+  final turns = <(int, void Function())>[
+    for (final from in order)
+      (fight?.initiative[now[from]!.name] ?? 0, () => characterTurn(from)),
+    for (final foe in fight?.standing ?? const <Foe>[])
+      (foe.initiative ?? 0, () => foeTurn(foe)),
+  ];
+  final places = [for (var i = 0; i < turns.length; i++) i]
+    ..sort((a, b) {
+      final higher = turns[b].$1.compareTo(turns[a].$1);
+      return higher != 0 ? higher : a.compareTo(b);
+    });
+  for (final place in places) {
+    turns[place].$2();
+  }
+
+  // The traps that go off (#1237).
+  final sprung = <String>{};
+  for (final planned in trapsAttack ? plan.attacks : const <PlannedAttack>[]) {
+    final name = cutText(planned.attacker, maxFoeName);
+    if (!isTrapName(name) || find(name) != null) continue;
+    final to = find(planned.target);
+    if (to == null || now[to]!.creature || !up(to)) continue;
+    if (!sprung.add(name.toLowerCase())) continue;
+    final trap = Foe(name: name, armorClass: 10, hitPoints: 1, maximum: 1);
+    now[name] = trap.character(env);
+    attack(name, [to], _foeForms(trap).first);
+    now.remove(name);
+  }
+
   return FightRound(
     characters: now,
     changed: changed,

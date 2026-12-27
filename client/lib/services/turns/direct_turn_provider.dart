@@ -577,7 +577,17 @@ class DirectTurnProvider implements TurnProvider {
       existing: existing,
       encounter: encounter,
       turnId: id,
-      plan: plan,
+      // With the player character down nothing is asked, and the foes still
+      // fight the others (#1116).
+      plan:
+          plan ??
+          (narrativeChecks &&
+                  !opening &&
+                  deathSaves.any(
+                    (roll) => roll.outcome != DeathSaveOutcome.revived,
+                  )
+              ? FightPlan.none
+              : null),
       check: check,
       deathSaves: deathSaves,
     );

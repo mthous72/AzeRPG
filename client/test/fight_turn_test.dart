@@ -239,9 +239,8 @@ void main() {
         {'name': 'Wyrm', 'like': 'Adult Red Dragon'},
       ],
     );
-    // It comes on the first turn and strikes from the next.
+    // Turned on, it acts on the turn it comes.
     await play([dragon, reply()], checks: true);
-    await play([plan(const []), reply()], checks: true);
     final turn = (await store().listTurns(campaignId)).last;
     expect(
       savedAttackRolls(turn['outcomes']),
@@ -249,6 +248,38 @@ void main() {
     );
     final foe = (await fight())!.foes.firstWhere((foe) => foe.name == 'Wyrm');
     expect(foe.spent, isTrue);
+  });
+
+  test('with Ari down, the foes still fight a companion (#1116)', () async {
+    await start();
+    await play([plan(const []), reply()], checks: true);
+    final states = EngineStateStore(database);
+    const env = EngineEnv();
+    await states.saveMechanicalState(
+      campaignId,
+      'user-$campaignId',
+      MechanicalState.validate({
+        'hit_points_current': 0,
+        'hit_points_maximum': 10,
+        'conditions': ['unconscious'],
+      }, env),
+    );
+    await states.saveMechanicalState(
+      campaignId,
+      'npc-$campaignId',
+      MechanicalState.validate({
+        'hit_points_current': 500,
+        'hit_points_maximum': 500,
+      }, env),
+    );
+    // No check is asked of one who is dying: the only request is the story.
+    final trace = await play([reply()], checks: true);
+    expect(requests, hasLength(1));
+    expect(trace.attacksRolled, greaterThan(0));
+    final rolls = savedAttackRolls(
+      (await store().listTurns(campaignId)).last['outcomes'],
+    );
+    expect(rolls, everyElement(isNot(contains('attacks Ari'))));
   });
 
   test('damage the model proposes never counts', () async {
@@ -301,7 +332,7 @@ void main() {
     ], checks: true);
     final roll = savedAttackRolls(
       (await store().listTurns(campaignId)).last['outcomes'],
-    ).first;
+    ).firstWhere((line) => line.startsWith('Ari attacks'));
     final done = int.parse(RegExp(r'for (\d+) ').firstMatch(roll)?[1] ?? '0');
     expect((await fight())?.foes.first.hitPoints ?? 0, hurtAgain - done);
   });
@@ -324,13 +355,25 @@ void main() {
       ], checks: true);
       expect(sent(1), contains('- Bandit 1: '));
       expect(sent(1), contains('Ari attacks Bandit 1'));
-      // They are taken by surprise: none strikes back this turn.
+      // Both strike back on the same turn, each in its place in the order.
+      final turn = (await store().listTurns(campaignId)).last;
+      final rolls = savedAttackRolls(turn['outcomes']);
+      expect(rolls, hasLength(3));
       expect(
-        savedAttackRolls(
-          (await store().listTurns(campaignId)).last['outcomes'],
-        ),
+        rolls.where((line) => line.startsWith('Ari attacks')),
         hasLength(1),
       );
+      // Both of a kind share one roll, and the order is kept with the fight.
+      final begun = (await fight())!;
+      expect({for (final foe in begun.foes) foe.initiative}, hasLength(1));
+      expect(begun.initiative.keys, contains('Ari'));
+      final order = initiativeLine(begun)!;
+      expect(order, startsWith('Initiative: '));
+      expect(order, contains('Bandit 2 ${begun.foes.last.initiative}'));
+      // A later turn, undone, leaves the order as it was.
+      await play([plan(const []), reply()], checks: true);
+      await store().undoLastTurn(campaignId);
+      expect(initiativeLine((await fight())!), order);
       expect((await fight())!.foes, hasLength(2));
     },
   );
@@ -397,7 +440,7 @@ void main() {
         hurt('player', {'amount': 7}),
       ]),
     ], checks: true);
-    expect(trace.attacksRolled, 1);
+    expect(trace.attacksRolled, 3);
     expect(sent(1), contains('Ari attacks Bandit 1'));
     expect((await fight())!.foes, hasLength(2));
     // Nothing comes on its own.
