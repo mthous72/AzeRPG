@@ -57,7 +57,7 @@ hold them.
    (GPT-5, -mini, -nano), `low` (o-series), nothing for other models; xAI `none` (grok-4.3),
    `low` (grok-4.5 to 4.7, grok-3-mini), nothing for non-reasoning models; Anthropic
    `thinking: {type: disabled}`, Sonnet 5.5 `between_tools` with `output_config.effort: low`,
-   Opus 5.5 and Fable `output_config.effort: low`. It is asked where it was asked before (story
+   Opus 5.5 and 5.6, Sonnet 5.6 and Fable `output_config.effort: low`. It is asked where it was asked before (story
    turns, narrative checks, story summaries; since #517 a narrative check asks for it whatever
    the switch); with the campaign's reasoning switch on nothing is
    sent and each provider's default applies. A provider other than OpenRouter that answers 400 to

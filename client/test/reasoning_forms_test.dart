@@ -47,12 +47,16 @@ void main() {
     expect(anthropicLightThinking('claude-haiku-5-5'), {
       'thinking': {'type': 'disabled'},
     });
-    expect(anthropicLightThinking('claude-opus-5-5'), {
-      'output_config': {'effort': 'low'},
-    });
-    expect(anthropicLightThinking('claude-fable-1'), {
-      'output_config': {'effort': 'low'},
-    });
+    for (final model in [
+      'claude-opus-5-5',
+      'claude-opus-5-6',
+      'claude-sonnet-5-6',
+      'claude-fable-1',
+    ]) {
+      expect(anthropicLightThinking(model), {
+        'output_config': {'effort': 'low'},
+      }, reason: model);
+    }
     expect(anthropicLightThinking('claude-sonnet-5-5-20261001'), {
       'thinking': {'type': 'between_tools'},
       'output_config': {'effort': 'low'},
