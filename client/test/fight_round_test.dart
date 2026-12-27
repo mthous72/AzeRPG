@@ -184,6 +184,69 @@ void main() {
     );
   });
 
+  group("the player's attack given to a companion (#1209)", () {
+    Map<String, MechanicalCharacter> party({
+      List<String> player = const ['Mace', 'Shield'],
+      List<String> companion = const ['Longsword'],
+    }) => {
+      'player': hero('Ari', items: player),
+      'Brann': hero('Brann', items: companion),
+    };
+
+    String rolled(
+      Map<String, MechanicalCharacter> heroes, {
+      String? using = 'mace',
+      List<PlannedAttack> more = const [],
+      Map<String, CharacterSheet> sheets = const {},
+    }) => roll(
+      [on('Brann', 'Wolf', using), ...more],
+      foes: [wolf('Wolf')],
+      heroes: heroes,
+      sheets: sheets,
+      holding: {'wolf'},
+    ).rolls.join(' / ');
+
+    test('a weapon only the player carries makes it theirs', () {
+      expect(rolled(party()), startsWith('Ari attacks Wolf with Mace: '));
+    });
+
+    test('so does a spell only the player has', () {
+      expect(
+        rolled(
+          party(),
+          using: 'Sacred Flame',
+          sheets: {
+            'player': sheet([('cleric', 5)], ['Sacred Flame']),
+          },
+        ),
+        startsWith('Ari attacks Wolf with Sacred Flame: '),
+      );
+    });
+
+    test(
+      'the companion keeps an attack with their own, or with none named',
+      () {
+        for (final using in ['Longsword', null, 'a torch']) {
+          expect(
+            rolled(party(), using: using),
+            startsWith('Brann attacks Wolf '),
+          );
+        }
+        expect(
+          rolled(party(companion: ['Mace'])),
+          startsWith('Brann attacks Wolf with Mace: '),
+        );
+      },
+    );
+
+    test('nothing moves when the player attacks, or nothing is recorded', () {
+      final both = rolled(party(), more: [on('Ari', 'Wolf', 'mace')]);
+      expect(both, contains('Brann attacks Wolf '));
+      expect('Ari attacks'.allMatches(both), hasLength(1));
+      expect(rolled(party(companion: [])), startsWith('Brann attacks Wolf '));
+    });
+  });
+
   test('foes strike unless they hold, are new, or have fallen', () {
     final foes = [wolf('Wolf 1'), wolf('Wolf 2')];
     expect(roll([], foes: foes).rolls, hasLength(2));
