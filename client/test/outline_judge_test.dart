@@ -14,6 +14,7 @@ import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'support/campaign_rows.dart';
@@ -109,6 +110,42 @@ void main() {
       expect(moves(judged, 'either'), isTrue);
       expect(moves(judged, null), isFalse);
       expect(moves(judged, null, status: 'skipped'), isTrue);
+    });
+
+    test('the schema holds the fields the request asks for (#1297)', () {
+      const doing = (name: 'Edrin', doing: 'mending a net');
+      for (final beat in [null, 'The gate opens.']) {
+        for (final npc in [null, 'Edrin']) {
+          for (final direction in [null, 'warmer']) {
+            for (final activity in [null, doing]) {
+              final system = judgeMessages(
+                playerInput: 'I wait.',
+                narration: 'Nothing happens.',
+                playerName: 'Ari',
+                beat: beat,
+                npcName: npc,
+                direction: direction,
+                activity: activity,
+              ).first.content;
+              final schema = judgeReplySchema(
+                beat: beat,
+                npcName: npc,
+                direction: direction,
+                activity: activity,
+              );
+              final asked = [
+                for (final match in RegExp(
+                  r'^- "(\w+)":',
+                  multiLine: true,
+                ).allMatches(system))
+                  match[1],
+              ];
+              expect((schema['properties'] as Map).keys, asked);
+              expect(schema['required'], asked);
+            }
+          }
+        }
+      }
     });
 
     test('keeps the judge from being asked what the beat needs', () {
@@ -260,7 +297,9 @@ void main() {
       );
     });
 
-    Future<TurnTrace> play(List<String> replies) async {
+    /// Plays one turn. The request numbered [refused], from 1, is answered
+    /// 400, as by a host that takes no schema.
+    Future<TurnTrace> play(List<String> replies, {int? refused}) async {
       requests = [];
       var next = 0;
       final provider = DirectTurnProvider(
@@ -275,6 +314,12 @@ void main() {
               jsonDecode(await utf8.decoder.bind(body).join())
                   as Map<String, dynamic>,
             );
+            if (requests.length == refused) {
+              return http.StreamedResponse(
+                Stream.value(utf8.encode('{"error":"response_format"}')),
+                400,
+              );
+            }
             return sseResponse([
               openRouterDelta(replies[next++]),
               openRouterDone,
@@ -316,6 +361,31 @@ void main() {
       final npc = (await state.npcState(campaignId, 'npc-c'))!;
       // A turn's climb at the steady pace (#1142).
       expect(playerScore(npc.relationships, 'Ari'), 0.0076);
+    });
+
+    test('asks for the judge\'s reply in a schema (#1297)', () async {
+      await play([story(), '{"beat": "in_play"}']);
+
+      final format = requests.last['response_format'] as Map;
+      expect(format['type'], 'json_schema');
+      final schema = (format['json_schema'] as Map)['schema'] as Map;
+      expect(
+        (schema['properties'] as Map).keys,
+        containsAll(['beat', 'move', 'size', 'shared']),
+      );
+    });
+
+    test('still judges where the schema is refused (#1297)', () async {
+      final trace = await play([
+        story(),
+        '{"beat": "completed", "move": "warmer"}',
+      ], refused: 2);
+
+      expect(
+        [for (final sent in requests.skip(1)) sent['response_format'] != null],
+        [true, false],
+      );
+      expect(trace.judged, isTrue);
     });
 
     test('an unreadable judge reply does not fail the turn', () async {

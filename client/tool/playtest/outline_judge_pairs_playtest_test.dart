@@ -269,13 +269,19 @@ void main() {
           npcName: c.move == null ? null : 'Edrin',
           direction: c.move == null ? null : 'either',
         );
+        final schema = judgeReplySchema(
+          beat: c.beat,
+          npcName: c.move == null ? null : 'Edrin',
+          direction: c.move == null ? null : 'either',
+        );
         final watch = Stopwatch()..start();
         String? answer;
         var failure = '';
         try {
           answer =
               (await client
-                      .streamChat(
+                      .streamStructured(
+                        schema: schema,
                         messages: [for (final m in messages) m.toJson()],
                         model: model,
                         temperature: 0,

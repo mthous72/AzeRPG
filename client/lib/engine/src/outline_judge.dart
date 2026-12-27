@@ -154,6 +154,40 @@ List<ChatMessage> judgeMessages({
   ];
 }
 
+/// The JSON schema of the reply [judgeMessages] asks for with the same
+/// arguments (#1297): exactly the fields that request names, for a provider
+/// that can be held to one.
+Map<String, Object?> judgeReplySchema({
+  String? beat,
+  String? npcName,
+  String? direction,
+  ({String name, String doing})? activity,
+}) {
+  Map<String, Object?> one(List<String> words) => {
+    'type': 'string',
+    'enum': words,
+  };
+  final relationship = npcName != null;
+  final fields = <String, Object?>{
+    if (beat != null)
+      'beat': one(const [BeatStatus.completed, BeatStatus.skipped, beatInPlay]),
+    if (beat != null && relationship && direction == null)
+      'needs': one(const [warmer, colder, 'either']),
+    if (relationship) ...{
+      'move': one(const [warmer, colder, 'same']),
+      'size': one(const ['small', 'large']),
+      'shared': one(const ['yes', 'no']),
+    },
+    if (activity != null) 'activity': const {'type': 'string'},
+  };
+  return {
+    'type': 'object',
+    'properties': fields,
+    'required': [...fields.keys],
+    'additionalProperties': false,
+  };
+}
+
 /// [proposals], the story reply's, with what [judge] adds: a beat transition
 /// when the reply has none, and a relationship score when the reply has none
 /// about the player.

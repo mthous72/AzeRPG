@@ -238,13 +238,19 @@ abstract class ChatClient {
     String? model,
     double? temperature,
     int? maxOutputTokens,
+    void Function(InferenceUsage usage)? onUsage,
     bool lightReasoning = false,
+    void Function()? onActivity,
+    Future<void>? abortTrigger,
   }) => streamChat(
     messages: messages,
     model: model,
     temperature: temperature,
     maxOutputTokens: maxOutputTokens,
+    onUsage: onUsage,
     lightReasoning: lightReasoning,
+    onActivity: onActivity,
+    abortTrigger: abortTrigger,
   );
 
   /// As [streamChat], for a story request to a model with a [profile]
