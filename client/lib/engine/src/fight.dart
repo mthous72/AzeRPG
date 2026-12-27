@@ -13,6 +13,9 @@
 /// Everyone in it rolls initiative once, when they come into it (#1116), and
 /// every round follows that order.
 ///
+/// A foe may break when a fight turns against it (#1118): it flees or
+/// surrenders. The SRD 5.2.1 has no morale rule, so this is AzeRPG's own.
+///
 /// It lives only on the turns, as the scene's danger does: each turn of a
 /// fight keeps the foes as it left them, so Undo and restore bring back the
 /// ones before. A device-only feature (ADR-009), so it has no parity
@@ -74,6 +77,9 @@ class Foe {
     this.initiativeBonus = 0,
     this.initiative,
     this.target,
+    this.steady = false,
+    this.tried = false,
+    this.broke,
     this.conditions = const [],
     this.left = false,
   });
@@ -105,6 +111,18 @@ class Foe {
 
   /// The character it is fighting, by name, until they drop (#1117).
   final String? target;
+
+  /// Whether it never breaks: a construct, an ooze, or a mindless undead or
+  /// plant.
+  final bool steady;
+
+  /// Whether it has already tested its nerve for being badly hurt.
+  final bool tried;
+
+  /// [fled] or [surrendered] once it has broken, or null.
+  final String? broke;
+  static const fled = 'fled';
+  static const surrendered = 'surrendered';
   final List<String> conditions;
 
   /// Whether it fled, gave up or stopped fighting.
@@ -119,6 +137,8 @@ class Foe {
     bool? spent,
     int? initiative,
     String? target,
+    bool? tried,
+    String? broke,
   }) => Foe(
     name: name,
     like: like,
@@ -133,6 +153,9 @@ class Foe {
     initiativeBonus: initiativeBonus,
     initiative: initiative ?? this.initiative,
     target: target ?? this.target,
+    steady: steady,
+    tried: tried ?? this.tried,
+    broke: broke ?? this.broke,
     conditions: conditions ?? this.conditions,
     left: left ?? this.left,
   );
@@ -151,6 +174,9 @@ class Foe {
     if (initiativeBonus != 0) 'initiative_bonus': initiativeBonus,
     'initiative': ?initiative,
     'target': ?target,
+    if (steady) 'steady': true,
+    if (tried) 'tried': true,
+    'broke': ?broke,
     if (conditions.isNotEmpty) 'conditions': conditions,
     if (left) 'left': true,
   };
@@ -190,6 +216,12 @@ class Foe {
       initiativeBonus: switch (json['initiative_bonus']) {
         final int bonus => bonus,
         _ => 0,
+      },
+      steady: json['steady'] == true,
+      tried: json['tried'] == true,
+      broke: switch (json['broke']) {
+        final String how => how,
+        _ => null,
       },
       target: switch (json['target']) {
         final String name => name,
@@ -233,7 +265,7 @@ class Foe {
   String get status => hitPoints == 0
       ? 'dead'
       : left
-      ? 'gone'
+      ? broke ?? 'gone'
       : ['$hitPoints/$maximum hit points', ...conditions].join(' · ');
 }
 
@@ -245,6 +277,7 @@ class Fight {
     this.heldBack = 0,
     this.initiative = const {},
     this.allies = const {},
+    this.tested = const {},
   });
 
   final List<Foe> foes;
@@ -262,6 +295,12 @@ class Fight {
   /// foe, or whom the story has had one attack. Who else is in the scene is
   /// not tracked.
   final Set<String> allies;
+
+  /// The turns of the fight its side has already tested its nerve for:
+  /// [halved] and [leaderless].
+  final Set<String> tested;
+  static const halved = 'half';
+  static const leaderless = 'leader';
 
   List<Foe> get standing => [
     for (final foe in foes)
@@ -299,6 +338,7 @@ Fight rollInitiative(
     quietTurns: fight.quietTurns,
     heldBack: fight.heldBack,
     allies: fight.allies,
+    tested: fight.tested,
     initiative: {
       ...fight.initiative,
       for (final MapEntry(:key, :value) in characters.entries)
@@ -357,9 +397,11 @@ Fight? savedFight(List<Map<String, dynamic>> existing) {
   final heldBack = payload['held_back'];
   final order = payload['initiative'];
   final allies = payload['allies'];
+  final tested = payload['tested'];
   final fight = Fight(
     foes,
     allies: {if (allies is List) ...allies.whereType<String>()},
+    tested: {if (tested is List) ...tested.whereType<String>()},
     initiative: {
       if (order is Map)
         for (final MapEntry(:key, :value) in order.entries)
@@ -444,6 +486,7 @@ class _Stats {
     this.defenses = DamageDefenses.none,
     this.special,
     this.initiative = 0,
+    this.steady = false,
   });
 
   _Stats.of(SrdMonster monster)
@@ -456,6 +499,7 @@ class _Stats {
         defenses: monster.defenses,
         special: monster.special,
         initiative: monster.initiative,
+        steady: _neverBreaks(monster),
       );
 
   final int armorClass;
@@ -466,7 +510,15 @@ class _Stats {
   final DamageDefenses defenses;
   final SaveAttack? special;
   final int initiative;
+  final bool steady;
 }
+
+/// Constructs and oozes, and the undead and plants with no mind to speak of,
+/// by their intelligence save.
+bool _neverBreaks(SrdMonster monster) =>
+    const {'construct', 'ooze'}.contains(monster.type) ||
+    (const {'undead', 'plant'}.contains(monster.type) &&
+        (monster.saves.elementAtOrNull(3) ?? 0) <= -2);
 
 /// [fight] with [count] more foes called [name], numbered when there is more
 /// than one or the name is taken, and at most [maxFoes] standing.
@@ -501,6 +553,7 @@ Fight _join(
         defenses: stats.defenses,
         special: stats.special,
         initiativeBonus: stats.initiative,
+        steady: stats.steady,
       ),
     );
   }
@@ -508,6 +561,7 @@ Fight _join(
     foes,
     initiative: fight?.initiative ?? const {},
     allies: fight?.allies ?? const {},
+    tested: fight?.tested ?? const {},
   );
 }
 
@@ -556,12 +610,17 @@ _Stats _statsFor(
 ///
 /// [rolls] are the attacks the engine rolled this turn, already in the
 /// numbers: the narration tells them and adds none.
-String fightText(Fight? fight, {List<String> rolls = const []}) => [
+String fightText(
+  Fight? fight, {
+  List<String> rolls = const [],
+  bool broke = false,
+}) => [
   if (fight != null) _standingText(fight),
   if (rolls.isNotEmpty)
     'This turn\'s attacks, rolled by the engine. They are final, and the numbers above already have them:\n'
         '${[for (final roll in rolls) '- $roll'].join('\n')}\n'
         'Narrate every one of them, in this order and with this result, as part of the action. Add no other attack, hit or wound, and never state a roll or a number.',
+  if (broke) 'A foe listed as fleeing or surrendering does so now: tell it. It fights no more.',
 ].join('\n');
 
 String _standingText(Fight fight) =>
@@ -682,6 +741,7 @@ class FightAfter {
     this.rejected = const [],
     this.summaries = const [],
     this.rolls = const [],
+    this.morale = const [],
   });
 
   final Fight fight;
@@ -699,10 +759,15 @@ class FightAfter {
   /// The attacks the engine rolled this turn, as the player is shown them.
   final List<String> rolls;
 
+  /// The morale rolls, with their numbers, for the director.
+  final List<String> morale;
+
   Map<String, dynamic> get payload => {
     'foes': [for (final foe in fight.foes) foe.json],
     if (fight.initiative.isNotEmpty) 'initiative': fight.initiative,
     if (fight.allies.isNotEmpty) 'allies': [...fight.allies],
+    if (fight.tested.isNotEmpty) 'tested': [...fight.tested],
+    if (morale.isNotEmpty) 'morale': morale,
     if (fight.quietTurns > 0) 'quiet_turns': fight.quietTurns,
     if (fight.heldBack > 0) 'held_back': fight.heldBack,
     'ended': ?ended,
@@ -722,6 +787,7 @@ FightAfter? fightAfter(
   MechanicalResult? mechanics,
   double? danger,
   List<String> rolls = const [],
+  List<String> morale = const [],
   bool attacked = false,
   bool moved = false,
   bool helpless = false,
@@ -805,6 +871,7 @@ FightAfter? fightAfter(
     foes,
     initiative: fight.initiative,
     allies: fight.allies,
+    tested: fight.tested,
     quietTurns: stirred ? 0 : fight.quietTurns + 1,
     heldBack: heldBack,
   );
@@ -835,6 +902,7 @@ FightAfter? fightAfter(
     fight: after,
     ended: ended,
     rolls: rolls,
+    morale: morale,
     appliedIds: applied,
     rejected: rejected,
     summaries: [
@@ -868,6 +936,8 @@ String? savedFightLine(Object? outcomes) {
   String told(Foe foe) =>
       '${foe.name}: ${foe.status}'
       '${foe.like == null ? ' (no listed creature fits: numbers guessed)' : ''}';
+  final morale = payload['morale'];
   return 'Fight. ${read.map(told).join('; ')}.'
+      '${morale is List ? [for (final line in morale) ' $line'].join() : ''}'
       '${ended is String ? ' Over: $ended.' : ''}';
 }

@@ -528,7 +528,11 @@ class DeviceTurnEngine {
         // The fight and this turn's attacks, already rolled (#1081).
         fight: fight == null
             ? null
-            : fightText(fight.fight, rolls: fight.round.rolls),
+            : fightText(
+                fight.fight,
+                rolls: fight.round.rolls,
+                broke: fight.round.broke.isNotEmpty,
+              ),
         // The hazards here, as this turn's roll left them (#1128).
         hazards: fight == null
             ? null
@@ -1081,6 +1085,8 @@ class DeviceTurnEngine {
         casters: rolled.casters,
         bonusesRolled: rolled.bonusesRolled,
         attacked: rolled.attacked,
+        broke: rolled.broke,
+        morale: rolled.morale,
       );
       if (fight != null) {
         fight = Fight(
@@ -1093,6 +1099,9 @@ class DeviceTurnEngine {
                       .copyWith(
                         spent: rolled.spent[foe.name],
                         target: rolled.targets[foe.name],
+                        tried: rolled.tried.contains(foe.name) ? true : null,
+                        broke: rolled.broke[foe.name],
+                        left: rolled.broke.containsKey(foe.name) ? true : null,
                       ),
                 _ => foe,
               },
@@ -1101,6 +1110,7 @@ class DeviceTurnEngine {
           heldBack: fight.heldBack,
           initiative: fight.initiative,
           allies: rolled.allies,
+          tested: rolled.tested,
         );
       }
     }
@@ -1929,6 +1939,7 @@ class DeviceTurnEngine {
             before: played.before,
             mechanics: mechanics,
             rolls: played.round.rolls,
+            morale: played.round.morale,
             attacked: played.round.attacked,
             moved: move.moved,
             helpless: _helpless(
