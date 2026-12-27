@@ -924,13 +924,18 @@ class DeviceTurnEngine {
     // A hazard goes off before the attacks (#1128).
     var hazardLines = const <String>[];
     final hurt = <String>{};
-    Future<void> harm(HazardRoll hazard, String key) async {
+    Future<void> harm(
+      HazardRoll hazard,
+      String key, {
+      bool drawn = false,
+    }) async {
       final harm = hazardHarm(
         hazard,
         key: key,
         characters: people,
         turnId: turnId,
         level: await _playerLevel(context),
+        drawn: drawn,
         npcsDie: context.campaign.isGameMaster,
         engineRules: context.engineRules,
         env: env,
@@ -961,7 +966,7 @@ class DeviceTurnEngine {
       ),
       _ => null,
     };
-    if (struck != null) await harm(struck.roll, struck.key);
+    if (struck != null) await harm(struck.roll, struck.key, drawn: true);
     final touched = {
       ...gifts.changed,
       ...hurt,
@@ -1306,6 +1311,10 @@ class DeviceTurnEngine {
         if (offered.isNotEmpty) companionCheckRequest(offered),
         if (hazards.isNotEmpty)
           hazardRequest(hazards, player: context.user?.name),
+        unsetHazardRequest(
+          listed: hazards.isNotEmpty,
+          player: context.user?.name,
+        ),
       ].join('\n\n'),
       playerInput: playerInput,
       sceneContext: [
@@ -1515,7 +1524,7 @@ class DeviceTurnEngine {
         saveSummary: summary,
       );
       trace.hazardMet =
-          '${meeting.how.name}: ${rolled.becomes?.name ?? 'unchanged'}';
+          '${meeting.unset ? 'unset' : meeting.how.name}: ${rolled.becomes?.name ?? 'unchanged'}';
       return rolled;
     }
 
@@ -1792,7 +1801,9 @@ class DeviceTurnEngine {
             known: savedHazards(existing, placeKey: placeKey),
             placeId: move.placeId,
             changed: {
-              if (check?.hazard case final met?) met.hazard.id: ?met.becomes,
+              // One nobody set has no ID, and is not kept.
+              if (check?.hazard case final met? when met.hazard.id.isNotEmpty)
+                met.hazard.id: ?met.becomes,
             },
             rolls: played?.hazardLines ?? const [],
             met: check?.hazard != null || played?.struck != null,

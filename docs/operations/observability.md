@@ -72,7 +72,7 @@ One per turn, in both provider modes, logged when the turn ends.
 | `fight_ended` | Why a fight ended this turn: `no foe left`, `the story ended it`, `the scene is safe` or `nothing more happened`. Empty when none did. |
 | `fight_rejection_reasons` | Why proposals about a fight were refused, as fixed phrases such as `it names no foe still fighting`. |
 | `hazards_set` | How many traps and hazards the turn set (#1128). |
-| `hazard_met` | How the action met a kept hazard and what came of it, as fixed words such as `triggers: sprung` or `searches: unchanged`. `ignored` for an answer the engine could not use, empty when it met none. |
+| `hazard_met` | How the action met a kept hazard and what came of it, as fixed words such as `triggers: sprung` or `searches: unchanged`. `unset: sprung` for one nobody had set, which the model described. `ignored` for an answer the engine could not use, empty when it met none. |
 | `hazard_rejection_reasons` | Why proposals of a hazard were refused, as fixed phrases such as `a hazard has no name`. |
 | `opening_drawn` | `true` when the engine drew how the story opens (narration variety). Only ever on an opening. |
 | `opening_idea_ms` | How long the call for openings took, in milliseconds. |

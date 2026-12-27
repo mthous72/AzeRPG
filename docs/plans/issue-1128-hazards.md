@@ -1,6 +1,6 @@
 # Issue #1128: traps and hazards the engine keeps
 
-Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 3 and 5 are built; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
+Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are built; step 4 has not been played on a live model; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
 
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
@@ -55,8 +55,8 @@ At most 4 hazards are live (`armed` or `found`) in one place, and a turn sets at
 1. **The story sets a trap.** The story reply may hold a `hazard` proposal with the fields above, except
    `id` and `state`. The engine checks it and gives it an ID. It cannot go off on the turn that sets it.
 2. **The check decision is told.** The live hazards of the current place are listed, for the referee only:
-   `H1: poison dart trap; set off by stepping on the loose flagstone; not found yet`. With none, the
-   request is exactly as today.
+   `H1: poison dart trap; set off by stepping on the loose flagstone; not found yet`. With none, it
+   is asked only for one nobody set (step 4).
 3. **It answers with an ID**, beside the check:
    `"hazard": {"id": "H1", "how": "triggers" | "searches" | "disarms", "character": "<name>"}`, or null.
    An ID that is not listed is ignored, and so is any number in the reply. An unknown character rolls
@@ -100,7 +100,9 @@ Each is its own pull request, with its own child issue.
 3. **Rolls (built):** `client/lib/engine/src/hazard_play.dart`. The list and the `hazard` answer in the check decision (`check_decision.dart`,
    `DeviceTurnEngine.decideCheck`), damage in `playRound`, and the narrator's text. The save after a badly
    failed disarm does not use a held die, such as Bardic Inspiration.
-4. **Traps nobody set**, described in the check decision.
+4. **Traps nobody set (built, wording not yet agreed):** the check decision may describe one the action sets off, with a
+   name, save, difficulty and severity but no ID (`unsetHazardRequest`). It is rolled as a stored one is, goes off
+   at once, and is not kept. This adds about 150 to 180 tokens to each check request in a campaign with rules.
 5. **Drawn hazards (built, wording agreed by the owner):** `client/lib/engine/src/drawn_hazards.dart`. When Encounters draws
    `hazard`, a table by terrain (AzeRPG's own values) names it and its save. It strikes that turn: the
    engine rolls the save and the harm before the narration, and it is over, so nothing is kept but the
@@ -129,7 +131,7 @@ Each is its own pull request, with its own child issue.
 | Merging two places keeps their hazards | Store test |
 | An invented ID, number or character changes nothing | Unit tests of the reply |
 | Retry gives the same dice | Provider test |
-| With no hazards, and in Story (no dice), the check request is the same as before | Prompt comparison |
+| With no hazards the check request lists none, and Story (no dice) makes no such request | Provider test |
 | The player is not shown a hazard that is not found | Provider test of the turn's shown lines |
 | A drawn hazard rolls a save (step 5) | Unit test of the table, provider test |
 | A locked door is in the prompt on a later visit (step 6) | Prompt test |

@@ -49,6 +49,20 @@ const hurtByTrap = {
 String story([List<Map<String, dynamic>> proposals = const []]) =>
     jsonEncode({'narration': 'Dust falls.', 'proposals': proposals});
 
+/// An answer that describes a trap nobody set, with [changes] to it.
+String describes([Map<String, Object?> changes = const {}]) => jsonEncode({
+  'check': null,
+  'hazard': {
+    'name': 'Pit Trap',
+    'how': 'triggers',
+    'ability': 'dexterity',
+    'difficulty': 'very_hard',
+    'severity': 'serious',
+    'character': 'Ari',
+    ...changes,
+  },
+});
+
 String meets(
   String how, {
   Object? check,
@@ -96,6 +110,32 @@ void main() {
       );
       expect(HazardAnswer.read('nonsense', [darts()]), isNull);
       expect(HazardAnswer.read(meets('triggers'), const []), isNull);
+    });
+
+    test('may describe one nobody set, which can only go off', () {
+      HazardAnswer? told(Map<String, Object?> changes, {bool listed = false}) =>
+          HazardAnswer.read(describes(changes), [if (listed) darts()]);
+      for (final listed in [false, true]) {
+        final answer = told({'damage': 90}, listed: listed)!;
+        expect(answer.unset, isTrue);
+        expect(answer.how, HazardMeeting.triggers);
+        expect(answer.hazard.name, 'Pit Trap');
+        expect(answer.hazard.severity, 'serious');
+      }
+      expect(told({'id': null, 'how': null})!.unset, isTrue);
+      expect(told({'id': 'H1'}, listed: true)!.unset, isFalse);
+      for (final bad in [
+        {'how': 'searches'},
+        {'how': 'disarms'},
+        {'name': ' '},
+        {'ability': 'luck'},
+        {'difficulty': '30'},
+        {'severity': '12'},
+        {'id': 'H7'},
+      ]) {
+        expect(told(bad), isNull, reason: '$bad');
+        expect(told(bad, listed: true), isNull, reason: '$bad');
+      }
     });
 
     test('the difficulty is the hazard\'s, and a skill the model\'s', () {
@@ -263,7 +303,8 @@ void main() {
       expect(
         requests.first.first,
         contains(
-          hazardRequest([darts(difficulty: 'very_hard')], player: 'Ari'),
+          '${hazardRequest([darts(difficulty: 'very_hard')], player: 'Ari')}'
+          '\n\n${unsetHazardRequest(listed: true)}',
         ),
       );
       expect(played.shown.first, contains('Dexterity saving throw'));
@@ -394,11 +435,49 @@ void main() {
       },
     );
 
-    test('with none here the check is asked as before, and a Story campaign '
+    test('one nobody set goes off once, and is not kept', () async {
+      await start(difficulty: 'nonsense');
+      final played = await play([
+        describes(),
+        // The model adds damage of its own, and sets it as a trap.
+        story([hurtByTrap, setTrap('hard')]),
+      ], id: 't2');
+      expect(played.trace.hazardMet, 'unset: sprung');
+      expect(played.shown.first, contains('Dexterity saving throw'));
+      expect(played.shown[1], startsWith('Pit Trap goes off: '));
+      final left = await hitPoints();
+      expect(left, inInclusiveRange(28, 39));
+      expect(requests[1].first, contains('Ari sets off the Pit Trap'));
+      final turns = await store().listTurns(campaignId);
+      expect(savedHazards(turns, placeKey: placeKey), isEmpty);
+      expect(TurnRecord.fromJson(turns.last).checks, played.shown.take(2));
+
+      await store().undoLastTurn(campaignId);
+      expect(await hitPoints(), 40);
+    });
+
+    test('one described badly, or for nobody known, rolls nothing', () async {
+      await start(difficulty: 'nonsense');
+      for (final (n, bad) in [
+        describes({'severity': '40 damage'}),
+        describes({'character': 'Zorblax'}),
+      ].indexed) {
+        final played = await play([bad, story()], id: 'bad$n');
+        expect(played.trace.hazardMet, 'ignored');
+        expect(played.shown, isEmpty);
+        expect(await hitPoints(), 40);
+      }
+    });
+
+    test('with none here one may still be described, and a Story campaign '
         'is told of none', () async {
       await start(difficulty: 'nonsense');
       await play(['{"check": null}', story()], id: 't2');
-      expect(requests.first.join(), isNot(contains('azard')));
+      expect(
+        requests.first.first,
+        contains(unsetHazardRequest(listed: false, player: 'Ari')),
+      );
+      expect(requests.first.join(), isNot(contains('Hazards here')));
       expect(requests[1].join(), contains(hazardContract));
       expect(requests[1].join(), isNot(contains('Hazards here')));
 

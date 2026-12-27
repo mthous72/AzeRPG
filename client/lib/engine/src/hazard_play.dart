@@ -48,6 +48,16 @@ String hazardRequest(List<Hazard> here, {String? player}) =>
     '${player == null ? '' : '"character" is who does it: the player\'s "I" is $player. Name someone else only when the action says they do it.\n'}'
     'Being near one, or avoiding a found one, is null. For "triggers", "check" is null: the engine rolls the save. Never state a roll, a result or damage.';
 
+/// Asks the check decision to describe a hazard the action sets off that
+/// nobody set, so that the engine rolls it too. [listed] is whether
+/// [hazardRequest] is asked as well, and [player] as there.
+String unsetHazardRequest({required bool listed, String? player}) =>
+    '${listed ? 'When the action sets off a trap or hazard that is not listed, "hazard" is instead:\n' : 'Also add "hazard" to the same JSON object. It is null, unless the action sets off a trap or hazard:\n'}'
+    '{"name": "<short name>", "how": "triggers", "ability": "<ability of the saving throw>", "difficulty": "<difficulty>", "severity": "<minor, serious or deadly>", "character": "<name>"}\n'
+    'Use this only when the action itself says that one is set off, or does what "What just happened" shows would set one off. Never make one up because a place seems dangerous. An attack, a creature or a risky feat such as a climb or a jump is not a hazard.\n'
+    '${listed || player == null ? '' : '"character" is who does it: the player\'s "I" is $player. Name someone else only when the action says they do it.\n'}'
+    'Then "check" is null: the engine rolls the save. Never state a roll, a result or damage.';
+
 /// How an action meets a hazard.
 enum HazardMeeting { triggers, searches, disarms }
 
@@ -61,16 +71,19 @@ class HazardAnswer {
   /// Who meets it, as the model wrote it, or null when it named nobody.
   final String? character;
 
+  /// Whether nobody set it: the model described it (see [describedHazard]).
+  bool get unset => hazard.id.isEmpty;
+
   /// Reads the `hazard` of a check decision's reply, [raw]. Null when it
   /// meets none of [here], or in a way it cannot: only a found hazard is
-  /// disarmed, and one already found is not found again. [ignored] is told
-  /// of an answer that is not used.
+  /// disarmed, and one already found is not found again. One with no ID that
+  /// is described in full is a hazard nobody set, which can only go off.
+  /// [ignored] is told of an answer that is not used.
   static HazardAnswer? read(
     String raw,
     List<Hazard> here, {
     void Function()? ignored,
   }) {
-    if (here.isEmpty) return null;
     final Object? payload;
     try {
       payload = pyJsonDecode(decisionText(raw));
@@ -90,18 +103,26 @@ class HazardAnswer {
       final how = HazardMeeting.values
           .where((one) => one.name == word('how').toLowerCase())
           .firstOrNull;
+      final who = answer['character'];
+      // Anything but a name is a character nobody knows.
+      final character = who == null ? null : '$who';
+      if (word('id').isEmpty &&
+          (how == HazardMeeting.triggers || word('how').isEmpty)) {
+        final described = describedHazard(answer);
+        if (described != null) {
+          return HazardAnswer(
+            described,
+            HazardMeeting.triggers,
+            character: character,
+          );
+        }
+      }
       final found = hazard?.state == HazardState.found;
       if (hazard != null &&
           how != null &&
           (how == HazardMeeting.triggers ||
               found == (how == HazardMeeting.disarms))) {
-        final who = answer['character'];
-        return HazardAnswer(
-          hazard,
-          how,
-          // Anything but a name is a character nobody knows.
-          character: who == null ? null : '$who',
-        );
+        return HazardAnswer(hazard, how, character: character);
       }
     }
     ignored?.call();
@@ -226,13 +247,14 @@ class HazardRoll {
 /// The harm of [roll]'s hazard to [key], one of [characters]: all of it, or
 /// half with a save made. The dice are the turn's own, so a turn tried again
 /// does the same. [lines] are what the player is shown. One an encounter
-/// brought was never set, and so is not said to go off.
+/// brought ([drawn]) was never set, and so is not said to go off.
 ({MechanicalResult? result, List<String> lines}) hazardHarm(
   HazardRoll roll, {
   required String key,
   required Map<String, MechanicalCharacter> characters,
   required String turnId,
   int? level,
+  bool drawn = false,
   bool npcsDie = false,
   EngineRules engineRules = EngineRules.standard,
   EngineEnv env = const EngineEnv(),
@@ -257,7 +279,7 @@ class HazardRoll {
     lines: [
       ?roll.saveSummary,
       [
-        '${roll.hazard.name}${roll.hazard.id.isEmpty ? '' : ' goes off'}: '
+        '${roll.hazard.name}${drawn ? '' : ' goes off'}: '
             '${amount < 1 ? 'no damage' : '$amount damage'}'
             '${roll.saved! ? ', halved by the save' : ''}.',
         for (final outcome in result?.outcomes ?? const []) outcome.summary,
