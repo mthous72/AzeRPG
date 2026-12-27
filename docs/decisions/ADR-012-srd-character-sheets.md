@@ -98,3 +98,14 @@ Parts of points 5 and 6 are out of date:
 - Conditions and armor give advantage or disadvantage (#571).
 - NPCs in game master stories roll checks and have hit points, conditions and death saves (#784).
 - In D&D 5e campaigns the engine rolls attacks, damage and healing in fights (#1081).
+
+## Amendment: the rules text to decide from (2026-12-26)
+
+A question of a D&D 5e rule or mechanic is decided from the SRD 5.2.1 text in
+[mthous72/dnd-5e-srd-markdown](https://github.com/mthous72/dnd-5e-srd-markdown), read before the
+decision is made (owner, 2026-12-26). The issue, plan or pull request names the file and section it
+used, and says so when the SRD has no rule and the value is AzeRPG's own.
+
+Point 1 is unchanged: the bundled data comes from Open5e `srd-2024`, and nothing from the reference
+is bundled. Which file answers which question is in
+[srd-data-sources.md](../architecture/srd-data-sources.md#rules-reference-for-decisions).

@@ -28,7 +28,10 @@ for character sheets, rule lookups or engine data.
 - **D&D 5e (2024) SRD 5.2.1**
   ([downfallx/dnd-5e-srd-markdown](https://github.com/downfallx/dnd-5e-srd-markdown)):
   the full 2024 Creative Commons ruleset, including 12 classes, 500+ spells
-  and 400+ monsters, in GitHub-flavored Markdown.
+  and 400+ monsters, in GitHub-flavored Markdown. The fork
+  [mthous72/dnd-5e-srd-markdown](https://github.com/mthous72/dnd-5e-srd-markdown)
+  is the text AzeRPG's D&D 5e rules decisions are read from (2026-12-26): see
+  [srd-data-sources.md](../architecture/srd-data-sources.md#rules-reference-for-decisions).
 - **D&D 5e (2024) structured JSON**
   ([adkinn/srd-5.2.1](https://github.com/adkinn/srd-5.2.1)): 5.2.1 monsters
   and conditions in schema-validated JSON, with a local Model Context Protocol

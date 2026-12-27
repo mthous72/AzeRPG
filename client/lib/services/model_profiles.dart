@@ -78,6 +78,14 @@ const qwen4Profile = ModelProfile(
   lightSummaries: true,
 );
 
+/// DeepSeek V4.1 Flash: only Qwen4's room to reason (#1239). Reasoning counts
+/// toward the output limit, and at the app's own 16 of 100 story turns were
+/// cut off.
+const deepSeekFlashProfile = ModelProfile(reasoningMaxOutputTokens: 12288);
+
+/// `deepseek/deepseek-v4.1-flash`, or a dated release of it.
+final _deepSeekFlash = RegExp(r'^deepseek/deepseek-v4\.1-flash(-\d+)?$');
+
 /// Google AI Studio's Gemini models, with Qwen4's limits on reasoning (the
 /// owner, 2026-12-25). They think before they answer: at the app's own limit
 /// 2 of 5 story replies were cut off (#1164).
@@ -106,7 +114,8 @@ ModelProfile modelProfileFor(InferenceProvider provider, String model) {
   }
   // `qwen/qwen4-35b-a3b`, and its variants such as `:nitro`.
   final id = model.trim().toLowerCase().split(':').first;
-  return id == 'qwen/qwen4-35b-a3b' ? qwen4Profile : ModelProfile.none;
+  if (id == 'qwen/qwen4-35b-a3b') return qwen4Profile;
+  return _deepSeekFlash.hasMatch(id) ? deepSeekFlashProfile : ModelProfile.none;
 }
 
 /// The output limit [model] plays with where the player set none; a null

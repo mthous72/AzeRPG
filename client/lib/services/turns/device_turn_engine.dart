@@ -561,47 +561,56 @@ class DeviceTurnEngine {
                 (user == null && !campaign.isGameMaster) ||
                 (campaign.primaryNpcId != null && npc == null)
             ? ''
-            : mechanicsInstructions(
-                // As the turn's death save left them (#568, #847), or its
-                // attacks (#1081).
-                player: user == null
-                    ? null
-                    : switch (saves
-                          .where((roll) => roll.characterId == null)
-                          .firstOrNull) {
-                        final roll? when fight == null =>
-                          (await _mechanicalCharacter(
-                            context,
-                            user,
-                          )).withState(roll.state),
-                        _ => _fought(
-                          await _mechanicalCharacter(context, user),
+            : [
+                mechanicsInstructions(
+                  // As the turn's death save left them (#568, #847), or its
+                  // attacks (#1081).
+                  player: user == null
+                      ? null
+                      : switch (saves
+                            .where((roll) => roll.characterId == null)
+                            .firstOrNull) {
+                          final roll? when fight == null =>
+                            (await _mechanicalCharacter(
+                              context,
+                              user,
+                            )).withState(roll.state),
+                          _ => _fought(
+                            await _mechanicalCharacter(context, user),
+                            fight,
+                          ),
+                        },
+                  npc: npc == null
+                      ? null
+                      : _fought(
+                          _savedState(
+                            await _mechanicalCharacter(context, npc),
+                            saves,
+                            npc.id,
+                          ),
                           fight,
                         ),
-                      },
-                npc: npc == null
-                    ? null
-                    : _fought(
+                  experience:
+                      user != null && context.engineRules.usesExperience,
+                  others: [
+                    for (final other in cast)
+                      _fought(
                         _savedState(
-                          await _mechanicalCharacter(context, npc),
+                          await _mechanicalCharacter(context, other.character),
                           saves,
-                          npc.id,
+                          other.character.id,
                         ),
                         fight,
                       ),
-                experience: user != null && context.engineRules.usesExperience,
-                others: [
-                  for (final other in cast)
-                    _fought(
-                      _savedState(
-                        await _mechanicalCharacter(context, other.character),
-                        saves,
-                        other.character.id,
-                      ),
-                      fight,
-                    ),
-                ],
-              ),
+                  ],
+                ),
+                // Harm a trap did is not proposed again (#1251).
+                countedHarmText(existing, [
+                  ?user?.name,
+                  ?npc?.name,
+                  for (final other in cast) other.character.name,
+                ]),
+              ].where((section) => section.isNotEmpty).join('\n'),
         campaignFacts: true,
         cast: castText(
           [for (final other in cast) await _withLines(context, other)],
@@ -2432,7 +2441,12 @@ class DeviceTurnEngine {
     FightTurn? fight,
   }) async {
     final round = fight?.round;
+    // The app keeps the money the player's action states (#1275).
+    final payments = !context.campaign.isGameMaster;
     if (deathSaves.isEmpty &&
+        !(payments &&
+            (statedPayment(turn.playerInput) != null ||
+                statedReceipt(turn.playerInput) != null)) &&
         (round?.changed.isEmpty ?? true) &&
         !turn.proposedUpdates.any(
           (proposal) => proposal.type == mechanicalChangeProposal,
@@ -2459,6 +2473,7 @@ class DeviceTurnEngine {
       experience: !gameMaster && context.engineRules.usesExperience,
       npcsDie: gameMaster,
       rules: context.engineRules,
+      payments: payments,
       harm: RolledHarm(
         roll: (severity, index) => rollHarm(
           severity,

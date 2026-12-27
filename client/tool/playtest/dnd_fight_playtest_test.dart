@@ -139,6 +139,22 @@ const _scenarios = <String, _Scenario>{
           'Brann holds out to me as a gift.',
     ],
   ),
+  // A price in silver or copper costs that much (#1275). Count the turns
+  // whose money change shown matches the coin in the story.
+  'coins': (
+    title: 'Small change',
+    playerHp: null,
+    lines: [
+      'At the market stall I buy a loaf of bread for the two copper pieces the '
+          'baker asks.',
+      'I pay the innkeeper five silver for a room and a hot supper.',
+      'I buy a coil of rope from the chandler for the one gold piece he asks.',
+      'I pay the ferryman his fare, one gold and five silver, and we cross.',
+      'I buy a sack of oats from the stablehand and pay him exactly what he '
+          'asks.',
+      'A grateful pilgrim presses three silver into my hand and I pocket them.',
+    ],
+  ),
   'down': (
     title: 'The player character goes down',
     playerHp: 1,

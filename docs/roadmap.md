@@ -8,7 +8,7 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 
 | Milestone | Status | What it covers | Open issues |
 |-----------|--------|----------------|-------------|
-| M0 — Foundation | Done | Repository conventions, application shells, configuration, test harness, architecture decisions, and the local check script (`pwsh tools/check.ps1`). GitHub Actions is turned off; checks run locally. | — |
+| M0 — Foundation | Done | Repository conventions, application shells, configuration, test harness, architecture decisions, and the local check script (`pwsh tools/check.ps1`). GitHub Actions runs the format, analysis and tests of each pull request. | — |
 | M1 — First Playable Session | Done | Campaign storage, character creation, a primary NPC, OpenRouter streaming, and the first playable turn. | — |
 | M2 — Character System | Done | Markdown, JSON and PNG card import; validation; repair; provenance; NPC management. | — |
 | M3 — Living Campaign | Done | Campaign briefs, Acts, scenes, beats, outline review, adaptive progression and pacing, run by the on-device engine ([ADR-009](decisions/ADR-009-engine-on-device.md)). | — |
@@ -60,7 +60,7 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 
 The owner sets the order. This order was set on 2026-12-26: Google Play work waits until the owner is at their PC. Relationship play still comes before new D&D 5e features, because Relationship is the default for new campaigns (#1067); the D&D 5e items under Now are the traps work in progress and faults that affect play. Three epics are open: relationship play with depth (#1140), D&D 5e mechanics for a full adventure (#1108) and a Get started page (#1163).
 
-Story (no dice) is about the adventure and telling an interactive story: its rolls guide the story and are not rules (owner, 2026-12-26). So engine logic there covers when something happens and where the outline stands, and the model decides what happens. Strict rules and SRD tables are for D&D 5e campaigns.
+Story (no dice) is about the adventure and telling an interactive story: its rolls guide the story and are not rules (owner, 2026-12-26). So engine logic there covers when something happens and where the outline stands, and the model decides what happens. Strict rules and SRD tables are for D&D 5e campaigns. A question of a D&D 5e rule or mechanic is decided from the SRD 5.2.1 text in [mthous72/dnd-5e-srd-markdown](https://github.com/mthous72/dnd-5e-srd-markdown) (owner, 2026-12-26): see [srd-data-sources.md](architecture/srd-data-sources.md#rules-reference-for-decisions). The open D&D 5e issues name the files to read.
 
 Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on Qwen4 35B and DeepSeek V4.1 Flash are allowed; any other paid run needs the owner's go-ahead.
 
@@ -73,7 +73,7 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
    - Build the signed Android and Windows builds on the release computer.
    - Check by hand: the database upgrade on a phone with real campaigns, saved keys after the `flutter_secure_storage` upgrade (#1171, [plan](plans/issue-590-secure-storage-upgrade.md)), and the Memory enhancement download (#1228).
 2. **Traps and hazards (#1128):** all six steps are built. A claimed key can still be accepted when the story only mentions one, and a secret is now and then given away. A check of the narration for a hidden trap's name is proposed in a comment on the issue.
-3. **D&D 5e faults:** the story can add a trap's damage again a turn or two later (#1251, in progress), and a price in silver or copper is charged as gold (#1275). With DeepSeek V4.1 Flash, traps stop getting a roll late in a campaign (#1238), which the kept traps of #1128 are meant to fix, and story replies can hit the output limit with reasoning on (#1239). The story contradicting the dice is #1111.
+3. **D&D 5e faults:** the story could add a trap's damage again a turn or two later; it is now told the harm is counted (#1251). A price in silver or copper is now charged in its own coin (#1275). With DeepSeek V4.1 Flash, traps stop getting a roll late in a campaign (#1238), which the kept traps of #1128 are meant to fix. Story replies hit the output limit with reasoning on until the model was given a larger one (#1239). The story contradicting the dice is #1111.
 
 ### Next: finish what has merged
 

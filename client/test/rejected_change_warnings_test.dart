@@ -102,7 +102,7 @@ void main() {
 
     expect(messages(played.warnings), [
       'The story changed the gold of Mira, but the engine did not apply it: '
-          'the character has too little gold.',
+          'the character has too little money.',
     ]);
   });
 

@@ -348,6 +348,8 @@ void main() {
       expect((await trap()).state, HazardState.sprung);
       expect(requests[1].first, contains('Ari sets off the Dart Trap'));
       expect(requests[1].first, isNot(contains('Hazards here.')));
+      // Not yet on the turn the trap goes off.
+      expect(requests[1].join(), isNot(contains('Already counted')));
       // Shown again when the campaign is opened.
       final turns = await store().listTurns(campaignId);
       expect(TurnRecord.fromJson(turns.last).checks, played.shown.take(2));
@@ -357,6 +359,8 @@ void main() {
       await play([meets('triggers'), story()], id: 't3');
       expect(requests.first.join(), isNot(contains('Hazards here')));
       expect(await hitPoints(), 40 - amount);
+      // The story is told the harm is counted (#1251).
+      expect(requests.last.join(), contains('Already counted: Ari was hurt'));
 
       // Undone and tried again, it rolls the same.
       await store().undoLastTurn(campaignId);
