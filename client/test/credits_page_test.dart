@@ -336,6 +336,36 @@ void main() {
       expect(find.textContaining('It was copied'), findsOneWidget);
     });
 
+    testWidgets('the support link opens the Ko-fi page', (tester) async {
+      final opened = <Uri>[];
+      await pumpBook(
+        tester,
+        const Size(1280, 800),
+        CreditsPage(
+          name: 'AzeRPG',
+          version: '1.2.3',
+          legalese: _legalese,
+          openLink: (uri) async {
+            opened.add(uri);
+            return true;
+          },
+        ),
+      );
+
+      final link = _onPage(
+        _page0,
+        find.byKey(const Key('credits-support-link')),
+      );
+      expect(link, findsOneWidget);
+      expect(find.textContaining('a gift unlocks nothing'), findsOneWidget);
+
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(opened, [Uri.parse(supportUrl)]);
+      expect(Uri.parse(supportUrl).host, 'ko-fi.com');
+    });
+
     testWidgets('the app\'s own license is the first entry, in full (#662)', (
       tester,
     ) async {

@@ -21,6 +21,11 @@ const appLicenseNotice =
     'AzeRPG is free software under the GNU AGPL-3.0. '
     'Copyright (C) 2026 the AzeRPG authors.';
 
+/// The developer's Ko-fi page, for a player who wants to give something.
+/// A gift unlocks nothing in the app: that is what keeps the link within
+/// Google Play's payments policy (a tip that grants no digital content).
+const supportUrl = 'https://ko-fi.com/mhou7272';
+
 /// The packages in [entries] with their licences, sorted by name without
 /// case. An entry that names several packages is listed under each, as
 /// Flutter's license page lists it.
@@ -55,7 +60,7 @@ class CreditsPage extends StatefulWidget {
 
   final String name, version, legalese;
 
-  /// Opens the source link. Tests pass a fake.
+  /// Opens the source and support links. Tests pass a fake.
   final LinkOpener openLink;
 
   /// Checks for updates (#775). Without one, or when it is off (a
@@ -90,10 +95,10 @@ class _CreditsPageState extends State<CreditsPage> {
     }
   }
 
-  Future<void> _openSource() async {
-    if (await widget.openLink(Uri.parse(appSourceUrl))) return;
+  Future<void> _open(String url) async {
+    if (await widget.openLink(Uri.parse(url))) return;
     // No browser could take it: the player can still paste it in one.
-    await Clipboard.setData(const ClipboardData(text: appSourceUrl));
+    await Clipboard.setData(ClipboardData(text: url));
     if (mounted) {
       context.showMessage(
         'The link could not be opened. It was copied: paste it in your '
@@ -150,9 +155,23 @@ class _CreditsPageState extends State<CreditsPage> {
           alignment: AlignmentDirectional.centerStart,
           child: TextButton.icon(
             key: const Key('credits-source-link'),
-            onPressed: _openSource,
+            onPressed: () => unawaited(_open(appSourceUrl)),
             icon: const Icon(Icons.open_in_new),
             label: const Text('Source code at github.com/mthous72/AzeRPG'),
+          ),
+        ),
+        const SizedBox(height: StorybookSpacing.small),
+        const Text(
+          'AzeRPG is free, and a gift unlocks nothing. If you enjoy it and '
+          'want to give something, thank you.',
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: const Key('credits-support-link'),
+            onPressed: () => unawaited(_open(supportUrl)),
+            icon: const Icon(Icons.coffee),
+            label: const Text('Buy me a coffee on Ko-fi'),
           ),
         ),
         const SizedBox(height: StorybookSpacing.small),
