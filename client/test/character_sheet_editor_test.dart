@@ -193,7 +193,7 @@ void main() {
       expect(mechanical['conditions'], ['tired']);
       expect(mechanical['languages'], ['Common']);
       expect((mechanical['saving_throws'] as Map)['strength'], 5);
-      expect(mechanical['resources'], {'gold': 5});
+      expect(mechanical['resources'], {'gold': 5, 'second_wind': 2});
       MechanicalState.validate(mechanical);
       Character.validate(saved);
       final extensions = saved['extensions'] as Map<String, dynamic>;

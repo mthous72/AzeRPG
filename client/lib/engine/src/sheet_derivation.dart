@@ -46,6 +46,7 @@ library;
 
 import 'ability_generation.dart';
 import 'character_sheet.dart';
+import 'class_resources.dart';
 import 'errors.dart';
 import 'held_bonuses.dart';
 import 'models.dart';
@@ -85,6 +86,7 @@ class SheetStats {
     this.casting = const [],
     this.casterLevel = 0,
     this.bardicInspiration,
+    this.classResources = const {},
     required this.proficiencies,
     required this.inventory,
     required this.features,
@@ -145,6 +147,10 @@ class SheetStats {
   /// A bard's uses of Bardic Inspiration and the size of its die (#1086);
   /// null for a character who is no bard.
   final ({int uses, int die})? bardicInspiration;
+
+  /// The most uses of each limited-use class feature (#1133), by resource
+  /// key.
+  final Map<String, int> classResources;
   final List<String> proficiencies;
 
   /// `Name`, `Name (x20)`, then `<n> GP`; equipped items first.
@@ -410,6 +416,7 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
         die: bardicInspirationDie(level),
       ),
     },
+    classResources: classResourcesOf(sheet),
     proficiencies: proficiencies,
     inventory: inventory,
     features: [...species.traits, 'Origin feat: ${background.feat}'],
@@ -509,7 +516,12 @@ Map<String, dynamic> sheetMechanical(
       key.startsWith(spellSlotResourcePrefix) ||
       key.startsWith(pactSlotResourcePrefix) ||
       key.startsWith(hitDiceResourcePrefix) ||
-      key == bardicInspirationResource;
+      key == bardicInspirationResource ||
+      classResourceKeys.contains(key) ||
+      // One typed by hand under another spelling.
+      stats.classResources.containsKey(
+        key.trim().toLowerCase().replaceAll(RegExp(r'[\s-]+'), '_'),
+      );
   final resources = <String, dynamic>{
     for (final entry in ((existing['resources'] as Map?) ?? const {}).entries)
       if (!derivedKey(entry.key as String)) entry.key as String: entry.value,
@@ -523,6 +535,7 @@ Map<String, dynamic> sheetMechanical(
       for (final entry in stats.hitDiceBySize.entries)
         '$hitDiceResourcePrefix${entry.key}': entry.value,
     bardicInspirationResource: ?stats.bardicInspiration?.uses,
+    ...stats.classResources,
   };
   final current = existing['hit_points_current'];
   final maximum = stats.hitPointsMaximum < 0 ? 0 : stats.hitPointsMaximum;

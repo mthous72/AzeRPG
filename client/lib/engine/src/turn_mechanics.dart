@@ -11,7 +11,9 @@ import 'conditions.dart';
 import 'death_saves.dart';
 import 'engine_rules.dart';
 import 'experience.dart';
-import 'fight_round.dart' show HealingCost, healsWithSlot, isHealingPotion;
+import 'class_resources.dart';
+import 'fight_round.dart'
+    show HealingCost, healsWithSlot, healsWithUse, isHealingPotion;
 import 'held_bonuses.dart';
 import 'inventory.dart';
 import 'mechanics.dart';
@@ -526,6 +528,15 @@ MechanicalResult applyMechanicalProposals(
           '${proposal.payload['resource']}'.toLowerCase().contains('slot')) {
         return true;
       }
+      if (kind == resourceSpentChange &&
+          healsWithUse(using) &&
+          resourceKey(
+                current[spender]!.state,
+                '${proposal.payload['resource']}',
+              ) ==
+              secondWindResource) {
+        return true;
+      }
       if (kind == itemUsedChange &&
           isHealingPotion('${proposal.payload['item']}', using)) {
         return true;
@@ -601,14 +612,18 @@ MechanicalResult applyMechanicalProposals(
             current[from] = caster.withState(dose.cost.pay(caster.state));
             changed.add(from);
             if (dose.cost.slot != null) casts[once] = dose.cost.slotLevel;
+            final state = current[from]!.state;
             outcomes.add(
-              MechanicalOutcome(
-                from,
-                dose.cost.potion == null
-                    ? '${caster.name} spends a level ${dose.cost.slotLevel} '
-                          'spell slot.'
-                    : '${caster.name} uses ${dose.cost.potion}.',
-              ),
+              MechanicalOutcome(from, switch (dose.cost) {
+                HealingCost(:final potion?) => '${caster.name} uses $potion.',
+                HealingCost(:final use?) =>
+                  '${caster.name} uses ${resourceWords(use, 1)} '
+                      '(${state.remainingResources[use]} of '
+                      '${state.resources[use]} left).',
+                _ =>
+                  '${caster.name} spends a level ${dose.cost.slotLevel} '
+                      'spell slot.',
+              }),
             );
           };
         }
@@ -1315,6 +1330,12 @@ _RestChange _readRest(
             key != bardicInspirationResource &&
             (state.resourcesSpent[key] ?? 0) > 0,
       );
+      final features = [
+        for (final key in {...shortRestRegainsOne, ...shortRestRegainsAll})
+          if ((state.resourcesSpent[key] ?? 0) >
+              (result.state.resourcesSpent[key] ?? 0))
+            resourceWords(key, 1),
+      ];
       final inspiration =
           before.shortRestResources.contains(bardicInspirationResource) &&
           (state.resourcesSpent[bardicInspirationResource] ?? 0) > 0;
@@ -1332,6 +1353,7 @@ _RestChange _readRest(
                 ? 'Pact slots restored.'
                 : 'Spell slots restored.',
           if (inspiration) 'Bardic Inspiration restored.',
+          if (features.isNotEmpty) 'Regained: ${features.join(', ')}.',
         ].join(' '),
       );
     default:

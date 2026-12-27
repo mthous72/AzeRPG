@@ -116,7 +116,7 @@ void main() {
         sheetMechanical(deriveSheet(fighter, loadSrdRules()), {
           'resources': {bardicInspirationResource: 3, 'luck': 1},
         })['resources'],
-        {'luck': 1},
+        {'luck': 1, secondWindResource: 2},
       );
     });
 
