@@ -246,6 +246,9 @@ class _Turn {
   String tokens = '';
   String? failed;
 
+  /// The errors after which the turn was sent again.
+  final errors = <String>[];
+
   /// What a person at the screen sees of it.
   String get seen => [
     'You: $input',
@@ -507,7 +510,9 @@ void main() {
         ..writeln()
         ..writeln(
           '${played.length} of $wanted turns: $ended. '
-          '${played.where((turn) => turn.failed != null).length} failed. '
+          '${played.where((turn) => turn.failed != null).length} failed, '
+          '${played.where((turn) => turn.errors.isNotEmpty).length} showed an '
+          'error at least once. '
           'Through ${provider.id}. Cost: \$${purse.spent.toStringAsFixed(2)} '
           'of \$${limit.toStringAsFixed(2)}.',
         )
@@ -535,6 +540,7 @@ void main() {
           ..writeln('- Shown: ${turn.shown.join(' / ')}')
           ..writeln('- Status: ${turn.status.join(' / ')}')
           ..writeln('- Engine: ${turn.engine}')
+          ..writeln('- Errors: ${turn.errors.join(' / ')}')
           ..writeln('- Tokens written, by request: ${turn.tokens}')
           ..writeln('- Check decision: ${turn.decision}')
           ..writeln('- Player\'s notes: ${turn.notes.replaceAll('\n', ' ')}');
@@ -622,6 +628,7 @@ void main() {
           break;
         } on TurnStreamException catch (error) {
           turn.failed = clean(error.message);
+          turn.errors.add('${turn.failed} (${error.code})');
           final refused = const [401, 403].contains(error.httpStatus);
           if (purse.empty || refused || attempt >= 3) {
             failures = refused ? 3 : failures + 1;
