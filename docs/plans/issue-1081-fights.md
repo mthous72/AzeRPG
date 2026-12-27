@@ -93,6 +93,9 @@ severe a fall or a trap is. XP and treasure are awards, not rolls.
 - A foe the story gives no target keeps to one until they drop, among the player character and the
   companions who have attacked in this fight (#1117, AzeRPG's own). No request decides it, and a
   companion who only watches or heals is left alone.
+- A foe may flee or surrender (#1118, AzeRPG's own): a d20 and its Wisdom save against 10, once for
+  its side when half of it or its leader is gone, and once for itself below half its hit points.
+  Constructs, oozes and mindless undead and plants never break.
 - Initiative is rolled once as each comes into the fight, once for each kind of foe, and the round
   follows it (#1116). Surprise is not tracked. A tie goes to the characters (AzeRPG's own).
 - A drawn group is still of one kind. Mixed groups are left in #1081.

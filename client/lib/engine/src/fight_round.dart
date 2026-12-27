@@ -291,6 +291,9 @@ class _Form {
   final String extraType;
 }
 
+/// What a morale roll must reach for a foe to stay (#1118).
+const moraleDc = 10;
+
 /// What the turn's attacks did.
 class FightRound {
   const FightRound({
@@ -303,7 +306,24 @@ class FightRound {
     this.spent = const {},
     this.targets = const {},
     this.allies = const {},
+    this.broke = const {},
+    this.tried = const {},
+    this.tested = const {},
+    this.morale = const [],
   });
+
+  /// The foes that broke this round, by name: [Foe.fled] or
+  /// [Foe.surrendered].
+  final Map<String, String> broke;
+
+  /// The foes that tested their nerve for their own wounds.
+  final Set<String> tried;
+
+  /// What the side has tested its nerve for (see [Fight.tested]).
+  final Set<String> tested;
+
+  /// Each morale roll, with its numbers, for the director.
+  final List<String> morale;
 
   /// Whom each foe that attacked is fighting, by the foe's name.
   final Map<String, String> targets;
@@ -358,6 +378,12 @@ class FightRound {
 /// master story, which has no player character. The SRD leaves a monster's
 /// target to the game master, so this is AzeRPG's own.
 ///
+/// A foe tests its nerve in its turn (#1118): a d20 and its Wisdom save
+/// against [moraleDc], once for its side when half of it is gone or its leader
+/// (the one with clearly the most hit points) is, and once for itself below
+/// half its hit points. Failing by 5 or more it surrenders, otherwise it
+/// flees, in place of its attack. The SRD has no morale rule: AzeRPG's own.
+///
 /// A trap the plan has attack (see [isTrapName], #1237) rolls one ordinary
 /// attack at the end of the round, unless [trapsAttack] is false. It is no foe:
 /// nothing of it is kept.
@@ -396,6 +422,10 @@ FightRound rollRound(
   final spent = <String, bool>{};
   final aimed = <String, String>{};
   final allies = {...?fight?.allies};
+  final broke = <String, String>{};
+  final tried = <String>{};
+  final tested = {...?fight?.tested};
+  final morale = <String>[];
 
   String? find(String named) {
     final wanted = named.toLowerCase();
@@ -655,6 +685,59 @@ FightRound rollRound(
     }
   }
 
+  // Rolls [die] against the nerve of [foe], which breaks when it falls short.
+  void nerve(Foe foe, int die) {
+    final wisdom =
+        foe.saves.elementAtOrNull(checkAbilities.indexOf('wisdom')) ?? 0;
+    final total = die + wisdom;
+    final how = total >= moraleDc
+        ? null
+        : total <= moraleDc - 5
+        ? Foe.surrendered
+        : Foe.fled;
+    final does = switch (how) {
+      Foe.surrendered => 'surrenders',
+      Foe.fled => 'flees',
+      _ => 'stays',
+    };
+    morale.add(
+      'Morale: ${foe.name} $die ${_plus(wisdom)} = $total against $moraleDc, $does.',
+    );
+    if (how == null) return;
+    broke[foe.name] = how;
+    rolls.add('${foe.name} $does.');
+  }
+
+  // Whether anything has turned against [foe]'s side, or against [foe].
+  void testNerve(Foe foe) {
+    final all = fight!.foes;
+    bool stands(Foe one) =>
+        now.containsKey(one.name) &&
+        up(one.name) &&
+        !broke.containsKey(one.name);
+    final standing = all.where(stands).toList();
+    final most = all.map((one) => one.maximum).reduce(math.max);
+    final leaders = all.where((one) => one.maximum == most).toList();
+    final turned = {
+      if (all.length > 1 && standing.length * 2 <= all.length) Fight.halved,
+      if (all.length > 1 && leaders.length == 1 && !stands(leaders.single))
+        Fight.leaderless,
+    }.difference(tested);
+    if (turned.isNotEmpty) {
+      // One roll covers everyone left.
+      tested.addAll(turned);
+      final die = random.randint(1, 20);
+      for (final one in standing) {
+        if (!one.steady && acts(one.name)) nerve(one, die);
+      }
+      return;
+    }
+    final hitPoints = now[foe.name]!.state.hitPointsCurrent ?? foe.hitPoints;
+    if (foe.steady || foe.tried || hitPoints * 2 >= foe.maximum) return;
+    tried.add(foe.name);
+    nerve(foe, random.randint(1, 20));
+  }
+
   void foeTurn(Foe foe) {
     final key = foe.name;
     if (!now.containsKey(key) || !up(key)) return;
@@ -666,7 +749,9 @@ FightRound rollRound(
         spent[key] = false;
       }
     }
-    if (!acts(key)) return;
+    if (!acts(key) || broke.containsKey(key)) return;
+    testNerve(foe);
+    if (broke.containsKey(key)) return;
     final planned = byAttacker[key]?.map((one) => one.to).where(up).firstOrNull;
     final base = key.toLowerCase().replaceFirst(RegExp(r' \d+$'), '');
     if (planned == null &&
@@ -781,6 +866,10 @@ FightRound rollRound(
     spent: spent,
     targets: aimed,
     allies: allies,
+    broke: broke,
+    tried: tried,
+    tested: tested,
+    morale: morale,
   );
 }
 

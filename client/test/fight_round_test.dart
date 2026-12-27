@@ -561,6 +561,129 @@ void main() {
     });
   });
 
+  group('morale (#1118)', () {
+    Foe goblin(String name, {int hitPoints = 20, int maximum = 20}) => Foe(
+      name: name,
+      armorClass: 12,
+      hitPoints: hitPoints,
+      maximum: maximum,
+      saves: const [0, 2, 0, 0, 0, 0],
+    );
+    FightRound round(Fight fight, String turnId) => rollRound(
+      FightPlan.none,
+      fight: fight,
+      ready: {for (final foe in fight.standing) foe.name},
+      characters: {
+        'player': hero('Ari'),
+        for (final foe in fight.standing) foe.name: foe.character(env),
+      },
+      sheets: const {},
+      turnId: turnId,
+      rules: rules,
+    );
+
+    test('a side that loses half its number rolls once, for all left', () {
+      final fight = Fight([
+        goblin('Goblin 1', hitPoints: 0),
+        goblin('Goblin 2', hitPoints: 0),
+        goblin('Goblin 3'),
+        goblin('Goblin 4'),
+      ]);
+      var fled = 0, surrendered = 0, stayed = 0;
+      for (var i = 0; i < 200; i++) {
+        final after = round(fight, 't$i');
+        expect(after.tested, {Fight.halved});
+        expect(after.morale, hasLength(2));
+        // Alike, they do alike, and one that breaks does not attack.
+        expect(after.broke.length, anyOf(0, 2));
+        final attacks = after.rolls.where((line) => line.contains('attacks'));
+        expect(attacks.length, after.broke.isEmpty ? 2 : 0);
+        switch (after.broke['Goblin 3']) {
+          case Foe.fled:
+            fled++;
+            expect(after.rolls, contains('Goblin 3 flees.'));
+          case Foe.surrendered:
+            surrendered++;
+            expect(after.rolls, contains('Goblin 3 surrenders.'));
+          default:
+            stayed++;
+        }
+      }
+      // A d20 against 10: 5 or less surrenders, 6 to 9 flees.
+      expect(surrendered, inInclusiveRange(30, 70));
+      expect(fled, inInclusiveRange(20, 60));
+      expect(stayed, inInclusiveRange(80, 140));
+      final again = round(
+        Fight(fight.foes, tested: const {Fight.halved}),
+        't1',
+      );
+      expect(again.morale, isEmpty);
+    });
+
+    test('losing the leader tests the rest', () {
+      final after = round(
+        Fight([
+          goblin('Boss', hitPoints: 0, maximum: 60),
+          goblin('Goblin 1'),
+          goblin('Goblin 2'),
+        ]),
+        't',
+      );
+      expect(after.tested, {Fight.leaderless});
+      expect(after.morale, hasLength(2));
+    });
+
+    test('a badly hurt foe tests once, and the mindless never', () {
+      final hurt = round(Fight([goblin('Goblin', hitPoints: 9)]), 't');
+      expect(hurt.tried, {'Goblin'});
+      expect(hurt.morale.single, startsWith('Morale: Goblin '));
+      expect(
+        round(
+          Fight([goblin('Goblin', hitPoints: 9).copyWith(tried: true)]),
+          't',
+        ).morale,
+        isEmpty,
+      );
+      expect(
+        round(Fight([goblin('Goblin', hitPoints: 10)]), 't').morale,
+        isEmpty,
+      );
+
+      final monsters = [
+        for (final monster in asset('monsters.json')['monsters'] as List)
+          SrdMonster.fromJson(monster as Map<String, dynamic>),
+      ];
+      bool steady(String name) => joinFight(
+        null,
+        [(name: name, like: name, count: 1)],
+        monsters: monsters,
+        taken: const [],
+      )!.foes.single.steady;
+      for (final name in [
+        'Skeleton',
+        'Zombie',
+        'Animated Armor',
+        'Ochre Jelly',
+      ]) {
+        expect(steady(name), isTrue, reason: name);
+      }
+      for (final name in ['Bandit', 'Wolf', 'Vampire', 'Treant']) {
+        expect(steady(name), isFalse, reason: name);
+      }
+    });
+
+    test('one that broke is kept as fled or surrendered', () {
+      final fled = goblin('Goblin').copyWith(left: true, broke: Foe.fled);
+      expect(fled.status, 'fled');
+      expect(Foe.read(fled.json)!.broke, Foe.fled);
+      expect(fightText(Fight([fled])), contains('Goblin: fled, out of the'));
+      expect(
+        fightText(null, rolls: ['Goblin flees.'], broke: true),
+        contains('fights no more'),
+      );
+    });
+  });
+
   test('the same turn rolls the same, another does not', () {
     List<String> lines(String id) =>
         roll([on('Ari', 'Wolf')], foes: [wolf('Wolf')], turnId: id).rolls;

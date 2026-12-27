@@ -205,7 +205,11 @@ class BattlePanel extends StatelessWidget {
     state: foe.hitPoints == 0
         ? 'Dead'
         : foe.left
-        ? 'Left the fight'
+        ? switch (foe.broke) {
+            Foe.fled => 'Fled',
+            Foe.surrendered => 'Surrendered',
+            _ => 'Left the fight',
+          }
         : '${foe.hitPoints}/${foe.maximum} hit points',
     share: foe.standing ? foe.hitPoints / foe.maximum : null,
     out: !foe.standing,
