@@ -65,10 +65,10 @@ storage and are never exported ([ADR-015](../decisions/ADR-015-built-in-paid-pro
 | --- | --- | --- | --- |
 | API | Anthropic Messages API (`/v1/messages`, `x-api-key`, `anthropic-version: 2023-06-01`) | Chat Completions | Chat Completions |
 | Default story model | `claude-haiku-5-5` | `gpt-5.4-mini` | `grok-4.3` |
-| Suggested models | Haiku 5.5, Sonnet 5.5, Opus 5.5 | gpt-5.4-mini, gpt-5.6-luna, gpt-5.6-terra, gpt-4.1-mini | grok-4.3, grok-4.7, grok-4.20-0309-non-reasoning |
+| Suggested models | Haiku 5.5, Sonnet 5.6, Opus 5.6, Sonnet 5.5, Opus 5.5 | gpt-5.4-mini, gpt-5.6-luna, gpt-5.6-terra, gpt-4.1-mini | grok-4.3, grok-4.7, grok-4.20-0309-non-reasoning |
 | Model list | suggested, then `GET /v1/models` (`claude-` ids, up to 5 pages) | suggested, then `GET /v1/models` (chat models only) | suggested, then `GET /v1/models` (no image or video models) |
 | Key test | `GET /v1/models?limit=1` | `GET /v1/models` | `GET /v1/models` |
-| Light reasoning (story turns, checks, summaries) | `thinking: disabled`; Sonnet 5.5 `between_tools` with `output_config.effort: low`; Opus 5.5 and Fable effort `low` | `reasoning_effort`: `none` (GPT-5.1 and later), `minimal` (GPT-5), `low` (o-series), none for other models | `reasoning_effort`: `none` (grok-4.3), `low` (4.5-4.7, grok-3-mini), none for non-reasoning models |
+| Light reasoning (story turns, checks, summaries) | `thinking: disabled`; Sonnet 5.5 `between_tools` with `output_config.effort: low`; Opus 5.5 and 5.6, Sonnet 5.6 and Fable effort `low` | `reasoning_effort`: `none` (GPT-5.1 and later), `minimal` (GPT-5), `low` (o-series), none for other models | `reasoning_effort`: `none` (grok-4.3), `low` (4.5-4.7, grok-3-mini), none for non-reasoning models |
 | Output limit field | `max_tokens` | `max_completion_tokens` | `max_tokens` |
 | Temperature sent | no | no | yes |
 | Usage | tokens, reported once per request | tokens | tokens (its running total, reported once) |

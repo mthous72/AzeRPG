@@ -37,9 +37,10 @@ const checkAbilities = [
   'charisma',
 ];
 
-/// The most output a check decision needs, with the attacks of a large fight
-/// listed beside it (#1081).
-const checkDecisionOutputTokens = 700;
+/// The output limit of a check decision. The decision itself, with the
+/// attacks of a large fight listed beside it (#1081), fits in 700 tokens; the
+/// rest is room for a model that always reasons a little first.
+const checkDecisionOutputTokens = 1500;
 
 /// The output limit of the one retry of a check decision that was cut off
 /// at [checkDecisionOutputTokens] (#517).
@@ -47,10 +48,10 @@ const checkDecisionOutputTokens = 700;
 /// The decision itself is a short JSON object, well inside that limit. A
 /// reply is cut off when the model reasons first, as some models do even
 /// when asked to reason as little as they can, and reasoning counts toward
-/// the limit. 1,500 tokens leaves room for that reasoning to end and the
+/// the limit. 3,000 tokens leaves room for that reasoning to end and the
 /// decision to follow, while keeping the retry cheap and quick: it is paid
 /// for, and the story waits for it.
-const checkDecisionRetryOutputTokens = 1500;
+const checkDecisionRetryOutputTokens = 3000;
 
 /// How much of the last narration a check decision is given.
 const _sceneSoFarLimit = 1500;
