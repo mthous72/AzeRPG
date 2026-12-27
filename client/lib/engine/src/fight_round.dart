@@ -301,7 +301,15 @@ class FightRound {
     this.bonusesRolled = 0,
     this.attacked = false,
     this.spent = const {},
+    this.targets = const {},
+    this.allies = const {},
   });
+
+  /// Whom each foe that attacked is fighting, by the foe's name.
+  final Map<String, String> targets;
+
+  /// The companions in the fight after this round, by name.
+  final Set<String> allies;
 
   /// The foes whose recharging attack was used or came back, by name: whether
   /// it is now used.
@@ -344,6 +352,12 @@ class FightRound {
 /// catches every character still up when it covers an area. Who stands where
 /// is not tracked, so that is AzeRPG's own.
 ///
+/// A foe the plan gives no target keeps to one of those it can reach until
+/// they drop, chosen with the turn's dice (#1117): the player character and
+/// the companions in the fight (see [Fight.allies]), or anyone in a game
+/// master story, which has no player character. The SRD leaves a monster's
+/// target to the game master, so this is AzeRPG's own.
+///
 /// A trap the plan has attack (see [isTrapName], #1237) rolls one ordinary
 /// attack at the end of the round, unless [trapsAttack] is false. It is no foe:
 /// nothing of it is kept.
@@ -380,6 +394,8 @@ FightRound rollRound(
   // it catches.
   final sneaked = <String>{};
   final spent = <String, bool>{};
+  final aimed = <String, String>{};
+  final allies = {...?fight?.allies};
 
   String? find(String named) {
     final wanted = named.toLowerCase();
@@ -659,23 +675,33 @@ FightRound rollRound(
             plan.holding.contains(base))) {
       return;
     }
+    const player = MechanicalTarget.player;
     final others = [
       for (final other in now.keys)
-        if (!now[other]!.creature && up(other)) other,
+        if (!now[other]!.creature &&
+            up(other) &&
+            (other == player ||
+                !now.containsKey(player) ||
+                allies.contains(now[other]!.name)))
+          other,
     ];
-    if (others.isEmpty) return;
+    final kept = others
+        .where((other) => now[other]!.name == foe.target)
+        .firstOrNull;
     final to =
         planned ??
-        (others.contains(MechanicalTarget.player)
-            ? MechanicalTarget.player
-            : others[random.randint(0, others.length - 1)]);
+        kept ??
+        (others.length > 1
+            ? others[random.randint(0, others.length - 1)]
+            : others.firstOrNull);
+    if (to == null) return;
+    aimed[key] = now[to]!.name;
     if (foe.special case final special? when charged) {
       if (Dice.parse(special.damage) case final damage?) {
         final caught = [
           if (special.area) ...[
-            if (others.contains(MechanicalTarget.player))
-              MechanicalTarget.player,
-            ...others.where((other) => other != MechanicalTarget.player),
+            if (others.contains(player)) player,
+            ...others.where((other) => other != player),
           ] else
             to,
         ];
@@ -699,6 +725,19 @@ FightRound rollRound(
     final targets = [to, ...others.where((other) => other != to)];
     for (final form in _foeForms(foe)) {
       attack(key, targets, form);
+    }
+  }
+
+  // A companion who attacks a foe, or whom the story has one attack, is in
+  // the fight from this round on.
+  for (final MapEntry(key: from, value: wanted) in byAttacker.entries) {
+    for (final one in wanted) {
+      final companion = now[from]!.creature ? one.to : from;
+      if (companion != MechanicalTarget.player &&
+          now[companion]!.creature !=
+              now[from == companion ? one.to : from]!.creature) {
+        allies.add(now[companion]!.name);
+      }
     }
   }
 
@@ -740,6 +779,8 @@ FightRound rollRound(
     bonusesRolled: bonusesRolled,
     attacked: attacked,
     spent: spent,
+    targets: aimed,
+    allies: allies,
   );
 }
 

@@ -73,6 +73,7 @@ class Foe {
     this.spent = false,
     this.initiativeBonus = 0,
     this.initiative,
+    this.target,
     this.conditions = const [],
     this.left = false,
   });
@@ -101,6 +102,9 @@ class Foe {
 
   /// Its place in the order of the fight, or null before it has rolled.
   final int? initiative;
+
+  /// The character it is fighting, by name, until they drop (#1117).
+  final String? target;
   final List<String> conditions;
 
   /// Whether it fled, gave up or stopped fighting.
@@ -114,6 +118,7 @@ class Foe {
     bool? left,
     bool? spent,
     int? initiative,
+    String? target,
   }) => Foe(
     name: name,
     like: like,
@@ -127,6 +132,7 @@ class Foe {
     spent: spent ?? this.spent,
     initiativeBonus: initiativeBonus,
     initiative: initiative ?? this.initiative,
+    target: target ?? this.target,
     conditions: conditions ?? this.conditions,
     left: left ?? this.left,
   );
@@ -144,6 +150,7 @@ class Foe {
     if (spent) 'spent': true,
     if (initiativeBonus != 0) 'initiative_bonus': initiativeBonus,
     'initiative': ?initiative,
+    'target': ?target,
     if (conditions.isNotEmpty) 'conditions': conditions,
     if (left) 'left': true,
   };
@@ -183,6 +190,10 @@ class Foe {
       initiativeBonus: switch (json['initiative_bonus']) {
         final int bonus => bonus,
         _ => 0,
+      },
+      target: switch (json['target']) {
+        final String name => name,
+        _ => null,
       },
       initiative: switch (json['initiative']) {
         final int rolled => rolled,
@@ -233,6 +244,7 @@ class Fight {
     this.quietTurns = 0,
     this.heldBack = 0,
     this.initiative = const {},
+    this.allies = const {},
   });
 
   final List<Foe> foes;
@@ -245,6 +257,11 @@ class Fight {
 
   /// The characters' initiative, by name, the player character first.
   final Map<String, int> initiative;
+
+  /// The companions who are in it, by name (#1117): those who have attacked a
+  /// foe, or whom the story has had one attack. Who else is in the scene is
+  /// not tracked.
+  final Set<String> allies;
 
   List<Foe> get standing => [
     for (final foe in foes)
@@ -281,6 +298,7 @@ Fight rollInitiative(
     ],
     quietTurns: fight.quietTurns,
     heldBack: fight.heldBack,
+    allies: fight.allies,
     initiative: {
       ...fight.initiative,
       for (final MapEntry(:key, :value) in characters.entries)
@@ -338,8 +356,10 @@ Fight? savedFight(List<Map<String, dynamic>> existing) {
   final quiet = payload['quiet_turns'];
   final heldBack = payload['held_back'];
   final order = payload['initiative'];
+  final allies = payload['allies'];
   final fight = Fight(
     foes,
+    allies: {if (allies is List) ...allies.whereType<String>()},
     initiative: {
       if (order is Map)
         for (final MapEntry(:key, :value) in order.entries)
@@ -484,7 +504,11 @@ Fight _join(
       ),
     );
   }
-  return Fight(foes, initiative: fight?.initiative ?? const {});
+  return Fight(
+    foes,
+    initiative: fight?.initiative ?? const {},
+    allies: fight?.allies ?? const {},
+  );
 }
 
 /// The numbers for a foe the story calls [name] and says is like [like]:
@@ -678,6 +702,7 @@ class FightAfter {
   Map<String, dynamic> get payload => {
     'foes': [for (final foe in fight.foes) foe.json],
     if (fight.initiative.isNotEmpty) 'initiative': fight.initiative,
+    if (fight.allies.isNotEmpty) 'allies': [...fight.allies],
     if (fight.quietTurns > 0) 'quiet_turns': fight.quietTurns,
     if (fight.heldBack > 0) 'held_back': fight.heldBack,
     'ended': ?ended,
@@ -779,6 +804,7 @@ FightAfter? fightAfter(
   final after = Fight(
     foes,
     initiative: fight.initiative,
+    allies: fight.allies,
     quietTurns: stirred ? 0 : fight.quietTurns + 1,
     heldBack: heldBack,
   );

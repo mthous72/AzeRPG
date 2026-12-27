@@ -90,6 +90,9 @@ severe a fall or a trap is. XP and treasure are awards, not rolls.
 - An attack always gets the proficiency bonus: weapon proficiency is not checked. Spells are cast at
   their own level's dice even from a higher slot, and class extras other than the two above, such as
   Rage or Divine Smite, are not counted.
+- A foe the story gives no target keeps to one until they drop, among the player character and the
+  companions who have attacked in this fight (#1117, AzeRPG's own). No request decides it, and a
+  companion who only watches or heals is left alone.
 - Initiative is rolled once as each comes into the fight, once for each kind of foe, and the round
   follows it (#1116). Surprise is not tracked. A tie goes to the characters (AzeRPG's own).
 - A drawn group is still of one kind. Mixed groups are left in #1081.
