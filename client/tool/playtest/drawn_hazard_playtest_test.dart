@@ -17,7 +17,8 @@
 //   $env:AZERPG_PLAYTEST_MODEL = 'qwen/qwen4-35b-a3b'
 //   flutter test tool/playtest/drawn_hazard_playtest_test.dart
 //
-// Also: AZERPG_PLAYTEST_PLACES (1 to 10), AZERPG_PLAYTEST_BASE_URL (a fake
+// Also: AZERPG_PLAYTEST_PLACES (1 to 10), AZERPG_PLAYTEST_RUN (another number
+// gives other dice), AZERPG_PLAYTEST_BASE_URL (a fake
 // server, to try the script), AZERPG_PLAYTEST_OUT.
 import 'dart:convert';
 import 'dart:io';
@@ -30,6 +31,7 @@ import 'package:azerpg_client/services/inference_client_factory.dart';
 import 'package:azerpg_client/services/model_router.dart';
 import 'package:azerpg_client/services/settings/advanced_features_store.dart';
 import 'package:azerpg_client/services/settings/encounters_store.dart';
+import 'package:azerpg_client/services/turns/current_place.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
 import 'package:azerpg_client/services/turns/turn_provider.dart';
@@ -73,7 +75,10 @@ class _Turn {
   String narration = '';
   String scene = '';
   String encounter = '';
-  int hazardsSet = 0;
+
+  /// The traps the story set, with what sets them off: one may be the hazard
+  /// just drawn, under another name.
+  List<String> traps = const [];
   int? hitPoints;
   final shown = <String>[];
 
@@ -103,9 +108,9 @@ final _scenes = [
 ];
 
 /// The turn IDs whose dice draw a hazard in every scene, or nothing in any.
-Iterable<String> _ids({required bool strikes}) sync* {
+Iterable<String> _ids(String run, {required bool strikes}) sync* {
   for (var i = 0; ; i++) {
-    final id = 'drawn-$i';
+    final id = run == '1' ? 'drawn-$i' : 'drawn-r$run-$i';
     if (_scenes.every((scene) {
       final kind = rollEncounter(scene, id).encounter?.kind;
       return strikes ? kind == EncounterKind.hazard : kind == null;
@@ -136,6 +141,7 @@ void main() {
         .clamp(1, _places.length);
     final out = or('AZERPG_PLAYTEST_OUT', '../thoughts/shared/playtests');
     final base = or('AZERPG_PLAYTEST_BASE_URL', '');
+    final run = or('AZERPG_PLAYTEST_RUN', '1');
     print('Drawn hazard playtest: $model, ${places * _lines.length} turns');
     if (env['AZERPG_PLAYTEST_CONFIRM'] != 'yes') {
       markTestSkipped('Set AZERPG_PLAYTEST_CONFIRM=yes to spend.');
@@ -187,8 +193,8 @@ void main() {
       narrativeChecks: true,
     );
 
-    final striking = _ids(strikes: true).iterator;
-    final quiet = _ids(strikes: false).iterator;
+    final striking = _ids(run, strikes: true).iterator;
+    final quiet = _ids(run, strikes: false).iterator;
     final played = <_Turn>[];
     var cost = 0.0;
     for (var p = 0; p < places; p++) {
@@ -246,7 +252,10 @@ void main() {
             turn
               ..narration = text.toString()
               ..encounter = trace.encounter
-              ..hazardsSet = trace.hazardsSet
+              ..traps = [
+                for (final one in savedHazards([saved], placeKey: placeKey))
+                  '${one.name}, set off by ${one.trigger}; ${one.severity}',
+              ]
               ..scene = savedSceneDangerLine(saved['outcomes']) ?? 'none'
               ..changes = [
                 for (final one
@@ -314,7 +323,7 @@ void main() {
       )
       ..writeln(
         '| Traps set, on any turn | '
-        '${count(played.where((turn) => turn.hazardsSet > 0))} |',
+        '${count(played.where((turn) => turn.traps.isNotEmpty))} |',
       )
       ..writeln(
         '| Numbers or rules words in the narration | '
@@ -332,8 +341,8 @@ void main() {
       for (final change in turn.changes) {
         report.writeln('- Story proposed: $change');
       }
-      if (turn.hazardsSet > 0) {
-        report.writeln('- Traps the story set: ${turn.hazardsSet}');
+      for (final trap in turn.traps) {
+        report.writeln('- The story set a trap: $trap');
       }
       report
         ..writeln()
