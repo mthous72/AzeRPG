@@ -33,12 +33,18 @@ not built:
     the release folder, then the desktop integration tests. The folder is zipped, and
     tools/windows_installer.iss builds an installer from it with Inno Setup 6. The installer
     is skipped when Inno Setup is not found, unless -RequireInstaller is set.
-  - Android: flutter build appbundle --release (for Google Play) and flutter build apk
-    --release --split-per-abi (for direct installs; the arm64 APK keeps the plain name), signed with the release key, which must exist (see
-    docs/operations/android-release.md). Both get a version code that rises with every
+  - Android: flutter build apk --release --split-per-abi (for direct installs; the arm64 APK
+    keeps the plain name), signed with the release key, which must exist (see
+    docs/operations/android-release.md). It gets a version code that rises with every
     build: the UTC build time as yyDDDHHmm, or -BuildNumber.
   - Linux: flutter build linux --release, inside WSL. Skipped when WSL cannot start, unless
     -RequireLinux is set.
+
+-Play builds the app bundle for Google Play instead, and nothing else (#251). It leaves out
+Explicit mode, the update check, the releases link and the models sold as unfiltered, runs the
+tests that apply to such a build, and searches the finished bundle: one that holds any of it
+fails and is not kept. The bundle is named azerpg-play-<commit>.aab. -Release makes no bundle,
+so a build with Explicit mode cannot be uploaded by mistake.
 
 Release builds play through OpenRouter (provider mode `direct`, #323). -ProviderMode offline
 builds the offline test build instead, whose turns are placeholder text; its files are named
@@ -69,10 +75,16 @@ Builds the release apps from a tag without running the quality gate.
 .EXAMPLE
 pwsh tools/check.ps1 -Release -Ref origin/release/pilot -BuildNumber 263441531
 Builds the pilot branch with a chosen Android version code.
+
+.EXAMPLE
+pwsh tools/check.ps1 -Play
+Runs the quality gate, then builds and checks the Google Play bundle from HEAD.
 #>
 [CmdletBinding()]
 param(
     [switch]$Release,
+    # Builds the Google Play bundle, instead of the -Release apps (#251).
+    [switch]$Play,
     [switch]$SkipQuality,
     [string]$Ref = 'HEAD',
     [string]$BuildRoot = 'C:\azerpg-build',
@@ -88,7 +100,7 @@ param(
     [ValidateRange(1, 2100000000)]
     [int]$BuildNumber = 0,
     # The release channel the build checks for updates on: the tag prefix of its releases
-    # (#774). Empty turns the update check off, as for a Google Play build.
+    # (#774). Empty turns the update check off. -Play always builds without it.
     [string]$UpdateChannel = 'main-pre',
     # Set by the pre-push hook: skips the gate when every pushed commit's tree already
     # passed it (#592).
@@ -106,6 +118,8 @@ $PSNativeCommandUseErrorActionPreference = $false
 foreach ($name in 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX') {
     Remove-Item "Env:$name" -ErrorAction SilentlyContinue
 }
+if ($Play -and $Release) { throw 'Pass -Play or -Release, not both: they build different apps.' }
+if ($Play -and $ProviderMode -ne 'direct') { throw '-Play builds the app players get, so it needs -ProviderMode direct.' }
 $repo = (git -C $PSScriptRoot rev-parse --show-toplevel).Trim()
 $results = [System.Collections.Generic.List[object]]::new()
 $script:failed = $false
@@ -345,7 +359,7 @@ try {
         }
     }
 
-    if ($Release -and -not $script:failed) {
+    if (($Release -or $Play) -and -not $script:failed) {
         $sha = (git -C $repo rev-parse --verify "$Ref^{commit}").Trim()
         $short = $sha.Substring(0, 7)
         $modeDefine = "--dart-define=AZERPG_PROVIDER_MODE=$ProviderMode"
@@ -379,13 +393,13 @@ try {
             Push-Location $client
             try {
                 # The repository keeps the Android project (#368); Windows is generated here.
-                if (-not (Test-Path 'windows')) { Invoke-Native flutter create --org io.github.mthous72 --platforms=windows . }
+                if (-not $Play -and -not (Test-Path 'windows')) { Invoke-Native flutter create --org io.github.mthous72 --platforms=windows . }
                 # A ref from before #368 has no Android project. Its folder may still be here,
                 # holding only ignored files from a later build, so look for a project file.
                 if (-not (Test-Path 'android\app\build.gradle.kts')) { Invoke-Native flutter create --platforms=android . }
                 # Names the app and its organization in the Windows runner (#321, #369), also in a
                 # windows/ folder generated before them; safe to run again.
-                & (Join-Path $repo 'client\tool\configure_windows_runner.ps1')
+                if (-not $Play) { & (Join-Path $repo 'client\tool\configure_windows_runner.ps1') }
                 Invoke-Native flutter pub get
             }
             finally {
@@ -409,58 +423,60 @@ try {
 
         Push-Location $client
         try {
-            $windowsRelease = Join-Path $client 'build\windows\x64\runner\Release'
-            Invoke-Step 'Windows release build' {
-                # flutter_tts (#769) fetches CppWinRT with nuget while it builds, and fails late
-                # and unclearly without it. A shell opened before winget installed it lacks
-                # winget's folder on PATH, so look there too.
-                if (-not (Get-Command nuget -ErrorAction SilentlyContinue)) {
-                    $links = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links'
-                    if (Test-Path (Join-Path $links 'nuget.exe')) {
-                        $env:PATH = "$links;$env:PATH"
+            if (-not $Play) {
+                $windowsRelease = Join-Path $client 'build\windows\x64\runner\Release'
+                Invoke-Step 'Windows release build' {
+                    # flutter_tts (#769) fetches CppWinRT with nuget while it builds, and fails late
+                    # and unclearly without it. A shell opened before winget installed it lacks
+                    # winget's folder on PATH, so look there too.
+                    if (-not (Get-Command nuget -ErrorAction SilentlyContinue)) {
+                        $links = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links'
+                        if (Test-Path (Join-Path $links 'nuget.exe')) {
+                            $env:PATH = "$links;$env:PATH"
+                        }
+                        else {
+                            throw 'nuget was not found on PATH; the Windows build needs it. Install it with: winget install Microsoft.NuGet'
+                        }
                     }
-                    else {
-                        throw 'nuget was not found on PATH; the Windows build needs it. Install it with: winget install Microsoft.NuGet'
+                    Invoke-Native flutter build windows --release $modeDefine $buildDefine $channelDefine
+                    # Flutter's app needs the Visual C++ runtime; ship it beside the exe so the app
+                    # starts on a PC that does not have it installed.
+                    foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+                        Copy-Item (Join-Path $env:WINDIR "System32\$dll") $windowsRelease -Force
                     }
+                    $zip = Join-Path $artifacts "azerpg-windows-$tag.zip"
+                    Compress-Archive -Path "$windowsRelease\*" -DestinationPath $zip -Force
+                    $zip
                 }
-                Invoke-Native flutter build windows --release $modeDefine $buildDefine $channelDefine
-                # Flutter's app needs the Visual C++ runtime; ship it beside the exe so the app
-                # starts on a PC that does not have it installed.
-                foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
-                    Copy-Item (Join-Path $env:WINDIR "System32\$dll") $windowsRelease -Force
+                $iscc = $InnoSetup
+                if (-not $iscc) {
+                    $iscc = @(
+                        (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+                        "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+                        "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+                        "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+                    ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
                 }
-                $zip = Join-Path $artifacts "azerpg-windows-$tag.zip"
-                Compress-Archive -Path "$windowsRelease\*" -DestinationPath $zip -Force
-                $zip
-            }
-            $iscc = $InnoSetup
-            if (-not $iscc) {
-                $iscc = @(
-                    (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
-                    "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-                    "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
-                    "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
-                ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
-            }
-            if ($iscc) {
-                Invoke-Step 'Windows installer' {
-                    $version = (Select-String -Path 'pubspec.yaml' -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)').Matches[0].Groups[1].Value
-                    $name = "azerpg-windows-setup-$tag"
-                    Invoke-Native $iscc /Q "/DSourceDir=$windowsRelease" "/DAppVersion=$version" "/DOutputDir=$artifacts" "/DOutputName=$name" (Join-Path $PSScriptRoot 'windows_installer.iss')
-                    Join-Path $artifacts "$name.exe"
-                }
-            }
-            else {
-                $why = 'Inno Setup 6 was not found; install it or pass -InnoSetup <path to ISCC.exe>'
-                if ($RequireInstaller) {
-                    Invoke-Step 'Windows installer' { throw $why }
+                if ($iscc) {
+                    Invoke-Step 'Windows installer' {
+                        $version = (Select-String -Path 'pubspec.yaml' -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)').Matches[0].Groups[1].Value
+                        $name = "azerpg-windows-setup-$tag"
+                        Invoke-Native $iscc /Q "/DSourceDir=$windowsRelease" "/DAppVersion=$version" "/DOutputDir=$artifacts" "/DOutputName=$name" (Join-Path $PSScriptRoot 'windows_installer.iss')
+                        Join-Path $artifacts "$name.exe"
+                    }
                 }
                 else {
-                    Write-Host "`n==> Windows installer: skipped. $why." -ForegroundColor Yellow
-                    Add-Result 'Windows installer' 'skip' 0 $why
+                    $why = 'Inno Setup 6 was not found; install it or pass -InnoSetup <path to ISCC.exe>'
+                    if ($RequireInstaller) {
+                        Invoke-Step 'Windows installer' { throw $why }
+                    }
+                    else {
+                        Write-Host "`n==> Windows installer: skipped. $why." -ForegroundColor Yellow
+                        Add-Result 'Windows installer' 'skip' 0 $why
+                    }
                 }
+                Invoke-Step 'Windows integration tests' { Invoke-Native flutter test integration_test -d windows --dart-define=AZERPG_PROVIDER_MODE=offline }
             }
-            Invoke-Step 'Windows integration tests' { Invoke-Native flutter test integration_test -d windows --dart-define=AZERPG_PROVIDER_MODE=offline }
             $buildNumberArg = "--build-number=$BuildNumber"
             # After building a bundle, Flutter runs the SDK's apkanalyzer.bat, which fails when the
             # SDK path contains a space (the default under C:\Users\<First Last>\). Give Flutter the
@@ -471,32 +487,45 @@ try {
                 $sdk = @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, (Join-Path $env:LOCALAPPDATA 'Android\sdk')) |
                     Where-Object { $_ -and (Test-Path $_ -PathType Container) } | Select-Object -First 1
                 if ($sdk -and $sdk.Contains(' ')) {
-                    $short = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($sdk).ShortPath
-                    if ($short.Contains(' ')) {
+                    $shortSdk = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($sdk).ShortPath
+                    if ($shortSdk.Contains(' ')) {
                         Write-Host "`n==> Android SDK path has a space and no short name: $sdk. The app bundle step may fail." -ForegroundColor Yellow
                     }
                     else {
-                        $env:ANDROID_HOME = $short
+                        $env:ANDROID_HOME = $shortSdk
                     }
                 }
-                Invoke-Step 'Android app bundle' {
-                    Invoke-Native flutter build appbundle --release $modeDefine $buildDefine $channelDefine $buildNumberArg
-                    $aab = Join-Path $artifacts "azerpg-android-$tag.aab"
-                    Copy-Item 'build\app\outputs\bundle\release\app-release.aab' $aab -Force
-                    "$aab (build $BuildNumber)"
-                }
-                Invoke-Step 'Android release APK' {
-                    # One APK per ABI (a universal APK was 150 MB, a per-ABI one is about 24 MB). The
-                    # arm64 APK, which nearly every phone needs, keeps the plain name; the others add
-                    # `.<abi>`, so they are listed after it: builds before #1015 take the first
-                    # .apk listed. The native libraries are compressed (build.gradle.kts).
-                    Invoke-Native flutter build apk --release --split-per-abi $modeDefine $buildDefine $channelDefine $buildNumberArg
-                    $apk = Join-Path $artifacts "azerpg-android-$tag.apk"
-                    Copy-Item 'build\app\outputs\flutter-apk\app-arm64-v8a-release.apk' $apk -Force
-                    foreach ($abi in 'armeabi-v7a', 'x86_64') {
-                        Copy-Item "build\app\outputs\flutter-apk\app-$abi-release.apk" (Join-Path $artifacts "azerpg-android-$tag.$abi.apk") -Force
+                if ($Play) {
+                    $playDefine = '--dart-define=AZERPG_EXPLICIT_MODE=false'
+                    Invoke-Step 'Tests as the Google Play build' { Invoke-Native flutter test $playDefine --exclude-tags explicit-mode }
+                    # Changes files in the build worktree only; its next build checks them out again.
+                    Invoke-Step 'Prepare assets for Google Play' { Invoke-Native dart run tool/play_build/prepare_assets.dart }
+                    Invoke-Step 'Google Play app bundle' {
+                        # An earlier bundle must not be taken for this one.
+                        $built = Join-Path $client 'build/app/outputs/bundle/release/app-release.aab'
+                        if (Test-Path $built) { Remove-Item $built -Force }
+                        Invoke-Native flutter build appbundle --release $modeDefine $buildDefine $playDefine '--dart-define=AZERPG_UPDATE_CHANNEL=' '--dart-define=AZERPG_RELEASES_URL=' $buildNumberArg
+                        # Copied only once it is known to hold nothing Google Play may refuse.
+                        Invoke-Native dart run tool/play_build/check_bundle.dart $built
+                        $aab = Join-Path $artifacts "azerpg-play-$tag.aab"
+                        Copy-Item $built $aab -Force
+                        "$aab (build $BuildNumber)"
                     }
-                    "$apk (arm64; build $BuildNumber)"
+                }
+                else {
+                    Invoke-Step 'Android release APK' {
+                        # One APK per ABI (a universal APK was 150 MB, a per-ABI one is about 24 MB). The
+                        # arm64 APK, which nearly every phone needs, keeps the plain name; the others add
+                        # `.<abi>`, so they are listed after it: builds before #1015 take the first
+                        # .apk listed. The native libraries are compressed (build.gradle.kts).
+                        Invoke-Native flutter build apk --release --split-per-abi $modeDefine $buildDefine $channelDefine $buildNumberArg
+                        $apk = Join-Path $artifacts "azerpg-android-$tag.apk"
+                        Copy-Item 'build\app\outputs\flutter-apk\app-arm64-v8a-release.apk' $apk -Force
+                        foreach ($abi in 'armeabi-v7a', 'x86_64') {
+                            Copy-Item "build\app\outputs\flutter-apk\app-$abi-release.apk" (Join-Path $artifacts "azerpg-android-$tag.$abi.apk") -Force
+                        }
+                        "$apk (arm64; build $BuildNumber)"
+                    }
                 }
             }
             finally {
@@ -507,24 +536,26 @@ try {
             Pop-Location
         }
 
-        $wslArgs = @()
-        if ($WslDistro) { $wslArgs = @('-d', $WslDistro) }
-        & wsl.exe @wslArgs --exec true 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            $why = 'WSL could not start the distro; run "wsl" to see why'
-            if ($RequireLinux) {
-                Invoke-Step 'Linux release build' { throw $why }
+        if (-not $Play) {
+            $wslArgs = @()
+            if ($WslDistro) { $wslArgs = @('-d', $WslDistro) }
+            & wsl.exe @wslArgs --exec true 2>&1 | Out-Null
+            if ($LASTEXITCODE -ne 0) {
+                $why = 'WSL could not start the distro; run "wsl" to see why'
+                if ($RequireLinux) {
+                    Invoke-Step 'Linux release build' { throw $why }
+                }
+                else {
+                    Write-Host "`n==> Linux release build: skipped. $why." -ForegroundColor Yellow
+                    Add-Result 'Linux release build' 'skip' 0 $why
+                }
             }
             else {
-                Write-Host "`n==> Linux release build: skipped. $why." -ForegroundColor Yellow
-                Add-Result 'Linux release build' 'skip' 0 $why
-            }
-        }
-        else {
-            Invoke-Step 'Linux release build (WSL)' {
-                Invoke-Native git -C $repo archive --format=tar -o (Join-Path $BuildRoot 'linux-src.tar') $sha client
-                Invoke-Native wsl.exe @wslArgs --cd $BuildRoot --exec bash -l tools/build_linux.sh linux-src.tar "artifacts/azerpg-linux-$tag.tar.gz" $ProviderMode $short $UpdateChannel
-                Join-Path $artifacts "azerpg-linux-$tag.tar.gz"
+                Invoke-Step 'Linux release build (WSL)' {
+                    Invoke-Native git -C $repo archive --format=tar -o (Join-Path $BuildRoot 'linux-src.tar') $sha client
+                    Invoke-Native wsl.exe @wslArgs --cd $BuildRoot --exec bash -l tools/build_linux.sh linux-src.tar "artifacts/azerpg-linux-$tag.tar.gz" $ProviderMode $short $UpdateChannel
+                    Join-Path $artifacts "azerpg-linux-$tag.tar.gz"
+                }
             }
         }
     }

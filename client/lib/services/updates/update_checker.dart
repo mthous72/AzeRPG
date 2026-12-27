@@ -17,7 +17,8 @@ import '../app_build.dart';
 import '../device_capacity.dart';
 
 /// The page that lists every release. Set at build time with
-/// `--dart-define=AZERPG_RELEASES_URL=<url>`.
+/// `--dart-define=AZERPG_RELEASES_URL=<url>`. Empty, as in a Google Play build,
+/// hides the link on the Credits and licenses screen.
 const releasesPageUrl = String.fromEnvironment(
   'AZERPG_RELEASES_URL',
   defaultValue: 'https://github.com/mthous72/AzeRPG/releases',

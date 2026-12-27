@@ -4,7 +4,7 @@
 
 | Target | Status | Release validation |
 | --- | --- | --- |
-| Android (arm64, armv7, x86_64) | Supported | `tools/check.ps1 -Release` builds the release app bundle (Google Play) and APK, signed with the release key |
+| Android (arm64, armv7, x86_64) | Supported | `tools/check.ps1 -Release` builds the release APK, and `-Play` the Google Play app bundle, signed with the release key |
 | Linux desktop | Supported validation target | `tools/check.ps1 -Release` builds a Linux release in WSL. Not yet run there |
 | Windows desktop | Supported | Validated on Windows 11 (#102). `tools/check.ps1 -Release` builds a Windows release and runs the desktop smoke; see [Desktop builds](#desktop-builds) |
 | macOS desktop | Deprecated for now (#315) | Not built or validated. The macOS build job and entitlements script are in the git history before #315 |

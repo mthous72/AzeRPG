@@ -413,49 +413,52 @@ void main() {
     });
   });
 
-  testWidgets('Content limits asks for missing ages and shows who is there', (
-    tester,
-  ) async {
-    const lily = SceneMember(id: 'l', name: 'Lily');
-    const bram = SceneMember(id: 'b', name: 'Bram');
-    final scenes = <(Set<String>, bool)>[];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: ContentLimitsPanel(
-              current: const ContentLimits(explicitMode: true),
-              onSave: (_) {},
-              explicitMode: ExplicitModeStore(MemoryDatabase()),
-              cast: (
-                ages: const CastAges(minors: [lily], unknown: [bram]),
-                presence: const ScenePresence(childIds: {'l'}),
+  testWidgets(
+    tags: 'explicit-mode',
+    'Content limits asks for missing ages and shows who is there',
+    (tester) async {
+      const lily = SceneMember(id: 'l', name: 'Lily');
+      const bram = SceneMember(id: 'b', name: 'Bram');
+      final scenes = <(Set<String>, bool)>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ContentLimitsPanel(
+                current: const ContentLimits(explicitMode: true),
+                onSave: (_) {},
+                explicitMode: ExplicitModeStore(MemoryDatabase()),
+                cast: (
+                  ages: const CastAges(minors: [lily], unknown: [bram]),
+                  presence: const ScenePresence(childIds: {'l'}),
+                ),
+                onAddAge: (member) async => (
+                  ages: const CastAges(minors: [lily]),
+                  presence: const ScenePresence(childIds: {'l'}),
+                ),
+                onScene: (children, other) async =>
+                    scenes.add((children, other)),
               ),
-              onAddAge: (member) async => (
-                ages: const CastAges(minors: [lily]),
-                presence: const ScenePresence(childIds: {'l'}),
-              ),
-              onScene: (children, other) async => scenes.add((children, other)),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    final addAge = find.byKey(const Key('content-limits-add-age-b'));
-    await tester.ensureVisible(addAge);
-    await tester.tap(addAge);
-    await tester.pumpAndSettle();
-    expect(addAge, findsNothing);
+      final addAge = find.byKey(const Key('content-limits-add-age-b'));
+      await tester.ensureVisible(addAge);
+      await tester.tap(addAge);
+      await tester.pumpAndSettle();
+      expect(addAge, findsNothing);
 
-    final here = find.byKey(const Key('content-limits-here-l'));
-    await tester.ensureVisible(here);
-    await tester.tap(here);
-    await tester.pumpAndSettle();
-    expect(scenes.single.$1, isEmpty);
-    expect(scenes.single.$2, isFalse);
-  });
+      final here = find.byKey(const Key('content-limits-here-l'));
+      await tester.ensureVisible(here);
+      await tester.tap(here);
+      await tester.pumpAndSettle();
+      expect(scenes.single.$1, isEmpty);
+      expect(scenes.single.$2, isFalse);
+    },
+  );
 
   test('requests that write text carry the adults-only rule', () {
     expect(withAdultsOnlyRule('Write.'), 'Write.\n\n$adultsOnlyRule');

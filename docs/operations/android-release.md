@@ -6,8 +6,8 @@ player's campaigns. [release-and-rollback.md](release-and-rollback.md) covers pr
 rollback, and [android-device-smoke.md](../android-device-smoke.md) the device checks.
 
 **Google Play (#251):** the hold was lifted on 2026-12-26. AzeRPG is not published there yet and
-nothing is uploaded. Do not upload a bundle from `tools/check.ps1 -Release` as it is: it is not a
-Play build (see the checklist below).
+nothing is uploaded. Only `tools/check.ps1 -Play` makes a bundle for it (see
+[Google Play build](#google-play-build)).
 
 ## Signing key
 
@@ -51,18 +51,36 @@ App signing → Request upload key reset); the app keeps its identity and player
 
 ## What builds use it
 
-`tools/check.ps1 -Release` refuses to build without the file and signs the bundle and the APK
-with it. Without the file, `flutter build`/`flutter run --release` on another computer sign with
+`tools/check.ps1 -Release` and `-Play` refuse to build without the file and sign the APK and the
+Play bundle with it. Without the file, `flutter build`/`flutter run --release` on another computer sign with
 the debug key and print a warning; those builds are for testing only.
 
 ## Build number
 
-Play refuses an upload whose version code is not higher than every earlier one. `-Release` sets
+Play refuses an upload whose version code is not higher than every earlier one. `-Release` and `-Play` set
 the version code to the UTC build time as `yyDDDHHmm` (year, day of year, hour, minute; for
 example `263441530` is 15:30 UTC on 10 December 2026), so builds from `main` and from
 `release/pilot` both rise. Two builds in the same minute get the same number; pass
 `-BuildNumber` to choose one. The version name is `version` in `client/pubspec.yaml`. The step's note
 in the summary table shows the number.
+
+## Google Play build
+
+`pwsh tools/check.ps1 -Play` builds `azerpg-play-<commit>.aab`, and no other app. It differs from
+the direct downloads:
+
+- **No Explicit mode** (`AZERPG_EXPLICIT_MODE=false`): the code in `client/lib/explicit/` is not
+  compiled in. A campaign that has it on plays with the default limits.
+- **No update check and no releases link**, since Play updates the app. The link to the source code
+  stays on the Credits and licenses screen, as the AGPL asks for an offer of the source.
+- **A shorter provider list and What's New**, without models and providers named as unfiltered and
+  the lines about Explicit mode. `client/tool/play_build/prepare_assets.dart` cuts them down in the
+  build worktree. A provider's own live model list, and OpenRouter's, are not cut down.
+
+The suite runs as that build, without the tests tagged `explicit-mode`. Then
+`client/tool/play_build/check_bundle.dart` searches the finished bundle for the text such a build may
+not hold, and the bundle is copied to `artifacts` only when it finds none. A plain `flutter build
+appbundle` does none of this, so never upload one. `-Release` makes no bundle.
 
 ## APK size
 
@@ -93,9 +111,8 @@ net.
 
 ## Play Console checklist (owner, #251)
 
-Before any upload, note that `tools/check.ps1 -Release` builds the bundle like the direct-install
-APKs: with the update check on (pass `-UpdateChannel ''` to leave it out) and with Explicit mode in
-(it has no switch for `AZERPG_EXPLICIT_MODE=false`).
+Before any upload, a reply must be reportable from inside the app (#656), and nothing yet checks
+replies for sexual content between adults. Build with `tools/check.ps1 -Play`.
 
 In this order, with a tick and date when done:
 
@@ -113,12 +130,12 @@ In this order, with a tick and date when done:
      own speech server. Device and on-device voices send nothing.
    - Downloads the player asks for: the Kokoro voice and the memory model (Hugging Face), and a
      character card from a link (the linked site).
-   - With an update channel set, the app asks GitHub's public release list for newer builds.
+   - The Play build has no update check, so it does not contact GitHub.
    - The campaign database is included in Android backup to the player's Google account.
    - Uninstalling deletes all app data.
 3. [ ] Test and release → Internal testing → create a release. Accept Play App Signing (Google
-   generates and keeps the app signing key). Upload `azerpg-android-<commit>.aab` from
-   `C:\azerpg-build\artifacts` (never an `-offline-` bundle). Release notes: the commit.
+   generates and keeps the app signing key). Upload `azerpg-play-<commit>.aab` from
+   `C:\azerpg-build\artifacts`. Release notes: the commit.
 4. [ ] Testers: create an email list, add the testers, copy the opt-in link and send it to them.
 5. [ ] Record here: the date, the first build number, and the SHA-256 fingerprints of the upload
    and app signing certificates (App integrity → App signing; they are not secret).
@@ -133,5 +150,5 @@ In this order, with a tick and date when done:
 ## Upgrade check (#251)
 
 After the first internal release is installed on a device and has a campaign with turns: build
-again (`-Release`, later build number), upload the new bundle to the same track, update the app
+again (`-Play`, later build number), upload the new bundle to the same track, update the app
 from Play on the device, and check the campaign and its turns are there.

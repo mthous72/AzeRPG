@@ -37,7 +37,11 @@ void main() {
     ], isEmpty);
   });
 
-  test('this build offers it, as a direct download does', () {
-    expect(explicitFeature, isNotNull);
-  });
+  test(
+    tags: 'explicit-mode',
+    'this build offers it, as a direct download does',
+    () {
+      expect(explicitFeature, isNotNull);
+    },
+  );
 }
