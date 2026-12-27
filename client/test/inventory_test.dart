@@ -190,6 +190,86 @@ void main() {
       expect(inventoryOf(result, MechanicalTarget.npc), ['3 GP']);
     });
 
+    group('a change with no character (#1274)', () {
+      Map<String, dynamic> unnamed(String type, {String? item, int? amount}) {
+        final proposal = change(type, item: item, amount: amount);
+        (proposal['updates'] as Map).remove('character');
+        return proposal;
+      }
+
+      test('is the player\'s', () {
+        final result = apply([
+          unnamed(itemGainedChange, item: 'Dagger'),
+          unnamed(goldChangedChange, amount: -4),
+        ], player: carrying(['10 GP']));
+
+        expect(problems(result), isEmpty);
+        expect(inventoryOf(result), ['Dagger', '6 GP']);
+        expect(result.changed, {MechanicalTarget.player});
+      });
+
+      test('is refused with no player character, as in a game master '
+          'story', () {
+        final result = applyMechanicalProposals(
+          Turn.validate({
+            'id': 'turn-1',
+            'campaign_id': campaignId,
+            'player_input': 'act',
+            'narration': 'Time passes.',
+            'proposed_updates': [unnamed(itemGainedChange, item: 'Dagger')],
+          }),
+          {
+            'Edrin': MechanicalCharacter(
+              characterId: npcId,
+              name: 'Edrin',
+              state: carrying(const []),
+            ),
+          },
+        );
+
+        expect(problems(result), ['it names no character of the campaign']);
+        expect(result.changed, isEmpty);
+      });
+
+      test('a potion a healing already used is not used again', () {
+        final result = applyMechanicalProposals(
+          Turn.validate({
+            'id': 'turn-1',
+            'campaign_id': campaignId,
+            'player_input': 'act',
+            'narration': 'Time passes.',
+            'proposed_updates': [
+              {
+                'type': 'mechanical_change',
+                'updates': {
+                  'character': 'player',
+                  'change': 'healing',
+                  'with': 'Potion of Healing',
+                },
+                'reason': 'The story says so.',
+              },
+              unnamed(itemUsedChange, item: 'Potion of Healing'),
+            ],
+          }),
+          {
+            MechanicalTarget.player: MechanicalCharacter(
+              characterId: userId,
+              name: 'Ari',
+              state: carrying(['Potion of Healing (x2)']),
+            ),
+          },
+          harm: RolledHarm(
+            roll: (severity, index) => 1,
+            heal: (using, by, caster, index, {paidLevel}) =>
+                (amount: 1, cost: HealingCost.none),
+          ),
+        );
+
+        expect(problems(result), isEmpty);
+        expect(inventoryOf(result), ['Potion of Healing (x2)']);
+      });
+    });
+
     test('a bad item or amount is refused', () {
       final result = apply([
         change(itemGainedChange),
