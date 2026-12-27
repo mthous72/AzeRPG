@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:azerpg_client/screens/credits_page.dart';
 import 'package:azerpg_client/services/bundled_licenses.dart';
+import 'package:azerpg_client/services/updates/update_checker.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -297,6 +298,31 @@ void main() {
       await tester.tap(link);
       await tester.pumpAndSettle();
       expect(opened, [Uri.parse('https://github.com/mthous72/AzeRPG')]);
+    });
+
+    testWidgets('a build with no releases page has no link to it (#251)', (
+      tester,
+    ) async {
+      for (final page in ['', 'https://example.com/releases']) {
+        await pumpBook(
+          tester,
+          const Size(1280, 800),
+          CreditsPage(
+            key: ValueKey(page),
+            name: 'AzeRPG',
+            version: '1.2.3',
+            legalese: _legalese,
+            openLink: (_) async => true,
+            updateChecker: UpdateChecker(releasesPage: page),
+          ),
+        );
+        expect(
+          find.byKey(const Key('releases-page-link')),
+          page.isEmpty ? findsNothing : findsOneWidget,
+        );
+        // The AGPL's offer of the source stays.
+        expect(find.byKey(const Key('credits-source-link')), findsOneWidget);
+      }
     });
 
     testWidgets('a source link that cannot open is copied instead (#662)', (

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../explicit_feature.dart';
 import '../../services/campaign_prompt_settings.dart';
 import '../../services/model_profiles.dart';
 import '../../services/model_router.dart';
@@ -9,7 +10,6 @@ import '../../services/openrouter_model_catalog.dart';
 import '../../services/openrouter_models.dart';
 import '../model_selection_page.dart';
 import 'messages.dart';
-import 'refusal_flag_notice.dart';
 
 /// One model slot as a row (#1058): its name, the model and provider chosen,
 /// and any warning about them. A tap opens [ModelSelectionPage].
@@ -218,7 +218,7 @@ class _ModelSlotRowState extends State<ModelSlotRow> {
             key: Key('${widget.fieldKey}-expensive'),
           ),
         if (store != null && provider != null && modelId != null)
-          RefusalFlagNotice(
+          ?explicitFeature?.refusalNotice(
             key: ValueKey('${widget.fieldKey}-flag-$provider-$modelId'),
             store: store,
             provider: provider,

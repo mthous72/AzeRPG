@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../explicit_feature.dart';
 import '../../services/campaign_prompt_settings.dart';
 import '../../services/model_router.dart';
 import '../../services/openrouter_model_catalog.dart';
@@ -145,7 +146,12 @@ class CampaignModelFields extends StatelessWidget {
       if (advanced) const SizedBox(height: StorybookSpacing.medium),
     ],
     if (advanced) ..._backup(context, router),
-    if (advanced) ..._nsfwFallback(context, router),
+    if (advanced)
+      ?explicitFeature?.refusalFallbackPicker(
+        form: form,
+        router: router,
+        catalog: catalog,
+      ),
   ];
 
   /// The backup provider and model for story turns.
@@ -168,32 +174,6 @@ class CampaignModelFields extends StatelessWidget {
         'When the story turns\' provider says a free limit was reached '
         'before any narration arrives, the turn is tried once with the '
         'backup.',
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-    ),
-  ];
-
-  /// The fallback provider and model for story turns a model refuses.
-  List<Widget> _nsfwFallback(BuildContext context, ModelRouter router) => [
-    const SizedBox(height: StorybookSpacing.medium),
-    ModelSlotRow(
-      router: router,
-      provider: form.nsfwFallbackProvider,
-      model: form.nsfwFallbackModel,
-      maxOutputTokens: form.maxOutputTokens,
-      openRouterModels: catalog,
-      label: 'Fallback when a model refuses',
-      fieldKey: 'nsfw-fallback',
-      noneLabel: 'No fallback',
-    ),
-    Padding(
-      padding: const EdgeInsets.only(top: StorybookSpacing.small),
-      child: Text(
-        'In Explicit mode, when the story turns\' model refuses a turn, '
-        'the turn is tried once with this provider and model, which '
-        'should be one built for the content. It is used for refusals '
-        'only; the backup above is for limits and outages. An outline '
-        'that is refused is asked for once here too.',
         style: Theme.of(context).textTheme.bodySmall,
       ),
     ),

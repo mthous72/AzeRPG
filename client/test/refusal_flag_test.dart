@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'package:azerpg_client/engine/engine.dart' show ContentLimits;
 import 'package:azerpg_client/screens/widgets/campaign_model_panel.dart';
 import 'package:azerpg_client/screens/widgets/play/play_panels.dart';
-import 'package:azerpg_client/screens/widgets/refusal_flag_notice.dart';
+import 'package:azerpg_client/explicit/refusal_flag_notice.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/portable/campaign_bundle.dart';
 import 'package:azerpg_client/services/portable/campaign_porter.dart';
@@ -258,21 +258,25 @@ void main() {
       return store;
     }
 
-    testWidgets('warns under a flagged model and clears it', (tester) async {
-      final store = await open(
-        tester,
-        model: 'vision-1',
-        flags: {
-          'groq': ['vision-1'],
-        },
-      );
-      expect(find.byKey(const Key('refusal-flag-message')), findsOneWidget);
-      await tester.ensureVisible(find.byKey(const Key('refusal-flag-clear')));
-      await tester.tap(find.byKey(const Key('refusal-flag-clear')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('refusal-flag-message')), findsNothing);
-      expect(store.flagged, isEmpty);
-    });
+    testWidgets(
+      tags: 'explicit-mode',
+      'warns under a flagged model and clears it',
+      (tester) async {
+        final store = await open(
+          tester,
+          model: 'vision-1',
+          flags: {
+            'groq': ['vision-1'],
+          },
+        );
+        expect(find.byKey(const Key('refusal-flag-message')), findsOneWidget);
+        await tester.ensureVisible(find.byKey(const Key('refusal-flag-clear')));
+        await tester.tap(find.byKey(const Key('refusal-flag-clear')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('refusal-flag-message')), findsNothing);
+        expect(store.flagged, isEmpty);
+      },
+    );
 
     testWidgets('says nothing under a model that is not flagged', (
       tester,
@@ -319,17 +323,19 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('warns when Explicit mode is on and the model is flagged', (
-      tester,
-    ) async {
-      await open(tester, explicit: true, flagged: true);
-      expect(find.text(RefusalFlagNotice.campaignMessage), findsOneWidget);
-      // A warning, never a block: Save is still there and enabled.
-      final save = tester.widget<TextButton>(
-        find.byKey(const Key('content-limits-save')),
-      );
-      expect(save.onPressed, isNotNull);
-    });
+    testWidgets(
+      tags: 'explicit-mode',
+      'warns when Explicit mode is on and the model is flagged',
+      (tester) async {
+        await open(tester, explicit: true, flagged: true);
+        expect(find.text(RefusalFlagNotice.campaignMessage), findsOneWidget);
+        // A warning, never a block: Save is still there and enabled.
+        final save = tester.widget<TextButton>(
+          find.byKey(const Key('content-limits-save')),
+        );
+        expect(save.onPressed, isNotNull);
+      },
+    );
 
     testWidgets('is silent with Explicit mode off', (tester) async {
       await open(tester, explicit: false, flagged: true);

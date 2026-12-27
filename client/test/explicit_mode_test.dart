@@ -7,10 +7,11 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/explicit/explicit_mode_section.dart';
+import 'package:azerpg_client/explicit/heat_text.dart';
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/screens/conversation_page.dart';
 import 'package:azerpg_client/screens/widgets/content_limits_editor.dart';
-import 'package:azerpg_client/screens/widgets/explicit_mode_section.dart';
 import 'package:azerpg_client/services/campaigns/content_limits_service.dart';
 import 'package:azerpg_client/services/engine_campaign.dart';
 import 'package:azerpg_client/services/local_cache.dart';
@@ -107,7 +108,7 @@ void main() {
       for (final heat in Heat.values) {
         final text = contentLimitsText(
           explicit.copyWith(heat: heat),
-          includeHeat: true,
+          heatText: heatText,
         );
         expect(text, contains(heatText(heat)));
         expect(text, endsWith('- $adultsOnlyRule'));
@@ -124,8 +125,7 @@ void main() {
         expect(lean, isNot(contains('disclaimers')));
         final text = contentLimitsText(
           explicit.copyWith(heat: heat),
-          includeHeat: true,
-          heatStyle: HeatStyle.lean,
+          heatText: (heat) => heatText(heat, style: HeatStyle.lean),
         );
         expect(text, contains(lean));
         expect(text, endsWith('- $adultsOnlyRule'));
@@ -149,8 +149,7 @@ void main() {
         }
         final text = contentLimitsText(
           explicit.copyWith(heat: heat),
-          includeHeat: true,
-          heatStyle: HeatStyle.craft,
+          heatText: (heat) => heatText(heat, style: HeatStyle.craft),
         );
         expect(text, contains(craft));
         expect(text, endsWith('- $adultsOnlyRule'));
@@ -165,8 +164,7 @@ void main() {
         expect(craft, contains(heatPlayerCharacterRule.trim()));
         final text = contentLimitsText(
           explicit.copyWith(heat: heat),
-          includeHeat: true,
-          heatStyle: HeatStyle.craft,
+          heatText: (heat) => heatText(heat, style: HeatStyle.craft),
         );
         final gm = gameMasterWording(text);
         expect(gm, isNot(contains('player character')));
@@ -187,11 +185,11 @@ void main() {
       expect(HeatStyle.parse(null), HeatStyle.standard);
     });
 
-    test('is not sent without includeHeat or outside Explicit mode', () {
+    test('is not sent without heatText or outside Explicit mode', () {
       expect(contentLimitsText(explicit), isNot(contains('Heat is')));
       final off = explicit.copyWith(explicitMode: false);
       expect(
-        contentLimitsText(off, includeHeat: true),
+        contentLimitsText(off, heatText: heatText),
         isNot(contains('Heat is')),
       );
     });
@@ -317,6 +315,7 @@ void main() {
     }
 
     test(
+      tags: 'explicit-mode',
       'in Explicit mode still sends the adults-only rule and the themes',
       () async {
         await ContentLimitsService(database).set(campaignId, explicit);
@@ -329,7 +328,7 @@ void main() {
         expect(
           system,
           endsWith(
-            '[safety]\n${contentLimitsText(explicit, includeHeat: true)}',
+            '[safety]\n${contentLimitsText(explicit, heatText: heatText)}',
           ),
         );
         expect(system, contains(heatText(Heat.explicit)));
@@ -366,6 +365,7 @@ void main() {
 
   group('the service', () {
     test(
+      tags: 'explicit-mode',
       'a build without it loads the limits the campaign plays with',
       () async {
         final database = MemoryDatabase();
@@ -425,7 +425,7 @@ void main() {
       );
     }
 
-    test('the export carries Explicit mode', () async {
+    test(tags: 'explicit-mode', 'the export carries Explicit mode', () async {
       final read = CampaignBundle.decode(
         await CampaignPorter(source).export([campaignId]),
       );
@@ -433,6 +433,7 @@ void main() {
     });
 
     test(
+      tags: 'explicit-mode',
       'a device without the 18+ confirmation imports it off and says so',
       () async {
         final (result, limits) = await importInto(MemoryDatabase());
@@ -447,16 +448,20 @@ void main() {
       },
     );
 
-    test('a device with the 18+ confirmation keeps it on', () async {
-      final device = MemoryDatabase();
-      await ExplicitModeStore(device).confirm();
+    test(
+      tags: 'explicit-mode',
+      'a device with the 18+ confirmation keeps it on',
+      () async {
+        final device = MemoryDatabase();
+        await ExplicitModeStore(device).confirm();
 
-      final (result, limits) = await importInto(device);
+        final (result, limits) = await importInto(device);
 
-      expect(limits, explicit);
-      expect(result.explicitModeOff, isEmpty);
-      expect(result.explicitModeMessage, isNull);
-    });
+        expect(limits, explicit);
+        expect(result.explicitModeOff, isEmpty);
+        expect(result.explicitModeMessage, isNull);
+      },
+    );
   });
 
   group('screens', () {
@@ -501,6 +506,7 @@ void main() {
     }
 
     testWidgets(
+      tags: 'explicit-mode',
       'the sub-menu is off by default and says what it cannot control',
       (tester) async {
         await pumpEditor(tester, store: ExplicitModeStore(MemoryDatabase()));
@@ -521,45 +527,47 @@ void main() {
       },
     );
 
-    testWidgets('the first time asks for 18+, and Cancel leaves it off', (
-      tester,
-    ) async {
-      final database = MemoryDatabase();
-      final store = ExplicitModeStore(database);
-      final changes = await pumpEditor(tester, store: store);
+    testWidgets(
+      tags: 'explicit-mode',
+      'the first time asks for 18+, and Cancel leaves it off',
+      (tester) async {
+        final database = MemoryDatabase();
+        final store = ExplicitModeStore(database);
+        final changes = await pumpEditor(tester, store: store);
 
-      await tapSwitch(tester);
-      expect(find.text(ExplicitModeStore.question), findsOneWidget);
-      await tester.tap(find.byKey(const Key('explicit-mode-cancel')));
-      await tester.pumpAndSettle();
-      expect(changes, isEmpty);
-      expect(database.settings[ExplicitModeStore.key], isNull);
+        await tapSwitch(tester);
+        expect(find.text(ExplicitModeSection.question), findsOneWidget);
+        await tester.tap(find.byKey(const Key('explicit-mode-cancel')));
+        await tester.pumpAndSettle();
+        expect(changes, isEmpty);
+        expect(database.settings[ExplicitModeStore.key], isNull);
 
-      await tapSwitch(tester);
-      await tester.tap(find.text("Yes, I'm 18+"));
-      await tester.pumpAndSettle();
-      expect(changes.last.explicitMode, isTrue);
-      expect(database.settings[ExplicitModeStore.key], isTrue);
-      // In place of the romance and explicitness choices.
-      expect(find.text('Explicit mode is on'), findsOneWidget);
-      expect(find.byKey(const Key('content-limits-romance')), findsNothing);
-      expect(find.text('Suggestive'), findsNothing);
-      expect(find.text('Step out'), findsNothing);
-      // Themes to avoid are still the player's.
-      expect(find.byKey(const Key('content-limits-theme')), findsOneWidget);
-      expect(
-        find.textContaining('only ever allowed between adult'),
-        findsOneWidget,
-      );
+        await tapSwitch(tester);
+        await tester.tap(find.text("Yes, I'm 18+"));
+        await tester.pumpAndSettle();
+        expect(changes.last.explicitMode, isTrue);
+        expect(database.settings[ExplicitModeStore.key], isTrue);
+        // In place of the romance and explicitness choices.
+        expect(find.text('Explicit mode is on'), findsOneWidget);
+        expect(find.byKey(const Key('content-limits-romance')), findsNothing);
+        expect(find.text('Suggestive'), findsNothing);
+        expect(find.text('Step out'), findsNothing);
+        // Themes to avoid are still the player's.
+        expect(find.byKey(const Key('content-limits-theme')), findsOneWidget);
+        expect(
+          find.textContaining('only ever allowed between adult'),
+          findsOneWidget,
+        );
 
-      // Off and on again: no second question.
-      await tapSwitch(tester);
-      expect(changes.last.explicitMode, isFalse);
-      expect(find.byKey(const Key('content-limits-romance')), findsOneWidget);
-      await tapSwitch(tester);
-      expect(find.text(ExplicitModeStore.question), findsNothing);
-      expect(changes.last.explicitMode, isTrue);
-    });
+        // Off and on again: no second question.
+        await tapSwitch(tester);
+        expect(changes.last.explicitMode, isFalse);
+        expect(find.byKey(const Key('content-limits-romance')), findsOneWidget);
+        await tapSwitch(tester);
+        expect(find.text(ExplicitModeSection.question), findsNothing);
+        expect(changes.last.explicitMode, isTrue);
+      },
+    );
 
     testWidgets('a build without it shows no sub-menu', (tester) async {
       await pumpEditor(
@@ -572,67 +580,73 @@ void main() {
       expect(find.byKey(const Key('content-limits-romance')), findsOneWidget);
     });
 
-    testWidgets('the new campaign page has the sub-menu when the build does', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: CampaignCreationPage(
-            campaignStore: FakeCampaignStore(),
-            onCreated: (_) {},
-            contentLimits: true,
-            explicitMode: ExplicitModeStore(MemoryDatabase()),
-          ),
-        ),
-      );
-      await tester.ensureVisible(find.text('Content limits'));
-      await tester.tap(find.text('Content limits'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('explicit-mode-section')), findsOneWidget);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: CampaignCreationPage(
-            campaignStore: FakeCampaignStore(),
-            onCreated: (_) {},
-            contentLimits: true,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Content limits'));
-      await tester.tap(find.text('Content limits'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('explicit-mode-section')), findsNothing);
-    });
-
-    for (final allowed in [true, false]) {
-      testWidgets('the play screen ${allowed ? 'has' : 'has no'} sub-menu '
-          '${allowed ? 'with' : 'without'} it in the build', (tester) async {
-        final database = MemoryDatabase();
-        await tester.runAsync(() => saveCampaignRows(database, campaignId));
+    testWidgets(
+      tags: 'explicit-mode',
+      'the new campaign page has the sub-menu when the build does',
+      (tester) async {
         await tester.pumpWidget(
           MaterialApp(
-            home: ConversationPage(
-              campaignId: campaignId,
-              cache: SecureStorageCacheStore(MemoryStorage()),
-              streamClient: FakeTurnProvider().client,
-              contentLimits: ContentLimitsService(
-                database,
-                explicitModeAllowed: allowed,
-              ),
+            home: CampaignCreationPage(
+              campaignStore: FakeCampaignStore(),
+              onCreated: (_) {},
+              contentLimits: true,
+              explicitMode: ExplicitModeStore(MemoryDatabase()),
+            ),
+          ),
+        );
+        await tester.ensureVisible(find.text('Content limits'));
+        await tester.tap(find.text('Content limits'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('explicit-mode-section')), findsOneWidget);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: CampaignCreationPage(
+              campaignStore: FakeCampaignStore(),
+              onCreated: (_) {},
+              contentLimits: true,
             ),
           ),
         );
         await tester.pumpAndSettle();
-
-        await openPlaySetting(tester, 'content-limits');
+        await tester.ensureVisible(find.text('Content limits'));
+        await tester.tap(find.text('Content limits'));
         await tester.pumpAndSettle();
-        expect(
-          find.byKey(const Key('explicit-mode-section')),
-          allowed ? findsOneWidget : findsNothing,
-        );
-      });
+        expect(find.byKey(const Key('explicit-mode-section')), findsNothing);
+      },
+    );
+
+    for (final allowed in [true, false]) {
+      testWidgets(
+        tags: allowed ? 'explicit-mode' : null,
+        'the play screen ${allowed ? 'has' : 'has no'} sub-menu '
+        '${allowed ? 'with' : 'without'} it in the build',
+        (tester) async {
+          final database = MemoryDatabase();
+          await tester.runAsync(() => saveCampaignRows(database, campaignId));
+          await tester.pumpWidget(
+            MaterialApp(
+              home: ConversationPage(
+                campaignId: campaignId,
+                cache: SecureStorageCacheStore(MemoryStorage()),
+                streamClient: FakeTurnProvider().client,
+                contentLimits: ContentLimitsService(
+                  database,
+                  explicitModeAllowed: allowed,
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await openPlaySetting(tester, 'content-limits');
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const Key('explicit-mode-section')),
+            allowed ? findsOneWidget : findsNothing,
+          );
+        },
+      );
     }
   });
 }

@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../services/settings/refusal_flag_store.dart';
-import '../../theme/storybook_theme.dart';
+import '../services/settings/refusal_flag_store.dart';
+import '../theme/storybook_theme.dart';
 
 /// Says a provider's model refused an Explicit mode turn on this device
 /// (#700), with a button that clears the flag. Nothing is shown until the

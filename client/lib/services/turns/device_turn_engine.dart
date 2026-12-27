@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import '../../explicit_feature.dart';
 import '../campaigns/arc_service.dart' show arcEndingDue, latestSequence;
 import '../../engine/engine.dart';
 import '../campaign_settings_randomizer.dart';
@@ -50,7 +51,7 @@ class DeviceTurnEngine {
     this._store, {
     this.env = const EngineEnv(),
     this.explicitModeAllowed = explicitModeBuild,
-    this.heatStyle = heatStyleBuild,
+    this.heatStyle,
     this.npcRules = true,
     this.dealPrompts = startingPromptsDefault,
     this.meaning,
@@ -88,7 +89,7 @@ class DeviceTurnEngine {
 
   /// Which wording Explicit mode's heat text uses (a `HeatStyle` value); the
   /// build's `AZERPG_HEAT_STYLE`, `standard` by default.
-  final String heatStyle;
+  final String? heatStyle;
 
   /// A turn of [campaignId] as it begins (see [TurnContext]): the stored
   /// campaign row, read once, the campaign the engine reads from it, with
@@ -246,9 +247,12 @@ class DeviceTurnEngine {
       });
 
   /// [text], a card's greeting or example lines, or null when it is sexual
-  /// and not every character is a known adult (#1049).
+  /// and not every character is a known adult (#1049), or is explicit in a
+  /// build without Explicit mode (#251).
   static String? _allowedCardText(TurnContext context, String? text) =>
-      text == null || (!context.ages.allAdults && hasSexualContent(text))
+      text == null ||
+          (!context.ages.allAdults && hasSexualContent(text)) ||
+          (!context.explicitModeAllowed && hasExplicitContent(text))
       ? null
       : text;
 
@@ -671,8 +675,13 @@ class DeviceTurnEngine {
         ),
         contentLimits: contentLimitsText(
           context.contentLimits,
-          includeHeat: true,
-          heatStyle: HeatStyle.parse(heatStyle),
+          heatText: switch (explicitFeature) {
+            final feature? => (heat) => feature.heatText(
+              heat,
+              style: heatStyle,
+            ),
+            null => null,
+          },
         ),
         env: env,
       );

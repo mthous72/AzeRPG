@@ -463,6 +463,8 @@ states (an `Age: 17` line, "she is 17 years old", "a high school student") is re
   text, is reported there by the reply, or the text speaks of a child. The check matches plain words
   and does not catch euphemism. A child with no card is known only from the model's report.
 - A card's sexual greeting or example lines are used only where every character is a known adult.
+- The Google Play build refuses explicit sexual content between adults too (#251, see
+  [the sexual content check](../architecture/prompt-assembly.md#the-sexual-content-check)).
 
 A campaign with no limits stored gets that rule alone. A new campaign stores the defaults its
 settings show (romance on, fade to black, steer away) when none are chosen (#1048); campaigns saved
@@ -497,6 +499,12 @@ that cannot allow explicit content (#251), has no sub-menu and plays a campaign 
 mode on with the default limits (fade to black, steer away) and its themes to avoid. An imported
 campaign keeps Explicit mode on only on a device that has had the 18+ confirmation; otherwise it
 is imported with it off, and the import message says so.
+
+Explicit mode's own code (the heat text, its switch, the refusal warning and the refusal fallback
+picker) is in `client/lib/explicit/`. Shared code reaches it only through
+`client/lib/explicit_feature.dart`, which is a constant null in a build without Explicit mode, so
+the release compiler leaves that folder out of the app. `client/test/explicit_boundary_test.dart`
+fails when other code imports it.
 
 ## House rules
 

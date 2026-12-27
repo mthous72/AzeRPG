@@ -1,0 +1,4 @@
+# Tests of Explicit mode, which a Google Play build leaves out (#251):
+# tools/check.ps1 -Play runs the suite without them.
+tags:
+  explicit-mode:

@@ -18,6 +18,7 @@ export 'src/campaign_type.dart';
 export 'src/character_sheet.dart';
 export 'src/content_limits.dart';
 export 'src/age_gate.dart';
+export 'src/sexual_content.dart';
 export 'src/character_age.dart';
 export 'src/refusal_check.dart';
 export 'src/check_advantage.dart';
