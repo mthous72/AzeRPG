@@ -1,8 +1,9 @@
 """Build AzeRPG's bundled monster list for story encounters.
 
-Keeps only a name, size, type, challenge rating, armor class, hit points, saving throw bonuses, one
-attack and terrains for each creature: no other statistics and no text. The attack is the one that
-does the most damage on average, as its name, bonus and damage. The saves are in the order strength,
+Keeps only a name, size, type, challenge rating, armor class, hit points, saving throw bonuses, the
+attacks of one turn and terrains for each creature: no other statistics and no text. The attacks are
+those of its Multiattack, or else the one that does the most damage on average, each as its name,
+bonus and damage. Where a Multiattack leaves a choice, the hardest is taken. The saves are in the order strength,
 dexterity, constitution, intelligence, wisdom, charisma. The creatures are the SRD 5.2.1's, from the Open5e API (document
 srd-2024). That document has no terrains, so they are taken from the creature of the same name in
 Open5e's srd-2014 document (SRD 5.1); RENAMED lists the ones the 2024 rules renamed. Open5e lists
@@ -56,33 +57,121 @@ def fetch(document):
 TEXT_ATTACK = re.compile(
     r"Attack Roll: \+(\d+).*?(\d+d\d+(?: \+ \d+)?)\)? (\w+) damage", re.DOTALL
 )
+# Damage a hit always adds, such as "plus 4 (1d8) Acid damage". One that needs something first is
+# written ", plus" and is not read.
+EXTRA_DAMAGE = re.compile(r" damage plus (\d+)(?: \((\d+d\d+(?: [+-] \d+)?)\))? (\w+) damage")
+FIRST_DAMAGE = re.compile(r"(\d+)(?: \((\d+d\d+(?: [+-] \d+)?)\))? (\w+) damage")
 SAVES = ("strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma")
+NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+# A part of a Multiattack, such as "two Claw attacks", "one Claw or Nightmare Ray attack" or
+# "three attacks, using Rend or Tail Spike in any combination".
+NAME = r"[A-Z][a-z]+(?: [A-Z][a-z]+)*"
+NAMES = rf"{NAME}(?:(?:, or |, and |, | or | and ){NAME})*"
+PART = re.compile(
+    rf"\b({'|'.join(NUMBERS)}) (?:(?:other )?attacks, using ({NAMES}) in any combination"
+    rf"|({NAMES}) attacks?)"
+)
+# A hydra's heads, when the fight starts.
+HYDRA_HEADS = 5
 
 
-def attack(creature):
-    """The creature's hardest attack, such as 'Bite +4, 1d6+2 piercing', or None."""
-    best, most = None, 0
-    for action in creature["actions"]:
-        for hit in action.get("attacks") or []:
-            count, die = hit["damage_die_count"], hit["damage_die_type"]
-            if not count or not die or hit["to_hit_mod"] is None:
-                continue
-            bonus = hit["damage_bonus"] or 0
-            average = count * (int(die[1:]) + 1) / 2 + bonus
-            if average > most:
-                most = average
-                kind = (hit.get("damage_type") or {}).get("key", "")
-                damage = f"{count}{die.lower()}" + (f"{bonus:+d}" if bonus else "")
-                best = f"{action['name']} {hit['to_hit_mod']:+d}, {damage} {kind}".strip()
+def average(damage):
+    """The average of dice such as '2d6+3', or of a flat number."""
+    found = re.fullmatch(r"(\d+)d(\d+)([+-]\d+)?", damage)
+    if not found:
+        return int(damage)
+    count, die, bonus = found.groups()
+    return int(count) * (int(die) + 1) / 2 + int(bonus or 0)
+
+
+def written(name, to_hit, damage, kind, desc):
+    """An attack as its text, such as 'Rend +11, 2d6+6 slashing plus 1d8 acid', and its average."""
+    # The text says what a hit does; the list has a flat damage wrong (Flying Snake).
+    first = FIRST_DAMAGE.search(desc)
+    if first:
+        flat, dice, first_kind = first.groups()
+        damage, kind = (dice or flat).replace(" ", ""), first_kind.lower()
+    text = f"{name.strip()} {to_hit:+d}, {damage} {kind}".strip()
+    most = average(damage)
+    extra = EXTRA_DAMAGE.search(desc)
+    if extra:
+        flat, dice, extra_kind = extra.groups()
+        more = (dice or flat).replace(" ", "")
+        text += f" plus {more} {extra_kind.lower()}"
+        most += average(more)
+    return text, most
+
+
+def attack_of(action):
+    """The action's attack as (text, average damage), or None when it is no attack."""
+    best = None
+    for hit in action.get("attacks") or []:
+        count, die = hit["damage_die_count"], hit["damage_die_type"]
+        if not count or not die or hit["to_hit_mod"] is None:
+            continue
+        bonus = hit["damage_bonus"] or 0
+        kind = (hit.get("damage_type") or {}).get("key", "")
+        damage = f"{count}{die.lower()}" + (f"{bonus:+d}" if bonus else "")
+        found = written(action["name"], hit["to_hit_mod"], damage, kind, action["desc"])
+        if not best or found[1] > best[1]:
+            best = found
     if best:
         return best
     # A few creatures have an attack only in its text.
-    for action in creature["actions"]:
-        found = TEXT_ATTACK.search(action["desc"])
+    found = TEXT_ATTACK.search(action["desc"])
+    if not found:
+        return None
+    to_hit, damage, kind = found.groups()
+    return written(action["name"], int(to_hit), damage.replace(" ", ""), kind.lower(), action["desc"])
+
+
+def multiattack(name, text, attacks):
+    """The attacks of the Multiattack [text], as (text, count, average), from [attacks] by name."""
+    sentence = text.split(".")[0]
+    if "as many Bite attacks as it has heads" in sentence:
+        sentence = sentence.replace("as many Bite attacks as it has heads", "five Bite attacks")
+    choices = []
+    # ", or it makes" starts another way to attack; one that needs something first is left out.
+    for way in sentence.split(", or it makes "):
+        if " if it " in way:
+            way = way.split(", or it makes ")[0].split(" if it ")[0]
+            if choices:
+                continue
+        if choices:
+            way = "makes " + way
+        parts = []
+        for number, using, named in PART.findall(way):
+            known = [attacks[n] for n in re.split(r", or |, and |, | or | and ", using or named) if n in attacks]
+            if known:
+                best = max(known, key=lambda one: one[1])
+                parts.append((best[0], NUMBERS[number], best[1]))
+        if parts:
+            choices.append(parts)
+    if not choices:
+        return None
+    return max(choices, key=lambda parts: sum(count * most for _, count, most in parts))
+
+
+def attack(creature):
+    """What the creature attacks with in one turn: its Multiattack, or else its hardest attack.
+
+    Such as '2x Rend +6, 2d6+4 slashing', 'Bite +5, 1d8+3 piercing; Claw +5, 1d4+3 slashing', or None.
+    """
+    actions = [a for a in creature["actions"] if a.get("action_type", "ACTION") == "ACTION"]
+    attacks = {}
+    for action in actions:
+        found = attack_of(action)
         if found:
-            hit, damage, kind = found.groups()
-            return f"{action['name']} +{hit}, {damage.replace(' ', '')} {kind.lower()}"
-    return None
+            attacks[action["name"].strip()] = found
+    for action in actions:
+        if action["name"] == "Multiattack":
+            parts = multiattack(creature["name"], action["desc"], attacks)
+            if parts:
+                return "; ".join(
+                    (f"{count}x " if count > 1 else "") + text for text, count, _ in parts
+                )
+            print(f"Multiattack not read: {creature['name']}: {action['desc']}")
+    return max(attacks.values(), key=lambda one: one[1])[0] if attacks else None
 
 
 def main():

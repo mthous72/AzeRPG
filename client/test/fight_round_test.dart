@@ -130,8 +130,15 @@ void main() {
       expect(json['saves'], hasLength(6), reason: json['name'] as String);
       final attack = json['attack'] as String?;
       expect(attack, isNotNull, reason: json['name'] as String);
-      final dice = attack!.split(', ').last.split(' ').first;
-      expect(Dice.parse(dice), isNotNull, reason: attack);
+      for (final one in attack!.split('; ')) {
+        final found = RegExp(
+          r'^(?:\dx )?.+? [+-]\d+, (\S+) \w+(?: plus (\S+) \w+)?$',
+        ).firstMatch(one);
+        expect(found, isNotNull, reason: attack);
+        for (final dice in [found![1], ?found[2]]) {
+          expect(Dice.parse(dice!), isNotNull, reason: attack);
+        }
+      }
     }
     expect(spells, hasLength(50));
     final listed = {for (final spell in rules.spells) spell.name: spell.level};
@@ -172,6 +179,68 @@ void main() {
     // +6 against 12 hits on a 6 or more: three times in four.
     expect(hits, inInclusiveRange(690, 810));
     expect(crits, inInclusiveRange(25, 80));
+  });
+
+  test('a foe makes every attack of its turn (#1115)', () {
+    final listed = {
+      for (final monster in asset('monsters.json')['monsters'] as List)
+        (monster as Map)['name']: monster['attack'],
+    };
+    // SRD 5.2.1: a Brown Bear bites and claws, an Adult Black Dragon rends
+    // three times with acid besides.
+    expect(
+      listed['Brown Bear'],
+      'Bite +5, 1d8+3 piercing; Claw +5, 1d4+3 slashing',
+    );
+    expect(
+      listed['Adult Black Dragon'],
+      '3x Rend +11, 2d6+6 slashing plus 1d8 acid',
+    );
+    final bear = roll(
+      [],
+      foes: [wolf('Bear', attack: listed['Brown Bear'] as String)],
+    );
+    expect(bear.rolls, hasLength(2));
+    expect(bear.rolls.first, contains('with Bite'));
+    expect(bear.rolls.last, contains('with Claw'));
+  });
+
+  test('a hit adds its second damage, doubled when critical (#1115)', () {
+    var hits = 0;
+    for (var i = 0; i < 200; i++) {
+      final round = roll(
+        [],
+        foes: [
+          wolf('Drake', attack: '3x Rend +11, 2d6+6 slashing plus 1d8 acid'),
+        ],
+        heroes: {'player': hero('Ari', hitPoints: 40, armorClass: 10)},
+        turnId: 't$i',
+      );
+      final found = RegExp(
+        r'(a hit|a critical hit) for (\d+) slashing and (\d+) acid damage',
+      ).firstMatch(round.rolls.first);
+      if (found == null) continue;
+      hits++;
+      final critical = found[1] == 'a critical hit';
+      expect(int.parse(found[2]!), inInclusiveRange(8, critical ? 30 : 18));
+      expect(int.parse(found[3]!), inInclusiveRange(1, critical ? 16 : 8));
+    }
+    expect(hits, greaterThan(150));
+  });
+
+  test('the attacks left when a target falls go on to another (#1115)', () {
+    final round = roll(
+      [],
+      foes: [wolf('Drake', attack: '5x Rend +30, 10 slashing')],
+      heroes: {
+        'player': hero('Ari', hitPoints: 5),
+        'Brann': hero('Brann', hitPoints: 40),
+      },
+    );
+    final after = round.rolls.skip(1);
+    expect(round.rolls, hasLength(5));
+    expect(round.rolls.first, contains('attacks Ari'));
+    expect(after, everyElement(contains('attacks Brann')));
   });
 
   test('the same turn rolls the same, another does not', () {
