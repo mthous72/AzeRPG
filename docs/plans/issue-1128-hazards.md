@@ -1,6 +1,6 @@
 # Issue #1128: traps and hazards the engine keeps
 
-Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are built; step 4 was merged below its playtest bar on Qwen4 35B, as the owner agreed; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
+Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are merged; step 4 was merged below its playtest bar on Qwen4 35B, as the owner agreed; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
 
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
@@ -114,8 +114,34 @@ Each is its own pull request, with its own child issue.
      sentence only, as before. A turn that meets a kept hazard draws no encounter.
    - It is rare. By simulation, one comes about every 73 turns at danger -0.1, 50 at 0.4 and 38 at 1.0,
      and Encounters is off by default.
-6. **Locks, secret doors and discoveries**, the rest of #1128, kept the same way with no damage.
+6. **Locks and secrets**, the rest of #1128 (designed, rules not yet agreed; see "Locks and secrets" below).
    Passive Perception waits for #1127.
+
+## Locks and secrets (step 6, proposed)
+A **lock** is a door, gate or container that is shut and known to be. A **secret** is a hidden door, compartment
+or other discovery nobody has found.
+
+- **Kept** on the turn as a `feature` outcome, read, rolled back and tied to its place as a hazard is. Fields: `id`
+  (`F1`, `F2`, given by the engine), `kind` (`lock` or `secret`), `name`, `opens` (what it leads to or holds)
+  and `difficulty`. A lock is `locked` or `open`, a secret `hidden` or `found`.
+- **Still told when over:** an open lock and a found secret stay in the narrator's text on later visits, so a door
+  is not locked again by itself. A hidden secret goes in the protected instructions, as a hidden trap does.
+- **The check decision** gets the locks and secrets here, only when there are some, and answers with `feature`: an ID and
+  `opens` (picks or forces it), `unlocks` (uses its key, or magic that opens it) or `searches`.
+- **The engine** rolls `opens` and `searches` at the kept difficulty, in place of the turn's check. Without a
+  usable skill, `opens` is Dexterity (Sleight of Hand) and `searches` Wisdom (Perception). A failed search
+  shows its roll and hints at nothing more.
+- **One thing a turn:** when the action meets a hazard too, the hazard is rolled and the lock or secret stays as it was.
+- **Limits:** at most 2 set in a turn and 6 at a place. Story (no dice) campaigns keep none. One nobody stored is an
+  ordinary check, as now.
+
+**Rules for the owner to agree**
+1. A failed try at a lock leaves it locked, and it may be tried again on a later turn, with no limit.
+2. `unlocks` opens it with no roll. The model judges whether the character has the key; the inventory is not checked.
+3. The story may open a lock itself when someone else does, such as a guard, but not on a turn the player tried it.
+
+**Tests:** a locked door is in the prompt on a later visit; Undo locks it again; a hidden secret is never in a line shown to
+the player; two merged places keep theirs. Then a playtest on both models, with the bar set before it is run.
 
 ## When something fails
 - An unreadable decision, or one that failed, rolls nothing and the hazard stays as it was.
