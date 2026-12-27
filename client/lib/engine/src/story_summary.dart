@@ -37,6 +37,14 @@ const storySummaryMaxLength = storySummaryReserve * charsPerToken;
 /// Older turns beyond it wait for the next request.
 const storySummaryInputBudget = 24000;
 
+/// The line before a summary in the prompt, for one whose last turn was
+/// [turnsAgo] turns back: the summary may describe what has changed since.
+String storySummaryLabel(int turnsAgo) => turnsAgo <= 0
+    ? 'Summary of the story up to the latest turn:'
+    : 'Summary of the story up to $turnsAgo '
+          'turn${turnsAgo == 1 ? '' : 's'} ago. Where later text differs, the '
+          'later text is right:';
+
 /// The output-token floor for a summary request.
 const storySummaryOutputTokens = 1500;
 
@@ -146,10 +154,17 @@ String _item(int number, Turn turn, {bool gameMaster = false}) => jsonEncode({
 /// A summary is due when at least [storySummaryInterval] turns older than
 /// the latest [turnLimit] are not covered. The batch is the oldest of them
 /// that fit [storySummaryInputBudget], at least one.
+///
+/// It is also due when the next prompt leaves out narration that no summary
+/// covers ([missing], see `TurnHistory.missing`), as long turns make it do
+/// well before that. The batch then runs up to the latest turn, so the next
+/// turn or more need no new summary. Undoing a turn it covers brings back the
+/// summary before it (`EngineStateStore.restoredStorySummary`).
 List<Turn>? storySummaryBatch(
   List<Turn> history, {
   String? coveredThroughId,
   int turnLimit = historyTurnLimit,
+  bool missing = false,
 }) {
   // As `TurnHistory.fromTurns` takes the latest turns.
   final int latest = turnLimit > 0
@@ -159,12 +174,13 @@ List<Turn>? storySummaryBatch(
   final covered = coveredThroughId == null
       ? 0
       : history.indexWhere((turn) => turn.id == coveredThroughId) + 1;
-  final int start = min(covered, older);
-  if (older - start < storySummaryInterval) return null;
+  final int end = missing ? history.length : older;
+  final int start = min(covered, end);
+  if (end - start < (missing ? 1 : storySummaryInterval)) return null;
   final batch = <Turn>[];
   // As a JSON list: brackets, and a comma between items.
   var total = 2;
-  for (var index = start; index < older; index++) {
+  for (var index = start; index < end; index++) {
     final size = pyLen(_item(index, history[index])) + (batch.isEmpty ? 0 : 1);
     if (batch.isNotEmpty && total + size > storySummaryInputBudget) break;
     batch.add(history[index]);
@@ -192,7 +208,9 @@ String storySummaryInstructions({
           'made, debts, secrets learned, where things were hidden, minor characters who '
           'matter by name, and open threads. Keep names, numbers and objects exactly as the story gives them. Keep what still matters from the current '
           'summary, the earliest events included, and drop what no longer matters. Do '
-          'not copy the narration and invent nothing.\n\n'
+          'not copy the narration and invent nothing. Begin with how things stand '
+          'at the end of the last turn given: where each character is, and in '
+          'what state.\n\n'
           'Reply with the summary only: no heading, no list, no JSON.';
 
 /// The instructions of a summary request for a game master story (#780):
@@ -210,7 +228,9 @@ String _gameMasterSummaryInstructions(String campaignTitle) =>
     'made, debts, secrets learned, where things were hidden, minor characters who '
     'matter by name, and open threads. Keep names, numbers and objects exactly as the story gives them. Keep what still matters from the current '
     'summary, the earliest events included, and drop what no longer matters. Do '
-    'not copy the narration and invent nothing.\n\n'
+    'not copy the narration and invent nothing. Begin with how things stand '
+    'at the end of the last turn given: where each character is, and in '
+    'what state.\n\n'
     'Reply with the summary only: no heading, no list, no JSON.';
 
 /// The request: a system message with the instructions, and a user message

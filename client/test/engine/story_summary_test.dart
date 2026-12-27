@@ -68,6 +68,69 @@ void main() {
     });
   });
 
+  group('a summary is due sooner when the prompt leaves turns out', () {
+    test('and runs up to the latest turn', () {
+      expect(ids(storySummaryBatch(turns(5), missing: true)), [
+        for (var n = 0; n <= 4; n++) 'turn-$n',
+      ]);
+      expect(
+        ids(
+          storySummaryBatch(
+            turns(8),
+            coveredThroughId: 'turn-3',
+            missing: true,
+          ),
+        ),
+        ['turn-4', 'turn-5', 'turn-6', 'turn-7'],
+      );
+    });
+
+    test('but not when every turn is covered', () {
+      expect(
+        storySummaryBatch(turns(5), coveredThroughId: 'turn-4', missing: true),
+        isNull,
+      );
+      expect(storySummaryBatch(const [], missing: true), isNull);
+    });
+
+    test('so long turns are always quoted or summarized', () {
+      // About as long as Opus 5.6's (#1298).
+      for (final length in [400, 1000, 1800, 3000, 8000]) {
+        final all = turns(40, narration: (n) => '<$n> ${'w' * length}.');
+        StorySummary? summary;
+        var asked = 0;
+        for (var played = 1; played < all.length; played++) {
+          final history = all.sublist(0, played);
+          final missing = TurnHistory.fromTurns(
+            campaign,
+            history,
+            budget: appHistoryTokenBudget,
+            summary: summary,
+          ).missing;
+          final batch = storySummaryBatch(
+            history,
+            coveredThroughId: summary?.throughTurnId,
+            missing: missing,
+          );
+          if (batch != null) {
+            asked++;
+            summary = StorySummary('S' * 2400, throughTurnId: batch.last.id);
+          }
+          final next = TurnHistory.fromTurns(
+            campaign,
+            history,
+            budget: appHistoryTokenBudget,
+            summary: summary,
+          );
+          expect(next.missing, isFalse, reason: '$length, after $played');
+          // The latest turn is always there, even when it is cut.
+          expect(next.recent, isNotEmpty);
+        }
+        expect(asked, lessThanOrEqualTo(20), reason: '$length');
+      }
+    });
+  });
+
   group('the request', () {
     final batch = [
       (number: 0, turn: turn(0, narration: 'x' * 3000, input: 'Begin')),
@@ -189,10 +252,13 @@ void main() {
         ),
       );
       expect(history.recent, hasLength(historyTurnLimit));
-      expect(history.recap, 'Ari came ashore.\n\nResult 10. Result 11.');
+      expect(
+        history.recap,
+        '${storySummaryLabel(10)}\nAri came ashore.\n\nResult 10. Result 11.',
+      );
       expect(
         history.text,
-        startsWith('[Story so far]\nAri came ashore.\n\nResult 10.'),
+        startsWith('[Story so far]\nSummary of the story up to 10 turns ago.'),
       );
     });
 
@@ -204,7 +270,7 @@ void main() {
         all,
         summary: StorySummary(summary, throughTurnId: 'turn-9'),
       );
-      expect(history.recap, startsWith(summary));
+      expect(history.recap, startsWith('${storySummaryLabel(10)}\n$summary'));
       final recentTokens = history.recent
           .map(estimateTokens)
           .fold<int>(0, (sum, tokens) => sum + tokens);
@@ -231,7 +297,11 @@ void main() {
           throughTurnId: 'turn-3',
         ),
       );
-      expect(history.recap, startsWith('Ari came ashore.\n\n…'));
+      expect(
+        history.recap,
+        startsWith('${storySummaryLabel(18)}\nAri came ashore.\n\n…'),
+      );
+      expect(history.missing, isTrue);
       expect(history.recap, endsWith('w.'));
       expect(
         estimateTokens(history.text),
@@ -249,7 +319,8 @@ void main() {
           throughTurnId: 'turn-6',
         ),
       );
-      expect(history.recap, 'Ari came ashore.');
+      expect(history.recap, '${storySummaryLabel(5)}\nAri came ashore.');
+      expect(history.missing, isFalse);
       expect(history.recent, hasLength(historyTurnLimit));
     });
 

@@ -740,7 +740,8 @@ void main() {
         expect(
           contents()[1],
           contains(
-            '\n\n[Story so far]\nAri reached the quay.\n\n[Recent turns]',
+            '\n\n[Story so far]\n${storySummaryLabel(1)}\n'
+            'Ari reached the quay.\n\n[Recent turns]',
           ),
         );
       },

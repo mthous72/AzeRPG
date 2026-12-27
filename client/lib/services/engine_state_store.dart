@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../engine/engine.dart';
 import 'engine_campaign.dart' show campaignEngineRules, campaignHouseRules;
 import 'local_database.dart';
@@ -126,15 +128,72 @@ class EngineStateStore {
   /// The keys of a story summary row that keep its failed attempts (#500).
   static const storySummaryAttemptKeys = ['failures', 'last_attempt_sequence'];
 
+  /// The key of a story summary row that keeps the summaries before it,
+  /// oldest first, for an undo (see [restoredStorySummary]).
+  static const earlierSummariesKey = 'earlier';
+
+  /// How many turns back an undo still finds an earlier summary, where one
+  /// was saved. Older ones are dropped, but for the latest of them.
+  static const _earlierSummaryTurns = 10;
+
+  /// The summaries kept in [row], oldest first; an unreadable one is left
+  /// out.
+  static List<Map<String, dynamic>> _earlierSummaries(
+    Map<String, dynamic>? row,
+  ) => [
+    if (row?[earlierSummariesKey] case final List<dynamic> earlier)
+      for (final one in earlier)
+        if (one case {
+          'summary': final String summary,
+          'through_sequence': final int sequence,
+          'through_turn_id': final String turnId,
+        })
+          {
+            'summary': summary,
+            'through_sequence': sequence,
+            'through_turn_id': turnId,
+          },
+  ];
+
+  /// The story summary [row] after a restore to turn [sequence]: as it is
+  /// when it covers no removed turn, else the latest earlier summary that
+  /// covers none, or null when there is none. A row that keeps only failed
+  /// attempts is dropped when the last was made after the kept turns (#500).
+  static Map<String, dynamic>? restoredStorySummary(
+    Map<String, dynamic> row,
+    int sequence,
+  ) {
+    final through = row['through_sequence'];
+    if (through is! int || through <= sequence) {
+      final attempt = row['last_attempt_sequence'];
+      return row['summary'] == '' && attempt is int && attempt > sequence
+          ? null
+          : row;
+    }
+    final kept = [
+      for (final one in _earlierSummaries(row))
+        if ((one['through_sequence'] as int) <= sequence) one,
+    ];
+    if (kept.isEmpty) return null;
+    final last = kept.removeLast();
+    return {
+      'id': row['id'],
+      'campaign_id': row['campaign_id'],
+      ...last,
+      if (kept.isNotEmpty) earlierSummariesKey: kept,
+    };
+  }
+
   /// The story summary row a bundle carries for the stored [row]: the
-  /// summary without its failed attempts, or null when the row keeps only
-  /// failed attempts (#500).
+  /// summary without its failed attempts and earlier summaries, or null when
+  /// the row keeps only failed attempts (#500).
   static Map<String, dynamic>? bundledStorySummary(Map<String, dynamic> row) {
     final summary = row['summary'];
     if (summary is! String || summary.trim().isEmpty) return null;
     return {
       for (final entry in row.entries)
-        if (!storySummaryAttemptKeys.contains(entry.key))
+        if (!storySummaryAttemptKeys.contains(entry.key) &&
+            entry.key != earlierSummariesKey)
           entry.key: entry.value,
     };
   }
@@ -309,12 +368,37 @@ class EngineStateStore {
     });
   }
 
-  /// Saves [summary] as the campaign's story summary, in place of the one
-  /// before.
+  /// Saves [summary] as the campaign's story summary. The ones before it are
+  /// kept in its row for an undo, back to one at least
+  /// [_earlierSummaryTurns] turns older.
   Future<void> saveStorySummary(
     String campaignId,
     StoredStorySummary summary,
-  ) => _put(storySummaryRow(campaignId, summary));
+  ) async {
+    final row = storySummaryRow(campaignId, summary);
+    final before = await _database.get(row.table, row.id);
+    final earlier = [
+      for (final one in [
+        ..._earlierSummaries(before),
+        ..._earlierSummaries({
+          earlierSummariesKey: [before],
+        }),
+      ])
+        if ((one['through_sequence'] as int) < summary.throughSequence &&
+            (one['summary'] as String).isNotEmpty)
+          one,
+    ];
+    final oldEnough = earlier.lastIndexWhere(
+      (one) =>
+          (one['through_sequence'] as int) <=
+          summary.throughSequence - _earlierSummaryTurns,
+    );
+    await _database.put(row.table, row.id, {
+      ...row.payload,
+      if (earlier.isNotEmpty)
+        earlierSummariesKey: earlier.sublist(max(0, oldEnough)),
+    });
+  }
 
   /// A campaign's saved story summary, or null when there is none or it
   /// cannot be read.
@@ -373,6 +457,12 @@ class EngineStateStore {
     StorySummaryAttempts attempts,
   ) async {
     final summary = await storySummary(campaignId);
+    final earlier = _earlierSummaries(
+      await _database.get(
+        EngineTables.storySummaries,
+        storySummaryId(campaignId),
+      ),
+    );
     final row = storySummaryRow(
       campaignId,
       summary ??
@@ -384,6 +474,7 @@ class EngineStateStore {
     );
     await _database.put(row.table, row.id, {
       ...row.payload,
+      if (earlier.isNotEmpty) earlierSummariesKey: earlier,
       'failures': attempts.failures,
       'last_attempt_sequence': attempts.lastAttemptSequence,
     });

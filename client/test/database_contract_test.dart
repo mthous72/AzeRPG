@@ -253,6 +253,32 @@ void main() {
           );
         });
 
+        test('goes back to the summary before one that is dropped', () async {
+          Map<String, dynamic> through(int turn) => {
+            'summary': 'Summary through $turn.',
+            'through_sequence': turn,
+            'through_turn_id': '$_c1-t$turn',
+          };
+          final id = '$_c1:story-summary';
+          await db.put(EngineTables.storySummaries, id, {
+            'id': id,
+            'campaign_id': _c1,
+            ...through(3),
+            'earlier': [through(1), through(2)],
+            'failures': 1,
+            'last_attempt_sequence': 3,
+          });
+          await db.restoreCampaignTo(_c1, 2);
+          expect(await db.listCampaignItems(EngineTables.storySummaries, _c1), [
+            {
+              'id': id,
+              'campaign_id': _c1,
+              ...through(2),
+              'earlier': [through(1)],
+            },
+          ]);
+        });
+
         test(
           'keeps an earlier story summary, with its failed attempts',
           () async {

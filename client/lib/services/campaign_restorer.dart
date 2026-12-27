@@ -4,6 +4,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'campaign_setting_keys.dart';
 import '../engine/engine.dart' show LocationSource;
+import 'engine_state_store.dart' show EngineStateStore;
 import 'local_database_api.dart';
 import 'local_database_io.dart' show LocalDatabase;
 import 'snapshot_chain.dart';
@@ -60,18 +61,30 @@ abstract final class CampaignRestorer {
         where: 'campaign_id = ?',
         whereArgs: [campaignId],
       );
-      // A summary that covers removed turns is dropped; an earlier one is
-      // kept, with its failed attempts (#500). A row that keeps only failed
-      // attempts is dropped when the last was made after the kept turns.
+      // A summary that covers removed turns gives way to an earlier one.
+      final summaries = await txn.query(
+        EngineTables.storySummaries,
+        columns: ['payload'],
+        where: 'campaign_id = ?',
+        whereArgs: [campaignId],
+      );
       await txn.delete(
         EngineTables.storySummaries,
-        where:
-            "campaign_id = ? AND "
-            "(json_extract(payload, '\$.through_sequence') > ? OR "
-            "(json_extract(payload, '\$.summary') = '' AND "
-            "json_extract(payload, '\$.last_attempt_sequence') > ?))",
-        whereArgs: [campaignId, sequence, sequence],
+        where: 'campaign_id = ?',
+        whereArgs: [campaignId],
       );
+      for (final row in summaries) {
+        final kept = EngineStateStore.restoredStorySummary(
+          jsonDecode(row['payload']! as String) as Map<String, dynamic>,
+          sequence,
+        );
+        if (kept == null) continue;
+        await txn.insert(
+          EngineTables.storySummaries,
+          LocalDatabase.rowFor(kept['id'] as String, kept),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
       await txn.delete(
         EngineTables.journalEntries,
         where:
