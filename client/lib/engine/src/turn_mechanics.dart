@@ -13,7 +13,12 @@ import 'engine_rules.dart';
 import 'experience.dart';
 import 'class_resources.dart';
 import 'fight_round.dart'
-    show HealingCost, healsWithSlot, healsWithUse, isHealingPotion;
+    show
+        HealingCost,
+        grantsTemporaryHitPoints,
+        healsWithSlot,
+        healsWithUse,
+        isHealingPotion;
 import 'held_bonuses.dart';
 import 'inventory.dart';
 import 'mechanics.dart';
@@ -167,6 +172,9 @@ class MechanicalCharacter {
         : maximum == null
         ? '$current hit points'
         : '$current of $maximum hit points';
+    final temporary = state.temporaryHitPoints == 0
+        ? ''
+        : ' and ${state.temporaryHitPoints} temporary';
     final conditions = state.conditions;
     final saves = _deathSaves(state);
     // What the conditions imply, such as incapacitated, and a Speed of 0
@@ -174,8 +182,8 @@ class MechanicalCharacter {
     final effects = conditionEffects(conditions).descriptions;
     final implied = effects.isEmpty ? '' : '; effects: ${effects.join(', ')}';
     return conditions.isEmpty
-        ? '$hitPoints; no conditions$saves'
-        : '$hitPoints; ${conditions.join(', ')}$saves$implied';
+        ? '$hitPoints$temporary; no conditions$saves'
+        : '$hitPoints$temporary; ${conditions.join(', ')}$saves$implied';
   }
 
   /// At 0 hit points, whether the character is at 0 (#568).
@@ -627,6 +635,29 @@ MechanicalResult applyMechanicalProposals(
             );
           };
         }
+        // False Life is cast on oneself, and is no healing (#1133).
+        if (grantsTemporaryHitPoints(source) && current[from] != null) {
+          if (isDead(current[from]!.state)) {
+            throw const ProposalRejection('the character is dead');
+          }
+          pay?.call();
+          final caster = current[from]!;
+          final held = caster.state.temporaryHitPoints;
+          final kept = dose.amount > held ? dose.amount : held;
+          current[from] = caster.withState(
+            withTemporaryHitPoints(caster.state, kept),
+          );
+          changed.add(from);
+          outcomes.add(
+            MechanicalOutcome(
+              from,
+              kept > held
+                  ? '${caster.name} has $kept temporary hit points.'
+                  : '${caster.name} keeps $held temporary hit points.',
+            ),
+          );
+          return true;
+        }
         proposal = TurnProposal.raw({
           ...proposal.json,
           'payload': {
@@ -761,7 +792,8 @@ MechanicalResult applyMechanicalProposals(
       if (named == stableCondition) after = clearDeathSaves(after);
       // Healing at full health, damage at 0, or a condition already so.
       final unchanged = change.condition == null
-          ? after.hitPointsCurrent == before.state.hitPointsCurrent
+          ? after.hitPointsCurrent == before.state.hitPointsCurrent &&
+                after.temporaryHitPoints == before.state.temporaryHitPoints
           : identical(_lastAudit(after), _lastAudit(before.state));
       if (unchanged) {
         if (pay != null) {
@@ -791,7 +823,10 @@ MechanicalResult applyMechanicalProposals(
         env,
         player: player,
         creature: before.creature,
-        amount: change.amount,
+        // What temporary hit points took is no part of massive damage.
+        amount:
+            change.amount -
+            (before.state.temporaryHitPoints - after.temporaryHitPoints),
       );
       if (woke) woken.add(target);
       current[target] = before.withState(after);
@@ -1398,6 +1433,7 @@ String _diceWords(ShortRest result) {
 bool _same(MechanicalState a, MechanicalState b) =>
     a.hitPointsCurrent == b.hitPointsCurrent &&
     a.hitDiceSpent == b.hitDiceSpent &&
+    a.temporaryHitPoints == b.temporaryHitPoints &&
     _sameSpent(a.resourcesSpent, b.resourcesSpent);
 
 bool _sameSpent(Map<String, int> a, Map<String, int> b) =>
@@ -1522,7 +1558,14 @@ String _describe(
   final current = after.hitPointsCurrent;
   final maximum = after.hitPointsMaximum;
   final now = maximum == null ? '$current' : '$current/$maximum';
+  final absorbed = before.state.temporaryHitPoints - after.temporaryHitPoints;
   return switch (change.changeType) {
+    MechanicalChangeType.damage when absorbed > 0 && current != 0 =>
+      absorbed >= change.amount
+          ? '$name takes ${change.amount} damage, all on temporary hit points '
+                '(${after.temporaryHitPoints} left).'
+          : '$name takes ${change.amount} damage, $absorbed of it on temporary '
+                'hit points ($now hit points).',
     MechanicalChangeType.damage =>
       current == 0
           ? isDead(after)

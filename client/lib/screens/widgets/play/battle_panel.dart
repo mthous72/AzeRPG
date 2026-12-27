@@ -188,7 +188,7 @@ class BattlePanel extends StatelessWidget {
       name: character.name.isEmpty ? 'Unnamed' : character.name,
       state: hitPoints == null
           ? 'No hit points recorded'
-          : '${hitPointsText(hitPoints)} hit points',
+          : '${hitPointsText(hitPoints, temporary: character.story?.temporaryHitPoints ?? 0)} hit points',
       share: switch (hitPoints) {
         (:final current, :final maximum?) when maximum > 0 => current / maximum,
         _ => null,

@@ -98,6 +98,8 @@ class MechanicalState extends EngineModel {
       // The dice others have given the character (#1086), device only: null
       // unless they hold one.
       _nullable('held_bonuses', ListType(ModelType(() => HeldBonus.schema))),
+      // Temporary hit points (#1133), device only: null when there are none.
+      _nullable('temporary_hit_points', _count),
     ],
     omittedWhenNull: const {
       'death_save_successes',
@@ -108,6 +110,7 @@ class MechanicalState extends EngineModel {
       'current_activity',
       'pursuit',
       'held_bonuses',
+      'temporary_hit_points',
     },
     checks: const ['validate_hit_points'],
     after: (value) {
@@ -165,6 +168,9 @@ class MechanicalState extends EngineModel {
   List<HeldBonus> get heldBonuses => json['held_bonuses'] == null
       ? const []
       : _models('held_bonuses', HeldBonus.raw);
+
+  /// The hit points that damage takes first (#1133); 0 when there are none.
+  int get temporaryHitPoints => json['temporary_hit_points'] as int? ?? 0;
 
   /// The hit dice the story has spent (#569); 0 when none are.
   int get hitDiceSpent => json['hit_dice_spent'] as int? ?? 0;

@@ -115,7 +115,10 @@ PlaySheet playSheetOf(
     if (maximum != null) vitals.add('Hit point maximum: $maximum');
   } else {
     final hp = hitPointsOf(character);
-    if (hp != null) vitals.add('Hit points: ${hitPointsText(hp)}');
+    if (hp != null) {
+      final temporary = character.story?.temporaryHitPoints ?? 0;
+      vitals.add('Hit points: ${hitPointsText(hp, temporary: temporary)}');
+    }
     if (deathSavesOf(character) case final saves?) vitals.add(saves);
   }
   // The player character's XP and the next level's threshold (#801).
@@ -403,10 +406,13 @@ PlaySheet playSheetOf(
 }
 
 /// [hitPoints] as `7/11`, or `7` with no maximum known.
-String hitPointsText(({int current, int? maximum}) hitPoints) =>
-    hitPoints.maximum == null
-    ? '${hitPoints.current}'
-    : '${hitPoints.current}/${hitPoints.maximum}';
+String hitPointsText(
+  ({int current, int? maximum}) hitPoints, {
+  int temporary = 0,
+}) =>
+    '${hitPoints.current}'
+    '${hitPoints.maximum == null ? '' : '/${hitPoints.maximum}'}'
+    '${temporary > 0 ? ' +$temporary temporary' : ''}';
 
 /// The death saves of a dying [character] (#568), or null. Stable and dead
 /// show as conditions.
