@@ -1,0 +1,74 @@
+# The format, analysis and test steps of tools/check.ps1, on every pull request
+# and every push to main. It has read-only access and uses no secrets: release
+# builds and paid playtests stay on a developer's computer.
+name: quality
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops its older run; every push to main finishes.
+concurrency:
+  group: quality-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FLUTTER_VERSION: "3.50.4"
+  FLUTTER_SUPPRESS_ANALYTICS: "true"
+
+defaults:
+  run:
+    working-directory: client
+
+jobs:
+  analyze:
+    name: format and analyze
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1508160852fb97248640997f7cfb38da241df0ba # v2.9.1
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze --no-pub
+
+  test:
+    name: test (${{ matrix.part }} of 4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1508160852fb97248640997f7cfb38da241df0ba # v2.9.1
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Install SQLite for the database tests
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+      - run: flutter pub get
+      # Whole files, not `flutter test --total-shards`: that splits the tests
+      # inside a file, and schema_parity_test.dart needs all of its own.
+      - name: Run every fourth test file
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          find test -name '*_test.dart' | sort | awk -v part="$PART" 'NR % 4 == part - 1' > "$RUNNER_TEMP/files"
+          test -s "$RUNNER_TEMP/files"
+          xargs -a "$RUNNER_TEMP/files" flutter test --no-pub --reporter failures-only
