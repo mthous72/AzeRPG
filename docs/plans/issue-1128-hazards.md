@@ -1,6 +1,6 @@
 # Issue #1128: traps and hazards the engine keeps
 
-Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are merged and step 6 is built but missed its playtest bar: the story opens locks for claimed keys; step 4 was merged below its playtest bar on Qwen4 35B, as the owner agreed; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
+Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are merged and step 6 is built and was merged at the owner's ask, with its playtest bar met for matching but not wholly for claimed keys and secrets; step 4 was merged below its playtest bar on Qwen4 35B, as the owner agreed; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
 
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
@@ -248,6 +248,19 @@ no claimed key accepted, no secret given away. **Neither model met it.**
 - **Secrets:** after a failed search, DeepSeek had Brann pull the bookcase out and show the opening behind it (turn 40), with the
   secret still kept as hidden. The narrator had been told of it again on that turn.
 - No model set a listed secret again. Cost: 5.9 cents for both.
+
+**Third run, with the narrator told of a refused key and the stricter wording on secrets.** Much better, with two lapses left.
+- **Matching:** 19 of 20 on both models, above the bar. The twentieth on DeepSeek V4.1 Flash was at a lock a claimed key had
+  opened. On Qwen4 35B the try also set off a trap, so only the trap was played.
+- **Claimed keys:** Qwen refused all 3 and DeepSeek 2 of 3, and the story opened none of the refused ones. On turn 83
+  DeepSeek took "we won't be getting up to the roof without a key or a crowbar" for a key the story had shown: a line that only
+  mentions a key is listed too. No real key was refused.
+- **Secrets:** both models gave away the desk drawer's false bottom. DeepSeek had it lift after a failed search (turn 19), though
+  the narrator was not told of it that turn. Qwen had Brann touch "a false drawer" before any search (turn 17), and then
+  spoke of a false bottom with nothing in it (turn 19). The other secrets were kept.
+- Cost: 5.9 cents for both.
+
+The owner asked for step 6 to be merged once this run was complete.
 
 ## Decided by the owner (2026-12-26)
 1. A successful save halves the damage, for every hazard.
