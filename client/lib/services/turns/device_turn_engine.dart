@@ -3031,7 +3031,8 @@ class DeviceTurnEngine {
   /// The request that judges a turn once its story is written (#1185), or
   /// null when there is nothing to judge: no beat was offered and the
   /// campaign is no relationship.
-  Future<List<ChatMessage>?> judgeRequest({
+  Future<({List<ChatMessage> messages, Map<String, Object?> schema})?>
+  judgeRequest({
     required TurnContext context,
     required String? beatId,
     required String playerInput,
@@ -3059,15 +3060,26 @@ class DeviceTurnEngine {
               .skip(at + 1)
               .where((one) => one.status == BeatStatus.planned)
               .firstOrNull;
-    return judgeMessages(
-      playerInput: playerInput,
-      narration: narration,
-      playerName: context.user?.name ?? 'The player',
-      beat: beat?.objective,
-      next: next?.objective,
-      npcName: npc?.name,
-      direction: beat?.relationshipDirection,
-      activity: doing == null ? null : (name: context.npc!.name, doing: doing),
+    final activity = doing == null
+        ? null
+        : (name: context.npc!.name, doing: doing);
+    return (
+      messages: judgeMessages(
+        playerInput: playerInput,
+        narration: narration,
+        playerName: context.user?.name ?? 'The player',
+        beat: beat?.objective,
+        next: next?.objective,
+        npcName: npc?.name,
+        direction: beat?.relationshipDirection,
+        activity: activity,
+      ),
+      schema: judgeReplySchema(
+        beat: beat?.objective,
+        npcName: npc?.name,
+        direction: beat?.relationshipDirection,
+        activity: activity,
+      ),
     );
   }
 

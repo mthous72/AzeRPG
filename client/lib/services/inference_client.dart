@@ -661,7 +661,10 @@ class InferenceClient extends ChatClient {
     String? model,
     double? temperature,
     int? maxOutputTokens,
+    void Function(InferenceUsage usage)? onUsage,
     bool lightReasoning = false,
+    void Function()? onActivity,
+    Future<void>? abortTrigger,
   }) => _stream(
     messages: messages,
     // OpenAI and xAI are sent none: it has not been tried with them.
@@ -674,7 +677,10 @@ class InferenceClient extends ChatClient {
     model: model,
     temperature: temperature,
     maxOutputTokens: maxOutputTokens,
+    onUsage: onUsage,
     lightReasoning: lightReasoning,
+    onActivity: onActivity,
+    abortTrigger: abortTrigger,
   );
 
   @override

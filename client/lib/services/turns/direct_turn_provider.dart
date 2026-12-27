@@ -914,16 +914,17 @@ class DirectTurnProvider implements TurnProvider {
     // Judged after the story (#1185); a judge that fails changes nothing.
     JudgeReply? judge;
     if (outlineJudge && !opening && await store.outlineJudgeOn(campaignId)) {
-      final messages = await engine.judgeRequest(
+      final request = await engine.judgeRequest(
         context: context,
         beatId: prompt.beatId,
         playerInput: playerInput,
         narration: narration.emitted,
       );
-      if (messages != null) {
+      if (request != null) {
         final model = route.model ?? prompt.model?.model ?? task.defaultModel;
         final answer = await _askScore(
-          messages,
+          request.messages,
+          schema: request.schema,
           route: route,
           model: model,
           onUsage: recordUsage(model, TurnRequest.judge),
@@ -1272,9 +1273,11 @@ class DirectTurnProvider implements TurnProvider {
   static const sceneScoreTimeLimit = Duration(seconds: 20);
 
   /// The reply to [messages], a request for the scene's score alone, or null
-  /// when it failed: the turn then keeps the score it had.
+  /// when it failed: the turn then keeps the score it had. With [schema],
+  /// the provider is asked for a reply of that shape where it can be.
   Future<String?> _askScore(
     List<ChatMessage> messages, {
+    Map<String, Object?>? schema,
     required _Route route,
     required String? model,
     required void Function(InferenceUsage) onUsage,
@@ -1283,19 +1286,32 @@ class DirectTurnProvider implements TurnProvider {
     required TurnTrace trace,
   }) async {
     activity.mark();
+    final sent = [for (final message in messages) message.toJson()];
     try {
       return await _collect(
-        route.client.streamChat(
-          messages: [for (final message in messages) message.toJson()],
-          model: model,
-          temperature: 0,
-          // Room for a model that reasons however little it is asked to.
-          maxOutputTokens: checkDecisionOutputTokens,
-          onUsage: onUsage,
-          lightReasoning: true,
-          onActivity: activity.mark,
-          abortTrigger: abortTrigger,
-        ),
+        schema == null
+            ? route.client.streamChat(
+                messages: sent,
+                model: model,
+                temperature: 0,
+                // Room for a model that reasons however little it is asked to.
+                maxOutputTokens: checkDecisionOutputTokens,
+                onUsage: onUsage,
+                lightReasoning: true,
+                onActivity: activity.mark,
+                abortTrigger: abortTrigger,
+              )
+            : route.client.streamStructured(
+                messages: sent,
+                schema: schema,
+                model: model,
+                temperature: 0,
+                maxOutputTokens: checkDecisionOutputTokens,
+                onUsage: onUsage,
+                lightReasoning: true,
+                onActivity: activity.mark,
+                abortTrigger: abortTrigger,
+              ),
         sceneScoreTimeLimit,
       );
     } on InferenceException catch (error) {
