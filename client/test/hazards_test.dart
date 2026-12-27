@@ -47,6 +47,49 @@ List<Hazard> read(List<Map<String, dynamic>> turns) =>
     savedHazards(turns, placeKey: 'location_id');
 
 void main() {
+  group('harm already counted (#1251)', () {
+    Map<String, dynamic> turn([List<String> rolls = const []]) => {
+      'outcomes': [
+        if (rolls.isNotEmpty)
+          {
+            'kind': hazardOutcomeKind,
+            'payload': {'rolls': rolls},
+          },
+      ],
+    };
+    final trapped = turn([
+      'Darts goes off: 3 damage. Ari takes 3 damage (16 hit points).',
+    ]);
+    const names = ['Ari', 'Brann'];
+
+    test('is told for two turns after a trap', () {
+      const told =
+          'Already counted: Ari was hurt by a trap or hazard on an earlier '
+          'turn. Describing or treating that wound is not new damage. Propose '
+          'damage only for a new hurt.';
+
+      expect(countedHarmText([trapped], names), told);
+      expect(countedHarmText([trapped, turn()], names), told);
+      expect(countedHarmText([trapped, turn(), turn()], names), isEmpty);
+    });
+
+    test('names each one hurt, once', () {
+      final both = turn(['Fire goes off: 2 damage. Brann takes 2 damage.']);
+
+      expect(
+        countedHarmText([trapped, both], names),
+        startsWith('Already counted: Ari and Brann were hurt'),
+      );
+    });
+
+    test('says nothing when a trap did no harm', () {
+      final missed = turn(['Darts goes off: no damage, halved by the save.']);
+
+      expect(countedHarmText([missed], names), isEmpty);
+      expect(countedHarmText(const [], names), isEmpty);
+    });
+  });
+
   test('a hazard is set, kept and read back at its place', () {
     final changes = propose([
       dart(

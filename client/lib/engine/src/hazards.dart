@@ -288,6 +288,33 @@ class HazardChanges {
   };
 }
 
+/// The turns after a trap on which the story is told its harm is counted.
+const countedHarmTurns = 2;
+
+/// Tells the story model which of [names] a trap or hazard hurt on the last
+/// [countedHarmTurns] of [turns], so that it does not propose the same wound
+/// again (#1251); empty when none did.
+String countedHarmText(
+  List<Map<String, dynamic>> turns,
+  Iterable<String> names,
+) {
+  final lines = [
+    for (final turn in turns.reversed.take(countedHarmTurns))
+      ...savedHazardRolls(turn['outcomes']),
+  ];
+  final hurt = [
+    for (final name in names.toSet())
+      if (lines.any((line) => line.contains('$name takes '))) name,
+  ];
+  if (hurt.isEmpty) return '';
+  final who = hurt.length == 1
+      ? '${hurt.single} was'
+      : '${hurt.sublist(0, hurt.length - 1).join(', ')} and ${hurt.last} were';
+  return 'Already counted: $who hurt by a trap or hazard on an earlier turn. '
+      'Describing or treating that wound is not new damage. Propose damage '
+      'only for a new hurt.';
+}
+
 /// What a hazard that went off did in a saved turn's [outcomes], as the
 /// player was shown it.
 List<String> savedHazardRolls(Object? outcomes) =>
