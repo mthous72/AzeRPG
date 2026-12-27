@@ -49,6 +49,7 @@ abstract final class NewDotIds {
   static const sheetModel = 'sheet-model';
   static const sheetNarrationVariety = 'sheet-narration-variety';
   static const sheetOutlineJudge = 'sheet-outline-judge';
+  static const sheetNarrationCheck = 'sheet-narration-check';
   static const sheetEncounters = 'sheet-encounters';
   static const sheetNewPlaces = 'sheet-new-places';
 
@@ -61,6 +62,7 @@ abstract final class NewDotIds {
     sheetModel,
     sheetNarrationVariety,
     sheetOutlineJudge,
+    sheetNarrationCheck,
     sheetEncounters,
     sheetNewPlaces,
   ];

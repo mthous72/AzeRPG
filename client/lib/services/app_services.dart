@@ -70,6 +70,7 @@ import 'settings/first_use_store.dart';
 import 'settings/director_mode_store.dart';
 import 'settings/encounters_store.dart';
 import 'settings/outline_judge_store.dart';
+import 'settings/narration_check_store.dart';
 import 'settings/narration_variety_store.dart';
 import 'settings/explicit_mode_store.dart';
 import 'settings/favorite_characters_store.dart';
@@ -354,6 +355,7 @@ class AppServices {
   );
   late final EncountersStore encounters = EncountersStore(database);
   late final OutlineJudgeStore outlineJudge = OutlineJudgeStore(database);
+  late final NarrationCheckStore narrationCheck = NarrationCheckStore(database);
 
   /// Whether the advanced features are shown, one setting of this device
   /// (#430). The home listens to it.
@@ -785,6 +787,7 @@ class AppServices {
   late final TurnStreamClient turnStream = TurnStreamClient(
     narrativeChecks: true,
     outlineJudge: true,
+    narrationCheck: true,
     httpClient: httpClient,
     mode: mode,
     localDatabase: database,

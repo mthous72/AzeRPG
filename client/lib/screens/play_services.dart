@@ -24,6 +24,7 @@ import '../services/crash/turn_events.dart';
 import '../services/reports/reply_report_service.dart';
 import '../services/settings/director_mode_store.dart';
 import '../services/settings/encounters_store.dart';
+import '../services/settings/narration_check_store.dart';
 import '../services/settings/outline_judge_store.dart';
 import '../services/settings/narration_variety_store.dart';
 import '../services/settings/read_aloud_settings_store.dart';
@@ -69,6 +70,7 @@ class PlayServices {
     this.replyReports,
     this.narrationVariety,
     this.outlineJudge,
+    this.narrationCheck,
     this.encounters,
     this.relationshipPace,
     this.defaultModels,
@@ -109,6 +111,7 @@ class PlayServices {
   final ReplyReportService? replyReports;
   final NarrationVarietyStore? narrationVariety;
   final OutlineJudgeStore? outlineJudge;
+  final NarrationCheckStore? narrationCheck;
   final EncountersStore? encounters;
   final RelationshipPaceService? relationshipPace;
   final DefaultModelsService? defaultModels;
@@ -165,6 +168,7 @@ class PlayServices {
     replyReports: replyReports,
     narrationVariety: narrationVariety,
     outlineJudge: outlineJudge,
+    narrationCheck: narrationCheck,
     encounters: encounters,
     defaultModels: defaultModels,
     story: story,

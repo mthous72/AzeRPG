@@ -97,6 +97,12 @@ abstract final class CampaignSettingKeys {
     effects: _preferenceEffects,
   );
 
+  /// Whether the story is compared with the dice (#1111), a preference.
+  static final narrationCheck = CampaignSettingKey(
+    of: (id) => 'narration_check:$id',
+    effects: _preferenceEffects,
+  );
+
   /// Whether the campaign has random encounters, a preference.
   static final encounters = CampaignSettingKey(
     of: (id) => 'encounters:$id',
@@ -136,6 +142,7 @@ abstract final class CampaignSettingKeys {
     npcIntent,
     narrationVariety,
     outlineJudge,
+    narrationCheck,
     encounters,
     encounterRequest,
     defaultsDismissed,
