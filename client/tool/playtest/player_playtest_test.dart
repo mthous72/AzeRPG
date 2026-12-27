@@ -93,6 +93,9 @@ class _Call {
   double? _cost;
   String text = '';
 
+  /// The tokens it wrote, and how many of them were thinking, if told.
+  String tokens = '';
+
   double get cost => _cost ?? worst;
 
   void finish({required bool accepted}) {
@@ -106,7 +109,12 @@ class _Call {
     );
     text = read;
     // Cut off before its usage was sent: the worst is kept.
-    if (usage != null) _cost = costOf(model, usage);
+    if (usage != null) {
+      _cost = costOf(model, usage);
+      tokens =
+          '${usage['output_tokens'] ?? usage['completion_tokens']}'
+          ' (${usage['reasoning_tokens'] ?? '?'} thinking)';
+    }
   }
 }
 
@@ -133,6 +141,9 @@ class _Call {
     };
     for (final MapEntry(:key, :value) in counts.entries) {
       if (value is num) usage['$key'] = value;
+      if (value case {'reasoning_tokens': final num thinking}) {
+        usage['reasoning_tokens'] = thinking;
+      }
     }
     if (json case {'delta': {'text': final String part}}) text.write(part);
     if (json case {
@@ -232,7 +243,11 @@ class _Turn {
   List<String> status = const [];
   String decision = '';
   String engine = '';
+  String tokens = '';
   String? failed;
+
+  /// The errors after which the turn was sent again.
+  final errors = <String>[];
 
   /// What a person at the screen sees of it.
   String get seen => [
@@ -495,7 +510,9 @@ void main() {
         ..writeln()
         ..writeln(
           '${played.length} of $wanted turns: $ended. '
-          '${played.where((turn) => turn.failed != null).length} failed. '
+          '${played.where((turn) => turn.failed != null).length} failed, '
+          '${played.where((turn) => turn.errors.isNotEmpty).length} showed an '
+          'error at least once. '
           'Through ${provider.id}. Cost: \$${purse.spent.toStringAsFixed(2)} '
           'of \$${limit.toStringAsFixed(2)}.',
         )
@@ -523,6 +540,8 @@ void main() {
           ..writeln('- Shown: ${turn.shown.join(' / ')}')
           ..writeln('- Status: ${turn.status.join(' / ')}')
           ..writeln('- Engine: ${turn.engine}')
+          ..writeln('- Errors: ${turn.errors.join(' / ')}')
+          ..writeln('- Tokens written, by request: ${turn.tokens}')
           ..writeln('- Check decision: ${turn.decision}')
           ..writeln('- Player\'s notes: ${turn.notes.replaceAll('\n', ' ')}');
       }
@@ -609,6 +628,7 @@ void main() {
           break;
         } on TurnStreamException catch (error) {
           turn.failed = clean(error.message);
+          turn.errors.add('${turn.failed} (${error.code})');
           final refused = const [401, 403].contains(error.httpStatus);
           if (purse.empty || refused || attempt >= 3) {
             failures = refused ? 3 : failures + 1;
@@ -621,6 +641,10 @@ void main() {
         for (final call in purse.calls.skip(sent))
           if (call.decision) call.text,
       ].join(' ');
+      turn.tokens = [
+        for (final call in purse.calls.skip(sent))
+          '${call.decision ? 'check' : 'story'} ${call.tokens}',
+      ].join(', ');
       dearest = max(dearest, purse.spent - before);
       save();
       print(

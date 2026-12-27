@@ -645,6 +645,23 @@ class DirectTurnProvider implements TurnProvider {
       trace: trace,
       historyBudget: historyBudget,
     );
+    // The backup's model may need a larger limit than the campaign's own; one
+    // the player set stays.
+    int? storyTokens() {
+      final limit = prompt.model?.maxOutputTokens;
+      final backup = route.model;
+      if (backup == null ||
+          context.campaign.promptSettings.modelSettings.maxOutputTokens !=
+              null) {
+        return limit;
+      }
+      final own = profileFor(
+        route.client.provider,
+        backup,
+      ).outputTokens(lightReasoning: context.lightReasoning);
+      return own == null ? limit : max(limit ?? 0, own);
+    }
+
     // What the turn sends, for the play screen's Last prompt view (#471).
     // Once: a resend to the backup sends the same messages.
     yield TurnPromptSent(prompt);
@@ -687,7 +704,7 @@ class DirectTurnProvider implements TurnProvider {
           ],
           model: route.model ?? prompt.model?.model,
           temperature: prompt.model?.temperature,
-          maxOutputTokens: lowered ?? prompt.model?.maxOutputTokens,
+          maxOutputTokens: lowered ?? storyTokens(),
           onUsage: recordUsage(
             route.model ?? prompt.model?.model ?? task.defaultModel,
             TurnRequest.story,
@@ -880,7 +897,7 @@ class DirectTurnProvider implements TurnProvider {
               campaignId: campaignId,
               prompt: prompt,
               shown: narration.emitted,
-              maxOutputTokens: lowered ?? prompt.model?.maxOutputTokens,
+              maxOutputTokens: lowered ?? storyTokens(),
               onUsage: recordUsage(
                 route.model ?? prompt.model?.model ?? task.defaultModel,
                 TurnRequest.updates,

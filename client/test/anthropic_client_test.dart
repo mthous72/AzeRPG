@@ -626,6 +626,37 @@ void main() {
       );
     });
 
+    test('a model that always thinks: light effort and its limit', () async {
+      for (final (asked, limit) in [(null, 4096), (8192, 8192)]) {
+        final sent = <_Sent>[];
+        final text =
+            await _client(
+              _recording(sent, [
+                () => sseResponse(anthropicStream(['Edrin, ', 'a sailor.'])),
+              ]),
+            ).generate(
+              systemPrompt: 's',
+              userMessage: 'u',
+              model: 'claude-opus-5-6',
+              maxOutputTokens: asked,
+            );
+        expect(text, 'Edrin, a sailor.');
+        expect(_body(sent.single)['max_tokens'], limit);
+        expect(_body(sent.single)['output_config'], {'effort': 'low'});
+      }
+    });
+
+    test('a model that always thinks: a cut-off reply is kept', () async {
+      Future<String> cutOff(List<String> text) => _client(
+        _recording([], [
+          () => sseResponse(anthropicStream(text, stopReason: 'max_tokens')),
+        ]),
+      ).generate(systemPrompt: 's', userMessage: 'u', model: 'claude-opus-5-6');
+
+      expect(await cutOff(['Edrin, a']), 'Edrin, a');
+      await expectLater(cutOff([]), _failsWith(ChatClient.truncatedCode));
+    });
+
     test('sends a one-request output limit (#735)', () async {
       final sent = <_Sent>[];
       await _client(

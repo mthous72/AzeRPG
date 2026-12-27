@@ -14,11 +14,13 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
 import 'inference_client.dart';
 import 'json_http.dart';
+import 'model_profiles.dart';
 import 'openrouter_models.dart';
 import 'sse_parser.dart';
 
@@ -191,6 +193,20 @@ class AnthropicClient extends ChatClient {
     String? model,
     int? maxOutputTokens,
   }) async {
+    final chosen = model ?? this.model;
+    // A model with a profile thinks lightly, within the profile's limit, and
+    // is streamed: the wait then limits silence, not the whole reply.
+    final profile = modelProfileFor(provider, chosen);
+    if (!identical(profile, ModelProfile.none)) {
+      return _generateStreamed(
+        systemPrompt: systemPrompt,
+        userMessage: userMessage,
+        model: chosen,
+        maxOutputTokens:
+            maxOutputTokens ??
+            max(this.maxOutputTokens, profile.maxOutputTokens ?? 0),
+      );
+    }
     final key = await readKey();
     final (text, stop) = await requestJson(
       () => httpClient.post(
@@ -198,7 +214,7 @@ class AnthropicClient extends ChatClient {
         headers: _headers(key),
         body: jsonEncode(
           _body(
-            model: model ?? this.model,
+            model: chosen,
             messages: [
               {'role': 'system', 'content': systemPrompt},
               {'role': 'user', 'content': userMessage},
@@ -231,6 +247,36 @@ class AnthropicClient extends ChatClient {
       throw InferenceException('$name returned no generated content');
     }
     return allowedReply(text);
+  }
+
+  /// [generate] over [streamChat], with the same result: a reply cut off
+  /// after some text is returned, and one with no text throws.
+  Future<String> _generateStreamed({
+    required String systemPrompt,
+    required String userMessage,
+    required String model,
+    required int maxOutputTokens,
+  }) async {
+    final reply = StringBuffer();
+    try {
+      await for (final chunk in streamChat(
+        messages: [
+          {'role': 'system', 'content': systemPrompt},
+          {'role': 'user', 'content': userMessage},
+        ],
+        model: model,
+        maxOutputTokens: maxOutputTokens,
+        lightReasoning: true,
+      )) {
+        reply.write(chunk);
+      }
+    } on InferenceException catch (error) {
+      if (error.code != ChatClient.truncatedCode || reply.isEmpty) rethrow;
+    }
+    if (reply.isEmpty) {
+      throw InferenceException('$name returned no generated content');
+    }
+    return reply.toString();
   }
 
   @override

@@ -90,10 +90,11 @@ typedef _Sent = ({String host, Map<String, dynamic> body});
 
 /// The campaign's provider, and its backup when there is one.
 class _Models implements TaskModels {
-  _Models(this.main, this.backup);
+  _Models(this.main, this.backup, this.backupModel);
 
   final InferenceClient main;
   final InferenceClient? backup;
+  final String backupModel;
   var backupAsked = 0;
 
   @override
@@ -117,7 +118,7 @@ class _Models implements TaskModels {
       BackupState.ready,
       providerId: client.provider.id,
       providerName: client.provider.name,
-      task: TaskModel(client: client, defaultModel: 'llama'),
+      task: TaskModel(client: client, defaultModel: backupModel),
     );
   }
 }
@@ -130,12 +131,27 @@ class _Turn {
     List<_Reply>? backup,
     bool checks = false,
     InferenceProvider provider = InferenceProvider.openRouter,
+    InferenceProvider? backupProvider,
+    String backupModel = 'llama',
+    int? maxOutputTokens,
   }) {
-    unawaited(saveCampaignRows(database, _campaignId));
+    unawaited(
+      saveCampaignRows(
+        database,
+        _campaignId,
+        campaign: {
+          if (maxOutputTokens != null)
+            'prompt_settings': {
+              'model_settings': {'max_output_tokens': maxOutputTokens},
+            },
+        },
+      ),
+    );
     async.flushMicrotasks();
     models = _Models(
       _client(provider, replies),
-      backup == null ? null : _client(_groq, backup),
+      backup == null ? null : _client(backupProvider ?? _groq, backup),
+      backupModel,
     );
     this.provider = DirectTurnProvider(
       store: LocalTurnStore(database, recapLabel: 'Recap'),
@@ -363,6 +379,33 @@ void main() {
         expect(event['backup'], 'none');
         expect(event['backup_reason'], 'transient');
       });
+    });
+
+    test('a story reply on the backup gets the backup model\'s limit', () {
+      for (final (own, model, sent) in [
+        (null, 'anthropic/claude-opus-5.6', 4096),
+        (1000, 'anthropic/claude-opus-5.6', 1000),
+        (null, 'anthropic/claude-haiku-5.5', 2048),
+      ]) {
+        fakeAsync((async) {
+          final turn = _Turn(
+            async,
+            replies: [_status(503), _status(503)],
+            backup: [_answers(_story)],
+            backupProvider: InferenceProvider.openRouter,
+            backupModel: model,
+            maxOutputTokens: own,
+          )..play();
+
+          expect(turn.error, isNull);
+          expect(turn.sent.last.body['model'], model);
+          expect(
+            turn.sent.last.body['max_tokens'],
+            sent,
+            reason: '$own $model',
+          );
+        });
+      }
     });
 
     test('a backup that fails too: no second switch', () {
