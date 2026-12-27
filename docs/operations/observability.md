@@ -76,7 +76,7 @@ One per turn, in both provider modes, logged when the turn ends.
 | `hazard_rejection_reasons` | Why proposals of a hazard were refused, as fixed phrases such as `a hazard has no name`. |
 | `features_set` | How many locks and secrets the turn set (#1128). |
 | `features_opened` | How many kept locks the story opened itself, such as when a guard does. |
-| `feature_tried` | How the action tried a kept lock or secret and what came of it, as fixed words such as `opens: unchanged`, `unlocks: open` or `searches: found`. `ignored` for an answer the engine could not use, empty when it tried none. |
+| `feature_tried` | How the action tried a kept lock or secret and what came of it, as fixed words such as `opens: unchanged`, `unlocks: open`, `unlocks: no key` or `searches: found`. `ignored` for an answer the engine could not use, empty when it tried none. |
 | `feature_rejection_reasons` | Why proposals of a lock or secret were refused, as fixed phrases such as `the lock was tried this turn`. |
 | `opening_drawn` | `true` when the engine drew how the story opens (narration variety). Only ever on an opening. |
 | `opening_idea_ms` | How long the call for openings took, in milliseconds. |

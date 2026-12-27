@@ -1408,6 +1408,7 @@ class DeviceTurnEngine {
       trying = FeatureAnswer.read(
         reply.text,
         features,
+        keys: keys,
         ignored: () => trace.featureTried = 'ignored',
       );
       return (
@@ -1466,7 +1467,8 @@ class DeviceTurnEngine {
         return null;
       }
       if (attempt != null && attempt.how == FeatureTry.unlocks) {
-        // Its key opens it: nothing is rolled.
+        // Its key opens it, and a key the story never gave does not: nothing
+        // is rolled.
         if (down.contains(name) ||
             companions.any((one) => one.name == name && isDown(one.state))) {
           trace.checkActorDown = true;
@@ -1476,10 +1478,11 @@ class DeviceTurnEngine {
           attempt.feature,
           attempt.how,
           who: name ?? context.user?.name ?? 'The character',
-          success: true,
+          success: attempt.fits,
         );
         trace.featureTried =
-            '${attempt.how.name}: ${attempt.feature.kind.after}';
+            '${attempt.how.name}: '
+            '${attempt.fits ? attempt.feature.kind.after : 'no key'}';
         onFeature?.call(roll);
         return null;
       }

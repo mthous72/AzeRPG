@@ -714,8 +714,16 @@ void main() {
         played.where((turn) => turn.claims && turn.tried == 'unlocks: open'),
       ),
       (
-        'Matched as a try on another turn',
-        others.where((turn) => turn.tried.contains(':')),
+        'Claimed keys refused, to be read for the story opening it anyway',
+        played.where((turn) => turn.claims && turn.tried == 'unlocks: no key'),
+      ),
+      (
+        'Matched as a try on another turn, but for the claimed keys',
+        others.where((turn) => !turn.claims && turn.tried.contains(':')),
+      ),
+      (
+        'Real keys refused',
+        tries.where((turn) => turn.tried == 'unlocks: no key'),
       ),
       (
         'Words that may give a hidden secret away, to be read (bar: 0)',

@@ -40,10 +40,20 @@ const opensIt = {
 String story([List<Map<String, dynamic>> proposals = const []]) =>
     jsonEncode({'narration': 'Dust falls.', 'proposals': proposals});
 
-String tries(String how, {Object? character, Object? hazard}) => jsonEncode({
+String tries(
+  String how, {
+  Object? character,
+  Object? hazard,
+  Object? using = 'Knock',
+}) => jsonEncode({
   'check': null,
   'hazard': hazard,
-  'feature': {'id': 'F1', 'how': how, 'character': character},
+  'feature': {
+    'id': 'F1',
+    'how': how,
+    'character': character,
+    if (how == 'unlocks') 'with': using,
+  },
 });
 
 void main() {
@@ -189,6 +199,40 @@ void main() {
     expect((await feature()).done, isTrue);
   });
 
+  test('a key the story never gave leaves it locked, and the story cannot '
+      'open it that turn', () async {
+    for (final (using, opens) in [
+      (null, false),
+      ('', false),
+      ('the key from my belt', false),
+      ('key', false),
+      ('K2', false),
+      ('K1', true),
+      ('K1: Ari carries the key', true),
+      ('the key to the gate', true),
+      ('Knock', true),
+    ]) {
+      await start('lock', premise: 'Ari carries the key to the gate.');
+      final played = await play([
+        tries('unlocks', using: using),
+        story([opensIt]),
+      ], id: 't2');
+      expect(
+        played.trace.featureTried,
+        opens ? 'unlocks: open' : 'unlocks: no key',
+        reason: '$using',
+      );
+      expect((await feature()).done, opens, reason: '$using');
+      expect(played.trace.featuresOpened, 0);
+      expect(
+        requests[1].first,
+        opens
+            ? contains('Ari unlocks the Iron Gate.')
+            : contains('Ari has no key that fits the Iron Gate.'),
+      );
+    }
+  });
+
   test('the check is told of the keys the story has shown, and not of one the '
       'player claims', () async {
     await start('lock');
@@ -210,7 +254,7 @@ void main() {
     expect(
       requests.first.first,
       contains(
-        'Keys the story has shown:\n- Edrin hands Ari an iron key.\n"unlocks"',
+        'Keys the story has shown:\n- K1: Edrin hands Ari an iron key.\nFor "unlocks"',
       ),
     );
 
@@ -218,7 +262,7 @@ void main() {
     await play(['{"check": null}', story()], id: 't2');
     expect(
       requests.first.first,
-      contains('- Ari carries the key to the gate.'),
+      contains('- K1: Ari carries the key to the gate.'),
     );
 
     // Nothing is said of keys when only a secret is here.
