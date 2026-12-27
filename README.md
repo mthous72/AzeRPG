@@ -190,7 +190,7 @@ Any other mode name is read as `offline`. An offline build says on the play scre
 - `AZERPG_SX5_SOURCE_URL` and `AZERPG_SX5_SHA256`: download the SX-5 roleplay framework once, check its hash and cache it. Without them the short built-in framework is used.
 - `AZERPG_OPENROUTER_BASE_URL`: point a build at another OpenRouter-compatible endpoint, such as the fake in `tools/`.
 - `AZERPG_EXPLICIT_MODE` (default `true`): `false` leaves Explicit mode out, for a store build that cannot allow explicit content. `tools/check.ps1 -Play` sets it and makes the rest of the Google Play build.
-- `AZERPG_REPORT_URL`: where reports of AI replies are sent ([tools/report_worker](tools/report_worker/README.md)). Empty keeps them on the device.
+- `AZERPG_REPORT_URL`: where reports of AI replies are sent ([tools/report_worker](tools/report_worker/README.md)). The default is the project's own worker; empty keeps them on the device.
 - `AZERPG_UPDATE_CHANNEL`: the release tag prefix the update check follows. Empty, the default for `flutter build` and `flutter run`, turns the check off. `tools/check.ps1 -Release` passes `main-pre` unless `-UpdateChannel` says otherwise.
 
 ### Local checks
