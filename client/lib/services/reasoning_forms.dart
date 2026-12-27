@@ -128,17 +128,21 @@ String googleLightestEffort(String model) {
   return 'low';
 }
 
+/// Whether [model] is a Claude model that refuses any request to turn
+/// thinking off, `between_tools` included. Takes Anthropic's names and
+/// OpenRouter's, such as `anthropic/claude-opus-5.6`.
+bool claudeAlwaysThinks(String model) => const [
+  'claude-opus-5-5',
+  'claude-opus-5-6',
+  'claude-sonnet-5-6',
+  'claude-fable-',
+].any(_bare(model).replaceAll('.', '-').startsWith);
+
 /// The fields that keep Anthropic's [model] from thinking at length:
 /// thinking off where the model allows it, otherwise the lowest effort.
 Map<String, Object> anthropicLightThinking(String model) {
   final id = _bare(model);
-  // These refuse any request to turn thinking off, `between_tools` included.
-  if (const [
-    'claude-opus-5-5',
-    'claude-opus-5-6',
-    'claude-sonnet-5-6',
-    'claude-fable-',
-  ].any(id.startsWith)) {
+  if (claudeAlwaysThinks(model)) {
     return const {
       'output_config': {'effort': 'low'},
     };

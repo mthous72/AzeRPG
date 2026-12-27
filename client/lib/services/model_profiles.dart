@@ -13,6 +13,7 @@ library;
 import 'campaign_prompt_settings.dart'
     show defaultMaxOutputTokens, defaultModel, openRouterProviderId;
 import 'inference_provider.dart';
+import 'reasoning_forms.dart';
 
 /// What one model's story requests are sent beyond the usual.
 class ModelProfile {
@@ -103,11 +104,33 @@ const gemmaProfile = ModelProfile(
   lightSummaries: true,
 );
 
-/// The profile of [model] on [provider]. Only models on OpenRouter and
-/// Google AI Studio have one: other servers may refuse the fields.
+/// Claude models that always think: only Qwen4's output limits. Thinking
+/// counts toward the limit, and at the app's own 12 of 30 story replies of
+/// Opus 5.6 were cut off and lost their updates.
+const thinkingClaudeProfile = ModelProfile(
+  maxOutputTokens: 4096,
+  reasoningMaxOutputTokens: 12288,
+);
+
+/// Claude models that also think on every OpenRouter reply: Sonnet 5.5, and
+/// OpenRouter's names for the newest Opus and Sonnet.
+final _thinkingClaude = RegExp(
+  r'claude-(sonnet-5[.-]5|opus-latest|sonnet-latest)',
+  caseSensitive: false,
+);
+
+/// The profile of [model] on [provider]. Only models on OpenRouter, Google
+/// AI Studio and Anthropic have one: other servers may refuse the fields.
 ModelProfile modelProfileFor(InferenceProvider provider, String model) {
   if (provider.reasoning == ReasoningControl.googleEffort) {
     return model.toLowerCase().contains('gemma') ? gemmaProfile : geminiProfile;
+  }
+  if (provider.reasoning != ReasoningControl.openRouter &&
+      provider.reasoning != ReasoningControl.anthropicThinking) {
+    return ModelProfile.none;
+  }
+  if (claudeAlwaysThinks(model) || _thinkingClaude.hasMatch(model.trim())) {
+    return thinkingClaudeProfile;
   }
   if (provider.reasoning != ReasoningControl.openRouter) {
     return ModelProfile.none;
@@ -132,6 +155,7 @@ int defaultOutputTokensFor(
       InferenceProvider.openRouter,
       model == null || model.trim().isEmpty ? defaultModel : model,
     ),
+    'anthropic' => modelProfileFor(InferenceProvider.anthropic, model ?? ''),
     _ => ModelProfile.none,
   };
   return profile.outputTokens(lightReasoning: !reasoning) ??

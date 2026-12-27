@@ -90,7 +90,7 @@ class _Game {
 }
 
 void main() {
-  test('on OpenRouter, only Qwen4 and DeepSeek Flash have a profile', () {
+  test('on OpenRouter, only named models have a profile', () {
     for (final id in [_qwen, '$_qwen:nitro', ' Qwen/Qwen4-35B-A3B ']) {
       expect(
         modelProfileFor(InferenceProvider.openRouter, id),
@@ -148,6 +148,46 @@ void main() {
       await game.play('c1', 't1');
 
       expect(game.bodies.first['max_tokens'], limit, reason: '$reasoning');
+    }
+  });
+
+  test('a Claude model that always thinks gets larger limits', () async {
+    for (final (provider, id) in [
+      (InferenceProvider.openRouter, 'anthropic/claude-opus-5.6'),
+      (InferenceProvider.openRouter, 'anthropic/claude-sonnet-5.6:nitro'),
+      (InferenceProvider.openRouter, 'anthropic/claude-sonnet-5.5'),
+      (InferenceProvider.openRouter, 'anthropic/claude-fable-5.2'),
+      (InferenceProvider.openRouter, '~anthropic/claude-opus-latest'),
+      (InferenceProvider.anthropic, 'claude-opus-5-6'),
+      (InferenceProvider.anthropic, 'claude-opus-5-5'),
+    ]) {
+      expect(
+        modelProfileFor(provider, id),
+        same(thinkingClaudeProfile),
+        reason: id,
+      );
+      expect(defaultOutputTokensFor(provider.id, id), 4096, reason: id);
+      expect(
+        defaultOutputTokensFor(provider.id, id, reasoning: true),
+        12288,
+        reason: id,
+      );
+    }
+    for (final id in ['claude-haiku-5-5', _qwen]) {
+      expect(
+        modelProfileFor(InferenceProvider.anthropic, id),
+        same(ModelProfile.none),
+        reason: id,
+      );
+    }
+    expect(defaultOutputTokensFor('anthropic', null), 2048);
+
+    // The player's own limit still wins.
+    for (final (saved, sent) in [(null, 4096), (1000, 1000)]) {
+      final game = _Game(model: 'anthropic/claude-opus-5.6');
+      await game.save('c1', {'max_output_tokens': ?saved});
+      await game.play('c1', 't1');
+      expect(game.bodies.first['max_tokens'], sent);
     }
   });
 
