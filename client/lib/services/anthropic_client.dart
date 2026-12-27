@@ -42,6 +42,7 @@ class AnthropicClient extends ChatClient {
     super.timeout,
     super.replyTimeout,
     super.lightReasoningRejections,
+    super.refusesSexualContent,
   });
 
   /// The most `/models` pages [listModels] reads.
@@ -179,7 +180,7 @@ class AnthropicClient extends ChatClient {
       if (more == null) break;
       after = more;
     }
-    return models
+    return allowedModels(models)
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 
@@ -229,7 +230,7 @@ class AnthropicClient extends ChatClient {
       if (stop == 'max_tokens') throw ChatClient.truncated;
       throw InferenceException('$name returned no generated content');
     }
-    return text;
+    return allowedReply(text);
   }
 
   @override
@@ -237,6 +238,26 @@ class AnthropicClient extends ChatClient {
     required List<Map<String, String>> messages,
     String? model,
     double? temperature,
+    int? maxOutputTokens,
+    void Function(InferenceUsage usage)? onUsage,
+    bool lightReasoning = false,
+    void Function()? onActivity,
+    Future<void>? abortTrigger,
+  }) => allowedStream(
+    _replyChunks(
+      messages: messages,
+      model: model,
+      maxOutputTokens: maxOutputTokens,
+      onUsage: onUsage,
+      lightReasoning: lightReasoning,
+      onActivity: onActivity,
+      abortTrigger: abortTrigger,
+    ),
+  );
+
+  Stream<String> _replyChunks({
+    required List<Map<String, String>> messages,
+    String? model,
     int? maxOutputTokens,
     void Function(InferenceUsage usage)? onUsage,
     bool lightReasoning = false,

@@ -4,18 +4,21 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show protected;
 import 'package:http/http.dart' as http;
 
-import '../engine/engine.dart' show ChatMessage;
+import '../engine/engine.dart'
+    show ChatMessage, hasExplicitContent, sexualContentCode, sexualReplyMessage;
 import 'campaign_prompt_settings.dart'
     show defaultMaxOutputTokens, defaultModel, defaultTemperature;
 import 'inference_client.dart'
     show InferenceException, InferenceUsage, ProviderKeyReader;
 import 'inference_provider.dart';
 import 'json_http.dart';
+import 'model_names.dart';
 import 'model_profiles.dart';
 import 'network_timeouts.dart';
 import 'openrouter_models.dart';
 import 'rate_limits.dart';
 import 'reasoning_forms.dart';
+import 'settings/explicit_mode_store.dart' show explicitModeBuild;
 
 /// A chat client for one [provider], whatever API it speaks (#576).
 ///
@@ -42,6 +45,7 @@ abstract class ChatClient {
     Duration? timeout,
     this.replyTimeout,
     LightReasoningRejections? lightReasoningRejections,
+    this.refusesSexualContent = !explicitModeBuild,
   }) : timeout = timeout ?? NetworkTimeouts.standard.openRouter,
        lightReasoningRejections =
            lightReasoningRejections ?? LightReasoningRejections(),
@@ -50,6 +54,13 @@ abstract class ChatClient {
        httpClient = httpClient ?? http.Client();
 
   final InferenceProvider provider;
+
+  /// Whether a reply that is explicit about sex fails, and models named as
+  /// unfiltered are left out of [listModels]: in a build without Explicit
+  /// mode (Google Play, #251). Here, so no feature that asks a model for text
+  /// can miss it.
+  final bool refusesSexualContent;
+
   final ProviderKeyReader _readStoredKey;
 
   /// The HTTP client every request goes through.
@@ -90,6 +101,60 @@ abstract class ChatClient {
     provider,
     timeout: streamTimeout,
     rejections: lightReasoningRejections,
+  );
+
+  /// [reply], or an [InferenceException] when it may not be used (see
+  /// [refusesSexualContent]).
+  @protected
+  String allowedReply(String reply) =>
+      refusesSexualContent && hasExplicitContent(reply)
+      ? throw sexualContent
+      : reply;
+
+  /// [chunks], ending with [sexualContent] when the whole reply may not be
+  /// used, even one cut off at the output limit. The chunks are passed on as
+  /// they come: a caller that shows them before the end checks them itself,
+  /// as a turn does.
+  @protected
+  Stream<String> allowedStream(Stream<String> chunks) {
+    if (!refusesSexualContent) return chunks;
+    final reply = StringBuffer();
+    return chunks.transform(
+      StreamTransformer.fromHandlers(
+        handleData: (chunk, sink) {
+          reply.write(chunk);
+          sink.add(chunk);
+        },
+        handleError: (error, stack, sink) => sink.addError(
+          error is InferenceException &&
+                  error.code == truncatedCode &&
+                  hasExplicitContent('$reply')
+              ? sexualContent
+              : error,
+          stack,
+        ),
+        handleDone: (sink) {
+          if (hasExplicitContent('$reply')) sink.addError(sexualContent);
+          sink.close();
+        },
+      ),
+    );
+  }
+
+  /// [models] without those this build does not list.
+  @protected
+  List<OpenRouterModel> allowedModels(List<OpenRouterModel> models) =>
+      !refusesSexualContent
+      ? models
+      : [
+          for (final model in models)
+            if (!namedAsUnfiltered('${model.id} ${model.name}')) model,
+        ];
+
+  /// The error for a reply [refusesSexualContent] stops.
+  static const sexualContent = InferenceException(
+    sexualReplyMessage,
+    code: sexualContentCode,
   );
 
   /// Checks the stored key: false when the provider rejects it (401/403).

@@ -463,6 +463,8 @@ states (an `Age: 17` line, "she is 17 years old", "a high school student") is re
   text, is reported there by the reply, or the text speaks of a child. The check matches plain words
   and does not catch euphemism. A child with no card is known only from the model's report.
 - A card's sexual greeting or example lines are used only where every character is a known adult.
+- The Google Play build refuses explicit sexual content between adults too (#251, see
+  [the sexual content check](../architecture/prompt-assembly.md#the-sexual-content-check)).
 
 A campaign with no limits stored gets that rule alone. A new campaign stores the defaults its
 settings show (romance on, fade to black, steer away) when none are chosen (#1048); campaigns saved

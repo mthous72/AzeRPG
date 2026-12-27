@@ -119,6 +119,26 @@ they do:
 If it still does not fit, the turn fails and the story request is not sent. With an unknown context
 length nothing changes.
 
+## The sexual content check
+
+A build without Explicit mode (Google Play, #251) refuses text that is explicit about sex, whoever is
+in the scene (`sexual_content.dart`). Other builds do not make this check.
+
+- **The player's input** is checked before a turn sends anything.
+- **Every reply** is checked in the shared chat client (`ChatClient.allowedReply` and
+  `allowedStream`), so openings, outlines, story maps, characters, card tools and story summaries
+  are covered with the turns. A new feature that asks a model for text is covered too.
+- **A turn's narration** is also checked sentence by sentence, and a sentence is shown only once it
+  has passed. The whole reply, its updates included, is checked before anything is saved. A stopped
+  turn saves nothing and is not sent to the backup model.
+- **A card's greeting and example lines** are left out when they are explicit.
+
+It matches English words and phrases. It misses euphemism, misspelling and other languages, so it
+backs up the content limits in the prompt. Words with an everyday meaning count only in a phrase
+that settles it. On 2026-12-26 it stopped nothing in the repository's playtests, fixtures and
+bundled assets (9.5 million characters). Text the player already has, such as an imported
+campaign's earlier turns, is not checked.
+
 ## The age gate
 
 The code checks for sexual words with a child in the scene or named (`age_gate.dart`, #1049). The

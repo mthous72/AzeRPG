@@ -34,6 +34,7 @@ class OpenRouterClient extends InferenceClient {
     super.temperature = defaultTemperature,
     super.maxOutputTokens = defaultMaxOutputTokens,
     super.timeout,
+    super.refusesSexualContent,
   }) : super(
          provider: baseUrl == InferenceProvider.openRouterBaseUrl
              ? InferenceProvider.openRouter

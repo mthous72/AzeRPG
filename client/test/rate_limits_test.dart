@@ -693,7 +693,7 @@ void main() {
       'a limit after narration began: no retry, no narration twice',
       () async {
         replies['api.groq.com'] = () => sseResponse([
-          openRouterDelta('{"narration": "The tide turns, and '),
+          openRouterDelta('{"narration": "The tide turns. '),
           'data: ${jsonEncode({
             'error': {'code': 429, 'message': 'Rate limit exceeded'},
           })}',
@@ -704,7 +704,7 @@ void main() {
 
         final (events, error) = await play();
 
-        expect(narration(events), 'The tide turns, and ');
+        expect(narration(events).trim(), 'The tide turns.');
         expect(narration(events), isNot(contains('The backup speaks.')));
         expect([for (final s in sent) s.host], ['api.groq.com']);
         expect(error!.code, 'provider_rate_limited');
