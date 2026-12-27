@@ -1,7 +1,7 @@
 """Build AzeRPG's bundled monster list for story encounters.
 
 Keeps only a name, size, type, challenge rating, armor class, hit points, saving throw bonuses, the
-attacks of one turn and terrains for each creature: no other statistics and no text. The attacks are
+attacks of one turn, damage resistances, immunities and vulnerabilities, and terrains for each creature: no other statistics and no text. The attacks are
 those of its Multiattack, or else the one that does the most damage on average, each as its name,
 bonus and damage. Where a Multiattack leaves a choice, the hardest is taken. The saves are in the order strength,
 dexterity, constitution, intelligence, wisdom, charisma. The creatures are the SRD 5.2.1's, from the Open5e API (document
@@ -73,6 +73,59 @@ PART = re.compile(
 )
 # A hydra's heads, when the fight starts.
 HYDRA_HEADS = 5
+
+
+# The source leaves out every vulnerability and many resistances to bludgeoning, piercing and
+# slashing. These are the whole lists it has wrong, from the SRD 5.2.1's stat blocks (each checked
+# against the official PDF on 2026-12-27). A Rakshasa's vulnerability needs a Bless spell, so it is
+# left out.
+_BPS = ["bludgeoning", "piercing", "slashing"]
+_UNDEAD = ["acid", "bludgeoning", "cold", "fire", "lightning", "piercing", "slashing", "thunder"]
+CORRECTED = {
+    "Air Elemental": {"resist": ["bludgeoning", "lightning", "piercing", "slashing"]},
+    "Awakened Tree": {"resist": ["bludgeoning", "piercing"], "vulnerable": ["fire"]},
+    "Black Pudding": {"immune": ["acid", "cold", "lightning", "slashing"]},
+    "Clay Golem": {"resist": _BPS},
+    "Dust Mephit": {"vulnerable": ["fire"]},
+    "Earth Elemental": {"vulnerable": ["thunder"]},
+    "Ghost": {"resist": _UNDEAD},
+    "Ice Mephit": {"vulnerable": ["fire"]},
+    "Invisible Stalker": {"resist": _BPS},
+    "Magma Mephit": {"vulnerable": ["cold"]},
+    "Minotaur Skeleton": {"vulnerable": ["bludgeoning"]},
+    "Mummy": {"vulnerable": ["fire"]},
+    "Mummy Lord": {"vulnerable": ["fire"]},
+    "Ochre Jelly": {"immune": ["lightning", "slashing"]},
+    "Salamander": {"vulnerable": ["cold"]},
+    "Shadow": {"vulnerable": ["radiant"]},
+    "Skeleton": {"vulnerable": ["bludgeoning"]},
+    "Specter": {"resist": _UNDEAD},
+    "Swarm of Bats": {"resist": _BPS},
+    "Swarm of Insects": {"resist": _BPS},
+    "Swarm of Rats": {"resist": _BPS},
+    "Swarm of Ravens": {"resist": _BPS},
+    "Swarm of Venomous Snakes": {"resist": _BPS},
+    "Tarrasque": {"resist": _BPS},
+    "Treant": {"resist": ["bludgeoning", "piercing"], "vulnerable": ["fire"]},
+    "Warhorse Skeleton": {"vulnerable": ["bludgeoning"]},
+    "Will-o'-Wisp": {"resist": ["acid", "bludgeoning", "cold", "fire", "necrotic", "piercing", "slashing"]},
+    "Wraith": {"resist": ["acid", "bludgeoning", "cold", "fire", "piercing", "slashing"]},
+}
+DEFENSES = {
+    "resist": "damage_resistances",
+    "immune": "damage_immunities",
+    "vulnerable": "damage_vulnerabilities",
+}
+
+
+def defenses(creature):
+    """The damage types the creature resists, ignores and takes double, without the empty lists."""
+    listed = creature["resistances_and_immunities"]
+    found = {
+        key: sorted(entry["key"] for entry in listed[field]) for key, field in DEFENSES.items()
+    }
+    found.update(CORRECTED.get(creature["name"], {}))
+    return {key: types for key, types in found.items() if types}
 
 
 def average(damage):
@@ -200,6 +253,7 @@ def main():
             "ac": creature["armor_class"], "hp": creature["hit_points"],
             "saves": [creature["saving_throws_all"][a] for a in SAVES], "terrains": found,
         }
+        monster.update(defenses(creature))
         hit = attack(creature)
         if hit:
             monster["attack"] = hit
