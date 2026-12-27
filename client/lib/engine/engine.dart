@@ -48,6 +48,7 @@ export 'src/location_suggestions.dart';
 export 'src/locations.dart';
 export 'src/map_layout.dart';
 export 'src/mechanics.dart';
+export 'src/money_text.dart';
 export 'src/models.dart';
 export 'src/move_proposals.dart';
 export 'src/names_in_play.dart';

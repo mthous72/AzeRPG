@@ -2441,7 +2441,12 @@ class DeviceTurnEngine {
     FightTurn? fight,
   }) async {
     final round = fight?.round;
+    // The app keeps the money the player's action states (#1275).
+    final payments = !context.campaign.isGameMaster;
     if (deathSaves.isEmpty &&
+        !(payments &&
+            (statedPayment(turn.playerInput) != null ||
+                statedReceipt(turn.playerInput) != null)) &&
         (round?.changed.isEmpty ?? true) &&
         !turn.proposedUpdates.any(
           (proposal) => proposal.type == mechanicalChangeProposal,
@@ -2468,6 +2473,7 @@ class DeviceTurnEngine {
       experience: !gameMaster && context.engineRules.usesExperience,
       npcsDie: gameMaster,
       rules: context.engineRules,
+      payments: payments,
       harm: RolledHarm(
         roll: (severity, index) => rollHarm(
           severity,

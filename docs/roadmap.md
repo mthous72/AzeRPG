@@ -73,7 +73,7 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
    - Build the signed Android and Windows builds on the release computer.
    - Check by hand: the database upgrade on a phone with real campaigns, saved keys after the `flutter_secure_storage` upgrade (#1171, [plan](plans/issue-590-secure-storage-upgrade.md)), and the Memory enhancement download (#1228).
 2. **Traps and hazards (#1128):** all six steps are built. A claimed key can still be accepted when the story only mentions one, and a secret is now and then given away. A check of the narration for a hidden trap's name is proposed in a comment on the issue.
-3. **D&D 5e faults:** the story can add a trap's damage again a turn or two later (#1251, in progress), and a price in silver or copper is charged as gold (#1275). With DeepSeek V4.1 Flash, traps stop getting a roll late in a campaign (#1238), which the kept traps of #1128 are meant to fix, and story replies can hit the output limit with reasoning on (#1239). The story contradicting the dice is #1111.
+3. **D&D 5e faults:** the story can add a trap's damage again a turn or two later (#1251, in progress). A price in silver or copper is now charged in its own coin (#1275). With DeepSeek V4.1 Flash, traps stop getting a roll late in a campaign (#1238), which the kept traps of #1128 are meant to fix, and story replies can hit the output limit with reasoning on (#1239). The story contradicting the dice is #1111.
 
 ### Next: finish what has merged
 
