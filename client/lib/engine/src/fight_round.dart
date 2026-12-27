@@ -319,6 +319,9 @@ class FightRound {
 /// attack after the characters, unless [trapsAttack] is false. It is no foe:
 /// nothing of it is kept.
 ///
+/// An attack given to a companion with a weapon or spell that only the player
+/// character has is the player's, when the plan gives the player none (#1209).
+///
 /// A character who misses or fails a save by no more than the die they hold
 /// (see `rollHeldBonus`, #1086) rolls it and adds it.
 FightRound rollRound(
@@ -515,12 +518,41 @@ FightRound rollRound(
     }
   }
 
+  // Whether the player's attack was named as this companion's (#1209).
+  bool playersOwn(String from, String? using) {
+    const player = MechanicalTarget.player;
+    final wanted = pyStrip(using ?? '').toLowerCase();
+    if (from == player || wanted.isEmpty || !now.containsKey(player)) {
+      return false;
+    }
+    bool has(String key) =>
+        _hasSpell(sheets[key]?.sheet, wanted) ||
+        now[key]!.state.inventory.any((entry) {
+          if (isGoldEntry(entry)) return false;
+          final item = parseItem(entry).name;
+          return _weapon(item, rules) != null && _isNamed(item, wanted);
+        });
+    // With nothing recorded for the companion, the story may have armed them.
+    final recorded =
+        now[from]!.state.inventory.isNotEmpty ||
+        (sheets[from]?.sheet?.spells.isNotEmpty ?? false);
+    return !now[from]!.creature && recorded && !has(from) && has(player);
+  }
+
+  final playerAttacks = plan.attacks.any(
+    (planned) => find(planned.attacker) == MechanicalTarget.player,
+  );
+
   // The characters: the player's first, then in the plan's order.
   final byAttacker = <String, List<({String to, String? using})>>{};
   for (final planned in plan.attacks) {
-    final from = find(planned.attacker);
+    var from = find(planned.attacker);
     final to = find(planned.target);
-    if (from == null || to == null || from == to) continue;
+    if (from == null || to == null) continue;
+    if (!playerAttacks && playersOwn(from, planned.using)) {
+      from = MechanicalTarget.player;
+    }
+    if (from == to) continue;
     if (now[from]!.creature && now[to]!.creature) continue;
     (byAttacker[from] ??= []).add((to: to, using: planned.using));
   }
@@ -987,9 +1019,8 @@ _Form _formOf(
       }
     }
     // A bow or a sword, by its last word.
-    final word = wanted.split(' ').last;
     for (final one in forms) {
-      if (word.length > 2 && one.name.toLowerCase().endsWith(word)) return one;
+      if (_isNamed(one.name, wanted)) return one;
     }
   }
   double average(_Form one) =>
@@ -1006,6 +1037,22 @@ _Form _formOf(
     count: attacks,
   );
 }
+
+/// Whether [wanted], in lower case, names the weapon [carried]: in full, in
+/// part, or by its last word.
+bool _isNamed(String carried, String wanted) {
+  final name = carried.toLowerCase();
+  if (name == wanted || wanted.contains(name) || name.contains(wanted)) {
+    return true;
+  }
+  final word = wanted.split(' ').last;
+  return word.length > 2 && name.endsWith(word);
+}
+
+/// Whether [sheet] has the spell [wanted] names.
+bool _hasSpell(CharacterSheet? sheet, String wanted) =>
+    sheet?.spells.any((one) => skillKey(one.spell) == skillKey(wanted)) ??
+    false;
 
 /// The listed weapon that [name] is, or is a kind of (`+1 Longsword`).
 SrdWeapon? _weapon(String name, SrdRules? rules) {
