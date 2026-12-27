@@ -206,52 +206,51 @@ void main() {
       expect((await stored()).single.json, draft.json);
     });
 
-    test(
-      'the protected text is the system message; the brief is user text',
-      () async {
-        await saveCampaignRows(
-          database,
-          campaignId,
-          campaign: {
-            'prompt_settings': {
-              'content_boundaries': 'No gore.',
-              'custom_instructions': 'Rhyme everything.',
-              'model_settings': {'model': 'test/model', 'temperature': 0.3},
-            },
+    test('the protected text is the system message; the brief is user text', () async {
+      await saveCampaignRows(
+        database,
+        campaignId,
+        campaign: {
+          'prompt_settings': {
+            'content_boundaries': 'No gore.',
+            'custom_instructions': 'Rhyme everything.',
+            'model_settings': {'model': 'test/model', 'temperature': 0.3},
           },
-        );
+        },
+      );
 
-        await direct([reply()]).generate(campaignId, {
-          ...parameters,
-          'constraints': ['Edrin survives'],
-        });
+      await direct([reply()]).generate(campaignId, {
+        ...parameters,
+        'constraints': ['Edrin survives'],
+      });
 
-        final messages = requests.single['messages'] as List<dynamic>;
-        expect(
-          [for (final message in messages) message['role']],
-          ['system', 'user'],
-        );
-        final system = messages.first['content'] as String;
-        expect(system, startsWith(outlineInstructions));
-        // The safety layer: the boundaries, then the always-on content limits.
-        expect(
-          system,
-          endsWith('[safety]\nNo gore.\n\n${contentLimitsText(null)}'),
-        );
-        expect(system, isNot(contains('Reach the harbour')));
-        final user = messages.last['content'] as String;
-        expect(
-          user,
-          contains('Campaign: Ash Coast\nPremise: A storm is coming.'),
-        );
-        expect(user, contains('Brief: Reach the harbour before the storm.'));
-        expect(user, contains('- Edrin survives'));
-        expect(user, contains('Follow the requested structure closely.'));
-        expect(requests.single['model'], 'test/model');
-        expect(requests.single['temperature'], 0.3);
-        expect(requests.single['stream'], isTrue);
-      },
-    );
+      final messages = requests.single['messages'] as List<dynamic>;
+      expect(
+        [for (final message in messages) message['role']],
+        ['system', 'user'],
+      );
+      final system = messages.first['content'] as String;
+      expect(system, startsWith(outlineInstructions));
+      // The safety layer: the boundaries, then the always-on content limits.
+      expect(
+        system,
+        endsWith(
+          '[safety]\nNo gore.\n\n${contentLimitsText(campaignContentLimits(null))}',
+        ),
+      );
+      expect(system, isNot(contains('Reach the harbour')));
+      final user = messages.last['content'] as String;
+      expect(
+        user,
+        contains('Campaign: Ash Coast\nPremise: A storm is coming.'),
+      );
+      expect(user, contains('Brief: Reach the harbour before the storm.'));
+      expect(user, contains('- Edrin survives'));
+      expect(user, contains('Follow the requested structure closely.'));
+      expect(requests.single['model'], 'test/model');
+      expect(requests.single['temperature'], 0.3);
+      expect(requests.single['stream'], isTrue);
+    });
 
     test(
       'each act gets 10,000 output tokens, whatever the turn limit (#412)',
@@ -552,7 +551,7 @@ void main() {
           system(),
           outlineSystemPrompt(
             campaign!,
-            contentLimits: contentLimitsText(null),
+            contentLimits: contentLimitsText(campaignContentLimits(null)),
           ),
         );
         expect((await stored()).single.json, draft.json);

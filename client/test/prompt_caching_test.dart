@@ -4,6 +4,7 @@
 // check result; cached tokens are read back and shown in the session cost.
 import 'dart:convert';
 
+import 'package:azerpg_client/services/engine_campaign.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart'
     show previousDefaultModel;
 import 'package:azerpg_client/engine/engine.dart';
@@ -320,7 +321,10 @@ void main() {
         // The same fixed text on both turns; only the second names the
         // hidden place, after it.
         expect(cachedText(systems[1]), cachedText(systems[0]));
-        expect(cachedText(systems[0]), endsWith(contentLimitsText(null)));
+        expect(
+          cachedText(systems[0]),
+          endsWith(contentLimitsText(campaignContentLimits(null))),
+        );
         expect(messageText(systems[0]), isNot(contains('Sunken Vault')));
         expect(messageText(systems[1]), contains('Sunken Vault'));
         expect(cachedText(systems[1]), isNot(contains('Sunken Vault')));

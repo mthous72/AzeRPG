@@ -10,12 +10,24 @@ library;
 
 import 'py_text.dart';
 
+/// Whether this build offers Explicit mode (#676). Set at build time with
+/// `--dart-define=AZERPG_EXPLICIT_MODE=false` for a store build that cannot
+/// allow explicit content (Google Play, #251). On by default.
+///
+/// The app's services are given it, so tests can set it. It is read directly
+/// only where a store build must leave text out of its compiled code.
+const explicitModeBuild = bool.fromEnvironment(
+  'AZERPG_EXPLICIT_MODE',
+  defaultValue: true,
+);
+
 /// How explicit a scene may be.
 abstract final class Explicitness {
   /// Romantic or intimate moments cut away before anything explicit.
   static const fadeToBlack = 'fade_to_black';
 
-  /// Romantic tension, affection and kissing, never explicit.
+  /// Romantic tension, affection and kissing, never explicit. A build
+  /// without Explicit mode plays it as [fadeToBlack] (#251).
   static const suggestive = 'suggestive';
 
   static const values = [fadeToBlack, suggestive];
@@ -199,16 +211,19 @@ class ContentLimits {
 /// [limits] as a build may play them (#676). A build without Explicit mode
 /// ([explicitModeAllowed] false) plays a campaign that has it on with the
 /// default limits (fade to black), keeping only the themes the player chose
-/// to avoid, so it never stays explicit silently. Anything else is
-/// [limits] unchanged.
+/// to avoid, so it never stays explicit silently. Such a build always fades
+/// to black (#251): [Explicitness.suggestive] is played so, and a campaign
+/// with no limits stored has the default ones.
 ContentLimits? playableContentLimits(
   ContentLimits? limits, {
   required bool explicitModeAllowed,
 }) {
-  if (limits == null || !limits.explicitMode || explicitModeAllowed) {
-    return limits;
+  if (explicitModeAllowed) return limits;
+  if (limits == null) return const ContentLimits();
+  if (limits.explicitMode) {
+    return ContentLimits(avoidedThemes: limits.avoidedThemes);
   }
-  return ContentLimits(avoidedThemes: limits.avoidedThemes);
+  return limits.copyWith(explicitness: Explicitness.fadeToBlack);
 }
 
 /// The craft heat style's reminder that the narration never writes the
@@ -254,7 +269,8 @@ String contentLimitsText(
     if (!set.romance)
       '- No romance: keep every relationship non-romantic and never write '
           'flirting, romantic or sexual content.'
-    else if (set.explicitness == Explicitness.suggestive)
+    // Left out of a build without Explicit mode, text and all (#251).
+    else if (explicitModeBuild && set.explicitness == Explicitness.suggestive)
       '- Romance is allowed: affection, romantic tension and kissing, '
           'never explicit sexual content. Let it build slowly through '
           'glances, near-touches, held silences and what is left unsaid.'

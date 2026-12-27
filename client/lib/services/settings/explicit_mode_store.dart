@@ -1,15 +1,6 @@
 import '../local_database_api.dart';
 
-/// Whether this build offers Explicit mode (#676). Set at build time with
-/// `--dart-define=AZERPG_EXPLICIT_MODE=false` for a store build that cannot
-/// allow explicit content (Google Play, #251). On by default.
-///
-/// Read only where the app is put together ([AppServices] and the services'
-/// defaults); screens and the engine are given it, so tests can set it.
-const explicitModeBuild = bool.fromEnvironment(
-  'AZERPG_EXPLICIT_MODE',
-  defaultValue: true,
-);
+export '../../engine/engine.dart' show explicitModeBuild;
 
 /// This device's answer to Explicit mode's 18+ confirmation (#676).
 ///

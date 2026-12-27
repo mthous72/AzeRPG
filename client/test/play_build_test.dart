@@ -84,6 +84,7 @@ void main() {
     final source = [
       for (final file in Directory('lib/explicit').listSync())
         (file as File).readAsStringSync(),
+      File('lib/engine/src/content_limits.dart').readAsStringSync(),
       File('lib/services/updates/update_checker.dart').readAsStringSync(),
       File(providersAsset).readAsStringSync(),
     ].join('\n').replaceAll(RegExp(r"'\s*\n\s*'"), '').toLowerCase();

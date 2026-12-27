@@ -12,7 +12,6 @@ import '../model_router.dart';
 import '../provider_mode.dart';
 import '../reasoning_forms.dart';
 import '../settings/director_mode_store.dart';
-import '../settings/explicit_mode_store.dart';
 import '../turns/campaign_opening.dart';
 
 /// An outline could not be generated. [message] is safe to show the

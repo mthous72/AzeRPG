@@ -71,6 +71,8 @@ the direct downloads:
 
 - **No Explicit mode** (`AZERPG_EXPLICIT_MODE=false`): the code in `client/lib/explicit/` is not
   compiled in. A campaign that has it on plays with the default limits.
+- **No Suggestive romance.** Romance can be on or off, and always fades to black. A campaign set to
+  Suggestive, or from before content limits, plays so too.
 - **No update check and no releases link**, since Play updates the app. The link to the source code
   stays on the Credits and licenses screen, as the AGPL asks for an offer of the source.
 - **A shorter provider list and What's New**, without models and providers named as unfiltered and

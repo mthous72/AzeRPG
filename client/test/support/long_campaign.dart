@@ -138,7 +138,10 @@ class LongCampaign {
     }
     final store = LocalTurnStore(database, recapLabel: 'Recap');
     final engine =
-        engineFor?.call(store) ?? DeviceTurnEngine(store, env: FixtureEnv());
+        engineFor?.call(store) ??
+        // The baseline is the default build's. A store build words the
+        // content limits otherwise (#251).
+        DeviceTurnEngine(store, env: FixtureEnv(), explicitModeAllowed: true);
     _replays[database] = engine;
     final requests = _summaryRequests[database] = <SummaryRequest>[];
     final opening =

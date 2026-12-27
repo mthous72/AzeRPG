@@ -252,9 +252,15 @@ void main() {
         playableContentLimits(explicit, explicitModeAllowed: true),
         explicit,
       );
-      expect(playableContentLimits(null, explicitModeAllowed: false), isNull);
+      expect(
+        playableContentLimits(null, explicitModeAllowed: false),
+        const ContentLimits(),
+      );
       final off = explicit.copyWith(explicitMode: false);
-      expect(playableContentLimits(off, explicitModeAllowed: false), off);
+      expect(
+        playableContentLimits(off, explicitModeAllowed: false),
+        off.copyWith(explicitness: Explicitness.fadeToBlack),
+      );
     });
   });
 

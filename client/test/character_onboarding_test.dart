@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:azerpg_client/engine/engine.dart' show explicitModeBuild;
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:azerpg_client/services/picked_file.dart';
@@ -353,7 +354,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('content-limits-explicitness')),
-        findsOneWidget,
+        // A store build always fades to black (#251).
+        explicitModeBuild ? findsOneWidget : findsNothing,
       );
       expect(tester.takeException(), isNull);
 

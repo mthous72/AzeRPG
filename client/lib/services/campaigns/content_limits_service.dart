@@ -43,7 +43,7 @@ class ContentLimitsService {
   late final _rows = CampaignRowRepository(_database);
 
   /// Whether this build offers Explicit mode (#676). Without it, limits
-  /// with Explicit mode on load as the defaults the campaign plays with.
+  /// load as the campaign plays them: always fading to black.
   final bool explicitModeAllowed;
 
   /// This device's 18+ confirmation for Explicit mode, or null in a build
@@ -53,7 +53,8 @@ class ContentLimitsService {
       : null;
 
   /// [campaignId]'s content limits, or null when it has none stored: then
-  /// only the always-on adults-only rule applies.
+  /// only the always-on adults-only rule applies. Never null in a build
+  /// without Explicit mode.
   Future<ContentLimits?> load(String campaignId) async => campaignContentLimits(
     await _rows.get(campaignId),
     explicitModeAllowed: explicitModeAllowed,

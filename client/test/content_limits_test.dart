@@ -63,18 +63,22 @@ void main() {
       expect(contentLimitsText(null), 'Content limits:\n- $adultsOnlyRule');
     });
 
-    test('suggestive and fade to black ask for a slow build, not more', () {
-      final suggestive = contentLimitsText(
-        const ContentLimits(explicitness: Explicitness.suggestive),
-      );
-      final fade = contentLimitsText(const ContentLimits());
-      for (final text in [suggestive, fade]) {
-        expect(text, contains('what is left unsaid'));
-        expect(text, endsWith(adultsOnlyRule));
-      }
-      expect(suggestive, contains('never explicit sexual content'));
-      expect(fade, contains('cut away before anything sexual or explicit'));
-    });
+    test(
+      'suggestive and fade to black ask for a slow build, not more',
+      tags: 'explicit-mode',
+      () {
+        final suggestive = contentLimitsText(
+          const ContentLimits(explicitness: Explicitness.suggestive),
+        );
+        final fade = contentLimitsText(const ContentLimits());
+        for (final text in [suggestive, fade]) {
+          expect(text, contains('what is left unsaid'));
+          expect(text, endsWith(adultsOnlyRule));
+        }
+        expect(suggestive, contains('never explicit sexual content'));
+        expect(fade, contains('cut away before anything sexual or explicit'));
+      },
+    );
 
     test(
       'says what each setting means, and always has the adults-only rule',
@@ -85,20 +89,44 @@ void main() {
         expect(none, contains('step out of the story'));
         expect(none, endsWith(adultsOnlyRule));
 
-        final suggestive = contentLimitsText(
-          const ContentLimits(explicitness: Explicitness.suggestive),
-        );
-        expect(suggestive, contains('never explicit sexual content'));
-        expect(suggestive, contains('steer the story away'));
-        expect(suggestive, isNot(contains('Leave these themes out')));
-        expect(suggestive, endsWith(adultsOnlyRule));
-
-        expect(
-          contentLimitsText(const ContentLimits()),
-          contains('fade to black'),
-        );
+        final fade = contentLimitsText(const ContentLimits());
+        expect(fade, contains('fade to black'));
+        expect(fade, contains('steer the story away'));
+        expect(fade, isNot(contains('Leave these themes out')));
+        expect(fade, endsWith(adultsOnlyRule));
       },
     );
+
+    test('a build without Explicit mode always fades to black (#251)', () {
+      const suggestive = ContentLimits(
+        explicitness: Explicitness.suggestive,
+        avoidedThemes: ['spiders'],
+        handling: LimitHandling.stepOut,
+      );
+      final played = playableContentLimits(
+        suggestive,
+        explicitModeAllowed: false,
+      );
+      // The player's other choices are kept.
+      expect(
+        played,
+        suggestive.copyWith(explicitness: Explicitness.fadeToBlack),
+      );
+      expect(contentLimitsText(played), contains('fade to black'));
+      // So does a campaign with no limits stored, and one with no romance
+      // still has none.
+      expect(
+        contentLimitsText(
+          playableContentLimits(null, explicitModeAllowed: false),
+        ),
+        contains('fade to black'),
+      );
+      expect(playableContentLimits(strict, explicitModeAllowed: false), strict);
+      expect(
+        playableContentLimits(suggestive, explicitModeAllowed: true),
+        suggestive,
+      );
+    });
 
     test('reads stored limits, and anything unknown takes its default', () {
       expect(ContentLimits.fromJson(strict.toJson()), strict);
@@ -259,10 +287,14 @@ void main() {
       return cachedText((requests.last['messages'] as List).first);
     }
 
-    test('sends the stored limits, or the adults-only rule alone', () async {
+    test('sends the stored limits, or what a campaign with none has', () async {
       expect(
         await playedSystem('t1'),
-        endsWith('[safety]\n${contentLimitsText(null)}'),
+        endsWith(
+          '[safety]\n'
+          // A store build fades to black without being told to (#251).
+          '${contentLimitsText(explicitModeBuild ? null : const ContentLimits())}',
+        ),
       );
 
       await ContentLimitsService(database).set(campaignId, strict);
@@ -317,8 +349,9 @@ void main() {
     });
 
     test('has none for a campaign made before content limits', () async {
+      final service = ContentLimitsService(database, explicitModeAllowed: true);
       expect(await service.load(campaignId), isNull);
-      expect(campaignContentLimits(null), isNull);
+      expect(campaignContentLimits(null, explicitModeAllowed: true), isNull);
     });
 
     test('stores limits and keeps the rest of the campaign', () async {
@@ -419,9 +452,15 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Suggestive'));
-      await tester.pump();
-      expect(limits.explicitness, Explicitness.suggestive);
+      if (explicitModeBuild) {
+        await tester.tap(find.text('Suggestive'));
+        await tester.pump();
+        expect(limits.explicitness, Explicitness.suggestive);
+      } else {
+        expect(find.text('Suggestive'), findsNothing);
+        expect(find.text('How explicit'), findsNothing);
+        expect(find.textContaining('scenes fade to black'), findsOneWidget);
+      }
 
       await tester.enterText(
         find.byKey(const Key('content-limits-theme')),
