@@ -528,6 +528,20 @@ MechanicalResult applyMechanicalProposals(
     apply: (proposed, index) {
       var proposal = _withoutUnused(proposed);
       final kind = proposal.payload['change'];
+      // Models often leave the name off an item or gold change: it is the
+      // player character's, when the story has one (#1274). Before the
+      // checks below, which look for who it names.
+      if (inventoryChangeTypes.contains(kind) &&
+          proposal.payload['character'] == null &&
+          current.containsKey(MechanicalTarget.player)) {
+        proposal = TurnProposal.raw({
+          ...proposal.json,
+          'payload': {
+            ...proposal.payload,
+            'character': MechanicalTarget.player,
+          },
+        });
+      }
       if (harm != null && kind == MechanicalChangeType.damage) {
         if (harm.attacksRolled) return false;
         final severity = proposal.payload['severity'];
