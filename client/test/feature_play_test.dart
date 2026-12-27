@@ -204,6 +204,9 @@ void main() {
     expect(missed.shown.single, contains('Perception'));
     expect(missed.shown.single, isNot(contains('Panel')));
     expect(requests[1].first, contains('Ari finds nothing.'));
+    // The narrator is not told what was missed, until the next turn.
+    expect(requests[1].join(), isNot(contains('Panel')));
+    await play(['{"check": null}', story()], id: 'next');
     expect(requests[1].first, contains('- F1: Sliding Panel; hidden'));
 
     final found = await until('secret', true, tries('searches'));

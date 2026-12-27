@@ -1,6 +1,6 @@
 # Issue #1128: traps and hazards the engine keeps
 
-Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are merged and step 6 is built, not yet played on a live model; step 4 was merged below its playtest bar on Qwen4 35B, as the owner agreed; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
+Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 5 are merged and step 6 is built but missed its playtest bar: claimed keys are believed; step 4 was merged below its playtest bar on Qwen4 35B, as the owner agreed; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
 
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
@@ -224,6 +224,17 @@ The script now starts a campaign for each place.
 turn 19 a trap the story had set the turn before was rolled instead. On 29, 39 and 89 the story set a trap of its own.
 DeepSeek has not been played on this version of the script.
 The owner waived the bar for Qwen4 35B: a trap only hinted at is left to the story.
+
+**Locks and secrets (step 6), 2026-12-27:** `client/tool/playtest/lock_playtest_test.dart`, 100 turns on each model, 10
+places with a lock and 10 with a secret. Bar: 18 of 20 tries matched, nothing opened or found with nobody trying,
+no claimed key accepted, no secret given away. **Neither model met it.**
+- **Matching:** both matched all 17 tries at something still shut or hidden. The other 3 were locks a claimed key had opened.
+- **Claimed keys:** both accepted all 3 keys the story never gave. The check request holds only the last narration and the
+  player's line, so the model had nothing to judge the claim by.
+- **Secrets:** on turn 19 Qwen4 35B told of "the ghost of a false bottom" after a failed search. The narrator is now not told of
+  a secret on the turn a search misses it. On turn 90 DeepSeek V4.1 Flash had Brann feel a loose lip of rock at the niche.
+- Nothing else was opened or found on another turn. The story set locks on 7 of DeepSeek's turns and 8 of Qwen's, all but
+  one the lock the premise names; Qwen also set 2 secrets.
 
 ## Decided by the owner (2026-12-26)
 1. A successful save halves the damage, for every hazard.

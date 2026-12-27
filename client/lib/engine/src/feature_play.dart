@@ -160,10 +160,17 @@ class FeatureRoll {
   /// Whether it is now open or found.
   final bool success;
 
-  /// [features] after it.
+  /// [features] after it, for the narrator. A secret just missed is left out:
+  /// told of it, Qwen4 35B wrote of "the ghost of a false bottom" in the
+  /// drawer.
   List<PlaceFeature> after(List<PlaceFeature> features) => [
     for (final one in features)
-      if (success && one.id == feature.id) one.finished else one,
+      if (one.id != feature.id)
+        one
+      else if (success)
+        one.finished
+      else if (how != FeatureTry.searches)
+        one,
   ];
 
   /// What the narrator is told. It is final, and states no number.
