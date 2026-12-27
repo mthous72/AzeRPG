@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-12-26 (main 1c93eb7b). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
+Last updated 2026-12-26 (main bdf12d41). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
 
 AzeRPG installs directly: an Android APK and a Windows installer from the GitHub Releases page ([ADR-010](decisions/ADR-010-standalone-distributions.md)). Work towards Google Play distribution has started (#251, #656); nothing is published there yet.
 
@@ -53,7 +53,7 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 - **Get started (epic #1163):** the page (#1165), voices (#1166), memory enhancement (#1167), and backup and reading comfort (#1168).
 - **In-world time (#1110):** a day and time of day that the reply moves, with a least time for plainly stated journeys, sleeps and waits (#1232). In playtests most unusual phrasing of a meal or a long journey still moved nothing, and nothing reads the clock for rests or durations yet.
 - **D&D 5e faults from what #1109 supports (#1206):** a dead character no longer rolls checks or acts (#1208), a trap turn answered in prose still rolls its save (#1212), a short rest is no longer refused for a wrong hit die (#1213), a save written as a skill is rolled as a saving throw (#1236), and a trap is no foe and a fight the player leaves ends (#1237).
-- **Traps and hazards the engine keeps (#1128, steps 1 to 3 and 5 of the [plan](plans/issue-1128-hazards.md)):** the story sets traps and the engine rolls them, and rolls a hazard that Encounters draws. A trap the story sets is remembered with its save and severity, with no added request. In a playtest with 20 stored traps, Qwen4 35B rolled 19 and DeepSeek V4.1 Flash 20. The engine refuses a copy of a trap just met. Of its own accord Qwen set 4 in the last 120 turns, one of which may have gone off unfairly, and DeepSeek none.
+- **Traps and hazards the engine keeps (#1128, steps 1 to 5 of the [plan](plans/issue-1128-hazards.md)):** the story sets traps and the engine rolls them, and rolls a hazard that Encounters draws. A trap the story sets is remembered with its save and severity, with no added request. In a playtest with 20 stored traps, Qwen4 35B rolled 19 and DeepSeek V4.1 Flash 20. The engine refuses a copy of a trap just met. Of its own accord Qwen set 4 in the last 120 turns, one of which may have gone off unfairly, and DeepSeek none. A trap that only the player's text says they set off is described by the check decision and rolled once (#1264). Over 100 turns with 20 such triggers, Qwen4 35B rolled 15, short of the bar of 18, which the owner waived; DeepSeek rolled 18, then 17, and has not been played on the last version of the script.
 - **A Credits link to support the project** (#1258).
 
 ## Next up
@@ -70,7 +70,7 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
    - Count taps, screens and minutes to a first reply on 0.5.4, which has no Get started page. This is the "before" figure for #1169.
    - Build the signed Android and Windows builds on the release computer.
    - Check by hand: the database upgrade on a phone with real campaigns, saved keys after the `flutter_secure_storage` upgrade (#1171, [plan](plans/issue-590-secure-storage-upgrade.md)), and the Memory enhancement download (#1228).
-2. **Traps and hazards (#1128):** step 4, rolling a trap that only the player's text mentions, is in draft #1264. It needs a playtest on Qwen4 35B and DeepSeek V4.1 Flash before it merges. Then step 6: locks, secret doors and discoveries.
+2. **Traps and hazards (#1128):** step 6 is left: locks, secret doors and discoveries.
 3. **D&D 5e faults:** the player's attack can go to the companion, so nothing is rolled (#1209); a failed check can give the treasure (#1210); a potion turn can loop to the output limit (#1211); and the story can add a trap's damage again a turn or two later (#1251). With DeepSeek V4.1 Flash, traps stop getting a roll late in a campaign (#1238), which the kept traps of #1128 are meant to fix, and story replies can hit the output limit with reasoning on (#1239). The story contradicting the dice is #1111.
 
 ### Next: finish what has merged
