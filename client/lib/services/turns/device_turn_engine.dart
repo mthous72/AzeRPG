@@ -1090,13 +1090,17 @@ class DeviceTurnEngine {
                 final after? when after.creature =>
                   foe
                       .after(after.state)
-                      .copyWith(spent: rolled.spent[foe.name]),
+                      .copyWith(
+                        spent: rolled.spent[foe.name],
+                        target: rolled.targets[foe.name],
+                      ),
                 _ => foe,
               },
           ],
           quietTurns: fight.quietTurns,
           heldBack: fight.heldBack,
           initiative: fight.initiative,
+          allies: rolled.allies,
         );
       }
     }

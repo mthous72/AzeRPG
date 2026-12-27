@@ -253,8 +253,24 @@ void main() {
   test('with Ari down, the foes still fight a companion (#1116)', () async {
     await start();
     await play([plan(const []), reply()], checks: true);
+    final foe = (await fight())!.foes.first.name;
     final states = EngineStateStore(database);
     const env = EngineEnv();
+    await states.saveMechanicalState(
+      campaignId,
+      'npc-$campaignId',
+      MechanicalState.validate({
+        'hit_points_current': 500,
+        'hit_points_maximum': 500,
+      }, env),
+    );
+    await play([
+      plan([
+        {'attacker': 'Edrin', 'target': foe},
+      ]),
+      reply(),
+    ], checks: true);
+    expect((await fight())!.allies, {'Edrin'});
     await states.saveMechanicalState(
       campaignId,
       'user-$campaignId',
@@ -264,14 +280,8 @@ void main() {
         'conditions': ['unconscious'],
       }, env),
     );
-    await states.saveMechanicalState(
-      campaignId,
-      'npc-$campaignId',
-      MechanicalState.validate({
-        'hit_points_current': 500,
-        'hit_points_maximum': 500,
-      }, env),
-    );
+    // A turn whose death save does not revive Ari.
+    turnNumber = 20;
     // No check is asked of one who is dying: the only request is the story.
     final trace = await play([reply()], checks: true);
     expect(requests, hasLength(1));

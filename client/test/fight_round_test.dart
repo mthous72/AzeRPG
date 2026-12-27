@@ -81,11 +81,12 @@ FightRound roll(
   Set<String> holding = const {},
   bool ready = true,
   String turnId = 't',
+  Set<String> allies = const {},
 }) {
   final characters = heroes ?? {'player': hero('Ari')};
   return rollRound(
     FightPlan(attacks: attacks, holding: holding),
-    fight: Fight(foes),
+    fight: Fight(foes, allies: allies),
     ready: {
       if (ready)
         for (final foe in foes) foe.name,
@@ -242,6 +243,7 @@ void main() {
         'player': hero('Ari', hitPoints: 5),
         'Brann': hero('Brann', hitPoints: 40),
       },
+      allies: {'Brann'},
     );
     final after = round.rolls.skip(1);
     expect(round.rolls, hasLength(5));
@@ -345,6 +347,7 @@ void main() {
         [],
         foes: [wolf('Drake', special: breath)],
         heroes: party(),
+        allies: {'Brann'},
       );
       expect(round.rolls, hasLength(2));
       expect(round.rolls.first, contains('attacks Ari with Fire Breath'));
@@ -470,6 +473,91 @@ void main() {
           SrdMonster.fromJson(monster as Map<String, dynamic>),
       ].firstWhere((monster) => monster.name == 'Adult Red Dragon');
       expect(dragon.initiative, 12);
+    });
+  });
+
+  group('whom a foe fights (#1117)', () {
+    Map<String, MechanicalCharacter> party() => {
+      'player': hero('Ari', hitPoints: 40),
+      'Brann': hero('Brann', hitPoints: 40),
+      'Edda': hero('Edda', hitPoints: 40),
+    };
+    String struck(FightRound round) =>
+        RegExp(r'attacks (\w+) ').firstMatch(round.rolls.single)![1]!;
+
+    test('companions in the fight are attacked too, and nobody else', () {
+      final seen = {
+        for (var i = 0; i < 60; i++)
+          struck(
+            roll(
+              [],
+              foes: [wolf('Wolf')],
+              heroes: party(),
+              allies: {'Brann'},
+              turnId: 't$i',
+            ),
+          ),
+      };
+      // Edda has taken no part, and may be nowhere near.
+      expect(seen, {'Ari', 'Brann'});
+    });
+
+    test('a companion who attacks is in the fight from then on', () {
+      final round = roll(
+        [on('Brann', 'Wolf')],
+        foes: [wolf('Wolf')],
+        heroes: party(),
+      );
+      expect(round.allies, {'Brann'});
+      // Attacked by the story's own word, too.
+      final named = roll(
+        [on('Wolf', 'Edda')],
+        foes: [wolf('Wolf')],
+        heroes: party(),
+      );
+      expect(named.allies, {'Edda'});
+      expect(struck(named), 'Edda');
+      expect(named.targets, {'Wolf': 'Edda'});
+    });
+
+    test('a foe keeps to its target until they drop', () {
+      for (var i = 0; i < 20; i++) {
+        final kept = roll(
+          [],
+          foes: [wolf('Wolf').copyWith(target: 'Brann')],
+          heroes: party(),
+          allies: {'Brann', 'Edda'},
+          turnId: 't$i',
+        );
+        expect(struck(kept), 'Brann');
+      }
+      final fallen = roll(
+        [],
+        foes: [wolf('Wolf').copyWith(target: 'Brann')],
+        heroes: party()..['Brann'] = hero('Brann', hitPoints: 0),
+        allies: {'Brann'},
+      );
+      expect(struck(fallen), 'Ari');
+      expect(fallen.targets, {'Wolf': 'Ari'});
+      expect(
+        Foe.read(wolf('Wolf').copyWith(target: 'Ari').json)!.target,
+        'Ari',
+      );
+    });
+
+    test('a game master story, with no player character, has all', () {
+      final seen = {
+        for (var i = 0; i < 60; i++)
+          struck(
+            roll(
+              [],
+              foes: [wolf('Wolf')],
+              heroes: party()..remove('player'),
+              turnId: 't$i',
+            ),
+          ),
+      };
+      expect(seen, {'Brann', 'Edda'});
     });
   });
 
