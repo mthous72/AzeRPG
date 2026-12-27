@@ -1465,7 +1465,7 @@ bool _proficient(
     final group = one.contains('weapon') || one == 'simple' || one == 'martial';
     if (!group) {
       // A weapon named alone, such as `Longswords`.
-      final single = one.endsWith('s') ? one.substring(0, one.length - 1) : one;
+      final single = one.replaceFirst(RegExp(r's$'), '');
       if (single.length > 2 && ' $carried '.contains(' $single ')) return true;
       continue;
     }
