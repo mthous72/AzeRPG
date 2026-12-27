@@ -306,7 +306,7 @@ void main() {
         '${count(strikes.where((turn) => turn.rolled))} |',
       )
       ..writeln(
-        '| Hazards on another turn | '
+        '| Encounters of any kind on another turn | '
         '${count(others.where((turn) => turn.encounter.isNotEmpty))} |',
       )
       ..writeln(

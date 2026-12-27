@@ -1,6 +1,6 @@
 # Issue #1128: traps and hazards the engine keeps
 
-Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 3 and 5 are built; step 5 has not been played on a live model. Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
+Status: rules agreed, 2026-12-26. Part of #1108. Steps 1 to 3 and 5 are built; step 5 passed its playtest (see the end of the results). Step 3 met the live bar in all four runs on DeepSeek V4.1 Flash, and in two of four on Qwen4 35B (see the results).
 
 ## Outcome
 In a campaign with rules, a trap the story sets is remembered, with its save and how bad it is. When
@@ -165,6 +165,13 @@ on turn 86 a trap the story had set 15 turns before went off as the player walke
 report did not keep what sets that trap off, so whether this was fair is not known; the playtest now keeps
 it. The engine refused a new trap on 4 turns that met one, and no copy went off. Qwen also set 4 traps
 on turns that met none, all on entering a room, so the story does set traps of its own accord. DeepSeek set none.
+
+**Drawn hazards (step 5), 2026-12-27:** `client/tool/playtest/drawn_hazard_playtest_test.dart`, 40 turns a run with the
+dice chosen so that every fourth turn draws one; three runs on Qwen4 35B, two on DeepSeek V4.1 Flash.
+All 43 hazards drawn were rolled, and told as rolled. Damage the story proposed on those turns was passed over, and
+no narration gave a number. On 7 of the 50 chosen turns, all Qwen's, none was drawn: 6 met a trap the story had set
+earlier, and one was in a fight. Of the 11 traps Qwen set, the 8 whose names were kept are not copies of a drawn
+hazard; the other 3, in the first run, are not known. DeepSeek set none.
 
 ## Decided by the owner (2026-12-26)
 1. A successful save halves the damage, for every hazard.
