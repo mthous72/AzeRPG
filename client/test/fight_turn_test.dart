@@ -429,6 +429,62 @@ void main() {
     expect(saved.attacksRolled, 0);
   });
 
+  test(
+    'an attack that follows a check waits on it, when the reply says so',
+    () async {
+      await start();
+      await EngineStateStore(database).saveMechanicalState(
+        campaignId,
+        'user-$campaignId',
+        MechanicalState.validate({
+          'hit_points_current': 500,
+          'hit_points_maximum': 500,
+        }, const EngineEnv()),
+      );
+      String leap(bool? needs) => jsonEncode({
+        'check': {
+          'kind': 'skill',
+          'ability': 'strength',
+          'skill': 'athletics',
+          'difficulty': 'moderate',
+          'reason': 'A wide gap.',
+        },
+        'attacks_need_check': ?needs,
+        'attacks': [
+          {'attacker': 'Ari', 'target': 'Bandit'},
+        ],
+        'foes': [
+          {'name': 'Bandit', 'like': 'Bandit', 'count': 6},
+        ],
+        'holding': ['Bandit'],
+      });
+      Future<(TurnTrace, bool)> turn(bool needs) async {
+        final trace = await play([leap(needs), reply()], checks: true);
+        expect(trace.checkRolled, isTrue);
+        final saved = (await store().listTurns(campaignId)).last;
+        final success = '${saved['outcomes']}'.contains('success: true');
+        await store().undoLastTurn(campaignId);
+        return (trace, success);
+      }
+
+      final seen = <bool>{};
+      while (seen.length < 2 && turnNumber < 40) {
+        final (trace, success) = await turn(true);
+        expect(trace.attacksRolled, success ? 1 : 0);
+        seen.add(success);
+      }
+      expect(seen, {true, false});
+      // An attack that happens either way is rolled whatever the check gave.
+      for (var i = 0; i < 6; i++) {
+        expect((await turn(false)).$1.attacksRolled, 1);
+      }
+      // A reply in the old format: an attack is not a check as well.
+      final old = await play([leap(null), reply()], checks: true);
+      expect(old.checkRolled, isFalse);
+      expect(old.attacksRolled, 1);
+    },
+  );
+
   test('healing takes no amount from the model', () async {
     await start();
     final states = EngineStateStore(database);
