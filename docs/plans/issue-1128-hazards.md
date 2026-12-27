@@ -101,7 +101,7 @@ Each is its own pull request, with its own child issue.
    `DeviceTurnEngine.decideCheck`), damage in `playRound`, and the narrator's text. The save after a badly
    failed disarm does not use a held die, such as Bardic Inspiration.
 4. **Traps nobody set**, described in the check decision.
-5. **Drawn hazards (built, wording not yet agreed):** `client/lib/engine/src/drawn_hazards.dart`. When Encounters draws
+5. **Drawn hazards (built, wording agreed by the owner):** `client/lib/engine/src/drawn_hazards.dart`. When Encounters draws
    `hazard`, a table by terrain (AzeRPG's own values) names it and its save. It strikes that turn: the
    engine rolls the save and the harm before the narration, and it is over, so nothing is kept but the
    lines the player was shown.
