@@ -64,7 +64,7 @@ the device. Provider keys and provider setup values are not here: they are in se
 | `read_aloud_voice`, `read_aloud_speed`, `read_aloud_auto`, `read_aloud_provider`, `read_aloud_cloud_voices`, `read_aloud_cloud_confirmed`, `read_aloud_kokoro_voice`, `read_aloud_speech_server` | Read aloud |
 | `meaning_memory`, `meaning_memory_offer_dismissed` | The memory model |
 | `update_check_automatic`, `update_check_last`, `update_check_skipped_tag`, `whats_new_seen_version`, `whats_new_card`, `new_dots_pending`, `coach_marks_pending`, `starter_quests_shown` | Update checks and first-use notices |
-| `explicit_mode_adult_confirmed`, `usage_log_enabled`, `crash_reports`, `turn_events`, `sx5_framework`, `safety_copies`, `safety_copy_<id>`, `duplicate_characters_removed` | Confirmations, local records and caches |
+| `explicit_mode_adult_confirmed`, `usage_log_enabled`, `crash_reports`, `turn_events`, `reply_reports`, `sx5_framework`, `safety_copies`, `safety_copy_<id>`, `duplicate_characters_removed` | Confirmations, local records and caches |
 | `campaign_history_<id>`, `campaign_pending_<id>`, `director_mode:<id>`, `npc_intent:<id>`, `encounters:<id>`, `encounter_request:<id>`, `model_defaults_dismissed:<id>`, `campaign_start_state_<id>` | Per campaign, declared in `campaign_setting_keys.dart` |
 
 Deleting a campaign (#413, `CampaignDeleter` in

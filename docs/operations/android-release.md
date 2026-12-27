@@ -115,8 +115,10 @@ net.
 
 ## Play Console checklist (owner, #251)
 
-Before any upload, a reply must be reportable from inside the app (#656). Build with
-`tools/check.ps1 -Play`.
+Before any upload, deploy the report Worker and put its address in the app, as
+[tools/report_worker](../../tools/report_worker/README.md) says: Google Play requires that a reply can
+be reported from inside the app (#656), and the bundle check refuses a bundle without the address.
+Build with `tools/check.ps1 -Play`.
 
 In this order, with a tick and date when done:
 
@@ -125,8 +127,13 @@ In this order, with a tick and date when done:
 2. [ ] App content: privacy policy URL (the owner writes and publishes it), ads (none), app
    access (play needs the player's own provider key; offline features need nothing), content
    rating questionnaire, target audience, Data safety form. Facts for the form:
-   - The developer collects no data. Campaigns, crash reports, turn events and the usage log stay
-     on the device, and keys are in the device's secure storage.
+   - The developer collects only the reports players choose to send (#656): the reason, an optional
+     note, the reply's text if the player includes it, the app version, the kind of device, and the
+     provider and model. They are sent over https, kept in the developer's Cloudflare database and
+     deleted after 90 days. No name, account or address is kept with them. The privacy policy must
+     say this.
+   - Campaigns, crash reports, turn events and the usage log stay on the device, and keys are in
+     the device's secure storage.
    - Playing sends the prompt, which holds story and character text, to the provider the campaign
      uses with the player's own key: OpenRouter, a paid provider (Anthropic, OpenAI, xAI), a
      catalog provider or the player's own server. A custom server may be reached over plain http.

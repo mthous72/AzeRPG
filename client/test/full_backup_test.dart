@@ -221,6 +221,8 @@ void main() {
         // The usage log choice (#967) belongs to this device.
         UsageLogStore.enabledKey: secret,
         'turn_events': {'events': secret},
+        // Reports of replies (#656) were made on this device.
+        'reply_reports': [secret],
         // Not a setting the app writes; a key must never travel however it
         // was stored.
         'openrouter_api_key': secret,

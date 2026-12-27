@@ -1,12 +1,12 @@
 # Releases: problem reports and rollback
 
-Every distribution is standalone ([ADR-010](../decisions/ADR-010-standalone-distributions.md)). There is no server to watch and no telemetry, so monitoring a release means collecting what pilots report. Rolling back means putting the previous build back on their device without losing their campaigns.
+Every distribution is standalone ([ADR-010](../decisions/ADR-010-standalone-distributions.md)). There is no game server to watch and no telemetry, so monitoring a release means collecting what pilots report. Rolling back means putting the previous build back on their device without losing their campaigns.
 
 This page covers both. [observability.md](observability.md) lists the events and categories.
 
 ## How a pilot's problems reach us
 
-The app sends nothing anywhere. A pilot reports a problem by sharing one or more of these:
+A player can report an AI reply from inside the app (#656); read those as [tools/report_worker](../../tools/report_worker/README.md) says. The app sends nothing else to the developer. A pilot reports any other problem by sharing one or more of these:
 
 | What | Where the pilot finds it | What it tells us |
 |---|---|---|

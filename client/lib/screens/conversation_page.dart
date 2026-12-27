@@ -21,6 +21,8 @@ import '../services/conversation/conversation_cache.dart';
 import '../services/conversation/conversation_controller.dart';
 import '../services/conversation/play_readiness_controller.dart';
 import '../services/journal/journal_service.dart';
+import '../services/app_build.dart';
+import '../services/ids.dart';
 import '../services/local_cache.dart';
 import '../services/model_router.dart';
 import '../services/npc_state/npc_state_service.dart';
@@ -32,6 +34,8 @@ import '../services/places/places_service.dart';
 import '../services/places/suggested_places.dart' show PlaceSuggestion;
 import '../services/portable/story_exporter.dart';
 import '../services/provider_mode.dart';
+import '../services/reports/reply_report.dart';
+import '../services/reports/reply_report_service.dart';
 import '../services/secure_key_store.dart';
 import '../services/settings/director_mode_store.dart';
 import '../services/settings/encounters_store.dart';
@@ -63,6 +67,7 @@ import 'widgets/play/battle_panel.dart';
 import 'widgets/play/read_aloud.dart';
 import 'story_page.dart';
 import 'widgets/recap_flyout.dart';
+import 'widgets/report_dialog.dart';
 import 'widgets/save_file.dart';
 import 'widgets/new_dot.dart' show NewDotIds;
 import 'widgets/places_view_switch.dart' show PlacesViewKind;
@@ -104,6 +109,7 @@ class ConversationPage extends StatefulWidget {
     this.storyVoices,
     this.directorMode,
     this.turnEvents,
+    this.replyReports,
     this.narrationVariety,
     this.outlineJudge,
     this.encounters,
@@ -209,6 +215,9 @@ class ConversationPage extends StatefulWidget {
   /// The turn events kept on the device, for the Behind the scenes page
   /// (#956). Null hides Turn events there.
   final TurnEventStore? turnEvents;
+
+  /// Takes the player's reports of replies (#656). Null offers none.
+  final ReplyReportService? replyReports;
 
   /// Each campaign's NPC action draw (#835), offered with Advanced
   /// features. Null hides the action.
@@ -1173,6 +1182,91 @@ class _ConversationPageState extends State<ConversationPage>
     }
   }
 
+  /// Reports the narration [message] to the developer (#656), then offers to
+  /// take it out of the story when it is the latest.
+  Future<void> _report(ConversationMessage message) async {
+    final reports = widget.replyReports;
+    if (reports == null) return;
+    final form = await showReportDialog(
+      context,
+      hasReply: true,
+      sends: reports.canSend,
+    );
+    if (form == null || !mounted) return;
+    final (:provider, :model) = await _writtenBy(message.turnId);
+    final outcome = await reports.submit(
+      ReplyReport.of(
+        id: newUuid(),
+        time: DateTime.now(),
+        reason: form.reason,
+        note: form.note,
+        reply: form.includeReply ? message.text : null,
+        app: appVersionLabel(),
+        platform: defaultTargetPlatform.name,
+        provider: provider,
+        model: model,
+        campaignId: widget.campaignId,
+        turnId: message.turnId,
+      ),
+    );
+    if (!mounted) return;
+    context.showMessage(reportOutcomeMessage(outcome));
+    final latest = _controller.messages.lastWhere(
+      (each) => !each.isPlayer && !each.isCheck && !each.isWarning,
+      orElse: () => message,
+    );
+    if (outcome == ReportOutcome.failed ||
+        !_controller.canUndo ||
+        latest.turnId != message.turnId) {
+      return;
+    }
+    final next = await showDialog<Future<void> Function()>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const ValueKey('after-report'),
+        scrollable: true,
+        title: const Text('Change this reply?'),
+        content: const Text('You can have it written again, or undo the turn.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Keep it'),
+          ),
+          TextButton(
+            key: const Key('after-report-undo'),
+            onPressed: () => Navigator.of(context).pop(_undo),
+            child: const Text('Undo'),
+          ),
+          TextButton(
+            key: const Key('after-report-regenerate'),
+            onPressed: _readiness.connected == false
+                ? null
+                : () => Navigator.of(context).pop(_regenerate),
+            child: const Text('Regenerate'),
+          ),
+        ],
+      ),
+    );
+    if (mounted) await next?.call();
+  }
+
+  /// The provider and model that wrote [turnId], from the turn events; empty
+  /// when they no longer hold it.
+  Future<({String provider, String model})> _writtenBy(String? turnId) async {
+    final events = turnId == null
+        ? const <Map<String, Object?>>[]
+        : await widget.turnEvents?.load() ?? const [];
+    for (final event in events) {
+      if (event['turn_id'] == turnId) {
+        return (
+          provider: '${event['provider'] ?? ''}',
+          model: '${event['model'] ?? ''}',
+        );
+      }
+    }
+    return (provider: '', model: '');
+  }
+
   /// Asks for an encounter on the next turn, or takes the request back when
   /// there is one already.
   Future<void> _triggerEncounter(EncountersStore store) async {
@@ -1565,6 +1659,8 @@ class _ConversationPageState extends State<ConversationPage>
     percent: _textPercent,
     child: PlayMessageList(
       key: _messageList,
+      reports: widget.replyReports,
+      onReport: widget.replyReports == null ? null : _report,
       controller: controller,
       showWarnings: widget.advancedFeatures,
       speech: _availableSpeech,

@@ -190,6 +190,8 @@ class TurnStreamClient {
       lastRequestId = trace.savedTurnId ?? trace.requestId;
       _logger.event('turn_stream', {
         'request_id': trace.requestId,
+        // Which reply this was, for a report of it (#656).
+        if (trace.savedTurnId != null) 'turn_id': trace.savedTurnId,
         'operation': 'turn',
         'provider_mode': mode.name,
         'model': trace.model,

@@ -12,6 +12,7 @@ import 'screens/character_library_page.dart';
 import 'screens/crash_reports_page.dart';
 import 'screens/get_started_page.dart';
 import 'screens/providers_page.dart';
+import 'screens/reports_page.dart';
 import 'screens/resume_campaign_page.dart';
 import 'screens/settings_page.dart';
 import 'screens/widgets/new_campaign_model.dart';
@@ -135,6 +136,8 @@ Future<void> startApp() async {
     debugPrint('duplicate characters not removed: ${error.runtimeType}');
   }
   runApp(AzeRpgApp(services: services, showFirstRun: firstRun));
+  // Reports made offline (#656).
+  unawaited(services.replyReports.sendWaiting());
 }
 
 /// Shown when local storage cannot be opened at startup.
@@ -755,6 +758,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
     storyVoices: services.storyVoices,
     directorMode: services.directorMode,
     turnEvents: services.turnEvents,
+    replyReports: services.replyReports,
     narrationVariety: services.narrationVariety,
     outlineJudge: services.outlineJudge,
     encounters: services.encounters,
@@ -822,6 +826,15 @@ class _CampaignsPageState extends State<CampaignsPage> {
       }
     });
     return restored;
+  }
+
+  /// Tools › Reports (#656), in both modes.
+  void _openReports(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ReportsPage(reports: services.replyReports),
+      ),
+    );
   }
 
   void _openCrashReports(BuildContext context) {
@@ -1049,6 +1062,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
                           memoryModel,
                           ...backup,
                           ...updates,
+                          ('Reports', () => _openReports(context)),
                           ('Crash reports', () => _openCrashReports(context)),
                           ('Credits and licenses', () => _openCredits(context)),
                         ]
@@ -1060,6 +1074,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
                           memoryModel,
                           ...backup,
                           ...updates,
+                          ('Reports', () => _openReports(context)),
                           ('Credits and licenses', () => _openCredits(context)),
                         ],
                   firstUse: services.firstUse,

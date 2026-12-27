@@ -917,3 +917,18 @@ direct mode. It reads the local database each time it opens
 - A campaign whose stored journal cannot be read (`campaign_invalid`) or that is not on the
   device (`campaign_not_found`) shows a message and a **Try again** button. Outlines that cannot
   be read only cost the entries their scene and beat titles.
+
+## Reporting a reply
+
+A flag under every narration, the opening included, reports it to the developer (#656, in both
+modes). The player picks a reason and may add a note. The reply's text goes with it only when they
+tick **Include the reply text**, which is off to begin with.
+
+- The report is kept on the device first, then sent. One that cannot be sent waits, and is sent the
+  next time the app starts online.
+- The reply then shows **Reported**, also after a restart. When it is the latest, the player is
+  offered Regenerate or Undo.
+- **Tools › Reports** lists the reports, to copy, send again or delete. Anything else a model wrote,
+  such as an outline or a character, is reported there with a note.
+
+What a report holds, and where it goes: [ADR-027](../decisions/ADR-027-reports-of-ai-replies.md).
