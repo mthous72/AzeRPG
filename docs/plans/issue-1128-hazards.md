@@ -100,7 +100,7 @@ Each is its own pull request, with its own child issue.
 3. **Rolls (built):** `client/lib/engine/src/hazard_play.dart`. The list and the `hazard` answer in the check decision (`check_decision.dart`,
    `DeviceTurnEngine.decideCheck`), damage in `playRound`, and the narrator's text. The save after a badly
    failed disarm does not use a held die, such as Bardic Inspiration.
-4. **Traps nobody set (built, wording not yet agreed):** the check decision may describe one the action sets off, with a
+4. **Traps nobody set (built, wording agreed by the owner):** the check decision may describe one the action sets off, with a
    name, save, difficulty and severity but no ID (`unsetHazardRequest`). It is rolled as a stored one is, goes off
    at once, and is not kept. This adds about 150 to 180 tokens to each check request in a campaign with rules.
 5. **Drawn hazards (built, wording agreed by the owner):** `client/lib/engine/src/drawn_hazards.dart`. When Encounters draws
