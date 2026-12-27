@@ -225,7 +225,8 @@ class HazardRoll {
 
 /// The harm of [roll]'s hazard to [key], one of [characters]: all of it, or
 /// half with a save made. The dice are the turn's own, so a turn tried again
-/// does the same. [lines] are what the player is shown.
+/// does the same. [lines] are what the player is shown. One an encounter
+/// brought was never set, and so is not said to go off.
 ({MechanicalResult? result, List<String> lines}) hazardHarm(
   HazardRoll roll, {
   required String key,
@@ -256,7 +257,7 @@ class HazardRoll {
     lines: [
       ?roll.saveSummary,
       [
-        '${roll.hazard.name} goes off: '
+        '${roll.hazard.name}${roll.hazard.id.isEmpty ? '' : ' goes off'}: '
             '${amount < 1 ? 'no damage' : '$amount damage'}'
             '${roll.saved! ? ', halved by the save' : ''}.',
         for (final outcome in result?.outcomes ?? const []) outcome.summary,

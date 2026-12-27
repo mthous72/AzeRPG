@@ -18,6 +18,9 @@ import 'dart:math' as math;
 
 import 'check_decision.dart' show checkSeed;
 import 'context.dart' show ChatMessage;
+import 'drawn_hazards.dart';
+import 'hazard_play.dart' show HazardRoll;
+import 'hazards.dart' show Hazard;
 import 'py_random.dart';
 
 /// The kind of the turn outcome that keeps the score and the roll. The score
@@ -302,6 +305,7 @@ class Encounter {
     this.count = 1,
     this.follower,
     this.followers = 0,
+    this.hazard,
   });
 
   final EncounterKind kind;
@@ -318,6 +322,10 @@ class Encounter {
 
   /// How many of [follower] there are.
   final int followers;
+
+  /// What an [EncounterKind.hazard] is (#1128), or null when the terrain is
+  /// not known: the narration then chooses.
+  final Hazard? hazard;
 }
 
 /// A turn's roll: the scene it was made for, or null when the story has not
@@ -380,7 +388,12 @@ EncounterRoll rollEncounter(
     chance: chance,
     encounter: kind == EncounterKind.creature
         ? _drawCreature(scene, random, monsters, level)
-        : Encounter(kind),
+        : Encounter(
+            kind,
+            hazard: kind == EncounterKind.hazard
+                ? drawHazard(scene.terrain, scene.danger, random)
+                : null,
+          ),
   );
 }
 
@@ -489,9 +502,17 @@ String _cast(Encounter encounter) {
 }
 
 /// The turn text for [roll]: the encounter to bring in, or '' for none.
-String sceneDangerText(EncounterRoll roll) {
+/// [struck] is what the engine rolled for a drawn hazard, in a campaign with
+/// rules: it is then over, and not left to the story.
+String sceneDangerText(EncounterRoll roll, {HazardRoll? struck}) {
   final encounter = roll.encounter;
   if (encounter == null) return '';
+  if (struck != null) {
+    return 'Something unexpected happens this turn, rolled by the engine: the place itself turns on the characters, and ${struck.hazard.trigger}. '
+        '${struck.who} ${struck.saved! ? 'makes the saving throw and takes half the harm' : 'fails the saving throw and takes its full harm'}.\n'
+        'Bring it into this reply as part of the story, fitting the place and what has happened. It strikes now and is then over. '
+        'This is final and any damage is already applied: do not propose damage for it, never state a number, and never mention that the engine chose it.';
+  }
   final monster = encounter.monster;
   return 'Something unexpected happens this turn, ${roll.requested ? 'asked for by the player' : 'rolled by the engine'}: ${encounter.kind.instruction}'
       '${monster == null ? '' : _cast(encounter)}\n'
