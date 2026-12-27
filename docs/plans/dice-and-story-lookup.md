@@ -1,0 +1,172 @@
+# One lookup for the dice and the story
+
+Status: proposed, 2026-12-27. Nothing here is built or agreed. No issue is filed.
+
+## Outcome
+Before the story is written, the app looks up what the turn needs: who and what is involved, where they are, what they
+wear and what state they are in. **Every D&D roll and the story prompt read the same records.** What a roll or the story
+changes is written back to them, so the next turn starts from the truth.
+
+## Why
+Evidence from the 30-turn Opus 5.6 playtest on pull request #1307 (2026-12-27; 21 checks, no fights). It is one run.
+
+| What went wrong | Turns | Why |
+| --- | --- | --- |
+| A Stealth roll took disadvantage for chain mail Ari had taken off | 11, 14 | The roll reads `equipped` on the character sheet. No turn can change it |
+| The strongbox moved from the barracks to behind the talking door | 4, 19 | Its place was a fact among 41. The summary had dropped it by turn 14 |
+| "The woman upstairs" (Hedda) became "Aldous's wife" in the summary | 23 | Hedda has no character card, so no record. Neither did 11 others |
+| The strongbox was opened, and the engine still had it locked at turn 30 | 25 | The lock was tied to the barracks. The story had moved the box |
+| Water ran off the mail Ari was not wearing | 18 | The summary had it right. The sheet still said it was worn |
+
+### Causes considered
+1. Turns left out of the prompt. Real, and fixed by #1307.
+2. Summaries lose detail. Why: each one rewrites everything in about 600 tokens.
+3. **Nothing records how things stand now.** Why: state belongs to character cards, and most people and things have none.
+4. **The dice and the story read different sources.** Why: rolls read the sheet, and the story changes only the text.
+5. The memory search uses only the player's words. Why: nobody says what the turn is about.
+6. The story model ignores what it is told. Possible in turn 18, but the prompt also gave it a sheet that disagreed.
+
+**Chosen: 3 and 4 together.** They explain all five rows, and they are why 2 and 5 do harm: with no record, a detail lives
+only in prose.
+
+### Would a lookup alone be enough? No
+The app's own search was run over this story (its facts as shown to the player, and older turns), at no cost:
+
+| Asked at turn 19 | Found |
+| --- | --- |
+| The player's action, as today | nothing |
+| "strongbox" | nothing: one word that more than three entries hold is treated as noise |
+| "Aldous strongbox place" | what is in the box, not where it is |
+
+So a better question is not enough. The answer has to be kept under a name.
+
+### Solutions considered
+- **A. More text:** a longer summary, or more history. Simple, but it costs tokens every turn and does not reach the dice.
+- **B. A model chooses searches over today's facts.** The table above shows why it falls short.
+- **C. Records kept by name, one lookup that rolls and story share, and a planning request that names what to fetch.
+  Recommended.** Most of the work, and the only one that corrects a roll.
+
+## How a turn works
+1. **Due rolls.** The app starts those no model is asked about, such as a death save.
+2. **The plan.** Today's check request (one short request before the story) also names up to 4 people or things the turn is
+   about: `"about": ["strongbox", "Hedda"]`. It still never states a number.
+3. **Lookup.** The app fetches the records for every roll and every name. A name with no record falls back to the memory search.
+4. **Rolls.** The engine rolls from those records and writes the results back.
+5. **The story** gets the results, how things stand here, and the records looked up.
+6. **After the story**, its reply says what moved or changed. The app checks that and saves it.
+
+No request is added in a D&D campaign. ADR-003 stands: the model judges and the engine rolls.
+
+## What is recorded
+**Standing**, one record for each person or thing that matters, with or without a card:
+
+| Field | Example |
+| --- | --- |
+| `name` | Hedda; the strongbox |
+| `kind` | `person` or `thing` |
+| `where` | a known place, or who has it |
+| `state` | "left leg splinted, bad cough", at most 120 characters |
+
+- Kept on the turn as an outcome, as traps and locks are (#1128). Undo, restore and export then need nothing new, and there is
+  no database upgrade.
+- Only what the player has been told goes in. Hidden traps and secrets stay where they are (ADR-006).
+- **Sent every turn:** those at the current place or with the party, up to about 250 tokens. Those elsewhere are sent only when
+  looked up. On Opus 5.6 that is about $0.03 in 30 turns, by estimate.
+- NPCs with a card keep their `current_activity` and `pursuit` lines. Standing adds where they are.
+
+**Worn and held gear:** the story may say a carried item was put on, taken off, dropped or handed over. It is kept with the
+character's state in play, so the sheet is not edited and Undo works. Armor class, Stealth, shield and weapon all read it.
+
+**Kept difficulty:** an obstacle keeps the difficulty of its first roll until something about it changes. In the run, passing
+the stone man went from 15 to 20 between turns 14 and 15 with no reason given. This is AzeRPG's own rule: in the SRD the
+GM sets the number (`playing-the-game.md`, Difficulty Class).
+
+## Every roll as a lookup
+Each kind of roll says who starts it, what it looks up and what it writes back. A new kind is a new row, not a new path.
+
+**Rolled today**
+
+| Roll | Started by | Looks up | Writes back |
+| --- | --- | --- | --- |
+| Ability or skill check, saving throw | plan | ability, proficiency, **gear worn**, conditions, held dice, **kept difficulty** | the attempt |
+| Search for, disarm or set off a trap | plan | the trap here, its save and state | trap state, hit points |
+| Open a lock, find a secret | plan | the lock or secret here, and its key | its state |
+| Attack, damage, spell damage | plan | **weapon held**, spell slots, target's armor class and conditions | hit points, slots |
+| Healing | plan | spell, slot, use or potion | hit points, what was spent |
+| Bardic Inspiration | plan | who holds a die | the die |
+| Death save | app | hit points, saves so far | saves, state |
+| Initiative | app | Dexterity, who is present | the order |
+| Monster morale, and powers that recharge | app | the foe's state | fled, surrendered, ready |
+| Random encounter, drawn hazard | app | danger, terrain, party | the encounter |
+| Hit dice on a rest | app | hit dice left, Constitution | hit points, dice |
+
+**Not rolled yet:** these already have issues. They would be built on this path, not beside it.
+
+| Roll | Started by | Looks up | Issue |
+| --- | --- | --- | --- |
+| Hide, against who might notice | plan | who is present, passive Perception | #1127 |
+| Passive Perception on arrival (a score, no die) | app | what is hidden here | #1127 |
+| Contested, group and tool checks | plan | the opponent, the party, tools | #1127 |
+| Save against a condition, and its repeat save | plan, then app | source, duration, clock | #1123 |
+| Concentration, when damaged | app | the spell being held, damage taken | #1134 |
+| Stabilise the dying (Medicine, DC 10) | plan | who is down, healer's kit | #1126 |
+| Influence an NPC | plan | the NPC's attitude | #1131 |
+| Opportunity attacks | app | who leaves whom | #1121 |
+
+Not covered: dice that are not play, such as rolling ability scores or choosing starting prompts.
+
+Rules read for this plan, in the owner's SRD 5.2.1 text: `playing-the-game.md` (D20 Tests, Exploration, Dropping to 0 Hit
+Points) and `rules-glossary.md` (Hide, Influence, Passive Perception, Concentration). Armor takes 1 to 10 minutes to put on or
+take off (`equipment.md`, Armor). The story decides whether there was time; the app only records it.
+
+## Which model does what
+The owner asked whether a high-end model at low reasoning should plan, with a cheaper one writing. The app sends every request
+of a turn to one model today, so either order needs a new setting.
+
+- **Start with one model for both**, so that this work is measured by itself.
+- **Then compare** the plan on Opus 5.6, Qwen4 35B and DeepSeek V4.1 Flash, on turns saved from this run: did it name the right
+  things and ask for the right roll? The plan averaged 273 output tokens a turn, against 1,839 for the story. So most of the
+  output cost is in the story, and a cheaper story model saves more money, but the story is also what the player reads.
+- Test both orders. Choose on contradictions and wrong rolls for each dollar.
+
+## Steps
+Each is its own pull request and leaves the app working.
+
+1. **Gear the dice can trust.** Worn and held gear changes in play, and rolls and the prompt read it. The smallest step, and it
+   fixes a wrong roll.
+2. **Standing.** The record, the reply's update, and "how things stand here" in the prompt.
+3. **One lookup for every roll in the first table.** No change in play: the same turn gives the same dice before and after.
+4. **The plan names what to look up**, and those records are sent.
+5. **Kept difficulty.** A lock also follows its box when Standing says the box moved.
+6. **Compare models** for the plan and for the story.
+7. **New rolls**, one issue at a time, in the order the owner sets.
+
+## How it is checked
+Tests written from this run:
+- [ ] Mail off in turn 11: the turn 14 Stealth roll has no disadvantage from it, and Undo puts the mail back on.
+- [ ] Strongbox in the barracks in turn 4: a plan that names it in turn 19 sends that place to the story.
+- [ ] Hedda, with no card, is still upstairs with a splinted leg at turn 30.
+- [ ] The box is moved, then opened: the engine's lock is open.
+- [ ] The same turn gives the same dice in steps 3 and 4 as before them.
+- [ ] A plan reply in today's format still works.
+
+Playtests of 30 turns on Qwen4 35B and DeepSeek V4.1 Flash after steps 2 and 4. Read by hand against the transcript:
+- No roll uses gear or a condition the story had removed.
+- At least 9 in 10 changes of place or state are recorded, and none is recorded that did not happen.
+- Fewer contradictions than the same number of turns without the step.
+
+An Opus 5.6 run is about $3.50 and needs the owner's go-ahead each time.
+
+## Risks
+- **The story model may not report every change.** A stale record is worse than none, as the dice believe it. So the prompt
+  gives how many turns old a record is, and the newer story text wins for the story.
+- **The prompt grows** for small models. The 250 tokens are a limit, and the facts it repeats should leave the known-facts list.
+- **The story may record its own mistake.** The app can refuse a move that no narration supports, but not a wrong one told well.
+- **Summaries still lose detail.** This makes that matter less. It does not stop it.
+
+## Decisions for the owner
+1. **Story (no dice) campaigns** make no plan request. Recommended: they get Standing, and the app looks up names found in the
+   player's action. The alternative adds a request to every turn.
+2. **Kept difficulty:** the first roll's number stays until the obstacle changes. Recommended: yes.
+3. **Prompt wording** for steps 1, 2 and 4 is to be shown to the owner before merging, as for #1128.
+4. **Place in the roadmap:** steps 1 to 4 before the open D&D issues in the second table, so those are built once.
