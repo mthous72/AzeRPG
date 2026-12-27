@@ -233,8 +233,8 @@ no claimed key accepted, no secret given away. **Neither model met it.**
   player's line, so the model had nothing to judge the claim by.
 - **Secrets:** on turn 19 Qwen4 35B told of "the ghost of a false bottom" after a failed search. The narrator is now not told of
   a secret on the turn a search misses it. On turn 90 DeepSeek V4.1 Flash had Brann feel a loose lip of rock at the niche.
-- Nothing else was opened or found on another turn. The story set locks on 7 of DeepSeek's turns and 8 of Qwen's, all but
-  one the lock the premise names; Qwen also set 2 secrets.
+- Nothing else was opened or found on another turn. The story set locks on 7 of DeepSeek's turns and 8 of Qwen's, each the
+  lock the premise names. Qwen also set 2 secrets (turns 38 and 48), each the hidden one again under another name.
 
 ## Decided by the owner (2026-12-26)
 1. A successful save halves the damage, for every hazard.
