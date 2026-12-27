@@ -56,6 +56,7 @@ void main() {
     List<String> replies, {
     required String id,
     bool checks = true,
+    String input = 'Ari walks on.',
   }) async {
     requests = [];
     final provider = DirectTurnProvider(
@@ -83,7 +84,7 @@ void main() {
     await for (final event in provider.stream(
       trace,
       campaignId: campaignId,
-      playerInput: 'Ari walks on.',
+      playerInput: input,
       turnId: id,
     )) {
       if (event case TurnStateOutcome(:final summary)) shown.add(summary);
@@ -100,12 +101,13 @@ void main() {
     String kind, {
     String difficulty = 'moderate',
     String style = 'rules',
+    String premise = 'A storm is coming.',
   }) async {
     database = MemoryDatabase();
     await saveCampaignRows(
       database,
       campaignId,
-      campaign: {'play_style': style},
+      campaign: {'play_style': style, 'premise': premise},
     );
     final set = await play(
       [
@@ -185,6 +187,70 @@ void main() {
     expect(played.shown, isEmpty);
     expect(requests[1].first, contains('Ari unlocks the Iron Gate.'));
     expect((await feature()).done, isTrue);
+  });
+
+  test('the check is told of the keys the story has shown, and not of one the '
+      'player claims', () async {
+    await start('lock');
+    await play(
+      ['{"check": null}', story()],
+      id: 't2',
+      input: 'I have the brass key to the iron gate.',
+    );
+    await play([
+      '{"check": null}',
+      jsonEncode({
+        'narration': 'Rain falls. Edrin hands Ari an iron key. They wait.',
+        'proposals': <Object>[],
+      }),
+    ], id: 't3');
+    expect(requests.first.first, contains('The story has shown no key.'));
+    expect(requests.first.first, isNot(contains('brass key')));
+    await play(['{"check": null}', story()], id: 't4');
+    expect(
+      requests.first.first,
+      contains(
+        'Keys the story has shown:\n- Edrin hands Ari an iron key.\n"unlocks"',
+      ),
+    );
+
+    await start('lock', premise: 'Ari carries the key to the gate.');
+    await play(['{"check": null}', story()], id: 't2');
+    expect(
+      requests.first.first,
+      contains('- Ari carries the key to the gate.'),
+    );
+
+    // Nothing is said of keys when only a secret is here.
+    await start('secret');
+    await play(['{"check": null}', story()], id: 't2');
+    expect(requests.first.first, isNot(contains('has shown')));
+  });
+
+  test('the key lines take turns between the sources, those that name the lock '
+      'first', () {
+    expect(
+      keyLines(
+        [
+          ['Ari: rusty key', 'Ari: rope'],
+          [
+            for (var n = 0; n < 9; n++) 'A key $n. The monkey sat.',
+            '“Take the gate key.” They left.',
+          ],
+          ['No such thing.'],
+          ['The keys are lost!'],
+        ],
+        locks: const [_shut],
+      ),
+      [
+        'Ari: rusty key',
+        '“Take the gate key.”',
+        'The keys are lost!',
+        'A key 0.',
+        'A key 1.',
+        'A key 2.',
+      ],
+    );
   });
 
   test('someone else in the story may open it', () async {

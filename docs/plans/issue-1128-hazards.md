@@ -140,7 +140,9 @@ or other discovery nobody has found.
 
 **Rules the owner agreed (2026-12-27)**
 1. A failed try at a lock leaves it locked, and it may be tried again on a later turn, with no limit.
-2. `unlocks` opens it with no roll. The model judges whether the character has the key; the inventory is not checked.
+2. `unlocks` opens it with no roll. The model judges whether the character has the key, from up to six lines that
+   speak of a key: from the inventory, the story's text, the premise and the known facts, never from the player's own
+   lines (changed 2026-12-27, agreed by the owner; the inventory was not checked before).
 3. The story may open a lock itself when someone else does, such as a guard, but not on a turn the player tried it.
 
 **Tests:** a locked door is in the prompt on a later visit; Undo locks it again; a hidden secret is never in a line shown to

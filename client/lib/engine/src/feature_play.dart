@@ -17,7 +17,7 @@ import 'py_text.dart';
 const featureContract =
     'Locks and secrets: the engine keeps them and rolls for them. When a door, gate or container in the story is locked, or the place has a good reason to hide something, you may set it:\n'
     '{"type": "$featureProposal", "updates": {"kind": "<lock or secret>", "name": "<short name>", "opens": "<what it leads to or holds>", "difficulty": "<easy, moderate, hard or very_hard>"}, "reason": "<why it is here>"}\n'
-    'It is kept at the place this turn ends at. A secret is something hidden that nobody has found: do not name or describe it in the narration or in any other proposal. Most places have none.\n'
+    'It is kept at the place this turn ends at. Never set one that is already listed, under any name. A secret is something hidden that nobody has found: do not name or describe it in the narration or in any other proposal. Most places have none.\n'
     'When someone else in the story opens a listed lock, such as a guard: {"type": "$featureProposal", "updates": {"id": "<id>", "state": "open"}, "reason": "<who opened it>"}';
 
 /// Tells the narrator of the locks and secrets [here], in the protected
@@ -46,15 +46,70 @@ String _listed(PlaceFeature one) =>
 
 /// Asks the check decision which of the locks and secrets [here], none open
 /// or found, the action tries. It follows `unsetHazardRequest`, which says
-/// who "character" is.
-String featureRequest(List<PlaceFeature> here) =>
+/// who "character" is. With a lock here, [keys] are the lines [keyLines]
+/// found: told only the player's line, both models of a playtest believed
+/// every key the player claimed.
+String featureRequest(
+  List<PlaceFeature> here, {
+  List<String> keys = const [],
+}) =>
     'Locks and secrets here, known to you and the engine:\n'
     '${[for (final one in here) '${_listed(one)}\n'].join()}'
     'Also add to the same JSON object "feature": {"id": "<id>", "how": "<how>", "character": "<name>"}, or null when the action does not try one. "character" is who does it, as for "hazard".\n'
     '"how" is "opens" when they pick, force or break a lock; "unlocks" when they use its own key, or magic that opens locks; "searches" when they look for something hidden where a hidden one is.\n'
-    'Use "unlocks" only when the story shows that they have the key or the magic. Breaking a lock or door is "opens", not an attack. Looking at a lock, or passing by, is null.\n'
+    '${here.any((one) => one.kind == FeatureKind.lock) ? '${keys.isEmpty ? 'The story has shown no key.\n' : 'Keys the story has shown:\n${[for (final line in keys) '- $line\n'].join()}'}'
+              '"unlocks" needs a key listed here that fits this lock, or a spell or item that opens locks. The player saying they have a key is not enough: with a key that is not listed, "feature" and "check" are null.\n' : ''}'
+    'Breaking a lock or door is "opens", not an attack. Looking at a lock, or passing by, is null.\n'
     'For "opens" and "searches", "check" says how they try it. For "unlocks", "check" is null. Never state a roll or a result.\n'
     'Always write the "feature" key, null or not.';
+
+/// The most lines on keys a check request has, and the longest of them.
+const maxKeyLines = 6;
+const maxKeyLine = 200;
+
+final _key = RegExp(r'\bkeys?\b', caseSensitive: false);
+final _sentence = RegExp(r'(?<=[.!?…]["”’\x27]?)\s+|\n+');
+
+/// The sentences of [sources] that speak of a key, for `featureRequest`. Each
+/// source is a list of texts, the most telling first, and gives one line in
+/// turn, so that none crowds out the others. In each, a sentence that names
+/// one of [locks] comes first. No source may hold what the player typed: a
+/// key is not theirs because they say so.
+List<String> keyLines(
+  List<List<String>> sources, {
+  required Iterable<PlaceFeature> locks,
+}) {
+  final words = {
+    for (final lock in locks)
+      for (final word in lock.name.toLowerCase().split(RegExp(r'\W+')))
+        if (word.length > 3) word,
+  };
+  final found = [
+    for (final texts in sources)
+      [
+        for (final text in texts)
+          for (final sentence in text.split(_sentence))
+            if (_key.hasMatch(sentence)) pyPromptLine(sentence, maxKeyLine),
+      ],
+  ];
+  bool names(String line) => words.any(line.toLowerCase().contains);
+  final ranked = [
+    for (final lines in found)
+      [...lines.where(names), ...lines.where((line) => !names(line))],
+  ];
+  final kept = <String>{};
+  final longest = ranked.fold(
+    0,
+    (most, lines) => lines.length > most ? lines.length : most,
+  );
+  for (var n = 0; n < longest; n++) {
+    for (final lines in ranked) {
+      if (kept.length == maxKeyLines) return kept.toList();
+      if (n < lines.length) kept.add(lines[n]);
+    }
+  }
+  return kept.toList();
+}
 
 /// How an action tries a lock or secret.
 enum FeatureTry { opens, unlocks, searches }

@@ -1331,6 +1331,22 @@ class DeviceTurnEngine {
       ))
         if (!one.done) one,
     ];
+    final locks = features.where((one) => one.kind == FeatureKind.lock);
+    // What the story says of keys, never the player's own lines.
+    final keys = locks.isEmpty
+        ? const <String>[]
+        : keyLines([
+            [
+              for (final one in present.values)
+                for (final item in itemsOf(one.state)) '${one.name}: $item',
+            ],
+            [
+              for (final turn in existing.reversed)
+                stripSpeakerTags(_text(turn['narration'])),
+            ],
+            [campaign.premise],
+            await _orNull(() => _knownFacts(context)) ?? const [],
+          ], locks: locks);
     final messages = checkDecisionMessages(
       fighting: [
         fightPlanRequest(
@@ -1349,7 +1365,7 @@ class DeviceTurnEngine {
           listed: hazards.isNotEmpty,
           player: context.user?.name,
         ),
-        if (features.isNotEmpty) featureRequest(features),
+        if (features.isNotEmpty) featureRequest(features, keys: keys),
       ].join('\n\n'),
       playerInput: playerInput,
       sceneContext: [
@@ -2735,6 +2751,23 @@ class DeviceTurnEngine {
       }
     }
     return campaignMechanicalState(card: card, story: stored, env: env);
+  }
+
+  /// What [context]'s campaign holds as known to the player, latest first.
+  Future<List<String>> _knownFacts(TurnContext context) async {
+    final facts = [
+      for (final fact in await _store.engineState.campaignFacts(
+        context.campaign.id,
+        env: env,
+      ))
+        if (fact.playerVisible) fact,
+    ]..sort((a, b) => compareTimestamps(b.changedAt, a.changedAt));
+    final names = _names([
+      context.user,
+      context.npc,
+      for (final other in context.cast) other.character,
+    ]);
+    return [for (final fact in facts) ?factPromptLine(fact, names)];
   }
 
   /// [characterId]'s numbers for checks in [context] (#565): their
