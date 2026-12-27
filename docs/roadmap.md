@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-12-26 (main 22268306). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
+Last updated 2026-12-26 (main bdf12d41). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
 
 AzeRPG installs directly: an Android APK and a Windows installer from the GitHub Releases page ([ADR-010](decisions/ADR-010-standalone-distributions.md)). Work towards Google Play distribution has started (#251, #656); nothing is published there yet.
 
@@ -13,7 +13,7 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 | M2 — Character System | Done | Markdown, JSON and PNG card import; validation; repair; provenance; NPC management. | — |
 | M3 — Living Campaign | Done | Campaign briefs, Acts, scenes, beats, outline review, adaptive progression and pacing, run by the on-device engine ([ADR-009](decisions/ADR-009-engine-on-device.md)). | — |
 | M4 — Narrative Rules and Continuity | Done | Narrative checks, NPC state, memories, relationships, journal, timeline, recaps and continuity warnings. | — |
-| M5 — Android Beta | Done, except Google Play | Crash reporting, performance checks before and after M7 (#362), and local-first storage. Every build is standalone, so there is no staging deployment. | #251 Play app ID, signing and testing track *(started)*; #656 report an AI reply in the app, a Play requirement |
+| M5 — Android Beta | Done, except Google Play | Crash reporting, performance checks before and after M7 (#362), and local-first storage. Every build is standalone, so there is no staging deployment. | #251 Play app ID, signing and testing track, and #656 report an AI reply in the app, a Play requirement *(both started, [lower priority](#lower-priority-google-play))* |
 | M6 — MVP Release | On hold | Rehearse a rollback, run the release gate with a pilot user, and fold in their feedback. See [release-and-rollback.md](operations/release-and-rollback.md). | #370 rollback rehearsal *(on hold)*; #252 pilot and MVP release gate *(on hold)* |
 | M7 — Pretty UI | Mostly done | The storybook look: parchment theme and serif fonts, book art, the open-book frame, a main menu of closed books, page-turn transitions, the credits screen, and the play screen in the open book (#746 to #750: book prose, quill composer, marginal notes). Left: chapter breaks and art polish. | #339 storybook play screen epic and its children #751 chapter breaks, #363 art polish and #367 full-resolution art sources *(all on hold)* |
 | M8 — Interactive Map | Done | Places the story visits, proposed by turns, laid out on a map, listed in a Places page and corrected by hand ([ADR-011](decisions/ADR-011-locations-and-map.md)). Outline scenes name their places (#352), places come from character cards (#356) and lorebook files (#357), and existing campaigns can build a map (#355). | — |
@@ -48,34 +48,51 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 - **Replies the app could not read or showed wrongly (2026-12-25, from the relationship playtest #1141):** state updates shown as story text (#1174), a story that opens with a speaker tag (#1181), a line with no closing quote mark (#1175), broken tags (#1176) and stray braces after speech (#1184). Characters have an optional pronouns field (#1177).
 - **A first turn that works (#1164):** a key is tested when it is saved, setup says when a model is paid, Groq is no longer suggested, and Google AI Studio's models no longer think until a reply is cut off ([note](../thoughts/shared/playtests/2026-12-25-1164-free-openrouter-models.md)).
 - **Repeated phrasing (#1241):** short refrains, full names said aloud and the player's words said back are named to the model, with a standing rule against saying the player's words back.
+- **The outline follows the story (#1185):** each turn is judged, so beats and the relationship score follow what happened (#1202).
+- **Relationship pace and arcs:** 33, 66 and 85 turns to "close" at quick, steady and slow, with fights and crises faced together climbing faster and hard to lose (#1142, #1214); a new chapter or an ending when the arc is finished (#1156, #1217); NPCs keep their own goals in play (#1150, #1219). A move for a stalled scene (#1157, #1220) and a line holding a cold or difficult card's manner (#1201, #1222) showed no clear difference in playtests and were not merged.
+- **Get started (epic #1163):** the page (#1165), voices (#1166), memory enhancement (#1167), and backup and reading comfort (#1168).
+- **In-world time (#1110):** a day and time of day that the reply moves, with a least time for plainly stated journeys, sleeps and waits (#1232). In playtests most unusual phrasing of a meal or a long journey still moved nothing, and nothing reads the clock for rests or durations yet.
+- **D&D 5e faults from what #1109 supports (#1206):** a dead character no longer rolls checks or acts (#1208), a trap turn answered in prose still rolls its save (#1212), a short rest is no longer refused for a wrong hit die (#1213), a save written as a skill is rolled as a saving throw (#1236), and a trap is no foe and a fight the player leaves ends (#1237).
+- **Traps and hazards the engine keeps (#1128, steps 1 to 5 of the [plan](plans/issue-1128-hazards.md)):** the story sets traps and the engine rolls them, and rolls a hazard that Encounters draws. A trap the story sets is remembered with its save and severity, with no added request. In a playtest with 20 stored traps, Qwen4 35B rolled 19 and DeepSeek V4.1 Flash 20. The engine refuses a copy of a trap just met. Of its own accord Qwen set 4 in the last 120 turns, one of which may have gone off unfairly, and DeepSeek none. A trap that only the player's text says they set off is described by the check decision and rolled once (#1264). Over 100 turns with 20 such triggers, Qwen4 35B rolled 15, short of the bar of 18, which the owner waived; DeepSeek rolled 18, then 17, and has not been played on the last version of the script.
+- **A Credits link to support the project** (#1258).
 
 ## Next up
 
-The owner sets the order. This order was set on 2026-12-25, after the relationship playtest (#1141) on Qwen4 35B and DeepSeek V4.1 Flash ([first note](../thoughts/shared/playtests/2026-12-24-1141-relationship.md), [second note](../thoughts/shared/playtests/2026-12-25-1141-relationship-deepseek.md)). Relationship play comes before D&D 5e, because Relationship is the default for new campaigns (#1067). Three epics are open: relationship play with depth (#1140), D&D 5e mechanics for a full adventure (#1108) and a Get started page (#1163).
+The owner sets the order. This order was set on 2026-12-26: Google Play work waits until the owner is at their PC. Relationship play still comes before new D&D 5e features, because Relationship is the default for new campaigns (#1067); the D&D 5e items under Now are the traps work in progress and faults that affect play. Three epics are open: relationship play with depth (#1140), D&D 5e mechanics for a full adventure (#1108) and a Get started page (#1163).
 
 Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on Qwen4 35B and DeepSeek V4.1 Flash are allowed; any other paid run needs the owner's go-ahead.
 
 ### Now
 
-1. **First-run baseline (#1169, first part only):** count taps, screens and minutes to a first reply before anything changes.
-2. **Secure storage upgrade checks (#1171):** the manual `flutter_secure_storage` checks on Windows and Android ([plan](plans/issue-590-secure-storage-upgrade.md)).
+1. **Release 0.5.5 (`main-pre.19`):** the latest release is 0.5.4.
+   - Bring the What's New lines up to date with what has merged since they were written, such as traps, hazards and reporting a reply.
+   - Keep the `Database upgrade:` line in the release notes: the database goes to schema 16.
+   - Count taps, screens and minutes to a first reply on 0.5.4, which has no Get started page. This is the "before" figure for #1169.
+   - Build the signed Android and Windows builds on the release computer.
+   - Check by hand: the database upgrade on a phone with real campaigns, saved keys after the `flutter_secure_storage` upgrade (#1171, [plan](plans/issue-590-secure-storage-upgrade.md)), and the Memory enhancement download (#1228).
+2. **Traps and hazards (#1128):** step 6 is left: locks, secret doors and discoveries.
+3. **D&D 5e faults:** the player's attack can go to the companion, so nothing is rolled (#1209); a failed check can give the treasure (#1210); a potion turn can loop to the output limit (#1211); and the story can add a trap's damage again a turn or two later (#1251). With DeepSeek V4.1 Flash, traps stop getting a roll late in a campaign (#1238), which the kept traps of #1128 are meant to fix, and story replies can hit the output limit with reasoning on (#1239). The story contradicting the dice is #1111.
 
-### Next
+### Next: finish what has merged
 
-1. **The outline follows the story (#1185):** merged (#1202). Left open: 1 finish in 8 runs contradicted its turn, and a reconciliation can finish early.
-2. **Slow the steady relationship pace (#1142):** merged (#1214): 33, 66 and 85 turns to "close", and fights and crises faced together climb faster and are hard to lose. Left open: turns to "close" in play are not measured.
-3. **After those two:** what happens when the arc is finished (#1156) is merged (#1217), not yet tried with a live model. The NPC's own goals (#1150) are merged (#1219): Qwen4 35B came back to the goal when asked in 3 of 5 runs, DeepSeek V4.1 Flash in 5 of 5. A move for a stalled scene (#1157) was built (#1220) and closed unmerged: playtests with and without it showed no clear difference.
-4. **Negative attitudes (#1201):** cold, angsty, tsundere and difficult NPCs that stay that way. Closed: measured on live models, a line holding the card's manner made no visible difference and was not merged (#1222). One Difficult run on Qwen4 35B stayed in character on 7 turns of 10.
-5. **Get started (epic #1163):** the page (#1165) is merged (#1225), not yet tried by hand on a phone or with a screen reader. Memory enhancement (#1167) is merged (#1227); its device download check is #1228. Voice (#1166, merged in #1229) and backup and reading comfort (#1168, merged in #1230) are in; voice has not been tried on a device. Left: the rest of the new-player test (#1169), which needs a person.
-6. **In-world time (#1110):** in (#1232): a day and time of day that the reply moves, with a least time for plainly stated journeys, sleeps and waits. In playtests most unusual phrasing of a meal or a long journey still moved nothing. Nothing reads the clock for rests or durations yet.
-7. **D&D 5e, what #1109 supports (#1206).** Fixed: a dead character no longer rolls checks or acts (#1208), a trap turn answered in prose still rolls its save (#1212), a short rest is no longer refused for a wrong hit die (#1213), a save written as a skill is rolled as a saving throw (#1236), and a trap is no foe and a fight the player leaves ends (#1237). Open: the player's attack can go to the companion, so nothing is rolled (#1209); a failed check can give the treasure (#1210); a potion turn can loop to the output limit (#1211); DeepSeek V4.1 Flash stops rolling for traps late in a campaign (#1238); with reasoning on, its story replies can hit the output limit (#1239); and the story can add a trap's damage again a turn or two later (#1251). The story contradicting the dice is #1111.
-8. **Traps and hazards the engine keeps (#1128):** in progress. Steps 1 to 5 of the [plan](plans/issue-1128-hazards.md) are built: the story sets traps and the engine rolls them, and rolls a hazard that Encounters draws and a trap only the player's text mentions. Qwen4 35B often leaves one that is only hinted at to the story. Locks and secrets (step 6) are left. In a playtest with 20 stored traps, Qwen4 35B rolled 19 and DeepSeek V4.1 Flash 20. The engine refuses a copy of a trap just met. Of its own accord Qwen set 4 in the last 120 turns, one of which may have gone off unfairly, and DeepSeek none. A trap the story sets is remembered with its save and severity; the check decision only says which one the player's action meets, and the engine rolls, with no added request. It is also the way to get rolls for traps late in a campaign (#1238).
+- **The outline follows the story (#1185):** 1 finish in 8 runs contradicted its turn, and a reconciliation can finish early.
+- **Relationship pace (#1142):** turns to "close" are not measured in play, and slow and quick have not been played.
+- **Arcs and NPC goals:** what happens when the arc is finished (#1156) has not been tried with a live model. Asked about an NPC's goal, Qwen4 35B came back to it in 3 of 5 runs and DeepSeek V4.1 Flash in 5 of 5 (#1150).
+- **Get started (#1163):** the page has not been tried by hand on a phone or with a screen reader, and voice has not been tried on a device. The new-player test (#1169) needs people who have not used the app.
 
 ### Later
 
 - **Relationship play (epic #1140):** #1143, #1144, #1146 to #1148, #1152 to #1154, #1158 to #1160. Promises (#1152) were not tested by the playtest.
-- **D&D 5e (epic #1108):** #1111, #1112, #1115 to #1119, #1121 to #1123, #1125 to #1127, #1130 to #1137. None moves up before #1109 reports: the relationship playtest overturned about half of the order expected for its epic.
+- **D&D 5e (epic #1108):** #1112, #1115 to #1119, #1121 to #1123, #1125 to #1127, #1130 to #1137.
 - **Cards and pictures:** import Perchance characters from a link (#979), and research image generation (#982).
+
+### Lower priority: Google Play
+
+Waits until the owner is at their PC (2026-12-26). The hold on this work was lifted the same day, and nothing is published on Google Play yet.
+
+- **Privacy policy (#1267):** drafted on the branch `docs/issue-251-privacy-policy`; the developer name, contact email and effective date are blank. It is then published and linked in the app.
+- **App ID, signing and testing track (#251):** `tools/check.ps1 -Play` builds the bundle, which has no Explicit mode and always fades to black. The Play Console steps wait.
+- **Reporting an AI reply (#656):** built, and the report Worker is deployed ([tools/report_worker](../tools/report_worker/README.md)), so builds from current `main` send the reports players choose to send. Left: check a report from a phone, and close the Worker setup issue (#1262).
 
 ### Maybe
 
@@ -85,7 +102,6 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
 
 ### Blocked
 
-- **Release 0.5.5 (`main-pre.19`):** merged and its notes are written. The signed Android build and the Windows build wait for the release computer. It upgrades the database to schema 16, so its notes must keep the `Database upgrade:` line, and the upgrade still has to be tried on a phone with real campaigns.
 - **A clean Windows integration run (#1019):** the GitHub half is done. The local half waits for the security software on the release computer to allow the build folder.
 
 ### On hold
@@ -93,6 +109,5 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
 - **The pilot and its follow-ups (#370, #252, #439, #440):** put on hold by the owner on 2026-12-17. The rollback rehearsal (#370) comes first, then the MVP release gate with a pilot user (#252), then the decision on which hidden features return to simple mode (#439, epic #440).
 - **The storybook play screen epic (#339) and its open children:** on hold since 2026-12-17. The children left are chapter breaks (#751), art polish (#363) and full-resolution art sources (#367), in that order. The rest of the epic is done.
 - **More rule systems (#669):** an epic to split into child issues first.
-- **Google Play (#251, #656):** the hold was lifted on 2026-12-26. `tools/check.ps1 -Play` builds the bundle; the Play Console steps wait. Reporting an AI reply in the app (#656) is a Play requirement: it is built, and the report Worker is deployed ([tools/report_worker](../tools/report_worker/README.md)).
 
 Detailed work belongs in GitHub Issues and the project board.
