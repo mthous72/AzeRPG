@@ -122,7 +122,18 @@ class MechanicalStateEngine {
     if (current == null) {
       throw const InvalidInputError('current hit points are required');
     }
-    return _setHitPoints(state, change, max(0, current - change.amount));
+    // Temporary hit points are lost first, and the rest carries over (SRD
+    // 5.2.1, Temporary Hit Points; #1133).
+    final temporary = state.temporaryHitPoints;
+    final absorbed = min(temporary, max(0, change.amount));
+    final after = _setHitPoints(
+      state,
+      change,
+      max(0, current - (change.amount - absorbed)),
+    );
+    return absorbed == 0
+        ? after
+        : withTemporaryHitPoints(after, temporary - absorbed);
   }
 
   MechanicalState _heal(MechanicalState state, MechanicalChange change) {
@@ -224,6 +235,11 @@ class MechanicalStateEngine {
   }
 }
 
+/// [state] with [amount] temporary hit points (#1133): they never add up,
+/// so the caller keeps the larger of two.
+MechanicalState withTemporaryHitPoints(MechanicalState state, int amount) =>
+    state.copyWith({'temporary_hit_points': amount > 0 ? amount : null});
+
 /// The keys of a character's mechanical state the story keeps (#515): the
 /// engine changes hit points and conditions and records them, and inventory
 /// is kept as the story left it, with the items and gold the engine gave and
@@ -243,6 +259,7 @@ const storyTrackedMechanicalKeys = {
   'current_activity',
   'pursuit',
   'held_bonuses',
+  'temporary_hit_points',
 };
 
 /// A character's state in a campaign (#515): [card] (the campaign card's

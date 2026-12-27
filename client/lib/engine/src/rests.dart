@@ -330,7 +330,11 @@ MechanicalState longRest(
     after = MechanicalStateEngine(env: env)
         .heal(after, maximum - current, source: source, reason: reason);
   }
-  after = after.copyWith({'resources_spent': null, 'hit_dice_spent': null});
+  after = after.copyWith({
+    'resources_spent': null,
+    'hit_dice_spent': null,
+    'temporary_hit_points': null,
+  });
   return exhaustionRecovery
       ? lowerExhaustion(after, source: source, reason: reason, env: env)
       : after;

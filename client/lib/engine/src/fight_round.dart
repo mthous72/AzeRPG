@@ -679,6 +679,7 @@ int rollHarm(String severity, {required int seed, int? level}) {
 /// The dice of what heals, by its name in lower case: the SRD 5.2.1's own.
 /// With `true` the healer's casting modifier is added.
 const _healing = <String, (Dice, bool)>{
+  'false life': (Dice(2, 4, 4), false),
   'cure wounds': (Dice(2, 8), true),
   'healing word': (Dice(2, 4), true),
   'mass healing word': (Dice(2, 4), true),
@@ -737,6 +738,7 @@ class HealingCost {
 
 /// The healing spells and their own levels.
 const _healingSpells = <String, int>{
+  'false life': 1,
   'cure wounds': 1,
   'healing word': 1,
   'prayer of healing': 2,
@@ -750,6 +752,7 @@ const _healingSpells = <String, int>{
 
 /// What each slot level above the spell's own adds (SRD 5.2.1).
 const _higherSlot = <String, Dice>{
+  'false life': Dice(0, 1, 5),
   'cure wounds': Dice(2, 8),
   'healing word': Dice(2, 4),
   'prayer of healing': Dice(1, 8),
@@ -769,6 +772,11 @@ String _healingName(String using) {
 /// Whether healing with [using] spends a spell slot.
 bool healsWithSlot(String using) =>
     _healingSpells.containsKey(_healingName(using));
+
+/// Whether [using] gives temporary hit points, not healing (#1133): False
+/// Life (SRD 5.2.1).
+bool grantsTemporaryHitPoints(String using) =>
+    _healingName(using) == 'false life';
 
 /// Whether healing with [using] spends a use of a class feature.
 bool healsWithUse(String using) => _healingName(using) == 'second wind';
