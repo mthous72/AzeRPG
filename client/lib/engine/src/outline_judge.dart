@@ -188,9 +188,12 @@ Map<String, Object?> judgeReplySchema({
   };
 }
 
-/// [proposals], the story reply's, with what [judge] adds: a beat transition
-/// when the reply has none, and a relationship score when the reply has none
-/// about the player.
+/// [proposals], the story reply's, with what [judge] adds: a finished beat
+/// when the reply has no beat transition, and a relationship score when the
+/// reply has none about the player.
+///
+/// The judge never skips a beat (#1303): it said `skipped` of beats still
+/// being played. Only the story reply does that.
 ///
 /// A beat with a [direction] of [warmer] or [colder] moves on, completed or
 /// skipped, only on a turn whose score for the player moves that way. At the
@@ -321,10 +324,7 @@ applyJudge(
 
   var filledBeat = false;
   final status = judge.beat;
-  if (offeredBeatId != null &&
-      status != null &&
-      status != beatInPlay &&
-      !proposed) {
+  if (offeredBeatId != null && status == BeatStatus.completed && !proposed) {
     if (allows(status)) {
       filledBeat = true;
       out.add({
