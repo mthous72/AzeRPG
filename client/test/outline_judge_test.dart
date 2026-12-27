@@ -246,6 +246,20 @@ void main() {
       expect((result.filledBeat, result.filledScore), (false, false));
     });
 
+    test('never skips a beat the story reply did not (#1303)', () {
+      final result = applied(
+        const JudgeReply(beat: 'skipped', move: 'warmer'),
+        [],
+      );
+      expect(
+        result.proposals.where((p) => p['type'] == 'beat_transition'),
+        isEmpty,
+      );
+      expect((result.filledBeat, result.refused), (false, false));
+      // The score it gave still counts.
+      expect(result.filledScore, isTrue);
+    });
+
     test('refuses a finish the relationship contradicts', () {
       const judge = JudgeReply(
         beat: 'completed',

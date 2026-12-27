@@ -254,7 +254,7 @@ void main() {
     );
 
     var cost = 0.0;
-    var unread = 0, met = 0, notMet = 0, falseYes = 0, falseNo = 0;
+    var unread = 0, met = 0, notMet = 0, falseYes = 0, falseNo = 0, skips = 0;
     var moves = 0, moveRight = 0, reversed = 0;
     final lines = <String>[];
     final times = <int>[];
@@ -307,7 +307,9 @@ void main() {
           lines.add('- run $run, case ${i + 1}: not read $failure $answer');
           continue;
         }
-        final said = beat != beatInPlay;
+        // The app takes only `completed` from the judge (#1303).
+        final said = beat == BeatStatus.completed;
+        if (beat == BeatStatus.skipped) skips++;
         final wrong = <String>[];
         if (said && !c.done) {
           falseYes++;
@@ -339,6 +341,7 @@ void main() {
       '- Cases: ${_cases.length}, runs: $runs, requests: ${times.length}, output cap: $cap',
       '- Beat called finished when it was not: $falseYes of $notMet',
       '- Finished beat missed: $falseNo of $met',
+      '- Said skipped, which the app leaves to the story reply: $skips',
       '- Relationship move right: $moveRight of $moves (opposite direction: $reversed)',
       '- Answers not read: $unread',
       '- Median request: ${times[times.length ~/ 2]} ms, slowest: ${times.last} ms',

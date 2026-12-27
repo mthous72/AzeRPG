@@ -89,7 +89,8 @@ the story reply set it.
 **Follow the story (#1185).** After the story, a direct turn may make one more small request: a
 judge (`client/lib/engine/src/outline_judge.dart`) that says whether the active beat was met and,
 in a relationship campaign, which way and how far the NPC's feeling moved. It fills in only what
-the story reply left out: a beat proposal, or a score for the player character (one step of the
+the story reply left out: a finished beat (never a skipped one, which only the story reply
+proposes, #1303), or a score for the player character (one step of the
 relationship pace for a large move, half for a small one). The engine checks both as it does the
 model's own. A beat that needs the relationship to grow warmer (or colder) is completed or
 skipped only on a turn whose score for the player character moves that way, whoever proposed it;
