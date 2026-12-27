@@ -114,7 +114,7 @@ Each is its own pull request, with its own child issue.
      sentence only, as before. A turn that meets a kept hazard draws no encounter.
    - It is rare. By simulation, one comes about every 73 turns at danger -0.1, 50 at 0.4 and 38 at 1.0,
      and Encounters is off by default.
-6. **Locks and secrets**, the rest of #1128 (built, wording not yet agreed; see "Locks and secrets" below).
+6. **Locks and secrets**, the rest of #1128 (built, wording agreed by the owner; see "Locks and secrets" below).
    Passive Perception waits for #1127.
 
 ## Locks and secrets (step 6)
