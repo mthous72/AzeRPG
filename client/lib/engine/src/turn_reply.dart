@@ -49,6 +49,7 @@ const knownTurnProposalTypes = [
   'scene_cast',
   'fight',
   'hazard',
+  'feature',
   'time_passed',
 ];
 

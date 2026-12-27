@@ -59,6 +59,25 @@ String unsetHazardRequest({required bool listed, String? player}) =>
     'Then "check" is null: the engine rolls the save. Never state a roll, a result or damage.\n'
     'Always write the "hazard" key, null or not, even when "check" is null.';
 
+/// What a check decision's reply, [raw], has under [key], or null when it
+/// has nothing there or cannot be read. An object written as text, as DeepSeek
+/// V4.1 Flash has done, is read as one.
+Object? decisionPart(String raw, String key) {
+  final Object? payload;
+  try {
+    payload = pyJsonDecode(decisionText(raw));
+  } on FormatException {
+    return null;
+  }
+  final part = payload is Map ? payload[key] : null;
+  if (part is! String) return part;
+  try {
+    return pyJsonDecode(part);
+  } on FormatException {
+    return part;
+  }
+}
+
 /// How an action meets a hazard.
 enum HazardMeeting { triggers, searches, disarms }
 
@@ -85,13 +104,7 @@ class HazardAnswer {
     List<Hazard> here, {
     void Function()? ignored,
   }) {
-    final Object? payload;
-    try {
-      payload = pyJsonDecode(decisionText(raw));
-    } on FormatException {
-      return null;
-    }
-    final answer = payload is Map ? _unquoted(payload['hazard']) : null;
+    final answer = decisionPart(raw, hazardProposal);
     if (answer == null) return null;
     if (answer is Map) {
       String word(String key) => switch (answer[key]) {
@@ -131,17 +144,6 @@ class HazardAnswer {
     }
     ignored?.call();
     return null;
-  }
-
-  /// [answer], read again when it is an object written as text, as DeepSeek
-  /// V4.1 Flash has done.
-  static Object? _unquoted(Object? answer) {
-    if (answer is! String) return answer;
-    try {
-      return pyJsonDecode(answer);
-    } on FormatException {
-      return answer;
-    }
   }
 
   /// The check to roll for it: the hazard's save, or the check the model
