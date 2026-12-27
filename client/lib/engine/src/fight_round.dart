@@ -264,6 +264,8 @@ class _Form {
     this.ranged = false,
     this.precise = false,
     this.slot,
+    this.extra,
+    this.extraType = '',
   });
 
   final String name;
@@ -283,6 +285,10 @@ class _Form {
 
   /// The resource a cast spends.
   final String? slot;
+
+  /// Damage of another type a hit adds, such as a dragon's acid (#1115).
+  final Dice? extra;
+  final String extraType;
 }
 
 /// What the turn's attacks did.
@@ -323,7 +329,8 @@ class FightRound {
 ///
 /// The characters go first, the player's before the others, then the foes
 /// that are still up. One attack action each: a character's Extra Attack and
-/// a rogue's Sneak Attack are counted, a foe's Multiattack is not.
+/// a rogue's Sneak Attack are counted. A foe makes every attack of its turn
+/// (#1115), and those left when its target falls go on to another character.
 ///
 /// A trap the plan has attack (see [isTrapName], #1237) rolls one ordinary
 /// attack after the characters, unless [trapsAttack] is false. It is no foe:
@@ -504,6 +511,7 @@ FightRound rollRound(
         continue;
       }
       var amount = form.damage.roll(random, critical: critical);
+      final added = form.extra?.roll(random, critical: critical) ?? 0;
       var sneak = '';
       final dice = _sneakAttack(sheets[from]?.sheet);
       if (form.precise && dice > 0 && edge >= 0 && !sneaked.contains(from)) {
@@ -523,10 +531,13 @@ FightRound rollRound(
           sneak = ', Sneak Attack included';
         }
       }
+      final dealt = added > 0
+          ? '$amount ${form.type} and $added ${form.extraType} damage'
+          : '$amount ${form.type} damage';
       harm(
         to,
-        amount,
-        '$roll, ${critical ? 'a critical hit' : 'a hit'} for $amount ${form.type} damage$sneak.',
+        amount + added,
+        '$roll, ${critical ? 'a critical hit' : 'a hit'} for $dealt$sneak.',
       );
     }
   }
@@ -604,7 +615,7 @@ FightRound rollRound(
     if (!sprung.add(name.toLowerCase())) continue;
     final trap = Foe(name: name, armorClass: 10, hitPoints: 1, maximum: 1);
     now[name] = trap.character(env);
-    attack(name, [to], _foeForm(trap));
+    attack(name, [to], _foeForms(trap).first);
     now.remove(name);
   }
 
@@ -630,7 +641,11 @@ FightRound rollRound(
         (others.contains(MechanicalTarget.player)
             ? MechanicalTarget.player
             : others[random.randint(0, others.length - 1)]);
-    attack(key, [to], _foeForm(foe));
+    // Those left when the target falls go on to another still up.
+    final targets = [to, ...others.where((other) => other != to)];
+    for (final form in _foeForms(foe)) {
+      attack(key, targets, form);
+    }
   }
   return FightRound(
     characters: now,
@@ -966,30 +981,47 @@ int _attacks(CharacterSheet? sheet) {
       : 1;
 }
 
-/// A foe's listed attack, or an ordinary one for its hit points.
-_Form _foeForm(Foe foe) {
-  final found = RegExp(r'^(.+) ([+-]\d+), (\S+) (\w+)$')
-      .firstMatch(foe.attack ?? '');
-  final dice = found == null ? null : Dice.parse(found[3]!);
-  if (found != null && dice != null) {
-    return _Form(
-      name: found[1]!,
-      damage: dice,
-      type: found[4]!,
-      toHit: int.parse(found[2]!),
-      ranged: RegExp(
-        r'bow|sling|bolt|javelin|spear throw|rock|ray',
-        caseSensitive: false,
-      ).hasMatch(found[1]!),
+/// One attack of a foe's turn, as its [Foe.attack] writes it: how often, the
+/// name, the bonus, the damage and what a hit adds (`3x Rend +11, 2d6+6
+/// slashing plus 1d8 acid`).
+final _listedAttack = RegExp(
+  r'^(?:(\d)x )?(.+?) ([+-]\d+), (\S+) (\w+)(?: plus (\S+) (\w+))?$',
+);
+
+/// What a foe attacks with in one turn, its attacks apart by `; ` (#1115), or
+/// an ordinary attack for its hit points.
+List<_Form> _foeForms(Foe foe) {
+  final forms = <_Form>[];
+  for (final one in (foe.attack ?? '').split('; ')) {
+    final found = _listedAttack.firstMatch(one);
+    final dice = found == null ? null : Dice.parse(found[4]!);
+    if (found == null || dice == null) continue;
+    forms.add(
+      _Form(
+        name: found[2]!,
+        damage: dice,
+        type: found[5]!,
+        toHit: int.parse(found[3]!),
+        count: int.parse(found[1] ?? '1'),
+        extra: found[6] == null ? null : Dice.parse(found[6]!),
+        extraType: found[7] ?? '',
+        ranged: RegExp(
+          r'bow|sling|bolt|javelin|spear throw|rock|ray',
+          caseSensitive: false,
+        ).hasMatch(found[2]!),
+      ),
     );
   }
+  if (forms.isNotEmpty) return forms;
   final tier = foe.maximum ~/ 25;
-  return _Form(
-    name: 'its attack',
-    damage: Dice(1 + tier, 6, 1 + tier),
-    type: 'physical',
-    toHit: 3 + tier,
-  );
+  return [
+    _Form(
+      name: 'its attack',
+      damage: Dice(1 + tier, 6, 1 + tier),
+      type: 'physical',
+      toHit: 3 + tier,
+    ),
+  ];
 }
 
 /// How [who] attacks with [using]: a spell their sheet has, a weapon they
