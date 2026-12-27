@@ -177,6 +177,18 @@ void main() {
     expect(hazardRequest([darts()]), isNot(contains('"I"')));
   });
 
+  test('the hazard key is always asked for', () {
+    for (final listed in [false, true]) {
+      expect(
+        unsetHazardRequest(listed: listed, player: 'Ari'),
+        endsWith(
+          'Always write the "hazard" key, null or not, even when "check" is '
+          'null.',
+        ),
+      );
+    }
+  });
+
   test('a save made halves the damage', () {
     int left({required bool saved}) {
       final harm = hazardHarm(

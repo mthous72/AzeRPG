@@ -56,7 +56,8 @@ String unsetHazardRequest({required bool listed, String? player}) =>
     '{"name": "<short name>", "how": "triggers", "ability": "<ability of the saving throw>", "difficulty": "<difficulty>", "severity": "<minor, serious or deadly>", "character": "<name>"}\n'
     'Use this only when the action itself says that one is set off, or does what "What just happened" shows would set one off. Never make one up because a place seems dangerous. An attack, a creature or a risky feat such as a climb or a jump is not a hazard.\n'
     '${listed || player == null ? '' : '"character" is who does it: the player\'s "I" is $player. Name someone else only when the action says they do it.\n'}'
-    'Then "check" is null: the engine rolls the save. Never state a roll, a result or damage.';
+    'Then "check" is null: the engine rolls the save. Never state a roll, a result or damage.\n'
+    'Always write the "hazard" key, null or not, even when "check" is null.';
 
 /// How an action meets a hazard.
 enum HazardMeeting { triggers, searches, disarms }
