@@ -331,6 +331,8 @@ class FightRound {
 /// that are still up. One attack action each: a character's Extra Attack and
 /// a rogue's Sneak Attack are counted. A foe makes every attack of its turn
 /// (#1115), and those left when its target falls go on to another character.
+/// A foe's resistances, immunities and vulnerabilities change what it takes,
+/// and the roll line says why.
 ///
 /// A trap the plan has attack (see [isTrapName], #1237) rolls one ordinary
 /// attack after the characters, unless [trapsAttack] is false. It is no foe:
@@ -425,6 +427,19 @@ FightRound rollRound(
     );
   }
 
+  // What the foe [to] takes of [amount], and the words that say why.
+  (int, String) taken(String to, int amount, String type) {
+    final met = foes[to]?.defenses.meet(amount, type);
+    if (met?.why case final why?) {
+      final left = met!.amount;
+      return (
+        left,
+        ' ${now[to]!.name} $why: ${left == 0 ? 'no damage' : '$left damage taken'}.',
+      );
+    }
+    return (amount, '');
+  }
+
   void attack(String from, List<String> targets, _Form form) {
     final who = now[from]!;
     if (form.slot case final slot?) {
@@ -461,12 +476,13 @@ FightRound rollRound(
             : form.half
             ? full ~/ 2
             : 0;
+        final (left, why) = taken(to, amount, form.type);
         harm(
           to,
-          amount,
+          left,
           '${using(target.name)}: $save save '
           '${fails.isEmpty ? '$die ${_plus(bonus)}${_helped(helped)} = $total against ${form.dc}, ${saved ? 'saved' : 'failed'}' : 'failed (${fails.first})'}. '
-          '${amount == 0 ? 'No damage.' : '$amount ${form.type} damage.'}',
+          '${amount == 0 ? 'No damage.' : '$amount ${form.type} damage.$why'}',
         );
       }
       return;
@@ -483,7 +499,12 @@ FightRound rollRound(
       if (form.toHit == null) {
         // Such as Magic Missile: every dart hits.
         final amount = form.damage.roll(random);
-        harm(to, amount, '${using(target.name)}: $amount ${form.type} damage.');
+        final (left, why) = taken(to, amount, form.type);
+        harm(
+          to,
+          left,
+          '${using(target.name)}: $amount ${form.type} damage.$why',
+        );
         continue;
       }
       final edge = _edge(who, target, ranged: form.ranged);
@@ -534,10 +555,12 @@ FightRound rollRound(
       final dealt = added > 0
           ? '$amount ${form.type} and $added ${form.extraType} damage'
           : '$amount ${form.type} damage';
+      // Only a foe has defenses, and only its attacks add a second damage.
+      final (left, why) = taken(to, amount, form.type);
       harm(
         to,
-        amount + added,
-        '$roll, ${critical ? 'a critical hit' : 'a hit'} for $dealt$sneak.',
+        left + added,
+        '$roll, ${critical ? 'a critical hit' : 'a hit'} for $dealt$sneak.$why',
       );
     }
   }

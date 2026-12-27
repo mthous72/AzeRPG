@@ -63,6 +63,7 @@ class Foe {
     this.like,
     this.attack,
     this.saves = const [],
+    this.defenses = DamageDefenses.none,
     this.conditions = const [],
     this.left = false,
   });
@@ -82,6 +83,7 @@ class Foe {
   /// Its saving throw bonuses, in the order of `checkAbilities`; none known
   /// counts as 0.
   final List<int> saves;
+  final DamageDefenses defenses;
   final List<String> conditions;
 
   /// Whether it fled, gave up or stopped fighting.
@@ -97,6 +99,7 @@ class Foe {
     maximum: maximum,
     attack: attack,
     saves: saves,
+    defenses: defenses,
     conditions: conditions ?? this.conditions,
     left: left ?? this.left,
   );
@@ -109,6 +112,7 @@ class Foe {
     'hit_points_maximum': maximum,
     'attack': ?attack,
     if (saves.isNotEmpty) 'saves': saves,
+    ...defenses.json,
     if (conditions.isNotEmpty) 'conditions': conditions,
     if (left) 'left': true,
   };
@@ -142,6 +146,7 @@ class Foe {
       maximum: most,
       attack: attack is String ? attack : null,
       saves: saves is List ? saves.whereType<int>().toList() : const [],
+      defenses: DamageDefenses.read(json),
       conditions: conditions is List
           ? conditions.whereType<String>().toList()
           : const [],
@@ -307,6 +312,7 @@ class _Stats {
     this.like,
     this.attack,
     this.saves = const [],
+    this.defenses = DamageDefenses.none,
   });
 
   _Stats.of(SrdMonster monster)
@@ -316,6 +322,7 @@ class _Stats {
         like: monster.name,
         attack: monster.attack,
         saves: monster.saves,
+        defenses: monster.defenses,
       );
 
   final int armorClass;
@@ -323,6 +330,7 @@ class _Stats {
   final String? like;
   final String? attack;
   final List<int> saves;
+  final DamageDefenses defenses;
 }
 
 /// [fight] with [count] more foes called [name], numbered when there is more
@@ -355,6 +363,7 @@ Fight _join(
         maximum: stats.hitPoints,
         attack: stats.attack,
         saves: stats.saves,
+        defenses: stats.defenses,
       ),
     );
   }

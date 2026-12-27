@@ -196,6 +196,63 @@ enum EncounterKind {
           : 2];
 }
 
+/// The damage types a creature resists, ignores and takes double (#1115), in
+/// lower case.
+class DamageDefenses {
+  const DamageDefenses({
+    this.resist = const [],
+    this.immune = const [],
+    this.vulnerable = const [],
+  });
+
+  /// Those of the creature or saved foe written as [json].
+  factory DamageDefenses.read(Map<Object?, Object?> json) {
+    List<String> types(String key) => switch (json[key]) {
+      final List listed => listed.whereType<String>().toList(),
+      _ => const [],
+    };
+    return DamageDefenses(
+      resist: types('resist'),
+      immune: types('immune'),
+      vulnerable: types('vulnerable'),
+    );
+  }
+
+  static const none = DamageDefenses();
+
+  final List<String> resist;
+  final List<String> immune;
+  final List<String> vulnerable;
+
+  Map<String, dynamic> get json => {
+    if (resist.isNotEmpty) 'resist': resist,
+    if (immune.isNotEmpty) 'immune': immune,
+    if (vulnerable.isNotEmpty) 'vulnerable': vulnerable,
+  };
+
+  /// What is taken of [amount] damage of [type], and why when that differs:
+  /// resistance is applied before vulnerability (SRD 5.2.1).
+  ({int amount, String? why}) meet(int amount, String type) {
+    final kind = type.toLowerCase();
+    if (amount < 1) return (amount: amount, why: null);
+    if (immune.contains(kind)) return (amount: 0, why: 'is immune to $kind');
+    final halved = resist.contains(kind);
+    final doubled = vulnerable.contains(kind);
+    var taken = halved ? amount ~/ 2 : amount;
+    if (doubled) taken *= 2;
+    return (
+      amount: taken,
+      why: halved && doubled
+          ? 'resists and is vulnerable to $kind'
+          : halved
+          ? 'resists $kind'
+          : doubled
+          ? 'is vulnerable to $kind'
+          : null,
+    );
+  }
+}
+
 /// A creature an encounter may bring.
 class SrdMonster {
   const SrdMonster({
@@ -208,6 +265,7 @@ class SrdMonster {
     required this.hitPoints,
     this.saves = const [],
     this.attack,
+    this.defenses = DamageDefenses.none,
   });
 
   factory SrdMonster.fromJson(Map<String, dynamic> json) => SrdMonster(
@@ -220,6 +278,7 @@ class SrdMonster {
     hitPoints: json['hp'] as int,
     saves: (json['saves'] as List).cast<int>(),
     attack: json['attack'] as String?,
+    defenses: DamageDefenses.read(json),
   );
 
   final String name;
@@ -237,8 +296,10 @@ class SrdMonster {
   /// Its saving throw bonuses, in the order of `checkAbilities`.
   final List<int> saves;
 
-  /// Its hardest attack, such as `Bite +4, 1d6+2 piercing`.
+  /// The attacks of its turn, such as `2x Rend +6, 2d6+4 slashing`, those of
+  /// different kinds apart by `; `.
   final String? attack;
+  final DamageDefenses defenses;
 }
 
 /// The most creatures one encounter brings.

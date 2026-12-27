@@ -58,6 +58,7 @@ Foe wolf(
   int hitPoints = 200,
   int armorClass = 12,
   String? attack = 'Bite +4, 1d6+2 piercing',
+  DamageDefenses defenses = DamageDefenses.none,
 }) => Foe(
   name: name,
   armorClass: armorClass,
@@ -65,6 +66,7 @@ Foe wolf(
   maximum: 200,
   attack: attack,
   saves: const [2, 2, 1, -4, 1, -2],
+  defenses: defenses,
 );
 
 FightRound roll(
@@ -241,6 +243,81 @@ void main() {
     expect(round.rolls, hasLength(5));
     expect(round.rolls.first, contains('attacks Ari'));
     expect(after, everyElement(contains('attacks Brann')));
+  });
+
+  test(
+    'resistance halves, immunity stops and vulnerability doubles (#1115)',
+    () {
+      const defenses = DamageDefenses(
+        resist: ['slashing'],
+        immune: ['fire'],
+        vulnerable: ['bludgeoning'],
+      );
+      expect(defenses.meet(9, 'Slashing'), (
+        amount: 4,
+        why: 'resists slashing',
+      ));
+      expect(defenses.meet(9, 'fire'), (amount: 0, why: 'is immune to fire'));
+      expect(defenses.meet(9, 'bludgeoning').amount, 18);
+      expect(defenses.meet(9, 'cold'), (amount: 9, why: null));
+      // Halved first, then doubled.
+      const both = DamageDefenses(resist: ['cold'], vulnerable: ['cold']);
+      expect(both.meet(9, 'cold').amount, 8);
+    },
+  );
+
+  test(
+    'a foe takes what its defenses leave, and the line says why (#1115)',
+    () {
+      // Magic Missile always hits, for force damage.
+      FightRound cast(DamageDefenses defenses) => roll(
+        [on('Ari', 'Wolf', 'Magic Missile')],
+        foes: [wolf('Wolf', defenses: defenses)],
+        heroes: {
+          'player': hero('Ari', resources: {'spell_slots_1': 1}),
+        },
+        sheets: {
+          'player': sheet([('wizard', 5)], ['Magic Missile']),
+        },
+        holding: {'wolf'},
+      );
+      final whole = 200 - hp(cast(DamageDefenses.none), 'Wolf');
+      expect(whole, greaterThan(0));
+
+      final immune = cast(const DamageDefenses(immune: ['force']));
+      expect(hp(immune, 'Wolf'), 200);
+      expect(
+        immune.rolls,
+        everyElement(endsWith('Wolf is immune to force: no damage.')),
+      );
+
+      final doubled = cast(const DamageDefenses(vulnerable: ['force']));
+      expect(200 - hp(doubled, 'Wolf'), 2 * whole);
+      expect(doubled.rolls.first, contains('Wolf is vulnerable to force: '));
+    },
+  );
+
+  test('listed defenses come with a foe and are kept with it (#1115)', () {
+    final monsters = [
+      for (final monster in asset('monsters.json')['monsters'] as List)
+        SrdMonster.fromJson(monster as Map<String, dynamic>),
+    ];
+    DamageDefenses of(String name) =>
+        monsters.firstWhere((monster) => monster.name == name).defenses;
+    expect(of('Skeleton').vulnerable, ['bludgeoning']);
+    expect(of('Skeleton').immune, ['poison']);
+    expect(of('Treant').resist, ['bludgeoning', 'piercing']);
+
+    final foe = joinFight(
+      null,
+      [(name: 'Bone guard', like: 'Skeleton', count: 1)],
+      monsters: monsters,
+      taken: const [],
+    )!.foes.single;
+    expect(foe.defenses.vulnerable, ['bludgeoning']);
+    expect(Foe.read(foe.json)!.defenses.immune, ['poison']);
+    // A fight saved before has none.
+    expect(Foe.read(wolf('Wolf').json)!.defenses.resist, isEmpty);
   });
 
   test('the same turn rolls the same, another does not', () {
