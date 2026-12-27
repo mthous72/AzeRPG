@@ -127,6 +127,7 @@ class DirectTurnProvider implements TurnProvider {
     this.explicitModeAllowed = explicitModeBuild,
     this.recoverMissingUpdates = true,
     this.outlineJudge = false,
+    this.narrationCheck = false,
     this.refusalFlags,
     this.meaning,
     this.npcRules = true,
@@ -172,6 +173,10 @@ class DirectTurnProvider implements TurnProvider {
   /// Whether a finished turn is judged (#1185) in campaigns that have not
   /// turned it off.
   final bool outlineJudge;
+
+  /// Whether a turn with a roll has its story compared with it (#1111), in
+  /// campaigns that turned it on.
+  final bool narrationCheck;
 
   /// Where a model that refuses an Explicit-mode turn is flagged (#700).
   /// Null flags nothing.
@@ -924,8 +929,42 @@ class DirectTurnProvider implements TurnProvider {
         }
       }
     }
+    // The story against the dice (#1111), only when something was rolled; a
+    // check that fails changes nothing.
+    final rolled = [
+      ?check?.summary,
+      ...?fight?.hazardLines,
+      ...?fight?.round.rolls,
+      for (final roll in deathSaves) roll.summary,
+    ];
+    String? contradicted;
+    if (narrationCheck &&
+        rolled.isNotEmpty &&
+        await store.narrationCheckOn(campaignId)) {
+      final model = route.model ?? prompt.model?.model ?? task.defaultModel;
+      final answer = await _askScore(
+        narrationCheckMessages(results: rolled, narration: narration.emitted),
+        route: route,
+        model: model,
+        onUsage: recordUsage(model, TurnRequest.narrationCheck),
+        activity: activity,
+        abortTrigger: abortTrigger,
+        trace: trace,
+      );
+      final verdict = answer == null
+          ? null
+          : readNarrationVerdict(answer, rolled);
+      trace.narrationChecked = verdict != null;
+      trace.narrationCheckFailed = verdict == null;
+      trace.narrationContradicts = verdict?.isNotEmpty ?? false;
+      if (trace.narrationContradicts) contradicted = verdict;
+      for (final used in takeUsage()) {
+        yield used;
+      }
+    }
     final saved = await engine.save(
       context: context,
+      contradicted: contradicted,
       judge: judge,
       existing: existing,
       id: id,
@@ -965,6 +1004,9 @@ class DirectTurnProvider implements TurnProvider {
     }
     for (final summary in saved.summaries) {
       yield TurnEvent.stateOutcome(summary);
+    }
+    if (contradicted != null) {
+      yield TurnEvent.stateOutcome(contradictionWarning(contradicted));
     }
   }
 
@@ -1774,6 +1816,9 @@ abstract final class TurnRequest {
 
   /// The judge of a finished turn (#1185).
   static const judge = 'judge';
+
+  /// The check of the story against the dice (#1111).
+  static const narrationCheck = 'narration_check';
 }
 
 class _Route {

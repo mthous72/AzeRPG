@@ -1731,6 +1731,7 @@ class DeviceTurnEngine {
     FightTurn? fight,
     String? opening,
     JudgeReply? judge,
+    String? contradicted,
   }) async {
     final saves = [?deathSave, ...deathSaves];
     final campaign = context.campaign;
@@ -1924,7 +1925,15 @@ class DeviceTurnEngine {
             tried: feature?.feature.id,
             succeeded: feature?.success ?? false,
           );
-    final shownWarnings = [...places.warnings, ...warnings.warnings];
+    final shownWarnings = [
+      ...places.warnings,
+      ...warnings.warnings,
+      if (contradicted != null)
+        ContinuityWarning(
+          contradictionWarning(contradicted),
+          source: WarningSource.model,
+        ),
+    ];
     // Time in the story (#1110): what the reply says passed, or a rest took.
     final time = timePassed(
       turn.proposedUpdates,

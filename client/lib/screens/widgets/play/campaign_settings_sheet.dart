@@ -19,6 +19,7 @@ import '../../../services/places/place_editor.dart' show PlaceEditException;
 import '../../../services/places/places_service.dart';
 import '../../../services/settings/director_mode_store.dart';
 import '../../../services/settings/encounters_store.dart';
+import '../../../services/settings/narration_check_store.dart';
 import '../../../services/settings/outline_judge_store.dart';
 import '../../../services/settings/first_use_store.dart';
 import '../../../services/settings/narration_variety_store.dart';
@@ -27,6 +28,7 @@ import '../../../theme/storybook_theme.dart';
 import '../campaign_model_panel.dart';
 import '../director_mode.dart';
 import '../encounters_panel.dart';
+import '../narration_check_panel.dart';
 import '../outline_judge_panel.dart';
 import '../house_rules_field.dart';
 import '../loader.dart';
@@ -47,6 +49,7 @@ enum CampaignSetting {
   encounters,
   newPlaces,
   outlineJudge,
+  narrationCheck,
 }
 
 /// What the play screen gives the sheet: the services behind each section,
@@ -62,6 +65,7 @@ class CampaignSettingsServices {
     this.modelSettings,
     this.narrationVariety,
     this.outlineJudge,
+    this.narrationCheck,
     this.encounters,
     this.relationshipPace,
     this.places,
@@ -86,6 +90,7 @@ class CampaignSettingsServices {
   final CampaignModelSettingsService? modelSettings;
   final NarrationVarietyStore? narrationVariety;
   final OutlineJudgeStore? outlineJudge;
+  final NarrationCheckStore? narrationCheck;
   final EncountersStore? encounters;
   final RelationshipPaceService? relationshipPace;
   final PlacesService? places;
@@ -131,6 +136,7 @@ const _dotOf = {
   CampaignSetting.model: NewDotIds.sheetModel,
   CampaignSetting.narrationVariety: NewDotIds.sheetNarrationVariety,
   CampaignSetting.outlineJudge: NewDotIds.sheetOutlineJudge,
+  CampaignSetting.narrationCheck: NewDotIds.sheetNarrationCheck,
   CampaignSetting.encounters: NewDotIds.sheetEncounters,
   CampaignSetting.newPlaces: NewDotIds.sheetNewPlaces,
 };
@@ -219,6 +225,14 @@ class CampaignSettingsSheet extends StatelessWidget {
           dotId: NewDotIds.sheetOutlineJudge,
           title: 'Follow the story',
           body: _outlineJudge(s.outlineJudge!),
+        ),
+      if (advanced && s.narrationCheck != null)
+        _section(
+          setting: CampaignSetting.narrationCheck,
+          sectionKey: 'narration-check',
+          dotId: NewDotIds.sheetNarrationCheck,
+          title: 'Check the dice',
+          body: _narrationCheck(s.narrationCheck!),
         ),
       if (advanced && s.encounters != null)
         _section(
@@ -431,6 +445,27 @@ class CampaignSettingsSheet extends StatelessWidget {
     return _Loaded<bool>(
       load: () => store.isOn(id),
       builder: (context, current) => OutlineJudgePanel(
+        current: current,
+        onSave: (chosen) async {
+          if (chosen == current) return;
+          try {
+            await store.set(id, on: chosen);
+            if (context.mounted) context.showMessage('Setting saved.');
+          } catch (_) {
+            if (context.mounted) {
+              context.showMessage('The setting could not be saved.');
+            }
+          }
+        },
+      ),
+    );
+  }
+
+  Widget _narrationCheck(NarrationCheckStore store) {
+    final id = services.campaignId;
+    return _Loaded<bool>(
+      load: () => store.isOn(id),
+      builder: (context, current) => NarrationCheckPanel(
         current: current,
         onSave: (chosen) async {
           if (chosen == current) return;

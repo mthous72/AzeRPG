@@ -222,6 +222,12 @@ class TurnTrace {
   int activity = 0;
   bool replayed = false;
 
+  /// The check of the story against the dice (#1111): whether it was asked
+  /// and answered, and whether it found a contradiction.
+  bool narrationChecked = false;
+  bool narrationCheckFailed = false;
+  bool narrationContradicts = false;
+
   /// The outline judge (#1185): whether it was asked and answered, what it
   /// filled in, and whether it kept a beat from being finished.
   bool judged = false;

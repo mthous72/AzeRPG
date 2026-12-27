@@ -14,6 +14,7 @@ import 'package:azerpg_client/services/places/places_service.dart';
 import 'package:azerpg_client/services/settings/director_mode_store.dart';
 import 'package:azerpg_client/services/settings/first_use_store.dart';
 import 'package:azerpg_client/services/settings/encounters_store.dart';
+import 'package:azerpg_client/services/settings/narration_check_store.dart';
 import 'package:azerpg_client/services/settings/outline_judge_store.dart';
 import 'package:azerpg_client/services/settings/narration_variety_store.dart';
 import 'package:azerpg_client/theme/storybook_theme.dart';
@@ -45,6 +46,7 @@ const _sections = [
   'campaign-model',
   'narration-variety',
   'outline-judge',
+  'narration-check',
   'encounters',
   'campaign-new-places',
 ];
@@ -93,6 +95,7 @@ void main() {
           narrationVariety: NarrationVarietyStore(database),
           encounters: EncountersStore(database),
           outlineJudge: OutlineJudgeStore(database),
+          narrationCheck: NarrationCheckStore(database),
           places: PlacesService(database),
           directorMode: DirectorModeStore(database),
           firstUse: firstUse,

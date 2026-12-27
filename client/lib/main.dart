@@ -761,6 +761,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
     replyReports: services.replyReports,
     narrationVariety: services.narrationVariety,
     outlineJudge: services.outlineJudge,
+    narrationCheck: services.narrationCheck,
     encounters: services.encounters,
     defaultModels: services.defaultModels,
     story: services.storyExporter,

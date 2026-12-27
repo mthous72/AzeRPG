@@ -40,6 +40,10 @@ final _expected = <String, (CampaignSettingKey, List<CampaignKeyEffect>)>{
     CampaignSettingKeys.outlineJudge,
     [_clear, _keep, _keep, _keep],
   ),
+  'narration_check:': (
+    CampaignSettingKeys.narrationCheck,
+    [_clear, _keep, _keep, _keep],
+  ),
   'encounters:': (
     CampaignSettingKeys.encounters,
     [_clear, _keep, _keep, _keep],

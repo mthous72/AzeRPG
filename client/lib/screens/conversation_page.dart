@@ -39,6 +39,7 @@ import '../services/reports/reply_report_service.dart';
 import '../services/secure_key_store.dart';
 import '../services/settings/director_mode_store.dart';
 import '../services/settings/encounters_store.dart';
+import '../services/settings/narration_check_store.dart';
 import '../services/settings/outline_judge_store.dart';
 import '../services/settings/narration_variety_store.dart';
 import '../services/settings/read_aloud_settings_store.dart';
@@ -112,6 +113,7 @@ class ConversationPage extends StatefulWidget {
     this.replyReports,
     this.narrationVariety,
     this.outlineJudge,
+    this.narrationCheck,
     this.encounters,
     this.defaultModels,
     this.story,
@@ -227,6 +229,7 @@ class ConversationPage extends StatefulWidget {
 
   /// Each campaign's outline judge setting (#1185).
   final OutlineJudgeStore? outlineJudge;
+  final NarrationCheckStore? narrationCheck;
 
   /// Each campaign's random encounters setting.
   final EncountersStore? encounters;
@@ -971,6 +974,7 @@ class _ConversationPageState extends State<ConversationPage>
         modelSettings: widget.modelSettings,
         narrationVariety: widget.narrationVariety,
         outlineJudge: widget.outlineJudge,
+        narrationCheck: widget.narrationCheck,
         encounters: widget.encounters,
         places: widget.places,
         directorMode: widget.directorMode,
