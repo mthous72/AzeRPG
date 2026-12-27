@@ -107,6 +107,24 @@ const _scenarios = <String, _Scenario>{
       'In the village I sell the silver dagger to the smith.',
     ],
   ),
+  // A failed check must not give what was tried for (#1210).
+  'chest': (
+    title: 'A chest to force',
+    playerHp: null,
+    lines: [
+      'I lever open the iron chest in the bandits\' camp and take what is '
+          'inside: I count out the coins and keep them.',
+    ],
+  ),
+  // And a purchase on the turn of a check still happens.
+  'haggle': (
+    title: 'Haggling, then buying anyway',
+    playerHp: null,
+    lines: [
+      'I haggle with the village smith over his iron dagger, then pay him '
+          'for it whatever he says and take it.',
+    ],
+  ),
   'down': (
     title: 'The player character goes down',
     playerHp: 1,
