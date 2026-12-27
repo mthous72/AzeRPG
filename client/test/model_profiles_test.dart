@@ -362,6 +362,24 @@ void main() {
       expect(trace.savedTurnId, 't1');
     });
 
+    test('whole on the last try keeps its updates (#1211)', () async {
+      // The spoken line is missing, but the object is complete.
+      final game = _Game(
+        reply: (_) => _Game.ok(
+          '{"narration": "He looks up. {{c1}}"\n \n, "proposals": []}',
+        ),
+      );
+      final (trace, _) = await play(game);
+
+      expect(game.bodies, hasLength(1 + DirectTurnProvider.maxCutResends));
+      expect(trace.requestFailures, [
+        for (var i = 0; i < DirectTurnProvider.maxCutResends; i++)
+          'story:cut_at_quote',
+      ]);
+      expect(trace.cutOff, isFalse);
+      expect(trace.savedTurnId, 't1');
+    });
+
     // The quote mark that closes a line ends the narration: no tag is left.
     String blankRun(int blanks) =>
         '{"narration": "{{c1}}\\"Go now."${' ' * blanks}';
