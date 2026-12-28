@@ -164,17 +164,22 @@ class CheckDecision {
   final int? target;
 
   /// It with [target] to beat.
-  CheckDecision beating(int target) => CheckDecision(
+  CheckDecision beating(int target) => _with(target: target);
+
+  /// It at [difficulty] instead.
+  CheckDecision at(String difficulty) => _with(difficulty: difficulty);
+
+  CheckDecision _with({String? difficulty, int? target}) => CheckDecision(
     kind: kind,
     ability: ability,
-    difficulty: difficulty,
+    difficulty: difficulty ?? this.difficulty,
     skill: skill,
     reason: reason,
     advantage: advantage,
     character: character,
     characterUnknown: characterUnknown,
     against: against,
-    target: target,
+    target: target ?? this.target,
   );
 }
 

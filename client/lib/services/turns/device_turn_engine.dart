@@ -414,7 +414,10 @@ class DeviceTurnEngine {
     // Computed once for the four fact sections below (#588).
     final sentPinned = sentPinnedFacts(facts, names);
     final past = StoryLookup(existing);
-    final stands = withStanding(past.standing, standing ?? const []);
+    final stands = withStanding(
+      past.standing,
+      standingToldAt(standing ?? const [], past.placeId),
+    );
     final current = past.placeId;
     final focus = places == null
         ? null
@@ -555,10 +558,15 @@ class DeviceTurnEngine {
         features: fight == null
             ? null
             : featuresHereText(
-                featuresAt(switch (noticed?.featuresAfter(past.features) ??
-                    past.features) {
-                  final known => feature?.after(known) ?? known,
-                }, current),
+                past.featuresNear(
+                  places,
+                  player: user?.name,
+                  standing: stands,
+                  features: switch (noticed?.featuresAfter(past.features) ??
+                      past.features) {
+                    final known => feature?.after(known) ?? known,
+                  },
+                ),
               ),
         standing: opening
             ? ''
@@ -1283,7 +1291,14 @@ class DeviceTurnEngine {
     if (context.narrative) return null;
     final past = StoryLookup(existing);
     final hazards = past.hazardsHere;
-    final features = past.featuresHere;
+    final features = [
+      for (final one in past.featuresNear(
+        past.features.isEmpty ? null : await _placeMap(context.campaign.id),
+        player: context.user?.name,
+        said: existing.isEmpty ? '' : _text(existing.last['narration']),
+      ))
+        if (!one.done) one,
+    ];
     if (hazards.isEmpty && features.isEmpty) return null;
     final present =
         (await orNull(() => _targets(context, deathSaves)))?.characters ??
@@ -1424,8 +1439,12 @@ class DeviceTurnEngine {
     final hazards = noticed?.hazardsAfter(past.hazardsHere) ?? past.hazardsHere;
     // The locks still shut here, and the secrets still hidden.
     final features = [
-      for (final one in past.featuresHere)
-        if (!(noticed?.secretIds.contains(one.id) ?? false)) one,
+      for (final one in past.featuresNear(
+        past.features.isEmpty ? null : await _placeMap(campaign.id),
+        player: context.user?.name,
+        said: existing.isEmpty ? '' : _text(existing.last['narration']),
+      ))
+        if (!one.done && !(noticed?.secretIds.contains(one.id) ?? false)) one,
     ];
     final locks = features.where((one) => one.kind == FeatureKind.lock);
     // What the story says of keys, never the player's own lines.
@@ -1480,6 +1499,9 @@ class DeviceTurnEngine {
           player: context.user?.name,
         ),
         if (features.isNotEmpty) featureRequest(features, keys: keys),
+        // Not in a fight: there it made cheap models drop the check that comes
+        // before an attack, wherever it was asked.
+        if (foes.isEmpty) obstacleRequest(past.obstacles),
       ].join('\n\n'),
       playerInput: playerInput,
       sceneContext: [
@@ -1501,6 +1523,7 @@ class DeviceTurnEngine {
     FeatureAnswer? trying;
     List<Standing>? changed;
     var about = const <String>[];
+    var answer = '';
     Future<(CheckDecisionReply, bool)> ask(int outputTokens) async {
       final reply = await complete(
         messages,
@@ -1511,6 +1534,7 @@ class DeviceTurnEngine {
         ),
       );
       if (reply.cutOff) trace.checkCutOff = true;
+      answer = reply.text;
       plan = FightPlan.read(reply.text);
       changed = readStanding(
         reply.text,
@@ -1621,8 +1645,18 @@ class DeviceTurnEngine {
           meeting?.decision(asked, character: name) ??
           attempt!.decision(asked, character: name);
     }
-    var wanted = asked;
-    if (wanted == null) return null;
+    if (asked == null) return null;
+    // One the engine keeps itself has its difficulty already.
+    final obstacle = meeting != null || attempt != null
+        ? null
+        : readObstacle(answer, decision: asked, known: past.obstacles);
+    var wanted = obstacle == null ? asked : asked.at(obstacle.difficulty);
+    trace.obstacle = switch (obstacle) {
+      null => '',
+      _ when obstacle.changed.isNotEmpty => 'changed',
+      _ when wanted.difficulty != asked.difficulty => 'kept',
+      _ => 'as asked',
+    };
     // Sneaking past a listed creature beats its passive Perception (#1127).
     if (wanted.against case final creature?) {
       final monsters = await _look(context).srdMonsters();
@@ -1794,6 +1828,7 @@ class DeviceTurnEngine {
         advantage: effects,
         actor: actor,
         hazard: hazard(result),
+        obstacle: obstacle,
       );
     }
     // The same seed, so the same d20, with the die among its modifiers.
@@ -1813,6 +1848,7 @@ class DeviceTurnEngine {
       actor: actor,
       bonusUsedBy: roller!.characterId,
       stateAfterBonus: helped.state,
+      obstacle: obstacle,
     );
   }
 
@@ -2119,6 +2155,16 @@ class DeviceTurnEngine {
             known: past.features,
             fromId: past.placeId,
             placeId: move.placeId,
+            moved: await _lockedElsewhere(
+              past,
+              withStanding(
+                past.standing,
+                standingToldAt(standing ?? const [], past.placeId),
+              ),
+              context,
+              endId: move.placeId,
+              said: turn.narration,
+            ),
             tried: feature?.feature.id,
             succeeded: feature?.success ?? false,
             noticed: noticed?.secretIds ?? const {},
@@ -2150,7 +2196,9 @@ class DeviceTurnEngine {
           // shows it as it was shown in play.
           if (outcome.kind == ruleCheckOutcomeKind &&
               check != null &&
-              (!check.advantage.isEmpty || check.actor != null))
+              (!check.advantage.isEmpty ||
+                  check.actor != null ||
+                  check.obstacle != null))
             {
               ...outcome.json,
               'payload': {
@@ -2158,6 +2206,8 @@ class DeviceTurnEngine {
                 ...check.advantage.json,
                 // Whose check it was, in a game master story (#848).
                 'actor': ?check.actor,
+                // What it was against, whose difficulty is kept.
+                obstacleKey: ?check.obstacle?.json,
               },
             }
           else
@@ -2447,6 +2497,31 @@ class DeviceTurnEngine {
     final places = await _store.engineState.locations(campaignId);
     return places.isEmpty ? null : LocationMap(places);
   });
+
+  /// The locks of other places whose box is at the place the turn began at, or
+  /// at [endId], where it ended, or was named by its narration, [said].
+  Future<List<PlaceFeature>> _lockedElsewhere(
+    StoryLookup past,
+    List<Standing> standing,
+    TurnContext context, {
+    required String? endId,
+    required String said,
+  }) async {
+    if (past.features.isEmpty) return const [];
+    final places = placeNames(await _placeMap(context.campaign.id));
+    return {
+      for (final placeId in {past.placeId, endId})
+        for (final one in featuresNow(
+          past.features,
+          placeId: placeId,
+          standing: standing,
+          places: places,
+          player: context.user?.name,
+          said: said,
+        ))
+          if (one.placeId != past.placeId && one.placeId != endId) one.id: one,
+    }.values.toList();
+  }
 
   /// What [turn]'s location proposals change. A proposal that may not be
   /// applied is left out and the turn is still saved, as a fact proposal
@@ -3820,6 +3895,7 @@ class TurnCheck {
     this.bonusUsedBy,
     this.stateAfterBonus,
     this.hazard,
+    this.obstacle,
   });
 
   final NarrativeCheckRequest request;
@@ -3840,6 +3916,10 @@ class TurnCheck {
 
   /// The hazard the check was rolled for (#1128), or null for any other.
   final HazardRoll? hazard;
+
+  /// What it was rolled against, or null when the model did not say, and for
+  /// a hazard, lock or secret.
+  final Obstacle? obstacle;
 
   /// The result as the player is shown it.
   String get summary =>
