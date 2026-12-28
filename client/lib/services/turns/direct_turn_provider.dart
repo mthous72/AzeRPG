@@ -398,6 +398,12 @@ class DirectTurnProvider implements TurnProvider {
     FeatureRoll? feature;
     // Who attacks whom, asked for with the check (#1081).
     FightPlan? plan;
+    // What the last narration changed about where people and things are, asked
+    // for with the check. Null when nothing asked, and the story reply reports
+    // it instead. An opening has none before it, and the next turn asks.
+    List<Standing>? standing = opening && narrativeChecks && !context.narrative
+        ? const []
+        : null;
     // A character still down after the save cannot act, so has no check,
     // and neither has a dead one (#1208).
     if (narrativeChecks &&
@@ -422,6 +428,7 @@ class DirectTurnProvider implements TurnProvider {
             trace: trace,
             onPlan: (planned) => plan = planned,
             onFeature: (roll) => feature = roll,
+            onStanding: (changes) => standing = changes,
             deathSaves: deathSaves,
             complete: (messages, model) async {
               final checkModel = route.model ?? model.model;
@@ -639,6 +646,7 @@ class DirectTurnProvider implements TurnProvider {
       variety: variety,
       encounter: encounter,
       fight: fight,
+      standing: standing,
       exampleDialogue: exampleDialogue,
     );
     // Fitted to the model's context, when it is known (#531): a null
@@ -1015,6 +1023,7 @@ class DirectTurnProvider implements TurnProvider {
       deathSaves: deathSaves,
       encounter: encounter,
       fight: fight,
+      standing: standing,
       opening: !opening
           ? null
           : openingParts?.cardGreeting != null

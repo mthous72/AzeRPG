@@ -21,6 +21,7 @@ import 'fight.dart' show fightContract;
 import 'feature_play.dart' show featureContract;
 import 'hazard_play.dart' show hazardContract;
 import 'py_text.dart';
+import 'standing.dart' show standingContract;
 import 'schema.dart';
 import 'speaker_tags.dart';
 import 'world_clock.dart';
@@ -483,7 +484,9 @@ ModelOverrides effectiveModelSettings(
 /// [hazards], those at the current place (see `hazardsHereText`, #1128) or ''
 /// for none, adds [hazardContract]; null when the campaign keeps none.
 /// [features] does the same for the locks and secrets (`featuresHereText`),
-/// with [featureContract].
+/// with [featureContract]. [standing] is how people and things stand (see
+/// `standingText`); [reportStanding] adds [standingContract], for a turn with no
+/// check decision to say what changed.
 LoadedCampaignContext loadCampaignContext({
   required Campaign campaign,
   required Character? user,
@@ -530,6 +533,8 @@ LoadedCampaignContext loadCampaignContext({
   String? fight,
   String? hazards,
   String? features,
+  String standing = '',
+  bool reportStanding = false,
   List<String> startingPrompts = const [],
   SpeakerCast? speakerCast,
   EngineEnv env = const EngineEnv(),
@@ -563,6 +568,7 @@ LoadedCampaignContext loadCampaignContext({
     if (searchedMemory.isNotEmpty) searchedMemory,
     if (locations && currentPlace.isNotEmpty) currentPlace,
     if (locations && knownPlaces.isNotEmpty) knownPlaces,
+    if (standing.isNotEmpty) standing,
   ].join('\n');
   final activeBeat = beatProgress && beat?.status == BeatStatus.active;
   final speakers = speakerCast == null || speakerCast.isEmpty
@@ -608,6 +614,7 @@ LoadedCampaignContext loadCampaignContext({
       if (fight != null) fightContract,
       if (hazards != null) hazardContract,
       if (features != null) featureContract,
+      if (reportStanding) standingContract,
       // Time in the story (#1110).
       if (worldClock.isNotEmpty) worldClockContract,
       if (continuity)

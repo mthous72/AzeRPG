@@ -30,6 +30,7 @@ export 'src/context.dart';
 export 'src/continuity.dart';
 export 'src/death_saves.dart';
 export 'src/inventory.dart';
+export 'src/standing.dart';
 export 'src/worn_gear.dart';
 export 'src/class_resources.dart';
 export 'src/rests.dart';

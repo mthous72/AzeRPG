@@ -51,7 +51,8 @@ master instead.
 The fixed part holds, each only when it applies: the base instructions and the structured reply
 contract; how to write the narration and read the player's input; the hidden speaker tags
 (ADR-022); relationship instructions, score contract, starting band and pace; NPC activity; the
-contracts for campaign facts, places, moves, fights and continuity warnings.
+contracts for campaign facts, places, moves, fights and continuity warnings; and, on a turn whose
+check decision could not say it, the contract for reporting how things stand.
 
 The per-turn part holds, each only when it applies: the speaker list; the active beat's contract;
 how the relationship stands and why it stands there; hit points and conditions; who is in the
@@ -78,6 +79,10 @@ In order, each only when there is something to say:
 6. Known facts: memories, relationships and world facts, at most 8 of each.
 7. Matches from the search of the stored story.
 8. The current place, then the places the player knows.
+9. How things stand: where the people and things that matter are and what lasting condition they
+   are in, within 250 tokens (`standingText` in `standing.dart`). Those the player's action names
+   come first, then those here or with the player character, then the latest changed. One the story
+   last spoke of more than two turns ago says how long ago that was.
 
 Which facts are chosen, and how hidden ones are ranked, is described in
 [LLM orchestration](llm-orchestration.md).

@@ -373,6 +373,7 @@ class DeviceTurnEngine {
     bool variety = false,
     EncounterRoll? encounter,
     FightTurn? fight,
+    List<Standing>? standing,
     bool exampleDialogue = true,
   }) => _readable(trace, () async {
     final campaign = context.campaign;
@@ -554,6 +555,15 @@ class DeviceTurnEngine {
                   final known => feature?.after(known) ?? known,
                 }, current),
               ),
+        standing: opening
+            ? ''
+            : standingText(
+                withStanding(savedStanding(existing), standing ?? const []),
+                action: playerInput,
+                here: current == null ? null : places?[current]?.name,
+                party: [?user?.name],
+              ),
+        reportStanding: standing == null,
         startingPrompts: dealPrompts && turnId != null
             ? dealStartingPrompts(turnId)
             : const [],
@@ -1250,6 +1260,15 @@ class DeviceTurnEngine {
     return wornSheet(sheet, state, rules: await _rules());
   }
 
+  /// What the player has not been told of the traps and secrets: a check
+  /// decision is told of those, and a record is not to repeat it (ADR-006).
+  static List<String> _hiddenHere(List<Map<String, dynamic>> existing) => [
+    for (final one in savedHazards(existing, placeKey: placeKey))
+      if (one.state == HazardState.armed) one.name,
+    for (final one in savedFeatures(existing, placeKey: placeKey))
+      if (one.kind == FeatureKind.secret && !one.done) ...[one.name, one.opens],
+  ];
+
   /// [character] as this turn's attacks left them (#1081).
   static MechanicalCharacter _fought(
     MechanicalCharacter character,
@@ -1375,7 +1394,9 @@ class DeviceTurnEngine {
   /// The same reply says (#1081)
   /// who attacks whom: [onPlan] gets it, for [playRound]. [onFeature] gets
   /// what the action did to a lock or secret (#1128): one opened with its key
-  /// has no roll, and so no check.
+  /// has no roll, and so no check. [onStanding] gets what the last narration
+  /// changed about where people and things are; it is not called when the
+  /// reply cannot be read.
   Future<TurnCheck?> decideCheck({
     required TurnContext context,
     required List<Map<String, dynamic>> existing,
@@ -1390,6 +1411,7 @@ class DeviceTurnEngine {
     complete,
     void Function(FightPlan plan)? onPlan,
     void Function(FeatureRoll roll)? onFeature,
+    void Function(List<Standing> changes)? onStanding,
     List<DeathSaveRoll> deathSaves = const [],
   }) async {
     // A Narrative campaign rolls nothing, and asks nothing.
@@ -1501,8 +1523,22 @@ class DeviceTurnEngine {
             [campaign.premise],
             await _orNull(() => _knownFacts(context)) ?? const [],
           ], locks: locks);
+    final lastNarration = existing.isEmpty
+        ? ''
+        : stripSpeakerTags(_text(existing.last['narration']));
+    final standing = savedStanding(existing);
     final messages = checkDecisionMessages(
       fighting: [
+        // First: it is about what came before the action, and after the others
+        // it made one cheap model misread them.
+        if (lastNarration.isNotEmpty)
+          standingRequest(
+            standing,
+            player: context.user?.name,
+            // Not with a lock here: a key the player only claims is believed
+            // wherever it is read.
+            before: locks.isEmpty ? _text(existing.last['player_input']) : '',
+          ),
         fightPlanRequest(
           allies: [
             ?context.user?.name,
@@ -1528,9 +1564,7 @@ class DeviceTurnEngine {
           'Scene: ${scene.title}\nObjective: ${scene.objective}',
         if (beat != null) 'Beat: ${beat.title}\nObjective: ${beat.objective}',
       ].join('\n'),
-      lastNarration: existing.isEmpty
-          ? ''
-          : stripSpeakerTags(_text(existing.last['narration'])),
+      lastNarration: lastNarration,
       houseRules: houseRulesText(context.houseRules),
       rules: rules,
       gameMaster: gameMaster,
@@ -1542,6 +1576,7 @@ class DeviceTurnEngine {
     FightPlan? plan;
     HazardAnswer? met;
     FeatureAnswer? trying;
+    List<Standing>? changed;
     Future<(CheckDecisionReply, bool)> ask(int outputTokens) async {
       final reply = await complete(
         messages,
@@ -1553,6 +1588,13 @@ class DeviceTurnEngine {
       );
       if (reply.cutOff) trace.checkCutOff = true;
       plan = FightPlan.read(reply.text);
+      changed = readStanding(
+        reply.text,
+        known: standing,
+        said: lastNarration,
+        player: context.user?.name,
+        hidden: _hiddenHere(existing),
+      );
       trace.hazardMet = '';
       met = HazardAnswer.read(
         reply.text,
@@ -1592,6 +1634,7 @@ class DeviceTurnEngine {
     trace.checkDecisionUnreadable =
         !reply.readable && met == null && trying == null;
     if (plan case final planned?) onPlan?.call(planned);
+    if (changed case final changes?) onStanding?.call(changes);
     var asked = reply.decision;
     final meeting = met;
     // One thing a turn: a hazard comes first.
@@ -1896,6 +1939,7 @@ class DeviceTurnEngine {
     List<DeathSaveRoll> deathSaves = const [],
     EncounterRoll? encounter,
     FightTurn? fight,
+    List<Standing>? standing,
     String? opening,
     JudgeReply? judge,
     String? contradicted,
@@ -2125,6 +2169,16 @@ class DeviceTurnEngine {
             tried: feature?.feature.id,
             succeeded: feature?.success ?? false,
           );
+    // Where people and things are: what the check decision read in the last
+    // narration, then what this reply reports of its own.
+    final told = proposedStanding(
+      turn.proposedUpdates,
+      known: withStanding(savedStanding(existing), standing ?? const []),
+      said: turn.narration,
+      player: context.user?.name,
+      hidden: _hiddenHere(existing),
+    );
+    final stands = [...?standing, ...told.changes];
     final shownWarnings = [
       ...places.warnings,
       ...warnings.warnings,
@@ -2193,6 +2247,12 @@ class DeviceTurnEngine {
           'payload': features.payload,
           'authoritative': false,
         }, env).json,
+      if (stands.isNotEmpty)
+        TurnOutcome.validate({
+          'kind': standingOutcomeKind,
+          'payload': standingPayload(stands),
+          'authoritative': false,
+        }, env).json,
     ];
     // An NPC state proposal that also carries a memory is applied twice, as
     // the state change and as the memory fact (#600); its ID is listed once.
@@ -2208,6 +2268,7 @@ class DeviceTurnEngine {
       ...?fought?.appliedIds,
       ...hazards.appliedIds,
       ...features.appliedIds,
+      ...told.appliedIds,
       ?time.appliedId,
     }.toList();
     // The move's version of a place wins: it ran on the places after the
