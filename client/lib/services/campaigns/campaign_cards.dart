@@ -7,7 +7,10 @@ import '../../engine/engine.dart'
         EngineValueError,
         MechanicalState,
         PlayStyle,
-        campaignMechanicalState;
+        campaignMechanicalState,
+        changedGear,
+        characterSheetOf,
+        withoutGear;
 import '../characters/character_card.dart';
 import '../diagnostic_logger.dart';
 import '../engine_campaign.dart' show additionalNpcIds, campaignPlayStyle;
@@ -193,7 +196,23 @@ class CampaignCards {
           };
         }
         if (campaignPlayStyle(campaign) != PlayStyle.narrative) {
-          final story = await _story(campaignId, characterId);
+          var story = await _story(campaignId, characterId);
+          // What the player equips or takes off by hand goes over what the
+          // story said of it.
+          final byHand = changedGear(
+            characterSheetOf(await cardIn(campaign, characterId)),
+            characterSheetOf(copy),
+          );
+          if (story != null && story.gearWorn.keys.any(byHand.contains)) {
+            story = withoutGear(story, byHand);
+            rows.add(
+              EngineStateStore.mechanicalStateRow(
+                campaignId,
+                characterId,
+                story,
+              ),
+            );
+          }
           final mechanical = copy['mechanical'];
           final wantedHp = mechanical is Map
               ? mechanical['hit_points_current']

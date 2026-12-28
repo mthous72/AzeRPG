@@ -13,7 +13,8 @@ import '../../engine/engine.dart'
         withBardicInspiration,
         deriveSheet,
         initiativeLine,
-        savedFight;
+        savedFight,
+        wornSheet;
 import '../characters/character_card.dart' show CharacterRole;
 import '../engine_campaign.dart'
     show additionalNpcIds, campaignEngineRules, campaignPlayStyle;
@@ -50,8 +51,8 @@ class PlayCharacter {
   /// The D&D sheet, or null when the card has none (or an unreadable one).
   final CharacterSheet? sheet;
 
-  /// The sheet's numbers; null without a sheet or when they cannot be
-  /// worked out.
+  /// The sheet's numbers, with what the character wears now; null without a
+  /// sheet or when they cannot be worked out.
   final SheetStats? stats;
 
   /// Why [stats] is null although [sheet] is not, shown to the player.
@@ -176,6 +177,11 @@ class CampaignCharactersService {
     final characters = <PlayCharacter>[];
     for (final (index, (id, role, card)) in cards.indexed) {
       final sheet = sheets[index];
+      final plain = _cardState(card);
+      final cardState = plain == null
+          ? null
+          : withBardicInspiration(plain, sheet);
+      final story = await _story(campaignId, id);
       SheetStats? stats;
       String? note;
       if (sheet != null) {
@@ -183,17 +189,12 @@ class CampaignCharactersService {
           note = rulesNote;
         } else {
           try {
-            stats = deriveSheet(sheet, rules);
+            stats = deriveSheet(wornSheet(sheet, story, rules: rules), rules);
           } on InvalidInputError {
             note = unknownNote;
           }
         }
       }
-      final plain = _cardState(card);
-      final cardState = plain == null
-          ? null
-          : withBardicInspiration(plain, sheet);
-      final story = await _story(campaignId, id);
       characters.add(
         PlayCharacter(
           id: id,

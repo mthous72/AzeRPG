@@ -379,6 +379,7 @@ class DeviceTurnEngine {
     // The single [deathSave] is the one-element list (#847).
     final saves = [?deathSave, ...deathSaves];
     final inspired = fight?.inspired ?? const <String>[];
+    final gear = fight?.gear ?? const <String>[];
     final approved = await _store.engineState.approvedOutline(campaign.id);
     final position = outlinePosition(approved);
     if (!context.charactersReadable) throw _invalid(trace);
@@ -759,10 +760,15 @@ class DeviceTurnEngine {
       // character can act at all.
       // The dice bards gave (#1086) come before the check they may be used on.
       checkResult:
-          saves.isEmpty && check == null && feature == null && inspired.isEmpty
+          saves.isEmpty &&
+              check == null &&
+              feature == null &&
+              inspired.isEmpty &&
+              gear.isEmpty
           ? null
           : [
               for (final roll in saves) '[death save]\n${roll.instruction}',
+              if (gear.isNotEmpty) gearInstruction(gear),
               if (inspired.isNotEmpty)
                 '[bardic inspiration]\n${inspired.join('\n')}\n'
                     'This is final. Narrate it that way, and state no number.',
@@ -971,7 +977,9 @@ class DeviceTurnEngine {
     final loaded = await _orNull(() => _targets(context, deathSaves));
     // The dice given this turn, and the one its check used, come first
     // (#1086).
-    final gifts = _inspire(context, loaded?.characters ?? const {}, plan);
+    // What the action puts on or takes off counts from here on.
+    final dressed = await _equip(context, loaded?.characters ?? const {}, plan);
+    final gifts = _inspire(context, dressed.characters, plan);
     final people = {
       for (final MapEntry(:key, :value) in gifts.characters.entries)
         key: value.characterId == check?.bonusUsedBy
@@ -1025,22 +1033,23 @@ class DeviceTurnEngine {
     };
     if (struck != null) await harm(struck.roll, struck.key, drawn: true);
     final touched = {
+      ...dressed.changed,
       ...gifts.changed,
       ...hurt,
       for (final MapEntry(:key, :value) in people.entries)
         if (value.characterId == check?.bonusUsedBy) key,
     };
     // Each takes their place in the order as they come into the fight (#1116).
-    Fight? inOrder(Fight? now) {
+    Future<Fight?> inOrder(Fight? now) async {
       if (now == null || now.standing.isEmpty || loaded == null) return now;
-      final fighters = _fighters(context, people);
+      final fighters = await _fighters(context, people);
       return rollInitiative(now, {
         for (final MapEntry(:key, :value) in people.entries)
           value.name: fighters[key]!.stats.modifier('dexterity'),
       }, turnId: turnId);
     }
 
-    fight = inOrder(fight);
+    fight = await inOrder(fight);
     var round = FightRound(characters: people, changed: touched);
     // Nothing is read for a turn with nobody to roll for.
     if (plan != null &&
@@ -1059,7 +1068,7 @@ class DeviceTurnEngine {
           for (final foe in fight?.standing ?? const <Foe>[])
             foe.name: foe.character(env),
         },
-        sheets: _fighters(context, people),
+        sheets: await _fighters(context, people),
         turnId: turnId,
         rules: rules,
         spells: spells,
@@ -1116,12 +1125,13 @@ class DeviceTurnEngine {
       }
     }
     if (encounter?.encounter case final met?) {
-      fight = inOrder(fightJoinedBy(fight, met, taken: taken));
+      fight = await inOrder(fightJoinedBy(fight, met, taken: taken));
     }
     return FightTurn(
       before: before,
       fight: fight,
       round: round,
+      gear: dressed.lines,
       inspired: gifts.lines,
       inspirationGiven: gifts.given,
       inspiredBy: {
@@ -1132,6 +1142,60 @@ class DeviceTurnEngine {
       hazardLines: hazardLines,
       struck: struck?.roll,
     );
+  }
+
+  /// [characters] with what [plan] has them put on or take off, those it
+  /// changed, and a line for each change. An item nobody carries, or one that is
+  /// as the plan says already, changes nothing.
+  Future<
+    ({
+      Map<String, MechanicalCharacter> characters,
+      Set<String> changed,
+      List<String> lines,
+    })
+  >
+  _equip(
+    TurnContext context,
+    Map<String, MechanicalCharacter> characters,
+    FightPlan? plan,
+  ) async {
+    final after = {...characters};
+    final changed = <String>{};
+    final lines = <String>[];
+    for (final (:name, :item, :on) in plan?.gear ?? const <PlannedGear>[]) {
+      final wanted = name.toLowerCase();
+      final found = after.entries
+          .where(
+            (entry) =>
+                entry.key.toLowerCase() == wanted ||
+                entry.value.name.trim().toLowerCase() == wanted,
+          )
+          .firstOrNull;
+      if (found == null || found.value.sheet == null) continue;
+      final before = found.value;
+      final String carried;
+      try {
+        carried = carriedName(before.state, item);
+      } on InventoryRejection {
+        continue;
+      }
+      if (before.wears(carried) == on) continue;
+      after[found.key] = before.withState(
+        withGear(before.state, carried, worn: on),
+      );
+      changed.add(found.key);
+      lines.add(gearLine(before.name, carried, on: on));
+    }
+    for (final key in changed) {
+      final one = after[key]!;
+      after[key] = await _characterWith(
+        context,
+        id: one.characterId,
+        name: one.name,
+        state: await _withWornArmor(context, one.characterId, one.state),
+      );
+    }
+    return (characters: after, changed: changed, lines: lines);
   }
 
   /// What [plan]'s uses of Bardic Inspiration do to [characters] (#1086). The
@@ -1158,20 +1222,33 @@ class DeviceTurnEngine {
   };
 
   /// What the engine rolls each of [characters]' attacks and healing with.
-  static Map<String, FighterSheet> _fighters(
+  Future<Map<String, FighterSheet>> _fighters(
     TurnContext context,
     Map<String, MechanicalCharacter> characters,
-  ) => {
-    for (final MapEntry(:key, :value) in characters.entries)
-      if (!value.creature)
-        key: FighterSheet(
-          sheet: characterSheetOf(context.card(value.characterId)),
-          stats: CheckStats.of(
-            value.state,
-            sheet: characterSheetOf(context.card(value.characterId)),
-          ),
-        ),
-  };
+  ) async {
+    final fighters = <String, FighterSheet>{};
+    for (final MapEntry(:key, :value) in characters.entries) {
+      if (value.creature) continue;
+      final sheet = await _sheet(context, value.characterId, value.state);
+      fighters[key] = FighterSheet(
+        sheet: sheet,
+        stats: CheckStats.of(value.state, sheet: sheet),
+      );
+    }
+    return fighters;
+  }
+
+  /// [characterId]'s sheet with what they wear and hold in [state], or null
+  /// without one: the one a turn's rolls and prompt read.
+  Future<CharacterSheet?> _sheet(
+    TurnContext context,
+    String characterId,
+    MechanicalState state,
+  ) async {
+    final sheet = characterSheetOf(context.card(characterId));
+    if (sheet == null || state.gearWorn.isEmpty) return sheet;
+    return wornSheet(sheet, state, rules: await _rules());
+  }
 
   /// [character] as this turn's attacks left them (#1081).
   static MechanicalCharacter _fought(
@@ -1377,6 +1454,22 @@ class DeviceTurnEngine {
               if (!isDown(one.state)) one.name,
           ]
         : const <String>[];
+    // What each has equipped, for those with a sheet who can act.
+    final geared = [
+      for (final one in present.values)
+        if (one.sheet != null && !isDown(one.state))
+          (
+            name: one.name,
+            equipped: [
+              for (final item in itemsOf(one.state))
+                if (one.wears(parseItem(item).name)) parseItem(item).name,
+            ],
+            carried: [
+              for (final item in itemsOf(one.state))
+                if (!one.wears(parseItem(item).name)) parseItem(item).name,
+            ],
+          ),
+    ];
     // The turn's attacks are asked for in the same reply (#1081).
     final foes = savedFight(existing)?.standing ?? const <Foe>[];
     // Those a trap or hazard here could meet (#1128).
@@ -1419,6 +1512,7 @@ class DeviceTurnEngine {
           foes: [for (final foe in foes) foe.name],
         ),
         if (bards.isNotEmpty) inspirationRequest(bards),
+        if (geared.isNotEmpty) gearRequest(geared),
         if (offered.isNotEmpty) companionCheckRequest(offered),
         if (hazards.isNotEmpty)
           hazardRequest(hazards, player: context.user?.name),
@@ -1609,6 +1703,23 @@ class DeviceTurnEngine {
           await _orNull(() => _checkStats(context, companion.characterId)) ??
           CheckStats.none;
     }
+    // What the action puts on or takes off counts for its own check.
+    final dressed = await _orNull(() => _equip(context, present, plan));
+    if (dressed != null && dressed.changed.isNotEmpty) {
+      final changed = [
+        for (final key in dressed.changed)
+          if (actor == null
+              ? key == MechanicalTarget.player
+              : dressed.characters[key]!.name == actor)
+            dressed.characters[key]!,
+      ].firstOrNull;
+      if (changed != null) {
+        stats = CheckStats.of(
+          changed.state,
+          sheet: await _sheet(context, changed.characterId, changed.state),
+        );
+      }
+    }
     final request = checkRequest(
       decision,
       stats: stats,
@@ -1626,7 +1737,9 @@ class DeviceTurnEngine {
     };
     // A die the character holds, one given this turn too, is rolled when the
     // check fails and could still succeed (#1086).
-    final roller = _inspire(context, present, plan).characters.entries
+    final roller = _inspire(context, dressed?.characters ?? present, plan)
+        .characters
+        .entries
         .where(
           (entry) => actor == null
               ? entry.key == MechanicalTarget.player
@@ -2532,7 +2645,7 @@ class DeviceTurnEngine {
     final saved = {...loaded.saved, ...?round?.changed};
     final level = context.user == null ? null : await _playerLevel(context);
     final characters = {...loaded.characters, ...?round?.characters};
-    final fighters = _fighters(context, characters);
+    final fighters = await _fighters(context, characters);
     final heals = turn.proposedUpdates.any(
       (proposal) => proposal.payload['change'] == MechanicalChangeType.healing,
     );
@@ -2865,7 +2978,22 @@ class DeviceTurnEngine {
     Character character,
   ) async {
     final state = await _mechanicalState(context, character.id);
-    final sheet = characterSheetOf(context.card(character.id));
+    return _characterWith(
+      context,
+      id: character.id,
+      name: character.name,
+      state: state,
+    );
+  }
+
+  /// The character [id] as [state] has them, with their Sheet line.
+  Future<MechanicalCharacter> _characterWith(
+    TurnContext context, {
+    required String id,
+    required String name,
+    required MechanicalState state,
+  }) async {
+    final sheet = await _sheet(context, id, state);
     // Only a multiclass sheet needs the rules, to name the class that casts
     // each spell (#874); a one-class sheet reads as before.
     SrdRules? rules;
@@ -2877,11 +3005,12 @@ class DeviceTurnEngine {
       }
     }
     return MechanicalCharacter(
-      characterId: character.id,
-      name: character.name,
+      characterId: id,
+      name: name,
       state: state,
       identity: sheet == null ? null : sheetIdentity(sheet),
       sheet: sheet == null ? null : sheetSummary(state, sheet, rules: rules),
+      equipped: equippedIn(sheet),
       // Pact Magic slots return on a short rest (#569, #872).
       shortRestResources: shortRestResourcesOf(
         sheet?.classKey,
@@ -2921,7 +3050,34 @@ class DeviceTurnEngine {
         // An unreadable card has no state to start from.
       }
     }
-    return campaignMechanicalState(card: card, story: stored, env: env);
+    return _withWornArmor(
+      context,
+      characterId,
+      campaignMechanicalState(card: card, story: stored, env: env),
+    );
+  }
+
+  /// [state] with the armor class of what [characterId] wears in it.
+  Future<MechanicalState> _withWornArmor(
+    TurnContext context,
+    String characterId,
+    MechanicalState state,
+  ) async {
+    if (state.gearWorn.isEmpty) return state;
+    final card = context.card(characterId);
+    final sheet = characterSheetOf(card);
+    final mechanical = card?['mechanical'];
+    final armorClass = mechanical is Map ? mechanical['armor_class'] : null;
+    if (sheet == null || armorClass is! int) return state;
+    // From the card's number each time, so the change is never added twice.
+    final rules = await _rules();
+    if (rules == null) return state;
+    final change = armorClassChange(
+      sheet,
+      wornSheet(sheet, state, rules: rules),
+      rules,
+    );
+    return state.copyWith({'armor_class': max(0, armorClass + change)});
   }
 
   /// What [context]'s campaign holds as known to the player, latest first.
@@ -2955,7 +3111,7 @@ class DeviceTurnEngine {
     // A game master story has no player character to check (#779).
     if (characterId == null) return CheckStats.none;
     final state = await _mechanicalState(context, characterId);
-    final sheet = characterSheetOf(context.card(characterId));
+    final sheet = await _sheet(context, characterId, state);
     return CheckStats.of(state, sheet: sheet);
   }
 
@@ -3441,6 +3597,7 @@ class FightTurn {
     required this.before,
     required this.fight,
     required this.round,
+    this.gear = const [],
     this.inspired = const [],
     this.inspirationGiven = 0,
     this.inspiredBy = const {},
@@ -3457,6 +3614,10 @@ class FightTurn {
 
   /// The attacks, with the campaign's characters after them.
   final FightRound round;
+
+  /// What the action put on or took off, as the player and the narration are
+  /// told.
+  final List<String> gear;
 
   /// Each Bardic Inspiration die given or refused this turn (#1086), as the
   /// player and the narration are told, and how many were given.

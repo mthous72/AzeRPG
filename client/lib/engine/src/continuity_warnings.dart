@@ -283,6 +283,8 @@ String _refusedChange(String type, String? name) {
     itemGainedChange => 'The story gave $who an item',
     itemUsedChange => 'The story used up an item of $who',
     itemLostChange => 'The story took an item from $who',
+    itemEquippedChange => 'The story had $who put an item on',
+    itemUnequippedChange => 'The story had $who take an item off',
     goldChangedChange => 'The story changed the gold of $who',
     resourceSpentChange => 'The story spent a resource of $who',
     resourceRestoredChange => 'The story restored a resource of $who',

@@ -114,6 +114,11 @@ const storySummaryTimeLimit = Duration(minutes: 2);
 /// The code of the failure when a turn is stopped by the age rule (#1049).
 const ageRuleCode = 'age_rule';
 
+/// Whether the check is shown after what [plan] does first: a die given, or gear
+/// put on or taken off.
+bool _afterRound(FightPlan? plan) =>
+    plan != null && (plan.inspire.isNotEmpty || plan.gear.isNotEmpty);
+
 class DirectTurnProvider implements TurnProvider {
   /// [models] picks each campaign's provider and model (#446). Without it,
   /// every campaign plays through [openRouter], as before #446.
@@ -492,7 +497,8 @@ class DirectTurnProvider implements TurnProvider {
       }
       // Shown before the narration that follows from it.
       // One that used a die given this turn is shown after it (#1086).
-      if (check != null && (plan?.inspire.isEmpty ?? true)) {
+      // So is one on a turn that changes what is worn.
+      if (check != null && !_afterRound(plan)) {
         yield TurnEvent.stateOutcome(check.summary);
       }
     }
@@ -591,10 +597,13 @@ class DirectTurnProvider implements TurnProvider {
       check: check,
       deathSaves: deathSaves,
     );
+    for (final line in fight?.gear ?? const <String>[]) {
+      yield TurnEvent.stateOutcome(line);
+    }
     for (final line in fight?.inspired ?? const <String>[]) {
       yield TurnEvent.stateOutcome(line);
     }
-    if (check != null && (plan?.inspire.isNotEmpty ?? false)) {
+    if (check != null && _afterRound(plan)) {
       yield TurnEvent.stateOutcome(check.summary);
     }
     for (final line in fight?.hazardLines ?? const <String>[]) {

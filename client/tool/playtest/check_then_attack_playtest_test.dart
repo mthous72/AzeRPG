@@ -14,7 +14,8 @@
 //
 // Also: AZERPG_PLAYTEST_MODEL (default Qwen4 35B), AZERPG_PLAYTEST_RUNS
 // (default 1), AZERPG_PLAYTEST_BUDGET (dollars, default 0.12),
-// AZERPG_PLAYTEST_OUT.
+// AZERPG_PLAYTEST_OUT, AZERPG_PLAYTEST_GEAR (`no` leaves out the question about
+// what is worn, to compare).
 import 'dart:io';
 
 import 'package:azerpg_client/engine/engine.dart';
@@ -109,6 +110,7 @@ void main() {
     final runs = int.parse(or('AZERPG_PLAYTEST_RUNS', '1'));
     final budget = double.parse(or('AZERPG_PLAYTEST_BUDGET', '0.12'));
     final out = or('AZERPG_PLAYTEST_OUT', '../thoughts/shared/playtests');
+    final gear = or('AZERPG_PLAYTEST_GEAR', 'yes') == 'yes';
     final total = _actions.values.fold(0, (sum, list) => sum + list.length);
     print('Check then attack: $model, $total actions x $runs');
     if (env['AZERPG_PLAYTEST_CONFIRM'] != 'yes') {
@@ -144,10 +146,20 @@ void main() {
           final messages = checkDecisionMessages(
             playerInput: action,
             lastNarration: _scene,
-            fighting: fightPlanRequest(
-              allies: ['Ari', 'Brann'],
-              foes: ['Bandit 1', 'Bandit 2', 'Bandit 3'],
-            ),
+            fighting: [
+              fightPlanRequest(
+                allies: ['Ari', 'Brann'],
+                foes: ['Bandit 1', 'Bandit 2', 'Bandit 3'],
+              ),
+              if (gear)
+                gearRequest([
+                  (
+                    name: 'Ari',
+                    equipped: ['Chain Mail', 'Shield', 'Longsword'],
+                    carried: ['Longbow', 'Dagger', 'Leather Armor'],
+                  ),
+                ]),
+            ].join('\n\n'),
           );
           var reply = '';
           try {

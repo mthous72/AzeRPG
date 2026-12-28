@@ -22,7 +22,8 @@ import '../../engine/engine.dart'
         pactSlotResourcePrefix,
         moneyEntries,
         parseItem,
-        spellSlotResourcePrefix;
+        spellSlotResourcePrefix,
+        wornSheet;
 import '../json_coerce.dart';
 import 'campaign_characters_service.dart';
 
@@ -271,7 +272,7 @@ PlaySheet playSheetOf(
       ? _carriedByName(story)
       : null;
   if (sheet != null) {
-    final items = sheet.equipment;
+    final items = wornSheet(sheet, story, rules: rules).equipment;
     for (final item in [
       ...items.where((i) => i.equipped),
       ...items.where((i) => !i.equipped),

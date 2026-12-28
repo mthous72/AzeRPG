@@ -86,7 +86,7 @@ void main() {
         'AC 11; skills Arcana +5, History +5, Investigation +5, '
         'Medicine +3, Perception +3; spells Fire Bolt, Magic Missile; '
         'spell slots left 4 of level 1, 2 of level 2; 15 GP; '
-        'carries Quarterstaff, Dagger (x2), Spellbook',
+        'equipped Quarterstaff; carries Dagger (x2), Spellbook',
       );
     });
 
@@ -102,7 +102,10 @@ void main() {
       );
       expect(summary, startsWith('AC 15; '));
       expect(summary, contains('spell slots left 1 of level 1, 0 of level 2'));
-      expect(summary, contains('; 3 GP; carries Quarterstaff'));
+      expect(
+        summary,
+        contains('; 3 GP; equipped Quarterstaff; carries nothing else'),
+      );
       expect(summary, isNot(contains('Dagger')));
     });
 
@@ -114,7 +117,7 @@ void main() {
         }),
         sheet,
       );
-      expect(summary, contains('; 11 GP 6 SP; carries Quarterstaff'));
+      expect(summary, contains('; 11 GP 6 SP; equipped Quarterstaff'));
     });
 
     test('an overridden skill total counts, as for checks (#565)', () {

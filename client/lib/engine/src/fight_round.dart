@@ -36,6 +36,7 @@ import 'sheet_derivation.dart'
 import 'srd_rules.dart';
 import 'turn_mechanics.dart';
 import 'turn_output.dart' show decisionText;
+import 'worn_gear.dart';
 
 /// The most attacks one turn may have.
 const maxAttacks = 24;
@@ -57,6 +58,7 @@ class FightPlan {
     this.attacksNeedCheck,
     this.cover = const {},
     this.longRange = const {},
+    this.gear = const [],
   });
 
   static const none = FightPlan();
@@ -78,6 +80,9 @@ class FightPlan {
 
   /// Who shoots or throws at long range this turn (#1121), in lower case.
   final Set<String> longRange;
+
+  /// What the action has characters put on or take off.
+  final List<PlannedGear> gear;
 
   /// Set when the action first does something a check decides and then
   /// attacks (#1112): whether failing the check stops the attack. Null when
@@ -148,6 +153,17 @@ class FightPlan {
         if (reply['holding'] case final List listed)
           for (final name in listed) ?text(name)?.toLowerCase(),
       },
+      gear: [
+        if (reply['gear'] case final List listed)
+          for (final one in listed.take(maxPlannedGear))
+            if (one is Map)
+              if ((text(one['name']), text(one['item']), one['on']) case (
+                final name?,
+                final item?,
+                final bool on,
+              ))
+                (name: name, item: item, on: on),
+      ],
       inspire: [
         if (reply['inspire'] case final List listed)
           for (final gift in listed.take(6))

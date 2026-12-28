@@ -1,6 +1,7 @@
 # One lookup for the dice and the story
 
-Status: proposed, 2026-12-27. Nothing here is built or agreed. No issue is filed.
+Status: agreed by the owner on 2026-12-28, with the recommendations below. Step 1 is built. Steps 2 to 7 are not, and each
+needs a go-ahead. No issue is filed.
 
 ## Outcome
 Before the story is written, the app looks up what the turn needs: who and what is involved, where they are, what they
@@ -74,8 +75,11 @@ No request is added in a D&D campaign. ADR-003 stands: the model judges and the 
   looked up. On Opus 5.6 that is about $0.03 in 30 turns, by estimate.
 - NPCs with a card keep their `current_activity` and `pursuit` lines. Standing adds where they are.
 
-**Worn and held gear:** the story may say a carried item was put on, taken off, dropped or handed over. It is kept with the
-character's state in play, so the sheet is not edited and Undo works. Armor class, Stealth, shield and weapon all read it.
+**Worn and held gear:** the rules check before the story reads what the player's action puts on or takes off. The story's
+reply may report other changes. It is kept with the character's state in play, so the sheet is not edited and Undo works.
+Armor class, Stealth, shield and weapon all read it. Asking the story alone was tried first and is not enough: Qwen4 35B and
+DeepSeek V4.1 Flash reported 16 of 64 changes, and never one that did not happen. Asked in the rules check, which adds no
+request, they reported 32 of 32, with none wrong in 32 other turns. Step 2 should ask in the same place.
 
 **Kept difficulty:** an obstacle keeps the difficulty of its first roll until something about it changes. In the run, passing
 the stone man went from 15 to 20 between turns 14 and 15 with no reason given. This is AzeRPG's own rule: in the SRD the
@@ -143,7 +147,7 @@ Each is its own pull request and leaves the app working.
 
 ## How it is checked
 Tests written from this run:
-- [ ] Mail off in turn 11: the turn 14 Stealth roll has no disadvantage from it, and Undo puts the mail back on.
+- [x] Mail off in turn 11: the turn 14 Stealth roll has no disadvantage from it, and Undo puts the mail back on.
 - [ ] Strongbox in the barracks in turn 4: a plan that names it in turn 19 sends that place to the story.
 - [ ] Hedda, with no card, is still upstairs with a splinted leg at turn 30.
 - [ ] The box is moved, then opened: the engine's lock is open.
@@ -165,6 +169,8 @@ An Opus 5.6 run is about $3.50 and needs the owner's go-ahead each time.
 - **Summaries still lose detail.** This makes that matter less. It does not stop it.
 
 ## Decisions for the owner
+Agreed on 2026-12-28: the recommendation in 1 and 2, and the order in 4.
+
 1. **Story (no dice) campaigns** make no plan request. Recommended: they get Standing, and the app looks up names found in the
    player's action. The alternative adds a request to every turn.
 2. **Kept difficulty:** the first roll's number stays until the obstacle changes. Recommended: yes.
