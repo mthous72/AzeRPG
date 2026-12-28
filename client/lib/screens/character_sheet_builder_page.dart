@@ -156,9 +156,7 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
       setState(() {
         _suggesting = false;
         if (hints.isEmpty) {
-          _suggestError =
-              'The model found no class, species or background in '
-              'this card.';
+          _suggestError = 'The model found nothing for a sheet in this card.';
         } else {
           _import = _builder.importCardHints(hints);
         }
@@ -200,7 +198,7 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
             child: Text(
               _suggesting
                   ? 'Reading the card…'
-                  : 'Suggest class, species and background from the card',
+                  : 'Suggest the sheet from the card',
             ),
           ),
         ),

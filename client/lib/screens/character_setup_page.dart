@@ -16,6 +16,7 @@ import '../services/characters/card_sheet_hints.dart';
 import '../services/characters/card_character_service.dart';
 import '../services/characters/card_greetings.dart';
 import '../services/characters/card_characters.dart';
+import '../services/characters/card_facts.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_card_editor.dart';
@@ -369,6 +370,67 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         : null;
   }
 
+  /// Offers values for the card's empty fields: first what it states under
+  /// labels, then what a model reads in it for the story fields still empty.
+  Future<void> _fillFromCard() async {
+    final card = _editor.card;
+    final character = <String, dynamic>{
+      ...card.character,
+      'name': _editor.text(CardField.name).trim(),
+      'description': _editor.text(CardField.description),
+    };
+    final found = _offerCardFacts(character);
+    final Object? repairer = widget.repairer;
+    final missing = [
+      for (final field in cardDetailFields)
+        if (_editor.editable.contains(field) &&
+            _editor.text(field).trim().isEmpty &&
+            !found.any((s) => s.field == field))
+          field,
+    ];
+    // The age the form holds, else the one just read.
+    var age = _editor.text(CardField.age).trim();
+    if (age.isEmpty) {
+      age =
+          found.where((s) => s.field == CardField.age).firstOrNull?.value ?? '';
+    }
+    final aged = withRecordedAge(character, age);
+    final writer =
+        repairer is CardDetailWriter &&
+            missing.isNotEmpty &&
+            speechTextAllowed(cardDetailText(aged), aged)
+        ? repairer
+        : null;
+    if (writer == null) {
+      if (found.isEmpty) context.showMessage('Nothing more to fill in.');
+      return;
+    }
+    await _busyWhile(
+      () async {
+        final written = await writer.writeDetails(aged, missing);
+        // The page may show another card by now.
+        if (!mounted || !identical(_editor.card, card)) return;
+        written.forEach(_editor.offerSuggestion);
+        if (found.isEmpty && written.isEmpty) {
+          context.showMessage('Nothing more to fill in.');
+        }
+      },
+      'Could not fill in from the card',
+      hint: 'Check your provider and its key, then try again.',
+    );
+  }
+
+  List<CardRepairSuggestion> _offerCardFacts(Map<String, dynamic> character) {
+    final found = [
+      for (final suggestion in cardFactSuggestions(character, _editor.fields))
+        if (CardField.personal.contains(suggestion.field) ||
+            _editor.editable.contains(suggestion.field))
+          suggestion,
+    ];
+    found.forEach(_editor.offerSuggestion);
+    return found;
+  }
+
   /// Asks for a speech style and offers it for the player to use or dismiss.
   Future<void> _writeSpeechStyle(SpeechStyleWriter writer) async {
     final card = _editor.card;
@@ -514,6 +576,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       hint: 'Check the file and try again.',
     );
     if (imported && mounted) {
+      _offerCardFacts(_editor.card.character);
       await _reviewLorebook(compact: false, suggest: true);
     }
   }
@@ -942,6 +1005,12 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
                   OutlinedButton(
                     onPressed: _busy ? null : () => _generateWithLlm(generator),
                     child: const Text('Generate with LLM'),
+                  ),
+                if (_editor.text(CardField.description).trim().isNotEmpty)
+                  OutlinedButton(
+                    key: const Key('fill-from-card'),
+                    onPressed: _busy ? null : _fillFromCard,
+                    child: const Text('Fill in from card'),
                   ),
                 if (widget.repairer case final repairer?)
                   OutlinedButton(

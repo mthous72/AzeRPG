@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../engine/engine.dart' show withAdultsOnlyRule, cutText;
 import '../inference_client.dart';
 import '../model_router.dart';
+import 'card_facts.dart';
 import 'character_card.dart';
 import 'character_card_editor.dart';
 import 'character_import_service.dart';
@@ -220,7 +221,8 @@ String? _value(CardField field, Object? raw) {
 
 /// Asks the provider and model chosen for character cards for fixes
 /// (#446), with that provider's key.
-class OpenRouterCardRepairer implements CardRepairer, SpeechStyleWriter {
+class OpenRouterCardRepairer
+    implements CardRepairer, SpeechStyleWriter, CardDetailWriter {
   /// Every fix through [client] with its default model, as before #446.
   OpenRouterCardRepairer(ChatClient client)
     : this.routed(SingleClientModels(client));
@@ -266,6 +268,18 @@ class OpenRouterCardRepairer implements CardRepairer, SpeechStyleWriter {
       throw await task.explain(error);
     }
     return parseCardRepair(reply, fields, narrative: narrative);
+  }
+
+  @override
+  Future<List<CardRepairSuggestion>> writeDetails(
+    Map<String, dynamic> character,
+    List<CardField> fields,
+  ) async {
+    final id = campaignId;
+    final task = id == null
+        ? await _models.forDefaults(ModelTask.characters)
+        : await _models.forCampaign(id, ModelTask.characters);
+    return requestCardDetails(task, character, fields);
   }
 
   @override
