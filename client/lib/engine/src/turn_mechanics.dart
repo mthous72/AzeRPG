@@ -36,6 +36,7 @@ import 'fight_round.dart'
         rollHealing;
 import 'held_bonuses.dart';
 import 'inventory.dart';
+import 'magic_items.dart';
 import 'mechanics.dart';
 import 'models.dart';
 import 'money_text.dart';
@@ -580,7 +581,8 @@ List<Map<String, dynamic>> answeredHealing(
     amount:
         cost.amount ??
         rollHealing(
-          using,
+          // A staff's healing is the spell it casts.
+          cost.charge == null ? using : 'Cure Wounds',
           seed: checkSeed('$turnId:heal:$index'),
           by: by,
           rules: rules,
@@ -1049,13 +1051,19 @@ MechanicalResult applyMechanicalProposals(
         if (!dose.cost.isFree) {
           pay = () {
             final caster = current[from]!;
-            current[from] = caster.withState(dose.cost.pay(caster.state));
+            current[from] = caster.withState(
+              dose.cost.pay(caster.state, seed: turn.id),
+            );
             changed.add(from);
             if (dose.cost.slot != null) casts[once] = dose.cost.slotLevel;
             final state = current[from]!.state;
             outcomes.add(
               MechanicalOutcome(from, switch (dose.cost) {
                 HealingCost(:final potion?) => '${caster.name} uses $potion.',
+                HealingCost(:final charge?) =>
+                  '${caster.name} uses the ${charge.name} '
+                      '(${chargesLeft(state, charge)} of ${charge.charges} '
+                      'charges left).',
                 HealingCost(:final use?, :final points)
                     when use == layOnHandsResource =>
                   '${caster.name} uses $points of Lay on Hands '
@@ -1184,6 +1192,11 @@ MechanicalResult applyMechanicalProposals(
           return false;
         }
         final mine = item.target == MechanicalTarget.player;
+        // A charge is not the item used up (#1135).
+        if (item.change == itemUsedChange &&
+            magicItem(item.item!)?.charges != null) {
+          return false;
+        }
         if (item.change == itemUsedChange &&
             (harm?.shooters.contains(item.target) ?? false) &&
             ammunitionOf(item.item!) != null) {
@@ -2314,6 +2327,7 @@ _RestChange _readRest(
         reason: 'long rest',
         env: env,
       );
+      after = rechargeItems(after, seed: '$seed');
       final restored = !_same(state, after);
       final from = exhaustionLevelOf(state);
       final to = exhaustionLevelOf(after);

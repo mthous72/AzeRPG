@@ -35,6 +35,7 @@ import 'inventory.dart'
         itemsOf,
         parseItem,
         removeItem;
+import 'magic_items.dart';
 import 'models.dart';
 import 'proposal_applier.dart';
 import 'py_json.dart';
@@ -82,13 +83,38 @@ class FightPlan {
     this.longRange = const {},
     this.gear = const [],
     this.powers = const [],
+    this.attune = const [],
     this.casts = const [],
   });
 
   static const none = FightPlan();
 
+  /// The items the action has someone attune to, or stop (#1135).
+  final List<PlannedAttunement> attune;
+
   /// Who uses a class power this turn (#1132).
   final List<PlannedPower> powers;
+
+  /// This plan without the attunements [action] does not say (see
+  /// [saysAttuning]). Ending one needs no such word.
+  FightPlan heard(String action) => saysAttuning(action)
+      ? this
+      : FightPlan(
+          attacks: attacks,
+          foes: foes,
+          holding: holding,
+          inspire: inspire,
+          attacksNeedCheck: attacksNeedCheck,
+          cover: cover,
+          longRange: longRange,
+          gear: gear,
+          casts: casts,
+          powers: powers,
+          attune: [
+            for (final one in attune)
+              if (!one.on) one,
+          ],
+        );
 
   /// This plan with [name] using [power] too, as the player picked it.
   FightPlan using(String name, String power) => FightPlan(
@@ -101,6 +127,7 @@ class FightPlan {
     longRange: longRange,
     gear: gear,
     casts: casts,
+    attune: attune,
     powers: [
       for (final one in powers)
         if (one.name != name || one.power != power) one,
@@ -209,6 +236,16 @@ class FightPlan {
                 ),
     ];
     return FightPlan(
+      attune: [
+        if (reply['attune'] case final List listed)
+          for (final one in listed.take(maxPlannedGear))
+            if (one is Map && one['on'] is bool)
+              if ((text(one['name'] ?? one['who']), text(one['item'])) case (
+                final name?,
+                final item?,
+              ))
+                (name: name, item: item, on: one['on'] as bool),
+      ],
       powers: [
         if (reply['powers'] case final List listed)
           for (final one in listed.take(maxAttacks))
@@ -425,7 +462,11 @@ class _Form {
     this.strength = false,
     this.ammunition,
     this.note,
+    this.charge,
   });
+
+  /// The item a charge of which pays for it, if one does.
+  final MagicItem? charge;
 
   /// The kind of ammunition each attack takes, where it is counted.
   final String? ammunition;
@@ -455,6 +496,7 @@ class _Form {
     strength: strength,
     ammunition: ammunition,
     note: note,
+    charge: charge,
   );
 
   /// Whether it is an attack using Strength, which a Rage adds to (#1132).
@@ -473,6 +515,7 @@ class _Form {
     count: count * 2,
     ammunition: ammunition,
     note: note,
+    charge: charge,
     ranged: ranged,
     precise: precise,
     slot: slot,
@@ -888,6 +931,17 @@ FightRound rollRound(
     if (form.contest != null) {
       contest(from, targets.first, form);
       return;
+    }
+    if (form.charge case final item?) {
+      final paid = spendCharge(who.state, item, seed: turnId);
+      now[from] = who.withState(paid.state);
+      changed.add(from);
+      shooters.add(from);
+      rolls.add(
+        paid.destroyed
+            ? '${who.name}\'s ${item.name} spends its last charge and is destroyed.'
+            : '${who.name}\'s ${item.name} has ${chargesLeft(paid.state, item)} of ${item.charges} charges left.',
+      );
     }
     if (form.slot case final slot?) {
       now[from] = who.withState(spendResource(who.state, slot, 1));
@@ -1655,6 +1709,18 @@ List<UseOption> useOptions(MechanicalCharacter who, FighterSheet by) {
       enabled: left == null || left > 0,
     ));
   }
+  if (carries(who.state, staffOfHealing)) {
+    final left = chargesLeft(who.state, staffOfHealing);
+    options.add((
+      name: staffOfHealing.name,
+      group: UseGroup.feature,
+      detail: '$left of ${staffOfHealing.charges} charges',
+      enabled:
+          left > 0 &&
+          attunedItems(who.state)
+              .any((one) => magicItem(one) == staffOfHealing),
+    ));
+  }
   // Class powers, greyed out when they cannot be used (#1132).
   final usable = powersOf(who, sheet, null);
   for (final (power, key, level, resource) in const [
@@ -1689,7 +1755,11 @@ class HealingCost {
     this.slotLevel = 0,
     this.points = 1,
     this.amount,
+    this.charge,
   });
+
+  /// The item a charge of which pays for it (#1135), or null.
+  final MagicItem? charge;
 
   static const none = HealingCost();
 
@@ -1711,12 +1781,16 @@ class HealingCost {
   /// Hands, or null.
   final int? amount;
 
-  bool get isFree => slot == null && potion == null && use == null;
+  bool get isFree =>
+      slot == null && potion == null && use == null && charge == null;
 
   /// [state] with the cost paid. A slot or potion that has gone since it was
   /// checked is left as it is.
-  MechanicalState pay(MechanicalState state) {
+  MechanicalState pay(MechanicalState state, {String seed = ''}) {
     var after = state;
+    if (charge case final item?) {
+      after = spendCharge(after, item, seed: seed).state;
+    }
     for (final (key, count) in [(slot, 1), (use, points)]) {
       if (key != null && (after.remainingResources[key] ?? 0) >= count) {
         after = spendResource(after, key, count);
@@ -1839,6 +1913,17 @@ HealingCost healingCost(
       throw const ProposalRejection('no use of Channel Divinity is left');
     }
     return HealingCost(use: key);
+  }
+  // Cure Wounds from a Staff of Healing, for one charge (#1135).
+  if (name == 'staff of healing') {
+    if (!attunedItems(who.state)
+        .any((one) => magicItem(one) == staffOfHealing)) {
+      throw const ProposalRejection('they are not attuned to that staff');
+    }
+    if (chargesLeft(who.state, staffOfHealing) < 1) {
+      throw const ProposalRejection('no charge is left in the staff');
+    }
+    return const HealingCost(charge: staffOfHealing, slotLevel: 1);
   }
   if (_healingSpells[name] case final level?) {
     if (sheet == null) return HealingCost.none;
@@ -2075,6 +2160,24 @@ _Form _formOf(
       dc: 8 + body + proficiency,
     );
   }
+  // A Wand of Magic Missiles casts it for a charge (#1135). One who rages
+  // casts nothing.
+  String? spentWand;
+  if (!who.creature &&
+      !isRaging(who.state) &&
+      wanted.contains('wand') &&
+      carries(who.state, wandOfMagicMissiles)) {
+    if (chargesLeft(who.state, wandOfMagicMissiles) > 0) {
+      return _Form(
+        name: wandOfMagicMissiles.name,
+        damage: const Dice(1, 4, 1),
+        type: 'force',
+        count: 3,
+        charge: wandOfMagicMissiles,
+      );
+    }
+    spentWand = '${who.name}\'s ${wandOfMagicMissiles.name} has no charges.';
+  }
   // One who rages casts no spell.
   final spell = isRaging(who.state)
       ? null
@@ -2184,7 +2287,9 @@ _Form _formOf(
               name.contains(wanted) ||
               _isNamed(one.$1, wanted);
   }).firstOrNull;
-  _Form told(_Form one) => dry == null
+  _Form told(_Form one) => spentWand != null
+      ? one.noted(spentWand)
+      : dry == null
       ? one
       : one.noted(
           '${who.name} has no ${dry.$2}s for the ${dry.$1}, and uses '

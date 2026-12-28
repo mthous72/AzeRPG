@@ -1078,8 +1078,11 @@ class DeviceTurnEngine {
     // The dice given this turn, and the one its check used, come first
     // (#1086).
     // What the action puts on or takes off counts from here on.
-    final dressed = await _look(context)
-        .equip(loaded?.characters ?? const {}, plan);
+    final dressed = await _look(context).equip(
+      loaded?.characters ?? const {},
+      plan,
+      fighting: fight?.standing.isNotEmpty ?? false,
+    );
     final gifts = _look(context).inspire(dressed.characters, plan);
     final people = {
       for (final MapEntry(:key, :value) in gifts.characters.entries)
@@ -1645,6 +1648,11 @@ class DeviceTurnEngine {
       );
       if (can.isNotEmpty) powers[one.name] = can;
     }
+    // Who has an item to attune to, or is attuned (#1135).
+    final attunable = [
+      for (final (key: _, :one) in party)
+        if (one.sheet != null) ?attunementChoices(one),
+    ];
     // Who is friendly or hostile enough to change a roll to sway them (#1131).
     // Not in a fight, nor with no player character to be swayed by.
     final attitudes = gameMaster || StoryLookup(existing).foes.isNotEmpty
@@ -1736,6 +1744,7 @@ class DeviceTurnEngine {
         if (held.isNotEmpty) escapeRequest(held),
         if (attitudes.isNotEmpty) swayRequest([...attitudes.keys]),
         if (powers.isNotEmpty) powerRequest(powers),
+        if (attunable.isNotEmpty) attunementRequest(attunable),
       ].join('\n\n'),
       inFight: foes.isNotEmpty,
       playerInput: playerInput,
@@ -1775,7 +1784,7 @@ class DeviceTurnEngine {
         ending: lettingGo(playerInput, [
           for (final one in casters) ?one.holding,
         ]),
-      );
+      )?.heard(playerInput);
       changed = readStanding(
         reply.text,
         known: standing,
@@ -1978,7 +1987,11 @@ class DeviceTurnEngine {
     }
     // The one who rolls, as this turn has them: awake after a death save that
     // woke them, and with what the action puts on or takes off.
-    final dressed = await orNull(() => _look(context).equip(present, plan));
+    final dressed = await orNull(
+      () => _look(
+        context,
+      ).equip(present, plan, fighting: StoryLookup(existing).foes.isNotEmpty),
+    );
     final rolling = (dressed?.characters ?? present).entries
         .where(
           (entry) => actor == null
