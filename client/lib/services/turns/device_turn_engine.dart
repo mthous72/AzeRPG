@@ -10,13 +10,11 @@ import '../engine_campaign.dart';
 import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database.dart';
-import '../srd_monsters_loader.dart';
-import '../srd_rules_loader.dart';
-import '../srd_spell_damage_loader.dart';
 import 'campaign_opening.dart';
 import 'current_place.dart';
 import 'local_turn_store.dart';
 import 'turn_context.dart';
+import 'turn_lookup.dart';
 import 'turn_provider.dart';
 
 export '../engine_campaign.dart' show enginePromptSettings;
@@ -80,6 +78,9 @@ class DeviceTurnEngine {
       "This campaign's saved data could not be read.";
 
   final LocalTurnStore _store;
+
+  CharacterLookup _look(TurnContext context) =>
+      CharacterLookup(context, _store.engineState, env);
   final EngineEnv env;
 
   /// Whether this build offers Explicit mode (#676); without it, a
@@ -409,7 +410,8 @@ class DeviceTurnEngine {
     final sticky = NamesInPlay.find(_stickyText(history), playNames);
     // Computed once for the four fact sections below (#588).
     final sentPinned = sentPinnedFacts(facts, names);
-    final current = latestPlaceId(existing);
+    final past = StoryLookup(existing);
+    final current = past.placeId;
     final focus = places == null
         ? null
         : (current != null && places[current] != null
@@ -540,7 +542,7 @@ class DeviceTurnEngine {
         hazards: fight == null
             ? null
             : hazardsHereText(
-                hazardsAt(switch (savedHazards(existing, placeKey: placeKey)) {
+                hazardsAt(switch (past.hazards) {
                   final known => hazard?.after(known) ?? known,
                 }, current),
               ),
@@ -548,17 +550,14 @@ class DeviceTurnEngine {
         features: fight == null
             ? null
             : featuresHereText(
-                featuresAt(switch (savedFeatures(
-                  existing,
-                  placeKey: placeKey,
-                )) {
+                featuresAt(switch (past.features) {
                   final known => feature?.after(known) ?? known,
                 }, current),
               ),
         standing: opening
             ? ''
             : standingText(
-                withStanding(savedStanding(existing), standing ?? const []),
+                withStanding(past.standing, standing ?? const []),
                 action: playerInput,
                 here: current == null ? null : places?[current]?.name,
                 party: [?user?.name],
@@ -586,13 +585,11 @@ class DeviceTurnEngine {
                       : switch (saves
                             .where((roll) => roll.characterId == null)
                             .firstOrNull) {
-                          final roll? when fight == null =>
-                            (await _mechanicalCharacter(
-                              context,
-                              user,
-                            )).withState(roll.state),
+                          final roll? when fight == null => (await _look(
+                            context,
+                          ).characterOf(user)).withState(roll.state),
                           _ => _fought(
-                            await _mechanicalCharacter(context, user),
+                            await _look(context).characterOf(user),
                             fight,
                           ),
                         },
@@ -600,7 +597,7 @@ class DeviceTurnEngine {
                       ? null
                       : _fought(
                           _savedState(
-                            await _mechanicalCharacter(context, npc),
+                            await _look(context).characterOf(npc),
                             saves,
                             npc.id,
                           ),
@@ -612,7 +609,7 @@ class DeviceTurnEngine {
                     for (final other in cast)
                       _fought(
                         _savedState(
-                          await _mechanicalCharacter(context, other.character),
+                          await _look(context).characterOf(other.character),
                           saves,
                           other.character.id,
                         ),
@@ -859,15 +856,15 @@ class DeviceTurnEngine {
     // Nothing else comes while a fight is on (#1081), unless asked for.
     if (!requested &&
         !context.narrative &&
-        (plan.foes.isNotEmpty || savedFight(existing) != null)) {
+        (plan.foes.isNotEmpty || StoryLookup(existing).fight != null)) {
       return EncounterRoll(scene: scene, score: score);
     }
     if (scene == null && !requested) return const EncounterRoll();
     return rollEncounter(
       scene,
       turnId,
-      monsters: await _monsters(),
-      level: await _playerLevel(context),
+      monsters: await _look(context).srdMonsters(),
+      level: await _look(context).playerLevel(),
       requested: requested,
     ).scored(score);
   }
@@ -926,7 +923,7 @@ class DeviceTurnEngine {
       hazard,
       // One with no sheet or state rolls with scores of 10.
       stats:
-          await _orNull(() => _checkStats(context, struck.characterId)) ??
+          await orNull(() => _look(context).statsOf(struck.characterId)) ??
           CheckStats.none,
       rules: context.engineRules,
       turnId: turnId,
@@ -982,7 +979,7 @@ class DeviceTurnEngine {
     List<DeathSaveRoll> deathSaves = const [],
   }) async {
     if (context.narrative) return null;
-    final before = savedFight(existing);
+    final before = StoryLookup(existing).fight;
     final taken = _characterNames(context);
     final joining = plan?.foes ?? const <PlannedFoe>[];
     var fight = fightAtStart(
@@ -990,15 +987,16 @@ class DeviceTurnEngine {
       null,
       taken: taken,
       joining: joining,
-      monsters: joining.isEmpty ? const [] : await _monsters(),
-      level: joining.isEmpty ? null : await _playerLevel(context),
+      monsters: joining.isEmpty ? const [] : await _look(context).srdMonsters(),
+      level: joining.isEmpty ? null : await _look(context).playerLevel(),
     );
-    final loaded = await _orNull(() => _targets(context, deathSaves));
+    final loaded = await orNull(() => _targets(context, deathSaves));
     // The dice given this turn, and the one its check used, come first
     // (#1086).
     // What the action puts on or takes off counts from here on.
-    final dressed = await _equip(context, loaded?.characters ?? const {}, plan);
-    final gifts = _inspire(context, dressed.characters, plan);
+    final dressed = await _look(context)
+        .equip(loaded?.characters ?? const {}, plan);
+    final gifts = _look(context).inspire(dressed.characters, plan);
     final people = {
       for (final MapEntry(:key, :value) in gifts.characters.entries)
         key: value.characterId == check?.bonusUsedBy
@@ -1018,7 +1016,7 @@ class DeviceTurnEngine {
         key: key,
         characters: people,
         turnId: turnId,
-        level: await _playerLevel(context),
+        level: await _look(context).playerLevel(),
         drawn: drawn,
         npcsDie: context.campaign.isGameMaster,
         engineRules: context.engineRules,
@@ -1061,7 +1059,7 @@ class DeviceTurnEngine {
     // Each takes their place in the order as they come into the fight (#1116).
     Future<Fight?> inOrder(Fight? now) async {
       if (now == null || now.standing.isEmpty || loaded == null) return now;
-      final fighters = await _fighters(context, people);
+      final fighters = await _look(context).fightersOf(people);
       return rollInitiative(now, {
         for (final MapEntry(:key, :value) in people.entries)
           value.name: fighters[key]!.stats.modifier('dexterity'),
@@ -1075,8 +1073,8 @@ class DeviceTurnEngine {
         loaded != null &&
         (plan.attacks.isNotEmpty || (fight?.standing.isNotEmpty ?? false))) {
       final gameMaster = context.campaign.isGameMaster;
-      final rules = await _rules();
-      final spells = await _spells();
+      final rules = await _look(context).srdRules();
+      final spells = await _look(context).srdSpells();
       final rolled = rollRound(
         plan,
         fight: fight,
@@ -1087,7 +1085,7 @@ class DeviceTurnEngine {
           for (final foe in fight?.standing ?? const <Foe>[])
             foe.name: foe.character(env),
         },
-        sheets: await _fighters(context, people),
+        sheets: await _look(context).fightersOf(people),
         turnId: turnId,
         rules: rules,
         spells: spells,
@@ -1163,121 +1161,6 @@ class DeviceTurnEngine {
     );
   }
 
-  /// [characters] with what [plan] has them put on or take off, those it
-  /// changed, and a line for each change. An item nobody carries, or one that is
-  /// as the plan says already, changes nothing.
-  Future<
-    ({
-      Map<String, MechanicalCharacter> characters,
-      Set<String> changed,
-      List<String> lines,
-    })
-  >
-  _equip(
-    TurnContext context,
-    Map<String, MechanicalCharacter> characters,
-    FightPlan? plan,
-  ) async {
-    final after = {...characters};
-    final changed = <String>{};
-    final lines = <String>[];
-    for (final (:name, :item, :on) in plan?.gear ?? const <PlannedGear>[]) {
-      final wanted = name.toLowerCase();
-      final found = after.entries
-          .where(
-            (entry) =>
-                entry.key.toLowerCase() == wanted ||
-                entry.value.name.trim().toLowerCase() == wanted,
-          )
-          .firstOrNull;
-      if (found == null || found.value.sheet == null) continue;
-      final before = found.value;
-      final String carried;
-      try {
-        carried = carriedName(before.state, item);
-      } on InventoryRejection {
-        continue;
-      }
-      if (before.wears(carried) == on) continue;
-      after[found.key] = before.withState(
-        withGear(before.state, carried, worn: on),
-      );
-      changed.add(found.key);
-      lines.add(gearLine(before.name, carried, on: on));
-    }
-    for (final key in changed) {
-      final one = after[key]!;
-      after[key] = await _characterWith(
-        context,
-        id: one.characterId,
-        name: one.name,
-        state: await _withWornArmor(context, one.characterId, one.state),
-      );
-    }
-    return (characters: after, changed: changed, lines: lines);
-  }
-
-  /// What [plan]'s uses of Bardic Inspiration do to [characters] (#1086). The
-  /// same for the same turn, so the check and the round agree on it.
-  static InspirationResult _inspire(
-    TurnContext context,
-    Map<String, MechanicalCharacter> characters,
-    FightPlan? plan,
-  ) => giveInspiration(
-    plan?.inspire ?? const [],
-    characters,
-    bardLevels: _bardLevels(context, characters),
-  );
-
-  /// The bard levels of those of [characters] who have any.
-  static Map<String, int> _bardLevels(
-    TurnContext context,
-    Map<String, MechanicalCharacter> characters,
-  ) => {
-    for (final MapEntry(:key, :value) in characters.entries)
-      if (bardLevelOf(characterSheetOf(context.card(value.characterId)))
-          case final level when level > 0)
-        key: level,
-  };
-
-  /// What the engine rolls each of [characters]' attacks and healing with.
-  Future<Map<String, FighterSheet>> _fighters(
-    TurnContext context,
-    Map<String, MechanicalCharacter> characters,
-  ) async {
-    final fighters = <String, FighterSheet>{};
-    for (final MapEntry(:key, :value) in characters.entries) {
-      if (value.creature) continue;
-      final sheet = await _sheet(context, value.characterId, value.state);
-      fighters[key] = FighterSheet(
-        sheet: sheet,
-        stats: CheckStats.of(value.state, sheet: sheet),
-      );
-    }
-    return fighters;
-  }
-
-  /// [characterId]'s sheet with what they wear and hold in [state], or null
-  /// without one: the one a turn's rolls and prompt read.
-  Future<CharacterSheet?> _sheet(
-    TurnContext context,
-    String characterId,
-    MechanicalState state,
-  ) async {
-    final sheet = characterSheetOf(context.card(characterId));
-    if (sheet == null || state.gearWorn.isEmpty) return sheet;
-    return wornSheet(sheet, state, rules: await _rules());
-  }
-
-  /// What the player has not been told of the traps and secrets: a check
-  /// decision is told of those, and a record is not to repeat it (ADR-006).
-  static List<String> _hiddenHere(List<Map<String, dynamic>> existing) => [
-    for (final one in savedHazards(existing, placeKey: placeKey))
-      if (one.state == HazardState.armed) one.name,
-    for (final one in savedFeatures(existing, placeKey: placeKey))
-      if (one.kind == FeatureKind.secret && !one.done) ...[one.name, one.opens],
-  ];
-
   /// [character] as this turn's attacks left them (#1081).
   static MechanicalCharacter _fought(
     MechanicalCharacter character,
@@ -1287,43 +1170,6 @@ class DeviceTurnEngine {
           .where((after) => after.characterId == character.characterId)
           .firstOrNull ??
       character;
-
-  /// The listed creatures, or none when they cannot be read: the narration
-  /// then chooses, and a foe gets ordinary numbers.
-  Future<List<SrdMonster>> _monsters() async {
-    try {
-      return await SrdMonstersLoader.shared.load();
-    } catch (_) {
-      return const [];
-    }
-  }
-
-  /// The SRD rules, or null when they cannot be read: an attack is then
-  /// unarmed, and the turn goes on.
-  Future<SrdRules?> _rules() async {
-    try {
-      return await SrdRulesLoader.shared.load();
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// The damage of spells, or none when it cannot be read.
-  Future<List<SpellDamage>> _spells() async {
-    try {
-      return await SrdSpellDamageLoader.shared.load();
-    } catch (_) {
-      return const [];
-    }
-  }
-
-  Future<int?> _playerLevel(TurnContext context) async =>
-      switch (context.user) {
-        final user? => (await _orNull(
-          () => _mechanicalState(context, user.id),
-        ))?.level,
-        null => null,
-      };
 
   /// The names no foe of a fight may have (#1081).
   static List<String> _characterNames(TurnContext context) => [
@@ -1384,7 +1230,7 @@ class DeviceTurnEngine {
   /// The model chooses only the kind of check, the ability and a
   /// difficulty; the engine sets the target number and the bonus, and
   /// rolls. The bonus comes from the character's current numbers (see
-  /// [_checkStats] and `checkRequest`, #565): a skill or saving throw adds
+  /// `CharacterLookup.statsOf` and `checkRequest`, #565): a skill or saving throw adds
   /// its total from the current card, Expertise and overrides included, a
   /// skill using its own ability; an ability check adds the ability's
   /// modifier (from a score of 10 when none is recorded). The dice depend
@@ -1437,10 +1283,10 @@ class DeviceTurnEngine {
     // A character at 0 hit points cannot act: the model is not offered them,
     // and a check it names for one anyway rolls nothing (#858).
     final down = gameMaster
-        ? await _orNull(
+        ? await orNull(
                 () async => {
                   for (final character in cast)
-                    if (isDown(await _mechanicalState(context, character.id)))
+                    if (isDown(await _look(context).stateOf(character.id)))
                       character.name,
                 },
               ) ??
@@ -1448,12 +1294,12 @@ class DeviceTurnEngine {
         : const <String>{};
     if (gameMaster && down.length == cast.length) return null;
     // The check is decided without what could not be read.
-    final read = await _orNull(
+    final read = await orNull(
       () async => (
         outlinePosition(await _store.engineState.approvedOutline(campaign.id)),
         gameMaster
             ? CheckStats.none
-            : await _checkStats(context, campaign.userCharacterId),
+            : await _look(context).statsOf(campaign.userCharacterId),
       ),
     );
     final position = read?.$1;
@@ -1467,10 +1313,11 @@ class DeviceTurnEngine {
     // Who is a bard and who holds a die (#1086): only then is a player
     // story's model asked for them, and whether a companion makes the check.
     final present =
-        (await _orNull(() => _targets(context, deathSaves)))?.characters ??
+        (await orNull(() => _targets(context, deathSaves)))?.characters ??
         const <String, MechanicalCharacter>{};
     final bards = [
-      for (final key in _bardLevels(context, present).keys) present[key]!.name,
+      for (final key in _look(context).bardLevels(present).keys)
+        present[key]!.name,
     ];
     final companions = [
       if (!gameMaster)
@@ -1502,20 +1349,12 @@ class DeviceTurnEngine {
           ),
     ];
     // The turn's attacks are asked for in the same reply (#1081).
-    final foes = savedFight(existing)?.standing ?? const <Foe>[];
+    final past = StoryLookup(existing);
+    final foes = past.foes;
     // Those a trap or hazard here could meet (#1128).
-    final hazards = hazardsAt(
-      savedHazards(existing, placeKey: placeKey),
-      latestPlaceId(existing),
-    );
+    final hazards = past.hazardsHere;
     // The locks still shut here, and the secrets still hidden.
-    final features = [
-      for (final one in featuresAt(
-        savedFeatures(existing, placeKey: placeKey),
-        latestPlaceId(existing),
-      ))
-        if (!one.done) one,
-    ];
+    final features = past.featuresHere;
     final locks = features.where((one) => one.kind == FeatureKind.lock);
     // What the story says of keys, never the player's own lines.
     final keys = locks.isEmpty
@@ -1530,12 +1369,12 @@ class DeviceTurnEngine {
                 stripSpeakerTags(_text(turn['narration'])),
             ],
             [campaign.premise],
-            await _orNull(() => _knownFacts(context)) ?? const [],
+            await orNull(() => _knownFacts(context)) ?? const [],
           ], locks: locks);
     final lastNarration = existing.isEmpty
         ? ''
         : stripSpeakerTags(_text(existing.last['narration']));
-    final standing = savedStanding(existing);
+    final standing = past.standing;
     final messages = checkDecisionMessages(
       fighting: [
         // First: it is about what came before the action, and after the others
@@ -1602,7 +1441,7 @@ class DeviceTurnEngine {
         known: standing,
         said: lastNarration,
         player: context.user?.name,
-        hidden: _hiddenHere(existing),
+        hidden: past.hidden,
       );
       trace.hazardMet = '';
       met = HazardAnswer.read(
@@ -1740,7 +1579,7 @@ class DeviceTurnEngine {
       actor = npc.name;
       // An NPC with no sheet or state rolls with scores of 10.
       stats =
-          await _orNull(() => _checkStats(context, npc.id)) ?? CheckStats.none;
+          await orNull(() => _look(context).statsOf(npc.id)) ?? CheckStats.none;
     } else if (decision.characterUnknown) {
       // As above: not the player's roll either (#1086).
       trace.checkActorUnknown = true;
@@ -1752,11 +1591,11 @@ class DeviceTurnEngine {
       }
       actor = companion.name;
       stats =
-          await _orNull(() => _checkStats(context, companion.characterId)) ??
+          await orNull(() => _look(context).statsOf(companion.characterId)) ??
           CheckStats.none;
     }
     // What the action puts on or takes off counts for its own check.
-    final dressed = await _orNull(() => _equip(context, present, plan));
+    final dressed = await orNull(() => _look(context).equip(present, plan));
     if (dressed != null && dressed.changed.isNotEmpty) {
       final changed = [
         for (final key in dressed.changed)
@@ -1768,7 +1607,8 @@ class DeviceTurnEngine {
       if (changed != null) {
         stats = CheckStats.of(
           changed.state,
-          sheet: await _sheet(context, changed.characterId, changed.state),
+          sheet: await _look(context)
+              .sheetOf(changed.characterId, changed.state),
         );
       }
     }
@@ -1789,7 +1629,8 @@ class DeviceTurnEngine {
     };
     // A die the character holds, one given this turn too, is rolled when the
     // check fails and could still succeed (#1086).
-    final roller = _inspire(context, dressed?.characters ?? present, plan)
+    final roller = _look(context)
+        .inspire(dressed?.characters ?? present, plan)
         .characters
         .entries
         .where(
@@ -1980,9 +1821,7 @@ class DeviceTurnEngine {
           context.user != null;
       final offered = beatId == null || !relationship
           ? null
-          : await _orNull(
-              () => _store.engineState.approvedOutline(campaign.id),
-            );
+          : await orNull(() => _store.engineState.approvedOutline(campaign.id));
       final judged = applyJudge(
         proposals,
         judge,
@@ -2073,10 +1912,10 @@ class DeviceTurnEngine {
                 turn.proposedUpdates.any(
                   (proposal) => proposal.type == fightProposal,
                 )
-                ? await _monsters()
+                ? await _look(context).srdMonsters()
                 : const [],
             taken: _characterNames(context),
-            level: await _playerLevel(context),
+            level: await _look(context).playerLevel(),
           );
     var mechanics = narrative
         ? null
@@ -2155,13 +1994,14 @@ class DeviceTurnEngine {
       deathSaves: saves,
       turnId: turn.id,
     );
+    final past = StoryLookup(existing);
     // The traps the story set (#1128), at the place the turn ended at. The
     // player is told of none.
     final hazards = narrative
         ? const HazardChanges()
         : setHazards(
             turn,
-            known: savedHazards(existing, placeKey: placeKey),
+            known: past.hazards,
             placeId: move.placeId,
             changed: {
               // One nobody set has no ID, and is not kept.
@@ -2176,8 +2016,8 @@ class DeviceTurnEngine {
         ? const FeatureChanges()
         : setFeatures(
             turn,
-            known: savedFeatures(existing, placeKey: placeKey),
-            fromId: latestPlaceId(existing),
+            known: past.features,
+            fromId: past.placeId,
             placeId: move.placeId,
             tried: feature?.feature.id,
             succeeded: feature?.success ?? false,
@@ -2186,10 +2026,10 @@ class DeviceTurnEngine {
     // narration, then what this reply reports of its own.
     final told = proposedStanding(
       turn.proposedUpdates,
-      known: withStanding(savedStanding(existing), standing ?? const []),
+      known: withStanding(past.standing, standing ?? const []),
       said: turn.narration,
       player: context.user?.name,
-      hidden: _hiddenHere(existing),
+      hidden: past.hidden,
     );
     final stands = [...?standing, ...told.changes];
     final shownWarnings = [
@@ -2375,7 +2215,7 @@ class DeviceTurnEngine {
     );
     if (encounter?.requested ?? false) {
       // The turn is saved: failing to clear the request must not fail it.
-      await _orNull(() async => _store.encounterDone(campaign.id));
+      await orNull(() async => _store.encounterDone(campaign.id));
     }
     if (opening != null) trace.opening = opening;
     trace.beatAdvanced = advance?.changed ?? false;
@@ -2475,7 +2315,7 @@ class DeviceTurnEngine {
     LocationChanges places,
   ) async {
     // LocationMapError is an EngineValueError.
-    return await _orNull(() async {
+    return await orNull(() async {
           var map = places.map;
           if (map == null) {
             final stored = await _store.engineState.locations(campaign.id);
@@ -2501,7 +2341,7 @@ class DeviceTurnEngine {
   /// it has none or they cannot be read or do not fit together. The prompt
   /// then lists no places, and the turn goes on.
   // LocationMapError is an EngineValueError.
-  Future<LocationMap?> _placeMap(String campaignId) => _orNull(() async {
+  Future<LocationMap?> _placeMap(String campaignId) => orNull(() async {
     final places = await _store.engineState.locations(campaignId);
     return places.isEmpty ? null : LocationMap(places);
   });
@@ -2519,7 +2359,7 @@ class DeviceTurnEngine {
     )) {
       return const LocationChanges();
     }
-    return await _orNull(
+    return await orNull(
           () async => applyLocationProposals(
             turn,
             existing: await _store.engineState.locations(campaign.id),
@@ -2580,7 +2420,7 @@ class DeviceTurnEngine {
   /// which gives no warning of its own.
   Future<MechanicalCharacter?> _continuity(TurnContext context) async =>
       switch (context.user) {
-        final user? => await _orNull(() => _mechanicalCharacter(context, user)),
+        final user? => await orNull(() => _look(context).characterOf(user)),
         null => null,
       };
 
@@ -2652,7 +2492,7 @@ class DeviceTurnEngine {
     OutlineAdvance? advance, {
     bool milestone = false,
   }) async {
-    final position = await _orNull(
+    final position = await orNull(
       () async => outlinePosition(
         await _store.engineState.approvedOutline(turn.campaignId),
       ),
@@ -2677,7 +2517,7 @@ class DeviceTurnEngine {
     TurnContext context,
     CastCharacter other,
   ) async {
-    final state = await _mechanicalState(context, other.character.id);
+    final state = await _look(context).stateOf(other.character.id);
     return other.member.withLines(
       currentActivity: state.currentActivity,
       pursuit: state.pursuit,
@@ -2705,7 +2545,7 @@ class DeviceTurnEngine {
       members.add(
         after != null && after.characterId == other.character.id
             ? after
-            : await _mechanicalCharacter(context, other.character),
+            : await _look(context).characterOf(other.character),
       );
     }
     return applyCastActivity(turn, members);
@@ -2739,7 +2579,7 @@ class DeviceTurnEngine {
       for (final one in unclearHealing(
         proposals,
         loaded.characters,
-        await _fighters(context, loaded.characters),
+        await _look(context).fightersOf(loaded.characters),
       ))
         // Not what was already used (#1317).
         if (picked == null ||
@@ -2780,9 +2620,11 @@ class DeviceTurnEngine {
     final gameMaster = context.campaign.isGameMaster;
     // As this turn's attacks left them (#1081).
     final saved = {...loaded.saved, ...?round?.changed};
-    final level = context.user == null ? null : await _playerLevel(context);
+    final level = context.user == null
+        ? null
+        : await _look(context).playerLevel();
     final characters = {...loaded.characters, ...?round?.characters};
-    final fighters = await _fighters(context, characters);
+    final fighters = await _look(context).fightersOf(characters);
     final heals = turn.proposedUpdates.any(
       (proposal) => proposal.payload['change'] == MechanicalChangeType.healing,
     );
@@ -2801,7 +2643,9 @@ class DeviceTurnEngine {
     final sourced = turn.proposedUpdates.any(
       (proposal) => proposal.payload['from'] != null,
     );
-    final rules = heals || trades || sourced ? await _rules() : null;
+    final rules = heals || trades || sourced
+        ? await _look(context).srdRules()
+        : null;
     characters.addAll({for (final foe in foes) foe.name: foe.character(env)});
     final foeSaves = {
       for (final foe in [...?fight?.fight?.foes, ...foes]) foe.name: foe.saves,
@@ -2826,7 +2670,7 @@ class DeviceTurnEngine {
         turnId: turn.id,
         clock: _minutes(clock),
         bonus: (target, ability) =>
-            _saveBonus(target, ability, fighters, foeSaves),
+            CharacterLookup.saveBonus(target, ability, fighters, foeSaves),
         spellDc: (from, target) {
           for (final MapEntry(:key, :value) in fighters.entries) {
             if (key == target) continue;
@@ -2885,19 +2729,6 @@ class DeviceTurnEngine {
   static int _minutes(WorldClock clock) =>
       (clock.day - 1) * 24 * 60 + clock.minute;
 
-  static int _saveBonus(
-    String target,
-    String ability,
-    Map<String, FighterSheet> fighters,
-    Map<String, List<int>> foeSaves,
-  ) {
-    if (foeSaves[target] case final saves?) {
-      return saves.elementAtOrNull(checkAbilities.indexOf(ability)) ?? 0;
-    }
-    final stats = fighters[target]?.stats;
-    return stats?.save(ability) ?? stats?.modifier(ability) ?? 0;
-  }
-
   /// [mechanics] after the turn's end has run down each timed condition
   /// (#1123): a repeat save, or its time running out.
   Future<MechanicalResult?> _tickConditions(
@@ -2920,7 +2751,7 @@ class DeviceTurnEngine {
     if (characters.values.every((one) => one.state.conditionTimers.isEmpty)) {
       return mechanics;
     }
-    final fighters = await _fighters(context, characters);
+    final fighters = await _look(context).fightersOf(characters);
     final foeSaves = {
       for (final foe in fight?.fight?.foes ?? const <Foe>[])
         foe.name: foe.saves,
@@ -2936,7 +2767,8 @@ class DeviceTurnEngine {
         turnId: turnId,
         clock: _minutes(clock),
         moved: moved,
-        bonus: (ability) => _saveBonus(key, ability, fighters, foeSaves),
+        bonus: (ability) =>
+            CharacterLookup.saveBonus(key, ability, fighters, foeSaves),
         rules: context.engineRules,
         env: env,
       );
@@ -3068,71 +2900,19 @@ class DeviceTurnEngine {
     );
   }
 
-  /// The characters a turn's mechanical changes may name, by
-  /// `MechanicalTarget` or name, as [deathSaves] left them, and the keys of
-  /// those that rolled one. Null when a character cannot be read.
+  /// The turn's characters as [deathSaves] left them (see
+  /// [CharacterLookup.people]), with what the player used already done
+  /// (#1317).
   Future<({Map<String, MechanicalCharacter> characters, Set<String> saved})?>
   _targets(TurnContext context, List<DeathSaveRoll> deathSaves) async {
-    final loaded = await _storedTargets(context, deathSaves);
+    final loaded = await _look(context).people(deathSaves);
     final done = used;
     if (loaded == null || done == null) return loaded;
-    // What the player used is done before anything else (#1317).
     for (final key in done.changed) {
       loaded.characters[key] = done.characters[key]!;
       loaded.saved.add(key);
     }
     return loaded;
-  }
-
-  Future<({Map<String, MechanicalCharacter> characters, Set<String> saved})?>
-  _storedTargets(TurnContext context, List<DeathSaveRoll> deathSaves) async {
-    final user = context.user;
-    final npc = context.npc;
-    final gameMaster = context.campaign.isGameMaster;
-    // A campaign with no primary NPC (#432) has no "npc" target; one whose
-    // named NPC is gone, or cannot be read, changes nothing.
-    if ((user == null && !gameMaster) ||
-        (context.campaign.primaryNpcId != null && npc == null)) {
-      return null;
-    }
-    final Map<String, MechanicalCharacter> characters;
-    final saved = <String>{};
-    if (gameMaster) {
-      Future<MechanicalCharacter> read(Character character) async {
-        final loaded = await _mechanicalCharacter(context, character);
-        final roll = deathSaves
-            .where((roll) => roll.characterId == character.id)
-            .firstOrNull;
-        if (roll == null) return loaded;
-        saved.add(character.name);
-        return loaded.withState(roll.state);
-      }
-
-      characters = {
-        if (npc != null) npc.name: await read(npc),
-        for (final other in context.cast)
-          other.character.name: await read(other.character),
-      };
-    } else {
-      final player = await _mechanicalCharacter(context, user!);
-      final roll = deathSaves
-          .where((roll) => roll.characterId == null)
-          .firstOrNull;
-      if (roll != null) saved.add(MechanicalTarget.player);
-      characters = {
-        MechanicalTarget.player: roll == null
-            ? player
-            : player.withState(roll.state),
-        if (npc != null)
-          MechanicalTarget.npc: await _mechanicalCharacter(context, npc),
-        for (final other in context.cast)
-          other.character.name: await _mechanicalCharacter(
-            context,
-            other.character,
-          ),
-      };
-    }
-    return (characters: characters, saved: saved);
   }
 
   /// What the player picked for this turn, and what using it did (#1317).
@@ -3150,16 +2930,16 @@ class DeviceTurnEngine {
   }) async {
     if (context.narrative || context.campaign.isGameMaster) return null;
     used = null;
-    final loaded = await _orNull(() => _targets(context, deathSaves));
+    final loaded = await orNull(() => _targets(context, deathSaves));
     if (loaded?.characters[MechanicalTarget.player] == null) return null;
-    final fighters = await _fighters(context, loaded!.characters);
+    final fighters = await _look(context).fightersOf(loaded!.characters);
     final result = applyItemUse(
       use,
       loaded.characters,
       campaignId: context.campaign.id,
       turnId: turnId,
       by: fighters[MechanicalTarget.player] ?? const FighterSheet(),
-      rules: await _rules(),
+      rules: await _look(context).srdRules(),
       env: env,
     );
     picked = use;
@@ -3174,9 +2954,9 @@ class DeviceTurnEngine {
     if (context.narrative || context.campaign.isGameMaster || user == null) {
       return null;
     }
-    return _orNull(() async {
-      final player = await _mechanicalCharacter(context, user);
-      final sheet = await _sheet(context, user.id, player.state);
+    return orNull(() async {
+      final player = await _look(context).characterOf(user);
+      final sheet = await _look(context).sheetOf(user.id, player.state);
       final options = useOptions(
         player,
         FighterSheet(
@@ -3217,8 +2997,8 @@ class DeviceTurnEngine {
     final rolls = <DeathSaveRoll>[];
     final dying = [?context.npc, for (final c in context.cast) c.character];
     for (final character in dying) {
-      final roll = await _orNull(() async {
-        final loaded = await _mechanicalCharacter(context, character);
+      final roll = await orNull(() async {
+        final loaded = await _look(context).characterOf(character);
         return rollDeathSave(
           loaded.name,
           loaded.state,
@@ -3251,8 +3031,8 @@ class DeviceTurnEngine {
     if (context.narrative || context.campaign.isGameMaster || user == null) {
       return null;
     }
-    return _orNull(() async {
-      final player = await _mechanicalCharacter(context, user);
+    return orNull(() async {
+      final player = await _look(context).characterOf(user);
       return isDead(player.state) ? player.name : null;
     });
   }
@@ -3264,8 +3044,8 @@ class DeviceTurnEngine {
   }) async {
     final user = context.user;
     if (context.narrative || user == null) return null;
-    return _orNull(() async {
-      final player = await _mechanicalCharacter(context, user);
+    return orNull(() async {
+      final player = await _look(context).characterOf(user);
       return rollDeathSave(
         player.name,
         player.state,
@@ -3298,7 +3078,7 @@ class DeviceTurnEngine {
     for (final id in additionalNpcIds(row)) {
       if (cast.length >= maxCampaignNpcs) break;
       if (named.any((character) => character?.id == id)) continue;
-      final other = await _orNull(() async {
+      final other = await orNull(() async {
         final stored = await card(id);
         if (stored == null || stored['role'] != CharacterRole.npc) return null;
         final character = _characterOf(id, stored);
@@ -3323,117 +3103,6 @@ class DeviceTurnEngine {
     return cast;
   }
 
-  /// [character]'s mechanical state in [context] (see [_mechanicalState]),
-  /// with the identity its card's fifth edition sheet gives, if any (#406),
-  /// and a summary of that sheet from the same current state (#566): the
-  /// numbers [_checkStats] gives, with its spells, slots and items.
-  Future<MechanicalCharacter> _mechanicalCharacter(
-    TurnContext context,
-    Character character,
-  ) async {
-    final state = await _mechanicalState(context, character.id);
-    return _characterWith(
-      context,
-      id: character.id,
-      name: character.name,
-      state: state,
-    );
-  }
-
-  /// The character [id] as [state] has them, with their Sheet line.
-  Future<MechanicalCharacter> _characterWith(
-    TurnContext context, {
-    required String id,
-    required String name,
-    required MechanicalState state,
-  }) async {
-    final sheet = await _sheet(context, id, state);
-    // Only a multiclass sheet needs the rules, to name the class that casts
-    // each spell (#874); a one-class sheet reads as before.
-    SrdRules? rules;
-    if (sheet != null && sheet.isMulticlass) {
-      try {
-        rules = await SrdRulesLoader.shared.load();
-      } on Object {
-        rules = null;
-      }
-    }
-    return MechanicalCharacter(
-      characterId: id,
-      name: name,
-      state: state,
-      identity: sheet == null ? null : sheetIdentity(sheet),
-      sheet: sheet == null ? null : sheetSummary(state, sheet, rules: rules),
-      equipped: equippedIn(sheet),
-      // Pact Magic slots return on a short rest (#569, #872).
-      shortRestResources: shortRestResourcesOf(
-        sheet?.classKey,
-        state,
-        multiclass: sheet?.isMulticlass ?? false,
-        bardLevel: bardLevelOf(sheet),
-      ),
-    );
-  }
-
-  /// The mechanical state of [characterId] in [context], its campaign
-  /// state (see `campaignMechanicalState`, #515): the campaign card's
-  /// `mechanical` (a card's state that cannot be read counts as none), with
-  /// the hit points, conditions, audit, inventory and resources the
-  /// campaign's turns left, if any; with neither, an empty state.
-  ///
-  /// So an edit of the campaign's card (a new maximum, level, armor class or
-  /// ability score) reaches the next turn, and what the story did to the
-  /// character is kept.
-  Future<MechanicalState> _mechanicalState(
-    TurnContext context,
-    String characterId,
-  ) async {
-    final stored = await _store.engineState.mechanicalState(
-      context.id,
-      characterId,
-    );
-    MechanicalState? card;
-    final mechanical = context.card(characterId)?['mechanical'];
-    if (mechanical is Map) {
-      try {
-        card = withBardicInspiration(
-          MechanicalState.validate(mechanical, env),
-          characterSheetOf(context.card(characterId)),
-        );
-      } on EngineValueError {
-        // An unreadable card has no state to start from.
-      }
-    }
-    return _withWornArmor(
-      context,
-      characterId,
-      campaignMechanicalState(card: card, story: stored, env: env),
-    );
-  }
-
-  /// [state] with the armor class of what [characterId] wears in it.
-  Future<MechanicalState> _withWornArmor(
-    TurnContext context,
-    String characterId,
-    MechanicalState state,
-  ) async {
-    if (state.gearWorn.isEmpty) return state;
-    final card = context.card(characterId);
-    final sheet = characterSheetOf(card);
-    final mechanical = card?['mechanical'];
-    final armorClass = mechanical is Map ? mechanical['armor_class'] : null;
-    if (sheet == null || armorClass is! int) return state;
-    // From the card's number each time, so the change is never added twice.
-    final rules = await _rules();
-    if (rules == null) return state;
-    final change = armorClassChange(
-      sheet,
-      wornSheet(sheet, state, rules: rules),
-      rules,
-    );
-    return state.copyWith({'armor_class': max(0, armorClass + change)});
-  }
-
   /// What [context]'s campaign holds as known to the player, latest first.
   Future<List<String>> _knownFacts(TurnContext context) async {
     final facts = [
@@ -3451,24 +3120,6 @@ class DeviceTurnEngine {
     return [for (final fact in facts) ?factPromptLine(fact, names)];
   }
 
-  /// [characterId]'s numbers for checks in [context] (#565): their
-  /// current mechanical state (see [_mechanicalState]), so the current
-  /// card's scores, proficiency bonus and skill and saving throw totals,
-  /// with the proficiencies its fifth edition sheet marks, if it has one.
-  ///
-  /// The one source of these numbers for a turn's check, and for what the
-  /// turn's prompt says the character can do (#566).
-  Future<CheckStats> _checkStats(
-    TurnContext context,
-    String? characterId,
-  ) async {
-    // A game master story has no player character to check (#779).
-    if (characterId == null) return CheckStats.none;
-    final state = await _mechanicalState(context, characterId);
-    final sheet = await _sheet(context, characterId, state);
-    return CheckStats.of(state, sheet: sheet);
-  }
-
   /// The hit points and conditions of [campaignId]'s characters worth
   /// showing the player: a line for each character below their maximum hit
   /// points or with a condition. Empty when there is nothing to show or the
@@ -3480,7 +3131,7 @@ class DeviceTurnEngine {
   /// `relationshipStatusLine`).
   Future<List<String>> status(String campaignId) async {
     // Read once, for both kinds of line (#575).
-    final context = await _orNull(() => _contextOf(campaignId));
+    final context = await orNull(() => _contextOf(campaignId));
     if (context == null) return const [];
     final relationship = [
       ?await _relationshipStatus(context),
@@ -3497,7 +3148,7 @@ class DeviceTurnEngine {
     final user = context.user;
     final npc = context.npc;
     if (!context.relationship || user == null || npc == null) return null;
-    return _orNull(() async {
+    return orNull(() async {
       final turns = await _store.listTurns(context.id);
       int sequence(Map<String, dynamic> row) =>
           row['sequence'] is num ? (row['sequence'] as num).toInt() : 0;
@@ -3551,7 +3202,7 @@ class DeviceTurnEngine {
         partner == null) {
       return const [];
     }
-    return await _orNull(() async {
+    return await orNull(() async {
           final turns = await _store.listTurns(context.id);
           int sequence(Map<String, dynamic> row) =>
               row['sequence'] is num ? (row['sequence'] as num).toInt() : 0;
@@ -3592,7 +3243,7 @@ class DeviceTurnEngine {
   /// A line for each foe still up in the fight (#1081), with exact hit
   /// points.
   Future<List<String>> _fightStatus(String campaignId) async =>
-      await _orNull(() async {
+      await orNull(() async {
         final fight = savedFight(await _store.listTurns(campaignId));
         return [
           for (final foe in fight?.standing ?? const <Foe>[])
@@ -3603,7 +3254,7 @@ class DeviceTurnEngine {
 
   Future<List<String>> _mechanicsStatus(TurnContext context) async {
     if (!context.charactersReadable) return const [];
-    return await _orNull(() async {
+    return await orNull(() async {
           final lines = <String>[];
           for (final character in [
             context.user,
@@ -3611,7 +3262,7 @@ class DeviceTurnEngine {
             for (final other in context.cast) other.character,
           ]) {
             if (character == null) continue;
-            final state = await _mechanicalState(context, character.id);
+            final state = await _look(context).stateOf(character.id);
             final current = state.hitPointsCurrent;
             final maximum = state.hitPointsMaximum;
             final hurt =
@@ -3656,7 +3307,7 @@ class DeviceTurnEngine {
         : null;
     final outline = beatId == null
         ? null
-        : await _orNull(() => _store.engineState.approvedOutline(campaign.id));
+        : await orNull(() => _store.engineState.approvedOutline(campaign.id));
     final beats = outline?.beats ?? const <Beat>[];
     final at = beats.indexWhere((beat) => beat.id == beatId);
     final beat = at < 0 ? null : beats[at];
@@ -3702,7 +3353,7 @@ class DeviceTurnEngine {
     )) {
       return null;
     }
-    final outline = await _orNull(
+    final outline = await orNull(
       () => _store.engineState.approvedOutline(turn.campaignId),
     );
     if (outline == null) return null;
@@ -3714,7 +3365,7 @@ class DeviceTurnEngine {
   /// or the stored outline cannot be read. It carries a pacing suggestion
   /// when the scene has stalled (see `stalledSuggestion`).
   Future<CurrentScene?> currentScene(String campaignId) async {
-    final position = await _orNull(
+    final position = await orNull(
       () async =>
           outlinePosition(await _store.engineState.approvedOutline(campaignId)),
     );
@@ -3732,7 +3383,7 @@ class DeviceTurnEngine {
   /// The name of the place [campaignId]'s latest turn ended at, or null
   /// when there is none, the player may not know it, or it cannot be read.
   /// Like the scene, it is extra.
-  Future<String?> currentPlace(String campaignId) => _orNull(() async {
+  Future<String?> currentPlace(String campaignId) => orNull(() async {
     final id = latestPlaceId(await _store.listTurns(campaignId));
     if (id == null) return null;
     for (final place in await _store.engineState.locations(campaignId)) {
@@ -3746,7 +3397,7 @@ class DeviceTurnEngine {
   Future<PacingPrompt?> _pacing(
     String campaignId,
     OutlinePosition position,
-  ) => _orNull(() async {
+  ) => orNull(() async {
     final turnTimes = [
       for (final turn in await _store.listTurns(campaignId)) turn['created_at'],
     ];
@@ -3873,19 +3524,6 @@ class DeviceTurnEngine {
     requestId: trace.requestId,
     code: campaignInvalid,
   );
-
-  /// Runs [read], or gives null when the stored data it reads is in a form
-  /// the engine cannot read: the parts of a turn that are extra go on
-  /// without it.
-  static Future<T?> _orNull<T>(Future<T?> Function() read) async {
-    try {
-      return await read();
-    } on EngineValueError {
-      return null;
-    } on TypeError {
-      return null;
-    }
-  }
 
   /// Runs [read]; stored data the engine refuses becomes a
   /// [TurnStreamException] with the code [campaignInvalid].
