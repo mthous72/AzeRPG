@@ -114,7 +114,7 @@ void main() {
     final out = or('AZERPG_PLAYTEST_OUT', '../thoughts/shared/playtests');
     final gear = or('AZERPG_PLAYTEST_GEAR', 'yes') == 'yes';
     final standing = or('AZERPG_PLAYTEST_STANDING', 'yes') == 'yes';
-    final rules = or('AZERPG_PLAYTEST_RULES', 'now');
+    final rules = or('AZERPG_PLAYTEST_RULES', 'app');
     final total = _actions.values.fold(0, (sum, list) => sum + list.length);
     print('Check then attack: $model, $total actions x $runs');
     if (env['AZERPG_PLAYTEST_CONFIRM'] != 'yes') {
@@ -149,6 +149,7 @@ void main() {
           if (cost >= budget) break;
           final messages = checkDecisionMessages(
             playerInput: action,
+            inFight: true,
             lastNarration: _scene,
             fighting: [
               if (standing) ...[

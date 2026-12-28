@@ -1447,6 +1447,7 @@ class DeviceTurnEngine {
         // before an attack, wherever it was asked.
         if (foes.isEmpty) obstacleRequest(past.obstacles),
       ].join('\n\n'),
+      inFight: foes.isNotEmpty,
       playerInput: playerInput,
       sceneContext: [
         if (scene != null)

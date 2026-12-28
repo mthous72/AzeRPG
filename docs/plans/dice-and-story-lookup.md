@@ -212,7 +212,7 @@ Each is its own pull request and leaves the app working.
 - **30 turns played on each model:** no obstacle was tried twice in those games, so they show no harm but not the gain.
 
 ## What step 6 found so far
-Nothing in the app changed. Each run on Opus 5.6 needs the owner's go-ahead.
+Only the wording of when a check is needed changed in the app. Each run on Opus 5.6 needs the owner's go-ahead.
 
 - **The plan**, over the saved 30-turn story, 4 runs on each cheap model and one on Opus 5.6, against a key written from the story
   (`client/tool/playtest/plan_compare_playtest_test.dart`). The key was corrected once, after a first set of runs showed names
@@ -273,11 +273,11 @@ Agreed on 2026-12-28: the recommendation in 1 and 2, and the order in 4.
 4. **Place in the roadmap:** steps 1 to 4 before the open D&D issues in the second table, so those are built once.
 
 ### Haiku 5.5, and another wording
-Nothing in the app changed. The wordings are in `client/tool/playtest/rules_wording.dart`. Two more saved 30-turn stories were added,
+The owner approved the new wording, and the rules check now uses it, but not in a fight (see below). The wordings are in `client/tool/playtest/rules_wording.dart`. Two more saved 30-turn stories were added,
 scored on checks only: turns that plainly need one and turns that plainly do not, labelled from the story. The wording was
 settled on stories 1 and 2. Story 3 was labelled before any run on it, but has only 3 turns that need a check. Four runs each.
 
-The new wording (`parts`) lists the risks that call for a check, and says to look at each part of an action:
+The new wording lists the risks that call for a check, and says to look at each part of an action:
 
 | Asked where needed / where not needed | Story 1 | Story 2 | Story 3 |
 | --- | --- | --- | --- |
@@ -295,4 +295,13 @@ The new wording (`parts`) lists the risks that call for a check, and says to loo
   (`first`) moved it, to 15 of 24, with 10 of 32 not needed and more replies that could not be read. That was not taken further.
 - **In a fight**, 2 runs each over 35 written actions. "Failing stops the attack", as now and new: Haiku 13 and 15 of 24, Qwen 10 and
   14, DeepSeek 19 and 17. An attack that happens either way: 2 and 3 of 10, 1 and 0, 5 and 1. The last may be a loss on
-  DeepSeek; it is too few to tell.
+  DeepSeek, so it was run again.
+- **In a fight the old wording stays** (`checkNeededRuleInFight`). Twelve more runs each on DeepSeek showed a real loss with the new one:
+  an attack that happens either way kept its check in 29 of 60 with the old wording and 2 of 60 with the new, and "failing stops
+  the attack" was right in 115 and 94 of 144. With the old wording kept, a fight's request is what it was. The blow that starts a fight
+  is asked for before any foe is in it, so it gets the new wording.
+- **The same rule is used in a game master story**, where it was not measured.
+- **30 turns played twice with Haiku planning**, told by DeepSeek and by Qwen: no failed turn, $0.05 and $0.03. It rolled in 12 and
+  19 turns. Read by hand, most rolls fit, such as squeezing through a gap or levering a slab. Some do not: a healing prayer had to
+  pass a Wisdom check, a player who walked in with a torch and spoke was made to sneak, and four checks said themselves that
+  nothing was at stake. Haiku also once took the mace from Ari's hand when the player only looked for a tool. Neither game had a fight.

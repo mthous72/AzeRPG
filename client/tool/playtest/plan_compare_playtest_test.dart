@@ -157,7 +157,7 @@ void main() {
     final runs = int.parse(env['AZERPG_PLAYTEST_RUNS'] ?? '1');
     final story = int.parse(env['AZERPG_PLAYTEST_STORY'] ?? '1');
     final first = story == 1;
-    final rules = env['AZERPG_PLAYTEST_RULES'] ?? 'now';
+    final rules = env['AZERPG_PLAYTEST_RULES'] ?? 'app';
     final limit = double.parse(env['AZERPG_PLAYTEST_LIMIT'] ?? '0.1');
     final out = env['AZERPG_PLAYTEST_OUT'] ?? '../thoughts/shared/playtests';
     const provider = InferenceProvider.openRouter;

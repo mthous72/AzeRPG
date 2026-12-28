@@ -77,6 +77,7 @@ const _prices = {
   'claude-sonnet-5-5': (2.0, 10.0),
   // Only through OpenRouter, at twice its listed price on 2026-12-28, as its
   // hosts differ.
+  'claude-haiku-5-5': (0.1, 0.5),
   'qwen/qwen4-35b-a3b': (0.04, 0.3),
   'deepseek/deepseek-v4-1-flash-1214': (0.04, 0.2),
 };

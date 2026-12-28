@@ -162,6 +162,7 @@ void main() {
         if (cost >= budget) break;
         final messages = checkDecisionMessages(
           playerInput: action,
+          inFight: true,
           lastNarration: scene,
           fighting: fightPlanRequest(
             allies: ['Ari', 'Brann'],
