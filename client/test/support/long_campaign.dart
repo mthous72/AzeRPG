@@ -190,6 +190,9 @@ class LongCampaign {
     final campaign = (await engine.loadTurn(id, TurnTrace('fixture'))).campaign;
     final result = await StorySummarizer(store).update(
       campaign,
+      // The scripted replies are for a summary every ten turns, not for one
+      // sooner when the prompt has no room.
+      historyBudget: 0,
       complete: (request) async {
         final through = [
           for (var n = 0; n <= number; n++)

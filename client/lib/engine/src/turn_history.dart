@@ -35,13 +35,18 @@ final _ellipsis = String.fromCharCode(0x2026);
 /// Older turns are given by the story summary, when there is one (#475),
 /// then the recap of the older turns it does not cover.
 class TurnHistory {
-  const TurnHistory({this.recap = '', this.recent = const []});
+  const TurnHistory({
+    this.recap = '',
+    this.recent = const [],
+    this.missing = false,
+  });
 
   /// The history for the next turn; [turns] are oldest first.
   ///
   /// A [summary] whose last turn is in [turns] is kept whole first in the
   /// recap: its room (at most [storySummaryReserve] tokens) is reserved
-  /// before the recent turns are fitted. Otherwise it is not used.
+  /// before the recent turns are fitted. Otherwise it is not used. A line
+  /// before it says how long ago it ends (see [storySummaryLabel]).
   factory TurnHistory.fromTurns(
     Campaign campaign,
     List<Turn> turns, {
@@ -50,7 +55,7 @@ class TurnHistory {
     EngineEnv env = const EngineEnv(),
     StorySummary? summary,
   }) {
-    final text = summary == null ? '' : pyStrip(summary.text);
+    var text = summary == null ? '' : pyStrip(summary.text);
     final covered = summary == null
         ? 0
         : turns.indexWhere((turn) => turn.id == summary.throughTurnId) + 1;
@@ -63,15 +68,26 @@ class TurnHistory {
       );
       final older = turns.sublist(0, turns.length - recent.length);
       var recap = '';
+      var missing = older.isNotEmpty;
       if (older.isNotEmpty && used < budget) {
         final summary = pyStrip(
           ContinuityGenerator(env: env).generate(campaign, older).summary,
         );
         if (summary.isNotEmpty) recap = _keepEnd(summary, budget - used);
+        missing = recap != summary;
       }
-      return TurnHistory(recap: recap, recent: recent.reversed.toList());
+      return TurnHistory(
+        recap: recap,
+        recent: recent.reversed.toList(),
+        missing: missing,
+      );
     }
-    final reserve = min(min(storySummaryReserve, estimateTokens(text)), budget);
+    final label = storySummaryLabel(turns.length - covered);
+    text = '$label\n$text';
+    final reserve = min(
+      min(storySummaryReserve + estimateTokens(label), estimateTokens(text)),
+      budget,
+    );
     final (:recent, :used) = _recent(
       turns,
       budget - reserve,
@@ -82,17 +98,20 @@ class TurnHistory {
     final uncovered = older.sublist(min(covered, older.length));
     final rest = budget - used - estimateTokens(text);
     var since = '';
+    var missing = uncovered.isNotEmpty;
     if (uncovered.isNotEmpty && rest > 0) {
       final joined = pyStrip(
         ContinuityGenerator(env: env).generate(campaign, uncovered).summary,
       );
       if (joined.isNotEmpty) since = _keepEnd(joined, rest);
+      missing = since != joined;
     }
     // Whole in practice: a saved summary is cut to its reserve.
     final kept = _keepStart(text, budget - used);
     return TurnHistory(
       recap: since.isEmpty ? kept : '$kept\n\n$since',
       recent: recent.reversed.toList(),
+      missing: missing,
     );
   }
 
@@ -131,6 +150,10 @@ class TurnHistory {
 
   final String recap;
   final List<String> recent;
+
+  /// Whether narration of a turn no summary covers was left out: a summary
+  /// is then due (see `storySummaryBatch`).
+  final bool missing;
 
   /// The history as one user message, or "" when there is none.
   String get text => [

@@ -256,7 +256,8 @@ void main() {
     expect(stored?.throughTurnId, campaign.turnId(29));
     final prompt = LastPrompt.of(await campaign.nextPrompt(database));
     final storySoFar = _storySoFar(prompt);
-    expect(storySoFar, startsWith(stored!.summary));
+    expect(storySoFar, startsWith('Summary of the story up to '));
+    expect(storySoFar, contains(':\n${stored!.summary}'));
     // The scripted reply in a code fence is read without it.
     expect(
       readStorySummary(campaign.storySummaries[19]!),

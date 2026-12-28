@@ -158,6 +158,7 @@ Known places:
 - Kelda's Mill (building): A watermill on a fast stream at the edge of the farmland.
 
 [Story so far]
+Summary of the story up to 11 turns ago. Where later text differs, the later text is right:
 Ari, a courier, carried a sealed letter from Saltmere to the Abbess of Greywater in winter, with Brann the smith and Cora the pilot. In Saltmere the harbour master Edrin had given her the keys to the gate towers; the Silver Gate opened only to the secret word Saltglass, which the smuggler Maren had also learned, and only the Duke's seal could change it. Edrin had confided that he lost his father's brass spyglass at dice and let the town believe it stolen, and Ari had promised to bring him white heather from the hills for his wife's grave. Ari owed Maren forty silver crowns, due by the first thaw, and kept the spare tower key sewn into her coat hood. Brann had given up making blades; Cora knew the Eelback Channel, a way past the gate at a spring tide.
 
 On the Cinder Road they avoided bandits, and at Fenwatch Tower Ari hid the letter in her boot when the Duke ordered unsealed letters opened. Cora saved her from the Reedmarsh mud. Kelda the miller sheltered them, and Ari promised to carry a letter to Kelda's son Tam in the Duke's guard.
@@ -168,7 +169,7 @@ At Greywater Abbey, with its ancient library, the stern Abbess read the letter a
 
 Open threads: the reply must reach the ship before the storms, past a gate only Edrin opens; Maren's debt; the heather for Edrin; Kelda's letter to Tam; the Duke's searches.
 
-…ething mocking about smiths and couriers. Brann does not answer. He only shifts his hammer from his belt to his hand and keeps walking at the same steady pace, and the men sit down again. By late afternoon the wind changes and they can smell the sea, and Cora, who has been grim for days, starts to whistle. Saltmere is close now, and so is the end of the year's sailing.
+…rom his belt to his hand and keeps walking at the same steady pace, and the men sit down again. By late afternoon the wind changes and they can smell the sea, and Cora, who has been grim for days, starts to whistle. Saltmere is close now, and so is the end of the year's sailing.
 
 [Recent turns]
 Player: We come down the cliff path into town.

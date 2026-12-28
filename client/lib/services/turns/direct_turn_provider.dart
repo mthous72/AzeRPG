@@ -1024,6 +1024,8 @@ class DirectTurnProvider implements TurnProvider {
         maxOutputTokens:
             prompt.model?.maxOutputTokens ?? client.maxOutputTokens,
         lightReasoning: lightReasoning,
+        historyBudget: trace.historyBudgetShrunk ?? historyBudget,
+        turnLimit: profile.historyTurnLimit ?? historyTurnLimit,
       );
     }
     if (trace.cutOff) yield const TurnEvent.stateOutcome(cutOffNotice);
@@ -1047,6 +1049,8 @@ class DirectTurnProvider implements TurnProvider {
     required String model,
     required int maxOutputTokens,
     required bool lightReasoning,
+    required int historyBudget,
+    required int turnLimit,
   }) {
     final id = campaign.id;
     if (_summarizing.containsKey(id)) return;
@@ -1058,6 +1062,8 @@ class DirectTurnProvider implements TurnProvider {
           model: model,
           maxOutputTokens: maxOutputTokens,
           lightReasoning: lightReasoning,
+          historyBudget: historyBudget,
+          turnLimit: turnLimit,
         ).whenComplete(() {
           // A block: returning the removed future would wait on itself.
           unawaited(_summarizing.remove(id));
@@ -1078,6 +1084,8 @@ class DirectTurnProvider implements TurnProvider {
     required String model,
     required int maxOutputTokens,
     required bool lightReasoning,
+    required int historyBudget,
+    required int turnLimit,
   }) async {
     try {
       final stopwatch = Stopwatch()..start();
@@ -1086,6 +1094,8 @@ class DirectTurnProvider implements TurnProvider {
       final outputTokens = max(maxOutputTokens, storySummaryOutputTokens);
       final result = await StorySummarizer(store).update(
         campaign,
+        historyBudget: historyBudget,
+        turnLimit: turnLimit,
         complete: (request) => _collect(
           task.client.streamStory(
             profile: profile,

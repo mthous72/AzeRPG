@@ -102,7 +102,10 @@ the same file is the retired backend's, which the engine fixtures hold.
   turn alone is over the budget, its end is kept.
 - Older turns are given as the story summary (#475), at most 600 tokens and reserved before the
   recent turns are fitted, then a recap of the older turns the summary does not cover, in what is
-  left. With no summary, they are a recap alone.
+  left. With no summary, they are a recap alone. A line before the summary says how many turns ago
+  it ends, and that later text is right where they differ.
+- When a turn's narration fits neither, a new summary is asked for after that turn is saved, before
+  the next prompt (see [llm-orchestration.md](llm-orchestration.md)).
 
 ## Fitting the model's context
 
