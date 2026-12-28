@@ -153,7 +153,7 @@ void main() {
     ) as List).cast<Map<String, dynamic>>();
 
     var cost = 0.0;
-    var unread = 0, tokens = 0, sent = 0, asked = 0;
+    var unread = 0, letters = 0, tokens = 0, sent = 0, asked = 0;
     final waits = <int>[];
     var needed = 0, neededAsked = 0, idle = 0, idleAsked = 0;
     var checks = 0, suited = 0, unnamed = 0;
@@ -230,6 +230,7 @@ void main() {
         }
       }
       asked++;
+      letters += reply.length;
       final read = parseCheckDecision(reply);
       if (!read.readable) unread++;
       final expected = _keys[n]!;
@@ -338,7 +339,8 @@ void main() {
       '# Plan comparison: $model, run $run',
       '',
       '$asked requests, $unread not read, \$${cost.toStringAsFixed(4)}, '
-          '$sent tokens read, $tokens written, '
+          '$sent tokens read, $tokens written '
+          '(the replies are $letters characters), '
           '${waits.isEmpty ? '?' : (waits[waits.length ~/ 2] / 1000).toStringAsFixed(1)} '
           's in the middle, '
           '${waits.isEmpty ? '?' : (waits.last / 1000).toStringAsFixed(1)} s at '

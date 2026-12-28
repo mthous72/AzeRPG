@@ -1,7 +1,7 @@
 # One lookup for the dice and the story
 
-Status: agreed by the owner on 2026-12-28, with the recommendations below. Steps 1 to 5 are built. Step 6 has begun: the two
-cheap models are compared, Opus 5.6 is not. Step 7 needs a go-ahead. No issue is filed.
+Status: agreed by the owner on 2026-12-28, with the recommendations below. Steps 1 to 5 are built. Step 6 has begun: the plan is
+compared on all three models, the story is not. Step 7 needs a go-ahead. No issue is filed.
 
 ## Outcome
 Before the story is written, the app looks up what the turn needs: who and what is involved, where they are, what they
@@ -212,21 +212,27 @@ Each is its own pull request and leaves the app working.
 - **30 turns played on each model:** no obstacle was tried twice in those games, so they show no harm but not the gain.
 
 ## What step 6 found so far
-Only Qwen4 35B and DeepSeek V4.1 Flash. No run on Opus 5.6 yet, as each needs the owner's go-ahead. Nothing in the app changed.
+Nothing in the app changed. Each run on Opus 5.6 needs the owner's go-ahead.
 
-- **The plan**, over the saved 30-turn story, 4 runs each, against a key written from the story
+- **The plan**, over the saved 30-turn story, 4 runs on each cheap model and one on Opus 5.6, against a key written from the story
   (`client/tool/playtest/plan_compare_playtest_test.dart`). The key was corrected once, after a first set of runs showed names
-  and gear it had wrong; these are from fresh runs. Both models were held to the same key.
+  and gear it had wrong; these are from fresh runs. All were held to the same key. A Claude model wrote the story and the key,
+  which may favor Opus.
 
-| | DeepSeek | Qwen |
-| --- | --- | --- |
-| Check asked where one is plainly needed | 11 of 32 | 17 of 32 |
-| Check asked where none is | 0 of 28 | 0 of 28 |
-| People and things named | 182 of 232 | 152 of 232 |
-| Things on record | 58 of 68 | 42 of 68 |
-| Real gear changes said, and wrong ones | 9 of 12, 0 wrong | 11 of 12, 8 wrong |
+| | DeepSeek | Qwen | Opus 5.6 |
+| --- | --- | --- | --- |
+| Check asked where one is plainly needed | 11 of 32 | 17 of 32 | 8 of 8 |
+| Check asked where none is | 0 of 28 | 0 of 28 | 4 of 7 |
+| People and things named | 182 of 232 | 152 of 232 | 56 of 58 |
+| Things on record | 58 of 68 | 42 of 68 | 16 of 17 |
+| Real gear changes said, and wrong ones | 9 of 12, 0 wrong | 11 of 12, 8 wrong | 3 of 3, 0 wrong |
+| Cost of the plan for 30 turns | under $0.01 | under $0.01 | $0.99 |
+| Wait before the story, in the middle | 1.1 to 1.3 s | 1.1 to 1.6 s | 9.9 s |
 
-- **Both ask for too few rolls.** Neither ever asked for one where it was plainly not needed. DeepSeek is better at remembering,
+- **Opus plans far better, and asks for a roll too readily.** It asked in 22 of 29 turns, among them four that only talk. A second
+  run, stopped by its budget at turn 20, agreed: 8 of 8 needed, 2 of 3 not needed. It cannot turn thinking off, and about two
+  thirds of what it writes is thinking, by estimate. That is the cost and the wait.
+- **The cheap models ask for too few rolls.** Neither ever asked for one where it was plainly not needed. DeepSeek is better at remembering,
   Qwen at asking for a roll.
 - **One model can plan and another write**, tried only in the playtest (`AZERPG_PLAYTEST_CHECK_MODEL`): 8 games of 30 turns, two
   of each pairing, no failed turn. The planner sets how much is rolled: 33 rolls in 120 turns with Qwen planning, 8 with DeepSeek,
