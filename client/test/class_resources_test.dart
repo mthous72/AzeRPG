@@ -155,7 +155,7 @@ void main() {
         env: _env,
         harm: RolledHarm(
           roll: (severity, index) => 1,
-          heal: (using, from, caster, index, {paidLevel}) {
+          heal: (using, from, caster, index, {paidLevel, size, missing = 0}) {
             final cost = caster == null
                 ? HealingCost.none
                 : healingCost(using, caster, fighter);

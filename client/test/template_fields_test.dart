@@ -36,7 +36,8 @@ MechanicalResult apply(Map<String, Object?> change) => applyMechanicalProposals(
   },
   harm: RolledHarm(
     roll: (_, _) => 2,
-    heal: (_, _, _, _, {paidLevel}) => (amount: 1, cost: const HealingCost()),
+    heal: (_, _, _, _, {paidLevel, size, missing = 0}) =>
+        (amount: 1, cost: const HealingCost()),
   ),
 );
 
