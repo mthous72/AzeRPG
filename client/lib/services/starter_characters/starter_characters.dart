@@ -125,12 +125,15 @@ class StarterCharacterLibrary {
     );
   }
 
+  /// The library IDs of every starter character, in each role.
+  Future<Set<String>> ids() async => {
+    for (final character in await load())
+      for (final role in CharacterRole.values) character.idFor(role),
+  };
+
   /// The IDs of the starter characters already in the library.
   Future<Set<String>> added() async {
-    final ids = {
-      for (final character in await load())
-        for (final role in CharacterRole.values) character.idFor(role),
-    };
+    final ids = await this.ids();
     return {
       for (final row in await _database.list('characters'))
         if (ids.contains(row['id'])) row['id'] as String,

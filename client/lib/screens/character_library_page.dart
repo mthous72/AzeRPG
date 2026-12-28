@@ -56,6 +56,9 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
   final _search = TextEditingController();
   List<LibraryCharacter>? _characters;
   String? _error;
+
+  /// The IDs of the starter characters, which are listed last.
+  Set<String> _starterIds = const {};
   final _selection = SelectionController();
 
   /// Shows only the starred characters (#787).
@@ -78,9 +81,17 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
   Future<void> _load() async {
     try {
       final characters = await widget.library.list();
+      final starterIds = await _loadStarterIds();
       if (!mounted) return;
       setState(() {
-        _characters = characters;
+        _starterIds = starterIds;
+        // The player's own first, each part in the library's order.
+        _characters = [
+          for (final character in characters)
+            if (!starterIds.contains(character.id)) character,
+          for (final character in characters)
+            if (starterIds.contains(character.id)) character,
+        ];
         _error = null;
       });
     } catch (error) {
@@ -89,6 +100,16 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
         _characters = null;
         _error = describeFailure('The characters could not be loaded', error);
       });
+    }
+  }
+
+  /// The starter characters' IDs, or none when they cannot be read: the
+  /// library is still listed, by name alone.
+  Future<Set<String>> _loadStarterIds() async {
+    try {
+      return await widget.starters?.ids() ?? const {};
+    } catch (_) {
+      return const {};
     }
   }
 
@@ -323,7 +344,21 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
                       : 'No characters match the search.',
                   key: const Key('library-no-match'),
                 ),
-              for (final character in shown) _tile(character),
+              for (final (index, character) in shown.indexed) ...[
+                if (_starterIds.contains(character.id) &&
+                    (index == 0 || !_starterIds.contains(shown[index - 1].id)))
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      top: StorybookSpacing.medium,
+                    ),
+                    child: Text(
+                      'Starter characters',
+                      key: const Key('library-starters-heading'),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                _tile(character),
+              ],
             ],
     );
   }

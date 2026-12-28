@@ -224,6 +224,48 @@ void main() {
     });
   }
 
+  testWidgets('added ones are listed after the player\'s own characters', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(1200, 1600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final amara = all.firstWhere((c) => c.slug == 'amara-okafor');
+    final amaraId = amara.idFor(CharacterRole.npc);
+    await tester.runAsync(() async {
+      await library.add(amara, CharacterRole.npc);
+      await database.put('characters', 'zed', {
+        'id': 'zed',
+        'name': 'Zed',
+        'role': 'npc',
+      });
+    });
+    Future<void> open(AssetBundle bundle) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterLibraryPage(
+            key: UniqueKey(),
+            library: CharacterLibraryService(database),
+            starters: StarterCharacterLibrary(database, bundle: bundle),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    double top(String key) => tester.getTopLeft(find.byKey(Key(key))).dy;
+
+    await open(_FileBundle());
+    expect(top('library-zed'), lessThan(top('library-starters-heading')));
+    expect(top('library-starters-heading'), lessThan(top('library-$amaraId')));
+
+    // Starter files that cannot be read do not hide the library.
+    await open(_NoBundle());
+    expect(find.byKey(const Key('library-starters-heading')), findsNothing);
+    expect(top('library-$amaraId'), lessThan(top('library-zed')));
+  });
+
   testWidgets('a failed read says so and can be tried again', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
