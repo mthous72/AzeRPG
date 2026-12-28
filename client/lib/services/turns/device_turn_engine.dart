@@ -1491,7 +1491,6 @@ class DeviceTurnEngine {
         if (bards.isNotEmpty) inspirationRequest(bards),
         if (geared.isNotEmpty) gearRequest(geared),
         if (offered.isNotEmpty) companionCheckRequest(offered),
-        sneakRequest,
         if (hazards.isNotEmpty)
           hazardRequest(hazards, player: context.user?.name),
         unsetHazardRequest(
@@ -1502,6 +1501,8 @@ class DeviceTurnEngine {
         // Not in a fight: there it made cheap models drop the check that comes
         // before an attack, wherever it was asked.
         if (foes.isEmpty) obstacleRequest(past.obstacles),
+        // Likewise the creature a Stealth check gets past (#1127).
+        if (foes.isEmpty) sneakRequest,
       ].join('\n\n'),
       playerInput: playerInput,
       sceneContext: [
@@ -1658,7 +1659,7 @@ class DeviceTurnEngine {
       _ => 'as asked',
     };
     // Sneaking past a listed creature beats its passive Perception (#1127).
-    if (wanted.against case final creature?) {
+    if (wanted.unseenBy case final creature?) {
       final monsters = await _look(context).srdMonsters();
       final singular = creature.replaceFirst(RegExp(r's$'), '');
       final passive =

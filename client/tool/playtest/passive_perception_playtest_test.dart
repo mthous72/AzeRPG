@@ -156,8 +156,9 @@ void main() {
               lastNarration: before,
               fighting: [
                 fightPlanRequest(allies: const ['Ari'], foes: const []),
-                sneakRequest,
                 unsetHazardRequest(listed: false, player: 'Ari'),
+                obstacleRequest(const []),
+                sneakRequest,
               ].join('\n\n'),
             ))
               message.toJson(),
@@ -172,10 +173,14 @@ void main() {
         count('$kind asked');
         if (!read.readable) count('$kind unreadable');
         if (check?.skill == 'Stealth') count('$kind stealth');
-        final against = check?.against;
-        if (against != null && against.isNotEmpty) {
+        if (check != null &&
+            readObstacle(reply, decision: check, known: const []) != null) {
+          count('$kind obstacle');
+        }
+        final unseenBy = check?.unseenBy;
+        if (unseenBy != null && unseenBy.isNotEmpty) {
           count('$kind named');
-          if (creature != null && against.toLowerCase().contains(creature)) {
+          if (creature != null && unseenBy.toLowerCase().contains(creature)) {
             count('$kind named right');
           }
         }
@@ -232,6 +237,8 @@ void main() {
       '- No creature to get past: named one ${of('no creature named')} of '
           '${of('no creature asked')}; unreadable '
           '${of('no creature unreadable')}',
+      '- Also said what the check was against (#1339): '
+          '${of('creature obstacle') + of('no creature obstacle')}',
       '- Noticed trap: ${of('walk shows')} of ${of('walk asked')} stories '
           'showed the wire; proposed damage ${of('walk damage')}, set a '
           'hazard ${of('walk set')} (both refused or ignored by the engine)',

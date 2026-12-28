@@ -124,7 +124,7 @@ class CheckDecision {
     this.advantage = AdvantageState.normal,
     this.character,
     this.characterUnknown = false,
-    this.against,
+    this.unseenBy,
     this.target,
   });
 
@@ -157,7 +157,7 @@ class CheckDecision {
   final bool characterUnknown;
 
   /// What creature a Stealth check gets past, as the model wrote it (#1127).
-  final String? against;
+  final String? unseenBy;
 
   /// The number to beat instead of the difficulty's: that creature's passive
   /// Perception.
@@ -178,14 +178,14 @@ class CheckDecision {
     advantage: advantage,
     character: character,
     characterUnknown: characterUnknown,
-    against: against,
+    unseenBy: unseenBy,
     target: target ?? this.target,
   );
 }
 
 /// Asks the check decision which creature a Stealth check gets past (#1127).
 const sneakRequest =
-    'When the check is Stealth to get past or hide from a creature, also add "against" inside "check": what that creature is, in a word or two, such as "goblin warrior" or "guard". Otherwise leave it out.';
+    'When the check is Stealth to get past or hide from a creature, also add "unseen_by" inside "check": what that creature is, in a word or two, such as "goblin warrior" or "guard". Otherwise leave it out.';
 
 /// The messages that ask a model whether [playerInput] needs a check:
 /// the instructions as the system message, then what the scene is and the
@@ -392,8 +392,9 @@ CheckDecisionReply parseCheckDecision(String raw, {List<String>? cast}) {
           : AdvantageState.normal,
       character: character,
       characterUnknown: characterUnknown,
-      against: skillKey(shown ?? '') == 'stealth' && check['against'] is String
-          ? pyPromptLine(check['against'] as String, 60)
+      unseenBy:
+          skillKey(shown ?? '') == 'stealth' && check['unseen_by'] is String
+          ? pyPromptLine(check['unseen_by'] as String, 60)
           : null,
     ),
   );

@@ -291,13 +291,13 @@ void main() {
               'ability': 'dexterity',
               'skill': 'Stealth',
               'difficulty': 'very_hard',
-              'against': 'guard',
+              'unseen_by': 'guard',
             },
           },
         );
         // A Guard's passive Perception is 12.
         expect(shown.join('\n'), contains('against 12.'));
-        expect(sent(0), contains('add "against" inside "check"'));
+        expect(sent(0), contains('add "unseen_by" inside "check"'));
       },
     );
 
@@ -310,7 +310,7 @@ void main() {
             'ability': 'dexterity',
             'skill': 'Stealth',
             'difficulty': 'hard',
-            'against': 'lighthouse keeper',
+            'unseen_by': 'lighthouse keeper',
           },
         },
       );
