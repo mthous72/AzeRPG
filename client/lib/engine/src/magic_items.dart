@@ -191,6 +191,17 @@ typedef PlannedAttunement = ({String name, String item, bool on});
       : (name: who.name, can: can, attuned: attuned);
 }
 
+final _attuningWords = RegExp(
+  r'\b(attun\w*|bond(s|ed|ing)?|meditat\w*|(short )?rest(s|ed|ing)?(?! of\b))\b',
+  caseSensitive: false,
+);
+
+/// Whether [action] says enough to attune to something: it speaks of
+/// attuning, bonding, meditating or resting. A model's word alone is not
+/// taken, as some read putting an item on as attuning to it. AzeRPG's own, and
+/// English only.
+bool saysAttuning(String action) => _attuningWords.hasMatch(action);
+
 /// Added to a check decision's request: how to say that the action attunes.
 String attunementRequest(
   List<({String name, List<String> can, List<String> attuned})> characters,

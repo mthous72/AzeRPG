@@ -62,6 +62,7 @@ void main() {
     bool checks = false,
     String scoring = 'None.',
     ItemUse? use,
+    String input = 'Ari looses an arrow.',
   }) async {
     requests = [];
     final provider = DirectTurnProvider(
@@ -92,7 +93,7 @@ void main() {
     await for (final _ in provider.stream(
       trace,
       campaignId: campaignId,
-      playerInput: 'Ari looses an arrow.',
+      playerInput: input,
       turnId: 'turn-${++turnNumber}',
     )) {}
     return trace;
@@ -498,7 +499,19 @@ void main() {
           {'who': 'Ari', 'item': 'Ring of Protection', 'on': true},
         ],
       });
-      await play([attuning, reply()], checks: true);
+      // Putting it on is not attuning, whatever the model says.
+      await play(
+        [attuning, reply()],
+        checks: true,
+        input: 'Ari puts on the ring.',
+      );
+      expect((await ari()).attuned, isEmpty);
+
+      await play(
+        [attuning, reply()],
+        checks: true,
+        input: 'Ari rests a while, attuning to the ring.',
+      );
       expect(sent(0), contains('Ari can attune to: Ring of Protection'));
       expect(sent(1), contains('is attuned to it'));
       expect((await ari()).attuned, ['ring of protection']);

@@ -1784,7 +1784,7 @@ class DeviceTurnEngine {
         ending: lettingGo(playerInput, [
           for (final one in casters) ?one.holding,
         ]),
-      );
+      )?.heard(playerInput);
       changed = readStanding(
         reply.text,
         known: standing,

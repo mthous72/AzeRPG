@@ -131,6 +131,30 @@ void main() {
     expect(chargesLeft(cost.pay(attuned.state, seed: 't'), staffOfHealing), 9);
   });
 
+  test('a model alone does not attune anyone', () {
+    final plan = FightPlan.read(
+      '{"attune": [{"who": "Ari", "item": "Ring of Protection", "on": true}, '
+      '{"who": "Ari", "item": "Cloak of Protection", "on": false}]}',
+    )!;
+    for (final said in [
+      'I put on the Cloak of Protection.',
+      'I slip the ring on and tell the rest of them.',
+      'I wrestle the chest open.',
+    ]) {
+      expect(plan.heard(said).attune.map((one) => one.on), [
+        false,
+      ], reason: said);
+    }
+    for (final said in [
+      'I attune to the ring.',
+      'We rest for an hour.',
+      'I meditate on it.',
+      'I spend the evening bonding with the cloak.',
+    ]) {
+      expect(plan.heard(said).attune, hasLength(2), reason: said);
+    }
+  });
+
   test('the reply says who attunes, and the request what to', () {
     final plan = FightPlan.read(
       '{"attune": [{"who": "Ari", "item": "Ring of Protection", "on": true}]}',

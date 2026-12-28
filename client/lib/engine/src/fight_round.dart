@@ -95,6 +95,27 @@ class FightPlan {
   /// Who uses a class power this turn (#1132).
   final List<PlannedPower> powers;
 
+  /// This plan without the attunements [action] does not say (see
+  /// [saysAttuning]). Ending one needs no such word.
+  FightPlan heard(String action) => saysAttuning(action)
+      ? this
+      : FightPlan(
+          attacks: attacks,
+          foes: foes,
+          holding: holding,
+          inspire: inspire,
+          attacksNeedCheck: attacksNeedCheck,
+          cover: cover,
+          longRange: longRange,
+          gear: gear,
+          casts: casts,
+          powers: powers,
+          attune: [
+            for (final one in attune)
+              if (!one.on) one,
+          ],
+        );
+
   /// This plan with [name] using [power] too, as the player picked it.
   FightPlan using(String name, String power) => FightPlan(
     attacks: attacks,
