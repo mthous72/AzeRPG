@@ -1058,6 +1058,12 @@ class DeviceTurnEngine {
   }) async {
     if (context.narrative) return null;
     final before = StoryLookup(existing).fight;
+    // The power the player picked, among those the reply names (#1132).
+    final power = picked?.source.toLowerCase();
+    if (context.user case final user?
+        when power != null && classPowers.contains(power)) {
+      plan = (plan ?? FightPlan.none).using(user.name, power);
+    }
     final taken = _characterNames(context);
     final joining = plan?.foes ?? const <PlannedFoe>[];
     var fight = fightAtStart(
@@ -1200,7 +1206,9 @@ class DeviceTurnEngine {
     // Nothing is read for a turn with nobody to roll for.
     if (plan != null &&
         loaded != null &&
-        (plan.attacks.isNotEmpty || (fight?.standing.isNotEmpty ?? false))) {
+        (plan.attacks.isNotEmpty ||
+            plan.powers.isNotEmpty ||
+            (fight?.standing.isNotEmpty ?? false))) {
       final gameMaster = context.campaign.isGameMaster;
       final rules = await _look(context).srdRules();
       final spells = await _look(context).srdSpells();
@@ -1241,6 +1249,7 @@ class DeviceTurnEngine {
         },
         rolls: rolled.rolls,
         casters: {...cast.casters, ...rolled.casters},
+        powersSpent: rolled.powersSpent,
         bonusesRolled: rolled.bonusesRolled,
         attacked: rolled.attacked,
         broke: rolled.broke,
@@ -1622,6 +1631,17 @@ class DeviceTurnEngine {
       for (final (key: _, :one) in party)
         if (hasCondition(one.state, 'grappled')) one.name,
     ];
+    // Who can use which class power in a fight (#1132).
+    final powers = <String, List<String>>{};
+    for (final (key: _, :one) in party) {
+      if (one.sheet == null) continue;
+      final can = powersOf(
+        one,
+        await _look(context).sheetOf(one.characterId, one.state),
+        await _look(context).srdRules(),
+      );
+      if (can.isNotEmpty) powers[one.name] = can;
+    }
     // Who is friendly or hostile enough to change a roll to sway them (#1131).
     // Not in a fight, nor with no player character to be swayed by.
     final attitudes = gameMaster || StoryLookup(existing).foes.isNotEmpty
@@ -1712,6 +1732,7 @@ class DeviceTurnEngine {
         if (foes.isEmpty && party.length > 1) groupRequest,
         if (held.isNotEmpty) escapeRequest(held),
         if (attitudes.isNotEmpty) swayRequest([...attitudes.keys]),
+        if (powers.isNotEmpty) powerRequest(powers),
       ].join('\n\n'),
       inFight: foes.isNotEmpty,
       playerInput: playerInput,
@@ -2607,6 +2628,17 @@ class DeviceTurnEngine {
           },
           'authoritative': false,
         }, env).json,
+      if (used == null && classPowers.contains(picked?.source.toLowerCase()))
+        TurnOutcome.validate({
+          'kind': itemUseOutcomeKind,
+          'payload': {
+            'source': picked!.source,
+            'target': picked!.target,
+            'by': picked!.by,
+            'lines': const <String>[],
+          },
+          'authoritative': false,
+        }, env).json,
       // The scene's danger and the encounter roll, for the director only.
       // Kept on the turn, so Undo brings back the score before it.
       if (danger case final payload?)
@@ -3270,6 +3302,7 @@ class DeviceTurnEngine {
             (fight?.hazardLines.isNotEmpty ?? false),
         slotsSpentBy: round?.casters ?? const {},
         spellsRolled: fight?.spellsRolled ?? const {},
+        powersSpent: round?.powersSpent ?? const {},
         ownSpells: {
           ...?fight?.spellsEnded,
           for (final MapEntry(:key, value: one) in characters.entries) ...[
@@ -3613,6 +3646,11 @@ class DeviceTurnEngine {
     used = null;
     final loaded = await orNull(() => _targets(context, deathSaves));
     if (loaded?.characters[MechanicalTarget.player] == null) return null;
+    // A class power is used in the fight's round (#1132).
+    if (classPowers.contains(use.source.toLowerCase())) {
+      picked = use;
+      return null;
+    }
     final fighters = await _look(context).fightersOf(loaded!.characters);
     final result = applyItemUse(
       use,

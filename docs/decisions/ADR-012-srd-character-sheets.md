@@ -73,7 +73,8 @@ The rules content must be redistributable offline, with its license. The researc
 
 ## Consequences
 
-- Rules-campaign character setup has **Build character sheet**, which opens a builder page (choices
+- Rules-campaign character setup has **Build sheet from card** (one press, no model, #1350) and **Choose it
+  myself**, which opens a builder page (choices
   on the left, the derived sheet with overrides on the right). The editor shows level, proficiency
   bonus, hit dice and ability scores read-only while a sheet is present; armor class, maximum hit
   points and speed may be changed there, which records an override.

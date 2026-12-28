@@ -187,9 +187,22 @@ MechanicalState withTimers(
   EngineEnv env = const EngineEnv(),
 }) {
   final short = state.conditionTimers.where((t) => t.turns != null).toList();
-  if (short.isEmpty) return null;
+  // A Rage lasts as long as the fight (#1132).
+  final rage = state.conditions
+      .where((one) => one.trim().toLowerCase() == 'raging')
+      .firstOrNull;
+  if (short.isEmpty && rage == null) return null;
   var after = state;
   final ended = <String>[];
+  if (rage != null) {
+    after = MechanicalStateEngine(env: env).removeCondition(
+      after,
+      rage,
+      source: engineMechanicalSource,
+      reason: 'the fight ended',
+    );
+    ended.add('$name\'s Rage ends.');
+  }
   for (final timer in short) {
     final condition = after.conditions
         .where((one) => timesCondition(timer, one))

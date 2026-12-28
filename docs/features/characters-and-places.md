@@ -277,20 +277,22 @@ updates its places and lore; it removes none, so a renamed or deleted entry's ol
 
 ## Filling in from the card
 
-**Fill in from card** fills a card's empty fields from the card itself (#1325,
-`client/lib/services/characters/card_facts.dart`). Importing a card does the first step by itself.
+**Fill in from card** fills a card's empty fields from the card itself (#1325, #1350,
+`client/lib/services/characters/card_facts.dart`), with no model request. Text already in a field
+is never replaced, and nothing is stored until the player saves. Importing a card offers the same
+values as suggestions.
 
-- First, with no model request, it reads facts written under labels, as `Age(twenty one)` or
-  `Age: 21`: age, pronouns (from a stated gender), personality, speech style, background, goals and
-  nicknames. A bulleted list under a label counts; a personality written as sentences is left for
-  the model. The youngest stated age counts. No adult age is offered when an age label also says
-  something else, or the text calls the character a child.
-- Then, when the repair model is available, it asks only for the personality, goals, background and
-  speech style still empty, from the whole card. A model is never asked for age or pronouns, and
-  is not asked at all when the card has sexual words and the character is not known to be an adult;
-  the page says so.
-- Each value is a suggestion, listed with those of **Suggest fixes**; nothing changes until the
-  player uses it and saves.
+- First it reads facts written under labels, as `Age(twenty one)` or `Age: 21`: age, pronouns
+  (from a stated gender), personality, speech style, background, goals and nicknames. A bulleted
+  list under a label counts. The youngest stated age counts. No adult age is offered when an age
+  label also says something else, or the text calls the character a child.
+- Then, for story fields still empty, it picks from the card's prose: trait words from sentences
+  about the character, sentences about their past and what they want, and sentences about how
+  they talk, else habits seen in the example messages. A field the card says nothing about stays
+  empty. It copies and does not summarize, so loosely written cards read rougher.
+
+On a card with no sheet, **Build sheet from card** makes the whole sheet in one press, with no
+model. **Choose it myself** opens the builder.
 
 In a new sheet, **Fill in the whole sheet** makes every choice: class, species, background,
 ability scores, background and level-up increases, skills, starting equipment, cantrips and

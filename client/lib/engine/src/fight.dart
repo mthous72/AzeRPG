@@ -86,6 +86,7 @@ class Foe {
     this.conditions = const [],
     this.timers = const [],
     this.left = false,
+    this.unholy = false,
   });
 
   /// Its name in the fight, unlike any other there, such as `Wolf 2`.
@@ -139,6 +140,9 @@ class Foe {
   /// Whether it fled, gave up or stopped fighting.
   final bool left;
 
+  /// Whether it is a fiend or undead, which a Divine Smite hurts more (#1132).
+  final bool unholy;
+
   bool get standing => !left && hitPoints > 0;
 
   Foe copyWith({
@@ -173,6 +177,7 @@ class Foe {
     conditions: conditions ?? this.conditions,
     timers: timers ?? this.timers,
     left: left ?? this.left,
+    unholy: unholy,
   );
 
   Map<String, dynamic> get json => {
@@ -197,6 +202,7 @@ class Foe {
     if (conditions.isNotEmpty) 'conditions': conditions,
     if (timers.isNotEmpty) 'timers': [for (final one in timers) one.json],
     if (left) 'left': true,
+    if (unholy) 'unholy': true,
   };
 
   /// The foe saved as [json], or null when it cannot be read.
@@ -246,6 +252,7 @@ class Foe {
         _ => null,
       },
       carriesCoin: json['coin'] == true,
+      unholy: json['unholy'] == true,
       target: switch (json['target']) {
         final String name => name,
         _ => null,
@@ -529,6 +536,7 @@ class _Stats {
     this.steady = false,
     this.challenge,
     this.carriesCoin = false,
+    this.unholy = false,
   });
 
   _Stats.of(SrdMonster monster)
@@ -544,6 +552,7 @@ class _Stats {
         steady: _neverBreaks(monster),
         challenge: monster.challenge,
         carriesCoin: coinCarriers.contains(monster.type),
+        unholy: const {'fiend', 'undead'}.contains(monster.type),
       );
 
   final int armorClass;
@@ -557,6 +566,7 @@ class _Stats {
   final bool steady;
   final double? challenge;
   final bool carriesCoin;
+  final bool unholy;
 }
 
 /// Constructs and oozes, and the undead and plants with no mind to speak of,
@@ -601,6 +611,7 @@ Fight _join(
         initiativeBonus: stats.initiative,
         steady: stats.steady,
         challenge: stats.challenge,
+        unholy: stats.unholy,
         carriesCoin: stats.carriesCoin,
       ),
     );

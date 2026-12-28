@@ -20,6 +20,7 @@ import '../engine/engine.dart'
         standardArray;
 import '../services/characters/card_sheet_hints.dart';
 import '../services/characters/character_sheet_builder.dart';
+import '../services/characters/whole_sheet.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
@@ -167,47 +168,14 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
     setState(() {
       _suggesting = false;
       _suggestError = failure;
-      _import = _fillWith(hints);
+      _import = fillWholeSheet(
+        _builder,
+        card: widget.card,
+        cardHints: widget.cardHints,
+        model: hints,
+      );
     });
   }
-
-  CardSheetImport _fillWith(CardSheetHints model) {
-    final sheet = _builder.sheet;
-    // The model first, then the card's labels, then a guess from its words
-    // for whatever is still the builder's own default.
-    final read = model.orElse(widget.cardHints ?? const CardSheetHints());
-    final guess = guessSheetHints(
-      widget.card ?? const <String, dynamic>{},
-      knownClass: read.classes.firstOrNull?.name,
-    );
-    final hints = read.orElse(
-      CardSheetHints(
-        classes: sheet.classKey == _rules.classes.first.key
-            ? guess.classes
-            : const [],
-        species: sheet.species == _rules.species.first.key
-            ? guess.species
-            : null,
-        background: sheet.background == _rules.backgrounds.first.key
-            ? guess.background
-            : null,
-      ),
-    );
-    final imported = _builder.importCardHints(hints);
-    final done = _builder.completeSheet(hints);
-    return CardSheetImport(
-      applied: [
-        ...imported.applied.where(
-          (a) => !done.applied.any((b) => _sameKind(a, b)),
-        ),
-        ...done.applied,
-      ],
-      notes: imported.notes,
-    );
-  }
-
-  static bool _sameKind(String a, String b) =>
-      a.split(' (').first == b.split(' (').first;
 
   /// What the card gave the sheet, the notes on what it did not, and the
   /// button that fills in every choice.
