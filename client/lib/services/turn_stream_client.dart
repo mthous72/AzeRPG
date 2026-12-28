@@ -267,6 +267,8 @@ class TurnStreamClient {
         'check_actor_down': trace.checkActorDown,
         'check_cut_off': trace.checkCutOff,
         'check_retried': trace.checkRetried,
+        'check_provider': trace.checkProvider,
+        'check_model': trace.checkModel,
         'duration_ms': stopwatch.elapsedMilliseconds,
         'error_type': ?errorType,
         if (trace.opening != null) 'opening': trace.opening,

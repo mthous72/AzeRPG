@@ -268,7 +268,7 @@ the engine rules that changed its check in `house_rules` (strings). All were add
 format version: a build from before engine rules ignores them.
 
 A campaign's `prompt_settings.model_settings` may name a `provider` and per-task choices
-(`tasks.outline`, `tasks.characters`, each `{provider, model}`) since #446, and so may the default
+(`tasks.checks`, `tasks.outline`, `tasks.characters`, each `{provider, model}`) since #446, and so may the default
 settings. They were added the same way: an export without `provider` is an OpenRouter campaign,
 and OpenRouter choices are still written without it. An older app imports such a campaign and
 plays it on OpenRouter, where another provider's model ID may not exist.
