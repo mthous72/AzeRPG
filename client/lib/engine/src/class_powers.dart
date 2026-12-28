@@ -12,6 +12,7 @@ import 'character_sheet.dart';
 import 'class_resources.dart';
 import 'fight_round.dart' show lowestSlot;
 import 'models.dart';
+import 'sheet_derivation.dart' show listedItem;
 import 'srd_rules.dart';
 import 'rests.dart' show resourceKey;
 import 'turn_mechanics.dart' show MechanicalCharacter;
@@ -67,8 +68,8 @@ bool _heavilyArmored(CharacterSheet sheet, SrdRules? rules) =>
     sheet.equipment.any(
       (item) =>
           item.equipped &&
-          item.item != null &&
-          rules?.item(item.item!)?.armor?.category == 'heavy',
+          rules != null &&
+          listedItem(item, rules)?.armor?.category == 'heavy',
     );
 
 /// The powers [who], with [sheet], could use now.

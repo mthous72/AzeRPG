@@ -317,9 +317,14 @@ class Fight {
     this.initiative = const {},
     this.allies = const {},
     this.tested = const {},
+    this.fired = const {},
   });
 
   final List<Foe> foes;
+
+  /// The ammunition fired in it, by character name and then by the name of a
+  /// piece: half comes back when it ends (#1135).
+  final Map<String, Map<String, int>> fired;
 
   /// The turns since anything changed in it.
   final int quietTurns;
@@ -378,6 +383,7 @@ Fight rollInitiative(
     heldBack: fight.heldBack,
     allies: fight.allies,
     tested: fight.tested,
+    fired: fight.fired,
     initiative: {
       ...fight.initiative,
       for (final MapEntry(:key, :value) in characters.entries)
@@ -437,8 +443,18 @@ Fight? savedFight(List<Map<String, dynamic>> existing) {
   final order = payload['initiative'];
   final allies = payload['allies'];
   final tested = payload['tested'];
+  final fired = payload['fired'];
   final fight = Fight(
     foes,
+    fired: {
+      if (fired is Map)
+        for (final MapEntry(:key, :value) in fired.entries)
+          if (key is String && value is Map)
+            key: {
+              for (final MapEntry(key: name, value: count) in value.entries)
+                if (name is String && count is int && count > 0) name: count,
+            },
+    },
     allies: {if (allies is List) ...allies.whereType<String>()},
     tested: {if (tested is List) ...tested.whereType<String>()},
     initiative: {
@@ -621,6 +637,7 @@ Fight _join(
     initiative: fight?.initiative ?? const {},
     allies: fight?.allies ?? const {},
     tested: fight?.tested ?? const {},
+    fired: fight?.fired ?? const {},
   );
 }
 
@@ -841,6 +858,7 @@ class FightAfter {
     if (fight.initiative.isNotEmpty) 'initiative': fight.initiative,
     if (fight.allies.isNotEmpty) 'allies': [...fight.allies],
     if (fight.tested.isNotEmpty) 'tested': [...fight.tested],
+    if (fight.fired.isNotEmpty) 'fired': fight.fired,
     if (morale.isNotEmpty) 'morale': morale,
     if (fight.quietTurns > 0) 'quiet_turns': fight.quietTurns,
     if (fight.heldBack > 0) 'held_back': fight.heldBack,
@@ -946,6 +964,7 @@ FightAfter? fightAfter(
     initiative: fight.initiative,
     allies: fight.allies,
     tested: fight.tested,
+    fired: fight.fired,
     quietTurns: stirred ? 0 : fight.quietTurns + 1,
     heldBack: heldBack,
   );
