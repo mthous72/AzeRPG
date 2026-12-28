@@ -3500,7 +3500,7 @@ class DeviceTurnEngine {
         if (value.creature || count < 2) continue;
         try {
           state = addItem(state, name, count ~/ 2);
-          back.add('${count ~/ 2} $name');
+          back.add('${count ~/ 2} of the $name');
         } on InventoryRejection {
           continue;
         }

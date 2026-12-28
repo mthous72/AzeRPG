@@ -317,6 +317,7 @@ Future<void> _save(MemoryDatabase database, {required bool gameMaster}) async {
           srd.item('shield', 'Shield', equipped: true),
           srd.item('longsword', 'Longsword', equipped: true),
           srd.item('longbow', 'Longbow'),
+          srd.item('arrows-20', 'Arrows (20)'),
           srd.item('leather-armor', 'Leather Armor'),
         ],
       ),
