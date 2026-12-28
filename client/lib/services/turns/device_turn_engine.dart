@@ -1272,12 +1272,19 @@ class DeviceTurnEngine {
     ];
     if (gameMaster && cast.isEmpty) return null;
     // A character at 0 hit points cannot act: the model is not offered them,
-    // and a check it names for one anyway rolls nothing (#858).
+    // and a check it names for one anyway rolls nothing (#858). One whose
+    // death save has just woken them can.
     final down = gameMaster
         ? await orNull(
                 () async => {
                   for (final character in cast)
-                    if (isDown(await _look(context).stateOf(character.id)))
+                    if (isDown(
+                      deathSaves
+                              .where((roll) => roll.characterId == character.id)
+                              .firstOrNull
+                              ?.state ??
+                          await _look(context).stateOf(character.id),
+                    ))
                       character.name,
                 },
               ) ??
@@ -1585,23 +1592,22 @@ class DeviceTurnEngine {
           await orNull(() => _look(context).statsOf(companion.characterId)) ??
           CheckStats.none;
     }
-    // What the action puts on or takes off counts for its own check.
+    // The one who rolls, as this turn has them: awake after a death save that
+    // woke them, and with what the action puts on or takes off.
     final dressed = await orNull(() => _look(context).equip(present, plan));
-    if (dressed != null && dressed.changed.isNotEmpty) {
-      final changed = [
-        for (final key in dressed.changed)
-          if (actor == null
-              ? key == MechanicalTarget.player
-              : dressed.characters[key]!.name == actor)
-            dressed.characters[key]!,
-      ].firstOrNull;
-      if (changed != null) {
-        stats = CheckStats.of(
-          changed.state,
-          sheet: await _look(context)
-              .sheetOf(changed.characterId, changed.state),
-        );
-      }
+    final rolling = (dressed?.characters ?? present).entries
+        .where(
+          (entry) => actor == null
+              ? entry.key == MechanicalTarget.player
+              : entry.value.name == actor,
+        )
+        .firstOrNull
+        ?.value;
+    if (rolling != null) {
+      stats = CheckStats.of(
+        rolling.state,
+        sheet: await _look(context).sheetOf(rolling.characterId, rolling.state),
+      );
     }
     final request = checkRequest(
       decision,

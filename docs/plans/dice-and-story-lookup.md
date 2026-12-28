@@ -168,8 +168,9 @@ Each is its own pull request and leaves the app working.
 - **The dice are recorded.** `client/test/same_dice_test.dart` plays 47 turns in a player's story and in a game master story,
   covering every row of the first table, and compares each result with what was recorded before the move. The prompts of those
   turns were compared once, and were the same too.
-- **Found, and left as it is:** a character who wakes on a natural 20 death save makes that turn's check as if still unconscious,
-  so a Dexterity save fails with no roll. Putting it right changes dice, so it needs its own go-ahead.
+- **Found, and put right on its own after it:** a character who woke on a natural 20 death save made that turn's check as if still
+  unconscious, so a Dexterity save failed with no roll. In a game master story they got no check at all. The check now reads them
+  as the death save left them, as attacks already did.
 
 ## How it is checked
 Tests written from this run:
