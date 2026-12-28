@@ -223,6 +223,131 @@ List<HintClass> _withLevels(List<HintClass> classes, int? totalLevel) {
   ];
 }
 
+/// Words in a card that point to a class, the likelier classes first.
+const _classWords = {
+  'Wizard': ['wizard', 'mage', 'spellbook', 'grimoire', 'arcane', 'alchemist'],
+  'Cleric': [
+    'cleric',
+    'priest',
+    'priestess',
+    'healer',
+    'healing',
+    'temple',
+    'nurse',
+    'doctor',
+    'medic',
+  ],
+  'Rogue': [
+    'rogue',
+    'thief',
+    'assassin',
+    'dagger',
+    'stealth',
+    'sneak',
+    'smuggler',
+    'spy',
+  ],
+  'Ranger': ['ranger', 'hunter', 'archer', 'tracker', 'scout'],
+  'Bard': ['bard', 'singer', 'musician', 'performer', 'dancer', 'entertainer'],
+  'Paladin': ['paladin', 'holy knight', 'crusader'],
+  'Monk': ['monk', 'martial artist', 'martial arts'],
+  'Druid': ['druid', 'nature', 'shapeshifter'],
+  'Sorcerer': ['sorcerer', 'sorceress', 'bloodline'],
+  'Warlock': ['warlock', 'pact', 'patron', 'witch'],
+  'Barbarian': ['barbarian', 'berserker', 'tribal'],
+  'Fighter': [
+    'fighter',
+    'knight',
+    'soldier',
+    'warrior',
+    'sword',
+    'guard',
+    'mercenary',
+    'spear',
+    'combat',
+  ],
+};
+
+const _backgroundWords = {
+  'Criminal': ['criminal', 'thief', 'bandit', 'smuggler', 'prison', 'gang'],
+  'Soldier': ['soldier', 'army', 'military', 'knight', 'guard', 'mercenary'],
+  'Sage': [
+    'scholar',
+    'library',
+    'study',
+    'student',
+    'college',
+    'research',
+    'scientist',
+  ],
+  'Acolyte': [
+    'priest',
+    'priestess',
+    'temple',
+    'church',
+    'monastery',
+    'shrine',
+    'healer',
+  ],
+};
+
+const _classBackgrounds = {
+  'Barbarian': 'Soldier',
+  'Bard': 'Criminal',
+  'Cleric': 'Acolyte',
+  'Druid': 'Acolyte',
+  'Fighter': 'Soldier',
+  'Monk': 'Acolyte',
+  'Paladin': 'Soldier',
+  'Ranger': 'Soldier',
+  'Rogue': 'Criminal',
+  'Sorcerer': 'Sage',
+  'Warlock': 'Sage',
+  'Wizard': 'Sage',
+};
+
+/// A class, species and background for a card that states none and has no
+/// model to read it: by the words in its text, else a Human Fighter. What
+/// the card calls a weakness or dislike is not counted.
+CardSheetHints guessSheetHints(
+  Map<String, dynamic> character, {
+  String? knownClass,
+}) {
+  final text =
+      [
+            jsonText(character['description']),
+            jsonText(jsonMap(character['extensions'])['scenario']),
+          ]
+          .join('\n')
+          .toLowerCase()
+          .replaceAll(
+            RegExp(r'(?:weakness(?:es)?|dislikes?|fears?)\s*[(:][^\n)]*'),
+            ' ',
+          );
+  String? best(Map<String, List<String>> words) {
+    String? found;
+    var most = 0;
+    for (final MapEntry(key: name, value: list) in words.entries) {
+      final count = list.fold<int>(
+        0,
+        (sum, w) => sum + RegExp('\\b$w\\b').allMatches(text).length,
+      );
+      if (count > most) {
+        most = count;
+        found = name;
+      }
+    }
+    return found;
+  }
+
+  final cls = knownClass ?? best(_classWords) ?? 'Fighter';
+  return CardSheetHints(
+    classes: [(name: cls, level: null)],
+    species: 'Human',
+    background: best(_backgroundWords) ?? _classBackgrounds[cls] ?? 'Soldier',
+  );
+}
+
 /// Suggests a sheet's class split, species and background from a card's prose
 ///, for a card whose fields do not state them.
 abstract interface class CardSheetSuggester {

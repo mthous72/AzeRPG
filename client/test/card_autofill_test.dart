@@ -181,6 +181,56 @@ void main() {
     }
   });
 
+  test('fills every choice for every class at any level', () {
+    for (final cls in rules.classes) {
+      for (final level in [1, 5, 12, 20]) {
+        final builder = CharacterSheetBuilder(rules: rules)
+          ..importCardHints(
+            CardSheetHints(classes: [(name: cls.name, level: level)]),
+          )
+          ..completeSheet();
+        final reason = '${cls.name} $level';
+        expect(builder.problems, isEmpty, reason: reason);
+        expect(builder.skillChoicesLeft, 0, reason: reason);
+        expect(builder.equipment, isNotEmpty, reason: reason);
+        expect(builder.cantripsLeft, 0, reason: reason);
+        expect(builder.preparedLeft, 0, reason: reason);
+        expect(builder.improvementPointsLeft, 0, reason: reason);
+      }
+    }
+  });
+
+  test('rolled scores go to the best abilities', () {
+    final builder = CharacterSheetBuilder(rules: rules, seed: () => 7)
+      ..setClass('wizard')
+      ..setMethod('rolled')
+      ..completeSheet();
+    final scores = builder.baseScores;
+    expect(
+      scores['intelligence'],
+      scores.values.reduce((a, b) => a > b ? a : b),
+    );
+    expect(builder.problems, isEmpty);
+  });
+
+  test('guesses from a card with no labels, and from an empty one', () {
+    expect(
+      guessSheetHints(_card('A thief who sneaks about.')).classes.single.name,
+      'Rogue',
+    );
+    final empty = guessSheetHints(_card(''));
+    expect(empty.classes.single.name, 'Fighter');
+    expect(empty.species, 'Human');
+    expect(empty.background, 'Soldier');
+    // A weakness does not make the class.
+    expect(
+      guessSheetHints(
+        _card('Weaknesses(barely uses a spellbook) She carries a sword.'),
+      ).classes.single.name,
+      'Fighter',
+    );
+  });
+
   test('a new class places the untouched array again', () {
     final builder = CharacterSheetBuilder(rules: rules)..setClass('wizard');
     expect(builder.baseScores['intelligence'], 15);

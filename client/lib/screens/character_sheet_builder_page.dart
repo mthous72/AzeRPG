@@ -137,47 +137,83 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
   bool _suggesting = false;
   String? _suggestError;
 
-  bool get _canSuggest =>
-      widget.sheetSuggester != null &&
-      widget.card != null &&
-      widget.initial == null;
+  /// Whether the whole sheet can be filled in: a new sheet only, so choices
+  /// already made are not replaced.
+  bool get _canFill => widget.initial == null;
 
-  Future<void> _suggest() async {
+  /// Fills every choice on the sheet: from what a model reads in the card,
+  /// when there is one to ask, else from the card's labels and words.
+  Future<void> _fill() async {
+    if (_suggesting) return;
     final suggester = widget.sheetSuggester;
     final card = widget.card;
-    if (suggester == null || card == null || _suggesting) return;
     setState(() {
       _suggesting = true;
       _suggestError = null;
     });
-    try {
-      final hints = await suggester.suggest(card, _rules);
-      if (!mounted) return;
-      setState(() {
-        _suggesting = false;
-        if (hints.isEmpty) {
-          _suggestError = 'The model found nothing for a sheet in this card.';
-        } else {
-          _import = _builder.importCardHints(hints);
-        }
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _suggesting = false;
-        _suggestError = describeFailure(
-          'Could not suggest from the card',
+    var hints = const CardSheetHints();
+    String? failure;
+    if (suggester != null && card != null) {
+      try {
+        hints = await suggester.suggest(card, _rules);
+      } catch (error) {
+        failure = describeFailure(
+          'The model could not be asked, so the sheet was filled without it',
           error,
         );
-      });
+      }
     }
+    if (!mounted) return;
+    setState(() {
+      _suggesting = false;
+      _suggestError = failure;
+      _import = _fillWith(hints);
+    });
   }
 
+  CardSheetImport _fillWith(CardSheetHints model) {
+    final sheet = _builder.sheet;
+    // The model first, then the card's labels, then a guess from its words
+    // for whatever is still the builder's own default.
+    final read = model.orElse(widget.cardHints ?? const CardSheetHints());
+    final guess = guessSheetHints(
+      widget.card ?? const <String, dynamic>{},
+      knownClass: read.classes.firstOrNull?.name,
+    );
+    final hints = read.orElse(
+      CardSheetHints(
+        classes: sheet.classKey == _rules.classes.first.key
+            ? guess.classes
+            : const [],
+        species: sheet.species == _rules.species.first.key
+            ? guess.species
+            : null,
+        background: sheet.background == _rules.backgrounds.first.key
+            ? guess.background
+            : null,
+      ),
+    );
+    final imported = _builder.importCardHints(hints);
+    final done = _builder.completeSheet(hints);
+    return CardSheetImport(
+      applied: [
+        ...imported.applied.where(
+          (a) => !done.applied.any((b) => _sameKind(a, b)),
+        ),
+        ...done.applied,
+      ],
+      notes: imported.notes,
+    );
+  }
+
+  static bool _sameKind(String a, String b) =>
+      a.split(' (').first == b.split(' (').first;
+
   /// What the card gave the sheet, the notes on what it did not, and the
-  /// button that asks a model to read the card's prose.
+  /// button that fills in every choice.
   List<Widget> _cardSection() {
     final result = _import;
-    if (result == null && !_canSuggest) return const [];
+    if (result == null && !_canFill) return const [];
     return [
       const _Heading('From the card'),
       if (result != null && result.applied.isNotEmpty)
@@ -188,17 +224,15 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
       if (result != null)
         for (final note in result.notes)
           Text(key: const Key('card-import-note'), note),
-      if (_canSuggest) ...[
+      if (_canFill) ...[
         const SizedBox(height: StorybookSpacing.small),
         Align(
           alignment: Alignment.centerLeft,
           child: OutlinedButton(
             key: const Key('suggest-from-card'),
-            onPressed: _suggesting ? null : _suggest,
+            onPressed: _suggesting ? null : _fill,
             child: Text(
-              _suggesting
-                  ? 'Reading the card…'
-                  : 'Suggest the sheet from the card',
+              _suggesting ? 'Reading the card…' : 'Fill in the whole sheet',
             ),
           ),
         ),
