@@ -20,6 +20,7 @@ import 'check_decision.dart' show checkAbilities, checkSeed;
 import 'check_stats.dart';
 import 'condition_timers.dart';
 import 'conditions.dart';
+import 'death_aid.dart' show revivalSpells;
 import 'death_saves.dart' show isDead;
 import 'engine_rules.dart';
 import 'fight.dart';
@@ -1112,6 +1113,7 @@ String? _sizeName(Object? size) =>
 bool namesHealing(String using, [Object? size]) {
   final name = _healingName(using);
   return _healing.containsKey(name) ||
+      revivalSpells.containsKey(name) ||
       _healingFeatures.containsKey(name) ||
       healingSizes.containsKey(_sizeName(size));
 }
@@ -1123,14 +1125,17 @@ const _ordinaryHealing = Dice(2, 4, 2);
 /// spell or feature that heals, and who it is for, [ItemUse.self] or another
 /// character's name.
 class ItemUse {
-  const ItemUse(this.source, [this.target = self]);
+  const ItemUse(this.source, [this.target = self, this.by = self]);
 
   static const self = 'player';
 
   final String source;
   final String target;
 
-  ItemUse on(String target) => ItemUse(source, target);
+  /// Who uses it: the player, or whoever revives them (#1126).
+  final String by;
+
+  ItemUse on(String target) => ItemUse(source, target, by);
 }
 
 /// The sections of what can be used.

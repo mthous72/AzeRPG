@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart'
     show EngineRules, Location, gameMasterContinueDirection;
+import '../engine/engine.dart' show ItemUse;
 import '../services/campaigns/campaign_cast_service.dart';
 import '../services/campaigns/campaign_characters_service.dart';
 import '../services/campaigns/campaign_model_settings_service.dart';
@@ -60,6 +61,7 @@ import 'widgets/characters_view.dart';
 import 'widgets/messages.dart';
 import 'widgets/play/campaign_settings_sheet.dart';
 import 'widgets/play/composer.dart';
+import 'widgets/play/death_note.dart';
 import 'widgets/play/use_menu.dart';
 import 'widgets/play/margin_note.dart';
 import 'widgets/play/message_list.dart';
@@ -1123,6 +1125,20 @@ class _ConversationPageState extends State<ConversationPage>
     if (mounted) Navigator.of(context).pop();
   }
 
+  // The player chose to carry on past their character's death (#1126).
+  bool _carriedOn = false;
+
+  /// Sends the action that has [revival] cast, keeping anything typed.
+  void _revive(ItemUse revival) {
+    final menu = _controller.uses;
+    if (menu == null || !_controller.canSend) return;
+    final draft = _input.value;
+    _controller.pick(revival);
+    _input.text = '${revival.by} casts ${revival.source} over ${menu.self}.';
+    _send();
+    _input.value = draft;
+  }
+
   void _send() {
     if (_readiness.connected == false) return;
     if (_controller.send(_input.text)) {
@@ -1594,6 +1610,16 @@ class _ConversationPageState extends State<ConversationPage>
   }) => CappedRows(
     maxHeight: maxHeight,
     children: [
+      // The choices when the player's character has died (#1126).
+      if (controller.uses case final menu? when menu.dead && !_carriedOn)
+        DeathNote(
+          name: menu.self,
+          revivals: menu.revivals,
+          busy: controller.busy,
+          onUndo: controller.canUndo ? _undo : null,
+          onRevive: _readiness.connected == false ? null : _revive,
+          onCarryOn: () => setState(() => _carriedOn = true),
+        ),
       if (widget.advancedFeatures) ...[
         for (final outcome in controller.stateOutcomes)
           MarginNote(
@@ -1693,12 +1719,12 @@ class _ConversationPageState extends State<ConversationPage>
         ? null
         : StoryTextSizeButton(percent: _textPercent, onChanged: _setTextSize),
     useButton: switch (controller.uses) {
-      final menu? => UseButton(
+      final menu? when menu.options.isNotEmpty => UseButton(
         menu: menu,
         enabled: controller.canSend && _readiness.connected != false,
         onPick: controller.pick,
       ),
-      null => null,
+      _ => null,
     },
     useTag: switch ((controller.uses, controller.picked)) {
       (final menu?, final use?) => UseTag(

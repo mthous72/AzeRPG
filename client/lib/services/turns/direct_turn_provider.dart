@@ -139,7 +139,10 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
     if (store == null) return null;
     final engine = DeviceTurnEngine(store);
     final context = await engine.loadTurn(campaignId, TurnTrace('uses'));
-    return engine.useMenu(context);
+    return engine.useMenu(
+      context,
+      clock: savedWorldClock(await store.listTurns(campaignId)),
+    );
   }
 
   /// [models] picks each campaign's provider and model (#446). Without it,
@@ -424,6 +427,7 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
         use,
         id,
         deathSaves: deathSaves,
+        clock: savedWorldClock(existing),
       );
       for (final one in done?.outcomes ?? const <MechanicalOutcome>[]) {
         yield TurnEvent.stateOutcome(one.summary);

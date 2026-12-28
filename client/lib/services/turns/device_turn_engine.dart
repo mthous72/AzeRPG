@@ -4,6 +4,7 @@ import 'dart:math';
 import '../../explicit_feature.dart';
 import '../campaigns/arc_service.dart' show arcEndingDue, latestSequence;
 import '../../engine/engine.dart';
+import '../../engine/src/proposal_applier.dart' show ProposalRejection;
 import '../campaign_settings_randomizer.dart';
 import '../characters/card_greetings.dart';
 import '../engine_campaign.dart';
@@ -1171,12 +1172,16 @@ class DeviceTurnEngine {
     );
   }
 
-  /// [character] as this turn's attacks left them (#1081).
-  static MechanicalCharacter _fought(
+  /// [character] as what was used and this turn's attacks left them
+  /// (#1317, #1081).
+  MechanicalCharacter _fought(
     MechanicalCharacter character,
     FightTurn? fight,
   ) =>
       fight?.round.characters.values
+          .where((after) => after.characterId == character.characterId)
+          .firstOrNull ??
+      used?.characters.values
           .where((after) => after.characterId == character.characterId)
           .firstOrNull ??
       character;
@@ -2093,6 +2098,7 @@ class DeviceTurnEngine {
           'payload': {
             'source': picked!.source,
             'target': picked!.target,
+            'by': picked!.by,
             'lines': [for (final one in done.outcomes) one.summary],
           },
           'authoritative': false,
@@ -2687,6 +2693,12 @@ class DeviceTurnEngine {
       // As this turn's attacks left the foes (#1125).
       inFight: foes.isNotEmpty,
       clock: _minutes(clock),
+      aid: Aid(
+        turnId: turn.id,
+        sheets: fighters,
+        clock: _minutes(clock),
+        rules: context.engineRules,
+      ),
       rules: context.engineRules,
       payments: payments,
       limits: limits,
@@ -2773,7 +2785,9 @@ class DeviceTurnEngine {
       ...?fight?.round.characters,
       ...?mechanics?.characters,
     };
-    if (characters.values.every((one) => one.state.conditionTimers.isEmpty)) {
+    if (characters.values.every(
+      (one) => one.state.conditionTimers.isEmpty && !isDead(one.state),
+    )) {
       return mechanics;
     }
     final fighters = await _look(context).fightersOf(characters);
@@ -2784,7 +2798,20 @@ class DeviceTurnEngine {
     final changed = <String>{};
     final outcomes = <MechanicalOutcome>[];
     for (final MapEntry(:key, :value) in characters.entries.toList()) {
-      if (isDead(value.state)) continue;
+      if (isDead(value.state)) {
+        // When they died and how long ago, for revival (#1126).
+        final since = value.state.deadTurns;
+        if (!value.creature && (since ?? 0) <= revivifyTurns) {
+          characters[key] = value.withState(
+            value.state.copyWith({
+              'died_at': value.state.diedAt ?? _minutes(clock),
+              'dead_turns': since == null ? 0 : since + 1,
+            }),
+          );
+          changed.add(key);
+        }
+        continue;
+      }
       final ticked = tickConditions(
         value.state,
         name: value.name,
@@ -2952,6 +2979,7 @@ class DeviceTurnEngine {
     ItemUse use,
     String turnId, {
     List<DeathSaveRoll> deathSaves = const [],
+    WorldClock clock = const WorldClock(),
   }) async {
     if (context.narrative || context.campaign.isGameMaster) return null;
     used = null;
@@ -2966,6 +2994,12 @@ class DeviceTurnEngine {
       by: fighters[MechanicalTarget.player] ?? const FighterSheet(),
       rules: await _look(context).srdRules(),
       env: env,
+      aid: Aid(
+        turnId: turnId,
+        sheets: fighters,
+        clock: _minutes(clock),
+        rules: context.engineRules,
+      ),
     );
     picked = use;
     used = result;
@@ -2974,7 +3008,10 @@ class DeviceTurnEngine {
 
   /// What the player of [context] can use before a turn, and who else it can
   /// be for, or null when there is nothing to pick from (#1317).
-  Future<UseMenu?> useMenu(TurnContext context) async {
+  Future<UseMenu?> useMenu(
+    TurnContext context, {
+    WorldClock clock = const WorldClock(),
+  }) async {
     final user = context.user;
     if (context.narrative || context.campaign.isGameMaster || user == null) {
       return null;
@@ -2989,9 +3026,14 @@ class DeviceTurnEngine {
           stats: CheckStats.of(player.state, sheet: sheet),
         ),
       );
-      if (options.isEmpty) return null;
+      final dead = isDead(player.state);
+      if (options.isEmpty && !dead) return null;
       return UseMenu(
-        options: options,
+        options: dead ? const [] : options,
+        dead: dead,
+        revivals: dead
+            ? await _revivals(context, player, _minutes(clock))
+            : const [],
         self: player.name,
         others: [
           ?context.npc?.name,
@@ -2999,6 +3041,44 @@ class DeviceTurnEngine {
         ],
       );
     });
+  }
+
+  /// The revival spells someone with the player could cast on them now.
+  Future<List<ItemUse>> _revivals(
+    TurnContext context,
+    MechanicalCharacter player,
+    int clock,
+  ) async {
+    final found = <ItemUse>[];
+    for (final other in [
+      ?context.npc,
+      for (final one in context.cast) one.character,
+    ]) {
+      final caster = await _look(context).characterOf(other);
+      final sheet = await _look(context).sheetOf(other.id, caster.state);
+      for (final spell in revivalSpells.keys) {
+        try {
+          revive(
+            spell,
+            caster,
+            FighterSheet(sheet: sheet),
+            player,
+            clock: clock,
+            env: env,
+          );
+          found.add(
+            ItemUse(
+              spell == 'revivify' ? 'Revivify' : 'Raise Dead',
+              ItemUse.self,
+              caster.name,
+            ),
+          );
+        } on ProposalRejection {
+          // Not theirs to cast.
+        }
+      }
+    }
+    return found;
   }
 
   /// The death save of [campaign]'s player character for the turn [turnId]
@@ -3057,7 +3137,9 @@ class DeviceTurnEngine {
       return null;
     }
     return orNull(() async {
-      final player = await _look(context).characterOf(user);
+      final player =
+          used?.characters[MechanicalTarget.player] ??
+          await _look(context).characterOf(user);
       return isDead(player.state) ? player.name : null;
     });
   }
