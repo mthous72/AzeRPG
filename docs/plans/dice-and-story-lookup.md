@@ -261,7 +261,8 @@ All the issues in the second table but #1134 were already built and closed. This
 - **The target's save still comes from the story.** Both cheap models told of a bandit held fast and recorded nothing. One line,
   sent when a spell takes hold, got 5 of 8 on DeepSeek, 4 of 9 on Qwen and 1 of 8 on Haiku; some of those casts had nobody to hit.
 - **Models at times paralyze the companion**, or the caster, instead of the foe. While foes stand the engine now refuses what a
-  character's own held spell does to hinder their side.
+  character's own held spell does to hinder their side. With no fight on record it does not: Haiku once paralyzed the
+  companion that way in the last six short games.
 - **Not done, and left in #1134:** what a spell does (Bless's die, an armor class), higher slots, only prepared spells, rituals,
   foes who concentrate, and casting a held spell again on someone else. Holding a beam on a foe for another turn is mostly not
   read as an attack, with or without this step.
