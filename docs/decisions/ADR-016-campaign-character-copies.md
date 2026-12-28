@@ -59,6 +59,11 @@ been hurt or healed, although the engine only ever changes current hit points an
 - No database schema bump. An older build ignores the copies and plays the library cards, and
   keeps the key because it spreads the payload.
 - After this change only campaign creation and an import write `characters` rows.
+- Amended by #1311: the library editor writes `characters` rows too. Before it saves a changed
+  card, `CharacterLibraryService.update` gives every campaign that reads that row the card as it
+  was, as its own copy, so a library edit changes no campaign. A campaign editor's save also
+  moves the campaign's `opening_greeting` / `opening_user_greeting` index with the greeting it
+  names when the greetings are reordered or deleted.
 - Amended by #736: a character edited on the new campaign page (a reused saved character or a
   card just imported) is passed to `createCampaign` as `characterCopies` and stored as the new
   campaign's copy in the same write; the card places copier reads it from the unwritten row.

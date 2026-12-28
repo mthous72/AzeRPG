@@ -20,6 +20,7 @@ import '../engine/engine.dart'
         standardArray;
 import '../services/characters/card_sheet_hints.dart';
 import '../services/characters/character_sheet_builder.dart';
+import '../services/characters/whole_sheet.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
@@ -137,49 +138,50 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
   bool _suggesting = false;
   String? _suggestError;
 
-  bool get _canSuggest =>
-      widget.sheetSuggester != null &&
-      widget.card != null &&
-      widget.initial == null;
+  /// Whether the whole sheet can be filled in: a new sheet only, so choices
+  /// already made are not replaced.
+  bool get _canFill => widget.initial == null;
 
-  Future<void> _suggest() async {
+  /// Fills every choice on the sheet: from what a model reads in the card,
+  /// when there is one to ask, else from the card's labels and words.
+  Future<void> _fill() async {
+    if (_suggesting) return;
     final suggester = widget.sheetSuggester;
     final card = widget.card;
-    if (suggester == null || card == null || _suggesting) return;
     setState(() {
       _suggesting = true;
       _suggestError = null;
     });
-    try {
-      final hints = await suggester.suggest(card, _rules);
-      if (!mounted) return;
-      setState(() {
-        _suggesting = false;
-        if (hints.isEmpty) {
-          _suggestError =
-              'The model found no class, species or background in '
-              'this card.';
-        } else {
-          _import = _builder.importCardHints(hints);
-        }
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _suggesting = false;
-        _suggestError = describeFailure(
-          'Could not suggest from the card',
+    var hints = const CardSheetHints();
+    String? failure;
+    if (suggester != null && card != null) {
+      try {
+        hints = await suggester.suggest(card, _rules);
+      } catch (error) {
+        failure = describeFailure(
+          'The model could not be asked, so the sheet was filled without it',
           error,
         );
-      });
+      }
     }
+    if (!mounted) return;
+    setState(() {
+      _suggesting = false;
+      _suggestError = failure;
+      _import = fillWholeSheet(
+        _builder,
+        card: widget.card,
+        cardHints: widget.cardHints,
+        model: hints,
+      );
+    });
   }
 
   /// What the card gave the sheet, the notes on what it did not, and the
-  /// button that asks a model to read the card's prose.
+  /// button that fills in every choice.
   List<Widget> _cardSection() {
     final result = _import;
-    if (result == null && !_canSuggest) return const [];
+    if (result == null && !_canFill) return const [];
     return [
       const _Heading('From the card'),
       if (result != null && result.applied.isNotEmpty)
@@ -190,17 +192,15 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
       if (result != null)
         for (final note in result.notes)
           Text(key: const Key('card-import-note'), note),
-      if (_canSuggest) ...[
+      if (_canFill) ...[
         const SizedBox(height: StorybookSpacing.small),
         Align(
           alignment: Alignment.centerLeft,
           child: OutlinedButton(
             key: const Key('suggest-from-card'),
-            onPressed: _suggesting ? null : _suggest,
+            onPressed: _suggesting ? null : _fill,
             child: Text(
-              _suggesting
-                  ? 'Reading the card…'
-                  : 'Suggest class, species and background from the card',
+              _suggesting ? 'Reading the card…' : 'Fill in the whole sheet',
             ),
           ),
         ),

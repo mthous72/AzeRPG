@@ -51,6 +51,7 @@ const knownTurnProposalTypes = [
   'hazard',
   'feature',
   'time_passed',
+  'standing',
 ];
 
 /// The most proposals [turnReplySchema] allows, well above what a turn needs.

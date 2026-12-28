@@ -130,3 +130,7 @@ Do not change existing turns or probes casually: the probes measure those turns,
 ## The game master story (#780)
 
 `game-master/script.json` is a game master story (ADR-018) with no player character: an opening and eleven turns, directed and empty (`""`), with the replies the default model gave when the story was played with the game master prompt. `client/test/game_master_prompt_test.dart` replays it through the direct provider with the recorded replies, and checks each turn's prompt: the direction, the earlier narration, and no wording about a player.
+
+## The same dice
+
+`same-dice.json` is what every kind of roll gave in two scripted campaigns, a player's story and a game master story. `client/test/same_dice_test.dart` plays them again and compares. Record it again with `UPDATE_SAME_DICE=1` only when play is meant to change.

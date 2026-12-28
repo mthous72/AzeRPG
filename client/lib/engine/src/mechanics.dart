@@ -259,6 +259,11 @@ const storyTrackedMechanicalKeys = {
   'current_activity',
   'pursuit',
   'held_bonuses',
+  'condition_timers',
+  'concentration',
+  'long_rest_ended',
+  'died_at',
+  'dead_turns',
   'temporary_hit_points',
   'gear_worn',
 };

@@ -2,6 +2,8 @@ import '../../engine/engine.dart'
     show
         TurnPrompt,
         TurnReply,
+        ItemUse,
+        UseMenu,
         knownTurnProposalTypes,
         locationProposal,
         moveProposal;
@@ -330,6 +332,9 @@ class TurnTrace {
   /// How many Bardic Inspiration dice were given this turn, and how many held
   /// dice were rolled (#1086).
   int inspirationGiven = 0;
+
+  /// What happened to held spells this turn (#1134), in fixed words, or ''.
+  String concentration = '';
   int heldBonusesRolled = 0;
   String? fightRejectionReasons;
 
@@ -351,6 +356,11 @@ class TurnTrace {
   String featureTried = '';
   String? featureRejectionReasons;
 
+  /// How the turn's check got its difficulty: `kept` from the same obstacle
+  /// before in place of the one asked for, `changed` with it, or `as asked`.
+  /// '' with no named obstacle.
+  String obstacle = '';
+
   /// Whether the model's answer on a check could not be read. The turn is
   /// then played without a check.
   bool checkDecisionUnreadable = false;
@@ -366,6 +376,11 @@ class TurnTrace {
   /// Whether a request on whether a check is needed was cut off at its
   /// output limit (#517).
   bool checkCutOff = false;
+
+  /// The provider and model that request was last sent to, or null when none
+  /// was. A campaign may name its own for it.
+  String? checkProvider;
+  String? checkModel;
 
   /// Whether that request was asked again with a larger output limit,
   /// because the cut-off reply could not be read (#517).
@@ -551,6 +566,15 @@ class TurnTrace {
     }.toList()..sort();
     return words.isEmpty ? null : words.take(5).join(',');
   }
+}
+
+/// A provider whose turns can use what the player picks first (#1317).
+abstract interface class UsesProvider {
+  /// What the campaign's player can use now, or null when nothing.
+  Future<UseMenu?> loadUses(String campaignId);
+
+  /// What the turn [turnId] uses, or nothing with null.
+  void chooseUse(String turnId, ItemUse? use);
 }
 
 /// Where one provider mode's turns are generated and kept.

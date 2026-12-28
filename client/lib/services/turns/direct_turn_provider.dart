@@ -114,12 +114,38 @@ const storySummaryTimeLimit = Duration(minutes: 2);
 /// The code of the failure when a turn is stopped by the age rule (#1049).
 const ageRuleCode = 'age_rule';
 
-/// Whether the check is shown after what [plan] does first: a die given, or gear
-/// put on or taken off.
+/// Whether the check is shown after what [plan] does first: a die given, gear
+/// put on or taken off, or a spell cast.
 bool _afterRound(FightPlan? plan) =>
-    plan != null && (plan.inspire.isNotEmpty || plan.gear.isNotEmpty);
+    plan != null &&
+    (plan.inspire.isNotEmpty || plan.gear.isNotEmpty || plan.casts.isNotEmpty);
 
-class DirectTurnProvider implements TurnProvider {
+class DirectTurnProvider implements TurnProvider, UsesProvider {
+  /// What the player picked for a turn, by its ID (#1317), kept so that a
+  /// retry uses it too.
+  final Map<String, ItemUse> _chosen = {};
+
+  @override
+  void chooseUse(String turnId, ItemUse? use) {
+    if (use == null) {
+      _chosen.remove(turnId);
+    } else {
+      _chosen[turnId] = use;
+    }
+  }
+
+  @override
+  Future<UseMenu?> loadUses(String campaignId) async {
+    final store = _store;
+    if (store == null) return null;
+    final engine = DeviceTurnEngine(store);
+    final context = await engine.loadTurn(campaignId, TurnTrace('uses'));
+    return engine.useMenu(
+      context,
+      clock: savedWorldClock(await store.listTurns(campaignId)),
+    );
+  }
+
   /// [models] picks each campaign's provider and model (#446). Without it,
   /// every campaign plays through [openRouter], as before #446.
   DirectTurnProvider({
@@ -394,10 +420,43 @@ class DirectTurnProvider implements TurnProvider {
     for (final roll in deathSaves) {
       yield TurnEvent.stateOutcome(roll.summary);
     }
+    // What the player picked to use is done before the turn is (#1317).
+    if (_chosen[id] case final use? when !opening) {
+      final context = openingTurn ?? await engine.loadTurn(campaignId, trace);
+      final done = await engine.useItem(
+        context,
+        use,
+        id,
+        deathSaves: deathSaves,
+        clock: savedWorldClock(existing),
+      );
+      for (final one in done?.outcomes ?? const <MechanicalOutcome>[]) {
+        yield TurnEvent.stateOutcome(one.summary);
+      }
+    }
     TurnCheck? check;
     FeatureRoll? feature;
     // Who attacks whom, asked for with the check (#1081).
     FightPlan? plan;
+    // What the last narration changed about where people and things are, asked
+    // for with the check. Null when nothing asked, and the story reply reports
+    // it instead. An opening has none before it, and the next turn asks.
+    List<Standing>? standing = opening && narrativeChecks && !context.narrative
+        ? const []
+        : null;
+    // Whom and what the action is about, named with the check.
+    var about = const <String>[];
+    // What passive Perception finds here before the action (#1127).
+    final noticed = opening || await engine.deadPlayer(context) != null
+        ? null
+        : await engine.noticedAt(
+            context: context,
+            existing: existing,
+            deathSaves: deathSaves,
+          );
+    for (final line in noticed?.lines ?? const <String>[]) {
+      yield TurnEvent.stateOutcome(line);
+    }
     // A character still down after the save cannot act, so has no check,
     // and neither has a dead one (#1208).
     if (narrativeChecks &&
@@ -410,6 +469,28 @@ class DirectTurnProvider implements TurnProvider {
             deathSaves.every(
               (roll) => roll.outcome == DeathSaveOutcome.revived,
             ))) {
+      // The campaign's own model for rules checks, when it names one. It
+      // never costs a turn: when it fails, the story's model is asked.
+      TaskModel? checker;
+      String checkerFailed(InferenceException error) {
+        checker = null;
+        trace.requestFailures.add('${TurnRequest.check}:${error.code}');
+        return 'The model for rules and dice could not be used: '
+            '${error.message} The story\'s model decides this turn.';
+      }
+
+      try {
+        final own = await models.forCampaign(campaignId, ModelTask.checks);
+        if (own.model case final model?
+            when own.client.provider.id != client.provider.id ||
+                model !=
+                    (context.campaign.promptSettings.modelSettings.model ??
+                        task.defaultModel)) {
+          checker = own;
+        }
+      } on InferenceException catch (error) {
+        yield TurnEvent.stateOutcome(checkerFailed(error));
+      }
       // Asked again at most once, on the backup (see [_switchOrFail]).
       while (true) {
         try {
@@ -422,13 +503,20 @@ class DirectTurnProvider implements TurnProvider {
             trace: trace,
             onPlan: (planned) => plan = planned,
             onFeature: (roll) => feature = roll,
+            onStanding: (changes) => standing = changes,
+            onAbout: (names) => about = names,
             deathSaves: deathSaves,
+            noticed: noticed,
             complete: (messages, model) async {
-              final checkModel = route.model ?? model.model;
+              final by = checker;
+              final checkModel = by?.model ?? route.model ?? model.model;
               asked = checkModel;
+              trace
+                ..checkProvider = (by ?? route.task).client.provider.id
+                ..checkModel = checkModel;
               // Fitted to the model's context, when it is known (#531).
               final outputTokens = await _fitCheck(
-                route.task,
+                by ?? route.task,
                 checkModel,
                 messages,
                 model.maxOutputTokens,
@@ -437,15 +525,12 @@ class DirectTurnProvider implements TurnProvider {
               // what arrived (#517).
               final text = StringBuffer();
               try {
-                await for (final chunk in route.client.streamChat(
+                await for (final chunk in (by ?? route.task).client.streamChat(
                   messages: [for (final message in messages) message.toJson()],
                   model: checkModel,
                   temperature: model.temperature,
                   maxOutputTokens: outputTokens,
-                  onUsage: recordUsage(
-                    route.model ?? model.model,
-                    TurnRequest.check,
-                  ),
+                  onUsage: recordUsage(checkModel, TurnRequest.check),
                   // A check decision never needs reasoning, whatever the
                   // campaign's setting (#517).
                   lightReasoning: true,
@@ -471,6 +556,10 @@ class DirectTurnProvider implements TurnProvider {
           if (error.code == ChatClient.abortedCode) throw _aborted(trace);
           for (final used in takeUsage()) {
             yield used;
+          }
+          if (checker != null) {
+            yield TurnEvent.stateOutcome(checkerFailed(error));
+            continue;
           }
           // Nothing of the check is shown, so it may always be resent
           // (#530).
@@ -600,6 +689,9 @@ class DirectTurnProvider implements TurnProvider {
     for (final line in fight?.gear ?? const <String>[]) {
       yield TurnEvent.stateOutcome(line);
     }
+    for (final line in fight?.cast ?? const <String>[]) {
+      yield TurnEvent.stateOutcome(line);
+    }
     for (final line in fight?.inspired ?? const <String>[]) {
       yield TurnEvent.stateOutcome(line);
     }
@@ -612,6 +704,9 @@ class DirectTurnProvider implements TurnProvider {
     // Shown before the narration that follows from them, as a check is.
     for (final roll in fight?.round.rolls ?? const <String>[]) {
       yield TurnEvent.stateOutcome(roll);
+    }
+    for (final line in fight?.held ?? const <String>[]) {
+      yield TurnEvent.stateOutcome(line);
     }
     trace.encounter = encounter?.encounter?.kind.word ?? '';
     Future<DeviceTurnPrompt> build(
@@ -627,8 +722,10 @@ class DirectTurnProvider implements TurnProvider {
       check: check?.result,
       checkAdvantage: check?.advantage ?? CheckAdvantage.none,
       checkActor: check?.actor,
+      groupRolls: check?.group ?? const [],
       hazard: check?.hazard,
       feature: feature,
+      noticed: noticed,
       deathSaves: deathSaves,
       opening: opening,
       openingGreeting: openingParts,
@@ -639,6 +736,8 @@ class DirectTurnProvider implements TurnProvider {
       variety: variety,
       encounter: encounter,
       fight: fight,
+      standing: standing,
+      about: about,
       exampleDialogue: exampleDialogue,
     );
     // Fitted to the model's context, when it is known (#531): a null
@@ -972,6 +1071,7 @@ class DirectTurnProvider implements TurnProvider {
       ?check?.summary,
       ...?fight?.hazardLines,
       ...?fight?.round.rolls,
+      ...?fight?.held,
       for (final roll in deathSaves) roll.summary,
     ];
     String? contradicted;
@@ -999,7 +1099,40 @@ class DirectTurnProvider implements TurnProvider {
         yield used;
       }
     }
+    // Healing that does not say what heals is asked about once (#1124); a
+    // question that fails leaves it to be refused.
+    ({List<int> asked, String reply})? healing;
+    final unclear = await engine.healingToAsk(
+      context,
+      readTurnReply(saveRaw).proposals,
+    );
+    if (unclear != null) {
+      final model = route.model ?? prompt.model?.model ?? task.defaultModel;
+      final answer = await _askScore(
+        healingQuestionMessages(
+          names: [for (final one in unclear) one.name],
+          playerInput: playerInput,
+          narration: narration.emitted,
+        ),
+        route: route,
+        model: model,
+        onUsage: recordUsage(model, TurnRequest.healing),
+        activity: activity,
+        abortTrigger: abortTrigger,
+        trace: trace,
+      );
+      if (answer != null) {
+        healing = (
+          asked: [for (final one in unclear) one.index],
+          reply: answer,
+        );
+      }
+      for (final used in takeUsage()) {
+        yield used;
+      }
+    }
     final saved = await engine.save(
+      healing: healing,
       context: context,
       contradicted: contradicted,
       judge: judge,
@@ -1012,9 +1145,11 @@ class DirectTurnProvider implements TurnProvider {
       beatId: prompt.beatId,
       check: check,
       feature: feature,
+      noticed: noticed,
       deathSaves: deathSaves,
       encounter: encounter,
       fight: fight,
+      standing: standing,
       opening: !opening
           ? null
           : openingParts?.cardGreeting != null
@@ -1881,6 +2016,9 @@ abstract final class TurnRequest {
 
   /// The check of the story against the dice (#1111).
   static const narrationCheck = 'narration_check';
+
+  /// What healed, when the story did not say (#1124).
+  static const healing = 'healing';
 }
 
 class _Route {

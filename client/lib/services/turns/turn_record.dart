@@ -10,7 +10,11 @@ class TurnRecord {
     this.checks = const [],
     this.warnings = const [],
     this.deathSaveCharacters = const [],
+    this.use,
   });
+
+  /// What the player picked to use before the turn (#1317), or null.
+  final ItemUse? use;
 
   /// A turn read from its stored or served JSON. Throws a [FormatException]
   /// when it has no ID. Without [checks], the turn's rolled checks are not
@@ -30,12 +34,14 @@ class TurnRecord {
       checks: checks
           ? [
               ...savedDeathSaves(json['outcomes']),
+              ...savedItemUseLines(json['outcomes']),
               ..._checks(json['rules_results'], json['outcomes']),
               ...savedHazardRolls(json['outcomes']),
               ...savedAttackRolls(json['outcomes']),
             ]
           : const [],
       warnings: savedWarnings(json['outcomes']),
+      use: savedItemUse(json['outcomes']),
       deathSaveCharacters: checks
           ? savedDeathSaveCharacters(json['outcomes'])
           : const [],
@@ -55,6 +61,12 @@ class TurnRecord {
             outcome['payload'],
     ];
     for (final (index, result) in results.indexed) {
+      final payload = index < payloads.length ? payloads[index] : null;
+      // A group check (#1127) keeps the lines it was shown as.
+      if (payload is Map && payload[groupKey] is List) {
+        shown.add((payload[groupKey] as List).whereType<String>().join('\n'));
+        continue;
+      }
       try {
         shown.add(
           describeCheck(

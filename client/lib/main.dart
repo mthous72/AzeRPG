@@ -135,6 +135,12 @@ Future<void> startApp() async {
   } catch (error) {
     debugPrint('duplicate characters not removed: ${error.runtimeType}');
   }
+  // Characters deleted while a campaign used them, once none does.
+  try {
+    await services.characterLibrary.purgeHidden();
+  } catch (error) {
+    debugPrint('deleted characters not purged: ${error.runtimeType}');
+  }
   runApp(AzeRpgApp(services: services, showFirstRun: firstRun));
   // Reports made offline (#656).
   unawaited(services.replyReports.sendWaiting());
@@ -850,11 +856,18 @@ class _CampaignsPageState extends State<CampaignsPage> {
   void _openCharacters(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => CharacterLibraryPage(
-          library: services.characterLibrary,
-          cardCharacters: services.cardCharacters,
-          starters: services.starterCharacters,
-          saveFile: widget.saveBundle,
+        builder: (_) => _followingAdvanced(
+          (advanced) => CharacterLibraryPage(
+            library: services.characterLibrary,
+            cardCharacters: services.cardCharacters,
+            starters: services.starterCharacters,
+            saveFile: widget.saveBundle,
+            campaignStore: services.campaignStore,
+            generator: services.characterGenerator,
+            repairer: services.cardRepairer,
+            lorebookSuggester: services.lorebookSuggester,
+            advancedFeatures: advanced,
+          ),
         ),
       ),
     );

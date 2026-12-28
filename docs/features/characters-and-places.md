@@ -184,7 +184,7 @@ During a fight in a D&D 5e campaign the play screen shows everyone in it (#1089,
 - **Where.** On the facing page of the open book, from a window width of 1000. Narrower, a
   **Battle** button above the story opens it as a bottom sheet, which closes when the fight ends.
 - **Characters.** Hit points, death saves, spell slots, conditions and held bonuses such as a
-  Bardic Inspiration die (#1086), worked out by the same functions as the Characters sheets
+  Bardic Inspiration die (#1086), and the spell they concentrate on (#1134), worked out by the same functions as the Characters sheets
   (`play_sheet.dart`). An NPC with nothing recorded is left out. The engine does not record who is
   in a scene, so every other character of the campaign is listed.
 - **Foes.** One row each, with exact hit points and conditions. The fallen stay, as **Dead** or
@@ -274,6 +274,63 @@ same checks (`client/lib/screens/campaign_character_editing.dart`,
   `docs/architecture/portable-bundle.md`).
 - **Snapshots.** A snapshot keeps the story's state, not the cards, so a restore puts hit points
   and conditions back and keeps the edit.
+
+## Editing a saved character (#1311)
+
+**Add NPC** and **Add player character** on **Tools › Characters** bring a new card in from a file
+or link (with Advanced features on, you can also write one). Saving over a same-named character
+changes no campaign (#1320).
+
+**Tools › Characters** opens a saved character in the card editor: tap its row (a wide window also
+has an edit button). Besides the fields the campaign editor already had, the editor, in both
+places, has:
+
+- **Greetings:** the first message and the alternates; add, delete and reorder them.
+- **Scenario and instructions:** scenario, example messages, system prompt, post-history
+  instructions, creator notes, and a Markdown card's list of places.
+- **Lorebook entries:** title, keywords, content and whether the entry is on; add and delete. A
+  reviewed lorebook keeps each entry's place or lore choice.
+
+Only what you change is rewritten. A library save changes no campaign: one that was reading the
+saved card gets it, as it was, as its own copy first. In a campaign editor, reordering or deleting
+greetings keeps the campaign's chosen opening. A lorebook change saved in a campaign adds or
+updates its places and lore; it removes none, so a renamed or deleted entry's old one stays.
+
+## Deleting a saved character
+
+**Tools › Characters** deletes any saved character, one at a time or several with **Select** (#561, #786). One that a campaign uses leaves
+the library and the pickers, and the campaign keeps playing as before; the confirmation names those campaigns. The character is
+removed from the device once no campaign uses it. Restoring a deleted campaign from its safety copy, or a backup, can bring the
+character back to the library.
+
+## Filling in from the card
+
+**Fill in from card** fills a card's empty fields from the card itself (#1325, #1350,
+`client/lib/services/characters/card_facts.dart`), with no model request. Text already in a field
+is never replaced, and nothing is stored until the player saves. Importing a card offers the same
+values as suggestions.
+
+- First it reads facts written under labels, as `Age(twenty one)` or `Age: 21`: age, pronouns
+  (from a stated gender), personality, speech style, background, goals and nicknames. A bulleted
+  list under a label counts. The youngest stated age counts. No adult age is offered when an age
+  label also says something else, or the text calls the character a child.
+- Then, for story fields still empty, it picks from the card's prose: trait words from sentences
+  about the character, sentences about their past and what they want, and sentences about how
+  they talk, else habits seen in the example messages. A field the card says nothing about stays
+  empty. It copies and does not summarize, so loosely written cards read rougher.
+
+On a card with no sheet, **Build sheet from card** makes the whole sheet in one press, with no
+model. **Choose it myself** opens the builder.
+
+In a new sheet, **Fill in the whole sheet** makes every choice: class, species, background,
+ability scores, background and level-up increases, skills, starting equipment, cantrips and
+prepared spells. The character-card model, when there is one, names the class, species,
+background, the abilities from best to worst and fitting skills. Without it, or for anything it
+leaves out, the builder uses the card's labels, then words in its text, else a Human Fighter.
+The abilities get the standard array, or the rolled scores, in that order with the class's main
+ability in the top two; scores the card already has are kept. Spells come from the app's own list
+of favoured ones. The default standard array places its scores as the SRD 5.2.1 "Standard Array
+by Class" table does.
 
 ## Card repair
 

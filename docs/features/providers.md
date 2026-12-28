@@ -106,13 +106,31 @@ free limit (which keeps its own switch, #448) are never sent again. It is one re
 the check request and the story request together; story summaries back off on their own (#500),
 and outline and map requests are not retried.
 
+## A model for rules and dice
+
+Before most turns' stories, a small request reads the action and decides what is rolled, who
+attacks, and what the last narration changed. A campaign may name its own provider and model for it,
+as **Rules and dice** under Advanced in the model settings; by default it is "Same as story turns".
+Every turn waits for its answer, so a fast model suits it. The scene, the last narration and the
+player's action are sent to that provider too, with its own key.
+
+It never costs a turn. When it cannot be used (no key, a limit, an outage, a refusal, or a provider
+that is not on this device), it is not asked again: the story's model decides that turn, and the
+player is told "The model for rules and dice could not be used" and why. The story's own retry and
+backup are then still to be had. The next turn asks it again. Encounter chances, story summaries and
+the follow-up requests after a story stay with the story's model.
+
+In tests over three saved stories, Claude Haiku 5.5 asked for far more of the rolls that were needed than
+Qwen4 35B A3B or DeepSeek V4.1 Flash, at about $0.02 for 30 turns
+([step 6 of the plan](../plans/dice-and-story-lookup.md#what-step-6-found-so-far)).
+
 ## Default models (#510)
 
 In `direct` mode, the **Story model** line on **Tools › Providers** (not on the step before the first
 campaign) opens a page with **Default models**: "New campaigns
 start with these. A campaign that uses other models says so when it opens." It has the **Story
-turns** provider and model picker and, with **Advanced features** on, the **Outline** ("Same as
-story turns") and **Character cards** ("Story turns' provider, default model") pickers.
+turns** provider and model picker and, with **Advanced features** on, the **Rules and dice** and
+**Outline** ("Same as story turns") and **Character cards** ("Story turns' provider, default model") pickers.
 **Save default models** saves them ("Default models saved. New campaigns start with them.");
 the provider marked **Used for stories** follows the story turns' provider. **Use for stories** on a
 card sets the story turns' default to that provider and its default model, and the section shows
@@ -139,14 +157,14 @@ out and an import ignores them ([portable-bundle.md](../architecture/portable-bu
 full backup carries them, and a restore saves them on a device with no defaults of its own
 (#560). In
 `direct` mode the home **Campaign settings** page no longer has its own story turns, outline and
-character cards pickers: it says "Models for story turns, the outline and character cards are set
-on the Providers page, under Default models." and keeps the backup, temperature, maximum output
+character cards pickers: it says "Models for story turns, rules and dice, the outline and character
+cards are set on the Providers page, under Default models." and keeps the backup, temperature, maximum output
 tokens and reasoning switch, and its **Save settings** never changes the default models. An
 offline build keeps its typed OpenRouter model field there.
 
 When a campaign opens in `direct` mode and its models differ from the default models, the play
 screen says so above the story, for example "This campaign uses Claude Haiku 5.5 on OpenRouter.
-Your default is Grok 4.3 on xAI (Grok)." With **Advanced features** on, the outline and character
+Your default is Grok 4.3 on xAI (Grok)." With **Advanced features** on, rules and dice, the outline and character
 cards are compared too ("Outline: ...; your default is ..."), when either side names its own
 choice for them; in simple mode only the story turns are. A null model is its provider's default
 model, so a campaign on the default provider's default model matches. Models are named from the
@@ -154,7 +172,7 @@ kept OpenRouter list, the paid providers' suggestions and the catalog, never the
 otherwise by ID. The notice shows only when default models were saved and the default story
 provider has its key (or needs none), and never in an offline build. Its buttons:
 
-- **Use my defaults**: the campaign's story turns, outline and character cards take the default
+- **Use my defaults**: the campaign's story turns, rules and dice, outline and character cards take the default
   models from its next turn ("This campaign now uses your default models from its next turn.",
   logged as `campaign_model_changed`); its backup, temperature, maximum output tokens and
   reasoning switch are kept.
@@ -164,6 +182,6 @@ provider has its key (or needs none), and never in an offline build. Its buttons
   to the temperature or backup alone does not bring it back.
 
 The **Model** section of the play screen's **Play settings** has **Make these my defaults**: its story
-turns, outline and character cards become the default models ("These models are now your
+turns, rules and dice, outline and character cards become the default models ("These models are now your
 defaults. New campaigns start with them."), keeping the defaults' other settings; the sheet
 stays open.

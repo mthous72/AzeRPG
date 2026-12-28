@@ -8,6 +8,7 @@ import '../campaign_prompt_settings.dart';
 import '../campaigns/campaign_cards.dart' show characterCopiesKey;
 import '../speech/campaign_voices.dart';
 import '../characters/card_characters.dart' show SourceCardLink, sourceCardKey;
+import '../characters/hidden_characters.dart';
 import '../custom_providers.dart';
 import '../engine_campaign.dart';
 import '../ids.dart';
@@ -865,10 +866,19 @@ class CampaignPorter {
 
     // A backup's library characters (#560): each is added unless its ID is
     // on this device, where the device's is kept as it is.
+    // One the player deleted here while a campaign used it is offered again.
+    final hidden = await HiddenCharacters(_database).ids();
+    final shown = <String>{};
     var charactersAdded = 0;
     for (final character in plan.bundle.characters) {
       final id = character['id'] as String;
-      if (await _database.get('characters', id) != null) continue;
+      if (await _database.get('characters', id) != null) {
+        if (hidden.contains(id)) {
+          shown.add(id);
+          charactersAdded++;
+        }
+        continue;
+      }
       rows.add((table: 'characters', id: id, payload: character));
       charactersAdded++;
     }
@@ -926,6 +936,7 @@ class CampaignPorter {
         settings: settings,
       ),
     );
+    await HiddenCharacters(_database).show(shown);
     return ImportResult(
       titles: titles,
       settingsImported: settingsImported,

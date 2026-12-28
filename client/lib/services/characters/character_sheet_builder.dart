@@ -38,8 +38,136 @@ import 'card_sheet_hints.dart';
 /// One class on the sheet: its key, subclass and level.
 typedef ClassEntry = ({String classKey, String? subclass, int level});
 
+/// Each class's abilities from the highest score to the lowest: the SRD 5.2.1
+/// "Standard Array by Class" table.
+const _classAbilityOrder = {
+  'barbarian': [
+    'strength',
+    'constitution',
+    'dexterity',
+    'wisdom',
+    'intelligence',
+    'charisma',
+  ],
+  'bard': [
+    'charisma',
+    'dexterity',
+    'intelligence',
+    'constitution',
+    'wisdom',
+    'strength',
+  ],
+  'cleric': [
+    'wisdom',
+    'strength',
+    'constitution',
+    'charisma',
+    'intelligence',
+    'dexterity',
+  ],
+  'druid': [
+    'wisdom',
+    'constitution',
+    'intelligence',
+    'dexterity',
+    'charisma',
+    'strength',
+  ],
+  'fighter': [
+    'strength',
+    'dexterity',
+    'constitution',
+    'charisma',
+    'wisdom',
+    'intelligence',
+  ],
+  'monk': [
+    'dexterity',
+    'wisdom',
+    'constitution',
+    'strength',
+    'intelligence',
+    'charisma',
+  ],
+  'paladin': [
+    'strength',
+    'charisma',
+    'constitution',
+    'wisdom',
+    'dexterity',
+    'intelligence',
+  ],
+  'ranger': [
+    'dexterity',
+    'wisdom',
+    'constitution',
+    'strength',
+    'charisma',
+    'intelligence',
+  ],
+  'rogue': [
+    'dexterity',
+    'intelligence',
+    'constitution',
+    'strength',
+    'wisdom',
+    'charisma',
+  ],
+  'sorcerer': [
+    'charisma',
+    'constitution',
+    'dexterity',
+    'wisdom',
+    'strength',
+    'intelligence',
+  ],
+  'warlock': [
+    'charisma',
+    'dexterity',
+    'constitution',
+    'intelligence',
+    'wisdom',
+    'strength',
+  ],
+  'wizard': [
+    'intelligence',
+    'wisdom',
+    'constitution',
+    'dexterity',
+    'charisma',
+    'strength',
+  ],
+};
+
 String _title(String key) =>
     key.isEmpty ? key : '${key[0].toUpperCase()}${key.substring(1)}';
+
+/// The spells a filled sheet takes first, the most useful first: AzeRPG's own
+/// pick, not a rule. Spells a class cannot cast are passed over, and any the
+/// list lacks make up the numbers.
+const _favouredSpells = [
+  // Cantrips.
+  'eldritch-blast', 'fire-bolt', 'sacred-flame', 'vicious-mockery',
+  'starry-wisp', 'guidance', 'mage-hand', 'light', 'prestidigitation',
+  'produce-flame', 'ray-of-frost', 'toll-the-dead', 'mending', 'minor-illusion',
+  // Level 1.
+  'healing-word', 'cure-wounds', 'shield', 'magic-missile', 'mage-armor',
+  'bless', 'hex', 'hunters-mark', 'guiding-bolt', 'faerie-fire', 'sleep',
+  'detect-magic', 'entangle', 'thunderwave', 'command', 'shield-of-faith',
+  // Levels 2 to 9.
+  'spiritual-weapon', 'misty-step', 'hold-person', 'lesser-restoration',
+  'invisibility', 'scorching-ray', 'pass-without-trace', 'aid',
+  'spirit-guardians', 'fireball', 'counterspell', 'revivify', 'haste',
+  'hypnotic-pattern', 'dispel-magic', 'fly',
+  'polymorph', 'greater-invisibility', 'banishment', 'dimension-door',
+  'death-ward',
+  'mass-cure-wounds', 'greater-restoration', 'wall-of-force', 'hold-monster',
+  'cone-of-cold',
+  'heal', 'chain-lightning', 'disintegrate', 'mass-suggestion',
+  'forcecage', 'resurrection', 'teleport', 'fire-storm',
+  'mind-blank', 'sunburst', 'dominate-monster',
+  'wish', 'meteor-swarm', 'mass-heal', 'foresight',
+];
 
 /// The choices of a fifth edition character sheet as the builder page
 /// makes them (#406, ADR-012). The page shows this; every rule lives here or
@@ -355,12 +483,14 @@ class CharacterSheetBuilder extends ChangeNotifier {
     final cls = rules.classNamed(key);
     final entries = classEntries;
     if (cls == null || entries.any((e) => e.classKey == key)) return;
+    final untouched = _hasClassArray;
     entries[0] = (
       classKey: key,
       subclass: _subclassKey(key, entries.first.level),
       level: entries.first.level,
     );
     _setClasses(entries);
+    if (untouched) _json['base_scores'] = _arrayFor(cls);
     _json['saving_throw_proficiencies'] = [...cls.savingThrows];
     _json['spells'] = <dynamic>[];
     _classSkills.clear();
@@ -592,8 +722,189 @@ class CharacterSheetBuilder extends ChangeNotifier {
         applied.add(match.name);
       }
     }
+    if (hints.abilities.isNotEmpty || hints.skills.isNotEmpty) {
+      applied.addAll(_completeFrom(hints));
+    }
+    if (hints.reason case final reason?) notes.add(reason);
     notifyListeners();
     return CardSheetImport(applied: applied, notes: notes);
+  }
+
+  /// Makes every choice left on the sheet: ability scores in the best order,
+  /// the background's +2 and +1, ability score improvements, skills, starting
+  /// equipment, cantrips and prepared spells. [hints] orders the abilities and
+  /// skills when it can; otherwise the starting class does. Scores the card
+  /// gave are kept.
+  CardSheetImport completeSheet([
+    CardSheetHints hints = const CardSheetHints(),
+  ]) {
+    final applied = _completeFrom(hints);
+    notifyListeners();
+    return CardSheetImport(applied: applied);
+  }
+
+  List<String> _completeFrom(CardSheetHints hints) {
+    final applied = <String>[];
+    final wanted = [...hints.abilities];
+    final table = _orderFor(_class);
+    final order = [
+      ...wanted,
+      for (final a in table)
+        if (!wanted.contains(a)) a,
+    ];
+    // The class's main ability is never left low: the best placed of them
+    // moves to the front unless it is already one of the top two.
+    final main = order.where(_class.primaryAbilities.contains).firstOrNull;
+    if (main != null && order.indexOf(main) > 1) {
+      order
+        ..remove(main)
+        ..insert(0, main);
+    }
+    if (method != AbilityMethod.manual) {
+      if (method == AbilityMethod.rolled) {
+        // The best roll goes to the best ability.
+        final sets = [for (final s in _json['rolled_sets'] as List) s as List]
+          ..sort(
+            (a, b) =>
+                keepHighestThree(b.cast<int>())
+                    .compareTo(keepHighestThree(a.cast<int>())),
+          );
+        _json['rolled_sets'] = [
+          for (final a in abilityKeys) sets[order.indexOf(a)],
+        ];
+        _json['base_scores'] = {
+          for (final a in abilityKeys)
+            a: keepHighestThree(sets[order.indexOf(a)].cast<int>()),
+        };
+      } else {
+        // The standard array also spends point buy's 27 points exactly.
+        _json['base_scores'] = {
+          for (var i = 0; i < 6; i++) order[i]: standardArray[i],
+        };
+      }
+      final background = rules.backgroundNamed(sheet.background);
+      if (background != null) {
+        final options = order.where(background.abilityOptions.contains);
+        if (options.length >= 2) {
+          _json['background_bonuses'] = {
+            options.first: 2,
+            options.elementAt(1): 1,
+          };
+        }
+      }
+      setSpeciesChoices(order);
+    }
+
+    // Improvements go to the best ability up to 20, then the next.
+    _json['improvements'] = <String, dynamic>{};
+    var points = _improvementAllowance;
+    if (points > 0) {
+      final scores = finalScores(sheet);
+      final spent = <String, int>{};
+      for (final ability in order) {
+        final room = (20 - (scores[ability] ?? 20)).clamp(0, points);
+        if (room > 0) spent[ability] = room;
+        points -= room;
+      }
+      _json['improvements'] = spent;
+    }
+    final totals = finalScores(sheet);
+    applied.add(
+      'ability scores (${[for (final a in order) '${_title(a)} ${totals[a]}'].join(', ')})',
+    );
+
+    // The card's skills first, then those of the best abilities.
+    final skills = [
+      for (final key in hints.skills)
+        if (rules.skill(key) != null) key,
+      for (final ability in order)
+        for (final s in rules.skills)
+          if (s.ability == ability && !hints.skills.contains(s.key)) s.key,
+    ];
+    final given =
+        rules.backgroundNamed(sheet.background)?.skills ?? const <String>[];
+    _classSkills.clear();
+    _speciesSkill = null;
+    for (final key in skills) {
+      if (skillChoicesLeft <= 0) break;
+      if (isClassSkill(key) && !given.contains(key)) _classSkills.add(key);
+    }
+    if (hasSpeciesSkill) {
+      _speciesSkill = skills
+          .where(
+            (k) =>
+                speciesSkillOptions.contains(k) &&
+                !given.contains(k) &&
+                !_classSkills.contains(k),
+          )
+          .firstOrNull;
+    }
+    _syncSkills();
+    final chosen = [
+      for (final k in sheet.skillProficiencies) rules.skill(k)?.name ?? k,
+    ];
+    if (chosen.isNotEmpty) applied.add('skills (${chosen.join(', ')})');
+
+    // The first option that gives things rather than gold alone.
+    String? kit(List<SrdEquipmentOption> options) =>
+        options.where((o) => o.items.isNotEmpty).firstOrNull?.label;
+    if (_json['class_equipment'] == null) {
+      if (kit(_class.startingEquipment) case final label?) {
+        chooseClassEquipment(label);
+      }
+    }
+    if (_json['background_equipment'] == null) {
+      if (rules.backgroundNamed(sheet.background) case final background?) {
+        if (kit(background.equipment) case final label?) {
+          chooseBackgroundEquipment(label);
+        }
+      }
+    }
+    if (casters.isNotEmpty) {
+      applied.add('starting equipment');
+      _chooseSpells();
+      final spells = [
+        for (final key in _chosenSpells) rules.spell(key)?.name ?? key,
+      ];
+      if (spells.isNotEmpty) applied.add('spells (${spells.join(', ')})');
+    } else {
+      applied.add('starting equipment');
+    }
+    return applied;
+  }
+
+  /// Replaces the spells with the favoured ones the classes allow, the
+  /// highest spell levels first after the cantrips.
+  void _chooseSpells() {
+    _json['spells'] = <dynamic>[];
+    int rank(SrdSpell s) {
+      final i = _favouredSpells.indexOf(s.key);
+      return i < 0 ? _favouredSpells.length : i;
+    }
+
+    List<SrdSpell> ranked(int level) =>
+        availableSpells(level)..sort((a, b) => rank(a).compareTo(rank(b)));
+
+    for (final spell in ranked(0)) {
+      if (cantripsLeft <= 0) break;
+      toggleSpell(spell.key);
+    }
+    // One level at a time from the highest down, so every level it can cast
+    // gets a spell and the low ones are not left out.
+    final levels = [
+      for (var level = highestSpellLevel; level >= 1; level--) ranked(level),
+    ];
+    for (var round = 0; preparedLeft > 0; round++) {
+      final row = [
+        for (final spells in levels)
+          if (round < spells.length) spells[round],
+      ];
+      if (row.isEmpty) break;
+      for (final spell in row) {
+        if (preparedLeft <= 0) break;
+        toggleSpell(spell.key);
+      }
+    }
   }
 
   /// The item of [items] whose key or name is [text], ignoring case, spaces
@@ -618,10 +929,12 @@ class CharacterSheetBuilder extends ChangeNotifier {
   /// starting class, as [setClass] does.
   void _applyEntries(List<ClassEntry> entries) {
     final first = rules.classNamed(entries.first.classKey)!;
+    final untouched = _hasClassArray;
     _setClasses(
       entries,
       lastLevelled: entries.length > 1 ? entries.last.classKey : null,
     );
+    if (untouched) _json['base_scores'] = _arrayFor(first);
     _json['saving_throw_proficiencies'] = [...first.savingThrows];
     _json['spells'] = <dynamic>[];
     _classSkills.clear();
@@ -808,14 +1121,24 @@ class CharacterSheetBuilder extends ChangeNotifier {
 
   // --- Ability scores ------------------------------------------------------
 
+  List<String> _orderFor(SrdClass cls) =>
+      _classAbilityOrder[cls.key] ??
+      [
+        ...cls.primaryAbilities,
+        for (final a in abilityKeys)
+          if (!cls.primaryAbilities.contains(a)) a,
+      ];
+
   Map<String, int> _arrayFor(SrdClass cls) {
-    final order = [
-      ...cls.primaryAbilities,
-      for (final a in abilityKeys)
-        if (!cls.primaryAbilities.contains(a)) a,
-    ];
+    final order = _orderFor(cls);
     return {for (var i = 0; i < 6; i++) order[i]: standardArray[i]};
   }
+
+  /// Whether the scores are still the standard array as the starting class
+  /// places it, so a new class may place it again.
+  bool get _hasClassArray =>
+      method == AbilityMethod.standardArray &&
+      mapEquals(baseScores, _arrayFor(_class));
 
   void setMethod(String value) {
     if (!AbilityMethod.values.contains(value) || value == method) return;

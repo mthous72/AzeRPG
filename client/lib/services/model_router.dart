@@ -1,7 +1,7 @@
 /// Which provider, key and model each task uses (#446, epic #449).
 ///
 /// A campaign stores a provider and a model for its story turns, and may
-/// store another for its outline and its character cards
+/// store another for its rules checks, its outline and its character cards
 /// (`CampaignModelSettings.tasks`). [ModelRouter] turns a stored choice
 /// into a chat client bound to that provider's key, built by
 /// `AppServices.clientFor` / `clientForCatalog` (ADR-014), and the model to
@@ -379,8 +379,8 @@ class ModelRouter implements TaskModels {
   /// The client and model [task] uses with [settings].
   ///
   /// Story turns use the campaign's own choice, with its model read by the
-  /// engine. A task with its own choice uses it. The outline otherwise
-  /// uses the campaign's choice too; character cards use the campaign's
+  /// engine. A task with its own choice uses it. Rules checks and the outline
+  /// otherwise use the campaign's choice too; character cards use the campaign's
   /// provider with that provider's default model, as they used OpenRouter's
   /// default model before #446.
   Future<TaskModel> resolve(

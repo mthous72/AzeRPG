@@ -7,6 +7,8 @@
 /// so the story is told what the player is then given.
 library;
 
+import 'dart:math' as math;
+
 import 'check_decision.dart' show checkSeed;
 import 'fight.dart';
 import 'py_random.dart';
@@ -46,6 +48,12 @@ final _experience = <double, int>{
   29: 135000,
   30: 155000,
 };
+
+/// The XP of the hardest challenge rating listed no higher than [most].
+int experienceUpTo(double most) => _experience.entries.fold(
+  0,
+  (found, entry) => entry.key <= most ? math.max(found, entry.value) : found,
+);
 
 /// The creature types that carry coin.
 const coinCarriers = {'humanoid', 'giant', 'dragon', 'fiend', 'fey'};

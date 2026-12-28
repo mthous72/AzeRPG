@@ -379,6 +379,9 @@ class DefaultModelsNotice extends StatelessWidget {
     ModelTask.turns =>
       'This campaign uses ${difference.campaign}. '
           'Your default is ${difference.defaults}.',
+    ModelTask.checks =>
+      'Rules and dice: ${difference.campaign}; your default '
+          'is ${difference.defaults}.',
     ModelTask.outline =>
       'Outline: ${difference.campaign}; your default '
           'is ${difference.defaults}.',

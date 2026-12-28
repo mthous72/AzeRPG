@@ -58,6 +58,7 @@ One per turn, in both provider modes, logged when the turn ends.
 | `check_decision_unreadable` | `true` when the model's answer on whether a check is needed could not be read. The turn is then played without a check. |
 | `check_cut_off` | `true` when a request on whether a check is needed was cut off at its output token limit (#517). A cut-off reply that can be read is used. Always `false` in offline mode. |
 | `check_retried` | `true` when that cut-off reply could not be read, so the question was asked once more with a larger output limit (#517). When the retry cannot be read either, `check_decision_unreadable` is `true` and the turn is played without a check. |
+| `check_provider`, `check_model` | The provider ID and model that request was last sent to, which a campaign may name for itself; null when none was sent. |
 | `mechanical_applied` | How many hit point and condition changes the engine applied. Always 0 in offline mode. |
 | `mechanical_rejected` | How many hit point and condition proposals the engine refused. The turn is saved all the same. |
 | `mechanical_rejection_reasons` | Why mechanical proposals were refused, each as the change type and the engine's fixed words, joined with `; `, such as `item_lost: the character does not have it`. A change type the engine does not know is `other`. Never the model's text, a name, an item or a number (#916). |
@@ -68,6 +69,7 @@ One per turn, in both provider modes, logged when the turn ends.
 | `foes` | How many foes are still up in the fight after the turn (#1081). 0 when there is no fight. |
 | `attacks_rolled` | How many attacks the engine rolled this turn (#1081). |
 | `inspiration_given` | How many Bardic Inspiration dice were given this turn (#1086). |
+| `concentration` | What happened to spells that need concentration this turn, as fixed words: `cast`, `refused`, `kept`, `broken`, `released`, `resisted` (its targets all saved) or `over` (#1134). Empty when nothing did. No spell is named. |
 | `held_bonuses_rolled` | How many held dice, such as Bardic Inspiration, the engine rolled for a check, an attack or a save (#1086). |
 | `fight_ended` | Why a fight ended this turn: `no foe left`, `the story ended it`, `the scene is safe` or `nothing more happened`. Empty when none did. |
 | `fight_rejection_reasons` | Why proposals about a fight were refused, as fixed phrases such as `it names no foe still fighting`. |
@@ -78,6 +80,7 @@ One per turn, in both provider modes, logged when the turn ends.
 | `features_opened` | How many kept locks the story opened itself, such as when a guard does. |
 | `feature_tried` | How the action tried a kept lock or secret and what came of it, as fixed words such as `opens: unchanged`, `unlocks: open`, `unlocks: no key` or `searches: found`. `ignored` for an answer the engine could not use, empty when it tried none. |
 | `feature_rejection_reasons` | Why proposals of a lock or secret were refused, as fixed phrases such as `the lock was tried this turn`. |
+| `obstacle` | How a check's difficulty was set against what was tried before: `as asked`, `kept` (the engine put back the earlier one) or `changed`. Empty with no check, or when the model did not name it. |
 | `opening_drawn` | `true` when the engine drew how the story opens (narration variety). Only ever on an opening. |
 | `opening_idea_ms` | How long the call for openings took, in milliseconds. |
 | `opening_idea_failed` | `true` when that call failed or could not be read, so the opening went without one. |

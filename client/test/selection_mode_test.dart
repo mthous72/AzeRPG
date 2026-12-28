@@ -93,7 +93,7 @@ void main() {
       expect(favorites.ids, {'c'});
     });
 
-    test('deleteAll refuses all when one is in use, deleting none', () async {
+    test('deleteAll keeps the row of one in use, off the list', () async {
       await seed();
       await database.put('campaigns', 'x', {
         'id': 'x',
@@ -101,14 +101,13 @@ void main() {
         'primary_npc_id': 'b',
       });
 
-      await expectLater(
-        library.deleteAll(['a', 'b']),
-        throwsA(
-          isA<CharacterInUse>().having((e) => e.titles, 'titles', ['The Lamp']),
-        ),
-      );
+      expect(await library.deleteAll(['a', 'b']), ['The Lamp']);
 
-      expect(await database.list('characters'), hasLength(3));
+      expect((await database.list('characters')).map((r) => r['id']), [
+        'b',
+        'c',
+      ]);
+      expect([for (final c in await library.list()) c.id], ['c']);
     });
 
     test('deleteAll of nothing, or of missing rows, is fine', () async {
@@ -171,9 +170,7 @@ void main() {
         r['id'] as String,
     ]..sort();
 
-    testWidgets('Select shows checkboxes; in-use is disabled with a reason', (
-      tester,
-    ) async {
+    testWidgets('Select shows checkboxes, for one in use too', (tester) async {
       await open(tester);
       expect(find.byKey(const Key('selection-count')), findsNothing);
 
@@ -183,23 +180,31 @@ void main() {
         tester
             .widget<Checkbox>(find.byKey(const Key('library-select-d')))
             .onChanged,
-        isNull,
+        isNotNull,
       );
       expect(find.byKey(const Key('library-in-use-d')), findsOneWidget);
       expect(find.bySemanticsLabel('Select Ana'), findsOneWidget);
     });
 
-    testWidgets('select all skips characters in use', (tester) async {
+    testWidgets('select all takes one in use, and says what happens', (
+      tester,
+    ) async {
       await open(tester);
       await tapKey(tester, 'library-select');
       await tapKey(tester, 'selection-all');
-      expect(find.text('3 selected'), findsOneWidget);
+      expect(find.text('4 selected'), findsOneWidget);
+
+      await tapKey(tester, 'selection-delete');
+      expect(find.textContaining('In use: Dee.'), findsOneWidget);
       expect(
-        tester
-            .widget<Checkbox>(find.byKey(const Key('library-select-d')))
-            .value,
-        isFalse,
+        find.textContaining('The Lamp keeps playing as before.'),
+        findsOneWidget,
       );
+      expect(find.textContaining('The others are removed'), findsOneWidget);
+      await tapKey(tester, 'selection-confirm');
+
+      expect(await ids(tester), ['d']);
+      expect(find.text('No saved characters yet.'), findsOneWidget);
     });
 
     testWidgets('deletes the selected with one confirmation', (tester) async {

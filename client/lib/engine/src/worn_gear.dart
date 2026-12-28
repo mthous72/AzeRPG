@@ -17,7 +17,7 @@ import 'errors.dart' show InvalidInputError;
 import 'inventory.dart' show parseItem;
 import 'models.dart';
 import 'py_text.dart';
-import 'sheet_derivation.dart' show deriveSheet;
+import 'sheet_derivation.dart' show deriveSheet, enchantedBase, listedItem;
 import 'srd_rules.dart';
 
 /// An item the player's action has a character put on or take in hand ([on]), or
@@ -126,10 +126,12 @@ CharacterSheet wornSheet(
           ...sheet.equipment.where((item) => gearKey(item.name) == key)
         else if (carried[key] case final name?)
           SheetItem.raw({
-            'item': rules?.items
-                .where((item) => gearKey(item.name) == key)
-                .firstOrNull
-                ?.key,
+            'item':
+                rules?.items
+                    .where((item) => gearKey(item.name) == key)
+                    .firstOrNull
+                    ?.key ??
+                (rules == null ? null : enchantedBase(name, rules)?.key),
             'name': name,
             'quantity': 1,
             'equipped': true,
@@ -141,7 +143,7 @@ CharacterSheet wornSheet(
   var shielded = false;
   bool worn(SheetItem item) {
     if (!(changes[gearKey(item.name)] ?? item.equipped)) return false;
-    final armor = item.item == null ? null : rules?.item(item.item!)?.armor;
+    final armor = rules == null ? null : listedItem(item, rules)?.armor;
     if (armor == null) return true;
     if (armor.isShield ? shielded : armored) return false;
     armor.isShield ? shielded = true : armored = true;

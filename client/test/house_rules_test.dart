@@ -294,6 +294,8 @@ void main() {
     test(
       'sends the stored rules from the next turn, and none as before',
       () async {
+        // The second check on asks about the narration before it too.
+        await play('t0');
         await play('t1');
         final before = narrationSystem();
         final beforeCheck = checkSystem();

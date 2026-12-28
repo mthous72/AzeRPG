@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:http/http.dart' as http;
 
 import 'diagnostic_logger.dart';
+import '../engine/engine.dart' show ItemUse, UseMenu;
 import '../engine/src/memory_search.dart' show MeaningScores;
 import 'ids.dart';
 import 'local_database.dart';
@@ -251,6 +252,7 @@ class TurnStreamClient {
         'fight_ended': trace.fightEnded,
         'attacks_rolled': trace.attacksRolled,
         'inspiration_given': trace.inspirationGiven,
+        'concentration': trace.concentration,
         'held_bonuses_rolled': trace.heldBonusesRolled,
         'fight_rejection_reasons': trace.fightRejectionReasons,
         'hazards_set': trace.hazardsSet,
@@ -259,12 +261,15 @@ class TurnStreamClient {
         'features_set': trace.featuresSet,
         'features_opened': trace.featuresOpened,
         'feature_tried': trace.featureTried,
+        'obstacle': trace.obstacle,
         'feature_rejection_reasons': trace.featureRejectionReasons,
         'check_decision_unreadable': trace.checkDecisionUnreadable,
         'check_actor_unknown': trace.checkActorUnknown,
         'check_actor_down': trace.checkActorDown,
         'check_cut_off': trace.checkCutOff,
         'check_retried': trace.checkRetried,
+        'check_provider': trace.checkProvider,
+        'check_model': trace.checkModel,
         'duration_ms': stopwatch.elapsedMilliseconds,
         'error_type': ?errorType,
         if (trace.opening != null) 'opening': trace.opening,
@@ -345,4 +350,17 @@ class TurnStreamClient {
   /// nothing to undo.
   Future<TurnRecord?> undoLastTurn(String campaignId) =>
       _provider.undoLastTurn(campaignId);
+
+  /// What the player can use before a turn (#1317), or null when nothing.
+  Future<UseMenu?> loadUses(String campaignId) async => switch (_provider) {
+    final UsesProvider provider => provider.loadUses(campaignId),
+    _ => null,
+  };
+
+  /// What the turn [turnId] uses (#1317).
+  void chooseUse(String turnId, ItemUse? use) {
+    if (_provider case final UsesProvider provider) {
+      provider.chooseUse(turnId, use);
+    }
+  }
 }

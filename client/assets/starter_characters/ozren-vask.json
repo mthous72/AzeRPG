@@ -428,6 +428,7 @@
       ],
       "resources": {
         "spell_slots_1": 3,
+        "divine_smite": 1,
         "lay_on_hands": 20,
         "channel_divinity": 2
       }

@@ -7,19 +7,33 @@
 /// features are built here), so this has no parity fixtures.
 library;
 
+import 'dart:convert';
+
 import 'award_limits.dart';
+import 'check_decision.dart' show checkAbilities, checkSeed;
+import 'concentration.dart' show comesFrom;
+import 'condition_timers.dart';
+import 'context.dart' show ChatMessage;
 import 'conditions.dart';
+import 'death_aid.dart';
 import 'death_saves.dart';
 import 'engine_rules.dart';
 import 'experience.dart';
+import 'class_powers.dart' show isRaging;
 import 'class_resources.dart';
 import 'fight_round.dart'
     show
+        FighterSheet,
         HealingCost,
+        ItemUse,
+        UseOption,
         grantsTemporaryHitPoints,
+        healingResource,
         healsWithSlot,
-        healsWithUse,
-        isHealingPotion;
+        isHealingPotion,
+        namesHealing,
+        healingCost,
+        rollHealing;
 import 'held_bonuses.dart';
 import 'inventory.dart';
 import 'mechanics.dart';
@@ -32,6 +46,7 @@ import 'schema.dart';
 import 'srd_rules.dart';
 import 'sheet_derivation.dart'
     show hitDiceResourcePrefix, pactSlotResourcePrefix, spellSlotResourcePrefix;
+import 'world_clock.dart' show longRestMinutes;
 import 'worn_gear.dart';
 
 /// The proposal type that changes a character's hit points or conditions.
@@ -162,6 +177,8 @@ class MechanicalCharacter {
             ? '; hit dice ${[for (final e in left.entries) '${e.value} of ${sizes[e.key]}d${e.key}'].join(', ')}'
             : '; hit dice $dice of ${state.hitDiceTotal}',
       for (final bonus in state.heldBonuses) '; holds ${bonus.words}',
+      if (state.concentration case final held?)
+        '; concentrating on ${held.spell}',
     ].join();
   }
 
@@ -218,19 +235,25 @@ String _deathSaves(MechanicalState state) {
 /// there, so the player text above stays as it is.
 const gameMasterDeathSaveInstruction =
     'A character at 0 hit points is dying: the engine rolls their death saves each turn, and the result is final; never roll or narrate one yourself. '
-    'When someone stabilizes a dying character, such as with a DC 10 Medicine check, a healer\'s kit or spare the dying, add a "condition_added" proposal with the condition "stable" for them. '
-    'A character who is "dead" stays dead: never propose healing for them.';
+    '$_stabilizeInstruction'
+    'A character who is "dead" comes back only by "healing" with "with": "Revivify" or "Raise Dead" and "by" the caster.';
+
+const _stabilizeInstruction =
+    'When someone tries to stabilize a dying character, add a "condition_added" proposal with the condition "stable" for them, "by" who tries, and "with": "medicine", "healer\'s kit" or "spare the dying". The engine rolls the Medicine check, so narrate the attempt and not whether it works. ';
 
 /// Added to [mechanicsInstructions] when a character is at 0 hit points
 /// (#568): how the engine keeps dying, stable and dead.
 const deathSaveInstruction =
     'The player character at 0 hit points is dying: the engine rolls their death saves each turn, and the result is final; never roll or narrate one yourself. '
-    'When someone stabilizes a dying character, such as with a DC 10 Medicine check, a healer\'s kit or spare the dying, add a "condition_added" proposal with the condition "stable" for them. '
+    '$_stabilizeInstruction'
     'A character who is "dead" stays dead: never propose healing for them.';
 
 /// Names the conditions the engine has rules for (#918), generated from the
 /// conditions table so the two cannot drift. Free text stays legal.
 final String conditionInstruction =
+    'To put a condition on someone who could resist it, add "save" (the ability) and "difficulty": "easy", "moderate" or "hard". The engine rolls the save and the condition takes hold only if it fails, so narrate the attempt and not whether it works. '
+    'Also give "from", who or what causes it; "lasts": "minute", "hour", "day" or "removed"; and "repeats": true when a new save each turn can end it. '
+    'Leave "save" out for what nobody resists, such as dropping prone on purpose. '
     'A "condition" is best one of the SRD conditions, in lower case: '
     '${[for (final rule in srdConditions) rule.key].join(', ')} '
     '(exhaustion takes a level, such as "exhaustion 2"). '
@@ -284,7 +307,8 @@ String mechanicsInstructions({
 const rolledHarmInstruction =
     'The engine rolls all dice; never give or narrate a roll or an amount of damage or healing. Attacks are rolled for you, so propose damage only for harm that is not an attack, such as a fall, fire or a trap, '
     'with "severity": "minor" (a scrape or a scald), "serious" (it could bring down someone weak) or "deadly" (it could kill). '
-    'For healing, "with" is the spell, potion or feature that heals, by its rules name, and "by" is who casts or uses it.';
+    'For healing, "with" is the spell, potion or feature that heals, by its rules name, and "by" is who casts or uses it. '
+    'When something in the world heals instead, such as a blessed spring or an herbal remedy, leave "with" out and give "size": "small", "medium" or "large" for how much it restores.';
 
 /// [mechanicsInstructions] for a game master story (#846): [cast] are its
 /// NPCs, the primary NPC first, each addressed by name. There is no XP.
@@ -385,7 +409,12 @@ class RolledHarm {
     required this.heal,
     this.attacksRolled = false,
     this.slotsSpentBy = const {},
+    this.powersSpent = const {},
+    this.shooters = const {},
     this.inspiredBy = const {},
+    this.ownSpells = const {},
+    this.spellsRolled = const {},
+    this.foesStand = false,
   });
 
   /// The damage of a [harmSeverities] word for the proposal at an index.
@@ -395,13 +424,16 @@ class RolledHarm {
   /// [by] (a key of the characters) casts or uses it, and what that costs
   /// [caster], who is them as they are now (#1124). With [paidLevel], the
   /// slot level of a cast already paid for, nothing more is charged. Throws
-  /// a [ProposalRejection] when they cannot pay.
+  /// a [ProposalRejection] when they cannot pay, or when neither [using]
+  /// nor [size] says what heals. [missing] is what the healed one lacks.
   final ({int amount, HealingCost cost}) Function(
     String using,
     String by,
     MechanicalCharacter? caster,
     int index, {
     int? paidLevel,
+    Object? size,
+    int missing,
   })
   heal;
 
@@ -409,12 +441,316 @@ class RolledHarm {
   /// a proposal for damage only repeats it and is passed over.
   final bool attacksRolled;
 
+  /// Who fired ammunition the engine counted this turn, by target (#1135).
+  final Set<String> shooters;
+
+  /// The class powers the engine paid for this turn, by target (#1132).
+  final Map<String, Set<String>> powersSpent;
+
   /// Who cast a spell in those attacks, by target: their slot is spent.
   final Set<String> slotsSpentBy;
 
   /// Whose Bardic Inspiration the engine dealt with this turn, by target: the
   /// use is spent, or was refused (#1086).
   final Set<String> inspiredBy;
+
+  /// The spells the characters concentrate on, or did this turn, and who holds
+  /// them, by name (#1134). While [foesStand], what such a spell does to hinder
+  /// someone is meant for a foe: models at times name a companion or the
+  /// caster instead.
+  final Set<String> ownSpells;
+  final bool foesStand;
+
+  /// The conditions the engine rolled this turn's spells for (#1134): the
+  /// story's own proposal of one only repeats it, and is passed over.
+  final Set<String> spellsRolled;
+}
+
+/// The places in [proposals] of the healing that does not say what heals,
+/// with the name of who it heals: only for a healer with a sheet, who is
+/// refused without it (#1124).
+List<({int index, String name})> unclearHealing(
+  List<Map<String, dynamic>> proposals,
+  Map<String, MechanicalCharacter> characters,
+  Map<String, FighterSheet> sheets,
+) {
+  final found = <({int index, String name})>[];
+  for (final (index, proposal) in proposals.indexed) {
+    final updates = proposal['updates'];
+    if (proposal['type'] != mechanicalChangeProposal ||
+        updates is! Map ||
+        updates['change'] != MechanicalChangeType.healing) {
+      continue;
+    }
+    final named = updates['character'];
+    final healed = named is String ? _target(characters, named) : null;
+    final by = updates['by'];
+    final from = (by is String ? _target(characters, by) : null) ?? healed;
+    final using = updates['with'];
+    if (healed == null || sheets[from]?.sheet == null) continue;
+    if (namesHealing(using is String ? using : '', updates['size'])) continue;
+    // A kit on the dying is no healing, so nothing to ask about (#1126).
+    if (_stabilizingMeans(using) && isDying(characters[healed]!.state)) {
+      continue;
+    }
+    found.add((index: index, name: characters[healed]!.name));
+  }
+  return found;
+}
+
+/// Asks what healed [names], one answer each, after a story that did not
+/// say.
+List<ChatMessage> healingQuestionMessages({
+  required List<String> names,
+  required String playerInput,
+  required String narration,
+}) => [
+  const ChatMessage(
+    'system',
+    'A story healed someone without saying what healed them. Read the player\'s action and the story, and reply with only a JSON object: {"healing": [one answer for each numbered heal, in order]}. '
+        'An answer is {"with": "<the spell, potion or feature, by its rules name>"}; or, when something in the world healed them, such as a spring or a remedy, {"size": "small", "medium" or "large"}; or {"nothing": true} when nobody was in fact healed. '
+        'Name only what the action or the story shows. When you cannot tell, answer {}.',
+  ),
+  ChatMessage(
+    'user',
+    'The player\'s action: $playerInput\n\nThe story:\n$narration\n\n'
+        'Healed:\n'
+        '${[for (final (i, name) in names.indexed) '${i + 1}. $name'].join('\n')}',
+  ),
+];
+
+/// [proposals] with what [reply] says healed, for those at [asked] (see
+/// [unclearHealing]). A heal the reply takes back is left out; one it does
+/// not answer is left as it was, and so refused.
+List<Map<String, dynamic>> answeredHealing(
+  List<Map<String, dynamic>> proposals,
+  List<int> asked,
+  String reply,
+) {
+  Object? answers;
+  final start = reply.indexOf('{'), end = reply.lastIndexOf('}');
+  if (start >= 0 && end > start) {
+    try {
+      final read = jsonDecode(reply.substring(start, end + 1));
+      if (read is Map) answers = read['healing'];
+    } on FormatException {
+      // Not answered: refused as it was.
+    }
+  }
+  if (answers is! List) return proposals;
+  final result = <Map<String, dynamic>>[];
+  for (final (index, proposal) in proposals.indexed) {
+    final at = asked.indexOf(index);
+    final answer = at >= 0 && at < answers.length ? answers[at] : null;
+    if (answer is! Map) {
+      result.add(proposal);
+      continue;
+    }
+    if (answer['nothing'] == true) continue;
+    final using = answer['with'], size = answer['size'];
+    result.add({
+      ...proposal,
+      'updates': {
+        ...proposal['updates'] as Map,
+        if (using is String) 'with': using,
+        if (using is! String && size is String) 'size': size,
+      },
+    });
+  }
+  return result;
+}
+
+/// What a healing proposal gives back and costs (see [RolledHarm.heal]),
+/// for the turn [turnId] and the healer [by].
+({int amount, HealingCost cost}) healingDose(
+  String using,
+  FighterSheet by,
+  MechanicalCharacter? caster,
+  int index, {
+  required String turnId,
+  SrdRules? rules,
+  int? paidLevel,
+  Object? size,
+  int missing = 0,
+}) {
+  final cost = paidLevel != null || caster == null
+      ? HealingCost.none
+      : healingCost(using, caster, by, size: size, missing: missing);
+  return (
+    amount:
+        cost.amount ??
+        rollHealing(
+          using,
+          seed: checkSeed('$turnId:heal:$index'),
+          by: by,
+          rules: rules,
+          slotLevel: paidLevel ?? cost.slotLevel,
+          size: size,
+        ),
+    cost: cost,
+  );
+}
+
+/// The characters after the player uses [use], picked before the turn
+/// [turn] was sent (#1317): what it costs is paid and its healing rolled,
+/// the same however often the turn is tried.
+MechanicalResult applyItemUse(
+  ItemUse use,
+  Map<String, MechanicalCharacter> characters, {
+  required String campaignId,
+  required String turnId,
+  required FighterSheet by,
+  SrdRules? rules,
+  EngineEnv env = const EngineEnv(),
+  Aid? aid,
+}) {
+  // Whoever uses it, by key or by name: the main companion is keyed "npc".
+  final from = _actor(characters, use.by) ?? MechanicalTarget.player;
+  final player = characters[from]!;
+  final turn = Turn.validate({
+    'campaign_id': campaignId,
+    'player_input': '-',
+    'narration': '-',
+    'proposed_updates': [
+      {
+        'type': mechanicalChangeProposal,
+        'payload': {
+          'character': use.target,
+          'change': MechanicalChangeType.healing,
+          'with': use.source,
+          'by': from,
+        },
+        'reason': '${player.name} uses ${use.source}.',
+        'source': engineMechanicalSource,
+      },
+    ],
+  }, env);
+  if (isDown(player.state)) {
+    return MechanicalResult(
+      characters: characters,
+      rejected: [
+        RejectedMechanicalProposal(
+          turn.proposedUpdates.single,
+          '${player.name} cannot act',
+        ),
+      ],
+    );
+  }
+  return applyMechanicalProposals(
+    turn,
+    characters,
+    env: env,
+    aid: aid,
+    harm: RolledHarm(
+      roll: (_, _) => 0,
+      heal: (using, _, caster, index, {paidLevel, size, missing = 0}) =>
+          healingDose(
+            using,
+            by,
+            caster,
+            index,
+            turnId: '$turnId:use',
+            rules: rules,
+            paidLevel: paidLevel,
+            size: size,
+            missing: missing,
+          ),
+    ),
+  );
+}
+
+/// Whether a proposal's [updates] only say again what [use] did (#1317): its
+/// healing, its potion or what it spent.
+bool repeatsUse(
+  Map<dynamic, dynamic> updates,
+  ItemUse use,
+  Map<String, MechanicalCharacter> characters,
+) {
+  String plain(Object? text) =>
+      '${text ?? ''}'.trim().toLowerCase().replaceAll(RegExp(r'[\s_-]+'), ' ');
+  final named = updates['character'];
+  final who = named is String ? _target(characters, named) : null;
+  final source = plain(use.source);
+  return switch (updates['change']) {
+    MechanicalChangeType.healing =>
+      who == _target(characters, use.target) &&
+          updates['size'] == null &&
+          (plain(updates['with']) == source ||
+              !namesHealing('${updates['with'] ?? ''}')),
+    itemUsedChange || itemLostChange => plain(updates['item']) == source,
+    resourceSpentChange =>
+      ((healsWithSlot(use.source) || revivalSpell(use.source) != null) &&
+              plain(updates['resource']).contains('slot')) ||
+          (healingResource(use.source) != null &&
+              plain(updates['resource']) == plain(healingResource(use.source))),
+    _ => false,
+  };
+}
+
+/// The kind of the outcome a turn keeps of what the player used (#1317).
+const itemUseOutcomeKind = 'item_use';
+
+/// What the player of the turn saved with [outcomes] used, or null.
+ItemUse? savedItemUse(Object? outcomes) {
+  final payload = _itemUsePayload(outcomes);
+  final by = payload?['by'];
+  return switch ((payload?['source'], payload?['target'])) {
+    (final String source, final String target) => ItemUse(
+      source,
+      target,
+      by is String ? by : ItemUse.self,
+    ),
+    _ => null,
+  };
+}
+
+/// What using it did, in the words the player was shown.
+List<String> savedItemUseLines(Object? outcomes) => [
+  if (_itemUsePayload(outcomes)?['lines'] case final List lines)
+    for (final line in lines)
+      if (line is String) line,
+];
+
+Map<dynamic, dynamic>? _itemUsePayload(Object? outcomes) {
+  if (outcomes is! List) return null;
+  for (final outcome in outcomes) {
+    if (outcome is Map && outcome['kind'] == itemUseOutcomeKind) {
+      final payload = outcome['payload'];
+      return payload is Map ? payload : null;
+    }
+  }
+  return null;
+}
+
+/// Tells the story what the player used, already done (#1317), by the [done]
+/// lines, or why it could not be, by the [refused] ones.
+String usedInstruction(List<String> done, [List<String> refused = const []]) =>
+    '[used]\n'
+    '${[...done, ...refused].join('\n')}\n'
+    '${done.isEmpty ? 'It did not happen. Narrate it that way.' : 'This is done: narrate it as it happened. Do not propose this healing, the item or what it spent again, and state no number.'}';
+
+/// What a player can use before a turn, and who else it can be for.
+class UseMenu {
+  const UseMenu({
+    required this.options,
+    required this.self,
+    this.others = const [],
+    this.dead = false,
+    this.revivals = const [],
+  });
+
+  /// Whether the player character is dead, and who could revive them
+  /// (#1126).
+  final bool dead;
+  final List<ItemUse> revivals;
+
+  final List<UseOption> options;
+
+  /// The player character's name.
+  final String self;
+
+  /// The campaign's other characters.
+  final List<String> others;
 }
 
 /// How bad harm outside an attack may be.
@@ -492,6 +828,19 @@ MechanicalResult applyMechanicalProposals(
   // [priced] to its price (#1122). Off for what the engine itself pays.
   bool limits = false,
   List<SrdItem> priced = const [],
+  // What a condition's saving throw is rolled with (#1123); none is rolled
+  // without it.
+  ConditionSaves? saves,
+  // What the player picked to use, already applied: the story's own word of
+  // it is passed over (#1317).
+  ItemUse? used,
+  // Whether foes are still standing, so that nobody can rest, and the time
+  // in the story in minutes: without it long rests are not limited (#1125).
+  bool inFight = false,
+  int? clock,
+  // What stabilising and revival are judged by (#1126): without it "stable"
+  // is taken as given and the dead stay dead.
+  Aid? aid,
 }) {
   final dying = dyingTargets(characters, npcsDie: npcsDie);
   final current = Map.of(characters);
@@ -577,12 +926,12 @@ MechanicalResult applyMechanicalProposals(
         return true;
       }
       if (kind == resourceSpentChange &&
-          healsWithUse(using) &&
+          healingResource(using) != null &&
           resourceKey(
                 current[spender]!.state,
                 '${proposal.payload['resource']}',
               ) ==
-              secondWindResource) {
+              healingResource(using)) {
         return true;
       }
       if (kind == itemUsedChange &&
@@ -593,6 +942,8 @@ MechanicalResult applyMechanicalProposals(
     return false;
   }
 
+  // One try a turn to stabilise each character.
+  final tried = <String>{};
   final applied = applyProposals(
     turn.proposedUpdates,
     accepts: (proposal) => proposal.type == mechanicalChangeProposal,
@@ -600,7 +951,7 @@ MechanicalResult applyMechanicalProposals(
     onRejected: (proposal, rejection) =>
         rejected.add(RejectedMechanicalProposal(proposal, rejection.problem)),
     apply: (proposed, index) {
-      var proposal = _withoutUnused(proposed);
+      var proposal = _withoutUnused(_asStabilizing(proposed, current));
       final kind = proposal.payload['change'];
       // Models often leave the name off an item or gold change: it is the
       // player character's, when the story has one (#1274). Before the
@@ -630,12 +981,49 @@ MechanicalResult applyMechanicalProposals(
             for (final MapEntry(:key, :value) in proposal.payload.entries)
               // A trap is often named the way healing is (#1204): the roll
               // needs neither.
-              if (!const {'severity', 'with', 'by'}.contains(key)) key: value,
+              if (!const {'severity', 'with', 'by', 'size'}.contains(key))
+                key: value,
             'amount': harm.roll(severity, index),
           },
         });
       }
       void Function()? pay;
+      // Revivify and Raise Dead bring the dead back (#1126).
+      if (aid != null && kind == MechanicalChangeType.healing) {
+        final spell = revivalSpell(proposal.payload['with']);
+        final named = proposal.payload['character'];
+        final dead = named is String ? _target(current, named) : null;
+        if (spell != null && dead != null) {
+          if (!isDead(current[dead]!.state)) return false;
+          final by = proposal.payload['by'];
+          final caster = by is String ? _actor(current, by) : null;
+          if (caster == null || caster == dead) {
+            throw const ProposalRejection('nobody is there to cast it');
+          }
+          final done = revive(
+            spell,
+            current[caster]!,
+            aid.sheets[caster] ?? const FighterSheet(),
+            current[dead]!,
+            clock: aid.clock,
+            env: env,
+          );
+          current[caster] = current[caster]!.withState(done.caster);
+          current[dead] = current[dead]!.withState(done.dead);
+          changed.addAll([caster, dead]);
+          outcomes.add(
+            MechanicalOutcome(
+              dead,
+              '${current[caster]!.name} brings ${current[dead]!.name} back '
+              'from death.',
+            ),
+          );
+          return true;
+        }
+      }
+      if (used != null && repeatsUse(proposal.payload, used, current)) {
+        return false;
+      }
       if (paidByHealing(proposal)) return false;
       if (harm != null && kind == MechanicalChangeType.healing) {
         final using = proposal.payload['with'];
@@ -647,12 +1035,16 @@ MechanicalResult applyMechanicalProposals(
         final from =
             (by is String ? _target(current, by) : null) ?? healed ?? '';
         final once = '$from:${source.toLowerCase()}';
+        final hurt = current[healed ?? from]?.state;
         final dose = harm.heal(
           source,
           from,
           current[from],
           index,
           paidLevel: casts[once],
+          size: proposal.payload['size'],
+          missing:
+              (hurt?.hitPointsMaximum ?? 0) - (hurt?.hitPointsCurrent ?? 0),
         );
         if (!dose.cost.isFree) {
           pay = () {
@@ -664,6 +1056,11 @@ MechanicalResult applyMechanicalProposals(
             outcomes.add(
               MechanicalOutcome(from, switch (dose.cost) {
                 HealingCost(:final potion?) => '${caster.name} uses $potion.',
+                HealingCost(:final use?, :final points)
+                    when use == layOnHandsResource =>
+                  '${caster.name} uses $points of Lay on Hands '
+                      '(${state.remainingResources[use]} of '
+                      '${state.resources[use]} left).',
                 HealingCost(:final use?) =>
                   '${caster.name} uses ${resourceWords(use, 1)} '
                       '(${state.remainingResources[use]} of '
@@ -702,7 +1099,7 @@ MechanicalResult applyMechanicalProposals(
           ...proposal.json,
           'payload': {
             for (final MapEntry(:key, :value) in proposal.payload.entries)
-              if (key != 'with' && key != 'by') key: value,
+              if (!const {'with', 'by', 'size'}.contains(key)) key: value,
             'amount': dose.amount,
           },
         });
@@ -714,6 +1111,19 @@ MechanicalResult applyMechanicalProposals(
             spent.replaceAll(RegExp(r'[\s-]+'), '_').contains('slot') &&
             harm.slotsSpentBy.contains(_target(current, named))) {
           return false;
+        }
+        // Nor is a class power's use spent twice, nor a Rage that goes on
+        // (#1132).
+        if (named is String) {
+          final target = _target(current, named);
+          final key = target == null
+              ? null
+              : resourceKey(current[target]!.state, spent);
+          if (key != null &&
+              ((harm.powersSpent[target]?.contains(key) ?? false) ||
+                  key == rageResource && isRaging(current[target]!.state))) {
+            return false;
+          }
         }
         if (named is String &&
             harm.inspiredBy.contains(_target(current, named)) &&
@@ -774,6 +1184,11 @@ MechanicalResult applyMechanicalProposals(
           return false;
         }
         final mine = item.target == MechanicalTarget.player;
+        if (item.change == itemUsedChange &&
+            (harm?.shooters.contains(item.target) ?? false) &&
+            ammunitionOf(item.item!) != null) {
+          return false;
+        }
         // Nothing of a purchase that cannot be paid for (#1122).
         if (trade.refused &&
             mine &&
@@ -849,12 +1264,17 @@ MechanicalResult applyMechanicalProposals(
       if (restChangeTypes.contains(proposal.payload['change'])) {
         final rest = _readRest(proposal, current);
         final before = current[rest.target]!;
+        if (inFight &&
+            (rest.change == shortRestChange || rest.change == longRestChange)) {
+          throw const RestRejection('nobody can rest during a fight');
+        }
         final result = _applyRest(
           before,
           rest,
           seed: hitDiceSeed(turn.id, index),
           env: env,
           rules: rules,
+          clock: clock,
         );
         // Everyone's hour is over, not only that of the one named (#1086).
         final ended =
@@ -867,6 +1287,53 @@ MechanicalResult applyMechanicalProposals(
         changed.add(rest.target);
         outcomes.add(MechanicalOutcome(rest.target, result.summary));
         return true;
+      }
+      // Stabilising is rolled for (#1126).
+      if (proposal.payload['change'] == MechanicalChangeType.conditionAdded &&
+          _stabilizes(proposal.payload)) {
+        final named = proposal.payload['character'];
+        final who = named is String ? _target(current, named) : null;
+        if (aid != null && who != null && isDying(current[who]!.state)) {
+          if (!tried.add(who)) return false;
+          final by = proposal.payload['by'];
+          final helper = by is String ? _actor(current, by) : null;
+          if (helper == who) {
+            throw const ProposalRejection('the dying cannot help themselves');
+          }
+          final attempt = tryStabilize(
+            current[who]!.name,
+            current[helper],
+            aid.sheets[helper] ?? const FighterSheet(),
+            using: proposal.payload['with'],
+            seed: '${aid.turnId}:medicine:$who',
+            rules: aid.rules,
+          );
+          outcomes.add(MechanicalOutcome(who, attempt.line));
+          if (!attempt.stable) return false;
+        }
+        proposal = TurnProposal.raw({
+          ...proposal.json,
+          'payload': {
+            for (final MapEntry(:key, :value) in proposal.payload.entries)
+              if (key != 'with' && key != 'by') key: value,
+          },
+        });
+      }
+      // The save, source and duration of a condition (#1123), read apart
+      // from the change itself.
+      Map<String, dynamic> terms = const {};
+      if (proposal.payload['change'] == MechanicalChangeType.conditionAdded) {
+        terms = {
+          for (final key in _conditionTerms)
+            if (proposal.payload[key] case final Object value) key: value,
+        };
+        proposal = TurnProposal.raw({
+          ...proposal.json,
+          'payload': {
+            for (final MapEntry(:key, :value) in proposal.payload.entries)
+              if (!_conditionTerms.contains(key)) key: value,
+          },
+        });
       }
       var (target, change) = _read(proposal, current);
       final before = current[target]!;
@@ -917,8 +1384,81 @@ MechanicalResult applyMechanicalProposals(
           throw const ProposalRejection('the character is immune to it');
         }
       }
+      // A save the story names is rolled before the condition takes hold.
+      final from = switch (terms['from']) {
+        final String text when pyStrip(text).isNotEmpty => cutText(
+          pyStrip(text),
+          maxConditionLength,
+        ),
+        _ => null,
+      };
+      final ability = switch (terms['save']) {
+        final String text
+            when checkAbilities.contains(pyStrip(text).toLowerCase()) =>
+          pyStrip(text).toLowerCase(),
+        _ => null,
+      };
+      if (harm != null &&
+          change.changeType == MechanicalChangeType.conditionAdded &&
+          harm.spellsRolled.contains(parseCondition(change.condition!)?.key) &&
+          (from == null || harm.ownSpells.any((one) => comesFrom(from, one)))) {
+        return false;
+      }
+      if (from != null &&
+          !before.creature &&
+          change.changeType == MechanicalChangeType.conditionAdded &&
+          harm != null &&
+          harm.foesStand &&
+          harm.ownSpells.any((one) => comesFrom(from, one))) {
+        final hinders = parseCondition(change.condition!);
+        if (hinders != null && hinders.key != 'invisible') {
+          throw const ProposalRejection(
+            'a character\'s own spell does not hinder their side in a fight',
+          );
+        }
+      }
+      int? dc;
+      if (ability != null &&
+          saves != null &&
+          change.changeType == MechanicalChangeType.conditionAdded &&
+          !isDead(before.state) &&
+          !before.state.conditions.contains(change.condition)) {
+        dc =
+            (from == null ? null : saves.spellDc?.call(from, target)) ??
+            saveDifficulties['${terms['difficulty']}'.toLowerCase()] ??
+            saveDifficulties['moderate']!;
+        final rolled = rollConditionSave(
+          before.state,
+          ability: ability,
+          dc: dc,
+          bonus: saves.bonus(target, ability),
+          seed: '${saves.turnId}:save:$index',
+          rules: rules,
+        );
+        outcomes.add(
+          MechanicalOutcome(
+            target,
+            '${before.name}: ${rolled.roll}, '
+            '${rolled.saved ? 'saved: not ${change.condition}' : 'failed'}.',
+          ),
+        );
+        // Rolled and resisted: applied, though nothing changes.
+        if (rolled.saved) return true;
+      }
       var after = MechanicalStateEngine(env: env).apply(before.state, change);
       if (named == stableCondition) after = clearDeathSaves(after);
+      if (saves != null &&
+          change.changeType == MechanicalChangeType.conditionAdded) {
+        after = _timed(
+          after,
+          change.condition!,
+          from: from,
+          save: dc == null ? null : ability,
+          dc: dc,
+          terms: terms,
+          saves: saves,
+        );
+      }
       // Healing at full health, damage at 0, or a condition already so.
       final unchanged = change.condition == null
           ? after.hitPointsCurrent == before.state.hitPointsCurrent &&
@@ -1176,8 +1716,48 @@ bool _isUnder(MechanicalState state, String key) =>
           (found.key == key || found.rule.implies.contains(key));
     });
 
+/// What a `condition_added` may say beyond the condition (#1123).
+const _conditionTerms = {'save', 'difficulty', 'lasts', 'repeats', 'from'};
+
+/// [state] with the timer of [condition], when its terms give it one.
+MechanicalState _timed(
+  MechanicalState state,
+  String condition, {
+  required String? from,
+  required String? save,
+  required int? dc,
+  required Map<String, dynamic> terms,
+  required ConditionSaves saves,
+}) {
+  if (!state.conditions.contains(condition)) return state;
+  final lasts = '${terms['lasts']}'.toLowerCase();
+  final turns = lasts == 'minute' ? minuteTurns : null;
+  final minutes = conditionMinutes[lasts];
+  final repeats = save != null && terms['repeats'] == true;
+  if (from == null && turns == null && minutes == null && !repeats) {
+    return state;
+  }
+  return withTimers(state, [
+    for (final timer in state.conditionTimers)
+      if (!timesCondition(timer, condition)) timer,
+    ConditionTimer.raw({
+      'condition': condition,
+      'from': ?from,
+      'save': ?save,
+      'dc': ?dc,
+      if (repeats) 'repeats': true,
+      if (minutes != null) 'until': saves.clock + minutes,
+      'turns': ?turns,
+      'since': saves.turnId,
+    }),
+  ]);
+}
+
 TurnProposal _withoutUnused(TurnProposal proposal) {
   final unused = switch (proposal.payload['change']) {
+    // Who stabilises, and with what, is rolled for (#1126).
+    MechanicalChangeType.conditionAdded when _stabilizes(proposal.payload) =>
+      const {'severity'},
     MechanicalChangeType.conditionAdded ||
     MechanicalChangeType.conditionRemoved => const {'severity', 'with', 'by'},
     MechanicalChangeType.healing => const {'severity'},
@@ -1202,6 +1782,42 @@ TurnProposal _withoutUnused(TurnProposal proposal) {
     },
   });
 }
+
+bool _stabilizingMeans(Object? using) => const {
+  "healer's kit",
+  'healers kit',
+  'spare the dying',
+  'medicine',
+}.contains('${using ?? ''}'.trim().toLowerCase().replaceAll('\u2019', "'"));
+
+/// A kit, spell or Medicine on a dying character is sometimes sent as healing
+/// (#1126): it is the attempt to stabilise them.
+TurnProposal _asStabilizing(
+  TurnProposal proposal,
+  Map<String, MechanicalCharacter> characters,
+) {
+  final payload = proposal.payload;
+  if (payload['change'] != MechanicalChangeType.healing ||
+      !_stabilizingMeans(payload['with'])) {
+    return proposal;
+  }
+  final named = payload['character'];
+  final who = named is String ? _target(characters, named) : null;
+  if (who == null || !isDying(characters[who]!.state)) return proposal;
+  return TurnProposal.raw({
+    ...proposal.json,
+    'payload': {
+      'character': named,
+      'change': MechanicalChangeType.conditionAdded,
+      'condition': stableCondition,
+      'with': payload['with'],
+      'by': ?payload['by'],
+    },
+  });
+}
+
+bool _stabilizes(Map<String, dynamic> payload) =>
+    '${payload['condition']}'.trim().toLowerCase() == stableCondition;
 
 const _allowedKeys = {'character', 'change', 'amount', 'condition'};
 
@@ -1606,6 +2222,7 @@ _RestChange _readRest(
   required int seed,
   required EngineEnv env,
   EngineRules rules = EngineRules.standard,
+  int? clock,
 }) {
   final state = before.state;
   final name = before.name;
@@ -1678,7 +2295,19 @@ _RestChange _readRest(
         ].join(' '),
       );
     default:
-      final after = longRest(
+      final ends = clock == null ? null : clock + longRestMinutes;
+      if (ends != null) {
+        // The same rest, proposed twice in one turn.
+        if (state.longRestEnded == ends) return null;
+        // 16 hours must pass after one before the next starts (SRD 5.2.1).
+        if (state.longRestEnded case final last?
+            when clock! - last < _betweenLongRests) {
+          throw const RestRejection(
+            'a long rest was finished less than 16 hours ago',
+          );
+        }
+      }
+      var after = longRest(
         state,
         exhaustionRecovery: rules.exhaustionRecovery,
         source: rest.source,
@@ -1688,7 +2317,11 @@ _RestChange _readRest(
       final restored = !_same(state, after);
       final from = exhaustionLevelOf(state);
       final to = exhaustionLevelOf(after);
-      if (!restored && from == to) return null;
+      if (ends != null) {
+        after = after.copyWith({'long_rest_ended': ends});
+      } else if (!restored && from == to) {
+        return null;
+      }
       return (
         state: after,
         summary: [
@@ -1704,6 +2337,8 @@ _RestChange _readRest(
       );
   }
 }
+
+const _betweenLongRests = 16 * 60;
 
 /// The hit dice a short rest spent, in words: `2 hit dice`, and with
 /// several die sizes `3 hit dice (2d10, 1d6)`.
@@ -1814,6 +2449,18 @@ String? rejectedCharacterName(
   final target = named is String ? _target(characters, named) : null;
   return target == null ? null : characters[target]?.name;
 }
+
+/// [_target], also knowing the main companion by name, who is keyed "npc".
+String? _actor(Map<String, MechanicalCharacter> characters, String named) =>
+    _target(characters, named) ??
+    characters.entries
+        .where(
+          (entry) =>
+              pyStrip(entry.value.name).toLowerCase() ==
+              pyStrip(named).toLowerCase(),
+        )
+        .firstOrNull
+        ?.key;
 
 String? _target(Map<String, MechanicalCharacter> characters, String named) {
   if (characters.containsKey(named)) return named;

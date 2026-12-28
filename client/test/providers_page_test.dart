@@ -1080,9 +1080,10 @@ void main() {
       await storyModel(tester);
 
       expect(find.byKey(const Key('turns-provider')), findsOneWidget);
+      expect(find.byKey(const Key('checks-provider')), findsOneWidget);
       expect(find.byKey(const Key('outline-provider')), findsOneWidget);
       expect(find.byKey(const Key('characters-provider')), findsOneWidget);
-      expect(find.text('Same as story turns'), findsOneWidget);
+      expect(find.text('Same as story turns'), findsNWidgets(2));
     });
 
     testWidgets('hidden without a router', (tester) async {

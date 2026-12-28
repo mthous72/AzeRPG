@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../engine/engine.dart' show unsafeCard;
 import '../characters/character_card.dart';
 import '../ids.dart';
 import '../json_coerce.dart';
@@ -114,6 +115,17 @@ class LocalCardParser {
     );
   }
 
+  /// Throws an [UnsafeImportException] when [source] or its lorebook [book]
+  /// puts a character under 18 with sexual wording (#1333).
+  static void refuseUnsafeCard(
+    Map<String, dynamic> source,
+    LorebookRead? book,
+  ) {
+    if (unsafeCard(source, entries: lorebookTexts(book))) {
+      throw const UnsafeImportException();
+    }
+  }
+
   Map<String, dynamic> _parseJson(
     String content, {
     required String sourceName,
@@ -141,6 +153,7 @@ class LocalCardParser {
     // Chara Card v2/v3 nest the character under `data`.
     final nested = payload['data'] is Map<String, dynamic>;
     final source = nested ? payload['data'] as Map<String, dynamic> : payload;
+    refuseUnsafeCard(source, lorebookOf({'extensions': source}));
     final diagnostics = <Map<String, dynamic>>[];
     _reportConflicts(source, _nameKeys, 'character.name', diagnostics);
     _reportConflicts(source, _roleKeys, 'character.role', diagnostics);

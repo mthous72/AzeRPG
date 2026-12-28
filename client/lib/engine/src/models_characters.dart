@@ -41,6 +41,79 @@ class HeldBonus extends EngineModel {
   String get words => 'a $source d$die from $from';
 }
 
+/// How long a condition on a character lasts and what ends it (#1123).
+class ConditionTimer extends EngineModel {
+  const ConditionTimer.raw(super.json);
+
+  static final schema = Schema(
+    'ConditionTimer',
+    [
+      _required('condition', _someText),
+      _nullable('from', _someText),
+      _nullable('save', _someText),
+      _nullable('dc', const IntType(ge: 1, le: 40)),
+      _nullable('repeats', const BoolType()),
+      // The story minute it ends at.
+      _nullable('until', IntType(ge: 0)),
+      // The turns it has left.
+      _nullable('turns', IntType(ge: 0)),
+      // The turn that put it on.
+      _nullable('since', _someText),
+    ],
+    omittedWhenNull: const {
+      'from',
+      'save',
+      'dc',
+      'repeats',
+      'until',
+      'turns',
+      'since',
+    },
+  );
+
+  String get condition => json['condition'] as String;
+
+  /// Who or what caused it, by name.
+  String? get from => json['from'] as String?;
+
+  /// The ability of the save that put it on.
+  String? get save => json['save'] as String?;
+  int? get dc => json['dc'] as int?;
+
+  /// Whether a new save each turn can end it.
+  bool get repeats => json['repeats'] == true;
+  int? get until => json['until'] as int?;
+  int? get turns => json['turns'] as int?;
+  String? get since => json['since'] as String?;
+}
+
+/// The spell a character concentrates on (#1134).
+class Concentration extends EngineModel {
+  const Concentration.raw(super.json);
+
+  static final schema = Schema(
+    'Concentration',
+    [
+      _required('spell', _someText),
+      // The turn it was cast.
+      _nullable('since', _someText),
+      // The story minute it ends at.
+      _nullable('until', const IntType(ge: 0)),
+      // The turns it has left.
+      _nullable('turns', const IntType(ge: 0)),
+      // Whether the engine rolled its targets' saves and keeps who it holds.
+      _nullable('rolled', _flag),
+    ],
+    omittedWhenNull: const {'since', 'until', 'turns', 'rolled'},
+  );
+
+  String get spell => json['spell'] as String;
+  String? get since => json['since'] as String?;
+  int? get until => json['until'] as int?;
+  int? get turns => json['turns'] as int?;
+  bool get rolled => json['rolled'] == true;
+}
+
 class MechanicalState extends EngineModel {
   const MechanicalState.raw(super.json);
   factory MechanicalState.validate(
@@ -103,6 +176,22 @@ class MechanicalState extends EngineModel {
       // What the story had the character put on or take off, by name, device
       // only: null until it does. The sheet says what they start with.
       _nullable('gear_worn', const MapType(BoolType())),
+      // How long conditions last (#1123), device only: null when none is
+      // timed.
+      _nullable(
+        'condition_timers',
+        ListType(ModelType(() => ConditionTimer.schema)),
+      ),
+      // The spell the character concentrates on (#1134), device only: null
+      // when there is none.
+      _nullable('concentration', ModelType(() => Concentration.schema)),
+      // When the last long rest ended, in minutes of the story (#1125),
+      // device only: null before the first.
+      _nullable('long_rest_ended', _count),
+      // When the character died, in minutes of the story, and the turns
+      // since (#1126), device only: null while they live.
+      _nullable('died_at', _count),
+      _nullable('dead_turns', _count),
     ],
     omittedWhenNull: const {
       'death_save_successes',
@@ -115,6 +204,11 @@ class MechanicalState extends EngineModel {
       'held_bonuses',
       'temporary_hit_points',
       'gear_worn',
+      'condition_timers',
+      'concentration',
+      'long_rest_ended',
+      'died_at',
+      'dead_turns',
     },
     checks: const ['validate_hit_points'],
     after: (value) {
@@ -177,6 +271,23 @@ class MechanicalState extends EngineModel {
   /// `gearKey`, the latest last.
   Map<String, bool> get gearWorn =>
       (json['gear_worn'] as Map?)?.cast<String, bool>() ?? const {};
+
+  /// How long each timed condition lasts (#1123).
+  List<ConditionTimer> get conditionTimers => json['condition_timers'] == null
+      ? const []
+      : _models('condition_timers', ConditionTimer.raw);
+
+  /// The spell the character concentrates on (#1134), or null.
+  Concentration? get concentration =>
+      _maybe('concentration', Concentration.raw);
+
+  /// When the last long rest ended, in minutes of the story (#1125).
+  int? get longRestEnded => json['long_rest_ended'] as int?;
+
+  /// When the character died, in minutes of the story, and the turns since
+  /// (#1126).
+  int? get diedAt => json['died_at'] as int?;
+  int? get deadTurns => json['dead_turns'] as int?;
 
   /// The hit points that damage takes first (#1133); 0 when there are none.
   int get temporaryHitPoints => json['temporary_hit_points'] as int? ?? 0;

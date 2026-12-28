@@ -64,7 +64,7 @@ the device. Provider keys and provider setup values are not here: they are in se
 | `read_aloud_voice`, `read_aloud_speed`, `read_aloud_auto`, `read_aloud_provider`, `read_aloud_cloud_voices`, `read_aloud_cloud_confirmed`, `read_aloud_kokoro_voice`, `read_aloud_speech_server` | Read aloud |
 | `meaning_memory`, `meaning_memory_offer_dismissed` | The memory model |
 | `update_check_automatic`, `update_check_last`, `update_check_skipped_tag`, `whats_new_seen_version`, `whats_new_card`, `new_dots_pending`, `coach_marks_pending`, `starter_quests_shown` | Update checks and first-use notices |
-| `explicit_mode_adult_confirmed`, `usage_log_enabled`, `crash_reports`, `turn_events`, `reply_reports`, `sx5_framework`, `safety_copies`, `safety_copy_<id>`, `duplicate_characters_removed` | Confirmations, local records and caches |
+| `explicit_mode_adult_confirmed`, `usage_log_enabled`, `crash_reports`, `turn_events`, `reply_reports`, `sx5_framework`, `safety_copies`, `safety_copy_<id>`, `duplicate_characters_removed`, `hidden_characters` | Confirmations, local records and caches |
 | `campaign_history_<id>`, `campaign_pending_<id>`, `director_mode:<id>`, `npc_intent:<id>`, `encounters:<id>`, `encounter_request:<id>`, `model_defaults_dismissed:<id>`, `campaign_start_state_<id>` | Per campaign, declared in `campaign_setting_keys.dart` |
 
 Deleting a campaign (#413, `CampaignDeleter` in
@@ -73,6 +73,11 @@ every table with a `campaign_id` (`turns`, `snapshots`, `recaps` and the engine 
 per-campaign settings (the last row above) in one `applyChanges` transaction: all of it, or, if that fails, none.
 Its characters are kept, because other campaigns may use them; its own copies of them
 (`character_copies`, #515) go with its campaign row.
+
+A character the player deletes while a campaign uses it keeps its `characters` row, as the campaign and its export read it. Its ID goes
+into `hidden_characters` (`HiddenCharacters` in `client/lib/services/characters/hidden_characters.dart`), and the library, the pickers
+and the same-name check leave it out. The row is deleted once no campaign uses it: when a campaign is deleted, when an NPC leaves one,
+or at the next start. No export or backup carries the list, so a restored character is in the library again.
 
 A `campaign_facts` row holds one of the engine's `Memory`, `Relationship` or `WorldFact` models in
 `record`, with its `kind` (`memory`, `relationship` or `world_fact`) and the character it belongs
@@ -142,7 +147,19 @@ From v12 (#569) the card's `mechanical.resources` (spell slots as `spell_slots_1
 
 A bard's uses of Bardic Inspiration are the resource `bardic_inspiration` (#1086). It is worked out from the sheet whenever the card is read, so a card saved without it has it in play. A die someone has given a character is in their row's `state` as `held_bonuses`, a list of `{source, die, from, ends}`; the key is absent while they hold none. `ends` is `hour`: any short or long rest in the campaign ends it, and so does a `mechanical_change` of `bonus_ended`. The engine gives and rolls the dice before the narration (`client/lib/engine/src/held_bonuses.dart`).
 
+The spell a character concentrates on is in their row's `state` as `concentration` (#1134): `spell`, `since` (the turn it was cast), and either `turns` (those it has left, for a spell of a minute) or `until` (the story minute it ends at). `rolled` is true when the engine rolled its targets' saves, and then the spell ends once it holds nobody. The key is absent while they hold none. It is set from `casts` in the reply to the check decision, before that turn's rolls, and the slot is spent then (`client/lib/engine/src/concentration.dart`). When it ends, so do the conditions whose `from` names the spell, or its caster in the turn it was cast.
+
 What a character has put on or taken off in the story is in their row's `state` as `gear_worn`, a map of item name (lower case) to `true` or `false`, the latest last; the key is absent while the story has changed nothing. The sheet's `equipped` flags are never written by a turn, and hold for every item not in the map. `wornSheet` (`client/lib/engine/src/worn_gear.dart`) puts the two together, and armor class, disadvantage on Stealth, the weapon of an attack, the prompt's Sheet line and the Characters view all read it. The changes come from `gear` in the reply to the check decision, applied before that turn's rolls, and from the story's `mechanical_change` of `item_equipped` or `item_unequipped`. When the player changes an item's `equipped` on the campaign's card, the map's entry for it is dropped. How long armor takes to put on or take off (SRD 5.2.1, `equipment.md`) is not enforced.
+
+### How things stand
+
+Where people and things are, and what lasting condition they are in, with or without a card, is kept on the turns as an outcome of kind `standing` (`client/lib/engine/src/standing.dart`), as hazards and locks are. Its payload's `changed` lists what that turn learned: `name`, `kind` (`person` or `thing`), and, when there is something to say, `where`, `state` and `was` (the name it was recorded under before). `savedStanding` puts the turns' changes together, so Undo, restore and export need nothing of their own, and no row changes. A change replaces the record's condition, and its place when it gives one. The changes come from `standing` in the reply to the check decision, about the narration **before** that turn; with no such reply, from the story's own `standing` proposals. At most 8 are kept a turn. The app drops an entry about the player character, one whose name the narration never used, and one that tells of an armed hazard or a hidden secret the narration did not (ADR-006).
+
+Each record also keeps the place the story was at when it told it, read from the turns, not saved. A kept lock has the place it was set at, and is also listed where its box is now, by these records (`featuresNow` in `client/lib/engine/src/moved_locks.dart`). Nothing of that is saved.
+
+### What a check was against
+
+The `rule_check` outcome of a narrative check may have `obstacle` in its payload: `name`, `difficulty` and, when the difficulty is another than before, `changed` with the reason. A later check against the same obstacle rolls at the kept difficulty unless the check decision says what changed about it (`client/lib/engine/src/kept_difficulty.dart`). This is AzeRPG's own rule. It is absent for a trap, hazard, lock or secret, which keep a difficulty of their own, in a fight, and when the model did not say.
 
 ### Snapshots as changes
 

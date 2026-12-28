@@ -84,7 +84,9 @@ class Foe {
     this.challenge,
     this.carriesCoin = false,
     this.conditions = const [],
+    this.timers = const [],
     this.left = false,
+    this.unholy = false,
   });
 
   /// Its name in the fight, unlike any other there, such as `Wolf 2`.
@@ -132,14 +134,21 @@ class Foe {
   final bool carriesCoin;
   final List<String> conditions;
 
+  /// How long its conditions last (#1123), as a state keeps them.
+  final List<ConditionTimer> timers;
+
   /// Whether it fled, gave up or stopped fighting.
   final bool left;
+
+  /// Whether it is a fiend or undead, which a Divine Smite hurts more (#1132).
+  final bool unholy;
 
   bool get standing => !left && hitPoints > 0;
 
   Foe copyWith({
     int? hitPoints,
     List<String>? conditions,
+    List<ConditionTimer>? timers,
     bool? left,
     bool? spent,
     int? initiative,
@@ -166,7 +175,9 @@ class Foe {
     challenge: challenge,
     carriesCoin: carriesCoin,
     conditions: conditions ?? this.conditions,
+    timers: timers ?? this.timers,
     left: left ?? this.left,
+    unholy: unholy,
   );
 
   Map<String, dynamic> get json => {
@@ -189,7 +200,9 @@ class Foe {
     'cr': ?challenge,
     if (carriesCoin) 'coin': true,
     if (conditions.isNotEmpty) 'conditions': conditions,
+    if (timers.isNotEmpty) 'timers': [for (final one in timers) one.json],
     if (left) 'left': true,
+    if (unholy) 'unholy': true,
   };
 
   /// The foe saved as [json], or null when it cannot be read.
@@ -239,6 +252,7 @@ class Foe {
         _ => null,
       },
       carriesCoin: json['coin'] == true,
+      unholy: json['unholy'] == true,
       target: switch (json['target']) {
         final String name => name,
         _ => null,
@@ -250,6 +264,12 @@ class Foe {
       conditions: conditions is List
           ? conditions.whereType<String>().toList()
           : const [],
+      timers: [
+        if (json['timers'] case final List listed)
+          for (final one in listed)
+            if (one is Map && one['condition'] is String)
+              ConditionTimer.raw(one.cast<String, dynamic>()),
+      ],
       left: json['left'] == true,
     );
   }
@@ -264,6 +284,8 @@ class Foe {
       'hit_points_current': hitPoints,
       'hit_points_maximum': maximum,
       'conditions': conditions,
+      if (timers.isNotEmpty)
+        'condition_timers': [for (final one in timers) one.json],
     }, env),
   );
 
@@ -275,6 +297,7 @@ class Foe {
       for (final condition in state.conditions)
         if (condition.toLowerCase() != deadCondition) condition,
     ],
+    timers: state.conditionTimers,
   );
 
   /// `7/11 hit points · prone`, `dead` or `gone`.
@@ -294,9 +317,14 @@ class Fight {
     this.initiative = const {},
     this.allies = const {},
     this.tested = const {},
+    this.fired = const {},
   });
 
   final List<Foe> foes;
+
+  /// The ammunition fired in it, by character name and then by the name of a
+  /// piece: half comes back when it ends (#1135).
+  final Map<String, Map<String, int>> fired;
 
   /// The turns since anything changed in it.
   final int quietTurns;
@@ -355,6 +383,7 @@ Fight rollInitiative(
     heldBack: fight.heldBack,
     allies: fight.allies,
     tested: fight.tested,
+    fired: fight.fired,
     initiative: {
       ...fight.initiative,
       for (final MapEntry(:key, :value) in characters.entries)
@@ -414,8 +443,18 @@ Fight? savedFight(List<Map<String, dynamic>> existing) {
   final order = payload['initiative'];
   final allies = payload['allies'];
   final tested = payload['tested'];
+  final fired = payload['fired'];
   final fight = Fight(
     foes,
+    fired: {
+      if (fired is Map)
+        for (final MapEntry(:key, :value) in fired.entries)
+          if (key is String && value is Map)
+            key: {
+              for (final MapEntry(key: name, value: count) in value.entries)
+                if (name is String && count is int && count > 0) name: count,
+            },
+    },
     allies: {if (allies is List) ...allies.whereType<String>()},
     tested: {if (tested is List) ...tested.whereType<String>()},
     initiative: {
@@ -428,6 +467,14 @@ Fight? savedFight(List<Map<String, dynamic>> existing) {
   );
   return fight.standing.isEmpty ? null : fight;
 }
+
+/// Everyone who has fought beside the player character in any of the turns
+/// [existing], by name.
+Set<String> foughtBeside(List<Map<String, dynamic>> existing) => {
+  for (final turn in existing)
+    if (_payload(turn['outcomes'])?['allies'] case final List allies)
+      ...allies.whereType<String>(),
+};
 
 Map<Object?, Object?>? _payload(Object? outcomes) {
   if (outcomes is! List) return null;
@@ -505,6 +552,7 @@ class _Stats {
     this.steady = false,
     this.challenge,
     this.carriesCoin = false,
+    this.unholy = false,
   });
 
   _Stats.of(SrdMonster monster)
@@ -520,6 +568,7 @@ class _Stats {
         steady: _neverBreaks(monster),
         challenge: monster.challenge,
         carriesCoin: coinCarriers.contains(monster.type),
+        unholy: const {'fiend', 'undead'}.contains(monster.type),
       );
 
   final int armorClass;
@@ -533,6 +582,7 @@ class _Stats {
   final bool steady;
   final double? challenge;
   final bool carriesCoin;
+  final bool unholy;
 }
 
 /// Constructs and oozes, and the undead and plants with no mind to speak of,
@@ -577,6 +627,7 @@ Fight _join(
         initiativeBonus: stats.initiative,
         steady: stats.steady,
         challenge: stats.challenge,
+        unholy: stats.unholy,
         carriesCoin: stats.carriesCoin,
       ),
     );
@@ -586,20 +637,18 @@ Fight _join(
     initiative: fight?.initiative ?? const {},
     allies: fight?.allies ?? const {},
     tested: fight?.tested ?? const {},
+    fired: fight?.fired ?? const {},
   );
 }
 
-/// The numbers for a foe the story calls [name] and says is like [like]:
-/// those of the listed creature of either name, or of the weakest one whose
-/// name has it as a word (`Goblin` is a Goblin Warrior), trying the last word
-/// too (`scarred boar`). With none, the middle numbers of the creatures that
-/// are an ordinary fight at [level].
-_Stats _statsFor(
+/// The listed creature the story means by [name], or by [like]: the one of
+/// either name, or the weakest one whose name has it as a word (`Goblin` is a
+/// Goblin Warrior), trying the last word too (`scarred boar`). Null with none.
+SrdMonster? monsterCalled(
   String name,
+  List<SrdMonster> monsters, {
   String? like,
-  List<SrdMonster> monsters,
-  int level,
-) {
+}) {
   String clean(String text) => pyStrip(text).toLowerCase();
   final wanted = {
     for (final text in [?like, name]) clean(text),
@@ -609,15 +658,29 @@ _Stats _statsFor(
     SrdMonster? found;
     for (final monster in monsters) {
       final listed = monster.name.toLowerCase();
-      if (listed == word) return _Stats.of(monster);
+      if (listed == word) return monster;
       if (' $listed '.contains(' $word ') &&
           !listed.startsWith('swarm of ') &&
           (found == null || monster.challenge < found.challenge)) {
         found = monster;
       }
     }
-    if (found != null) return _Stats.of(found);
+    if (found != null) return found;
   }
+  return null;
+}
+
+/// The numbers for a foe the story calls [name] and says is like [like]:
+/// those of [monsterCalled]'s creature, or else the middle numbers of the
+/// creatures that are an ordinary fight at [level].
+_Stats _statsFor(
+  String name,
+  String? like,
+  List<SrdMonster> monsters,
+  int level,
+) {
+  final listed = monsterCalled(name, monsters, like: like);
+  if (listed != null) return _Stats.of(listed);
   final most = maxChallenge(0, level);
   final usual = [
     for (final monster in monsters)
@@ -795,6 +858,7 @@ class FightAfter {
     if (fight.initiative.isNotEmpty) 'initiative': fight.initiative,
     if (fight.allies.isNotEmpty) 'allies': [...fight.allies],
     if (fight.tested.isNotEmpty) 'tested': [...fight.tested],
+    if (fight.fired.isNotEmpty) 'fired': fight.fired,
     if (morale.isNotEmpty) 'morale': morale,
     if (fight.quietTurns > 0) 'quiet_turns': fight.quietTurns,
     if (fight.heldBack > 0) 'held_back': fight.heldBack,
@@ -900,6 +964,7 @@ FightAfter? fightAfter(
     initiative: fight.initiative,
     allies: fight.allies,
     tested: fight.tested,
+    fired: fight.fired,
     quietTurns: stirred ? 0 : fight.quietTurns + 1,
     heldBack: heldBack,
   );

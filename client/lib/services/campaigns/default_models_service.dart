@@ -152,8 +152,8 @@ class DefaultModelsService {
   }
 
   /// The provider and resolved model [task] uses with [settings], by the
-  /// rules of [ModelRouter.resolve]: the outline falls back to the story
-  /// turns' choice, character cards to the story turns' provider with its
+  /// rules of [ModelRouter.resolve]: rules checks and the outline fall back to
+  /// the story turns' choice, character cards to the story turns' provider with its
   /// default model. A null model is that provider's default; one that
   /// cannot be resolved stays null.
   Future<ModelChoice> _effective(

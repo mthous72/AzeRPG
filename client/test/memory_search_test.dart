@@ -41,7 +41,9 @@ String _search(
   List<CampaignFact> facts = const [],
   List<Turn> turns = const [],
   String shown = '',
+  List<String> about = const [],
 }) => searchedMemoryText(
+  about: about,
   action: action,
   facts: facts,
   names: _names,
@@ -78,6 +80,23 @@ void main() {
       );
       expect(text, startsWith(searchedMemoryHeading));
       expect(text, contains('- Ari remembers: Ari owes Maren forty silver'));
+    });
+
+    test('finds a name the check decision gave, however common', () {
+      final turns = [
+        for (var i = 0; i < 9; i++)
+          _turn('I walk on $i.', 'The strongbox stands in the barracks $i.'),
+      ];
+      const action = 'I ask where she put it.';
+      expect(_search(action, turns: turns), '');
+      expect(_search('I seek the strongbox', turns: turns), '');
+      final text = _search(action, turns: turns, about: ['strongbox']);
+      // The newest, and one line for a name.
+      expect(text.split('\n'), [
+        searchedMemoryHeading,
+        contains('barracks 8.'),
+      ]);
+      expect(_search(action, turns: turns, about: ['Nell']), '');
     });
 
     test('finds what no fact holds in the text of an older turn', () {

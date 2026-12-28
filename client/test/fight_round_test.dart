@@ -6,7 +6,7 @@ import 'dart:io';
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'engine/srd_support.dart' show sheetJson;
+import 'engine/srd_support.dart' show item, sheetJson;
 
 const env = EngineEnv();
 
@@ -186,6 +186,63 @@ void main() {
     // +6 against 12 hits on a 6 or more: three times in four.
     expect(hits, inInclusiveRange(690, 810));
     expect(crits, inInclusiveRange(25, 80));
+  });
+
+  group('Martial Arts (#1132)', () {
+    // The damage of each hit over many turns, and one roll line.
+    (Set<int>, String) strikes(
+      int level,
+      String using, {
+      List<String> items = const [],
+      List<Map<String, dynamic>> equipment = const [],
+    }) {
+      final monk = CharacterSheet.validate({
+        ...sheet([('monk', level)]).json,
+        'equipment': equipment,
+      });
+      final dealt = <int>{};
+      var line = '';
+      for (var i = 0; i < 600; i++) {
+        final round = roll(
+          [on('Ari', 'Wolf', using)],
+          foes: [wolf('Wolf')],
+          heroes: {'player': hero('Ari', items: items)},
+          sheets: {'player': monk},
+          holding: {'wolf'},
+          turnId: 't$i',
+        );
+        line = round.rolls.first;
+        // One attack's worth, without the critical hits.
+        if (level < 5 && !line.contains('critical')) {
+          dealt.add(200 - hp(round, 'Wolf'));
+        }
+      }
+      return (dealt..remove(0), line);
+    }
+
+    test('an unarmed strike rolls the die with Dexterity', () {
+      final (dealt, line) = strikes(1, 'kick');
+      expect(line, contains('with an unarmed strike'));
+      expect(line, contains('+ 6 ='));
+      expect(dealt, {4, 5, 6, 7, 8, 9});
+    });
+
+    test('a monk picks it over carrying nothing better', () {
+      final (dealt, line) = strikes(1, '', items: const ['Longsword']);
+      expect(line, contains('with an unarmed strike'));
+      expect(dealt, {4, 5, 6, 7, 8, 9});
+    });
+
+    test('armor or another weapon in hand takes it away', () {
+      for (final worn in [
+        item('leather-armor', 'Leather Armor', equipped: true),
+        item('shield', 'Shield', equipped: true),
+        item('longsword', 'Longsword', equipped: true),
+      ]) {
+        final (dealt, _) = strikes(1, 'unarmed strike', equipment: [worn]);
+        expect(dealt, {1}, reason: '${worn['name']}');
+      }
+    });
   });
 
   test('a foe makes every attack of its turn (#1115)', () {

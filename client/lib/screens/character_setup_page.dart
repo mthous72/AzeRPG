@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart'
     show EngineRules, MechanicalState, SrdRules, formatTimestamp;
+import '../services/campaigns/campaign_cards.dart';
 import '../services/campaigns/campaign_store.dart';
 import '../services/card_import/card_link_importer.dart';
 import '../services/card_import/lorebook_reader.dart';
@@ -15,9 +16,12 @@ import '../services/characters/card_sheet_hints.dart';
 import '../services/characters/card_character_service.dart';
 import '../services/characters/card_greetings.dart';
 import '../services/characters/card_characters.dart';
+import '../services/characters/card_facts.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_card_editor.dart';
+import '../services/characters/character_sheet_builder.dart';
+import '../services/characters/whole_sheet.dart';
 import '../services/characters/character_import_service.dart';
 import '../services/characters/lorebook_review.dart';
 import '../services/characters/lorebook_suggester.dart';
@@ -218,17 +222,52 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     }
   }
 
+  /// The card's own mechanics, or null when it has none that validate.
+  MechanicalState? get _cardMechanics {
+    try {
+      final mechanical = _editor.card.character['mechanical'];
+      if (mechanical is Map) return MechanicalState.validate(mechanical);
+    } catch (_) {
+      // A card's mechanics that do not validate seed nothing.
+    }
+    return null;
+  }
+
+  /// Makes the whole sheet from the card in one press, with no model
+  /// (#1350). A sheet with something left to settle opens in the builder.
+  void _sheetFromCard() {
+    final rules = _rules;
+    if (rules == null) return;
+    final existing = _cardMechanics;
+    final card = {
+      ..._editor.card.character,
+      'name': _editor.text(CardField.name).trim(),
+      'description': _editor.text(CardField.description),
+    };
+    final builder = CharacterSheetBuilder(
+      rules: rules,
+      existing: existing,
+      engineRules: widget.engineRules,
+    );
+    fillWholeSheet(
+      builder,
+      card: card,
+      cardHints: readCardSheetHints(card, totalLevel: existing?.level),
+    );
+    if (builder.problems.isEmpty) {
+      _editor.applySheet(builder.sheet);
+    } else {
+      context.showMessage('Finish the sheet in the builder.');
+      unawaited(_buildSheet());
+    }
+    builder.dispose();
+  }
+
   /// Opens the sheet builder and applies the sheet it returns.
   Future<void> _buildSheet({bool raise = false}) async {
     final rules = _rules;
     if (rules == null || !mounted) return;
-    MechanicalState? existing;
-    try {
-      final mechanical = _editor.card.character['mechanical'];
-      if (mechanical is Map) existing = MechanicalState.validate(mechanical);
-    } catch (_) {
-      // A card's mechanics that do not validate seed nothing.
-    }
+    final existing = _cardMechanics;
     final sheet = await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => CharacterSheetBuilderPage(
@@ -366,6 +405,32 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
             cardExampleDialogue(_editor.card.character).isNotEmpty
         ? repairer
         : null;
+  }
+
+  /// Fills the card's empty fields from the card itself (#1350).
+  void _fillFromCard() {
+    final found = _offerCardFacts({
+      ..._editor.card.character,
+      'name': _editor.text(CardField.name).trim(),
+      'description': _editor.text(CardField.description),
+    });
+    found.forEach(_editor.useSuggestion);
+    context.showMessage(
+      found.isEmpty
+          ? 'Nothing more to fill in.'
+          : 'Filled in: ${found.map((s) => s.field.label).join(', ')}.',
+    );
+  }
+
+  List<CardRepairSuggestion> _offerCardFacts(Map<String, dynamic> character) {
+    final found = [
+      for (final suggestion in cardFactSuggestions(character, _editor.fields))
+        if (CardField.personal.contains(suggestion.field) ||
+            _editor.editable.contains(suggestion.field))
+          suggestion,
+    ];
+    found.forEach(_editor.offerSuggestion);
+    return found;
   }
 
   /// Asks for a speech style and offers it for the player to use or dismiss.
@@ -513,6 +578,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       hint: 'Check the file and try again.',
     );
     if (imported && mounted) {
+      _offerCardFacts(_editor.card.character);
       await _reviewLorebook(compact: false, suggest: true);
     }
   }
@@ -520,7 +586,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   /// The reviewable entries of the card's lorebook, or null when it has
   /// none.
   LorebookRead? get _lorebook {
-    final read = lorebookOf(_editor.card.character);
+    final read = lorebookOf(_editor.draftLorebookCharacter);
     return read == null || read.isEmpty ? null : read;
   }
 
@@ -769,6 +835,9 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       case AttachReady(:final character):
         final toSave = await _overwriteOrDuplicate(character);
         if (toSave == null || !mounted) return;
+        if (widget.campaignStore case final CampaignCopyStore store) {
+          store.greetingMoves = _editor.greetingMoves;
+        }
         await _busyWhile(() async {
           final saved = await widget.campaignStore.saveCharacter(
             character: toSave,
@@ -939,6 +1008,12 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
                     onPressed: _busy ? null : () => _generateWithLlm(generator),
                     child: const Text('Generate with LLM'),
                   ),
+                if (_editor.text(CardField.description).trim().isNotEmpty)
+                  OutlinedButton(
+                    key: const Key('fill-from-card'),
+                    onPressed: _busy ? null : _fillFromCard,
+                    child: const Text('Fill in from card'),
+                  ),
                 if (widget.repairer case final repairer?)
                   OutlinedButton(
                     key: const Key('suggest-fixes'),
@@ -976,6 +1051,9 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
               onBuildSheet: widget.narrative || _rules == null
                   ? null
                   : _buildSheet,
+              onSheetFromCard: widget.narrative || _rules == null
+                  ? null
+                  : _sheetFromCard,
             ),
             // Sets the details off from the form when they follow it on one
             // page.

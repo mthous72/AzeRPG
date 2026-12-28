@@ -334,6 +334,7 @@ PlaySheet playSheetOf(
             '${key == bardicInspirationResource && bardLevelOf(sheet) > 0 ? ' (d${bardicInspirationDie(bardLevelOf(sheet))})' : ''}',
     // Dice others have given them (#1086).
     if (!narrative) ...heldBonusesOf(character),
+    if (!narrative) ...concentrationOf(character),
   ];
 
   // The card's text.
@@ -461,6 +462,12 @@ List<String> _slotsOf(
         '${_ordinal(level)} ${_left(state, '$prefix$level', count)}',
   ];
 }
+
+/// The spell [character] concentrates on (#1134), as a list of one or none.
+List<String> concentrationOf(PlayCharacter character) => [
+  if (character.story?.concentration case final held?)
+    'Concentrating on ${held.spell}',
+];
 
 /// The dice others have given [character] to use (#1086).
 List<String> heldBonusesOf(PlayCharacter character) => [

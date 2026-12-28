@@ -461,6 +461,14 @@ def convert_multiclass_slots(source):
     return rows, text
 
 
+# Feature names Open5e has wrong, by class, level and name, as the SRD 5.2.1 has them.
+FEATURE_NAMES = {
+    ("monk", 2, "Unarmoed Movement"): "Unarmored Movement",
+    ("monk", 3, "Stunning Strike"): "Deflect Attacks",
+    ("fighter", 13, "Studdied Attacks"): "Studied Attacks",
+}
+
+
 def convert_class(raw, subclass_raw, index):
     key = strip_key(raw["key"])
     where = f"class {key}"
@@ -500,6 +508,7 @@ def convert_class(raw, subclass_raw, index):
         if level not in prof:
             fail(f"{where}: no proficiency bonus at level {level}")
         gained = [f["name"] for f in level_features if any(g["level"] == level for g in f["gained_at"])]
+        gained = [FEATURE_NAMES.get((key, level, name), name) for name in gained]
         row_slots = [slots[n].get(level, 0) for n in range(1, 10)]
         if pact_slots:
             row_slots = [0] * 9

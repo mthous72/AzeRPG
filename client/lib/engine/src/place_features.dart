@@ -55,6 +55,8 @@ class PlaceFeature {
     required this.difficulty,
     this.done = false,
     this.placeId,
+    this.age = 0,
+    this.seen = '',
   });
 
   /// `F1`, `F2` and so on, given by the engine.
@@ -74,6 +76,13 @@ class PlaceFeature {
   /// The ID of its place, or null when the campaign had none.
   final String? placeId;
 
+  /// How many turns ago it was set.
+  final int age;
+
+  /// Where it was last seen, when that is not simply its place: a locked box
+  /// can be carried off (see `moved_locks.dart`).
+  final String seen;
+
   /// `locked`, `open`, `hidden` or `found`.
   String get state => done ? kind.after : kind.before;
 
@@ -87,14 +96,20 @@ class PlaceFeature {
   };
 
   /// It once opened or found.
-  PlaceFeature get finished => PlaceFeature(
+  PlaceFeature get finished => _with(done: true);
+
+  PlaceFeature seenAt(String where) => _with(seen: where);
+
+  PlaceFeature _with({bool? done, String? seen, int? age}) => PlaceFeature(
     id: id,
     kind: kind,
     name: name,
     opens: opens,
     difficulty: difficulty,
-    done: true,
+    done: done ?? this.done,
     placeId: placeId,
+    age: age ?? this.age,
+    seen: seen ?? this.seen,
   );
 
   /// The one saved as [json] by a turn that ended at [placeId], or null when
@@ -167,7 +182,7 @@ List<PlaceFeature> savedFeatures(
   required String placeKey,
 }) {
   final features = <String, PlaceFeature>{};
-  for (final turn in existing) {
+  for (final (index, turn) in existing.indexed) {
     final outcomes = turn['outcomes'];
     if (outcomes is! List) continue;
     for (final outcome in outcomes) {
@@ -189,7 +204,10 @@ List<PlaceFeature> savedFeatures(
         for (final one in set) {
           final feature = PlaceFeature.read(one, placeId: placeId);
           if (feature != null) {
-            features.putIfAbsent(feature.id, () => feature);
+            features.putIfAbsent(
+              feature.id,
+              () => feature._with(age: existing.length - index),
+            );
           }
         }
       }
@@ -247,6 +265,9 @@ class FeatureChanges {
 /// any: a story has set what was just met again, under another name (see
 /// `setHazards`).
 ///
+/// [moved] are the locks of other places whose box is now at either, which
+/// count as there (see `moved_locks.dart`).
+///
 /// One of the same name there already is passed over, open or not, so a door
 /// is not locked again by being said again. This never throws for a bad
 /// proposal, so the turn can still be saved.
@@ -255,14 +276,17 @@ FeatureChanges setFeatures(
   required List<PlaceFeature> known,
   String? fromId,
   String? placeId,
+  List<PlaceFeature> moved = const [],
   String? tried,
   bool succeeded = false,
+  // The secrets passive Perception found before the action (#1127).
+  Set<String> noticed = const {},
 }) {
   final set = <PlaceFeature>[];
-  final done = <String>{if (succeeded) ?tried};
+  final done = <String>{...noticed, if (succeeded) ?tried};
   final rejected = <String>[];
   var opened = 0;
-  final here = featuresAt(known, placeId);
+  final here = [...featuresAt(known, placeId), ...moved];
   // Never an ID used before, so an old change cannot mean a new one.
   var number = 0;
   for (final feature in known) {
@@ -301,6 +325,10 @@ FeatureChanges setFeatures(
       }
       if (tried != null) {
         throw const ProposalRejection('a lock or secret was tried this turn');
+      }
+      // Told of one just noticed, a story may set it again.
+      if (noticed.isNotEmpty) {
+        throw const ProposalRejection('a secret was noticed this turn');
       }
       final feature = _checked(fields, id: 'F${number + 1}', placeId: placeId);
       if ([...here, ...set].any(

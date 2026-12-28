@@ -9,6 +9,7 @@ The pieces:
 | --- | --- |
 | `client/lib/services/turns/direct_turn_provider.dart` | Runs the turn and fits the prompt to the model |
 | `client/lib/services/turns/device_turn_engine.dart` (`loadTurn`, `prompt`) | Reads the campaign from the database and works out what each section says |
+| `client/lib/services/turns/turn_lookup.dart` | What the prompt and the dice both read: each character's numbers, and what earlier turns left standing |
 | `client/lib/engine/src/context.dart` (`loadCampaignContext`, `turnPrompt`) | Puts the sections in layers and the layers in messages |
 | `client/lib/engine/src/turn_history.dart` | The earlier turns |
 
@@ -51,7 +52,8 @@ master instead.
 The fixed part holds, each only when it applies: the base instructions and the structured reply
 contract; how to write the narration and read the player's input; the hidden speaker tags
 (ADR-022); relationship instructions, score contract, starting band and pace; NPC activity; the
-contracts for campaign facts, places, moves, fights and continuity warnings.
+contracts for campaign facts, places, moves, fights and continuity warnings; and, on a turn whose
+check decision could not say it, the contract for reporting how things stand.
 
 The per-turn part holds, each only when it applies: the speaker list; the active beat's contract;
 how the relationship stands and why it stands there; hit points and conditions; who is in the
@@ -78,6 +80,10 @@ In order, each only when there is something to say:
 6. Known facts: memories, relationships and world facts, at most 8 of each.
 7. Matches from the search of the stored story.
 8. The current place, then the places the player knows.
+9. How things stand: where the people and things that matter are and what lasting condition they
+   are in, within 250 tokens (`standingText` in `standing.dart`). Those the check decision's
+   `about` list says the action is about come first, then those the action names, then those here or with the player character, then the latest changed. One the story
+   last spoke of more than two turns ago says how long ago that was.
 
 Which facts are chosen, and how hidden ones are ranked, is described in
 [LLM orchestration](llm-orchestration.md).
@@ -87,6 +93,10 @@ Which facts are chosen, and how hidden ones are ranked, is described in
 The search looks for the words of the player's action in the player-visible facts that the capped
 lists left out and in turns older than the ones quoted (`memory_search.dart`, #998). It adds at
 most 3 lines, within about 100 tokens.
+
+Before them come up to 2 lines, one for each name in the check decision's `about` list that has no
+record in "How things stand" and that the quoted turns do not say. Such a line needs only to hold
+the name, however common it is. The same names count as in play when known facts and places are chosen.
 
 With the optional [memory model](../decisions/ADR-025-on-device-memory-model.md) downloaded, up to
 2 more lines close to the action in meaning follow the word matches, with a token ceiling of their

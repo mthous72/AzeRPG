@@ -16,7 +16,9 @@ import '../../engine/engine.dart'
         sheetMechanical,
         withOverride;
 import '../json_coerce.dart';
+import 'card_greetings.dart';
 import 'card_repair.dart';
+import 'card_text.dart';
 import 'character_card.dart';
 import 'lorebook_review.dart';
 
@@ -228,6 +230,10 @@ class CharacterCardEditor extends ChangeNotifier {
        cardRole = _declaredRole(card),
        _clock = clock ?? (() => DateTime.now().toUtc()) {
     _saved = _original;
+    _storedGreetings = cardGreetings(_original.character).length;
+    _originalOrigins = [for (var i = 0; i < _storedGreetings; i++) i];
+    _savedOrigins = _originalOrigins;
+    _draftOrigins = List.of(_savedOrigins);
     _loadDraft(_saved);
   }
 
@@ -278,6 +284,98 @@ class CharacterCardEditor extends ChangeNotifier {
   final DateTime Function() _clock;
   CharacterSheet? _sheetDraft;
   StoredLorebookReview? _reviewDraft;
+
+  late CardTextDraft _text;
+
+  /// Where each greeting was in the card the editor opened with, or null for
+  /// one that was not in it: as opened, as last saved and in the draft.
+  late List<int?> _originalOrigins;
+  late List<int?> _savedOrigins;
+  late List<int?> _draftOrigins;
+  late final int _storedGreetings;
+
+  /// The greetings by position, the first message first.
+  List<String> get greetings => _text.greetings;
+
+  /// Where each greeting of the card the editor opened with is now, or null
+  /// when it was deleted: what a campaign's chosen opening follows.
+  Map<int, int?> get greetingMoves => {
+    for (var i = 0; i < _storedGreetings; i++)
+      i: _draftOrigins.contains(i) ? _draftOrigins.indexOf(i) : null,
+  };
+
+  void setGreeting(int index, String text) {
+    _text.setGreeting(index, text);
+    notifyListeners();
+  }
+
+  void addGreeting(String text) {
+    _text.addGreeting(text);
+    _draftOrigins.add(null);
+    notifyListeners();
+  }
+
+  void removeGreeting(int index) {
+    _text.removeGreeting(index);
+    _draftOrigins.removeAt(index);
+    // The last one deleted leaves an empty first message, a new one.
+    if (_draftOrigins.isEmpty) _draftOrigins.add(null);
+    notifyListeners();
+  }
+
+  void swapGreetings(int a, int b) {
+    _text.swapGreetings(a, b);
+    final held = _draftOrigins[a];
+    _draftOrigins[a] = _draftOrigins[b];
+    _draftOrigins[b] = held;
+    notifyListeners();
+  }
+
+  String cardText(CardText field) => _text.text(field);
+
+  void setCardText(CardText field, String value) {
+    if (field == CardText.locations) {
+      _changeLorebook(() => _text.setText(field, value));
+    } else {
+      _text.setText(field, value);
+      notifyListeners();
+    }
+  }
+
+  bool get canEditLorebook => _text.canEditLorebook;
+
+  /// The draft's lorebook entries, as stored.
+  List<Map<String, dynamic>> get lorebookEntries => _text.entries;
+
+  void updateLorebookEntry(
+    Map<String, dynamic> entry,
+    LorebookEntryText value,
+  ) => _changeLorebook(() => _text.updateEntry(entry, value));
+
+  void addLorebookEntry(LorebookEntryText value) =>
+      _changeLorebook(() => _text.addEntry(value));
+
+  void removeLorebookEntry(Map<String, dynamic> entry) =>
+      _changeLorebook(() => _text.removeEntry(entry));
+
+  void _changeLorebook(void Function() change) {
+    _reviewDraft = _text.changeLorebook(
+      _reviewDraft,
+      change,
+      now: formatTimestamp(_clock()),
+    );
+    notifyListeners();
+  }
+
+  /// The saved character with the draft's lorebook, for its review.
+  Map<String, dynamic> get draftLorebookCharacter {
+    final character = Map<String, dynamic>.from(_saved.character);
+    _text.applyTo(character);
+    return character;
+  }
+
+  bool _textChangedFrom(CharacterCard card) =>
+      !_sameJson(_text.values, CardTextDraft(card.character).values);
 
   /// The places chosen from the card's lorebook in the draft, or null when
   /// none were reviewed.
@@ -473,7 +571,8 @@ class CharacterCardEditor extends ChangeNotifier {
     final saved = _draftOf(_saved);
     return CardField.values.any((f) => text(f) != (saved.fields[f] ?? '')) ||
         _sheetChangedFrom(_saved) ||
-        _reviewChangedFrom(_saved);
+        _reviewChangedFrom(_saved) ||
+        _textChangedFrom(_saved);
   }
 
   /// The draft differs from the original card in a field other than
@@ -484,7 +583,8 @@ class CharacterCardEditor extends ChangeNotifier {
           (f) => !except.contains(f) && text(f) != (original[f] ?? ''),
         ) ||
         _sheetChangedFrom(_original) ||
-        _reviewChangedFrom(_original);
+        _reviewChangedFrom(_original) ||
+        _textChangedFrom(_original);
   }
 
   /// The saved card differs from the original.
@@ -607,6 +707,7 @@ class CharacterCardEditor extends ChangeNotifier {
     });
     _submitted = false;
     _touched.clear();
+    _savedOrigins = List.of(_draftOrigins);
     _loadDraft(_saved);
     notifyListeners();
     return true;
@@ -615,6 +716,7 @@ class CharacterCardEditor extends ChangeNotifier {
   /// Discards unsaved edits.
   void undo() {
     _loadDraft(_saved);
+    _draftOrigins = List.of(_savedOrigins);
     _submitted = false;
     _touched.clear();
     notifyListeners();
@@ -623,6 +725,7 @@ class CharacterCardEditor extends ChangeNotifier {
   /// Returns to the original card, discarding saved and unsaved edits.
   void reload() {
     _saved = _original;
+    _savedOrigins = _originalOrigins;
     undo();
   }
 
@@ -630,6 +733,12 @@ class CharacterCardEditor extends ChangeNotifier {
   void replace(CharacterCard card) {
     _original = _forSlot(card, slot);
     cardRole = _declaredRole(card);
+    // None of another card's greetings came from the one opened.
+    _originalOrigins = List<int?>.filled(
+      cardGreetings(_original.character).length,
+      null,
+      growable: true,
+    );
     _suggestions.clear();
     reload();
   }
@@ -641,6 +750,7 @@ class CharacterCardEditor extends ChangeNotifier {
       ..addAll(draft.fields);
     _sheetDraft = narrative ? null : characterSheetOf(card.character);
     _reviewDraft = StoredLorebookReview.of(card.character);
+    _text = CardTextDraft(card.character);
     _revision++;
   }
 
@@ -682,16 +792,22 @@ class CharacterCardEditor extends ChangeNotifier {
   Map<String, dynamic> _characterFromDraft() {
     final character = Map<String, dynamic>.from(_original.character)
       ..['name'] = text(CardField.name).trim()
-      ..['role'] = slot.wire
-      ..['description'] = text(CardField.description).trim();
+      ..['role'] = slot.wire;
+    // A field left alone keeps the card's own spacing and lines.
+    bool write(CardField field) =>
+        _storyChanged(field) || !character.containsKey(field.key);
+    if (write(CardField.description)) {
+      character['description'] = text(CardField.description).trim();
+    }
     for (final field in [
       CardField.aliases,
       CardField.goals,
       CardField.personality,
     ]) {
-      character[field.key] = _list(text(field), field);
+      if (write(field)) character[field.key] = _list(text(field), field);
     }
     _writeReview(character);
+    _text.applyTo(character);
     // A rules campaign writes only the extra story fields the player
     // changed, so what the card holds in the others stays as it is.
     _writeStory(character, [

@@ -17,6 +17,7 @@ import 'package:http/testing.dart';
 
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
+import 'engine/srd_support.dart' as srd;
 import 'support/memory_database.dart';
 import 'support/message_text.dart';
 import 'support/sse.dart';
@@ -60,6 +61,7 @@ void main() {
     List<String> replies, {
     bool checks = false,
     String scoring = 'None.',
+    ItemUse? use,
   }) async {
     requests = [];
     final provider = DirectTurnProvider(
@@ -86,6 +88,7 @@ void main() {
       ),
     );
     final trace = TurnTrace('r');
+    provider.chooseUse('turn-${turnNumber + 1}', use);
     await for (final _ in provider.stream(
       trace,
       campaignId: campaignId,
@@ -196,6 +199,8 @@ void main() {
       'user-$campaignId',
     ))!.hitPointsCurrent!;
     await play([plan(const []), reply()], checks: true);
+    // No foe had come yet when this one was asked.
+    expect(sent(0), contains(checkNeededRule));
     expect(await life(), 500);
     // A few turns, so that at least one attack hits.
     var lost = 0;
@@ -203,6 +208,8 @@ void main() {
     for (var i = 0; i < turnsWithoutAnAttack; i++) {
       expect(ended, '');
       final trace = await play([plan(const []), reply()], checks: true);
+      expect(sent(0), contains(checkNeededRuleInFight));
+      expect(sent(0), isNot(contains(checkNeededRule)));
       ended = trace.fightEnded;
       expect(trace.attacksRolled, greaterThan(0));
       for (final roll in savedAttackRolls(
@@ -221,6 +228,344 @@ void main() {
     expect(await fight(), isNull);
     await store().undoLastTurn(campaignId);
     expect(await life(), greaterThanOrEqualTo(500 - lost));
+  });
+
+  test(
+    'a condition is saved against, kept, and ends in play (#1123)',
+    () async {
+      await start();
+      await EncountersStore(database).request(campaignId, on: false);
+      final states = EngineStateStore(database);
+      Future<MechanicalState> ari() async =>
+          (await states.mechanicalState(campaignId, 'user-$campaignId'))!;
+      await states.saveMechanicalState(
+        campaignId,
+        'user-$campaignId',
+        MechanicalState.validate({
+          'hit_points_current': 9,
+          'hit_points_maximum': 9,
+          // Nothing this low can reach a difficulty of 13.
+          'saving_throws': {'constitution': -30},
+        }, const EngineEnv()),
+      );
+      await play([
+        reply([
+          {
+            'type': 'mechanical_change',
+            'updates': {
+              'character': 'player',
+              'change': 'condition_added',
+              'condition': 'poisoned',
+              'save': 'constitution',
+              'difficulty': 'moderate',
+              'lasts': 'minute',
+              'from': 'the dart',
+            },
+          },
+        ]),
+      ]);
+      expect((await ari()).conditions, ['poisoned']);
+      expect((await ari()).conditionTimers.single.turns, minuteTurns);
+      for (var turn = 0; turn < minuteTurns; turn++) {
+        expect((await ari()).conditions, ['poisoned'], reason: 'turn $turn');
+        await play([reply()]);
+      }
+      expect((await ari()).conditions, isEmpty);
+      expect((await ari()).conditionTimers, isEmpty);
+      // Undo: it is on again, with its last turn to run.
+      await store().undoLastTurn(campaignId);
+      expect((await ari()).conditions, ['poisoned']);
+    },
+  );
+
+  test('healing that names nothing is asked about once (#1124)', () async {
+    await start();
+    await EncountersStore(database).request(campaignId, on: false);
+    final card = (await database.get('characters', 'user-$campaignId'))!;
+    await database.put('characters', 'user-$campaignId', {
+      ...card,
+      'extensions': {
+        ...card['extensions'] as Map,
+        characterSheetKey: srd.sheet(cls: 'fighter').toJson(),
+      },
+    });
+    final states = EngineStateStore(database);
+    Future<void> hurtAri() => states.saveMechanicalState(
+      campaignId,
+      'user-$campaignId',
+      MechanicalState.validate({
+        'hit_points_current': 1,
+        'hit_points_maximum': 40,
+      }, const EngineEnv()),
+    );
+    Future<int> life() async => (await states.mechanicalState(
+      campaignId,
+      'user-$campaignId',
+    ))!.hitPointsCurrent!;
+    Future<List<String>> warned() async =>
+        savedWarnings((await store().listTurns(campaignId)).last['outcomes']);
+    final healed = reply([
+      {
+        'type': 'mechanical_change',
+        'updates': {'character': 'player', 'change': 'healing'},
+      },
+    ]);
+
+    await hurtAri();
+    await play([healed, '{"healing": [{"size": "small"}]}']);
+    expect(requests, hasLength(2));
+    expect(sent(1), contains('Healed:'));
+    expect(await life(), greaterThan(1));
+    expect(await warned(), isEmpty);
+
+    await hurtAri();
+    await play([healed, '{}']);
+    expect(await life(), 1);
+    expect((await warned()).single, contains(unclearHealingProblem));
+
+    await play([healed, '{"healing": [{"nothing": true}]}']);
+    expect(await life(), 1);
+    expect(await warned(), isEmpty);
+  });
+
+  test(
+    'a Rage picked or typed is spent once, and ends with the fight (#1132)',
+    () async {
+      await start();
+      final card = (await database.get('characters', 'user-$campaignId'))!;
+      await database.put('characters', 'user-$campaignId', {
+        ...card,
+        'extensions': {
+          ...card['extensions'] as Map,
+          characterSheetKey: srd.sheet(cls: 'barbarian').toJson(),
+        },
+      });
+      final states = EngineStateStore(database);
+      Future<MechanicalState> ari() async =>
+          (await states.mechanicalState(campaignId, 'user-$campaignId'))!;
+      Future<void> fresh() => states.saveMechanicalState(
+        campaignId,
+        'user-$campaignId',
+        MechanicalState.validate({
+          'armor_class': 1,
+          'hit_points_current': 500,
+          'hit_points_maximum': 500,
+          'resources': {'rage': 2},
+        }, const EngineEnv()),
+      );
+      await fresh();
+      // Undo goes back to what the turn before kept.
+      await play([reply()]);
+      final begun = plan(
+        [
+          {'attacker': 'Ari', 'target': 'Bandit'},
+        ],
+        foes: [
+          {'name': 'Bandit', 'like': 'Bandit'},
+        ],
+      );
+      // The story says it too; it is not spent twice.
+      final again = reply([
+        {
+          'type': 'mechanical_change',
+          'updates': {
+            'character': 'player',
+            'change': 'resource_spent',
+            'resource': 'rage',
+          },
+        },
+      ]);
+
+      await play([begun, again], checks: true, use: const ItemUse('Rage'));
+      expect((await ari()).remainingResources['rage'], 1);
+      expect((await ari()).conditions, ['raging']);
+      final turn = (await store().listTurns(campaignId)).last;
+      expect(
+        savedAttackRolls(turn['outcomes']),
+        contains('Ari flies into a Rage.'),
+      );
+      expect(TurnRecord.fromJson(turn).use!.source, 'Rage');
+
+      await store().undoLastTurn(campaignId);
+      expect((await ari()).remainingResources['rage'], 2);
+      expect((await ari()).conditions, isEmpty);
+
+      final typed = jsonEncode({
+        ...jsonDecode(begun) as Map<String, dynamic>,
+        'powers': [
+          {'who': 'Ari', 'power': 'rage'},
+        ],
+      });
+      await play([typed, again], checks: true);
+      expect(sent(0), contains('Ari can use: rage.'));
+      expect((await ari()).remainingResources['rage'], 1);
+      expect((await ari()).conditions, ['raging']);
+    },
+  );
+
+  test('arrows are spent once, and half come back after (#1135)', () async {
+    await start();
+    await EncountersStore(database).request(campaignId, on: false);
+    final card = (await database.get('characters', 'user-$campaignId'))!;
+    await database.put('characters', 'user-$campaignId', {
+      ...card,
+      'extensions': {
+        ...card['extensions'] as Map,
+        characterSheetKey: srd.sheet(cls: 'fighter').toJson(),
+      },
+    });
+    final states = EngineStateStore(database);
+    await states.saveMechanicalState(
+      campaignId,
+      'user-$campaignId',
+      MechanicalState.validate({
+        'armor_class': 30,
+        'inventory': ['Longbow', 'Arrows (20)'],
+        'hit_points_current': 500,
+        'hit_points_maximum': 500,
+      }, const EngineEnv()),
+    );
+    // Undo goes back to what the turn before kept.
+    await play([reply()]);
+    // The story says it too.
+    final again = reply([
+      {
+        'type': 'mechanical_change',
+        'updates': {
+          'character': 'player',
+          'change': 'item_used',
+          'item': 'Arrows',
+        },
+      },
+    ]);
+    var shots = 0;
+    TurnTrace last;
+    do {
+      last = await play([
+        plan(
+          [
+            {'attacker': 'Ari', 'target': 'Bandit', 'using': 'Longbow'},
+          ],
+          foes: [
+            if (shots == 0) {'name': 'Bandit', 'like': 'Bandit'},
+          ],
+          holding: ['Bandit'],
+        ),
+        again,
+      ], checks: true);
+      shots++;
+      final held = (await states.mechanicalState(
+        campaignId,
+        'user-$campaignId',
+      ))!.inventory;
+      final spent = last.fightEnded.isEmpty ? shots : shots - shots ~/ 2;
+      expect(held, contains('Arrows (x${20 - spent})'), reason: 'shot $shots');
+    } while (last.fightEnded.isEmpty && shots < 18);
+    expect(last.fightEnded, isNotEmpty);
+  });
+
+  test('what the player picked is used before the story (#1317)', () async {
+    await start();
+    await EncountersStore(database).request(campaignId, on: false);
+    final card = (await database.get('characters', 'user-$campaignId'))!;
+    await database.put('characters', 'user-$campaignId', {
+      ...card,
+      'extensions': {
+        ...card['extensions'] as Map,
+        characterSheetKey: srd.sheet(cls: 'fighter').toJson(),
+      },
+    });
+    final states = EngineStateStore(database);
+    Future<MechanicalState> ari() async =>
+        (await states.mechanicalState(campaignId, 'user-$campaignId'))!;
+    await states.saveMechanicalState(
+      campaignId,
+      'user-$campaignId',
+      MechanicalState.validate({
+        'hit_points_current': 1,
+        'hit_points_maximum': 40,
+        'inventory': ['Potion of Healing (x2)'],
+      }, const EngineEnv()),
+    );
+
+    // Undo goes back to what the turn before kept.
+    await play([reply()]);
+
+    // The story says it again; it is done once.
+    await play([
+      reply([
+        {
+          'type': 'mechanical_change',
+          'updates': {'character': 'player', 'change': 'healing'},
+        },
+        {
+          'type': 'mechanical_change',
+          'updates': {
+            'character': 'player',
+            'change': 'item_used',
+            'item': 'Potion of Healing',
+          },
+        },
+      ]),
+    ], use: const ItemUse('Potion of Healing'));
+    expect(requests, hasLength(1));
+    expect(sent(0), contains('[used]'));
+    expect((await ari()).inventory, ['Potion of Healing']);
+    final healed = (await ari()).hitPointsCurrent!;
+    expect(healed, inInclusiveRange(5, 11));
+    final turn = TurnRecord.fromJson(
+      (await store().listTurns(campaignId)).last,
+    );
+    expect(turn.use!.source, 'Potion of Healing');
+    expect(turn.checks.join(' '), contains('Potion of Healing'));
+    expect(turn.warnings, isEmpty);
+
+    await store().undoLastTurn(campaignId);
+    expect((await ari()).inventory, ['Potion of Healing (x2)']);
+    expect((await ari()).hitPointsCurrent, 1);
+
+    // One they do not carry is not used, and they are told.
+    await play([reply()], use: const ItemUse('Potion of Greater Healing'));
+    expect((await ari()).hitPointsCurrent, 1);
+    expect(sent(0), contains('It did not happen.'));
+    expect(
+      savedWarnings((await store().listTurns(campaignId)).last['outcomes'])
+          .single,
+      contains('does not have that potion'),
+    );
+  });
+
+  test('a rest in the middle of a fight is refused (#1125)', () async {
+    await start();
+    final states = EngineStateStore(database);
+    await states.saveMechanicalState(
+      campaignId,
+      'user-$campaignId',
+      MechanicalState.validate({
+        'armor_class': 30,
+        'hit_points_current': 5,
+        'hit_points_maximum': 500,
+      }, const EngineEnv()),
+    );
+    await play([plan(const []), reply()], checks: true);
+    expect(await fight(), isNotNull);
+    await play([
+      plan(const []),
+      reply([
+        {
+          'type': 'mechanical_change',
+          'updates': {'character': 'player', 'change': 'long_rest'},
+        },
+      ]),
+    ], checks: true);
+    expect(
+      savedWarnings((await store().listTurns(campaignId)).last['outcomes'])
+          .single,
+      contains('nobody can rest during a fight'),
+    );
+    final ari = await states.mechanicalState(campaignId, 'user-$campaignId');
+    expect(ari!.hitPointsCurrent, lessThanOrEqualTo(5));
+    expect(ari.longRestEnded, isNull);
   });
 
   test('a used breath weapon is kept as used on the turn (#1115)', () async {
@@ -271,6 +616,9 @@ void main() {
       reply(),
     ], checks: true);
     expect((await fight())!.allies, {'Edrin'});
+    // What a check is against is not asked in a fight.
+    expect(sent(0), contains('"attacks"'));
+    expect(sent(0), isNot(contains('"against"')));
     await states.saveMechanicalState(
       campaignId,
       'user-$campaignId',
@@ -344,6 +692,55 @@ void main() {
     final before = await ari();
     expect(before.experiencePoints ?? 0, 0);
     expect(before.inventory, ['Longbow']);
+  });
+
+  test('XP is split with those who fought beside you (#1130)', () async {
+    await saveCampaignRows(
+      database,
+      campaignId,
+      campaign: {
+        'play_style': 'rules',
+        'engine_rules': {'level_up_by': 'experience'},
+      },
+    );
+    final states = EngineStateStore(database);
+    for (final id in ['user-$campaignId', 'npc-$campaignId']) {
+      await states.saveMechanicalState(
+        campaignId,
+        id,
+        MechanicalState.validate({
+          'level': 1,
+          'inventory': ['Longbow'],
+          'hit_points_current': 500,
+          'hit_points_maximum': 500,
+        }, const EngineEnv()),
+      );
+    }
+    do {
+      await play([
+        plan(
+          [
+            {'attacker': 'Ari', 'target': 'Bandit'},
+            {'attacker': 'Edrin', 'target': 'Bandit'},
+          ],
+          foes: [
+            {'name': 'Bandit', 'like': 'Bandit'},
+          ],
+          holding: ['Bandit'],
+        ),
+        reply(),
+      ], checks: true);
+    } while (await fight() != null && turnNumber < 40);
+    final turns = await store().listTurns(campaignId);
+    expect(foughtBeside(turns), {'Edrin'});
+    // A Bandit's 25 XP, half each, rounded down.
+    expect(
+      (await states.mechanicalState(
+        campaignId,
+        'user-$campaignId',
+      ))!.experiencePoints,
+      12,
+    );
   });
 
   test('damage the model proposes never counts', () async {

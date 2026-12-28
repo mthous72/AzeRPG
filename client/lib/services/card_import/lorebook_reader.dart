@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import '../../engine/engine.dart' show cutText, locationKey;
+import '../../engine/engine.dart'
+    show cutText, locationKey, unsafeImportMessage;
 import '../characters/character_card.dart';
 
 /// The most lorebook entries read from one card; later ones are skipped.
@@ -296,6 +297,23 @@ LorebookRead readMarkdownLocations(String body) {
 /// `extensions.character_book`, else `extensions.unmapped_fields
 /// .character_book`, else `extensions.markdown_locations`. Null when it has
 /// none.
+/// Each entry of [book] as one text, turned off ones too: its name, keywords
+/// and content.
+List<String> lorebookTexts(LorebookRead? book) => [
+  for (final entry in book?.entries ?? const <LorebookEntry>[])
+    '${entry.name}. ${entry.keys.join(', ')}. ${entry.content}',
+];
+
+/// An import refused by the age rules (#1333).
+class UnsafeImportException implements Exception {
+  const UnsafeImportException();
+
+  String get message => unsafeImportMessage;
+
+  @override
+  String toString() => 'UnsafeImportException';
+}
+
 LorebookRead? lorebookOf(Map<String, dynamic> character) {
   final extensions = _object(character['extensions']);
   if (extensions.containsKey('character_book') &&

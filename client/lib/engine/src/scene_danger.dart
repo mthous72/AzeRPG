@@ -19,6 +19,7 @@ import 'dart:math' as math;
 import 'check_decision.dart' show checkSeed;
 import 'context.dart' show ChatMessage;
 import 'drawn_hazards.dart';
+import 'fight_spoils.dart' show experienceForChallenge, experienceUpTo;
 import 'hazard_play.dart' show HazardRoll;
 import 'hazards.dart' show Hazard;
 import 'py_random.dart';
@@ -336,6 +337,7 @@ class SrdMonster {
     this.defenses = DamageDefenses.none,
     this.special,
     this.initiative = 0,
+    this.passivePerception,
   });
 
   factory SrdMonster.fromJson(Map<String, dynamic> json) => SrdMonster(
@@ -351,6 +353,7 @@ class SrdMonster {
     defenses: DamageDefenses.read(json),
     special: SaveAttack.read(json['special']),
     initiative: json['initiative'] as int? ?? 0,
+    passivePerception: json['perception'] as int?,
   );
 
   final String name;
@@ -376,6 +379,9 @@ class SrdMonster {
 
   /// Its initiative bonus.
   final int initiative;
+
+  /// What a creature sneaking past it has to beat (#1127), or null.
+  final int? passivePerception;
 }
 
 /// The most creatures one encounter brings.
@@ -385,13 +391,13 @@ const maxGroupSize = 6;
 /// add up to no more than [most], the limit for one creature alone, so a
 /// pack is no harder than the single creature it replaces. Huge creatures
 /// come alone, and so do swarms, which are groups already.
-int groupLimit(SrdMonster monster, double most) {
-  if (const {'huge', 'gargantuan'}.contains(monster.size) ||
-      monster.name.startsWith('Swarm of ')) {
-    return 1;
-  }
-  return (most / monster.challenge).floor().clamp(1, maxGroupSize);
-}
+int groupLimit(SrdMonster monster, double most) => _comesAlone(monster)
+    ? 1
+    : (most / monster.challenge).floor().clamp(1, maxGroupSize);
+
+bool _comesAlone(SrdMonster monster) =>
+    const {'huge', 'gargantuan'}.contains(monster.size) ||
+    monster.name.startsWith('Swarm of ');
 
 /// Who comes with whom (#1081): a leader drawn brings some of these, when
 /// the limit for one creature has room for at least one of them.
@@ -412,24 +418,79 @@ const encounterFollowers = {
 double maxChallenge(double danger, int level) =>
     math.max(level, 1) * (1 + danger.clamp(0.0, 1.0)) / 4;
 
-/// The creatures of [monsters] that fit [terrain], [danger] and [level],
-/// leaving out those far too weak to matter when stronger ones fit.
+/// The SRD 5.2.1 XP budget for each character of a party
+/// (`gameplay-toolbox.md`, XP Budget per Character): low, moderate and high
+/// difficulty, for levels 1 to 20.
+const _characterBudgets = <List<int>>[
+  [50, 75, 100],
+  [100, 150, 200],
+  [150, 225, 400],
+  [250, 375, 500],
+  [500, 750, 1100],
+  [600, 1000, 1400],
+  [750, 1300, 1700],
+  [1000, 1700, 2100],
+  [1300, 2000, 2600],
+  [1600, 2300, 3100],
+  [1900, 2900, 4100],
+  [2200, 3700, 4700],
+  [2600, 4200, 5400],
+  [2900, 4900, 6200],
+  [3300, 5400, 7800],
+  [3800, 6100, 9800],
+  [4500, 7200, 11700],
+  [5000, 8700, 14200],
+  [5500, 10700, 17200],
+  [6400, 13200, 22000],
+];
+
+/// What one companion of [level] adds to an encounter's XP budget at
+/// [danger]. Which danger is which difficulty is AzeRPG's own.
+int companionBudget(double danger, int level) =>
+    _characterBudgets[level.clamp(1, _characterBudgets.length) - 1][danger >= 1
+        ? 2
+        : danger >= 0.5
+        ? 1
+        : 0];
+
+/// The XP an encounter with [companions], their levels, may be worth: what the
+/// character of [level] would meet alone, which [maxChallenge] sets, and each
+/// companion's share.
+int encounterBudget(double danger, int level, List<int> companions) =>
+    companions.fold(
+      experienceUpTo(maxChallenge(danger, level)),
+      (sum, companion) => sum + companionBudget(danger, companion),
+    );
+
+/// The creatures of [monsters] that fit [terrain], [danger], [level] and the
+/// [companions], leaving out those far too weak to matter when stronger ones
+/// fit. With companions, none has a challenge rating above [level].
 List<SrdMonster> fittingMonsters(
   List<SrdMonster> monsters, {
   required String? terrain,
   required double danger,
   required int level,
+  List<int> companions = const [],
 }) {
   if (terrain == null) return const [];
+  final alone = companions.isEmpty;
   final most = maxChallenge(danger, level);
+  final budget = encounterBudget(danger, level, companions);
   final fit = [
     for (final monster in monsters)
-      if (monster.terrains.contains(terrain) && monster.challenge <= most)
+      if (monster.terrains.contains(terrain) &&
+          (alone
+              ? monster.challenge <= most
+              : monster.challenge <= math.max(level, 1) &&
+                    experienceForChallenge(monster.challenge) <= budget))
         monster,
   ];
   final strong = [
     for (final monster in fit)
-      if (monster.challenge >= most / maxGroupSize) monster,
+      if (alone
+          ? monster.challenge >= most / maxGroupSize
+          : experienceForChallenge(monster.challenge) * maxGroupSize >= budget)
+        monster,
   ];
   return strong.isEmpty ? fit : strong;
 }
@@ -503,9 +564,12 @@ EncounterRoll rollEncounter(
   String turnId, {
   List<SrdMonster> monsters = const [],
   int? level,
+  List<int> companions = const [],
   bool requested = false,
 }) {
-  if (requested) return _requestedEncounter(scene, turnId, monsters, level);
+  if (requested) {
+    return _requestedEncounter(scene, turnId, monsters, level, companions);
+  }
   if (scene == null) return const EncounterRoll();
   final chance = encounterChance(scene);
   final random = PyRandom(checkSeed('$turnId:encounter'));
@@ -524,7 +588,7 @@ EncounterRoll rollEncounter(
     scene: scene,
     chance: chance,
     encounter: kind == EncounterKind.creature
-        ? _drawCreature(scene, random, monsters, level)
+        ? _drawCreature(scene, random, monsters, level, companions)
         : Encounter(
             kind,
             hazard: kind == EncounterKind.hazard
@@ -542,6 +606,7 @@ EncounterRoll _requestedEncounter(
   String turnId,
   List<SrdMonster> monsters,
   int? level,
+  List<int> companions,
 ) => EncounterRoll(
   scene: scene,
   chance: 1,
@@ -554,70 +619,65 @@ EncounterRoll _requestedEncounter(
     PyRandom(checkSeed('$turnId:encounter')),
     monsters,
     level,
+    companions,
   ),
 );
 
-/// A creature that fits [scene] and [level], and how many there are.
+/// A creature that fits [scene], [level] and the [companions], and how many
+/// there are. A character alone meets from one up to what the limit allows; a
+/// party meets at least half of what its budget buys.
 Encounter _drawCreature(
   SceneDanger scene,
   PyRandom random,
   List<SrdMonster> monsters,
   int? level,
+  List<int> companions,
 ) {
+  final own = level ?? defaultEncounterLevel;
   final fitting = fittingMonsters(
     monsters,
     terrain: scene.terrain,
     danger: scene.danger,
-    level: level ?? defaultEncounterLevel,
+    level: own,
+    companions: companions,
   );
-  final monster = fitting.isEmpty
-      ? null
-      : fitting[random.randint(0, fitting.length - 1)];
-  if (monster != null) {
-    final led = _withFollowers(
-      monster,
-      monsters,
-      maxChallenge(scene.danger, level ?? defaultEncounterLevel),
-      random,
-    );
-    if (led != null) return led;
-  }
-  final count = monster == null
-      ? 1
-      : random.randint(
-          1,
-          groupLimit(
-            monster,
-            maxChallenge(scene.danger, level ?? defaultEncounterLevel),
-          ),
-        );
-  return Encounter(EncounterKind.creature, monster: monster, count: count);
-}
-
-/// [leader] alone with some of its followers, the two together no harder
-/// than [most], or null when it leads none or there is no room for one.
-Encounter? _withFollowers(
-  SrdMonster leader,
-  List<SrdMonster> monsters,
-  double most,
-  PyRandom random,
-) {
-  final name = encounterFollowers[leader.name];
+  if (fitting.isEmpty) return const Encounter(EncounterKind.creature);
+  final monster = fitting[random.randint(0, fitting.length - 1)];
+  final alone = companions.isEmpty;
+  final most = maxChallenge(scene.danger, own);
+  final budget = encounterBudget(scene.danger, own, companions);
+  int draw(int limit) => random.randint(alone ? 1 : (limit + 1) ~/ 2, limit);
+  // How many [follower] there is room for beside [monster].
+  int room(SrdMonster follower) => alone
+      ? ((most - monster.challenge) / follower.challenge).floor()
+      : (budget - experienceForChallenge(monster.challenge)) ~/
+            experienceForChallenge(follower.challenge);
+  // A leader comes with some of its followers, when there is room for one.
+  final name = encounterFollowers[monster.name];
   for (final follower in monsters) {
     if (follower.name != name) continue;
-    final room = math.min(
-      ((most - leader.challenge) / follower.challenge).floor(),
-      maxGroupSize - 1,
-    );
-    if (room < 1) return null;
+    final most = math.min(room(follower), maxGroupSize - 1);
+    if (most < 1) break;
     return Encounter(
       EncounterKind.creature,
-      monster: leader,
+      monster: monster,
       follower: follower,
-      followers: random.randint(1, room),
+      followers: draw(most),
     );
   }
-  return null;
+  final limit = alone
+      ? groupLimit(monster, most)
+      : _comesAlone(monster)
+      ? 1
+      : (budget ~/ experienceForChallenge(monster.challenge)).clamp(
+          1,
+          maxGroupSize,
+        );
+  return Encounter(
+    EncounterKind.creature,
+    monster: monster,
+    count: draw(limit),
+  );
 }
 
 String _creature(SrdMonster monster) =>

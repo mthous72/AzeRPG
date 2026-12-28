@@ -3,14 +3,23 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../services/campaigns/campaign_store.dart';
+import '../services/card_import/card_link_importer.dart';
+import '../services/character_generator.dart';
 import '../services/characters/card_character_service.dart';
+import '../services/characters/card_repair.dart';
+import '../services/characters/character_card.dart';
 import '../services/characters/character_card_png.dart';
 import '../services/characters/character_library_service.dart';
+import '../services/characters/library_edit_store.dart';
+import '../services/characters/lorebook_suggester.dart';
+import '../services/picked_file.dart';
 import '../services/settings/favorite_characters_store.dart';
 import '../services/starter_characters/starter_characters.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
+import 'character_setup_page.dart';
 import 'starter_characters_page.dart';
 import 'widgets/card_characters_review_dialog.dart';
 import 'widgets/confirm_dialog.dart';
@@ -19,8 +28,9 @@ import 'widgets/messages.dart';
 import 'widgets/save_file.dart';
 import 'widgets/selection_mode.dart';
 
-/// The characters saved on this device (#561): search them, delete one no
-/// campaign uses, and export one as a JSON or PNG card. With
+/// The characters saved on this device (#561): search them, add (#1320) or
+/// edit one (#1311, with [campaignStore]), delete one no campaign uses, and export one
+/// as a JSON or PNG card. With
 /// [cardCharacters], find the characters a saved card describes and save
 /// them as characters of their own (#785).
 class CharacterLibraryPage extends StatefulWidget {
@@ -29,8 +39,30 @@ class CharacterLibraryPage extends StatefulWidget {
     this.cardCharacters,
     this.starters,
     this.saveFile,
+    this.campaignStore,
+    this.generator,
+    this.repairer,
+    this.lorebookSuggester,
+    this.cardLinks,
+    this.pickFile,
+    this.advancedFeatures = true,
     super.key,
   });
+
+  /// Reads imported cards; null hides adding and editing.
+  final CampaignStore? campaignStore;
+
+  /// The editor's model helpers, as on the New campaign page.
+  final CharacterGenerator? generator;
+  final CardRepairer? repairer;
+  final LorebookSuggester? lorebookSuggester;
+  final CardLinkImporter? cardLinks;
+
+  /// Picks a card file; the platform's picker when null.
+  final Future<PickedFile?> Function()? pickFile;
+
+  /// Off, a new character is import-only, as elsewhere (#433).
+  final bool advancedFeatures;
 
   final CharacterLibraryService library;
 
@@ -118,17 +150,16 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
       context,
       dialogKey: const ValueKey('delete-character'),
       title: 'Delete ${character.name}?',
-      message:
-          'This removes the character from this device. A full backup '
-          'made earlier still has it.',
+      message: character.inUse
+          ? _keptMessage(character.usedBy, one: true)
+          : 'This removes the character from this device. A full backup '
+                'made earlier still has it.',
       confirmLabel: 'Delete',
       cancelLabel: 'Keep',
     );
     if (!delete || !mounted) return;
     try {
       await widget.library.delete(character.id);
-    } on CharacterInUse catch (error) {
-      if (mounted) context.showMessage(error.message);
     } catch (error) {
       if (mounted) {
         context.showMessage(describeFailure('Could not delete', error));
@@ -136,6 +167,14 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
     }
     if (mounted) await _load();
   }
+
+  /// What a delete does to characters the campaigns [titles] use.
+  static String _keptMessage(List<String> titles, {required bool one}) =>
+      '${one ? 'It leaves' : 'They leave'} your library, and new campaigns '
+      'cannot choose ${one ? 'it' : 'them'}. ${titles.join(', ')} '
+      '${titles.length == 1 ? 'keeps' : 'keep'} playing as before. '
+      '${one ? 'It is' : 'Each is'} removed from this device once no campaign '
+      'uses it.';
 
   /// Deletes the selected characters after one confirmation (#786). All of
   /// them go, or none.
@@ -145,15 +184,32 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
         if (_selection.isSelected(character.id)) character,
     ];
     if (chosen.isEmpty) return;
+    final used = [
+      for (final c in chosen)
+        if (c.inUse) c,
+    ];
+    final titles = {for (final c in used) ...c.usedBy}.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final free = chosen.length - used.length;
     final delete = await confirm(
       context,
       dialogKey: const ValueKey('delete-characters'),
       title: deleteSelectionTitle(chosen.length, 'character'),
-      message:
-          '${namesSummary([for (final c in chosen) c.name])}. This '
-          'removes ${chosen.length == 1 ? 'it' : 'them'} from this device. '
-          'A full backup made earlier still has '
-          '${chosen.length == 1 ? 'it' : 'them'}.',
+      message: [
+        '${namesSummary([for (final c in chosen) c.name])}.',
+        if (used.isEmpty)
+          'This removes ${free == 1 ? 'it' : 'them'} from this device. '
+              'A full backup made earlier still has '
+              '${free == 1 ? 'it' : 'them'}.'
+        else ...[
+          if (free > 0)
+            'In use: ${namesSummary([for (final c in used) c.name])}.',
+          _keptMessage(titles, one: used.length == 1),
+          if (free > 0)
+            'The ${free == 1 ? 'other is' : 'others are'} removed from this '
+                'device now.',
+        ],
+      ].join(' '),
       confirmLabel: 'Delete',
       cancelLabel: 'Keep',
       confirmKey: const Key('selection-confirm'),
@@ -165,8 +221,6 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
       if (mounted) {
         context.showMessage('${countOf(chosen.length, 'character')} deleted.');
       }
-    } on CharacterInUse catch (error) {
-      if (mounted) context.showMessage(error.message);
     } catch (error) {
       if (mounted) {
         context.showMessage(describeFailure('Could not delete', error));
@@ -226,6 +280,66 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
     if (mounted) await _load();
   }
 
+  /// Edits [character]'s card (#1311). No campaign changes: one that reads
+  /// this card keeps it as it was, as its own copy.
+  Future<void> _edit(CampaignStore store, LibraryCharacter character) async {
+    final role = character.character.role == CharacterRole.user.wire
+        ? CharacterRole.user
+        : CharacterRole.npc;
+    final saved = await Navigator.of(context).push<SavedCharacter>(
+      MaterialPageRoute(
+        builder: (_) => CharacterSetupPage(
+          campaignStore: LibraryEditStore(store, widget.library, character.id),
+          role: role,
+          roleLabel: _roleLabel(character),
+          generator: widget.generator,
+          repairer: widget.repairer,
+          lorebookSuggester: widget.lorebookSuggester,
+          cardCharacters: widget.cardCharacters,
+          cardLinks: widget.cardLinks,
+          initial: character.character.json,
+          title: 'Edit ${character.name}',
+          attachLabel: 'Save character',
+        ),
+      ),
+    );
+    if (!mounted) return;
+    // Find characters in the editor saves to the library by itself.
+    await _load();
+    if (saved != null && mounted && character.inUse) {
+      context.showMessage(
+        'Saved. These campaigns keep the character as it was; edit it there '
+        'to change them: ${character.usedBy.join(', ')}.',
+      );
+    }
+  }
+
+  /// Adds a new character to the library (#1320), from a card or, with
+  /// advanced features, written here.
+  Future<void> _add(CampaignStore store, CharacterRole role) async {
+    final saved = await Navigator.of(context).push<SavedCharacter>(
+      MaterialPageRoute(
+        builder: (_) => CharacterSetupPage(
+          campaignStore: LibraryEditStore(store, widget.library),
+          role: role,
+          generator: widget.generator,
+          repairer: widget.repairer,
+          lorebookSuggester: widget.lorebookSuggester,
+          cardCharacters: widget.cardCharacters,
+          cardLinks: widget.cardLinks,
+          pickFile: widget.pickFile,
+          advancedFeatures: widget.advancedFeatures,
+          attachLabel: 'Save character',
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await _load();
+    if (saved != null && mounted) {
+      context.showMessage('Saved ${saved.name}.');
+    }
+  }
+
   static String _roleLabel(LibraryCharacter character) =>
       switch (character.character.role) {
         'user' => 'Player character',
@@ -267,7 +381,7 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
               selectable: [
                 for (final character
                     in _characters ?? const <LibraryCharacter>[])
-                  if (!character.inUse) character.id,
+                  character.id,
               ],
               onDelete: _deleteSelected,
             )
@@ -287,10 +401,33 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
         ),
       ],
       left: [
-        const Text(
-          'The characters saved on this device. Delete one no '
-          'campaign uses, or export one as a card to import again.',
+        Text(
+          'The characters saved on this device. '
+          '${widget.campaignStore == null ? '' : 'Tap one to edit it. '}'
+          'Delete one no campaign uses, or export one as a card to import '
+          'again.',
         ),
+        if (widget.campaignStore case final store?) ...[
+          const SizedBox(height: StorybookSpacing.medium),
+          Wrap(
+            spacing: StorybookSpacing.small,
+            runSpacing: StorybookSpacing.small,
+            children: [
+              FilledButton.icon(
+                key: const Key('library-add-npc'),
+                onPressed: () => _add(store, CharacterRole.npc),
+                icon: const Icon(Icons.person_add_alt),
+                label: const Text('Add NPC'),
+              ),
+              OutlinedButton.icon(
+                key: const Key('library-add-player'),
+                onPressed: () => _add(store, CharacterRole.user),
+                icon: const Icon(Icons.person_add_alt),
+                label: const Text('Add player character'),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: StorybookSpacing.medium),
         TextField(
           key: const Key('library-search'),
@@ -379,18 +516,17 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
       leading: selecting
           ? Checkbox(
               key: Key('library-select-${character.id}'),
-              semanticLabel: character.inUse
-                  ? '${character.name}, ${characterInUseMessage(character.usedBy)}'
-                  : 'Select ${character.name}',
+              semanticLabel: 'Select ${character.name}',
               value: _selection.isSelected(character.id),
-              onChanged: character.inUse
-                  ? null
-                  : (_) => _selection.toggle(character.id),
+              onChanged: (_) => _selection.toggle(character.id),
             )
           : null,
-      onTap: selecting && !character.inUse
+      onTap: selecting
           ? () => _selection.toggle(character.id)
-          : null,
+          : switch (widget.campaignStore) {
+              final store? => () => _edit(store, character),
+              null => null,
+            },
       title: Text(character.name),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -421,6 +557,15 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
                     characterId: character.id,
                     name: character.name,
                   ),
+                // A narrow page has no room for it: the row itself edits.
+                if (widget.campaignStore case final store?
+                    when MediaQuery.sizeOf(context).width >= 600)
+                  IconButton(
+                    key: Key('library-edit-${character.id}'),
+                    tooltip: 'Edit ${character.name}',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => _edit(store, character),
+                  ),
                 if (widget.cardCharacters case final service?
                     when character.sourceCard == null)
                   IconButton(
@@ -449,16 +594,14 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
                 ),
                 IconButton(
                   key: Key('library-delete-${character.id}'),
-                  tooltip: character.inUse
-                      ? characterInUseMessage(character.usedBy)
-                      : 'Delete ${character.name}',
+                  tooltip: 'Delete ${character.name}',
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: character.inUse ? null : () => _delete(character),
+                  onPressed: () => _delete(character),
                 ),
               ],
             ),
     );
-    if (selecting || character.inUse) return tile;
+    if (selecting) return tile;
     // A long press (touch) or a right click (desktop) starts selecting.
     return GestureDetector(
       behavior: HitTestBehavior.translucent,

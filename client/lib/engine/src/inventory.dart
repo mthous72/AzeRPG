@@ -177,6 +177,74 @@ MechanicalState addItem(MechanicalState state, String name, int amount) {
   return _withInventory(state, items, copperOf(state));
 }
 
+final _bundle = RegExp(r'\s*\((\d+)\)');
+final _enchanted = RegExp(r'^\+[1-3]\s+|,?\s*\+[1-3](?=\s*(\(|$))');
+final _projectile = RegExp(
+  r'(?:^|\s)(arrow|bolt|needle|bullet)s?(?:, (?:sling|firearm))?$',
+);
+final _bundled = RegExp(r'^(quiver|bundle|sheaf|pouch|bag|case) of ');
+final _notAmmunition = RegExp(r'^case,|\b(scroll|wand|spell)\b|bolt of ');
+
+/// What a piece of the item [name] is ammunition as (`arrow`, `bolt`,
+/// `bullet` or `needle`) and how many pieces one of it is, or null: the SRD
+/// sells `Arrows (20)`, and a quiver or bundle of them counts as 20 too.
+({String kind, int each})? ammunitionOf(String name) {
+  var text = _plain(name);
+  if (_notAmmunition.hasMatch(text)) return null;
+  final counted = _bundle.firstMatch(text);
+  text = text.replaceFirst(_bundle, '').replaceAll(_enchanted, '').trim();
+  final kind = _projectile.firstMatch(text)?.group(1);
+  if (kind == null) return null;
+  return (
+    kind: kind,
+    each: counted != null
+        ? int.parse(counted.group(1)!)
+        : _bundled.hasMatch(text)
+        ? 20
+        : 1,
+  );
+}
+
+/// The pieces of ammunition of [kind] [state] carries.
+int ammunitionLeft(MechanicalState state, String kind) {
+  var left = 0;
+  for (final entry in itemsOf(state)) {
+    final item = parseItem(entry);
+    final found = ammunitionOf(item.name);
+    if (found?.kind == kind) left += found!.each * item.quantity;
+  }
+  return left;
+}
+
+/// [state] with one piece of ammunition of [kind] fired, and the name one
+/// such piece has; null when there is none. Magic pieces are kept to last.
+({MechanicalState state, String name})? fireAmmunition(
+  MechanicalState state,
+  String kind,
+) {
+  final items = itemsOf(state);
+  bool magic(int at) => _enchanted.hasMatch(_plain(parseItem(items[at]).name));
+  final held = [
+    for (var at = 0; at < items.length; at++)
+      if (ammunitionOf(parseItem(items[at]).name)?.kind == kind) at,
+  ];
+  if (held.isEmpty) return null;
+  final at = held.where((at) => !magic(at)).firstOrNull ?? held.first;
+  final item = parseItem(items[at]);
+  final each = ammunitionOf(item.name)!.each;
+  // A bundle is opened: what is left of it is counted by the piece.
+  final name = each > 1
+      ? pyStrip(item.name.replaceFirst(_bundle, ''))
+      : item.name;
+  final left = each * item.quantity - 1;
+  if (left > 0) {
+    items[at] = itemEntry(name, left);
+  } else {
+    items.removeAt(at);
+  }
+  return (state: _withInventory(state, items, copperOf(state)), name: name);
+}
+
 /// The index in [items] of the one [named] names: the same name without
 /// regard to case, else the only one whose name holds it or is held by it.
 /// Throws an [InventoryRejection] when it names none, or more than one.

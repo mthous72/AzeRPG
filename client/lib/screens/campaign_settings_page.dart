@@ -659,8 +659,8 @@ class _CampaignSettingsPageState extends State<CampaignSettingsPage> {
       right: [
         if (widget.providers != null) ...[
           Text(
-            'Models for story turns, the outline and character cards are set '
-            'on the Providers page, under Default models.',
+            'Models for story turns, rules and dice, the outline and character '
+            'cards are set on the Providers page, under Default models.',
             key: const Key('campaign-settings-models-elsewhere'),
             style: Theme.of(context).textTheme.bodyMedium,
           ),

@@ -56,10 +56,23 @@ const checkDecisionRetryOutputTokens = 3000;
 /// How much of the last narration a check decision is given.
 const _sceneSoFarLimit = 1500;
 
+/// When a check is needed. It names the risks and asks for each part of the
+/// action, as cheaper models otherwise took an action with some talk in it
+/// for talk, and asked for no check.
+const checkNeededRule =
+    'A check is needed when the outcome is uncertain and failing would matter. Ask for one when the action risks a fall, harm, being caught or noticed, or losing something that matters: sneaking, climbing, swimming, keeping balance, slipping past someone or breaking free, forcing or lifting something heavy, or careful work under pressure.\n'
+    'An action often has several parts with talk between them. Look at each part, and ask for the one most likely to go wrong.\n'
+    'Talking, moving where it is safe, looking around, and anything sure to work or sure to fail need none.';
+
+/// When a check is needed in a fight. There [checkNeededRule] made a cheap
+/// model drop the check beside an attack that happens either way.
+const checkNeededRuleInFight =
+    'A check is needed only when the outcome is uncertain and failing would matter. Talking, moving, looking around, and anything sure to work or sure to fail need none.';
+
 /// Tells the model how to say whether an action needs a check.
 const checkDecisionInstructions =
     'You are the rules referee of a role-playing campaign. Decide whether the player\'s action needs a dice check before it is narrated. Do not narrate.\n'
-    'A check is needed only when the outcome is uncertain and failing would matter. Talking, moving, looking around, and anything sure to work or sure to fail need none.\n'
+    '$checkNeededRule\n'
     'Respond with exactly one JSON object and nothing else: no Markdown and no code fences.\n'
     'When no check is needed: {"check": null}\n'
     'When one is: {"check": {"kind": "<kind>", "ability": "<ability>", "skill": "<skill or save, or null>", "difficulty": "<difficulty>", "reason": "<why, in one sentence>"}}\n'
@@ -75,7 +88,7 @@ const checkDecisionInstructions =
 /// stays as it is for a player story.
 const checkDecisionInstructionsGameMaster =
     'You are the rules referee of a role-playing story told by a game master. Decide whether a character\'s action in the game master\'s direction needs a dice check before it is narrated. Do not narrate.\n'
-    'A check is needed only when the outcome is uncertain and failing would matter. Talking, moving, looking around, and anything sure to work or sure to fail need none. At most one check is made.\n'
+    '$checkNeededRule At most one check is made.\n'
     'Respond with exactly one JSON object and nothing else: no Markdown and no code fences.\n'
     'When no check is needed: {"check": null}\n'
     'When one is: {"check": {"character": "<name>", "kind": "<kind>", "ability": "<ability>", "skill": "<skill or save, or null>", "difficulty": "<difficulty>", "reason": "<why, in one sentence>"}}\n'
@@ -124,6 +137,13 @@ class CheckDecision {
     this.advantage = AdvantageState.normal,
     this.character,
     this.characterUnknown = false,
+    this.unseenBy,
+    this.target,
+    this.tool,
+    this.group = false,
+    this.escape = false,
+    this.sways,
+    this.attitude,
   });
 
   /// One of `CheckKind.values`.
@@ -153,7 +173,77 @@ class CheckDecision {
 
   /// Whether the reply named a character who is not in the cast.
   final bool characterUnknown;
+
+  /// What creature a Stealth check gets past, as the model wrote it (#1127).
+  final String? unseenBy;
+
+  /// The number to beat instead of the difficulty's: that creature's passive
+  /// Perception.
+  final int? target;
+
+  /// The tool it is made with (#1127), as the model or the sheet names it.
+  final String? tool;
+
+  /// Whether the whole party makes it, and half must succeed (#1127).
+  final bool group;
+
+  /// Whether it is to break free of a grapple (#1127).
+  final bool escape;
+
+  /// Whom a Charisma check tries to sway, as the model wrote it (#1131).
+  final String? sways;
+
+  /// What their attitude gives it.
+  final AdvantageSource? attitude;
+
+  /// It with [attitude], that of the one it tries to sway.
+  CheckDecision meeting(AdvantageSource attitude) => _with(attitude: attitude);
+
+  /// It with [tool], or with none.
+  CheckDecision using(String? tool) => _with(tool: (tool,));
+
+  /// It with [target] to beat.
+  CheckDecision beating(int target) => _with(target: target);
+
+  /// It at [difficulty] instead.
+  CheckDecision at(String difficulty) => _with(difficulty: difficulty);
+
+  CheckDecision _with({
+    String? difficulty,
+    int? target,
+    (String?,)? tool,
+    AdvantageSource? attitude,
+  }) => CheckDecision(
+    kind: kind,
+    ability: ability,
+    difficulty: difficulty ?? this.difficulty,
+    skill: skill,
+    reason: reason,
+    advantage: advantage,
+    character: character,
+    characterUnknown: characterUnknown,
+    unseenBy: unseenBy,
+    target: target ?? this.target,
+    tool: tool == null ? this.tool : tool.$1,
+    group: group,
+    escape: escape,
+    sways: sways,
+    attitude: attitude ?? this.attitude,
+  );
 }
+
+/// Asks the check decision whether the whole party makes the check (#1127).
+const groupRequest =
+    'When everyone in the party makes the same attempt at once and they succeed or fail together, such as all sneaking past a sentry or all wading a river, also add "group": true inside "check". Otherwise leave it out.';
+
+/// Asks the check decision whether a check breaks a grapple (#1127); [held]
+/// are the grappled characters' names.
+String escapeRequest(List<String> held) =>
+    'Grappled: ${held.join(', ')}. When the check is theirs, to break free, make it a Strength (Athletics) or Dexterity (Acrobatics) check and also add "escape": true inside "check".';
+
+/// Asks the check decision which creature a Stealth check gets past (#1127).
+const sneakRequest =
+    'When the check is Stealth to get past or hide from a creature, also add "unseen_by" inside "check": what that creature is, in a word or two, such as "goblin warrior" or "guard". Otherwise leave it out.';
 
 /// The messages that ask a model whether [playerInput] needs a check:
 /// the instructions as the system message, then what the scene is and the
@@ -177,6 +267,9 @@ class CheckDecision {
 /// `Characters:` line, and the input is the game master's direction. A
 /// player story's messages are exactly as before.
 ///
+/// With [inFight], foes are in the scene, and [checkNeededRuleInFight] says
+/// when a check is needed.
+///
 /// [fighting] (see `fightPlanRequest`, #1081), in a campaign whose fights the
 /// engine keeps, asks for the turn's attacks in the same reply.
 List<ChatMessage> checkDecisionMessages({
@@ -188,7 +281,11 @@ List<ChatMessage> checkDecisionMessages({
   bool gameMaster = false,
   List<String> cast = const [],
   String fighting = '',
+  bool inFight = false,
 }) {
+  final instructions = gameMaster
+      ? checkDecisionInstructionsGameMasterFor(rules)
+      : checkDecisionInstructionsFor(rules);
   final before = lastNarration.length > _sceneSoFarLimit
       ? cutTextStart(lastNarration, _sceneSoFarLimit)
       : lastNarration;
@@ -201,9 +298,12 @@ List<ChatMessage> checkDecisionMessages({
       'system',
       withHouseRules(
         [
-          gameMaster
-              ? checkDecisionInstructionsGameMasterFor(rules)
-              : checkDecisionInstructionsFor(rules),
+          inFight
+              ? instructions.replaceFirst(
+                  checkNeededRule,
+                  checkNeededRuleInFight,
+                )
+              : instructions,
           if (fighting.isNotEmpty) fighting,
         ].join('\n\n'),
         houseRules,
@@ -360,6 +460,21 @@ CheckDecisionReply parseCheckDecision(String raw, {List<String>? cast}) {
           : AdvantageState.normal,
       character: character,
       characterUnknown: characterUnknown,
+      unseenBy:
+          skillKey(shown ?? '') == 'stealth' && check['unseen_by'] is String
+          ? pyPromptLine(check['unseen_by'] as String, 60)
+          : null,
+      sways:
+          rolled == 'charisma' &&
+              checked != CheckKind.savingThrow &&
+              check['sways'] is String
+          ? pyPromptLine(check['sways'] as String, 100)
+          : null,
+      tool: kind != CheckKind.savingThrow && check['tool'] is String
+          ? pyPromptLine(check['tool'] as String, 60)
+          : null,
+      group: check['group'] == true,
+      escape: check['escape'] == true,
     ),
   );
 }
@@ -408,7 +523,10 @@ NarrativeCheckRequest checkRequest(
     'ability': basis.ability,
     'skill_or_save': decision.skill,
     'ability_score': stats.score(basis.ability),
-    'dc': checkDc(decision.difficulty, rules),
+    'dc': switch (decision.target) {
+      final target? => _adjusted(target, rules),
+      null => checkDc(decision.difficulty, rules),
+    },
     'seed': seed,
     if (basis.addsProficiency) ...{
       'proficient': true,
@@ -421,7 +539,13 @@ NarrativeCheckRequest checkRequest(
 
 /// What [checkRequest] rolls [decision] with, before the effects of the
 /// character's state.
-({String ability, bool addsProficiency, int rest, String? restSource})
+({
+  String ability,
+  bool skilled,
+  bool addsProficiency,
+  int rest,
+  String? restSource,
+})
 _checkBasis(CheckDecision decision, CheckStats stats) {
   var ability = decision.ability;
   // The ability [total] already holds the modifier of.
@@ -470,7 +594,10 @@ _checkBasis(CheckDecision decision, CheckStats stats) {
             (addsProficiency ? proficiencyBonus : 0);
   return (
     ability: ability,
-    addsProficiency: addsProficiency,
+    skilled: proficient,
+    // A tool adds it once, whether or not the skill did.
+    addsProficiency:
+        addsProficiency || decision.tool != null && proficiencyBonus != null,
     rest: rest,
     // What the rest of the total is, as the player is shown it (#879).
     restSource: rest == 0
@@ -484,10 +611,11 @@ _checkBasis(CheckDecision decision, CheckStats stats) {
 /// The target number of a check of [difficulty], a key of
 /// [checkDifficulties], under the campaign's engine [rules] (#670): with
 /// their [EngineRules.dcAdjustment] added, and at least 1.
-int checkDc(String difficulty, [EngineRules rules = EngineRules.standard]) {
-  final dc = checkDifficulties[difficulty]!;
-  return rules.dcAdjustment == 0 ? dc : (dc + rules.dcAdjustment).clamp(1, 100);
-}
+int checkDc(String difficulty, [EngineRules rules = EngineRules.standard]) =>
+    _adjusted(checkDifficulties[difficulty]!, rules);
+
+int _adjusted(int dc, EngineRules rules) =>
+    rules.dcAdjustment == 0 ? dc : (dc + rules.dcAdjustment).clamp(1, 100);
 
 /// The advantage and disadvantage of [decision]'s check for a character
 /// with [stats] (see `checkAdvantage`, #571): from the character's
@@ -499,7 +627,7 @@ CheckAdvantage checkAdvantageOf(
   EngineRules rules = EngineRules.standard,
 }) {
   final basis = _checkBasis(decision, stats);
-  return checkAdvantage(
+  final own = checkAdvantage(
     kind: decision.kind,
     ability: decision.ability,
     skill: decision.skill,
@@ -511,6 +639,18 @@ CheckAdvantage checkAdvantageOf(
       null => null,
     },
   );
+  final effects = switch (decision.attitude) {
+    final attitude? => own.withSource(attitude),
+    null => own,
+  };
+  return switch (decision.tool) {
+    null => effects,
+    // Skill and tool together (SRD 5.2.1, Tool Proficiency).
+    final tool when basis.skilled => effects.withSource(
+      AdvantageSource(AdvantageState.advantage, tool),
+    ),
+    final tool => effects.withEffect('proficient with $tool'),
+  };
 }
 
 /// A seed for the check of turn [turnId]: the same for the same turn, so
@@ -604,6 +744,19 @@ String checkResultInstruction(
     'the scene. Do not roll again, and do not change or contradict the '
     'result.'
     '${result.breakdown.success ? '' : '\n$failedCheckGainInstruction'}';
+
+/// The key of a saved roll's payload that keeps a group check's lines.
+const groupKey = 'group';
+
+/// As [checkResultInstruction], for a check the whole party made (#1127):
+/// [lines] are each roll and then what came of them.
+String groupResultInstruction(List<String> lines) =>
+    '[rules result]\n'
+    'The engine rolled a group check, and its result is final.\n'
+    '${lines.join('\n')}\n'
+    'Narrate the whole group succeeding or failing together, as the last line '
+    'says. Do not roll again, and do not change or contradict the result.'
+    '${lines.last.endsWith('fails.') ? '\n$failedCheckGainInstruction' : ''}';
 
 /// Added to [checkResultInstruction] for a failed check (#1210), so that what
 /// was tried for is not handed over anyway.

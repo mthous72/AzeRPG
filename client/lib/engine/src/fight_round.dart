@@ -18,12 +18,23 @@ import 'check_advantage.dart' show CheckPenalty;
 import 'class_resources.dart';
 import 'check_decision.dart' show checkAbilities, checkSeed;
 import 'check_stats.dart';
+import 'class_powers.dart';
+import 'concentration.dart';
+import 'condition_timers.dart';
 import 'conditions.dart';
+import 'death_aid.dart' show revivalSpells;
 import 'death_saves.dart' show isDead;
 import 'engine_rules.dart';
 import 'fight.dart';
 import 'held_bonuses.dart';
-import 'inventory.dart' show isMoneyEntry, itemsOf, parseItem, removeItem;
+import 'inventory.dart'
+    show
+        ammunitionLeft,
+        fireAmmunition,
+        isMoneyEntry,
+        itemsOf,
+        parseItem,
+        removeItem;
 import 'models.dart';
 import 'proposal_applier.dart';
 import 'py_json.dart';
@@ -32,7 +43,7 @@ import 'py_text.dart';
 import 'rests.dart' show resourceKey, spendResource;
 import 'schema.dart';
 import 'sheet_derivation.dart'
-    show pactSlotResourcePrefix, spellSlotResourcePrefix;
+    show listedItem, pactSlotResourcePrefix, spellSlotResourcePrefix;
 import 'srd_rules.dart';
 import 'turn_mechanics.dart';
 import 'turn_output.dart' show decisionText;
@@ -48,6 +59,17 @@ const _coverBonus = {'half': 2, 'three-quarters': 5};
 /// One attack the model says is made.
 typedef PlannedAttack = ({String attacker, String target, String? using});
 
+/// The JSON object of a reply to `checkDecisionMessages`, or null when it cannot
+/// be read.
+Map<Object?, Object?>? decisionReply(String raw) {
+  try {
+    final reply = pyJsonDecode(decisionText(raw));
+    return reply is Map ? reply : null;
+  } on FormatException {
+    return null;
+  }
+}
+
 /// Who attacks whom this turn, as a model said before the narration.
 class FightPlan {
   const FightPlan({
@@ -59,9 +81,32 @@ class FightPlan {
     this.cover = const {},
     this.longRange = const {},
     this.gear = const [],
+    this.powers = const [],
+    this.casts = const [],
   });
 
   static const none = FightPlan();
+
+  /// Who uses a class power this turn (#1132).
+  final List<PlannedPower> powers;
+
+  /// This plan with [name] using [power] too, as the player picked it.
+  FightPlan using(String name, String power) => FightPlan(
+    attacks: attacks,
+    foes: foes,
+    holding: holding,
+    inspire: inspire,
+    attacksNeedCheck: attacksNeedCheck,
+    cover: cover,
+    longRange: longRange,
+    gear: gear,
+    casts: casts,
+    powers: [
+      for (final one in powers)
+        if (one.name != name || one.power != power) one,
+      (name: name, power: power),
+    ],
+  );
 
   final List<PlannedAttack> attacks;
 
@@ -84,21 +129,26 @@ class FightPlan {
   /// What the action has characters put on or take off.
   final List<PlannedGear> gear;
 
+  /// The concentration spells the action has characters cast or let go of
+  /// (#1134).
+  final List<PlannedCast> casts;
+
   /// Set when the action first does something a check decides and then
   /// attacks (#1112): whether failing the check stops the attack. Null when
   /// the reply says neither.
   final bool? attacksNeedCheck;
 
+  static bool _sameCast(PlannedAttack attack, PlannedCast cast) =>
+      skillKey(attack.using ?? '') == skillKey(cast.spell ?? '') &&
+      attack.attacker.toLowerCase() == cast.by.toLowerCase();
+
   /// The plan in a reply to `checkDecisionMessages`, or null when the reply
   /// cannot be read. A part that cannot be used is left out.
-  static FightPlan? read(String raw) {
-    final Object? reply;
-    try {
-      reply = pyJsonDecode(decisionText(raw));
-    } on FormatException {
-      return null;
-    }
-    if (reply is! Map) return null;
+  ///
+  /// [ending] are the held spells the action says to let go of (`lettingGo`).
+  static FightPlan? read(String raw, {Set<String> ending = const {}}) {
+    final reply = decisionReply(raw);
+    if (reply == null) return null;
     String? text(Object? value) {
       final plain = value is String ? pyStrip(value) : '';
       return plain.isEmpty ? null : plain;
@@ -127,7 +177,47 @@ class FightPlan {
         }
       }
     }
+    final attacks = <PlannedAttack>[
+      if (reply['attacks'] case final List listed)
+        for (final attack in listed.take(maxAttacks))
+          if (attack is Map)
+            if ((text(attack['attacker']), text(attack['target'])) case (
+              final attacker?,
+              final target?,
+            ))
+              (attacker: attacker, target: target, using: text(attack['with'])),
+    ];
+    final casts = <PlannedCast>[
+      if (reply['casts'] case final List listed)
+        for (final one in listed.take(maxPlannedCasts))
+          if (one is Map)
+            if (text(one['by']) case final by?)
+              // Only a plain null lets a spell go.
+              if (one.containsKey('spell') &&
+                  (one['spell'] == null || text(one['spell']) != null))
+                (
+                  by: by,
+                  spell: text(one['spell']),
+                  on: [
+                    for (final name in switch (one['on']) {
+                      final List names => names,
+                      final Object name => [name],
+                      null => const [],
+                    }.take(maxCastTargets))
+                      ?text(name),
+                  ],
+                ),
+    ];
     return FightPlan(
+      powers: [
+        if (reply['powers'] case final List listed)
+          for (final one in listed.take(maxAttacks))
+            if (one is Map)
+              if ((text(one['who']), text(one['power'])?.toLowerCase())
+                  case (final name?, final power?)
+                  when classPowers.contains(power))
+                (name: name, power: power),
+      ],
       foes: foes,
       cover: cover,
       longRange: {
@@ -136,18 +226,8 @@ class FightPlan {
       },
       attacksNeedCheck: needs is bool ? needs : null,
       attacks: [
-        if (reply['attacks'] case final List listed)
-          for (final attack in listed.take(maxAttacks))
-            if (attack is Map)
-              if ((text(attack['attacker']), text(attack['target'])) case (
-                final attacker?,
-                final target?,
-              ))
-                (
-                  attacker: attacker,
-                  target: target,
-                  using: text(attack['with']),
-                ),
+        for (final attack in attacks)
+          if (!isHoldingSpell(attack.using)) attack,
       ],
       holding: {
         if (reply['holding'] case final List listed)
@@ -163,6 +243,29 @@ class FightPlan {
                 final bool on,
               ))
                 (name: name, item: item, on: on),
+      ],
+      casts: [
+        for (final cast in casts)
+          if (cast.on.isEmpty &&
+              ending.contains(skillKey(cast.spell ?? '')) &&
+              casts.every((other) => other.spell != null))
+            (by: cast.by, spell: null, on: const [])
+          else if (cast.on.isEmpty && isHoldingSpell(cast.spell))
+            (
+              by: cast.by,
+              spell: cast.spell,
+              on: [
+                for (final attack in attacks)
+                  if (_sameCast(attack, cast)) attack.target,
+              ],
+            )
+          else
+            cast,
+        // Hold Person given as an attack is a cast, and no blow with a weapon.
+        for (final attack in attacks)
+          if (isHoldingSpell(attack.using) &&
+              !casts.any((cast) => _sameCast(attack, cast)))
+            (by: attack.attacker, spell: attack.using, on: [attack.target]),
       ],
       inspire: [
         if (reply['inspire'] case final List listed)
@@ -187,6 +290,7 @@ String fightPlanRequest({
 }) =>
     'Attacks are not checks: the engine rolls them. Add these to the same JSON object, beside "check":\n'
     '"attacks": [{"attacker": "<name>", "target": "<name>", "with": "<weapon or spell, or null>"}], one for each attack made this turn: the action\'s own, and those of companions who would join in. '
+    '"with" is "grapple" to seize and hold someone, and "shove" to knock them down. '
     'A spell that catches several targets has one entry for each. Use [] when nobody attacks. When the action is only an attack, "check" is null. '
     'When it first does something that could fail and then attacks, such as leaping a gap to stab someone, give that "check" too, with "attacks_need_check": true when failing it stops the attack and false when the attack happens either way.\n'
     '"foes": [{"name": "<short name>", "like": "<the closest D&D monster>", "count": <number>}], only when the action attacks someone who is not listed below; use the same name in "attacks".\n'
@@ -301,6 +405,7 @@ class FighterSheet {
 /// How one attack is made.
 class _Form {
   const _Form({
+    this.contest,
     required this.name,
     required this.damage,
     required this.type,
@@ -317,7 +422,67 @@ class _Form {
     this.weapon = false,
     this.thrownOrShot = false,
     this.untrained = false,
+    this.strength = false,
+    this.ammunition,
+    this.note,
   });
+
+  /// The kind of ammunition each attack takes, where it is counted.
+  final String? ammunition;
+
+  /// What the player is told of how it was chosen.
+  final String? note;
+
+  /// It, with [note] to tell.
+  _Form noted(String note) => _Form(
+    contest: contest,
+    name: name,
+    damage: damage,
+    type: type,
+    toHit: toHit,
+    save: save,
+    dc: dc,
+    half: half,
+    count: count,
+    ranged: ranged,
+    precise: precise,
+    slot: slot,
+    extra: extra,
+    extraType: extraType,
+    weapon: weapon,
+    thrownOrShot: thrownOrShot,
+    untrained: untrained,
+    strength: strength,
+    ammunition: ammunition,
+    note: note,
+  );
+
+  /// Whether it is an attack using Strength, which a Rage adds to (#1132).
+  final bool strength;
+
+  /// It, made twice as often (Action Surge).
+  _Form doubled() => _Form(
+    contest: contest,
+    name: name,
+    damage: damage,
+    type: type,
+    toHit: toHit,
+    save: save,
+    dc: dc,
+    half: half,
+    count: count * 2,
+    ammunition: ammunition,
+    note: note,
+    ranged: ranged,
+    precise: precise,
+    slot: slot,
+    extra: extra,
+    extraType: extraType,
+    weapon: weapon,
+    thrownOrShot: thrownOrShot,
+    untrained: untrained,
+    strength: strength,
+  );
 
   final String name;
   final Dice damage;
@@ -350,6 +515,9 @@ class _Form {
 
   /// A weapon used without proficiency, which adds no bonus (#1121).
   final bool untrained;
+
+  /// The condition a grapple or a shove gives (#1127), or null for an attack.
+  final String? contest;
 }
 
 /// What a morale roll must reach for a foe to stay (#1118).
@@ -362,6 +530,9 @@ class FightRound {
     this.changed = const {},
     this.rolls = const [],
     this.casters = const {},
+    this.powersSpent = const {},
+    this.fired = const {},
+    this.shooters = const {},
     this.bonusesRolled = 0,
     this.attacked = false,
     this.spent = const {},
@@ -405,6 +576,17 @@ class FightRound {
 
   /// Each attack as the player is shown it.
   final List<String> rolls;
+
+  /// The ammunition fired in the fight so far, this round's included (see
+  /// [Fight.fired]).
+  final Map<String, Map<String, int>> fired;
+
+  /// Those who fired ammunition this round, by key: the story does not use it
+  /// up again (#1135).
+  final Set<String> shooters;
+
+  /// The resources the engine spent on class powers, by who (#1132).
+  final Map<String, Set<String>> powersSpent;
 
   /// Those who spent a spell slot.
   final Set<String> casters;
@@ -484,6 +666,16 @@ FightRound rollRound(
   final rolls = <String>[];
   final casters = <String>{};
   var bonusesRolled = 0;
+  final powersSpent = <String, Set<String>>{};
+  final fired = {
+    for (final MapEntry(:key, :value)
+        in (fight?.fired ?? const <String, Map<String, int>>{}).entries)
+      key: {...value},
+  };
+  final shooters = <String>{};
+  // Who takes a second action, and whose next melee hit is a smite (#1132).
+  final surging = <String>{};
+  final smiting = <String>{};
   // Sneak Attack is once a turn, and a spell's damage is rolled once for all
   // it catches.
   final sneaked = <String>{};
@@ -554,8 +746,32 @@ FightRound rollRound(
     );
   }
 
-  // What the foe [to] takes of [amount], and the words that say why.
+  // Pays [who] for a power with a use of [resource], where it is counted.
+  void pay(String key, String resource) {
+    final one = now[key]!;
+    final counted = resourceKey(one.state, resource);
+    (powersSpent[key] ??= {}).add(resource);
+    if (counted == null) return;
+    now[key] = one.withState(spendResource(one.state, counted, 1));
+    changed.add(key);
+  }
+
+  // What the foe or raging character [to] takes of [amount], and the words
+  // that say why.
   (int, String) taken(String to, int amount, String type) {
+    if (amount > 0 &&
+        !foes.containsKey(to) &&
+        isRaging(now[to]!.state) &&
+        const {
+          'bludgeoning',
+          'piercing',
+          'slashing',
+        }.contains(type.toLowerCase())) {
+      return (
+        amount ~/ 2,
+        ' ${now[to]!.name} is raging: ${amount ~/ 2} damage taken.',
+      );
+    }
     final met = foes[to]?.defenses.meet(amount, type);
     if (met?.why case final why?) {
       final left = met!.amount;
@@ -584,6 +800,84 @@ FightRound rollRound(
     _ => '',
   };
 
+  // A grapple or a shove (#1127, SRD 5.2.1 Unarmed Strike): the target saves
+  // with the better of Strength and Dexterity, or has the condition.
+  void contest(String from, String to, _Form form) {
+    final who = now[from]!;
+    final target = now[to]!;
+    final condition = form.contest!;
+    final does = condition == 'grappled' ? 'grapple' : 'shove';
+    if (_has(target, condition)) {
+      rolls.add('${target.name} is already $condition.');
+      return;
+    }
+    int bonusOf(String save) => switch (foes[to]) {
+      final foe? =>
+        foe.saves.elementAtOrNull(checkAbilities.indexOf(save)) ?? 0,
+      null => switch (sheets[to]?.stats) {
+        final stats? => stats.save(save) ?? stats.modifier(save),
+        null => 0,
+      },
+    };
+    final save = bonusOf('dexterity') > bonusOf('strength')
+        ? 'dexterity'
+        : 'strength';
+    final fails = target.state.conditions.any(
+      (one) => parseCondition(one)?.rule.autoFailSaves.contains(save) ?? false,
+    );
+    var die = random.randint(1, 20);
+    if (save == 'strength' && isRaging(target.state)) {
+      die = math.max(die, random.randint(1, 20));
+    }
+    final bonus = bonusOf(save) - 2 * _exhaustion(target);
+    final saved = !fails && die + bonus >= form.dc;
+    rolls.add(
+      '${who.name} tries to $does ${target.name}: '
+      '${fails ? '$save save failed' : '$save save $die ${_plus(bonus)} = ${die + bonus} against ${form.dc}'}. '
+      '${saved ? '${target.name} holds firm.' : '${target.name} is $condition.'}',
+    );
+    if (saved) return;
+    final state = target.state.copyWith({
+      'conditions': [...target.state.conditions, condition],
+    });
+    now[to] = target.withState(
+      condition == 'grappled'
+          ? withTimers(state, [
+              ...state.conditionTimers,
+              ConditionTimer.raw({
+                'condition': condition,
+                'from': who.name,
+                'dc': form.dc,
+              }),
+            ])
+          : state,
+    );
+    changed.add(to);
+  }
+
+  // [key] without [condition], and what timed it.
+  void shed(String key, String condition) {
+    final one = now[key]!;
+    bool is_(String text) =>
+        parseCondition(text)?.key == condition ||
+        text.trim().toLowerCase() == condition;
+    now[key] = one.withState(
+      withTimers(
+        one.state.copyWith({
+          'conditions': [
+            for (final text in one.state.conditions)
+              if (!is_(text)) text,
+          ],
+        }),
+        [
+          for (final timer in one.state.conditionTimers)
+            if (!is_(timer.condition)) timer,
+        ],
+      ),
+    );
+    changed.add(key);
+  }
+
   void attack(
     String from,
     List<String> targets,
@@ -591,6 +885,10 @@ FightRound rollRound(
     bool opportunity = false,
   }) {
     final who = now[from]!;
+    if (form.contest != null) {
+      contest(from, targets.first, form);
+      return;
+    }
     if (form.slot case final slot?) {
       now[from] = who.withState(spendResource(who.state, slot, 1));
       changed.add(from);
@@ -619,8 +917,13 @@ FightRound rollRound(
         final cover = save == 'dexterity' ? coverOf(to) : 0;
         // Restrained: the lower of two on a Dexterity save (#1123).
         final held = save == 'dexterity' && _has(target, 'restrained');
+        final strong = save == 'strength' && isRaging(target.state);
         final first = random.randint(1, 20);
-        final die = held ? math.min(first, random.randint(1, 20)) : first;
+        final die = held
+            ? math.min(first, random.randint(1, 20))
+            : strong
+            ? math.max(first, random.randint(1, 20))
+            : first;
         final tired = engineRules.exhaustionPenalty
             ? 2 * _exhaustion(target)
             : 0;
@@ -651,6 +954,20 @@ FightRound rollRound(
         final next = targets.where(up).firstOrNull;
         if (next == null) return;
         to = next;
+      }
+      // Each shot takes a piece of ammunition (SRD 5.2.1, `equipment.md`,
+      // Ammunition), and there is no shot without one.
+      if (form.ammunition case final kind?) {
+        final loosed = fireAmmunition(now[from]!.state, kind);
+        if (loosed == null) {
+          rolls.add('${who.name} has no ${kind}s left.');
+          return;
+        }
+        now[from] = now[from]!.withState(loosed.state);
+        changed.add(from);
+        shooters.add(from);
+        final mine = fired[who.name] ??= {};
+        mine[loosed.name] = (mine[loosed.name] ?? 0) + 1;
       }
       final target = now[to]!;
       if (form.toHit == null) {
@@ -703,7 +1020,14 @@ FightRound rollRound(
         continue;
       }
       var amount = form.damage.roll(random, critical: critical);
-      final added = form.extra?.roll(random, critical: critical) ?? 0;
+      var added = form.extra?.roll(random, critical: critical) ?? 0;
+      var addedType = form.extraType;
+      var rage = '';
+      if (form.strength && isRaging(who.state)) {
+        final more = rageDamage(classLevel(sheets[from]?.sheet, 'barbarian'));
+        amount += more;
+        rage = ', Rage +$more included';
+      }
       var sneak = '';
       final dice = _sneakAttack(sheets[from]?.sheet);
       if (form.precise && dice > 0 && edge >= 0 && !sneaked.contains(from)) {
@@ -723,15 +1047,38 @@ FightRound rollRound(
           sneak = ', Sneak Attack included';
         }
       }
+      // Divine Smite follows the first melee hit (SRD 5.2.1, `spells.md`).
+      var smite = '';
+      if (smiting.contains(from) && form.weapon && !form.ranged && !far) {
+        if (smiteCost(now[from]!.state) case final cost?) {
+          smiting.remove(from);
+          final level =
+              cost == resourceKey(now[from]!.state, divineSmiteResource)
+              ? 1
+              : int.parse(cost.substring(cost.lastIndexOf('_') + 1));
+          now[from] = now[from]!.withState(
+            spendResource(now[from]!.state, cost, 1),
+          );
+          changed.add(from);
+          // Whether it was free or a slot, the story must not spend one.
+          casters.add(from);
+          (powersSpent[from] ??= {}).add(divineSmiteResource);
+          final dice = 1 + level + (foes[to]?.unholy ?? false ? 1 : 0);
+          added = Dice(dice, 8).roll(random, critical: critical);
+          addedType = 'radiant';
+          smite = ', Divine Smite';
+        }
+      }
       final dealt = added > 0
-          ? '$amount ${form.type} and $added ${form.extraType} damage'
+          ? '$amount ${form.type} and $added $addedType damage'
           : '$amount ${form.type} damage';
-      // Only a foe has defenses, and only its attacks add a second damage.
+      // What each kind of damage meets: a foe's defenses, or a Rage.
       final (left, why) = taken(to, amount, form.type);
+      final (more, also) = added > 0 ? taken(to, added, addedType) : (0, '');
       harm(
         to,
-        left + added,
-        '$roll, ${critical ? 'a critical hit' : 'a hit'} for $dealt$sneak.$why',
+        left + more,
+        '$roll, ${critical ? 'a critical hit' : 'a hit'} for $dealt$sneak$rage$smite.$why$also',
       );
     }
   }
@@ -792,10 +1139,22 @@ FightRound rollRound(
       rules: rules,
       spells: spells,
     );
-    final targets = {for (final one in wanted) one.to}.where(up).toList();
+    final targets = {for (final one in wanted) one.to}
+        .where(up)
+        // Nobody attacks who has charmed them (#1123).
+        .where((to) => !isCharmedBy(now[from]!.state, now[to]!.name))
+        .toList();
     if (targets.isNotEmpty) {
       attacked = attacked || targets.any((to) => now[to]!.creature);
-      attack(from, targets, form);
+      if (form.note case final note?) rolls.add(note);
+      var swings = form;
+      // A second Attack action; not the Magic action.
+      if (surging.remove(from) && form.weapon) {
+        pay(from, actionSurgeResource);
+        rolls.add('${now[from]!.name} surges into a second action.');
+        swings = form.doubled();
+      }
+      attack(from, targets, swings);
     }
   }
 
@@ -807,9 +1166,10 @@ FightRound rollRound(
     final wisdom =
         foe.saves.elementAtOrNull(checkAbilities.indexOf('wisdom')) ?? 0;
     final total = die + wisdom;
+    // One held cannot run (#1127): its Speed is 0.
     final how = total >= moraleDc
         ? null
-        : total <= moraleDc - 5
+        : total <= moraleDc - 5 || _has(now[foe.name]!, 'grappled')
         ? Foe.surrendered
         : Foe.fled;
     final does = switch (how) {
@@ -877,10 +1237,33 @@ FightRound rollRound(
       }
     }
     if (!acts(key) || broke.containsKey(key)) return;
+    // A grapple ends when the grappler cannot hold on.
+    final hold = now[key]!.state.conditionTimers
+        .where(
+          (one) =>
+              one.dc != null &&
+              parseCondition(one.condition)?.key == 'grappled',
+        )
+        .firstOrNull;
+    final holder = hold?.from == null ? null : find(hold!.from!);
+    if (hold != null && (holder == null || !acts(holder))) {
+      shed(key, 'grappled');
+    }
+    // One knocked down gets up, unless something holds it there.
+    if (_has(now[key]!, 'prone') &&
+        !_has(now[key]!, 'grappled') &&
+        !_has(now[key]!, 'restrained')) {
+      shed(key, 'prone');
+      rolls.add('$key gets up.');
+    }
     testNerve(foe);
     // Fled, or cut down as it ran.
     if (broke.containsKey(key) || !up(key)) return;
-    final planned = byAttacker[key]?.map((one) => one.to).where(up).firstOrNull;
+    final planned = byAttacker[key]
+        ?.map((one) => one.to)
+        .where(up)
+        .where((to) => !isCharmedBy(now[key]!.state, now[to]!.name))
+        .firstOrNull;
     final base = key.toLowerCase().replaceFirst(RegExp(r' \d+$'), '');
     if (planned == null &&
         (!ready.contains(key) ||
@@ -893,6 +1276,7 @@ FightRound rollRound(
       for (final other in now.keys)
         if (!now[other]!.creature &&
             up(other) &&
+            !isCharmedBy(now[key]!.state, now[other]!.name) &&
             (other == player ||
                 !now.containsKey(player) ||
                 allies.contains(now[other]!.name)))
@@ -909,6 +1293,19 @@ FightRound rollRound(
             : others.firstOrNull);
     if (to == null) return;
     aimed[key] = now[to]!.name;
+    // Held, and after someone else: the turn goes on breaking free (#1127).
+    if (hold != null && _has(now[key]!, 'grappled') && to != holder) {
+      int bonusOf(String save) =>
+          foe.saves.elementAtOrNull(checkAbilities.indexOf(save)) ?? 0;
+      final bonus = math.max(bonusOf('strength'), bonusOf('dexterity'));
+      final die = random.randint(1, 20);
+      final free = die + bonus >= hold.dc!;
+      rolls.add(
+        '$key tries to break free: $die ${_plus(bonus)} = ${die + bonus} against ${hold.dc}, ${free ? 'and does' : 'and cannot'}.',
+      );
+      if (free) shed(key, 'grappled');
+      return;
+    }
     if (foe.special case final special? when charged) {
       if (Dice.parse(special.damage) case final damage?) {
         final caught = [
@@ -954,6 +1351,54 @@ FightRound rollRound(
     }
   }
 
+  // Class powers (#1132), each a choice of its owner. A Rage comes first: it
+  // holds from the start of the round, and stops a smite.
+  final fighting =
+      (fight?.standing.isNotEmpty ?? false) ||
+      byAttacker.entries.any(
+        (one) => one.value.any((aimed) => now[aimed.to]!.creature),
+      );
+  if (!fighting) {
+    for (final (:name, :power) in plan.powers) {
+      if (find(name) case final key?
+          when powersOf(now[key]!, sheets[key]?.sheet, rules).contains(power)) {
+        rolls.add(
+          '${now[key]!.name}: there is no fight, so ${_titled(power)} is not used.',
+        );
+      }
+    }
+  } else {
+    final wanted = [...plan.powers]
+      ..sort(
+        (a, b) => classPowers
+            .indexOf(a.power)
+            .compareTo(classPowers.indexOf(b.power)),
+      );
+    for (final (:name, :power) in wanted) {
+      final key = find(name);
+      if (key == null || key == stopped || !acts(key)) continue;
+      if (!powersOf(now[key]!, sheets[key]?.sheet, rules).contains(power)) {
+        continue;
+      }
+      switch (power) {
+        case ragePower:
+          pay(key, rageResource);
+          final one = now[key]!;
+          now[key] = one.withState(
+            one.state.copyWith({
+              'conditions': [...one.state.conditions, ragingCondition],
+            }),
+          );
+          changed.add(key);
+          rolls.add('${one.name} flies into a Rage.');
+        case actionSurgePower:
+          surging.add(key);
+        case divineSmitePower:
+          smiting.add(key);
+      }
+    }
+  }
+
   // Everyone in the order of their initiative, a tie in the order listed.
   final turns = <(int, void Function())>[
     for (final from in order)
@@ -984,11 +1429,21 @@ FightRound rollRound(
     now.remove(name);
   }
 
+  for (final key in [...now.keys]) {
+    if (!foes.containsKey(key) && isRaging(now[key]!.state) && !acts(key)) {
+      shed(key, ragingCondition);
+      rolls.add('${now[key]!.name}\'s Rage ends.');
+    }
+  }
+
   return FightRound(
     characters: now,
     changed: changed,
     rolls: rolls,
     casters: casters,
+    powersSpent: powersSpent,
+    fired: fired,
+    shooters: shooters,
     bonusesRolled: bonusesRolled,
     attacked: attacked,
     spent: spent,
@@ -1065,15 +1520,176 @@ const _healing = <String, (Dice, bool)>{
   'potion of greater healing': (Dice(4, 4, 4), false),
   'potion of superior healing': (Dice(8, 4, 8), false),
   'potion of supreme healing': (Dice(10, 4, 20), false),
+  'goodberry': (Dice(0, 1, 1), false),
 };
+
+/// The class features that heal, and what each spends (SRD 5.2.1).
+const _healingFeatures = <String, String>{
+  'second wind': secondWindResource,
+  'lay on hands': layOnHandsResource,
+  'divine spark': channelDivinityResource,
+};
+
+/// What heals from the world, such as a spring or a remedy, by how much it
+/// gives back (#1124). The SRD has no rule for it: these are AzeRPG's own,
+/// the dice of its potions.
+const healingSizes = <String, Dice>{
+  'small': _ordinaryHealing,
+  'medium': Dice(4, 4, 4),
+  'large': Dice(8, 4, 8),
+};
+
+/// Why healing from nothing the rules know is refused (#1124).
+const unclearHealingProblem =
+    'it did not say what heals; say what you use on your next turn';
+
+String? _sizeName(Object? size) =>
+    size is String ? pyStrip(size).toLowerCase() : null;
+
+/// Whether healing [using] something, or of a [size] from the world, says
+/// what heals (#1124).
+bool namesHealing(String using, [Object? size]) {
+  final name = _healingName(using);
+  return _healing.containsKey(name) ||
+      revivalSpells.containsKey(name) ||
+      _healingFeatures.containsKey(name) ||
+      healingSizes.containsKey(_sizeName(size));
+}
 
 /// Healing the rules have no dice for is a Potion of Healing's.
 const _ordinaryHealing = Dice(2, 4, 2);
 
+/// What the player picks to use before sending a turn (#1317): a potion,
+/// spell or feature that heals, and who it is for, [ItemUse.self] or another
+/// character's name.
+class ItemUse {
+  const ItemUse(this.source, [this.target = self, this.by = self]);
+
+  static const self = 'player';
+
+  final String source;
+  final String target;
+
+  /// Who uses it: the player, or whoever revives them (#1126).
+  final String by;
+
+  ItemUse on(String target) => ItemUse(source, target, by);
+}
+
+/// The sections of what can be used.
+enum UseGroup { potion, spell, feature }
+
+/// One thing a character can use, as their menu lists it (#1317).
+typedef UseOption = ({
+  String name,
+  UseGroup group,
+  String detail,
+  bool enabled,
+});
+
+String _titled(String name) => [
+  for (final word in name.split(RegExp(r'[-_ ]+')))
+    if (word == 'of' || word == 'on')
+      word
+    else if (word.isNotEmpty)
+      '${word[0].toUpperCase()}${word.substring(1)}',
+].join(' ');
+
+String _ordinal(int level) => switch (level) {
+  1 => '1st',
+  2 => '2nd',
+  3 => '3rd',
+  _ => '${level}th',
+};
+
+/// What [who] can use to heal, what they have run out of included. Empty
+/// without a sheet.
+List<UseOption> useOptions(MechanicalCharacter who, FighterSheet by) {
+  final sheet = by.sheet;
+  if (sheet == null) return const [];
+  final options = <UseOption>[];
+  for (final entry in itemsOf(who.state)) {
+    final item = parseItem(entry);
+    final name = _healingName(item.name);
+    if (name.startsWith('potion of ') && _healing.containsKey(name)) {
+      options.add((
+        name: item.name,
+        group: UseGroup.potion,
+        detail: '×${item.quantity}',
+        enabled: true,
+      ));
+    }
+  }
+  for (final one in sheet.spells) {
+    final name = _healingName(one.spell.replaceAll('-', ' '));
+    final level = _healingSpells[name];
+    if (level == null || grantsTemporaryHitPoints(name)) continue;
+    final slot = lowestSlot(who.state, level);
+    final at = slot == null
+        ? level
+        : int.parse(slot.substring(slot.lastIndexOf('_') + 1));
+    options.add((
+      name: _titled(name),
+      group: UseGroup.spell,
+      detail: slot == null
+          ? 'no slot left'
+          : '${_ordinal(at)}-level: ${who.state.remainingResources[slot]}',
+      enabled: slot != null,
+    ));
+  }
+  for (final MapEntry(key: feature, value: resource)
+      in _healingFeatures.entries) {
+    final has = switch (feature) {
+      'second wind' => _levelIn(sheet, 'fighter') > 0,
+      'lay on hands' => _levelIn(sheet, 'paladin') > 0,
+      _ => _levelIn(sheet, 'cleric') > 1,
+    };
+    if (!has) continue;
+    final key = resourceKey(who.state, resource);
+    // A card saved before uses were counted has no count to show (#1133).
+    final left = key == null ? null : who.state.remainingResources[key] ?? 0;
+    options.add((
+      name: _titled(feature),
+      group: UseGroup.feature,
+      detail: left == null ? '' : '$left of ${who.state.resources[key]}',
+      enabled: left == null || left > 0,
+    ));
+  }
+  // Class powers, greyed out when they cannot be used (#1132).
+  final usable = powersOf(who, sheet, null);
+  for (final (power, key, level, resource) in const [
+    (ragePower, 'barbarian', 1, rageResource),
+    (actionSurgePower, 'fighter', 2, actionSurgeResource),
+    (divineSmitePower, 'paladin', 2, divineSmiteResource),
+  ]) {
+    if (classLevel(sheet, key) < level) continue;
+    final counted = resourceKey(who.state, resource);
+    options.add((
+      name: _titled(power),
+      group: UseGroup.feature,
+      detail: [
+        // A smite can also cost a slot, so its free use is not all it has.
+        if (counted != null && power != divineSmitePower)
+          '${who.state.remainingResources[counted] ?? 0} of ${who.state.resources[counted]}',
+        'in a fight',
+      ].join(', '),
+      enabled: usable.contains(power),
+    ));
+  }
+  return options;
+}
+
 /// What healing with a source costs (#1124): the spell slot a caster spends,
 /// or the potion that is used up.
 class HealingCost {
-  const HealingCost({this.slot, this.potion, this.use, this.slotLevel = 0});
+  const HealingCost({
+    this.slot,
+    this.potion,
+    this.use,
+    this.slotLevel = 0,
+    this.points = 1,
+    this.amount,
+  });
 
   static const none = HealingCost();
 
@@ -1086,8 +1702,14 @@ class HealingCost {
   /// The carried item used up, or null.
   final String? potion;
 
-  /// The class feature one use of which is spent, or null.
+  /// The class feature [points] of which are spent, or null.
   final String? use;
+
+  final int points;
+
+  /// The hit points given back when they are not rolled, as from Lay on
+  /// Hands, or null.
+  final int? amount;
 
   bool get isFree => slot == null && potion == null && use == null;
 
@@ -1095,9 +1717,9 @@ class HealingCost {
   /// checked is left as it is.
   MechanicalState pay(MechanicalState state) {
     var after = state;
-    for (final key in [?slot, ?use]) {
-      if ((after.remainingResources[key] ?? 0) > 0) {
-        after = spendResource(after, key, 1);
+    for (final (key, count) in [(slot, 1), (use, points)]) {
+      if (key != null && (after.remainingResources[key] ?? 0) >= count) {
+        after = spendResource(after, key, count);
       }
     }
     if (potion case final name?
@@ -1150,8 +1772,8 @@ bool healsWithSlot(String using) =>
 bool grantsTemporaryHitPoints(String using) =>
     _healingName(using) == 'false life';
 
-/// Whether healing with [using] spends a use of a class feature.
-bool healsWithUse(String using) => _healingName(using) == 'second wind';
+/// The class resource healing with [using] spends, or null.
+String? healingResource(String using) => _healingFeatures[_healingName(using)];
 
 /// Whether [item] is the potion [using] heals with.
 bool isHealingPotion(String item, String using) {
@@ -1162,12 +1784,16 @@ bool isHealingPotion(String item, String using) {
 /// What [who] pays to heal with [using] (#1124). Throws a
 /// [ProposalRejection] when they cannot pay it. Whoever has no sheet, and no
 /// inventory for a potion, pays nothing, as for an attack: the story gives
-/// it. A source the rules do not know costs nothing.
+/// it. A character with a sheet heals from nothing the rules do not know,
+/// unless the story gives a [size] for something in the world. [missing] is
+/// how many hit points the healed one lacks.
 HealingCost healingCost(
   String using,
   MechanicalCharacter who,
-  FighterSheet by,
-) {
+  FighterSheet by, {
+  Object? size,
+  int missing = 0,
+}) {
   final name = _healingName(using);
   final sheet = by.sheet;
   if (name == 'second wind') {
@@ -1182,12 +1808,44 @@ HealingCost healingCost(
     }
     return HealingCost(use: key);
   }
+  if (name == 'lay on hands') {
+    if (sheet == null) return HealingCost.none;
+    final level = _levelIn(sheet, 'paladin');
+    if (level == 0) {
+      throw const ProposalRejection('only a paladin has Lay on Hands');
+    }
+    if (missing < 1) {
+      throw const ProposalRejection('no hit points are missing');
+    }
+    final key = resourceKey(who.state, layOnHandsResource);
+    // The SRD lets the paladin choose: all that is missing, while it lasts.
+    final left = key == null
+        ? 5 * level
+        : who.state.remainingResources[key] ?? 0;
+    if (left < 1) {
+      throw const ProposalRejection('nothing is left in Lay on Hands');
+    }
+    final given = math.min(missing, left);
+    return HealingCost(use: key, points: given, amount: given);
+  }
+  if (name == 'divine spark') {
+    if (sheet == null) return HealingCost.none;
+    if (_levelIn(sheet, 'cleric') < 2) {
+      throw const ProposalRejection('only a cleric has Divine Spark');
+    }
+    final key = resourceKey(who.state, channelDivinityResource);
+    if (key == null) return HealingCost.none;
+    if ((who.state.remainingResources[key] ?? 0) < 1) {
+      throw const ProposalRejection('no use of Channel Divinity is left');
+    }
+    return HealingCost(use: key);
+  }
   if (_healingSpells[name] case final level?) {
     if (sheet == null) return HealingCost.none;
     if (!sheet.spells.any((one) => skillKey(one.spell) == skillKey(name))) {
       throw const ProposalRejection('the caster does not have that spell');
     }
-    final slot = _slot(who.state, level);
+    final slot = lowestSlot(who.state, level);
     if (slot == null) {
       throw const ProposalRejection('no spell slot is left for it');
     }
@@ -1206,6 +1864,9 @@ HealingCost healingCost(
     }
     return HealingCost(potion: carried);
   }
+  if (sheet != null && !namesHealing(using, size)) {
+    throw const ProposalRejection(unclearHealingProblem);
+  }
   return HealingCost.none;
 }
 
@@ -1218,13 +1879,30 @@ int rollHealing(
   FighterSheet by = const FighterSheet(),
   SrdRules? rules,
   int slotLevel = 0,
+  Object? size,
 }) {
   final random = PyRandom(seed);
   final name = _healingName(using);
   if (name == 'second wind') {
     return Dice(1, 10, _levelIn(by.sheet, 'fighter')).roll(random);
   }
-  final (dice, casts) = _healing[name] ?? (_ordinaryHealing, false);
+  if (name == 'divine spark') {
+    final level = _levelIn(by.sheet, 'cleric');
+    final count = level >= 18
+        ? 4
+        : level >= 13
+        ? 3
+        : level >= 7
+        ? 2
+        : 1;
+    return math.max(
+      1,
+      Dice(count, 8, by.stats.modifier('wisdom')).roll(random),
+    );
+  }
+  final (dice, casts) =
+      _healing[name] ??
+      (healingSizes[_sizeName(size)] ?? _ordinaryHealing, false);
   final modifier = casts ? _castingModifier(by, using, rules) : 0;
   var total = dice.plus(modifier).roll(random);
   final above = slotLevel - (_healingSpells[name] ?? slotLevel);
@@ -1283,6 +1961,7 @@ int _edge(
       (prone && !ranged);
   final worse =
       far ||
+      isGrappledAwayFrom(who.state, target.name) ||
       any(who, const [
         'blinded',
         'frightened',
@@ -1382,15 +2061,51 @@ _Form _formOf(
   final stats = fighter.stats;
   final proficiency = stats.proficiencyBonus ?? 2;
   final wanted = pyStrip(using ?? '').toLowerCase();
-  final spell = _spellForm(who, fighter, wanted, rules, spells, proficiency);
+  // A monk's Martial Arts die, or null without them (#1132).
+  final martial = _martialArtsDie(who, fighter.sheet, rules);
+  final int body = martial == null
+      ? stats.modifier('strength')
+      : math.max(stats.modifier('strength'), stats.modifier('dexterity'));
+  if (const {'grapple', 'shove'}.contains(wanted) && !who.creature) {
+    return _Form(
+      name: wanted,
+      damage: const Dice(0, 1),
+      type: '',
+      contest: wanted == 'grapple' ? 'grappled' : 'prone',
+      dc: 8 + body + proficiency,
+    );
+  }
+  // One who rages casts no spell.
+  final spell = isRaging(who.state)
+      ? null
+      : _spellForm(who, fighter, wanted, rules, spells, proficiency);
   if (spell != null) return spell;
 
   final weapons = <(String, SrdWeapon)>[];
+  // Ammunition is counted for those with a sheet (#1135).
+  final counted = fighter.sheet != null && !who.creature;
+  String? ammunitionFor(SrdWeapon weapon) {
+    if (!counted) return null;
+    for (final property in weapon.properties) {
+      if (!property.startsWith('Ammunition')) continue;
+      return RegExp(r'(\w+)\)$').firstMatch(property)?.group(1)?.toLowerCase();
+    }
+    return null;
+  }
+
+  // The weapons with nothing to fire.
+  final empty = <(String, String)>[];
   for (final entry in who.state.inventory) {
     if (isMoneyEntry(entry)) continue;
     final carried = parseItem(entry).name;
     final found = _weapon(carried, rules);
-    if (found != null) weapons.add((carried, found));
+    if (found == null) continue;
+    final kind = ammunitionFor(found);
+    if (kind != null && ammunitionLeft(who.state, kind) == 0) {
+      empty.add((carried, kind));
+    } else {
+      weapons.add((carried, found));
+    }
   }
   final equipped = {
     for (final item in fighter.sheet?.equipment ?? const <SheetItem>[])
@@ -1407,7 +2122,14 @@ _Form _formOf(
     final finesse = weapon.properties.contains('Finesse');
     final strength = stats.modifier('strength');
     final dexterity = stats.modifier('dexterity');
-    final modifier = finesse
+    // A monk weapon takes the Martial Arts die when it is the better one,
+    // and Dexterity when that is (SRD 5.2.1, `classes.md`, Monk).
+    final monks = martial != null && _isMonkWeapon(weapon);
+    var damage = Dice.parse(weapon.damage) ?? const Dice(1, 4);
+    if (monks && damage.count * (damage.size + 1) < martial + 1) {
+      damage = Dice(1, martial);
+    }
+    final modifier = finesse || monks
         ? math.max(strength, dexterity)
         : weapon.ranged
         ? dexterity
@@ -1418,9 +2140,7 @@ _Form _formOf(
     final trained = _proficient(fighter.sheet, rules, name, weapon);
     return _Form(
       name: name,
-      damage: (Dice.parse(weapon.damage) ?? const Dice(1, 4)).plus(
-        modifier + magic,
-      ),
+      damage: damage.plus(modifier + magic),
       type: weapon.damageType,
       toHit: modifier + (trained ? proficiency : 0) + magic,
       weapon: true,
@@ -1428,23 +2148,58 @@ _Form _formOf(
         (one) => one.startsWith('Ammunition') || one.startsWith('Thrown'),
       ),
       untrained: !trained,
+      strength:
+          !weapon.ranged && (!(finesse || monks) || strength >= dexterity),
+      ammunition: ammunitionFor(weapon),
       count: attacks,
       ranged: weapon.ranged,
       precise: finesse || weapon.ranged,
     );
   }
 
-  final forms = [for (final (name, weapon) in weapons) form(name, weapon)];
+  final unarmed = _Form(
+    name: 'an unarmed strike',
+    damage: martial == null
+        ? Dice(0, 1, math.max(1 + body, 1))
+        : Dice(1, martial, body),
+    type: 'bludgeoning',
+    toHit: body + proficiency,
+    count: attacks,
+    weapon: true,
+    strength: body == stats.modifier('strength'),
+  );
+  final forms = [
+    for (final (name, weapon) in weapons) form(name, weapon),
+    // A monk's own strikes are a choice beside the weapons they carry.
+    if (martial != null) unarmed,
+  ];
+  if (martial != null && _unarmedWords.hasMatch(wanted)) return unarmed;
+  // The weapon they would have used has nothing to fire.
+  final dry = empty.where((one) {
+    final name = one.$1.toLowerCase();
+    return wanted.isEmpty
+        ? equipped.contains(name)
+        : name == wanted ||
+              wanted.contains(name) ||
+              name.contains(wanted) ||
+              _isNamed(one.$1, wanted);
+  }).firstOrNull;
+  _Form told(_Form one) => dry == null
+      ? one
+      : one.noted(
+          '${who.name} has no ${dry.$2}s for the ${dry.$1}, and uses '
+          '${one.name == unarmed.name ? one.name : 'the ${one.name}'}.',
+        );
   if (wanted.isNotEmpty) {
     for (final one in forms) {
       final name = one.name.toLowerCase();
       if (name == wanted || wanted.contains(name) || name.contains(wanted)) {
-        return one;
+        return told(one);
       }
     }
     // A bow or a sword, by its last word.
     for (final one in forms) {
-      if (_isNamed(one.name, wanted)) return one;
+      if (_isNamed(one.name, wanted)) return told(one);
     }
   }
   double average(_Form one) =>
@@ -1456,17 +2211,42 @@ _Form _formOf(
   ];
   final choices = ready.isEmpty ? forms : ready;
   if (choices.isNotEmpty) {
-    return choices.reduce((a, b) => average(b) > average(a) ? b : a);
+    return told(choices.reduce((a, b) => average(b) > average(a) ? b : a));
   }
-  final strength = stats.modifier('strength');
-  return _Form(
-    name: 'an unarmed strike',
-    damage: Dice(0, 1, math.max(1 + strength, 1)),
-    type: 'bludgeoning',
-    toHit: strength + proficiency,
-    count: attacks,
-    weapon: true,
-  );
+  return told(unarmed);
+}
+
+final _unarmedWords = RegExp(r'\b(unarmed|fist|fists|punch|kick)\b');
+
+/// Whether [weapon] is one of a monk's: simple melee, or martial melee with
+/// the Light property.
+bool _isMonkWeapon(SrdWeapon weapon) =>
+    !weapon.ranged && (weapon.simple || weapon.properties.contains('Light'));
+
+/// The die of [who]'s Martial Arts, or null when they have none or may not
+/// use it: it takes no armor, no shield and no weapon but a monk's in hand.
+int? _martialArtsDie(
+  MechanicalCharacter who,
+  CharacterSheet? sheet,
+  SrdRules? rules,
+) {
+  final level = _levelIn(sheet, 'monk');
+  if (who.creature || level < 1 || sheet == null) return null;
+  for (final item in sheet.equipment) {
+    if (!item.equipped) continue;
+    final listed = rules == null ? null : listedItem(item, rules);
+    if (listed?.armor != null) return null;
+    if (listed?.weapon case final weapon? when !_isMonkWeapon(weapon)) {
+      return null;
+    }
+  }
+  return level >= 17
+      ? 12
+      : level >= 11
+      ? 10
+      : level >= 5
+      ? 8
+      : 6;
 }
 
 /// Whether the character of [sheet] is proficient with [weapon], carried as
@@ -1566,8 +2346,9 @@ _Form? _spellForm(
   );
   if (!known) return null;
   String? slot;
-  if (spell.level > 0) {
-    slot = _slot(who.state, spell.level);
+  // One that is held strikes again with the slot it was cast with (#1134).
+  if (spell.level > 0 && !strikesFree(who.state, spell.name)) {
+    slot = lowestSlot(who.state, spell.level);
     if (slot == null) return null;
   }
   final modifier = _castingModifier(fighter, spell.name, rules);
@@ -1591,6 +2372,15 @@ _Form? _spellForm(
 }
 
 /// The casting ability modifier [fighter] uses for [spell].
+/// The spell save DC of [fighter] when their sheet has the spell [name]
+/// names, or null.
+int? spellSaveDc(FighterSheet fighter, String name, SrdRules? rules) =>
+    _hasSpell(fighter.sheet, pyStrip(name).toLowerCase())
+    ? 8 +
+          (fighter.stats.proficiencyBonus ?? 2) +
+          _castingModifier(fighter, name, rules)
+    : null;
+
 int _castingModifier(FighterSheet fighter, String spell, SrdRules? rules) {
   // The best casting ability of their classes, those with the spell first.
   final listed = rules?.spells
@@ -1615,7 +2405,7 @@ int _castingModifier(FighterSheet fighter, String spell, SrdRules? rules) {
 }
 
 /// The lowest slot [state] has left for a spell of [level], or null.
-String? _slot(MechanicalState state, int level) {
+String? lowestSlot(MechanicalState state, int level) {
   final left = state.remainingResources;
   for (var at = level; at <= 9; at++) {
     for (final prefix in [spellSlotResourcePrefix, pactSlotResourcePrefix]) {

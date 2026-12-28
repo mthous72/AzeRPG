@@ -14,8 +14,10 @@
 //
 // Also: AZERPG_PLAYTEST_MODEL (default Qwen4 35B), AZERPG_PLAYTEST_RUNS
 // (default 1), AZERPG_PLAYTEST_BUDGET (dollars, default 0.12),
+// AZERPG_PLAYTEST_RULES (another wording, by its name in rules_wording.dart),
 // AZERPG_PLAYTEST_OUT, AZERPG_PLAYTEST_GEAR (`no` leaves out the question about
-// what is worn, to compare).
+// what is worn, and AZERPG_PLAYTEST_STANDING the one about how things stand),
+// AZERPG_PLAYTEST_POWERS (`yes` adds the one about class powers, #1132).
 import 'dart:io';
 
 import 'package:azerpg_client/engine/engine.dart';
@@ -25,6 +27,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
 import '../../test/support/fakes.dart' show InMemorySecureKeyStore;
+import 'rules_wording.dart';
 
 enum _Kind {
   /// A check, and failing it stops the attack.
@@ -111,6 +114,9 @@ void main() {
     final budget = double.parse(or('AZERPG_PLAYTEST_BUDGET', '0.12'));
     final out = or('AZERPG_PLAYTEST_OUT', '../thoughts/shared/playtests');
     final gear = or('AZERPG_PLAYTEST_GEAR', 'yes') == 'yes';
+    final standing = or('AZERPG_PLAYTEST_STANDING', 'yes') == 'yes';
+    final powers = or('AZERPG_PLAYTEST_POWERS', 'no') == 'yes';
+    final rules = or('AZERPG_PLAYTEST_RULES', 'app');
     final total = _actions.values.fold(0, (sum, list) => sum + list.length);
     print('Check then attack: $model, $total actions x $runs');
     if (env['AZERPG_PLAYTEST_CONFIRM'] != 'yes') {
@@ -145,8 +151,13 @@ void main() {
           if (cost >= budget) break;
           final messages = checkDecisionMessages(
             playerInput: action,
+            inFight: true,
             lastNarration: _scene,
             fighting: [
+              if (standing) ...[
+                standingRequest(const [], player: 'Ari'),
+                aboutRequest(player: 'Ari'),
+              ],
               fightPlanRequest(
                 allies: ['Ari', 'Brann'],
                 foes: ['Bandit 1', 'Bandit 2', 'Bandit 3'],
@@ -159,6 +170,10 @@ void main() {
                     carried: ['Longbow', 'Dagger', 'Leather Armor'],
                   ),
                 ]),
+              if (powers)
+                powerRequest(const {
+                  'Ari': [actionSurgePower, divineSmitePower],
+                }),
             ].join('\n\n'),
           );
           var reply = '';
@@ -166,7 +181,7 @@ void main() {
             reply =
                 (await client
                         .streamChat(
-                          messages: [for (final m in messages) m.toJson()],
+                          messages: withRules(messages, rules),
                           model: model,
                           temperature: 0,
                           maxOutputTokens: checkDecisionOutputTokens,
