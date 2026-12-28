@@ -1717,13 +1717,18 @@ _Form _formOf(
   final stats = fighter.stats;
   final proficiency = stats.proficiencyBonus ?? 2;
   final wanted = pyStrip(using ?? '').toLowerCase();
+  // A monk's Martial Arts die, or null without them (#1132).
+  final martial = _martialArtsDie(who, fighter.sheet, rules);
+  final int body = martial == null
+      ? stats.modifier('strength')
+      : math.max(stats.modifier('strength'), stats.modifier('dexterity'));
   if (const {'grapple', 'shove'}.contains(wanted) && !who.creature) {
     return _Form(
       name: wanted,
       damage: const Dice(0, 1),
       type: '',
       contest: wanted == 'grapple' ? 'grappled' : 'prone',
-      dc: 8 + stats.modifier('strength') + proficiency,
+      dc: 8 + body + proficiency,
     );
   }
   final spell = _spellForm(who, fighter, wanted, rules, spells, proficiency);
@@ -1751,7 +1756,14 @@ _Form _formOf(
     final finesse = weapon.properties.contains('Finesse');
     final strength = stats.modifier('strength');
     final dexterity = stats.modifier('dexterity');
-    final modifier = finesse
+    // A monk weapon takes the Martial Arts die when it is the better one,
+    // and Dexterity when that is (SRD 5.2.1, `classes.md`, Monk).
+    final monks = martial != null && _isMonkWeapon(weapon);
+    var damage = Dice.parse(weapon.damage) ?? const Dice(1, 4);
+    if (monks && damage.count * (damage.size + 1) < martial + 1) {
+      damage = Dice(1, martial);
+    }
+    final modifier = finesse || monks
         ? math.max(strength, dexterity)
         : weapon.ranged
         ? dexterity
@@ -1762,9 +1774,7 @@ _Form _formOf(
     final trained = _proficient(fighter.sheet, rules, name, weapon);
     return _Form(
       name: name,
-      damage: (Dice.parse(weapon.damage) ?? const Dice(1, 4)).plus(
-        modifier + magic,
-      ),
+      damage: damage.plus(modifier + magic),
       type: weapon.damageType,
       toHit: modifier + (trained ? proficiency : 0) + magic,
       weapon: true,
@@ -1778,7 +1788,22 @@ _Form _formOf(
     );
   }
 
-  final forms = [for (final (name, weapon) in weapons) form(name, weapon)];
+  final unarmed = _Form(
+    name: 'an unarmed strike',
+    damage: martial == null
+        ? Dice(0, 1, math.max(1 + body, 1))
+        : Dice(1, martial, body),
+    type: 'bludgeoning',
+    toHit: body + proficiency,
+    count: attacks,
+    weapon: true,
+  );
+  final forms = [
+    for (final (name, weapon) in weapons) form(name, weapon),
+    // A monk's own strikes are a choice beside the weapons they carry.
+    if (martial != null) unarmed,
+  ];
+  if (martial != null && _unarmedWords.hasMatch(wanted)) return unarmed;
   if (wanted.isNotEmpty) {
     for (final one in forms) {
       final name = one.name.toLowerCase();
@@ -1802,15 +1827,40 @@ _Form _formOf(
   if (choices.isNotEmpty) {
     return choices.reduce((a, b) => average(b) > average(a) ? b : a);
   }
-  final strength = stats.modifier('strength');
-  return _Form(
-    name: 'an unarmed strike',
-    damage: Dice(0, 1, math.max(1 + strength, 1)),
-    type: 'bludgeoning',
-    toHit: strength + proficiency,
-    count: attacks,
-    weapon: true,
-  );
+  return unarmed;
+}
+
+final _unarmedWords = RegExp(r'\b(unarmed|fist|fists|punch|kick)\b');
+
+/// Whether [weapon] is one of a monk's: simple melee, or martial melee with
+/// the Light property.
+bool _isMonkWeapon(SrdWeapon weapon) =>
+    !weapon.ranged && (weapon.simple || weapon.properties.contains('Light'));
+
+/// The die of [who]'s Martial Arts, or null when they have none or may not
+/// use it: it takes no armor, no shield and no weapon but a monk's in hand.
+int? _martialArtsDie(
+  MechanicalCharacter who,
+  CharacterSheet? sheet,
+  SrdRules? rules,
+) {
+  final level = _levelIn(sheet, 'monk');
+  if (who.creature || level < 1 || sheet == null) return null;
+  for (final item in sheet.equipment) {
+    if (!item.equipped) continue;
+    final listed = item.item == null ? null : rules?.item(item.item!);
+    if (listed?.armor != null) return null;
+    if (listed?.weapon case final weapon? when !_isMonkWeapon(weapon)) {
+      return null;
+    }
+  }
+  return level >= 17
+      ? 12
+      : level >= 11
+      ? 10
+      : level >= 5
+      ? 8
+      : 6;
 }
 
 /// Whether the character of [sheet] is proficient with [weapon], carried as
