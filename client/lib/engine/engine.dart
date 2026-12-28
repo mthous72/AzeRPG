@@ -93,6 +93,7 @@ export 'src/drawn_hazards.dart';
 export 'src/feature_play.dart';
 export 'src/hazard_play.dart';
 export 'src/hazards.dart';
+export 'src/passive_perception.dart';
 export 'src/place_features.dart';
 export 'src/scene_danger.dart';
 export 'src/world_clock.dart';

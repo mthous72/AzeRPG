@@ -445,6 +445,17 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
         : null;
     // Whom and what the action is about, named with the check.
     var about = const <String>[];
+    // What passive Perception finds here before the action (#1127).
+    final noticed = opening || await engine.deadPlayer(context) != null
+        ? null
+        : await engine.noticedAt(
+            context: context,
+            existing: existing,
+            deathSaves: deathSaves,
+          );
+    for (final line in noticed?.lines ?? const <String>[]) {
+      yield TurnEvent.stateOutcome(line);
+    }
     // A character still down after the save cannot act, so has no check,
     // and neither has a dead one (#1208).
     if (narrativeChecks &&
@@ -472,6 +483,7 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
             onStanding: (changes) => standing = changes,
             onAbout: (names) => about = names,
             deathSaves: deathSaves,
+            noticed: noticed,
             complete: (messages, model) async {
               final checkModel = route.model ?? model.model;
               asked = checkModel;
@@ -678,6 +690,7 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
       checkActor: check?.actor,
       hazard: check?.hazard,
       feature: feature,
+      noticed: noticed,
       deathSaves: deathSaves,
       opening: opening,
       openingGreeting: openingParts,
@@ -1096,6 +1109,7 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
       beatId: prompt.beatId,
       check: check,
       feature: feature,
+      noticed: noticed,
       deathSaves: deathSaves,
       encounter: encounter,
       fight: fight,

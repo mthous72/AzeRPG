@@ -207,6 +207,15 @@ List<Hazard> savedHazards(
   for (final turn in existing) {
     final payload = _payload(turn['outcomes']);
     if (payload == null) continue;
+    // Noticed before the turn's action (#1127), so before what it changed.
+    if (payload['noticed'] case final List noticed) {
+      for (final id in noticed) {
+        final hazard = hazards[id];
+        if (hazard != null && hazard.state.canBecome(HazardState.found)) {
+          hazards[hazard.id] = hazard.as(HazardState.found);
+        }
+      }
+    }
     if (payload['changed'] case final Map changed) {
       for (final MapEntry(:key, :value) in changed.entries) {
         final next = HazardState.values
@@ -256,6 +265,7 @@ class HazardChanges {
   const HazardChanges({
     this.set = const [],
     this.changed = const {},
+    this.noticed = const {},
     this.rolls = const [],
     this.appliedIds = const [],
     this.rejected = const [],
@@ -267,6 +277,9 @@ class HazardChanges {
   /// What became of those set before, by their ID.
   final Map<String, HazardState> changed;
 
+  /// Those noticed by passive Perception (#1127), by their ID.
+  final Set<String> noticed;
+
   /// What one that went off did, or one an encounter brought, as the player
   /// was shown it.
   final List<String> rolls;
@@ -275,7 +288,8 @@ class HazardChanges {
   /// Why proposals were refused, for logs: fixed words.
   final List<String> rejected;
 
-  bool get isEmpty => set.isEmpty && changed.isEmpty && rolls.isEmpty;
+  bool get isEmpty =>
+      set.isEmpty && changed.isEmpty && noticed.isEmpty && rolls.isEmpty;
 
   /// What the turn keeps.
   Map<String, dynamic> get payload => {
@@ -284,6 +298,7 @@ class HazardChanges {
       'changed': {
         for (final MapEntry(:key, :value) in changed.entries) key: value.name,
       },
+    if (noticed.isNotEmpty) 'noticed': noticed.toList(),
     if (rolls.isNotEmpty) 'rolls': rolls,
   };
 }
@@ -341,6 +356,7 @@ HazardChanges setHazards(
   required List<Hazard> known,
   String? placeId,
   Map<String, HazardState> changed = const {},
+  Set<String> noticed = const {},
   List<String> rolls = const [],
   bool met = false,
 }) {
@@ -383,6 +399,7 @@ HazardChanges setHazards(
   return HazardChanges(
     set: set,
     changed: changed,
+    noticed: noticed,
     rolls: rolls,
     appliedIds: applied,
     rejected: rejected,

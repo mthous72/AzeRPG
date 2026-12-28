@@ -124,6 +124,8 @@ class CheckDecision {
     this.advantage = AdvantageState.normal,
     this.character,
     this.characterUnknown = false,
+    this.unseenBy,
+    this.target,
   });
 
   /// One of `CheckKind.values`.
@@ -154,18 +156,36 @@ class CheckDecision {
   /// Whether the reply named a character who is not in the cast.
   final bool characterUnknown;
 
+  /// What creature a Stealth check gets past, as the model wrote it (#1127).
+  final String? unseenBy;
+
+  /// The number to beat instead of the difficulty's: that creature's passive
+  /// Perception.
+  final int? target;
+
+  /// It with [target] to beat.
+  CheckDecision beating(int target) => _with(target: target);
+
   /// It at [difficulty] instead.
-  CheckDecision at(String difficulty) => CheckDecision(
+  CheckDecision at(String difficulty) => _with(difficulty: difficulty);
+
+  CheckDecision _with({String? difficulty, int? target}) => CheckDecision(
     kind: kind,
     ability: ability,
-    difficulty: difficulty,
+    difficulty: difficulty ?? this.difficulty,
     skill: skill,
     reason: reason,
     advantage: advantage,
     character: character,
     characterUnknown: characterUnknown,
+    unseenBy: unseenBy,
+    target: target ?? this.target,
   );
 }
+
+/// Asks the check decision which creature a Stealth check gets past (#1127).
+const sneakRequest =
+    'When the check is Stealth to get past or hide from a creature, also add "unseen_by" inside "check": what that creature is, in a word or two, such as "goblin warrior" or "guard". Otherwise leave it out.';
 
 /// The messages that ask a model whether [playerInput] needs a check:
 /// the instructions as the system message, then what the scene is and the
@@ -372,6 +392,10 @@ CheckDecisionReply parseCheckDecision(String raw, {List<String>? cast}) {
           : AdvantageState.normal,
       character: character,
       characterUnknown: characterUnknown,
+      unseenBy:
+          skillKey(shown ?? '') == 'stealth' && check['unseen_by'] is String
+          ? pyPromptLine(check['unseen_by'] as String, 60)
+          : null,
     ),
   );
 }
@@ -420,7 +444,10 @@ NarrativeCheckRequest checkRequest(
     'ability': basis.ability,
     'skill_or_save': decision.skill,
     'ability_score': stats.score(basis.ability),
-    'dc': checkDc(decision.difficulty, rules),
+    'dc': switch (decision.target) {
+      final target? => _adjusted(target, rules),
+      null => checkDc(decision.difficulty, rules),
+    },
     'seed': seed,
     if (basis.addsProficiency) ...{
       'proficient': true,
@@ -496,10 +523,11 @@ _checkBasis(CheckDecision decision, CheckStats stats) {
 /// The target number of a check of [difficulty], a key of
 /// [checkDifficulties], under the campaign's engine [rules] (#670): with
 /// their [EngineRules.dcAdjustment] added, and at least 1.
-int checkDc(String difficulty, [EngineRules rules = EngineRules.standard]) {
-  final dc = checkDifficulties[difficulty]!;
-  return rules.dcAdjustment == 0 ? dc : (dc + rules.dcAdjustment).clamp(1, 100);
-}
+int checkDc(String difficulty, [EngineRules rules = EngineRules.standard]) =>
+    _adjusted(checkDifficulties[difficulty]!, rules);
+
+int _adjusted(int dc, EngineRules rules) =>
+    rules.dcAdjustment == 0 ? dc : (dc + rules.dcAdjustment).clamp(1, 100);
 
 /// The advantage and disadvantage of [decision]'s check for a character
 /// with [stats] (see `checkAdvantage`, #571): from the character's
