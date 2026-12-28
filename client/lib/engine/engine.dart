@@ -32,6 +32,7 @@ export 'src/inventory.dart';
 export 'src/class_resources.dart';
 export 'src/rests.dart';
 export 'src/continuity_warnings.dart';
+export 'src/award_limits.dart';
 export 'src/engine_rules.dart';
 export 'src/experience.dart';
 export 'src/errors.dart';

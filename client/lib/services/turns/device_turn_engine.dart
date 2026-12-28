@@ -2536,7 +2536,18 @@ class DeviceTurnEngine {
     final heals = turn.proposedUpdates.any(
       (proposal) => proposal.payload['change'] == MechanicalChangeType.healing,
     );
-    final rules = heals ? await _rules() : null;
+    // What the story awards is limited, and listed items go for their price
+    // (#1122).
+    final limits = !gameMaster && context.engineRules.awardLimits;
+    final trades =
+        limits &&
+        turn.proposedUpdates.any(
+          (proposal) => const {
+            itemGainedChange,
+            itemLostChange,
+          }.contains(proposal.payload['change']),
+        );
+    final rules = heals || trades ? await _rules() : null;
     characters.addAll({for (final foe in foes) foe.name: foe.character(env)});
     final result = applyMechanicalProposals(
       turn,
@@ -2551,6 +2562,8 @@ class DeviceTurnEngine {
       npcsDie: gameMaster,
       rules: context.engineRules,
       payments: payments,
+      limits: limits,
+      priced: rules?.items ?? const [],
       harm: RolledHarm(
         roll: (severity, index) => rollHarm(
           severity,
@@ -2596,6 +2609,7 @@ class DeviceTurnEngine {
       rejected: result.rejected,
       missingConditions: result.missingConditions,
       unknownConditions: result.unknownConditions,
+      flags: result.flags,
     );
   }
 
@@ -2672,6 +2686,7 @@ class DeviceTurnEngine {
       rejected: mechanics?.rejected ?? const [],
       missingConditions: mechanics?.missingConditions ?? const [],
       unknownConditions: mechanics?.unknownConditions ?? const [],
+      flags: mechanics?.flags ?? const [],
     );
   }
 

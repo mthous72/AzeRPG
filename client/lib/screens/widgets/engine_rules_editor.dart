@@ -129,6 +129,15 @@ class EngineRulesEditor extends StatelessWidget {
                 ? (value) => onChanged(rules.copyWith(dcAdjustment: value ?? 0))
                 : null,
           ),
+          _switch(
+            key: 'engine-rule-award-limits',
+            title: 'Limit awards',
+            subtitle:
+                'The story\'s gold and XP each turn are limited by level, and '
+                'listed items are bought and sold near their price.',
+            value: rules.awardLimits,
+            change: (on) => rules.copyWith(awardLimits: on),
+          ),
           const SizedBox(height: 8),
           const Text('Level up by'),
           Text(
