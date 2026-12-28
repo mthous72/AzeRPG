@@ -60,6 +60,7 @@ import 'widgets/characters_view.dart';
 import 'widgets/messages.dart';
 import 'widgets/play/campaign_settings_sheet.dart';
 import 'widgets/play/composer.dart';
+import 'widgets/play/use_menu.dart';
 import 'widgets/play/margin_note.dart';
 import 'widgets/play/message_list.dart';
 import 'widgets/play/play_actions.dart';
@@ -1691,6 +1692,22 @@ class _ConversationPageState extends State<ConversationPage>
     textSizeButton: widget.textSize == null
         ? null
         : StoryTextSizeButton(percent: _textPercent, onChanged: _setTextSize),
+    useButton: switch (controller.uses) {
+      final menu? => UseButton(
+        menu: menu,
+        enabled: controller.canSend && _readiness.connected != false,
+        onPick: controller.pick,
+      ),
+      null => null,
+    },
+    useTag: switch ((controller.uses, controller.picked)) {
+      (final menu?, final use?) => UseTag(
+        menu: menu,
+        use: use,
+        onChanged: controller.pick,
+      ),
+      _ => null,
+    },
   );
 
   /// The play screen, asking before it is left while a turn is playing

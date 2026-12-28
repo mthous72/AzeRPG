@@ -771,6 +771,7 @@ class DeviceTurnEngine {
       // The dice bards gave (#1086) come before the check they may be used on.
       checkResult:
           saves.isEmpty &&
+              used == null &&
               check == null &&
               feature == null &&
               inspired.isEmpty &&
@@ -778,6 +779,14 @@ class DeviceTurnEngine {
           ? null
           : [
               for (final roll in saves) '[death save]\n${roll.instruction}',
+              if (used case final done?)
+                usedInstruction(
+                  [for (final one in done.outcomes) one.summary],
+                  [
+                    for (final one in done.rejected)
+                      '${picked!.source} was not used: ${one.problem}.',
+                  ],
+                ),
               if (gear.isNotEmpty) gearInstruction(gear),
               if (inspired.isNotEmpty)
                 '[bardic inspiration]\n${inspired.join('\n')}\n'
@@ -2215,6 +2224,17 @@ class DeviceTurnEngine {
       for (final warning in shownWarnings) warning.outcome(env: env).json,
       if (!narrative)
         for (final roll in saves) roll.turnOutcome(env: env).json,
+      // What the player used, for the transcript and for Regenerate.
+      if (used case final done? when done.outcomes.isNotEmpty)
+        TurnOutcome.validate({
+          'kind': itemUseOutcomeKind,
+          'payload': {
+            'source': picked!.source,
+            'target': picked!.target,
+            'lines': [for (final one in done.outcomes) one.summary],
+          },
+          'authoritative': false,
+        }, env).json,
       // The scene's danger and the encounter roll, for the director only.
       // Kept on the turn, so Undo brings back the score before it.
       if (danger case final payload?)
@@ -2715,11 +2735,21 @@ class DeviceTurnEngine {
     }
     final loaded = await _targets(context, const []);
     if (loaded == null) return null;
-    final unclear = unclearHealing(
-      proposals,
-      loaded.characters,
-      await _fighters(context, loaded.characters),
-    );
+    final unclear = [
+      for (final one in unclearHealing(
+        proposals,
+        loaded.characters,
+        await _fighters(context, loaded.characters),
+      ))
+        // Not what was already used (#1317).
+        if (picked == null ||
+            !repeatsUse(
+              proposals[one.index]['updates'] as Map,
+              picked!,
+              loaded.characters,
+            ))
+          one,
+    ];
     return unclear.isEmpty ? null : unclear;
   }
 
@@ -2735,6 +2765,7 @@ class DeviceTurnEngine {
     // The app keeps the money the player's action states (#1275).
     final payments = !context.campaign.isGameMaster;
     if (deathSaves.isEmpty &&
+        used == null &&
         !(payments &&
             (statedPayment(turn.playerInput) != null ||
                 statedReceipt(turn.playerInput) != null)) &&
@@ -2786,6 +2817,7 @@ class DeviceTurnEngine {
           fight?.fight != null &&
           _coinOf(context, fight!.fight!, turn.id) != null,
       npcsDie: gameMaster,
+      used: used == null ? null : picked,
       rules: context.engineRules,
       payments: payments,
       limits: limits,
@@ -2809,25 +2841,18 @@ class DeviceTurnEngine {
           seed: checkSeed('${turn.id}:harm:$index'),
           level: level,
         ),
-        heal: (using, by, caster, index, {paidLevel, size, missing = 0}) {
-          final sheet = fighters[by] ?? const FighterSheet();
-          final cost = paidLevel != null || caster == null
-              ? HealingCost.none
-              : healingCost(using, caster, sheet, size: size, missing: missing);
-          return (
-            amount:
-                cost.amount ??
-                rollHealing(
-                  using,
-                  seed: checkSeed('${turn.id}:heal:$index'),
-                  by: sheet,
-                  rules: rules,
-                  slotLevel: paidLevel ?? cost.slotLevel,
-                  size: size,
-                ),
-            cost: cost,
-          );
-        },
+        heal: (using, by, caster, index, {paidLevel, size, missing = 0}) =>
+            healingDose(
+              using,
+              fighters[by] ?? const FighterSheet(),
+              caster,
+              index,
+              turnId: turn.id,
+              rules: rules,
+              paidLevel: paidLevel,
+              size: size,
+              missing: missing,
+            ),
         // Nor is a hazard's damage done twice (#1128).
         attacksRolled:
             (round?.rolls.isNotEmpty ?? false) ||
@@ -2842,13 +2867,15 @@ class DeviceTurnEngine {
         },
       ),
     );
-    if (saved.isEmpty) return result;
+    final refused = used?.rejected ?? const <RejectedMechanicalProposal>[];
+    if (saved.isEmpty && refused.isEmpty) return result;
     return MechanicalResult(
       characters: result.characters,
       changed: {...result.changed, ...saved},
       appliedIds: result.appliedIds,
       outcomes: result.outcomes,
-      rejected: result.rejected,
+      // What the player picked and could not use is warned of (#1317).
+      rejected: [...refused, ...result.rejected],
       missingConditions: result.missingConditions,
       unknownConditions: result.unknownConditions,
       flags: result.flags,
@@ -3046,6 +3073,19 @@ class DeviceTurnEngine {
   /// those that rolled one. Null when a character cannot be read.
   Future<({Map<String, MechanicalCharacter> characters, Set<String> saved})?>
   _targets(TurnContext context, List<DeathSaveRoll> deathSaves) async {
+    final loaded = await _storedTargets(context, deathSaves);
+    final done = used;
+    if (loaded == null || done == null) return loaded;
+    // What the player used is done before anything else (#1317).
+    for (final key in done.changed) {
+      loaded.characters[key] = done.characters[key]!;
+      loaded.saved.add(key);
+    }
+    return loaded;
+  }
+
+  Future<({Map<String, MechanicalCharacter> characters, Set<String> saved})?>
+  _storedTargets(TurnContext context, List<DeathSaveRoll> deathSaves) async {
     final user = context.user;
     final npc = context.npc;
     final gameMaster = context.campaign.isGameMaster;
@@ -3093,6 +3133,67 @@ class DeviceTurnEngine {
       };
     }
     return (characters: characters, saved: saved);
+  }
+
+  /// What the player picked for this turn, and what using it did (#1317).
+  ItemUse? picked;
+  MechanicalResult? used;
+
+  /// Uses [use] for the turn [turnId] before it is narrated, so that the
+  /// prompt, a fight and the save all see it done. Returns what it did, or
+  /// null where nothing is kept score of.
+  Future<MechanicalResult?> useItem(
+    TurnContext context,
+    ItemUse use,
+    String turnId, {
+    List<DeathSaveRoll> deathSaves = const [],
+  }) async {
+    if (context.narrative || context.campaign.isGameMaster) return null;
+    used = null;
+    final loaded = await _orNull(() => _targets(context, deathSaves));
+    if (loaded?.characters[MechanicalTarget.player] == null) return null;
+    final fighters = await _fighters(context, loaded!.characters);
+    final result = applyItemUse(
+      use,
+      loaded.characters,
+      campaignId: context.campaign.id,
+      turnId: turnId,
+      by: fighters[MechanicalTarget.player] ?? const FighterSheet(),
+      rules: await _rules(),
+      env: env,
+    );
+    picked = use;
+    used = result;
+    return result;
+  }
+
+  /// What the player of [context] can use before a turn, and who else it can
+  /// be for, or null when there is nothing to pick from (#1317).
+  Future<UseMenu?> useMenu(TurnContext context) async {
+    final user = context.user;
+    if (context.narrative || context.campaign.isGameMaster || user == null) {
+      return null;
+    }
+    return _orNull(() async {
+      final player = await _mechanicalCharacter(context, user);
+      final sheet = await _sheet(context, user.id, player.state);
+      final options = useOptions(
+        player,
+        FighterSheet(
+          sheet: sheet,
+          stats: CheckStats.of(player.state, sheet: sheet),
+        ),
+      );
+      if (options.isEmpty) return null;
+      return UseMenu(
+        options: options,
+        self: player.name,
+        others: [
+          ?context.npc?.name,
+          for (final other in context.cast) other.character.name,
+        ],
+      );
+    });
   }
 
   /// The death save of [campaign]'s player character for the turn [turnId]

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../engine/engine.dart'
-    show gameMasterContinueDirection, stripSpeakerTags;
+    show ItemUse, UseMenu, gameMasterContinueDirection, stripSpeakerTags;
 import '../ids.dart';
 import '../turn_stream_client.dart';
 import '../turns/current_scene.dart';
@@ -288,6 +288,13 @@ class ConversationController extends ChangeNotifier {
       } catch (_) {
         status = const [];
       }
+      // Extra as well: without it, there is no menu of what to use.
+      UseMenu? uses;
+      try {
+        uses = await _client.loadUses(campaignId);
+      } catch (_) {
+        uses = null;
+      }
       // Extra as well: without it, Undo and Regenerate are not offered.
       bool undoable;
       try {
@@ -307,6 +314,7 @@ class ConversationController extends ChangeNotifier {
       _scene = scene;
       _place = place;
       _characterStatus = status;
+      _uses = uses;
       _undoable = undoable;
       _recapNotice = recap == null
           ? 'The recap could not be loaded. You can keep playing.'
@@ -372,6 +380,21 @@ class ConversationController extends ChangeNotifier {
     ];
   }
 
+  /// What the player can use before their next turn (#1317), or null.
+  UseMenu? get uses => _uses;
+  UseMenu? _uses;
+
+  /// What they picked for it, or null.
+  ItemUse? get picked => _picked;
+  ItemUse? _picked;
+  // What the last action sent used, given back with it when it is dropped.
+  ItemUse? _sentUse;
+
+  void pick(ItemUse? use) {
+    _picked = use;
+    _notify();
+  }
+
   /// Sends [input] as a new turn. Returns whether the turn started; the page
   /// clears its input field when it did.
   bool send(String input) {
@@ -383,6 +406,9 @@ class ConversationController extends ChangeNotifier {
     final action = typed.isEmpty ? gameMasterContinueDirection : typed;
     _turnId = _newTurnId();
     _lastInput = action;
+    _client.chooseUse(_turnId!, _picked);
+    _sentUse = _picked;
+    _picked = null;
     unawaited(_play(action));
     return true;
   }
@@ -460,6 +486,9 @@ class ConversationController extends ChangeNotifier {
     if (_disposed) return null;
     // The restore dropped the cached history and pending turn (#555).
     await _reload();
+    // What it used is picked again, with its action (#1317).
+    _picked = undone?.use;
+    _notify();
     return undone?.playerInput;
   }
 
@@ -638,6 +667,8 @@ class ConversationController extends ChangeNotifier {
     if (_disposed || _turnId != turnId || busy) return null;
     final dropped = await _reload(dropPending: true);
     if (!dropped || action == null || action.isEmpty) return null;
+    _picked = _sentUse;
+    _notify();
     if (gameMaster && action == gameMasterContinueDirection) return null;
     return action;
   }

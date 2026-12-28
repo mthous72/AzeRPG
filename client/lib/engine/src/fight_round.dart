@@ -1119,6 +1119,102 @@ bool namesHealing(String using, [Object? size]) {
 /// Healing the rules have no dice for is a Potion of Healing's.
 const _ordinaryHealing = Dice(2, 4, 2);
 
+/// What the player picks to use before sending a turn (#1317): a potion,
+/// spell or feature that heals, and who it is for, [ItemUse.self] or another
+/// character's name.
+class ItemUse {
+  const ItemUse(this.source, [this.target = self]);
+
+  static const self = 'player';
+
+  final String source;
+  final String target;
+
+  ItemUse on(String target) => ItemUse(source, target);
+}
+
+/// The sections of what can be used.
+enum UseGroup { potion, spell, feature }
+
+/// One thing a character can use, as their menu lists it (#1317).
+typedef UseOption = ({
+  String name,
+  UseGroup group,
+  String detail,
+  bool enabled,
+});
+
+String _titled(String name) => [
+  for (final word in name.split(RegExp(r'[-_ ]+')))
+    if (word == 'of' || word == 'on')
+      word
+    else if (word.isNotEmpty)
+      '${word[0].toUpperCase()}${word.substring(1)}',
+].join(' ');
+
+String _ordinal(int level) => switch (level) {
+  1 => '1st',
+  2 => '2nd',
+  3 => '3rd',
+  _ => '${level}th',
+};
+
+/// What [who] can use to heal, what they have run out of included. Empty
+/// without a sheet.
+List<UseOption> useOptions(MechanicalCharacter who, FighterSheet by) {
+  final sheet = by.sheet;
+  if (sheet == null) return const [];
+  final options = <UseOption>[];
+  for (final entry in itemsOf(who.state)) {
+    final item = parseItem(entry);
+    final name = _healingName(item.name);
+    if (name.startsWith('potion of ') && _healing.containsKey(name)) {
+      options.add((
+        name: item.name,
+        group: UseGroup.potion,
+        detail: '×${item.quantity}',
+        enabled: true,
+      ));
+    }
+  }
+  for (final one in sheet.spells) {
+    final name = _healingName(one.spell.replaceAll('-', ' '));
+    final level = _healingSpells[name];
+    if (level == null || grantsTemporaryHitPoints(name)) continue;
+    final slot = _slot(who.state, level);
+    final at = slot == null
+        ? level
+        : int.parse(slot.substring(slot.lastIndexOf('_') + 1));
+    options.add((
+      name: _titled(name),
+      group: UseGroup.spell,
+      detail: slot == null
+          ? 'no slot left'
+          : '${_ordinal(at)}-level: ${who.state.remainingResources[slot]}',
+      enabled: slot != null,
+    ));
+  }
+  for (final MapEntry(key: feature, value: resource)
+      in _healingFeatures.entries) {
+    final has = switch (feature) {
+      'second wind' => _levelIn(sheet, 'fighter') > 0,
+      'lay on hands' => _levelIn(sheet, 'paladin') > 0,
+      _ => _levelIn(sheet, 'cleric') > 1,
+    };
+    if (!has) continue;
+    final key = resourceKey(who.state, resource);
+    // A card saved before uses were counted has no count to show (#1133).
+    final left = key == null ? null : who.state.remainingResources[key] ?? 0;
+    options.add((
+      name: _titled(feature),
+      group: UseGroup.feature,
+      detail: left == null ? '' : '$left of ${who.state.resources[key]}',
+      enabled: left == null || left > 0,
+    ));
+  }
+  return options;
+}
+
 /// What healing with a source costs (#1124): the spell slot a caster spends,
 /// or the potion that is used up.
 class HealingCost {

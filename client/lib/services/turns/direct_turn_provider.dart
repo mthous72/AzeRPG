@@ -119,7 +119,29 @@ const ageRuleCode = 'age_rule';
 bool _afterRound(FightPlan? plan) =>
     plan != null && (plan.inspire.isNotEmpty || plan.gear.isNotEmpty);
 
-class DirectTurnProvider implements TurnProvider {
+class DirectTurnProvider implements TurnProvider, UsesProvider {
+  /// What the player picked for a turn, by its ID (#1317), kept so that a
+  /// retry uses it too.
+  final Map<String, ItemUse> _chosen = {};
+
+  @override
+  void chooseUse(String turnId, ItemUse? use) {
+    if (use == null) {
+      _chosen.remove(turnId);
+    } else {
+      _chosen[turnId] = use;
+    }
+  }
+
+  @override
+  Future<UseMenu?> loadUses(String campaignId) async {
+    final store = _store;
+    if (store == null) return null;
+    final engine = DeviceTurnEngine(store);
+    final context = await engine.loadTurn(campaignId, TurnTrace('uses'));
+    return engine.useMenu(context);
+  }
+
   /// [models] picks each campaign's provider and model (#446). Without it,
   /// every campaign plays through [openRouter], as before #446.
   DirectTurnProvider({
@@ -393,6 +415,19 @@ class DirectTurnProvider implements TurnProvider {
         : await engine.deathSaves(context: context, turnId: id);
     for (final roll in deathSaves) {
       yield TurnEvent.stateOutcome(roll.summary);
+    }
+    // What the player picked to use is done before the turn is (#1317).
+    if (_chosen[id] case final use? when !opening) {
+      final context = openingTurn ?? await engine.loadTurn(campaignId, trace);
+      final done = await engine.useItem(
+        context,
+        use,
+        id,
+        deathSaves: deathSaves,
+      );
+      for (final one in done?.outcomes ?? const <MechanicalOutcome>[]) {
+        yield TurnEvent.stateOutcome(one.summary);
+      }
     }
     TurnCheck? check;
     FeatureRoll? feature;
