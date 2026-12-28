@@ -445,6 +445,14 @@ Fight? savedFight(List<Map<String, dynamic>> existing) {
   return fight.standing.isEmpty ? null : fight;
 }
 
+/// Everyone who has fought beside the player character in any of the turns
+/// [existing], by name.
+Set<String> foughtBeside(List<Map<String, dynamic>> existing) => {
+  for (final turn in existing)
+    if (_payload(turn['outcomes'])?['allies'] case final List allies)
+      ...allies.whereType<String>(),
+};
+
 Map<Object?, Object?>? _payload(Object? outcomes) {
   if (outcomes is! List) return null;
   for (final outcome in outcomes) {

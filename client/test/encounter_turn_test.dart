@@ -2,6 +2,7 @@
 // kept with the turn, the next turn rolls against it, and the player is not
 // shown either.
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/journal/journal_service.dart';
@@ -16,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'engine/srd_support.dart' as srd;
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
 import 'support/memory_database.dart';
@@ -193,6 +195,58 @@ void main() {
       expect(savedSceneDanger(await savedTurns())!.danger, 0.4);
     }
     expect(await savedTurns(), hasLength(3));
+  });
+
+  test('a companion named with a sheet sizes the encounter (#1130)', () async {
+    final monsters = [
+      for (final m
+          in (jsonDecode(File('assets/srd/monsters.json').readAsStringSync())
+                  as Map<String, dynamic>)['monsters']
+              as List)
+        SrdMonster.fromJson(m as Map<String, dynamic>),
+    ];
+    List<Object?> drawn(String id, List<int> companions) {
+      final e = rollEncounter(
+        wood,
+        id,
+        monsters: monsters,
+        level: 3,
+        companions: companions,
+        requested: true,
+      ).encounter!;
+      return [e.monster!.name, e.count, e.followers];
+    }
+
+    // A turn whose draw differs for a party.
+    final id = [for (var i = 0; i < 500; i++) 'turn-$i']
+        .firstWhere((id) => '${drawn(id, const [])}' != '${drawn(id, [3])}');
+    for (final character in ['user-$campaignId', 'npc-$campaignId']) {
+      final card = (await database.get('characters', character))!;
+      await database.put('characters', character, {
+        ...card,
+        'mechanical': {'level': 3},
+        'extensions': {
+          ...card['extensions'] as Map,
+          characterSheetKey: srd.sheet(cls: 'fighter').toJson(),
+        },
+      });
+    }
+    await optionOn();
+    await EncountersStore(database).request(campaignId, on: true);
+    // The action names Edrin.
+    await play(
+      provider([reply()], scored: score('enemy', 'close', 'forest')),
+      id,
+    );
+    final saved = ((await savedTurns()).single['outcomes'] as List)
+        .cast<Map<Object?, Object?>>()
+        .firstWhere((o) => o['kind'] == sceneDangerOutcomeKind);
+    final encounter = (saved['payload'] as Map)['encounter'] as Map;
+    expect([
+      encounter['monster'],
+      encounter['count'] ?? 1,
+      encounter['followers'] ?? 0,
+    ], drawn(id, [3]));
   });
 
   test('encounters off asks for no score', () async {

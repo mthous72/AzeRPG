@@ -145,6 +145,64 @@ void main() {
     expect(counts.every((n) => n <= maxGroupSize), isTrue);
   });
 
+  test('a party\'s budget adds each companion\'s share (#1130)', () {
+    // Alone, the XP of the hardest creature today's limit allows.
+    expect(encounterBudget(0, 1, const []), 50);
+    expect(encounterBudget(1, 3, const []), 200);
+    expect(encounterBudget(1, 5, const []), 450);
+    // Low below 0.5, moderate from there, high at 1.
+    expect(companionBudget(0.4, 5), 500);
+    expect(companionBudget(0.5, 5), 750);
+    expect(companionBudget(0.8, 5), 750);
+    expect(companionBudget(1, 5), 1100);
+    expect(companionBudget(1, 30), 22000);
+    expect(encounterBudget(0, 1, const [1, 1, 1]), 200);
+    expect(encounterBudget(1, 3, const [3, 3, 3]), 1400);
+    expect(encounterBudget(1, 5, const [5, 5, 5]), 3750);
+  });
+
+  test('a party meets more than a lone character, within its budget', () {
+    for (final terrain in sceneTerrains) {
+      for (final level in [1, 3, 5, 11, 20]) {
+        for (final danger in [0.0, 0.6, 1.0]) {
+          final scene = SceneDanger(danger: danger, terrain: terrain);
+          final party = [level, level, level];
+          final budget = encounterBudget(danger, level, party);
+          var alone = 0, together = 0;
+          for (var i = 0; i < 150; i++) {
+            int worth(List<int> companions) {
+              final e = rollEncounter(
+                scene,
+                't$i',
+                monsters: monsters,
+                level: level,
+                companions: companions,
+                requested: true,
+              ).encounter!;
+              final monster = e.monster!;
+              if (companions.isNotEmpty) {
+                expect(monster.challenge, lessThanOrEqualTo(level));
+              }
+              expect(e.count + e.followers, lessThanOrEqualTo(maxGroupSize));
+              return e.count * experienceForChallenge(monster.challenge) +
+                  e.followers * experienceForChallenge(e.follower?.challenge);
+            }
+
+            alone += worth(const []);
+            final drawn = worth(party);
+            expect(drawn, lessThanOrEqualTo(budget));
+            together += drawn;
+          }
+          expect(
+            together,
+            greaterThan(alone),
+            reason: '$terrain $level $danger',
+          );
+        }
+      }
+    }
+  });
+
   test('a requested encounter is a creature, whatever the scene', () {
     for (final scene in [
       null,
