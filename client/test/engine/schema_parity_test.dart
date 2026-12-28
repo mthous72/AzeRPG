@@ -74,6 +74,8 @@ const _deviceOnly = {
   'MechanicalState.gear_worn',
   'MechanicalState.condition_timers',
   'MechanicalState.long_rest_ended',
+  'MechanicalState.died_at',
+  'MechanicalState.dead_turns',
   'NPCState.current_activity',
   'NPCState.pursuit',
   'NPCStateUpdates.current_activity',
