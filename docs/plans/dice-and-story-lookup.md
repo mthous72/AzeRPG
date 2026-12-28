@@ -287,6 +287,9 @@ it on the companion. Now the engine rolls the save before the story, by the SRD 
 - **In the last short game on each model** the save was rolled in 5 of the 6 casts made with a foe on record. In the sixth, on Haiku,
   the story went on about a foe the engine had killed while another stood; whom the check named was not kept. When nobody it names
   stands on record nothing is rolled, the slot is spent, and the story decides as before.
+- **Beside the class-power question (#1132)**, 26 actions, 4 runs on each model: casts, targets, letting go and Divine Smite were all
+  right. Haiku then left out the attack of one Moonbeam cast, in 4 of 4 runs. The class-power question alone went with 81 of 144
+  "failing stops the attack" against 89 without it, lower on each model, which may be chance.
 - **Still in #1134:** Sleep, Flesh to Stone, Banishment, Eyebite and others that need more than one save or condition; spells without concentration
   such as Blindness/Deafness and Charm Person; Bless's die and armor class spells; higher slots for longer spells; prepared
   spells, rituals, and foes who concentrate.
