@@ -10,6 +10,7 @@ import 'package:azerpg_client/services/campaign_prompt_settings.dart';
 import 'package:azerpg_client/services/campaigns/default_models_service.dart';
 import 'package:azerpg_client/services/characters/card_characters.dart';
 import 'package:azerpg_client/services/campaign_setting_keys.dart';
+import 'package:azerpg_client/services/characters/character_library_service.dart';
 import 'package:azerpg_client/services/conversation/conversation_cache.dart';
 import 'package:azerpg_client/services/custom_providers.dart';
 import 'package:azerpg_client/services/local_database_api.dart';
@@ -282,6 +283,27 @@ void main() {
 
       expect(result.charactersAdded, 0);
       expect((await laptop.get('characters', 'lib-1'))!['name'], 'Kit');
+    });
+
+    test('a restore offers a character deleted since again', () async {
+      final phone = await _phone();
+      final export = await CampaignPorter(phone).backupFile();
+      // A campaign came to use Wren, and then the player deleted her.
+      await phone.put('campaigns', 'c3', {
+        'id': 'c3',
+        'title': 'The Lamp',
+        'primary_npc_id': 'lib-1',
+      });
+      final library = CharacterLibraryService(phone);
+      Future<bool> offered() async =>
+          (await library.list()).any((one) => one.id == 'lib-1');
+      expect(await library.delete('lib-1'), ['The Lamp']);
+      expect(await offered(), isFalse);
+
+      final result = await _restore(phone, export.bytes);
+
+      expect(result.charactersAdded, 1);
+      expect(await offered(), isTrue);
     });
 
     test('on a device with data, the per-campaign choices apply', () async {

@@ -275,6 +275,13 @@ saved card gets it, as it was, as its own copy first. In a campaign editor, reor
 greetings keeps the campaign's chosen opening. A lorebook change saved in a campaign adds or
 updates its places and lore; it removes none, so a renamed or deleted entry's old one stays.
 
+## Deleting a saved character
+
+**Tools › Characters** deletes any saved character, one at a time or several with **Select** (#561, #786). One that a campaign uses leaves
+the library and the pickers, and the campaign keeps playing as before; the confirmation names those campaigns. The character is
+removed from the device once no campaign uses it. Restoring a deleted campaign from its safety copy, or a backup, can bring the
+character back to the library.
+
 ## Filling in from the card
 
 **Fill in from card** fills a card's empty fields from the card itself (#1325, #1350,

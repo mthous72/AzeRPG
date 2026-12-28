@@ -118,16 +118,25 @@ void main() {
     expect(await database.get('characters', 'bram'), isNull);
   });
 
-  testWidgets('a character a campaign uses cannot be deleted', (tester) async {
+  testWidgets('one a campaign uses is deleted from the library', (
+    tester,
+  ) async {
     await tester.runAsync(() => saveCampaignRows(database, 'a'));
     await open(tester);
 
     expect(find.text('In use: Ash Coast'), findsNWidgets(2));
-    final button = tester.widget<IconButton>(
-      find.byKey(const Key('library-delete-npc-a')),
+    await tester.tap(find.byKey(const Key('library-delete-npc-a')));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Ash Coast keeps playing as before.'),
+      findsOneWidget,
     );
-    expect(button.onPressed, isNull);
-    expect(button.tooltip, contains('In use by Ash Coast'));
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('library-npc-a')), findsNothing);
+    expect(find.byKey(const Key('library-user-a')), findsOneWidget);
+    expect(await database.get('characters', 'npc-a'), isNotNull);
   });
 
   testWidgets('Export as JSON saves a card that imports back', (tester) async {

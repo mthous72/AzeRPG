@@ -233,10 +233,13 @@ class _CampaignCastPageState extends State<CampaignCastPage>
       context,
       dialogKey: const ValueKey('remove-cast-member'),
       title: 'Remove ${member.name}?',
-      message:
-          '${member.name} leaves this campaign\'s story. The '
-          'character stays on this device, and what the campaign recorded '
-          'about them is kept in case they join again.',
+      message: member.deleted
+          ? '${member.name} leaves this campaign\'s story. You deleted them '
+                'from your library, so they go for good once no other '
+                'campaign uses them.'
+          : '${member.name} leaves this campaign\'s story. The '
+                'character stays on this device, and what the campaign '
+                'recorded about them is kept in case they join again.',
       confirmLabel: 'Remove',
       cancelLabel: 'Keep',
     );

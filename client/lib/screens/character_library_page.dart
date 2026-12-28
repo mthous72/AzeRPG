@@ -122,17 +122,16 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
       context,
       dialogKey: const ValueKey('delete-character'),
       title: 'Delete ${character.name}?',
-      message:
-          'This removes the character from this device. A full backup '
-          'made earlier still has it.',
+      message: character.inUse
+          ? _keptMessage(character.usedBy, one: true)
+          : 'This removes the character from this device. A full backup '
+                'made earlier still has it.',
       confirmLabel: 'Delete',
       cancelLabel: 'Keep',
     );
     if (!delete || !mounted) return;
     try {
       await widget.library.delete(character.id);
-    } on CharacterInUse catch (error) {
-      if (mounted) context.showMessage(error.message);
     } catch (error) {
       if (mounted) {
         context.showMessage(describeFailure('Could not delete', error));
@@ -140,6 +139,14 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
     }
     if (mounted) await _load();
   }
+
+  /// What a delete does to characters the campaigns [titles] use.
+  static String _keptMessage(List<String> titles, {required bool one}) =>
+      '${one ? 'It leaves' : 'They leave'} your library, and new campaigns '
+      'cannot choose ${one ? 'it' : 'them'}. ${titles.join(', ')} '
+      '${titles.length == 1 ? 'keeps' : 'keep'} playing as before. '
+      '${one ? 'It is' : 'Each is'} removed from this device once no campaign '
+      'uses it.';
 
   /// Deletes the selected characters after one confirmation (#786). All of
   /// them go, or none.
@@ -149,15 +156,32 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
         if (_selection.isSelected(character.id)) character,
     ];
     if (chosen.isEmpty) return;
+    final used = [
+      for (final c in chosen)
+        if (c.inUse) c,
+    ];
+    final titles = {for (final c in used) ...c.usedBy}.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final free = chosen.length - used.length;
     final delete = await confirm(
       context,
       dialogKey: const ValueKey('delete-characters'),
       title: deleteSelectionTitle(chosen.length, 'character'),
-      message:
-          '${namesSummary([for (final c in chosen) c.name])}. This '
-          'removes ${chosen.length == 1 ? 'it' : 'them'} from this device. '
-          'A full backup made earlier still has '
-          '${chosen.length == 1 ? 'it' : 'them'}.',
+      message: [
+        '${namesSummary([for (final c in chosen) c.name])}.',
+        if (used.isEmpty)
+          'This removes ${free == 1 ? 'it' : 'them'} from this device. '
+              'A full backup made earlier still has '
+              '${free == 1 ? 'it' : 'them'}.'
+        else ...[
+          if (free > 0)
+            'In use: ${namesSummary([for (final c in used) c.name])}.',
+          _keptMessage(titles, one: used.length == 1),
+          if (free > 0)
+            'The ${free == 1 ? 'other is' : 'others are'} removed from this '
+                'device now.',
+        ],
+      ].join(' '),
       confirmLabel: 'Delete',
       cancelLabel: 'Keep',
       confirmKey: const Key('selection-confirm'),
@@ -169,8 +193,6 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
       if (mounted) {
         context.showMessage('${countOf(chosen.length, 'character')} deleted.');
       }
-    } on CharacterInUse catch (error) {
-      if (mounted) context.showMessage(error.message);
     } catch (error) {
       if (mounted) {
         context.showMessage(describeFailure('Could not delete', error));
@@ -322,7 +344,7 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
               selectable: [
                 for (final character
                     in _characters ?? const <LibraryCharacter>[])
-                  if (!character.inUse) character.id,
+                  character.id,
               ],
               onDelete: _deleteSelected,
             )
@@ -434,17 +456,13 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
       leading: selecting
           ? Checkbox(
               key: Key('library-select-${character.id}'),
-              semanticLabel: character.inUse
-                  ? '${character.name}, ${characterInUseMessage(character.usedBy)}'
-                  : 'Select ${character.name}',
+              semanticLabel: 'Select ${character.name}',
               value: _selection.isSelected(character.id),
-              onChanged: character.inUse
-                  ? null
-                  : (_) => _selection.toggle(character.id),
+              onChanged: (_) => _selection.toggle(character.id),
             )
           : null,
       onTap: selecting
-          ? (character.inUse ? null : () => _selection.toggle(character.id))
+          ? () => _selection.toggle(character.id)
           : switch (widget.campaignStore) {
               final store? => () => _edit(store, character),
               null => null,
@@ -516,16 +534,14 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
                 ),
                 IconButton(
                   key: Key('library-delete-${character.id}'),
-                  tooltip: character.inUse
-                      ? characterInUseMessage(character.usedBy)
-                      : 'Delete ${character.name}',
+                  tooltip: 'Delete ${character.name}',
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: character.inUse ? null : () => _delete(character),
+                  onPressed: () => _delete(character),
                 ),
               ],
             ),
     );
-    if (selecting || character.inUse) return tile;
+    if (selecting) return tile;
     // A long press (touch) or a right click (desktop) starts selecting.
     return GestureDetector(
       behavior: HitTestBehavior.translucent,

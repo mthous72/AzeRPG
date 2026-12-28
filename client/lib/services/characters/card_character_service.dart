@@ -7,6 +7,7 @@ import 'card_character_suggester.dart';
 import 'card_characters.dart';
 import 'character_card.dart';
 import 'character_copies.dart';
+import 'hidden_characters.dart';
 
 /// What [CardCharacterService.saveAll] did.
 class CardCharactersSaved {
@@ -80,7 +81,7 @@ class CardCharacterService {
     Map<String, dynamic> card,
     List<ExtractedCharacter> candidates,
   ) async {
-    final rows = await _database.list('characters');
+    final rows = await HiddenCharacters(_database).visibleRows();
     return _markSaved(card, candidates, rows);
   }
 
@@ -122,7 +123,7 @@ class CardCharacterService {
         'Give the card a name before saving its characters.',
       );
     }
-    final rows = await _database.list('characters');
+    final rows = await HiddenCharacters(_database).visibleRows();
     final fingerprint = cardFingerprint(card);
     final ownId = _idOf(card);
     final rowIds = {
@@ -131,7 +132,9 @@ class CardCharacterService {
     };
     final writes = <LocalRow>[];
     String cardId;
-    if (ownId != null && rowIds.contains(ownId)) {
+    if (ownId != null &&
+        (rowIds.contains(ownId) ||
+            await _database.get('characters', ownId) != null)) {
       cardId = ownId;
     } else {
       final earlier = [
