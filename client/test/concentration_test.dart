@@ -99,7 +99,7 @@ void main() {
     test('spends the lowest slot that fits and holds the spell', () {
       final done = cast(
         {'player': one('Ari')},
-        [(by: 'ari', spell: 'hold person')],
+        [(by: 'ari', spell: 'hold person', on: const <String>[])],
       );
       final state = done.characters['player']!.state;
       expect(state.concentration!.spell, 'Hold Person');
@@ -119,7 +119,7 @@ void main() {
     test('a cantrip needs no slot', () {
       final done = cast(
         {'player': one('Ari')},
-        [(by: 'player', spell: 'Guidance')],
+        [(by: 'player', spell: 'Guidance', on: const <String>[])],
       );
       expect(done.casters, isEmpty);
       expect(done.characters['player']!.state.resourcesSpent, isEmpty);
@@ -131,7 +131,7 @@ void main() {
         {
           'player': holding('Ari', 'Guidance', {'resources': <String, int>{}}),
         },
-        [(by: 'player', spell: 'Bless')],
+        [(by: 'player', spell: 'Bless', on: const <String>[])],
       );
       expect(done.characters['player']!.state.concentration!.spell, 'Guidance');
       expect(texts(done).single, contains('has no spell slot left for Bless'));
@@ -145,7 +145,7 @@ void main() {
           'player': holding('Ari', 'Hold Person'),
           'Bandit': one('Bandit', heldBy('Hold Person')),
         },
-        [(by: 'Ari', spell: 'Bless')],
+        [(by: 'Ari', spell: 'Bless', on: const <String>[])],
       );
       expect(done.characters['player']!.state.concentration!.spell, 'Bless');
       expect(done.characters['Bandit']!.state.conditions, isEmpty);
@@ -160,7 +160,7 @@ void main() {
     test('letting go ends it', () {
       final done = cast(
         {'player': holding('Ari', 'Bless')},
-        [(by: 'Ari', spell: null)],
+        [(by: 'Ari', spell: null, on: const <String>[])],
       );
       expect(done.characters['player']!.state.concentration, isNull);
       expect(done.words, ['released']);
@@ -169,7 +169,10 @@ void main() {
     test('letting go and casting another may come as two', () {
       final done = cast(
         {'player': holding('Ari', 'Bless')},
-        [(by: 'Ari', spell: null), (by: 'Ari', spell: 'Hold Person')],
+        [
+          (by: 'Ari', spell: null, on: const <String>[]),
+          (by: 'Ari', spell: 'Hold Person', on: const <String>[]),
+        ],
       );
       expect(
         done.characters['player']!.state.concentration!.spell,
@@ -192,7 +195,10 @@ void main() {
       ),
     ]) {
       test('a spell $name changes nothing', () {
-        final done = cast({'player': who}, [(by: 'Ari', spell: planned)]);
+        final done = cast(
+          {'player': who},
+          [(by: 'Ari', spell: planned, on: const <String>[])],
+        );
         expect(done.changed, isEmpty);
         expect(done.lines, isEmpty);
       });
@@ -206,7 +212,7 @@ void main() {
     test('an attack with such a spell casts it, once', () {
       final done = cast(
         {'player': one('Ari')},
-        [(by: 'Ari', spell: 'Moonbeam')],
+        [(by: 'Ari', spell: 'Moonbeam', on: const <String>[])],
         attacks: [moonbeam],
       );
       final state = done.characters['player']!.state;
@@ -434,9 +440,255 @@ void main() {
       '{"by": "Bram", "spell": null}, {"by": "Cy"}, {"by": "Di", '
       '"spell": 3}, {"spell": "Bless"}, 4]}',
     )!;
-    expect(plan.casts, [
-      (by: 'Ari', spell: 'Bless'),
-      (by: 'Bram', spell: null),
-    ]);
+    expect(
+      [for (final cast in plan.casts) '$cast'],
+      ['(by: Ari, on: [], spell: Bless)', '(by: Bram, on: [], spell: null)'],
+    );
+  });
+
+  test('a held spell named on nobody is let go when the action says so', () {
+    List<String?> read(String action, [String on = '[]']) => [
+      for (final cast in FightPlan.read(
+        '{"check": null, "casts": [{"by": "Ari", "spell": "Fly", "on": $on}]}',
+        ending: lettingGo(action, ['Fly']),
+      )!.casts)
+        cast.spell,
+    ];
+    for (final action in [
+      'I stop concentrating and let the spell fade.',
+      'I let my spell go and catch my breath.',
+      'I let go of Fly.',
+      'I drop the spell.',
+      'I end my concentration.',
+    ]) {
+      expect(read(action), [null], reason: action);
+    }
+    for (final action in [
+      'I fly over the wall.',
+      'I let Bram go first.',
+      'I drop my mace and cast Fly.',
+      'I let the spell fade and cast Fly again.',
+    ]) {
+      expect(read(action), ['Fly'], reason: action);
+    }
+    expect(read('I let it go.', '["Bram"]'), ['Fly']);
+  });
+
+  group('the saves of those a spell is cast on', () {
+    SpellSaves saves({int bonus = 0, Map<String, String> kinds = const {}}) =>
+        SpellSaves(
+          dc: (_, _) => 14,
+          bonus: (_, _) => bonus,
+          kind: (target) => kinds[target],
+        );
+    MechanicalCharacter foe(String name, [Map<String, dynamic>? state]) =>
+        MechanicalCharacter(
+          characterId: name,
+          name: name,
+          creature: true,
+          state: MechanicalState.validate({
+            'hit_points_current': 40,
+            'hit_points_maximum': 40,
+            ...?state,
+          }),
+        );
+    const spells = {
+      'player': ['Hold Person', 'Web', 'Suggestion', 'Hideous Laughter'],
+    };
+    ConcentrationResult at(
+      String spell,
+      List<String> on, {
+      int bonus = -30,
+      Map<String, String> kinds = const {},
+      List<String> foes = const ['Bandit 1', 'Bandit 2'],
+      Map<String, int> slots = const {'spell_slots_2': 2},
+    }) => castSpells(
+      [(by: 'Ari', spell: spell, on: on)],
+      {
+        'player': one('Ari', {'resources': slots}),
+        'Bram': one('Bram'),
+        for (final name in foes) name: foe(name),
+      },
+      known: spells,
+      turnId: 't1',
+      clock: 100,
+      saves: saves(bonus: bonus, kinds: kinds),
+    );
+    List<String> held(ConcentrationResult done) => [
+      for (final MapEntry(:key, :value) in done.characters.entries)
+        if (value.state.conditions.isNotEmpty) key,
+    ];
+
+    test('a failed save holds the target, and is told', () {
+      final done = at('Hold Person', ['the nearest bandit']);
+      expect(held(done), ['Bandit 1']);
+      final state = done.characters['Bandit 1']!.state;
+      expect(state.conditions, ['paralyzed']);
+      final timer = state.conditionTimers.single;
+      expect((timer.from, timer.save, timer.dc), ('Hold Person', 'wisdom', 14));
+      expect((timer.repeats, timer.turns), (true, minuteTurns));
+      expect(done.lines.last.text, contains('failed: paralyzed'));
+      expect(done.rolled, {'paralyzed'});
+      expect(done.unknown, isFalse);
+      expect(done.characters['player']!.state.concentration!.rolled, isTrue);
+    });
+
+    test('a spell that holds nobody ends, its slot spent', () {
+      final done = at('Hold Person', ['Bandit 2'], bonus: 30);
+      expect(held(done), isEmpty);
+      expect(done.lines.first.text, contains('level 2 spell slot'));
+      expect(done.characters['player']!.state.concentration, isNull);
+      expect(done.words, ['cast', 'resisted']);
+    });
+
+    test('it can be cast again on another, which frees the first', () {
+      final first = at('Hold Person', ['Bandit 1']);
+      ConcentrationResult again(List<String> on) => castSpells(
+        [(by: 'Ari', spell: 'Hold Person', on: on)],
+        first.characters,
+        known: spells,
+        turnId: 't2',
+        clock: 100,
+        saves: saves(bonus: -30),
+      );
+      expect(again(['Bandit 1']).changed, isEmpty);
+      final moved = again(['Bandit 2']);
+      expect(held(moved), ['Bandit 2']);
+      expect(moved.words, ['released', 'cast']);
+      expect(
+        moved.characters['player']!.state.remainingResources['spell_slots_2'],
+        0,
+      );
+    });
+
+    test('a web stays with nobody in it', () {
+      final done = at('Web', ['bandits'], bonus: 30);
+      expect(done.characters['player']!.state.concentration!.spell, 'Web');
+    });
+
+    test('an area catches all it names, one target only one', () {
+      expect(held(at('Web', ['bandits'])), ['Bandit 1', 'Bandit 2']);
+      expect(held(at('Hold Person', ['Bandit 1', 'Bandit 2'])), ['Bandit 1']);
+      // A level 3 slot holds one more.
+      expect(
+        held(
+          at(
+            'Hold Person',
+            ['Bandit 1', 'Bandit 2'],
+            slots: {'spell_slots_3': 1},
+          ),
+        ),
+        ['Bandit 1', 'Bandit 2'],
+      );
+    });
+
+    test('never its caster, nor their side while foes stand', () {
+      for (final name in ['Bram', 'Ari', 'player', 'somebody else']) {
+        final done = at('Hold Person', [name]);
+        expect(held(done), isEmpty, reason: name);
+        expect(done.unknown, isTrue);
+      }
+      expect(held(at('Suggestion', ['Bram'], foes: [])), ['Bram']);
+    });
+
+    test('with nobody named it is the one foe there is', () {
+      expect(held(at('Hold Person', [], foes: ['Thug'])), ['Thug']);
+      expect(held(at('Hold Person', [])), isEmpty);
+    });
+
+    test('Hold Person does nothing to a beast', () {
+      final done = at(
+        'Hold Person',
+        ['Wolf'],
+        foes: ['Wolf'],
+        kinds: {'Wolf': 'beast'},
+      );
+      expect(held(done), isEmpty);
+      expect(done.lines[1].text, 'Hold Person has no effect on Wolf.');
+    });
+
+    test('damage ends Suggestion, and gives a new save to one laughing', () {
+      for (final (spell, bonus, slots, left) in [
+        ('Suggestion', -30, {'spell_slots_2': 1}, false),
+        ('Hideous Laughter', 30, {'spell_slots_1': 1}, false),
+        ('Hideous Laughter', -30, {'spell_slots_1': 1}, true),
+        ('Hold Person', 30, {'spell_slots_2': 1}, true),
+      ]) {
+        final before = at(spell, ['Thug'], foes: ['Thug'], slots: slots);
+        expect(held(before), ['Thug'], reason: spell);
+        final done = holdSpells(
+          before.characters,
+          {
+            ...before.characters,
+            'Thug': hurt(before.characters['Thug']!, [4]),
+          },
+          bonus: (_) => 0,
+          turnId: 't2',
+          phase: 'round',
+          saves: saves(bonus: bonus),
+        );
+        expect(held(done).isNotEmpty, left, reason: '$spell $bonus');
+        expect(
+          done.characters['player']!.state.concentration != null,
+          left,
+          reason: '$spell $bonus',
+        );
+      }
+    });
+
+    test('it ends when the last it held is free, or falls', () {
+      final done = at(
+        'Hideous Laughter',
+        ['Thug'],
+        foes: ['Thug'],
+        slots: {'spell_slots_1': 1},
+      );
+      expect(done.characters['Thug']!.state.conditions, [
+        'incapacitated',
+        'prone',
+      ]);
+      expect(releaseSpells(done.characters).changed, isEmpty);
+      // Free of the first condition, they are of the other.
+      final free = releaseSpells({
+        ...done.characters,
+        'Thug': done.characters['Thug']!.withState(
+          const MechanicalStateEngine().removeCondition(
+            done.characters['Thug']!.state,
+            'incapacitated',
+            source: 'engine',
+            reason: 'saved',
+          ),
+        ),
+      });
+      expect(held(free), isEmpty);
+      expect(free.words, ['over']);
+      final fallen = releaseSpells({
+        ...done.characters,
+        'Thug': hurt(done.characters['Thug']!, [40]),
+      });
+      expect(fallen.characters['player']!.state.concentration, isNull);
+    });
+
+    test('given as an attack it is a cast, and no blow', () {
+      FightPlan read(String casts) => FightPlan.read(
+        '{"check": null, "attacks": [{"attacker": "Ari", "target": "Thug", '
+        '"with": "Hold Person"}, {"attacker": "Bram", "target": "Thug", '
+        '"with": "Mace"}], "casts": $casts}',
+      )!;
+      for (final casts in ['[]', '[{"by": "Ari", "spell": "hold person"}]']) {
+        final plan = read(casts);
+        expect(plan.attacks.single.using, 'Mace');
+        expect(plan.casts.single.on, ['Thug']);
+      }
+    });
+
+    test('each spell and condition is one the rules know', () {
+      for (final MapEntry(:key, :value) in holdingSpells.entries) {
+        expect(concentrationSpell(key), isNotNull, reason: key);
+        for (final condition in value.conditions) {
+          expect(parseCondition(condition)?.key, condition);
+        }
+      }
+    });
   });
 }

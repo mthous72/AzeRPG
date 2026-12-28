@@ -101,14 +101,17 @@ class Concentration extends EngineModel {
       _nullable('until', const IntType(ge: 0)),
       // The turns it has left.
       _nullable('turns', const IntType(ge: 0)),
+      // Whether the engine rolled its targets' saves and keeps who it holds.
+      _nullable('rolled', _flag),
     ],
-    omittedWhenNull: const {'since', 'until', 'turns'},
+    omittedWhenNull: const {'since', 'until', 'turns', 'rolled'},
   );
 
   String get spell => json['spell'] as String;
   String? get since => json['since'] as String?;
   int? get until => json['until'] as int?;
   int? get turns => json['turns'] as int?;
+  bool get rolled => json['rolled'] == true;
 }
 
 class MechanicalState extends EngineModel {

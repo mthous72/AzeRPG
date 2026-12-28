@@ -16,7 +16,8 @@
 // (default 1), AZERPG_PLAYTEST_BUDGET (dollars, default 0.12),
 // AZERPG_PLAYTEST_RULES (another wording, by its name in rules_wording.dart),
 // AZERPG_PLAYTEST_OUT, AZERPG_PLAYTEST_GEAR (`no` leaves out the question about
-// what is worn, and AZERPG_PLAYTEST_STANDING the one about how things stand).
+// what is worn, and AZERPG_PLAYTEST_STANDING the one about how things stand),
+// AZERPG_PLAYTEST_POWERS (`yes` adds the one about class powers, #1132).
 import 'dart:io';
 
 import 'package:azerpg_client/engine/engine.dart';
@@ -114,6 +115,7 @@ void main() {
     final out = or('AZERPG_PLAYTEST_OUT', '../thoughts/shared/playtests');
     final gear = or('AZERPG_PLAYTEST_GEAR', 'yes') == 'yes';
     final standing = or('AZERPG_PLAYTEST_STANDING', 'yes') == 'yes';
+    final powers = or('AZERPG_PLAYTEST_POWERS', 'no') == 'yes';
     final rules = or('AZERPG_PLAYTEST_RULES', 'app');
     final total = _actions.values.fold(0, (sum, list) => sum + list.length);
     print('Check then attack: $model, $total actions x $runs');
@@ -168,6 +170,10 @@ void main() {
                     carried: ['Longbow', 'Dagger', 'Leather Armor'],
                   ),
                 ]),
+              if (powers)
+                powerRequest(const {
+                  'Ari': [actionSurgePower, divineSmitePower],
+                }),
             ].join('\n\n'),
           );
           var reply = '';

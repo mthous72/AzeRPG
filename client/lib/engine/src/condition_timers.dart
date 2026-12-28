@@ -8,6 +8,8 @@
 /// moves or when a fight ends.
 library;
 
+import 'dart:math' as math;
+
 import 'check_advantage.dart';
 import 'check_decision.dart' show checkSeed;
 import 'check_stats.dart';
@@ -60,6 +62,8 @@ class ConditionSaves {
   required int dc,
   required int bonus,
   required String seed,
+  // Advantage from outside the state, such as a spell's own words.
+  bool helped = false,
   EngineRules rules = EngineRules.standard,
 }) {
   final advantage = checkAdvantage(
@@ -77,8 +81,8 @@ class ConditionSaves {
   final worse = advantage.sources.any(
     (source) => source.state == AdvantageState.disadvantage,
   );
-  final second = worse ? random.randint(1, 20) : first;
-  final die = second < first ? second : first;
+  final second = worse != helped ? random.randint(1, 20) : first;
+  final die = helped ? math.max(first, second) : math.min(first, second);
   final added =
       bonus +
       advantage.penalties.fold(0, (sum, penalty) => sum + penalty.amount);
