@@ -117,7 +117,7 @@ class CharacterLookup {
     // Only a multiclass sheet needs the rules, to name the class that casts
     // each spell (#874); a one-class sheet reads as before.
     SrdRules? rules;
-    if (sheet != null && sheet.isMulticlass) {
+    if (sheet != null && sheet.classes.isNotEmpty) {
       try {
         rules = await SrdRulesLoader.shared.load();
       } on Object {
