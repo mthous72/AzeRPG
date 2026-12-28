@@ -284,8 +284,9 @@ it on the companion. Now the engine rolls the save before the story, by the SRD 
 - **Measured** with 23 written actions, 8 runs on each model: the right target in 168 of 168 casts, 288 of 288 casts read, 47 of 48 let
   go, and a spell wrongly let go in 2 of 216. The other answers were as without the question. Qwen names the spell instead of
   giving null when it is let go, so the engine also reads the player's words then (`lettingGo`).
-- **In the last short game on each model** a bandit on record was rolled for every time. With no foe on record nothing is
-  rolled, the slot is spent, and the story decides as before.
+- **In the last short game on each model** the save was rolled in 5 of the 6 casts made with a foe on record. In the sixth, on Haiku,
+  the story went on about a foe the engine had killed while another stood; whom the check named was not kept. When nobody it names
+  stands on record nothing is rolled, the slot is spent, and the story decides as before.
 - **Still in #1134:** Sleep, Flesh to Stone, Banishment, Eyebite and others that need more than one save or condition; spells without concentration
   such as Blindness/Deafness and Charm Person; Bless's die and armor class spells; higher slots for longer spells; prepared
   spells, rituals, and foes who concentrate.
