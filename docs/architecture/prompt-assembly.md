@@ -9,6 +9,7 @@ The pieces:
 | --- | --- |
 | `client/lib/services/turns/direct_turn_provider.dart` | Runs the turn and fits the prompt to the model |
 | `client/lib/services/turns/device_turn_engine.dart` (`loadTurn`, `prompt`) | Reads the campaign from the database and works out what each section says |
+| `client/lib/services/turns/turn_lookup.dart` | What the prompt and the dice both read: each character's numbers, and what earlier turns left standing |
 | `client/lib/engine/src/context.dart` (`loadCampaignContext`, `turnPrompt`) | Puts the sections in layers and the layers in messages |
 | `client/lib/engine/src/turn_history.dart` | The earlier turns |
 
