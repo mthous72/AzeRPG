@@ -999,7 +999,40 @@ class DirectTurnProvider implements TurnProvider {
         yield used;
       }
     }
+    // Healing that does not say what heals is asked about once (#1124); a
+    // question that fails leaves it to be refused.
+    ({List<int> asked, String reply})? healing;
+    final unclear = await engine.healingToAsk(
+      context,
+      readTurnReply(saveRaw).proposals,
+    );
+    if (unclear != null) {
+      final model = route.model ?? prompt.model?.model ?? task.defaultModel;
+      final answer = await _askScore(
+        healingQuestionMessages(
+          names: [for (final one in unclear) one.name],
+          playerInput: playerInput,
+          narration: narration.emitted,
+        ),
+        route: route,
+        model: model,
+        onUsage: recordUsage(model, TurnRequest.healing),
+        activity: activity,
+        abortTrigger: abortTrigger,
+        trace: trace,
+      );
+      if (answer != null) {
+        healing = (
+          asked: [for (final one in unclear) one.index],
+          reply: answer,
+        );
+      }
+      for (final used in takeUsage()) {
+        yield used;
+      }
+    }
     final saved = await engine.save(
+      healing: healing,
       context: context,
       contradicted: contradicted,
       judge: judge,
@@ -1881,6 +1914,9 @@ abstract final class TurnRequest {
 
   /// The check of the story against the dice (#1111).
   static const narrationCheck = 'narration_check';
+
+  /// What healed, when the story did not say (#1124).
+  static const healing = 'healing';
 }
 
 class _Route {

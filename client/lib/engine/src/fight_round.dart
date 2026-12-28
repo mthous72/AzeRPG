@@ -1075,7 +1075,40 @@ const _healing = <String, (Dice, bool)>{
   'potion of greater healing': (Dice(4, 4, 4), false),
   'potion of superior healing': (Dice(8, 4, 8), false),
   'potion of supreme healing': (Dice(10, 4, 20), false),
+  'goodberry': (Dice(0, 1, 1), false),
 };
+
+/// The class features that heal, and what each spends (SRD 5.2.1).
+const _healingFeatures = <String, String>{
+  'second wind': secondWindResource,
+  'lay on hands': layOnHandsResource,
+  'divine spark': channelDivinityResource,
+};
+
+/// What heals from the world, such as a spring or a remedy, by how much it
+/// gives back (#1124). The SRD has no rule for it: these are AzeRPG's own,
+/// the dice of its potions.
+const healingSizes = <String, Dice>{
+  'small': _ordinaryHealing,
+  'medium': Dice(4, 4, 4),
+  'large': Dice(8, 4, 8),
+};
+
+/// Why healing from nothing the rules know is refused (#1124).
+const unclearHealingProblem =
+    'it did not say what heals; say what you use on your next turn';
+
+String? _sizeName(Object? size) =>
+    size is String ? pyStrip(size).toLowerCase() : null;
+
+/// Whether healing [using] something, or of a [size] from the world, says
+/// what heals (#1124).
+bool namesHealing(String using, [Object? size]) {
+  final name = _healingName(using);
+  return _healing.containsKey(name) ||
+      _healingFeatures.containsKey(name) ||
+      healingSizes.containsKey(_sizeName(size));
+}
 
 /// Healing the rules have no dice for is a Potion of Healing's.
 const _ordinaryHealing = Dice(2, 4, 2);
@@ -1083,7 +1116,14 @@ const _ordinaryHealing = Dice(2, 4, 2);
 /// What healing with a source costs (#1124): the spell slot a caster spends,
 /// or the potion that is used up.
 class HealingCost {
-  const HealingCost({this.slot, this.potion, this.use, this.slotLevel = 0});
+  const HealingCost({
+    this.slot,
+    this.potion,
+    this.use,
+    this.slotLevel = 0,
+    this.points = 1,
+    this.amount,
+  });
 
   static const none = HealingCost();
 
@@ -1096,8 +1136,14 @@ class HealingCost {
   /// The carried item used up, or null.
   final String? potion;
 
-  /// The class feature one use of which is spent, or null.
+  /// The class feature [points] of which are spent, or null.
   final String? use;
+
+  final int points;
+
+  /// The hit points given back when they are not rolled, as from Lay on
+  /// Hands, or null.
+  final int? amount;
 
   bool get isFree => slot == null && potion == null && use == null;
 
@@ -1105,9 +1151,9 @@ class HealingCost {
   /// checked is left as it is.
   MechanicalState pay(MechanicalState state) {
     var after = state;
-    for (final key in [?slot, ?use]) {
-      if ((after.remainingResources[key] ?? 0) > 0) {
-        after = spendResource(after, key, 1);
+    for (final (key, count) in [(slot, 1), (use, points)]) {
+      if (key != null && (after.remainingResources[key] ?? 0) >= count) {
+        after = spendResource(after, key, count);
       }
     }
     if (potion case final name?
@@ -1160,8 +1206,8 @@ bool healsWithSlot(String using) =>
 bool grantsTemporaryHitPoints(String using) =>
     _healingName(using) == 'false life';
 
-/// Whether healing with [using] spends a use of a class feature.
-bool healsWithUse(String using) => _healingName(using) == 'second wind';
+/// The class resource healing with [using] spends, or null.
+String? healingResource(String using) => _healingFeatures[_healingName(using)];
 
 /// Whether [item] is the potion [using] heals with.
 bool isHealingPotion(String item, String using) {
@@ -1172,12 +1218,16 @@ bool isHealingPotion(String item, String using) {
 /// What [who] pays to heal with [using] (#1124). Throws a
 /// [ProposalRejection] when they cannot pay it. Whoever has no sheet, and no
 /// inventory for a potion, pays nothing, as for an attack: the story gives
-/// it. A source the rules do not know costs nothing.
+/// it. A character with a sheet heals from nothing the rules do not know,
+/// unless the story gives a [size] for something in the world. [missing] is
+/// how many hit points the healed one lacks.
 HealingCost healingCost(
   String using,
   MechanicalCharacter who,
-  FighterSheet by,
-) {
+  FighterSheet by, {
+  Object? size,
+  int missing = 0,
+}) {
   final name = _healingName(using);
   final sheet = by.sheet;
   if (name == 'second wind') {
@@ -1189,6 +1239,38 @@ HealingCost healingCost(
     if (key == null) return HealingCost.none;
     if ((who.state.remainingResources[key] ?? 0) < 1) {
       throw const ProposalRejection('no use of Second Wind is left');
+    }
+    return HealingCost(use: key);
+  }
+  if (name == 'lay on hands') {
+    if (sheet == null) return HealingCost.none;
+    final level = _levelIn(sheet, 'paladin');
+    if (level == 0) {
+      throw const ProposalRejection('only a paladin has Lay on Hands');
+    }
+    if (missing < 1) {
+      throw const ProposalRejection('no hit points are missing');
+    }
+    final key = resourceKey(who.state, layOnHandsResource);
+    // The SRD lets the paladin choose: all that is missing, while it lasts.
+    final left = key == null
+        ? 5 * level
+        : who.state.remainingResources[key] ?? 0;
+    if (left < 1) {
+      throw const ProposalRejection('nothing is left in Lay on Hands');
+    }
+    final given = math.min(missing, left);
+    return HealingCost(use: key, points: given, amount: given);
+  }
+  if (name == 'divine spark') {
+    if (sheet == null) return HealingCost.none;
+    if (_levelIn(sheet, 'cleric') < 2) {
+      throw const ProposalRejection('only a cleric has Divine Spark');
+    }
+    final key = resourceKey(who.state, channelDivinityResource);
+    if (key == null) return HealingCost.none;
+    if ((who.state.remainingResources[key] ?? 0) < 1) {
+      throw const ProposalRejection('no use of Channel Divinity is left');
     }
     return HealingCost(use: key);
   }
@@ -1216,6 +1298,9 @@ HealingCost healingCost(
     }
     return HealingCost(potion: carried);
   }
+  if (sheet != null && !namesHealing(using, size)) {
+    throw const ProposalRejection(unclearHealingProblem);
+  }
   return HealingCost.none;
 }
 
@@ -1228,13 +1313,30 @@ int rollHealing(
   FighterSheet by = const FighterSheet(),
   SrdRules? rules,
   int slotLevel = 0,
+  Object? size,
 }) {
   final random = PyRandom(seed);
   final name = _healingName(using);
   if (name == 'second wind') {
     return Dice(1, 10, _levelIn(by.sheet, 'fighter')).roll(random);
   }
-  final (dice, casts) = _healing[name] ?? (_ordinaryHealing, false);
+  if (name == 'divine spark') {
+    final level = _levelIn(by.sheet, 'cleric');
+    final count = level >= 18
+        ? 4
+        : level >= 13
+        ? 3
+        : level >= 7
+        ? 2
+        : 1;
+    return math.max(
+      1,
+      Dice(count, 8, by.stats.modifier('wisdom')).roll(random),
+    );
+  }
+  final (dice, casts) =
+      _healing[name] ??
+      (healingSizes[_sizeName(size)] ?? _ordinaryHealing, false);
   final modifier = casts ? _castingModifier(by, using, rules) : 0;
   var total = dice.plus(modifier).roll(random);
   final above = slotLevel - (_healingSpells[name] ?? slotLevel);

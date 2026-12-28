@@ -7,9 +7,12 @@
 /// features are built here), so this has no parity fixtures.
 library;
 
+import 'dart:convert';
+
 import 'award_limits.dart';
 import 'check_decision.dart' show checkAbilities;
 import 'condition_timers.dart';
+import 'context.dart' show ChatMessage;
 import 'conditions.dart';
 import 'death_saves.dart';
 import 'engine_rules.dart';
@@ -17,11 +20,13 @@ import 'experience.dart';
 import 'class_resources.dart';
 import 'fight_round.dart'
     show
+        FighterSheet,
         HealingCost,
         grantsTemporaryHitPoints,
+        healingResource,
         healsWithSlot,
-        healsWithUse,
-        isHealingPotion;
+        isHealingPotion,
+        namesHealing;
 import 'held_bonuses.dart';
 import 'inventory.dart';
 import 'mechanics.dart';
@@ -289,7 +294,8 @@ String mechanicsInstructions({
 const rolledHarmInstruction =
     'The engine rolls all dice; never give or narrate a roll or an amount of damage or healing. Attacks are rolled for you, so propose damage only for harm that is not an attack, such as a fall, fire or a trap, '
     'with "severity": "minor" (a scrape or a scald), "serious" (it could bring down someone weak) or "deadly" (it could kill). '
-    'For healing, "with" is the spell, potion or feature that heals, by its rules name, and "by" is who casts or uses it.';
+    'For healing, "with" is the spell, potion or feature that heals, by its rules name, and "by" is who casts or uses it. '
+    'When something in the world heals instead, such as a blessed spring or an herbal remedy, leave "with" out and give "size": "small", "medium" or "large" for how much it restores.';
 
 /// [mechanicsInstructions] for a game master story (#846): [cast] are its
 /// NPCs, the primary NPC first, each addressed by name. There is no XP.
@@ -400,13 +406,16 @@ class RolledHarm {
   /// [by] (a key of the characters) casts or uses it, and what that costs
   /// [caster], who is them as they are now (#1124). With [paidLevel], the
   /// slot level of a cast already paid for, nothing more is charged. Throws
-  /// a [ProposalRejection] when they cannot pay.
+  /// a [ProposalRejection] when they cannot pay, or when neither [using]
+  /// nor [size] says what heals. [missing] is what the healed one lacks.
   final ({int amount, HealingCost cost}) Function(
     String using,
     String by,
     MechanicalCharacter? caster,
     int index, {
     int? paidLevel,
+    Object? size,
+    int missing,
   })
   heal;
 
@@ -420,6 +429,96 @@ class RolledHarm {
   /// Whose Bardic Inspiration the engine dealt with this turn, by target: the
   /// use is spent, or was refused (#1086).
   final Set<String> inspiredBy;
+}
+
+/// The places in [proposals] of the healing that does not say what heals,
+/// with the name of who it heals: only for a healer with a sheet, who is
+/// refused without it (#1124).
+List<({int index, String name})> unclearHealing(
+  List<Map<String, dynamic>> proposals,
+  Map<String, MechanicalCharacter> characters,
+  Map<String, FighterSheet> sheets,
+) {
+  final found = <({int index, String name})>[];
+  for (final (index, proposal) in proposals.indexed) {
+    final updates = proposal['updates'];
+    if (proposal['type'] != mechanicalChangeProposal ||
+        updates is! Map ||
+        updates['change'] != MechanicalChangeType.healing) {
+      continue;
+    }
+    final named = updates['character'];
+    final healed = named is String ? _target(characters, named) : null;
+    final by = updates['by'];
+    final from = (by is String ? _target(characters, by) : null) ?? healed;
+    final using = updates['with'];
+    if (healed == null || sheets[from]?.sheet == null) continue;
+    if (namesHealing(using is String ? using : '', updates['size'])) continue;
+    found.add((index: index, name: characters[healed]!.name));
+  }
+  return found;
+}
+
+/// Asks what healed [names], one answer each, after a story that did not
+/// say.
+List<ChatMessage> healingQuestionMessages({
+  required List<String> names,
+  required String playerInput,
+  required String narration,
+}) => [
+  const ChatMessage(
+    'system',
+    'A story healed someone without saying what healed them. Read the player\'s action and the story, and reply with only a JSON object: {"healing": [one answer for each numbered heal, in order]}. '
+        'An answer is {"with": "<the spell, potion or feature, by its rules name>"}; or, when something in the world healed them, such as a spring or a remedy, {"size": "small", "medium" or "large"}; or {"nothing": true} when nobody was in fact healed. '
+        'Name only what the action or the story shows. When you cannot tell, answer {}.',
+  ),
+  ChatMessage(
+    'user',
+    'The player\'s action: $playerInput\n\nThe story:\n$narration\n\n'
+        'Healed:\n'
+        '${[for (final (i, name) in names.indexed) '${i + 1}. $name'].join('\n')}',
+  ),
+];
+
+/// [proposals] with what [reply] says healed, for those at [asked] (see
+/// [unclearHealing]). A heal the reply takes back is left out; one it does
+/// not answer is left as it was, and so refused.
+List<Map<String, dynamic>> answeredHealing(
+  List<Map<String, dynamic>> proposals,
+  List<int> asked,
+  String reply,
+) {
+  Object? answers;
+  final start = reply.indexOf('{'), end = reply.lastIndexOf('}');
+  if (start >= 0 && end > start) {
+    try {
+      final read = jsonDecode(reply.substring(start, end + 1));
+      if (read is Map) answers = read['healing'];
+    } on FormatException {
+      // Not answered: refused as it was.
+    }
+  }
+  if (answers is! List) return proposals;
+  final result = <Map<String, dynamic>>[];
+  for (final (index, proposal) in proposals.indexed) {
+    final at = asked.indexOf(index);
+    final answer = at >= 0 && at < answers.length ? answers[at] : null;
+    if (answer is! Map) {
+      result.add(proposal);
+      continue;
+    }
+    if (answer['nothing'] == true) continue;
+    final using = answer['with'], size = answer['size'];
+    result.add({
+      ...proposal,
+      'updates': {
+        ...proposal['updates'] as Map,
+        if (using is String) 'with': using,
+        if (using is! String && size is String) 'size': size,
+      },
+    });
+  }
+  return result;
 }
 
 /// How bad harm outside an attack may be.
@@ -585,12 +684,12 @@ MechanicalResult applyMechanicalProposals(
         return true;
       }
       if (kind == resourceSpentChange &&
-          healsWithUse(using) &&
+          healingResource(using) != null &&
           resourceKey(
                 current[spender]!.state,
                 '${proposal.payload['resource']}',
               ) ==
-              secondWindResource) {
+              healingResource(using)) {
         return true;
       }
       if (kind == itemUsedChange &&
@@ -638,7 +737,8 @@ MechanicalResult applyMechanicalProposals(
             for (final MapEntry(:key, :value) in proposal.payload.entries)
               // A trap is often named the way healing is (#1204): the roll
               // needs neither.
-              if (!const {'severity', 'with', 'by'}.contains(key)) key: value,
+              if (!const {'severity', 'with', 'by', 'size'}.contains(key))
+                key: value,
             'amount': harm.roll(severity, index),
           },
         });
@@ -655,12 +755,16 @@ MechanicalResult applyMechanicalProposals(
         final from =
             (by is String ? _target(current, by) : null) ?? healed ?? '';
         final once = '$from:${source.toLowerCase()}';
+        final hurt = current[healed ?? from]?.state;
         final dose = harm.heal(
           source,
           from,
           current[from],
           index,
           paidLevel: casts[once],
+          size: proposal.payload['size'],
+          missing:
+              (hurt?.hitPointsMaximum ?? 0) - (hurt?.hitPointsCurrent ?? 0),
         );
         if (!dose.cost.isFree) {
           pay = () {
@@ -672,6 +776,11 @@ MechanicalResult applyMechanicalProposals(
             outcomes.add(
               MechanicalOutcome(from, switch (dose.cost) {
                 HealingCost(:final potion?) => '${caster.name} uses $potion.',
+                HealingCost(:final use?, :final points)
+                    when use == layOnHandsResource =>
+                  '${caster.name} uses $points of Lay on Hands '
+                      '(${state.remainingResources[use]} of '
+                      '${state.resources[use]} left).',
                 HealingCost(:final use?) =>
                   '${caster.name} uses ${resourceWords(use, 1)} '
                       '(${state.remainingResources[use]} of '
@@ -710,7 +819,7 @@ MechanicalResult applyMechanicalProposals(
           ...proposal.json,
           'payload': {
             for (final MapEntry(:key, :value) in proposal.payload.entries)
-              if (key != 'with' && key != 'by') key: value,
+              if (!const {'with', 'by', 'size'}.contains(key)) key: value,
             'amount': dose.amount,
           },
         });

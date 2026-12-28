@@ -260,7 +260,7 @@ void main() {
           },
           harm: RolledHarm(
             roll: (severity, index) => 1,
-            heal: (using, by, caster, index, {paidLevel}) =>
+            heal: (using, by, caster, index, {paidLevel, size, missing = 0}) =>
                 (amount: 1, cost: HealingCost.none),
           ),
         );
