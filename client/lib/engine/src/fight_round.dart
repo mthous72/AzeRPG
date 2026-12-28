@@ -18,6 +18,7 @@ import 'check_advantage.dart' show CheckPenalty;
 import 'class_resources.dart';
 import 'check_decision.dart' show checkAbilities, checkSeed;
 import 'check_stats.dart';
+import 'condition_timers.dart';
 import 'conditions.dart';
 import 'death_saves.dart' show isDead;
 import 'engine_rules.dart';
@@ -623,11 +624,16 @@ FightRound rollRound(
               condition,
         ];
         final cover = save == 'dexterity' ? coverOf(to) : 0;
-        final die = random.randint(1, 20);
-        final helped = fails.isEmpty
-            ? help(to, form.dc - die - bonus - cover)
-            : null;
-        final total = die + bonus + cover + (helped?.amount ?? 0);
+        // Restrained: the lower of two on a Dexterity save (#1123).
+        final held = save == 'dexterity' && _has(target, 'restrained');
+        final first = random.randint(1, 20);
+        final die = held ? math.min(first, random.randint(1, 20)) : first;
+        final tired = engineRules.exhaustionPenalty
+            ? 2 * _exhaustion(target)
+            : 0;
+        final added = bonus + cover - tired;
+        final helped = fails.isEmpty ? help(to, form.dc - die - added) : null;
+        final total = die + added + (helped?.amount ?? 0);
         final saved = fails.isEmpty && total >= form.dc;
         final amount = !saved
             ? full
@@ -639,7 +645,7 @@ FightRound rollRound(
           to,
           left,
           '${using(target.name)}: $save save '
-          '${fails.isEmpty ? '$die ${_plus(bonus + cover)}${_helped(helped)} = $total against ${form.dc}, ${saved ? 'saved' : 'failed'}' : 'failed (${fails.first})'}. '
+          '${fails.isEmpty ? '$die ${_plus(added)}${_helped(helped)} = $total against ${form.dc}, ${saved ? 'saved' : 'failed'}${held ? ', with disadvantage' : ''}' : 'failed (${fails.first})'}. '
           '${amount == 0 ? 'No damage.' : '$amount ${form.type} damage.$why'}',
         );
       }
@@ -676,13 +682,21 @@ FightRound rollRound(
       final bonus = form.toHit! - 2 * _exhaustion(who);
       final cover = coverOf(to);
       final armor = _armorClass(now[to]!, foes[to], sheets[to]) + cover;
-      final critical = die == 20;
+      final natural = die == 20;
       // A natural 1 misses whatever is added.
-      final helped = critical || die == 1
+      final helped = natural || die == 1
           ? null
           : help(from, armor - die - bonus);
       final total = die + bonus + (helped?.amount ?? 0);
-      final hit = critical || (die != 1 && total >= armor);
+      final hit = natural || (die != 1 && total >= armor);
+      // Any hit from within reach on one who is paralyzed or unconscious is
+      // a critical hit (#1123); a melee attack is taken to be within it.
+      final critical =
+          natural ||
+          hit &&
+              !form.ranged &&
+              !far &&
+              (_has(target, 'paralyzed') || _has(target, 'unconscious'));
       final roll =
           '${using(target.name)}${opportunity ? ' as it flees' : ''}${far ? ' at long range' : ''}: $die ${_plus(bonus)}${_helped(helped)} = $total against armor class $armor${covered(cover)}'
           '${form.untrained ? ', not proficient' : ''}'
@@ -785,7 +799,11 @@ FightRound rollRound(
       rules: rules,
       spells: spells,
     );
-    final targets = {for (final one in wanted) one.to}.where(up).toList();
+    final targets = {for (final one in wanted) one.to}
+        .where(up)
+        // Nobody attacks who has charmed them (#1123).
+        .where((to) => !isCharmedBy(now[from]!.state, now[to]!.name))
+        .toList();
     if (targets.isNotEmpty) {
       attacked = attacked || targets.any((to) => now[to]!.creature);
       attack(from, targets, form);
@@ -873,7 +891,11 @@ FightRound rollRound(
     testNerve(foe);
     // Fled, or cut down as it ran.
     if (broke.containsKey(key) || !up(key)) return;
-    final planned = byAttacker[key]?.map((one) => one.to).where(up).firstOrNull;
+    final planned = byAttacker[key]
+        ?.map((one) => one.to)
+        .where(up)
+        .where((to) => !isCharmedBy(now[key]!.state, now[to]!.name))
+        .firstOrNull;
     final base = key.toLowerCase().replaceFirst(RegExp(r' \d+$'), '');
     if (planned == null &&
         (!ready.contains(key) ||
@@ -886,6 +908,7 @@ FightRound rollRound(
       for (final other in now.keys)
         if (!now[other]!.creature &&
             up(other) &&
+            !isCharmedBy(now[key]!.state, now[other]!.name) &&
             (other == player ||
                 !now.containsKey(player) ||
                 allies.contains(now[other]!.name)))
@@ -1276,6 +1299,7 @@ int _edge(
       (prone && !ranged);
   final worse =
       far ||
+      isGrappledAwayFrom(who.state, target.name) ||
       any(who, const [
         'blinded',
         'frightened',
@@ -1584,6 +1608,15 @@ _Form? _spellForm(
 }
 
 /// The casting ability modifier [fighter] uses for [spell].
+/// The spell save DC of [fighter] when their sheet has the spell [name]
+/// names, or null.
+int? spellSaveDc(FighterSheet fighter, String name, SrdRules? rules) =>
+    _hasSpell(fighter.sheet, pyStrip(name).toLowerCase())
+    ? 8 +
+          (fighter.stats.proficiencyBonus ?? 2) +
+          _castingModifier(fighter, name, rules)
+    : null;
+
 int _castingModifier(FighterSheet fighter, String spell, SrdRules? rules) {
   // The best casting ability of their classes, those with the spell first.
   final listed = rules?.spells

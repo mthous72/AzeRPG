@@ -572,14 +572,15 @@ void main() {
         'Spec: chara_card_v2',
         'Spec version: 2.0',
         'No problems found.',
-        'unmapped_fields.first_mes',
-        'Mara looks up from her maps.',
         'depth_prompt',
         'mechanical.skills',
         '{"survival":4}',
       ]) {
         expect(find.text(text), findsOneWidget, reason: text);
       }
+      // The greeting is edited in its own section (#1311), not listed here.
+      expect(find.text('unmapped_fields.first_mes'), findsNothing);
+      expect(find.text('Greetings (1)'), findsOneWidget);
 
       await tester.enterText(field('Name'), 'Mara Vell');
       await tester.pump();

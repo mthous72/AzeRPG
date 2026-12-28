@@ -8,6 +8,8 @@
 library;
 
 import 'award_limits.dart';
+import 'check_decision.dart' show checkAbilities;
+import 'condition_timers.dart';
 import 'conditions.dart';
 import 'death_saves.dart';
 import 'engine_rules.dart';
@@ -231,6 +233,9 @@ const deathSaveInstruction =
 /// Names the conditions the engine has rules for (#918), generated from the
 /// conditions table so the two cannot drift. Free text stays legal.
 final String conditionInstruction =
+    'To put a condition on someone who could resist it, add "save" (the ability) and "difficulty": "easy", "moderate" or "hard". The engine rolls the save and the condition takes hold only if it fails, so narrate the attempt and not whether it works. '
+    'Also give "from", who or what causes it; "lasts": "minute", "hour", "day" or "removed"; and "repeats": true when a new save each turn can end it. '
+    'Leave "save" out for what nobody resists, such as dropping prone on purpose. '
     'A "condition" is best one of the SRD conditions, in lower case: '
     '${[for (final rule in srdConditions) rule.key].join(', ')} '
     '(exhaustion takes a level, such as "exhaustion 2"). '
@@ -492,6 +497,9 @@ MechanicalResult applyMechanicalProposals(
   // [priced] to its price (#1122). Off for what the engine itself pays.
   bool limits = false,
   List<SrdItem> priced = const [],
+  // What a condition's saving throw is rolled with (#1123); none is rolled
+  // without it.
+  ConditionSaves? saves,
 }) {
   final dying = dyingTargets(characters, npcsDie: npcsDie);
   final current = Map.of(characters);
@@ -868,7 +876,23 @@ MechanicalResult applyMechanicalProposals(
         outcomes.add(MechanicalOutcome(rest.target, result.summary));
         return true;
       }
-      final (target, change) = _read(proposal, current);
+      // The save, source and duration of a condition (#1123), read apart
+      // from the change itself.
+      Map<String, dynamic> terms = const {};
+      if (proposal.payload['change'] == MechanicalChangeType.conditionAdded) {
+        terms = {
+          for (final key in _conditionTerms)
+            if (proposal.payload[key] case final Object value) key: value,
+        };
+        proposal = TurnProposal.raw({
+          ...proposal.json,
+          'payload': {
+            for (final MapEntry(:key, :value) in proposal.payload.entries)
+              if (!_conditionTerms.contains(key)) key: value,
+          },
+        });
+      }
+      var (target, change) = _read(proposal, current);
       final before = current[target]!;
       final player = dying.contains(target);
       final named = change.condition?.toLowerCase();
@@ -902,8 +926,77 @@ MechanicalResult applyMechanicalProposals(
         );
         return true;
       }
+      // The petrified take half damage, and nothing poisons them (#1123).
+      if (_isUnder(before.state, 'petrified')) {
+        if (change.changeType == MechanicalChangeType.damage) {
+          if (change.amount < 2) return false;
+          change = MechanicalChange(
+            change.changeType,
+            source: change.source,
+            reason: change.reason,
+            amount: change.amount ~/ 2,
+          );
+        } else if (change.changeType == MechanicalChangeType.conditionAdded &&
+            parseCondition(change.condition!)?.key == 'poisoned') {
+          throw const ProposalRejection('the character is immune to it');
+        }
+      }
+      // A save the story names is rolled before the condition takes hold.
+      final from = switch (terms['from']) {
+        final String text when pyStrip(text).isNotEmpty => cutText(
+          pyStrip(text),
+          maxConditionLength,
+        ),
+        _ => null,
+      };
+      final ability = switch (terms['save']) {
+        final String text
+            when checkAbilities.contains(pyStrip(text).toLowerCase()) =>
+          pyStrip(text).toLowerCase(),
+        _ => null,
+      };
+      int? dc;
+      if (ability != null &&
+          saves != null &&
+          change.changeType == MechanicalChangeType.conditionAdded &&
+          !isDead(before.state) &&
+          !before.state.conditions.contains(change.condition)) {
+        dc =
+            (from == null ? null : saves.spellDc?.call(from, target)) ??
+            saveDifficulties['${terms['difficulty']}'.toLowerCase()] ??
+            saveDifficulties['moderate']!;
+        final rolled = rollConditionSave(
+          before.state,
+          ability: ability,
+          dc: dc,
+          bonus: saves.bonus(target, ability),
+          seed: '${saves.turnId}:save:$index',
+          rules: rules,
+        );
+        outcomes.add(
+          MechanicalOutcome(
+            target,
+            '${before.name}: ${rolled.roll}, '
+            '${rolled.saved ? 'saved: not ${change.condition}' : 'failed'}.',
+          ),
+        );
+        // Rolled and resisted: applied, though nothing changes.
+        if (rolled.saved) return true;
+      }
       var after = MechanicalStateEngine(env: env).apply(before.state, change);
       if (named == stableCondition) after = clearDeathSaves(after);
+      if (saves != null &&
+          change.changeType == MechanicalChangeType.conditionAdded) {
+        after = _timed(
+          after,
+          change.condition!,
+          from: from,
+          save: dc == null ? null : ability,
+          dc: dc,
+          terms: terms,
+          saves: saves,
+        );
+      }
       // Healing at full health, damage at 0, or a condition already so.
       final unchanged = change.condition == null
           ? after.hitPointsCurrent == before.state.hitPointsCurrent &&
@@ -943,6 +1036,12 @@ MechanicalResult applyMechanicalProposals(
             (before.state.temporaryHitPoints - after.temporaryHitPoints),
       );
       if (woke) woken.add(target);
+      // Exhaustion kills at its sixth level (#1123).
+      if (!isDead(after) &&
+          change.changeType == MechanicalChangeType.conditionAdded &&
+          parseCondition(change.condition!)?.level == maxExhaustionLevel) {
+        after = killed(after, reason: 'exhaustion', env: env);
+      }
       current[target] = before.withState(after);
       changed.add(target);
       outcomes.add(
@@ -1147,6 +1246,51 @@ String _describeAtZero(
 /// template, and models fill it in whole. An empty field says nothing, for any
 /// change. A condition named with damage or healing is kept, and so refused:
 /// it is a change of its own.
+/// Whether [state] has the condition [key], or one that includes it.
+bool _isUnder(MechanicalState state, String key) =>
+    state.conditions.any((text) {
+      final found = parseCondition(text);
+      return found != null &&
+          (found.key == key || found.rule.implies.contains(key));
+    });
+
+/// What a `condition_added` may say beyond the condition (#1123).
+const _conditionTerms = {'save', 'difficulty', 'lasts', 'repeats', 'from'};
+
+/// [state] with the timer of [condition], when its terms give it one.
+MechanicalState _timed(
+  MechanicalState state,
+  String condition, {
+  required String? from,
+  required String? save,
+  required int? dc,
+  required Map<String, dynamic> terms,
+  required ConditionSaves saves,
+}) {
+  if (!state.conditions.contains(condition)) return state;
+  final lasts = '${terms['lasts']}'.toLowerCase();
+  final turns = lasts == 'minute' ? minuteTurns : null;
+  final minutes = conditionMinutes[lasts];
+  final repeats = save != null && terms['repeats'] == true;
+  if (from == null && turns == null && minutes == null && !repeats) {
+    return state;
+  }
+  return withTimers(state, [
+    for (final timer in state.conditionTimers)
+      if (!timesCondition(timer, condition)) timer,
+    ConditionTimer.raw({
+      'condition': condition,
+      'from': ?from,
+      'save': ?save,
+      'dc': ?dc,
+      if (repeats) 'repeats': true,
+      if (minutes != null) 'until': saves.clock + minutes,
+      'turns': ?turns,
+      'since': saves.turnId,
+    }),
+  ]);
+}
+
 TurnProposal _withoutUnused(TurnProposal proposal) {
   final unused = switch (proposal.payload['change']) {
     MechanicalChangeType.conditionAdded ||

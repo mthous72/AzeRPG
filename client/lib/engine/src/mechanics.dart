@@ -259,6 +259,7 @@ const storyTrackedMechanicalKeys = {
   'current_activity',
   'pursuit',
   'held_bonuses',
+  'condition_timers',
   'temporary_hit_points',
   'gear_worn',
 };

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../campaigns/campaign_cards.dart';
+import '../campaigns/campaign_row_repository.dart';
 import '../card_import/local_card_parser.dart';
 import '../engine_campaign.dart' show additionalNpcIds;
 import '../json_coerce.dart';
@@ -57,7 +59,8 @@ class LibraryCharacter {
   bool get inUse => usedBy.isNotEmpty;
 }
 
-/// Lists, deletes and exports the characters saved on this device (#561).
+/// Lists, edits, deletes and exports the characters saved on this device
+/// (#561, #1311).
 class CharacterLibraryService {
   const CharacterLibraryService(this._database, {this.favorites});
 
@@ -101,6 +104,50 @@ class CharacterLibraryService {
     final current = names[link.id];
     if (current != null && current.isNotEmpty) return current;
     return link.name.isEmpty ? unnamedCharacter : link.name;
+  }
+
+  /// Saves [character] over the saved one [id] (#1311) without changing any
+  /// campaign: first, every campaign that reads that row gets it, as it is,
+  /// as its own copy (ADR-016). Returns the saved row.
+  Future<Map<String, dynamic>> update(
+    String id,
+    Map<String, dynamic> character,
+  ) async {
+    final saved = {...character, 'id': id};
+    final current = await _database.get('characters', id);
+    if (current != null) {
+      if (jsonEncode(current) == jsonEncode(saved)) return saved;
+      await _keepForCampaigns(id, current);
+    }
+    await _database.put('characters', id, saved);
+    return saved;
+  }
+
+  /// Gives each campaign with [id] and no copy of it [card] as its copy.
+  Future<void> _keepForCampaigns(String id, Map<String, dynamic> card) async {
+    final rows = CampaignRowRepository(_database);
+    for (final campaign in await _database.list('campaigns')) {
+      final campaignId = campaign['id'];
+      if (campaignId is! String) continue;
+      await rows.update(campaignId, (row) {
+        final members = [
+          row['user_character_id'],
+          row['primary_npc_id'],
+          ...additionalNpcIds(row),
+        ];
+        if (!members.contains(id) || campaignCardCopy(row, id) != null) {
+          return null;
+        }
+        final copies = row[characterCopiesKey];
+        return {
+          ...row,
+          characterCopiesKey: {
+            if (copies is Map) ...Map<String, dynamic>.from(copies),
+            id: {...card, 'id': id},
+          },
+        };
+      }, notFound: () => StateError('the campaign was deleted'));
+    }
   }
 
   /// Deletes the character [id] from this device. Throws a [CharacterInUse]

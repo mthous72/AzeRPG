@@ -353,6 +353,16 @@ CheckAdvantage checkAdvantage({
         autoFailIgnored = true;
       }
     }
+    // Restrained: disadvantage on Dexterity saves (#1123).
+    if (save &&
+        parsed.key == 'restrained' &&
+        ability?.toLowerCase() == 'dexterity') {
+      if (rules.conditionDisadvantage) {
+        disadvantage(pyStrip(condition));
+      } else {
+        conditionsIgnored = true;
+      }
+    }
     if (parsed.rule.disadvantageOnChecks) {
       if (save) continue;
       if (rules.conditionDisadvantage) {

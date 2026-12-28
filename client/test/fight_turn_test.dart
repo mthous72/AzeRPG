@@ -223,6 +223,54 @@ void main() {
     expect(await life(), greaterThanOrEqualTo(500 - lost));
   });
 
+  test(
+    'a condition is saved against, kept, and ends in play (#1123)',
+    () async {
+      await start();
+      await EncountersStore(database).request(campaignId, on: false);
+      final states = EngineStateStore(database);
+      Future<MechanicalState> ari() async =>
+          (await states.mechanicalState(campaignId, 'user-$campaignId'))!;
+      await states.saveMechanicalState(
+        campaignId,
+        'user-$campaignId',
+        MechanicalState.validate({
+          'hit_points_current': 9,
+          'hit_points_maximum': 9,
+          // Nothing this low can reach a difficulty of 13.
+          'saving_throws': {'constitution': -30},
+        }, const EngineEnv()),
+      );
+      await play([
+        reply([
+          {
+            'type': 'mechanical_change',
+            'updates': {
+              'character': 'player',
+              'change': 'condition_added',
+              'condition': 'poisoned',
+              'save': 'constitution',
+              'difficulty': 'moderate',
+              'lasts': 'minute',
+              'from': 'the dart',
+            },
+          },
+        ]),
+      ]);
+      expect((await ari()).conditions, ['poisoned']);
+      expect((await ari()).conditionTimers.single.turns, minuteTurns);
+      for (var turn = 0; turn < minuteTurns; turn++) {
+        expect((await ari()).conditions, ['poisoned'], reason: 'turn $turn');
+        await play([reply()]);
+      }
+      expect((await ari()).conditions, isEmpty);
+      expect((await ari()).conditionTimers, isEmpty);
+      // Undo: it is on again, with its last turn to run.
+      await store().undoLastTurn(campaignId);
+      expect((await ari()).conditions, ['poisoned']);
+    },
+  );
+
   test('a used breath weapon is kept as used on the turn (#1115)', () async {
     await start();
     await EngineStateStore(database).saveMechanicalState(
