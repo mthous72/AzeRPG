@@ -275,6 +275,30 @@ saved card gets it, as it was, as its own copy first. In a campaign editor, reor
 greetings keeps the campaign's chosen opening. A lorebook change saved in a campaign adds or
 updates its places and lore; it removes none, so a renamed or deleted entry's old one stays.
 
+## Filling in from the card
+
+**Fill in from card** fills a card's empty fields from the card itself (#1325,
+`client/lib/services/characters/card_facts.dart`). Importing a card does the first step by itself.
+
+- First, with no model request, it reads facts written under labels, as `Age(twenty one)` or
+  `Age: 21`: age, pronouns (from a stated gender), personality, speech style, background, goals and
+  nicknames. A bulleted list under a label counts; a personality written as sentences is left for
+  the model. The youngest stated age counts. No adult age is offered when an age label also says
+  something else, or the text calls the character a child.
+- Then, when the repair model is available, it asks only for the personality, goals, background and
+  speech style still empty, from the whole card. A model is never asked for age or pronouns, and
+  is not asked at all when the card has sexual words and the character is not known to be an adult;
+  the page says so.
+- Each value is a suggestion, listed with those of **Suggest fixes**; nothing changes until the
+  player uses it and saves.
+
+In the sheet builder, **Suggest the sheet from the card** asks the character-card model for the
+class, species, background, the six abilities from best to worst and fitting skills. The builder
+turns that into a complete sheet: the standard array in that order (the class's main ability kept
+in the top two), the background's +2 and +1, and the class's and species' skills. Scores the card
+already has are kept. The default standard array places its scores as the SRD 5.2.1 "Standard
+Array by Class" table does.
+
 ## Card repair
 
 The character page's **Suggest fixes** button asks a language model to repair the card being
