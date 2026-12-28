@@ -3,13 +3,21 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../services/campaigns/campaign_store.dart';
+import '../services/card_import/card_link_importer.dart';
+import '../services/character_generator.dart';
 import '../services/characters/card_character_service.dart';
+import '../services/characters/card_repair.dart';
+import '../services/characters/character_card.dart';
 import '../services/characters/character_card_png.dart';
 import '../services/characters/character_library_service.dart';
+import '../services/characters/library_edit_store.dart';
+import '../services/characters/lorebook_suggester.dart';
 import '../services/settings/favorite_characters_store.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
+import 'character_setup_page.dart';
 import 'widgets/card_characters_review_dialog.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/favorite_star.dart';
@@ -17,8 +25,9 @@ import 'widgets/messages.dart';
 import 'widgets/save_file.dart';
 import 'widgets/selection_mode.dart';
 
-/// The characters saved on this device (#561): search them, delete one no
-/// campaign uses, and export one as a JSON or PNG card. With
+/// The characters saved on this device (#561): search them, edit one
+/// (#1311, with [campaignStore]), delete one no campaign uses, and export one
+/// as a JSON or PNG card. With
 /// [cardCharacters], find the characters a saved card describes and save
 /// them as characters of their own (#785).
 class CharacterLibraryPage extends StatefulWidget {
@@ -26,8 +35,22 @@ class CharacterLibraryPage extends StatefulWidget {
     required this.library,
     this.cardCharacters,
     this.saveFile,
+    this.campaignStore,
+    this.generator,
+    this.repairer,
+    this.lorebookSuggester,
+    this.cardLinks,
     super.key,
   });
+
+  /// Reads the cards imported while editing; null hides editing.
+  final CampaignStore? campaignStore;
+
+  /// The editor's model helpers, as on the New campaign page.
+  final CharacterGenerator? generator;
+  final CardRepairer? repairer;
+  final LorebookSuggester? lorebookSuggester;
+  final CardLinkImporter? cardLinks;
 
   final CharacterLibraryService library;
 
@@ -189,6 +212,40 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
     if (saved != null && mounted) await _load();
   }
 
+  /// Edits [character]'s card (#1311). No campaign changes: one that reads
+  /// this card keeps it as it was, as its own copy.
+  Future<void> _edit(CampaignStore store, LibraryCharacter character) async {
+    final role = character.character.role == CharacterRole.user.wire
+        ? CharacterRole.user
+        : CharacterRole.npc;
+    final saved = await Navigator.of(context).push<SavedCharacter>(
+      MaterialPageRoute(
+        builder: (_) => CharacterSetupPage(
+          campaignStore: LibraryEditStore(store, widget.library, character.id),
+          role: role,
+          roleLabel: _roleLabel(character),
+          generator: widget.generator,
+          repairer: widget.repairer,
+          lorebookSuggester: widget.lorebookSuggester,
+          cardCharacters: widget.cardCharacters,
+          cardLinks: widget.cardLinks,
+          initial: character.character.json,
+          title: 'Edit ${character.name}',
+          attachLabel: 'Save character',
+        ),
+      ),
+    );
+    if (!mounted) return;
+    // Find characters in the editor saves to the library by itself.
+    await _load();
+    if (saved != null && mounted && character.inUse) {
+      context.showMessage(
+        'Saved. These campaigns keep the character as it was; edit it there '
+        'to change them: ${character.usedBy.join(', ')}.',
+      );
+    }
+  }
+
   static String _roleLabel(LibraryCharacter character) =>
       switch (character.character.role) {
         'user' => 'Player character',
@@ -250,9 +307,11 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
         ),
       ],
       left: [
-        const Text(
-          'The characters saved on this device. Delete one no '
-          'campaign uses, or export one as a card to import again.',
+        Text(
+          'The characters saved on this device. '
+          '${widget.campaignStore == null ? '' : 'Tap one to edit it. '}'
+          'Delete one no campaign uses, or export one as a card to import '
+          'again.',
         ),
         const SizedBox(height: StorybookSpacing.medium),
         TextField(
@@ -328,9 +387,12 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
                   : (_) => _selection.toggle(character.id),
             )
           : null,
-      onTap: selecting && !character.inUse
-          ? () => _selection.toggle(character.id)
-          : null,
+      onTap: selecting
+          ? (character.inUse ? null : () => _selection.toggle(character.id))
+          : switch (widget.campaignStore) {
+              final store? => () => _edit(store, character),
+              null => null,
+            },
       title: Text(character.name),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -360,6 +422,15 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
                     favorites: favorites,
                     characterId: character.id,
                     name: character.name,
+                  ),
+                // A narrow page has no room for it: the row itself edits.
+                if (widget.campaignStore case final store?
+                    when MediaQuery.sizeOf(context).width >= 600)
+                  IconButton(
+                    key: Key('library-edit-${character.id}'),
+                    tooltip: 'Edit ${character.name}',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => _edit(store, character),
                   ),
                 if (widget.cardCharacters case final service?
                     when character.sourceCard == null)

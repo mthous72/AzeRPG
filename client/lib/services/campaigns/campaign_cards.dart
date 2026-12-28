@@ -8,9 +8,15 @@ import '../../engine/engine.dart'
         MechanicalState,
         PlayStyle,
         campaignMechanicalState;
+import '../characters/card_greetings.dart';
 import '../characters/character_card.dart';
 import '../diagnostic_logger.dart';
-import '../engine_campaign.dart' show additionalNpcIds, campaignPlayStyle;
+import '../engine_campaign.dart'
+    show
+        additionalNpcIds,
+        campaignPlayStyle,
+        openingGreetingKey,
+        openingUserGreetingKey;
 import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database_api.dart';
@@ -142,11 +148,16 @@ class CampaignCards {
   /// a row for the character and the copy's current hit points differ from
   /// it, that change is written to the story row in the same transaction
   /// (clamped to the maximum), keeping its conditions and audit.
+  ///
+  /// [greetingMoves] says where each greeting of the card as it was is now
+  /// (null: deleted), so the greeting the campaign opens with stays the same
+  /// one (#1311).
   Future<SavedCharacter> save(
     String campaignId,
     String characterId,
     Map<String, dynamic> character, {
     required String expectedRole,
+    Map<int, int?> greetingMoves = const {},
   }) async {
     late Map<String, dynamic> copy;
     final rows = <LocalRow>[];
@@ -224,9 +235,17 @@ class CampaignCards {
             );
           }
         }
+        final opening = await _openingGreeting(
+          campaign,
+          characterId,
+          greetingMoves,
+        );
         final copies = campaign[characterCopiesKey];
         return {
-          ...campaign,
+          for (final MapEntry(:key, :value) in campaign.entries)
+            if (key != opening?.key) key: value,
+          if (opening != null && opening.index != null)
+            opening.key: opening.index,
           characterCopiesKey: {
             if (copies is Map) ...Map<String, dynamic>.from(copies),
             characterId: copy,
@@ -238,6 +257,43 @@ class CampaignCards {
       alsoWrite: (_) => rows,
     );
     return SavedCharacter(copy);
+  }
+
+  /// The opening greeting setting [campaign] needs after [characterId]'s
+  /// greetings moved as [moves] say: its key and new index (null removes it,
+  /// for a deleted greeting), or null when nothing changes.
+  Future<({String key, int? index})?> _openingGreeting(
+    Map<String, dynamic> campaign,
+    String characterId,
+    Map<int, int?> moves,
+  ) async {
+    if (moves.isEmpty) return null;
+    final userChosen = campaign[openingUserGreetingKey] is int;
+    final String key;
+    if (characterId == campaign['primary_npc_id'] && !userChosen) {
+      key = openingGreetingKey;
+    } else if (characterId == campaign['user_character_id']) {
+      // The player's card opens the story when it was chosen, or when the
+      // main NPC's has no greeting.
+      final npc = await cardIn(campaign, campaign['primary_npc_id']);
+      if (!userChosen && chooseCardGreeting(cardGreetings(npc)) != null) {
+        return null;
+      }
+      key = openingUserGreetingKey;
+    } else {
+      return null;
+    }
+    final Object? stored = campaign[key];
+    var chosen = stored is int ? stored : null;
+    if (chosen == null) {
+      // Nothing stored: the campaign opens with the first one written.
+      final greetings = cardGreetings(await cardIn(campaign, characterId));
+      final first = greetings.indexWhere((text) => text.trim().isNotEmpty);
+      if (first < 0 || moves[first] == first) return null;
+      chosen = first;
+    }
+    if (!moves.containsKey(chosen) || moves[chosen] == stored) return null;
+    return (key: key, index: moves[chosen]);
   }
 
   /// Copies the places (#356) and lore (#474) of the campaign card of
@@ -322,6 +378,9 @@ class CampaignCopyStore implements CampaignStore {
   final String campaignId;
   final String characterId;
 
+  /// Where the card's greetings moved in the edit being saved.
+  Map<int, int?> greetingMoves = const {};
+
   /// Nothing here is saved in the library, so nothing is overwritten.
   @override
   Future<List<SameNamedCharacter>> charactersNamed(
@@ -393,6 +452,7 @@ class CampaignCopyStore implements CampaignStore {
     characterId,
     character,
     expectedRole: expectedRole,
+    greetingMoves: greetingMoves,
   );
 
   @override
