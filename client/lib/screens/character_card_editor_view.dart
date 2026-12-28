@@ -26,6 +26,7 @@ class CharacterCardEditorView extends StatelessWidget {
     this.enabled = true,
     this.roleLabel,
     this.onBuildSheet,
+    this.onSheetFromCard,
     super.key,
   }) : onReviewLorebook = null,
        _details = false;
@@ -38,6 +39,7 @@ class CharacterCardEditorView extends StatelessWidget {
   }) : enabled = true,
        roleLabel = null,
        onBuildSheet = null,
+       onSheetFromCard = null,
        _details = true;
 
   final CharacterCardEditor editor;
@@ -52,6 +54,7 @@ class CharacterCardEditorView extends StatelessWidget {
   /// Opens the fifth edition sheet builder (#406). Null hides the Character
   /// sheet section: no SRD rules, or a narrative editor.
   final VoidCallback? onBuildSheet;
+  final VoidCallback? onSheetFromCard;
 
   /// Opens the review of the card's lorebook (#356, #474). Null hides the
   /// Lorebook section: the card has no lorebook entries to review.
@@ -75,6 +78,7 @@ class CharacterCardEditorView extends StatelessWidget {
             enabled: enabled,
             roleLabel: roleLabel ?? editor.slot.label,
             onBuildSheet: onBuildSheet,
+            onSheetFromCard: onSheetFromCard,
           ),
   );
 }
@@ -102,11 +106,13 @@ class _EditorForm extends StatelessWidget {
     required this.enabled,
     required this.roleLabel,
     this.onBuildSheet,
+    this.onSheetFromCard,
   });
   final CharacterCardEditor editor;
   final bool enabled;
   final String roleLabel;
   final VoidCallback? onBuildSheet;
+  final VoidCallback? onSheetFromCard;
 
   /// The stat a sheet derives for [field], for the fields a player may
   /// override in the form.
@@ -172,13 +178,22 @@ class _EditorForm extends StatelessWidget {
           'rules, or fill in the numbers below by hand.',
         ),
         const SizedBox(height: StorybookSpacing.small),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton(
-            key: const Key('build-sheet'),
-            onPressed: enabled ? build : null,
-            child: const Text('Build character sheet'),
-          ),
+        Wrap(
+          spacing: StorybookSpacing.small,
+          runSpacing: StorybookSpacing.small,
+          children: [
+            if (onSheetFromCard case final fromCard?)
+              OutlinedButton(
+                key: const Key('sheet-from-card'),
+                onPressed: enabled ? fromCard : null,
+                child: const Text('Build sheet from card'),
+              ),
+            OutlinedButton(
+              key: const Key('build-sheet'),
+              onPressed: enabled ? build : null,
+              child: const Text('Choose it myself'),
+            ),
+          ],
         ),
       ] else ...[
         Text(_sheetSummary(), key: const Key('sheet-summary')),
