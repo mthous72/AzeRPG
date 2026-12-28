@@ -17,6 +17,7 @@ import 'package:http/testing.dart';
 
 import 'support/campaign_rows.dart';
 import 'support/fakes.dart';
+import 'engine/srd_support.dart' as srd;
 import 'support/memory_database.dart';
 import 'support/message_text.dart';
 import 'support/sse.dart';
@@ -270,6 +271,56 @@ void main() {
       expect((await ari()).conditions, ['poisoned']);
     },
   );
+
+  test('healing that names nothing is asked about once (#1124)', () async {
+    await start();
+    await EncountersStore(database).request(campaignId, on: false);
+    final card = (await database.get('characters', 'user-$campaignId'))!;
+    await database.put('characters', 'user-$campaignId', {
+      ...card,
+      'extensions': {
+        ...card['extensions'] as Map,
+        characterSheetKey: srd.sheet(cls: 'fighter').toJson(),
+      },
+    });
+    final states = EngineStateStore(database);
+    Future<void> hurtAri() => states.saveMechanicalState(
+      campaignId,
+      'user-$campaignId',
+      MechanicalState.validate({
+        'hit_points_current': 1,
+        'hit_points_maximum': 40,
+      }, const EngineEnv()),
+    );
+    Future<int> life() async => (await states.mechanicalState(
+      campaignId,
+      'user-$campaignId',
+    ))!.hitPointsCurrent!;
+    Future<List<String>> warned() async =>
+        savedWarnings((await store().listTurns(campaignId)).last['outcomes']);
+    final healed = reply([
+      {
+        'type': 'mechanical_change',
+        'updates': {'character': 'player', 'change': 'healing'},
+      },
+    ]);
+
+    await hurtAri();
+    await play([healed, '{"healing": [{"size": "small"}]}']);
+    expect(requests, hasLength(2));
+    expect(sent(1), contains('Healed:'));
+    expect(await life(), greaterThan(1));
+    expect(await warned(), isEmpty);
+
+    await hurtAri();
+    await play([healed, '{}']);
+    expect(await life(), 1);
+    expect((await warned()).single, contains(unclearHealingProblem));
+
+    await play([healed, '{"healing": [{"nothing": true}]}']);
+    expect(await life(), 1);
+    expect(await warned(), isEmpty);
+  });
 
   test('a used breath weapon is kept as used on the turn (#1115)', () async {
     await start();

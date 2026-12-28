@@ -1784,6 +1784,7 @@ class DeviceTurnEngine {
     String? opening,
     JudgeReply? judge,
     String? contradicted,
+    ({List<int> asked, String reply})? healing,
   }) async {
     final saves = [?deathSave, ...deathSaves];
     final campaign = context.campaign;
@@ -1799,7 +1800,10 @@ class DeviceTurnEngine {
       );
     }
     // The judge fills in what the story reply left out (#1185).
-    var proposals = reply.proposals;
+    // What the story did not say healed, as answered since (#1124).
+    var proposals = healing == null
+        ? reply.proposals
+        : answeredHealing(reply.proposals, healing.asked, healing.reply);
     if (judge != null) {
       final relationship =
           context.relationship &&
@@ -2534,6 +2538,31 @@ class DeviceTurnEngine {
   /// from the state it left them in, and their row is saved even when no
   /// proposal changes it. A game master story (#847) has no player: its
   /// NPCs are keyed by name and follow the dying rules (`npcsDie`).
+  /// The healing in [proposals] that does not say what heals, to be asked
+  /// about before the turn is saved (#1124), or null when there is none.
+  Future<List<({int index, String name})>?> healingToAsk(
+    TurnContext context,
+    List<Map<String, dynamic>> proposals,
+  ) async {
+    if (context.narrative ||
+        !proposals.any(
+          (proposal) =>
+              proposal['updates'] is Map &&
+              (proposal['updates'] as Map)['change'] ==
+                  MechanicalChangeType.healing,
+        )) {
+      return null;
+    }
+    final loaded = await _look(context).people(const []);
+    if (loaded == null) return null;
+    final unclear = unclearHealing(
+      proposals,
+      loaded.characters,
+      await _look(context).fightersOf(loaded.characters),
+    );
+    return unclear.isEmpty ? null : unclear;
+  }
+
   Future<MechanicalResult?> _mechanics(
     Turn turn,
     TurnContext context,
@@ -2624,19 +2653,22 @@ class DeviceTurnEngine {
           seed: checkSeed('${turn.id}:harm:$index'),
           level: level,
         ),
-        heal: (using, by, caster, index, {paidLevel}) {
+        heal: (using, by, caster, index, {paidLevel, size, missing = 0}) {
           final sheet = fighters[by] ?? const FighterSheet();
           final cost = paidLevel != null || caster == null
               ? HealingCost.none
-              : healingCost(using, caster, sheet);
+              : healingCost(using, caster, sheet, size: size, missing: missing);
           return (
-            amount: rollHealing(
-              using,
-              seed: checkSeed('${turn.id}:heal:$index'),
-              by: sheet,
-              rules: rules,
-              slotLevel: paidLevel ?? cost.slotLevel,
-            ),
+            amount:
+                cost.amount ??
+                rollHealing(
+                  using,
+                  seed: checkSeed('${turn.id}:heal:$index'),
+                  by: sheet,
+                  rules: rules,
+                  slotLevel: paidLevel ?? cost.slotLevel,
+                  size: size,
+                ),
             cost: cost,
           );
         },
