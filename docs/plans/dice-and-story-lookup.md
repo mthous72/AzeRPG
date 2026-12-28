@@ -1,7 +1,7 @@
 # One lookup for the dice and the story
 
-Status: agreed by the owner on 2026-12-28, with the recommendations below. Steps 1 to 4 are built. Steps 5 to 7 are not, and each
-needs a go-ahead. No issue is filed.
+Status: agreed by the owner on 2026-12-28, with the recommendations below. Steps 1 to 5 are built. Steps 6 and 7 are not, and
+each needs a go-ahead. No issue is filed.
 
 ## Outcome
 Before the story is written, the app looks up what the turn needs: who and what is involved, where they are, what they
@@ -144,7 +144,8 @@ Each is its own pull request and leaves the app working.
 3. **One lookup for every roll in the first table.** No change in play: the same turn gives the same dice before and after.
    Built: see [What step 3 found](#what-step-3-found).
 4. **The plan names what to look up**, and those records are sent. Built: see [What step 4 found](#what-step-4-found).
-5. **Kept difficulty.** A lock also follows its box when Standing says the box moved.
+5. **Kept difficulty.** A lock also follows its box when Standing says the box moved. Built: see
+   [What step 5 found](#what-step-5-found).
 6. **Compare models** for the plan and for the story.
 7. **New rolls**, one issue at a time, in the order the owner sets.
 
@@ -191,12 +192,32 @@ Each is its own pull request and leaves the app working.
   several, and its check took the mace from Ari's hand in turns 12 and 24 when the story had not. Its games before this step
   have false gear changes too. There was no paired game without the step, so "fewer contradictions" is not shown.
 
+## What step 5 found
+- **What is asked.** A check also says what it is `against`, by the ID of an obstacle rolled against before or by a short name.
+  For one listed it also says what has `changed` about it. With no change, the engine rolls at the kept difficulty, whatever the
+  reply asks (`client/lib/engine/src/kept_difficulty.dart`). No request is added.
+- **Without it the number drifts.** Asked again about an unchanged obstacle, Qwen4 35B and DeepSeek V4.1 Flash gave another
+  difficulty in 17 of 58 checks. With the question it was 2 of 70, and the engine put both back.
+- **Same, changed or new**, on 25 written cases, 5 times each. DeepSeek: 35 of 35, 27 of 35 and 47 of 47 right. Qwen: 35 of 35,
+  35 of 35 and 51 of 54. DeepSeek misses some changes, and the old difficulty then stays. Qwen twice took a palisade for the
+  cliff below it. The wording was tuned on these cases, so play may be worse.
+- **It must be told never to leave the name out.** With softer wording DeepSeek named 1 of 7 obstacles over the saved story.
+  Now both models name all.
+- **Not asked in a fight.** There it cost a little of the check before an attack: "failing stops the attack" was right in 128 of
+  180 with it and 143 of 180 without on DeepSeek, and 53 and 71 of 180 on Qwen, wherever in the request it was asked.
+- **Worn gear:** Qwen recorded 44 of 48 changes with it and 31 of 32 without, one false change each: too few to tell apart.
+  DeepSeek recorded 16 of 16 with it.
+- **Locks.** A lock keeps its own place, and is also offered wherever its box is: by the record's place, with the player, or named
+  by the last narration (`client/lib/engine/src/moved_locks.dart`). This is shown by tests with simulated replies only.
+- **30 turns played on each model:** no obstacle was tried twice in those games, so they show no harm but not the gain.
+
 ## How it is checked
 Tests written from this run:
 - [x] Mail off in turn 11: the turn 14 Stealth roll has no disadvantage from it, and Undo puts the mail back on.
 - [x] Strongbox in the barracks in turn 4: a plan that names it in turn 19 sends that place to the story.
 - [x] Hedda, with no card, is still upstairs with a splinted leg at turn 30.
-- [ ] The box is moved, then opened: the engine's lock is open.
+- [x] The box is moved, then opened: the engine's lock is open.
+- [x] The stone man stays at 15 until something about it changes, and Undo forgets the change.
 - [x] The same turn gives the same dice in step 3 as before it.
 - [x] And in step 4.
 - [x] A plan reply in today's format still works.

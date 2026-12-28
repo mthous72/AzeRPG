@@ -12,7 +12,8 @@
 //   $env:AZERPG_PLAYTEST_CONFIRM = 'yes'
 //   flutter test tool/playtest/standing_replay_test.dart
 //
-// Also: AZERPG_PLAYTEST_MODEL (default Qwen4 35B), AZERPG_PLAYTEST_OUT.
+// Also: AZERPG_PLAYTEST_MODEL (default Qwen4 35B), AZERPG_PLAYTEST_OUT,
+// AZERPG_PLAYTEST_OBSTACLES (`no` leaves out what a check is against).
 import 'dart:convert';
 import 'dart:io';
 
@@ -51,6 +52,11 @@ void main() {
     );
     final turns = (jsonDecode(File(source).readAsStringSync()) as List)
         .cast<Map<String, dynamic>>();
+    // `no` leaves out the question about what a check is against, to count
+    // whether it changes how often one is asked.
+    final asks = env['AZERPG_PLAYTEST_OBSTACLES'] != 'no';
+    var obstacles = <Obstacle>[];
+    var checks = 0;
     var known = <Standing>[];
     var cost = 0.0;
     var unread = 0;
@@ -68,6 +74,7 @@ void main() {
           aboutRequest(player: 'Ari'),
           fightPlanRequest(allies: ['Ari', 'Brann'], foes: const []),
           unsetHazardRequest(listed: false, player: 'Ari'),
+          if (asks) obstacleRequest(obstacles),
         ].join('\n\n'),
       );
       var reply = '';
@@ -90,6 +97,22 @@ void main() {
         }
       }
       if (decisionReply(reply) == null) unread++;
+      final decision = parseCheckDecision(reply).decision;
+      if (decision != null) {
+        checks++;
+        final one = readObstacle(reply, decision: decision, known: obstacles);
+        if (one != null) {
+          obstacles = [
+            for (final other in obstacles)
+              if (other.name != one.name) other,
+            one,
+          ];
+        }
+        report.writeln(
+          'CHECK turn $n: ${jsonEncode(decisionReply(reply)!['check'])}; '
+          'rolled as ${jsonEncode(one?.json)}',
+        );
+      }
       final changes =
           readStanding(
             reply,
@@ -137,7 +160,7 @@ void main() {
       ..createSync(recursive: true)
       ..writeAsStringSync(
         '# Standing replay: $model\n\n${turns.length - 1} requests, $unread '
-        'not read, \$${cost.toStringAsFixed(4)}.\n\n$report',
+        'not read, $checks checks, \$${cost.toStringAsFixed(4)}.\n\n$report',
       );
     client.close();
   }, timeout: const Timeout(Duration(minutes: 10)));

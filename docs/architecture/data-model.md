@@ -148,6 +148,12 @@ What a character has put on or taken off in the story is in their row's `state` 
 
 Where people and things are, and what lasting condition they are in, with or without a card, is kept on the turns as an outcome of kind `standing` (`client/lib/engine/src/standing.dart`), as hazards and locks are. Its payload's `changed` lists what that turn learned: `name`, `kind` (`person` or `thing`), and, when there is something to say, `where`, `state` and `was` (the name it was recorded under before). `savedStanding` puts the turns' changes together, so Undo, restore and export need nothing of their own, and no row changes. A change replaces the record's condition, and its place when it gives one. The changes come from `standing` in the reply to the check decision, about the narration **before** that turn; with no such reply, from the story's own `standing` proposals. At most 8 are kept a turn. The app drops an entry about the player character, one whose name the narration never used, and one that tells of an armed hazard or a hidden secret the narration did not (ADR-006).
 
+Each record also keeps the place the story was at when it told it, read from the turns, not saved. A kept lock has the place it was set at, and is also listed where its box is now, by these records (`featuresNow` in `client/lib/engine/src/moved_locks.dart`). Nothing of that is saved.
+
+### What a check was against
+
+The `rule_check` outcome of a narrative check may have `obstacle` in its payload: `name`, `difficulty` and, when the difficulty is another than before, `changed` with the reason. A later check against the same obstacle rolls at the kept difficulty unless the check decision says what changed about it (`client/lib/engine/src/kept_difficulty.dart`). This is AzeRPG's own rule. It is absent for a trap, hazard, lock or secret, which keep a difficulty of their own, in a fight, and when the model did not say.
+
 ### Snapshots as changes
 
 From v10 (#564) a campaign keeps one whole engine state, in its latest snapshot's `state`. Each

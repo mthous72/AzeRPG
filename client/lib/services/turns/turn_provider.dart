@@ -353,6 +353,11 @@ class TurnTrace {
   String featureTried = '';
   String? featureRejectionReasons;
 
+  /// How the turn's check got its difficulty: `kept` from the same obstacle
+  /// before in place of the one asked for, `changed` with it, or `as asked`.
+  /// '' with no named obstacle.
+  String obstacle = '';
+
   /// Whether the model's answer on a check could not be read. The turn is
   /// then played without a check.
   bool checkDecisionUnreadable = false;

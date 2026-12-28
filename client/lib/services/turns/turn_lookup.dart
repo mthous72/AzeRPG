@@ -341,7 +341,10 @@ class StoryLookup {
     turns,
     placeKey: placeKey,
   );
-  late final List<Standing> standing = savedStanding(turns);
+  late final List<Standing> standing = savedStanding(turns, placeKey: placeKey);
+
+  /// What checks were rolled against, with the difficulty each keeps.
+  late final List<Obstacle> obstacles = savedObstacles(turns);
 
   /// The foes still up.
   List<Foe> get foes => fight?.standing ?? const [];
@@ -349,11 +352,23 @@ class StoryLookup {
   /// The traps here.
   List<Hazard> get hazardsHere => hazardsAt(hazards, placeId);
 
-  /// The locks still shut here, and the secrets still hidden.
-  List<PlaceFeature> get featuresHere => [
-    for (final one in featuresAt(features, placeId))
-      if (!one.done) one,
-  ];
+  /// The locks and secrets here, with the locks whose box was moved here (see
+  /// `featuresNow`). [standing] are the records as they are now, when this
+  /// turn has changed them.
+  List<PlaceFeature> featuresNear(
+    LocationMap? places, {
+    String? player,
+    List<Standing>? standing,
+    List<PlaceFeature>? features,
+    String said = '',
+  }) => featuresNow(
+    features ?? this.features,
+    placeId: placeId,
+    standing: standing ?? this.standing,
+    places: placeNames(places),
+    player: player,
+    said: said,
+  );
 
   /// What the player has not been told of the traps and secrets: a check
   /// decision is told of those, and a record is not to repeat it (ADR-006).
@@ -364,6 +379,12 @@ class StoryLookup {
       if (one.kind == FeatureKind.secret && !one.done) ...[one.name, one.opens],
   ];
 }
+
+/// The names of each of [places], by its ID.
+Map<String, List<String>> placeNames(LocationMap? places) => {
+  for (final place in places?.locations ?? const <Location>[])
+    place.id: [place.name, ...place.aliases],
+};
 
 /// Runs [read], or gives null when the stored data it reads is in a form
 /// the engine cannot read: the parts of a turn that are extra go on

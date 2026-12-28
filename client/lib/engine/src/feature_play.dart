@@ -42,7 +42,8 @@ String featuresHereText(List<PlaceFeature> here) {
 
 String _listed(PlaceFeature one) =>
     '${one.id}: ${one.name}; ${one.state}'
-    '${one.opens.isEmpty ? '' : '; leads to or holds: ${one.opens}'}';
+    '${one.opens.isEmpty ? '' : '; leads to or holds: ${one.opens}'}'
+    '${one.seen.isEmpty ? '' : '; last seen: ${one.seen}'}';
 
 /// Asks the check decision which of the locks and secrets [here], none open
 /// or found, the action tries. It follows `unsetHazardRequest`, which says
