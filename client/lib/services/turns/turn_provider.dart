@@ -2,6 +2,8 @@ import '../../engine/engine.dart'
     show
         TurnPrompt,
         TurnReply,
+        ItemUse,
+        UseMenu,
         knownTurnProposalTypes,
         locationProposal,
         moveProposal;
@@ -551,6 +553,15 @@ class TurnTrace {
     }.toList()..sort();
     return words.isEmpty ? null : words.take(5).join(',');
   }
+}
+
+/// A provider whose turns can use what the player picks first (#1317).
+abstract interface class UsesProvider {
+  /// What the campaign's player can use now, or null when nothing.
+  Future<UseMenu?> loadUses(String campaignId);
+
+  /// What the turn [turnId] uses, or nothing with null.
+  void chooseUse(String turnId, ItemUse? use);
 }
 
 /// Where one provider mode's turns are generated and kept.

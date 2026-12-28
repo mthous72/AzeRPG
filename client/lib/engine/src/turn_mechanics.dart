@@ -10,7 +10,7 @@ library;
 import 'dart:convert';
 
 import 'award_limits.dart';
-import 'check_decision.dart' show checkAbilities;
+import 'check_decision.dart' show checkAbilities, checkSeed;
 import 'condition_timers.dart';
 import 'context.dart' show ChatMessage;
 import 'conditions.dart';
@@ -22,11 +22,15 @@ import 'fight_round.dart'
     show
         FighterSheet,
         HealingCost,
+        ItemUse,
+        UseOption,
         grantsTemporaryHitPoints,
         healingResource,
         healsWithSlot,
         isHealingPotion,
-        namesHealing;
+        namesHealing,
+        healingCost,
+        rollHealing;
 import 'held_bonuses.dart';
 import 'inventory.dart';
 import 'mechanics.dart';
@@ -521,6 +525,183 @@ List<Map<String, dynamic>> answeredHealing(
   return result;
 }
 
+/// What a healing proposal gives back and costs (see [RolledHarm.heal]),
+/// for the turn [turnId] and the healer [by].
+({int amount, HealingCost cost}) healingDose(
+  String using,
+  FighterSheet by,
+  MechanicalCharacter? caster,
+  int index, {
+  required String turnId,
+  SrdRules? rules,
+  int? paidLevel,
+  Object? size,
+  int missing = 0,
+}) {
+  final cost = paidLevel != null || caster == null
+      ? HealingCost.none
+      : healingCost(using, caster, by, size: size, missing: missing);
+  return (
+    amount:
+        cost.amount ??
+        rollHealing(
+          using,
+          seed: checkSeed('$turnId:heal:$index'),
+          by: by,
+          rules: rules,
+          slotLevel: paidLevel ?? cost.slotLevel,
+          size: size,
+        ),
+    cost: cost,
+  );
+}
+
+/// The characters after the player uses [use], picked before the turn
+/// [turn] was sent (#1317): what it costs is paid and its healing rolled,
+/// the same however often the turn is tried.
+MechanicalResult applyItemUse(
+  ItemUse use,
+  Map<String, MechanicalCharacter> characters, {
+  required String campaignId,
+  required String turnId,
+  required FighterSheet by,
+  SrdRules? rules,
+  EngineEnv env = const EngineEnv(),
+}) {
+  final player = characters[MechanicalTarget.player]!;
+  final turn = Turn.validate({
+    'campaign_id': campaignId,
+    'player_input': '-',
+    'narration': '-',
+    'proposed_updates': [
+      {
+        'type': mechanicalChangeProposal,
+        'payload': {
+          'character': use.target,
+          'change': MechanicalChangeType.healing,
+          'with': use.source,
+          'by': MechanicalTarget.player,
+        },
+        'reason': '${player.name} uses ${use.source}.',
+        'source': engineMechanicalSource,
+      },
+    ],
+  }, env);
+  if (isDown(player.state)) {
+    return MechanicalResult(
+      characters: characters,
+      rejected: [
+        RejectedMechanicalProposal(
+          turn.proposedUpdates.single,
+          '${player.name} cannot act',
+        ),
+      ],
+    );
+  }
+  return applyMechanicalProposals(
+    turn,
+    characters,
+    env: env,
+    harm: RolledHarm(
+      roll: (_, _) => 0,
+      heal: (using, _, caster, index, {paidLevel, size, missing = 0}) =>
+          healingDose(
+            using,
+            by,
+            caster,
+            index,
+            turnId: '$turnId:use',
+            rules: rules,
+            paidLevel: paidLevel,
+            size: size,
+            missing: missing,
+          ),
+    ),
+  );
+}
+
+/// Whether a proposal's [updates] only say again what [use] did (#1317): its
+/// healing, its potion or what it spent.
+bool repeatsUse(
+  Map<dynamic, dynamic> updates,
+  ItemUse use,
+  Map<String, MechanicalCharacter> characters,
+) {
+  String plain(Object? text) =>
+      '${text ?? ''}'.trim().toLowerCase().replaceAll(RegExp(r'[\s_-]+'), ' ');
+  final named = updates['character'];
+  final who = named is String ? _target(characters, named) : null;
+  final source = plain(use.source);
+  return switch (updates['change']) {
+    MechanicalChangeType.healing =>
+      who == _target(characters, use.target) &&
+          updates['size'] == null &&
+          (plain(updates['with']) == source ||
+              !namesHealing('${updates['with'] ?? ''}')),
+    itemUsedChange || itemLostChange => plain(updates['item']) == source,
+    resourceSpentChange =>
+      (healsWithSlot(use.source) &&
+              plain(updates['resource']).contains('slot')) ||
+          (healingResource(use.source) != null &&
+              plain(updates['resource']) == plain(healingResource(use.source))),
+    _ => false,
+  };
+}
+
+/// The kind of the outcome a turn keeps of what the player used (#1317).
+const itemUseOutcomeKind = 'item_use';
+
+/// What the player of the turn saved with [outcomes] used, or null.
+ItemUse? savedItemUse(Object? outcomes) {
+  final payload = _itemUsePayload(outcomes);
+  return switch ((payload?['source'], payload?['target'])) {
+    (final String source, final String target) => ItemUse(source, target),
+    _ => null,
+  };
+}
+
+/// What using it did, in the words the player was shown.
+List<String> savedItemUseLines(Object? outcomes) => [
+  if (_itemUsePayload(outcomes)?['lines'] case final List lines)
+    for (final line in lines)
+      if (line is String) line,
+];
+
+Map<dynamic, dynamic>? _itemUsePayload(Object? outcomes) {
+  if (outcomes is! List) return null;
+  for (final outcome in outcomes) {
+    if (outcome is Map && outcome['kind'] == itemUseOutcomeKind) {
+      final payload = outcome['payload'];
+      return payload is Map ? payload : null;
+    }
+  }
+  return null;
+}
+
+/// Tells the story what the player used, already done (#1317), by the [done]
+/// lines, or why it could not be, by the [refused] ones.
+String usedInstruction(List<String> done, [List<String> refused = const []]) =>
+    '[used]\n'
+    '${[...done, ...refused].join('\n')}\n'
+    '${done.isEmpty ? 'It did not happen. Narrate it that way.' : 'This is done: narrate it as it happened. Do not propose this healing, the item or what it spent again, and state no number.'}';
+
+/// What a player can use before a turn, and who else it can be for.
+class UseMenu {
+  const UseMenu({
+    required this.options,
+    required this.self,
+    this.others = const [],
+  });
+
+  final List<UseOption> options;
+
+  /// The player character's name.
+  final String self;
+
+  /// The campaign's other characters.
+  final List<String> others;
+}
+
 /// How bad harm outside an attack may be.
 const harmSeverities = ['minor', 'serious', 'deadly'];
 
@@ -599,6 +780,9 @@ MechanicalResult applyMechanicalProposals(
   // What a condition's saving throw is rolled with (#1123); none is rolled
   // without it.
   ConditionSaves? saves,
+  // What the player picked to use, already applied: the story's own word of
+  // it is passed over (#1317).
+  ItemUse? used,
 }) {
   final dying = dyingTargets(characters, npcsDie: npcsDie);
   final current = Map.of(characters);
@@ -744,6 +928,9 @@ MechanicalResult applyMechanicalProposals(
         });
       }
       void Function()? pay;
+      if (used != null && repeatsUse(proposal.payload, used, current)) {
+        return false;
+      }
       if (paidByHealing(proposal)) return false;
       if (harm != null && kind == MechanicalChangeType.healing) {
         final using = proposal.payload['with'];
