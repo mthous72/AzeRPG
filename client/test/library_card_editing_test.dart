@@ -14,6 +14,7 @@ import 'package:azerpg_client/services/characters/character_card_editor.dart';
 import 'package:azerpg_client/services/characters/character_card_png.dart';
 import 'package:azerpg_client/services/characters/character_library_service.dart';
 import 'package:azerpg_client/services/characters/library_edit_store.dart';
+import 'package:azerpg_client/services/picked_file.dart';
 import 'package:azerpg_client/services/characters/lorebook_review.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -381,6 +382,26 @@ void main() {
       expect(await db.list('characters'), hasLength(3));
     });
 
+    test(
+      'a new card saved over a same-named one changes no campaign',
+      () async {
+        final card = await seed({});
+        final store = LibraryEditStore(
+          LocalCampaignStore.fromDatabase(db),
+          CharacterLibraryService(db),
+        );
+
+        expect(await store.charactersNamed('Edrin', 'npc'), hasLength(1));
+        await store.saveCharacter(
+          character: {...card, 'description': 'New.'},
+          expectedRole: 'npc',
+        );
+
+        expect((await db.get('characters', 'npc-c'))!['description'], 'New.');
+        expect(await CampaignCards(db).card('c', 'npc-c'), card);
+      },
+    );
+
     Future<int?> openingAfter(
       Map<String, dynamic> campaign,
       void Function(CharacterCardEditor editor) change,
@@ -423,6 +444,57 @@ void main() {
   });
 
   group('the Characters page', () {
+    for (final advanced in [true, false]) {
+      testWidgets('adds a card from a file, advanced $advanced', (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = const Size(380, 800)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final db = MemoryDatabase();
+        final bytes = utf8.encode(jsonEncode(_file('2')));
+        await tester.pumpWidget(
+          MaterialApp(
+            home: CharacterLibraryPage(
+              library: CharacterLibraryService(db),
+              campaignStore: LocalCampaignStore.fromDatabase(db),
+              advancedFeatures: advanced,
+              pickFile: () async => PickedFile(
+                name: 'mara.json',
+                size: bytes.length,
+                bytes: bytes,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        Future<void> tap(Finder finder) async {
+          await tester.ensureVisible(finder);
+          await tester.pumpAndSettle();
+          await tester.tap(finder);
+          await tester.pumpAndSettle();
+        }
+
+        await tap(find.byKey(const Key('library-add-npc')));
+        if (advanced) await tap(find.text('Import character card'));
+        // The card's lorebook review.
+        final skip = find.text('Skip');
+        if (skip.evaluate().isNotEmpty) await tap(skip.last);
+        await tap(
+          find.text(advanced ? 'Save character' : 'Use this character'),
+        );
+
+        final rows = await tester.runAsync(() => db.list('characters'));
+        expect(rows!.single['name'], 'Mara');
+        expect(rows.single['role'], 'npc');
+        expect(cardGreetings(rows.single), hasLength(3));
+        expect(find.byKey(const Key('library-add-npc')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('edits greetings and entries on a phone', (tester) async {
       tester.view
         ..physicalSize = const Size(380, 800)

@@ -2,17 +2,19 @@ import '../campaigns/campaign_store.dart';
 import 'character_card.dart';
 import 'character_library_service.dart';
 
-/// A [CampaignStore] whose saveCharacter saves over the library character
-/// [characterId] without changing any campaign (#1311); everything else is
-/// [inner]'s. Given to CharacterSetupPage when editing from the library, so
-/// Import, Randomize and Generate, which replace the draft, still save over
-/// that character.
+/// A [CampaignStore] whose saveCharacter writes the library without changing
+/// any campaign (#1311); everything else is [inner]'s. Given to
+/// CharacterSetupPage from the library.
+///
+/// With [characterId], saving goes over that character, so Import, Randomize
+/// and Generate, which replace the draft, still save over it. Without, a new
+/// character is added (#1320).
 class LibraryEditStore implements CampaignStore {
-  LibraryEditStore(this.inner, this.library, this.characterId);
+  LibraryEditStore(this.inner, this.library, [this.characterId]);
 
   final CampaignStore inner;
   final CharacterLibraryService library;
-  final String characterId;
+  final String? characterId;
 
   @override
   Future<SavedCharacter> saveCharacter({
@@ -28,16 +30,24 @@ class LibraryEditStore implements CampaignStore {
     if (name is! String || isUnnamedCharacter(name)) {
       throw const CampaignApiException('Character name is required');
     }
-    return SavedCharacter(await library.update(characterId, character));
+    // A new character saved over a same-named one has that one's ID.
+    final id = characterId ?? character['id'];
+    if (id is! String) {
+      return inner.saveCharacter(
+        character: character,
+        expectedRole: expectedRole,
+      );
+    }
+    return SavedCharacter(await library.update(id, character));
   }
 
   /// A rename never offers to overwrite another character: that would leave
-  /// this one unchanged.
+  /// this one unchanged. A new character is asked about as anywhere else.
   @override
   Future<List<SameNamedCharacter>> charactersNamed(
     String name,
     String role,
-  ) async => const [];
+  ) async => characterId == null ? inner.charactersNamed(name, role) : const [];
 
   @override
   Future<CharacterCard> previewCharacter({

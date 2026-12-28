@@ -256,6 +256,10 @@ same checks (`client/lib/screens/campaign_character_editing.dart`,
 
 ## Editing a saved character (#1311)
 
+**Add NPC** and **Add player character** on **Tools › Characters** bring a new card in from a file
+or link (with Advanced features on, you can also write one). Saving over a same-named character
+changes no campaign (#1320).
+
 **Tools › Characters** opens a saved character in the card editor: tap its row (a wide window also
 has an edit button). Besides the fields the campaign editor already had, the editor, in both
 places, has:

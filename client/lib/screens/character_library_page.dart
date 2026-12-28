@@ -13,6 +13,7 @@ import '../services/characters/character_card_png.dart';
 import '../services/characters/character_library_service.dart';
 import '../services/characters/library_edit_store.dart';
 import '../services/characters/lorebook_suggester.dart';
+import '../services/picked_file.dart';
 import '../services/settings/favorite_characters_store.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
@@ -25,8 +26,8 @@ import 'widgets/messages.dart';
 import 'widgets/save_file.dart';
 import 'widgets/selection_mode.dart';
 
-/// The characters saved on this device (#561): search them, edit one
-/// (#1311, with [campaignStore]), delete one no campaign uses, and export one
+/// The characters saved on this device (#561): search them, add (#1320) or
+/// edit one (#1311, with [campaignStore]), delete one no campaign uses, and export one
 /// as a JSON or PNG card. With
 /// [cardCharacters], find the characters a saved card describes and save
 /// them as characters of their own (#785).
@@ -40,10 +41,12 @@ class CharacterLibraryPage extends StatefulWidget {
     this.repairer,
     this.lorebookSuggester,
     this.cardLinks,
+    this.pickFile,
+    this.advancedFeatures = true,
     super.key,
   });
 
-  /// Reads the cards imported while editing; null hides editing.
+  /// Reads imported cards; null hides adding and editing.
   final CampaignStore? campaignStore;
 
   /// The editor's model helpers, as on the New campaign page.
@@ -51,6 +54,12 @@ class CharacterLibraryPage extends StatefulWidget {
   final CardRepairer? repairer;
   final LorebookSuggester? lorebookSuggester;
   final CardLinkImporter? cardLinks;
+
+  /// Picks a card file; the platform's picker when null.
+  final Future<PickedFile?> Function()? pickFile;
+
+  /// Off, a new character is import-only, as elsewhere (#433).
+  final bool advancedFeatures;
 
   final CharacterLibraryService library;
 
@@ -246,6 +255,32 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
     }
   }
 
+  /// Adds a new character to the library (#1320), from a card or, with
+  /// advanced features, written here.
+  Future<void> _add(CampaignStore store, CharacterRole role) async {
+    final saved = await Navigator.of(context).push<SavedCharacter>(
+      MaterialPageRoute(
+        builder: (_) => CharacterSetupPage(
+          campaignStore: LibraryEditStore(store, widget.library),
+          role: role,
+          generator: widget.generator,
+          repairer: widget.repairer,
+          lorebookSuggester: widget.lorebookSuggester,
+          cardCharacters: widget.cardCharacters,
+          cardLinks: widget.cardLinks,
+          pickFile: widget.pickFile,
+          advancedFeatures: widget.advancedFeatures,
+          attachLabel: 'Save character',
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await _load();
+    if (saved != null && mounted) {
+      context.showMessage('Saved ${saved.name}.');
+    }
+  }
+
   static String _roleLabel(LibraryCharacter character) =>
       switch (character.character.role) {
         'user' => 'Player character',
@@ -313,6 +348,27 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
           'Delete one no campaign uses, or export one as a card to import '
           'again.',
         ),
+        if (widget.campaignStore case final store?) ...[
+          const SizedBox(height: StorybookSpacing.medium),
+          Wrap(
+            spacing: StorybookSpacing.small,
+            runSpacing: StorybookSpacing.small,
+            children: [
+              FilledButton.icon(
+                key: const Key('library-add-npc'),
+                onPressed: () => _add(store, CharacterRole.npc),
+                icon: const Icon(Icons.person_add_alt),
+                label: const Text('Add NPC'),
+              ),
+              OutlinedButton.icon(
+                key: const Key('library-add-player'),
+                onPressed: () => _add(store, CharacterRole.user),
+                icon: const Icon(Icons.person_add_alt),
+                label: const Text('Add player character'),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: StorybookSpacing.medium),
         TextField(
           key: const Key('library-search'),

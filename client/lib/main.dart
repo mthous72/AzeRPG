@@ -850,14 +850,17 @@ class _CampaignsPageState extends State<CampaignsPage> {
   void _openCharacters(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => CharacterLibraryPage(
-          library: services.characterLibrary,
-          cardCharacters: services.cardCharacters,
-          saveFile: widget.saveBundle,
-          campaignStore: services.campaignStore,
-          generator: services.characterGenerator,
-          repairer: services.cardRepairer,
-          lorebookSuggester: services.lorebookSuggester,
+        builder: (_) => _followingAdvanced(
+          (advanced) => CharacterLibraryPage(
+            library: services.characterLibrary,
+            cardCharacters: services.cardCharacters,
+            saveFile: widget.saveBundle,
+            campaignStore: services.campaignStore,
+            generator: services.characterGenerator,
+            repairer: services.cardRepairer,
+            lorebookSuggester: services.lorebookSuggester,
+            advancedFeatures: advanced,
+          ),
         ),
       ),
     );
