@@ -800,13 +800,12 @@
     "Hound attacks Ari with Bite: 11 + 5 = 16 against armor class 12, a hit for 8 piercing and 2 fire damage. Ari takes 10 damage (19/44 hit points).",
     "Wolf attacks Mara with Bite: 10 + 4 = 14 against armor class 12, a hit for 3 piercing damage. Mara takes 3 damage (8/11 hit points).",
     "Ogre attacks Edrin with Greatclub: 15 + 6 = 21 against armor class 13, a hit for 10 bludgeoning damage. Edrin takes 10 damage (11/21 hit points).",
-    "Bandit attacks Edrin with Light Crossbow: 2 + 3 = 5 against armor class 13, a miss.",
-    "Ari takes a long rest: hit points, hit dice, spell slots and resources restored."
+    "Bandit attacks Edrin with Light Crossbow: 2 + 3 = 5 against armor class 13, a miss."
    ],
    "after": {
     "Ari": {
      "armor_class": 12,
-     "hit_points_current": 44,
+     "hit_points_current": 19,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -847,18 +846,17 @@
    "turn": 23,
    "shown": [
     "Ari now has Shield equipped.",
-    "Hound attacks Ari with Fire Breath: dexterity save 12 + 1 = 13 against 12, saved. 6 fire damage. Ari takes 6 damage (38/44 hit points).",
+    "Hound attacks Ari with Fire Breath: dexterity save 12 + 1 = 13 against 12, saved. 6 fire damage. Ari takes 6 damage (13/44 hit points).",
     "Hound attacks Edrin with Fire Breath: dexterity save 9 + 4 = 13 against 12, saved. 6 fire damage. Edrin takes 6 damage (5/21 hit points).",
     "Hound attacks Mara with Fire Breath: dexterity save 5 + 0 = 5 against 12, failed. 13 fire damage. Mara takes 13 damage and falls unconscious (0/11 hit points).",
     "Wolf attacks Edrin with Bite: 20 + 4 = 24 against armor class 13, a critical hit for 10 piercing damage. Edrin takes 10 damage and falls unconscious (0/21 hit points).",
-    "Ogre attacks Ari with Greatclub: 8 + 6 = 14 against armor class 14, a hit for 11 bludgeoning damage. Ari takes 11 damage (27/44 hit points).",
-    "Bandit attacks Ari with Light Crossbow: 2 + 3 = 5 against armor class 14, a miss.",
-    "Ari takes a long rest: hit points, hit dice, spell slots and resources restored."
+    "Ogre attacks Ari with Greatclub: 8 + 6 = 14 against armor class 14, a hit for 11 bludgeoning damage. Ari takes 11 damage (2/44 hit points).",
+    "Bandit attacks Ari with Light Crossbow: 2 + 3 = 5 against armor class 14, a miss."
    ],
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 44,
+     "hit_points_current": 2,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -903,23 +901,24 @@
    "turn": 24,
    "shown": [
     "Ari no longer has Shield equipped.",
-    "Hound attacks Ari with Bite: 7 + 5 = 12 against armor class 12, a hit for 5 piercing and 3 fire damage. Ari takes 8 damage (36/44 hit points).",
-    "Hound attacks Ari with Bite: 2 + 5 = 7 against armor class 12, a miss.",
+    "Hound attacks Ari with Bite: 7 + 5 = 12 against armor class 12, a hit for 5 piercing and 3 fire damage. Ari takes 8 damage and falls unconscious (0/44 hit points), dying.",
+    "Hound attacks Edrin with Bite: 2 + 5 = 7 against armor class 13, a miss.",
     "Wolf attacks Edrin with Bite: 3 + 4 = 7 against armor class 13, a miss.",
-    "Ogre attacks Ari with Greatclub: 1 + 6 = 7 against armor class 12, a miss.",
-    "Bandit attacks Ari with Light Crossbow: 6 + 3 = 9 against armor class 12, a miss.",
-    "Ari takes a long rest: hit points, hit dice, spell slots and resources restored.",
-    "The fight is over."
+    "Ogre attacks Edrin with Greatclub: 6 + 6 = 12 against armor class 13, a miss.",
+    "Bandit attacks Edrin with Light Crossbow: 16 + 3 = 19 against armor class 13, a hit for 4 piercing damage. Edrin takes 4 damage (17/21 hit points)."
    ],
    "after": {
     "Ari": {
      "armor_class": 12,
-     "hit_points_current": 44,
+     "hit_points_current": 0,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
      },
-     "conditions": [],
+     "conditions": [
+      "unconscious"
+     ],
+     "death_save_failures": 0,
      "gear_worn": {
       "chain mail": true,
       "longbow": true,
@@ -929,7 +928,7 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 17,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
@@ -942,18 +941,31 @@
      "hit_points_current": 11,
      "resources": {},
      "conditions": []
-    }
+    },
+    "foes": [
+     "Bandit: 11/11 hit points",
+     "Wolf: 11/11 hit points",
+     "Ogre: 59/68 hit points",
+     "Hound: 40/58 hit points"
+    ]
    }
   },
   {
    "turn": 25,
    "shown": [
-    "Ari now has Shield equipped."
+    "Ari now has Shield equipped.",
+    "Hound attacks Ari with Fire Breath: dexterity save 1 + 1 = 2 against 12, failed. 20 fire damage. Ari takes 20 damage (24/44 hit points).",
+    "Hound attacks Edrin with Fire Breath: dexterity save 19 + 4 = 23 against 12, saved. 10 fire damage. Edrin takes 10 damage (7/21 hit points).",
+    "Hound attacks Mara with Fire Breath: dexterity save 15 + 0 = 15 against 12, saved. 10 fire damage. Mara takes 10 damage (1/11 hit points).",
+    "Wolf attacks Edrin with Bite: 7 + 4 = 11 against armor class 13, a miss.",
+    "Ogre attacks Edrin with Greatclub: 19 + 6 = 25 against armor class 13, a hit for 7 bludgeoning damage. Edrin takes 7 damage and falls unconscious (0/21 hit points).",
+    "Bandit attacks Ari with Light Crossbow: 9 + 3 = 12 against armor class 14, a miss.",
+    "The fight is over."
    ],
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 44,
+     "hit_points_current": 24,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -968,17 +980,19 @@
     },
     "Edrin": {
      "armor_class": 13,
-     "hit_points_current": 21,
+     "hit_points_current": 0,
      "resources": {
       "spell_slots_1": 4,
       "spell_slots_2": 2,
       "bardic_inspiration": 3
      },
-     "conditions": []
+     "conditions": [
+      "unconscious"
+     ]
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     }
@@ -987,7 +1001,8 @@
   {
    "turn": 26,
    "shown": [
-    "Ari no longer has Shield equipped."
+    "Ari no longer has Shield equipped.",
+    "Ari takes a long rest: hit points, hit dice, spell slots and resources restored."
    ],
    "after": {
     "Ari": {
@@ -1017,7 +1032,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     }
@@ -1056,7 +1071,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     }
@@ -1095,7 +1110,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     }
@@ -1134,7 +1149,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     }
@@ -1173,7 +1188,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     }
@@ -1212,7 +1227,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     }
@@ -1253,7 +1268,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     },
@@ -1267,13 +1282,12 @@
    "shown": [
     "Ari now has Shield equipped.",
     "Brown Bear attacks Ari with Bite: 20 + 5 = 25 against armor class 14, a critical hit for 14 piercing damage. Ari takes 14 damage (30/44 hit points).",
-    "Brown Bear attacks Ari with Claw: 11 + 5 = 16 against armor class 14, a hit for 7 slashing damage. Ari takes 7 damage (23/44 hit points).",
-    "Ari takes a long rest: hit points, hit dice, spell slots and resources restored."
+    "Brown Bear attacks Ari with Claw: 11 + 5 = 16 against armor class 14, a hit for 7 slashing damage. Ari takes 7 damage (23/44 hit points)."
    ],
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 44,
+     "hit_points_current": 23,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -1298,7 +1312,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     },
@@ -1312,13 +1326,12 @@
    "shown": [
     "Ari no longer has Shield equipped.",
     "Brown Bear attacks Ari with Bite: 4 + 5 = 9 against armor class 12, a miss.",
-    "Brown Bear attacks Ari with Claw: 20 + 5 = 25 against armor class 12, a critical hit for 9 slashing damage. Ari takes 9 damage (35/44 hit points).",
-    "Ari takes a long rest: hit points, hit dice, spell slots and resources restored."
+    "Brown Bear attacks Ari with Claw: 20 + 5 = 25 against armor class 12, a critical hit for 9 slashing damage. Ari takes 9 damage (14/44 hit points)."
    ],
    "after": {
     "Ari": {
      "armor_class": 12,
-     "hit_points_current": 44,
+     "hit_points_current": 14,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -1343,7 +1356,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     },
@@ -1356,19 +1369,21 @@
    "turn": 35,
    "shown": [
     "Ari now has Shield equipped.",
-    "Brown Bear attacks Ari with Bite: 9 + 5 = 14 against armor class 14, a hit for 8 piercing damage. Ari takes 8 damage (36/44 hit points).",
-    "Brown Bear attacks Ari with Claw: 12 + 5 = 17 against armor class 14, a hit for 6 slashing damage. Ari takes 6 damage (30/44 hit points).",
-    "Ari takes a long rest: hit points, hit dice, spell slots and resources restored."
+    "Brown Bear attacks Ari with Bite: 9 + 5 = 14 against armor class 14, a hit for 8 piercing damage. Ari takes 8 damage (6/44 hit points).",
+    "Brown Bear attacks Ari with Claw: 12 + 5 = 17 against armor class 14, a hit for 6 slashing damage. Ari takes 6 damage and falls unconscious (0/44 hit points), dying."
    ],
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 44,
+     "hit_points_current": 0,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
      },
-     "conditions": [],
+     "conditions": [
+      "unconscious"
+     ],
+     "death_save_failures": 0,
      "gear_worn": {
       "chain mail": true,
       "longbow": true,
@@ -1388,7 +1403,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     },
@@ -1402,8 +1417,7 @@
    "shown": [
     "Ari no longer has Shield equipped.",
     "Brown Bear attacks Ari with Bite: 4 + 5 = 9 against armor class 12, a miss.",
-    "Brown Bear attacks Ari with Claw: 5 + 5 = 10 against armor class 12, a miss.",
-    "The fight is over."
+    "Brown Bear attacks Ari with Claw: 5 + 5 = 10 against armor class 12, a miss."
    ],
    "after": {
     "Ari": {
@@ -1433,16 +1447,22 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
-    }
+    },
+    "foes": [
+     "Brown Bear: 22/22 hit points"
+    ]
    }
   },
   {
    "turn": 37,
    "shown": [
-    "Ari now has Shield equipped."
+    "Ari now has Shield equipped.",
+    "Brown Bear attacks Ari with Bite: 5 + 5 = 10 against armor class 14, a miss.",
+    "Brown Bear attacks Ari with Claw: 7 + 5 = 12 against armor class 14, a miss.",
+    "The fight is over."
    ],
    "after": {
     "Ari": {
@@ -1472,7 +1492,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     }
@@ -1513,7 +1533,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     },
@@ -1562,7 +1582,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     },
@@ -1613,7 +1633,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     },
@@ -1662,7 +1682,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     },
@@ -1711,7 +1731,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     },
@@ -1759,7 +1779,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     },
@@ -1805,7 +1825,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     },
@@ -1853,7 +1873,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     }
@@ -1893,7 +1913,7 @@
     },
     "Mara": {
      "armor_class": 12,
-     "hit_points_current": 11,
+     "hit_points_current": 1,
      "resources": {},
      "conditions": []
     }
@@ -2753,13 +2773,12 @@
     "Hound attacks Ari with Fire Breath: dexterity save 14 + 1 = 15 against 12, saved. 8 fire damage. Ari takes 8 damage (36/44 hit points).",
     "Hound attacks Mara with Fire Breath: dexterity save 6 + 0 = 6 against 12, failed. 17 fire damage. Mara takes 17 damage and dies.",
     "Wolf attacks Ari with Bite: 6 + 4 = 10 against armor class 14, a miss.",
-    "Ari takes a long rest: hit points, hit dice, spell slots and resources restored.",
     "The fight is over."
    ],
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 44,
+     "hit_points_current": 36,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -2796,7 +2815,8 @@
   {
    "turn": 24,
    "shown": [
-    "Ari no longer has Shield equipped."
+    "Ari no longer has Shield equipped.",
+    "Ari takes a long rest: hit points, hit dice, spell slots and resources restored."
    ],
    "after": {
     "Ari": {
@@ -2919,13 +2939,12 @@
    "turn": 27,
    "shown": [
     "Ari now has Shield equipped.",
-    "Swarm of Bats attacks Ari with Bites: 16 + 4 = 20 against armor class 14, a hit for 4 piercing damage. Ari takes 4 damage (40/44 hit points).",
-    "Ari takes a long rest: hit points, hit dice, spell slots and resources restored."
+    "Swarm of Bats attacks Ari with Bites: 16 + 4 = 20 against armor class 14, a hit for 4 piercing damage. Ari takes 4 damage (40/44 hit points)."
    ],
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 44,
+     "hit_points_current": 40,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -2963,13 +2982,12 @@
    "turn": 28,
    "shown": [
     "Ari no longer has Shield equipped.",
-    "Swarm of Bats attacks Ari with Bites: 12 + 4 = 16 against armor class 12, a hit for 4 piercing damage. Ari takes 4 damage (40/44 hit points).",
-    "Ari takes a long rest: hit points, hit dice, spell slots and resources restored."
+    "Swarm of Bats attacks Ari with Bites: 12 + 4 = 16 against armor class 12, a hit for 4 piercing damage. Ari takes 4 damage (36/44 hit points)."
    ],
    "after": {
     "Ari": {
      "armor_class": 12,
-     "hit_points_current": 44,
+     "hit_points_current": 36,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -3007,13 +3025,12 @@
    "turn": 29,
    "shown": [
     "Ari now has Shield equipped.",
-    "Swarm of Bats attacks Ari with Bites: 18 + 4 = 22 against armor class 14, a hit for 4 piercing damage. Ari takes 4 damage (40/44 hit points).",
-    "Ari takes a long rest: hit points, hit dice, spell slots and resources restored."
+    "Swarm of Bats attacks Ari with Bites: 18 + 4 = 22 against armor class 14, a hit for 4 piercing damage. Ari takes 4 damage (32/44 hit points)."
    ],
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 44,
+     "hit_points_current": 32,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -3051,14 +3068,13 @@
    "turn": 30,
    "shown": [
     "Ari no longer has Shield equipped.",
-    "Swarm of Bats attacks Ari with Bites: 17 + 4 = 21 against armor class 12, a hit for 6 piercing damage. Ari takes 6 damage (38/44 hit points).",
-    "Ari takes a long rest: hit points, hit dice, spell slots and resources restored.",
+    "Swarm of Bats attacks Ari with Bites: 17 + 4 = 21 against armor class 12, a hit for 6 piercing damage. Ari takes 6 damage (26/44 hit points).",
     "The fight is over."
    ],
    "after": {
     "Ari": {
      "armor_class": 12,
-     "hit_points_current": 44,
+     "hit_points_current": 26,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -3099,7 +3115,7 @@
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 44,
+     "hit_points_current": 26,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -3138,7 +3154,7 @@
    "after": {
     "Ari": {
      "armor_class": 12,
-     "hit_points_current": 44,
+     "hit_points_current": 26,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -3177,7 +3193,7 @@
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 44,
+     "hit_points_current": 26,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -3216,7 +3232,7 @@
    "after": {
     "Ari": {
      "armor_class": 12,
-     "hit_points_current": 44,
+     "hit_points_current": 26,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -3257,7 +3273,7 @@
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 44,
+     "hit_points_current": 26,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -3307,7 +3323,7 @@
    "after": {
     "Ari": {
      "armor_class": 12,
-     "hit_points_current": 44,
+     "hit_points_current": 26,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -3363,7 +3379,7 @@
    "after": {
     "Ari": {
      "armor_class": 14,
-     "hit_points_current": 44,
+     "hit_points_current": 26,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -3415,7 +3431,7 @@
    "after": {
     "Ari": {
      "armor_class": 12,
-     "hit_points_current": 44,
+     "hit_points_current": 26,
      "resources": {
       "second_wind": 3,
       "action_surge": 1
@@ -3462,17 +3478,11 @@
    "shown": [
     "Death save: 14, a success (1 success, 0 failures).",
     "Scout 1 attacks Edrin with Longbow: 10 + 4 = 14 against armor class 13, a hit for 7 piercing damage. Edrin takes 7 damage and falls unconscious (0/21 hit points), dying.",
-    "Scout 1 attacks Ari with Longbow: 20 + 4 = 24 against armor class 12, a critical hit for 15 piercing damage. Ari takes 15 damage (29/44 hit points).",
+    "Scout 1 attacks Ari with Longbow: 20 + 4 = 24 against armor class 12, a critical hit for 15 piercing damage. Ari takes 15 damage (11/44 hit points).",
     "Scout 2 attacks Ari with Longbow: 1 + 4 = 5 against armor class 12, a miss.",
-    "Scout 2 attacks Ari with Longbow: 9 + 4 = 13 against armor class 12, a hit for 8 piercing damage. Ari takes 8 damage (21/44 hit points).",
+    "Scout 2 attacks Ari with Longbow: 9 + 4 = 13 against armor class 12, a hit for 8 piercing damage. Ari takes 8 damage (3/44 hit points).",
     "Scout 3 attacks Ari with Longbow: 5 + 4 = 9 against armor class 12, a miss.",
-    "Scout 3 attacks Ari with Longbow: 19 + 4 = 23 against armor class 12, a hit for 4 piercing damage. Ari takes 4 damage (17/44 hit points).",
-    "Pseudodragon 1 attacks Ari with Bite: 3 + 4 = 7 against armor class 12, a miss.",
-    "Pseudodragon 1 attacks Ari with Bite: 8 + 4 = 12 against armor class 12, a hit for 4 piercing damage. Ari takes 4 damage (13/44 hit points).",
-    "Pseudodragon 2 attacks Ari with Bite: 13 + 4 = 17 against armor class 12, a hit for 4 piercing damage. Ari takes 4 damage (9/44 hit points).",
-    "Pseudodragon 2 attacks Ari with Bite: 5 + 4 = 9 against armor class 12, a miss.",
-    "Pseudodragon 3 attacks Ari with Bite: 18 + 4 = 22 against armor class 12, a hit for 3 piercing damage. Ari takes 3 damage (6/44 hit points).",
-    "Pseudodragon 3 attacks Ari with Bite: 19 + 4 = 23 against armor class 12, a hit for 6 piercing damage. Ari takes 6 damage and falls unconscious (0/44 hit points), dying."
+    "Scout 3 attacks Ari with Longbow: 19 + 4 = 23 against armor class 12, a hit for 4 piercing damage. Ari takes 4 damage and falls unconscious (0/44 hit points), dying."
    ],
    "after": {
     "Ari": {

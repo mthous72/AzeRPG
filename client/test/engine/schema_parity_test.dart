@@ -73,6 +73,7 @@ const _deviceOnly = {
   'MechanicalState.temporary_hit_points',
   'MechanicalState.gear_worn',
   'MechanicalState.condition_timers',
+  'MechanicalState.long_rest_ended',
   'NPCState.current_activity',
   'NPCState.pursuit',
   'NPCStateUpdates.current_activity',
