@@ -617,11 +617,16 @@ FightRound rollRound(
               condition,
         ];
         final cover = save == 'dexterity' ? coverOf(to) : 0;
-        final die = random.randint(1, 20);
-        final helped = fails.isEmpty
-            ? help(to, form.dc - die - bonus - cover)
-            : null;
-        final total = die + bonus + cover + (helped?.amount ?? 0);
+        // Restrained: the lower of two on a Dexterity save (#1123).
+        final held = save == 'dexterity' && _has(target, 'restrained');
+        final first = random.randint(1, 20);
+        final die = held ? math.min(first, random.randint(1, 20)) : first;
+        final tired = engineRules.exhaustionPenalty
+            ? 2 * _exhaustion(target)
+            : 0;
+        final added = bonus + cover - tired;
+        final helped = fails.isEmpty ? help(to, form.dc - die - added) : null;
+        final total = die + added + (helped?.amount ?? 0);
         final saved = fails.isEmpty && total >= form.dc;
         final amount = !saved
             ? full
@@ -633,7 +638,7 @@ FightRound rollRound(
           to,
           left,
           '${using(target.name)}: $save save '
-          '${fails.isEmpty ? '$die ${_plus(bonus + cover)}${_helped(helped)} = $total against ${form.dc}, ${saved ? 'saved' : 'failed'}' : 'failed (${fails.first})'}. '
+          '${fails.isEmpty ? '$die ${_plus(added)}${_helped(helped)} = $total against ${form.dc}, ${saved ? 'saved' : 'failed'}${held ? ', with disadvantage' : ''}' : 'failed (${fails.first})'}. '
           '${amount == 0 ? 'No damage.' : '$amount ${form.type} damage.$why'}',
         );
       }
@@ -670,13 +675,21 @@ FightRound rollRound(
       final bonus = form.toHit! - 2 * _exhaustion(who);
       final cover = coverOf(to);
       final armor = _armorClass(now[to]!, foes[to], sheets[to]) + cover;
-      final critical = die == 20;
+      final natural = die == 20;
       // A natural 1 misses whatever is added.
-      final helped = critical || die == 1
+      final helped = natural || die == 1
           ? null
           : help(from, armor - die - bonus);
       final total = die + bonus + (helped?.amount ?? 0);
-      final hit = critical || (die != 1 && total >= armor);
+      final hit = natural || (die != 1 && total >= armor);
+      // Any hit from within reach on one who is paralyzed or unconscious is
+      // a critical hit (#1123); a melee attack is taken to be within it.
+      final critical =
+          natural ||
+          hit &&
+              !form.ranged &&
+              !far &&
+              (_has(target, 'paralyzed') || _has(target, 'unconscious'));
       final roll =
           '${using(target.name)}${opportunity ? ' as it flees' : ''}${far ? ' at long range' : ''}: $die ${_plus(bonus)}${_helped(helped)} = $total against armor class $armor${covered(cover)}'
           '${form.untrained ? ', not proficient' : ''}'
