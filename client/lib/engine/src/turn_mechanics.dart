@@ -848,7 +848,7 @@ MechanicalResult applyMechanicalProposals(
         outcomes.add(MechanicalOutcome(rest.target, result.summary));
         return true;
       }
-      final (target, change) = _read(proposal, current);
+      var (target, change) = _read(proposal, current);
       final before = current[target]!;
       final player = dying.contains(target);
       final named = change.condition?.toLowerCase();
@@ -881,6 +881,21 @@ MechanicalResult applyMechanicalProposals(
           ),
         );
         return true;
+      }
+      // The petrified take half damage, and nothing poisons them (#1123).
+      if (_isUnder(before.state, 'petrified')) {
+        if (change.changeType == MechanicalChangeType.damage) {
+          if (change.amount < 2) return false;
+          change = MechanicalChange(
+            change.changeType,
+            source: change.source,
+            reason: change.reason,
+            amount: change.amount ~/ 2,
+          );
+        } else if (change.changeType == MechanicalChangeType.conditionAdded &&
+            parseCondition(change.condition!)?.key == 'poisoned') {
+          throw const ProposalRejection('the character is immune to it');
+        }
       }
       var after = MechanicalStateEngine(env: env).apply(before.state, change);
       if (named == stableCondition) after = clearDeathSaves(after);
@@ -923,6 +938,12 @@ MechanicalResult applyMechanicalProposals(
             (before.state.temporaryHitPoints - after.temporaryHitPoints),
       );
       if (woke) woken.add(target);
+      // Exhaustion kills at its sixth level (#1123).
+      if (!isDead(after) &&
+          change.changeType == MechanicalChangeType.conditionAdded &&
+          parseCondition(change.condition!)?.level == maxExhaustionLevel) {
+        after = killed(after, reason: 'exhaustion', env: env);
+      }
       current[target] = before.withState(after);
       changed.add(target);
       outcomes.add(
@@ -1127,6 +1148,14 @@ String _describeAtZero(
 /// template, and models fill it in whole. An empty field says nothing, for any
 /// change. A condition named with damage or healing is kept, and so refused:
 /// it is a change of its own.
+/// Whether [state] has the condition [key], or one that includes it.
+bool _isUnder(MechanicalState state, String key) =>
+    state.conditions.any((text) {
+      final found = parseCondition(text);
+      return found != null &&
+          (found.key == key || found.rule.implies.contains(key));
+    });
+
 TurnProposal _withoutUnused(TurnProposal proposal) {
   final unused = switch (proposal.payload['change']) {
     MechanicalChangeType.conditionAdded ||
