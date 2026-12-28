@@ -410,6 +410,7 @@ class RolledHarm {
     this.attacksRolled = false,
     this.slotsSpentBy = const {},
     this.powersSpent = const {},
+    this.shooters = const {},
     this.inspiredBy = const {},
     this.ownSpells = const {},
   });
@@ -437,6 +438,9 @@ class RolledHarm {
   /// Whether the engine rolled this turn's attacks: their damage is done, so
   /// a proposal for damage only repeats it and is passed over.
   final bool attacksRolled;
+
+  /// Who fired ammunition the engine counted this turn, by target (#1135).
+  final Set<String> shooters;
 
   /// The class powers the engine paid for this turn, by target (#1132).
   final Map<String, Set<String>> powersSpent;
@@ -1172,6 +1176,11 @@ MechanicalResult applyMechanicalProposals(
           return false;
         }
         final mine = item.target == MechanicalTarget.player;
+        if (item.change == itemUsedChange &&
+            (harm?.shooters.contains(item.target) ?? false) &&
+            ammunitionOf(item.item!) != null) {
+          return false;
+        }
         // Nothing of a purchase that cannot be paid for (#1122).
         if (trade.refused &&
             mine &&

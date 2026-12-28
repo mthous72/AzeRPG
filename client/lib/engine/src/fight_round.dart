@@ -27,7 +27,14 @@ import 'death_saves.dart' show isDead;
 import 'engine_rules.dart';
 import 'fight.dart';
 import 'held_bonuses.dart';
-import 'inventory.dart' show isMoneyEntry, itemsOf, parseItem, removeItem;
+import 'inventory.dart'
+    show
+        ammunitionLeft,
+        fireAmmunition,
+        isMoneyEntry,
+        itemsOf,
+        parseItem,
+        removeItem;
 import 'models.dart';
 import 'proposal_applier.dart';
 import 'py_json.dart';
@@ -36,7 +43,7 @@ import 'py_text.dart';
 import 'rests.dart' show resourceKey, spendResource;
 import 'schema.dart';
 import 'sheet_derivation.dart'
-    show pactSlotResourcePrefix, spellSlotResourcePrefix;
+    show listedItem, pactSlotResourcePrefix, spellSlotResourcePrefix;
 import 'srd_rules.dart';
 import 'turn_mechanics.dart';
 import 'turn_output.dart' show decisionText;
@@ -376,7 +383,39 @@ class _Form {
     this.thrownOrShot = false,
     this.untrained = false,
     this.strength = false,
+    this.ammunition,
+    this.note,
   });
+
+  /// The kind of ammunition each attack takes, where it is counted.
+  final String? ammunition;
+
+  /// What the player is told of how it was chosen.
+  final String? note;
+
+  /// It, with [note] to tell.
+  _Form noted(String note) => _Form(
+    contest: contest,
+    name: name,
+    damage: damage,
+    type: type,
+    toHit: toHit,
+    save: save,
+    dc: dc,
+    half: half,
+    count: count,
+    ranged: ranged,
+    precise: precise,
+    slot: slot,
+    extra: extra,
+    extraType: extraType,
+    weapon: weapon,
+    thrownOrShot: thrownOrShot,
+    untrained: untrained,
+    strength: strength,
+    ammunition: ammunition,
+    note: note,
+  );
 
   /// Whether it is an attack using Strength, which a Rage adds to (#1132).
   final bool strength;
@@ -392,6 +431,8 @@ class _Form {
     dc: dc,
     half: half,
     count: count * 2,
+    ammunition: ammunition,
+    note: note,
     ranged: ranged,
     precise: precise,
     slot: slot,
@@ -450,6 +491,8 @@ class FightRound {
     this.rolls = const [],
     this.casters = const {},
     this.powersSpent = const {},
+    this.fired = const {},
+    this.shooters = const {},
     this.bonusesRolled = 0,
     this.attacked = false,
     this.spent = const {},
@@ -493,6 +536,14 @@ class FightRound {
 
   /// Each attack as the player is shown it.
   final List<String> rolls;
+
+  /// The ammunition fired in the fight so far, this round's included (see
+  /// [Fight.fired]).
+  final Map<String, Map<String, int>> fired;
+
+  /// Those who fired ammunition this round, by key: the story does not use it
+  /// up again (#1135).
+  final Set<String> shooters;
 
   /// The resources the engine spent on class powers, by who (#1132).
   final Map<String, Set<String>> powersSpent;
@@ -576,6 +627,12 @@ FightRound rollRound(
   final casters = <String>{};
   var bonusesRolled = 0;
   final powersSpent = <String, Set<String>>{};
+  final fired = {
+    for (final MapEntry(:key, :value)
+        in (fight?.fired ?? const <String, Map<String, int>>{}).entries)
+      key: {...value},
+  };
+  final shooters = <String>{};
   // Who takes a second action, and whose next melee hit is a smite (#1132).
   final surging = <String>{};
   final smiting = <String>{};
@@ -858,6 +915,20 @@ FightRound rollRound(
         if (next == null) return;
         to = next;
       }
+      // Each shot takes a piece of ammunition (SRD 5.2.1, `equipment.md`,
+      // Ammunition), and there is no shot without one.
+      if (form.ammunition case final kind?) {
+        final loosed = fireAmmunition(now[from]!.state, kind);
+        if (loosed == null) {
+          rolls.add('${who.name} has no ${kind}s left.');
+          return;
+        }
+        now[from] = now[from]!.withState(loosed.state);
+        changed.add(from);
+        shooters.add(from);
+        final mine = fired[who.name] ??= {};
+        mine[loosed.name] = (mine[loosed.name] ?? 0) + 1;
+      }
       final target = now[to]!;
       if (form.toHit == null) {
         // Such as Magic Missile: every dart hits.
@@ -1035,6 +1106,7 @@ FightRound rollRound(
         .toList();
     if (targets.isNotEmpty) {
       attacked = attacked || targets.any((to) => now[to]!.creature);
+      if (form.note case final note?) rolls.add(note);
       var swings = form;
       // A second Attack action; not the Magic action.
       if (surging.remove(from) && form.weapon) {
@@ -1330,6 +1402,8 @@ FightRound rollRound(
     rolls: rolls,
     casters: casters,
     powersSpent: powersSpent,
+    fired: fired,
+    shooters: shooters,
     bonusesRolled: bonusesRolled,
     attacked: attacked,
     spent: spent,
@@ -1968,11 +2042,30 @@ _Form _formOf(
   if (spell != null) return spell;
 
   final weapons = <(String, SrdWeapon)>[];
+  // Ammunition is counted for those with a sheet (#1135).
+  final counted = fighter.sheet != null && !who.creature;
+  String? ammunitionFor(SrdWeapon weapon) {
+    if (!counted) return null;
+    for (final property in weapon.properties) {
+      if (!property.startsWith('Ammunition')) continue;
+      return RegExp(r'(\w+)\)$').firstMatch(property)?.group(1)?.toLowerCase();
+    }
+    return null;
+  }
+
+  // The weapons with nothing to fire.
+  final empty = <(String, String)>[];
   for (final entry in who.state.inventory) {
     if (isMoneyEntry(entry)) continue;
     final carried = parseItem(entry).name;
     final found = _weapon(carried, rules);
-    if (found != null) weapons.add((carried, found));
+    if (found == null) continue;
+    final kind = ammunitionFor(found);
+    if (kind != null && ammunitionLeft(who.state, kind) == 0) {
+      empty.add((carried, kind));
+    } else {
+      weapons.add((carried, found));
+    }
   }
   final equipped = {
     for (final item in fighter.sheet?.equipment ?? const <SheetItem>[])
@@ -2017,6 +2110,7 @@ _Form _formOf(
       untrained: !trained,
       strength:
           !weapon.ranged && (!(finesse || monks) || strength >= dexterity),
+      ammunition: ammunitionFor(weapon),
       count: attacks,
       ranged: weapon.ranged,
       precise: finesse || weapon.ranged,
@@ -2040,16 +2134,32 @@ _Form _formOf(
     if (martial != null) unarmed,
   ];
   if (martial != null && _unarmedWords.hasMatch(wanted)) return unarmed;
+  // The weapon they would have used has nothing to fire.
+  final dry = empty.where((one) {
+    final name = one.$1.toLowerCase();
+    return wanted.isEmpty
+        ? equipped.contains(name)
+        : name == wanted ||
+              wanted.contains(name) ||
+              name.contains(wanted) ||
+              _isNamed(one.$1, wanted);
+  }).firstOrNull;
+  _Form told(_Form one) => dry == null
+      ? one
+      : one.noted(
+          '${who.name} has no ${dry.$2}s for the ${dry.$1}, and uses '
+          '${one.name == unarmed.name ? one.name : 'the ${one.name}'}.',
+        );
   if (wanted.isNotEmpty) {
     for (final one in forms) {
       final name = one.name.toLowerCase();
       if (name == wanted || wanted.contains(name) || name.contains(wanted)) {
-        return one;
+        return told(one);
       }
     }
     // A bow or a sword, by its last word.
     for (final one in forms) {
-      if (_isNamed(one.name, wanted)) return one;
+      if (_isNamed(one.name, wanted)) return told(one);
     }
   }
   double average(_Form one) =>
@@ -2061,9 +2171,9 @@ _Form _formOf(
   ];
   final choices = ready.isEmpty ? forms : ready;
   if (choices.isNotEmpty) {
-    return choices.reduce((a, b) => average(b) > average(a) ? b : a);
+    return told(choices.reduce((a, b) => average(b) > average(a) ? b : a));
   }
-  return unarmed;
+  return told(unarmed);
 }
 
 final _unarmedWords = RegExp(r'\b(unarmed|fist|fists|punch|kick)\b');
@@ -2084,7 +2194,7 @@ int? _martialArtsDie(
   if (who.creature || level < 1 || sheet == null) return null;
   for (final item in sheet.equipment) {
     if (!item.equipped) continue;
-    final listed = item.item == null ? null : rules?.item(item.item!);
+    final listed = rules == null ? null : listedItem(item, rules);
     if (listed?.armor != null) return null;
     if (listed?.weapon case final weapon? when !_isMonkWeapon(weapon)) {
       return null;

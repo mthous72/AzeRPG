@@ -403,6 +403,67 @@ void main() {
     },
   );
 
+  test('arrows are spent once, and half come back after (#1135)', () async {
+    await start();
+    await EncountersStore(database).request(campaignId, on: false);
+    final card = (await database.get('characters', 'user-$campaignId'))!;
+    await database.put('characters', 'user-$campaignId', {
+      ...card,
+      'extensions': {
+        ...card['extensions'] as Map,
+        characterSheetKey: srd.sheet(cls: 'fighter').toJson(),
+      },
+    });
+    final states = EngineStateStore(database);
+    await states.saveMechanicalState(
+      campaignId,
+      'user-$campaignId',
+      MechanicalState.validate({
+        'armor_class': 30,
+        'inventory': ['Longbow', 'Arrows (20)'],
+        'hit_points_current': 500,
+        'hit_points_maximum': 500,
+      }, const EngineEnv()),
+    );
+    // Undo goes back to what the turn before kept.
+    await play([reply()]);
+    // The story says it too.
+    final again = reply([
+      {
+        'type': 'mechanical_change',
+        'updates': {
+          'character': 'player',
+          'change': 'item_used',
+          'item': 'Arrows',
+        },
+      },
+    ]);
+    var shots = 0;
+    TurnTrace last;
+    do {
+      last = await play([
+        plan(
+          [
+            {'attacker': 'Ari', 'target': 'Bandit', 'using': 'Longbow'},
+          ],
+          foes: [
+            if (shots == 0) {'name': 'Bandit', 'like': 'Bandit'},
+          ],
+          holding: ['Bandit'],
+        ),
+        again,
+      ], checks: true);
+      shots++;
+      final held = (await states.mechanicalState(
+        campaignId,
+        'user-$campaignId',
+      ))!.inventory;
+      final spent = last.fightEnded.isEmpty ? shots : shots - shots ~/ 2;
+      expect(held, contains('Arrows (x${20 - spent})'), reason: 'shot $shots');
+    } while (last.fightEnded.isEmpty && shots < 18);
+    expect(last.fightEnded, isNotEmpty);
+  });
+
   test('what the player picked is used before the story (#1317)', () async {
     await start();
     await EncountersStore(database).request(campaignId, on: false);

@@ -960,6 +960,7 @@
     "Wolf attacks Edrin with Bite: 7 + 4 = 11 against armor class 13, a miss.",
     "Ogre attacks Edrin with Greatclub: 19 + 6 = 25 against armor class 13, a hit for 7 bludgeoning damage. Edrin takes 7 damage and falls unconscious (0/21 hit points).",
     "Bandit attacks Ari with Light Crossbow: 9 + 3 = 12 against armor class 14, a miss.",
+    "Ari recovers 1 of the Arrows.",
     "The fight is over."
    ],
    "after": {
@@ -2825,6 +2826,7 @@
     "Hound attacks Ari with Fire Breath: dexterity save 14 + 1 = 15 against 12, saved. 8 fire damage. Ari takes 8 damage (36/44 hit points).",
     "Hound attacks Mara with Fire Breath: dexterity save 6 + 0 = 6 against 12, failed. 17 fire damage. Mara takes 17 damage and dies.",
     "Wolf attacks Ari with Bite: 6 + 4 = 10 against armor class 14, a miss.",
+    "Ari recovers 1 of the Arrows.",
     "The fight is over."
    ],
    "after": {

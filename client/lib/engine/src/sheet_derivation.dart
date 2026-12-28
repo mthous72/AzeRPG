@@ -428,6 +428,30 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
 String _title(String key) =>
     key.isEmpty ? key : '${key[0].toUpperCase()}${key.substring(1)}';
 
+final _bonusInName = RegExp(r'^\+([1-3])\s+|,?\s*\+([1-3])$');
+
+/// The `+1` to `+3` of an item's [name] (SRD 5.2.1, `magic-items.md`, Armor,
+/// Shield and Weapon), or 0.
+int magicBonus(String name) {
+  final found = _bonusInName.firstMatch(name.trim());
+  return int.parse(found?.group(1) ?? found?.group(2) ?? '0');
+}
+
+/// The listed item [item] is: its own, or for `+1 Chain Mail` the one its
+/// name has under the bonus.
+SrdItem? listedItem(SheetItem item, SrdRules rules) => item.item != null
+    ? rules.item(item.item!)
+    : enchantedBase(item.name, rules);
+
+/// The listed item under the bonus of [name], or null without a bonus.
+SrdItem? enchantedBase(String name, SrdRules rules) {
+  if (magicBonus(name) == 0) return null;
+  final plain = name.trim().replaceFirst(_bonusInName, '').toLowerCase();
+  return rules.items
+      .where((item) => item.name.toLowerCase() == plain)
+      .firstOrNull;
+}
+
 /// The highest way of working out armor class the classes give, and which
 /// it was (ADR-021 point 8). Worn armor is one way; without it, each class's
 /// Unarmored Defense that applies is another and the highest is used. A
@@ -440,24 +464,30 @@ String _title(String key) =>
 ) {
   SrdArmor? armor;
   SrdArmor? shield;
+  var armorMagic = 0;
+  var shieldMagic = 0;
   for (final item in sheet.equipment) {
-    if (!item.equipped || item.item == null) continue;
-    final worn = rules.item(item.item!)?.armor;
+    if (!item.equipped) continue;
+    final worn = listedItem(item, rules)?.armor;
     if (worn == null) continue;
     if (worn.isShield) {
-      shield ??= worn;
-    } else {
-      armor ??= worn;
+      if (shield != null) continue;
+      shield = worn;
+      shieldMagic = magicBonus(item.name);
+    } else if (armor == null) {
+      armor = worn;
+      armorMagic = magicBonus(item.name);
     }
   }
   final dex = mods['dexterity']!;
-  final shieldBonus = shield?.base ?? 0;
+  final shieldBonus = (shield?.base ?? 0) + shieldMagic;
   if (armor != null) {
     final cap = armor.dexCap;
     return (
       value:
           armor.base +
           (armor.addDex ? (cap != null && dex > cap ? cap : dex) : 0) +
+          armorMagic +
           shieldBonus,
       source: 'armor',
     );

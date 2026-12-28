@@ -1246,6 +1246,7 @@ class DeviceTurnEngine {
         },
         rolls: rolled.rolls,
         casters: {...cast.casters, ...rolled.casters},
+        shooters: rolled.shooters,
         powersSpent: rolled.powersSpent,
         bonusesRolled: rolled.bonusesRolled,
         attacked: rolled.attacked,
@@ -1275,6 +1276,7 @@ class DeviceTurnEngine {
           initiative: fight.initiative,
           allies: rolled.allies,
           tested: rolled.tested,
+          fired: rolled.fired,
         );
       }
     }
@@ -1335,6 +1337,7 @@ class DeviceTurnEngine {
           initiative: fight.initiative,
           allies: fight.allies,
           tested: fight.tested,
+          fired: fight.fired,
         );
 
   /// [character] as what was used and this turn's attacks left them
@@ -2492,8 +2495,11 @@ class DeviceTurnEngine {
           );
     // Those of a minute end with the fight (#1123).
     if (fought?.ended != null) {
-      mechanics = _endFightConditions(
-        _endFightSpells(mechanics, turnId: turn.id, words: spellWords),
+      mechanics = _recovered(
+        _endFightConditions(
+          _endFightSpells(mechanics, turnId: turn.id, words: spellWords),
+        ),
+        fought!.fight.fired,
       );
     }
     // What a fight that has just ended gives (#1119).
@@ -3281,6 +3287,7 @@ class DeviceTurnEngine {
             (fight?.hazardLines.isNotEmpty ?? false),
         slotsSpentBy: round?.casters ?? const {},
         powersSpent: round?.powersSpent ?? const {},
+        shooters: round?.shooters ?? const {},
         ownSpells: {
           if (foes.isNotEmpty) ...[
             ...?fight?.spellsEnded,
@@ -3472,6 +3479,42 @@ class DeviceTurnEngine {
     return _withChanges(mechanics, ended.characters, ended.changed, [
       for (final line in ended.lines) MechanicalOutcome(line.key, line.text),
     ]);
+  }
+
+  /// [mechanics] with half the ammunition [fired] in a fight just ended back
+  /// with who fired it, rounded down (#1135). The SRD takes a minute for it;
+  /// AzeRPG's own is that it is always done.
+  MechanicalResult? _recovered(
+    MechanicalResult? mechanics,
+    Map<String, Map<String, int>> fired,
+  ) {
+    if (mechanics == null || fired.isEmpty) return mechanics;
+    final characters = {...mechanics.characters};
+    final changed = <String>{};
+    final outcomes = <MechanicalOutcome>[];
+    for (final MapEntry(:key, :value) in mechanics.characters.entries) {
+      var state = value.state;
+      final back = <String>[];
+      for (final MapEntry(key: name, value: count)
+          in (fired[value.name] ?? const <String, int>{}).entries) {
+        if (value.creature || count < 2) continue;
+        try {
+          state = addItem(state, name, count ~/ 2);
+          back.add('${count ~/ 2} of the $name');
+        } on InventoryRejection {
+          continue;
+        }
+      }
+      if (back.isEmpty) continue;
+      characters[key] = value.withState(state);
+      changed.add(key);
+      outcomes.add(
+        MechanicalOutcome(key, '${value.name} recovers ${back.join(' and ')}.'),
+      );
+    }
+    return changed.isEmpty
+        ? mechanics
+        : _withChanges(mechanics, characters, changed, outcomes);
   }
 
   MechanicalResult? _endFightConditions(MechanicalResult? mechanics) {
