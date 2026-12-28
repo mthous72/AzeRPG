@@ -43,6 +43,10 @@ The long fixture campaign (`fixtures/campaigns/long-campaign/`) also records, fo
 details, whether each reaches the prompt of a late question about it (its `recall` list, #488);
 see `fixtures/campaigns/README.md`.
 
+`client/test/same_dice_test.dart` plays every kind of roll and compares the results with
+`fixtures/campaigns/same-dice.json`. A failure means the same turn now rolls differently. When that is
+intended, run it with `UPDATE_SAME_DICE=1` and review the diff.
+
 ## Engine parity
 
 The device's engine (`client/lib/engine`) was ported from the Python backend (ADR-009), which was

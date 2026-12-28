@@ -1,6 +1,6 @@
 # One lookup for the dice and the story
 
-Status: agreed by the owner on 2026-12-28, with the recommendations below. Steps 1 and 2 are built. Steps 3 to 7 are not, and each
+Status: agreed by the owner on 2026-12-28, with the recommendations below. Steps 1 to 3 are built. Steps 4 to 7 are not, and each
 needs a go-ahead. No issue is filed.
 
 ## Outcome
@@ -141,6 +141,7 @@ Each is its own pull request and leaves the app working.
    fixes a wrong roll.
 2. **Standing.** The record, its update, and "how things stand" in the prompt. Built: see [What step 2 found](#what-step-2-found).
 3. **One lookup for every roll in the first table.** No change in play: the same turn gives the same dice before and after.
+   Built: see [What step 3 found](#what-step-3-found).
 4. **The plan names what to look up**, and those records are sent.
 5. **Kept difficulty.** A lock also follows its box when Standing says the box moved.
 6. **Compare models** for the plan and for the story.
@@ -160,13 +161,24 @@ Each is its own pull request and leaves the app working.
   believed wherever it is read.
 - **Not done:** taking repeated facts out of the known-facts list. Matching a fact to a record needs more than shared words.
 
+## What step 3 found
+- **One place reads them.** `client/lib/services/turns/turn_lookup.dart` gives every roll and the story prompt a character's
+  numbers (`CharacterLookup`), and the fight, traps, locks, secrets and Standing (`StoryLookup`). The reading code was moved, not
+  rewritten.
+- **The dice are recorded.** `client/test/same_dice_test.dart` plays 47 turns in a player's story and in a game master story,
+  covering every row of the first table, and compares each result with what was recorded before the move. The prompts of those
+  turns were compared once, and were the same too.
+- **Found, and left as it is:** a character who wakes on a natural 20 death save makes that turn's check as if still unconscious,
+  so a Dexterity save fails with no roll. Putting it right changes dice, so it needs its own go-ahead.
+
 ## How it is checked
 Tests written from this run:
 - [x] Mail off in turn 11: the turn 14 Stealth roll has no disadvantage from it, and Undo puts the mail back on.
 - [ ] Strongbox in the barracks in turn 4: a plan that names it in turn 19 sends that place to the story.
 - [ ] Hedda, with no card, is still upstairs with a splinted leg at turn 30.
 - [ ] The box is moved, then opened: the engine's lock is open.
-- [ ] The same turn gives the same dice in steps 3 and 4 as before them.
+- [x] The same turn gives the same dice in step 3 as before it.
+- [ ] And in step 4.
 - [ ] A plan reply in today's format still works.
 
 Playtests of 30 turns on Qwen4 35B and DeepSeek V4.1 Flash after steps 2 and 4. Read by hand against the transcript:
