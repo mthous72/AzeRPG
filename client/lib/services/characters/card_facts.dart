@@ -68,7 +68,8 @@ final _lined = RegExp(
 Map<String, List<String>> labelledFacts(String text) {
   final facts = <String, List<String>>{};
   void add(String label, String value) {
-    var clean = value.trim();
+    // Some cards end each field with a semicolon: `Age: 27;`.
+    var clean = value.trim().replaceFirst(RegExp(r'[;,\s]+$'), '');
     // W++ cards quote each item: Personality("kind" + "shy").
     final quoted = [
       for (final m in RegExp('"([^"]*)"').allMatches(clean)) m.group(1)!.trim(),

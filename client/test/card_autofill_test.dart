@@ -114,6 +114,14 @@ void main() {
     );
   });
 
+  test('reads fields that end with a semicolon', () {
+    final values = _values(
+      _card('[Character: Pell;\nAge: 27;\nNickname: Pip, Miss Pell;\n]'),
+    );
+    expect(values[CardField.age], '27');
+    expect(values[CardField.aliases], 'Pip, Miss Pell');
+  });
+
   test('offers no adult age when the card is unclear or says a child', () {
     for (final text in [
       'Age(300, looks sixteen)',
