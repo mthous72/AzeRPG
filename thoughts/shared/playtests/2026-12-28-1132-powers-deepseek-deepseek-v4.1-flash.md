@@ -4,4 +4,4 @@
 - Powers the actions say: 21, named: 21, others named: 0
 - Actions that say none: 18, a power named anyway: 0
 - Replies that listed attacks: 36
-- Cost: $0.0040
+- Cost: $0.0032

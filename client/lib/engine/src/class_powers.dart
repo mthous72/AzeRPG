@@ -110,5 +110,5 @@ List<String> powersOf(
 
 /// Asks the check decision who uses which of the powers in [held], by name.
 String powerRequest(Map<String, List<String>> held) =>
-    'Class powers: also add "powers": [{"who": "<name>", "power": "<power>"}] for each power below the action says its owner uses now, such as flying into a rage or striking with holy light. Never add one the action does not say, even when it would help. Use [] for none. '
+    'Class powers: also add "powers": [{"who": "<name>", "power": "<power>"}] for each power below the action says its owner uses now, such as flying into a rage or striking with holy light. Never add one the action does not say, even when it would help. Attacking, attacking twice, anger or a prayer alone is not a use. Use [] for none. '
     '${[for (final MapEntry(:key, :value) in held.entries) '$key can use: ${value.join(', ')}.'].join(' ')}';
