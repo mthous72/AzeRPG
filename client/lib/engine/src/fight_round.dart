@@ -18,6 +18,7 @@ import 'check_advantage.dart' show CheckPenalty;
 import 'class_resources.dart';
 import 'check_decision.dart' show checkAbilities, checkSeed;
 import 'check_stats.dart';
+import 'condition_timers.dart';
 import 'conditions.dart';
 import 'death_saves.dart' show isDead;
 import 'engine_rules.dart';
@@ -792,7 +793,11 @@ FightRound rollRound(
       rules: rules,
       spells: spells,
     );
-    final targets = {for (final one in wanted) one.to}.where(up).toList();
+    final targets = {for (final one in wanted) one.to}
+        .where(up)
+        // Nobody attacks who has charmed them (#1123).
+        .where((to) => !isCharmedBy(now[from]!.state, now[to]!.name))
+        .toList();
     if (targets.isNotEmpty) {
       attacked = attacked || targets.any((to) => now[to]!.creature);
       attack(from, targets, form);
@@ -880,7 +885,11 @@ FightRound rollRound(
     testNerve(foe);
     // Fled, or cut down as it ran.
     if (broke.containsKey(key) || !up(key)) return;
-    final planned = byAttacker[key]?.map((one) => one.to).where(up).firstOrNull;
+    final planned = byAttacker[key]
+        ?.map((one) => one.to)
+        .where(up)
+        .where((to) => !isCharmedBy(now[key]!.state, now[to]!.name))
+        .firstOrNull;
     final base = key.toLowerCase().replaceFirst(RegExp(r' \d+$'), '');
     if (planned == null &&
         (!ready.contains(key) ||
@@ -893,6 +902,7 @@ FightRound rollRound(
       for (final other in now.keys)
         if (!now[other]!.creature &&
             up(other) &&
+            !isCharmedBy(now[key]!.state, now[other]!.name) &&
             (other == player ||
                 !now.containsKey(player) ||
                 allies.contains(now[other]!.name)))
@@ -1283,6 +1293,7 @@ int _edge(
       (prone && !ranged);
   final worse =
       far ||
+      isGrappledAwayFrom(who.state, target.name) ||
       any(who, const [
         'blinded',
         'frightened',
@@ -1591,6 +1602,15 @@ _Form? _spellForm(
 }
 
 /// The casting ability modifier [fighter] uses for [spell].
+/// The spell save DC of [fighter] when their sheet has the spell [name]
+/// names, or null.
+int? spellSaveDc(FighterSheet fighter, String name, SrdRules? rules) =>
+    _hasSpell(fighter.sheet, pyStrip(name).toLowerCase())
+    ? 8 +
+          (fighter.stats.proficiencyBonus ?? 2) +
+          _castingModifier(fighter, name, rules)
+    : null;
+
 int _castingModifier(FighterSheet fighter, String spell, SrdRules? rules) {
   // The best casting ability of their classes, those with the spell first.
   final listed = rules?.spells

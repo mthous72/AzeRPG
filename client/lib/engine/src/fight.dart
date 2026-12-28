@@ -84,6 +84,7 @@ class Foe {
     this.challenge,
     this.carriesCoin = false,
     this.conditions = const [],
+    this.timers = const [],
     this.left = false,
   });
 
@@ -132,6 +133,9 @@ class Foe {
   final bool carriesCoin;
   final List<String> conditions;
 
+  /// How long its conditions last (#1123), as a state keeps them.
+  final List<ConditionTimer> timers;
+
   /// Whether it fled, gave up or stopped fighting.
   final bool left;
 
@@ -140,6 +144,7 @@ class Foe {
   Foe copyWith({
     int? hitPoints,
     List<String>? conditions,
+    List<ConditionTimer>? timers,
     bool? left,
     bool? spent,
     int? initiative,
@@ -166,6 +171,7 @@ class Foe {
     challenge: challenge,
     carriesCoin: carriesCoin,
     conditions: conditions ?? this.conditions,
+    timers: timers ?? this.timers,
     left: left ?? this.left,
   );
 
@@ -189,6 +195,7 @@ class Foe {
     'cr': ?challenge,
     if (carriesCoin) 'coin': true,
     if (conditions.isNotEmpty) 'conditions': conditions,
+    if (timers.isNotEmpty) 'timers': [for (final one in timers) one.json],
     if (left) 'left': true,
   };
 
@@ -250,6 +257,12 @@ class Foe {
       conditions: conditions is List
           ? conditions.whereType<String>().toList()
           : const [],
+      timers: [
+        if (json['timers'] case final List listed)
+          for (final one in listed)
+            if (one is Map && one['condition'] is String)
+              ConditionTimer.raw(one.cast<String, dynamic>()),
+      ],
       left: json['left'] == true,
     );
   }
@@ -264,6 +277,8 @@ class Foe {
       'hit_points_current': hitPoints,
       'hit_points_maximum': maximum,
       'conditions': conditions,
+      if (timers.isNotEmpty)
+        'condition_timers': [for (final one in timers) one.json],
     }, env),
   );
 
@@ -275,6 +290,7 @@ class Foe {
       for (final condition in state.conditions)
         if (condition.toLowerCase() != deadCondition) condition,
     ],
+    timers: state.conditionTimers,
   );
 
   /// `7/11 hit points · prone`, `dead` or `gone`.

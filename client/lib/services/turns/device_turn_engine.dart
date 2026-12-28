@@ -2029,7 +2029,29 @@ class DeviceTurnEngine {
             saves,
             foes: started?.fight?.standing ?? const [],
             fight: played,
+            clock: savedWorldClock(existing),
           );
+    // Time in the story (#1110): what the reply says passed, or a rest took.
+    final time = timePassed(
+      turn.proposedUpdates,
+      from: savedWorldClock(existing),
+      applied: {...?mechanics?.appliedIds},
+      // The opening has no line of the player's.
+      playerLine: opening != null ? '' : playerInput,
+      inFight: played?.fight != null,
+    );
+    // What the turn's end does to the timed conditions (#1123).
+    if (!narrative) {
+      mechanics = await _tickConditions(
+        mechanics,
+        context,
+        turnId: turn.id,
+        deathSaves: saves,
+        clock: savedWorldClock(existing).add(time.minutes),
+        moved: time.minutes > 0,
+        fight: played,
+      );
+    }
     final castActivity = await _castActivity(turn, context, mechanics);
     final warnings = continuityWarnings(
       turn,
@@ -2066,6 +2088,8 @@ class DeviceTurnEngine {
               _ => null,
             },
           );
+    // Those of a minute end with the fight (#1123).
+    if (fought?.ended != null) mechanics = _endFightConditions(mechanics);
     // What a fight that has just ended gives (#1119).
     mechanics = await _withSpoils(
       mechanics,
@@ -2110,15 +2134,6 @@ class DeviceTurnEngine {
           source: WarningSource.model,
         ),
     ];
-    // Time in the story (#1110): what the reply says passed, or a rest took.
-    final time = timePassed(
-      turn.proposedUpdates,
-      from: savedWorldClock(existing),
-      applied: {...?mechanics?.appliedIds},
-      // The opening has no line of the player's.
-      playerLine: opening != null ? '' : playerInput,
-      inFight: played?.fight != null,
-    );
     final outcomes = [
       if (turn.rulesResults.isNotEmpty)
         for (final outcome in turn.outcomes)
@@ -2624,6 +2639,7 @@ class DeviceTurnEngine {
     List<DeathSaveRoll> deathSaves, {
     List<Foe> foes = const [],
     FightTurn? fight,
+    WorldClock clock = const WorldClock(),
   }) async {
     final round = fight?.round;
     // The app keeps the money the player's action states (#1275).
@@ -2660,8 +2676,15 @@ class DeviceTurnEngine {
             itemLostChange,
           }.contains(proposal.payload['change']),
         );
-    final rules = heals || trades ? await _rules() : null;
+    // A spell that gives a condition sets its own save DC (#1123).
+    final sourced = turn.proposedUpdates.any(
+      (proposal) => proposal.payload['from'] != null,
+    );
+    final rules = heals || trades || sourced ? await _rules() : null;
     characters.addAll({for (final foe in foes) foe.name: foe.character(env)});
+    final foeSaves = {
+      for (final foe in [...?fight?.fight?.foes, ...foes]) foe.name: foe.saves,
+    };
     final result = applyMechanicalProposals(
       turn,
       characters,
@@ -2677,6 +2700,19 @@ class DeviceTurnEngine {
       payments: payments,
       limits: limits,
       priced: rules?.items ?? const [],
+      saves: ConditionSaves(
+        turnId: turn.id,
+        clock: _minutes(clock),
+        bonus: (target, ability) =>
+            _saveBonus(target, ability, fighters, foeSaves),
+        spellDc: (from, target) {
+          for (final MapEntry(:key, :value) in fighters.entries) {
+            if (key == target) continue;
+            if (spellSaveDc(value, from, rules) case final dc?) return dc;
+          }
+          return null;
+        },
+      ),
       harm: RolledHarm(
         roll: (severity, index) => rollHarm(
           severity,
@@ -2725,6 +2761,115 @@ class DeviceTurnEngine {
       flags: result.flags,
     );
   }
+
+  static int _minutes(WorldClock clock) =>
+      (clock.day - 1) * 24 * 60 + clock.minute;
+
+  static int _saveBonus(
+    String target,
+    String ability,
+    Map<String, FighterSheet> fighters,
+    Map<String, List<int>> foeSaves,
+  ) {
+    if (foeSaves[target] case final saves?) {
+      return saves.elementAtOrNull(checkAbilities.indexOf(ability)) ?? 0;
+    }
+    final stats = fighters[target]?.stats;
+    return stats?.save(ability) ?? stats?.modifier(ability) ?? 0;
+  }
+
+  /// [mechanics] after the turn's end has run down each timed condition
+  /// (#1123): a repeat save, or its time running out.
+  Future<MechanicalResult?> _tickConditions(
+    MechanicalResult? mechanics,
+    TurnContext context, {
+    required String turnId,
+    required List<DeathSaveRoll> deathSaves,
+    required WorldClock clock,
+    required bool moved,
+    FightTurn? fight,
+  }) async {
+    final loaded = mechanics == null
+        ? await _targets(context, deathSaves)
+        : null;
+    final characters = <String, MechanicalCharacter>{
+      ...?loaded?.characters,
+      ...?fight?.round.characters,
+      ...?mechanics?.characters,
+    };
+    if (characters.values.every((one) => one.state.conditionTimers.isEmpty)) {
+      return mechanics;
+    }
+    final fighters = await _fighters(context, characters);
+    final foeSaves = {
+      for (final foe in fight?.fight?.foes ?? const <Foe>[])
+        foe.name: foe.saves,
+    };
+    final changed = <String>{};
+    final outcomes = <MechanicalOutcome>[];
+    for (final MapEntry(:key, :value) in characters.entries.toList()) {
+      if (isDead(value.state)) continue;
+      final ticked = tickConditions(
+        value.state,
+        name: value.name,
+        target: key,
+        turnId: turnId,
+        clock: _minutes(clock),
+        moved: moved,
+        bonus: (ability) => _saveBonus(key, ability, fighters, foeSaves),
+        rules: context.engineRules,
+        env: env,
+      );
+      if (ticked == null) continue;
+      characters[key] = value.withState(ticked.state);
+      changed.add(key);
+      outcomes.addAll([
+        for (final line in ticked.ended) MechanicalOutcome(key, line),
+      ]);
+    }
+    if (changed.isEmpty) return mechanics;
+    return _withChanges(mechanics, characters, {
+      ...?loaded?.saved,
+      ...?fight?.round.changed,
+      ...changed,
+    }, outcomes);
+  }
+
+  MechanicalResult? _endFightConditions(MechanicalResult? mechanics) {
+    if (mechanics == null) return null;
+    final characters = {...mechanics.characters};
+    final changed = <String>{};
+    final outcomes = <MechanicalOutcome>[];
+    for (final MapEntry(:key, :value) in mechanics.characters.entries) {
+      if (value.creature) continue;
+      final ended = endFightConditions(value.state, name: value.name, env: env);
+      if (ended == null) continue;
+      characters[key] = value.withState(ended.state);
+      changed.add(key);
+      outcomes.addAll([
+        for (final line in ended.ended) MechanicalOutcome(key, line),
+      ]);
+    }
+    return changed.isEmpty
+        ? mechanics
+        : _withChanges(mechanics, characters, changed, outcomes);
+  }
+
+  static MechanicalResult _withChanges(
+    MechanicalResult? mechanics,
+    Map<String, MechanicalCharacter> characters,
+    Set<String> changed,
+    List<MechanicalOutcome> outcomes,
+  ) => MechanicalResult(
+    characters: characters,
+    changed: {...?mechanics?.changed, ...changed},
+    appliedIds: mechanics?.appliedIds ?? const [],
+    outcomes: [...?mechanics?.outcomes, ...outcomes],
+    rejected: mechanics?.rejected ?? const [],
+    missingConditions: mechanics?.missingConditions ?? const [],
+    unknownConditions: mechanics?.unknownConditions ?? const [],
+    flags: mechanics?.flags ?? const [],
+  );
 
   /// The coin [fight] gives when this turn's attacks have won it, in words
   /// (#1119), or null. A game master story has no player character to take it.
