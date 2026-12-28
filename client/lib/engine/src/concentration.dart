@@ -12,6 +12,7 @@ library;
 import 'dart:math' as math;
 
 import 'check_stats.dart' show skillKey;
+import 'class_powers.dart' show isRaging;
 import 'condition_timers.dart';
 import 'conditions.dart';
 import 'death_saves.dart' show isDown;
@@ -440,6 +441,7 @@ ConcentrationResult castSpells(
     }
     final casting = concentrationSpell(spell);
     if (casting == null ||
+        isRaging(caster.state) ||
         !(known[key]?.any((one) => skillKey(one) == skillKey(spell)) ??
             false)) {
       continue;
@@ -557,7 +559,7 @@ ConcentrationResult holdSpells(
     final caster = work.now[key]!;
     final held = caster.state.concentration;
     if (held == null) continue;
-    if (_helpless(caster.state)) {
+    if (_helpless(caster.state) || isRaging(caster.state)) {
       work
         ..say(
           key,

@@ -16,6 +16,9 @@ const focusPointsResource = 'focus_points';
 const layOnHandsResource = 'lay_on_hands';
 const sorceryPointsResource = 'sorcery_points';
 
+/// Paladin's Smite: one Divine Smite a day without a slot (#1132).
+const divineSmiteResource = 'divine_smite';
+
 /// The resource keys a sheet derives here.
 const classResourceKeys = {
   rageResource,
@@ -26,6 +29,7 @@ const classResourceKeys = {
   focusPointsResource,
   layOnHandsResource,
   sorceryPointsResource,
+  divineSmiteResource,
 };
 
 /// What a short rest gives one use of back.
@@ -79,6 +83,7 @@ Map<String, int> classResourcesOf(CharacterSheet sheet) {
       case 'monk':
         give(focusPointsResource, level >= 2 ? level : 0);
       case 'paladin':
+        give(divineSmiteResource, level >= 2 ? 1 : 0);
         give(layOnHandsResource, 5 * level);
         give(channelDivinityResource, at(level, const [(3, 2), (11, 3)]));
       case 'sorcerer':
