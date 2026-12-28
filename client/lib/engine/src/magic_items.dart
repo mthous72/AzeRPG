@@ -197,7 +197,7 @@ String attunementRequest(
 ) {
   String list(List<String> items) =>
       items.isEmpty ? 'nothing' : items.join(', ');
-  return 'Magic items: also add "attune": [{"who": "<name>", "item": "<item, as listed>", "on": true or false}], one for each item the action says its owner spends a short rest attuning to (true) or ends the attunement of (false). Finding, wearing, using or talking about an item is not attuning. Use [] otherwise. '
+  return 'Magic items: also add "attune": [{"who": "<name>", "item": "<item, as listed>", "on": true or false}], one for each item the action says its owner spends a short rest attuning to (true) or ends the attunement of (false). Finding, wearing, using or talking about an item is not attuning. Putting an item on, or slipping it on to admire it, is not attuning. Use [] otherwise. '
       '${[for (final one in characters) '${one.name} can attune to: ${list(one.can)}. Is attuned to: ${list(one.attuned)}.'].join(' ')}';
 }
 
