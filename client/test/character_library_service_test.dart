@@ -1,8 +1,10 @@
 // The character library service (#561): list, delete, and what blocks it.
 import 'package:azerpg_client/services/campaigns/campaign_cast_service.dart';
+import 'package:azerpg_client/services/campaigns/campaign_deleter.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/characters/card_characters.dart';
 import 'package:azerpg_client/services/characters/character_library_service.dart';
+import 'package:azerpg_client/services/characters/hidden_characters.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -60,37 +62,107 @@ void main() {
     expect(await database.get('characters', 'b'), isNull);
   });
 
-  test('refuses a character used as the player or the primary NPC', () async {
-    await saveCampaignRows(database, 'a');
+  Future<List<String>> listed() async => [
+    for (final c in await library.list()) c.id,
+  ];
 
-    for (final id in ['user-a', 'npc-a']) {
-      await expectLater(
-        library.delete(id),
-        throwsA(
-          isA<CharacterInUse>().having(
-            (e) => e.message,
-            'message',
-            contains('Ash Coast'),
-          ),
-        ),
-      );
-      expect(await database.get('characters', id), isNotNull);
-    }
-  });
-
-  test('refuses another NPC of a campaign, even with its own copy', () async {
+  test('one a campaign uses leaves the library, and its row stays', () async {
     await saveCampaignRows(
       database,
       'a',
       campaign: {
         additionalNpcIdsKey: ['bram'],
-        'character_copies': {'bram': _npc('bram', 'Bram the Copy')},
       },
     );
     await save('bram', 'Bram');
+    await save('cora', 'Cora');
 
-    await expectLater(library.delete('bram'), throwsA(isA<CharacterInUse>()));
-    expect(await database.get('characters', 'bram'), isNotNull);
+    for (final id in ['user-a', 'npc-a', 'bram']) {
+      expect(await library.delete(id), ['Ash Coast']);
+      expect(await database.get('characters', id), isNotNull);
+    }
+    expect(await library.delete('cora'), isEmpty);
+
+    expect(await listed(), isEmpty);
+    final campaigns = LocalCampaignStore.fromDatabase(database);
+    expect((await campaigns.listCampaigns()).single.cast, [
+      'Ari',
+      'Edrin',
+      'Bram',
+    ]);
+    expect(await campaigns.charactersNamed('Bram', 'npc'), isEmpty);
+  });
+
+  test('it goes for good with the last campaign that uses it', () async {
+    for (final id in ['a', 'b']) {
+      await saveCampaignRows(
+        database,
+        id,
+        campaign: {'user_character_id': 'ari'},
+      );
+    }
+    await save('ari', 'Ari');
+    await library.delete('ari');
+    final deleter = CampaignDeleter(database);
+
+    await deleter.delete('a');
+    expect(await database.get('characters', 'ari'), isNotNull);
+
+    await deleter.delete('b');
+    expect(await database.get('characters', 'ari'), isNull);
+    // Those the player did not delete stay.
+    expect(await listed(), ['user-a', 'user-b', 'npc-a', 'npc-b']);
+    expect(await HiddenCharacters(database).ids(), isEmpty);
+  });
+
+  test('an NPC deleted earlier goes when it leaves the campaign', () async {
+    await saveCampaignRows(
+      database,
+      'a',
+      campaign: {
+        additionalNpcIdsKey: ['bram', 'cora'],
+      },
+    );
+    await save('bram', 'Bram');
+    await save('cora', 'Cora');
+    await library.delete('bram');
+    final cast = CampaignCastService(
+      database,
+      characters: LocalCampaignStore.fromDatabase(database),
+    );
+    expect(
+      {for (final m in (await cast.load('a')).members) m.id: m.deleted},
+      {'bram': true, 'cora': false},
+    );
+
+    await cast.remove('a', 'bram');
+    await cast.remove('a', 'cora');
+
+    expect(await database.get('characters', 'bram'), isNull);
+    expect(
+      [for (final c in (await cast.load('a')).candidates) c.json['id']],
+      ['cora'],
+    );
+  });
+
+  test('saving it again offers it again', () async {
+    await saveCampaignRows(database, 'a');
+    await library.delete('npc-a');
+
+    await LocalCampaignStore.fromDatabase(database)
+        .saveCharacter(character: _npc('npc-a', 'Edrin'), expectedRole: 'npc');
+
+    expect(await listed(), contains('npc-a'));
+  });
+
+  test('a copy of one deleted is not removed as a duplicate', () async {
+    await saveCampaignRows(database, 'a', campaign: {'primary_npc_id': 'b1'});
+    await save('b1', 'Bram');
+    await save('b2', 'Bram');
+    await library.delete('b1');
+
+    expect(await library.removeDuplicates(), 0);
+    expect(await listed(), contains('b2'));
   });
 
   test('an NPC removed from the campaign does not block', () async {

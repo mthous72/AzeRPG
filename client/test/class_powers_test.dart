@@ -216,7 +216,7 @@ void main() {
     );
     expect(ended.characters['player']!.state.concentration, isNull);
     final refused = castSpells(
-      [(by: 'Ari', spell: 'Bless')],
+      [(by: 'Ari', spell: 'Bless', on: const [])],
       {'player': held},
       known: {
         'player': ['Bless'],

@@ -383,7 +383,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
               'brings them back.'
         else
           'It cannot be undone.',
-        'Their characters stay on this device.',
+        'Their characters stay in your library.',
       ].join(' '),
       confirmLabel: 'Delete',
       cancelLabel: 'Cancel',
@@ -1009,7 +1009,7 @@ class DeleteCampaignDialog extends StatelessWidget {
                 'brings it back.'
           else
             'It cannot be undone.',
-          'Its characters stay on this device.',
+          'Its characters stay in your library.',
           if (canExport && !keepsCopy) 'To keep a copy, export it first.',
         ].join(' '),
       ),

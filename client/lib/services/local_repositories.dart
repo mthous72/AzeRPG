@@ -1,3 +1,4 @@
+import 'characters/hidden_characters.dart';
 import 'local_database.dart';
 
 abstract interface class CharacterRepository {
@@ -20,11 +21,16 @@ class LocalCharacterRepository implements CharacterRepository {
   final LocalDatabaseApi database;
 
   @override
-  Future<void> save(Map<String, dynamic> character) =>
-      database.put('characters', character['id'] as String, character);
+  Future<void> save(Map<String, dynamic> character) async {
+    final id = character['id'] as String;
+    await database.put('characters', id, character);
+    await HiddenCharacters(database).show([id]);
+  }
 
+  /// The saved characters the player has not deleted.
   @override
-  Future<List<Map<String, dynamic>>> list() => database.list('characters');
+  Future<List<Map<String, dynamic>>> list() =>
+      HiddenCharacters(database).visibleRows();
 }
 
 class LocalCampaignRepository implements CampaignRepository {

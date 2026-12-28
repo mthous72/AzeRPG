@@ -414,6 +414,8 @@ class RolledHarm {
     this.shooters = const {},
     this.inspiredBy = const {},
     this.ownSpells = const {},
+    this.spellsRolled = const {},
+    this.foesStand = false,
   });
 
   /// The damage of a [harmSeverities] word for the proposal at an index.
@@ -453,10 +455,16 @@ class RolledHarm {
   /// use is spent, or was refused (#1086).
   final Set<String> inspiredBy;
 
-  /// While foes stand, the spells the characters concentrate on and who holds
-  /// them, by name (#1134). What such a spell does to hinder someone is
-  /// meant for a foe: models at times name a companion or the caster instead.
+  /// The spells the characters concentrate on, or did this turn, and who holds
+  /// them, by name (#1134). While [foesStand], what such a spell does to hinder
+  /// someone is meant for a foe: models at times name a companion or the
+  /// caster instead.
   final Set<String> ownSpells;
+  final bool foesStand;
+
+  /// The conditions the engine rolled this turn's spells for (#1134): the
+  /// story's own proposal of one only repeats it, and is passed over.
+  final Set<String> spellsRolled;
 }
 
 /// The places in [proposals] of the healing that does not say what heals,
@@ -1403,10 +1411,17 @@ MechanicalResult applyMechanicalProposals(
           pyStrip(text).toLowerCase(),
         _ => null,
       };
+      if (harm != null &&
+          change.changeType == MechanicalChangeType.conditionAdded &&
+          harm.spellsRolled.contains(parseCondition(change.condition!)?.key) &&
+          (from == null || harm.ownSpells.any((one) => comesFrom(from, one)))) {
+        return false;
+      }
       if (from != null &&
           !before.creature &&
           change.changeType == MechanicalChangeType.conditionAdded &&
           harm != null &&
+          harm.foesStand &&
           harm.ownSpells.any((one) => comesFrom(from, one))) {
         final hinders = parseCondition(change.condition!);
         if (hinders != null && hinders.key != 'invisible') {

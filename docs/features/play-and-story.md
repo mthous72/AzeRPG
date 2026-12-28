@@ -253,7 +253,11 @@ caster who has the spell on their sheet. The check request says when an action c
 the story, a second spell ends the first, and a cast with no slot left is refused. Each time the caster is hurt the engine
 rolls a Constitution save against 10 or half the damage. The spell ends when that fails, when they fall or are incapacitated,
 and when its time is up: one of a minute after ten turns, when the clock moves, or when the fight ends. The conditions it put
-on anyone end with it. What such a spell does is still told by the story: Bless adds no die yet.
+on anyone end with it.
+
+For twelve of them, such as Hold Person, Web and Suggestion, the engine also rolls the target's saving throw, before the story and
+before anyone attacks. The player sees the roll and who is held. The spell ends when it holds nobody any more. With no foe on
+record, and for every other spell, the story still tells what the spell does: Bless adds no die yet.
 
 - A character's state starts as the `mechanical` section of the card the campaign plays them
   with (its own copy, or the saved character, #515), read when it is first needed. The campaign
