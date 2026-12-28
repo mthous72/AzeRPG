@@ -1282,4 +1282,69 @@ void main() {
       expect(shot, greaterThan(0));
     });
   });
+  group('the effects of conditions (#1123)', () {
+    String swing(List<String> conditions, {String weapon = 'Longsword'}) =>
+        roll(
+          [(attacker: 'Ari', target: 'Bea', using: weapon)],
+          heroes: {
+            'player': hero('Ari', strength: 30, items: [weapon]),
+            'Bea': hero('Bea', conditions: conditions),
+          },
+          foes: [wolf('Wolf')],
+          ready: false,
+        ).rolls.join(' ');
+
+    test('a melee hit on the paralyzed or unconscious is critical', () {
+      for (final condition in ['paralyzed', 'unconscious']) {
+        final lines = [
+          for (var i = 0; i < 20; i++)
+            roll(
+              [on('Ari', 'Wolf', 'Longsword')],
+              heroes: {
+                'player': hero('Ari', strength: 30, items: ['Longsword']),
+              },
+              foes: [
+                Foe(
+                  name: 'Wolf',
+                  armorClass: 5,
+                  hitPoints: 200,
+                  maximum: 200,
+                  conditions: [condition],
+                ),
+              ],
+              ready: false,
+              turnId: '$i',
+            ).rolls.first,
+        ];
+        for (final line in lines) {
+          if (line.contains(', a miss')) continue;
+          expect(line, contains('a critical hit'), reason: condition);
+        }
+      }
+      expect(swing(const []), isNotEmpty);
+    });
+
+    test('restrained saves with disadvantage, and exhaustion lowers it', () {
+      final breath = SaveAttack(
+        name: 'Fire Breath',
+        damage: '2d6',
+        type: 'fire',
+        save: 'dexterity',
+        dc: 13,
+        half: true,
+        area: false,
+        recharge: 5,
+      );
+      final round = roll(
+        const [],
+        heroes: {
+          'player': hero('Ari', conditions: ['restrained', 'exhaustion 2']),
+        },
+        foes: [wolf('Drake', special: breath)],
+      );
+      expect(round.rolls.first, contains('with disadvantage'));
+      // Dexterity +3, less 2 a level.
+      expect(round.rolls.first, contains(' - 1 = '));
+    });
+  });
 }

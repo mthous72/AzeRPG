@@ -260,6 +260,7 @@ const storyTrackedMechanicalKeys = {
   'pursuit',
   'held_bonuses',
   'temporary_hit_points',
+  'gear_worn',
 };
 
 /// A character's state in a campaign (#515): [card] (the campaign card's

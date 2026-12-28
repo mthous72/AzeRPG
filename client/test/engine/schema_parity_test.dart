@@ -71,6 +71,7 @@ const _deviceOnly = {
   'MechanicalState.pursuit',
   'MechanicalState.held_bonuses',
   'MechanicalState.temporary_hit_points',
+  'MechanicalState.gear_worn',
   'NPCState.current_activity',
   'NPCState.pursuit',
   'NPCStateUpdates.current_activity',

@@ -36,6 +36,7 @@ import 'sheet_derivation.dart'
 import 'srd_rules.dart';
 import 'turn_mechanics.dart';
 import 'turn_output.dart' show decisionText;
+import 'worn_gear.dart';
 
 /// The most attacks one turn may have.
 const maxAttacks = 24;
@@ -57,6 +58,7 @@ class FightPlan {
     this.attacksNeedCheck,
     this.cover = const {},
     this.longRange = const {},
+    this.gear = const [],
   });
 
   static const none = FightPlan();
@@ -78,6 +80,9 @@ class FightPlan {
 
   /// Who shoots or throws at long range this turn (#1121), in lower case.
   final Set<String> longRange;
+
+  /// What the action has characters put on or take off.
+  final List<PlannedGear> gear;
 
   /// Set when the action first does something a check decides and then
   /// attacks (#1112): whether failing the check stops the attack. Null when
@@ -148,6 +153,17 @@ class FightPlan {
         if (reply['holding'] case final List listed)
           for (final name in listed) ?text(name)?.toLowerCase(),
       },
+      gear: [
+        if (reply['gear'] case final List listed)
+          for (final one in listed.take(maxPlannedGear))
+            if (one is Map)
+              if ((text(one['name']), text(one['item']), one['on']) case (
+                final name?,
+                final item?,
+                final bool on,
+              ))
+                (name: name, item: item, on: on),
+      ],
       inspire: [
         if (reply['inspire'] case final List listed)
           for (final gift in listed.take(6))
@@ -601,11 +617,16 @@ FightRound rollRound(
               condition,
         ];
         final cover = save == 'dexterity' ? coverOf(to) : 0;
-        final die = random.randint(1, 20);
-        final helped = fails.isEmpty
-            ? help(to, form.dc - die - bonus - cover)
-            : null;
-        final total = die + bonus + cover + (helped?.amount ?? 0);
+        // Restrained: the lower of two on a Dexterity save (#1123).
+        final held = save == 'dexterity' && _has(target, 'restrained');
+        final first = random.randint(1, 20);
+        final die = held ? math.min(first, random.randint(1, 20)) : first;
+        final tired = engineRules.exhaustionPenalty
+            ? 2 * _exhaustion(target)
+            : 0;
+        final added = bonus + cover - tired;
+        final helped = fails.isEmpty ? help(to, form.dc - die - added) : null;
+        final total = die + added + (helped?.amount ?? 0);
         final saved = fails.isEmpty && total >= form.dc;
         final amount = !saved
             ? full
@@ -617,7 +638,7 @@ FightRound rollRound(
           to,
           left,
           '${using(target.name)}: $save save '
-          '${fails.isEmpty ? '$die ${_plus(bonus + cover)}${_helped(helped)} = $total against ${form.dc}, ${saved ? 'saved' : 'failed'}' : 'failed (${fails.first})'}. '
+          '${fails.isEmpty ? '$die ${_plus(added)}${_helped(helped)} = $total against ${form.dc}, ${saved ? 'saved' : 'failed'}${held ? ', with disadvantage' : ''}' : 'failed (${fails.first})'}. '
           '${amount == 0 ? 'No damage.' : '$amount ${form.type} damage.$why'}',
         );
       }
@@ -654,13 +675,21 @@ FightRound rollRound(
       final bonus = form.toHit! - 2 * _exhaustion(who);
       final cover = coverOf(to);
       final armor = _armorClass(now[to]!, foes[to], sheets[to]) + cover;
-      final critical = die == 20;
+      final natural = die == 20;
       // A natural 1 misses whatever is added.
-      final helped = critical || die == 1
+      final helped = natural || die == 1
           ? null
           : help(from, armor - die - bonus);
       final total = die + bonus + (helped?.amount ?? 0);
-      final hit = critical || (die != 1 && total >= armor);
+      final hit = natural || (die != 1 && total >= armor);
+      // Any hit from within reach on one who is paralyzed or unconscious is
+      // a critical hit (#1123); a melee attack is taken to be within it.
+      final critical =
+          natural ||
+          hit &&
+              !form.ranged &&
+              !far &&
+              (_has(target, 'paralyzed') || _has(target, 'unconscious'));
       final roll =
           '${using(target.name)}${opportunity ? ' as it flees' : ''}${far ? ' at long range' : ''}: $die ${_plus(bonus)}${_helped(helped)} = $total against armor class $armor${covered(cover)}'
           '${form.untrained ? ', not proficient' : ''}'
