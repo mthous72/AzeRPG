@@ -2592,7 +2592,7 @@
      "cantrips": 0,
      "features": [
       "Indomitable",
-      "Studdied Attacks"
+      "Studied Attacks"
      ],
      "level": 13,
      "prepared_spells": 0,
@@ -2949,7 +2949,7 @@
      "cantrips": 0,
      "features": [
       "Monk's Focus",
-      "Unarmoed Movement",
+      "Unarmored Movement",
       "Uncanny Metabolism"
      ],
      "level": 2,
@@ -2972,7 +2972,7 @@
      "cantrips": 0,
      "features": [
       "Monk Subclass",
-      "Stunning Strike"
+      "Deflect Attacks"
      ],
      "level": 3,
      "prepared_spells": 0,

@@ -19,17 +19,27 @@ class SrdRulesLoader {
   final AssetBundle? _bundle;
   Future<SrdRules>? _rules;
 
+  SrdRules? _loaded;
+
   /// The rules. A failed load is not kept, so a later call tries again.
-  Future<SrdRules> load() => _rules ??= _load().then(
-    (rules) => rules,
-    onError: (Object error, StackTrace stack) {
-      _rules = null;
-      Error.throwWithStackTrace(error, stack);
-    },
-  );
+  Future<SrdRules> load() {
+    // What is loaded is handed out anew: a finished future answers only in
+    // the zone that made it, which a later widget test no longer runs.
+    if (_loaded case final rules?) return Future.value(rules);
+    return _rules ??= _load().then(
+      (rules) => _loaded = rules,
+      onError: (Object error, StackTrace stack) {
+        _rules = null;
+        Error.throwWithStackTrace(error, stack);
+      },
+    );
+  }
 
   Future<SrdRules> _load() async {
-    final text = await (_bundle ?? rootBundle).loadString(asset);
+    // Read as bytes: `loadString` decodes a file this size in another
+    // isolate, which a widget test's clock never lets finish.
+    final bytes = await (_bundle ?? rootBundle).load(asset);
+    final text = utf8.decode(Uint8List.sublistView(bytes));
     return SrdRules.fromJson(jsonDecode(text) as Map<String, dynamic>);
   }
 }
