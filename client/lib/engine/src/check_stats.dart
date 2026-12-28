@@ -14,6 +14,8 @@
 /// and for what a turn's prompt says the character can do (#566).
 library;
 
+import 'check_decision.dart' show checkAbilities;
+import 'magic_items.dart' show itemSaveBonus;
 import 'ability_generation.dart';
 import 'character_sheet.dart';
 import 'check_advantage.dart';
@@ -128,10 +130,7 @@ class CheckStats {
           for (final MapEntry(:key, :value) in state.skills.entries)
             skillKey(key): value,
         },
-        savingThrows: {
-          for (final MapEntry(:key, :value) in state.savingThrows.entries)
-            abilityKey(key): value,
-        },
+        savingThrows: _saves(state),
         skillProficiencies: {
           for (final skill in sheet?.skillProficiencies ?? const <String>[])
             skillKey(skill),
@@ -190,6 +189,27 @@ class CheckStats {
   /// (Stealth) checks (see [stealthDisadvantageArmor]), or null when the
   /// character wears none or has no sheet.
   final String? stealthArmor;
+}
+
+/// [state]'s saving throw totals, with what its attuned items add to every
+/// one of them (#1135).
+Map<String, int> _saves(MechanicalState state) {
+  final saves = {
+    for (final MapEntry(:key, :value) in state.savingThrows.entries)
+      abilityKey(key): value,
+  };
+  final bonus = itemSaveBonus(state);
+  if (bonus == 0) return saves;
+  return {
+    for (final ability in checkAbilities)
+      ability:
+          (saves[ability] ??
+              abilityModifier(
+                state.abilityScores?.json[ability] as int? ??
+                    defaultAbilityScore,
+              )) +
+          bonus,
+  };
 }
 
 /// The name of the first equipped item of [sheet] that is armor in

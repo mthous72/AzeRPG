@@ -17,6 +17,7 @@ import '../../engine/engine.dart'
         experienceOf,
         copperOf,
         hitDiceResourcePrefix,
+        itemArmorBonus,
         itemEntry,
         itemsOf,
         pactSlotResourcePrefix,
@@ -136,7 +137,17 @@ PlaySheet playSheetOf(
           : 'Experience: $xp of ${experienceForLevel(sheet.level + 1)} XP',
     );
   }
-  final armorClass = stats?.armorClass ?? state?.armorClass;
+  // What attuned items add is not in the sheet's numbers (#1135).
+  final armorClass = stats == null
+      ? state?.armorClass
+      : stats.armorClass +
+            (story == null || sheet == null
+                ? 0
+                : itemArmorBonus(
+                    story,
+                    wornSheet(sheet, story, rules: rules),
+                    rules,
+                  ));
   if (armorClass != null) vitals.add('Armor class $armorClass');
   final speed = stats?.speed ?? state?.speed;
   if (speed != null) vitals.add('Speed: $speed ft.');

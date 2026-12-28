@@ -72,6 +72,8 @@ const _deviceOnly = {
   'MechanicalState.held_bonuses',
   'MechanicalState.temporary_hit_points',
   'MechanicalState.gear_worn',
+  'MechanicalState.attuned',
+  'MechanicalState.charges_spent',
   'MechanicalState.condition_timers',
   'MechanicalState.concentration',
   'MechanicalState.long_rest_ended',
