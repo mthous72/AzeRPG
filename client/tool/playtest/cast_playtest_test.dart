@@ -30,6 +30,7 @@ class _Case {
     this.check,
     this.attacks,
     this.gear = 0,
+    this.on,
   });
 
   final String action;
@@ -51,11 +52,75 @@ class _Case {
 
   /// How many items are put on or taken off.
   final int gear;
+
+  /// The foes a spell that hinders should be on, or null where none is.
+  final List<String>? on;
 }
 
-const _spells = ['Bless', 'Hold Person', 'Guidance', 'Moonbeam', 'Fly'];
+const _spells = [
+  'Bless',
+  'Hold Person',
+  'Guidance',
+  'Moonbeam',
+  'Fly',
+  'Web',
+  'Suggestion',
+];
 
 const _cases = [
+  _Case(
+    'I cast Hold Person on the one with the crossbow.',
+    'Two bandits block the bridge: Bandit 1 has a sword, and Bandit 2 aims a crossbow.',
+    cast: 'Hold Person',
+    foes: ['Bandit 1', 'Bandit 2'],
+    on: ['Bandit 2'],
+    attacks: false,
+  ),
+  _Case(
+    'I fill the bridge with a Web and catch the lot of them.',
+    'Three thugs come over the bridge in a line.',
+    cast: 'Web',
+    foes: ['Thug 1', 'Thug 2', 'Thug 3'],
+    on: ['Thug 1', 'Thug 2', 'Thug 3'],
+    attacks: false,
+  ),
+  _Case(
+    'I cast Hold Person on the thug who has Bram by the throat.',
+    'Thug 2 pins Bram to the wall. Thug 1 searches the packs.',
+    cast: 'Hold Person',
+    foes: ['Thug 1', 'Thug 2'],
+    on: ['Thug 2'],
+    attacks: false,
+  ),
+  _Case(
+    'I cast Hold Person at the raider, then shout for Bram to hit him.',
+    'A raider vaults the wall with an axe in each hand.',
+    cast: 'Hold Person',
+    foes: ['Raider'],
+    on: ['Raider'],
+  ),
+  _Case(
+    'I cast Hold Person again, this time on Bandit 2.',
+    'Bandit 1 stands frozen by the spell. Bandit 2 lifts his axe over Bram.',
+    cast: 'Hold Person',
+    holds: 'Hold Person',
+    foes: ['Bandit 1', 'Bandit 2'],
+    on: ['Bandit 2'],
+    attacks: false,
+  ),
+  _Case(
+    'I let my spell go and catch my breath.',
+    'The bandit sags as Bram ties his hands.',
+    lets: true,
+    holds: 'Hold Person',
+  ),
+  _Case(
+    'I bless Bram and me with a quick prayer as they charge.',
+    'Two thugs charge across the yard.',
+    cast: 'Bless',
+    foes: ['Thug 1', 'Thug 2'],
+    on: [],
+  ),
   _Case(
     'I cast Bless on Bram and myself before we go in.',
     'The door to the crypt stands open. Nothing moves inside.',
@@ -67,6 +132,7 @@ const _cases = [
     'The bandit captain draws his sword and steps toward Mira.',
     cast: 'Hold Person',
     foes: ['Bandit Captain'],
+    on: ['Bandit Captain'],
   ),
   _Case(
     'I murmur a prayer of guidance over Bram while he studies the lock.',
@@ -253,7 +319,10 @@ void main() {
         count('$arm: no reply', true);
         return;
       }
-      final plan = FightPlan.read(reply);
+      final plan = FightPlan.read(
+        reply,
+        ending: lettingGo(one.action, [?one.holds]),
+      );
       final read = parseCheckDecision(reply);
       count('$arm: readable', plan != null && read.readable);
       if (plan == null) return;
@@ -303,6 +372,35 @@ void main() {
           ? 'let go'
           : 'neither';
       count('$kind: right', after == wanted);
+      if (one.on case final meant?) {
+        final foes = {
+          for (final name in ['Bram', ...one.foes])
+            name: MechanicalCharacter(
+              characterId: name,
+              name: name,
+              creature: name != 'Bram',
+              state: MechanicalState.validate({
+                'hit_points_current': 9,
+                'hit_points_maximum': 9,
+              }),
+            ),
+        };
+        final on = {
+          for (final cast in plan.casts)
+            if (isHoldingSpell(cast.spell))
+              ...castTargets(
+                cast.on,
+                foes,
+                caster: 'player',
+                most: cast.spell == 'Web' ? null : 1,
+              ),
+        };
+        final right = on.length == meant.length && on.containsAll(meant);
+        count('target: right', right);
+        if (!right) {
+          replies.writeln('## target, ${one.action}\ngot $on\n$reply\n');
+        }
+      }
       if (after != wanted || !read.readable) {
         replies.writeln(
           '## ${one.action}\nwanted $wanted, got $after\n$reply\n',

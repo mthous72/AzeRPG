@@ -254,6 +254,7 @@ void main() {
       ]),
     ], 'turn-1');
     final foe = (await fight())!.foes.single.name;
+    var again = '';
     Future<List<String>> casting(String id) => play(
       [
         plan([holdPerson]),
@@ -264,24 +265,46 @@ void main() {
       id,
       says: 'I cast Hold Person on it.',
     );
-    // Struck before the story: the spell breaks, and what the story still has
-    // it do is taken off.
-    expect(
-      (await casting('turn-2')).join('\n'),
-      contains('Ari loses concentration, and Hold Person ends'),
-    );
-    expect(sent(0), contains('"casts"'));
-    expect(await held(), isNull);
-    expect((await fight())!.foes.single.conditions, isEmpty);
-    expect(trace.concentration, 'cast, broken');
-    await turns().undoLastTurn(campaignId);
-
-    // Other dice, and it holds.
-    var tries = 0;
-    await casting('again-0');
-    while (await held() == null && tries < 20) {
+    // The save is rolled before the story, which is told of it. What the story
+    // still says of the condition changes nothing.
+    final seen = <String>{};
+    for (var tries = 0; tries < 40 && seen.length < 2; tries++) {
+      final shown = await casting('cast-$tries');
+      expect(sent(0), contains('"casts"'));
+      final line = shown.firstWhere((line) => line.contains('Wisdom save'));
+      expect(line, startsWith('$foe: Wisdom save '));
+      expect(sent(1), contains(line));
+      expect(sent(1), contains('It has rolled the saves against them'));
+      expect(sent(1), isNot(contains('If the spell just cast puts')));
+      final caught = line.endsWith('failed: paralyzed.');
+      seen.add(caught ? 'caught' : 'saved');
+      expect((await fight())!.foes.single.conditions, [
+        if (caught) 'paralyzed',
+      ]);
+      expect(await held(), caught ? 'Hold Person' : null);
+      // A foe held is no character: it has one place in the order.
+      expect(
+        (await fight())!.initiative.keys,
+        unorderedEquals(['Ari', 'Edrin']),
+      );
+      expect(await spent(), 1);
+      expect(trace.concentration, caught ? 'cast' : 'cast, resisted');
       await turns().undoLastTurn(campaignId);
-      await casting('again-${++tries}');
+      if (caught) again = 'cast-$tries';
+    }
+    expect(seen, {'caught', 'saved'});
+    await casting(again);
+
+    // They save again each turn, and the spell ends with the last it held.
+    var last = const <String>[];
+    var turn = 0;
+    while (await held() != null && turn < 9) {
+      last = await play([plan(), told(const [])], 'more-${++turn}');
+    }
+    expect(last.join('\n'), contains('$foe is no longer paralyzed (Wisdom'));
+    expect(last, contains('Hold Person holds nobody any more, and ends.'));
+    for (; turn > 0; turn--) {
+      await turns().undoLastTurn(campaignId);
     }
     expect(await held(), 'Hold Person');
     expect((await fight())!.foes.single.conditions, ['paralyzed']);
@@ -333,7 +356,7 @@ void main() {
       ]),
     ], 'turn-4');
     expect(await held(), isNull);
-    expect(shown, contains('Hold Person ends for Ari.'));
+    expect(shown.join('\n'), matches('Hold Person .*ends'));
   });
 
   test('with none left, the story is told it is not cast', () async {

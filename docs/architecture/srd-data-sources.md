@@ -142,6 +142,9 @@ level and longest duration in minutes (#1134). It was made on 2026-12-28 from th
 were compared with the owner's SRD text: no difference. It is code, not part of the asset, and holds names and numbers only. A test
 checks each name and level against the asset.
 
+`holdingSpells`, in the same file, gives for twelve of them the saving throw, the conditions of a failed one, whether it repeats, what
+damage does, and any limit to one kind of creature. Each was read in the owner's SRD text (`spells.md`). It too holds names only.
+
 ## Decision
 
 Convert Open5e `srd-2024` (CC-BY-4.0) with a reproducible Python script, cross-check it against

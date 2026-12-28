@@ -277,6 +277,32 @@ class CharacterLookup {
           key: [for (final one in sheet.spells) one.spell],
   };
 
+  /// What the saves of [characters] and [foes] against a spell are rolled with
+  /// (#1134).
+  Future<SpellSaves> spellSaves(
+    Map<String, MechanicalCharacter> characters,
+    List<Foe> foes,
+  ) async {
+    final fighters = await fightersOf(characters);
+    final rules = await srdRules();
+    final foeSaves = {for (final foe in foes) foe.name: foe.saves};
+    final monsters = {
+      if (foes.isNotEmpty)
+        for (final one in await srdMonsters()) one.name: one.type,
+    };
+    final kinds = {for (final foe in foes) foe.name: ?monsters[foe.like]};
+    return SpellSaves(
+      dc: (caster, spell) => switch (fighters[caster]) {
+        final fighter? => spellSaveDc(fighter, spell, rules),
+        null => null,
+      },
+      bonus: (target, ability) =>
+          saveBonus(target, ability, fighters, foeSaves),
+      kind: (target) => kinds[target],
+      rules: context.engineRules,
+    );
+  }
+
   /// What [plan] has [characters] cast that needs concentration (#1134), with
   /// the Sheet lines of those it changed.
   Future<ConcentrationResult> cast(
@@ -285,6 +311,7 @@ class CharacterLookup {
     required String turnId,
     required int clock,
     String? stopped,
+    List<Foe> foes = const [],
     EngineEnv env = const EngineEnv(),
   }) async {
     if (plan == null || plan.casts.isEmpty && plan.attacks.isEmpty) {
@@ -298,10 +325,12 @@ class CharacterLookup {
       turnId: turnId,
       clock: clock,
       stopped: stopped,
+      saves: await spellSaves(characters, foes),
       env: env,
     );
     for (final key in done.changed) {
       final one = done.characters[key]!;
+      if (one.creature) continue;
       done.characters[key] = await _characterWith(
         id: one.characterId,
         name: one.name,

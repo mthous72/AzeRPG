@@ -258,14 +258,37 @@ All the issues in the second table but #1134 were already built and closed. This
 - **With the final wording**, 16 written actions, 8 runs on each model: 143 of 143 casts, 24 of 24 let go, and none reported in 216 where there was
   none. The other answers were as without the question (`client/tool/playtest/cast_playtest_test.dart`). The wording was tuned
   on these actions, so play may be worse.
-- **The target's save still comes from the story.** Both cheap models told of a bandit held fast and recorded nothing. One line,
+- **The target's save still came from the story**, until [the next part](#the-targets-saving-throw). Both cheap models told of a bandit held fast and recorded nothing. One line,
   sent when a spell takes hold, got 5 of 8 on DeepSeek, 4 of 9 on Qwen and 1 of 8 on Haiku; some of those casts had nobody to hit.
 - **Models at times paralyze the companion**, or the caster, instead of the foe. While foes stand the engine now refuses what a
   character's own held spell does to hinder their side. With no fight on record it does not: Haiku once paralyzed the
   companion that way in the last six short games.
 - **Not done, and left in #1134:** what a spell does (Bless's die, an armor class), higher slots, only prepared spells, rituals,
-  foes who concentrate, and casting a held spell again on someone else. Holding a beam on a foe for another turn is mostly not
+  and foes who concentrate. Holding a beam on a foe for another turn is mostly not
   read as an attack, with or without this step.
+
+## The target's saving throw
+The next part of #1134, after step 7. The story recorded the condition of a spell like Hold Person in 10 of 25 casts, and at times put
+it on the companion. Now the engine rolls the save before the story, by the SRD 5.2.1 (`spells.md`, each spell's own entry).
+
+- **What is asked.** Each entry of `casts` also says whom the spell is on. No request is added.
+- **Twelve spells** (`holdingSpells` in `client/lib/engine/src/concentration.dart`): Compulsion, Dominate Beast, Dominate Monster,
+  Dominate Person, Entangle, Fear, Hideous Laughter, Hold Monster, Hold Person, Hypnotic Pattern, Suggestion and Web. The condition
+  is on, or not, before anyone attacks that turn. The story is told the roll, and what it says of that condition is passed over.
+- **Who.** One target, and one more for each higher slot level where the spell says so; an area catches everyone named. Hold Person
+  does nothing to a foe the rules list as no humanoid. While foes stand it is never the caster's own side.
+- **When it ends.** On a repeated save, on damage where the spell says so, and when it holds nobody any more. Casting it again on
+  someone else frees the first.
+- **AzeRPG's own:** Fear has no new save when out of sight, Web is saved against once, when cast, any damage ends Suggestion, and
+  breaking out of Entangle or Web with an action is left to the story.
+- **Measured** with 23 written actions, 8 runs on each model: the right target in 168 of 168 casts, 288 of 288 casts read, 47 of 48 let
+  go, and a spell wrongly let go in 2 of 216. The other answers were as without the question. Qwen names the spell instead of
+  giving null when it is let go, so the engine also reads the player's words then (`lettingGo`).
+- **In the last short game on each model** a bandit on record was rolled for every time. With no foe on record nothing is
+  rolled, the slot is spent, and the story decides as before.
+- **Still in #1134:** Sleep, Flesh to Stone, Banishment, Eyebite and others that need more than one save or condition; spells without concentration
+  such as Blindness/Deafness and Charm Person; Bless's die and armor class spells; higher slots for longer spells; prepared
+  spells, rituals, and foes who concentrate.
 
 ## How it is checked
 Tests written from this run:

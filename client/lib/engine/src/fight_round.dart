@@ -108,9 +108,15 @@ class FightPlan {
   /// the reply says neither.
   final bool? attacksNeedCheck;
 
+  static bool _sameCast(PlannedAttack attack, PlannedCast cast) =>
+      skillKey(attack.using ?? '') == skillKey(cast.spell ?? '') &&
+      attack.attacker.toLowerCase() == cast.by.toLowerCase();
+
   /// The plan in a reply to `checkDecisionMessages`, or null when the reply
   /// cannot be read. A part that cannot be used is left out.
-  static FightPlan? read(String raw) {
+  ///
+  /// [ending] are the held spells the action says to let go of (`lettingGo`).
+  static FightPlan? read(String raw, {Set<String> ending = const {}}) {
     final reply = decisionReply(raw);
     if (reply == null) return null;
     String? text(Object? value) {
@@ -141,6 +147,37 @@ class FightPlan {
         }
       }
     }
+    final attacks = <PlannedAttack>[
+      if (reply['attacks'] case final List listed)
+        for (final attack in listed.take(maxAttacks))
+          if (attack is Map)
+            if ((text(attack['attacker']), text(attack['target'])) case (
+              final attacker?,
+              final target?,
+            ))
+              (attacker: attacker, target: target, using: text(attack['with'])),
+    ];
+    final casts = <PlannedCast>[
+      if (reply['casts'] case final List listed)
+        for (final one in listed.take(maxPlannedCasts))
+          if (one is Map)
+            if (text(one['by']) case final by?)
+              // Only a plain null lets a spell go.
+              if (one.containsKey('spell') &&
+                  (one['spell'] == null || text(one['spell']) != null))
+                (
+                  by: by,
+                  spell: text(one['spell']),
+                  on: [
+                    for (final name in switch (one['on']) {
+                      final List names => names,
+                      final Object name => [name],
+                      null => const [],
+                    }.take(maxCastTargets))
+                      ?text(name),
+                  ],
+                ),
+    ];
     return FightPlan(
       foes: foes,
       cover: cover,
@@ -150,18 +187,8 @@ class FightPlan {
       },
       attacksNeedCheck: needs is bool ? needs : null,
       attacks: [
-        if (reply['attacks'] case final List listed)
-          for (final attack in listed.take(maxAttacks))
-            if (attack is Map)
-              if ((text(attack['attacker']), text(attack['target'])) case (
-                final attacker?,
-                final target?,
-              ))
-                (
-                  attacker: attacker,
-                  target: target,
-                  using: text(attack['with']),
-                ),
+        for (final attack in attacks)
+          if (!isHoldingSpell(attack.using)) attack,
       ],
       holding: {
         if (reply['holding'] case final List listed)
@@ -179,14 +206,27 @@ class FightPlan {
                 (name: name, item: item, on: on),
       ],
       casts: [
-        if (reply['casts'] case final List listed)
-          for (final one in listed.take(maxPlannedCasts))
-            if (one is Map)
-              if (text(one['by']) case final by?)
-                // Only a plain null lets a spell go.
-                if (one.containsKey('spell') &&
-                    (one['spell'] == null || text(one['spell']) != null))
-                  (by: by, spell: text(one['spell'])),
+        for (final cast in casts)
+          if (cast.on.isEmpty &&
+              ending.contains(skillKey(cast.spell ?? '')) &&
+              casts.every((other) => other.spell != null))
+            (by: cast.by, spell: null, on: const [])
+          else if (cast.on.isEmpty && isHoldingSpell(cast.spell))
+            (
+              by: cast.by,
+              spell: cast.spell,
+              on: [
+                for (final attack in attacks)
+                  if (_sameCast(attack, cast)) attack.target,
+              ],
+            )
+          else
+            cast,
+        // Hold Person given as an attack is a cast, and no blow with a weapon.
+        for (final attack in attacks)
+          if (isHoldingSpell(attack.using) &&
+              !casts.any((cast) => _sameCast(attack, cast)))
+            (by: attack.attacker, spell: attack.using, on: [attack.target]),
       ],
       inspire: [
         if (reply['inspire'] case final List listed)

@@ -815,8 +815,9 @@ class DeviceTurnEngine {
                 concentrationInstruction(
                   spells,
                   cast:
-                      fight!.spellWords.contains('cast') &&
+                      fight!.spellUnknown &&
                       !fight.spellWords.contains('broken'),
+                  rolled: fight.spellsRolled.isNotEmpty,
                 ),
               ?noticed?.instruction,
               if (inspired.isNotEmpty)
@@ -1096,6 +1097,7 @@ class DeviceTurnEngine {
       turnId: turnId,
       clock: clock,
       stopped: plan == null ? null : _stoppedAttacker(plan, check, people),
+      foes: fight?.standing ?? const [],
       env: env,
     );
     for (final key in cast.changed) {
@@ -1118,6 +1120,7 @@ class DeviceTurnEngine {
             CharacterLookup.saveBonus(key, 'constitution', fighters, const {}),
         turnId: turnId,
         phase: 'round',
+        saves: await _look(context).spellSaves(now, fight?.foes ?? const []),
         rules: context.engineRules,
         env: env,
       );
@@ -1306,6 +1309,8 @@ class DeviceTurnEngine {
       held: [for (final line in held.lines) line.text],
       spellWords: [...cast.words, ...held.words],
       spellsEnded: [...cast.ended, ...held.ended],
+      spellsRolled: cast.rolled,
+      spellUnknown: cast.unknown,
     );
   }
 
@@ -1741,7 +1746,12 @@ class DeviceTurnEngine {
       );
       if (reply.cutOff) trace.checkCutOff = true;
       answer = reply.text;
-      plan = FightPlan.read(reply.text);
+      plan = FightPlan.read(
+        reply.text,
+        ending: lettingGo(playerInput, [
+          for (final one in casters) ?one.holding,
+        ]),
+      );
       changed = readStanding(
         reply.text,
         known: standing,
@@ -2432,6 +2442,17 @@ class DeviceTurnEngine {
         moved: time.minutes > 0,
         fight: played,
       );
+      // Those who shook a spell off may have been all it held (#1134).
+      if (mechanics != null) {
+        final freed = releaseSpells(mechanics.characters, env: env);
+        spellWords.addAll(freed.words);
+        if (freed.changed.isNotEmpty) {
+          mechanics = _withChanges(mechanics, freed.characters, freed.changed, [
+            for (final line in freed.lines)
+              MechanicalOutcome(line.key, line.text),
+          ]);
+        }
+      }
     }
     final castActivity = await _castActivity(turn, context, mechanics);
     final warnings = continuityWarnings(
@@ -3248,16 +3269,18 @@ class DeviceTurnEngine {
             (round?.rolls.isNotEmpty ?? false) ||
             (fight?.hazardLines.isNotEmpty ?? false),
         slotsSpentBy: round?.casters ?? const {},
+        spellsRolled: fight?.spellsRolled ?? const {},
         ownSpells: {
-          if (foes.isNotEmpty) ...[
-            ...?fight?.spellsEnded,
-            for (final one in characters.values)
-              if (one.state.concentration case final held?) ...[
-                held.spell,
-                one.name,
-              ],
+          ...?fight?.spellsEnded,
+          for (final MapEntry(:key, value: one) in characters.entries) ...[
+            if (one.state.concentration case final held?) ...[
+              held.spell,
+              one.name,
+            ],
+            if (round?.casters.contains(key) ?? false) one.name,
           ],
         },
+        foesStand: foes.isNotEmpty,
         inspiredBy: {
           for (final MapEntry(:key, :value) in characters.entries)
             if ({key, value.name}.any(
@@ -3391,6 +3414,7 @@ class DeviceTurnEngine {
           CharacterLookup.saveBonus(key, 'constitution', fighters, const {}),
       turnId: turnId,
       phase: 'story',
+      saves: await _look(context).spellSaves(after, foes),
       over: ended,
       rules: context.engineRules,
       env: env,
@@ -4346,6 +4370,8 @@ class FightTurn {
     this.held = const [],
     this.spellWords = const [],
     this.spellsEnded = const [],
+    this.spellsRolled = const {},
+    this.spellUnknown = false,
   });
 
   /// The fight the turn before left, or null.
@@ -4387,6 +4413,11 @@ class FightTurn {
   /// What happened to them in fixed words, and the names of those that ended.
   final List<String> spellWords;
   final List<String> spellsEnded;
+
+  /// The conditions of the spells whose saves were rolled, and whether one was
+  /// cast whose targets the engine cannot tell.
+  final Set<String> spellsRolled;
+  final bool spellUnknown;
 }
 
 /// A narrative check rolled for a turn: what was rolled and the result.
