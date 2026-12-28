@@ -99,6 +99,15 @@ class EngineRulesEditor extends StatelessWidget {
             change: (on) => rules.copyWith(exhaustionRecovery: on),
           ),
           _switch(
+            key: 'engine-rule-encumbrance',
+            title: 'Encumbrance',
+            subtitle:
+                'Carrying too much, or armor too heavy for your Strength, '
+                'slows you.',
+            value: rules.encumbrance,
+            change: (on) => rules.copyWith(encumbrance: on),
+          ),
+          _switch(
             key: 'engine-rule-situation',
             title: 'Advantage from the situation',
             subtitle:

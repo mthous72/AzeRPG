@@ -128,7 +128,14 @@ class CharacterLookup {
       name: name,
       state: state,
       identity: sheet == null ? null : sheetIdentity(sheet),
-      sheet: sheet == null ? null : sheetSummary(state, sheet, rules: rules),
+      sheet: sheet == null
+          ? null
+          : sheetSummary(
+              state,
+              sheet,
+              rules: rules,
+              encumbered: context.engineRules.encumbrance,
+            ),
       equipped: equippedIn(sheet),
       // Pact Magic slots return on a short rest (#569, #872).
       shortRestResources: shortRestResourcesOf(

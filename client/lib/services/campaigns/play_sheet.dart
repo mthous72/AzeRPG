@@ -17,6 +17,9 @@ import '../../engine/engine.dart'
         experienceOf,
         copperOf,
         hitDiceResourcePrefix,
+        carriedWeight,
+        carryingCapacity,
+        encumbrance,
         itemArmorBonus,
         itemEntry,
         itemsOf,
@@ -83,6 +86,7 @@ PlaySheet playSheetOf(
   SrdRules? rules,
   bool narrative = false,
   bool experience = false,
+  bool encumbered = false,
 }) {
   final sheet = character.sheet;
   final stats = character.stats;
@@ -149,8 +153,23 @@ PlaySheet playSheetOf(
                     rules,
                   ));
   if (armorClass != null) vitals.add('Armor class $armorClass');
-  final speed = stats?.speed ?? state?.speed;
+  // Encumbrance, where the campaign plays with it (#1135).
+  final load = !encumbered || story == null || sheet == null || rules == null
+      ? null
+      : encumbrance(story, wornSheet(sheet, story, rules: rules), rules);
+  var speed = stats?.speed ?? state?.speed;
+  if (speed != null && load != null) {
+    speed = load.speed ?? (speed - load.slower).clamp(0, speed);
+  }
   if (speed != null) vitals.add('Speed: $speed ft.');
+  if (load != null) {
+    if (carryingCapacity(story!, sheet!, rules!) case final most?) {
+      vitals.add(
+        'Carried: ${carriedWeight(story, rules).round()} of $most lb.',
+      );
+    }
+    vitals.addAll(load.notes);
+  }
   final proficiency = stats?.proficiencyBonus ?? state?.proficiencyBonus;
   if (proficiency != null) {
     vitals.add('Proficiency bonus ${_signed(proficiency)}');

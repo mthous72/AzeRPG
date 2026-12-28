@@ -23,6 +23,8 @@
 /// - [EngineRules.awardLimits]: the story's gold and XP a turn are limited by
 ///   the player character's level, and listed items go for their price
 ///   (#1122).
+/// - [EngineRules.encumbrance]: carrying too much, or armor too heavy for
+///   one's Strength, slows a character (#1135). Off by default.
 ///
 /// The default, [EngineRules.standard], plays exactly as before engine
 /// rules: a campaign stores them only when they differ from it. A check
@@ -76,6 +78,7 @@ class EngineRules {
     this.newPlaces = NewPlaces.auto,
     this.ignoreMulticlassPrerequisites = false,
     this.awardLimits = true,
+    this.encumbrance = false,
   });
 
   /// The rules as written: every rule on, and no change to the target.
@@ -110,6 +113,7 @@ class EngineRules {
           : NewPlaces.auto,
       ignoreMulticlassPrerequisites: json[_ignorePrerequisites] == true,
       awardLimits: flag(_awardLimits),
+      encumbrance: json[_encumbrance] == true,
     );
   }
 
@@ -124,6 +128,7 @@ class EngineRules {
   static const _newPlaces = 'new_places';
   static const _ignorePrerequisites = 'ignore_multiclass_prerequisites';
   static const _awardLimits = 'award_limits';
+  static const _encumbrance = 'encumbrance';
 
   /// Whether poisoned and frightened give disadvantage on ability checks.
   final bool conditionDisadvantage;
@@ -163,6 +168,10 @@ class EngineRules {
   /// their price (#1122).
   final bool awardLimits;
 
+  /// Whether carrying too much, or armor too heavy to bear well, slows a
+  /// character (#1135). Off by default.
+  final bool encumbrance;
+
   /// Whether a turn's new places ask the player first (#804).
   bool get asksAboutPlaces => newPlaces == NewPlaces.ask;
 
@@ -185,6 +194,7 @@ class EngineRules {
     if (asksAboutPlaces) _newPlaces: newPlaces,
     if (ignoreMulticlassPrerequisites) _ignorePrerequisites: true,
     if (!awardLimits) _awardLimits: false,
+    if (encumbrance) _encumbrance: true,
   };
 
   EngineRules copyWith({
@@ -199,6 +209,7 @@ class EngineRules {
     String? newPlaces,
     bool? ignoreMulticlassPrerequisites,
     bool? awardLimits,
+    bool? encumbrance,
   }) => EngineRules(
     conditionDisadvantage: conditionDisadvantage ?? this.conditionDisadvantage,
     autoFailSaves: autoFailSaves ?? this.autoFailSaves,
@@ -220,6 +231,7 @@ class EngineRules {
     ignoreMulticlassPrerequisites:
         ignoreMulticlassPrerequisites ?? this.ignoreMulticlassPrerequisites,
     awardLimits: awardLimits ?? this.awardLimits,
+    encumbrance: encumbrance ?? this.encumbrance,
   );
 
   @override
@@ -235,7 +247,8 @@ class EngineRules {
       other.levelUpBy == levelUpBy &&
       other.newPlaces == newPlaces &&
       other.ignoreMulticlassPrerequisites == ignoreMulticlassPrerequisites &&
-      other.awardLimits == awardLimits;
+      other.awardLimits == awardLimits &&
+      other.encumbrance == encumbrance;
 
   @override
   int get hashCode => Object.hash(
@@ -250,6 +263,7 @@ class EngineRules {
     newPlaces,
     ignoreMulticlassPrerequisites,
     awardLimits,
+    encumbrance,
   );
 
   @override
