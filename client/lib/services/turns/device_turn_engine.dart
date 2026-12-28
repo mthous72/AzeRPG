@@ -375,6 +375,7 @@ class DeviceTurnEngine {
     EncounterRoll? encounter,
     FightTurn? fight,
     List<Standing>? standing,
+    List<String> about = const [],
     bool exampleDialogue = true,
   }) => _readable(trace, () async {
     final campaign = context.campaign;
@@ -404,13 +405,14 @@ class DeviceTurnEngine {
     // The names this turn's window and the last turns' windows say
     // (#472, #473); lore facts match their own keywords there (#474).
     final inPlay = NamesInPlay.find(
-      _windowText(opening ? '' : playerInput, history),
+      _windowText(opening ? '' : [playerInput, ...about].join('\n'), history),
       playNames,
     );
     final sticky = NamesInPlay.find(_stickyText(history), playNames);
     // Computed once for the four fact sections below (#588).
     final sentPinned = sentPinnedFacts(facts, names);
     final past = StoryLookup(existing);
+    final stands = withStanding(past.standing, standing ?? const []);
     final current = past.placeId;
     final focus = places == null
         ? null
@@ -557,8 +559,10 @@ class DeviceTurnEngine {
         standing: opening
             ? ''
             : standingText(
-                withStanding(past.standing, standing ?? const []),
+                stands,
                 action: playerInput,
+                about: about,
+                changes: standing ?? const [],
                 here: current == null ? null : places?[current]?.name,
                 party: [?user?.name],
               ),
@@ -670,6 +674,12 @@ class DeviceTurnEngine {
                 olderTurns: older,
                 shown: shown,
                 similarity: similarity,
+                about: aboutUnrecorded(
+                  about,
+                  stands,
+                  changes: standing ?? const [],
+                  quoted: turns?.recent.join('\n') ?? '',
+                ),
               ),
         locations: true,
         currentPlace: currentPlaceText(places, current),
@@ -1267,6 +1277,7 @@ class DeviceTurnEngine {
     void Function(FightPlan plan)? onPlan,
     void Function(FeatureRoll roll)? onFeature,
     void Function(List<Standing> changes)? onStanding,
+    void Function(List<String> names)? onAbout,
     List<DeathSaveRoll> deathSaves = const [],
   }) async {
     // A Narrative campaign rolls nothing, and asks nothing.
@@ -1394,6 +1405,8 @@ class DeviceTurnEngine {
             // wherever it is read.
             before: locks.isEmpty ? _text(existing.last['player_input']) : '',
           ),
+        // With no story yet there is nothing to look up.
+        if (lastNarration.isNotEmpty) aboutRequest(player: context.user?.name),
         fightPlanRequest(
           allies: [
             ?context.user?.name,
@@ -1432,6 +1445,7 @@ class DeviceTurnEngine {
     HazardAnswer? met;
     FeatureAnswer? trying;
     List<Standing>? changed;
+    var about = const <String>[];
     Future<(CheckDecisionReply, bool)> ask(int outputTokens) async {
       final reply = await complete(
         messages,
@@ -1450,6 +1464,7 @@ class DeviceTurnEngine {
         player: context.user?.name,
         hidden: past.hidden,
       );
+      about = readAbout(reply.text, player: context.user?.name);
       trace.hazardMet = '';
       met = HazardAnswer.read(
         reply.text,
@@ -1490,6 +1505,7 @@ class DeviceTurnEngine {
         !reply.readable && met == null && trying == null;
     if (plan case final planned?) onPlan?.call(planned);
     if (changed case final changes?) onStanding?.call(changes);
+    onAbout?.call(about);
     var asked = reply.decision;
     final meeting = met;
     // One thing a turn: a hazard comes first.

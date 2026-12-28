@@ -1,6 +1,6 @@
 # One lookup for the dice and the story
 
-Status: agreed by the owner on 2026-12-28, with the recommendations below. Steps 1 to 3 are built. Steps 4 to 7 are not, and each
+Status: agreed by the owner on 2026-12-28, with the recommendations below. Steps 1 to 4 are built. Steps 5 to 7 are not, and each
 needs a go-ahead. No issue is filed.
 
 ## Outcome
@@ -72,8 +72,9 @@ No request is added in a D&D campaign. ADR-003 stands: the model judges and the 
 - Kept on the turn as an outcome, as traps and locks are (#1128). Undo, restore and export then need nothing new, and there is
   no database upgrade.
 - Only what the player has been told goes in. Hidden traps and secrets stay where they are (ADR-006).
-- **Sent every turn:** those at the current place or with the party, up to about 250 tokens. Those elsewhere are sent only when
-  looked up. On Opus 5.6 that is about $0.03 in 30 turns, by estimate.
+- **Sent every turn:** up to about 250 tokens, those the turn is about first, then those here or with the player character, then
+  the latest. The plan was to send those elsewhere only when looked up; step 4 kept sending what fits, as `where` is free text
+  and often cannot be matched to the current place. On Opus 5.6 that is about $0.03 in 30 turns, by estimate.
 - NPCs with a card keep their `current_activity` and `pursuit` lines. Standing adds where they are.
 
 **Worn and held gear:** the rules check before the story reads what the player's action puts on or takes off. The story's
@@ -142,7 +143,7 @@ Each is its own pull request and leaves the app working.
 2. **Standing.** The record, its update, and "how things stand" in the prompt. Built: see [What step 2 found](#what-step-2-found).
 3. **One lookup for every roll in the first table.** No change in play: the same turn gives the same dice before and after.
    Built: see [What step 3 found](#what-step-3-found).
-4. **The plan names what to look up**, and those records are sent.
+4. **The plan names what to look up**, and those records are sent. Built: see [What step 4 found](#what-step-4-found).
 5. **Kept difficulty.** A lock also follows its box when Standing says the box moved.
 6. **Compare models** for the plan and for the story.
 7. **New rolls**, one issue at a time, in the order the owner sets.
@@ -172,15 +173,33 @@ Each is its own pull request and leaves the app working.
   unconscious, so a Dexterity save failed with no roll. In a game master story they got no check at all. The check now reads them
   as the death save left them, as attacks already did.
 
+## What step 4 found
+- **What is asked.** The rules check also names up to 4 people or things the action is about (`aboutRequest` in
+  `client/lib/engine/src/standing.dart`), right after the Standing question. No request is added.
+- **What it does.** Records of those names come first in "How things stand". For up to 2 names with no record that the quoted
+  story does not say, the memory search finds one line each, however common the word is. Facts and places that name them
+  count as in play. A reply without `about` works as before.
+- **It helps once the records no longer fit, not before.** Six replays of the saved 30-turn story (three on Qwen4 35B, three on
+  DeepSeek V4.1 Flash) kept 18 to 33 records. Those the check named were sent on every turn with or without this step. With 20
+  made-up records added after them, 370 of 614 were sent without it and 614 of 614 with it.
+- **The search fallback found nothing in those replays.** The few names it was asked for were new to the story. Only tests with
+  simulated replies show it working.
+- **Side effects on the check.** Gear: 70 of 70 real changes recorded on each model with and without it; wrong changes 8 and 8
+  on DeepSeek, 10 and 13 on Qwen, out of 120 requests. Check-then-attack stayed within the spread of earlier runs.
+- **30 turns played on each model, read by hand.** DeepSeek had two wrong records: a prisoner "freed" who was only out of his
+  collar, and one iron ring taken for another. It also never recorded the chest. Qwen recorded no wrong place but skipped
+  several, and its check took the mace from Ari's hand in turns 12 and 24 when the story had not. Its games before this step
+  have false gear changes too. There was no paired game without the step, so "fewer contradictions" is not shown.
+
 ## How it is checked
 Tests written from this run:
 - [x] Mail off in turn 11: the turn 14 Stealth roll has no disadvantage from it, and Undo puts the mail back on.
-- [ ] Strongbox in the barracks in turn 4: a plan that names it in turn 19 sends that place to the story.
-- [ ] Hedda, with no card, is still upstairs with a splinted leg at turn 30.
+- [x] Strongbox in the barracks in turn 4: a plan that names it in turn 19 sends that place to the story.
+- [x] Hedda, with no card, is still upstairs with a splinted leg at turn 30.
 - [ ] The box is moved, then opened: the engine's lock is open.
 - [x] The same turn gives the same dice in step 3 as before it.
-- [ ] And in step 4.
-- [ ] A plan reply in today's format still works.
+- [x] And in step 4.
+- [x] A plan reply in today's format still works.
 
 Playtests of 30 turns on Qwen4 35B and DeepSeek V4.1 Flash after steps 2 and 4. Read by hand against the transcript:
 - No roll uses gear or a condition the story had removed.

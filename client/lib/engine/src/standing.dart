@@ -28,6 +28,11 @@ const standingProposal = 'standing';
 const maxStandingChanges = 8;
 const maxStandingListed = 24;
 
+/// The key of the check decision's reply that names what the action is about,
+/// and the most names one turn looks up.
+const aboutKey = 'about';
+const maxAbout = 4;
+
 /// The most of the player's line before that it quotes.
 const maxStandingLine = 400;
 
@@ -136,21 +141,35 @@ List<String> _words(String text) => text
 
 String _key(String name) => _words(name).join(' ').replaceFirst(_article, '');
 
-/// The place in [known] of the one [change] is about, or -1. The same name, or
-/// the only one of its kind whose name is a longer or shorter form of it:
-/// "Corin" and "Corin Hale", "strongbox" and "iron-bound strongbox".
+/// The place in [known] of the one [change] is about, or -1.
 int _find(List<Standing> known, Standing change) {
-  final key = _key(change.name);
-  final exact = known.indexWhere((one) => _key(one.name) == key);
+  final exact = _named(known, change.name, change.kind, forms: false);
   if (exact >= 0) return exact;
   if (change.was.isNotEmpty) return _renamed(known, change);
-  bool form(String longer, String shorter) =>
+  return _named(known, change.name, change.kind);
+}
+
+/// The place in [known] of the one called [name], or -1. The same name, or,
+/// with [forms], the only one of [kind] (any, when null) whose name is a longer
+/// or shorter form of it: "Corin" and "Corin Hale", "strongbox" and
+/// "iron-bound strongbox".
+int _named(
+  List<Standing> known,
+  String name,
+  StandingKind? kind, {
+  bool forms = true,
+}) {
+  final key = _key(name);
+  if (key.isEmpty) return -1;
+  final exact = known.indexWhere((one) => _key(one.name) == key);
+  if (exact >= 0 || !forms) return exact;
+  bool form(Standing one, String longer, String shorter) =>
       longer.endsWith(' $shorter') ||
-      (change.kind == StandingKind.person && longer.startsWith('$shorter '));
+      (one.kind == StandingKind.person && longer.startsWith('$shorter '));
   final close = [
     for (final (index, one) in known.indexed)
-      if (one.kind == change.kind &&
-          (form(_key(one.name), key) || form(key, _key(one.name))))
+      if ((kind == null || one.kind == kind) &&
+          (form(one, _key(one.name), key) || form(one, key, _key(one.name))))
         index,
   ];
   return close.length == 1 ? close.single : -1;
@@ -332,7 +351,55 @@ String standingRequest(
       'Always write the "$standingProposal" key, [] when it shows nobody and nothing.';
 }
 
-/// How things stand, for the story prompt: first those the [action] names, then
+/// Asks the check decision whom and what the action is about, so that what is
+/// kept of them is looked up (step 4 of the plan).
+String aboutRequest({String? player}) =>
+    'Also add to the same JSON object "$aboutKey": ["<name>"], the people and things${player == null ? '' : ' other than $player'} that the player\'s action is about, at most $maxAbout, the most important first: whom it speaks to, asks after or acts on, and what it uses, seeks or mentions. '
+    'Name also one it only calls "he", "she" or "it", and one who is somewhere else. '
+    'Use the recorded name when there is one, else a short name from the story. Use [] when it is about nobody and nothing.';
+
+/// The names in the check decision's reply [raw], without the [player]'s. A
+/// reply that has none, as one in the form before this, looks up nothing.
+List<String> readAbout(String raw, {String? player}) {
+  final listed = decisionReply(raw)?[aboutKey];
+  if (listed is! List) return const [];
+  final seen = {if (player != null) _key(player), ''};
+  return [
+    for (final one in listed)
+      if (one is String)
+        if (pyPromptLine(one, _maxName) case final name
+            when seen.add(_key(name)))
+          name,
+  ].take(maxAbout).toList();
+}
+
+/// Those of [about] that [known] holds no record of, to be searched for. One
+/// given a new name by this turn's [changes] is known under the old one too, and
+/// one that [quoted], the story the prompt quotes, names needs no search.
+List<String> aboutUnrecorded(
+  List<String> about,
+  List<Standing> known, {
+  List<Standing> changes = const [],
+  String quoted = '',
+}) {
+  final said = ' ${_words(quoted).join(' ')} ';
+  return [
+    for (final name in about)
+      if (_named(known, _nameNow(name, changes), null) < 0 &&
+          !said.contains(' ${_key(name)} '))
+        name,
+  ];
+}
+
+String _nameNow(String name, List<Standing> changes) =>
+    changes
+        .where((one) => one.was.isNotEmpty && _key(one.was) == _key(name))
+        .firstOrNull
+        ?.name ??
+    name;
+
+/// How things stand, for the story prompt: first those the action is [about],
+/// as the check decision named them, then those the [action] names, then
 /// those at the place [here] or with one of [party], then the rest from the one
 /// changed last, up to [standingTokenBudget]. '' with none.
 String standingText(
@@ -340,8 +407,16 @@ String standingText(
   String action = '',
   String? here,
   List<String> party = const [],
+  List<String> about = const [],
+  List<Standing> changes = const [],
 }) {
   if (known.isEmpty) return '';
+  final asked = <Standing>{
+    for (final name in about)
+      if (_named(known, _nameNow(name, changes), null) case final index
+          when index >= 0)
+        known[index],
+  };
   final said = _words(action).toSet();
   final near = [
     if (here != null) _key(here),
@@ -359,8 +434,12 @@ String standingText(
       : close(one)
       ? 1
       : 2;
-  final latest = known.reversed.toList();
+  final latest = [
+    for (final one in known.reversed)
+      if (!asked.contains(one)) one,
+  ];
   final ordered = [
+    ...asked,
     for (var wanted = 0; wanted < 3; wanted++)
       ...latest.where((one) => rank(one) == wanted),
   ];

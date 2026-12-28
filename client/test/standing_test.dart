@@ -1,6 +1,6 @@
 // How things stand: where people and things are and what condition they are in
 // (step 2 of docs/plans/dice-and-story-lookup.md), alone and across played
-// turns, with and without dice.
+// turns, with and without dice, and what the action is about looked up (step 4).
 import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
@@ -225,6 +225,74 @@ void main() {
     });
   });
 
+  group('what the action is about', () {
+    test('is read, without the player, twice named or unreadable', () {
+      expect(
+        readAbout(
+          jsonEncode({
+            'about': ['strongbox', 'The Strongbox', 'Ari', 3, ' ', 'Hedda'],
+          }),
+          player: 'Ari',
+        ),
+        ['strongbox', 'Hedda'],
+      );
+      expect(readAbout('{"about": ["a1", "b2", "c3", "d4", "e5"]}'), [
+        'a1',
+        'b2',
+        'c3',
+        'd4',
+      ]);
+      // The form before this one, and what cannot be read.
+      expect(readAbout('{"check": null}'), isEmpty);
+      expect(readAbout('{"about": "Hedda"}'), isEmpty);
+      expect(readAbout('She asks'), isEmpty);
+    });
+
+    test('comes first, however old, though the action says only "he"', () {
+      final known = [
+        _one(
+          'Corin',
+          kind: StandingKind.person,
+          where: 'upstairs in the barracks, on the bed by the far wall',
+          age: 20,
+        ),
+        for (var n = 0; n < 60; n++)
+          _one('crate number $n', where: 'the far end of the long yard'),
+      ];
+      const action = 'I ask after him.';
+      expect(standingText(known, action: action), isNot(contains('Corin')));
+      expect(
+        standingText(
+          known,
+          action: action,
+          about: ['Corin Hale'],
+        ).split('\n')[1],
+        startsWith('- Corin: upstairs in the barracks'),
+      );
+    });
+
+    test('is followed to the new name the story gave this turn', () {
+      const cook = Standing(
+        name: 'cook',
+        kind: StandingKind.person,
+        where: 'the cistern',
+        was: 'hooded man',
+      );
+      final known = withStanding(
+        [_one('hooded man', kind: StandingKind.person, where: 'the stairs')],
+        [cook],
+      );
+      expect(aboutUnrecorded(['hooded man'], known), ['hooded man']);
+      expect(aboutUnrecorded(['hooded man', 'Nell'], known, changes: [cook]), [
+        'Nell',
+      ]);
+      expect(
+        aboutUnrecorded(['the door', 'Nell'], known, quoted: 'A door. Nelly.'),
+        ['Nell'],
+      );
+    });
+  });
+
   group('across played turns', () {
     late MemoryDatabase database;
     late List<String> checks;
@@ -318,6 +386,59 @@ void main() {
         expect(await kept(), hasLength(1));
         await store().undoLastTurn(_campaignId);
         expect(await kept(), isEmpty);
+      },
+    );
+
+    test(
+      'a name it gives is looked up, turns after it was last told',
+      () async {
+        await start('rules');
+        storyReply['narration'] =
+            'Hedda, her leg splinted, stays upstairs. The strongbox is in the '
+            'barracks. Old Nell Pike is a salter from Harrow.';
+        await play('I look round.');
+        expect(checks.single, isNot(contains('"about"')));
+        checkReply = jsonEncode({
+          'check': null,
+          'standing': [
+            _entry('strongbox', where: 'the barracks'),
+            _entry(
+              'Hedda',
+              kind: 'person',
+              where: 'upstairs',
+              state: 'splinted',
+            ),
+            for (final (n, word) in ['oak', 'elm', 'ash', 'fir'].indexed)
+              _entry('$word door', where: 'far wall number $n, by the arches'),
+          ],
+        });
+        storyReply['narration'] =
+            'The oak door, elm door, ash door and fir door are all there.';
+        await play('I count the doors.');
+        checkReply = '{"check": null}';
+        storyReply['narration'] = 'Time passes in the yard.';
+        for (var n = 0; n < 27; n++) {
+          await play('I walk on.');
+        }
+        checkReply = jsonEncode({
+          'check': null,
+          'about': ['Hedda', 'strongbox', 'Nell Pike'],
+        });
+        await play('I ask where she put it, and who the other one was.');
+        final lines = story.split('\n');
+        final first = lines.indexWhere(
+          (line) => line.startsWith('How things st'),
+        );
+        expect(
+          lines[first + 1],
+          startsWith('- Hedda: upstairs; splinted (as of'),
+        );
+        expect(
+          lines[first + 2],
+          startsWith('- strongbox: the barracks (as of'),
+        );
+        expect(checks, hasLength(1));
+        expect(checks.single, contains('"about"'));
       },
     );
 

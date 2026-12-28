@@ -65,6 +65,7 @@ void main() {
             player: 'Ari',
             before: turns[n - 1]['a'] as String,
           ),
+          aboutRequest(player: 'Ari'),
           fightPlanRequest(allies: ['Ari', 'Brann'], foes: const []),
           unsetHazardRequest(listed: false, player: 'Ari'),
         ].join('\n\n'),
@@ -98,7 +99,28 @@ void main() {
           ) ??
           const <Standing>[];
       known = withStanding(known, changes);
-      report.writeln('After turn $n:');
+      final about = readAbout(reply, player: 'Ari');
+      final missing = aboutUnrecorded(about, known, changes: changes);
+      // The records the story gets only because the reply named them.
+      final action = turns[n]['a'] as String;
+      final without = standingText(known, action: action, party: ['Ari']);
+      final added = [
+        for (final line in standingText(
+          known,
+          action: action,
+          party: ['Ari'],
+          about: about,
+          changes: changes,
+        ).split('\n'))
+          if (!without.contains(line)) line,
+      ];
+      report
+        ..writeln(
+          'Turn $n is about ${about.join(', ')}; no record: '
+          '${missing.isEmpty ? 'none' : missing.join(', ')}',
+        )
+        ..writeAll([for (final line in added) '  only as named: $line\n'])
+        ..writeln('After turn $n:');
       for (final change in changes) {
         report.writeln('  ${jsonEncode(change.json)}');
       }
