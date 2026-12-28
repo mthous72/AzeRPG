@@ -202,6 +202,9 @@ ContinuityResult continuityWarnings(
       ),
     );
   }
+  for (final flag in mechanics?.flags ?? const []) {
+    warnings.add(ContinuityWarning(flag, source: WarningSource.engine));
+  }
   for (final unknown in mechanics?.unknownConditions ?? const []) {
     final name = mechanics!.characters[unknown.target]?.name;
     if (name == null) continue;
