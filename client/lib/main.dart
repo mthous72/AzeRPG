@@ -853,6 +853,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
         builder: (_) => CharacterLibraryPage(
           library: services.characterLibrary,
           cardCharacters: services.cardCharacters,
+          starters: services.starterCharacters,
           saveFile: widget.saveBundle,
         ),
       ),

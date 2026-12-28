@@ -92,6 +92,25 @@ previous item's description.
   **Review lorebook** and **Save character** copy a changed review into that campaign. Existing
   campaigns get nothing otherwise.
 
+## Starter characters
+
+**Tools › Characters › Starter characters** lists fifteen ready-made characters: six for D&D
+adventures and nine for relationship stories. All are adults and safe for work.
+
+- **Files.** Each is a Character Card V3 file in `client/assets/starter_characters/`, listed in its
+  `index.json`, and read by the ordinary card importer, so the same file also imports by hand.
+  AzeRPG's own fields (`role`, `goals`, `aliases`, `story`, `character_sheet`, `mechanical` and
+  `lorebook_review`) sit in `data` beside the V3 ones, where the importer looks for them.
+- **Adding one.** **Add as an NPC** or **Add as your character** saves it to the library, where
+  the campaign pages offer it. Each role has a fixed ID, so adding never makes a duplicate, and a
+  character already there is never overwritten. Deleting it from the library lets it be added again.
+- **Sheets.** The adventurers are levels 1 to 6, on the standard array. Their numbers are worked
+  out from the bundled SRD rules when they are added.
+- **Places and lore.** Each brings two places and two lore entries, already reviewed and hidden
+  from the player until the story reveals them.
+- **Changing one.** `client/test/starter_characters_test.dart` checks every file: the V3 fields,
+  the ages, the sheets against the rules, and that `mechanical` matches the sheet.
+
 ## NPC state on the device
 
 The NPC state screen (`client/lib/screens/npc_state_page.dart`) shows what the player may know
