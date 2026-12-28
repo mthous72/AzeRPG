@@ -48,6 +48,17 @@ const _coverBonus = {'half': 2, 'three-quarters': 5};
 /// One attack the model says is made.
 typedef PlannedAttack = ({String attacker, String target, String? using});
 
+/// The JSON object of a reply to `checkDecisionMessages`, or null when it cannot
+/// be read.
+Map<Object?, Object?>? decisionReply(String raw) {
+  try {
+    final reply = pyJsonDecode(decisionText(raw));
+    return reply is Map ? reply : null;
+  } on FormatException {
+    return null;
+  }
+}
+
 /// Who attacks whom this turn, as a model said before the narration.
 class FightPlan {
   const FightPlan({
@@ -92,13 +103,8 @@ class FightPlan {
   /// The plan in a reply to `checkDecisionMessages`, or null when the reply
   /// cannot be read. A part that cannot be used is left out.
   static FightPlan? read(String raw) {
-    final Object? reply;
-    try {
-      reply = pyJsonDecode(decisionText(raw));
-    } on FormatException {
-      return null;
-    }
-    if (reply is! Map) return null;
+    final reply = decisionReply(raw);
+    if (reply == null) return null;
     String? text(Object? value) {
       final plain = value is String ? pyStrip(value) : '';
       return plain.isEmpty ? null : plain;

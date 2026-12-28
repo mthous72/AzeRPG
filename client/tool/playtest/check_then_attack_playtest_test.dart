@@ -15,7 +15,7 @@
 // Also: AZERPG_PLAYTEST_MODEL (default Qwen4 35B), AZERPG_PLAYTEST_RUNS
 // (default 1), AZERPG_PLAYTEST_BUDGET (dollars, default 0.12),
 // AZERPG_PLAYTEST_OUT, AZERPG_PLAYTEST_GEAR (`no` leaves out the question about
-// what is worn, to compare).
+// what is worn, and AZERPG_PLAYTEST_STANDING the one about how things stand).
 import 'dart:io';
 
 import 'package:azerpg_client/engine/engine.dart';
@@ -111,6 +111,7 @@ void main() {
     final budget = double.parse(or('AZERPG_PLAYTEST_BUDGET', '0.12'));
     final out = or('AZERPG_PLAYTEST_OUT', '../thoughts/shared/playtests');
     final gear = or('AZERPG_PLAYTEST_GEAR', 'yes') == 'yes';
+    final standing = or('AZERPG_PLAYTEST_STANDING', 'yes') == 'yes';
     final total = _actions.values.fold(0, (sum, list) => sum + list.length);
     print('Check then attack: $model, $total actions x $runs');
     if (env['AZERPG_PLAYTEST_CONFIRM'] != 'yes') {
@@ -147,6 +148,7 @@ void main() {
             playerInput: action,
             lastNarration: _scene,
             fighting: [
+              if (standing) standingRequest(const [], player: 'Ari'),
               fightPlanRequest(
                 allies: ['Ari', 'Brann'],
                 foes: ['Bandit 1', 'Bandit 2', 'Bandit 3'],

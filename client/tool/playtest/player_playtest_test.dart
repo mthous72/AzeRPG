@@ -73,6 +73,10 @@ const _prices = {
   'claude-opus-5-5': (4.0, 20.0),
   'claude-sonnet-5-6': (2.0, 10.0),
   'claude-sonnet-5-5': (2.0, 10.0),
+  // Only through OpenRouter, at twice its listed price on 2026-12-28, as its
+  // hosts differ.
+  'qwen/qwen4-35b-a3b': (0.04, 0.3),
+  'deepseek/deepseek-v4-1-flash-1214': (0.04, 0.2),
 };
 
 /// The price of [model], by either provider's name for it, or null.
@@ -641,6 +645,8 @@ void main() {
               trace.fightRejectionReasons,
             ])
               if (reasons != null) 'refused: $reasons',
+            for (final one in savedStanding(saved))
+              'stands ${jsonEncode(one.json)}',
             for (final one in savedFeatures(saved, placeKey: placeKey))
               '${one.id} ${one.name} ${one.state}',
           ].join('; ');

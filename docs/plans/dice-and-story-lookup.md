@@ -1,6 +1,6 @@
 # One lookup for the dice and the story
 
-Status: agreed by the owner on 2026-12-28, with the recommendations below. Step 1 is built. Steps 2 to 7 are not, and each
+Status: agreed by the owner on 2026-12-28, with the recommendations below. Steps 1 and 2 are built. Steps 3 to 7 are not, and each
 needs a go-ahead. No issue is filed.
 
 ## Outcome
@@ -54,7 +54,8 @@ So a better question is not enough. The answer has to be kept under a name.
 3. **Lookup.** The app fetches the records for every roll and every name. A name with no record falls back to the memory search.
 4. **Rolls.** The engine rolls from those records and writes the results back.
 5. **The story** gets the results, how things stand here, and the records looked up.
-6. **After the story**, its reply says what moved or changed. The app checks that and saves it.
+6. **The next turn's rules check** reads that story and says what moved or changed. The app checks that and saves it. With no
+   check (a no-dice campaign, or checks off), the story's own reply says it.
 
 No request is added in a D&D campaign. ADR-003 stands: the model judges and the engine rolls.
 
@@ -138,12 +139,26 @@ Each is its own pull request and leaves the app working.
 
 1. **Gear the dice can trust.** Worn and held gear changes in play, and rolls and the prompt read it. The smallest step, and it
    fixes a wrong roll.
-2. **Standing.** The record, the reply's update, and "how things stand here" in the prompt.
+2. **Standing.** The record, its update, and "how things stand" in the prompt. Built: see [What step 2 found](#what-step-2-found).
 3. **One lookup for every roll in the first table.** No change in play: the same turn gives the same dice before and after.
 4. **The plan names what to look up**, and those records are sent.
 5. **Kept difficulty.** A lock also follows its box when Standing says the box moved.
 6. **Compare models** for the plan and for the story.
 7. **New rolls**, one issue at a time, in the order the owner sets.
+
+## What step 2 found
+- **Asked in the rules check, not the story reply.** The check already reads the last narration, so it sees exactly what the
+  player was told. Its request grows by the question and the records so far. No request is added.
+- **Everyone whose place it shows is asked for**, not only changes. Asked for changes alone, both cheap models returned nothing on
+  most turns of the saved run and missed the strongbox, Hedda and Corin in turn 4.
+- **DeepSeek V4.1 Flash** kept nearly every move and change of a 30-turn game, and none was found that did not happen.
+  **Qwen4 35B did not reach the bar below:** it missed several, and a few were wrong, such as an injury given to the wrong person.
+- **The question goes first in the request.** Asked last, it made DeepSeek misread worn gear in 3 of 120 requests, against none
+  without it; asked first, none. Qwen4 35B misread 4 without it and 5 with it first. DeepSeek kept "failing stops the attack"
+  right in 31 of 36 with it first, and 58 of 72 without it.
+- **The player's line before is quoted for "he" and "she"**, but not where there is a lock: a key a player only claims is
+  believed wherever it is read.
+- **Not done:** taking repeated facts out of the known-facts list. Matching a fact to a record needs more than shared words.
 
 ## How it is checked
 Tests written from this run:

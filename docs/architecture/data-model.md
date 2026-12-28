@@ -144,6 +144,10 @@ A bard's uses of Bardic Inspiration are the resource `bardic_inspiration` (#1086
 
 What a character has put on or taken off in the story is in their row's `state` as `gear_worn`, a map of item name (lower case) to `true` or `false`, the latest last; the key is absent while the story has changed nothing. The sheet's `equipped` flags are never written by a turn, and hold for every item not in the map. `wornSheet` (`client/lib/engine/src/worn_gear.dart`) puts the two together, and armor class, disadvantage on Stealth, the weapon of an attack, the prompt's Sheet line and the Characters view all read it. The changes come from `gear` in the reply to the check decision, applied before that turn's rolls, and from the story's `mechanical_change` of `item_equipped` or `item_unequipped`. When the player changes an item's `equipped` on the campaign's card, the map's entry for it is dropped. How long armor takes to put on or take off (SRD 5.2.1, `equipment.md`) is not enforced.
 
+### How things stand
+
+Where people and things are, and what lasting condition they are in, with or without a card, is kept on the turns as an outcome of kind `standing` (`client/lib/engine/src/standing.dart`), as hazards and locks are. Its payload's `changed` lists what that turn learned: `name`, `kind` (`person` or `thing`), and, when there is something to say, `where`, `state` and `was` (the name it was recorded under before). `savedStanding` puts the turns' changes together, so Undo, restore and export need nothing of their own, and no row changes. A change replaces the record's condition, and its place when it gives one. The changes come from `standing` in the reply to the check decision, about the narration **before** that turn; with no such reply, from the story's own `standing` proposals. At most 8 are kept a turn. The app drops an entry about the player character, one whose name the narration never used, and one that tells of an armed hazard or a hidden secret the narration did not (ADR-006).
+
 ### Snapshots as changes
 
 From v10 (#564) a campaign keeps one whole engine state, in its latest snapshot's `state`. Each
