@@ -1,4 +1,5 @@
 import 'campaigns/campaign_store.dart';
+import 'card_import/lorebook_reader.dart';
 import 'inference_client.dart';
 import 'turns/turn_provider.dart';
 
@@ -14,6 +15,7 @@ String? playerMessage(Object error) => switch (error) {
   CampaignApiException(:final message) ||
   TurnStreamException(:final message) ||
   InferenceException(:final message) => message,
+  UnsafeImportException(:final message) => message,
   _ => null,
 };
 

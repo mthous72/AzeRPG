@@ -120,7 +120,7 @@ void main() {
     );
   });
 
-  testWidgets('a failed suggestion says so and leaves the sheet alone', (
+  testWidgets('a failed suggestion says so and fills the sheet anyway', (
     tester,
   ) async {
     await open(
@@ -131,14 +131,25 @@ void main() {
     await tester.tap(key('suggest-from-card'));
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('Could not suggest from the card'),
+      find.textContaining('the sheet was filled without it'),
       findsOneWidget,
     );
-    expect(key('total-level'), findsNothing);
+    expect(
+      tester.widget<Text>(key('card-import-applied')).data,
+      contains('Fighter 1, Human, Soldier'),
+    );
   });
 
-  testWidgets('no model, no button', (tester) async {
+  testWidgets('without a model the button still fills the sheet', (
+    tester,
+  ) async {
     await open(tester, hints: const CardSheetHints(species: 'Elf'));
-    expect(key('suggest-from-card'), findsNothing);
+    await tester.ensureVisible(key('suggest-from-card'));
+    await tester.tap(key('suggest-from-card'));
+    await tester.pumpAndSettle();
+    final applied = tester.widget<Text>(key('card-import-applied')).data;
+    expect(applied, contains('Fighter 1, Elf, Soldier'));
+    expect(applied, contains('starting equipment'));
+    expect(key('suggest-from-card'), findsOneWidget);
   });
 }
