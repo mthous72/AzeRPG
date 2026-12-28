@@ -11,6 +11,7 @@ import 'dart:convert';
 
 import 'award_limits.dart';
 import 'check_decision.dart' show checkAbilities, checkSeed;
+import 'concentration.dart' show comesFrom;
 import 'condition_timers.dart';
 import 'context.dart' show ChatMessage;
 import 'conditions.dart';
@@ -18,6 +19,7 @@ import 'death_aid.dart';
 import 'death_saves.dart';
 import 'engine_rules.dart';
 import 'experience.dart';
+import 'class_powers.dart' show isRaging;
 import 'class_resources.dart';
 import 'fight_round.dart'
     show
@@ -175,6 +177,8 @@ class MechanicalCharacter {
             ? '; hit dice ${[for (final e in left.entries) '${e.value} of ${sizes[e.key]}d${e.key}'].join(', ')}'
             : '; hit dice $dice of ${state.hitDiceTotal}',
       for (final bonus in state.heldBonuses) '; holds ${bonus.words}',
+      if (state.concentration case final held?)
+        '; concentrating on ${held.spell}',
     ].join();
   }
 
@@ -405,7 +409,9 @@ class RolledHarm {
     required this.heal,
     this.attacksRolled = false,
     this.slotsSpentBy = const {},
+    this.powersSpent = const {},
     this.inspiredBy = const {},
+    this.ownSpells = const {},
   });
 
   /// The damage of a [harmSeverities] word for the proposal at an index.
@@ -432,12 +438,20 @@ class RolledHarm {
   /// a proposal for damage only repeats it and is passed over.
   final bool attacksRolled;
 
+  /// The class powers the engine paid for this turn, by target (#1132).
+  final Map<String, Set<String>> powersSpent;
+
   /// Who cast a spell in those attacks, by target: their slot is spent.
   final Set<String> slotsSpentBy;
 
   /// Whose Bardic Inspiration the engine dealt with this turn, by target: the
   /// use is spent, or was refused (#1086).
   final Set<String> inspiredBy;
+
+  /// While foes stand, the spells the characters concentrate on and who holds
+  /// them, by name (#1134). What such a spell does to hinder someone is
+  /// meant for a foe: models at times name a companion or the caster instead.
+  final Set<String> ownSpells;
 }
 
 /// The places in [proposals] of the healing that does not say what heals,
@@ -1086,6 +1100,19 @@ MechanicalResult applyMechanicalProposals(
             harm.slotsSpentBy.contains(_target(current, named))) {
           return false;
         }
+        // Nor is a class power's use spent twice, nor a Rage that goes on
+        // (#1132).
+        if (named is String) {
+          final target = _target(current, named);
+          final key = target == null
+              ? null
+              : resourceKey(current[target]!.state, spent);
+          if (key != null &&
+              ((harm.powersSpent[target]?.contains(key) ?? false) ||
+                  key == rageResource && isRaging(current[target]!.state))) {
+            return false;
+          }
+        }
         if (named is String &&
             harm.inspiredBy.contains(_target(current, named)) &&
             resourceKey(current[_target(current, named)]!.state, spent) ==
@@ -1354,6 +1381,18 @@ MechanicalResult applyMechanicalProposals(
           pyStrip(text).toLowerCase(),
         _ => null,
       };
+      if (from != null &&
+          !before.creature &&
+          change.changeType == MechanicalChangeType.conditionAdded &&
+          harm != null &&
+          harm.ownSpells.any((one) => comesFrom(from, one))) {
+        final hinders = parseCondition(change.condition!);
+        if (hinders != null && hinders.key != 'invisible') {
+          throw const ProposalRejection(
+            'a character\'s own spell does not hinder their side in a fight',
+          );
+        }
+      }
       int? dc;
       if (ability != null &&
           saves != null &&

@@ -27,6 +27,16 @@ import 'worn_gear.dart';
 /// spells, then fewer skills, saying how many more there are.
 const sheetSummaryTokenBudget = 120;
 
+/// The most tokens the names of a character's features may take on top of
+/// [sheetSummaryTokenBudget] (#1132), so they cut no gear or spells.
+const sheetFeatureTokenBudget = 60;
+
+/// Names in the rules data that say nothing of what a character can do.
+final _plainFeature = RegExp(
+  r'^(ability score improvement|spellcasting|pact magic|epic boon)$|subclass(es)?$',
+  caseSensitive: false,
+);
+
 final _slotLevel = RegExp(r'^[1-9]$');
 
 /// [state]'s summary for the prompt, with the spells [sheet] has, such as
@@ -40,7 +50,9 @@ final _slotLevel = RegExp(r'^[1-9]$');
 ///
 /// [rules], when given, lets a sheet with two casting classes name the class
 /// whose list each spell is on (#874); without it, or for any other sheet,
-/// the spells are listed bare.
+/// the spells are listed bare. It also adds the names of the character's
+/// class, subclass and species features and origin feat (#1132), within
+/// [sheetFeatureTokenBudget] more.
 String sheetSummary(
   MechanicalState state,
   CharacterSheet sheet, {
@@ -158,7 +170,60 @@ String sheetSummary(
     }
   }
   // Long item or spell names can still be over it.
-  return cutText(summary, sheetSummaryTokenBudget * charsPerToken);
+  summary = cutText(summary, sheetSummaryTokenBudget * charsPerToken);
+  final features = _featureText(sheet, rules);
+  return features.isEmpty ? summary : '$summary; $features';
+}
+
+/// `features Rage, Danger Sense` for [sheet], or '' with no class or no
+/// [rules]. Over the budget, the features each class starts with are kept
+/// first, then the highest levels, then species traits and the feat.
+String _featureText(CharacterSheet sheet, SrdRules? rules) {
+  if (rules == null || sheet.classes.isEmpty) return '';
+  final found = <({int rank, String name})>[];
+  for (final entry in sheet.classes) {
+    final cls = rules.classNamed(entry.classKey);
+    if (cls == null) continue;
+    // A level 1 feature, such as Rage, outranks every later one.
+    int rank(int level) => level == 1 ? 100 : level;
+    for (var level = 1; level <= entry.level; level++) {
+      for (final name in cls.level(level).features) {
+        found.add((rank: rank(level), name: name));
+      }
+    }
+    if (entry.subclass != cls.subclass.key) continue;
+    for (final feature in cls.subclass.features) {
+      if (feature.level <= entry.level) {
+        found.add((rank: rank(feature.level), name: feature.name));
+      }
+    }
+  }
+  if (found.isEmpty) return '';
+  final feat = rules.backgroundNamed(sheet.background)?.feat;
+  for (final name in [...?rules.speciesNamed(sheet.species)?.traits, ?feat]) {
+    found.add((rank: 0, name: name));
+  }
+  // In order of rank, those of one rank as listed.
+  final ordered = [for (final (i, one) in found.indexed) (i, one)]
+    ..sort((a, b) {
+      final byRank = b.$2.rank.compareTo(a.$2.rank);
+      return byRank != 0 ? byRank : a.$1.compareTo(b.$1);
+    });
+  final seen = <String>{};
+  final names = [
+    for (final (_, one) in ordered)
+      if (!_plainFeature.hasMatch(one.name) && seen.add(one.name.toLowerCase()))
+        one.name,
+  ];
+  if (names.isEmpty) return '';
+  var shown = names.length;
+  String text() =>
+      'features ${names.take(shown).join(', ')}'
+      '${shown < names.length ? ' and ${names.length - shown} more' : ''}';
+  while (shown > 1 && estimateTokens(text()) > sheetFeatureTokenBudget) {
+    shown--;
+  }
+  return text();
 }
 
 /// A sheet key in title case: `sleight-of-hand` is `Sleight of Hand`.

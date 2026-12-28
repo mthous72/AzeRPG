@@ -163,7 +163,7 @@ During a fight in a D&D 5e campaign the play screen shows everyone in it (#1089,
 - **Where.** On the facing page of the open book, from a window width of 1000. Narrower, a
   **Battle** button above the story opens it as a bottom sheet, which closes when the fight ends.
 - **Characters.** Hit points, death saves, spell slots, conditions and held bonuses such as a
-  Bardic Inspiration die (#1086), worked out by the same functions as the Characters sheets
+  Bardic Inspiration die (#1086), and the spell they concentrate on (#1134), worked out by the same functions as the Characters sheets
   (`play_sheet.dart`). An NPC with nothing recorded is left out. The engine does not record who is
   in a scene, so every other character of the campaign is listed.
 - **Foes.** One row each, with exact hit points and conditions. The fallen stay, as **Dead** or

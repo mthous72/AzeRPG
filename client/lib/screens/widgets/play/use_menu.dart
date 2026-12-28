@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../engine/engine.dart' show ItemUse, UseGroup, UseMenu, UseOption;
+import '../../../engine/engine.dart'
+    show ItemUse, UseGroup, UseMenu, UseOption, classPowers;
 
 const _sections = {
   UseGroup.potion: 'Potions',
@@ -75,7 +76,9 @@ class UseTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final target = use.target == ItemUse.self ? menu.self : use.target;
-    final label = '${use.source} → $target';
+    // A class power is the player's own, with nobody to choose (#1132).
+    final own = classPowers.contains(use.source.toLowerCase());
+    final label = own ? use.source : '${use.source} → $target';
     return MenuAnchor(
       menuChildren: [
         for (final (value, name) in [
@@ -91,8 +94,8 @@ class UseTag extends StatelessWidget {
       builder: (context, controller, _) => InputChip(
         key: const Key('use-tag'),
         label: Text(label),
-        tooltip: menu.others.isEmpty ? null : 'Choose who it is for',
-        onPressed: menu.others.isEmpty
+        tooltip: own || menu.others.isEmpty ? null : 'Choose who it is for',
+        onPressed: own || menu.others.isEmpty
             ? null
             : () => controller.isOpen ? controller.close() : controller.open(),
         onDeleted: () => onChanged(null),

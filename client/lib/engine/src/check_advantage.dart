@@ -356,6 +356,11 @@ CheckAdvantage checkAdvantage({
   var conditionsIgnored = false;
   String? autoFail;
   var autoFailIgnored = false;
+  // Rage (#1132): advantage on Strength checks and saves.
+  if (ability == 'strength' &&
+      stats.conditions.any((one) => one.trim().toLowerCase() == 'raging')) {
+    sources.add(const AdvantageSource(AdvantageState.advantage, 'raging'));
+  }
   void disadvantage(String reason) {
     if (sources.any((source) => source.reason == reason)) return;
     sources.add(AdvantageSource(AdvantageState.disadvantage, reason));
