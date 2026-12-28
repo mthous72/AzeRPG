@@ -374,6 +374,11 @@ class TurnTrace {
   /// output limit (#517).
   bool checkCutOff = false;
 
+  /// The provider and model that request was last sent to, or null when none
+  /// was. A campaign may name its own for it.
+  String? checkProvider;
+  String? checkModel;
+
   /// Whether that request was asked again with a larger output limit,
   /// because the cut-off reply could not be read (#517).
   bool checkRetried = false;

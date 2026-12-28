@@ -468,6 +468,28 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
             deathSaves.every(
               (roll) => roll.outcome == DeathSaveOutcome.revived,
             ))) {
+      // The campaign's own model for rules checks, when it names one. It
+      // never costs a turn: when it fails, the story's model is asked.
+      TaskModel? checker;
+      String checkerFailed(InferenceException error) {
+        checker = null;
+        trace.requestFailures.add('${TurnRequest.check}:${error.code}');
+        return 'The model for rules and dice could not be used: '
+            '${error.message} The story\'s model decides this turn.';
+      }
+
+      try {
+        final own = await models.forCampaign(campaignId, ModelTask.checks);
+        if (own.model case final model?
+            when own.client.provider.id != client.provider.id ||
+                model !=
+                    (context.campaign.promptSettings.modelSettings.model ??
+                        task.defaultModel)) {
+          checker = own;
+        }
+      } on InferenceException catch (error) {
+        yield TurnEvent.stateOutcome(checkerFailed(error));
+      }
       // Asked again at most once, on the backup (see [_switchOrFail]).
       while (true) {
         try {
@@ -485,11 +507,15 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
             deathSaves: deathSaves,
             noticed: noticed,
             complete: (messages, model) async {
-              final checkModel = route.model ?? model.model;
+              final by = checker;
+              final checkModel = by?.model ?? route.model ?? model.model;
               asked = checkModel;
+              trace
+                ..checkProvider = (by ?? route.task).client.provider.id
+                ..checkModel = checkModel;
               // Fitted to the model's context, when it is known (#531).
               final outputTokens = await _fitCheck(
-                route.task,
+                by ?? route.task,
                 checkModel,
                 messages,
                 model.maxOutputTokens,
@@ -498,15 +524,12 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
               // what arrived (#517).
               final text = StringBuffer();
               try {
-                await for (final chunk in route.client.streamChat(
+                await for (final chunk in (by ?? route.task).client.streamChat(
                   messages: [for (final message in messages) message.toJson()],
                   model: checkModel,
                   temperature: model.temperature,
                   maxOutputTokens: outputTokens,
-                  onUsage: recordUsage(
-                    route.model ?? model.model,
-                    TurnRequest.check,
-                  ),
+                  onUsage: recordUsage(checkModel, TurnRequest.check),
                   // A check decision never needs reasoning, whatever the
                   // campaign's setting (#517).
                   lightReasoning: true,
@@ -532,6 +555,10 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
           if (error.code == ChatClient.abortedCode) throw _aborted(trace);
           for (final used in takeUsage()) {
             yield used;
+          }
+          if (checker != null) {
+            yield TurnEvent.stateOutcome(checkerFailed(error));
+            continue;
           }
           // Nothing of the check is shown, so it may always be resent
           // (#530).

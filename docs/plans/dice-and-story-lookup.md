@@ -212,7 +212,8 @@ Each is its own pull request and leaves the app working.
 - **30 turns played on each model:** no obstacle was tried twice in those games, so they show no harm but not the gain.
 
 ## What step 6 found so far
-Only the wording of when a check is needed changed in the app. Each run on Opus 5.6 needs the owner's go-ahead.
+Two things changed in the app: the wording of when a check is needed, and a setting for a separate model for
+it, **Rules and dice** ([providers](../features/providers.md#a-model-for-rules-and-dice)), off by default. Each run on Opus 5.6 needs the owner's go-ahead.
 
 - **The plan**, over the saved 30-turn story, 4 runs on each cheap model and one on Opus 5.6, against a key written from the story
   (`client/tool/playtest/plan_compare_playtest_test.dart`). The key was corrected once, after a first set of runs showed names

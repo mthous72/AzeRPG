@@ -115,17 +115,21 @@ const maxOutputTokensLimit = 32768;
 /// OpenRouter, now and later.
 const openRouterProviderId = 'openrouter';
 
-/// What a model is chosen for (#446). Story turns, with their checks and
-/// opening, the story map and anything else a campaign asks a model, use
-/// the campaign's own choice; the outline and character cards may each
+/// What a model is chosen for (#446). Story turns, with their opening, the
+/// story map and anything else a campaign asks a model, use the campaign's
+/// own choice; a turn's rules check, the outline and character cards may each
 /// have their own.
 enum ModelTask {
   turns,
+
+  /// The request before each turn's story: what to roll, who attacks, and
+  /// what the last narration changed.
+  checks,
   outline,
   characters;
 
   /// The tasks that may name their own provider and model.
-  static const separate = [outline, characters];
+  static const separate = [checks, outline, characters];
 }
 
 /// A provider and one of its models (#446). A null [model] is the
