@@ -887,13 +887,54 @@ class DeviceTurnEngine {
       return EncounterRoll(scene: scene, score: score);
     }
     if (scene == null && !requested) return const EncounterRoll();
+    final party = await _encounterParty(context, existing, playerInput);
     return rollEncounter(
       scene,
       turnId,
       monsters: await _look(context).srdMonsters(),
-      level: await _look(context).playerLevel(),
+      level: party.level,
+      companions: party.companions,
       requested: requested,
     ).scored(score);
+  }
+
+  /// Whose encounter it is (#1130): the player character's level, and the
+  /// levels of the companions counted as there. A companion is counted when
+  /// they are standing and have fought beside the player before, or have a
+  /// sheet and are named in the action or the last reply. A game master story
+  /// has no player character, so the first counted stands for it.
+  Future<({int? level, List<int> companions})> _encounterParty(
+    TurnContext context,
+    List<Map<String, dynamic>> existing,
+    String playerInput,
+  ) async {
+    final present =
+        (await orNull(() => _targets(context, const [])))?.characters ??
+        const <String, MechanicalCharacter>{};
+    final fought = foughtBeside(existing);
+    final said =
+        '$playerInput\n'
+        '${existing.isEmpty ? '' : _text(existing.last['narration'])}';
+    final level = await _look(context).playerLevel();
+    final levels = <int>[
+      for (final MapEntry(:key, :value) in present.entries)
+        if (key != MechanicalTarget.player &&
+            !isDown(value.state) &&
+            (fought.contains(value.name) ||
+                value.sheet != null &&
+                    SceneMember(
+                      id: '',
+                      name: value.name,
+                      aliases: jsonStrings(
+                        context.card(value.characterId)?['aliases'],
+                      ),
+                    ).namedIn(said)))
+          value.state.level ?? level ?? defaultEncounterLevel,
+    ];
+    if (context.campaign.isGameMaster && levels.isNotEmpty) {
+      return (level: levels.first, companions: levels.sublist(1));
+    }
+    return (level: level, companions: levels);
   }
 
   /// The save against [hazard] when it is not the turn's check: whether it was
@@ -3203,7 +3244,8 @@ class DeviceTurnEngine {
       : coinFound(spoilsOf(fight, turnId));
 
   /// [mechanics] with the XP and coin of [fought], when it has just ended
-  /// (#1119): the player character's, in a player's story.
+  /// (#1119): the player character's, in a player's story. The XP is their
+  /// share, split evenly with those who fought beside them (#1130).
   Future<MechanicalResult?> _withSpoils(
     MechanicalResult? mechanics,
     FightAfter? fought,
@@ -3217,9 +3259,10 @@ class DeviceTurnEngine {
       return mechanics;
     }
     final spoils = spoilsOf(fought!.fight, turnId);
+    final share = spoils.experience ~/ (1 + fought.fight.allies.length);
     final changes = [
-      if (spoils.experience > 0 && context.engineRules.usesExperience)
-        {'change': experienceGainedChange, 'amount': spoils.experience},
+      if (share > 0 && context.engineRules.usesExperience)
+        {'change': experienceGainedChange, 'amount': share},
       for (final (coin, amount) in [
         ('gold', spoils.gold),
         ('silver', spoils.silver),

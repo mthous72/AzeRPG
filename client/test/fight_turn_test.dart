@@ -554,6 +554,55 @@ void main() {
     expect(before.inventory, ['Longbow']);
   });
 
+  test('XP is split with those who fought beside you (#1130)', () async {
+    await saveCampaignRows(
+      database,
+      campaignId,
+      campaign: {
+        'play_style': 'rules',
+        'engine_rules': {'level_up_by': 'experience'},
+      },
+    );
+    final states = EngineStateStore(database);
+    for (final id in ['user-$campaignId', 'npc-$campaignId']) {
+      await states.saveMechanicalState(
+        campaignId,
+        id,
+        MechanicalState.validate({
+          'level': 1,
+          'inventory': ['Longbow'],
+          'hit_points_current': 500,
+          'hit_points_maximum': 500,
+        }, const EngineEnv()),
+      );
+    }
+    do {
+      await play([
+        plan(
+          [
+            {'attacker': 'Ari', 'target': 'Bandit'},
+            {'attacker': 'Edrin', 'target': 'Bandit'},
+          ],
+          foes: [
+            {'name': 'Bandit', 'like': 'Bandit'},
+          ],
+          holding: ['Bandit'],
+        ),
+        reply(),
+      ], checks: true);
+    } while (await fight() != null && turnNumber < 40);
+    final turns = await store().listTurns(campaignId);
+    expect(foughtBeside(turns), {'Edrin'});
+    // A Bandit's 25 XP, half each, rounded down.
+    expect(
+      (await states.mechanicalState(
+        campaignId,
+        'user-$campaignId',
+      ))!.experiencePoints,
+      12,
+    );
+  });
+
   test('damage the model proposes never counts', () async {
     await start();
     await play([plan(const []), reply()], checks: true);

@@ -32,6 +32,7 @@ The rules-campaign character sheet builder (#406, [ADR-012](docs/decisions/ADR-0
 | `client/assets/srd/spell_damage.json` | The level, damage dice, damage type and attack roll or saving throw of 50 SRD 5.2.1 spells that do damage at once, for the attacks the engine rolls in a fight. Made by `python tools/srd/convert_spell_damage.py --out client/assets/srd/spell_damage.json` |
 | `client/assets/srd/LICENSE.txt` | The attribution above, the changes notice and the license's disclaimer, shown under **Tools › Credits and licenses** |
 
+- **In the engine's code**: two of the SRD 5.2.1's tables, Experience Points by Challenge Rating and XP Budget per Character, for the XP of a fight and the size of an encounter.
 - **Source**: the Open5e API v2, document `srd-2024`, which the API lists as CC-BY-4.0 (`https://api.open5e.com/v2/documents/srd-2024/`).
 - **Terrains**: Open5e lists the `srd-2014` document as CC-BY-4.0. Its terrains appear to be Open5e's own additions, so the notice of Open5e's modified MIT license is kept in `client/assets/srd/LICENSE.txt` as well.
 - **Cross-check**: the conversion compares its numbers and spell lists with the 5e-bits 2024 data ([5e-bits/5e-srd-api](https://github.com/5e-bits/5e-srd-api), MIT-licensed code). That data is used only for the comparison; nothing from it is bundled.
