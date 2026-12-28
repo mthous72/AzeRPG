@@ -2,6 +2,7 @@
 // text and lorebook entries, without losing anything or changing a campaign.
 import 'dart:convert';
 
+import 'package:azerpg_client/engine/engine.dart' show characterAge, isMinor;
 import 'package:azerpg_client/screens/character_library_page.dart';
 import 'package:azerpg_client/services/campaigns/campaign_cards.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
@@ -12,6 +13,7 @@ import 'package:azerpg_client/services/characters/character_card.dart';
 import 'package:azerpg_client/services/characters/character_card_editor.dart';
 import 'package:azerpg_client/services/characters/character_card_png.dart';
 import 'package:azerpg_client/services/characters/character_library_service.dart';
+import 'package:azerpg_client/services/characters/library_edit_store.dart';
 import 'package:azerpg_client/services/characters/lorebook_review.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -132,6 +134,48 @@ void main() {
         'Mara waves.',
       ]);
       expect((character['extensions'] as Map)['creator_notes'], 'Edited.');
+    });
+
+    for (final version in ['2', '3']) {
+      test('an unchanged V$version PNG card loses nothing', () {
+        final png = cardPng(_file(version));
+        final character = Map<String, dynamic>.from(
+          LocalCardParser().parsePng(png, sourceName: 'mara.png')['character']
+              as Map,
+        )..['role'] = 'npc';
+        final before = jsonEncode(character);
+        final editor = _editor(character);
+
+        expect(editor.save(), isTrue);
+        expect(jsonEncode(editor.card.character), before);
+      });
+    }
+
+    test('an edited lorebook entry is in the exported card', () {
+      final editor = _editor(_parse(_file('2')));
+      final gate = editor.lorebookEntries.first;
+      editor.updateLorebookEntry(gate, (
+        title: 'Salt Gate',
+        keys: ['salt'],
+        content: 'A sea gate.',
+        enabled: true,
+      ));
+      expect(editor.save(), isTrue);
+
+      final exported = CharacterLibraryService.cardJson(editor.card.character);
+      final entry =
+          ((exported['character_book'] as Map)['entries'] as List).first as Map;
+      expect(entry['name'], 'Salt Gate');
+      expect(entry['keys'], ['salt']);
+      expect(entry['content'], 'A sea gate.');
+    });
+
+    test('an edited age is read by the age checks', () {
+      final editor = _editor(_parse(_file('2')))..setText(CardField.age, '16');
+      expect(editor.save(), isTrue);
+
+      expect(characterAge(editor.card.character), 16);
+      expect(isMinor(editor.card.character), isTrue);
     });
 
     test('greetings move, and say where each went', () {
@@ -313,6 +357,30 @@ void main() {
       );
     });
 
+    test('a rename to a taken name changes only the edited card', () async {
+      final card = await seed({});
+      await db.put('characters', 'other', {
+        ...card,
+        'id': 'other',
+        'name': 'Bo',
+      });
+      final store = LibraryEditStore(
+        LocalCampaignStore.fromDatabase(db),
+        CharacterLibraryService(db),
+        'npc-c',
+      );
+
+      expect(await store.charactersNamed('Bo', 'npc'), isEmpty);
+      await store.saveCharacter(
+        character: {...card, 'name': 'Bo'},
+        expectedRole: 'npc',
+      );
+
+      expect((await db.get('characters', 'npc-c'))!['name'], 'Bo');
+      expect((await db.get('characters', 'other'))!['name'], 'Bo');
+      expect(await db.list('characters'), hasLength(3));
+    });
+
     Future<int?> openingAfter(
       Map<String, dynamic> campaign,
       void Function(CharacterCardEditor editor) change,
@@ -392,6 +460,13 @@ void main() {
         'Mara waves.',
       );
       await tap(find.byKey(const Key('card-text-done')));
+      await tap(find.text('Scenario and instructions'));
+      await tap(find.byKey(const Key('card-text-scenario')));
+      await tester.enterText(
+        find.byKey(const Key('card-text-field')),
+        'A dock.',
+      );
+      await tap(find.byKey(const Key('card-text-done')));
       await tap(find.text('Lorebook entries (2)'));
       await tap(find.byKey(const Key('add-lorebook-entry')));
       await tester.enterText(find.byKey(const Key('entry-title')), 'Reef');
@@ -402,6 +477,7 @@ void main() {
       final saved = await tester.runAsync(() => db.get('characters', 'mara'));
       expect(cardGreetings(saved).first, 'Mara waves.');
       expect(CardTextDraft(saved!).entries, hasLength(3));
+      expect(CardTextDraft(saved).text(CardText.scenario), 'A dock.');
       expect(tester.takeException(), isNull);
     });
   });
