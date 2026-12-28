@@ -11,25 +11,7 @@ import '../settings/favorite_characters_store.dart';
 import 'card_characters.dart';
 import 'character_card.dart';
 import 'character_copies.dart';
-
-/// A character cannot be deleted because campaigns still use it. [message]
-/// is shown to the player.
-class CharacterInUse implements Exception {
-  const CharacterInUse(this.titles);
-
-  /// The titles of the campaigns that use the character.
-  final List<String> titles;
-
-  String get message => characterInUseMessage(titles);
-
-  @override
-  String toString() => message;
-}
-
-/// The sentence that says which campaigns use a character.
-String characterInUseMessage(List<String> titles) =>
-    'In use by ${titles.join(', ')}. Remove it from '
-    '${titles.length == 1 ? 'that campaign' : 'those campaigns'} first.';
+import 'hidden_characters.dart';
 
 /// A saved character and the campaigns that use it.
 class LibraryCharacter {
@@ -66,13 +48,17 @@ class CharacterLibraryService {
 
   final LocalDatabaseApi _database;
 
+  HiddenCharacters get _hidden => HiddenCharacters(_database);
+
   /// The characters the player starred (#787), which the pickers list first.
   /// A deleted character leaves it. Null keeps no favorites.
   final FavoriteCharactersStore? favorites;
 
-  /// Every saved character, by lower-case name then ID.
+  /// Every saved character the player has not deleted, by lower-case name
+  /// then ID.
   Future<List<LibraryCharacter>> list() async {
-    final used = await _usedBy();
+    final used = await _hidden.usedBy();
+    final hidden = await _hidden.ids();
     final rows = await _database.list('characters');
     final names = {
       for (final row in rows)
@@ -82,7 +68,8 @@ class CharacterLibraryService {
     final characters =
         [
           for (final row in rows)
-            if (row['id'] case final String id when id.isNotEmpty)
+            if (row['id'] case final String id
+                when id.isNotEmpty && !hidden.contains(id))
               LibraryCharacter(
                 SavedCharacter(row),
                 (used[id] ?? const <String>{}).toList()
@@ -150,37 +137,24 @@ class CharacterLibraryService {
     }
   }
 
-  /// Deletes the character [id] from this device. Throws a [CharacterInUse]
-  /// when a campaign uses it. A missing row is not an error.
-  Future<void> delete(String id) async {
-    final titles = ((await _usedBy())[id] ?? const <String>{}).toList()
-      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    if (titles.isNotEmpty) throw CharacterInUse(titles);
-    await _database.applyChanges(
-      LocalChanges(deletedRows: [(table: 'characters', id: id)]),
-    );
-    await favorites?.remove(id);
+  /// Deletes the character [id]: from this device, or, while a campaign uses
+  /// it, from the library only. Its row then stays for the campaign, and goes
+  /// with the last one that uses it (see [HiddenCharacters]). Returns the
+  /// titles of the campaigns that keep it, sorted.
+  Future<List<String>> delete(String id) => deleteAll([id]);
+
+  /// Deletes the characters [ids] as [delete] does, in one transaction
+  /// (#786): all of them, or none. Missing rows are not an error.
+  Future<List<String>> deleteAll(Iterable<String> ids) async {
+    final wanted = ids.toSet();
+    if (wanted.isEmpty) return const [];
+    final keptBy = await _hidden.delete(wanted);
+    await favorites?.removeAll(wanted);
+    return keptBy;
   }
 
-  /// Deletes the characters [ids] in one transaction (#786): all of them,
-  /// or none. The use is checked again here, so a character that a campaign
-  /// came to use since the list was shown refuses the whole delete with a
-  /// [CharacterInUse] naming every campaign involved. Missing rows are not
-  /// an error.
-  Future<void> deleteAll(Iterable<String> ids) async {
-    final wanted = ids.toSet();
-    if (wanted.isEmpty) return;
-    final used = await _usedBy();
-    final titles = {for (final id in wanted) ...?used[id]}.toList()
-      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    if (titles.isNotEmpty) throw CharacterInUse(titles);
-    await _database.applyChanges(
-      LocalChanges(
-        deletedRows: [for (final id in wanted) (table: 'characters', id: id)],
-      ),
-    );
-    await favorites?.removeAll(wanted);
-  }
+  /// Deletes the characters deleted earlier that no campaign uses any more.
+  Future<void> purgeHidden() => _hidden.purge();
 
   /// The setting that says [removeDuplicatesOnce] has run (#974).
   static const duplicatesRemovedKey = 'duplicate_characters_removed';
@@ -207,11 +181,14 @@ class CharacterLibraryService {
       for (final row in await _database.list('characters'))
         if (row['id'] case final String id when id.isNotEmpty) row,
     ];
+    final hidden = await _hidden.ids();
     final byKey = <String, List<Map<String, dynamic>>>{};
     for (final row in rows) {
+      // One the player deleted is no copy to keep or to remove.
+      if (hidden.contains(row['id'])) continue;
       (byKey[characterCopyKey(row)] ??= []).add(row);
     }
-    final used = await _usedBy();
+    final used = await _hidden.usedBy();
     final moved = <String, String>{};
     for (final copies in byKey.values) {
       if (copies.length < 2) continue;
@@ -254,26 +231,6 @@ class CharacterLibraryService {
     );
     await favorites?.move(moved);
     return moved.length;
-  }
-
-  /// Campaign titles by the ID of each character they reference as the
-  /// player, the primary NPC or another NPC.
-  Future<Map<String, Set<String>>> _usedBy() async {
-    final used = <String, Set<String>>{};
-    for (final campaign in await _database.list('campaigns')) {
-      final title = jsonText(campaign['title']).trim();
-      final label = title.isEmpty ? 'an untitled campaign' : title;
-      for (final id in [
-        campaign['user_character_id'],
-        campaign['primary_npc_id'],
-        ...additionalNpcIds(campaign),
-      ]) {
-        if (id is String && id.isNotEmpty) {
-          (used[id] ??= <String>{}).add(label);
-        }
-      }
-    }
-    return used;
   }
 
   /// [character] as a flat card the importer reads back (#561): its fields

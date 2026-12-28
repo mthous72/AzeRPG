@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
+
 import '../campaign_setting_keys.dart';
+import '../characters/hidden_characters.dart';
 import '../local_database.dart';
 import '../portable/safety_copies.dart';
 import '../speech/clip_cache.dart';
@@ -6,7 +9,8 @@ import '../speech/clip_cache.dart';
 /// Deletes a campaign from this device for good (#413): its row, turns,
 /// snapshots, recap, engine state and the settings kept for it, such as its
 /// state from before its first turn (#546), in one
-/// transaction. Its characters stay; other campaigns may use them.
+/// transaction. Its characters stay in the library. One the player deleted
+/// there goes now, unless another campaign uses it ([HiddenCharacters]).
 ///
 /// With [SafetyCopies], a safety copy of the campaign is kept in the same
 /// transaction (#562), so it can be brought back.
@@ -34,6 +38,15 @@ class CampaignDeleter {
     for (final id in campaignIds) {
       await _clipCache?.purgeCampaign(id);
       await _forget?.call(id);
+    }
+  }
+
+  /// The campaigns are gone: what fails here is tried again at the next start.
+  Future<void> _purgeCharacters() async {
+    try {
+      await HiddenCharacters(_database).purge();
+    } catch (error) {
+      debugPrint('deleted characters not purged: ${error.runtimeType}');
     }
   }
 
@@ -65,6 +78,7 @@ class CampaignDeleter {
         ),
       );
     }
+    await _purgeCharacters();
     await _purgeClips([campaignId]);
   }
 
@@ -102,6 +116,7 @@ class CampaignDeleter {
         ),
       );
     }
+    await _purgeCharacters();
     await _purgeClips(ids);
   }
 

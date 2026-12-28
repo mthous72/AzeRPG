@@ -10,6 +10,7 @@ import '../characters/card_character_service.dart';
 import '../characters/card_repair.dart';
 import '../characters/character_card.dart';
 import '../characters/character_copies.dart';
+import '../characters/hidden_characters.dart';
 import '../characters/lorebook_suggester.dart';
 import '../settings/favorite_characters_store.dart';
 import '../diagnostic_logger.dart';
@@ -54,9 +55,14 @@ class CastNpc {
     this.status,
     this.currentActivity = '',
     this.pursuit = '',
+    this.deleted = false,
   });
 
   final SavedCharacter character;
+
+  /// Whether the player deleted them from the library: they go for good when
+  /// no campaign uses them.
+  final bool deleted;
 
   /// Such as `Bram: 3/8 hit points · prone`, or null when they are
   /// unhurt and have no condition.
@@ -188,6 +194,7 @@ class CampaignCastService {
   /// this device.
   Future<CampaignCast> load(String campaignId) async {
     final campaign = await _campaign(campaignId);
+    final hidden = await HiddenCharacters(_database).ids();
     final byId = {
       for (final row in await _database.list('characters'))
         if (row['id'] case final String id) id: row,
@@ -202,6 +209,7 @@ class CampaignCastService {
       members.add(
         CastNpc(
           SavedCharacter(row),
+          deleted: hidden.contains(id),
           status: narrative ? null : _status(row, state),
           currentActivity: state?.currentActivity ?? '',
           pursuit: state?.pursuit ?? '',
@@ -219,7 +227,8 @@ class CampaignCastService {
         distinctCharacters(
           [
             for (final row in byId.values)
-              if (row['role'] == CharacterRole.npc.wire &&
+              if (!hidden.contains(row['id']) &&
+                  row['role'] == CharacterRole.npc.wire &&
                   !taken.contains(row['id']) &&
                   !isUnnamedCharacter(jsonText(row['name'])))
                 SavedCharacter(row),
@@ -351,6 +360,7 @@ class CampaignCastService {
         ],
       };
     }, notFound: _notFound);
+    await HiddenCharacters(_database).purge();
   }
 
   static Object _notFound() =>

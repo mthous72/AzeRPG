@@ -64,7 +64,7 @@ the device. Provider keys and provider setup values are not here: they are in se
 | `read_aloud_voice`, `read_aloud_speed`, `read_aloud_auto`, `read_aloud_provider`, `read_aloud_cloud_voices`, `read_aloud_cloud_confirmed`, `read_aloud_kokoro_voice`, `read_aloud_speech_server` | Read aloud |
 | `meaning_memory`, `meaning_memory_offer_dismissed` | The memory model |
 | `update_check_automatic`, `update_check_last`, `update_check_skipped_tag`, `whats_new_seen_version`, `whats_new_card`, `new_dots_pending`, `coach_marks_pending`, `starter_quests_shown` | Update checks and first-use notices |
-| `explicit_mode_adult_confirmed`, `usage_log_enabled`, `crash_reports`, `turn_events`, `reply_reports`, `sx5_framework`, `safety_copies`, `safety_copy_<id>`, `duplicate_characters_removed` | Confirmations, local records and caches |
+| `explicit_mode_adult_confirmed`, `usage_log_enabled`, `crash_reports`, `turn_events`, `reply_reports`, `sx5_framework`, `safety_copies`, `safety_copy_<id>`, `duplicate_characters_removed`, `hidden_characters` | Confirmations, local records and caches |
 | `campaign_history_<id>`, `campaign_pending_<id>`, `director_mode:<id>`, `npc_intent:<id>`, `encounters:<id>`, `encounter_request:<id>`, `model_defaults_dismissed:<id>`, `campaign_start_state_<id>` | Per campaign, declared in `campaign_setting_keys.dart` |
 
 Deleting a campaign (#413, `CampaignDeleter` in
@@ -73,6 +73,11 @@ every table with a `campaign_id` (`turns`, `snapshots`, `recaps` and the engine 
 per-campaign settings (the last row above) in one `applyChanges` transaction: all of it, or, if that fails, none.
 Its characters are kept, because other campaigns may use them; its own copies of them
 (`character_copies`, #515) go with its campaign row.
+
+A character the player deletes while a campaign uses it keeps its `characters` row, as the campaign and its export read it. Its ID goes
+into `hidden_characters` (`HiddenCharacters` in `client/lib/services/characters/hidden_characters.dart`), and the library, the pickers
+and the same-name check leave it out. The row is deleted once no campaign uses it: when a campaign is deleted, when an NPC leaves one,
+or at the next start. No export or backup carries the list, so a restored character is in the library again.
 
 A `campaign_facts` row holds one of the engine's `Memory`, `Relationship` or `WorldFact` models in
 `record`, with its `kind` (`memory`, `relationship` or `world_fact`) and the character it belongs
