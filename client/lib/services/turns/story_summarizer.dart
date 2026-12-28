@@ -64,7 +64,8 @@ typedef StorySummaryResult = ({
 /// Brings a campaign's story summary up to date when one is due (#475).
 ///
 /// The summary covers the turns older than the latest `historyTurnLimit`,
-/// at least `storySummaryInterval` at a time (see `storySummaryBatch`).
+/// at least `storySummaryInterval` at a time, or sooner when the prompt has
+/// no room for the turns it does not cover (see `storySummaryBatch`).
 /// Each request sends the saved summary and the turns since; the reply
 /// replaces the saved summary.
 ///
@@ -81,10 +82,16 @@ class StorySummarizer {
   /// [complete], which sends the request and returns the whole reply, and
   /// saves the summary it holds.
   ///
+  /// [historyBudget] and [turnLimit] are what the campaign's prompts give
+  /// their earlier turns: a summary is also due when those leave out
+  /// narration that no summary covers.
+  ///
   /// Never throws: every failure becomes an outcome.
   Future<StorySummaryResult> update(
     Campaign campaign, {
     required Future<String> Function(StorySummaryRequest request) complete,
+    int historyBudget = appHistoryTokenBudget,
+    int turnLimit = historyTurnLimit,
   }) async {
     StorySummaryRequest? request;
     var attempts = StorySummaryAttempts.none;
@@ -133,6 +140,21 @@ class StorySummarizer {
       final batch = storySummaryBatch(
         history,
         coveredThroughId: previous?.throughTurnId,
+        missing:
+            historyBudget > 0 &&
+            TurnHistory.fromTurns(
+              campaign,
+              history,
+              budget: historyBudget,
+              turnLimit: turnLimit,
+              env: env,
+              summary: previous == null
+                  ? null
+                  : StorySummary(
+                      previous.summary,
+                      throughTurnId: previous.throughTurnId,
+                    ),
+            ).missing,
       );
       attempts = await _store.engineState.storySummaryAttempts(campaign.id);
       if (batch == null) {

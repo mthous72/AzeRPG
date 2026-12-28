@@ -839,6 +839,53 @@ void main() {
         },
       );
 
+      test('a restore goes back to an earlier story summary', () async {
+        for (var n = 1; n <= 30; n++) {
+          await play(n);
+        }
+        for (var through = 3; through <= 30; through += 3) {
+          await state.saveStorySummary(
+            campaignId,
+            StoredStorySummary(
+              summary: 'Through $through.',
+              throughSequence: through,
+              throughTurnId: 't$through',
+            ),
+          );
+        }
+        // Failed attempts keep them.
+        await state.saveStorySummaryAttempts(
+          campaignId,
+          const StorySummaryAttempts(failures: 1, lastAttemptSequence: 30),
+        );
+        final row = await database.get(
+          EngineTables.storySummaries,
+          EngineStateStore.storySummaryId(campaignId),
+        );
+        expect(
+          [
+            for (final one
+                in row![EngineStateStore.earlierSummariesKey] as List)
+              one['through_sequence'],
+          ],
+          [18, 21, 24, 27],
+        );
+        expect(
+          EngineStateStore.bundledStorySummary(row),
+          isNot(contains(EngineStateStore.earlierSummariesKey)),
+        );
+
+        await restoreTo(29);
+        final kept = await state.storySummary(campaignId);
+        expect(kept?.summary, 'Through 27.');
+        expect(kept?.throughTurnId, 't27');
+        expect((await state.storySummaryAttempts(campaignId)).failures, 0);
+        await restoreTo(20);
+        expect((await state.storySummary(campaignId))?.summary, 'Through 18.');
+        await restoreTo(17);
+        expect(await state.storySummary(campaignId), isNull);
+      });
+
       group('failed story summary attempts (#500)', () {
         const three = StorySummaryAttempts(failures: 3, lastAttemptSequence: 4);
         Future<void> summarize(int through) => state.saveStorySummary(

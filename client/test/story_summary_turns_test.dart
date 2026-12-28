@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:azerpg_client/engine/engine.dart' show storySummaryLabel;
 import 'package:azerpg_client/services/campaign_prompt_settings.dart'
     show previousDefaultModel;
 import 'package:azerpg_client/services/conversation/conversation_cache.dart';
@@ -227,11 +228,35 @@ void main() {
       expect(
         history(),
         startsWith(
-          '[Story so far]\n$_summary\n\n[Recent turns]\nPlayer: Action 11',
+          '[Story so far]\n${storySummaryLabel(8)}\n$_summary\n\n'
+          '[Recent turns]\nPlayer: Action 11',
         ),
       );
     },
   );
+
+  test('long turns are summarized before the prompt drops one', () async {
+    for (var n = 1; n <= 4; n++) {
+      await store.saveTurn(
+        campaignId: _campaignId,
+        existing: await store.listTurns(_campaignId),
+        id: 't$n',
+        playerInput: 'Action $n',
+        narration: 'Result $n. ${'word ' * 380}',
+      );
+    }
+    final provider = direct();
+    await play(provider, 'Look around');
+    await provider.summariesSettled();
+
+    expect(sentTurns(summaryRequests().single), hasLength(5));
+    expect((await stored())?.throughSequence, 5);
+
+    await play(provider, 'Walk on');
+    await provider.summariesSettled();
+    expect(history(), contains('${storySummaryLabel(0)}\n$_summary'));
+    expect(summaryRequests(), hasLength(1), reason: 'not due again yet');
+  });
 
   test('no summary is asked before 18 turns', () async {
     await seed(16);

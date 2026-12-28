@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/services/campaign_setting_keys.dart';
+import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_database_api.dart';
 import 'package:azerpg_client/services/snapshot_chain.dart';
 
@@ -208,16 +209,17 @@ class MemoryDatabase implements LocalDatabaseApi {
     // The kept snapshot is now the latest, which keeps its state whole.
     if (kept case {'id': final String id}) await put('snapshots', id, kept);
     tables['recaps']?.remove(campaignId);
-    // A summary that covers removed turns is dropped; an earlier one is kept,
-    // with its failed attempts. A row that keeps only failed attempts is
-    // dropped when the last was made after the kept turns (#500).
-    tables[EngineTables.storySummaries]?.removeWhere(
-      (_, row) =>
-          inCampaign(row) &&
-          ((row['through_sequence'] as int) > sequence ||
-              (row['summary'] == '' &&
-                  (row['last_attempt_sequence'] as int? ?? 0) > sequence)),
-    );
+    // A summary that covers removed turns gives way to an earlier one.
+    final summaries = tables[EngineTables.storySummaries];
+    for (final MapEntry(:key, value: row) in [...?summaries?.entries]) {
+      if (!inCampaign(row)) continue;
+      final kept = EngineStateStore.restoredStorySummary(row, sequence);
+      if (kept == null) {
+        summaries!.remove(key);
+      } else {
+        summaries![key] = kept;
+      }
+    }
     final turnIds = {
       for (final row in (tables['turns'] ?? const {}).values)
         if (inCampaign(row)) row['id'],
