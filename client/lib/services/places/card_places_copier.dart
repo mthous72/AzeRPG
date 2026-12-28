@@ -8,7 +8,8 @@ import '../../engine/engine.dart'
         Location,
         applyImportedLore,
         applyImportedPlaces,
-        cutText;
+        cutText,
+        unsafePassage;
 import '../card_import/lorebook_reader.dart'
     show maxLorebookContentLength, maxLorebookNameLength;
 import '../campaigns/campaign_cards.dart' show campaignCardCopy;
@@ -80,7 +81,9 @@ class CardPlacesCopier {
         return filled.length <= max ? filled : cutText(filled, max).trimRight();
       }
 
+      // Cards saved before imports were checked (#1333).
       for (final place in review.places) {
+        if (unsafePassage('${place.name}. ${place.description}')) continue;
         places.add((
           name: fill(place.name, maxLorebookNameLength),
           aliases: [
@@ -92,6 +95,7 @@ class CardPlacesCopier {
         ));
       }
       for (final entry in review.lore ?? const <CardLore>[]) {
+        if (unsafePassage('${entry.name}. ${entry.content}')) continue;
         lore.add((
           entry: fill(entry.name, maxLorebookNameLength),
           keys: [

@@ -10,6 +10,8 @@ import '../../engine/engine.dart'
         ImportedPlace,
         Location,
         LocationSource,
+        unsafeImportMessage,
+        unsafePassage,
         LoreSource,
         applyImportedLore,
         applyImportedPlaces,
@@ -48,6 +50,7 @@ class LorebookImportException implements Exception {
   static const campaignNotFound = 'campaign_not_found';
 
   /// The campaign's places or facts cannot be read.
+  static const unsafe = 'unsafe_lorebook';
   static const campaignInvalid = 'campaign_invalid';
 
   final String message;
@@ -142,6 +145,12 @@ class LorebookImporter {
     if (json is! Map) throw _notLorebook;
     final read = readLorebook(json, limit: maxLorebookFileEntries);
     if (read.unreadable) throw _notLorebook;
+    if (lorebookTexts(read).any(unsafePassage)) {
+      throw const LorebookImportException(
+        unsafeImportMessage,
+        code: LorebookImportException.unsafe,
+      );
+    }
     if (read.isEmpty) {
       final skipped = lorebookSkippedMessage(read);
       throw LorebookImportException(

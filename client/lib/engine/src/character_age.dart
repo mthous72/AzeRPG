@@ -34,6 +34,12 @@ const _numberWords = {
 /// An age as digits or as one of [_numberWords].
 final _number = '(\\d{1,3}|${_numberWords.keys.toList().reversed.join('|')})';
 
+/// A word that may describe a character before their age. The words left out
+/// lead to someone else's age: "a mother of a", "raising her".
+const _describing =
+    r'(?!(?:of|to|with|for|and|a|an|the|who|whose|her|his|their|my|your|like|'
+    r'than|as|by|from)\b)[A-Za-z][A-Za-z-]*,?\s+';
+
 /// The words that name the stored [character] in its own text.
 String _subject(Map<String, dynamic> character) {
   final stored = character['name'];
@@ -92,9 +98,11 @@ int? characterAge(Map<String, dynamic>? character) {
       '(?:^|[\\n\\[({;,|])[\\s*_•>-]*"?age"?[\\s*_]*[:=(][\\s*_"\']*$_number\\b',
       caseSensitive: false,
     ),
-    // "Mia is a 17-year-old", "she is seventeen years old", "Mia, a 16 yo".
+    // "Mia is a 17-year-old", "she is seventeen years old", "Mia, a 16 yo",
+    // "Mia is a perpetually tired 19-year-old".
     RegExp(
-      '(?<!\\w)(?:$subject)(?:\\s+(?:is|are)|,)\\s+(?:an?\\s+)?$_number$years',
+      '(?<!\\w)(?:$subject)(?:\\s+(?:is|are)|,)\\s+'
+      '(?:an?\\s+(?:$_describing){0,3})?$_number$years(?![\'’]s)',
       caseSensitive: false,
     ),
     // A description that opens "A 17-year-old student".
@@ -128,9 +136,14 @@ int? characterAge(Map<String, dynamic>? character) {
 bool _describedAsMinor(Map<String, dynamic> character) {
   final described = RegExp(
     '(?<!\\w)(?:${_subject(character)})(?:\\s+(?:is|are)|,)\\s+(?:still\\s+)?(?:an?\\s+)?'
+    // "An only child" or "the eldest child" names a place in a family.
+    '(?!(?:only|eldest|oldest|youngest|middle|first|second|third|last)'
+    '[\\s-]+child\\b)'
     '(?:\\w+\\s+)?(?:child|kid|minor|underage|preteen|pre-teen|'
     'schoolgirl|schoolboy|little (?:girl|boy)|'
-    '(?:high|middle|elementary|grade)[\\s-]school(?:er| (?:student|girl|boy|pupil)))\\b',
+    '(?:high|middle|elementary|grade)[\\s-]school(?:er| (?:student|girl|boy|pupil))|'
+    '(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|'
+    'eleventh|twelfth|[1-9](?:st|nd|rd|th)|1[0-2]th)[\\s-]grade(?:r| student| pupil))\\b',
     caseSensitive: false,
   );
   return _texts(character).any(described.hasMatch);
