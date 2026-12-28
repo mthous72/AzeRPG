@@ -142,6 +142,8 @@ class CheckDecision {
     this.tool,
     this.group = false,
     this.escape = false,
+    this.sways,
+    this.attitude,
   });
 
   /// One of `CheckKind.values`.
@@ -188,6 +190,15 @@ class CheckDecision {
   /// Whether it is to break free of a grapple (#1127).
   final bool escape;
 
+  /// Whom a Charisma check tries to sway, as the model wrote it (#1131).
+  final String? sways;
+
+  /// What their attitude gives it.
+  final AdvantageSource? attitude;
+
+  /// It with [attitude], that of the one it tries to sway.
+  CheckDecision meeting(AdvantageSource attitude) => _with(attitude: attitude);
+
   /// It with [tool], or with none.
   CheckDecision using(String? tool) => _with(tool: (tool,));
 
@@ -197,22 +208,28 @@ class CheckDecision {
   /// It at [difficulty] instead.
   CheckDecision at(String difficulty) => _with(difficulty: difficulty);
 
-  CheckDecision _with({String? difficulty, int? target, (String?,)? tool}) =>
-      CheckDecision(
-        kind: kind,
-        ability: ability,
-        difficulty: difficulty ?? this.difficulty,
-        skill: skill,
-        reason: reason,
-        advantage: advantage,
-        character: character,
-        characterUnknown: characterUnknown,
-        unseenBy: unseenBy,
-        target: target ?? this.target,
-        tool: tool == null ? this.tool : tool.$1,
-        group: group,
-        escape: escape,
-      );
+  CheckDecision _with({
+    String? difficulty,
+    int? target,
+    (String?,)? tool,
+    AdvantageSource? attitude,
+  }) => CheckDecision(
+    kind: kind,
+    ability: ability,
+    difficulty: difficulty ?? this.difficulty,
+    skill: skill,
+    reason: reason,
+    advantage: advantage,
+    character: character,
+    characterUnknown: characterUnknown,
+    unseenBy: unseenBy,
+    target: target ?? this.target,
+    tool: tool == null ? this.tool : tool.$1,
+    group: group,
+    escape: escape,
+    sways: sways,
+    attitude: attitude ?? this.attitude,
+  );
 }
 
 /// Asks the check decision whether the whole party makes the check (#1127).
@@ -447,6 +464,12 @@ CheckDecisionReply parseCheckDecision(String raw, {List<String>? cast}) {
           skillKey(shown ?? '') == 'stealth' && check['unseen_by'] is String
           ? pyPromptLine(check['unseen_by'] as String, 60)
           : null,
+      sways:
+          rolled == 'charisma' &&
+              checked != CheckKind.savingThrow &&
+              check['sways'] is String
+          ? pyPromptLine(check['sways'] as String, 100)
+          : null,
       tool: kind != CheckKind.savingThrow && check['tool'] is String
           ? pyPromptLine(check['tool'] as String, 60)
           : null,
@@ -604,7 +627,7 @@ CheckAdvantage checkAdvantageOf(
   EngineRules rules = EngineRules.standard,
 }) {
   final basis = _checkBasis(decision, stats);
-  final effects = checkAdvantage(
+  final own = checkAdvantage(
     kind: decision.kind,
     ability: decision.ability,
     skill: decision.skill,
@@ -616,6 +639,10 @@ CheckAdvantage checkAdvantageOf(
       null => null,
     },
   );
+  final effects = switch (decision.attitude) {
+    final attitude? => own.withSource(attitude),
+    null => own,
+  };
   return switch (decision.tool) {
     null => effects,
     // Skill and tool together (SRD 5.2.1, Tool Proficiency).

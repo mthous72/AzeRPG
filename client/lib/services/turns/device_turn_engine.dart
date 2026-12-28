@@ -1505,6 +1505,14 @@ class DeviceTurnEngine {
       for (final (key: _, :one) in party)
         if (hasCondition(one.state, 'grappled')) one.name,
     ];
+    // Who is friendly or hostile enough to change a roll to sway them (#1131).
+    // Not in a fight, nor with no player character to be swayed by.
+    final attitudes = gameMaster || StoryLookup(existing).foes.isNotEmpty
+        ? const <String, AdvantageSource>{}
+        : await _attitudes(context, [
+            for (final character in cast)
+              if (!down.contains(character.name)) character,
+          ]);
     // The turn's attacks are asked for in the same reply (#1081).
     final past = StoryLookup(existing);
     final foes = past.foes;
@@ -1579,6 +1587,7 @@ class DeviceTurnEngine {
         if (foes.isEmpty && toolUsers.isNotEmpty) toolRequest(toolUsers),
         if (foes.isEmpty && party.length > 1) groupRequest,
         if (held.isNotEmpty) escapeRequest(held),
+        if (attitudes.isNotEmpty) swayRequest([...attitudes.keys]),
       ].join('\n\n'),
       inFight: foes.isNotEmpty,
       playerInput: playerInput,
@@ -1744,6 +1753,12 @@ class DeviceTurnEngine {
                   monsterCalled(singular, monsters))
               ?.passivePerception;
       if (passive != null) wanted = wanted.beating(passive);
+    }
+    // A friendly or hostile NPC is easier or harder to sway (#1131).
+    if (wanted.sways?.trim().toLowerCase() case final swayed?) {
+      for (final MapEntry(:key, :value) in attitudes.entries) {
+        if (key.trim().toLowerCase() == swayed) wanted = wanted.meeting(value);
+      }
     }
     // A lock is picked and a trap made safe with thieves' tools (#1127).
     if (wanted.ability == 'dexterity' &&
@@ -3637,6 +3652,41 @@ class DeviceTurnEngine {
         ),
       );
     });
+  }
+
+  /// What each of [npcs] gives a check to sway them, by name; those who are
+  /// indifferent are left out (#1131). The primary NPC's score is the one the
+  /// story keeps in their state; anyone else's, or theirs without one, is the
+  /// relationship fact the player may know, so that a roll shows no feeling
+  /// kept from them.
+  Future<Map<String, AdvantageSource>> _attitudes(
+    TurnContext context,
+    List<Character> npcs,
+  ) async {
+    final user = context.user;
+    if (user == null) return const {};
+    final facts = await orNull(
+      () => _store.engineState.campaignFacts(context.id, env: env),
+    );
+    final known = [
+      for (final fact in facts ?? const <CampaignFact>[])
+        if (fact.playerVisible) fact,
+    ];
+    final attitudes = <String, AdvantageSource>{};
+    for (final npc in npcs) {
+      final kept = npc.id == context.npc?.id
+          ? playerScore(
+              context.campaign.primaryNpcState?.relationships ?? const {},
+              user.name,
+            )
+          : null;
+      final source = attitudeSource(
+        npc.name,
+        kept ?? _factScore(known, npc.id, user.id),
+      );
+      if (source != null) attitudes[npc.name] = source;
+    }
+    return attitudes;
   }
 
   /// The value of the relationship fact from [from] to [to], or null.
