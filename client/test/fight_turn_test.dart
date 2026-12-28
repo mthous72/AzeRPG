@@ -199,6 +199,8 @@ void main() {
       'user-$campaignId',
     ))!.hitPointsCurrent!;
     await play([plan(const []), reply()], checks: true);
+    // No foe had come yet when this one was asked.
+    expect(sent(0), contains(checkNeededRule));
     expect(await life(), 500);
     // A few turns, so that at least one attack hits.
     var lost = 0;
@@ -206,6 +208,8 @@ void main() {
     for (var i = 0; i < turnsWithoutAnAttack; i++) {
       expect(ended, '');
       final trace = await play([plan(const []), reply()], checks: true);
+      expect(sent(0), contains(checkNeededRuleInFight));
+      expect(sent(0), isNot(contains(checkNeededRule)));
       ended = trace.fightEnded;
       expect(trace.attacksRolled, greaterThan(0));
       for (final roll in savedAttackRolls(

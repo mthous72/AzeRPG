@@ -1,7 +1,7 @@
 # One lookup for the dice and the story
 
-Status: agreed by the owner on 2026-12-28, with the recommendations below. Steps 1 to 5 are built. Steps 6 and 7 are not, and
-each needs a go-ahead. No issue is filed.
+Status: agreed by the owner on 2026-12-28, with the recommendations below. Steps 1 to 5 are built. Step 6 has begun: the plan is
+compared on all three models, the story is not. Step 7 needs a go-ahead. No issue is filed.
 
 ## Outcome
 Before the story is written, the app looks up what the turn needs: who and what is involved, where they are, what they
@@ -146,7 +146,7 @@ Each is its own pull request and leaves the app working.
 4. **The plan names what to look up**, and those records are sent. Built: see [What step 4 found](#what-step-4-found).
 5. **Kept difficulty.** A lock also follows its box when Standing says the box moved. Built: see
    [What step 5 found](#what-step-5-found).
-6. **Compare models** for the plan and for the story.
+6. **Compare models** for the plan and for the story. Begun: see [What step 6 found so far](#what-step-6-found-so-far).
 7. **New rolls**, one issue at a time, in the order the owner sets.
 
 ## What step 2 found
@@ -211,6 +211,33 @@ Each is its own pull request and leaves the app working.
   by the last narration (`client/lib/engine/src/moved_locks.dart`). This is shown by tests with simulated replies only.
 - **30 turns played on each model:** no obstacle was tried twice in those games, so they show no harm but not the gain.
 
+## What step 6 found so far
+Only the wording of when a check is needed changed in the app. Each run on Opus 5.6 needs the owner's go-ahead.
+
+- **The plan**, over the saved 30-turn story, 4 runs on each cheap model and one on Opus 5.6, against a key written from the story
+  (`client/tool/playtest/plan_compare_playtest_test.dart`). The key was corrected once, after a first set of runs showed names
+  and gear it had wrong; these are from fresh runs. All were held to the same key. A Claude model wrote the story and the key,
+  which may favor Opus.
+
+| | DeepSeek | Qwen | Opus 5.6 |
+| --- | --- | --- | --- |
+| Check asked where one is plainly needed | 11 of 32 | 17 of 32 | 8 of 8 |
+| Check asked where none is | 0 of 28 | 0 of 28 | 4 of 7 |
+| People and things named | 182 of 232 | 152 of 232 | 56 of 58 |
+| Things on record | 58 of 68 | 42 of 68 | 16 of 17 |
+| Real gear changes said, and wrong ones | 9 of 12, 0 wrong | 11 of 12, 8 wrong | 3 of 3, 0 wrong |
+| Cost of the plan for 30 turns | under $0.01 | under $0.01 | $0.99 |
+| Wait before the story, in the middle | 1.1 to 1.3 s | 1.1 to 1.6 s | 9.9 s |
+
+- **Opus plans far better, and asks for a roll too readily.** It asked in 22 of 29 turns, among them four that only talk. A second
+  run, stopped by its budget at turn 20, agreed: 8 of 8 needed, 2 of 3 not needed. It cannot turn thinking off, and about two
+  thirds of what it writes is thinking, by estimate. That is the cost and the wait.
+- **The cheap models ask for too few rolls.** Neither ever asked for one where it was plainly not needed. DeepSeek is better at remembering,
+  Qwen at asking for a roll.
+- **One model can plan and another write**, tried only in the playtest (`AZERPG_PLAYTEST_CHECK_MODEL`): 8 games of 30 turns, two
+  of each pairing, no failed turn. The planner sets how much is rolled: 33 rolls in 120 turns with Qwen planning, 8 with DeepSeek,
+  whoever wrote. Which writes better is not settled: two games of each are too few.
+
 ## How it is checked
 Tests written from this run:
 - [x] Mail off in turn 11: the turn 14 Stealth roll has no disadvantage from it, and Undo puts the mail back on.
@@ -244,3 +271,43 @@ Agreed on 2026-12-28: the recommendation in 1 and 2, and the order in 4.
 2. **Kept difficulty:** the first roll's number stays until the obstacle changes. Recommended: yes.
 3. **Prompt wording** for steps 1, 2 and 4 is to be shown to the owner before merging, as for #1128.
 4. **Place in the roadmap:** steps 1 to 4 before the open D&D issues in the second table, so those are built once.
+
+### Haiku 5.5, and another wording
+The owner approved the new wording, and the rules check now uses it, but not in a fight (see below). The wordings are in `client/tool/playtest/rules_wording.dart`. Two more saved 30-turn stories were added,
+scored on checks only: turns that plainly need one and turns that plainly do not, labelled from the story. The wording was
+settled on stories 1 and 2. Story 3 was labelled before any run on it, but has only 3 turns that need a check. Four runs each.
+
+The new wording lists the risks that call for a check, and says to look at each part of an action:
+
+| Asked where needed / where not needed | Story 1 | Story 2 | Story 3 |
+| --- | --- | --- | --- |
+| Haiku 5.5, as now | 31 of 32 / 4 of 28 | 13 of 24 / 17 of 32 | 12 of 12 / 12 of 56 |
+| Haiku 5.5, new | 32 of 32 / 2 of 28 | 17 of 24 / 13 of 32 | 11 of 12 / 6 of 56 |
+| Qwen, as now | 14 of 32 / 1 of 28 | 5 of 24 / 1 of 32 | 1 of 12 / 0 of 56 |
+| Qwen, new | 21 of 32 / 0 of 28 | 9 of 24 / 0 of 32 | 7 of 12 / 0 of 56 |
+| DeepSeek, as now | 13 of 32 / 0 of 28 | 0 of 24 / 0 of 32 | 0 of 12 / 0 of 56 |
+| DeepSeek, new | 22 of 32 / 0 of 28 | 0 of 24 / 0 of 32 | 0 of 12 / 0 of 56 |
+
+- **Haiku 5.5 is the best cheap planner tried.** Over story 1 with today's wording it named 187 of 232, had 57 of 68 on record, and
+  caught 10 of 12 gear changes with 4 wrong. It costs about $0.02 for 30 turns and about 2.4 s before the story, against
+  under $0.01 and 1.2 to 1.3 s. It asks for a check in about half of all turns or more, which may be too many for some players.
+- **DeepSeek asks for almost nothing in stories 2 and 3**, whatever the wording. Only making it state the risk before deciding
+  (`first`) moved it, to 15 of 24, with 10 of 32 not needed and more replies that could not be read. That was not taken further.
+- **In a fight**, 2 runs each over 35 written actions. "Failing stops the attack", as now and new: Haiku 13 and 15 of 24, Qwen 10 and
+  14, DeepSeek 19 and 17. An attack that happens either way: 2 and 3 of 10, 1 and 0, 5 and 1. The last may be a loss on
+  DeepSeek, so it was run again.
+- **In a fight the old wording stays** (`checkNeededRuleInFight`). Twelve more runs each on DeepSeek showed a real loss with the new one:
+  an attack that happens either way kept its check in 29 of 60 with the old wording and 2 of 60 with the new, and "failing stops
+  the attack" was right in 115 and 94 of 144. With the old wording kept, a fight's request is what it was. The blow that starts a fight
+  is asked for before any foe is in it, so it gets the new wording.
+- **The same rule is used in a game master story**, where it was not measured.
+- **30 turns played twice with Haiku planning**, told by DeepSeek and by Qwen: no failed turn, $0.05 and $0.03. It rolled in 12 and
+  19 turns. Read by hand, most rolls fit, such as squeezing through a gap or levering a slab. Some do not: a healing prayer had to
+  pass a Wisdom check, a player who walked in with a torch and spoke was made to sneak, and four checks said themselves that
+  nothing was at stake. Haiku also once took the mace from Ari's hand when the player only looked for a tool. Neither game had a fight.
+- **Measured again with the tool, group and sneaking questions of #1127 in the request**, four runs of each wording. Asked where needed on stories 1,
+  2 and 3, old and new: DeepSeek 14 and 25 of 32, 0 and 4 of 24, 0 and 0 of 12; Qwen 15 and 22 of 32, 11 and 11 of 24, 5 and 8 of 12.
+  Asked where not needed: at most 1 in any story. The #1127 marks were as good with either wording.
+- **Qwen could not be read a little more often** over the ten written actions of #1127: 15 of 400 replies with the new wording, 2 of 400
+  with the old. The eight that were kept all lack one closing bracket and are all for "I climb the wall on my own". Such a turn has no
+  check. Over the 30-turn stories it was 1 and 2 of 348.

@@ -1580,6 +1580,7 @@ class DeviceTurnEngine {
         if (foes.isEmpty && party.length > 1) groupRequest,
         if (held.isNotEmpty) escapeRequest(held),
       ].join('\n\n'),
+      inFight: foes.isNotEmpty,
       playerInput: playerInput,
       sceneContext: [
         if (scene != null)

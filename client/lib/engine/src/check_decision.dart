@@ -56,10 +56,23 @@ const checkDecisionRetryOutputTokens = 3000;
 /// How much of the last narration a check decision is given.
 const _sceneSoFarLimit = 1500;
 
+/// When a check is needed. It names the risks and asks for each part of the
+/// action, as cheaper models otherwise took an action with some talk in it
+/// for talk, and asked for no check.
+const checkNeededRule =
+    'A check is needed when the outcome is uncertain and failing would matter. Ask for one when the action risks a fall, harm, being caught or noticed, or losing something that matters: sneaking, climbing, swimming, keeping balance, slipping past someone or breaking free, forcing or lifting something heavy, or careful work under pressure.\n'
+    'An action often has several parts with talk between them. Look at each part, and ask for the one most likely to go wrong.\n'
+    'Talking, moving where it is safe, looking around, and anything sure to work or sure to fail need none.';
+
+/// When a check is needed in a fight. There [checkNeededRule] made a cheap
+/// model drop the check beside an attack that happens either way.
+const checkNeededRuleInFight =
+    'A check is needed only when the outcome is uncertain and failing would matter. Talking, moving, looking around, and anything sure to work or sure to fail need none.';
+
 /// Tells the model how to say whether an action needs a check.
 const checkDecisionInstructions =
     'You are the rules referee of a role-playing campaign. Decide whether the player\'s action needs a dice check before it is narrated. Do not narrate.\n'
-    'A check is needed only when the outcome is uncertain and failing would matter. Talking, moving, looking around, and anything sure to work or sure to fail need none.\n'
+    '$checkNeededRule\n'
     'Respond with exactly one JSON object and nothing else: no Markdown and no code fences.\n'
     'When no check is needed: {"check": null}\n'
     'When one is: {"check": {"kind": "<kind>", "ability": "<ability>", "skill": "<skill or save, or null>", "difficulty": "<difficulty>", "reason": "<why, in one sentence>"}}\n'
@@ -75,7 +88,7 @@ const checkDecisionInstructions =
 /// stays as it is for a player story.
 const checkDecisionInstructionsGameMaster =
     'You are the rules referee of a role-playing story told by a game master. Decide whether a character\'s action in the game master\'s direction needs a dice check before it is narrated. Do not narrate.\n'
-    'A check is needed only when the outcome is uncertain and failing would matter. Talking, moving, looking around, and anything sure to work or sure to fail need none. At most one check is made.\n'
+    '$checkNeededRule At most one check is made.\n'
     'Respond with exactly one JSON object and nothing else: no Markdown and no code fences.\n'
     'When no check is needed: {"check": null}\n'
     'When one is: {"check": {"character": "<name>", "kind": "<kind>", "ability": "<ability>", "skill": "<skill or save, or null>", "difficulty": "<difficulty>", "reason": "<why, in one sentence>"}}\n'
@@ -237,6 +250,9 @@ const sneakRequest =
 /// `Characters:` line, and the input is the game master's direction. A
 /// player story's messages are exactly as before.
 ///
+/// With [inFight], foes are in the scene, and [checkNeededRuleInFight] says
+/// when a check is needed.
+///
 /// [fighting] (see `fightPlanRequest`, #1081), in a campaign whose fights the
 /// engine keeps, asks for the turn's attacks in the same reply.
 List<ChatMessage> checkDecisionMessages({
@@ -248,7 +264,11 @@ List<ChatMessage> checkDecisionMessages({
   bool gameMaster = false,
   List<String> cast = const [],
   String fighting = '',
+  bool inFight = false,
 }) {
+  final instructions = gameMaster
+      ? checkDecisionInstructionsGameMasterFor(rules)
+      : checkDecisionInstructionsFor(rules);
   final before = lastNarration.length > _sceneSoFarLimit
       ? cutTextStart(lastNarration, _sceneSoFarLimit)
       : lastNarration;
@@ -261,9 +281,12 @@ List<ChatMessage> checkDecisionMessages({
       'system',
       withHouseRules(
         [
-          gameMaster
-              ? checkDecisionInstructionsGameMasterFor(rules)
-              : checkDecisionInstructionsFor(rules),
+          inFight
+              ? instructions.replaceFirst(
+                  checkNeededRule,
+                  checkNeededRuleInFight,
+                )
+              : instructions,
           if (fighting.isNotEmpty) fighting,
         ].join('\n\n'),
         houseRules,

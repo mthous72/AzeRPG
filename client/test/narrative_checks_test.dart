@@ -264,6 +264,24 @@ void main() {
       expect(checkSeed('x' * 500), inInclusiveRange(0, 0x7fffffff));
     });
 
+    test('the risks that call for a check are named, but not in a fight', () {
+      for (final gameMaster in [false, true]) {
+        String rule({required bool inFight}) => checkDecisionMessages(
+          playerInput: 'wait',
+          gameMaster: gameMaster,
+          inFight: inFight,
+        ).first.content;
+        final peaceful = rule(inFight: false), fight = rule(inFight: true);
+        expect(peaceful, contains(checkNeededRule));
+        expect(peaceful, isNot(contains(checkNeededRuleInFight)));
+        expect(
+          fight,
+          peaceful.replaceFirst(checkNeededRule, checkNeededRuleInFight),
+        );
+        expect(fight, isNot(contains(checkNeededRule)));
+      }
+    });
+
     test('the question is small: instructions, the scene and the action', () {
       final messages = checkDecisionMessages(
         playerInput: 'slip past the guard',
