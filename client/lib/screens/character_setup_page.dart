@@ -20,6 +20,8 @@ import '../services/characters/card_facts.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_card_editor.dart';
+import '../services/characters/character_sheet_builder.dart';
+import '../services/characters/whole_sheet.dart';
 import '../services/characters/character_import_service.dart';
 import '../services/characters/lorebook_review.dart';
 import '../services/characters/lorebook_suggester.dart';
@@ -220,17 +222,52 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     }
   }
 
+  /// The card's own mechanics, or null when it has none that validate.
+  MechanicalState? get _cardMechanics {
+    try {
+      final mechanical = _editor.card.character['mechanical'];
+      if (mechanical is Map) return MechanicalState.validate(mechanical);
+    } catch (_) {
+      // A card's mechanics that do not validate seed nothing.
+    }
+    return null;
+  }
+
+  /// Makes the whole sheet from the card in one press, with no model
+  /// (#1350). A sheet with something left to settle opens in the builder.
+  void _sheetFromCard() {
+    final rules = _rules;
+    if (rules == null) return;
+    final existing = _cardMechanics;
+    final card = {
+      ..._editor.card.character,
+      'name': _editor.text(CardField.name).trim(),
+      'description': _editor.text(CardField.description),
+    };
+    final builder = CharacterSheetBuilder(
+      rules: rules,
+      existing: existing,
+      engineRules: widget.engineRules,
+    );
+    fillWholeSheet(
+      builder,
+      card: card,
+      cardHints: readCardSheetHints(card, totalLevel: existing?.level),
+    );
+    if (builder.problems.isEmpty) {
+      _editor.applySheet(builder.sheet);
+    } else {
+      context.showMessage('Finish the sheet in the builder.');
+      unawaited(_buildSheet());
+    }
+    builder.dispose();
+  }
+
   /// Opens the sheet builder and applies the sheet it returns.
   Future<void> _buildSheet({bool raise = false}) async {
     final rules = _rules;
     if (rules == null || !mounted) return;
-    MechanicalState? existing;
-    try {
-      final mechanical = _editor.card.character['mechanical'];
-      if (mechanical is Map) existing = MechanicalState.validate(mechanical);
-    } catch (_) {
-      // A card's mechanics that do not validate seed nothing.
-    }
+    final existing = _cardMechanics;
     final sheet = await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => CharacterSheetBuilderPage(
@@ -370,54 +407,18 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         : null;
   }
 
-  /// Offers values for the card's empty fields: first what it states under
-  /// labels, then what a model reads in it for the story fields still empty.
-  Future<void> _fillFromCard() async {
-    final card = _editor.card;
-    final character = <String, dynamic>{
-      ...card.character,
+  /// Fills the card's empty fields from the card itself (#1350).
+  void _fillFromCard() {
+    final found = _offerCardFacts({
+      ..._editor.card.character,
       'name': _editor.text(CardField.name).trim(),
       'description': _editor.text(CardField.description),
-    };
-    final found = _offerCardFacts(character);
-    final Object? repairer = widget.repairer;
-    final missing = [
-      for (final field in cardDetailFields)
-        if (_editor.editable.contains(field) &&
-            _editor.text(field).trim().isEmpty &&
-            !found.any((s) => s.field == field))
-          field,
-    ];
-    // The age the form holds, else the one just read.
-    var age = _editor.text(CardField.age).trim();
-    if (age.isEmpty) {
-      age =
-          found.where((s) => s.field == CardField.age).firstOrNull?.value ?? '';
-    }
-    final aged = withRecordedAge(character, age);
-    final writer = repairer is CardDetailWriter && missing.isNotEmpty
-        ? repairer
-        : null;
-    if (writer != null && !speechTextAllowed(cardDetailText(aged), aged)) {
-      setState(() => _error = cardDetailsRefused);
-      return;
-    }
-    if (writer == null) {
-      if (found.isEmpty) context.showMessage('Nothing more to fill in.');
-      return;
-    }
-    await _busyWhile(
-      () async {
-        final written = await writer.writeDetails(aged, missing);
-        // The page may show another card by now.
-        if (!mounted || !identical(_editor.card, card)) return;
-        written.forEach(_editor.offerSuggestion);
-        if (found.isEmpty && written.isEmpty) {
-          context.showMessage('Nothing more to fill in.');
-        }
-      },
-      'Could not fill in from the card',
-      hint: 'Check your provider and its key, then try again.',
+    });
+    found.forEach(_editor.useSuggestion);
+    context.showMessage(
+      found.isEmpty
+          ? 'Nothing more to fill in.'
+          : 'Filled in: ${found.map((s) => s.field.label).join(', ')}.',
     );
   }
 
@@ -1050,6 +1051,9 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
               onBuildSheet: widget.narrative || _rules == null
                   ? null
                   : _buildSheet,
+              onSheetFromCard: widget.narrative || _rules == null
+                  ? null
+                  : _sheetFromCard,
             ),
             // Sets the details off from the form when they follow it on one
             // page.

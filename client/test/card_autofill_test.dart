@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:azerpg_client/engine/engine.dart' show SrdRules;
 import 'package:azerpg_client/screens/character_setup_page.dart';
 import 'package:azerpg_client/services/characters/card_facts.dart';
-import 'package:azerpg_client/services/characters/card_repair.dart';
 import 'package:azerpg_client/services/characters/card_sheet_hints.dart';
 import 'package:azerpg_client/services/characters/character_card.dart';
 import 'package:azerpg_client/services/characters/character_card_editor.dart';
@@ -13,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
+import 'support/sheet_builder_driver.dart';
 
 // A made-up card in the labelled format.
 const _description =
@@ -21,32 +21,6 @@ const _description =
     'Voice(soft and calm) Speech({{char}} speaks brightly.) '
     'Abilities({{char}} brews potions) Backstory({{char}} grew up in an '
     'orphanage. Later she waited tables.)';
-
-class _Writer implements CardRepairer, CardDetailWriter {
-  final asked = <List<CardField>>[];
-  String? age;
-
-  @override
-  Future<List<CardRepairSuggestion>> writeDetails(
-    Map<String, dynamic> character,
-    List<CardField> fields,
-  ) async {
-    asked.add(fields);
-    age = '${((character['extensions'] as Map)['story'] as Map)['age']}';
-    return const [
-      CardRepairSuggestion(CardField.goals, 'Join the guild', reason: 'Said.'),
-    ];
-  }
-
-  @override
-  Future<List<CardRepairSuggestion>> suggest({
-    required Map<CardField, String> fields,
-    required List<CardDiagnostic> diagnostics,
-    required Map<CardField, String> warnings,
-    required CharacterRole slot,
-    bool narrative = false,
-  }) async => const [];
-}
 
 Map<String, dynamic> _card([String description = _description]) => {
   'name': 'Pell',
@@ -103,14 +77,15 @@ void main() {
     expect(values[CardField.goals], 'Feed the soldiers\nBecome a great healer');
     expect(values.containsKey(CardField.aliases), isFalse);
     expect(values.containsKey(CardField.background), isFalse);
+    // Prose is not cut at its commas: its trait words are picked out.
     expect(
       _values(
         _card(
           'Personality: Pell is a deeply sensitive and emotional person, '
           'burdened by the weight of a traumatic past.',
         ),
-      ).containsKey(CardField.personality),
-      isFalse,
+      )[CardField.personality],
+      'sensitive\nemotional',
     );
   });
 
@@ -237,19 +212,55 @@ void main() {
     expect(builder.baseScores['wisdom'], 14);
   });
 
-  testWidgets('Fill in from card offers the facts and asks for the rest', (
+  test('picks the story fields out of prose with no labels', () {
+    final values = _values(
+      _card(
+        'Pell is a cheerful and curious herbalist, not shy at all. '
+        'She grew up in a fishing village. '
+        'She wants to open her own shop. '
+        'She speaks softly and quickly. '
+        'She likes {{user}} and wants to help them.',
+      ),
+    );
+    expect(values[CardField.personality], 'cheerful\ncurious');
+    expect(values[CardField.background], 'She grew up in a fishing village.');
+    expect(values[CardField.goals], 'She wants to open her own shop.');
+    expect(values[CardField.speechStyle], 'She speaks softly and quickly.');
+  });
+
+  test('takes speech habits from example messages, and invents nothing', () {
+    final values = _values({
+      ..._card('A baker.'),
+      'extensions': {
+        'mes_example':
+            '<START>\n{{user}}: Hello.\n{{char}}: *waves* Hi! Come in! Sit!',
+      },
+    });
+    expect(
+      values[CardField.speechStyle],
+      'Speaks in short sentences. Exclaims often.',
+    );
+    for (final field in [
+      CardField.personality,
+      CardField.goals,
+      CardField.background,
+    ]) {
+      expect(values[field], isNull, reason: field.key);
+    }
+  });
+
+  testWidgets('one press fills the fields, another builds the sheet', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 4000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final writer = _Writer();
     await tester.pumpWidget(
       MaterialApp(
         home: CharacterSetupPage(
           campaignStore: FakeCampaignStore(),
           role: CharacterRole.npc,
-          repairer: writer,
+          rulesLoader: fileRulesLoader(),
           initial: _card(),
         ),
       ),
@@ -258,18 +269,12 @@ void main() {
 
     await tester.tap(find.byKey(const Key('fill-from-card')));
     await tester.pumpAndSettle();
-
-    // Only what the labels did not give is asked for, with the age read.
-    expect(writer.asked, [
-      [CardField.goals],
-    ]);
-    expect(writer.age, '21');
-    expect(find.text('Age: 21'), findsOneWidget);
-    expect(find.text('Goals: Join the guild'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('repair-use-all')));
-    await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, '21'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'she/her'), findsOneWidget);
+    expect(find.byKey(const Key('repair-use-all')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('sheet-from-card')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sheet-summary')), findsOneWidget);
   });
 }
