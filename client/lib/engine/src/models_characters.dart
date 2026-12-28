@@ -158,6 +158,10 @@ class MechanicalState extends EngineModel {
       // When the last long rest ended, in minutes of the story (#1125),
       // device only: null before the first.
       _nullable('long_rest_ended', _count),
+      // When the character died, in minutes of the story, and the turns
+      // since (#1126), device only: null while they live.
+      _nullable('died_at', _count),
+      _nullable('dead_turns', _count),
     ],
     omittedWhenNull: const {
       'death_save_successes',
@@ -172,6 +176,8 @@ class MechanicalState extends EngineModel {
       'gear_worn',
       'condition_timers',
       'long_rest_ended',
+      'died_at',
+      'dead_turns',
     },
     checks: const ['validate_hit_points'],
     after: (value) {
@@ -242,6 +248,11 @@ class MechanicalState extends EngineModel {
 
   /// When the last long rest ended, in minutes of the story (#1125).
   int? get longRestEnded => json['long_rest_ended'] as int?;
+
+  /// When the character died, in minutes of the story, and the turns since
+  /// (#1126).
+  int? get diedAt => json['died_at'] as int?;
+  int? get deadTurns => json['dead_turns'] as int?;
 
   /// The hit points that damage takes first (#1133); 0 when there are none.
   int get temporaryHitPoints => json['temporary_hit_points'] as int? ?? 0;

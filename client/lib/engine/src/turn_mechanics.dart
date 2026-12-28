@@ -14,6 +14,7 @@ import 'check_decision.dart' show checkAbilities, checkSeed;
 import 'condition_timers.dart';
 import 'context.dart' show ChatMessage;
 import 'conditions.dart';
+import 'death_aid.dart';
 import 'death_saves.dart';
 import 'engine_rules.dart';
 import 'experience.dart';
@@ -230,14 +231,17 @@ String _deathSaves(MechanicalState state) {
 /// there, so the player text above stays as it is.
 const gameMasterDeathSaveInstruction =
     'A character at 0 hit points is dying: the engine rolls their death saves each turn, and the result is final; never roll or narrate one yourself. '
-    'When someone stabilizes a dying character, such as with a DC 10 Medicine check, a healer\'s kit or spare the dying, add a "condition_added" proposal with the condition "stable" for them. '
-    'A character who is "dead" stays dead: never propose healing for them.';
+    '$_stabilizeInstruction'
+    'A character who is "dead" comes back only by "healing" with "with": "Revivify" or "Raise Dead" and "by" the caster.';
+
+const _stabilizeInstruction =
+    'When someone tries to stabilize a dying character, add a "condition_added" proposal with the condition "stable" for them, "by" who tries, and "with": "medicine", "healer\'s kit" or "spare the dying". The engine rolls the Medicine check, so narrate the attempt and not whether it works. ';
 
 /// Added to [mechanicsInstructions] when a character is at 0 hit points
 /// (#568): how the engine keeps dying, stable and dead.
 const deathSaveInstruction =
     'The player character at 0 hit points is dying: the engine rolls their death saves each turn, and the result is final; never roll or narrate one yourself. '
-    'When someone stabilizes a dying character, such as with a DC 10 Medicine check, a healer\'s kit or spare the dying, add a "condition_added" proposal with the condition "stable" for them. '
+    '$_stabilizeInstruction'
     'A character who is "dead" stays dead: never propose healing for them.';
 
 /// Names the conditions the engine has rules for (#918), generated from the
@@ -459,6 +463,10 @@ List<({int index, String name})> unclearHealing(
     final using = updates['with'];
     if (healed == null || sheets[from]?.sheet == null) continue;
     if (namesHealing(using is String ? using : '', updates['size'])) continue;
+    // A kit on the dying is no healing, so nothing to ask about (#1126).
+    if (_stabilizingMeans(using) && isDying(characters[healed]!.state)) {
+      continue;
+    }
     found.add((index: index, name: characters[healed]!.name));
   }
   return found;
@@ -568,8 +576,11 @@ MechanicalResult applyItemUse(
   required FighterSheet by,
   SrdRules? rules,
   EngineEnv env = const EngineEnv(),
+  Aid? aid,
 }) {
-  final player = characters[MechanicalTarget.player]!;
+  // Whoever uses it, by key or by name: the main companion is keyed "npc".
+  final from = _actor(characters, use.by) ?? MechanicalTarget.player;
+  final player = characters[from]!;
   final turn = Turn.validate({
     'campaign_id': campaignId,
     'player_input': '-',
@@ -581,7 +592,7 @@ MechanicalResult applyItemUse(
           'character': use.target,
           'change': MechanicalChangeType.healing,
           'with': use.source,
-          'by': MechanicalTarget.player,
+          'by': from,
         },
         'reason': '${player.name} uses ${use.source}.',
         'source': engineMechanicalSource,
@@ -603,6 +614,7 @@ MechanicalResult applyItemUse(
     turn,
     characters,
     env: env,
+    aid: aid,
     harm: RolledHarm(
       roll: (_, _) => 0,
       heal: (using, _, caster, index, {paidLevel, size, missing = 0}) =>
@@ -641,7 +653,7 @@ bool repeatsUse(
               !namesHealing('${updates['with'] ?? ''}')),
     itemUsedChange || itemLostChange => plain(updates['item']) == source,
     resourceSpentChange =>
-      (healsWithSlot(use.source) &&
+      ((healsWithSlot(use.source) || revivalSpell(use.source) != null) &&
               plain(updates['resource']).contains('slot')) ||
           (healingResource(use.source) != null &&
               plain(updates['resource']) == plain(healingResource(use.source))),
@@ -655,8 +667,13 @@ const itemUseOutcomeKind = 'item_use';
 /// What the player of the turn saved with [outcomes] used, or null.
 ItemUse? savedItemUse(Object? outcomes) {
   final payload = _itemUsePayload(outcomes);
+  final by = payload?['by'];
   return switch ((payload?['source'], payload?['target'])) {
-    (final String source, final String target) => ItemUse(source, target),
+    (final String source, final String target) => ItemUse(
+      source,
+      target,
+      by is String ? by : ItemUse.self,
+    ),
     _ => null,
   };
 }
@@ -692,7 +709,14 @@ class UseMenu {
     required this.options,
     required this.self,
     this.others = const [],
+    this.dead = false,
+    this.revivals = const [],
   });
+
+  /// Whether the player character is dead, and who could revive them
+  /// (#1126).
+  final bool dead;
+  final List<ItemUse> revivals;
 
   final List<UseOption> options;
 
@@ -788,6 +812,9 @@ MechanicalResult applyMechanicalProposals(
   // in the story in minutes: without it long rests are not limited (#1125).
   bool inFight = false,
   int? clock,
+  // What stabilising and revival are judged by (#1126): without it "stable"
+  // is taken as given and the dead stay dead.
+  Aid? aid,
 }) {
   final dying = dyingTargets(characters, npcsDie: npcsDie);
   final current = Map.of(characters);
@@ -889,6 +916,8 @@ MechanicalResult applyMechanicalProposals(
     return false;
   }
 
+  // One try a turn to stabilise each character.
+  final tried = <String>{};
   final applied = applyProposals(
     turn.proposedUpdates,
     accepts: (proposal) => proposal.type == mechanicalChangeProposal,
@@ -896,7 +925,7 @@ MechanicalResult applyMechanicalProposals(
     onRejected: (proposal, rejection) =>
         rejected.add(RejectedMechanicalProposal(proposal, rejection.problem)),
     apply: (proposed, index) {
-      var proposal = _withoutUnused(proposed);
+      var proposal = _withoutUnused(_asStabilizing(proposed, current));
       final kind = proposal.payload['change'];
       // Models often leave the name off an item or gold change: it is the
       // player character's, when the story has one (#1274). Before the
@@ -933,6 +962,39 @@ MechanicalResult applyMechanicalProposals(
         });
       }
       void Function()? pay;
+      // Revivify and Raise Dead bring the dead back (#1126).
+      if (aid != null && kind == MechanicalChangeType.healing) {
+        final spell = revivalSpell(proposal.payload['with']);
+        final named = proposal.payload['character'];
+        final dead = named is String ? _target(current, named) : null;
+        if (spell != null && dead != null) {
+          if (!isDead(current[dead]!.state)) return false;
+          final by = proposal.payload['by'];
+          final caster = by is String ? _actor(current, by) : null;
+          if (caster == null || caster == dead) {
+            throw const ProposalRejection('nobody is there to cast it');
+          }
+          final done = revive(
+            spell,
+            current[caster]!,
+            aid.sheets[caster] ?? const FighterSheet(),
+            current[dead]!,
+            clock: aid.clock,
+            env: env,
+          );
+          current[caster] = current[caster]!.withState(done.caster);
+          current[dead] = current[dead]!.withState(done.dead);
+          changed.addAll([caster, dead]);
+          outcomes.add(
+            MechanicalOutcome(
+              dead,
+              '${current[caster]!.name} brings ${current[dead]!.name} back '
+              'from death.',
+            ),
+          );
+          return true;
+        }
+      }
       if (used != null && repeatsUse(proposal.payload, used, current)) {
         return false;
       }
@@ -1181,6 +1243,37 @@ MechanicalResult applyMechanicalProposals(
         changed.add(rest.target);
         outcomes.add(MechanicalOutcome(rest.target, result.summary));
         return true;
+      }
+      // Stabilising is rolled for (#1126).
+      if (proposal.payload['change'] == MechanicalChangeType.conditionAdded &&
+          _stabilizes(proposal.payload)) {
+        final named = proposal.payload['character'];
+        final who = named is String ? _target(current, named) : null;
+        if (aid != null && who != null && isDying(current[who]!.state)) {
+          if (!tried.add(who)) return false;
+          final by = proposal.payload['by'];
+          final helper = by is String ? _actor(current, by) : null;
+          if (helper == who) {
+            throw const ProposalRejection('the dying cannot help themselves');
+          }
+          final attempt = tryStabilize(
+            current[who]!.name,
+            current[helper],
+            aid.sheets[helper] ?? const FighterSheet(),
+            using: proposal.payload['with'],
+            seed: '${aid.turnId}:medicine:$who',
+            rules: aid.rules,
+          );
+          outcomes.add(MechanicalOutcome(who, attempt.line));
+          if (!attempt.stable) return false;
+        }
+        proposal = TurnProposal.raw({
+          ...proposal.json,
+          'payload': {
+            for (final MapEntry(:key, :value) in proposal.payload.entries)
+              if (key != 'with' && key != 'by') key: value,
+          },
+        });
       }
       // The save, source and duration of a condition (#1123), read apart
       // from the change itself.
@@ -1599,6 +1692,9 @@ MechanicalState _timed(
 
 TurnProposal _withoutUnused(TurnProposal proposal) {
   final unused = switch (proposal.payload['change']) {
+    // Who stabilises, and with what, is rolled for (#1126).
+    MechanicalChangeType.conditionAdded when _stabilizes(proposal.payload) =>
+      const {'severity'},
     MechanicalChangeType.conditionAdded ||
     MechanicalChangeType.conditionRemoved => const {'severity', 'with', 'by'},
     MechanicalChangeType.healing => const {'severity'},
@@ -1623,6 +1719,42 @@ TurnProposal _withoutUnused(TurnProposal proposal) {
     },
   });
 }
+
+bool _stabilizingMeans(Object? using) => const {
+  "healer's kit",
+  'healers kit',
+  'spare the dying',
+  'medicine',
+}.contains('${using ?? ''}'.trim().toLowerCase().replaceAll('\u2019', "'"));
+
+/// A kit, spell or Medicine on a dying character is sometimes sent as healing
+/// (#1126): it is the attempt to stabilise them.
+TurnProposal _asStabilizing(
+  TurnProposal proposal,
+  Map<String, MechanicalCharacter> characters,
+) {
+  final payload = proposal.payload;
+  if (payload['change'] != MechanicalChangeType.healing ||
+      !_stabilizingMeans(payload['with'])) {
+    return proposal;
+  }
+  final named = payload['character'];
+  final who = named is String ? _target(characters, named) : null;
+  if (who == null || !isDying(characters[who]!.state)) return proposal;
+  return TurnProposal.raw({
+    ...proposal.json,
+    'payload': {
+      'character': named,
+      'change': MechanicalChangeType.conditionAdded,
+      'condition': stableCondition,
+      'with': payload['with'],
+      'by': ?payload['by'],
+    },
+  });
+}
+
+bool _stabilizes(Map<String, dynamic> payload) =>
+    '${payload['condition']}'.trim().toLowerCase() == stableCondition;
 
 const _allowedKeys = {'character', 'change', 'amount', 'condition'};
 
@@ -2254,6 +2386,18 @@ String? rejectedCharacterName(
   final target = named is String ? _target(characters, named) : null;
   return target == null ? null : characters[target]?.name;
 }
+
+/// [_target], also knowing the main companion by name, who is keyed "npc".
+String? _actor(Map<String, MechanicalCharacter> characters, String named) =>
+    _target(characters, named) ??
+    characters.entries
+        .where(
+          (entry) =>
+              pyStrip(entry.value.name).toLowerCase() ==
+              pyStrip(named).toLowerCase(),
+        )
+        .firstOrNull
+        ?.key;
 
 String? _target(Map<String, MechanicalCharacter> characters, String named) {
   if (characters.containsKey(named)) return named;
