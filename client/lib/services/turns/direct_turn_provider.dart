@@ -443,6 +443,8 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
     List<Standing>? standing = opening && narrativeChecks && !context.narrative
         ? const []
         : null;
+    // Whom and what the action is about, named with the check.
+    var about = const <String>[];
     // A character still down after the save cannot act, so has no check,
     // and neither has a dead one (#1208).
     if (narrativeChecks &&
@@ -468,6 +470,7 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
             onPlan: (planned) => plan = planned,
             onFeature: (roll) => feature = roll,
             onStanding: (changes) => standing = changes,
+            onAbout: (names) => about = names,
             deathSaves: deathSaves,
             complete: (messages, model) async {
               final checkModel = route.model ?? model.model;
@@ -686,6 +689,7 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
       encounter: encounter,
       fight: fight,
       standing: standing,
+      about: about,
       exampleDialogue: exampleDialogue,
     );
     // Fitted to the model's context, when it is known (#531): a null

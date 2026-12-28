@@ -148,7 +148,10 @@ void main() {
             playerInput: action,
             lastNarration: _scene,
             fighting: [
-              if (standing) standingRequest(const [], player: 'Ari'),
+              if (standing) ...[
+                standingRequest(const [], player: 'Ari'),
+                aboutRequest(player: 'Ari'),
+              ],
               fightPlanRequest(
                 allies: ['Ari', 'Brann'],
                 foes: ['Bandit 1', 'Bandit 2', 'Bandit 3'],

@@ -39,6 +39,9 @@ import 'speaker_tags.dart' show stripSpeakerTags;
 /// The most matches one prompt adds.
 const maxSearchResults = 3;
 
+/// The most names of `about` a line is found for.
+const maxNamedResults = 2;
+
 /// The most tokens the matched lines add, line markers included; the
 /// heading is extra.
 const searchTokenCeiling = 100;
@@ -253,7 +256,8 @@ List<_Candidate> _candidates(
 /// [facts] are all the campaign's facts; [names] is as for `knownFactsText`.
 /// [olderTurns] are the turns the prompt does not quote word for word,
 /// oldest first. [shown] is the prompt's fact text already (the pinned and
-/// known facts), so a fact it already lists is not listed again.
+/// known facts), so a fact it already lists is not listed again. [about] are
+/// names the check decision gave that nothing else is kept of.
 String searchedMemoryText({
   required String action,
   required List<CampaignFact> facts,
@@ -261,6 +265,7 @@ String searchedMemoryText({
   required List<Turn> olderTurns,
   String shown = '',
   Map<String, double> similarity = const {},
+  List<String> about = const [],
 }) {
   final candidates = _candidates(facts, names, olderTurns, shown);
   if (candidates.isEmpty) return '';
@@ -291,6 +296,10 @@ String searchedMemoryText({
     }
   }
 
+  // What the action is about comes first: one line for a name.
+  for (final name in about.take(maxNamedResults)) {
+    take(_naming(name, candidates), 1);
+  }
   take([for (final (candidate, _) in scored) candidate], maxSearchResults);
   final alike = [
     for (final candidate in candidates)
@@ -300,6 +309,18 @@ String searchedMemoryText({
   ]..sort(_bestFirst);
   take([for (final (candidate, _) in alike) candidate], maxMeaningResults);
   return lines.isEmpty ? '' : [searchedMemoryHeading, ...lines].join('\n');
+}
+
+/// The candidates that hold every word of [name], a fact first, then the newest.
+/// The check decision chose the name, so one word is enough, however common.
+List<_Candidate> _naming(String name, List<_Candidate> candidates) {
+  final terms = searchTerms(name);
+  if (terms.isEmpty) return const [];
+  final found = [
+    for (final candidate in candidates)
+      if (candidate.terms.containsAll(terms)) (candidate, 1.0),
+  ]..sort(_bestFirst);
+  return [for (final (candidate, _) in found) candidate];
 }
 
 /// Best score first; then a fact before a passage, the newest, the text.
