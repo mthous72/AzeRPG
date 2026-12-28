@@ -57,7 +57,7 @@ class CharacterLookup {
     String characterId,
     MechanicalState state,
   ) async {
-    if (state.gearWorn.isEmpty) return state;
+    if (state.gearWorn.isEmpty && state.attuned.isEmpty) return state;
     final card = context.card(characterId);
     final sheet = characterSheetOf(card);
     final mechanical = card?['mechanical'];
@@ -66,11 +66,10 @@ class CharacterLookup {
     // From the card's number each time, so the change is never added twice.
     final rules = await srdRules();
     if (rules == null) return state;
-    final change = armorClassChange(
-      sheet,
-      wornSheet(sheet, state, rules: rules),
-      rules,
-    );
+    final worn = wornSheet(sheet, state, rules: rules);
+    final change =
+        armorClassChange(sheet, worn, rules) +
+        itemArmorBonus(state, worn, rules);
     return state.copyWith({'armor_class': max(0, armorClass + change)});
   }
 
@@ -217,7 +216,11 @@ class CharacterLookup {
       List<String> lines,
     })
   >
-  equip(Map<String, MechanicalCharacter> characters, FightPlan? plan) async {
+  equip(
+    Map<String, MechanicalCharacter> characters,
+    FightPlan? plan, {
+    bool fighting = false,
+  }) async {
     final after = {...characters};
     final changed = <String>{};
     final lines = <String>[];
@@ -244,6 +247,32 @@ class CharacterLookup {
       );
       changed.add(found.key);
       lines.add(gearLine(before.name, carried, on: on));
+    }
+    for (final (:name, :item, :on)
+        in plan?.attune ?? const <PlannedAttunement>[]) {
+      final wanted = name.toLowerCase();
+      final found = after.entries
+          .where(
+            (entry) =>
+                entry.key.toLowerCase() == wanted ||
+                entry.value.name.trim().toLowerCase() == wanted,
+          )
+          .firstOrNull;
+      if (found == null || found.value.sheet == null) continue;
+      final before = found.value;
+      final sheet = await sheetOf(before.characterId, before.state);
+      final done = attune(
+        before,
+        item,
+        on: on,
+        classes: {for (final one in sheet?.classes ?? const []) one.classKey},
+        fighting: fighting,
+      );
+      if (done.line case final line?) lines.add(line);
+      if (done.state case final state?) {
+        after[found.key] = before.withState(state);
+        changed.add(found.key);
+      }
     }
     for (final key in changed) {
       final one = after[key]!;

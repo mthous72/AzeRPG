@@ -182,6 +182,10 @@ class MechanicalState extends EngineModel {
       // The spell the character concentrates on (#1134), device only: null
       // when there is none.
       _nullable('concentration', ModelType(() => Concentration.schema)),
+      // The magic items attuned to, by name, and the charges spent of those
+      // that have them (#1135), device only: null when there are none.
+      _nullable('attuned', const ListType(StrType())),
+      _nullable('charges_spent', const MapType(_count)),
       // When the last long rest ended, in minutes of the story (#1125),
       // device only: null before the first.
       _nullable('long_rest_ended', _count),
@@ -203,6 +207,8 @@ class MechanicalState extends EngineModel {
       'gear_worn',
       'condition_timers',
       'concentration',
+      'attuned',
+      'charges_spent',
       'long_rest_ended',
       'died_at',
       'dead_turns',
@@ -275,6 +281,12 @@ class MechanicalState extends EngineModel {
       : _models('condition_timers', ConditionTimer.raw);
 
   /// The spell the character concentrates on (#1134), or null.
+  List<String> get attuned =>
+      (json['attuned'] as List?)?.cast<String>() ?? const [];
+
+  Map<String, int> get chargesSpent =>
+      (json['charges_spent'] as Map?)?.cast<String, int>() ?? const {};
+
   Concentration? get concentration =>
       _maybe('concentration', Concentration.raw);
 

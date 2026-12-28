@@ -444,7 +444,7 @@ void main() {
       last = await play([
         plan(
           [
-            {'attacker': 'Ari', 'target': 'Bandit', 'using': 'Longbow'},
+            {'attacker': 'Ari', 'target': 'Bandit', 'with': 'Longbow'},
           ],
           foes: [
             if (shots == 0) {'name': 'Bandit', 'like': 'Bandit'},
@@ -463,6 +463,76 @@ void main() {
     } while (last.fightEnded.isEmpty && shots < 18);
     expect(last.fightEnded, isNotEmpty);
   });
+
+  test(
+    'attuning raises armor class, and a wand spends charges (#1135)',
+    () async {
+      await start();
+      await EncountersStore(database).request(campaignId, on: false);
+      final card = (await database.get('characters', 'user-$campaignId'))!;
+      await database.put('characters', 'user-$campaignId', {
+        ...card,
+        'mechanical': {'armor_class': 12},
+        'extensions': {
+          ...card['extensions'] as Map,
+          characterSheetKey: srd.sheet(cls: 'fighter').toJson(),
+        },
+      });
+      final states = EngineStateStore(database);
+      Future<MechanicalState> ari() async =>
+          (await states.mechanicalState(campaignId, 'user-$campaignId'))!;
+      await states.saveMechanicalState(
+        campaignId,
+        'user-$campaignId',
+        MechanicalState.validate({
+          'armor_class': 12,
+          'hit_points_current': 500,
+          'hit_points_maximum': 500,
+          'inventory': ['Ring of Protection', 'Wand of Magic Missiles'],
+        }, const EngineEnv()),
+      );
+      await play([reply()]);
+      final attuning = jsonEncode({
+        'check': null,
+        'attune': [
+          {'who': 'Ari', 'item': 'Ring of Protection', 'on': true},
+        ],
+      });
+      await play([attuning, reply()], checks: true);
+      expect(sent(0), contains('Ari can attune to: Ring of Protection'));
+      expect(sent(1), contains('is attuned to it'));
+      expect((await ari()).attuned, ['ring of protection']);
+      expect((await ari()).armorClass, 13);
+
+      final used = reply([
+        {
+          'type': 'mechanical_change',
+          'updates': {
+            'character': 'player',
+            'change': 'item_used',
+            'item': 'Wand of Magic Missiles',
+          },
+        },
+      ]);
+      await play([
+        plan(
+          [
+            {
+              'attacker': 'Ari',
+              'target': 'Bandit',
+              'with': 'Wand of Magic Missiles',
+            },
+          ],
+          foes: [
+            {'name': 'Bandit', 'like': 'Bandit'},
+          ],
+        ),
+        used,
+      ], checks: true);
+      expect((await ari()).chargesSpent, {'wand of magic missiles': 1});
+      expect((await ari()).inventory, contains('Wand of Magic Missiles'));
+    },
+  );
 
   test('what the player picked is used before the story (#1317)', () async {
     await start();
