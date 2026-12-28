@@ -6,10 +6,12 @@ import '../explicit_feature.dart';
 import '../engine/engine.dart'
     show characterSheetKey, characterSheetOf, cutText;
 import '../services/characters/card_repair.dart';
+import '../services/characters/card_text.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_card_editor.dart';
 import '../services/characters/lorebook_review.dart';
 import '../theme/storybook_theme.dart';
+import 'widgets/card_text_sections.dart';
 import 'widgets/confirm_dialog.dart';
 
 /// One part of the form for a [CharacterCardEditor]: the form itself, or
@@ -344,6 +346,8 @@ class _EditorForm extends StatelessWidget {
           const SizedBox(height: StorybookSpacing.small),
           _numbers(CardField.abilities),
         ],
+        CardTextSections(editor: editor, enabled: enabled),
+        const SizedBox(height: StorybookSpacing.medium),
         Wrap(
           spacing: StorybookSpacing.small,
           runSpacing: StorybookSpacing.small,
@@ -560,12 +564,15 @@ class _CardDetails extends StatelessWidget {
         for (final entry in extensions.entries)
           if ((narrative && entry.key == 'story') ||
               (entry.key == characterSheetKey && (narrative || hasSheet)) ||
-              _placeKeys.contains(entry.key))
+              _placeKeys.contains(entry.key) ||
+              cardTextKeys.contains(entry.key))
             ...const <(String, Object?)>[]
           else if (entry.value is Map && (entry.value as Map).isNotEmpty)
             for (final inner in (entry.value as Map).entries)
               // The form edits these.
-              if (!(entry.key == 'story' && _editedStory.contains(inner.key)))
+              if (!(entry.key == 'story' && _editedStory.contains(inner.key)) &&
+                  !(entry.key == 'unmapped_fields' &&
+                      cardTextKeys.contains(inner.key)))
                 ('${entry.key}.${inner.key}', inner.value)
               else
                 ...const <(String, Object?)>[]

@@ -254,6 +254,23 @@ same checks (`client/lib/screens/campaign_character_editing.dart`,
 - **Snapshots.** A snapshot keeps the story's state, not the cards, so a restore puts hit points
   and conditions back and keeps the edit.
 
+## Editing a saved character (#1311)
+
+**Tools › Characters** opens a saved character in the card editor: tap its row (a wide window also
+has an edit button). Besides the fields the campaign editor already had, the editor, in both
+places, has:
+
+- **Greetings:** the first message and the alternates; add, delete and reorder them.
+- **Scenario and instructions:** scenario, example messages, system prompt, post-history
+  instructions, creator notes, and a Markdown card's list of places.
+- **Lorebook entries:** title, keywords, content and whether the entry is on; add and delete. A
+  reviewed lorebook keeps each entry's place or lore choice.
+
+Only what you change is rewritten. A library save changes no campaign: one that was reading the
+saved card gets it, as it was, as its own copy first. In a campaign editor, reordering or deleting
+greetings keeps the campaign's chosen opening. A lorebook change saved in a campaign adds or
+updates its places and lore; it removes none, so a renamed or deleted entry's old one stays.
+
 ## Card repair
 
 The character page's **Suggest fixes** button asks a language model to repair the card being

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart'
     show EngineRules, MechanicalState, SrdRules, formatTimestamp;
+import '../services/campaigns/campaign_cards.dart';
 import '../services/campaigns/campaign_store.dart';
 import '../services/card_import/card_link_importer.dart';
 import '../services/card_import/lorebook_reader.dart';
@@ -520,7 +521,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   /// The reviewable entries of the card's lorebook, or null when it has
   /// none.
   LorebookRead? get _lorebook {
-    final read = lorebookOf(_editor.card.character);
+    final read = lorebookOf(_editor.draftLorebookCharacter);
     return read == null || read.isEmpty ? null : read;
   }
 
@@ -769,6 +770,9 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       case AttachReady(:final character):
         final toSave = await _overwriteOrDuplicate(character);
         if (toSave == null || !mounted) return;
+        if (widget.campaignStore case final CampaignCopyStore store) {
+          store.greetingMoves = _editor.greetingMoves;
+        }
         await _busyWhile(() async {
           final saved = await widget.campaignStore.saveCharacter(
             character: toSave,

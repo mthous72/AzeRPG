@@ -79,6 +79,7 @@ What doesn't carry over:
 - Up to 6 NPCs in a campaign, counting the main NPC (Advanced allows a main NPC plus 6 more). Add, edit or remove NPC cards during play from **Campaign NPCs**.
 - **Characters** on the play screen shows each character's sheet, or the card text when there's no sheet.
 - Editing a character from a campaign changes only that campaign's copy, not your saved card ([ADR-016](docs/decisions/ADR-016-campaign-character-copies.md)).
+- **Tools › Characters:** tap a saved character to edit the whole card, including greetings and alternates, scenario, example messages, instructions and lorebook entries. Campaigns already using it keep it as it was (#1311).
 - Card checks with suggested repairs, a full card editor and a random character generator (Advanced).
 - Star a saved character to list it first under **Favorites** when you pick one (#787). On the Characters page and in the **Continue** list you can select several and delete them with one confirmation (#809, #810); the Places page does the same for places (#811).
 

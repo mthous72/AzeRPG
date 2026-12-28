@@ -854,6 +854,10 @@ class _CampaignsPageState extends State<CampaignsPage> {
           library: services.characterLibrary,
           cardCharacters: services.cardCharacters,
           saveFile: widget.saveBundle,
+          campaignStore: services.campaignStore,
+          generator: services.characterGenerator,
+          repairer: services.cardRepairer,
+          lorebookSuggester: services.lorebookSuggester,
         ),
       ),
     );
