@@ -51,6 +51,7 @@ void main() {
       [
         ('Potion of Healing', UseGroup.potion, '×2', true),
         ('Second Wind', UseGroup.feature, '0 of 0', false),
+        ('Action Surge', UseGroup.feature, 'in a fight', true),
       ],
     );
     final spells = useOptions(

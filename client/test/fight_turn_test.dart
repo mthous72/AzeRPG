@@ -328,6 +328,81 @@ void main() {
     expect(await warned(), isEmpty);
   });
 
+  test(
+    'a Rage picked or typed is spent once, and ends with the fight (#1132)',
+    () async {
+      await start();
+      final card = (await database.get('characters', 'user-$campaignId'))!;
+      await database.put('characters', 'user-$campaignId', {
+        ...card,
+        'extensions': {
+          ...card['extensions'] as Map,
+          characterSheetKey: srd.sheet(cls: 'barbarian').toJson(),
+        },
+      });
+      final states = EngineStateStore(database);
+      Future<MechanicalState> ari() async =>
+          (await states.mechanicalState(campaignId, 'user-$campaignId'))!;
+      Future<void> fresh() => states.saveMechanicalState(
+        campaignId,
+        'user-$campaignId',
+        MechanicalState.validate({
+          'armor_class': 1,
+          'hit_points_current': 500,
+          'hit_points_maximum': 500,
+          'resources': {'rage': 2},
+        }, const EngineEnv()),
+      );
+      await fresh();
+      // Undo goes back to what the turn before kept.
+      await play([reply()]);
+      final begun = plan(
+        [
+          {'attacker': 'Ari', 'target': 'Bandit'},
+        ],
+        foes: [
+          {'name': 'Bandit', 'like': 'Bandit'},
+        ],
+      );
+      // The story says it too; it is not spent twice.
+      final again = reply([
+        {
+          'type': 'mechanical_change',
+          'updates': {
+            'character': 'player',
+            'change': 'resource_spent',
+            'resource': 'rage',
+          },
+        },
+      ]);
+
+      await play([begun, again], checks: true, use: const ItemUse('Rage'));
+      expect((await ari()).remainingResources['rage'], 1);
+      expect((await ari()).conditions, ['raging']);
+      final turn = (await store().listTurns(campaignId)).last;
+      expect(
+        savedAttackRolls(turn['outcomes']),
+        contains('Ari flies into a Rage.'),
+      );
+      expect(TurnRecord.fromJson(turn).use!.source, 'Rage');
+
+      await store().undoLastTurn(campaignId);
+      expect((await ari()).remainingResources['rage'], 2);
+      expect((await ari()).conditions, isEmpty);
+
+      final typed = jsonEncode({
+        ...jsonDecode(begun) as Map<String, dynamic>,
+        'powers': [
+          {'who': 'Ari', 'power': 'rage'},
+        ],
+      });
+      await play([typed, again], checks: true);
+      expect(sent(0), contains('Ari can use: rage.'));
+      expect((await ari()).remainingResources['rage'], 1);
+      expect((await ari()).conditions, ['raging']);
+    },
+  );
+
   test('what the player picked is used before the story (#1317)', () async {
     await start();
     await EncountersStore(database).request(campaignId, on: false);

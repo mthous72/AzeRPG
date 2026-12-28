@@ -18,6 +18,7 @@ import 'death_aid.dart';
 import 'death_saves.dart';
 import 'engine_rules.dart';
 import 'experience.dart';
+import 'class_powers.dart' show isRaging;
 import 'class_resources.dart';
 import 'fight_round.dart'
     show
@@ -405,6 +406,7 @@ class RolledHarm {
     required this.heal,
     this.attacksRolled = false,
     this.slotsSpentBy = const {},
+    this.powersSpent = const {},
     this.inspiredBy = const {},
   });
 
@@ -431,6 +433,9 @@ class RolledHarm {
   /// Whether the engine rolled this turn's attacks: their damage is done, so
   /// a proposal for damage only repeats it and is passed over.
   final bool attacksRolled;
+
+  /// The class powers the engine paid for this turn, by target (#1132).
+  final Map<String, Set<String>> powersSpent;
 
   /// Who cast a spell in those attacks, by target: their slot is spent.
   final Set<String> slotsSpentBy;
@@ -1085,6 +1090,19 @@ MechanicalResult applyMechanicalProposals(
             spent.replaceAll(RegExp(r'[\s-]+'), '_').contains('slot') &&
             harm.slotsSpentBy.contains(_target(current, named))) {
           return false;
+        }
+        // Nor is a class power's use spent twice, nor a Rage that goes on
+        // (#1132).
+        if (named is String) {
+          final target = _target(current, named);
+          final key = target == null
+              ? null
+              : resourceKey(current[target]!.state, spent);
+          if (key != null &&
+              ((harm.powersSpent[target]?.contains(key) ?? false) ||
+                  key == rageResource && isRaging(current[target]!.state))) {
+            return false;
+          }
         }
         if (named is String &&
             harm.inspiredBy.contains(_target(current, named)) &&
