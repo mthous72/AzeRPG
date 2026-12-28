@@ -28,7 +28,7 @@ The rules-campaign character sheet builder (#406, [ADR-012](docs/decisions/ADR-0
 | File | What it holds |
 | --- | --- |
 | `client/assets/srd/srd-5.2.1.json` | Names and numbers from the SRD 5.2.1: classes with their levels, subclasses, species, backgrounds, feats, equipment, and spell names, levels, schools and class lists. Six species (Half-Elf, Half-Orc, High Elf, Hill Dwarf, Lightfoot Halfling, Rock Gnome) are from the SRD 5.1: names, size, speed, trait names and ability score increases |
-| `client/assets/srd/monsters.json` | The name, size, type, challenge rating, armor class, hit points, saving throw bonuses and one attack of SRD 5.2.1 creatures, for random encounters, with the terrains Open5e lists for the creature of the same name in its SRD 5.1 document. Made by `python tools/srd/convert_monsters.py --out client/assets/srd/monsters.json` |
+| `client/assets/srd/monsters.json` | The name, size, type, challenge rating, armor class, hit points, saving throw bonuses, passive Perception and one attack of SRD 5.2.1 creatures, for random encounters and sneaking, with the terrains Open5e lists for the creature of the same name in its SRD 5.1 document. Made by `python tools/srd/convert_monsters.py --out client/assets/srd/monsters.json` |
 | `client/assets/srd/spell_damage.json` | The level, damage dice, damage type and attack roll or saving throw of 50 SRD 5.2.1 spells that do damage at once, for the attacks the engine rolls in a fight. Made by `python tools/srd/convert_spell_damage.py --out client/assets/srd/spell_damage.json` |
 | `client/assets/srd/LICENSE.txt` | The attribution above, the changes notice and the license's disclaimer, shown under **Tools › Credits and licenses** |
 

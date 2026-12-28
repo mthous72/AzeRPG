@@ -362,8 +362,10 @@ class DeviceTurnEngine {
     RuleCheckResult? check,
     CheckAdvantage checkAdvantage = CheckAdvantage.none,
     String? checkActor,
+    List<String> groupRolls = const [],
     HazardRoll? hazard,
     FeatureRoll? feature,
+    Noticed? noticed,
     DeathSaveRoll? deathSave,
     List<DeathSaveRoll> deathSaves = const [],
     bool opening = false,
@@ -548,7 +550,8 @@ class DeviceTurnEngine {
         hazards: fight == null
             ? null
             : hazardsHereText(
-                hazardsAt(switch (past.hazards) {
+                hazardsAt(switch (noticed?.hazardsAfter(past.hazards) ??
+                    past.hazards) {
                   final known => hazard?.after(known) ?? known,
                 }, current),
               ),
@@ -560,7 +563,10 @@ class DeviceTurnEngine {
                   places,
                   player: user?.name,
                   standing: stands,
-                  features: feature?.after(past.features),
+                  features: switch (noticed?.featuresAfter(past.features) ??
+                      past.features) {
+                    final known => feature?.after(known) ?? known,
+                  },
                 ),
               ),
         standing: opening
@@ -788,6 +794,7 @@ class DeviceTurnEngine {
               used == null &&
               check == null &&
               feature == null &&
+              noticed == null &&
               inspired.isEmpty &&
               gear.isEmpty
           ? null
@@ -802,6 +809,7 @@ class DeviceTurnEngine {
                   ],
                 ),
               if (gear.isNotEmpty) gearInstruction(gear),
+              ?noticed?.instruction,
               if (inspired.isNotEmpty)
                 '[bardic inspiration]\n${inspired.join('\n')}\n'
                     'This is final. Narrate it that way, and state no number.',
@@ -809,6 +817,8 @@ class DeviceTurnEngine {
                 hazard.instruction
               else if (feature != null)
                 feature.instruction
+              else if (groupRolls.isNotEmpty)
+                groupResultInstruction(groupRolls)
               else if (check != null)
                 checkResultInstruction(
                   check,
@@ -1016,7 +1026,9 @@ class DeviceTurnEngine {
     final gifts = _look(context).inspire(dressed.characters, plan);
     final people = {
       for (final MapEntry(:key, :value) in gifts.characters.entries)
-        key: value.characterId == check?.bonusUsedBy
+        key: value.characterId == check?.freedBy
+            ? value.withState(check!.stateAfterEscape!)
+            : value.characterId == check?.bonusUsedBy
             ? value.withState(check!.stateAfterBonus!)
             : value,
     };
@@ -1071,7 +1083,9 @@ class DeviceTurnEngine {
       ...gifts.changed,
       ...hurt,
       for (final MapEntry(:key, :value) in people.entries)
-        if (value.characterId == check?.bonusUsedBy) key,
+        if (value.characterId == check?.bonusUsedBy ||
+            value.characterId == check?.freedBy)
+          key,
     };
     // Each takes their place in the order as they come into the fight (#1116).
     Future<Fight?> inOrder(Fight? now) async {
@@ -1273,6 +1287,53 @@ class DeviceTurnEngine {
   /// has no roll, and so no check. [onStanding] gets what the last narration
   /// changed about where people and things are; it is not called when the
   /// reply cannot be read.
+  /// What the characters notice at the place without searching, by their
+  /// passive Perception (#1127), or null when nothing. Only those with a
+  /// sheet and on their feet are counted.
+  Future<Noticed?> noticedAt({
+    required TurnContext context,
+    required List<Map<String, dynamic>> existing,
+    List<DeathSaveRoll> deathSaves = const [],
+  }) async {
+    if (context.narrative) return null;
+    final past = StoryLookup(existing);
+    final hazards = past.hazardsHere;
+    final features = [
+      for (final one in past.featuresNear(
+        past.features.isEmpty ? null : await _placeMap(context.campaign.id),
+        player: context.user?.name,
+        said: existing.isEmpty ? '' : _text(existing.last['narration']),
+      ))
+        if (!one.done) one,
+    ];
+    if (hazards.isEmpty && features.isEmpty) return null;
+    final present =
+        (await orNull(() => _targets(context, deathSaves)))?.characters ??
+        const <String, MechanicalCharacter>{};
+    final watchers = <({String name, int passive})>[];
+    for (final MapEntry(:key, :value) in present.entries) {
+      // A game master story has no player character.
+      if (context.campaign.isGameMaster && key == MechanicalTarget.player) {
+        continue;
+      }
+      if (value.sheet == null || isDown(value.state)) continue;
+      final stats = CheckStats.of(
+        value.state,
+        sheet: await _look(context).sheetOf(value.characterId, value.state),
+      );
+      watchers.add((
+        name: value.name,
+        passive: passivePerception(stats, rules: context.engineRules, env: env),
+      ));
+    }
+    return noticeHidden(
+      watchers,
+      hazards: hazards,
+      features: features,
+      rules: context.engineRules,
+    );
+  }
+
   Future<TurnCheck?> decideCheck({
     required TurnContext context,
     required List<Map<String, dynamic>> existing,
@@ -1290,6 +1351,7 @@ class DeviceTurnEngine {
     void Function(List<Standing> changes)? onStanding,
     void Function(List<String> names)? onAbout,
     List<DeathSaveRoll> deathSaves = const [],
+    Noticed? noticed,
   }) async {
     // A Narrative campaign rolls nothing, and asks nothing.
     if (context.narrative) return null;
@@ -1377,11 +1439,36 @@ class DeviceTurnEngine {
             ],
           ),
     ];
+    // Who could make a group check, who has tools, and who is grappled
+    // (#1127).
+    final party = [
+      for (final MapEntry(:key, :value) in present.entries)
+        if (!(gameMaster && key == MechanicalTarget.player) &&
+            !isDown(value.state))
+          (key: key, one: value),
+    ];
+    final tools = <String, List<String>>{};
+    for (final (:key, :one) in party) {
+      if (one.sheet == null) continue;
+      final sheet = await _look(context).sheetOf(one.characterId, one.state);
+      final srd = await _look(context).srdRules();
+      if (sheet == null || srd == null) continue;
+      final has = toolProficiencies(sheet, srd);
+      if (has.isNotEmpty) tools[key] = has;
+    }
+    final toolUsers = [
+      for (final (:key, :one) in party)
+        if (tools[key] case final has?) (name: one.name, tools: has),
+    ];
+    final held = [
+      for (final (key: _, :one) in party)
+        if (hasCondition(one.state, 'grappled')) one.name,
+    ];
     // The turn's attacks are asked for in the same reply (#1081).
     final past = StoryLookup(existing);
     final foes = past.foes;
-    // Those a trap or hazard here could meet (#1128).
-    final hazards = past.hazardsHere;
+    // Those a trap or hazard here could meet (#1128), the noticed ones found.
+    final hazards = noticed?.hazardsAfter(past.hazardsHere) ?? past.hazardsHere;
     // The locks still shut here, and the secrets still hidden.
     final features = [
       for (final one in past.featuresNear(
@@ -1389,7 +1476,7 @@ class DeviceTurnEngine {
         player: context.user?.name,
         said: existing.isEmpty ? '' : _text(existing.last['narration']),
       ))
-        if (!one.done) one,
+        if (!one.done && !(noticed?.secretIds.contains(one.id) ?? false)) one,
     ];
     final locks = features.where((one) => one.kind == FeatureKind.lock);
     // What the story says of keys, never the player's own lines.
@@ -1446,6 +1533,11 @@ class DeviceTurnEngine {
         // Not in a fight: there it made cheap models drop the check that comes
         // before an attack, wherever it was asked.
         if (foes.isEmpty) obstacleRequest(past.obstacles),
+        // Likewise the creature a Stealth check gets past (#1127).
+        if (foes.isEmpty) sneakRequest,
+        if (foes.isEmpty && toolUsers.isNotEmpty) toolRequest(toolUsers),
+        if (foes.isEmpty && party.length > 1) groupRequest,
+        if (held.isNotEmpty) escapeRequest(held),
       ].join('\n\n'),
       inFight: foes.isNotEmpty,
       playerInput: playerInput,
@@ -1531,6 +1623,13 @@ class DeviceTurnEngine {
     if (changed case final changes?) onStanding?.call(changes);
     onAbout?.call(about);
     var asked = reply.decision;
+    // Noticed before the action, so the action does not walk into it.
+    if (met case final one?
+        when one.how == HazardMeeting.triggers &&
+            (noticed?.hazardIds.contains(one.hazard.id) ?? false)) {
+      met = null;
+      trace.hazardMet = 'ignored';
+    }
     final meeting = met;
     // One thing a turn: a hazard comes first.
     final attempt = meeting == null ? trying : null;
@@ -1588,13 +1687,30 @@ class DeviceTurnEngine {
     final obstacle = meeting != null || attempt != null
         ? null
         : readObstacle(answer, decision: asked, known: past.obstacles);
-    final decision = obstacle == null ? asked : asked.at(obstacle.difficulty);
+    var wanted = obstacle == null ? asked : asked.at(obstacle.difficulty);
     trace.obstacle = switch (obstacle) {
       null => '',
       _ when obstacle.changed.isNotEmpty => 'changed',
-      _ when decision.difficulty != asked.difficulty => 'kept',
+      _ when wanted.difficulty != asked.difficulty => 'kept',
       _ => 'as asked',
     };
+    // Sneaking past a listed creature beats its passive Perception (#1127).
+    if (wanted.unseenBy case final creature?) {
+      final monsters = await _look(context).srdMonsters();
+      final singular = creature.replaceFirst(RegExp(r's$'), '');
+      final passive =
+          (monsterCalled(creature, monsters) ??
+                  monsterCalled(singular, monsters))
+              ?.passivePerception;
+      if (passive != null) wanted = wanted.beating(passive);
+    }
+    // A lock is picked and a trap made safe with thieves' tools (#1127).
+    if (wanted.ability == 'dexterity' &&
+        (attempt?.how == FeatureTry.opens ||
+            meeting?.how == HazardMeeting.disarms)) {
+      wanted = wanted.using(thievesTools);
+    }
+    var decision = wanted;
     // An attack is rolled as one, and is not a check as well.
     final companion = companions
         .where((one) => one.name == decision.character)
@@ -1666,6 +1782,44 @@ class DeviceTurnEngine {
       stats = CheckStats.of(
         rolling.state,
         sheet: await _look(context).sheetOf(rolling.characterId, rolling.state),
+      );
+    }
+    final rollerKey = actor == null
+        ? MechanicalTarget.player
+        : party.where((entry) => entry.one.name == actor).firstOrNull?.key;
+    // The tool only when their sheet has it (#1127).
+    final asking = decision;
+    CheckDecision with_(String? key) => asking.using(
+      asking.tool == null
+          ? null
+          : toolNamed(asking.tool!, tools[key] ?? const []),
+    );
+    decision = with_(rollerKey);
+    // Each of the party, and half must succeed (#1127).
+    if (decision.group &&
+        meeting == null &&
+        attempt == null &&
+        party.length > 1) {
+      final members = <({String name, CheckStats stats, CheckDecision ask})>[];
+      final now = dressed?.characters ?? present;
+      for (final (:key, :one) in party) {
+        final state = now[key]?.state ?? one.state;
+        members.add((
+          name: one.name,
+          stats: CheckStats.of(
+            state,
+            sheet: await _look(context).sheetOf(one.characterId, state),
+          ),
+          ask: with_(key),
+        ));
+      }
+      trace.checkRolled = true;
+      return _groupCheck(
+        members,
+        first: actor ?? context.user?.name,
+        rules: rules,
+        turnId: turnId,
+        obstacle: obstacle,
       );
     }
     final request = checkRequest(
@@ -1748,10 +1902,28 @@ class DeviceTurnEngine {
       return rolled;
     }
 
+    // A check that breaks a grapple ends it (#1127).
+    MechanicalState? freed(RuleCheckResult rolled, MechanicalState? state) =>
+        decision.escape &&
+            state != null &&
+            rolled.breakdown.success &&
+            effects.autoFail == null &&
+            hasCondition(state, 'grappled')
+        ? state.copyWith({
+            'conditions': [
+              for (final one in state.conditions)
+                if (parseCondition(one)?.key != 'grappled') one,
+            ],
+          })
+        : null;
+
     if (helped == null) {
+      final loose = freed(result, roller?.state);
       return TurnCheck(
         request,
         result,
+        freedBy: loose == null ? null : roller!.characterId,
+        stateAfterEscape: loose,
         advantage: effects,
         actor: actor,
         hazard: hazard(result),
@@ -1767,15 +1939,81 @@ class DeviceTurnEngine {
       ),
     }, env);
     final again = engine.resolve(raised);
+    final loose = freed(again, helped.state);
     return TurnCheck(
       raised,
       again,
+      freedBy: loose == null ? null : roller!.characterId,
+      stateAfterEscape: loose,
       hazard: hazard(again),
       advantage: effects.withAdjustment(helped.bonus),
       actor: actor,
       bonusUsedBy: roller!.characterId,
       stateAfterBonus: helped.state,
       obstacle: obstacle,
+    );
+  }
+
+  /// A check the whole party makes (#1127): half of them succeeding is
+  /// success. The result kept is that of [first], or of the first whose own
+  /// roll went as the group's did.
+  TurnCheck _groupCheck(
+    List<({String name, CheckStats stats, CheckDecision ask})> members, {
+    required String? first,
+    required EngineRules rules,
+    required String turnId,
+    Obstacle? obstacle,
+  }) {
+    final engine = NarrativeCheckEngine(env: env);
+    final rolled = [
+      for (final one in members)
+        () {
+          final effects = checkAdvantageOf(
+            one.ask,
+            stats: one.stats,
+            rules: rules,
+          );
+          final request = checkRequest(
+            one.ask,
+            stats: one.stats,
+            rules: rules,
+            seed: checkSeed(
+              one.name == first ? turnId : '$turnId:group:${one.name}',
+            ),
+            env: env,
+          );
+          final result = switch (effects.autoFail) {
+            final reason? => engine.autoFail(request, reason),
+            null => engine.resolve(request),
+          };
+          return (
+            name: one.name,
+            request: request,
+            result: result,
+            effects: effects,
+            success: result.breakdown.success && effects.autoFail == null,
+          );
+        }(),
+    ];
+    final made = rolled.where((one) => one.success).length;
+    final success = made * 2 >= rolled.length;
+    final kept =
+        rolled
+            .where((one) => one.name == first && one.success == success)
+            .firstOrNull ??
+        rolled.firstWhere((one) => one.success == success);
+    return TurnCheck(
+      kept.request,
+      kept.result,
+      advantage: kept.effects,
+      actor: kept.name,
+      obstacle: obstacle,
+      group: [
+        for (final one in rolled)
+          describeCheck(one.result, advantage: one.effects, actor: one.name),
+        'Group check: $made of ${rolled.length} succeed, so the group '
+            '${success ? 'succeeds' : 'fails'}.',
+      ],
     );
   }
 
@@ -1843,6 +2081,7 @@ class DeviceTurnEngine {
     String? beatId,
     TurnCheck? check,
     FeatureRoll? feature,
+    Noticed? noticed,
     DeathSaveRoll? deathSave,
     List<DeathSaveRoll> deathSaves = const [],
     EncounterRoll? encounter,
@@ -2066,8 +2305,12 @@ class DeviceTurnEngine {
               if (check?.hazard case final met? when met.hazard.id.isNotEmpty)
                 met.hazard.id: ?met.becomes,
             },
-            rolls: played?.hazardLines ?? const [],
-            met: check?.hazard != null || played?.struck != null,
+            noticed: noticed?.hazardIds ?? const {},
+            rolls: [...?noticed?.lines, ...?played?.hazardLines],
+            met:
+                check?.hazard != null ||
+                played?.struck != null ||
+                (noticed?.hazards.isNotEmpty ?? false),
           );
     // And the locks and secrets.
     final features = narrative
@@ -2089,6 +2332,7 @@ class DeviceTurnEngine {
             ),
             tried: feature?.feature.id,
             succeeded: feature?.success ?? false,
+            noticed: noticed?.secretIds ?? const {},
           );
     // Where people and things are: what the check decision read in the last
     // narration, then what this reply reports of its own.
@@ -2119,7 +2363,8 @@ class DeviceTurnEngine {
               check != null &&
               (!check.advantage.isEmpty ||
                   check.actor != null ||
-                  check.obstacle != null))
+                  check.obstacle != null ||
+                  check.group.isNotEmpty))
             {
               ...outcome.json,
               'payload': {
@@ -2129,6 +2374,7 @@ class DeviceTurnEngine {
                 'actor': ?check.actor,
                 // What it was against, whose difficulty is kept.
                 obstacleKey: ?check.obstacle?.json,
+                if (check.group.isNotEmpty) groupKey: check.group,
               },
             }
           else
@@ -3817,6 +4063,9 @@ class TurnCheck {
     this.stateAfterBonus,
     this.hazard,
     this.obstacle,
+    this.group = const [],
+    this.freedBy,
+    this.stateAfterEscape,
   });
 
   final NarrativeCheckRequest request;
@@ -3842,9 +4091,18 @@ class TurnCheck {
   /// a hazard, lock or secret.
   final Obstacle? obstacle;
 
+  /// Each roll of a group check and what came of them (#1127); empty for one
+  /// character's.
+  final List<String> group;
+
+  /// Who broke out of a grapple with it, and their state without it.
+  final String? freedBy;
+  final MechanicalState? stateAfterEscape;
+
   /// The result as the player is shown it.
-  String get summary =>
-      describeCheck(result, advantage: advantage, actor: actor);
+  String get summary => group.isNotEmpty
+      ? group.join('\n')
+      : describeCheck(result, advantage: advantage, actor: actor);
 }
 
 /// A turn's prompt, and the active beat it asked the model about.

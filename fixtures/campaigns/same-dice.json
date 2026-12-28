@@ -165,7 +165,7 @@
   {
    "turn": 8,
    "shown": [
-    "Wisdom (Perception) check with disadvantage (poisoned): d20 3 (rolled 17 and 3), ability +1, proficiency +3 = 7 against 10. Failure."
+    "Wisdom (Perception) check with disadvantage (poisoned): d20 3 (rolled 17 and 3), ability +1, proficiency +3 = 7 against 15. Failure."
    ],
    "after": {
     "Ari": {
@@ -2075,7 +2075,7 @@
   {
    "turn": 8,
    "shown": [
-    "Ari: Wisdom (Perception) check: d20 1, ability +1, proficiency +3 = 5 against 10. Failure."
+    "Ari: Wisdom (Perception) check: d20 1, ability +1, proficiency +3 = 5 against 15. Failure."
    ],
    "after": {
     "Ari": {

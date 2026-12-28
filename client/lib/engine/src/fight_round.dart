@@ -195,6 +195,7 @@ String fightPlanRequest({
 }) =>
     'Attacks are not checks: the engine rolls them. Add these to the same JSON object, beside "check":\n'
     '"attacks": [{"attacker": "<name>", "target": "<name>", "with": "<weapon or spell, or null>"}], one for each attack made this turn: the action\'s own, and those of companions who would join in. '
+    '"with" is "grapple" to seize and hold someone, and "shove" to knock them down. '
     'A spell that catches several targets has one entry for each. Use [] when nobody attacks. When the action is only an attack, "check" is null. '
     'When it first does something that could fail and then attacks, such as leaping a gap to stab someone, give that "check" too, with "attacks_need_check": true when failing it stops the attack and false when the attack happens either way.\n'
     '"foes": [{"name": "<short name>", "like": "<the closest D&D monster>", "count": <number>}], only when the action attacks someone who is not listed below; use the same name in "attacks".\n'
@@ -309,6 +310,7 @@ class FighterSheet {
 /// How one attack is made.
 class _Form {
   const _Form({
+    this.contest,
     required this.name,
     required this.damage,
     required this.type,
@@ -358,6 +360,9 @@ class _Form {
 
   /// A weapon used without proficiency, which adds no bonus (#1121).
   final bool untrained;
+
+  /// The condition a grapple or a shove gives (#1127), or null for an attack.
+  final String? contest;
 }
 
 /// What a morale roll must reach for a foe to stay (#1118).
@@ -592,6 +597,79 @@ FightRound rollRound(
     _ => '',
   };
 
+  // A grapple or a shove (#1127, SRD 5.2.1 Unarmed Strike): the target saves
+  // with the better of Strength and Dexterity, or has the condition.
+  void contest(String from, String to, _Form form) {
+    final who = now[from]!;
+    final target = now[to]!;
+    final condition = form.contest!;
+    final does = condition == 'grappled' ? 'grapple' : 'shove';
+    if (_has(target, condition)) {
+      rolls.add('${target.name} is already $condition.');
+      return;
+    }
+    int bonusOf(String save) => switch (foes[to]) {
+      final foe? =>
+        foe.saves.elementAtOrNull(checkAbilities.indexOf(save)) ?? 0,
+      null => switch (sheets[to]?.stats) {
+        final stats? => stats.save(save) ?? stats.modifier(save),
+        null => 0,
+      },
+    };
+    final save = bonusOf('dexterity') > bonusOf('strength')
+        ? 'dexterity'
+        : 'strength';
+    final fails = target.state.conditions.any(
+      (one) => parseCondition(one)?.rule.autoFailSaves.contains(save) ?? false,
+    );
+    final die = random.randint(1, 20);
+    final bonus = bonusOf(save) - 2 * _exhaustion(target);
+    final saved = !fails && die + bonus >= form.dc;
+    rolls.add(
+      '${who.name} tries to $does ${target.name}: '
+      '${fails ? '$save save failed' : '$save save $die ${_plus(bonus)} = ${die + bonus} against ${form.dc}'}. '
+      '${saved ? '${target.name} holds firm.' : '${target.name} is $condition.'}',
+    );
+    if (saved) return;
+    final state = target.state.copyWith({
+      'conditions': [...target.state.conditions, condition],
+    });
+    now[to] = target.withState(
+      condition == 'grappled'
+          ? withTimers(state, [
+              ...state.conditionTimers,
+              ConditionTimer.raw({
+                'condition': condition,
+                'from': who.name,
+                'dc': form.dc,
+              }),
+            ])
+          : state,
+    );
+    changed.add(to);
+  }
+
+  // [key] without [condition], and what timed it.
+  void shed(String key, String condition) {
+    final one = now[key]!;
+    bool is_(String text) => parseCondition(text)?.key == condition;
+    now[key] = one.withState(
+      withTimers(
+        one.state.copyWith({
+          'conditions': [
+            for (final text in one.state.conditions)
+              if (!is_(text)) text,
+          ],
+        }),
+        [
+          for (final timer in one.state.conditionTimers)
+            if (!is_(timer.condition)) timer,
+        ],
+      ),
+    );
+    changed.add(key);
+  }
+
   void attack(
     String from,
     List<String> targets,
@@ -599,6 +677,10 @@ FightRound rollRound(
     bool opportunity = false,
   }) {
     final who = now[from]!;
+    if (form.contest != null) {
+      contest(from, targets.first, form);
+      return;
+    }
     if (form.slot case final slot?) {
       now[from] = who.withState(spendResource(who.state, slot, 1));
       changed.add(from);
@@ -819,9 +901,10 @@ FightRound rollRound(
     final wisdom =
         foe.saves.elementAtOrNull(checkAbilities.indexOf('wisdom')) ?? 0;
     final total = die + wisdom;
+    // One held cannot run (#1127): its Speed is 0.
     final how = total >= moraleDc
         ? null
-        : total <= moraleDc - 5
+        : total <= moraleDc - 5 || _has(now[foe.name]!, 'grappled')
         ? Foe.surrendered
         : Foe.fled;
     final does = switch (how) {
@@ -889,6 +972,25 @@ FightRound rollRound(
       }
     }
     if (!acts(key) || broke.containsKey(key)) return;
+    // A grapple ends when the grappler cannot hold on.
+    final hold = now[key]!.state.conditionTimers
+        .where(
+          (one) =>
+              one.dc != null &&
+              parseCondition(one.condition)?.key == 'grappled',
+        )
+        .firstOrNull;
+    final holder = hold?.from == null ? null : find(hold!.from!);
+    if (hold != null && (holder == null || !acts(holder))) {
+      shed(key, 'grappled');
+    }
+    // One knocked down gets up, unless something holds it there.
+    if (_has(now[key]!, 'prone') &&
+        !_has(now[key]!, 'grappled') &&
+        !_has(now[key]!, 'restrained')) {
+      shed(key, 'prone');
+      rolls.add('$key gets up.');
+    }
     testNerve(foe);
     // Fled, or cut down as it ran.
     if (broke.containsKey(key) || !up(key)) return;
@@ -926,6 +1028,19 @@ FightRound rollRound(
             : others.firstOrNull);
     if (to == null) return;
     aimed[key] = now[to]!.name;
+    // Held, and after someone else: the turn goes on breaking free (#1127).
+    if (hold != null && _has(now[key]!, 'grappled') && to != holder) {
+      int bonusOf(String save) =>
+          foe.saves.elementAtOrNull(checkAbilities.indexOf(save)) ?? 0;
+      final bonus = math.max(bonusOf('strength'), bonusOf('dexterity'));
+      final die = random.randint(1, 20);
+      final free = die + bonus >= hold.dc!;
+      rolls.add(
+        '$key tries to break free: $die ${_plus(bonus)} = ${die + bonus} against ${hold.dc}, ${free ? 'and does' : 'and cannot'}.',
+      );
+      if (free) shed(key, 'grappled');
+      return;
+    }
     if (foe.special case final special? when charged) {
       if (Dice.parse(special.damage) case final damage?) {
         final caught = [
@@ -1602,6 +1717,15 @@ _Form _formOf(
   final stats = fighter.stats;
   final proficiency = stats.proficiencyBonus ?? 2;
   final wanted = pyStrip(using ?? '').toLowerCase();
+  if (const {'grapple', 'shove'}.contains(wanted) && !who.creature) {
+    return _Form(
+      name: wanted,
+      damage: const Dice(0, 1),
+      type: '',
+      contest: wanted == 'grapple' ? 'grappled' : 'prone',
+      dc: 8 + stats.modifier('strength') + proficiency,
+    );
+  }
   final spell = _spellForm(who, fighter, wanted, rules, spells, proficiency);
   if (spell != null) return spell;
 

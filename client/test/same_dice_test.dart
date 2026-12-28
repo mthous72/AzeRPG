@@ -86,7 +86,7 @@ const _secret = {
     'kind': 'secret',
     'name': 'Sliding Panel',
     'opens': 'a dry cellar',
-    'difficulty': 'easy',
+    'difficulty': 'moderate',
   },
 };
 
