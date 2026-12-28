@@ -21,6 +21,7 @@ import 'character_setup_page.dart';
 import 'widgets/draft_character_store.dart';
 import 'widgets/messages.dart';
 import '../services/campaigns/relationship_pace_service.dart';
+import '../services/starter_characters/starter_character_ids.dart';
 import 'widgets/new_campaign_model.dart';
 import 'widgets/relationship_pace_choice.dart';
 import 'widgets/picker_dialog.dart';
@@ -308,6 +309,9 @@ class _GameMasterCreationPageState extends State<GameMasterCreationPage> {
                 candidate,
           ];
         },
+        sectionOf: (candidate) => isStarterCharacterId(candidate.id)
+            ? starterCharactersHeading
+            : null,
         leadingRow: (context) => ListTile(
           key: const Key('saved-character-new'),
           title: const Text('Import a new card'),

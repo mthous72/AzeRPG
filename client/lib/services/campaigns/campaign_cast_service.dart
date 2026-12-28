@@ -20,6 +20,7 @@ import '../json_coerce.dart';
 import '../local_database_api.dart';
 import '../places/card_places_copier.dart';
 import '../turns/device_turn_engine.dart' show DeviceTurnEngine;
+import '../starter_characters/starter_character_ids.dart';
 import 'campaign_cards.dart';
 import 'campaign_row_repository.dart';
 import 'campaign_store.dart';
@@ -235,12 +236,14 @@ class CampaignCastService {
           ],
           (character) => character.json,
           taken: [for (final id in taken) ?byId[id]],
-        )..sort(
-          (a, b) =>
-              jsonText(a.json['name'])
-                  .toLowerCase()
-                  .compareTo(jsonText(b.json['name']).toLowerCase()),
-        );
+        )..sort((a, b) {
+          final byKind = compareStartersLast(a.id, b.id);
+          return byKind != 0
+              ? byKind
+              : jsonText(a.json['name'])
+                    .toLowerCase()
+                    .compareTo(jsonText(b.json['name']).toLowerCase());
+        });
     return CampaignCast(
       primaryNpcName: jsonText(primary?['name']),
       members: members,

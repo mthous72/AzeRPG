@@ -8,6 +8,7 @@ import '../engine_campaign.dart' show additionalNpcIds;
 import '../json_coerce.dart';
 import '../local_database_api.dart';
 import '../settings/favorite_characters_store.dart';
+import '../starter_characters/starter_character_ids.dart';
 import 'card_characters.dart';
 import 'character_card.dart';
 import 'character_copies.dart';
@@ -55,7 +56,7 @@ class CharacterLibraryService {
   final FavoriteCharactersStore? favorites;
 
   /// Every saved character the player has not deleted, by lower-case name
-  /// then ID.
+  /// then ID, with the starter characters after the player's own.
   Future<List<LibraryCharacter>> list() async {
     final used = await _hidden.usedBy();
     final hidden = await _hidden.ids();
@@ -77,6 +78,8 @@ class CharacterLibraryService {
                 sourceName: sourceName(SourceCardLink.of(row), names),
               ),
         ]..sort((a, b) {
+          final byKind = compareStartersLast(a.id, b.id);
+          if (byKind != 0) return byKind;
           final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
           return byName != 0 ? byName : a.id.compareTo(b.id);
         });

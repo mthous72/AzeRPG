@@ -104,8 +104,10 @@ adventures and nine for relationship stories. All are adults and safe for work.
 - **Adding one.** **Add as an NPC** or **Add as your character** saves it to the library, where
   the campaign pages offer it. Each role has a fixed ID, so adding never makes a duplicate, and a
   character already there is never overwritten. Deleting it from the library lets it be added again.
-- **Order.** On the Characters page the starter characters come last, under their own heading,
-  after the player's own. The campaign pages' pickers list all characters by name as before.
+- **Order.** The Characters page and every picker of saved characters list the starter characters
+  last, after the player's own, under a **Starter characters** heading (the two lists of
+  **Regenerate from cards** have the order only). In a picker a starred one is under
+  **Favorites**, as any other. They are told apart by their fixed IDs.
 - **Sheets.** The adventurers are levels 1 to 6, on the standard array. Their numbers are worked
   out from the bundled SRD rules when they are added.
 - **Places and lore.** Each brings two places and two lore entries, already reviewed and hidden

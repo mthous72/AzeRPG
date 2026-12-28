@@ -12,8 +12,10 @@ import '../../engine/engine.dart'
     show Character, characterSheetOf, deriveSheet, sheetMechanical, SrdRules;
 import '../card_import/local_card_parser.dart';
 import '../characters/character_card.dart';
+import '../characters/hidden_characters.dart';
 import '../local_database_api.dart';
 import '../srd_rules_loader.dart';
+import 'starter_character_ids.dart';
 
 /// Where the cards and their index are.
 const starterCharactersFolder = 'assets/starter_characters';
@@ -26,7 +28,6 @@ class StarterCharacter {
     required this.isAdventure,
     required this.summary,
     required this.card,
-    required this._ids,
   });
 
   /// The card's file name without `.json`.
@@ -39,13 +40,12 @@ class StarterCharacter {
 
   /// The character as the importer gives it.
   final Map<String, dynamic> card;
-  final Map<CharacterRole, String> _ids;
 
   String get name => card['name'] as String;
 
   /// The fixed library ID of this character as [role]. It has one for each
   /// role, as a campaign slot takes only characters of its own role.
-  String idFor(CharacterRole role) => _ids[role]!;
+  String idFor(CharacterRole role) => starterCharacterId(slug, role);
 
   /// The row saved to the library for [role]. A sheet's numbers are worked
   /// out from [rules], as the sheet builder does.
@@ -118,33 +118,24 @@ class StarterCharacterLibrary {
       isAdventure: entry['kind'] == 'adventure',
       summary: entry['summary'] as String,
       card: parsed.character,
-      ids: {
-        CharacterRole.npc: entry['npc_id'] as String,
-        CharacterRole.user: entry['player_id'] as String,
-      },
     );
   }
 
-  /// The library IDs of every starter character, in each role.
-  Future<Set<String>> ids() async => {
-    for (final character in await load())
-      for (final role in CharacterRole.values) character.idFor(role),
+  /// The IDs of the starter characters already in the library.
+  Future<Set<String>> added() async => {
+    for (final row in await HiddenCharacters(_database).visibleRows())
+      if (isStarterCharacterId(row['id'])) row['id'] as String,
   };
 
-  /// The IDs of the starter characters already in the library.
-  Future<Set<String>> added() async {
-    final ids = await this.ids();
-    return {
-      for (final row in await _database.list('characters'))
-        if (ids.contains(row['id'])) row['id'] as String,
-    };
-  }
-
   /// Saves [character] as [role]. One that is already there is left as it
-  /// is, so the player's edits are never overwritten.
+  /// is, so the player's edits are never overwritten; one deleted while a
+  /// campaign used it is offered again as it was, as the campaign reads it.
   Future<void> add(StarterCharacter character, CharacterRole role) async {
     final id = character.idFor(role);
-    if (await _database.get('characters', id) != null) return;
+    if (await _database.get('characters', id) != null) {
+      await HiddenCharacters(_database).show([id]);
+      return;
+    }
     final rules = character.isAdventure ? await _rules.load() : null;
     await _database.put('characters', id, character.rowFor(role, rules));
   }

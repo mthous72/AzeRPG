@@ -4,107 +4,77 @@
     {
       "slug": "brunna-ashkettle",
       "kind": "adventure",
-      "summary": "A dwarf battle-cook and cleric who believes no war was ever won on an empty stomach.",
-      "npc_id": "45dcd97e-278e-51af-866e-c7cf194678e2",
-      "player_id": "7ff971ea-54a3-51c6-bd67-085b0fcf2aac"
+      "summary": "A dwarf battle-cook and cleric who believes no war was ever won on an empty stomach."
     },
     {
       "slug": "pip-underbough",
       "kind": "adventure",
-      "summary": "A first-level halfling thief who stole one thing too important to give back.",
-      "npc_id": "25e97ace-3a77-5d3f-914c-e3f175748983",
-      "player_id": "f1aafb0d-74b0-5fe0-9df3-c4d5bb4d5c7a"
+      "summary": "A first-level halfling thief who stole one thing too important to give back."
     },
     {
       "slug": "ozren-vask",
       "kind": "adventure",
-      "summary": "A soft-spoken orc paladin who deserted a cruel war and swore to protect whoever is left.",
-      "npc_id": "af2813fa-a640-519b-a884-da32d7f646b5",
-      "player_id": "4bc64401-a0a3-592a-a503-708d9c2c185a"
+      "summary": "A soft-spoken orc paladin who deserted a cruel war and swore to protect whoever is left."
     },
     {
       "slug": "ilvaris-quill",
       "kind": "adventure",
-      "summary": "An elven archivist-mage with a perfect memory and one missing year.",
-      "npc_id": "73de10ea-6325-51d2-bc33-8edc12c6d2d5",
-      "player_id": "17d35b60-690b-57f2-990e-bc04d7e6ef03"
+      "summary": "An elven archivist-mage with a perfect memory and one missing year."
     },
     {
       "slug": "sable-marrowick",
       "kind": "adventure",
-      "summary": "A tiefling bard thrown out of a temple choir, now singing the secrets it wanted kept.",
-      "npc_id": "f239de53-269b-5dd6-b29e-3348205bb9ce",
-      "player_id": "8e8bbdb6-98bf-5f65-90f0-ca3cd7d2a24f"
+      "summary": "A tiefling bard thrown out of a temple choir, now singing the secrets it wanted kept."
     },
     {
       "slug": "hesper-gale",
       "kind": "adventure",
-      "summary": "A retired human berserker who would much rather be knitting, and is about to be interrupted.",
-      "npc_id": "b420fb46-2298-5c0c-81cd-1aaf1c0b52e6",
-      "player_id": "616f610c-9576-591f-8de6-814a474013e4"
+      "summary": "A retired human berserker who would much rather be knitting, and is about to be interrupted."
     },
     {
       "slug": "amara-okafor",
       "kind": "relationship",
-      "summary": "A Nigerian-British clock restorer who can fix anything except her own schedule. Strangers to start.",
-      "npc_id": "cede113a-6126-5343-8292-95b488374dcf",
-      "player_id": "f8033af2-1456-58ac-9943-a977dc03ada6"
+      "summary": "A Nigerian-British clock restorer who can fix anything except her own schedule. Strangers to start."
     },
     {
       "slug": "mateo-quispe",
       "kind": "relationship",
-      "summary": "A Peruvian mountain guide with a carbon-fibre leg and no patience for tourists. A wary start.",
-      "npc_id": "01c0d916-3aa9-5d58-aa3d-4197ad834373",
-      "player_id": "0580e2a2-f8c6-5101-80d6-00110ccb8e3f"
+      "summary": "A Peruvian mountain guide with a carbon-fibre leg and no patience for tourists. A wary start."
     },
     {
       "slug": "linh-dao",
       "kind": "relationship",
-      "summary": "A Vietnamese-American baker, hard of hearing and highly competitive. Your rival across the street.",
-      "npc_id": "658a5078-78a1-5be3-8778-fac6d38e9bc1",
-      "player_id": "12324e85-2e39-548c-985c-e480d4366d8e"
+      "summary": "A Vietnamese-American baker, hard of hearing and highly competitive. Your rival across the street."
     },
     {
       "slug": "callum-reid",
       "kind": "relationship",
-      "summary": "A Scottish firefighter turned guitar-maker, widowed and slowly finding the music again. Friendly neighbours.",
-      "npc_id": "929cfe40-1f69-50f0-a08e-084288a38c61",
-      "player_id": "6a1cf5d8-dcd0-5696-8b3b-84d6f4a1f5e0"
+      "summary": "A Scottish firefighter turned guitar-maker, widowed and slowly finding the music again. Friendly neighbours."
     },
     {
       "slug": "noor-haddad",
       "kind": "relationship",
-      "summary": "A Lebanese astronomer with vitiligo and a telescope, and the pen pal you are finally meeting.",
-      "npc_id": "02dabca6-63fa-5bfc-b565-48c55d24a4bf",
-      "player_id": "97d06521-f3dd-5ca8-9826-e77abdb3dfb1"
+      "summary": "A Lebanese astronomer with vitiligo and a telescope, and the pen pal you are finally meeting."
     },
     {
       "slug": "wren-yazzie",
       "kind": "relationship",
-      "summary": "A Diné game designer and synth tinkerer who uses a wheelchair, and your oldest friend.",
-      "npc_id": "e260d812-df6f-531b-aaa4-f12887743b95",
-      "player_id": "7a2fba33-00c0-5e9c-b04c-dd3e41f57a38"
+      "summary": "A Diné game designer and synth tinkerer who uses a wheelchair, and your oldest friend."
     },
     {
       "slug": "dev-raghunathan",
       "kind": "relationship",
-      "summary": "An Indian night-shift vet with a stammer, a soft heart and a kitten that needs a home. Strangers.",
-      "npc_id": "7e66cea2-3d9b-5d06-9dba-73c995c68918",
-      "player_id": "40bef623-73fa-5e38-bcab-1323cb948cf4"
+      "summary": "An Indian night-shift vet with a stammer, a soft heart and a kitten that needs a home. Strangers."
     },
     {
       "slug": "tavita-leota",
       "kind": "relationship",
-      "summary": "A Samoan ex-rugby prop turned florist who needs a pretend date for his cousin's wedding.",
-      "npc_id": "e3305349-6c72-5b54-a635-0c723b61a1fa",
-      "player_id": "4f72cd9c-940e-5fa6-b411-7f26046b9bf7"
+      "summary": "A Samoan ex-rugby prop turned florist who needs a pretend date for his cousin's wedding."
     },
     {
       "slug": "ottilie-mensah",
       "kind": "relationship",
-      "summary": "A German-Ghanaian costume designer and trans woman, and the old friend you fell out with ten years ago.",
-      "npc_id": "f4199d72-b52a-5043-b01f-6f87707cf2f3",
-      "player_id": "2f1098cb-cd80-559e-bb96-8a660a071bb9"
+      "summary": "A German-Ghanaian costume designer and trans woman, and the old friend you fell out with ten years ago."
     }
   ]
 }

@@ -176,6 +176,24 @@ void main() {
     expect((await database.get('characters', id))!['description'], 'Mine');
   });
 
+  test('one deleted while a campaign uses it can be added again', () async {
+    final pip = all.firstWhere((c) => c.slug == 'pip-underbough');
+    final id = pip.idFor(CharacterRole.user);
+    await library.add(pip, CharacterRole.user);
+    await database.put('campaigns', 'c', {
+      'id': 'c',
+      'title': 'The Heist',
+      'user_character_id': id,
+    });
+    final characters = CharacterLibraryService(database);
+    expect(await characters.delete(id), ['The Heist']);
+    expect(await library.added(), isEmpty);
+
+    await library.add(pip, CharacterRole.user);
+    expect(await library.added(), {id});
+    expect((await characters.list()).map((c) => c.id), [id]);
+  });
+
   for (final size in const [Size(1200, 1600), Size(360, 800)]) {
     testWidgets('the Characters page offers them at ${size.width}', (
       tester,
@@ -259,11 +277,6 @@ void main() {
     await open(_FileBundle());
     expect(top('library-zed'), lessThan(top('library-starters-heading')));
     expect(top('library-starters-heading'), lessThan(top('library-$amaraId')));
-
-    // Starter files that cannot be read do not hide the library.
-    await open(_NoBundle());
-    expect(find.byKey(const Key('library-starters-heading')), findsNothing);
-    expect(top('library-$amaraId'), lessThan(top('library-zed')));
   });
 
   testWidgets('a failed read says so and can be tried again', (tester) async {

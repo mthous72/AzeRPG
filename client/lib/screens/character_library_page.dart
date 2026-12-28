@@ -15,6 +15,7 @@ import '../services/characters/library_edit_store.dart';
 import '../services/characters/lorebook_suggester.dart';
 import '../services/picked_file.dart';
 import '../services/settings/favorite_characters_store.dart';
+import '../services/starter_characters/starter_character_ids.dart';
 import '../services/starter_characters/starter_characters.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
@@ -88,9 +89,6 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
   final _search = TextEditingController();
   List<LibraryCharacter>? _characters;
   String? _error;
-
-  /// The IDs of the starter characters, which are listed last.
-  Set<String> _starterIds = const {};
   final _selection = SelectionController();
 
   /// Shows only the starred characters (#787).
@@ -113,17 +111,9 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
   Future<void> _load() async {
     try {
       final characters = await widget.library.list();
-      final starterIds = await _loadStarterIds();
       if (!mounted) return;
       setState(() {
-        _starterIds = starterIds;
-        // The player's own first, each part in the library's order.
-        _characters = [
-          for (final character in characters)
-            if (!starterIds.contains(character.id)) character,
-          for (final character in characters)
-            if (starterIds.contains(character.id)) character,
-        ];
+        _characters = characters;
         _error = null;
       });
     } catch (error) {
@@ -132,16 +122,6 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
         _characters = null;
         _error = describeFailure('The characters could not be loaded', error);
       });
-    }
-  }
-
-  /// The starter characters' IDs, or none when they cannot be read: the
-  /// library is still listed, by name alone.
-  Future<Set<String>> _loadStarterIds() async {
-    try {
-      return await widget.starters?.ids() ?? const {};
-    } catch (_) {
-      return const {};
     }
   }
 
@@ -482,14 +462,14 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
                   key: const Key('library-no-match'),
                 ),
               for (final (index, character) in shown.indexed) ...[
-                if (_starterIds.contains(character.id) &&
-                    (index == 0 || !_starterIds.contains(shown[index - 1].id)))
+                if (isStarterCharacterId(character.id) &&
+                    (index == 0 || !isStarterCharacterId(shown[index - 1].id)))
                   Padding(
                     padding: const EdgeInsets.only(
                       top: StorybookSpacing.medium,
                     ),
                     child: Text(
-                      'Starter characters',
+                      starterCharactersHeading,
                       key: const Key('library-starters-heading'),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
