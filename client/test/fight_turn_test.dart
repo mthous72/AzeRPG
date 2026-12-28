@@ -395,6 +395,39 @@ void main() {
     );
   });
 
+  test('a rest in the middle of a fight is refused (#1125)', () async {
+    await start();
+    final states = EngineStateStore(database);
+    await states.saveMechanicalState(
+      campaignId,
+      'user-$campaignId',
+      MechanicalState.validate({
+        'armor_class': 30,
+        'hit_points_current': 5,
+        'hit_points_maximum': 500,
+      }, const EngineEnv()),
+    );
+    await play([plan(const []), reply()], checks: true);
+    expect(await fight(), isNotNull);
+    await play([
+      plan(const []),
+      reply([
+        {
+          'type': 'mechanical_change',
+          'updates': {'character': 'player', 'change': 'long_rest'},
+        },
+      ]),
+    ], checks: true);
+    expect(
+      savedWarnings((await store().listTurns(campaignId)).last['outcomes'])
+          .single,
+      contains('nobody can rest during a fight'),
+    );
+    final ari = await states.mechanicalState(campaignId, 'user-$campaignId');
+    expect(ari!.hitPointsCurrent, lessThanOrEqualTo(5));
+    expect(ari.longRestEnded, isNull);
+  });
+
   test('a used breath weapon is kept as used on the turn (#1115)', () async {
     await start();
     await EngineStateStore(database).saveMechanicalState(

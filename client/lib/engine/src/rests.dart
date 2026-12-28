@@ -179,8 +179,8 @@ typedef ShortRest = ({
 /// left is spent first, then the next. A size the character has none of left
 /// spends nothing.
 ///
-/// A character at 0 hit points spends no hit dice: getting up from 0 is
-/// for death saves and healing (#568). The dead take no rest.
+/// Throws a [RestRejection] at 0 hit points or dead: getting up from 0 is
+/// for death saves and healing (#568).
 ShortRest shortRest(
   MechanicalState state, {
   required int hitDice,
@@ -192,6 +192,10 @@ ShortRest shortRest(
   EngineEnv env = const EngineEnv(),
 }) {
   if (isDead(state)) throw const RestRejection('the character is dead');
+  // A rest needs at least 1 hit point to start (SRD 5.2.1).
+  if (state.hitPointsCurrent == 0) {
+    throw const RestRejection('the character is at 0 hit points');
+  }
   var after = state;
   for (final key in {...restores, ...shortRestRegainsAll}) {
     after = restoreResource(after, key, after.resourcesSpent[key] ?? 0);
@@ -205,7 +209,6 @@ ShortRest shortRest(
   if (current == null ||
       maximum == null ||
       remaining.isEmpty ||
-      current == 0 ||
       current >= maximum ||
       hitDice < 1) {
     return (state: after, dice: 0, healed: 0, sizes: const {});

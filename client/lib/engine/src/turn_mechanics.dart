@@ -43,6 +43,7 @@ import 'schema.dart';
 import 'srd_rules.dart';
 import 'sheet_derivation.dart'
     show hitDiceResourcePrefix, pactSlotResourcePrefix, spellSlotResourcePrefix;
+import 'world_clock.dart' show longRestMinutes;
 import 'worn_gear.dart';
 
 /// The proposal type that changes a character's hit points or conditions.
@@ -783,6 +784,10 @@ MechanicalResult applyMechanicalProposals(
   // What the player picked to use, already applied: the story's own word of
   // it is passed over (#1317).
   ItemUse? used,
+  // Whether foes are still standing, so that nobody can rest, and the time
+  // in the story in minutes: without it long rests are not limited (#1125).
+  bool inFight = false,
+  int? clock,
 }) {
   final dying = dyingTargets(characters, npcsDie: npcsDie);
   final current = Map.of(characters);
@@ -1153,12 +1158,17 @@ MechanicalResult applyMechanicalProposals(
       if (restChangeTypes.contains(proposal.payload['change'])) {
         final rest = _readRest(proposal, current);
         final before = current[rest.target]!;
+        if (inFight &&
+            (rest.change == shortRestChange || rest.change == longRestChange)) {
+          throw const RestRejection('nobody can rest during a fight');
+        }
         final result = _applyRest(
           before,
           rest,
           seed: hitDiceSeed(turn.id, index),
           env: env,
           rules: rules,
+          clock: clock,
         );
         // Everyone's hour is over, not only that of the one named (#1086).
         final ended =
@@ -2017,6 +2027,7 @@ _RestChange _readRest(
   required int seed,
   required EngineEnv env,
   EngineRules rules = EngineRules.standard,
+  int? clock,
 }) {
   final state = before.state;
   final name = before.name;
@@ -2089,7 +2100,19 @@ _RestChange _readRest(
         ].join(' '),
       );
     default:
-      final after = longRest(
+      final ends = clock == null ? null : clock + longRestMinutes;
+      if (ends != null) {
+        // The same rest, proposed twice in one turn.
+        if (state.longRestEnded == ends) return null;
+        // 16 hours must pass after one before the next starts (SRD 5.2.1).
+        if (state.longRestEnded case final last?
+            when clock! - last < _betweenLongRests) {
+          throw const RestRejection(
+            'a long rest was finished less than 16 hours ago',
+          );
+        }
+      }
+      var after = longRest(
         state,
         exhaustionRecovery: rules.exhaustionRecovery,
         source: rest.source,
@@ -2099,7 +2122,11 @@ _RestChange _readRest(
       final restored = !_same(state, after);
       final from = exhaustionLevelOf(state);
       final to = exhaustionLevelOf(after);
-      if (!restored && from == to) return null;
+      if (ends != null) {
+        after = after.copyWith({'long_rest_ended': ends});
+      } else if (!restored && from == to) {
+        return null;
+      }
       return (
         state: after,
         summary: [
@@ -2115,6 +2142,8 @@ _RestChange _readRest(
       );
   }
 }
+
+const _betweenLongRests = 16 * 60;
 
 /// The hit dice a short rest spent, in words: `2 hit dice`, and with
 /// several die sizes `3 hit dice (2d10, 1d6)`.

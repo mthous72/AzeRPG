@@ -2684,6 +2684,9 @@ class DeviceTurnEngine {
           _coinOf(context, fight!.fight!, turn.id) != null,
       npcsDie: gameMaster,
       used: used == null ? null : picked,
+      // As this turn's attacks left the foes (#1125).
+      inFight: foes.isNotEmpty,
+      clock: _minutes(clock),
       rules: context.engineRules,
       payments: payments,
       limits: limits,
