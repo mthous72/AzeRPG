@@ -11,7 +11,8 @@ import 'model_slot_row.dart';
 import 'provider_model_picker.dart';
 
 /// The provider and model pickers for story turns and, with
-/// [showSeparateTasks], the outline and character cards, in [form]'s fields
+/// [showSeparateTasks], rules checks, the outline and character cards, in
+/// [form]'s fields
 /// (#446). The Providers page's Default models (#510) and
 /// [CampaignModelFields] lay them out the same way.
 class ModelTaskPickers extends StatelessWidget {
@@ -32,7 +33,8 @@ class ModelTaskPickers extends StatelessWidget {
   final ModelRouter router;
   final OpenRouterModelCatalog? catalog;
 
-  /// Whether the outline and character cards have their own pickers.
+  /// Whether rules checks, the outline and character cards have their own
+  /// pickers.
   final bool showSeparateTasks;
 
   @override
@@ -47,6 +49,23 @@ class ModelTaskPickers extends StatelessWidget {
         fieldKey: 'turns',
       ),
       if (showSeparateTasks) ...[
+        if (!rows) const SizedBox(height: StorybookSpacing.medium),
+        _slot(
+          provider: form.taskProviders[ModelTask.checks]!,
+          model: form.taskModels[ModelTask.checks]!,
+          label: 'Rules and dice',
+          fieldKey: 'checks',
+          sameAsLabel: 'Same as story turns',
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: StorybookSpacing.small),
+          child: Text(
+            'Rules and dice reads each action before the story is written, and '
+            'decides what is rolled. Every turn waits for it, so choose a '
+            'fast model.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
         if (!rows) const SizedBox(height: StorybookSpacing.medium),
         _slot(
           provider: form.taskProviders[ModelTask.outline]!,

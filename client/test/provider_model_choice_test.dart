@@ -247,6 +247,27 @@ void main() {
       },
     );
 
+    test('rules checks use their own choice, or the campaign\'s', () async {
+      final router = testRouter(keys);
+      const campaign = CampaignModelSettings(provider: 'groq', model: 'v-1');
+      final same = await router.resolve(campaign, ModelTask.checks);
+      expect(same.client.provider.id, 'groq');
+      expect(same.model, isNull, reason: 'the turn asks only one with a model');
+
+      final own = campaign.copyWith(
+        tasks: {ModelTask.checks: const ModelChoice(model: 'openai/gpt-4o')},
+      );
+      final task = await router.resolve(own, ModelTask.checks);
+      expect(task.client.provider.id, openRouterProviderId);
+      expect(task.model, 'openai/gpt-4o');
+      final read = CampaignModelSettings.fromJson(own.toJson());
+      expect(read.tasks, own.tasks);
+      expect(
+        (await router.resolve(own, ModelTask.turns)).client.provider.id,
+        'groq',
+      );
+    });
+
     test('the outline uses its own choice, or the campaign\'s', () async {
       final router = testRouter(keys);
       const campaign = CampaignModelSettings(

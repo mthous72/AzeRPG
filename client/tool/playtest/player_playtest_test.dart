@@ -42,6 +42,8 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/campaign_prompt_settings.dart'
+    show CampaignModelSettings;
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/inference_client_factory.dart';
 import 'package:azerpg_client/services/model_router.dart';
@@ -253,42 +255,6 @@ class _Purse extends http.BaseClient {
 
   @override
   void close() => _inner.close();
-}
-
-/// Sends the check decision to [checkModel], and the rest to the model asked
-/// for. Only through OpenRouter, whose one key reaches every model.
-class _TwoModels extends OpenRouterClient {
-  _TwoModels({
-    required super.keyStore,
-    required super.httpClient,
-    required super.baseUrl,
-    required super.model,
-    required this.checkModel,
-  });
-  final String checkModel;
-
-  @override
-  Stream<String> streamChat({
-    required List<Map<String, String>> messages,
-    String? model,
-    double? temperature,
-    int? maxOutputTokens,
-    void Function(InferenceUsage usage)? onUsage,
-    bool lightReasoning = false,
-    void Function()? onActivity,
-    Future<void>? abortTrigger,
-  }) => super.streamChat(
-    messages: messages,
-    model: messages.first['content']!.contains('rules referee')
-        ? checkModel
-        : model,
-    temperature: temperature,
-    maxOutputTokens: maxOutputTokens,
-    onUsage: onUsage,
-    lightReasoning: lightReasoning,
-    onActivity: onActivity,
-    abortTrigger: abortTrigger,
-  );
 }
 
 class _Turn {
@@ -558,17 +524,19 @@ void main() {
     final store = LocalTurnStore(database, recapLabel: 'Recap');
     final turns = DirectTurnProvider(
       store: store,
-      models: SingleClientModels(
-        checkModel == model
-            ? clientFor(model)
-            : _TwoModels(
-                keyStore: keyStore,
-                httpClient: purse,
-                baseUrl: provider.baseUrl,
-                model: model,
-                checkModel: checkModel,
+      // Through the campaign's own setting for rules checks, as in the app.
+      models: checkModel == model
+          ? SingleClientModels(clientFor(model))
+          : ModelRouter(
+              keyStore: keyStore,
+              loadCatalog: () => fail('Only OpenRouter is used.'),
+              openRouter: clientFor(model),
+              clientForCatalog: (_) => fail('Only OpenRouter is used.'),
+              campaignSettings: (_) async => CampaignModelSettings(
+                tasks: {ModelTask.checks: ModelChoice(model: checkModel)},
               ),
-      ),
+              defaultSettings: () async => null,
+            ),
       narrativeChecks: true,
     );
 
