@@ -248,6 +248,13 @@ fighter levels (its uses are not tracked yet, #1133). A heal that cannot be paid
 A character with no sheet, and no inventory for a potion, heals as the story gives, and a source
 the rules do not list costs nothing.
 
+In a D&D 5e campaign the engine keeps the spell a character concentrates on (#1134), for the SRD spells that need it and a
+caster who has the spell on their sheet. The check request says when an action casts one or lets it go. The slot is spent before
+the story, a second spell ends the first, and a cast with no slot left is refused. Each time the caster is hurt the engine
+rolls a Constitution save against 10 or half the damage. The spell ends when that fails, when they fall or are incapacitated,
+and when its time is up: one of a minute after ten turns, when the clock moves, or when the fight ends. The conditions it put
+on anyone end with it. What such a spell does is still told by the story: Bless adds no die yet.
+
 - A character's state starts as the `mechanical` section of the card the campaign plays them
   with (its own copy, or the saved character, #515), read when it is first needed. The campaign
   keeps a row in `mechanical_states` from the first change on, saved in the turn's own

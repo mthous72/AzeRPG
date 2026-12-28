@@ -179,6 +179,7 @@ class BattlePanel extends StatelessWidget {
       if (pact.isNotEmpty) 'Pact Magic slots: ${pact.join(', ')}',
       if (conditions.isNotEmpty) conditions.join(', '),
       ...heldBonusesOf(character),
+      ...concentrationOf(character),
     ];
     if (character.role != PlayCharacterRole.player &&
         hitPoints == null &&

@@ -114,10 +114,11 @@ const storySummaryTimeLimit = Duration(minutes: 2);
 /// The code of the failure when a turn is stopped by the age rule (#1049).
 const ageRuleCode = 'age_rule';
 
-/// Whether the check is shown after what [plan] does first: a die given, or gear
-/// put on or taken off.
+/// Whether the check is shown after what [plan] does first: a die given, gear
+/// put on or taken off, or a spell cast.
 bool _afterRound(FightPlan? plan) =>
-    plan != null && (plan.inspire.isNotEmpty || plan.gear.isNotEmpty);
+    plan != null &&
+    (plan.inspire.isNotEmpty || plan.gear.isNotEmpty || plan.casts.isNotEmpty);
 
 class DirectTurnProvider implements TurnProvider, UsesProvider {
   /// What the player picked for a turn, by its ID (#1317), kept so that a
@@ -688,6 +689,9 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
     for (final line in fight?.gear ?? const <String>[]) {
       yield TurnEvent.stateOutcome(line);
     }
+    for (final line in fight?.cast ?? const <String>[]) {
+      yield TurnEvent.stateOutcome(line);
+    }
     for (final line in fight?.inspired ?? const <String>[]) {
       yield TurnEvent.stateOutcome(line);
     }
@@ -700,6 +704,9 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
     // Shown before the narration that follows from them, as a check is.
     for (final roll in fight?.round.rolls ?? const <String>[]) {
       yield TurnEvent.stateOutcome(roll);
+    }
+    for (final line in fight?.held ?? const <String>[]) {
+      yield TurnEvent.stateOutcome(line);
     }
     trace.encounter = encounter?.encounter?.kind.word ?? '';
     Future<DeviceTurnPrompt> build(
@@ -1064,6 +1071,7 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
       ?check?.summary,
       ...?fight?.hazardLines,
       ...?fight?.round.rolls,
+      ...?fight?.held,
       for (final roll in deathSaves) roll.summary,
     ];
     String? contradicted;

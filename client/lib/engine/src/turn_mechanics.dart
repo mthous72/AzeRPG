@@ -11,6 +11,7 @@ import 'dart:convert';
 
 import 'award_limits.dart';
 import 'check_decision.dart' show checkAbilities, checkSeed;
+import 'concentration.dart' show comesFrom;
 import 'condition_timers.dart';
 import 'context.dart' show ChatMessage;
 import 'conditions.dart';
@@ -175,6 +176,8 @@ class MechanicalCharacter {
             ? '; hit dice ${[for (final e in left.entries) '${e.value} of ${sizes[e.key]}d${e.key}'].join(', ')}'
             : '; hit dice $dice of ${state.hitDiceTotal}',
       for (final bonus in state.heldBonuses) '; holds ${bonus.words}',
+      if (state.concentration case final held?)
+        '; concentrating on ${held.spell}',
     ].join();
   }
 
@@ -406,6 +409,7 @@ class RolledHarm {
     this.attacksRolled = false,
     this.slotsSpentBy = const {},
     this.inspiredBy = const {},
+    this.ownSpells = const {},
   });
 
   /// The damage of a [harmSeverities] word for the proposal at an index.
@@ -438,6 +442,11 @@ class RolledHarm {
   /// Whose Bardic Inspiration the engine dealt with this turn, by target: the
   /// use is spent, or was refused (#1086).
   final Set<String> inspiredBy;
+
+  /// While foes stand, the spells the characters concentrate on and who holds
+  /// them, by name (#1134). What such a spell does to hinder someone is
+  /// meant for a foe: models at times name a companion or the caster instead.
+  final Set<String> ownSpells;
 }
 
 /// The places in [proposals] of the healing that does not say what heals,
@@ -1354,6 +1363,18 @@ MechanicalResult applyMechanicalProposals(
           pyStrip(text).toLowerCase(),
         _ => null,
       };
+      if (from != null &&
+          !before.creature &&
+          change.changeType == MechanicalChangeType.conditionAdded &&
+          harm != null &&
+          harm.ownSpells.any((one) => comesFrom(from, one))) {
+        final hinders = parseCondition(change.condition!);
+        if (hinders != null && hinders.key != 'invisible') {
+          throw const ProposalRejection(
+            'a character\'s own spell does not hinder their side in a fight',
+          );
+        }
+      }
       int? dc;
       if (ability != null &&
           saves != null &&
