@@ -688,6 +688,7 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
       check: check?.result,
       checkAdvantage: check?.advantage ?? CheckAdvantage.none,
       checkActor: check?.actor,
+      groupRolls: check?.group ?? const [],
       hazard: check?.hazard,
       feature: feature,
       noticed: noticed,
