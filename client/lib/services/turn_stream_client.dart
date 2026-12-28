@@ -260,6 +260,7 @@ class TurnStreamClient {
         'features_set': trace.featuresSet,
         'features_opened': trace.featuresOpened,
         'feature_tried': trace.featureTried,
+        'obstacle': trace.obstacle,
         'feature_rejection_reasons': trace.featureRejectionReasons,
         'check_decision_unreadable': trace.checkDecisionUnreadable,
         'check_actor_unknown': trace.checkActorUnknown,

@@ -476,6 +476,9 @@ void main() {
       reply(),
     ], checks: true);
     expect((await fight())!.allies, {'Edrin'});
+    // What a check is against is not asked in a fight.
+    expect(sent(0), contains('"attacks"'));
+    expect(sent(0), isNot(contains('"against"')));
     await states.saveMechanicalState(
       campaignId,
       'user-$campaignId',

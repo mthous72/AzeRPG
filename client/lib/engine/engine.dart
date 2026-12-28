@@ -32,6 +32,8 @@ export 'src/continuity.dart';
 export 'src/death_saves.dart';
 export 'src/inventory.dart';
 export 'src/standing.dart';
+export 'src/kept_difficulty.dart';
+export 'src/moved_locks.dart';
 export 'src/worn_gear.dart';
 export 'src/class_resources.dart';
 export 'src/rests.dart';

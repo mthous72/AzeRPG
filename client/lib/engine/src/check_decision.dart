@@ -153,6 +153,18 @@ class CheckDecision {
 
   /// Whether the reply named a character who is not in the cast.
   final bool characterUnknown;
+
+  /// It at [difficulty] instead.
+  CheckDecision at(String difficulty) => CheckDecision(
+    kind: kind,
+    ability: ability,
+    difficulty: difficulty,
+    skill: skill,
+    reason: reason,
+    advantage: advantage,
+    character: character,
+    characterUnknown: characterUnknown,
+  );
 }
 
 /// The messages that ask a model whether [playerInput] needs a check:

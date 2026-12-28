@@ -54,6 +54,7 @@ class Standing {
     this.state = '',
     this.age = 0,
     this.was = '',
+    this.toldAt,
   });
 
   final String name;
@@ -69,6 +70,10 @@ class Standing {
   /// In a change, the name it is recorded under, when the story has since given
   /// it another: "hooded man", now "cook".
   final String was;
+
+  /// The ID of the place the story was at when it said [where], or null. Not
+  /// saved: it is read from the turns.
+  final String? toldAt;
 
   Map<String, dynamic> get json => {
     'name': name,
@@ -87,15 +92,17 @@ class Standing {
     where: change.where.isEmpty ? where : change.where,
     state: change.state,
     age: change.age,
+    toldAt: change.where.isEmpty ? toldAt : change.toldAt,
   );
 
-  Standing _aged(int age) => Standing(
+  Standing _told(int age, String? placeId) => Standing(
     name: name,
     kind: kind,
     where: where,
     state: state,
     age: age,
     was: was,
+    toldAt: placeId,
   );
 
   Standing get _kept =>
@@ -192,7 +199,13 @@ List<Standing> withStanding(List<Standing> known, List<Standing> changes) {
 
 /// Every record the turns [existing], oldest first, have kept, as it is now,
 /// the one changed last at the end. What cannot be read is passed over.
-List<Standing> savedStanding(List<Map<String, dynamic>> existing) {
+///
+/// [placeKey] is the key a turn keeps the place it ended at under, for
+/// [Standing.toldAt].
+List<Standing> savedStanding(
+  List<Map<String, dynamic>> existing, {
+  String? placeKey,
+}) {
   var known = <Standing>[];
   for (final (index, turn) in existing.indexed) {
     final outcomes = turn['outcomes'];
@@ -203,12 +216,42 @@ List<Standing> savedStanding(List<Map<String, dynamic>> existing) {
         known = withStanding(known, [
           for (final one in changed)
             // A turn's changes are of the narration before it.
-            ?Standing.read(one)?._aged(existing.length - index),
+            ?Standing.read(one)?._told(
+              existing.length - index,
+              placeKey == null || index == 0
+                  ? null
+                  : switch (existing[index - 1][placeKey]) {
+                      final String id when id.isNotEmpty => id,
+                      _ => null,
+                    },
+            ),
         ]);
       }
     }
   }
   return known;
+}
+
+/// [changes] as this turn's check decision read them, of a narration told at
+/// [placeId].
+List<Standing> standingToldAt(List<Standing> changes, String? placeId) => [
+  for (final change in changes) change._told(change.age, placeId),
+];
+
+/// The record in [known] of the thing called [name], or null.
+Standing? thingCalled(List<Standing> known, String name) {
+  final index = _named(known, name, StandingKind.thing);
+  return index < 0 || known[index].kind != StandingKind.thing
+      ? null
+      : known[index];
+}
+
+/// Whether [text] says [name], as whole words: "Ari's pack" says "Ari".
+bool saysName(String text, String name) {
+  final key = _key(name);
+  return key.isNotEmpty &&
+      ' ${_words(text).map((word) => word.replaceFirst(RegExp(r"'s?$"), '')).join(' ')} '
+          .contains(' ${key.replaceAll(RegExp(r"'s?(?= |$)"), '')} ');
 }
 
 /// What a turn that learned [changes] keeps.
@@ -418,16 +461,10 @@ String standingText(
         known[index],
   };
   final said = _words(action).toSet();
-  final near = [
-    if (here != null) _key(here),
-    for (final one in party) _key(one),
-  ];
+  final near = [?here, ...party];
   bool named(Standing one) =>
       _words(one.name).any((word) => word.length > 3 && said.contains(word));
-  bool close(Standing one) {
-    final where = ' ${_key(one.where)} ';
-    return near.any((place) => place.isNotEmpty && where.contains(' $place '));
-  }
+  bool close(Standing one) => near.any((name) => saysName(one.where, name));
 
   int rank(Standing one) => named(one)
       ? 0

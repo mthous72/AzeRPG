@@ -638,6 +638,7 @@ void main() {
             if (trace.hazardsSet > 0) '${trace.hazardsSet} traps set',
             if (trace.hazardMet.isNotEmpty) 'trap ${trace.hazardMet}',
             if (trace.featureTried.isNotEmpty) 'lock ${trace.featureTried}',
+            if (trace.obstacle.isNotEmpty) 'difficulty ${trace.obstacle}',
             if (trace.featuresOpened > 0) 'the story opened a lock',
             for (final reasons in [
               trace.hazardRejectionReasons,
