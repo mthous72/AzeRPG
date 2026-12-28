@@ -271,3 +271,28 @@ Agreed on 2026-12-28: the recommendation in 1 and 2, and the order in 4.
 2. **Kept difficulty:** the first roll's number stays until the obstacle changes. Recommended: yes.
 3. **Prompt wording** for steps 1, 2 and 4 is to be shown to the owner before merging, as for #1128.
 4. **Place in the roadmap:** steps 1 to 4 before the open D&D issues in the second table, so those are built once.
+
+### Haiku 5.5, and another wording
+Nothing in the app changed. The wordings are in `client/tool/playtest/rules_wording.dart`. Two more saved 30-turn stories were added,
+scored on checks only: turns that plainly need one and turns that plainly do not, labelled from the story. The wording was
+settled on stories 1 and 2. Story 3 was labelled before any run on it, but has only 3 turns that need a check. Four runs each.
+
+The new wording (`parts`) lists the risks that call for a check, and says to look at each part of an action:
+
+| Asked where needed / where not needed | Story 1 | Story 2 | Story 3 |
+| --- | --- | --- | --- |
+| Haiku 5.5, as now | 31 of 32 / 4 of 28 | 13 of 24 / 17 of 32 | 12 of 12 / 12 of 56 |
+| Haiku 5.5, new | 32 of 32 / 2 of 28 | 17 of 24 / 13 of 32 | 11 of 12 / 6 of 56 |
+| Qwen, as now | 14 of 32 / 1 of 28 | 5 of 24 / 1 of 32 | 1 of 12 / 0 of 56 |
+| Qwen, new | 21 of 32 / 0 of 28 | 9 of 24 / 0 of 32 | 7 of 12 / 0 of 56 |
+| DeepSeek, as now | 13 of 32 / 0 of 28 | 0 of 24 / 0 of 32 | 0 of 12 / 0 of 56 |
+| DeepSeek, new | 22 of 32 / 0 of 28 | 0 of 24 / 0 of 32 | 0 of 12 / 0 of 56 |
+
+- **Haiku 5.5 is the best cheap planner tried.** Over story 1 with today's wording it named 187 of 232, had 57 of 68 on record, and
+  caught 10 of 12 gear changes with 4 wrong. It costs about $0.02 for 30 turns and about 2.4 s before the story, against
+  under $0.01 and 1.2 to 1.3 s. It asks for a check in about half of all turns or more, which may be too many for some players.
+- **DeepSeek asks for almost nothing in stories 2 and 3**, whatever the wording. Only making it state the risk before deciding
+  (`first`) moved it, to 15 of 24, with 10 of 32 not needed and more replies that could not be read. That was not taken further.
+- **In a fight**, 2 runs each over 35 written actions. "Failing stops the attack", as now and new: Haiku 13 and 15 of 24, Qwen 10 and
+  14, DeepSeek 19 and 17. An attack that happens either way: 2 and 3 of 10, 1 and 0, 5 and 1. The last may be a loss on
+  DeepSeek; it is too few to tell.

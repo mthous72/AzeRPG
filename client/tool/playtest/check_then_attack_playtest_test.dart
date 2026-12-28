@@ -14,6 +14,7 @@
 //
 // Also: AZERPG_PLAYTEST_MODEL (default Qwen4 35B), AZERPG_PLAYTEST_RUNS
 // (default 1), AZERPG_PLAYTEST_BUDGET (dollars, default 0.12),
+// AZERPG_PLAYTEST_RULES (another wording, by its name in rules_wording.dart),
 // AZERPG_PLAYTEST_OUT, AZERPG_PLAYTEST_GEAR (`no` leaves out the question about
 // what is worn, and AZERPG_PLAYTEST_STANDING the one about how things stand).
 import 'dart:io';
@@ -25,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
 import '../../test/support/fakes.dart' show InMemorySecureKeyStore;
+import 'rules_wording.dart';
 
 enum _Kind {
   /// A check, and failing it stops the attack.
@@ -112,6 +114,7 @@ void main() {
     final out = or('AZERPG_PLAYTEST_OUT', '../thoughts/shared/playtests');
     final gear = or('AZERPG_PLAYTEST_GEAR', 'yes') == 'yes';
     final standing = or('AZERPG_PLAYTEST_STANDING', 'yes') == 'yes';
+    final rules = or('AZERPG_PLAYTEST_RULES', 'now');
     final total = _actions.values.fold(0, (sum, list) => sum + list.length);
     print('Check then attack: $model, $total actions x $runs');
     if (env['AZERPG_PLAYTEST_CONFIRM'] != 'yes') {
@@ -171,7 +174,7 @@ void main() {
             reply =
                 (await client
                         .streamChat(
-                          messages: [for (final m in messages) m.toJson()],
+                          messages: withRules(messages, rules),
                           model: model,
                           temperature: 0,
                           maxOutputTokens: checkDecisionOutputTokens,
