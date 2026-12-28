@@ -292,12 +292,15 @@ updates its places and lore; it removes none, so a renamed or deleted entry's ol
 - Each value is a suggestion, listed with those of **Suggest fixes**; nothing changes until the
   player uses it and saves.
 
-In the sheet builder, **Suggest the sheet from the card** asks the character-card model for the
-class, species, background, the six abilities from best to worst and fitting skills. The builder
-turns that into a complete sheet: the standard array in that order (the class's main ability kept
-in the top two), the background's +2 and +1, and the class's and species' skills. Scores the card
-already has are kept. The default standard array places its scores as the SRD 5.2.1 "Standard
-Array by Class" table does.
+In a new sheet, **Fill in the whole sheet** makes every choice: class, species, background,
+ability scores, background and level-up increases, skills, starting equipment, cantrips and
+prepared spells. The character-card model, when there is one, names the class, species,
+background, the abilities from best to worst and fitting skills. Without it, or for anything it
+leaves out, the builder uses the card's labels, then words in its text, else a Human Fighter.
+The abilities get the standard array, or the rolled scores, in that order with the class's main
+ability in the top two; scores the card already has are kept. Spells come from the app's own list
+of favoured ones. The default standard array places its scores as the SRD 5.2.1 "Standard Array
+by Class" table does.
 
 ## Card repair
 
