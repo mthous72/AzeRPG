@@ -140,7 +140,11 @@ CardSheetHints readCardSheetHints(
 
 String? _short(Object? value) {
   if (value is! String) return null;
-  final text = value.replaceAll(RegExp(r'\s+'), ' ').trim();
+  // "Race: Human." names Human.
+  final text = value
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .replaceFirst(RegExp(r'\.\s*$'), '')
+      .trim();
   return text.isEmpty ? null : cutText(text, maxCardSheetHintLength);
 }
 
@@ -291,7 +295,9 @@ String cardSheetInstructions(SrdRules rules) =>
     'up to the character\'s total level when the card gives it. Give '
     '"species" and "background". When the card does not name a class, '
     'species or background, give the closest fit to what the character is '
-    'and does; the species is Human when nothing says otherwise. Give '
+    'and does; the species is Human when nothing says otherwise. Pick the '
+    'class from what the character does well now: a stated weakness rules '
+    'it out, so someone who barely uses magic is not a spellcaster. Give '
     '"abilities": all six of strength, dexterity, constitution, '
     'intelligence, wisdom and charisma, ordered from the character\'s best '
     'to worst, from the strengths and weaknesses the card shows and the '

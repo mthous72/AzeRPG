@@ -88,6 +88,32 @@ void main() {
     expect(values.containsKey(CardField.personality), isFalse);
   });
 
+  test('reads spaced brackets and bulleted lists, not prose', () {
+    final values = _values(
+      _card(
+        'Name (Pell)\nGender (Female)\nAge (23)\nPronouns: She/Her.\n'
+        'Personality (loyal, easily flustered)\nAliases: None\n'
+        'Goals:\n- Feed the soldiers\n- Become a great healer\n'
+        'Background: Soldier',
+      ),
+    );
+    expect(values[CardField.age], '23');
+    expect(values[CardField.pronouns], 'She/Her');
+    expect(values[CardField.personality], 'loyal\neasily flustered');
+    expect(values[CardField.goals], 'Feed the soldiers\nBecome a great healer');
+    expect(values.containsKey(CardField.aliases), isFalse);
+    expect(values.containsKey(CardField.background), isFalse);
+    expect(
+      _values(
+        _card(
+          'Personality: Pell is a deeply sensitive and emotional person, '
+          'burdened by the weight of a traumatic past.',
+        ),
+      ).containsKey(CardField.personality),
+      isFalse,
+    );
+  });
+
   test('offers no adult age when the card is unclear or says a child', () {
     for (final text in [
       'Age(300, looks sixteen)',

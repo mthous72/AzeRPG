@@ -282,10 +282,13 @@ updates its places and lore; it removes none, so a renamed or deleted entry's ol
 
 - First, with no model request, it reads facts written under labels, as `Age(twenty one)` or
   `Age: 21`: age, pronouns (from a stated gender), personality, speech style, background, goals and
-  nicknames. The youngest stated age counts. No adult age is offered when an age label also says
+  nicknames. A bulleted list under a label counts; a personality written as sentences is left for
+  the model. The youngest stated age counts. No adult age is offered when an age label also says
   something else, or the text calls the character a child.
 - Then, when the repair model is available, it asks only for the personality, goals, background and
-  speech style still empty, from the whole card. A model is never asked for age or pronouns.
+  speech style still empty, from the whole card. A model is never asked for age or pronouns, and
+  is not asked at all when the card has sexual words and the character is not known to be an adult;
+  the page says so.
 - Each value is a suggestion, listed with those of **Suggest fixes**; nothing changes until the
   player uses it and saves.
 

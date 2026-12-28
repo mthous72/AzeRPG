@@ -37,10 +37,24 @@ const cardDetailFields = [
 const _labels =
     'age|gender|sex|pronouns|personality traits|personality|traits|voice|'
     'speech style|speaking style|speech|backstory|background story|history|'
-    'goals|goal|motivations|motivation|nicknames|nickname';
+    'goals|goal|motivations|motivation|nicknames|nickname|aliases|'
+    'background';
 
-/// `Label(value)`, as many cards write their facts.
-final _bracketed = RegExp('(?<![\\w{])($_labels)\\(', caseSensitive: false);
+/// `Label(value)`, as many cards write their facts; `Label (value)` only at
+/// the start of a line, where it is not prose.
+final _bracketed = RegExp(
+  '(?:(?<![\\w{])($_labels)|^[ \\t*_•>\\-]*($_labels)[ \\t]+)\\(',
+  caseSensitive: false,
+  multiLine: true,
+);
+
+/// A label alone on its line with a bulleted list under it.
+final _listed = RegExp(
+  '^[ \\t#*_]*($_labels)[ \\t*_]*:[ \\t*_]*\\r?\\n'
+  '((?:[ \\t]*[-*•][ \\t]+.+(?:\\r?\\n|\$))+)',
+  caseSensitive: false,
+  multiLine: true,
+);
 
 /// A line such as `Label: value` or `- **Label:** value`.
 final _lined = RegExp(
@@ -60,7 +74,11 @@ Map<String, List<String>> labelledFacts(String text) {
       for (final m in RegExp('"([^"]*)"').allMatches(clean)) m.group(1)!.trim(),
     ];
     if (quoted.isNotEmpty && clean.startsWith('"')) clean = quoted.join(', ');
-    if (clean.isNotEmpty) {
+    if (clean.isNotEmpty &&
+        !RegExp(
+          r'^(?:none|n/a|unknown)\.?$',
+          caseSensitive: false,
+        ).hasMatch(clean)) {
       facts.putIfAbsent(label.toLowerCase(), () => []).add(clean);
     }
   }
@@ -70,13 +88,24 @@ Map<String, List<String>> labelledFacts(String text) {
     for (var i = match.end; i < text.length; i++) {
       if (text[i] == '(') depth++;
       if (text[i] == ')' && --depth == 0) {
-        add(match.group(1)!, text.substring(match.end, i));
+        add(match.group(1) ?? match.group(2)!, text.substring(match.end, i));
         break;
       }
     }
   }
   for (final match in _lined.allMatches(text)) {
     add(match.group(1)!, match.group(2)!);
+  }
+  for (final match in _listed.allMatches(text)) {
+    add(
+      match.group(1)!,
+      match
+          .group(2)!
+          .trim()
+          .split('\n')
+          .map((l) => l.trim().replaceFirst(RegExp(r'^[-*•]\s+'), ''))
+          .join('\n'),
+    );
   }
   return facts;
 }
@@ -211,8 +240,10 @@ List<CardRepairSuggestion> cardFactSuggestions(
   final age = _ageOf(character, of(['age']));
   if (age != null) found[CardField.age] = '$age';
 
-  final pronouns = of(['pronouns']).firstOrNull;
-  final gender = of(['gender', 'sex']).firstOrNull?.toLowerCase();
+  String? plain(List<String> labels) =>
+      of(labels).firstOrNull?.replaceFirst(RegExp(r'\.$'), '').trim();
+  final pronouns = plain(['pronouns']);
+  final gender = plain(['gender', 'sex'])?.toLowerCase();
   if (pronouns != null && pronouns.length <= maxPronounsLength) {
     found[CardField.pronouns] = pronouns;
   } else if (const ['female', 'woman', 'girl'].contains(gender)) {
@@ -225,7 +256,11 @@ List<CardRepairSuggestion> cardFactSuggestions(
     of(['personality', 'personality traits', 'traits']),
     RegExp(r'[,;\n+]'),
   );
-  if (traits.isNotEmpty) found[CardField.personality] = traits.join('\n');
+  // Prose cut at its commas reads as nonsense: that is left for the model.
+  if (traits.isNotEmpty &&
+      traits.every((t) => t.split(RegExp(r'\s+')).length <= 6)) {
+    found[CardField.personality] = named(traits.join('\n'));
+  }
 
   String sentence(String text) =>
       RegExp(r'[.!?]$').hasMatch(text) ? text : '$text.';
@@ -236,7 +271,11 @@ List<CardRepairSuggestion> cardFactSuggestions(
   ].join(' ');
   if (speech.isNotEmpty) found[CardField.speechStyle] = named(speech);
 
-  final story = of(['backstory', 'background story', 'history']).join('\n');
+  final story = [
+    ...of(['backstory', 'background story', 'history']),
+    // A short "Background" names a D&D background, not a story.
+    ...of(['background']).where((v) => v.length > 60),
+  ].join('\n');
   if (story.isNotEmpty) found[CardField.background] = named(story);
 
   final goals = _items(
@@ -245,7 +284,10 @@ List<CardRepairSuggestion> cardFactSuggestions(
   );
   if (goals.isNotEmpty) found[CardField.goals] = named(goals.join('\n'));
 
-  final aliases = _items(of(['nickname', 'nicknames']), RegExp(r'[,;\n]'));
+  final aliases = _items(
+    of(['nickname', 'nicknames', 'aliases']),
+    RegExp(r'[,;\n]'),
+  );
   if (aliases.isNotEmpty) found[CardField.aliases] = aliases.join(', ');
 
   final aged = withRecordedAge(character, found[CardField.age] ?? '');
@@ -260,6 +302,11 @@ List<CardRepairSuggestion> cardFactSuggestions(
         ),
   ];
 }
+
+/// Why the model was not asked for a card's story fields.
+const cardDetailsRefused =
+    'The model was not asked: the card has sexual words and the character is '
+    'not known to be an adult. If they are one, enter the age and try again.';
 
 /// Writes a card's empty story fields from the rest of the card.
 abstract interface class CardDetailWriter {

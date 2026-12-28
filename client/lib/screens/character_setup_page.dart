@@ -395,12 +395,13 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
           found.where((s) => s.field == CardField.age).firstOrNull?.value ?? '';
     }
     final aged = withRecordedAge(character, age);
-    final writer =
-        repairer is CardDetailWriter &&
-            missing.isNotEmpty &&
-            speechTextAllowed(cardDetailText(aged), aged)
+    final writer = repairer is CardDetailWriter && missing.isNotEmpty
         ? repairer
         : null;
+    if (writer != null && !speechTextAllowed(cardDetailText(aged), aged)) {
+      setState(() => _error = cardDetailsRefused);
+      return;
+    }
     if (writer == null) {
       if (found.isEmpty) context.showMessage('Nothing more to fill in.');
       return;
