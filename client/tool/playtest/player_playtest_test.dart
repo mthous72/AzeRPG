@@ -26,6 +26,8 @@
 //   AZERPG_PLAYTEST_PROVIDER      anthropic (default) or openrouter, whose names
 //                                 for the models are anthropic/claude-opus-5.6
 //   AZERPG_PLAYTEST_MODEL         who tells the story (claude-opus-5-6)
+//   AZERPG_PLAYTEST_CHECK_MODEL   who answers the check decision (the one who
+//                                 tells the story)
 //   AZERPG_PLAYTEST_PLAYER_MODEL  who plays (claude-opus-5-6)
 //   AZERPG_PLAYTEST_RUN           another number gives other dice (1)
 //   AZERPG_PLAYTEST_OUT           report folder (../thoughts/shared/playtests)
@@ -41,9 +43,9 @@ import 'dart:typed_data';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
-import 'package:azerpg_client/services/inference_client.dart';
 import 'package:azerpg_client/services/inference_client_factory.dart';
 import 'package:azerpg_client/services/model_router.dart';
+import 'package:azerpg_client/services/openrouter_client.dart';
 import 'package:azerpg_client/services/turns/current_place.dart';
 import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
 import 'package:azerpg_client/services/turns/local_turn_store.dart';
@@ -252,6 +254,42 @@ class _Purse extends http.BaseClient {
   void close() => _inner.close();
 }
 
+/// Sends the check decision to [checkModel], and the rest to the model asked
+/// for. Only through OpenRouter, whose one key reaches every model.
+class _TwoModels extends OpenRouterClient {
+  _TwoModels({
+    required super.keyStore,
+    required super.httpClient,
+    required super.baseUrl,
+    required super.model,
+    required this.checkModel,
+  });
+  final String checkModel;
+
+  @override
+  Stream<String> streamChat({
+    required List<Map<String, String>> messages,
+    String? model,
+    double? temperature,
+    int? maxOutputTokens,
+    void Function(InferenceUsage usage)? onUsage,
+    bool lightReasoning = false,
+    void Function()? onActivity,
+    Future<void>? abortTrigger,
+  }) => super.streamChat(
+    messages: messages,
+    model: messages.first['content']!.contains('rules referee')
+        ? checkModel
+        : model,
+    temperature: temperature,
+    maxOutputTokens: maxOutputTokens,
+    onUsage: onUsage,
+    lightReasoning: lightReasoning,
+    onActivity: onActivity,
+    abortTrigger: abortTrigger,
+  );
+}
+
 class _Turn {
   _Turn(this.input, {required this.notes, required this.problem});
   final String input;
@@ -448,7 +486,11 @@ void main() {
         : 'anthropic/claude-opus-5.6';
     final model = or('MODEL', opus);
     final playerModel = or('PLAYER_MODEL', opus);
-    for (final name in [model, playerModel]) {
+    final checkModel = or('CHECK_MODEL', model);
+    if (checkModel != model && service != InferenceProvider.openRouter) {
+      fail('Two models need AZERPG_PLAYTEST_PROVIDER=openrouter.');
+    }
+    for (final name in [model, checkModel, playerModel]) {
       if (priceOf(name) == null) {
         fail('No price is known for $name, so its cost cannot be limited.');
       }
@@ -459,7 +501,8 @@ void main() {
     final out = or('OUT', '../thoughts/shared/playtests');
     final base = or('BASE_URL', '');
     print(
-      'Player playtest: $playerModel plays, $model tells the story; '
+      'Player playtest: $playerModel plays, $model tells the story, '
+      '$checkModel checks; '
       '$wanted turns, at most \$${limit.toStringAsFixed(2)}',
     );
     if (or('CONFIRM', '') != 'yes') {
@@ -514,12 +557,25 @@ void main() {
     final store = LocalTurnStore(database, recapLabel: 'Recap');
     final turns = DirectTurnProvider(
       store: store,
-      models: SingleClientModels(clientFor(model)),
+      models: SingleClientModels(
+        checkModel == model
+            ? clientFor(model)
+            : _TwoModels(
+                keyStore: keyStore,
+                httpClient: purse,
+                baseUrl: provider.baseUrl,
+                model: model,
+                checkModel: checkModel,
+              ),
+      ),
       narrativeChecks: true,
     );
 
     String clean(Object text) => '$text'.replaceAll(key, '<key>');
-    final slug = model.replaceAll(RegExp(r'[^a-zA-Z0-9.]+'), '-');
+    final slug = [
+      model,
+      if (checkModel != model) 'checked-by-$checkModel',
+    ].join('-').replaceAll(RegExp(r'[^a-zA-Z0-9.]+'), '-');
     var file = File('$out/player-$slug-r$run.md');
     for (var n = 2; file.existsSync(); n++) {
       file = File('$out/player-$slug-r$run-$n.md');
@@ -530,7 +586,10 @@ void main() {
     var ended = 'every turn was played';
     void save() {
       final report = StringBuffer()
-        ..writeln('# Player playtest: $playerModel plays, $model tells')
+        ..writeln(
+          '# Player playtest: $playerModel plays, $model tells, '
+          '$checkModel checks',
+        )
         ..writeln()
         ..writeln(
           '${played.length} of $wanted turns: $ended. '
@@ -678,7 +737,7 @@ void main() {
       ].join(' ');
       turn.tokens = [
         for (final call in purse.calls.skip(sent))
-          '${call.kind} ${call.tokens}',
+          '${call.kind} ${call.model} ${call.tokens}',
       ].join(', ');
       dearest = max(dearest, purse.spent - before);
       save();

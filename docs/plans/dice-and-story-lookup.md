@@ -1,7 +1,7 @@
 # One lookup for the dice and the story
 
-Status: agreed by the owner on 2026-12-28, with the recommendations below. Steps 1 to 5 are built. Steps 6 and 7 are not, and
-each needs a go-ahead. No issue is filed.
+Status: agreed by the owner on 2026-12-28, with the recommendations below. Steps 1 to 5 are built. Step 6 has begun: the two
+cheap models are compared, Opus 5.6 is not. Step 7 needs a go-ahead. No issue is filed.
 
 ## Outcome
 Before the story is written, the app looks up what the turn needs: who and what is involved, where they are, what they
@@ -146,7 +146,7 @@ Each is its own pull request and leaves the app working.
 4. **The plan names what to look up**, and those records are sent. Built: see [What step 4 found](#what-step-4-found).
 5. **Kept difficulty.** A lock also follows its box when Standing says the box moved. Built: see
    [What step 5 found](#what-step-5-found).
-6. **Compare models** for the plan and for the story.
+6. **Compare models** for the plan and for the story. Begun: see [What step 6 found so far](#what-step-6-found-so-far).
 7. **New rolls**, one issue at a time, in the order the owner sets.
 
 ## What step 2 found
@@ -210,6 +210,27 @@ Each is its own pull request and leaves the app working.
 - **Locks.** A lock keeps its own place, and is also offered wherever its box is: by the record's place, with the player, or named
   by the last narration (`client/lib/engine/src/moved_locks.dart`). This is shown by tests with simulated replies only.
 - **30 turns played on each model:** no obstacle was tried twice in those games, so they show no harm but not the gain.
+
+## What step 6 found so far
+Only Qwen4 35B and DeepSeek V4.1 Flash. No run on Opus 5.6 yet, as each needs the owner's go-ahead. Nothing in the app changed.
+
+- **The plan**, over the saved 30-turn story, 4 runs each, against a key written from the story
+  (`client/tool/playtest/plan_compare_playtest_test.dart`). The key was corrected once, after a first set of runs showed names
+  and gear it had wrong; these are from fresh runs. Both models were held to the same key.
+
+| | DeepSeek | Qwen |
+| --- | --- | --- |
+| Check asked where one is plainly needed | 11 of 32 | 17 of 32 |
+| Check asked where none is | 0 of 28 | 0 of 28 |
+| People and things named | 182 of 232 | 152 of 232 |
+| Things on record | 58 of 68 | 42 of 68 |
+| Real gear changes said, and wrong ones | 9 of 12, 0 wrong | 11 of 12, 8 wrong |
+
+- **Both ask for too few rolls.** Neither ever asked for one where it was plainly not needed. DeepSeek is better at remembering,
+  Qwen at asking for a roll.
+- **One model can plan and another write**, tried only in the playtest (`AZERPG_PLAYTEST_CHECK_MODEL`): 8 games of 30 turns, two
+  of each pairing, no failed turn. The planner sets how much is rolled: 33 rolls in 120 turns with Qwen planning, 8 with DeepSeek,
+  whoever wrote. Which writes better is not settled: two games of each are too few.
 
 ## How it is checked
 Tests written from this run:
