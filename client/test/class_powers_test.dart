@@ -196,6 +196,37 @@ void main() {
     });
   });
 
+  test('a Rage ends concentration and allows no such spell (#1134)', () {
+    final held = hero('Ari', conditions: ['raging']);
+    final keeping = held.withState(
+      held.state.copyWith({
+        'concentration': Concentration.raw({
+          'spell': 'Bless',
+          'since': 'before',
+          'turns': 5,
+        }).json,
+      }),
+    );
+    final ended = holdSpells(
+      {'player': keeping},
+      {'player': keeping},
+      bonus: (_) => 0,
+      turnId: 't',
+      phase: 'p',
+    );
+    expect(ended.characters['player']!.state.concentration, isNull);
+    final refused = castSpells(
+      [(by: 'Ari', spell: 'Bless')],
+      {'player': held},
+      known: {
+        'player': ['Bless'],
+      },
+      turnId: 't',
+      clock: 0,
+    );
+    expect(refused.characters['player']!.state.concentration, isNull);
+  });
+
   test('Action Surge doubles the attacks, once', () {
     int hits(FightRound rolled) =>
         RegExp('Ari[^\n]*Ogre[^\n]*Greataxe|Ari[^\n]*Greataxe[^\n]*Ogre')

@@ -87,6 +87,30 @@ class ConditionTimer extends EngineModel {
   String? get since => json['since'] as String?;
 }
 
+/// The spell a character concentrates on (#1134).
+class Concentration extends EngineModel {
+  const Concentration.raw(super.json);
+
+  static final schema = Schema(
+    'Concentration',
+    [
+      _required('spell', _someText),
+      // The turn it was cast.
+      _nullable('since', _someText),
+      // The story minute it ends at.
+      _nullable('until', const IntType(ge: 0)),
+      // The turns it has left.
+      _nullable('turns', const IntType(ge: 0)),
+    ],
+    omittedWhenNull: const {'since', 'until', 'turns'},
+  );
+
+  String get spell => json['spell'] as String;
+  String? get since => json['since'] as String?;
+  int? get until => json['until'] as int?;
+  int? get turns => json['turns'] as int?;
+}
+
 class MechanicalState extends EngineModel {
   const MechanicalState.raw(super.json);
   factory MechanicalState.validate(
@@ -155,6 +179,9 @@ class MechanicalState extends EngineModel {
         'condition_timers',
         ListType(ModelType(() => ConditionTimer.schema)),
       ),
+      // The spell the character concentrates on (#1134), device only: null
+      // when there is none.
+      _nullable('concentration', ModelType(() => Concentration.schema)),
       // When the last long rest ended, in minutes of the story (#1125),
       // device only: null before the first.
       _nullable('long_rest_ended', _count),
@@ -175,6 +202,7 @@ class MechanicalState extends EngineModel {
       'temporary_hit_points',
       'gear_worn',
       'condition_timers',
+      'concentration',
       'long_rest_ended',
       'died_at',
       'dead_turns',
@@ -245,6 +273,10 @@ class MechanicalState extends EngineModel {
   List<ConditionTimer> get conditionTimers => json['condition_timers'] == null
       ? const []
       : _models('condition_timers', ConditionTimer.raw);
+
+  /// The spell the character concentrates on (#1134), or null.
+  Concentration? get concentration =>
+      _maybe('concentration', Concentration.raw);
 
   /// When the last long rest ended, in minutes of the story (#1125).
   int? get longRestEnded => json['long_rest_ended'] as int?;

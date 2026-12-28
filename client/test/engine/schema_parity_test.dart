@@ -73,6 +73,7 @@ const _deviceOnly = {
   'MechanicalState.temporary_hit_points',
   'MechanicalState.gear_worn',
   'MechanicalState.condition_timers',
+  'MechanicalState.concentration',
   'MechanicalState.long_rest_ended',
   'MechanicalState.died_at',
   'MechanicalState.dead_turns',

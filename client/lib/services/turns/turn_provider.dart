@@ -332,6 +332,9 @@ class TurnTrace {
   /// How many Bardic Inspiration dice were given this turn, and how many held
   /// dice were rolled (#1086).
   int inspirationGiven = 0;
+
+  /// What happened to held spells this turn (#1134), in fixed words, or ''.
+  String concentration = '';
   int heldBonusesRolled = 0;
   String? fightRejectionReasons;
 

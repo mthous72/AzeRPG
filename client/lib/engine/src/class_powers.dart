@@ -10,9 +10,8 @@ library;
 
 import 'character_sheet.dart';
 import 'class_resources.dart';
+import 'fight_round.dart' show lowestSlot;
 import 'models.dart';
-import 'sheet_derivation.dart'
-    show pactSlotResourcePrefix, spellSlotResourcePrefix;
 import 'srd_rules.dart';
 import 'rests.dart' show resourceKey;
 import 'turn_mechanics.dart' show MechanicalCharacter;
@@ -49,17 +48,6 @@ int classLevel(CharacterSheet? sheet, String key) {
   return 0;
 }
 
-/// The lowest slot of [level] or higher [state] has left, or null.
-String? spellSlotFor(MechanicalState state, int level) {
-  final left = state.remainingResources;
-  for (var at = level; at <= 9; at++) {
-    for (final prefix in [spellSlotResourcePrefix, pactSlotResourcePrefix]) {
-      if ((left['$prefix$at'] ?? 0) > 0) return '$prefix$at';
-    }
-  }
-  return null;
-}
-
 /// Whether [state] has a use of [resource] left. A card saved before uses
 /// were counted has none to spend, so it is never out (#1133).
 bool _has(MechanicalState state, String resource) {
@@ -72,7 +60,7 @@ bool _has(MechanicalState state, String resource) {
 String? smiteCost(MechanicalState state) {
   final free = resourceKey(state, divineSmiteResource);
   if (free != null && (state.remainingResources[free] ?? 0) > 0) return free;
-  return spellSlotFor(state, 1);
+  return lowestSlot(state, 1);
 }
 
 bool _heavilyArmored(CharacterSheet sheet, SrdRules? rules) =>
