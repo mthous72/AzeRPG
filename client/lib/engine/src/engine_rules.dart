@@ -20,6 +20,9 @@
 /// - [EngineRules.levelUpBy]: whether the player character levels up when the
 ///   story finishes an act ([LevelUpBy.milestones]) or when its experience
 ///   points reach the next threshold ([LevelUpBy.experience], #801).
+/// - [EngineRules.awardLimits]: the story's gold and XP a turn are limited by
+///   the player character's level, and listed items go for their price
+///   (#1122).
 ///
 /// The default, [EngineRules.standard], plays exactly as before engine
 /// rules: a campaign stores them only when they differ from it. A check
@@ -72,6 +75,7 @@ class EngineRules {
     this.levelUpBy = LevelUpBy.milestones,
     this.newPlaces = NewPlaces.auto,
     this.ignoreMulticlassPrerequisites = false,
+    this.awardLimits = true,
   });
 
   /// The rules as written: every rule on, and no change to the target.
@@ -105,6 +109,7 @@ class EngineRules {
           ? NewPlaces.ask
           : NewPlaces.auto,
       ignoreMulticlassPrerequisites: json[_ignorePrerequisites] == true,
+      awardLimits: flag(_awardLimits),
     );
   }
 
@@ -118,6 +123,7 @@ class EngineRules {
   static const _levelUpBy = 'level_up_by';
   static const _newPlaces = 'new_places';
   static const _ignorePrerequisites = 'ignore_multiclass_prerequisites';
+  static const _awardLimits = 'award_limits';
 
   /// Whether poisoned and frightened give disadvantage on ability checks.
   final bool conditionDisadvantage;
@@ -153,6 +159,10 @@ class EngineRules {
   /// primary abilities the SRD asks for (ADR-021 point 3). Off by default.
   final bool ignoreMulticlassPrerequisites;
 
+  /// Whether what the story awards is limited, and listed items go for
+  /// their price (#1122).
+  final bool awardLimits;
+
   /// Whether a turn's new places ask the player first (#804).
   bool get asksAboutPlaces => newPlaces == NewPlaces.ask;
 
@@ -174,6 +184,7 @@ class EngineRules {
     if (usesExperience) _levelUpBy: levelUpBy,
     if (asksAboutPlaces) _newPlaces: newPlaces,
     if (ignoreMulticlassPrerequisites) _ignorePrerequisites: true,
+    if (!awardLimits) _awardLimits: false,
   };
 
   EngineRules copyWith({
@@ -187,6 +198,7 @@ class EngineRules {
     String? levelUpBy,
     String? newPlaces,
     bool? ignoreMulticlassPrerequisites,
+    bool? awardLimits,
   }) => EngineRules(
     conditionDisadvantage: conditionDisadvantage ?? this.conditionDisadvantage,
     autoFailSaves: autoFailSaves ?? this.autoFailSaves,
@@ -207,6 +219,7 @@ class EngineRules {
         : this.newPlaces,
     ignoreMulticlassPrerequisites:
         ignoreMulticlassPrerequisites ?? this.ignoreMulticlassPrerequisites,
+    awardLimits: awardLimits ?? this.awardLimits,
   );
 
   @override
@@ -221,7 +234,8 @@ class EngineRules {
       other.dcAdjustment == dcAdjustment &&
       other.levelUpBy == levelUpBy &&
       other.newPlaces == newPlaces &&
-      other.ignoreMulticlassPrerequisites == ignoreMulticlassPrerequisites;
+      other.ignoreMulticlassPrerequisites == ignoreMulticlassPrerequisites &&
+      other.awardLimits == awardLimits;
 
   @override
   int get hashCode => Object.hash(
@@ -235,6 +249,7 @@ class EngineRules {
     levelUpBy,
     newPlaces,
     ignoreMulticlassPrerequisites,
+    awardLimits,
   );
 
   @override

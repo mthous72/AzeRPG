@@ -7,6 +7,7 @@
 /// features are built here), so this has no parity fixtures.
 library;
 
+import 'award_limits.dart';
 import 'conditions.dart';
 import 'death_saves.dart';
 import 'engine_rules.dart';
@@ -28,6 +29,7 @@ import 'proposal_applier.dart';
 import 'py_text.dart';
 import 'rests.dart';
 import 'schema.dart';
+import 'srd_rules.dart';
 import 'sheet_derivation.dart'
     show hitDiceResourcePrefix, pactSlotResourcePrefix, spellSlotResourcePrefix;
 import 'worn_gear.dart';
@@ -427,6 +429,7 @@ class MechanicalResult {
     this.outcomes = const [],
     this.rejected = const [],
     this.missingConditions = const [],
+    this.flags = const [],
     this.unknownConditions = const [],
   });
 
@@ -445,6 +448,10 @@ class MechanicalResult {
   /// Each condition the turn removed from a character who did not have
   /// it, by [MechanicalTarget]: a contradiction, not a change.
   final List<({String target, String condition})> missingConditions;
+
+  /// What the engine did not take as the story wrote it (#1122), in words
+  /// for the player.
+  final List<String> flags;
 
   /// Each condition the turn added that the conditions table does not know
   /// (#877), by [MechanicalTarget]. It is stored all the same: the story may
@@ -481,6 +488,10 @@ MechanicalResult applyMechanicalProposals(
   // (#1119).
   bool fightPaysExperience = false,
   bool fightPaysCoin = false,
+  // Limit what the story awards, and hold a purchase or sale of one of
+  // [priced] to its price (#1122). Off for what the engine itself pays.
+  bool limits = false,
+  List<SrdItem> priced = const [],
 }) {
   final dying = dyingTargets(characters, npcsDie: npcsDie);
   final current = Map.of(characters);
@@ -504,6 +515,19 @@ MechanicalResult applyMechanicalProposals(
       turn.rulesResults.every((result) => result.breakdown.success);
   final paid = kept ? statedPayment(turn.playerInput) : null;
   final received = kept ? statedReceipt(turn.playerInput) : null;
+  // What the player is told the engine did not take as written (#1122).
+  final flags = <String>[];
+  final level =
+      current[MechanicalTarget.player]?.state.level ??
+      levelForExperience(
+        current[MechanicalTarget.player]?.state.experiencePoints ?? 0,
+      );
+  var goldGiven = 0;
+  var experienceGiven = 0;
+  final trade = limits
+      ? _trade(turn, current, words, priced, paid: paid, received: received)
+      : _Trade.none;
+  flags.addAll(trade.flags);
   // Ends the dice [targets] hold that last an hour; whether any did.
   bool endBonuses(List<String> targets) {
     var ended = false;
@@ -706,10 +730,23 @@ MechanicalResult applyMechanicalProposals(
       // XP (#801).
       if (proposal.payload['change'] == experienceGainedChange) {
         if (fightPaysExperience) return false;
-        final award = _readExperience(proposal, experience);
+        var award = _readExperience(proposal, experience);
         final before = current[MechanicalTarget.player];
         if (before == null) {
           throw const ProposalRejection('the story has no player character');
+        }
+        if (limits) {
+          final most = experienceLimit(level);
+          final left = most - experienceGiven;
+          if (award > left) {
+            flags.add(
+              'The story awarded ${before.name} $award XP, above the limit of '
+              '$most a turn at level $level: it was cut to the limit.',
+            );
+            award = left;
+          }
+          if (award < 1) return false;
+          experienceGiven += award;
         }
         final after = awardExperience(before.state, award);
         current[MechanicalTarget.player] = before.withState(after);
@@ -736,6 +773,21 @@ MechanicalResult applyMechanicalProposals(
             (item.amount < 0 ? paid : received) != null) {
           return false;
         }
+        final mine = item.target == MechanicalTarget.player;
+        // Nothing of a purchase that cannot be paid for (#1122).
+        if (trade.refused &&
+            mine &&
+            (item.change == itemGainedChange ||
+                item.change == goldChangedChange && item.amount < 0)) {
+          return false;
+        }
+        // The list price is charged, or paid, in place of the story's.
+        if (trade.settled != null &&
+            mine &&
+            item.change == goldChangedChange &&
+            (item.amount < 0) == (trade.settled! < 0)) {
+          return false;
+        }
         final before = current[item.target]!;
         final wear = item.change == itemEquippedChange;
         if (wear || item.change == itemUnequippedChange) {
@@ -746,18 +798,48 @@ MechanicalResult applyMechanicalProposals(
             return false;
           }
         }
-        final result = _applyInventory(
-          before,
-          item.change == goldChangedChange
-              ? (
-                  target: item.target,
-                  change: item.change,
-                  item: null,
-                  amount: item.amount,
-                  coin: coinFor(item.amount, item.coin, words),
-                )
-              : item,
-        );
+        var money = item.change == goldChangedChange
+            ? (
+                target: item.target,
+                change: item.change,
+                item: null,
+                amount: item.amount,
+                coin: coinFor(item.amount, item.coin, words),
+              )
+            : item;
+        // What a sale brings is held to the item's price, not to the limit.
+        if (limits &&
+            item.change == goldChangedChange &&
+            item.amount > 0 &&
+            !(mine && trade.sale)) {
+          final each = money.coin!.copper;
+          final most = goldLimitCopper(level);
+          final left = most - goldGiven;
+          final given = money.amount * each;
+          if (given > left) {
+            flags.add(
+              'The story gave ${before.name} '
+              '${moneyEntries(given).join(', ')}, above the limit of '
+              '${moneyEntries(most).join(', ')} a turn at level $level: it was '
+              'cut to the limit.',
+            );
+            if (left < 1) return false;
+            goldGiven = most;
+            final after = changeMoney(before.state, left);
+            current[item.target] = before.withState(after);
+            changed.add(item.target);
+            outcomes.add(
+              MechanicalOutcome(
+                item.target,
+                '${before.name} gains ${moneyEntries(left).join(', ')} '
+                '(${_moneyLeft(after)}).',
+              ),
+            );
+            return true;
+          }
+          goldGiven += given;
+        }
+        final result = _applyInventory(before, money);
         current[item.target] = before.withState(result.state);
         changed.add(item.target);
         outcomes.add(MechanicalOutcome(item.target, result.summary));
@@ -871,7 +953,7 @@ MechanicalResult applyMechanicalProposals(
     },
   );
   // Given first, so that it can be spent on the same turn.
-  for (final copper in [?received, if (paid != null) -paid]) {
+  for (final copper in [?received, if (paid != null) -paid, ?trade.settled]) {
     final player = current[MechanicalTarget.player]!;
     try {
       final after = changeMoney(player.state, copper);
@@ -908,6 +990,7 @@ MechanicalResult applyMechanicalProposals(
     rejected: rejected,
     missingConditions: missing,
     unknownConditions: unknown,
+    flags: flags,
   );
 }
 
@@ -1103,6 +1186,135 @@ typedef _InventoryChange = ({
 });
 
 /// The XP an `xp_gained` proposal awards the player character (#801).
+/// What a turn's purchase or sale comes to (#1122): whether it is [refused],
+/// whether it is a [sale], and the copper pieces [settled] in place of the
+/// story's own figure, negative when the player character pays.
+class _Trade {
+  const _Trade({
+    this.refused = false,
+    this.sale = false,
+    this.settled,
+    this.flags = const [],
+  });
+
+  static const none = _Trade();
+
+  final bool refused;
+  final bool sale;
+  final int? settled;
+  final List<String> flags;
+}
+
+/// Reads the player character's purchase or sale out of [turn]: items gained
+/// with money spent, or lost with money got. A listed item is bought for
+/// between half and one and a half times its price, and sold for up to it;
+/// the list price, or half of it for a sale, is used in place of a figure
+/// outside that. One the character cannot pay for is refused. A price the
+/// player's action states ([paid]) stands.
+_Trade _trade(
+  Turn turn,
+  Map<String, MechanicalCharacter> characters,
+  List<({int amount, Coin coin})> words,
+  List<SrdItem> priced, {
+  int? paid,
+  int? received,
+}) {
+  final player = characters[MechanicalTarget.player];
+  if (player == null) return _Trade.none;
+  final gained = <({String name, int amount})>[];
+  final lost = <({String name, int amount})>[];
+  var spent = 0;
+  var got = 0;
+  for (final proposed in turn.proposedUpdates.take(maxMechanicalChanges)) {
+    if (proposed.type != mechanicalChangeProposal) continue;
+    var proposal = _withoutUnused(proposed);
+    if (!inventoryChangeTypes.contains(proposal.payload['change'])) continue;
+    if (proposal.payload['character'] == null) {
+      proposal = TurnProposal.raw({
+        ...proposal.json,
+        'payload': {...proposal.payload, 'character': MechanicalTarget.player},
+      });
+    }
+    final _InventoryChange item;
+    try {
+      item = _readInventory(proposal, characters);
+    } on ProposalRejection {
+      continue;
+    }
+    if (item.target != MechanicalTarget.player) continue;
+    if (item.change == goldChangedChange) {
+      final copper =
+          item.amount * coinFor(item.amount, item.coin, words).copper;
+      copper < 0 ? spent -= copper : got += copper;
+    } else if (item.change == itemGainedChange) {
+      gained.add((name: item.item!, amount: item.amount));
+    } else if (item.change == itemLostChange) {
+      lost.add((name: item.item!, amount: item.amount));
+    }
+  }
+  // The price of all of [items], or null when one is not listed.
+  int? listed(List<({String name, int amount})> items) {
+    var total = 0;
+    for (final (:name, :amount) in items) {
+      final price = listPriceCopper(priced, name, amount);
+      if (price == null) return null;
+      total += price;
+    }
+    return total;
+  }
+
+  String names(List<({String name, int amount})> items) => [
+    for (final (:name, :amount) in items)
+      amount > 1 ? itemEntry(name, amount) : name,
+  ].join(', ');
+  String worth(int copper) => moneyEntries(copper).join(', ');
+
+  if (gained.isNotEmpty && (paid != null || spent > 0)) {
+    final price = paid == null ? listed(gained) : null;
+    // A figure far from the list price is not the price.
+    final wrong =
+        price != null &&
+        price > 0 &&
+        (spent * 2 < price || spent * 2 > price * 3);
+    final cost = paid ?? (wrong ? price : spent);
+    final held = copperOf(player.state) + (received ?? got);
+    if (cost > held) {
+      return _Trade(
+        refused: true,
+        flags: [
+          '${player.name} could not pay ${worth(cost)} for ${names(gained)}: '
+              'nothing was bought.',
+        ],
+      );
+    }
+    if (wrong) {
+      return _Trade(
+        settled: -price,
+        flags: [
+          '${player.name} paid the list price of ${worth(price)} for '
+              '${names(gained)}, not the story\'s ${worth(spent)}.',
+        ],
+      );
+    }
+    return _Trade.none;
+  }
+  if (lost.isNotEmpty && got > 0 && received == null) {
+    final price = listed(lost);
+    if (price == null || price == 0) return _Trade.none;
+    if (got <= price) return const _Trade(sale: true);
+    final half = price ~/ 2;
+    return _Trade(
+      sale: true,
+      settled: half,
+      flags: [
+        'The story paid ${worth(got)} for ${names(lost)}, above the list '
+            'price: ${player.name} got half of it, ${worth(half)}.',
+      ],
+    );
+  }
+  return _Trade.none;
+}
+
 /// Throws a [ProposalRejection] when the campaign does not level up by experience,
 /// or the proposal names another character or has an amount out of range.
 int _readExperience(TurnProposal proposal, bool experience) {

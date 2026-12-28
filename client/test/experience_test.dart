@@ -349,7 +349,8 @@ void main() {
     test(
       'an XP campaign gets the XP instruction, and the award is kept',
       () async {
-        await setRules({'level_up_by': 'experience'});
+        // Unlimited: the award is above level 1's limit (#1122).
+        await setRules({'level_up_by': 'experience', 'award_limits': false});
 
         final told = await play();
 
