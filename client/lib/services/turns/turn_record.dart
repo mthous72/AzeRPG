@@ -61,6 +61,12 @@ class TurnRecord {
             outcome['payload'],
     ];
     for (final (index, result) in results.indexed) {
+      final payload = index < payloads.length ? payloads[index] : null;
+      // A group check (#1127) keeps the lines it was shown as.
+      if (payload is Map && payload[groupKey] is List) {
+        shown.add((payload[groupKey] as List).whereType<String>().join('\n'));
+        continue;
+      }
       try {
         shown.add(
           describeCheck(
