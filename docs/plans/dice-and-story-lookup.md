@@ -1,7 +1,7 @@
 # One lookup for the dice and the story
 
 Status: agreed by the owner on 2026-12-28, with the recommendations below. Steps 1 to 5 are built. Step 6 has begun: the plan is
-compared on all three models, the story is not. Step 7 needs a go-ahead. No issue is filed.
+compared on all three models, the story is not. Step 7 is built: its last roll was concentration.
 
 ## Outcome
 Before the story is written, the app looks up what the turn needs: who and what is involved, where they are, what they
@@ -106,7 +106,8 @@ Each kind of roll says who starts it, what it looks up and what it writes back. 
 | Random encounter, drawn hazard | app | danger, terrain, party | the encounter |
 | Hit dice on a rest | app | hit dice left, Constitution | hit points, dice |
 
-**Not rolled yet:** these already have issues. They would be built on this path, not beside it.
+**Added since:** none of these was rolled when the plan was written. Each was built under its own issue, and the last,
+concentration, in [step 7](#what-step-7-found).
 
 | Roll | Started by | Looks up | Issue |
 | --- | --- | --- | --- |
@@ -147,7 +148,7 @@ Each is its own pull request and leaves the app working.
 5. **Kept difficulty.** A lock also follows its box when Standing says the box moved. Built: see
    [What step 5 found](#what-step-5-found).
 6. **Compare models** for the plan and for the story. Begun: see [What step 6 found so far](#what-step-6-found-so-far).
-7. **New rolls**, one issue at a time, in the order the owner sets.
+7. **New rolls**, one issue at a time, in the order the owner sets. Built: see [What step 7 found](#what-step-7-found).
 
 ## What step 2 found
 - **Asked in the rules check, not the story reply.** The check already reads the last narration, so it sees exactly what the
@@ -239,6 +240,32 @@ it, **Rules and dice** ([providers](../features/providers.md#a-model-for-rules-a
   of each pairing, no failed turn. The planner sets how much is rolled: 33 rolls in 120 turns with Qwen planning, 8 with DeepSeek,
   whoever wrote. Which writes better is not settled: two games of each are too few.
 
+## What step 7 found
+All the issues in the second table but #1134 were already built and closed. This step is the concentration part of #1134, by the SRD 5.2.1
+(`rules-glossary.md`, Concentration; durations as in `spells.md`). Nothing from that text is bundled.
+
+- **What is asked.** The rules check also says which concentration spell the action casts or lets go of (`castRequest` in
+  `client/lib/engine/src/concentration.dart`). Only when someone able to act knows such a spell or holds one. No request is added.
+- **What the engine does.** It spends the slot before anything else that turn, ends the spell held before, and refuses a cast with
+  no slot left. Each time the caster is hurt it rolls a Constitution save against 10 or half the damage, at most 30. Falling,
+  dying or being incapacitated ends the spell with no roll. The conditions that came with a spell end with it.
+- **AzeRPG's own:** a spell of a minute lasts ten turns, until the clock moves, or until the fight ends, as a condition does.
+- **In a fight it is asked only of an action that speaks of magic** or names a spell the caster has. Asked of every action,
+  "failing stops the attack" fell from 68 to 57 of 96 on DeepSeek, 78 to 66 on Haiku 5.5 and 35 to 29 on Qwen. Moving or
+  shortening the question did not settle it. Now those requests are what they were.
+- **It must say that a spell that hurts is an attack too.** Without that sentence DeepSeek and Qwen left out the attack in 11 of
+  16 casts of Moonbeam.
+- **With the final wording**, 16 written actions, 8 runs on each model: 143 of 143 casts, 24 of 24 let go, and none reported in 216 where there was
+  none. The other answers were as without the question (`client/tool/playtest/cast_playtest_test.dart`). The wording was tuned
+  on these actions, so play may be worse.
+- **The target's save still comes from the story.** Both cheap models told of a bandit held fast and recorded nothing. One line,
+  sent when a spell takes hold, got 5 of 8 on DeepSeek, 4 of 9 on Qwen and 1 of 8 on Haiku; some of those casts had nobody to hit.
+- **Models at times paralyze the companion**, or the caster, instead of the foe. While foes stand the engine now refuses what a
+  character's own held spell does to hinder their side.
+- **Not done, and left in #1134:** what a spell does (Bless's die, an armor class), higher slots, only prepared spells, rituals,
+  foes who concentrate, and casting a held spell again on someone else. Holding a beam on a foe for another turn is mostly not
+  read as an attack, with or without this step.
+
 ## How it is checked
 Tests written from this run:
 - [x] Mail off in turn 11: the turn 14 Stealth roll has no disadvantage from it, and Undo puts the mail back on.
@@ -249,6 +276,7 @@ Tests written from this run:
 - [x] The same turn gives the same dice in step 3 as before it.
 - [x] And in step 4.
 - [x] A plan reply in today's format still works.
+- [x] A spell is cast, the caster is hurt until the save fails, and Undo brings the spell and what it did back.
 
 Playtests of 30 turns on Qwen4 35B and DeepSeek V4.1 Flash after steps 2 and 4. Read by hand against the transcript:
 - No roll uses gear or a condition the story had removed.

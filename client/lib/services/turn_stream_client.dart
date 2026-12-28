@@ -252,6 +252,7 @@ class TurnStreamClient {
         'fight_ended': trace.fightEnded,
         'attacks_rolled': trace.attacksRolled,
         'inspiration_given': trace.inspirationGiven,
+        'concentration': trace.concentration,
         'held_bonuses_rolled': trace.heldBonusesRolled,
         'fight_rejection_reasons': trace.fightRejectionReasons,
         'hazards_set': trace.hazardsSet,

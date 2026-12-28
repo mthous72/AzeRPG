@@ -1,0 +1,375 @@
+// Concentration in played turns (#1134): the rules check says a spell is cast,
+// the engine spends the slot before the narration, harm the story does is
+// saved against, and Undo brings it all back.
+import 'dart:convert';
+
+import 'package:azerpg_client/engine/engine.dart';
+import 'package:azerpg_client/services/campaigns/campaign_characters_service.dart';
+import 'package:azerpg_client/services/campaigns/play_sheet.dart';
+import 'package:azerpg_client/services/engine_state_store.dart';
+import 'package:azerpg_client/services/openrouter_client.dart';
+import 'package:azerpg_client/services/sx5/sx5_loader.dart';
+import 'package:azerpg_client/services/turns/direct_turn_provider.dart';
+import 'package:azerpg_client/services/turns/local_turn_store.dart';
+import 'package:azerpg_client/services/turns/turn_provider.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
+
+import 'engine/srd_support.dart';
+import 'support/campaign_rows.dart';
+import 'support/fakes.dart';
+import 'support/memory_database.dart';
+import 'support/message_text.dart';
+import 'support/sse.dart';
+
+const campaignId = 'c';
+const userId = 'user-c';
+const npcId = 'npc-c';
+
+String reply([List<Map<String, dynamic>> proposals = const []]) => jsonEncode({
+  'narration': 'The air hums.',
+  'proposals': [
+    for (final updates in proposals)
+      {
+        'type': 'mechanical_change',
+        'updates': updates,
+        'reason': 'It happens.',
+      },
+  ],
+});
+
+String plan([
+  List<Map<String, dynamic>> casts = const [],
+  List<Map<String, dynamic>> attacks = const [],
+]) => jsonEncode({'check': null, 'attacks': attacks, 'casts': casts});
+
+const holdPerson = {'by': 'Ari', 'spell': 'Hold Person'};
+const paralyze = {
+  'character': 'npc',
+  'change': 'condition_added',
+  'condition': 'paralyzed',
+  'from': 'Hold Person',
+  'lasts': 'hour',
+};
+const blow = {'character': 'player', 'change': 'damage', 'severity': 'minor'};
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late MemoryDatabase database;
+  late List<Map<String, dynamic>> requests;
+  late TurnTrace trace;
+
+  Future<List<String>> play(
+    List<String> replies,
+    String turnId, {
+    String says = 'I raise my hand.',
+  }) async {
+    requests = [];
+    final provider = DirectTurnProvider(
+      store: LocalTurnStore(database, recapLabel: 'Recap'),
+      sx5: Sx5Loader(sourceUrl: ''),
+      narrativeChecks: true,
+      storySummaries: false,
+      openRouter: OpenRouterClient(
+        keyStore: FakeKeyStore(key: 'sk-test'),
+        httpClient: MockClient.streaming((request, body) async {
+          requests.add(
+            jsonDecode(await utf8.decoder.bind(body).join())
+                as Map<String, dynamic>,
+          );
+          return sseResponse([
+            openRouterDelta(replies[requests.length - 1]),
+            openRouterDone,
+          ]);
+        }),
+      ),
+    );
+    trace = TurnTrace('r');
+    return [
+      await for (final event in provider.stream(
+        trace,
+        campaignId: campaignId,
+        playerInput: says,
+        turnId: turnId,
+      ))
+        if (event is TurnStateOutcome) event.summary,
+    ];
+  }
+
+  String sent(int request) => [
+    for (final message in requests[request]['messages'] as List)
+      messageText(message as Object),
+  ].join('\n');
+
+  LocalTurnStore turns() => LocalTurnStore(database, recapLabel: 'Recap');
+  Future<MechanicalState?> state(String id) =>
+      EngineStateStore(database).mechanicalState(campaignId, id);
+  Future<String?> held() async => (await state(userId))?.concentration?.spell;
+  Future<int> spent() async =>
+      (await state(userId))?.resourcesSpent['spell_slots_2'] ?? 0;
+  Future<List<String>> edrins() async =>
+      (await state(npcId))?.conditions ?? const [];
+
+  /// Ari as a level 5 cleric who knows two concentration spells.
+  Future<void> seed({
+    String style = 'rules',
+    List<String> spells = const ['Hold Person', 'Bless', 'Cure Wounds'],
+  }) async {
+    await saveCampaignRows(
+      database,
+      campaignId,
+      campaign: {'play_style': style},
+    );
+    final sheet = sheetJson(
+      cls: 'cleric',
+      level: 5,
+      subclass: 'life',
+      base: [8, 12, 10, 13, 15, 14],
+      bonuses: {'wisdom': 1},
+      method: AbilityMethod.manual,
+      spells: [
+        for (final spell in spells) {'spell': spell, 'prepared': true},
+      ],
+    );
+    final ari = (await database.get('characters', userId))!;
+    await database.put('characters', userId, {
+      ...ari,
+      'mechanical': sheetMechanical(
+        deriveSheet(CharacterSheet.validate(sheet), loadSrdRules()),
+        const {},
+      ),
+      'extensions': {...ari['extensions'] as Map, characterSheetKey: sheet},
+    });
+  }
+
+  setUp(() => database = MemoryDatabase());
+
+  test('cast, hurt until it breaks, and undone', () async {
+    await seed();
+    final shown = await play([
+      plan([holdPerson]),
+      // The model spends the slot again: it is not spent twice.
+      reply([
+        {
+          'character': 'player',
+          'change': 'resource_spent',
+          'resource': 'spell_slots_2',
+          'amount': 1,
+        },
+        paralyze,
+      ]),
+    ], 'turn-1');
+    const line =
+        'Ari casts Hold Person with a level 2 spell slot and concentrates on '
+        'it.';
+    expect(shown, contains(line));
+    expect(sent(0), contains('Ari can cast: Hold Person, Bless. Holds: none.'));
+    expect(sent(1), contains('[concentration]\n$line'));
+    expect(sent(1), contains('If the spell just cast puts a condition on'));
+    expect(sent(1), contains('concentrating on Hold Person'));
+    expect(await held(), 'Hold Person');
+    expect(await spent(), 1);
+    expect(await edrins(), ['paralyzed']);
+    expect(trace.concentration, 'cast');
+    expect(trace.mechanicalRejected, 0);
+
+    final loaded = await CampaignCharactersService(
+      database,
+      rules: () async => loadSrdRules(),
+    ).load(campaignId);
+    expect(
+      playSheetOf(loaded.characters.first).section('resources')!.lines,
+      contains('Concentrating on Hold Person'),
+    );
+
+    // Scratches, until a save fails.
+    var turn = 1;
+    var last = const <String>[];
+    while (await held() != null && turn < 30) {
+      last = await play([
+        plan(),
+        reply([blow]),
+      ], 'turn-${++turn}');
+      expect(sent(0), contains('Holds: Hold Person.'));
+      if (await held() != null) {
+        expect(last.join('\n'), contains('keeps concentrating'));
+      }
+    }
+    expect(await held(), isNull);
+    expect(last.join('\n'), contains('Hold Person ends'));
+    expect(last, contains('Edrin is no longer paralyzed.'));
+    expect(await edrins(), isEmpty);
+
+    await turns().undoLastTurn(campaignId);
+    expect(await held(), 'Hold Person');
+    expect(await edrins(), ['paralyzed']);
+  });
+
+  test('a companion\'s blow in the round is saved against before the story, '
+      'which is told', () async {
+    await seed();
+    await play([
+      plan([holdPerson]),
+      reply(),
+    ], 'turn-1');
+    // Edrin turns on Ari until a blow lands.
+    var shown = const <String>[];
+    for (var turn = 2; turn < 30; turn++) {
+      shown = await play([
+        plan(const [], [
+          {'attacker': 'Edrin', 'target': 'Ari', 'with': null},
+        ]),
+        reply(),
+      ], 'turn-$turn');
+      if (trace.concentration.isNotEmpty) break;
+    }
+    final line = shown.firstWhere((line) => line.contains('Hold Person'));
+    expect(sent(1), contains('[concentration]\n$line'));
+    expect(trace.concentration, anyOf('kept', 'broken', 'over'));
+  });
+
+  test('a spell on a foe ends with it, and with the fight', () async {
+    await seed();
+    Future<Fight?> fight() async =>
+        savedFight(await turns().listTurns(campaignId));
+    String told(List<(String, Map<String, dynamic>)> proposals) => jsonEncode({
+      'narration': 'Steel rings.',
+      'proposals': [
+        for (final (type, updates) in proposals)
+          {'type': type, 'updates': updates, 'reason': 'It happens.'},
+      ],
+    });
+    await play([
+      plan(),
+      told([
+        (
+          'fight',
+          {
+            'change': 'started',
+            'foes': [
+              {'name': 'Cat', 'like': 'Cat'},
+            ],
+          },
+        ),
+      ]),
+    ], 'turn-1');
+    final foe = (await fight())!.foes.single.name;
+    Future<List<String>> casting(String id) => play(
+      [
+        plan([holdPerson]),
+        told([
+          ('mechanical_change', {...paralyze, 'character': foe}),
+        ]),
+      ],
+      id,
+      says: 'I cast Hold Person on it.',
+    );
+    // Struck before the story: the spell breaks, and what the story still has
+    // it do is taken off.
+    expect(
+      (await casting('turn-2')).join('\n'),
+      contains('Ari loses concentration, and Hold Person ends'),
+    );
+    expect(sent(0), contains('"casts"'));
+    expect(await held(), isNull);
+    expect((await fight())!.foes.single.conditions, isEmpty);
+    expect(trace.concentration, 'cast, broken');
+    await turns().undoLastTurn(campaignId);
+
+    // Other dice, and it holds.
+    var tries = 0;
+    await casting('again-0');
+    while (await held() == null && tries < 20) {
+      await turns().undoLastTurn(campaignId);
+      await casting('again-${++tries}');
+    }
+    expect(await held(), 'Hold Person');
+    expect((await fight())!.foes.single.conditions, ['paralyzed']);
+
+    // Meant for the foe, whoever the model names.
+    final kept = await play([
+      plan(),
+      told([
+        ('mechanical_change', paralyze),
+        ('mechanical_change', {...paralyze, 'character': 'player'}),
+        (
+          'mechanical_change',
+          {...paralyze, 'condition': 'invisible', 'from': 'Ari'},
+        ),
+      ]),
+    ], 'turn-2b');
+    expect(await edrins(), ['invisible']);
+    expect((await state(userId))!.conditions, isEmpty);
+    expect(trace.mechanicalRejected, 2);
+    expect(kept.join(), isNot(contains('paralyzed')));
+    await turns().undoLastTurn(campaignId);
+
+    // Let go: the foe is free before the story, which is told.
+    await play(
+      [
+        plan([
+          {'by': 'Ari', 'spell': null},
+        ]),
+        told(const []),
+      ],
+      'turn-3',
+      says: 'I let it go.',
+    );
+    // In a fight it is asked only of an action that speaks of magic.
+    expect(sent(0), isNot(contains('"casts"')));
+    expect(await held(), isNull);
+    expect((await fight())!.foes.single.conditions, isEmpty);
+    expect(sent(1), contains('$foe is no longer paralyzed.'));
+
+    await turns().undoLastTurn(campaignId);
+    expect(await held(), 'Hold Person');
+    expect((await fight())!.foes.single.conditions, ['paralyzed']);
+
+    // A spell of a minute does not outlast the fight.
+    final shown = await play([
+      plan(),
+      told([
+        ('fight', {'change': 'ended'}),
+      ]),
+    ], 'turn-4');
+    expect(await held(), isNull);
+    expect(shown, contains('Hold Person ends for Ari.'));
+  });
+
+  test('with none left, the story is told it is not cast', () async {
+    await seed();
+    await play([
+      plan([holdPerson]),
+      reply(),
+    ], 'turn-1');
+    final card = (await state(userId))!;
+    await EngineStateStore(database).saveMechanicalState(
+      campaignId,
+      userId,
+      card.copyWith({'concentration': null, 'resources_spent': card.resources}),
+    );
+    final shown = await play([
+      plan([holdPerson]),
+      reply(),
+    ], 'turn-2');
+    expect(shown.single, contains('no spell slot left for Hold Person'));
+    expect(sent(1), contains(shown.single));
+    expect(await held(), isNull);
+    expect(trace.concentration, 'refused');
+  });
+
+  test(
+    'nobody is asked who knows no such spell, nor in a Story campaign',
+    () async {
+      await seed(spells: const ['Cure Wounds']);
+      await play([plan(), reply()], 'turn-1');
+      expect(sent(0), isNot(contains('"casts"')));
+
+      database = MemoryDatabase();
+      await seed(style: 'narrative');
+      await play([reply()], 'turn-1');
+      expect(sent(0), isNot(contains('"casts"')));
+      expect(await held(), isNull);
+    },
+  );
+}

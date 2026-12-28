@@ -18,6 +18,7 @@ import 'check_advantage.dart' show CheckPenalty;
 import 'class_resources.dart';
 import 'check_decision.dart' show checkAbilities, checkSeed;
 import 'check_stats.dart';
+import 'concentration.dart';
 import 'condition_timers.dart';
 import 'conditions.dart';
 import 'death_aid.dart' show revivalSpells;
@@ -72,6 +73,7 @@ class FightPlan {
     this.cover = const {},
     this.longRange = const {},
     this.gear = const [],
+    this.casts = const [],
   });
 
   static const none = FightPlan();
@@ -96,6 +98,10 @@ class FightPlan {
 
   /// What the action has characters put on or take off.
   final List<PlannedGear> gear;
+
+  /// The concentration spells the action has characters cast or let go of
+  /// (#1134).
+  final List<PlannedCast> casts;
 
   /// Set when the action first does something a check decides and then
   /// attacks (#1112): whether failing the check stops the attack. Null when
@@ -171,6 +177,16 @@ class FightPlan {
                 final bool on,
               ))
                 (name: name, item: item, on: on),
+      ],
+      casts: [
+        if (reply['casts'] case final List listed)
+          for (final one in listed.take(maxPlannedCasts))
+            if (one is Map)
+              if (text(one['by']) case final by?)
+                // Only a plain null lets a spell go.
+                if (one.containsKey('spell') &&
+                    (one['spell'] == null || text(one['spell']) != null))
+                  (by: by, spell: text(one['spell'])),
       ],
       inspire: [
         if (reply['inspire'] case final List listed)
@@ -1301,7 +1317,7 @@ List<UseOption> useOptions(MechanicalCharacter who, FighterSheet by) {
     final name = _healingName(one.spell.replaceAll('-', ' '));
     final level = _healingSpells[name];
     if (level == null || grantsTemporaryHitPoints(name)) continue;
-    final slot = _slot(who.state, level);
+    final slot = lowestSlot(who.state, level);
     final at = slot == null
         ? level
         : int.parse(slot.substring(slot.lastIndexOf('_') + 1));
@@ -1501,7 +1517,7 @@ HealingCost healingCost(
     if (!sheet.spells.any((one) => skillKey(one.spell) == skillKey(name))) {
       throw const ProposalRejection('the caster does not have that spell');
     }
-    final slot = _slot(who.state, level);
+    final slot = lowestSlot(who.state, level);
     if (slot == null) {
       throw const ProposalRejection('no spell slot is left for it');
     }
@@ -1910,8 +1926,9 @@ _Form? _spellForm(
   );
   if (!known) return null;
   String? slot;
-  if (spell.level > 0) {
-    slot = _slot(who.state, spell.level);
+  // One that is held strikes again with the slot it was cast with (#1134).
+  if (spell.level > 0 && !strikesFree(who.state, spell.name)) {
+    slot = lowestSlot(who.state, spell.level);
     if (slot == null) return null;
   }
   final modifier = _castingModifier(fighter, spell.name, rules);
@@ -1968,7 +1985,7 @@ int _castingModifier(FighterSheet fighter, String spell, SrdRules? rules) {
 }
 
 /// The lowest slot [state] has left for a spell of [level], or null.
-String? _slot(MechanicalState state, int level) {
+String? lowestSlot(MechanicalState state, int level) {
   final left = state.remainingResources;
   for (var at = level; at <= 9; at++) {
     for (final prefix in [spellSlotResourcePrefix, pactSlotResourcePrefix]) {

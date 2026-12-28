@@ -267,6 +267,50 @@ class CharacterLookup {
     bardLevels: bardLevels(characters),
   );
 
+  /// The spells on the sheets of those of [characters] who have one.
+  Future<Map<String, List<String>>> spellsOf(
+    Map<String, MechanicalCharacter> characters,
+  ) async => {
+    for (final MapEntry(:key, :value) in characters.entries)
+      if (!value.creature)
+        if (await sheetOf(value.characterId, value.state) case final sheet?)
+          key: [for (final one in sheet.spells) one.spell],
+  };
+
+  /// What [plan] has [characters] cast that needs concentration (#1134), with
+  /// the Sheet lines of those it changed.
+  Future<ConcentrationResult> cast(
+    Map<String, MechanicalCharacter> characters,
+    FightPlan? plan, {
+    required String turnId,
+    required int clock,
+    String? stopped,
+    EngineEnv env = const EngineEnv(),
+  }) async {
+    if (plan == null || plan.casts.isEmpty && plan.attacks.isEmpty) {
+      return ConcentrationResult(characters);
+    }
+    final done = castSpells(
+      plan.casts,
+      characters,
+      known: await spellsOf(characters),
+      attacks: plan.attacks,
+      turnId: turnId,
+      clock: clock,
+      stopped: stopped,
+      env: env,
+    );
+    for (final key in done.changed) {
+      final one = done.characters[key]!;
+      done.characters[key] = await _characterWith(
+        id: one.characterId,
+        name: one.name,
+        state: one.state,
+      );
+    }
+    return done;
+  }
+
   /// The bard levels of those of [characters] who have any.
   Map<String, int> bardLevels(Map<String, MechanicalCharacter> characters) => {
     for (final MapEntry(:key, :value) in characters.entries)
