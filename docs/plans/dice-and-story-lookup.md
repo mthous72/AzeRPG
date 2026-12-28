@@ -305,3 +305,9 @@ The new wording lists the risks that call for a check, and says to look at each 
   19 turns. Read by hand, most rolls fit, such as squeezing through a gap or levering a slab. Some do not: a healing prayer had to
   pass a Wisdom check, a player who walked in with a torch and spoke was made to sneak, and four checks said themselves that
   nothing was at stake. Haiku also once took the mace from Ari's hand when the player only looked for a tool. Neither game had a fight.
+- **Measured again with the tool, group and sneaking questions of #1127 in the request**, four runs of each wording. Asked where needed on stories 1,
+  2 and 3, old and new: DeepSeek 14 and 25 of 32, 0 and 4 of 24, 0 and 0 of 12; Qwen 15 and 22 of 32, 11 and 11 of 24, 5 and 8 of 12.
+  Asked where not needed: at most 1 in any story. The #1127 marks were as good with either wording.
+- **Qwen could not be read a little more often** over the ten written actions of #1127: 15 of 400 replies with the new wording, 2 of 400
+  with the old. The eight that were kept all lack one closing bracket and are all for "I climb the wall on my own". Such a turn has no
+  check. Over the 30-turn stories it was 1 and 2 of 348.

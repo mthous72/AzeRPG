@@ -228,6 +228,8 @@ void main() {
             ]),
             unsetHazardRequest(listed: false, player: 'Ari'),
             obstacleRequest(obstacles),
+            sneakRequest,
+            groupRequest,
           ].join('\n\n'),
         );
         var reply = '';

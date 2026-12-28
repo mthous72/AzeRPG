@@ -6,6 +6,8 @@
 // counts only.
 //
 // Run by hand, from client/, as condition_save_playtest_test.dart is.
+// AZERPG_PLAYTEST_RULES is another wording of when a check is needed, by its
+// name in rules_wording.dart.
 import 'dart:io';
 
 import 'package:azerpg_client/engine/engine.dart';
@@ -15,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
 import '../../test/support/fakes.dart' show InMemorySecureKeyStore;
+import 'rules_wording.dart';
 
 /// What a reply should mark: `tool`, `group`, `escape`, `grapple`, `shove`,
 /// or nothing of these.
@@ -86,6 +89,7 @@ void main() {
     final runs = int.parse(or('AZERPG_PLAYTEST_RUNS', '1'));
     final budget = double.parse(or('AZERPG_PLAYTEST_BUDGET', '0.10'));
     final out = or('AZERPG_PLAYTEST_OUT', '../thoughts/shared/playtests');
+    final rules = or('AZERPG_PLAYTEST_RULES', 'app');
     final kept = env['AZERPG_PLAYTEST_REPLIES']?.trim() ?? '';
     print('Other checks: $model x $runs');
     if (env['AZERPG_PLAYTEST_CONFIRM'] != 'yes') {
@@ -118,6 +122,7 @@ void main() {
         final messages = checkDecisionMessages(
           playerInput: action,
           lastNarration: before,
+          inFight: fighting,
           fighting: [
             fightPlanRequest(
               allies: const ['Ari', 'Edrin'],
@@ -140,7 +145,7 @@ void main() {
           reply =
               (await client
                       .streamChat(
-                        messages: [for (final one in messages) one.toJson()],
+                        messages: withRules(messages, rules),
                         model: model,
                         temperature: 0,
                         maxOutputTokens: checkDecisionOutputTokens,
