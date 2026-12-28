@@ -155,6 +155,9 @@ class MechanicalState extends EngineModel {
         'condition_timers',
         ListType(ModelType(() => ConditionTimer.schema)),
       ),
+      // When the last long rest ended, in minutes of the story (#1125),
+      // device only: null before the first.
+      _nullable('long_rest_ended', _count),
     ],
     omittedWhenNull: const {
       'death_save_successes',
@@ -168,6 +171,7 @@ class MechanicalState extends EngineModel {
       'temporary_hit_points',
       'gear_worn',
       'condition_timers',
+      'long_rest_ended',
     },
     checks: const ['validate_hit_points'],
     after: (value) {
@@ -235,6 +239,9 @@ class MechanicalState extends EngineModel {
   List<ConditionTimer> get conditionTimers => json['condition_timers'] == null
       ? const []
       : _models('condition_timers', ConditionTimer.raw);
+
+  /// When the last long rest ended, in minutes of the story (#1125).
+  int? get longRestEnded => json['long_rest_ended'] as int?;
 
   /// The hit points that damage takes first (#1133); 0 when there are none.
   int get temporaryHitPoints => json['temporary_hit_points'] as int? ?? 0;
