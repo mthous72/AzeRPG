@@ -32,6 +32,7 @@ import 'schema.dart';
 import 'srd_rules.dart';
 import 'sheet_derivation.dart'
     show hitDiceResourcePrefix, pactSlotResourcePrefix, spellSlotResourcePrefix;
+import 'worn_gear.dart';
 
 /// The proposal type that changes a character's hit points or conditions.
 const mechanicalChangeProposal = 'mechanical_change';
@@ -80,6 +81,7 @@ class MechanicalCharacter {
     this.sheet,
     this.shortRestResources = const {},
     this.creature = false,
+    this.equipped = const {},
   });
 
   final String characterId;
@@ -103,6 +105,13 @@ class MechanicalCharacter {
   /// not a character: it dies at 0 hit points and keeps no items.
   final bool creature;
 
+  /// What the character wore and held as this was read, by `gearKey`.
+  final Set<String> equipped;
+
+  /// Whether the character wears or holds [item] now.
+  bool wears(String item) =>
+      state.gearWorn[gearKey(item)] ?? equipped.contains(gearKey(item));
+
   MechanicalCharacter withState(MechanicalState state) => MechanicalCharacter(
     characterId: characterId,
     name: name,
@@ -111,6 +120,7 @@ class MechanicalCharacter {
     sheet: sheet,
     shortRestResources: shortRestResources,
     creature: creature,
+    equipped: equipped,
   );
 
   /// [summary], after [identity] when there is one, then [sheet] on a line
@@ -322,6 +332,7 @@ const restInstruction =
 const inventoryInstruction =
     'Items and gold: when a character picks up, buys or is given an item, add a "mechanical_change" with "change": "item_gained", "item" (its name) and, for several, "amount". '
     'When an item is used up, such as a potion, a scroll or ammunition, use "item_used"; when it is given away, sold, dropped or stolen, use "item_lost". Name it as the Sheet line lists it. '
+    'When a character puts on or takes in hand an item they carry, use "item_equipped"; when they take one off, put it away or set it down, use "item_unequipped". Add neither for a change listed under [gear]. '
     'For money use "gold_changed" with "amount": a whole number, positive to gain and negative to spend or lose, and "coin": "copper", "silver" or "gold", the coin the story counts it in. '
     'Five silver pieces spent is "amount": -5, "coin": "silver". For a price in two coins, add one change for each. A sale or a purchase is an item change and a gold change. '
     'The engine keeps the items and the money: never state a total it has not given.';
@@ -778,6 +789,15 @@ MechanicalResult applyMechanicalProposals(
           return false;
         }
         final before = current[item.target]!;
+        final wear = item.change == itemEquippedChange;
+        if (wear || item.change == itemUnequippedChange) {
+          if (!before._hasSheet) {
+            throw const ProposalRejection('the character has no sheet');
+          }
+          if (before.wears(carriedName(before.state, item.item!)) == wear) {
+            return false;
+          }
+        }
         var money = item.change == goldChangedChange
             ? (
                 target: item.target,
@@ -1134,6 +1154,7 @@ TurnProposal _withoutUnused(TurnProposal proposal) {
     MechanicalChangeType.healing => const {'severity'},
     // A sale's coin is sometimes put on the item as well (#1275).
     itemGainedChange || itemUsedChange || itemLostChange => const {'coin'},
+    itemEquippedChange || itemUnequippedChange => const {'coin', 'amount'},
     _ => const <String>{},
   };
   bool dropped(String key, Object? value) =>
@@ -1401,11 +1422,23 @@ _InventoryChange _readInventory(
             ? '$name gains ${item.amount} ${coin.short} ($money).'
             : '$name loses ${-item.amount} ${coin.short} ($money left).',
       );
+    case itemEquippedChange || itemUnequippedChange:
+      final worn = item.change == itemEquippedChange;
+      final carried = carriedName(state, item.item!);
+      return (
+        state: withGear(state, carried, worn: worn),
+        summary: gearLine(name, carried, on: worn),
+      );
     default:
       // The item as the character carries it, so the player reads the same
       // name the Sheet line has.
       final carried = carriedName(state, item.item!);
-      final after = removeItem(state, item.item!, item.amount);
+      var after = removeItem(state, item.item!, item.amount);
+      // The last of it is gone, so it is not worn either.
+      if (before.wears(carried) &&
+          !itemsOf(after).any((entry) => parseItem(entry).name == carried)) {
+        after = withGear(after, carried, worn: false);
+      }
       return (
         state: after,
         summary: item.change == itemUsedChange

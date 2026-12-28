@@ -142,6 +142,8 @@ From v12 (#569) the card's `mechanical.resources` (spell slots as `spell_slots_1
 
 A bard's uses of Bardic Inspiration are the resource `bardic_inspiration` (#1086). It is worked out from the sheet whenever the card is read, so a card saved without it has it in play. A die someone has given a character is in their row's `state` as `held_bonuses`, a list of `{source, die, from, ends}`; the key is absent while they hold none. `ends` is `hour`: any short or long rest in the campaign ends it, and so does a `mechanical_change` of `bonus_ended`. The engine gives and rolls the dice before the narration (`client/lib/engine/src/held_bonuses.dart`).
 
+What a character has put on or taken off in the story is in their row's `state` as `gear_worn`, a map of item name (lower case) to `true` or `false`, the latest last; the key is absent while the story has changed nothing. The sheet's `equipped` flags are never written by a turn, and hold for every item not in the map. `wornSheet` (`client/lib/engine/src/worn_gear.dart`) puts the two together, and armor class, disadvantage on Stealth, the weapon of an attack, the prompt's Sheet line and the Characters view all read it. The changes come from `gear` in the reply to the check decision, applied before that turn's rolls, and from the story's `mechanical_change` of `item_equipped` or `item_unequipped`. When the player changes an item's `equipped` on the campaign's card, the map's entry for it is dropped. How long armor takes to put on or take off (SRD 5.2.1, `equipment.md`) is not enforced.
+
 ### Snapshots as changes
 
 From v10 (#564) a campaign keeps one whole engine state, in its latest snapshot's `state`. Each

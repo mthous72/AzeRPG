@@ -21,6 +21,13 @@ const itemUsedChange = 'item_used';
 /// The `change` that takes an item away: given, sold, dropped or stolen.
 const itemLostChange = 'item_lost';
 
+/// The `change` that puts an item on or takes it in hand.
+const itemEquippedChange = 'item_equipped';
+
+/// The `change` that takes an item off, puts it away or sets it down. The
+/// character still has it.
+const itemUnequippedChange = 'item_unequipped';
+
 /// The `change` that adds to or takes from a character's money: its `amount`
 /// is positive to gain and negative to spend or lose, in its `coin`, or in
 /// gold when it names none.
@@ -31,6 +38,8 @@ const inventoryChangeTypes = [
   itemGainedChange,
   itemUsedChange,
   itemLostChange,
+  itemEquippedChange,
+  itemUnequippedChange,
   goldChangedChange,
 ];
 

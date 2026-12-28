@@ -14,12 +14,13 @@ library;
 import 'character_sheet.dart';
 import 'check_stats.dart';
 import 'context.dart' show charsPerToken, estimateTokens;
-import 'inventory.dart' show copperOf, itemsOf, moneyEntries;
+import 'inventory.dart' show copperOf, itemsOf, moneyEntries, parseItem;
 import 'models.dart';
 import 'py_text.dart';
 import 'sheet_derivation.dart'
     show pactSlotResourcePrefix, spellSlotResourcePrefix;
 import 'srd_rules.dart';
+import 'worn_gear.dart';
 
 /// The most tokens (as [estimateTokens] counts them) one character's sheet
 /// summary may take. Over it, the summary lists fewer items, then fewer
@@ -30,10 +31,12 @@ final _slotLevel = RegExp(r'^[1-9]$');
 
 /// [state]'s summary for the prompt, with the spells [sheet] has, such as
 /// `AC 12; skills Arcana +5, History +5; spells Fire Bolt, Magic Missile;
-/// spell slots left 4 of level 1, 2 of level 2; 10 GP; carries
-/// Quarterstaff, Spellbook`. A part the state has no value for is left out;
-/// a character with no gold or items is said to have none. At most
+/// spell slots left 4 of level 1, 2 of level 2; 10 GP; equipped
+/// Quarterstaff; carries Spellbook`. A part the state has no value for is left
+/// out; a character with no gold or items is said to have none. At most
 /// [sheetSummaryTokenBudget] tokens.
+///
+/// [sheet] is as it is worn now (see `wornSheet`).
 ///
 /// [rules], when given, lets a sheet with two casting classes name the class
 /// whose list each spell is on (#874); without it, or for any other sheet,
@@ -107,7 +110,13 @@ String sheetSummary(
   final pactLevels = pact.keys.toList()..sort();
 
   final money = moneyEntries(copperOf(state));
-  final items = [for (final entry in itemsOf(state)) entry.trim()];
+  final worn = equippedIn(sheet);
+  final equipped = <String>[];
+  final items = <String>[];
+  for (final entry in itemsOf(state)) {
+    final on = worn.contains(gearKey(parseItem(entry).name));
+    (on ? equipped : items).add(entry.trim());
+  }
 
   String list(String label, List<String> shown, int total) {
     final more = total - shown.length;
@@ -117,6 +126,7 @@ String sheetSummary(
   final shownSkills = [...skills];
   final shownSpells = [...spells];
   final shownItems = [...items];
+  final shownEquipped = [...equipped];
   String text() => [
     if (armorClass != null) 'AC $armorClass',
     if (skills.isNotEmpty) list('skills', shownSkills, skills.length),
@@ -129,15 +139,18 @@ String sheetSummary(
           'pact slots ${[for (final level in pactLevels) '${pact[level]} of level $level'].join(', ')}',
       ].join(slotLevels.isNotEmpty ? '; ' : ''),
     money.isEmpty ? 'no gold' : money.join(' '),
+    if (equipped.isNotEmpty) list('equipped', shownEquipped, equipped.length),
     items.isEmpty
-        ? 'carries nothing'
+        ? equipped.isEmpty
+              ? 'carries nothing'
+              : 'carries nothing else'
         : list('carries', shownItems, items.length),
   ].join('; ');
 
-  // Over the budget: fewer items, then spells, then skills, keeping one
-  // of each so the summary still says there are some.
+  // Over the budget: fewer items, then spells, then skills, then what is
+  // equipped, keeping one of each so the summary still says there are some.
   var summary = text();
-  for (final shown in [shownItems, shownSpells, shownSkills]) {
+  for (final shown in [shownItems, shownSpells, shownSkills, shownEquipped]) {
     while (estimateTokens(summary) > sheetSummaryTokenBudget &&
         shown.length > 1) {
       shown.removeLast();
