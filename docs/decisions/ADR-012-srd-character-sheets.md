@@ -33,7 +33,7 @@ The rules content must be redistributable offline, with its license. The researc
    backgrounds, feats, equipment, and spell names, levels, schools and class lists. No spell,
    feature, trait or item text. Monsters and magic items are left out
    (amended: `client/assets/srd/monsters.json` has creatures' names, sizes, types, challenge ratings,
-   armor classes, hit points, saving throws, one attack and terrains for random encounters and
+   armor classes, hit points, saving throws, passive Perception, one attack and terrains for random encounters and
    fights, and `client/assets/srd/spell_damage.json` has the damage of 50 spells, with no text). A
    test holds the asset to 400 KiB and checks that no spell record carries text.
 3. **Data model.** The sheet (the player's choices and overrides) is a device-only engine model,

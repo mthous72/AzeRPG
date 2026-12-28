@@ -364,6 +364,7 @@ class DeviceTurnEngine {
     String? checkActor,
     HazardRoll? hazard,
     FeatureRoll? feature,
+    Noticed? noticed,
     DeathSaveRoll? deathSave,
     List<DeathSaveRoll> deathSaves = const [],
     bool opening = false,
@@ -545,7 +546,8 @@ class DeviceTurnEngine {
         hazards: fight == null
             ? null
             : hazardsHereText(
-                hazardsAt(switch (past.hazards) {
+                hazardsAt(switch (noticed?.hazardsAfter(past.hazards) ??
+                    past.hazards) {
                   final known => hazard?.after(known) ?? known,
                 }, current),
               ),
@@ -553,7 +555,8 @@ class DeviceTurnEngine {
         features: fight == null
             ? null
             : featuresHereText(
-                featuresAt(switch (past.features) {
+                featuresAt(switch (noticed?.featuresAfter(past.features) ??
+                    past.features) {
                   final known => feature?.after(known) ?? known,
                 }, current),
               ),
@@ -782,6 +785,7 @@ class DeviceTurnEngine {
               used == null &&
               check == null &&
               feature == null &&
+              noticed == null &&
               inspired.isEmpty &&
               gear.isEmpty
           ? null
@@ -796,6 +800,7 @@ class DeviceTurnEngine {
                   ],
                 ),
               if (gear.isNotEmpty) gearInstruction(gear),
+              ?noticed?.instruction,
               if (inspired.isNotEmpty)
                 '[bardic inspiration]\n${inspired.join('\n')}\n'
                     'This is final. Narrate it that way, and state no number.',
@@ -1267,6 +1272,46 @@ class DeviceTurnEngine {
   /// has no roll, and so no check. [onStanding] gets what the last narration
   /// changed about where people and things are; it is not called when the
   /// reply cannot be read.
+  /// What the characters notice at the place without searching, by their
+  /// passive Perception (#1127), or null when nothing. Only those with a
+  /// sheet and on their feet are counted.
+  Future<Noticed?> noticedAt({
+    required TurnContext context,
+    required List<Map<String, dynamic>> existing,
+    List<DeathSaveRoll> deathSaves = const [],
+  }) async {
+    if (context.narrative) return null;
+    final past = StoryLookup(existing);
+    final hazards = past.hazardsHere;
+    final features = past.featuresHere;
+    if (hazards.isEmpty && features.isEmpty) return null;
+    final present =
+        (await orNull(() => _targets(context, deathSaves)))?.characters ??
+        const <String, MechanicalCharacter>{};
+    final watchers = <({String name, int passive})>[];
+    for (final MapEntry(:key, :value) in present.entries) {
+      // A game master story has no player character.
+      if (context.campaign.isGameMaster && key == MechanicalTarget.player) {
+        continue;
+      }
+      if (value.sheet == null || isDown(value.state)) continue;
+      final stats = CheckStats.of(
+        value.state,
+        sheet: await _look(context).sheetOf(value.characterId, value.state),
+      );
+      watchers.add((
+        name: value.name,
+        passive: passivePerception(stats, rules: context.engineRules, env: env),
+      ));
+    }
+    return noticeHidden(
+      watchers,
+      hazards: hazards,
+      features: features,
+      rules: context.engineRules,
+    );
+  }
+
   Future<TurnCheck?> decideCheck({
     required TurnContext context,
     required List<Map<String, dynamic>> existing,
@@ -1284,6 +1329,7 @@ class DeviceTurnEngine {
     void Function(List<Standing> changes)? onStanding,
     void Function(List<String> names)? onAbout,
     List<DeathSaveRoll> deathSaves = const [],
+    Noticed? noticed,
   }) async {
     // A Narrative campaign rolls nothing, and asks nothing.
     if (context.narrative) return null;
@@ -1374,10 +1420,13 @@ class DeviceTurnEngine {
     // The turn's attacks are asked for in the same reply (#1081).
     final past = StoryLookup(existing);
     final foes = past.foes;
-    // Those a trap or hazard here could meet (#1128).
-    final hazards = past.hazardsHere;
+    // Those a trap or hazard here could meet (#1128), the noticed ones found.
+    final hazards = noticed?.hazardsAfter(past.hazardsHere) ?? past.hazardsHere;
     // The locks still shut here, and the secrets still hidden.
-    final features = past.featuresHere;
+    final features = [
+      for (final one in past.featuresHere)
+        if (!(noticed?.secretIds.contains(one.id) ?? false)) one,
+    ];
     final locks = features.where((one) => one.kind == FeatureKind.lock);
     // What the story says of keys, never the player's own lines.
     final keys = locks.isEmpty
@@ -1423,6 +1472,7 @@ class DeviceTurnEngine {
         if (bards.isNotEmpty) inspirationRequest(bards),
         if (geared.isNotEmpty) gearRequest(geared),
         if (offered.isNotEmpty) companionCheckRequest(offered),
+        sneakRequest,
         if (hazards.isNotEmpty)
           hazardRequest(hazards, player: context.user?.name),
         unsetHazardRequest(
@@ -1512,6 +1562,13 @@ class DeviceTurnEngine {
     if (changed case final changes?) onStanding?.call(changes);
     onAbout?.call(about);
     var asked = reply.decision;
+    // Noticed before the action, so the action does not walk into it.
+    if (met case final one?
+        when one.how == HazardMeeting.triggers &&
+            (noticed?.hazardIds.contains(one.hazard.id) ?? false)) {
+      met = null;
+      trace.hazardMet = 'ignored';
+    }
     final meeting = met;
     // One thing a turn: a hazard comes first.
     final attempt = meeting == null ? trying : null;
@@ -1564,8 +1621,19 @@ class DeviceTurnEngine {
           meeting?.decision(asked, character: name) ??
           attempt!.decision(asked, character: name);
     }
-    final decision = asked;
-    if (decision == null) return null;
+    var wanted = asked;
+    if (wanted == null) return null;
+    // Sneaking past a listed creature beats its passive Perception (#1127).
+    if (wanted.against case final creature?) {
+      final monsters = await _look(context).srdMonsters();
+      final singular = creature.replaceFirst(RegExp(r's$'), '');
+      final passive =
+          (monsterCalled(creature, monsters) ??
+                  monsterCalled(singular, monsters))
+              ?.passivePerception;
+      if (passive != null) wanted = wanted.beating(passive);
+    }
+    final decision = wanted;
     // An attack is rolled as one, and is not a check as well.
     final companion = companions
         .where((one) => one.name == decision.character)
@@ -1812,6 +1880,7 @@ class DeviceTurnEngine {
     String? beatId,
     TurnCheck? check,
     FeatureRoll? feature,
+    Noticed? noticed,
     DeathSaveRoll? deathSave,
     List<DeathSaveRoll> deathSaves = const [],
     EncounterRoll? encounter,
@@ -2035,8 +2104,12 @@ class DeviceTurnEngine {
               if (check?.hazard case final met? when met.hazard.id.isNotEmpty)
                 met.hazard.id: ?met.becomes,
             },
-            rolls: played?.hazardLines ?? const [],
-            met: check?.hazard != null || played?.struck != null,
+            noticed: noticed?.hazardIds ?? const {},
+            rolls: [...?noticed?.lines, ...?played?.hazardLines],
+            met:
+                check?.hazard != null ||
+                played?.struck != null ||
+                (noticed?.hazards.isNotEmpty ?? false),
           );
     // And the locks and secrets.
     final features = narrative
@@ -2048,6 +2121,7 @@ class DeviceTurnEngine {
             placeId: move.placeId,
             tried: feature?.feature.id,
             succeeded: feature?.success ?? false,
+            noticed: noticed?.secretIds ?? const {},
           );
     // Where people and things are: what the check decision read in the last
     // narration, then what this reply reports of its own.

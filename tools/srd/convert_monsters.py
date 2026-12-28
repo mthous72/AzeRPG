@@ -1,6 +1,7 @@
-"""Build AzeRPG's bundled monster list for story encounters.
+"""Build AzeRPG's bundled monster list for story encounters and passive Perception.
 
-Keeps only a name, size, type, challenge rating, armor class, hit points, saving throw bonuses, initiative bonus, the
+Keeps only a name, size, type, challenge rating, armor class, hit points, saving throw bonuses, initiative bonus,
+passive Perception, the
 attacks of one turn, damage resistances, immunities and vulnerabilities, the recharging attack that takes a saving throw
 and terrains for each creature: no other statistics and no text. The attacks are
 those of its Multiattack, or else the one that does the most damage on average, each as its name,
@@ -283,6 +284,8 @@ def main():
             "ac": creature["armor_class"], "hp": creature["hit_points"],
             "saves": [creature["saving_throws_all"][a] for a in SAVES], "terrains": found,
         }
+        if creature["passive_perception"]:
+            monster["perception"] = creature["passive_perception"]
         if creature["initiative_bonus"]:
             monster["initiative"] = creature["initiative_bonus"]
         monster.update(defenses(creature))

@@ -605,17 +605,14 @@ Fight _join(
   );
 }
 
-/// The numbers for a foe the story calls [name] and says is like [like]:
-/// those of the listed creature of either name, or of the weakest one whose
-/// name has it as a word (`Goblin` is a Goblin Warrior), trying the last word
-/// too (`scarred boar`). With none, the middle numbers of the creatures that
-/// are an ordinary fight at [level].
-_Stats _statsFor(
+/// The listed creature the story means by [name], or by [like]: the one of
+/// either name, or the weakest one whose name has it as a word (`Goblin` is a
+/// Goblin Warrior), trying the last word too (`scarred boar`). Null with none.
+SrdMonster? monsterCalled(
   String name,
+  List<SrdMonster> monsters, {
   String? like,
-  List<SrdMonster> monsters,
-  int level,
-) {
+}) {
   String clean(String text) => pyStrip(text).toLowerCase();
   final wanted = {
     for (final text in [?like, name]) clean(text),
@@ -625,15 +622,29 @@ _Stats _statsFor(
     SrdMonster? found;
     for (final monster in monsters) {
       final listed = monster.name.toLowerCase();
-      if (listed == word) return _Stats.of(monster);
+      if (listed == word) return monster;
       if (' $listed '.contains(' $word ') &&
           !listed.startsWith('swarm of ') &&
           (found == null || monster.challenge < found.challenge)) {
         found = monster;
       }
     }
-    if (found != null) return _Stats.of(found);
+    if (found != null) return found;
   }
+  return null;
+}
+
+/// The numbers for a foe the story calls [name] and says is like [like]:
+/// those of [monsterCalled]'s creature, or else the middle numbers of the
+/// creatures that are an ordinary fight at [level].
+_Stats _statsFor(
+  String name,
+  String? like,
+  List<SrdMonster> monsters,
+  int level,
+) {
+  final listed = monsterCalled(name, monsters, like: like);
+  if (listed != null) return _Stats.of(listed);
   final most = maxChallenge(0, level);
   final usual = [
     for (final monster in monsters)

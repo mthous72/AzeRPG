@@ -257,9 +257,11 @@ FeatureChanges setFeatures(
   String? placeId,
   String? tried,
   bool succeeded = false,
+  // The secrets passive Perception found before the action (#1127).
+  Set<String> noticed = const {},
 }) {
   final set = <PlaceFeature>[];
-  final done = <String>{if (succeeded) ?tried};
+  final done = <String>{...noticed, if (succeeded) ?tried};
   final rejected = <String>[];
   var opened = 0;
   final here = featuresAt(known, placeId);
@@ -301,6 +303,10 @@ FeatureChanges setFeatures(
       }
       if (tried != null) {
         throw const ProposalRejection('a lock or secret was tried this turn');
+      }
+      // Told of one just noticed, a story may set it again.
+      if (noticed.isNotEmpty) {
+        throw const ProposalRejection('a secret was noticed this turn');
       }
       final feature = _checked(fields, id: 'F${number + 1}', placeId: placeId);
       if ([...here, ...set].any(
