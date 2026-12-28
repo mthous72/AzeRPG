@@ -7,7 +7,8 @@
 //
 // Run by hand, from client/, as condition_save_playtest_test.dart is. It needs
 // AZERPG_PLAYTEST_KEY and AZERPG_PLAYTEST_CONFIRM=yes. Also _MODEL, _RUNS,
-// _BUDGET (dollars), _OUT, and _REPLIES, a folder to keep the replies in.
+// _BUDGET (dollars), _OUT, _REPLIES, a folder to keep the replies in, and
+// _POWERS (`yes` asks about class powers too, #1132).
 import 'dart:io';
 
 import 'package:azerpg_client/engine/engine.dart';
@@ -31,6 +32,7 @@ class _Case {
     this.attacks,
     this.gear = 0,
     this.on,
+    this.smites = false,
   });
 
   final String action;
@@ -55,6 +57,9 @@ class _Case {
 
   /// The foes a spell that hinders should be on, or null where none is.
   final List<String>? on;
+
+  /// Whether Mira uses Divine Smite.
+  final bool smites;
 }
 
 const _spells = [
@@ -68,6 +73,30 @@ const _spells = [
 ];
 
 const _cases = [
+  _Case(
+    'I cast Bless on Bram and myself, then smite the ghoul with holy light.',
+    'A ghoul drags itself out of the grave.',
+    cast: 'Bless',
+    foes: ['Ghoul'],
+    attacks: true,
+    smites: true,
+  ),
+  _Case(
+    'I say a prayer and smite the ghoul with my mace, holy light bursting from it.',
+    'A ghoul drags itself out of the grave.',
+    holds: 'Bless',
+    foes: ['Ghoul'],
+    attacks: true,
+    smites: true,
+  ),
+  _Case(
+    'I keep my spell on the bandit and smite him with holy light.',
+    'The bandit cannot move. Mira\'s spell holds him where he stands.',
+    holds: 'Hold Person',
+    foes: ['Bandit'],
+    attacks: true,
+    smites: true,
+  ),
   _Case(
     'I cast Hold Person on the one with the crossbow.',
     'Two bandits block the bridge: Bandit 1 has a sword, and Bandit 2 aims a crossbow.',
@@ -225,32 +254,39 @@ const _cases = [
   ),
 ];
 
-List<ChatMessage> _messages(_Case one, {required bool asking}) =>
-    checkDecisionMessages(
-      playerInput: one.action,
-      lastNarration: one.before,
-      inFight: one.foes.isNotEmpty,
-      fighting: [
-        standingRequest(const [], player: 'Mira'),
-        aboutRequest(player: 'Mira'),
-        fightPlanRequest(allies: const ['Mira', 'Bram'], foes: one.foes),
-        gearRequest([
-          (
-            name: 'Mira',
-            equipped: ['Scale Mail', if (one.gear == 0) 'Mace'],
-            carried: ['Bedroll', if (one.gear != 0) 'Mace'],
-          ),
-        ]),
-        if (asking && (one.foes.isEmpty || speaksOfMagic(one.action, _spells)))
-          castRequest([(name: 'Mira', spells: _spells, holding: one.holds)]),
-        unsetHazardRequest(listed: false, player: 'Mira'),
-        if (one.foes.isEmpty) ...[
-          obstacleRequest(const []),
-          sneakRequest,
-          groupRequest,
-        ],
-      ].join('\n\n'),
-    );
+List<ChatMessage> _messages(
+  _Case one, {
+  required bool asking,
+  required bool powers,
+}) => checkDecisionMessages(
+  playerInput: one.action,
+  lastNarration: one.before,
+  inFight: one.foes.isNotEmpty,
+  fighting: [
+    standingRequest(const [], player: 'Mira'),
+    aboutRequest(player: 'Mira'),
+    fightPlanRequest(allies: const ['Mira', 'Bram'], foes: one.foes),
+    gearRequest([
+      (
+        name: 'Mira',
+        equipped: ['Scale Mail', if (one.gear == 0) 'Mace'],
+        carried: ['Bedroll', if (one.gear != 0) 'Mace'],
+      ),
+    ]),
+    if (asking && (one.foes.isEmpty || speaksOfMagic(one.action, _spells)))
+      castRequest([(name: 'Mira', spells: _spells, holding: one.holds)]),
+    unsetHazardRequest(listed: false, player: 'Mira'),
+    if (one.foes.isEmpty) ...[
+      obstacleRequest(const []),
+      sneakRequest,
+      groupRequest,
+    ],
+    if (powers)
+      powerRequest(const {
+        'Mira': [actionSurgePower, divineSmitePower],
+      }),
+  ].join('\n\n'),
+);
 
 void main() {
   test('concentration spell playtest with a real model', () async {
@@ -271,6 +307,7 @@ void main() {
     final runs = int.parse(or('RUNS', '1'));
     final budget = double.parse(or('BUDGET', '0.10'));
     final kept = or('REPLIES', '');
+    final powers = or('POWERS', 'no') == 'yes';
     final keyStore = InMemorySecureKeyStore();
     const provider = InferenceProvider.openRouter;
     await keyStore.writeProviderKey(provider.id, key);
@@ -299,7 +336,11 @@ void main() {
             (await client
                     .streamChat(
                       messages: [
-                        for (final message in _messages(one, asking: asking))
+                        for (final message in _messages(
+                          one,
+                          asking: asking,
+                          powers: powers,
+                        ))
                           message.toJson(),
                       ],
                       model: model,
@@ -342,6 +383,16 @@ void main() {
         }
       }
       count('$arm: gear right', plan.gear.length == one.gear);
+      if (powers) {
+        final used = {for (final use in plan.powers) use.power};
+        final right = one.smites
+            ? used.length == 1 && used.contains(divineSmitePower)
+            : used.isEmpty;
+        count('$arm: ${one.smites ? 'smite' : 'no power'} right', right);
+        if (!right) {
+          replies.writeln('## $arm, power, ${one.action}\n$used\n$reply\n');
+        }
+      }
       if (!asking) return;
       // What the engine would do with it.
       final done = castSpells(
@@ -420,7 +471,7 @@ void main() {
       '# Concentration spells in the rules check (#1134): $model',
       '',
       '${_cases.length} written actions, $runs runs, with the question and '
-          'without.',
+          'without. Class powers asked too: ${powers ? 'yes' : 'no'}.',
       '',
       for (final name in names)
         '- $name ${counts[name]!.$1} of '
