@@ -1673,6 +1673,14 @@ class DeviceTurnEngine {
     // The turn's attacks are asked for in the same reply (#1081).
     final past = StoryLookup(existing);
     final foes = past.foes;
+    // Those who can be given orders (#1137): the main NPC and whoever has
+    // fought beside the player.
+    final followers = gameMaster
+        ? const <String>[]
+        : [
+            for (final name in {?context.npc?.name, ...?past.fight?.allies})
+              if (!down.contains(name)) name,
+          ];
     // Those a trap or hazard here could meet (#1128), the noticed ones found.
     final hazards = noticed?.hazardsAfter(past.hazardsHere) ?? past.hazardsHere;
     // The locks still shut here, and the secrets still hidden.
@@ -1754,6 +1762,9 @@ class DeviceTurnEngine {
         if (attitudes.isNotEmpty) swayRequest([...attitudes.keys]),
         if (powers.isNotEmpty) powerRequest(powers),
         if (attunable.isNotEmpty) attunementRequest(attunable),
+        // Only of an action that speaks to one, in a fight (#1137).
+        if (foes.isNotEmpty && speaksToCompanions(playerInput, followers))
+          companionOrderRequest(followers),
       ].join('\n\n'),
       inFight: foes.isNotEmpty,
       playerInput: playerInput,
