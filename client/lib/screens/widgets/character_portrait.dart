@@ -6,22 +6,43 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/campaigns/campaign_characters_service.dart'
     show CastPortrait;
+import '../../services/portraits/portrait_creator.dart';
 import '../../services/portraits/portrait_ref.dart';
 import '../../services/portraits/portrait_store.dart';
+import '../../services/reports/reply_report_service.dart';
 import '../../theme/storybook_theme.dart';
 
 /// Gives every page the device's portraits (#1365). Without it, pages show
 /// no portraits.
 class PortraitScope extends InheritedWidget {
-  const PortraitScope({required this.store, required super.child, super.key});
+  const PortraitScope({
+    required this.store,
+    required super.child,
+    this.creator,
+    this.reports,
+    super.key,
+  });
 
   final PortraitStore store;
 
+  /// Creates portraits with an image model (#1395). Null, as in offline
+  /// mode, hides **Create portrait**.
+  final PortraitCreator? creator;
+
+  /// Where a created picture is reported; null hides the button.
+  final ReplyReportService? reports;
+
+  static PortraitScope? scopeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PortraitScope>();
+
   static PortraitStore? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<PortraitScope>()?.store;
+      scopeOf(context)?.store;
 
   @override
-  bool updateShouldNotify(PortraitScope oldWidget) => store != oldWidget.store;
+  bool updateShouldNotify(PortraitScope oldWidget) =>
+      store != oldWidget.store ||
+      creator != oldWidget.creator ||
+      reports != oldWidget.reports;
 }
 
 /// The portrait [id] of [store]. An ID always means the same picture, so a

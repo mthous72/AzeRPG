@@ -301,6 +301,8 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
       store: _services.notices,
       child: PortraitScope(
         store: _services.portraits,
+        creator: _services.portraitCreator,
+        reports: _services.replyReports,
         child: MaterialApp(
           title: appTitle,
           theme: storybookTheme(),

@@ -46,14 +46,20 @@ const _unreadable = PortraitException('This picture cannot be read.');
 ///
 /// Null for a picture of one flat colour, such as the blank image of a card
 /// AzeRPG exported without a portrait. Throws a [PortraitException].
-Future<Uint8List?> preparePortrait(Uint8List bytes) async {
+///
+/// With [crop], only that part of the picture is kept: its edges as shares
+/// of the width and height, from 0 to 1.
+Future<Uint8List?> preparePortrait(Uint8List bytes, {ui.Rect? crop}) async {
   if (bytes.length > PortraitLimits.maxFileBytes) {
     throw const PortraitException('This picture is too large (limit 20 MB).');
   }
   if (!_isPicture(bytes)) {
     throw const PortraitException('Choose a PNG, JPEG, WebP or GIF picture.');
   }
-  final (pixels, width, height) = await _decode(bytes);
+  final (pixels, width, height) = await _decode(
+    bytes,
+    crop ?? const ui.Rect.fromLTWH(0, 0, 1, 1),
+  );
   if (_isFlat(pixels)) return null;
   return Isolate.run(() => _jpeg(pixels, width, height));
 }
@@ -119,9 +125,9 @@ bool isStoredPortrait(Uint8List bytes) {
 }
 
 /// Decodes [bytes] with the platform's decoder, which reads the size from
-/// the header first, onto parchment at the kept size: RGBA pixels, width
-/// and height.
-Future<(Uint8List, int, int)> _decode(Uint8List bytes) async {
+/// the header first, and puts its part [crop] onto parchment at the kept
+/// size: RGBA pixels, width and height.
+Future<(Uint8List, int, int)> _decode(Uint8List bytes, ui.Rect crop) async {
   ui.ImmutableBuffer? buffer;
   ui.ImageDescriptor? descriptor;
   ui.Codec? codec;
@@ -142,13 +148,16 @@ Future<(Uint8List, int, int)> _decode(Uint8List bytes) async {
     }
     final scale = math.min(
       1.0,
-      math.min(PortraitLimits.width / from, PortraitLimits.height / to),
+      math.min(
+        PortraitLimits.width / (from * crop.width),
+        PortraitLimits.height / (to * crop.height),
+      ),
     );
-    final width = math.max(1, (from * scale).round());
-    final height = math.max(1, (to * scale).round());
+    final width = math.max(1, (from * crop.width * scale).round());
+    final height = math.max(1, (to * crop.height * scale).round());
     codec = await descriptor.instantiateCodec(
-      targetWidth: width,
-      targetHeight: height,
+      targetWidth: math.max(1, (from * scale).round()),
+      targetHeight: math.max(1, (to * scale).round()),
     );
     source = (await codec.getNextFrame()).image;
     final recorder = ui.PictureRecorder();
@@ -157,11 +166,11 @@ Future<(Uint8List, int, int)> _decode(Uint8List bytes) async {
       ..drawRect(box, ui.Paint()..color = const ui.Color(0xFFF3E9D2))
       ..drawImageRect(
         source,
-        ui.Rect.fromLTWH(
-          0,
-          0,
-          source.width.toDouble(),
-          source.height.toDouble(),
+        ui.Rect.fromLTRB(
+          crop.left * source.width,
+          crop.top * source.height,
+          crop.right * source.width,
+          crop.bottom * source.height,
         ),
         box,
         ui.Paint()..filterQuality = ui.FilterQuality.medium,
@@ -221,4 +230,14 @@ bool _has(Uint8List bytes, int at, List<int> expected) {
     if (bytes[at + i] != expected[i]) return false;
   }
   return true;
+}
+
+/// The width of [jpeg], a prepared portrait, for each unit of its height.
+Future<double> pictureAspect(Uint8List jpeg) async {
+  final buffer = await ui.ImmutableBuffer.fromUint8List(jpeg);
+  final descriptor = await ui.ImageDescriptor.encoded(buffer);
+  final aspect = descriptor.width / descriptor.height;
+  descriptor.dispose();
+  buffer.dispose();
+  return aspect;
 }
