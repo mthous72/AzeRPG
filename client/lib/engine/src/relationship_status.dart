@@ -624,66 +624,54 @@ bool isRelationshipMilestone(
 /// turns.
 const relationshipEdge = 0.05;
 
-/// The band the journal counts a relationship as being in, and the warmest it
-/// has been in, both as [RelationshipBand.rank]s.
-typedef _Standing = ({int band, int warmest});
+/// Where the journal has a relationship (#1148), saved beside the NPC's state.
+/// It is saved, and not worked out from the update history, because that
+/// history is cut in a long campaign, is missing from some imported states,
+/// and holds IDs and sources a model wrote.
+class RelationshipStanding {
+  const RelationshipStanding({
+    required this.band,
+    required this.warmest,
+    required this.score,
+  });
 
-/// [from] after the score became [score]. A band warmer than any before
-/// counts at once, as [isRelationshipMilestone] has it; any other only
-/// [relationshipEdge] past its edge.
-_Standing _standingAfter(_Standing from, double score) {
-  int rank(double score) => RelationshipBand.rank(RelationshipBand.of(score));
-  final reached = rank(score);
-  if (reached > from.warmest) return (band: reached, warmest: reached);
-  final up = rank(score - relationshipEdge);
-  final down = rank(score + relationshipEdge);
-  return (
-    band: up > from.band
-        ? up
-        : down < from.band
-        ? down
-        : from.band,
-    warmest: from.warmest,
-  );
-}
-
-/// Where the relationship in [state] stands, from its update history. Where
-/// the player set it, or a story started it, counts at once.
-_Standing _standing(NpcState? state, String playerName) {
-  final uncertain = RelationshipBand.rank(RelationshipBand.uncertain);
-  _Standing at(double? score) {
-    final band = RelationshipBand.rank(RelationshipBand.of(score));
-    return (band: band, warmest: band > uncertain ? band : uncertain);
-  }
-
-  _Standing? standing;
-  for (final proposal in state?.updateHistory ?? const []) {
-    final score = _scoreIn(proposal, playerName);
-    if (score == null) continue;
-    final before = standing ?? at(null);
-    if (proposal.source == 'player') {
-      final set = at(score);
-      standing = (
-        band: set.band,
-        warmest: set.warmest > before.warmest ? set.warmest : before.warmest,
-      );
-    } else {
-      standing = _standingAfter(before, score);
+  /// The standing [json] holds, or null when it is not one.
+  static RelationshipStanding? read(Object? json) => switch (json) {
+    {
+      'band': final String band,
+      'warmest': final String warmest,
+      'score': final num score,
     }
-  }
-  return standing ?? at(playerScore(state?.relationships, playerName));
-}
+        when RelationshipBand.values.contains(band) &&
+            RelationshipBand.values.contains(warmest) =>
+      RelationshipStanding(
+        band: band,
+        warmest: warmest,
+        score: score.toDouble(),
+      ),
+    _ => null,
+  };
 
-/// The score about [playerName] that [proposal] recorded, or null.
-double? _scoreIn(NpcStateUpdateProposal proposal, String playerName) {
-  final relationships = proposal.updates['relationships'];
-  return relationships is Map
-      ? playerScore(relationships.cast<String, Object?>(), playerName)
-      : null;
+  /// The band the journal counts the relationship as being in.
+  final String band;
+
+  /// The warmest band it has been in.
+  final String warmest;
+
+  /// The score when this was saved. Another score in the state means that it
+  /// was changed outside a turn, as when the player sets the relationship.
+  final double score;
+
+  Map<String, dynamic> toJson() => {
+    'band': band,
+    'warmest': warmest,
+    'score': score,
+  };
 }
 
 /// What a turn that moved the relationship from [before] to [after] was for
-/// the journal (#1148), or null when it was no turning point:
+/// the journal (#1148), and the standing to save with [after]. [saved] is the
+/// one saved with [before]. The event is null when it was no turning point:
 ///
 /// - [JournalEventType.relationshipMilestone]: see [isRelationshipMilestone];
 /// - [JournalEventType.relationshipSetback]: it fell to a colder band;
@@ -691,29 +679,53 @@ double? _scoreIn(NpcStateUpdateProposal proposal, String playerName) {
 ///   that is no milestone, such as one it had fallen from.
 ///
 /// The last two need the score to be [relationshipEdge] past the band's edge.
-String? relationshipTurningPoint(
+({String? event, RelationshipStanding? standing}) relationshipTurningPoint(
   NpcState? before,
   NpcState? after,
-  String playerName,
-) {
-  if (after == null) return null;
-  if (isRelationshipMilestone(before, after, playerName)) {
-    return JournalEventType.relationshipMilestone;
-  }
-  final from = _standing(before, playerName);
-  final known = {
-    for (final proposal in before?.updateHistory ?? const []) proposal.id,
-  };
-  // Only what the turn added: the older history may have been cut.
-  var to = from;
-  for (final proposal in after.updateHistory) {
-    if (known.contains(proposal.id)) continue;
-    final score = _scoreIn(proposal, playerName);
-    if (score != null) to = _standingAfter(to, score);
-  }
-  if (to.band < from.band) return JournalEventType.relationshipSetback;
-  if (to.band > from.band) return JournalEventType.relationshipRecovery;
-  return null;
+  String playerName, {
+  RelationshipStanding? saved,
+}) {
+  final score = playerScore(after?.relationships, playerName);
+  if (score == null) return (event: null, standing: null);
+  int rank(double? score) => RelationshipBand.rank(RelationshipBand.of(score));
+
+  final was = playerScore(before?.relationships, playerName);
+  final from =
+      saved != null && was != null && (saved.score - was).abs() <= _moved
+      ? RelationshipBand.rank(saved.band)
+      : rank(was);
+  final warmest = [
+    RelationshipBand.rank(warmestBand(before, playerName)),
+    rank(was),
+    if (saved != null) RelationshipBand.rank(saved.warmest),
+  ].reduce((a, b) => a > b ? a : b);
+
+  final reached = rank(score);
+  final up = rank(score - relationshipEdge);
+  final down = rank(score + relationshipEdge);
+  final milestone =
+      reached > warmest && isRelationshipMilestone(before, after, playerName);
+  final to = milestone
+      ? reached
+      : up > from
+      ? up
+      : down < from
+      ? down
+      : from;
+  return (
+    event: milestone
+        ? JournalEventType.relationshipMilestone
+        : to < from
+        ? JournalEventType.relationshipSetback
+        : to > from
+        ? JournalEventType.relationshipRecovery
+        : null,
+    standing: RelationshipStanding(
+      band: RelationshipBand.values[to],
+      warmest: RelationshipBand.values[to > warmest ? to : warmest],
+      score: score,
+    ),
+  );
 }
 
 /// The status line of a relationship campaign: how [npcName] feels about

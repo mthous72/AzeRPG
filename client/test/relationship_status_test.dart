@@ -276,15 +276,55 @@ void main() {
     const setback = JournalEventType.relationshipSetback;
     const recovery = JournalEventType.relationshipRecovery;
 
-    /// What each of [scores] after the first [played] was.
-    List<String?> points(List<double> scores, {int played = 0}) => [
-      for (var i = played; i < scores.length; i++)
-        relationshipTurningPoint(
-          i == 0 ? null : history(scores.sublist(0, i)),
-          history(scores.sublist(0, i + 1)),
+    /// Plays [turns], each a change of the state, from [state] with [saved]:
+    /// what each turn was, then the state and standing it ended with.
+    (List<String?>, NpcState, RelationshipStanding?) run(
+      NpcState state,
+      List<NpcState Function(NpcState)> turns, {
+      RelationshipStanding? saved,
+    }) {
+      final events = <String?>[];
+      for (final turn in turns) {
+        final after = turn(state);
+        final (:event, :standing) = relationshipTurningPoint(
+          state,
+          after,
           'Ari',
-        ),
-    ];
+          saved: saved,
+        );
+        events.add(event);
+        state = after;
+        // As it is saved and read back.
+        saved = RelationshipStanding.read(
+          jsonDecode(jsonEncode(standing?.toJson())),
+        );
+      }
+      return (events, state, saved);
+    }
+
+    NpcState Function(NpcState) scored(
+      double score, {
+      String? id,
+      String source = 'llm',
+    }) =>
+        (state) => const NpcStateEngine().apply(
+          state,
+          NpcStateUpdateProposal.validate({
+            'id': ?id,
+            'updates': {
+              'relationships': {'Ari': score},
+            },
+            'source': source,
+            'reason': 'A turn.',
+            'status': 'approved',
+          }),
+        );
+
+    final fresh = NpcState.validate({'character_id': 'npc'});
+
+    /// What each of [scores] after the first [played] was.
+    List<String?> points(List<double> scores, {int played = 0}) =>
+        run(fresh, [for (final s in scores) scored(s)]).$1.sublist(played);
 
     test('is a fall from close to wary', () {
       expect(points([0.6, -0.3], played: 1), [setback]);
@@ -326,40 +366,80 @@ void main() {
     test('is not a move inside a band, or a turn without one', () {
       expect(points([0.3, 0.2], played: 1), [null]);
       final same = history([0.6]);
-      expect(relationshipTurningPoint(same, same, 'Ari'), isNull);
-      expect(relationshipTurningPoint(null, null, 'Ari'), isNull);
+      expect(relationshipTurningPoint(same, same, 'Ari').event, isNull);
+      expect(relationshipTurningPoint(null, null, 'Ari').event, isNull);
     });
 
-    test('is read from a state kept without its history', () {
-      final before = NpcState.validate({
+    test('is right in a campaign whose history was cut (#577)', () {
+      final hover = [
+        for (var i = 0; i < maxUpdateHistory + 10; i++) i.isEven ? 0.51 : 0.52,
+      ];
+      final quiet = [for (final _ in hover) null];
+      expect(points([0.6, 0.44, ...hover, 0.44], played: 1), [
+        setback,
+        ...quiet,
+        null, // it never recovered, so it is no second fall
+      ]);
+      expect(points([0.6, 0.44, ...hover, 0.56], played: 1), [
+        setback,
+        ...quiet,
+        recovery,
+      ]);
+    });
+
+    test('is counted from an imported score with no history', () {
+      final imported = NpcState.validate({
         'character_id': 'npc',
         'relationships': {'Ari': 0.7},
       });
-      expect(relationshipTurningPoint(before, history([0.3]), 'Ari'), setback);
-      expect(relationshipTurningPoint(before, history([0.6]), 'Ari'), isNull);
+      expect(
+        run(imported, [
+          for (final s in [0.47, 0.44, 0.40, 0.56]) scored(s),
+        ]).$1,
+        // The return is no first time: it began close.
+        [null, setback, null, recovery],
+      );
+    });
+
+    test('is not hidden by a source a model wrote', () {
+      expect(
+        run(fresh, [
+          scored(0.5),
+          scored(0.48, source: 'player'),
+          scored(0.44),
+        ]).$1,
+        [milestone, null, setback],
+      );
+    });
+
+    test('is not hidden by an ID a model used before', () {
+      expect(
+        run(fresh, [scored(0.6, id: pid(1)), scored(0.3, id: pid(1))]).$1,
+        [milestone, setback],
+      );
     });
 
     test('is counted from where the player set the relationship', () {
+      final (_, close, saved) = run(fresh, [scored(0.6)]);
       final set = setRelationshipBand(
-        history([0.6]),
+        close,
         'npc',
         'Ari',
         RelationshipBand.wary,
       );
-      NpcState turn(double score) => const NpcStateEngine().apply(
-        set,
-        NpcStateUpdateProposal.validate({
-          'updates': {
-            'relationships': {'Ari': score},
-          },
-          'source': 'model',
-          'reason': 'A turn.',
-          'status': 'approved',
-        }),
+      List<String?> then(double score) =>
+          run(set, [scored(score)], saved: saved).$1;
+      expect(then(-0.3), [null]);
+      expect(then(-0.6), [setback]);
+      expect(then(0.0), [recovery]);
+    });
+
+    test('is worked out from the score when what is saved is unreadable', () {
+      expect(RelationshipStanding.read(null), isNull);
+      expect(
+        RelationshipStanding.read({'band': 'fond', 'warmest': 'x', 'score': 1}),
+        isNull,
       );
-      expect(relationshipTurningPoint(set, turn(-0.3), 'Ari'), isNull);
-      expect(relationshipTurningPoint(set, turn(-0.6), 'Ari'), setback);
-      expect(relationshipTurningPoint(set, turn(0.0), 'Ari'), recovery);
     });
 
     test('is marked in the journal', () {
@@ -506,6 +586,15 @@ void main() {
           't2': JournalEventType.relationshipRecovery,
         },
       );
+
+      // Undo puts back where the journal had it, beside the state.
+      Future<String?> band() async => (await state.relationshipStanding(
+        campaignId,
+        'npc-$campaignId',
+      ))?.band;
+      expect(await band(), RelationshipBand.wary);
+      expect(await provider.undoLastTurn(campaignId), isNotNull);
+      expect(await band(), RelationshipBand.hostile);
     });
 
     test('shows the relationship with no move after a quiet turn', () async {

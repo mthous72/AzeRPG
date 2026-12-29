@@ -461,7 +461,9 @@ In a relationship campaign the player can follow the relationship while playing
   relationship"), and a climb to a warmer band that is no milestone, such as one it had fallen
   from, is `relationship_recovery` ("The relationship is mending", #1148). Those two need the score
   to be 0.05 past the band's edge, so a relationship at an edge is not marked every few turns.
-  The player setting the relationship marks nothing. A turn that finishes a beat of the arc stays
+  Where the journal has each relationship is saved on the NPC state's row
+  (`relationship_standing`, beside `state`), so it does not depend on the update history, which is
+  cut in a long campaign. The player setting the relationship marks nothing. A turn that finishes a beat of the arc stays
   `beat_finished`.
 
 A player's relationship campaign can follow up to two more of its NPCs (#1158), chosen on the

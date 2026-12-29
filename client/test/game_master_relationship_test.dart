@@ -399,6 +399,39 @@ void main() {
       );
     });
 
+    test('the second feeling is still saved when its history is full '
+        '(#1148)', () async {
+      final id = await create();
+      final store = EngineStateStore(database);
+      var state = NpcState.validate({'character_id': 'b'});
+      for (var i = 0; i <= maxUpdateHistory + 5; i++) {
+        state = const NpcStateEngine().apply(
+          state,
+          NpcStateUpdateProposal.validate({
+            'updates': {
+              'relationships': {'Edrin': i.isEven ? -0.1 : -0.12},
+            },
+            'source': 'llm',
+            'reason': 'A turn.',
+            'status': 'approved',
+          }),
+        );
+      }
+      await store.saveNpcState(id, state);
+      final provider = direct([
+        _reply('Mara turns away.', [_maraAboutEdrin(-0.25)]),
+      ]);
+      await play(provider, id, 't1');
+      expect(
+        (await store.npcState(id, 'b'))!.relationships['Edrin'],
+        closeTo(-0.25, 1e-9),
+      );
+      expect(
+        jsonEncode(await database.list(EngineTables.journalEntries)),
+        contains(JournalEventType.relationshipSetback),
+      );
+    });
+
     test('an adventure story shows no relationship lines', () async {
       final id = await create(partner: null);
       final provider = direct([_reply('Edrin looks up.')]);
