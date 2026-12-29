@@ -51,6 +51,7 @@ import 'places/places_service.dart';
 import 'portraits/portrait_cleaner.dart';
 import 'portraits/portrait_creator.dart';
 import 'portraits/portrait_store.dart';
+import 'portraits/scene_writer.dart';
 import 'places/story_map_builder.dart';
 import 'portable/campaign_porter.dart';
 import 'portable/safety_copies.dart';
@@ -708,6 +709,9 @@ class AppServices {
             campaignId: campaignId,
             logger: DiagnosticLogger(sink: turnEvents.sink),
           )
+        : null,
+    scenes: mode == ProviderMode.direct
+        ? SceneWriter(LocalTurnRepository(database), modelRouter)
         : null,
     logger: DiagnosticLogger(sink: turnEvents.sink),
   );

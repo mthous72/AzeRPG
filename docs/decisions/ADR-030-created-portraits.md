@@ -17,8 +17,13 @@ say.
 - **OpenRouter only, with the player's own key.** The key goes to OpenRouter alone (ADR-014). Two
   models are offered, the best two of three compared in #982: Muse Image 2 (the default) and FLUX 3.1.
 - **The prompt comes from the card, in code.** It takes the appearance, age, species, class and pronouns
-  and adds one fixed style. No model writes it. The player sees and can change every word, also the line
-  added with a reference.
+  and adds one fixed style. The player sees and can change every word, also the line added with a reference.
+- **In a campaign the story picks the scene.** When the page opens from a character of a campaign, the model
+  that campaign uses for character cards (its story model unless the player chose another) reads the last
+  two turns and describes the pose, framing and place in a few sentences, which replace "head and shoulders,
+  simple background". It is told to leave out gore and anything sexual. The image service gets that
+  description, not the turns. Code, not the model, decides whether the turns name the character: a small model
+  put an absent character in another's place. Without a scene, or with the switch off, it is a plain portrait.
 - **One tap, one paid request.** The price is read from OpenRouter's price list and shown first; with no
   price, nothing can be created. A failed request is never repeated by the app, as it may have been charged.
 - **The current portrait is sent only when the player turns that on**, for one picture at a time. The page
@@ -33,7 +38,9 @@ say.
 
 ## Alternatives considered
 
-- **A story model writes the prompt:** another charge and wait, and the card already says it.
+- **A model writes the whole prompt:** the card already says how the character looks. Only the scene needs one.
+- **Preset poses and scenes:** the player would choose what the story already says.
+- **The turns sent to the image service as they are:** long, and more of the story than the picture needs.
 - **A player's own image server:** no fee per picture, but Google Play's rules need control of the model.
   It can follow for the other builds.
 - **Creating pictures by themselves during play:** the player could not see each charge coming.

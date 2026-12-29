@@ -30,10 +30,10 @@ const portraitReferenceLine =
 
 const _framing =
     'Character portrait, head and shoulders, filling the frame, simple '
-    'background.';
+    'background, warm light. One character only.';
 const _style =
-    'Style: painterly storybook illustration, visible brushwork, warm light. '
-    'One character only. No text, no lettering, no border.';
+    'Style: painterly storybook illustration, visible brushwork. '
+    'No text, no lettering, no border.';
 
 /// A labelled line of a card: `Species: Orc`, `- **Class:** Bard`.
 String _label(String names, String text) =>
@@ -116,6 +116,31 @@ String portraitPrompt(Map<String, dynamic> character) {
     _looks(character),
     _style,
   ].where((part) => part.isNotEmpty).join('\n\n');
+}
+
+/// The paragraph that says what a picture of [character] shows: [scene], or
+/// a plain portrait without one.
+String _framingFor(Map<String, dynamic> character, String? scene) {
+  if (scene == null) return _framing;
+  final name = jsonText(character['name']).trim();
+  return 'Scene: $scene The main figure is ${name.isEmpty ? 'the character' : name}, '
+      'described below, shown once.';
+}
+
+/// [prompt] for [character] with the scene [from] changed to [to], where
+/// null is a plain portrait. The rest, which the player may have changed,
+/// stays.
+String withScene(
+  String prompt,
+  Map<String, dynamic> character, {
+  required String? from,
+  required String? to,
+}) {
+  final old = _framingFor(character, from);
+  final next = _framingFor(character, to);
+  return prompt.contains(old)
+      ? prompt.replaceFirst(old, next)
+      : '$next\n\n$prompt';
 }
 
 /// [prompt] with [portraitReferenceLine], or without it.

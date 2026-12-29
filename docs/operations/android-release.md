@@ -148,7 +148,8 @@ In this order, with a tick and date when done:
    - Playing sends the prompt, which holds story and character text, to the provider the campaign
      uses with the player's own key: OpenRouter, a paid provider (Anthropic, OpenAI, xAI), a
      catalog provider or the player's own server. A custom server may be reached over plain http.
-   - **Create portrait** (#1395) sends the prompt, which describes a character, to OpenRouter and the
+   - **Create portrait** (#1395) sends the last two turns to the campaign's text provider, which describes
+     the scene. It sends the prompt, which describes the character and that scene, to OpenRouter and the
      image model's maker (Meta or Black Forest Labs) with the player's own key, and the character's
      current portrait when the player turns that on. A report of a created picture holds the prompt only
      if the player includes it.

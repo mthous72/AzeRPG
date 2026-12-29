@@ -30,6 +30,7 @@ class CreatePortraitPage extends StatefulWidget {
     required this.character,
     this.current,
     this.reports,
+    this.currentScene,
     super.key,
   });
 
@@ -44,6 +45,10 @@ class CreatePortraitPage extends StatefulWidget {
 
   /// Where a picture is reported; null hides the button.
   final ReplyReportService? reports;
+
+  /// Works out from the last turns of the story what the character is doing
+  /// and where, or null when they do not say; null outside a campaign.
+  final Future<String?> Function(Map<String, dynamic> character)? currentScene;
 
   @override
   State<CreatePortraitPage> createState() => _CreatePortraitPageState();
@@ -67,6 +72,13 @@ class _CreatePortraitPageState extends State<CreatePortraitPage> {
   final _resultKey = GlobalKey();
   PortraitModel _model = portraitModels.first;
   bool _useCurrent = false;
+
+  /// The scene in the prompt, or null for a plain portrait.
+  String? _scene;
+  bool _readingScene = false;
+
+  /// Why there is no scene.
+  String? _sceneNote;
 
   /// Whether an OpenRouter key is saved; null until it is read.
   bool? _hasKey;
@@ -103,7 +115,56 @@ class _CreatePortraitPageState extends State<CreatePortraitPage> {
     }
     if (!mounted) return;
     setState(() => _hasKey = hasKey);
-    if (hasKey) await _loadPrice();
+    if (!hasKey) return;
+    if (_scene == null) unawaited(_readScene());
+    await _loadPrice();
+  }
+
+  /// Puts what the story shows now in the prompt. Without a scene the
+  /// prompt stays a plain portrait.
+  Future<void> _readScene() async {
+    final read = widget.currentScene;
+    if (read == null || _readingScene) return;
+    setState(() {
+      _readingScene = true;
+      _sceneNote = null;
+    });
+    String? scene;
+    String? note;
+    try {
+      scene = await read(widget.character);
+      if (scene == null) {
+        note =
+            'The last two turns do not name this character, so this is a '
+            'plain portrait.';
+      }
+    } catch (error) {
+      note = describeFailure('The story could not be read', error);
+    }
+    if (!mounted) return;
+    setState(() {
+      _readingScene = false;
+      _sceneNote = note;
+      if (scene != null) _putScene(scene);
+    });
+  }
+
+  void _putScene(String? scene) {
+    _prompt.text = withScene(
+      _prompt.text,
+      widget.character,
+      from: _scene,
+      to: scene,
+    );
+    _scene = scene;
+  }
+
+  void _setScene(bool use) {
+    if (use) {
+      unawaited(_readScene());
+    } else {
+      setState(() => _putScene(null));
+    }
   }
 
   Future<void> _loadPrice() async {
@@ -320,16 +381,36 @@ class _CreatePortraitPageState extends State<CreatePortraitPage> {
         ),
         const SizedBox(height: StorybookSpacing.medium),
       ],
+      if (widget.currentScene != null && _hasKey == true) ...[
+        SwitchListTile(
+          key: const Key('portrait-use-scene'),
+          contentPadding: EdgeInsets.zero,
+          value: _scene != null || _readingScene,
+          onChanged: _creating || _readingScene ? null : _setScene,
+          title: const Text('Show what is happening now'),
+          subtitle: Text(
+            _readingScene
+                ? 'Reading the last two turns…'
+                : _sceneNote ??
+                      'Your story model picks the pose and place from the '
+                          'last two turns.',
+            key: const Key('portrait-scene-note'),
+          ),
+        ),
+        const SizedBox(height: StorybookSpacing.small),
+      ],
       TextField(
         key: const Key('portrait-prompt'),
         controller: _prompt,
-        enabled: !_creating,
+        enabled: !_creating && !_readingScene,
         minLines: 6,
         maxLines: 14,
         maxLength: maxPortraitPrompt,
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           labelText: 'Prompt',
-          helperText: 'Written from the card. Change anything you like.',
+          helperText: _scene == null
+              ? 'Written from the card. Change anything you like.'
+              : 'Written from the story and card. Change anything.',
           helperMaxLines: 2,
         ),
       ),
@@ -411,7 +492,8 @@ class _CreatePortraitPageState extends State<CreatePortraitPage> {
         alignment: AlignmentDirectional.centerStart,
         child: FilledButton(
           key: const Key('portrait-create'),
-          onPressed: _creating || price == null || _hasKey != true
+          onPressed:
+              _creating || _readingScene || price == null || _hasKey != true
               ? null
               : _create,
           child: Text(

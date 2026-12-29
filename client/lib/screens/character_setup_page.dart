@@ -91,8 +91,13 @@ class CharacterSetupPage extends StatefulWidget {
     this.levelUp = false,
     this.engineRules = EngineRules.standard,
     this.pickPicture,
+    this.currentScene,
     super.key,
   });
+
+  /// What the character is doing now in the campaign's story, for a created
+  /// portrait (#1395); null outside a campaign.
+  final Future<String?> Function(Map<String, dynamic> character)? currentScene;
 
   /// Picks a picture for the portrait (#1365); the platform's picker when
   /// null.
@@ -413,6 +418,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
           character: _formCharacter,
           current: current,
           reports: scope.reports,
+          currentScene: widget.currentScene,
         ),
       ),
     );

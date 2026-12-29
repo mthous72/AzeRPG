@@ -81,6 +81,7 @@ void main() {
     bool portrait = false,
     Object? age = 30,
     String description = 'A tall sailor with red hair.',
+    Future<String?> Function(Map<String, dynamic>)? currentScene,
   }) async {
     // Kept by a build without the check.
     final (plain, folder) = tempPortraits();
@@ -175,6 +176,7 @@ void main() {
               narrative: true,
               initial: character,
               attachLabel: 'Save character',
+              currentScene: currentScene,
             ),
           ),
         ),
@@ -442,5 +444,53 @@ void main() {
     await tester.pumpAndSettle();
     await reach(tester, find.byKey(const Key('choose-portrait')));
     expect(find.byKey(const Key('create-portrait')), findsNothing);
+  });
+
+  testWidgets('in a campaign the prompt shows what is happening now', (
+    tester,
+  ) async {
+    var reads = 0;
+    await open(
+      tester,
+      currentScene: (character) async {
+        reads++;
+        expect(character['name'], 'Mara Vale');
+        return 'She hauls a rope on a storm-tossed deck.';
+      },
+    );
+    await shot(tester, 'scene-1');
+    expect(paid, isEmpty);
+    await tapButton(tester, 'portrait-use-scene');
+    await tester.pumpAndSettle();
+    String prompt() => tester
+        .widget<TextField>(find.byKey(const Key('portrait-prompt')))
+        .controller!
+        .text;
+    expect(prompt(), contains('head and shoulders'));
+    await tapButton(tester, 'portrait-use-scene');
+    await tester.pumpAndSettle();
+    expect(prompt(), contains('storm-tossed deck'));
+    expect(reads, 2);
+    await makeOne(tester);
+    expect(paid.single['prompt'], contains('storm-tossed deck'));
+  });
+
+  testWidgets('with no scene it is a plain portrait, and says why', (
+    tester,
+  ) async {
+    Future<String?> Function() next = () async => null;
+    await open(tester, currentScene: (_) => next());
+    expect(find.textContaining('do not name this character'), findsOneWidget);
+    expect(find.textContaining('head and shoulders'), findsWidgets);
+    next = () async => throw const InferenceException(
+      'The provider is busy.',
+      code: 'provider_unavailable',
+    );
+    await tapButton(tester, 'portrait-use-scene');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('The provider is busy.'), findsOneWidget);
+    await shot(tester, 'scene-2');
+    await makeOne(tester);
+    expect(paid, hasLength(1));
   });
 }

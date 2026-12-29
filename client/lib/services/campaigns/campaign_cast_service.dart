@@ -1,3 +1,4 @@
+import '../portraits/scene_writer.dart';
 import '../../engine/engine.dart'
     show
         EngineValueError,
@@ -146,6 +147,7 @@ class CampaignCastService {
     this._campaignGenerator,
     this._campaignRepairer,
     this._campaignLorebookSuggester,
+    this.scenes,
     DiagnosticLogger logger = const DiagnosticLogger(),
   }) : _cardPlaces = CardPlacesCopier(_database, logger: logger),
        cards = CampaignCards(_database, logger: logger);
@@ -189,6 +191,10 @@ class CampaignCastService {
   final CardRepairer? Function(String campaignId)? _campaignRepairer;
   final LorebookSuggester? Function(String campaignId)?
   _campaignLorebookSuggester;
+
+  /// Works out what a picture shows from the last turns (#1395); null in
+  /// offline mode.
+  final SceneWriter? scenes;
 
   /// [generator] for [campaignId]'s NPCs: with the campaign's choice for
   /// character cards (#446) when one is given.
