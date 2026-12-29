@@ -88,3 +88,37 @@ class FeatPicker extends StatelessWidget {
       ),
   ];
 }
+
+/// The Fighting Styles the classes give (#1348).
+class StylePicker extends StatelessWidget {
+  const StylePicker({super.key, required this.builder, required this.rules});
+
+  final CharacterSheetBuilder builder;
+  final SrdRules rules;
+
+  @override
+  Widget build(BuildContext context) {
+    final chosen = builder.fightingStyles;
+    final most = fightingStyleAllowance(builder.sheet);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Fighting Style: ${chosen.length} of $most chosen.'),
+        Wrap(
+          spacing: StorybookSpacing.small,
+          children: [
+            for (final key in pickableStyles)
+              FilterChip(
+                key: Key('style-$key'),
+                label: Text(featName(key, rules)),
+                selected: chosen.contains(key),
+                onSelected: chosen.contains(key) || chosen.length < most
+                    ? (_) => builder.toggleStyle(key)
+                    : null,
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}

@@ -29,6 +29,31 @@ const pickableFeats = [
   grapplerFeat,
 ];
 
+const archeryStyle = 'archery';
+const defenseStyle = 'defense';
+const greatWeaponStyle = 'great-weapon-fighting';
+
+/// The Fighting Styles that can be picked (#1348). Two-Weapon Fighting is
+/// left out, the engine rolling no off-hand attack.
+const pickableStyles = [archeryStyle, defenseStyle, greatWeaponStyle];
+
+/// How many Fighting Styles [sheet]'s classes give (SRD 5.2.1,
+/// `classes.md`): a Champion a second at level 7.
+int fightingStyleAllowance(CharacterSheet sheet) => [
+  for (final one in sheet.classes)
+    switch (one.classKey) {
+      'fighter' => one.subclass == 'champion' && one.level >= 7 ? 2 : 1,
+      'paladin' || 'ranger' => one.level >= 2 ? 1 : 0,
+      _ => 0,
+    },
+].fold(0, (a, b) => a + b);
+
+/// Whether [sheet] fights in the style [key], which its classes must still
+/// give it.
+bool hasStyle(CharacterSheet? sheet, String key) =>
+    sheet != null &&
+    sheet.fightingStyles.take(fightingStyleAllowance(sheet)).contains(key);
+
 /// The key of the feat [sheet]'s background gives, or null. A background's
 /// feat may name a choice, as in `Magic Initiate (Cleric)`.
 String? backgroundFeatKey(CharacterSheet sheet, SrdRules? rules) {

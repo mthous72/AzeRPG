@@ -6,8 +6,10 @@ import '../../engine/engine.dart'
     show
         AbilityMethod,
         CharacterSheet,
+        fightingStyleAllowance,
         EngineRules,
         cutText,
+        pickableStyles,
         MechanicalState,
         PyRandom,
         SheetFeat,
@@ -353,6 +355,29 @@ class CharacterSheetBuilder extends ChangeNotifier {
       _improvementAllowance -
       2 * sheet.feats.length -
       improvements.values.fold(0, (a, b) => a + b);
+
+  /// The Fighting Styles chosen, as many as the classes give (#1348).
+  List<String> get fightingStyles =>
+      sheet.fightingStyles.take(fightingStyleAllowance(sheet)).toList();
+
+  /// Takes or gives back the Fighting Style [key]. Nothing changes when no
+  /// more may be taken.
+  void toggleStyle(String key) {
+    final list = fightingStyles;
+    if (!list.remove(key)) {
+      if (list.length >= fightingStyleAllowance(sheet) ||
+          !pickableStyles.contains(key)) {
+        return;
+      }
+      list.add(key);
+    }
+    if (list.isEmpty) {
+      _json.remove('fighting_styles');
+    } else {
+      _json['fighting_styles'] = list;
+    }
+    notifyListeners();
+  }
 
   /// The feats taken in place of an Ability Score Improvement (#1136).
   List<SheetFeat> get feats => sheet.feats;
