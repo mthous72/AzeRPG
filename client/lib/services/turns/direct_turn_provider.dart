@@ -147,6 +147,10 @@ class DirectTurnProvider implements TurnProvider, UsesProvider, ShopProvider {
   }
 
   @override
+  Future<List<({String id, String name})>> newcomers(String campaignId) async =>
+      await _store?.newcomers(campaignId) ?? const [];
+
+  @override
   Future<void> playAs(String campaignId, String characterId) async =>
       _store?.playAs(campaignId, characterId);
 

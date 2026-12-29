@@ -762,6 +762,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
     characters: services.campaignCharactersService,
     playStyle: services.playStyleService,
     levelUps: services.levelUpService,
+    campaignStore: services.campaignStore,
     arcs: services.arcService,
     contentLimits: services.contentLimitsService,
     houseRules: services.houseRulesService,

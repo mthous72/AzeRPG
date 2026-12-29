@@ -577,6 +577,9 @@ abstract interface class UsesProvider {
   /// What the turn [turnId] uses, or nothing with null.
   void chooseUse(String turnId, ItemUse? use);
 
+  /// The saved player characters who could take over (#1330).
+  Future<List<({String id, String name})>> newcomers(String campaignId);
+
   /// Carries on as [characterId] after the player's character died (#1330).
   Future<void> playAs(String campaignId, String characterId);
 }
