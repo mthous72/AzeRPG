@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/engine.dart' show CampaignType;
+
 import '../explicit_feature.dart';
 import '../engine/engine.dart'
     show characterSheetKey, characterSheetOf, cutText;
@@ -165,6 +167,28 @@ class _EditorForm extends StatelessWidget {
     );
     if (remove) editor.removeSheet();
   }
+
+  /// What kind of story the character is for (#1367). Automatic goes by the
+  /// campaigns that use it, else by the card.
+  List<Widget> _kindSection(BuildContext context) => [
+    const _Heading('Story type'),
+    Wrap(
+      spacing: StorybookSpacing.small,
+      children: [
+        for (final (value, label) in const [
+          (null, 'Automatic'),
+          (CampaignType.adventure, 'Adventure'),
+          (CampaignType.relationship, 'Relationship'),
+        ])
+          ChoiceChip(
+            key: Key('kind-${value ?? 'automatic'}'),
+            label: Text(label),
+            selected: editor.kind == value,
+            onSelected: enabled ? (_) => editor.kind = value : null,
+          ),
+      ],
+    ),
+  ];
 
   List<Widget> _sheetSection(BuildContext context) {
     final build = onBuildSheet;
@@ -351,6 +375,7 @@ class _EditorForm extends StatelessWidget {
           maxLines: 3,
         ),
         if (!editor.narrative) ...[
+          ..._kindSection(context),
           ..._sheetSection(context),
           const _Heading('Mechanics'),
           const Text('Leave a field blank if the card does not use it.'),
