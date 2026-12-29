@@ -2458,7 +2458,11 @@ class DeviceTurnEngine {
           shown: shown,
           turnId: id,
           env: env,
-          parsed: (narration: reply.narration, proposals: proposals),
+          parsed: (
+            // As the stream put names back in what was shown (#1406).
+            narration: nameTaggedSubjects(reply.narration, context.speakerCast),
+            proposals: proposals,
+          ),
           onDropped: (_) => envelopesRejected++,
         ),
         campaign,

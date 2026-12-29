@@ -120,6 +120,7 @@ export 'src/stall.dart';
 export 'src/starting_prompts.dart';
 export 'src/story_details.dart';
 export 'src/story_map.dart';
+export 'src/speaker_tag_names.dart';
 export 'src/speaker_tags.dart';
 export 'src/story_summary.dart';
 export 'src/timestamp.dart';
