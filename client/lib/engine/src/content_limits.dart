@@ -9,6 +9,7 @@
 library;
 
 import 'py_text.dart';
+import 'sexual_content.dart' show nonSexualRule;
 
 /// Whether this build offers Explicit mode (#676). Set at build time with
 /// `--dart-define=AZERPG_EXPLICIT_MODE=false` for a store build that cannot
@@ -235,9 +236,15 @@ const heatPlayerCharacterRule =
 
 /// [instructions] followed by [adultsOnlyRule] (#1049), for the model
 /// requests other than a turn or an outline that write character or story
-/// text.
-String withAdultsOnlyRule(String instructions) =>
-    '$instructions\n\n$adultsOnlyRule';
+/// text. A build without Explicit mode (#251) adds [nonSexualRule].
+String withAdultsOnlyRule(
+  String instructions, {
+  bool explicitModeAllowed = explicitModeBuild,
+}) => [
+  instructions,
+  adultsOnlyRule,
+  if (!explicitModeAllowed) nonSexualRule,
+].join('\n\n');
 
 /// The protected safety-layer text for [limits]. [adultsOnlyRule] is always
 /// part of it; with no limits stored ([limits] null) it is all there is.

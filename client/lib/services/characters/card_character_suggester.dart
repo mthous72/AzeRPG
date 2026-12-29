@@ -58,12 +58,15 @@ class ModelCardCharacterSuggester implements CardCharacterSuggester {
     try {
       final task = await _models.forDefaults(ModelTask.characters);
       final String reply;
+      final message = cardCharactersMessage(card);
       try {
+        task.client.checkFillText(message);
         reply = await task.client.generate(
           model: task.modelOrDefault,
           systemPrompt: withAdultsOnlyRule(cardCharactersInstructions),
-          userMessage: cardCharactersMessage(card),
+          userMessage: message,
         );
+        task.client.allowedFill(reply);
       } on InferenceException catch (error) {
         // A free limit's message names the provider's limits (#448).
         throw await task.explain(error);

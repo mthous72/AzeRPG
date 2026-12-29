@@ -5,7 +5,13 @@ import 'package:flutter/foundation.dart' show protected;
 import 'package:http/http.dart' as http;
 
 import '../engine/engine.dart'
-    show ChatMessage, hasExplicitContent, sexualContentCode, sexualReplyMessage;
+    show
+        ChatMessage,
+        hasExplicitContent,
+        hasSexualizedContent,
+        sexualContentCode,
+        sexualFillMessage,
+        sexualReplyMessage;
 import 'campaign_prompt_settings.dart'
     show defaultMaxOutputTokens, defaultModel, defaultTemperature;
 import 'inference_client.dart'
@@ -108,6 +114,24 @@ abstract class ChatClient {
   @protected
   String allowedReply(String reply) =>
       refusesSexualContent && hasExplicitContent(reply)
+      ? throw sexualContent
+      : reply;
+
+  /// Throws when [text], what a tool that fills in a card or a campaign would
+  /// send, is sexual in content or tone and this build allows none.
+  void checkFillText(String text) {
+    if (refusesSexualContent && hasSexualizedContent(text)) {
+      throw const InferenceException(
+        sexualFillMessage,
+        code: sexualContentCode,
+      );
+    }
+  }
+
+  /// [reply] to such a tool, or [sexualContent] when it is sexual in content
+  /// or tone: it would be saved, and set the tone of the story.
+  String allowedFill(String reply) =>
+      refusesSexualContent && hasSexualizedContent(reply)
       ? throw sexualContent
       : reply;
 

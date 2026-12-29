@@ -304,11 +304,12 @@ List<String> lorebookTexts(LorebookRead? book) => [
     '${entry.name}. ${entry.keys.join(', ')}. ${entry.content}',
 ];
 
-/// An import refused by the age rules (#1333).
+/// An import refused by the age rules (#1333), or for sexual content in a
+/// build that allows none (#251).
 class UnsafeImportException implements Exception {
-  const UnsafeImportException();
+  const UnsafeImportException([this.message = unsafeImportMessage]);
 
-  String get message => unsafeImportMessage;
+  final String message;
 
   @override
   String toString() => 'UnsafeImportException';

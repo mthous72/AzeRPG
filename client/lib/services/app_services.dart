@@ -92,6 +92,7 @@ import 'speech/speech_server_clip_source.dart';
 import 'speech/speech_service.dart';
 import 'speech/story_voices_service.dart';
 import 'settings/story_text_size_store.dart';
+import 'content_guard.dart';
 import 'whats_new/whats_new.dart';
 import 'settings/theme_choice_store.dart';
 import 'usage/usage_log.dart';
@@ -105,7 +106,7 @@ import 'turn_stream_client.dart';
 class AppServices {
   AppServices({
     required this.mode,
-    required this.database,
+    required LocalDatabaseApi database,
     SecureKeyStore? keyStore,
     http.Client? httpClient,
     this.timeouts = NetworkTimeouts.standard,
@@ -113,7 +114,8 @@ class AppServices {
     this._updateChecker,
     this._usageLogFile,
     this._reportAddress = reportAddress,
-  }) : keyStore = keyStore ?? FlutterSecureKeyStore(),
+  }) : database = explicitModeAvailable ? database : GuardedDatabase(database),
+       keyStore = keyStore ?? FlutterSecureKeyStore(),
        _ownsHttpClient = httpClient == null,
        httpClient = httpClient ?? http.Client();
 
@@ -128,7 +130,8 @@ class AppServices {
 
   final ProviderMode mode;
 
-  /// The app's database: campaigns, characters, turns and settings.
+  /// The app's database: campaigns, characters, turns and settings. A build
+  /// without Explicit mode saves no sexual content in it ([GuardedDatabase]).
   final LocalDatabaseApi database;
 
   /// Where each provider's key is kept (#444).

@@ -73,6 +73,7 @@ class OpenRouterCharacterGenerator implements CharacterGenerator {
         : await _models.forCampaign(id, ModelTask.characters);
     final String raw;
     try {
+      task.client.checkFillText(concept);
       raw = await task.client.generateStructured(
         schema: _schema,
         model: task.modelOrDefault,
@@ -82,6 +83,7 @@ class OpenRouterCharacterGenerator implements CharacterGenerator {
         userMessage:
             'Create a $role character from this concept: ${concept.trim()}',
       );
+      task.client.allowedFill(raw);
     } on InferenceException catch (error) {
       // A free limit's message names the provider's limits (#448).
       throw await task.explain(error);

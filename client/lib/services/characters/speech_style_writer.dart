@@ -86,12 +86,15 @@ Future<String> requestSpeechStyle(
   Map<String, dynamic> character,
 ) async {
   final String reply;
+  final message = speechStyleMessage(character);
   try {
+    task.client.checkFillText(message);
     reply = await task.client.generate(
       model: task.modelOrDefault,
       systemPrompt: withAdultsOnlyRule(speechStyleInstructions),
-      userMessage: speechStyleMessage(character),
+      userMessage: message,
     );
+    task.client.allowedFill(reply);
   } on InferenceException catch (error) {
     // A free limit's message names the provider's limits (#448).
     throw await task.explain(error);

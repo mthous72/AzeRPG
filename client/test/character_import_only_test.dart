@@ -281,6 +281,19 @@ void main() {
       if (raw != null) expect(find.textContaining(raw), findsNothing);
     }
 
+    testWidgets('a card refused for its content says so', (tester) async {
+      final bytes = utf8.encode(
+        jsonEncode({'name': 'Mia', 'description': 'Age: 15. Tags: nsfw.'}),
+      );
+      await pumpImportOnly(
+        tester,
+        files: [PickedFile(name: 'a.json', size: bytes.length, bytes: bytes)],
+      );
+      expect(find.textContaining('This file was not imported'), findsOneWidget);
+      expect(find.text(ImportProblem.unreadable.message), findsNothing);
+      expect(find.text('Use this character'), findsNothing);
+    });
+
     testWidgets('the picker opens without a tap', (tester) async {
       await pumpImportOnly(tester, files: [jsonFile('Mara')]);
       expect(picks, 1);

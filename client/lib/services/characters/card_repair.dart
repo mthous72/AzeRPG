@@ -246,21 +246,24 @@ class OpenRouterCardRepairer implements CardRepairer, SpeechStyleWriter {
     final task = id == null
         ? await _models.forDefaults(ModelTask.characters)
         : await _models.forCampaign(id, ModelTask.characters);
+    final message = cardRepairMessage(
+      fields: fields,
+      diagnostics: diagnostics,
+      warnings: warnings,
+      slot: slot,
+      narrative: narrative,
+    );
     final String reply;
     try {
+      task.client.checkFillText(message);
       reply = await task.client.generate(
         model: task.modelOrDefault,
         systemPrompt: withAdultsOnlyRule(
           cardRepairInstructionsFor(CardField.repairable(narrative: narrative)),
         ),
-        userMessage: cardRepairMessage(
-          fields: fields,
-          diagnostics: diagnostics,
-          warnings: warnings,
-          slot: slot,
-          narrative: narrative,
-        ),
+        userMessage: message,
       );
+      task.client.allowedFill(reply);
     } on InferenceException catch (error) {
       // A free limit's message names the provider's limits (#448).
       throw await task.explain(error);

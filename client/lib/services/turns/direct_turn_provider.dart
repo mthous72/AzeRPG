@@ -356,6 +356,13 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
     if (playsNone && hasExplicitContent(playerInput)) {
       throw sexual(sexualInputMessage);
     }
+    // What the reply is written from, too: a card saved before the app
+    // checked it is not sent.
+    if (playsNone) {
+      if (await store.sexualProblem(campaignId) case final problem?) {
+        throw sexual(problem);
+      }
+    }
     final Sx5Framework sx5;
     try {
       sx5 = await _sx5.load();

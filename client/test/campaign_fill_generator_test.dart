@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:azerpg_client/engine/engine.dart'
+    show explicitModeBuild, nonSexualRule, sexualContentCode;
 import 'package:azerpg_client/services/app_services.dart';
 import 'package:azerpg_client/services/provider_mode.dart';
 import 'package:azerpg_client/services/campaign_prompt_settings.dart';
@@ -70,6 +72,38 @@ void main() {
       }),
     ),
     campaignId: id,
+  );
+
+  // The router's clients take the build's answer (#251): run with
+  // --dart-define=AZERPG_EXPLICIT_MODE=false.
+  test(
+    'a store build fills from no sexual card, and uses no sexual reply',
+    skip: explicitModeBuild ? 'needs a build without it' : false,
+    () async {
+      final refused = throwsA(
+        isA<InferenceException>().having(
+          (error) => error.code,
+          'code',
+          sexualContentCode,
+        ),
+      );
+      await expectLater(
+        generator().fillEmpty(
+          cards: const [
+            {'role': 'npc', 'name': 'Mara', 'description': 'A lewd innkeeper'},
+          ],
+          fields: const {},
+        ),
+        refused,
+      );
+      expect(requests, isEmpty);
+      reply = jsonEncode({...answer, 'story_tone': 'Sensual and seductive'});
+      await expectLater(
+        generator().fillEmpty(cards: cards, fields: const {}),
+        refused,
+      );
+      expect(requests.single.body, contains(nonSexualRule));
+    },
   );
 
   test('one card fills all seven fields with the chosen default provider and model', () async {

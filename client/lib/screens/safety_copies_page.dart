@@ -4,6 +4,7 @@ import '../services/portable/campaign_bundle.dart';
 import '../services/portable/safety_copies.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
+import '../services/user_messages.dart' show describeFailure;
 import 'widgets/confirm_dialog.dart';
 
 /// Asks whether to go on with [action] without a safety copy (#562), after
@@ -76,8 +77,11 @@ class _SafetyCopiesPageState extends State<SafetyCopiesPage> {
           'device could not be kept. ${error.message}';
     } on BundleException catch (error) {
       message = error.message;
-    } catch (_) {
-      message = 'Could not bring it back. Nothing was changed. Try again.';
+    } catch (error) {
+      message = describeFailure(
+        'Could not bring it back. Nothing was changed',
+        error,
+      );
     }
     if (!mounted) return;
     setState(() {
