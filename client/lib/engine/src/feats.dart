@@ -54,6 +54,53 @@ bool hasStyle(CharacterSheet? sheet, String key) =>
     sheet != null &&
     sheet.fightingStyles.take(fightingStyleAllowance(sheet)).contains(key);
 
+/// The weapons whose mastery property the engine rolls (#1348, SRD 5.2.1
+/// `equipment.md`). Cleave, Push, Slow and Nick need places, movement or
+/// an off-hand attack, which it does not track.
+const weaponMasteries = {
+  'glaive': 'graze',
+  'greatsword': 'graze',
+  'flail': 'sap',
+  'longsword': 'sap',
+  'mace': 'sap',
+  'morningstar': 'sap',
+  'spear': 'sap',
+  'war-pick': 'sap',
+  'battleaxe': 'topple',
+  'lance': 'topple',
+  'maul': 'topple',
+  'quarterstaff': 'topple',
+  'trident': 'topple',
+  'blowgun': 'vex',
+  'dart': 'vex',
+  'hand-crossbow': 'vex',
+  'handaxe': 'vex',
+  'pistol': 'vex',
+  'rapier': 'vex',
+  'shortbow': 'vex',
+  'shortsword': 'vex',
+};
+
+/// How many weapons' masteries [sheet]'s classes let it use (SRD 5.2.1,
+/// `classes.md`, Weapon Mastery).
+int weaponMasteryAllowance(CharacterSheet sheet) => [
+  for (final one in sheet.classes)
+    switch (one.classKey) {
+      'barbarian' => one.level >= 10 ? 4 : (one.level >= 4 ? 3 : 2),
+      'fighter' =>
+        one.level >= 16 ? 6 : (one.level >= 10 ? 5 : (one.level >= 4 ? 4 : 3)),
+      'paladin' || 'ranger' || 'rogue' => 2,
+      _ => 0,
+    },
+].fold(0, (a, b) => a + b);
+
+/// The mastery property [sheet] uses with the weapon [key], or null.
+String? masteryOf(CharacterSheet? sheet, String key) =>
+    sheet != null &&
+        sheet.weaponMasteries.take(weaponMasteryAllowance(sheet)).contains(key)
+    ? weaponMasteries[key]
+    : null;
+
 /// The key of the feat [sheet]'s background gives, or null. A background's
 /// feat may name a choice, as in `Magic Initiate (Cleric)`.
 String? backgroundFeatKey(CharacterSheet sheet, SrdRules? rules) {

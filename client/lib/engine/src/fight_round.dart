@@ -502,6 +502,9 @@ int initiativeBonusOf(FighterSheet fighter, SrdRules? rules) {
   return dexterity + (first?.level(sheet.level).proficiencyBonus ?? 0);
 }
 
+/// The mark of one whose next attack a mastery hinders (#1348).
+const _sapped = 'sapped';
+
 /// How one attack is made.
 class _Form {
   const _Form({
@@ -528,7 +531,17 @@ class _Form {
     this.charge,
     this.least = 1,
     this.style = '',
+    this.mastery,
+    this.ability = 0,
+    this.masteryDc = 0,
   });
+
+  /// The weapon's mastery property in use (#1348).
+  final String? mastery;
+
+  /// The ability modifier of the attack, and the save its mastery asks.
+  final int ability;
+  final int masteryDc;
 
   /// What a lower damage die counts as (Great Weapon Fighting, #1348).
   final int least;
@@ -570,6 +583,9 @@ class _Form {
     charge: charge,
     least: least,
     style: style,
+    mastery: mastery,
+    ability: ability,
+    masteryDc: masteryDc,
   );
 
   /// Whether it is an attack using Strength, which a Rage adds to (#1132).
@@ -591,6 +607,9 @@ class _Form {
     charge: charge,
     least: least,
     style: style,
+    mastery: mastery,
+    ability: ability,
+    masteryDc: masteryDc,
     ranged: ranged,
     precise: precise,
     slot: slot,
@@ -1008,6 +1027,53 @@ FightRound rollRound(
     changed.add(key);
   }
 
+  void mark(String key, String condition) {
+    final one = now[key]!;
+    if (one.state.conditions.contains(condition)) return;
+    now[key] = one.withState(
+      one.state.copyWith({
+        'conditions': [...one.state.conditions, condition],
+      }),
+    );
+    changed.add(key);
+  }
+
+  // What a hit does with the weapon's mastery (#1348).
+  void mastered(String from, String to, _Form form, {required bool hurt}) {
+    if (form.mastery == null || !up(to)) return;
+    final who = now[from]!;
+    final target = now[to]!;
+    switch (form.mastery) {
+      case 'sap':
+        mark(to, _sapped);
+        rolls.add('Sap: ${target.name} attacks next with disadvantage.');
+      case 'vex' when hurt:
+        mark(to, 'vexed by ${who.name}');
+        rolls.add(
+          'Vex: ${who.name} attacks ${target.name} next with advantage.',
+        );
+      case 'topple' when !_has(target, 'prone'):
+        final save = switch (foes[to]) {
+          final foe? =>
+            foe.saves.elementAtOrNull(checkAbilities.indexOf('constitution')) ??
+                0,
+          null => switch (sheets[to]?.stats) {
+            final stats? =>
+              stats.save('constitution') ?? stats.modifier('constitution'),
+            null => 0,
+          },
+        };
+        final die = random.randint(1, 20);
+        final saved = die + save >= form.masteryDc;
+        rolls.add(
+          'Topple: ${target.name} rolls $die ${_plus(save)} = ${die + save} '
+          'against ${form.masteryDc} and '
+          '${saved ? 'stays up' : 'falls prone'}.',
+        );
+        if (!saved) mark(to, 'prone');
+    }
+  }
+
   void attack(
     String from,
     List<String> targets,
@@ -1123,9 +1189,15 @@ FightRound rollRound(
         continue;
       }
       final far = form.thrownOrShot && named(plan.longRange, from);
+      // What a mastery left on the attacker or the target (#1348).
+      final vexed = 'vexed by ${who.name}';
+      final sapped = now[from]!.state.conditions.contains(_sapped);
+      final opened = target.state.conditions.contains(vexed);
       final edge = _edge(
         who,
         target,
+        helped: opened,
+        hindered: sapped,
         ranged: form.ranged || far,
         far: far,
         grappler: hasFeat(sheets[from]?.sheet, grapplerFeat, rules),
@@ -1133,6 +1205,8 @@ FightRound rollRound(
       if (form.weapon && !form.ranged && !far && target.creature) {
         (swung[to] ??= {})[from] = form;
       }
+      if (sapped) shed(from, _sapped);
+      if (opened) shed(to, vexed.toLowerCase());
       final first = random.randint(1, 20);
       final second = edge == 0 ? first : random.randint(1, 20);
       final die = edge > 0 ? math.max(first, second) : math.min(first, second);
@@ -1165,6 +1239,11 @@ FightRound rollRound(
               : ', with disadvantage'}';
       if (!hit) {
         harm(to, 0, '$roll, a miss.');
+        // Graze: the ability modifier all the same.
+        if (form.mastery == 'graze' && form.ability > 0) {
+          final (grazed, why) = taken(to, form.ability, form.type);
+          harm(to, grazed, 'Graze: $grazed ${form.type} damage.$why');
+        }
         continue;
       }
       var amount = form.damage.roll(
@@ -1246,6 +1325,7 @@ FightRound rollRound(
         left + more,
         '$roll, ${critical ? 'a critical hit' : 'a hit'} for $dealt$savage$sneak$rage$smite.$why$also',
       );
+      mastered(from, to, form, hurt: left + more > 0);
     }
   }
 
@@ -2341,11 +2421,14 @@ int _edge(
   required bool ranged,
   bool far = false,
   bool grappler = false,
+  bool helped = false,
+  bool hindered = false,
 }) {
   bool any(MechanicalCharacter one, List<String> keys) =>
       keys.any((key) => _has(one, key));
   final prone = _has(target, 'prone');
   final better =
+      helped ||
       any(who, const ['invisible']) ||
       // Grappler: advantage against the one they hold (#1136).
       (grappler && isGrappledBy(target.state, who.name)) ||
@@ -2359,6 +2442,7 @@ int _edge(
       ]) ||
       (prone && !ranged);
   final worse =
+      hindered ||
       far ||
       isGrappledAwayFrom(who.state, target.name) ||
       any(who, const [
@@ -2563,7 +2647,11 @@ _Form _formOf(
         !weapon.ranged &&
         weapon.properties.contains('Two-Handed') &&
         hasStyle(fighter.sheet, greatWeaponStyle);
+    final key = _weaponItem(name, rules)?.key;
     return _Form(
+      mastery: key == null ? null : masteryOf(fighter.sheet, key),
+      ability: modifier,
+      masteryDc: 8 + modifier + proficiency,
       least: great ? 3 : 1,
       style: [
         if (archery) ', Archery +2 included',
@@ -2740,21 +2828,24 @@ bool _hasSpell(CharacterSheet? sheet, String wanted) =>
     false;
 
 /// The listed weapon that [name] is, or is a kind of (`+1 Longsword`).
-SrdWeapon? _weapon(String name, SrdRules? rules) {
+SrdWeapon? _weapon(String name, SrdRules? rules) =>
+    _weaponItem(name, rules)?.weapon;
+
+SrdItem? _weaponItem(String name, SrdRules? rules) {
   final plain = name.toLowerCase();
   if (plain.isEmpty) return null;
   SrdItem? best;
   for (final item in rules?.items ?? const <SrdItem>[]) {
     if (item.weapon == null) continue;
     final listed = item.name.toLowerCase();
-    if (listed == plain) return item.weapon;
+    if (listed == plain) return item;
     // The longest name wins: a longbow is no bow of another kind.
     if (' $plain '.contains(' $listed ') &&
         (best == null || listed.length > best.name.length)) {
       best = item;
     }
   }
-  return best?.weapon;
+  return best;
 }
 
 /// How [who] casts the spell [wanted] names, or null when it is no spell of

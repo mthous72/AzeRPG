@@ -66,6 +66,27 @@ void main() {
     expect(checkSheet(result!, rules), isEmpty);
   });
 
+  testWidgets('a fighter chooses a style and masteries (#1348)', (
+    tester,
+  ) async {
+    CharacterSheet? result;
+    final initial = CharacterSheet.validate(
+      sheetJson(level: 3, subclass: 'champion'),
+    );
+    await open(tester, (sheet) => result = sheet, initial: initial);
+
+    for (final key in ['style-archery', 'mastery-maul']) {
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(const Key('use-sheet')));
+    await tester.pumpAndSettle();
+
+    expect(result?.fightingStyles, ['archery']);
+    expect(result?.weaponMasteries, ['maul']);
+  });
+
   testWidgets('a level-up opens at the next level and returns that sheet', (
     tester,
   ) async {

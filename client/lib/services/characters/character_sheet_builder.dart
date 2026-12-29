@@ -10,6 +10,8 @@ import '../../engine/engine.dart'
         EngineRules,
         cutText,
         pickableStyles,
+        weaponMasteries,
+        weaponMasteryAllowance,
         MechanicalState,
         PyRandom,
         SheetFeat,
@@ -375,6 +377,29 @@ class CharacterSheetBuilder extends ChangeNotifier {
       _json.remove('fighting_styles');
     } else {
       _json['fighting_styles'] = list;
+    }
+    notifyListeners();
+  }
+
+  /// The weapons whose mastery is used, as many as the classes allow
+  /// (#1348).
+  List<String> get masteries =>
+      sheet.weaponMasteries.take(weaponMasteryAllowance(sheet)).toList();
+
+  /// Takes or gives back the mastery of the weapon [key].
+  void toggleMastery(String key) {
+    final list = masteries;
+    if (!list.remove(key)) {
+      if (list.length >= weaponMasteryAllowance(sheet) ||
+          !weaponMasteries.containsKey(key)) {
+        return;
+      }
+      list.add(key);
+    }
+    if (list.isEmpty) {
+      _json.remove('weapon_masteries');
+    } else {
+      _json['weapon_masteries'] = list;
     }
     notifyListeners();
   }
