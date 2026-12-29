@@ -59,7 +59,7 @@ String? revivalSpell(Object? using) {
 }
 
 bool _hasSpell(FighterSheet by, String spell) =>
-    by.sheet?.knownSpells.any(
+    by.sheet?.castableSpells.any(
       (one) => skillKey(one.spell) == skillKey(spell),
     ) ??
     false;
