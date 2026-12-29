@@ -79,11 +79,24 @@ class FeatPicker extends StatelessWidget {
               selected: one.skills.contains(skill.key),
               onSelected:
                   one.skills.contains(skill.key) ||
-                      (one.skills.length < skilledSkillCount &&
+                      (one.skills.length + one.tools.length <
+                              skilledSkillCount &&
                           !builder.sheet.allSkills.contains(skill.key))
                   ? (_) => builder.toggleFeatSkill(index, skill.key)
                   : null,
             ),
+          for (final tool in builder.rules.items)
+            if (tool.category == 'tools')
+              FilterChip(
+                key: Key('feat-$index-${tool.key}'),
+                label: Text(tool.name),
+                selected: one.tools.contains(tool.key),
+                onSelected:
+                    one.tools.contains(tool.key) ||
+                        one.skills.length + one.tools.length < skilledSkillCount
+                    ? (_) => builder.toggleFeatTool(index, tool.key)
+                    : null,
+              ),
         ],
       ),
   ];

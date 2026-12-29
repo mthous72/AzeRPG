@@ -169,6 +169,24 @@ void main() {
       expect(at('Ari').join(), contains('with advantage'));
       expect(at('Bo').join(), isNot(contains('with advantage')));
     });
+
+    test('Grappler punches and grabs, once a turn', () {
+      List<String> punch(List<Map<String, dynamic>> feats) => roll(
+        const [(attacker: 'Ari', target: 'Wolf', using: 'punch')],
+        foes: [wolf('Wolf', armorClass: 1)],
+        sheets: {
+          'player': CharacterSheet.validate({
+            ...built('criminal').json,
+            'feats': feats,
+          }),
+        },
+      ).rolls;
+      final grabs = punch([
+        {'feat': 'grappler', 'ability': 'strength'},
+      ]).where((line) => line.contains('tries to grapple'));
+      expect(grabs, hasLength(1));
+      expect(punch(const []).join(), isNot(contains('tries to grapple')));
+    });
   });
 
   test('every listed attack and spell can be rolled', () {

@@ -829,6 +829,8 @@ FightRound rollRound(
   final sneaked = <String>{};
   // Savage Attacker is once a turn too (#1136).
   final savaged = <String>{};
+  // Those whose Grappler has punched and grabbed this turn (#1364).
+  final grabbed = <String>{};
   // Peerless Aim is once a turn (#1364).
   final aimedTrue = <String>{};
   final spent = <String, bool>{};
@@ -1372,6 +1374,25 @@ FightRound rollRound(
         '$roll, ${critical ? 'a critical hit' : 'a hit'} for $dealt$savage$sneak$rage$smite$overwhelming.$why$also',
       );
       mastered(from, to, form, hurt: left + more > 0);
+      // Punch and Grab: the damage and the grapple on one Unarmed Strike,
+      // once a turn (SRD 5.2.1, `feats.md`).
+      if (form.name == _unarmedName &&
+          up(to) &&
+          !_has(now[to]!, 'grappled') &&
+          hasFeat(sheets[from]?.sheet, grapplerFeat, rules) &&
+          grabbed.add(from)) {
+        contest(
+          from,
+          to,
+          _Form(
+            name: 'grapple',
+            damage: const Dice(0, 1),
+            type: '',
+            contest: 'grappled',
+            dc: 8 + form.toHit!,
+          ),
+        );
+      }
     }
   }
 
@@ -2739,7 +2760,8 @@ _Form _formOf(
     // A monk's own strikes are a choice beside the weapons they carry.
     if (martial != null) unarmed,
   ];
-  if (martial != null && _unarmedWords.hasMatch(wanted)) return unarmed;
+  // Anyone may punch or kick, whatever they carry (#1364).
+  if (_unarmedWords.hasMatch(wanted)) return unarmed;
   // The weapon they would have used has nothing to fire.
   final dry = empty.where((one) {
     final name = one.$1.toLowerCase();

@@ -489,12 +489,27 @@ class CharacterSheetBuilder extends ChangeNotifier {
     final list = [..._featJson];
     final skills = [...feats[index].skills];
     if (!skills.remove(key)) {
-      if (skills.length >= skilledSkillCount || sheet.allSkills.contains(key)) {
+      if (skills.length + feats[index].tools.length >= skilledSkillCount ||
+          sheet.allSkills.contains(key)) {
         return;
       }
       skills.add(key);
     }
     list[index] = {...list[index], 'skills': skills};
+    _setFeats(list);
+  }
+
+  /// Gives or takes back a tool of the Skilled feat at [index] (#1364).
+  void toggleFeatTool(int index, String key) {
+    final list = [..._featJson];
+    final tools = [...feats[index].tools];
+    if (!tools.remove(key)) {
+      if (tools.length + feats[index].skills.length >= skilledSkillCount) {
+        return;
+      }
+      tools.add(key);
+    }
+    list[index] = {...list[index], 'tools': tools};
     _setFeats(list);
   }
 
