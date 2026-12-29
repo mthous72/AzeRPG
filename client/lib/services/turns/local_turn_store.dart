@@ -1,6 +1,7 @@
 import '../../engine/engine.dart'
     show Campaign, EngineEnv, encounterWasRequested;
 import '../campaigns/campaign_cards.dart';
+import '../content_guard.dart' show sexualCampaignProblem;
 import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../engine_campaign.dart' as engine_campaign show engineCampaignOf;
@@ -111,6 +112,16 @@ class LocalTurnStore {
     Map<String, dynamic>? campaign,
     Object? id,
   ) => CampaignCards(_database).cardIn(campaign, id);
+
+  /// Why [campaignId], whose stored row is [row], may not be played where no sexual content is allowed,
+  /// or null (see [sexualCampaignProblem]).
+  Future<String?> sexualProblem(String campaignId, Map<String, dynamic> row) =>
+      sexualCampaignProblem(
+        _database,
+        campaignId,
+        row: row,
+        explicitModeAllowed: false,
+      );
 
   /// The narration of the turn in [existing] already saved as [turnId], as
   /// the event to replay, or null when there is none. A retry of a turn

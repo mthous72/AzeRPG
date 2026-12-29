@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/portable/campaign_bundle.dart';
 import '../../services/portable/campaign_porter.dart';
 import '../../services/portable/safety_copies.dart';
+import '../../services/user_messages.dart' show describeFailure;
 import '../resume_campaign_page.dart' show ImportConflictDialog;
 import '../safety_copies_page.dart' show confirmWithoutSafetyCopy;
 import 'messages.dart';
@@ -161,10 +162,10 @@ Future<bool> restoreFromBackup(
       );
     }
     return true;
-  } catch (_) {
+  } catch (error) {
     if (context.mounted) {
       context.showMessage(
-        'The restore failed and nothing was changed. Try again.',
+        describeFailure('The restore failed and nothing was changed', error),
       );
     }
     return false;

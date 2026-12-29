@@ -1,5 +1,6 @@
 import '../campaigns/campaign_cards.dart';
 import '../../engine/engine.dart';
+import '../content_guard.dart' show sexualCampaignProblem;
 import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../engine_state_store.dart';
@@ -182,6 +183,14 @@ class StoryMapBuilder {
     Map<String, Object?> fields,
   ) async {
     final campaign = await _campaign(campaignId);
+    if (await sexualCampaignProblem(
+          _database,
+          campaignId,
+          explicitModeAllowed: explicitModeAllowed,
+        )
+        case final problem?) {
+      throw StoryMapException(problem, code: sexualContentCode);
+    }
     final List<JournalItem> journal;
     try {
       journal = await _journal.load(campaignId);

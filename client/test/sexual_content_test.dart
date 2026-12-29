@@ -261,6 +261,30 @@ void main() {
       expect(requests, 0);
     });
 
+    test('sends nothing from a card already saved with it', () async {
+      final npc = (await database.get('characters', 'npc-c'))!;
+      await database.put('characters', 'npc-c', {
+        ...npc,
+        'extensions': {'scenario': 'A lewd evening with {{user}}.'},
+      });
+      final (_, error) = await play('We talk.', ['Hello.']);
+      expect(
+        error,
+        isA<TurnStreamException>()
+            .having((error) => error.code, 'code', sexualContentCode)
+            .having(
+              (error) => error.message,
+              'message',
+              contains("Mara's card has sexual content (scenario)"),
+            ),
+      );
+      expect(requests, 0);
+      final (_, direct) = await play('We talk.', [
+        'Hello.',
+      ], explicitModeAllowed: true);
+      expect(direct, isNull);
+    });
+
     test('never shows the sentence, and saves nothing', () async {
       final (shown, error) = await play('We talk.', [
         '{"narration":"The room is quiet. ',

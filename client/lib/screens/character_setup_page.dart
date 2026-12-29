@@ -952,6 +952,12 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         content: upload.content,
         sourceName: source.sourceName,
       );
+    } on UnsafeImportException catch (error) {
+      if (mounted) {
+        _showProblem(null);
+        setState(() => _error = error.message);
+      }
+      return;
     } catch (_) {
       if (mounted) _showProblem(ImportProblem.unreadable);
       return;
@@ -986,8 +992,9 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     if (problem == null) await _reviewLorebook(compact: true, suggest: true);
   }
 
-  /// Shows why the picked file cannot be used, in place of any review.
-  void _showProblem(ImportProblem problem) {
+  /// Shows why the picked file cannot be used, in place of any review. Null
+  /// only clears what is shown.
+  void _showProblem(ImportProblem? problem) {
     setState(() {
       _problem = problem;
       _reviewing = false;
