@@ -581,6 +581,7 @@ const moraleDc = 10;
 class FightRound {
   const FightRound({
     required this.characters,
+    this.uses = const [],
     this.changed = const {},
     this.rolls = const [],
     this.casters = const {},
@@ -613,6 +614,10 @@ class FightRound {
 
   /// Whom each foe that attacked is fighting, by the foe's name.
   final Map<String, String> targets;
+
+  /// The healing companions did of their own accord (#1137): the story does
+  /// not do it again.
+  final List<ItemUse> uses;
 
   /// The companions in the fight after this round, by name.
   final Set<String> allies;
@@ -712,6 +717,10 @@ FightRound rollRound(
   bool trapsAttack = true,
   // Who failed the check their attack needed (#1112), by key: it is not made.
   String? stopped,
+  // The companions who act of their own accord (#1137), by name, and the
+  // player's action: one it names does what the plan says.
+  Set<String> companions = const {},
+  String action = '',
 }) {
   final random = PyRandom(checkSeed('$turnId:fight'));
   final now = Map.of(characters);
@@ -1212,9 +1221,94 @@ FightRound rollRound(
       if (key != MechanicalTarget.player && !now[key]!.creature) key,
   ];
   var attacked = false;
+
+  // Companions with a sheet act for themselves (#1137).
+  final own = [
+    for (final MapEntry(:key, :value) in now.entries)
+      if (key != MechanicalTarget.player &&
+          !value.creature &&
+          sheets[key]?.sheet != null &&
+          (companions.contains(value.name) || allies.contains(value.name)) &&
+          // One who is turned on is no companion.
+          !plan.attacks.any(
+            (one) =>
+                find(one.target) == key &&
+                find(one.attacker) == MechanicalTarget.player,
+          ))
+        key,
+  ];
+  final uses = <ItemUse>[];
+  // Those whose turn the plan already gives to something else.
+  final busy = {
+    for (final cast in plan.casts) ?find(cast.by),
+    for (final power in plan.powers) ?find(power.name),
+  };
+  bool directed(String key) => RegExp(
+    '\\b${RegExp.escape(now[key]!.name)}\\b',
+    caseSensitive: false,
+  ).hasMatch(action);
+
+  // Heals one of the party who is down, if [key] can: its turn then.
+  bool heals(String key) {
+    final fallen = [
+      for (final other in [MechanicalTarget.player, ...own])
+        if (other != key &&
+            now.containsKey(other) &&
+            !up(other) &&
+            !isDead(now[other]!.state))
+          other,
+    ].firstOrNull;
+    if (fallen == null) return false;
+    final by = sheets[key]!;
+    final options = useOptions(
+      now[key]!,
+      by,
+    ).where((one) => one.enabled && one.name.toLowerCase() != 'second wind');
+    // A spell before what is carried or counted.
+    for (final group in const [
+      UseGroup.spell,
+      UseGroup.feature,
+      UseGroup.potion,
+    ]) {
+      for (final option in options.where((one) => one.group == group)) {
+        final use = ItemUse(option.name, fallen, key);
+        final result = applyItemUse(
+          use,
+          now,
+          campaignId: 'fight',
+          turnId: '$turnId:$key',
+          by: by,
+          rules: rules,
+          env: env,
+        );
+        if (result.rejected.isNotEmpty ||
+            result.characters[fallen]!.state.hitPointsCurrent == 0) {
+          continue;
+        }
+        now.addAll(result.characters);
+        changed.addAll(result.changed);
+        uses.add(use);
+        if (group == UseGroup.spell) casters.add(key);
+        if (healingResource(option.name) case final resource?) {
+          (powersSpent[key] ??= {}).add(resource);
+        }
+        rolls.add(
+          [
+            '${now[key]!.name} uses ${option.name} on ${now[fallen]!.name}.',
+            for (final outcome in result.outcomes) outcome.summary,
+          ].join(' '),
+        );
+        return true;
+      }
+    }
+    return false;
+  }
+
   void characterTurn(String from) {
     if (!acts(from)) return;
     if (from == stopped) return;
+    // Unless the action says what they do, the fallen come first.
+    if (own.contains(from) && !directed(from) && heals(from)) return;
     final wanted = byAttacker[from]!;
     final form = _formOf(
       now[from]!,
@@ -1484,10 +1578,57 @@ FightRound rollRound(
     }
   }
 
+  // What an idle companion does: heals the fallen, else attacks, when
+  // someone is attacking this round, the player's target first and then
+  // the weakest foe.
+  void companionTurn(String key) {
+    if (!acts(key) || key == stopped || busy.contains(key)) return;
+    if (heals(key)) return;
+    final standing = [
+      for (final foe in fight?.standing ?? const <Foe>[])
+        if (up(foe.name) &&
+            !broke.containsKey(foe.name) &&
+            !isCharmedBy(now[key]!.state, foe.name))
+          foe.name,
+    ];
+    bool fighting(String name) =>
+        !plan.holding.contains(name.toLowerCase()) &&
+        !plan.holding.contains(
+          name.toLowerCase().replaceFirst(RegExp(r' \d+$'), ''),
+        );
+    final struck = [
+      for (final one in byAttacker[MechanicalTarget.player] ?? const [])
+        if (standing.contains(one.to)) one.to,
+    ];
+    if (standing.isEmpty || struck.isEmpty && !standing.any(fighting)) {
+      return;
+    }
+    int left(String name) => now[name]!.state.hitPointsCurrent ?? 0;
+    final to =
+        struck.firstOrNull ??
+        standing.where(fighting).reduce((a, b) => left(b) < left(a) ? b : a);
+    byAttacker[key] = [
+      (
+        to: to,
+        using: _bestCantrip(
+          now[key]!,
+          sheets[key]!,
+          rules: rules,
+          spells: spells,
+        ),
+      ),
+    ];
+    allies.add(now[key]!.name);
+    characterTurn(key);
+  }
+
   // Everyone in the order of their initiative, a tie in the order listed.
   final turns = <(int, void Function())>[
     for (final from in order)
       (fight?.initiative[now[from]!.name] ?? 0, () => characterTurn(from)),
+    for (final key in own)
+      if (!order.contains(key))
+        (fight?.initiative[now[key]!.name] ?? 0, () => companionTurn(key)),
     for (final foe in fight?.standing ?? const <Foe>[])
       (foe.initiative ?? 0, () => foeTurn(foe)),
   ];
@@ -1538,7 +1679,39 @@ FightRound rollRound(
     tried: tried,
     tested: tested,
     morale: morale,
+    uses: uses,
   );
+}
+
+/// The cantrip [fighter] does more with than with any weapon, or null
+/// (#1137).
+String? _bestCantrip(
+  MechanicalCharacter who,
+  FighterSheet fighter, {
+  SrdRules? rules,
+  List<SpellDamage> spells = const [],
+}) {
+  double average(String? using) {
+    final form = _formOf(who, fighter, using, rules: rules, spells: spells);
+    return form.count *
+        (form.damage.count * (form.damage.size + 1) / 2 + form.damage.bonus);
+  }
+
+  String? best;
+  var most = average(null);
+  for (final one in fighter.sheet?.spells ?? const <SheetSpell>[]) {
+    if (rules?.spell(one.spell)?.level != 0) continue;
+    final name = one.spell.replaceAll('-', ' ');
+    final form = _formOf(who, fighter, name, rules: rules, spells: spells);
+    // One that does no damage comes out as a weapon.
+    if (form.weapon) continue;
+    final does = average(name);
+    if (does > most) {
+      most = does;
+      best = name;
+    }
+  }
+  return best;
 }
 
 /// Does [amount] damage the engine rolled to [key], one of [characters], or
