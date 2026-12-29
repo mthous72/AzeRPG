@@ -1,15 +1,17 @@
-Portrait check (nsfw-image-detection-384), license and credits
+Portrait check (JoyTag), license and credits
 
 The Google Play version of AzeRPG checks on the device whether a character's
-portrait looks sexual (#1372, ADR-029). Other versions do not hold the model.
+portrait shows sexual content (#1372, ADR-029). Other versions do not hold the model.
 It runs on ONNX Runtime (MIT License), which the app already carries for the
 on-device voice.
 
-nsfw-image-detection-384, Apache License 2.0
-  By Marqo.
-  https://huggingface.co/Marqo/nsfw-image-detection-384
-  Modified: converted from safetensors to ONNX, with a softmax added at its
-  end. The weights are unchanged.
+JoyTag, Apache License 2.0
+  By fpgaminer (fancyfeast on Hugging Face).
+  https://huggingface.co/fancyfeast/joytag
+  https://github.com/fpgaminer/joytag
+  Modified: the weights of its linear layers are rounded to 8 bits, only the
+  tags the check needs are kept, and it gives the highest score of each of two
+  groups of them.
 
 
                                  Apache License

@@ -82,7 +82,7 @@ The optional on-device model that finds memories by meaning (#1088, [ADR-025](do
 
 ## Portrait check
 
-The Google Play build checks portraits on the device (#1372, [ADR-029](docs/decisions/ADR-029-portrait-check.md)) with **nsfw-image-detection-384** by Marqo (Apache-2.0, https://huggingface.co/Marqo/nsfw-image-detection-384), converted to ONNX with a softmax added. The weights are fetched at a pinned commit when that build is made and checked against a fixed SHA-256; no other build holds them. Its notice is `client/assets/portrait_check/NOTICE.txt`.
+The Google Play build checks portraits on the device (#1372, [ADR-029](docs/decisions/ADR-029-portrait-check.md)) with **JoyTag** by fpgaminer (Apache-2.0, https://huggingface.co/fancyfeast/joytag), an image tagging model. Its weights are rounded to 8 bits and only the 22 tags the check needs are kept. The weights are fetched at a pinned commit when that build is made and checked against a fixed SHA-256; no other build holds them. Its notice is `client/assets/portrait_check/NOTICE.txt`.
 
 ## Android audio player
 

@@ -173,31 +173,83 @@ void main() {
       expect(File(portraitModelAsset).lengthSync(), lessThan(200));
     });
 
-    test('is the graph, then each weight under its name', () {
+    /// A safetensors file of [tensors].
+    Uint8List safetensors(Map<String, (List<int>, List<double>)> tensors) {
+      final data = BytesBuilder();
       final header = utf8.encode(
         jsonEncode({
           '__metadata__': {'format': 'pt'},
-          'a.b': {
-            'dtype': 'F32',
-            'shape': [1, 2],
-            'data_offsets': [0, 8],
-          },
+          for (final MapEntry(:key, value: (shape, values)) in tensors.entries)
+            key: {
+              'dtype': 'F32',
+              'shape': shape,
+              'data_offsets': [
+                data.length,
+                (data..add(Float32List.fromList(values).buffer.asUint8List()))
+                    .length,
+              ],
+            },
         }),
       );
-      final file = Uint8List.fromList([
+      return Uint8List.fromList([
         header.length, 0, 0, 0, 0, 0, 0, 0, //
         ...header,
-        1, 2, 3, 4, 5, 6, 7, 8,
+        ...data.takeBytes(),
       ]);
+    }
+
+    List<int> floats(List<double> values) =>
+        Float32List.fromList(values).buffer.asUint8List();
+
+    test('is the graph, then each weight under its name', () {
+      final file = safetensors({
+        'a.b': ([2], [1, -2]),
+      });
       expect(joinWeights(Uint8List.fromList([9, 9]), file), [
         9, 9, //
-        0x3a, 25, // ModelProto.graph
-        0x2a, 23, // GraphProto.initializer
-        0x08, 1, 0x08, 2, // the shape
+        0x3a, 21, // ModelProto.graph
+        0x2a, 19, // GraphProto.initializer
+        0x08, 2, // the shape
         0x10, 1, // float
-        0x42, 5, ...utf8.encode('m.a.b'),
-        0x4a, 8, 1, 2, 3, 4, 5, 6, 7, 8,
+        0x42, 3, ...utf8.encode('a.b'),
+        0x4a, 8, ...floats([1, -2]),
       ]);
+    });
+
+    test("keeps a linear layer's weights turned, from 0 to 255", () {
+      final file = safetensors({
+        'w': ([2, 3], [-1, 0, 1, 2, 3, 4]),
+      });
+      const scale = 5 / 255;
+      expect(joinWeights(Uint8List(0), file), [
+        0x3a, 53, //
+        0x2a, 17, 0x08, 3, 0x08, 2, 0x10, 2, 0x42, 1, ...utf8.encode('w'),
+        0x4a, 6, 0, 153, 51, 204, 102, 255, //
+        0x2a, 17, 0x10, 1, 0x42, 7, ...utf8.encode('w.scale'),
+        0x4a, 4, ...floats([scale]), //
+        0x2a, 13, 0x10, 2, 0x42, 6, ...utf8.encode('w.zero'), 0x4a, 1, 51,
+      ]);
+    });
+
+    test('keeps only the named tags of the last layer', () {
+      final file = safetensors({
+        'head.weight': ([3, 2], [1, 2, 3, 4, 5, 6]),
+      });
+      expect(joinWeights(Uint8List(0), file, tags: [2, 0]), [
+        0x3a, 39, 0x2a, 37, 0x08, 2, 0x08, 2, 0x10, 1, //
+        0x42, 11, ...utf8.encode('head.weight'),
+        0x4a, 16, ...floats([5, 6, 1, 2]),
+      ]);
+    });
+
+    test('has as many tags as its graph divides them into', () {
+      final script = File('tool/play_build/make_portrait_graph.py')
+          .readAsStringSync();
+      expect(script, contains('EXPOSED = ${exposedTags.length} '));
+      expect(
+        script,
+        contains('TAGS = ${exposedTags.length + underwearTags.length}\n'),
+      );
     });
 
     test('refuses weights of another kind', () {
