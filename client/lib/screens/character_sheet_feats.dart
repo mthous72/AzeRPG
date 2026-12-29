@@ -122,3 +122,39 @@ class StylePicker extends StatelessWidget {
     );
   }
 }
+
+/// The weapons whose mastery property is used (#1348). Only the properties
+/// the engine rolls are offered.
+class MasteryPicker extends StatelessWidget {
+  const MasteryPicker({super.key, required this.builder});
+
+  final CharacterSheetBuilder builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final chosen = builder.masteries;
+    final most = weaponMasteryAllowance(builder.sheet);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Weapon Mastery: ${chosen.length} of $most chosen.'),
+        Wrap(
+          spacing: StorybookSpacing.small,
+          children: [
+            for (final MapEntry(:key, :value) in weaponMasteries.entries)
+              FilterChip(
+                key: Key('mastery-$key'),
+                label: Text(
+                  '${_title(key.replaceAll('-', ' '))} (${_title(value)})',
+                ),
+                selected: chosen.contains(key),
+                onSelected: chosen.contains(key) || chosen.length < most
+                    ? (_) => builder.toggleMastery(key)
+                    : null,
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}

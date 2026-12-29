@@ -1035,6 +1035,40 @@ void main() {
     );
   });
 
+  test('weapon masteries graze, sap, vex and topple (#1348)', () {
+    CharacterSheet masters(List<String> weapons) => CharacterSheet.validate({
+      ...sheet([('fighter', 5)]).toJson(),
+      'weapon_masteries': weapons,
+    });
+    List<String> lines(String weapon, String key, int ac, int i) => roll(
+      [on('Ari', 'Wolf', weapon)],
+      heroes: {
+        'player': hero('Ari', strength: 16, items: [weapon]),
+      },
+      sheets: {
+        'player': masters([key]),
+      },
+      foes: [wolf('Wolf', armorClass: ac)],
+      holding: {'wolf'},
+      turnId: '$i',
+    ).rolls;
+    // Against armor nothing beats, only Graze does damage.
+    expect(
+      lines('Greatsword', 'greatsword', 40, 1).join(' '),
+      contains('Graze: 3 slashing'),
+    );
+    expect(lines('Mace', 'mace', 1, 2).join(' '), contains('Sap:'));
+    expect(lines('Rapier', 'rapier', 1, 3).join(' '), contains('Vex:'));
+    expect(lines('Maul', 'maul', 1, 4).join(' '), contains('Topple:'));
+    // The second attack of the turn has the advantage the first earned.
+    expect(
+      lines('Rapier', 'rapier', 1, 5).join(' '),
+      contains('with advantage'),
+    );
+    // A weapon not chosen does nothing more.
+    expect(lines('Mace', 'rapier', 1, 6).join(' '), isNot(contains('Sap:')));
+  });
+
   test('Sneak Attack needs help or advantage, once a turn', () {
     FightRound rogue(List<PlannedAttack> attacks, int i) => roll(
       attacks,
