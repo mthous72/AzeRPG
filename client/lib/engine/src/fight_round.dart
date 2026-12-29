@@ -2993,8 +2993,11 @@ _Form? _spellForm(
         slotFor(who.state, spell.level, spell.name);
     if (slot == null) return null;
   }
+  // Held, it keeps the level it was cast at.
   final above = slot == null
-      ? 0
+      ? strikesFree(who.state, spell.name)
+            ? math.max(0, (who.state.concentration!.level ?? 0) - spell.level)
+            : 0
       : int.parse(slot.substring(slot.lastIndexOf('_') + 1)) - spell.level;
   final modifier = _castingModifier(fighter, spell.name, rules);
   final level = who.state.level ?? 1;
