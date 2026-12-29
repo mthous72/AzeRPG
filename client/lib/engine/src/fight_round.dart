@@ -1392,7 +1392,7 @@ FightRound rollRound(
     // With nothing recorded for the companion, the story may have armed them.
     final recorded =
         now[from]!.state.inventory.isNotEmpty ||
-        (sheets[from]?.sheet?.spells.isNotEmpty ?? false);
+        (sheets[from]?.sheet?.knownSpells.isNotEmpty ?? false);
     return !now[from]!.creature && recorded && !has(from) && has(player);
   }
 
@@ -1930,7 +1930,7 @@ String? _bestCantrip(
 
   String? best;
   var most = average(null);
-  for (final one in fighter.sheet?.spells ?? const <SheetSpell>[]) {
+  for (final one in fighter.sheet?.knownSpells ?? const <SheetSpell>[]) {
     if (rules?.spell(one.spell)?.level != 0) continue;
     final name = one.spell.replaceAll('-', ' ');
     final form = _formOf(who, fighter, name, rules: rules, spells: spells);
@@ -2109,11 +2109,11 @@ List<UseOption> useOptions(MechanicalCharacter who, FighterSheet by) {
       ));
     }
   }
-  for (final one in sheet.spells) {
+  for (final one in sheet.knownSpells) {
     final name = _healingName(one.spell.replaceAll('-', ' '));
     final level = _healingSpells[name];
     if (level == null || grantsTemporaryHitPoints(name)) continue;
-    final slot = lowestSlot(who.state, level);
+    final slot = slotFor(who.state, level, name);
     final at = slot == null
         ? level
         : int.parse(slot.substring(slot.lastIndexOf('_') + 1));
@@ -2364,10 +2364,12 @@ HealingCost healingCost(
   }
   if (_healingSpells[name] case final level?) {
     if (sheet == null) return HealingCost.none;
-    if (!sheet.spells.any((one) => skillKey(one.spell) == skillKey(name))) {
+    if (!sheet.knownSpells.any(
+      (one) => skillKey(one.spell) == skillKey(name),
+    )) {
       throw const ProposalRejection('the caster does not have that spell');
     }
-    final slot = lowestSlot(who.state, level);
+    final slot = slotFor(who.state, level, name);
     if (slot == null) {
       throw const ProposalRejection('no spell slot is left for it');
     }
@@ -2870,7 +2872,7 @@ bool _isNamed(String carried, String wanted) {
 
 /// Whether [sheet] has the spell [wanted] names.
 bool _hasSpell(CharacterSheet? sheet, String wanted) =>
-    sheet?.spells.any((one) => skillKey(one.spell) == skillKey(wanted)) ??
+    sheet?.knownSpells.any((one) => skillKey(one.spell) == skillKey(wanted)) ??
     false;
 
 /// The listed weapon that [name] is, or is a kind of (`+1 Longsword`).
@@ -2910,14 +2912,14 @@ _Form? _spellForm(
       .where((spell) => spell.name.toLowerCase() == wanted)
       .firstOrNull;
   if (spell == null) return null;
-  final known = sheet.spells.any(
+  final known = sheet.knownSpells.any(
     (one) => skillKey(one.spell) == skillKey(spell.name),
   );
   if (!known) return null;
   String? slot;
   // One that is held strikes again with the slot it was cast with (#1134).
   if (spell.level > 0 && !strikesFree(who.state, spell.name)) {
-    slot = lowestSlot(who.state, spell.level);
+    slot = slotFor(who.state, spell.level, spell.name);
     if (slot == null) return null;
   }
   final modifier = _castingModifier(fighter, spell.name, rules);
@@ -2951,6 +2953,16 @@ int? spellSaveDc(FighterSheet fighter, String name, SrdRules? rules) =>
     : null;
 
 int _castingModifier(FighterSheet fighter, String spell, SrdRules? rules) {
+  // Magic Initiate's spells use the ability chosen for them (#1364).
+  final sheet = fighter.sheet;
+  if (sheet?.magicInitiate case final one?
+      when [
+            ...one.cantrips,
+            one.spell,
+          ].any((key) => skillKey(key) == skillKey(spell)) &&
+          !sheet!.spells.any((s) => skillKey(s.spell) == skillKey(spell))) {
+    return fighter.stats.modifier(one.ability);
+  }
   // The best casting ability of their classes, those with the spell first.
   final listed = rules?.spells
       .where((one) => skillKey(one.name) == skillKey(spell))
@@ -2971,6 +2983,16 @@ int _castingModifier(FighterSheet fighter, String spell, SrdRules? rules) {
             best == null ? one.modifier : math.max(best, one.modifier),
       ) ??
       0;
+}
+
+/// What a cast of [spell], of [level], is paid with: the free one of Magic
+/// Initiate first, or else the lowest slot.
+String? slotFor(MechanicalState state, int level, String spell) {
+  final free = resourceKey(state, initiateResource(spell));
+  if (level == 1 && free != null && (state.remainingResources[free] ?? 0) > 0) {
+    return free;
+  }
+  return lowestSlot(state, level);
 }
 
 /// The lowest slot [state] has left for a spell of [level], or null.

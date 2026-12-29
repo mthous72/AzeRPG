@@ -10,6 +10,11 @@ import '../../engine/engine.dart'
         EngineRules,
         cutText,
         pickableStyles,
+        hasFeat,
+        magicInitiateFeat,
+        backgroundInitiateList,
+        initiateLists,
+        initiateAbilities,
         boonSlots,
         weaponMasteries,
         weaponMasteryAllowance,
@@ -405,6 +410,48 @@ class CharacterSheetBuilder extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Magic Initiate's choices (#1364): the list, as the background fixes it
+  /// or as chosen, and the rest. Null without the feat.
+  ({String list, String ability, List<String> cantrips, String spell})?
+  get initiate {
+    if (!hasFeat(sheet, magicInitiateFeat, rules)) return null;
+    final fixed = backgroundInitiateList(sheet, rules);
+    final chosen = sheet.magicInitiate;
+    final list = fixed ?? chosen?.list ?? initiateLists.first;
+    // Spells of another list are not this one's.
+    final kept = chosen?.list == list ? chosen : null;
+    return (
+      list: list,
+      ability: chosen?.ability ?? initiateAbilities.first,
+      cantrips: kept?.cantrips ?? const [],
+      spell: kept?.spell ?? '',
+    );
+  }
+
+  /// Changes Magic Initiate's choices. A third cantrip is not taken.
+  void setInitiate({
+    String? list,
+    String? ability,
+    String? cantrip,
+    String? spell,
+  }) {
+    final now = initiate;
+    if (now == null) return;
+    final fresh = list != null && list != now.list;
+    final cantrips = fresh ? <String>[] : [...now.cantrips];
+    if (cantrip != null && !cantrips.remove(cantrip)) {
+      if (cantrips.length >= 2) return;
+      cantrips.add(cantrip);
+    }
+    _json['magic_initiate'] = {
+      'list': list ?? now.list,
+      'ability': ability ?? now.ability,
+      'cantrips': cantrips,
+      'spell': fresh ? '' : spell ?? now.spell,
+    };
+    notifyListeners();
+  }
+
   /// The feats taken in place of an Ability Score Improvement (#1136).
   List<SheetFeat> get feats => sheet.feats;
 
@@ -456,12 +503,25 @@ class CharacterSheetBuilder extends ChangeNotifier {
       Map<String, dynamic>.of(one as Map<String, dynamic>),
   ];
 
+  /// Drops Magic Initiate's choices once the feat is gone, or its list is
+  /// no longer the background's, so their spells are not kept (#1364).
+  void _syncInitiate() {
+    final chosen = sheet.magicInitiate;
+    if (chosen == null) return;
+    final fixed = backgroundInitiateList(sheet, rules);
+    if (!hasFeat(sheet, magicInitiateFeat, rules) ||
+        (fixed != null && fixed != chosen.list)) {
+      _json.remove('magic_initiate');
+    }
+  }
+
   void _setFeats(List<Map<String, dynamic>> list) {
     if (list.isEmpty) {
       _json.remove('feats');
     } else {
       _json['feats'] = list;
     }
+    _syncInitiate();
     notifyListeners();
   }
 
@@ -1309,6 +1369,7 @@ class CharacterSheetBuilder extends ChangeNotifier {
     final background = rules.backgroundNamed(key);
     if (background == null || key == _json['background']) return;
     _json['background'] = key;
+    _syncInitiate();
     _json['background_bonuses'] = <String, dynamic>{};
     _replaceOption(classOption: false, option: null);
     _json['background_equipment'] = null;

@@ -102,7 +102,7 @@ String sheetSummary(
   }
 
   final spells = [
-    for (final spell in sheet.spells)
+    for (final spell in sheet.knownSpells)
       if (spell.prepared)
         '${_title(spell.spell)}${caster(spell.spell) == null ? '' : ' (${caster(spell.spell)!.replaceAll('-', ' ')})'}',
   ];

@@ -59,7 +59,9 @@ String? revivalSpell(Object? using) {
 }
 
 bool _hasSpell(FighterSheet by, String spell) =>
-    by.sheet?.spells.any((one) => skillKey(one.spell) == skillKey(spell)) ??
+    by.sheet?.knownSpells.any(
+      (one) => skillKey(one.spell) == skillKey(spell),
+    ) ??
     false;
 
 /// Whether [helper] stabilises the dying [name] with [using], and the line

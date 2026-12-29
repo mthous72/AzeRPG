@@ -568,6 +568,7 @@ Map<String, dynamic> sheetMechanical(
       key.startsWith(hitDiceResourcePrefix) ||
       key == bardicInspirationResource ||
       classResourceKeys.contains(key) ||
+      key.startsWith(initiateResourcePrefix) ||
       // One typed by hand under another spelling.
       stats.classResources.containsKey(
         key.trim().toLowerCase().replaceAll(RegExp(r'[\s-]+'), '_'),
