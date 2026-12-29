@@ -20,6 +20,7 @@ import 'mechanics.dart';
 import 'models.dart';
 import 'py_random.dart';
 import 'schema.dart';
+import 'spell_dice.dart';
 import 'turn_mechanics.dart' show engineMechanicalSource, unconsciousCondition;
 
 /// The target number of each difficulty the story may name.
@@ -87,11 +88,17 @@ class ConditionSaves {
   final added =
       bonus +
       advantage.penalties.fold(0, (sum, penalty) => sum + penalty.amount);
-  final total = die + added;
+  final dice = spellDice(
+    blessed: isBlessed(state),
+    baned: isBaned(state),
+    seed: seed,
+  );
+  final total = die + added + spellDiceTotal(dice);
   return (
     saved: total >= dc,
     roll:
-        '$named $die ${added < 0 ? '- ${-added}' : '+ $added'} = $total '
+        '$named $die ${added < 0 ? '- ${-added}' : '+ $added'}'
+        '${spellDiceText(dice)} = $total '
         'against $dc',
   );
 }

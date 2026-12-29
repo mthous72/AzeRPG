@@ -29,6 +29,7 @@ import 'engine_rules.dart';
 import 'feats.dart';
 import 'fight.dart';
 import 'held_bonuses.dart';
+import 'spell_dice.dart';
 import 'magic_uses.dart';
 import 'inventory.dart'
     show
@@ -841,6 +842,13 @@ FightRound rollRound(
   final sneaked = <String>{};
   // Savage Attacker is once a turn too (#1136).
   final savaged = <String>{};
+  // The dice Bless and Bane give each d20 roll here (#1134).
+  var spellRolls = 0;
+  List<CheckPenalty> diceOf(MechanicalCharacter who) => spellDice(
+    blessed: isBlessed(who.state),
+    baned: isBaned(who.state),
+    seed: '$turnId:fight:${spellRolls++}',
+  );
   // Those whose Grappler has punched and grabbed this turn (#1364).
   final grabbed = <String>{};
   // Peerless Aim is once a turn (#1364).
@@ -1016,12 +1024,14 @@ FightRound rollRound(
     if (save == 'strength' && isRaging(target.state)) {
       die = math.max(die, random.randint(1, 20));
     }
+    final blessing = diceOf(target);
     final bonus =
         bonusOf(save) - 2 * _exhaustion(target) - target.state.revivalPenalty;
-    final saved = !fails && die + bonus >= form.dc;
+    final total = die + bonus + spellDiceTotal(blessing);
+    final saved = !fails && total >= form.dc;
     rolls.add(
       '${who.name} tries to $does ${target.name}: '
-      '${fails ? '$save save failed' : '$save save $die ${_plus(bonus)} = ${die + bonus} against ${form.dc}'}. '
+      '${fails ? '$save save failed' : '$save save $die ${_plus(bonus)}${spellDiceText(blessing)} = $total against ${form.dc}'}. '
       '${saved ? '${target.name} holds firm.' : '${target.name} is $condition.'}',
     );
     if (saved) return;
@@ -1103,9 +1113,12 @@ FightRound rollRound(
           },
         };
         final die = random.randint(1, 20);
-        final saved = die + save >= form.masteryDc;
+        final blessing = diceOf(target);
+        final total = die + save + spellDiceTotal(blessing);
+        final saved = total >= form.masteryDc;
         rolls.add(
-          'Topple: ${target.name} rolls $die ${_plus(save)} = ${die + save} '
+          'Topple: ${target.name} rolls $die ${_plus(save)}'
+          '${spellDiceText(blessing)} = $total '
           'against ${form.masteryDc} and '
           '${saved ? 'stays up' : 'falls prone'}.',
         );
@@ -1173,7 +1186,13 @@ FightRound rollRound(
         final tired = engineRules.exhaustionPenalty
             ? 2 * _exhaustion(target)
             : 0;
-        final added = bonus + cover - tired - target.state.revivalPenalty;
+        final blessing = diceOf(target);
+        final added =
+            bonus +
+            cover -
+            tired -
+            target.state.revivalPenalty +
+            spellDiceTotal(blessing);
         final helped = fails.isEmpty ? help(to, form.dc - die - added) : null;
         final total = die + added + (helped?.amount ?? 0);
         final saved = fails.isEmpty && total >= form.dc;
@@ -1249,8 +1268,12 @@ FightRound rollRound(
       final first = random.randint(1, 20);
       final second = edge == 0 ? first : random.randint(1, 20);
       final die = edge > 0 ? math.max(first, second) : math.min(first, second);
+      final blessing = diceOf(who);
       final bonus =
-          form.toHit! - 2 * _exhaustion(who) - who.state.revivalPenalty;
+          form.toHit! -
+          2 * _exhaustion(who) -
+          who.state.revivalPenalty +
+          spellDiceTotal(blessing);
       final cover = coverOf(to);
       final armor = _armorClass(now[to]!, foes[to], sheets[to]) + cover;
       final natural = die == 20;
@@ -1743,9 +1766,11 @@ FightRound rollRound(
           foe.saves.elementAtOrNull(checkAbilities.indexOf(save)) ?? 0;
       final bonus = math.max(bonusOf('strength'), bonusOf('dexterity'));
       final die = random.randint(1, 20);
-      final free = die + bonus >= hold.dc!;
+      final blessing = diceOf(now[key]!);
+      final total = die + bonus + spellDiceTotal(blessing);
+      final free = total >= hold.dc!;
       rolls.add(
-        '$key tries to break free: $die ${_plus(bonus)} = ${die + bonus} against ${hold.dc}, ${free ? 'and does' : 'and cannot'}.',
+        '$key tries to break free: $die ${_plus(bonus)}${spellDiceText(blessing)} = $total against ${hold.dc}, ${free ? 'and does' : 'and cannot'}.',
       );
       if (free) shed(key, 'grappled');
       return;

@@ -967,7 +967,12 @@ class DeviceTurnEngine {
     String? actor,
   }) {
     final saving = HazardAnswer(hazard, HazardMeeting.triggers).decision(null);
-    final effects = checkAdvantageOf(saving, stats: stats, rules: rules);
+    final effects = checkAdvantageOf(
+      saving,
+      stats: stats,
+      rules: rules,
+      seed: checkSeed('$turnId:hazard-save'),
+    );
     final request = checkRequest(
       saving,
       stats: stats,
@@ -2106,7 +2111,12 @@ class DeviceTurnEngine {
       env: env,
     );
     trace.checkRolled = true;
-    final effects = checkAdvantageOf(decision, stats: stats, rules: rules);
+    final effects = checkAdvantageOf(
+      decision,
+      stats: stats,
+      rules: rules,
+      seed: checkSeed(turnId),
+    );
     final engine = NarrativeCheckEngine(env: env);
     final result = switch (effects.autoFail) {
       // A condition fails the save: no roll (#877).
@@ -2248,6 +2258,9 @@ class DeviceTurnEngine {
             one.ask,
             stats: one.stats,
             rules: rules,
+            seed: checkSeed(
+              one.name == first ? turnId : '$turnId:group:${one.name}',
+            ),
           );
           final request = checkRequest(
             one.ask,

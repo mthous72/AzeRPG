@@ -15,13 +15,14 @@ import 'check_stats.dart' show skillKey;
 import 'class_powers.dart' show isRaging;
 import 'condition_timers.dart';
 import 'conditions.dart';
-import 'death_saves.dart' show isDown;
+import 'death_saves.dart' show isDead, isDown;
 import 'engine_rules.dart';
 import 'fight_round.dart' show PlannedAttack, slotFor;
 import 'mechanics.dart';
 import 'models.dart';
 import 'rests.dart' show spendResource;
 import 'schema.dart';
+import 'spell_dice.dart';
 import 'turn_mechanics.dart';
 
 /// A spell that needs concentration: its name, its level (0 for a cantrip) and
@@ -225,9 +226,11 @@ class HoldingSpell {
     this.only,
     this.harm = SpellHarm.nothing,
     this.warier = false,
+    this.count = 1,
+    this.helps = false,
   });
 
-  /// The ability of the saving throw.
+  /// The ability of the saving throw; empty for one that [helps].
   final String save;
 
   /// The conditions put on, the one the others go with first.
@@ -250,6 +253,12 @@ class HoldingSpell {
 
   /// Whether a target already being fought has advantage on the save.
   final bool warier;
+
+  /// How many it names at its own level.
+  final int count;
+
+  /// Whether it is cast to help the caster's own side, with no save.
+  final bool helps;
 }
 
 /// What damage to the target does to a spell on it.
@@ -259,6 +268,14 @@ enum SpellHarm { nothing, saves, savesWithAdvantage, ends }
 /// engine rolls, by [skillKey]. Those that need more, such as Sleep's second
 /// save or Flesh to Stone's three, are left to the narration.
 const holdingSpells = <String, HoldingSpell>{
+  'bane': HoldingSpell('charisma', [banedCondition], more: true, count: 3),
+  'bless': HoldingSpell(
+    '',
+    [blessedCondition],
+    more: true,
+    count: 3,
+    helps: true,
+  ),
   'compulsion': HoldingSpell('wisdom', ['charmed'], repeats: true, area: true),
   'dominate-beast': HoldingSpell(
     'wisdom',
@@ -348,6 +365,8 @@ String castRequest(
   List<({String name, List<String> spells, String? holding})> casters,
 ) =>
     'Also add to the same JSON object "casts": [{"by": "<character>", "spell": "<spell, as listed>", "on": ["<name>"]}], one when the action has a character start casting a spell listed here, and "spell": null when the action has them let go of the spell they hold. "on" names each creature the spell is meant to hinder, by the names listed under Characters and Foes, and is [] for any other spell: the engine rolls their saving throws, so casting it is no "check". Use [] on every other turn. '
+    // Only where someone can cast it, so other requests read as before.
+    '${casters.any((one) => one.spells.any((spell) => skillKey(spell) == 'bless')) ? 'Bless is the exception: its "on" names each one it is meant to help. ' : ''}'
     'Talking about a spell, planning it, or using one that is already held is no casting, but casting it again on someone else is. '
     'A spell that hurts someone, cast now or already held and used on them, goes in "attacks" as well.\n'
     '${[for (final one in casters) '${one.name} can cast: ${one.spells.isEmpty ? 'none of them' : one.spells.join(', ')}. Holds: ${one.holding ?? 'none'}.'].join('\n')}';
@@ -523,29 +542,32 @@ class _Work {
     HoldingSpell holding,
     List<String> targets, {
     required int dc,
-    required SpellSaves saves,
+    // Null for a spell that [HoldingSpell.helps].
+    required SpellSaves? saves,
     required String turnId,
     required int? until,
   }) {
     var caught = false;
     for (final target in targets) {
       final one = now[target]!;
-      final kind = saves.kind?.call(target);
+      final kind = saves?.kind?.call(target);
       if (holding.only != null && kind != null && kind != holding.only) {
         lines.add((key: target, text: '$spell has no effect on ${one.name}.'));
         continue;
       }
-      final save = rollConditionSave(
-        one.state,
-        ability: holding.save,
-        dc: dc,
-        bonus: saves.bonus(target, holding.save),
-        seed: '$turnId:spell:$caster:$target',
-        helped: holding.warier && one.creature,
-        rules: saves.rules,
-      );
+      final save = holding.helps
+          ? null
+          : rollConditionSave(
+              one.state,
+              ability: holding.save,
+              dc: dc,
+              bonus: saves!.bonus(target, holding.save),
+              seed: '$turnId:spell:$caster:$target',
+              helped: holding.warier && one.creature,
+              rules: saves.rules,
+            );
       final what = holding.conditions.join(' and ');
-      if (save.saved) {
+      if (save != null && save.saved) {
         lines.add((
           key: target,
           text: '${one.name}: ${save.roll}, saved: not $what.',
@@ -555,7 +577,15 @@ class _Work {
       caught = true;
       var state = one.state;
       for (final condition in holding.conditions) {
-        if (!state.conditions.any((text) => text.toLowerCase() == condition)) {
+        if (state.conditions.any((text) => text.toLowerCase() == condition)) {
+          continue;
+        }
+        // Bless's and Bane's marks are no SRD conditions.
+        if (condition == blessedCondition || condition == banedCondition) {
+          state = state.copyWith({
+            'conditions': [...state.conditions, condition],
+          });
+        } else {
           state = MechanicalStateEngine(env: env).addCondition(
             state,
             condition,
@@ -573,8 +603,8 @@ class _Work {
             'condition': condition,
             // The charmed cannot attack who charmed them.
             'from': condition == 'charmed' ? now[caster]!.name : spell,
-            'save': holding.save,
-            'dc': dc,
+            if (!holding.helps) 'save': holding.save,
+            if (!holding.helps) 'dc': dc,
             if (index == 0 && holding.repeats) 'repeats': true,
             'until': ?until,
             if (until == null) 'turns': minuteTurns,
@@ -584,7 +614,9 @@ class _Work {
       set(target, state);
       lines.add((
         key: target,
-        text: '${one.name}: ${save.roll}, failed: $what.',
+        text: save == null
+            ? '${one.name} is $what.'
+            : '${one.name}: ${save.roll}, failed: $what.',
       ));
     }
     return caught;
@@ -609,7 +641,8 @@ class _Work {
               timer.condition == holding.conditions.first &&
               one.state.conditions.any((text) => timesCondition(timer, text)),
         )) {
-          holds = holds || !isDown(one.state);
+          // Bless stays on the fallen, whose death saves it helps.
+          holds = holds || holding.helps || !isDown(one.state);
         } else {
           lift(of, on: on);
         }
@@ -739,11 +772,16 @@ ConcentrationResult castSpells(
     final elsewhere =
         held != null &&
         holding != null &&
-        castTargets(on, work.now, caster: key).any(
-          (target) => !work.now[target]!.state.conditionTimers.any(
-            (timer) => _Work._isOf(timer, caster.name, held),
-          ),
-        );
+        (holding.helps
+                ? (on.isEmpty
+                      ? const <String>[]
+                      : castAllies(on, work.now, caster: key))
+                : castTargets(on, work.now, caster: key))
+            .any(
+              (target) => !work.now[target]!.state.conditionTimers.any(
+                (timer) => _Work._isOf(timer, caster.name, held),
+              ),
+            );
     if (_holds(caster.state, spell) && !again && !elsewhere) continue;
     done.add(key);
     var state = caster.state;
@@ -799,16 +837,17 @@ ConcentrationResult castSpells(
         '${caster.name} casts ${casting.name}$paid and concentrates on it.',
       );
     // Its targets save before anything else happens (#1134).
-    final dc = holding == null ? null : saves?.dc(key, casting.name);
+    final helps = holding?.helps ?? false;
+    final dc = holding == null || helps ? null : saves?.dc(key, casting.name);
+    final most = holding == null || holding.area
+        ? null
+        : holding.count + (holding.more ? above : 0);
     final targets = holding == null
         ? const <String>[]
-        : castTargets(
-            on,
-            work.now,
-            caster: key,
-            most: holding.area ? null : 1 + (holding.more ? above : 0),
-          );
-    if (holding == null || dc == null || targets.isEmpty) {
+        : helps
+        ? castAllies(on, work.now, caster: key, most: most)
+        : castTargets(on, work.now, caster: key, most: most);
+    if (holding == null || !helps && dc == null || targets.isEmpty) {
       work.unknown = true;
       continue;
     }
@@ -818,8 +857,8 @@ ConcentrationResult castSpells(
       casting.name,
       holding,
       targets,
-      dc: dc,
-      saves: saves!,
+      dc: dc ?? 0,
+      saves: saves,
       turnId: turnId,
       until: casting.minutes > 1 ? clock + casting.minutes : null,
     );
@@ -838,6 +877,35 @@ ConcentrationResult castSpells(
     }
   }
   return work.result;
+}
+
+/// Whom a spell that helps is on: the [caster]'s side that [on] names, or,
+/// naming none of them, the caster and then the rest, at most [most].
+List<String> castAllies(
+  List<String> on,
+  Map<String, MechanicalCharacter> characters, {
+  required String caster,
+  int? most,
+}) {
+  final side = [
+    for (final MapEntry(:key, :value) in characters.entries)
+      if (!value.creature && !isDead(value.state)) key,
+  ];
+  final wanted = {for (final name in on) name.trim().toLowerCase()};
+  final named = [
+    for (final key in side)
+      if (wanted.contains(key.toLowerCase()) ||
+          wanted.contains(characters[key]!.name.trim().toLowerCase()))
+        key,
+  ];
+  final found = named.isNotEmpty
+      ? named
+      : [
+          if (side.contains(caster)) caster,
+          for (final key in side)
+            if (key != caster) key,
+        ];
+  return most == null ? found : found.take(most).toList();
 }
 
 /// Whom of [characters] the names [on] mean, at most [most]: by name, or a foe
