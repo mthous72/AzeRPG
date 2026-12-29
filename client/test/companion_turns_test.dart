@@ -68,13 +68,14 @@ FightRound roll({
   CharacterSheet? sheet,
   bool sheeted = true,
   String action = '',
+  List<PlannedOrder> orders = const [],
 }) {
   final characters = {
     'player': person('Ari', hitPoints: playerHitPoints),
     'npc': person('Mara', resources: resources),
   };
   return rollRound(
-    FightPlan(attacks: attacks, holding: holding),
+    FightPlan(attacks: attacks, holding: holding, orders: orders),
     fight: const Fight([wolf]),
     ready: const {'Wolf'},
     characters: {...characters, 'Wolf': wolf.character(env)},
@@ -150,5 +151,39 @@ void main() {
       roll(companions: const {}).rolls.join(),
       isNot(contains('Mara attacks')),
     );
+  });
+
+  test('one told to wait does nothing of their own', () {
+    final round = roll(
+      playerHitPoints: 0,
+      orders: const [(who: 'Mara', wait: true, on: null, using: null)],
+    );
+    expect(round.uses, isEmpty);
+    expect(round.rolls.join(), isNot(contains('Mara')));
+  });
+
+  test('one told to heal does, though nobody is down', () {
+    final round = roll(
+      playerHitPoints: 10,
+      orders: const [(who: 'Mara', wait: false, on: 'Ari', using: null)],
+    );
+    expect(round.rolls.join(), contains('Mara uses Healing Word on Ari'));
+    expect(round.rolls.join(), isNot(contains('Mara attacks')));
+  });
+
+  test('orders are read, and asked only of an action that speaks to one', () {
+    final plan = FightPlan.read(
+      '{"orders": [{"who": "Mara", "do": "heal", "on": "Teo"}, '
+      '{"who": "Bo", "do": "wait"}, {"who": "Bo", "do": "dance"}]}',
+    )!;
+    expect(plan.orders, const [
+      (who: 'Mara', wait: false, on: 'Teo', using: null),
+      (who: 'Bo', wait: true, on: null, using: null),
+    ]);
+    const names = ['Mara Vell', 'Bo'];
+    expect(speaksToCompanions('Mara, heal Teo!', names), isTrue);
+    expect(speaksToCompanions('Everyone fall back.', names), isTrue);
+    expect(speaksToCompanions('I swing at the wolf.', names), isFalse);
+    expect(speaksToCompanions('Mara, help', const []), isFalse);
   });
 }

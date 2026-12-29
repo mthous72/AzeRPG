@@ -72,6 +72,36 @@ Map<Object?, Object?>? decisionReply(String raw) {
   }
 }
 
+/// What the action asks of a companion (#1137): to heal [on], with [using]
+/// when it names what, or to wait and do nothing of their own.
+typedef PlannedOrder = ({String who, bool wait, String? on, String? using});
+
+final _everyone = RegExp(
+  r'\b(everyone|everybody|companions?|party|all of you|you two|you both)\b',
+  caseSensitive: false,
+);
+
+/// Whether [action] may be asking something of one of [companions]: the
+/// only turns the model is asked about orders.
+bool speaksToCompanions(String action, List<String> companions) =>
+    companions.isNotEmpty &&
+    (_everyone.hasMatch(action) ||
+        companions.any((name) => _names(action, name)));
+
+/// Whether [action] says [name], or its first word.
+bool _names(String action, String name) => [name, name.split(' ').first].any(
+  (one) => RegExp(
+    '\\b${RegExp.escape(one)}\\b',
+    caseSensitive: false,
+  ).hasMatch(action),
+);
+
+/// Added to a check decision in a fight whose action speaks to a
+/// companion (#1137).
+String companionOrderRequest(List<String> companions) =>
+    'Companions: also add to the same JSON object "orders": [{"who": "<companion>", "do": "heal", "on": "<name>", "with": "<spell, potion or feature, or null>"}] or [{"who": "<companion>", "do": "wait"}], one for each companion the action asks to heal someone, or to hold back, hide, stay out or stop fighting. An order to heal is no "check". An order to attack goes in "attacks" as before. Use [] when the action asks neither: talking to one, or about one, is no order. '
+    'Companions: ${companions.join(', ')}.';
+
 /// Who attacks whom this turn, as a model said before the narration.
 class FightPlan {
   const FightPlan({
@@ -86,9 +116,13 @@ class FightPlan {
     this.powers = const [],
     this.attune = const [],
     this.casts = const [],
+    this.orders = const [],
   });
 
   static const none = FightPlan();
+
+  /// What the action asks of companions (#1137).
+  final List<PlannedOrder> orders;
 
   /// The items the action has someone attune to, or stop (#1135).
   final List<PlannedAttunement> attune;
@@ -110,6 +144,7 @@ class FightPlan {
           longRange: longRange,
           gear: gear,
           casts: casts,
+          orders: orders,
           powers: powers,
           attune: [
             for (final one in attune)
@@ -128,6 +163,7 @@ class FightPlan {
     longRange: longRange,
     gear: gear,
     casts: casts,
+    orders: orders,
     attune: attune,
     powers: [
       for (final one in powers)
@@ -237,6 +273,20 @@ class FightPlan {
                 ),
     ];
     return FightPlan(
+      orders: [
+        if (reply['orders'] case final List listed)
+          for (final order in listed.take(6))
+            if (order is Map)
+              if ((text(order['who']), text(order['do'])?.toLowerCase())
+                  case (final who?, final does?)
+                  when does == 'wait' || does == 'heal')
+                (
+                  who: who,
+                  wait: does == 'wait',
+                  on: text(order['on']),
+                  using: text(order['with']),
+                ),
+      ],
       attune: [
         if (reply['attune'] case final List listed)
           for (final one in listed.take(maxPlannedGear))
@@ -1248,29 +1298,46 @@ FightRound rollRound(
     caseSensitive: false,
   ).hasMatch(action);
 
-  // Heals one of the party who is down, if [key] can: its turn then.
-  bool heals(String key) {
-    final fallen = [
-      for (final other in [MechanicalTarget.player, ...own])
-        if (other != key &&
-            now.containsKey(other) &&
-            !up(other) &&
-            !isDead(now[other]!.state))
-          other,
-    ].firstOrNull;
+  // What the action asks of each.
+  final orders = {
+    for (final order in plan.orders)
+      if (find(order.who) case final key? when own.contains(key)) key: order,
+  };
+
+  // Heals [wanted], or else one of the party who is down, if [key] can:
+  // its turn then. [using] is what the action says to use.
+  bool heals(String key, {String? wanted, String? using}) {
+    final fallen =
+        wanted ??
+        [
+          for (final other in [MechanicalTarget.player, ...own])
+            if (other != key &&
+                now.containsKey(other) &&
+                !up(other) &&
+                !isDead(now[other]!.state))
+              other,
+        ].firstOrNull;
     if (fallen == null) return false;
     final by = sheets[key]!;
     final options = useOptions(
       now[key]!,
       by,
     ).where((one) => one.enabled && one.name.toLowerCase() != 'second wind');
-    // A spell before what is carried or counted.
-    for (final group in const [
-      UseGroup.spell,
-      UseGroup.feature,
-      UseGroup.potion,
-    ]) {
-      for (final option in options.where((one) => one.group == group)) {
+    // What was asked for, else a spell before what is carried or counted.
+    final asked = using?.toLowerCase();
+    bool isAsked(UseOption one) =>
+        asked != null && one.name.toLowerCase().contains(asked);
+    final ordered = [
+      ...options.where(isAsked),
+      for (final group in const [
+        UseGroup.spell,
+        UseGroup.feature,
+        UseGroup.potion,
+      ])
+        ...options.where((one) => one.group == group && !isAsked(one)),
+    ];
+    {
+      for (final option in ordered) {
         final use = ItemUse(option.name, fallen, key);
         final result = applyItemUse(
           use,
@@ -1288,7 +1355,7 @@ FightRound rollRound(
         now.addAll(result.characters);
         changed.addAll(result.changed);
         uses.add(use);
-        if (group == UseGroup.spell) casters.add(key);
+        if (option.group == UseGroup.spell) casters.add(key);
         if (healingResource(option.name) case final resource?) {
           (powersSpent[key] ??= {}).add(resource);
         }
@@ -1304,9 +1371,22 @@ FightRound rollRound(
     return false;
   }
 
+  // Does what [key] was asked, which is its turn.
+  bool obeys(String key) {
+    final order = orders[key];
+    if (order == null) return false;
+    if (order.wait) return true;
+    final wanted = order.on == null ? null : find(order.on!);
+    if (!heals(key, wanted: wanted, using: order.using)) {
+      rolls.add('${now[key]!.name} has nothing to heal with.');
+    }
+    return true;
+  }
+
   void characterTurn(String from) {
     if (!acts(from)) return;
     if (from == stopped) return;
+    if (obeys(from)) return;
     // Unless the action says what they do, the fallen come first.
     if (own.contains(from) && !directed(from) && heals(from)) return;
     final wanted = byAttacker[from]!;
@@ -1583,7 +1663,7 @@ FightRound rollRound(
   // the weakest foe.
   void companionTurn(String key) {
     if (!acts(key) || key == stopped || busy.contains(key)) return;
-    if (heals(key)) return;
+    if (obeys(key) || heals(key)) return;
     final standing = [
       for (final foe in fight?.standing ?? const <Foe>[])
         if (up(foe.name) &&
