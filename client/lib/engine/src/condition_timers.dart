@@ -14,12 +14,13 @@ import 'check_advantage.dart';
 import 'check_decision.dart' show checkSeed;
 import 'check_stats.dart';
 import 'conditions.dart';
+import 'death_saves.dart' show isDead, stableCondition;
 import 'engine_rules.dart';
 import 'mechanics.dart';
 import 'models.dart';
 import 'py_random.dart';
 import 'schema.dart';
-import 'turn_mechanics.dart' show engineMechanicalSource;
+import 'turn_mechanics.dart' show engineMechanicalSource, unconsciousCondition;
 
 /// The target number of each difficulty the story may name.
 const saveDifficulties = {'easy': 10, 'moderate': 13, 'hard': 16};
@@ -109,6 +110,65 @@ MechanicalState withTimers(
       : [for (final timer in timers) timer.json],
 });
 
+/// [state] with the hours a stable character has to lie (#1332): one not
+/// healed regains 1 hit point after 1d4 hours of the story's clock (SRD 5.2.1,
+/// Stabilizing a Character). Null when there are none to start.
+MechanicalState? timeStable(
+  MechanicalState state, {
+  required String target,
+  required String turnId,
+  required int clock,
+}) {
+  if (state.hitPointsCurrent != 0 || isDead(state)) return null;
+  final stable = state.conditions
+      .where((one) => one.toLowerCase() == stableCondition)
+      .firstOrNull;
+  if (stable == null ||
+      state.conditionTimers.any((one) => timesCondition(one, stable))) {
+    return null;
+  }
+  final hours = PyRandom(checkSeed('$turnId:stable:$target')).randint(1, 4);
+  return withTimers(state, [
+    ...state.conditionTimers,
+    ConditionTimer.raw({
+      'condition': stable,
+      'until': clock + hours * 60,
+      'since': turnId,
+    }),
+  ]);
+}
+
+/// [state] come round with 1 hit point, its [stable] hours over.
+MechanicalState _comeRound(
+  MechanicalState state,
+  String stable,
+  EngineEnv env,
+) {
+  final engine = MechanicalStateEngine(env: env);
+  var after = state.hitPointsMaximum == null
+      ? state.copyWith({'hit_points_current': 1})
+      : engine.heal(
+          state,
+          1,
+          source: engineMechanicalSource,
+          reason: 'stable for long enough',
+        );
+  for (final condition in [
+    stable,
+    ...after.conditions.where(
+      (one) => one.toLowerCase() == unconsciousCondition,
+    ),
+  ]) {
+    after = engine.removeCondition(
+      after,
+      condition,
+      source: engineMechanicalSource,
+      reason: 'stable for long enough',
+    );
+  }
+  return after;
+}
+
 /// [state] after the turn [turnId], with what its end does to each timed
 /// condition: a repeat save, or its time running out. [clock] is the story's
 /// clock after the turn and [moved] whether the turn moved it. A condition
@@ -160,7 +220,11 @@ MechanicalState withTimers(
       over = rolled.saved;
       if (over) how = '$how (${rolled.roll})';
     }
-    if (over) {
+    if (over && condition.toLowerCase() == stableCondition) {
+      after = _comeRound(after, condition, env);
+      ended.add('$name comes round with 1 hit point.');
+      changed = true;
+    } else if (over) {
       after = MechanicalStateEngine(env: env).removeCondition(
         after,
         condition,
