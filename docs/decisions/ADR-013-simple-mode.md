@@ -79,7 +79,8 @@ on.
   default, and #430 itself hides nothing.
 - Players who upgrade see the simple app until they tick **Advanced features**. The release notes
   must say so.
-- The import-only character step's portrait is the picked PNG file, shown for the review only;
+- The import-only character step's portrait is the picked PNG file, kept with the character since
+  #1365 ([ADR-028](ADR-028-character-portraits.md));
   character cards still store no image (#433).
 - The docs and the smoke checklists describe the simple path once the simple home
   ([#435](https://github.com/mthous72/AzeRPG/issues/435)) lands.

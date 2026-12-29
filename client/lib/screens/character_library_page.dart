@@ -14,6 +14,8 @@ import '../services/characters/character_library_service.dart';
 import '../services/characters/library_edit_store.dart';
 import '../services/characters/lorebook_suggester.dart';
 import '../services/picked_file.dart';
+import '../services/portraits/portrait_image.dart';
+import '../services/portraits/portrait_ref.dart';
 import '../services/settings/favorite_characters_store.dart';
 import '../services/starter_characters/starter_character_ids.dart';
 import '../services/starter_characters/starter_characters.dart';
@@ -23,6 +25,7 @@ import '../theme/storybook_theme.dart';
 import 'character_setup_page.dart';
 import 'starter_characters_page.dart';
 import 'widgets/card_characters_review_dialog.dart';
+import 'widgets/character_portrait.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/favorite_star.dart';
 import 'widgets/messages.dart';
@@ -209,6 +212,16 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
     if (mounted) await _load();
   }
 
+  /// [character]'s portrait as a PNG file (#1365), or null when it has none
+  /// that can be read.
+  Future<Uint8List?> _picture(LibraryCharacter character) async {
+    final id = portraitIdOf(character.character.json);
+    final store = PortraitScope.maybeOf(context);
+    if (id == null || store == null) return null;
+    final kept = await store.read(id);
+    return kept == null ? null : portraitPng(kept);
+  }
+
   Future<void> _export(LibraryCharacter character, _ExportFormat format) async {
     try {
       final card = CharacterLibraryService.cardJson(character.character.json);
@@ -217,7 +230,10 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
           '.json',
           CharacterLibraryService.cardJsonBytes(character.character.json),
         ),
-        _ExportFormat.png => ('.png', cardPng(card)),
+        _ExportFormat.png => (
+          '.png',
+          cardPng(card, picture: await _picture(character)),
+        ),
       };
       final saved = await saveFile(
         fileNameFor(
@@ -488,6 +504,60 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
       if (description.isNotEmpty) description.split('\n').first,
     ].join(' · ');
     final selecting = _selection.active;
+    // On a phone the buttons go under the text: beside the portrait (#1365)
+    // they would leave the name no room.
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.library.favorites case final favorites?)
+          FavoriteStar(
+            favorites: favorites,
+            characterId: character.id,
+            name: character.name,
+          ),
+        // A narrow page has no room for it: the row itself edits.
+        if (widget.campaignStore case final store? when !narrow)
+          IconButton(
+            key: Key('library-edit-${character.id}'),
+            tooltip: 'Edit ${character.name}',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () => _edit(store, character),
+          ),
+        if (widget.cardCharacters case final service?
+            when character.sourceCard == null)
+          IconButton(
+            key: Key('library-find-${character.id}'),
+            tooltip: 'Find characters in ${character.name}',
+            icon: const Icon(Icons.group_add_outlined),
+            onPressed: () => _findCharacters(service, character),
+          ),
+        PopupMenuButton<_ExportFormat>(
+          key: Key('library-export-${character.id}'),
+          tooltip: 'Export ${character.name}',
+          icon: const Icon(Icons.file_download_outlined),
+          onSelected: (format) => _export(character, format),
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              key: Key('library-export-json-${character.id}'),
+              value: _ExportFormat.json,
+              child: const Text('Export as JSON'),
+            ),
+            PopupMenuItem(
+              key: Key('library-export-png-${character.id}'),
+              value: _ExportFormat.png,
+              child: const Text('Export as PNG card'),
+            ),
+          ],
+        ),
+        IconButton(
+          key: Key('library-delete-${character.id}'),
+          tooltip: 'Delete ${character.name}',
+          icon: const Icon(Icons.delete_outline),
+          onPressed: () => _delete(character),
+        ),
+      ],
+    );
     final tile = ListTile(
       key: Key('library-${character.id}'),
       contentPadding: EdgeInsets.zero,
@@ -500,7 +570,13 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
               value: _selection.isSelected(character.id),
               onChanged: (_) => _selection.toggle(character.id),
             )
-          : null,
+          : PortraitScope.maybeOf(context) == null
+          ? null
+          : CharacterPortrait.of(
+              character.character.json,
+              key: Key('library-portrait-${character.id}'),
+              name: character.name,
+            ),
       onTap: selecting
           ? () => _selection.toggle(character.id)
           : switch (widget.campaignStore) {
@@ -524,62 +600,10 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
               'In use: ${character.usedBy.join(', ')}',
               key: Key('library-in-use-${character.id}'),
             ),
+          if (narrow && !selecting) actions,
         ],
       ),
-      trailing: selecting
-          ? null
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (widget.library.favorites case final favorites?)
-                  FavoriteStar(
-                    favorites: favorites,
-                    characterId: character.id,
-                    name: character.name,
-                  ),
-                // A narrow page has no room for it: the row itself edits.
-                if (widget.campaignStore case final store?
-                    when MediaQuery.sizeOf(context).width >= 600)
-                  IconButton(
-                    key: Key('library-edit-${character.id}'),
-                    tooltip: 'Edit ${character.name}',
-                    icon: const Icon(Icons.edit_outlined),
-                    onPressed: () => _edit(store, character),
-                  ),
-                if (widget.cardCharacters case final service?
-                    when character.sourceCard == null)
-                  IconButton(
-                    key: Key('library-find-${character.id}'),
-                    tooltip: 'Find characters in ${character.name}',
-                    icon: const Icon(Icons.group_add_outlined),
-                    onPressed: () => _findCharacters(service, character),
-                  ),
-                PopupMenuButton<_ExportFormat>(
-                  key: Key('library-export-${character.id}'),
-                  tooltip: 'Export ${character.name}',
-                  icon: const Icon(Icons.file_download_outlined),
-                  onSelected: (format) => _export(character, format),
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      key: Key('library-export-json-${character.id}'),
-                      value: _ExportFormat.json,
-                      child: const Text('Export as JSON'),
-                    ),
-                    PopupMenuItem(
-                      key: Key('library-export-png-${character.id}'),
-                      value: _ExportFormat.png,
-                      child: const Text('Export as PNG card'),
-                    ),
-                  ],
-                ),
-                IconButton(
-                  key: Key('library-delete-${character.id}'),
-                  tooltip: 'Delete ${character.name}',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => _delete(character),
-                ),
-              ],
-            ),
+      trailing: selecting || narrow ? null : actions,
     );
     if (selecting) return tile;
     // A long press (touch) or a right click (desktop) starts selecting.

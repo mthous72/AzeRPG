@@ -191,6 +191,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                   ? 'Exported "${campaigns.single.title}".'
                   : 'Exported ${campaigns.length} campaigns.',
               if (export.restorePointsLeftOut) CampaignExport.leftOutMessage,
+              if (export.portraitsLeftOut)
+                CampaignExport.portraitsLeftOutMessage,
             ].join(' '),
           );
         }

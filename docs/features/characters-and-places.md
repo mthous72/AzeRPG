@@ -298,12 +298,24 @@ saved card gets it, as it was, as its own copy first. In a campaign editor, reor
 greetings keeps the campaign's chosen opening. A lorebook change saved in a campaign adds or
 updates its places and lore; it removes none, so a renamed or deleted entry's old one stays.
 
+## Portraits
+
+A character can have a portrait (#1365, [ADR-028](../decisions/ADR-028-character-portraits.md)). A PNG
+card brings its picture; **Choose portrait**, **Change portrait** and **Remove portrait** in the card
+editor take a PNG, JPEG, WebP or GIF file of up to 20 MB. It is shown on the Characters page, in
+Campaign NPCs, on the character sheets and in a row above the start of the story, once anyone in the
+campaign has one. A character without one, or whose file is missing, shows their initials.
+
+Changing it in a campaign changes only that campaign. It is never sent to a story model. **Export as
+PNG card** puts it in the card's picture, and exports and full backups hold it.
+
 ## Deleting a saved character
 
 **Tools › Characters** deletes any saved character, one at a time or several with **Select** (#561, #786). One that a campaign uses leaves
 the library and the pickers, and the campaign keeps playing as before; the confirmation names those campaigns. The character is
 removed from the device once no campaign uses it. Restoring a deleted campaign from its safety copy, or a backup, can bring the
-character back to the library.
+character back to the library. Its portrait is deleted with it, unless another character, a campaign
+or a safety copy still uses it.
 
 ## Filling in from the card
 

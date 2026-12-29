@@ -163,8 +163,8 @@ A file whose checksum does not match was damaged or edited, and an import refuse
 
 ## Versions
 
-`format_version` is the bundle format: the oldest that holds what the file has. A file with a
-campaign that has chosen read-aloud voices is 13 (#772); a file with a
+`format_version` is the bundle format: the oldest that holds what the file has. A file with
+portraits is 14 (#1365); a file with a campaign that has chosen read-aloud voices is 13 (#772); a file with a
 game master story is 12 (#779), so an app from before it refuses the file as a newer one instead of
 reading a campaign with no player character as damaged. A file whose
 snapshots keep only their changes is 11 (#757); otherwise a full backup is 10 and a campaign
@@ -187,6 +187,7 @@ step in `CampaignBundle.upgrade` for each format change.
 | 11 | Snapshots as changes (#757): all but each campaign's latest snapshot may keep `changes` and `changes_from` instead of `state`, as the device keeps them (see [Snapshots as changes](data-model.md#snapshots-as-changes)). Only safety copies are written as 11, with every snapshot when they fit; nothing is upgraded for older versions, whose snapshots are whole. |
 | 12 | Game master stories (#779, [ADR-018](../decisions/ADR-018-game-master-stories.md)): a campaign may have `story_kind: "game_master"` and no `user_character_id`. A player story must have one, a game master story must not. It plays Story (no dice) or, from #784, D&D 5e, as an adventure or, from #783, a relationship between two of its NPCs (`relationship_partner_id`). Only a file with a game master story is written as 12. |
 | 13 | Read-aloud voices (#772): a campaign row may have `read_aloud_voices`, `{<speaker>: {<provider>: {name, locale}}}` where the speaker is `narrator` or a character ID and the provider is `device`, `gemini`, `elevenlabs`, `server` or `kokoro`. Only the player's overrides are kept; an unknown shape is dropped on import, never the campaign. Only a file with a campaign that has voices is written as 13. |
+| 14 | Portraits (#1365, [ADR-028](../decisions/ADR-028-character-portraits.md)): `portraits`, `{<SHA-256>: <base64 JPEG>}`, the images that cards name in `extensions.azerpg_portrait`. One that is not a JPEG of at most 512 KB and 512 by 768 pixels under its own hash is dropped on import, never the campaign. Left out when the file would be too large to import with them. Only a file with portraits is written as 14; safety copies name theirs and do not hold them. |
 
 An NPC's memories (#600) are `campaign_facts` rows owned by the NPC, no longer part of its row in
 `engine_state.npc_states`. This was added without a new format version: a file written now is read

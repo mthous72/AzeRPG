@@ -14,6 +14,7 @@ import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'campaign_character_editing.dart';
 import 'character_setup_page.dart';
+import 'widgets/character_portrait.dart';
 import 'widgets/loader.dart';
 import 'widgets/messages.dart';
 import 'widgets/confirm_dialog.dart';
@@ -137,6 +138,9 @@ class _CampaignCastPageState extends State<CampaignCastPage>
         ),
         tileBuilder: (context, candidate) => ListTile(
           key: Key('cast-candidate-${candidate.json['id']}'),
+          leading: PortraitScope.maybeOf(context) == null
+              ? null
+              : CharacterPortrait.of(candidate.json, name: candidate.name),
           title: Text(candidate.name),
           trailing: favorites == null
               ? null
@@ -322,6 +326,13 @@ class _CampaignCastPageState extends State<CampaignCastPage>
           ListTile(
             key: Key('cast-member-${member.id}'),
             contentPadding: EdgeInsets.zero,
+            leading: PortraitScope.maybeOf(context) == null
+                ? null
+                : CharacterPortrait.of(
+                    member.character.json,
+                    key: Key('cast-portrait-${member.id}'),
+                    name: member.name,
+                  ),
             title: Text(member.name),
             subtitle: _memberLines(member),
             // Edit (#515) and Remove (#551) show in both modes, so a
