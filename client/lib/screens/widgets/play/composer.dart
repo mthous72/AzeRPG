@@ -23,6 +23,7 @@ class Composer extends StatelessWidget {
     this.textSizeButton,
     this.useButton,
     this.useTag,
+    this.shopButton,
     this.gameMaster = false,
   });
 
@@ -36,6 +37,9 @@ class Composer extends StatelessWidget {
   /// The button for what the player can use, and what they picked (#1317).
   final Widget? useButton;
   final Widget? useTag;
+
+  /// The button that opens the shop (#1344).
+  final Widget? shopButton;
 
   /// A game master story (#782): the field takes a direction, or nothing,
   /// and the button is Continue, enabled with the field empty.
@@ -109,6 +113,7 @@ class Composer extends StatelessWidget {
         const SizedBox(width: 8),
       ],
       if (useButton case final button?) ...[button, const SizedBox(width: 8)],
+      if (shopButton case final button?) ...[button, const SizedBox(width: 8)],
       Expanded(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: maxInputHeight),

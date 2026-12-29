@@ -3,7 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../engine/engine.dart'
-    show ItemUse, UseMenu, gameMasterContinueDirection, stripSpeakerTags;
+    show
+        ItemUse,
+        InventoryRejection,
+        ShopView,
+        UseMenu,
+        gameMasterContinueDirection,
+        stripSpeakerTags;
 import '../ids.dart';
 import '../turn_stream_client.dart';
 import '../turns/current_scene.dart';
@@ -295,6 +301,13 @@ class ConversationController extends ChangeNotifier {
       } catch (_) {
         uses = null;
       }
+      // Extra as well: without it, there is no shop.
+      ShopView? shop;
+      try {
+        shop = await _client.loadShop(campaignId);
+      } catch (_) {
+        shop = null;
+      }
       // Extra as well: without it, Undo and Regenerate are not offered.
       bool undoable;
       try {
@@ -315,6 +328,7 @@ class ConversationController extends ChangeNotifier {
       _place = place;
       _characterStatus = status;
       _uses = uses;
+      _shop = shop;
       _undoable = undoable;
       _recapNotice = recap == null
           ? 'The recap could not be loaded. You can keep playing.'
@@ -383,6 +397,32 @@ class ConversationController extends ChangeNotifier {
   /// What the player can use before their next turn (#1317), or null.
   UseMenu? get uses => _uses;
   UseMenu? _uses;
+
+  /// The campaign's shop (#1344), or null when there is none now.
+  ShopView? get shop => _shop;
+  ShopView? _shop;
+
+  /// Buys [buy] or sells [sell] in the shop. Returns why it was not done, or
+  /// null when it was.
+  Future<String?> trade({String? buy, String? sell}) async {
+    if (!canSend) return 'Wait for the turn to finish.';
+    try {
+      _shop = await _client.shopTrade(campaignId, buy: buy, sell: sell);
+    } on InventoryRejection catch (rejection) {
+      return 'Not done: ${rejection.problem}.';
+    } catch (error) {
+      return describeFailure('The shop failed', error);
+    }
+    // The character view and the Use menu count what was bought.
+    try {
+      _characterStatus = await _client.loadStatus(campaignId);
+      _uses = await _client.loadUses(campaignId);
+    } catch (_) {
+      // They are loaded again with the next turn.
+    }
+    if (!_disposed) _notify();
+    return null;
+  }
 
   /// What they picked for it, or null.
   ItemUse? get picked => _picked;

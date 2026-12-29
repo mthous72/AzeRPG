@@ -120,7 +120,7 @@ bool _afterRound(FightPlan? plan) =>
     plan != null &&
     (plan.inspire.isNotEmpty || plan.gear.isNotEmpty || plan.casts.isNotEmpty);
 
-class DirectTurnProvider implements TurnProvider, UsesProvider {
+class DirectTurnProvider implements TurnProvider, UsesProvider, ShopProvider {
   /// What the player picked for a turn, by its ID (#1317), kept so that a
   /// retry uses it too.
   final Map<String, ItemUse> _chosen = {};
@@ -143,6 +143,28 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
     return engine.useMenu(
       context,
       clock: savedWorldClock(await store.listTurns(campaignId)),
+    );
+  }
+
+  @override
+  Future<ShopView?> loadShop(String campaignId) => shopTrade(campaignId);
+
+  @override
+  Future<ShopView?> shopTrade(
+    String campaignId, {
+    String? buy,
+    String? sell,
+  }) async {
+    final store = _store;
+    if (store == null) return null;
+    final engine = DeviceTurnEngine(store);
+    final context = await engine.loadTurn(campaignId, TurnTrace('shop'));
+    final fight = savedFight(await store.listTurns(campaignId));
+    return engine.shop(
+      context,
+      fighting: fight?.standing.isNotEmpty ?? false,
+      buy: buy,
+      sell: sell,
     );
   }
 

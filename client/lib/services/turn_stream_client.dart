@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:http/http.dart' as http;
 
 import 'diagnostic_logger.dart';
-import '../engine/engine.dart' show ItemUse, UseMenu;
+import '../engine/engine.dart' show ItemUse, ShopView, UseMenu;
 import '../engine/src/memory_search.dart' show MeaningScores;
 import 'ids.dart';
 import 'local_database.dart';
@@ -354,6 +354,26 @@ class TurnStreamClient {
   /// What the player can use before a turn (#1317), or null when nothing.
   Future<UseMenu?> loadUses(String campaignId) async => switch (_provider) {
     final UsesProvider provider => provider.loadUses(campaignId),
+    _ => null,
+  };
+
+  /// The campaign's shop (#1344), or null when there is none now.
+  Future<ShopView?> loadShop(String campaignId) async => switch (_provider) {
+    final ShopProvider provider => provider.loadShop(campaignId),
+    _ => null,
+  };
+
+  /// Buys or sells in the campaign's shop (#1344).
+  Future<ShopView?> shopTrade(
+    String campaignId, {
+    String? buy,
+    String? sell,
+  }) async => switch (_provider) {
+    final ShopProvider provider => provider.shopTrade(
+      campaignId,
+      buy: buy,
+      sell: sell,
+    ),
     _ => null,
   };
 
