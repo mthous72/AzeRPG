@@ -284,6 +284,7 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                     '${result.customProvidersAdded.join(', ')}. Keys are not '
                     'exported: add any key on the Providers page.',
               ?result.explicitModeMessage,
+              ?result.portraitsRefusedMessage,
               if (copied) SafetyCopies.whereMessage,
             ].join(' '),
           );

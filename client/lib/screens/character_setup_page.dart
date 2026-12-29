@@ -318,11 +318,14 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   /// saved character's stays. A picture that cannot be used is left out; the
   /// card is imported all the same.
   Future<void> _takeCardPicture(Uint8List? png) async {
-    if (PortraitScope.maybeOf(context) == null) return;
+    final store = PortraitScope.maybeOf(context);
+    if (store == null) return;
     Uint8List? picture;
     if (png != null) {
       try {
-        picture = await preparePortrait(png);
+        final prepared = await preparePortrait(png);
+        if (prepared != null) await store.ensureAllowed(prepared);
+        picture = prepared;
       } on PortraitException catch (error) {
         if (mounted) {
           context.showMessage(
@@ -350,6 +353,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
 
   /// Lets the player choose the portrait from a file (#1365).
   Future<void> _choosePicture() async {
+    final store = PortraitScope.maybeOf(context);
     setState(() {
       _busy = true;
       _busyLabel = 'Reading the picture';
@@ -372,6 +376,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       if (picture == null) {
         throw const PortraitException('This picture is blank.');
       }
+      await store?.ensureAllowed(picture);
       if (!mounted) return;
       setState(() {
         _newPicture = picture;

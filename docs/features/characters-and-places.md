@@ -309,6 +309,10 @@ campaign has one. A character without one, or whose file is missing, shows their
 Changing it in a campaign changes only that campaign. It is never sent to a story model. **Export as
 PNG card** puts it in the card's picture, and exports and full backups hold it.
 
+The Google Play build checks each new picture on the device and does not use one that looks sexual or
+cannot be checked (#1372, [ADR-029](../decisions/ADR-029-portrait-check.md)). The card, campaign or
+backup it came with is still imported, and a message says so. The check can be wrong.
+
 ## Deleting a saved character
 
 **Tools › Characters** deletes any saved character, one at a time or several with **Select** (#561, #786). One that a campaign uses leaves
@@ -337,6 +341,9 @@ values as suggestions.
   (from a stated gender), personality, speech style, background, goals and nicknames. A bulleted
   list under a label counts. The youngest stated age counts. No adult age is offered when an age
   label also says something else, or the text calls the character a child.
+- With no pronouns or gender stated, it reads he/him or she/her from the prose, when every sentence
+  that opens with a pronoun agrees and the text uses it at least twice and three times as often as
+  the other. Otherwise the field stays empty.
 - Then, for story fields still empty, it picks from the card's prose: trait words from sentences
   about the character, sentences about their past and what they want, and sentences about how
   they talk, else habits seen in the example messages. A field the card says nothing about stays

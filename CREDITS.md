@@ -80,6 +80,10 @@ Flutter does not collect licenses for native libraries or downloaded files, so `
 
 The optional on-device model that finds memories by meaning (#1088, [ADR-025](docs/decisions/ADR-025-on-device-memory-model.md)) is **bge-base-en-v1.5** by BAAI (MIT, https://huggingface.co/BAAI/bge-base-en-v1.5), in the int8 ONNX build from `Xenova/bge-base-en-v1.5` at a pinned commit. It is downloaded only when the player asks, and each file is checked against a fixed size and SHA-256. Its notice is `client/assets/memory/NOTICE.txt`.
 
+## Portrait check
+
+The Google Play build checks portraits on the device (#1372, [ADR-029](docs/decisions/ADR-029-portrait-check.md)) with **nsfw-image-detection-384** by Marqo (Apache-2.0, https://huggingface.co/Marqo/nsfw-image-detection-384), converted to ONNX with a softmax added. The weights are fetched at a pinned commit when that build is made and checked against a fixed SHA-256; no other build holds them. Its notice is `client/assets/portrait_check/NOTICE.txt`.
+
 ## Android audio player
 
 On Android, read-aloud clips (#813, [ADR-020](docs/decisions/ADR-020-audio-clip-player.md)) play through ExoPlayer from AndroidX Media3 (Apache-2.0, https://github.com/androidx/media), a Gradle dependency of the `just_audio` plugin. Flutter does not collect licenses for Gradle dependencies, so `client/assets/android_player/LICENSE.txt` carries the notice and the license text, shown under **Tools › Credits and licenses**. The Dart packages (`just_audio`, `just_audio_windows`) are MIT and are collected by Flutter as usual.

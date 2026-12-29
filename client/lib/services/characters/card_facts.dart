@@ -400,6 +400,38 @@ String _speechHabits(Map<String, dynamic> character) {
   ].join(' ');
 }
 
+/// The pronouns the card's prose uses for the character, "he/him" or
+/// "she/her", or null when that is not clear. Every sentence that opens with
+/// one must agree, and the text must use it at least twice, and three times
+/// as often as the other: a card also writes of a mother or a rival. "They"
+/// is left alone, as it is mostly several people.
+String? _prosePronouns(Map<String, dynamic> character, String name) {
+  const he = {'he', 'him', 'his', 'himself'};
+  const she = {'she', 'her', 'hers', 'herself'};
+  final sentences = [
+    for (final text in [
+      jsonText(character['description']),
+      ...jsonStrings(character['personality']),
+    ])
+      ..._sentences(text, name),
+  ];
+  var (hes, shes, heOpens, sheOpens) = (0, 0, false, false);
+  for (final sentence in sentences) {
+    final words = sentence
+        .toLowerCase()
+        .split(RegExp('[^a-z]+'))
+        .where((word) => word.isNotEmpty)
+        .toList();
+    hes += words.where(he.contains).length;
+    shes += words.where(she.contains).length;
+    heOpens |= he.contains(words.firstOrNull);
+    sheOpens |= she.contains(words.firstOrNull);
+  }
+  if (heOpens && !sheOpens && hes >= 2 && hes >= shes * 3) return 'he/him';
+  if (sheOpens && !heOpens && shes >= 2 && shes >= hes * 3) return 'she/her';
+  return null;
+}
+
 /// Story fields picked from the card's prose, for a card with no labels for
 /// them. A field the prose says nothing about is left out.
 Map<CardField, String> _fromProse(Map<String, dynamic> character, String name) {
@@ -471,6 +503,11 @@ List<CardRepairSuggestion> cardFactSuggestions(
     found[CardField.pronouns] = 'she/her';
   } else if (const ['male', 'man', 'boy'].contains(gender)) {
     found[CardField.pronouns] = 'he/him';
+  } else if (pronouns == null && gender == null) {
+    // A gender the app does not know is not overruled by a guess.
+    if (_prosePronouns(character, name) case final used?) {
+      found[CardField.pronouns] = used;
+    }
   }
 
   final traits = _items(

@@ -82,11 +82,16 @@ the direct downloads:
 - **No explicit sexual content**, whoever is in the scene. The app checks the player's input before
   it is sent, and every reply before it is used: see
   [the sexual content check](../architecture/prompt-assembly.md#the-sexual-content-check).
+- **Portraits are checked on the device** (#1372, [ADR-029](../decisions/ADR-029-portrait-check.md)).
+  `prepare_assets.dart` downloads the model's weights (22 MB) from Hugging Face, so this build needs
+  the network, and the bundle is about 22 MB larger. To run the check on a folder of pictures, see
+  `client/tool/measure/portrait_check_test.dart`.
 
 The suite runs as that build, without the tests tagged `explicit-mode`. Then
-`client/tool/play_build/check_bundle.dart` searches the finished bundle for the text such a build may
-not hold, and the bundle is copied to `artifacts` only when it finds none. A plain `flutter build
-appbundle` does none of this, so never upload one. `-Release` makes no bundle.
+`client/tool/play_build/check_bundle.dart` searches the finished bundle for the text such a build
+may not hold and for the portrait model it must hold, and the bundle is copied to `artifacts` only
+when nothing is wrong. A plain `flutter build appbundle` does none of this, so never upload one.
+`-Release` makes no bundle.
 
 ## APK size
 
