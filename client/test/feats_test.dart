@@ -88,6 +88,22 @@ void main() {
     expect(builder.problems, isNotEmpty);
   });
 
+  test('a level-up can roll the hit die, once', () {
+    final builder = fighter(level: 3)..startLevelUp();
+    final average = builder.stats!.hitPointsMaximum;
+    builder.rollHitDie();
+    final roll = builder.levelUpRoll!;
+    expect(roll, inInclusiveRange(1, 10));
+    expect(builder.stats!.hitPointsMaximum, average - 6 + roll);
+    builder.rollHitDie();
+    expect(builder.levelUpRoll, roll);
+    final again = fighter(level: 3)..startLevelUp();
+    again.rollHitDie();
+    expect(again.levelUpRoll, roll);
+    builder.setLevel(3);
+    expect(builder.sheet.json.containsKey('hit_rolls'), isFalse);
+  });
+
   test('a sheet with a feat reads back', () {
     final builder = undecided()..addFeat('savage-attacker');
     final read = CharacterSheet.validate(

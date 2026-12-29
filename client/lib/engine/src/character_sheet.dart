@@ -202,6 +202,9 @@ class SheetFeat extends EngineModel {
       ((json['skills'] as List?) ?? const []).cast<String>();
 }
 
+/// Where [CharacterSheet.hitRolls] keeps the roll for [level] of [classKey].
+String hitRollKey(String classKey, int level) => '$classKey:$level';
+
 class CharacterSheet extends EngineModel {
   const CharacterSheet.raw(super.json);
   factory CharacterSheet.validate(
@@ -238,6 +241,9 @@ class CharacterSheet extends EngineModel {
       // Feats taken in place of an Ability Score Improvement (#1136). Absent
       // with none, so such a sheet is stored as before.
       _nullable('feats', ListType(ModelType(() => SheetFeat.schema))),
+      // Hit die rolls taken in place of the average, by `class:level`
+      // (#1136). Absent with none.
+      _nullable('hit_rolls', const MapType(IntType(ge: 1, le: 12))),
       _list('skill_proficiencies', _key),
       _list('saving_throw_proficiencies', _key),
       _nullable('class_equipment', const StrType(max: 5)),
@@ -256,6 +262,7 @@ class CharacterSheet extends EngineModel {
       'last_levelled_class',
       'species_bonuses',
       'feats',
+      'hit_rolls',
     },
     after: (value) {
       final classes = value['classes'] as List?;
@@ -420,6 +427,11 @@ class CharacterSheet extends EngineModel {
     for (final one in (json['feats'] as List?) ?? const [])
       SheetFeat.raw(one as Map<String, dynamic>),
   ];
+
+  /// The hit die rolled for a level, by [hitRollKey]; a level without one
+  /// takes the average (#1136).
+  Map<String, int> get hitRolls =>
+      ((json['hit_rolls'] as Map?) ?? const {}).cast<String, int>();
 
   /// Every skill the sheet is proficient in: those chosen, and those a
   /// Skilled feat gives.
@@ -702,6 +714,16 @@ List<String> checkSheet(
   }
 
   problems.addAll(featProblems(sheet, rules));
+  for (final c in taken) {
+    for (var n = 1; n <= c.level; n++) {
+      final roll = sheet.hitRolls[hitRollKey(c.cls.key, n)];
+      if (roll != null && roll > c.cls.hitDie) {
+        problems.add(
+          'A ${c.cls.name} rolls a d${c.cls.hitDie} for hit points.',
+        );
+      }
+    }
+  }
 
   // Skills.
   if (cls != null && background != null) {

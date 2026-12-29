@@ -19,6 +19,7 @@ import '../../engine/engine.dart'
         SrdSpell,
         abilityKeys,
         characterSheetRuleset,
+        checkSeed,
         checkSheet,
         deriveSheet,
         featBar,
@@ -27,6 +28,7 @@ import '../../engine/engine.dart'
         skilledSkillCount,
         unspentChoices,
         formatTimestamp,
+        hitRollKey,
         improvementPoints,
         keenSensesSkills,
         keepHighestThree,
@@ -604,9 +606,61 @@ class CharacterSheetBuilder extends ChangeNotifier {
   }
 
   void _afterLevelsChanged() {
+    _trimHitRolls();
     _trimSpells();
     _trimImprovements();
     _trimSkills();
+  }
+
+  // --- Hit points at a level-up (#1136) ------------------------------------
+
+  /// The class level the level-up gives, or null outside a level-up.
+  ({SrdClass cls, int level})? get levelUpLevel {
+    final target = _levelUpTarget;
+    if (target == null) return null;
+    final cls = rules.classNamed(target);
+    final entry = classEntries.where((e) => e.classKey == target).firstOrNull;
+    return cls == null || entry == null ? null : (cls: cls, level: entry.level);
+  }
+
+  /// The die rolled for the level-up's level, or null with the average.
+  int? get levelUpRoll => switch (levelUpLevel) {
+    final now? => sheet.hitRolls[hitRollKey(now.cls.key, now.level)],
+    null => null,
+  };
+
+  /// Rolls the hit die for the level-up's level, once: the same character
+  /// gets the same roll however often the builder is opened, and it stays.
+  void rollHitDie() {
+    final now = levelUpLevel;
+    if (now == null || levelUpRoll != null) return;
+    final seed = checkSeed(
+      'hp:${jsonEncode(baseScores)}:${sheet.species}:${sheet.background}:'
+      '${now.cls.key}:${now.level}',
+    );
+    _json['hit_rolls'] = {
+      ...sheet.hitRolls,
+      hitRollKey(now.cls.key, now.level): PyRandom(seed)
+          .randint(1, now.cls.hitDie),
+    };
+    notifyListeners();
+  }
+
+  /// Drops the rolls of levels the sheet no longer has.
+  void _trimHitRolls() {
+    final held = {
+      for (final e in classEntries)
+        for (var n = 1; n <= e.level; n++) hitRollKey(e.classKey, n),
+    };
+    final kept = {
+      for (final MapEntry(:key, :value) in sheet.hitRolls.entries)
+        if (held.contains(key)) key: value,
+    };
+    if (kept.isEmpty) {
+      _json.remove('hit_rolls');
+    } else {
+      _json['hit_rolls'] = kept;
+    }
   }
 
   // --- Taking and dropping classes (#873) ------------------------------------

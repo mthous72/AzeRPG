@@ -80,6 +80,13 @@ void main() {
       raiseLevel: true,
     );
 
+    // What the level gives, and hit points by roll (#1136).
+    expect(find.byKey(const Key('level-up-features')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('roll-hit-die')));
+    await tester.tap(find.byKey(const Key('roll-hit-die')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('roll-hit-die')), findsNothing);
+
     // Level 4 gives two points, which must be spent or traded (#1136).
     final use = find.byKey(const Key('use-sheet'));
     expect(tester.widget<FilledButton>(use).onPressed, isNull);
@@ -93,6 +100,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(result?.feats.single.feat, 'alert');
+    expect(result?.hitRolls.keys, ['fighter:4']);
     expect(result?.level, 4);
     expect(result?.classKey, 'fighter');
   });
