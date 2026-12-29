@@ -78,6 +78,8 @@ const _spells = [
   'Shield of Faith',
   'Mage Armor',
   'Barkskin',
+  'Blindness/Deafness',
+  'Charm Person',
 ];
 
 const _cases = [
@@ -303,6 +305,47 @@ const _cases = [
     attacks: false,
   ),
   _Case(
+    'I cast Blindness on the one with the crossbow.',
+    'Two bandits block the bridge: Bandit 1 has a sword, and Bandit 2 aims a crossbow.',
+    cast: 'Blindness/Deafness',
+    foes: ['Bandit 1', 'Bandit 2'],
+    on: ['Bandit 2'],
+    attacks: false,
+  ),
+  _Case(
+    'I deafen the shaman so he cannot hear his chief.',
+    'A goblin chief bellows orders to a shaman at his side.',
+    cast: 'Blindness/Deafness',
+    foes: ['Chief', 'Shaman'],
+    on: ['Shaman'],
+    attacks: false,
+  ),
+  _Case(
+    'I cast Charm Person on the raider before he swings.',
+    'A raider vaults the wall with an axe in each hand.',
+    cast: 'Charm Person',
+    foes: ['Raider'],
+    on: ['Raider'],
+    attacks: false,
+  ),
+  _Case(
+    'I smile and quietly cast Charm Person on the gate guard.',
+    'The gate guard yawns and asks what business you have in town.',
+    cast: 'Charm Person',
+    attacks: false,
+  ),
+  _Case(
+    'I kick sand into his eyes to blind him, then swing my mace.',
+    'A bandit squares up to Mira on the riverbank.',
+    foes: ['Bandit'],
+    attacks: true,
+  ),
+  _Case(
+    'I try to charm the gate guard with a compliment about his spear.',
+    'The gate guard yawns and asks what business you have in town.',
+    attacks: false,
+  ),
+  _Case(
     'I cast Cure Wounds on Bram.',
     'Bram sits down hard, blood on his sleeve.',
     attacks: false,
@@ -481,7 +524,9 @@ void main() {
       final lasting = lastingSpells.any((spell) => spell.name == one.cast);
       final right = lasting
           ? after == one.holds &&
-                plan.casts.any((cast) => cast.spell == one.cast)
+                plan.casts.any(
+                  (cast) => trackedSpell(cast.spell)?.name == one.cast,
+                )
           : after == wanted;
       count('$kind: right', right);
       if (one.helps case final meant?) {

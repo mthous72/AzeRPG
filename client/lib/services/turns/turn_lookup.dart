@@ -332,7 +332,12 @@ class CharacterLookup {
     final kinds = {for (final foe in foes) foe.name: ?monsters[foe.like]};
     return SpellSaves(
       dc: (caster, spell) => switch (fighters[caster]) {
-        final fighter? => spellSaveDc(fighter, spell, rules),
+        // A sheet has Blindness/Deafness without the stroke.
+        final fighter? => spellSaveDc(
+          fighter,
+          spell.replaceAll('/', ''),
+          rules,
+        ),
         null => null,
       },
       bonus: (target, ability) =>
@@ -357,6 +362,7 @@ class CharacterLookup {
     required int clock,
     String? stopped,
     List<Foe> foes = const [],
+    String action = '',
     EngineEnv env = const EngineEnv(),
   }) async {
     if (plan == null || plan.casts.isEmpty && plan.attacks.isEmpty) {
@@ -371,6 +377,7 @@ class CharacterLookup {
       clock: clock,
       stopped: stopped,
       saves: await spellSaves(characters, foes),
+      action: action,
       env: env,
     );
     for (final key in done.changed) {

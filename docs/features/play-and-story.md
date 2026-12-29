@@ -264,6 +264,11 @@ Bane takes it from foes who fail their save. Shield of Faith adds 2 to an ally's
 hours, gives one without armor a base armor class of 13 plus Dexterity, and putting armor on ends it. Barkskin, for 1 hour, keeps
 an armor class at 17 or more. Neither of the last two needs concentration.
 
+Blindness/Deafness and Charm Person need none either, and the engine rolls their saving throws. A target that fails against the
+first is blinded for a minute, or deafened where the action asks for that, and saves again at the end of each of its turns. One
+charmed cannot attack the caster, is easier for the player to sway if the player cast it, and is free again after an hour or with
+the first damage, whoever deals it.
+
 - A character's state starts as the `mechanical` section of the card the campaign plays them
   with (its own copy, or the saved character, #515), read when it is first needed. The campaign
   keeps a row in `mechanical_states` from the first change on, saved in the turn's own

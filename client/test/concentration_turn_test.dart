@@ -181,6 +181,27 @@ void main() {
     },
   );
 
+  test('Blindness is saved against with the difficulty of the sheet', () async {
+    await seed(spells: const ['blindnessdeafness']);
+    final shown = await play([
+      plan([
+        {
+          'by': 'Ari',
+          'spell': 'Blindness/Deafness',
+          'on': ['Edrin'],
+        },
+      ]),
+      reply(),
+    ], 'turn-1');
+    expect(sent(0), contains('Ari can cast: Blindness/Deafness.'));
+    expect(
+      shown,
+      contains('Ari casts Blindness/Deafness with a level 2 spell slot.'),
+    );
+    expect(shown.join('\n'), contains('Constitution save'));
+    expect(shown.join('\n'), contains('against 14'));
+  });
+
   test('cast, hurt until it breaks, and undone', () async {
     await seed();
     final shown = await play([

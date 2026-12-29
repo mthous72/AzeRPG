@@ -146,6 +146,24 @@ void main() {
       expect(shown, contains('Edrin is friendly'));
     });
 
+    test('one charmed by the player gives advantage', () async {
+      await start(-0.8);
+      final row = (await database.get('characters', 'user-$campaignId'))!;
+      final player = row['name'] as String;
+      await EngineStateStore(database).saveMechanicalState(
+        campaignId,
+        'npc-$campaignId',
+        MechanicalState.validate({
+          'conditions': ['charmed'],
+          'condition_timers': [
+            {'condition': 'charmed', 'from': player, 'ends_on_harm': true},
+          ],
+        }),
+      );
+      final shown = (await play('Edrin')).join();
+      expect(shown, contains('Edrin is charmed by you'));
+    });
+
     test('an indifferent or hidden feeling asks and shows nothing', () async {
       for (final (score, visibility) in [(0.2, 'player'), (-0.8, 'director')]) {
         await start(score, visibility: visibility);
