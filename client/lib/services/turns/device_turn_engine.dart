@@ -1643,14 +1643,14 @@ class DeviceTurnEngine {
             ],
           ),
     ];
-    // Who knows a spell that needs concentration, or holds one (#1134).
+    // Who knows a spell the engine is told of, or holds one (#1134).
     final known = await _look(context).spellsOf(present);
     final casters = [
       for (final MapEntry(:key, :value) in present.entries)
         if (!isDown(value.state))
           if ([
                 for (final spell in known[key] ?? const <String>[])
-                  ?concentrationSpell(spell)?.name,
+                  ?trackedSpell(spell)?.name,
               ]
               case final spells
               when spells.isNotEmpty || value.state.concentration != null)

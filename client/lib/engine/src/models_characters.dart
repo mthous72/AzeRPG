@@ -59,8 +59,11 @@ class ConditionTimer extends EngineModel {
       _nullable('turns', IntType(ge: 0)),
       // The turn that put it on.
       _nullable('since', _someText),
+      // What Mage Armor adds to the armor class (#1134).
+      _nullable('ac', IntType(ge: 0)),
     ],
     omittedWhenNull: const {
+      'ac',
       'from',
       'save',
       'dc',
@@ -72,6 +75,8 @@ class ConditionTimer extends EngineModel {
   );
 
   String get condition => json['condition'] as String;
+
+  int? get armorBonus => json['ac'] as int?;
 
   /// Who or what caused it, by name.
   String? get from => json['from'] as String?;

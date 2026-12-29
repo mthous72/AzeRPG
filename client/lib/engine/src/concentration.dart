@@ -22,6 +22,7 @@ import 'mechanics.dart';
 import 'models.dart';
 import 'rests.dart' show spendResource;
 import 'schema.dart';
+import 'spell_armor.dart';
 import 'spell_dice.dart';
 import 'turn_mechanics.dart';
 
@@ -184,6 +185,19 @@ ConcentrationSpell? concentrationSpell(String? name) =>
 bool comesFrom(String from, String source) =>
     '-${skillKey(from)}-'.contains('-${skillKey(source)}-');
 
+/// The spells the engine keeps on their target that need no concentration.
+const lastingSpells = <ConcentrationSpell>[
+  ConcentrationSpell('Barkskin', 2, 60),
+  ConcentrationSpell('Mage Armor', 1, 480),
+];
+
+final _lasting = {for (final one in lastingSpells) skillKey(one.name): one};
+
+/// The spell [name] is, of those a cast of which the engine is told of: one
+/// that needs concentration or one of [lastingSpells]; or null.
+ConcentrationSpell? trackedSpell(String? name) =>
+    name == null ? null : concentrationSpell(name) ?? _lasting[skillKey(name)];
+
 /// Damage spells that strike again, with no new slot, while they are held.
 const _strikesAgain = {
   'call-lightning',
@@ -269,6 +283,7 @@ enum SpellHarm { nothing, saves, savesWithAdvantage, ends }
 /// save or Flesh to Stone's three, are left to the narration.
 const holdingSpells = <String, HoldingSpell>{
   'bane': HoldingSpell('charisma', [banedCondition], more: true, count: 3),
+  'barkskin': HoldingSpell('', [barkSkinnedCondition], helps: true),
   'bless': HoldingSpell(
     '',
     [blessedCondition],
@@ -319,6 +334,8 @@ const holdingSpells = <String, HoldingSpell>{
     more: true,
     only: 'humanoid',
   ),
+  'mage-armor': HoldingSpell('', [mageArmoredCondition], helps: true),
+  'shield-of-faith': HoldingSpell('', [shieldedCondition], helps: true),
   'hypnotic-pattern': HoldingSpell(
     'wisdom',
     ['charmed', 'incapacitated'],
@@ -340,6 +357,7 @@ class SpellSaves {
     required this.dc,
     required this.bonus,
     this.kind,
+    this.mageArmor,
     this.rules = EngineRules.standard,
   });
 
@@ -352,24 +370,50 @@ class SpellSaves {
 
   /// The kind of creature a target is, such as `beast`; null when unknown.
   final String? Function(String target)? kind;
+
+  /// What Mage Armor adds to a target's armor class; null for one who wears
+  /// armor or has no sheet.
+  final int? Function(String target)? mageArmor;
   final EngineRules rules;
 }
 
 /// The most casts one action may have.
 const maxPlannedCasts = 6;
 
-/// Added to a check decision's request when someone knows a concentration
-/// spell: how to say that one is cast. Each of [casters] has those they know,
+/// Added to a check decision's request when someone knows a spell the engine
+/// is told of ([trackedSpell]): how to say that one is cast. Each of [casters] has those they know,
 /// and the one they hold.
 String castRequest(
   List<({String name, List<String> spells, String? holding})> casters,
 ) =>
     'Also add to the same JSON object "casts": [{"by": "<character>", "spell": "<spell, as listed>", "on": ["<name>"]}], one when the action has a character start casting a spell listed here, and "spell": null when the action has them let go of the spell they hold. "on" names each creature the spell is meant to hinder, by the names listed under Characters and Foes, and is [] for any other spell: the engine rolls their saving throws, so casting it is no "check". Use [] on every other turn. '
     // Only where someone can cast it, so other requests read as before.
-    '${casters.any((one) => one.spells.any((spell) => skillKey(spell) == 'bless')) ? 'Bless is the exception: its "on" names each one it is meant to help. ' : ''}'
+    '${_helping(casters)}'
     'Talking about a spell, planning it, or using one that is already held is no casting, but casting it again on someone else is. '
     'A spell that hurts someone, cast now or already held and used on them, goes in "attacks" as well.\n'
     '${[for (final one in casters) '${one.name} can cast: ${one.spells.isEmpty ? 'none of them' : one.spells.join(', ')}. Holds: ${one.holding ?? 'none'}.'].join('\n')}';
+
+/// The spells cast to help, which the request has to except from "on".
+const _helpingSpells = ['Bless', 'Shield of Faith', 'Mage Armor', 'Barkskin'];
+
+/// Which of them [casters] can cast, said so; only then, so other requests
+/// read as before.
+String _helping(
+  List<({String name, List<String> spells, String? holding})> casters,
+) {
+  final theirs = {
+    for (final one in casters)
+      for (final spell in one.spells) skillKey(spell),
+  };
+  final named = [
+    for (final spell in _helpingSpells)
+      if (theirs.contains(skillKey(spell))) spell,
+  ];
+  if (named.isEmpty) return '';
+  return named.length == 1
+      ? '${named.single} is the exception: its "on" names each one it is meant to help. '
+      : '${named.join(', ')} are the exceptions: their "on" names each one it is meant to help. ';
+}
 
 /// Words that speak of magic, by how they begin.
 const _magicWords = [
@@ -481,6 +525,14 @@ class ConcentrationResult {
   final bool unknown;
 }
 
+const _marks = {
+  blessedCondition,
+  banedCondition,
+  shieldedCondition,
+  mageArmoredCondition,
+  barkSkinnedCondition,
+};
+
 /// Works on a copy of everyone, noting what changes.
 class _Work {
   _Work(Map<String, MechanicalCharacter> characters, this.env)
@@ -580,8 +632,8 @@ class _Work {
         if (state.conditions.any((text) => text.toLowerCase() == condition)) {
           continue;
         }
-        // Bless's and Bane's marks are no SRD conditions.
-        if (condition == blessedCondition || condition == banedCondition) {
+        // A spell's mark is no SRD condition.
+        if (_marks.contains(condition)) {
           state = state.copyWith({
             'conditions': [...state.conditions, condition],
           });
@@ -609,6 +661,8 @@ class _Work {
             'until': ?until,
             if (until == null) 'turns': minuteTurns,
             'since': turnId,
+            if (condition == mageArmoredCondition)
+              'ac': saves?.mageArmor?.call(target),
           }),
       ]);
       set(target, state);
@@ -743,7 +797,7 @@ ConcentrationResult castSpells(
         )
         .firstOrNull
         ?.key;
-    if (key == null || key == stopped || done.contains(key)) continue;
+    if (key == null || key == stopped) continue;
     final caster = work.now[key]!;
     final held = caster.state.concentration;
     if (_helpless(caster.state)) continue;
@@ -755,13 +809,21 @@ ConcentrationResult castSpells(
         ..end(key);
       continue;
     }
-    final casting = concentrationSpell(spell);
+    final casting = trackedSpell(spell);
     if (casting == null ||
         isRaging(caster.state) ||
         !(known[key]?.any((one) => skillKey(one) == skillKey(spell)) ??
             false)) {
       continue;
     }
+    if (_lasting.containsKey(skillKey(spell))) {
+      // One of these takes nothing from the spell held.
+      if (done.add('$key:${skillKey(spell)}')) {
+        _castLasting(work, key, casting, on, saves, turnId, clock);
+      }
+      continue;
+    }
+    if (done.contains(key)) continue;
     // Mind Spike does its damage once: used again, it is cast again.
     final attacking = attacks.any(
       (attack) => skillKey(attack.using ?? '') == skillKey(spell),
@@ -877,6 +939,66 @@ ConcentrationResult castSpells(
     }
   }
   return work.result;
+}
+
+/// [caster] casts one of [lastingSpells] on whom [on] names, or themself.
+/// Not again on someone it is on already, and no slot goes on Mage Armor for
+/// one it cannot help.
+void _castLasting(
+  _Work work,
+  String caster,
+  ConcentrationSpell casting,
+  List<String> on,
+  SpellSaves? saves,
+  String turnId,
+  int clock,
+) {
+  final holding = _holding(casting.name)!;
+  final target = castAllies(on, work.now, caster: caster, most: 1).firstOrNull;
+  if (target == null) return;
+  final mark = holding.conditions.single;
+  final one = work.now[target]!;
+  if (one.state.conditions.any((text) => text.toLowerCase() == mark)) return;
+  final by = work.now[caster]!;
+  if (mark == mageArmoredCondition && saves?.mageArmor?.call(target) == null) {
+    work.say(
+      caster,
+      'refused',
+      '${casting.name} does nothing for ${one.name}, who is not without armor, '
+          'and it is not cast.',
+    );
+    return;
+  }
+  final slot = slotFor(by.state, casting.level, casting.name);
+  work.casters.add(caster);
+  if (slot == null) {
+    work.say(
+      caster,
+      'refused',
+      '${by.name} has no spell slot left for ${casting.name}, and it is not '
+          'cast.',
+    );
+    return;
+  }
+  work
+    ..set(caster, spendResource(by.state, slot, 1))
+    ..say(
+      caster,
+      'cast',
+      '${by.name} casts ${casting.name} with a level ${slot.split('_').last} '
+          'spell slot.',
+    )
+    ..rolled.add(mark)
+    ..catchAll(
+      caster,
+      casting.name,
+      holding,
+      [target],
+      dc: 0,
+      saves: saves,
+      turnId: turnId,
+      until: clock + casting.minutes,
+    );
 }
 
 /// Whom a spell that helps is on: the [caster]'s side that [on] names, or,
