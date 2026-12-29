@@ -170,7 +170,7 @@ class OpenRouterClient extends InferenceClient {
         _refusal.hasMatch(failed.response!.body)) {
       return InferenceException(
         'The image service turned this down for what it asks for or shows. '
-        'Change the prompt and try again.',
+        'Change the prompt, or choose the other model.',
         code: imageRefused,
         httpStatus: status,
       );

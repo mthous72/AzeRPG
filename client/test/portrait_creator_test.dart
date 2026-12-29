@@ -86,6 +86,12 @@ void main() {
       );
     });
 
+    test('a cut never splits an emoji', () {
+      // No space, and the emoji on the limit.
+      final prompt = portraitPrompt(_card('x' * 1199 + '\u{1F525}' * 40));
+      expect(utf8.decode(utf8.encode(prompt)), prompt);
+    });
+
     test('the reference line comes and goes with the choice', () {
       final on = withReferenceLine('A sailor.', reference: true);
       expect(on, 'A sailor.\n\n$portraitReferenceLine');
@@ -224,43 +230,43 @@ void main() {
       expect(sent, isEmpty);
     });
 
-    test(
-      'each failure is told apart, sent once, and hides the reply',
-      () async {
-        const upstream = 'SECRET upstream words';
-        for (final (status, body, code) in [
-          (400, 'flagged by moderation', OpenRouterClient.imageRefused),
-          (403, 'Input was moderated', OpenRouterClient.imageRefused),
-          (400, 'bad size', 'provider_rejected'),
-          (401, 'no', 'provider_auth'),
-          (402, 'no', 'provider_payment_required'),
-          (500, 'no', 'provider_unavailable'),
-          (200, '{"data":[]}', 'provider_malformed'),
-          (200, '{"data":[{"b64_json":"%%%"}]}', 'provider_malformed'),
-          (200, 'not json', 'provider_malformed'),
-        ]) {
-          sent.clear();
-          await expectLater(
-            creator(
-              (_) => http.Response(
-                body.startsWith('{') ? body : '$body $upstream',
-                status,
-              ),
-            ).create(portraitModels.first, 'A sailor.'),
-            throwsA(
-              isA<InferenceException>()
-                  .having((e) => e.code, '$status $body', code)
-                  .having(
-                    (e) => e.message,
-                    'message',
-                    isNot(contains('SECRET')),
-                  ),
+    test('each failure is told apart, sent once, and hides the reply', () async {
+      const upstream = 'SECRET upstream words';
+      for (final (status, body, code) in [
+        (400, 'flagged by moderation', OpenRouterClient.imageRefused),
+        // Word for word from a live refusal (#1395).
+        (
+          400,
+          'Black Forest Labs blocked this request: it was flagged for graphic '
+              'violence.',
+          OpenRouterClient.imageRefused,
+        ),
+        (403, 'Input was moderated', OpenRouterClient.imageRefused),
+        (400, 'bad size', 'provider_rejected'),
+        (401, 'no', 'provider_auth'),
+        (402, 'no', 'provider_payment_required'),
+        (500, 'no', 'provider_unavailable'),
+        (200, '{"data":[]}', 'provider_malformed'),
+        (200, '{"data":[{"b64_json":"%%%"}]}', 'provider_malformed'),
+        (200, 'not json', 'provider_malformed'),
+      ]) {
+        sent.clear();
+        await expectLater(
+          creator(
+            (_) => http.Response(
+              body.startsWith('{') ? body : '$body $upstream',
+              status,
             ),
-          );
-          expect(sent, hasLength(1), reason: '$status $body');
-        }
-      },
-    );
+          ).create(portraitModels.first, 'A sailor.'),
+          throwsA(
+            isA<InferenceException>()
+                .having((e) => e.code, '$status $body', code)
+                .having((e) => e.message, 'message', isNot(contains('SECRET'))),
+          ),
+        );
+        expect(sent, hasLength(1), reason: '$status $body');
+      }
+    });
 
     test('no network is said as such', () async {
       await expectLater(

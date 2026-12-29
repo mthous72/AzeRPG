@@ -12,6 +12,7 @@ import '../../engine/engine.dart'
         hasSexualizedContent,
         isMinor;
 import '../../engine/src/content_limits.dart' show explicitModeBuild;
+import '../../engine/src/py_text.dart' show cutText;
 import '../json_coerce.dart';
 
 /// The longest prompt sent, in characters.
@@ -64,7 +65,7 @@ String _looks(Map<String, dynamic> character) {
   if (heading != null) {
     final rest = description.substring(heading.end);
     final end = _paragraphEnd.firstMatch(rest);
-    final section = (end == null ? rest : rest.substring(0, end.start)).trim();
+    final section = (end == null ? rest : cutText(rest, end.start)).trim();
     if (section.isNotEmpty) text = section;
   }
   final name = jsonText(character['name']).trim();
@@ -79,11 +80,11 @@ String _looks(Map<String, dynamic> character) {
       )
       .replaceAll(RegExp(r'\s+'), ' ');
   if (text.length <= _maxLooks) return text;
-  final cut = text.substring(0, _maxLooks);
+  final cut = cutText(text, _maxLooks);
   final sentence = cut.lastIndexOf(RegExp(r'[.!?] '));
   return sentence > _maxLooks ~/ 2
-      ? cut.substring(0, sentence + 1)
-      : cut.substring(0, cut.lastIndexOf(' ').clamp(1, _maxLooks));
+      ? cutText(cut, sentence + 1)
+      : cutText(cut, cut.lastIndexOf(' ').clamp(1, _maxLooks));
 }
 
 /// The prompt for a portrait of [character], written from the card alone:
