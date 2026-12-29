@@ -3,7 +3,8 @@
 ## Status
 
 Accepted (2026-12-29). Issue [#1365](https://github.com/mthous72/AzeRPG/issues/1365). Amends
-[ADR-013](ADR-013-simple-mode.md): a card's picture is no longer shown for the review only.
+[ADR-013](ADR-013-simple-mode.md): a card's picture is no longer shown for the review only. Amended by
+[ADR-030](ADR-030-created-portraits.md): the player can send a portrait to an image model.
 
 ## Context
 
@@ -21,7 +22,7 @@ copied often: into prompts, campaign copies (ADR-016), snapshots, safety copies 
   decoder runs. What is kept is a JPEG that fits 512 by 768, with none of the file's metadata.
 - **The card's own reference is ignored on import.** Only the PNG's picture becomes the portrait. A
   picture of one flat color, as AzeRPG exports for a character without one, is none.
-- **Never sent to a model.** The reference is left out of prompts and exported cards.
+- **Never sent to a story model.** The reference is left out of prompts and exported cards.
 - **Unused files are deleted** with their character, or at the next start. A file is used by a
   character row, a campaign's copy, or a safety copy, whose index lists its portraits.
 - **Exports and backups hold the images** (bundle format 14, only when there are any). If they would

@@ -88,6 +88,9 @@ the direct downloads:
   the network, and the bundle is about 22 MB larger. To run the check on a folder of pictures, see
   `client/tool/measure/portrait_check_test.dart`.
 
+- **Created portraits** (#1395, [ADR-030](../decisions/ADR-030-created-portraits.md)): a sexual prompt is
+  not sent, and the picture goes through the same check before it is shown.
+
 The suite runs as that build, without the tests tagged `explicit-mode`. Then
 `client/tool/play_build/check_bundle.dart` searches the finished bundle for the text such a build
 may not hold and for the portrait model it must hold, and the bundle is copied to `artifacts` only
@@ -145,6 +148,10 @@ In this order, with a tick and date when done:
    - Playing sends the prompt, which holds story and character text, to the provider the campaign
      uses with the player's own key: OpenRouter, a paid provider (Anthropic, OpenAI, xAI), a
      catalog provider or the player's own server. A custom server may be reached over plain http.
+   - **Create portrait** (#1395) sends the prompt, which describes a character, to OpenRouter and the
+     image model's maker (Meta or Black Forest Labs) with the player's own key, and the character's
+     current portrait when the player turns that on. A report of a created picture holds the prompt only
+     if the player includes it.
    - Read aloud with a cloud voice sends the passage to Gemini or ElevenLabs, or to the player's
      own speech server. Device and on-device voices send nothing.
    - Downloads the player asks for: the Kokoro voice and the memory model (Hugging Face), and a

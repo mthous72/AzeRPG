@@ -36,6 +36,7 @@ import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'character_card_editor_view.dart';
 import 'character_sheet_builder_page.dart';
+import 'create_portrait_page.dart';
 import 'widgets/cost_notices.dart';
 import 'widgets/card_characters_review_dialog.dart';
 import 'widgets/card_import_review.dart';
@@ -397,6 +398,33 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     }
   }
 
+  /// Creates the portrait with an image model (#1395). Leaving the page
+  /// changes nothing.
+  Future<void> _createPicture(PortraitScope scope) async {
+    final kept = _keptPortrait;
+    final current =
+        _newPicture ?? (kept == null ? null : await scope.store.read(kept));
+    if (!mounted) return;
+    final picture = await Navigator.of(context).push<Uint8List>(
+      MaterialPageRoute(
+        builder: (_) => CreatePortraitPage(
+          creator: scope.creator!,
+          store: scope.store,
+          character: _formCharacter,
+          current: current,
+          reports: scope.reports,
+        ),
+      ),
+    );
+    if (picture == null || !mounted) return;
+    setState(() {
+      _newPicture = picture;
+      _pictureRemoved = false;
+      _pictureByHand = true;
+      _error = null;
+    });
+  }
+
   void _removePicture() => setState(() {
     _newPicture = null;
     _pictureRemoved = true;
@@ -420,7 +448,8 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   /// The portrait and its buttons (#1365), or null where portraits are not
   /// kept.
   Widget? _portraitRow() {
-    if (PortraitScope.maybeOf(context) == null) return null;
+    final scope = PortraitScope.scopeOf(context);
+    if (scope == null) return null;
     final has = _newPicture != null || _keptPortrait != null;
     final name = _editor.text(CardField.name).trim();
     return Row(
@@ -443,6 +472,12 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
                 onPressed: _busy ? null : _choosePicture,
                 child: Text(has ? 'Change portrait' : 'Choose portrait'),
               ),
+              if (scope.creator != null)
+                OutlinedButton(
+                  key: const Key('create-portrait'),
+                  onPressed: _busy ? null : () => _createPicture(scope),
+                  child: const Text('Create portrait'),
+                ),
               if (has)
                 TextButton(
                   key: const Key('remove-portrait'),
@@ -600,12 +635,11 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     return found;
   }
 
-  /// Asks for a speech style and offers it for the player to use or dismiss.
-  Future<void> _writeSpeechStyle(SpeechStyleWriter writer) async {
+  /// The card with its name, description and age as the form holds them now.
+  Map<String, dynamic> get _formCharacter {
     final card = _editor.card;
-    // The name, description and age as the form holds them now.
     final extensions = jsonMap(card.character['extensions']);
-    final character = <String, dynamic>{
+    return {
       ...card.character,
       'name': _editor.text(CardField.name).trim(),
       'description': _editor.text(CardField.description),
@@ -614,9 +648,16 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         'story': {
           ...jsonMap(extensions['story']),
           'age': _editor.text(CardField.age).trim(),
+          'pronouns': _editor.text(CardField.pronouns).trim(),
         },
       },
     };
+  }
+
+  /// Asks for a speech style and offers it for the player to use or dismiss.
+  Future<void> _writeSpeechStyle(SpeechStyleWriter writer) async {
+    final card = _editor.card;
+    final character = _formCharacter;
     if (!speechTextAllowed(cardExampleDialogue(character), character)) {
       setState(() => _error = speechStyleRefused);
       return;

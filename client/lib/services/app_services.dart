@@ -49,6 +49,7 @@ import 'npc_state/npc_state_service.dart';
 import 'outlines/outline_service.dart';
 import 'places/places_service.dart';
 import 'portraits/portrait_cleaner.dart';
+import 'portraits/portrait_creator.dart';
 import 'portraits/portrait_store.dart';
 import 'places/story_map_builder.dart';
 import 'portable/campaign_porter.dart';
@@ -144,6 +145,11 @@ class AppServices {
 
   /// The characters' portraits (#1365), kept as files outside [database].
   final PortraitStore portraits;
+
+  /// Creates portraits with an image model (#1395); null in offline mode.
+  late final PortraitCreator? portraitCreator = mode == ProviderMode.direct
+      ? PortraitCreator(openRouterClient)
+      : null;
 
   /// Deletes the portraits nothing uses any more.
   late final PortraitCleaner portraitCleaner = PortraitCleaner(
