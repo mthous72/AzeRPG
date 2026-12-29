@@ -3,6 +3,8 @@
 /// them. Device-only (ADR-012).
 library;
 
+import 'dart:math' as math;
+
 import 'character_sheet.dart';
 import 'py_random.dart';
 import 'srd_rules.dart';
@@ -57,14 +59,32 @@ int keepHighestThree(List<int> dice) {
 /// (only possible when typed in) is kept as it is.
 Map<String, int> finalScores(CharacterSheet sheet) => {
   for (final ability in abilityKeys)
-    ability: _capped(
-      sheet.baseScores[ability]!,
-      (sheet.speciesBonuses[ability] ?? 0) +
-          (sheet.backgroundBonuses[ability] ?? 0) +
-          (sheet.improvements[ability] ?? 0) +
-          sheet.feats.where((one) => one.ability == ability).length,
+    ability: _boons(
+      sheet,
+      ability,
+      _capped(
+        sheet.baseScores[ability]!,
+        (sheet.speciesBonuses[ability] ?? 0) +
+            (sheet.backgroundBonuses[ability] ?? 0) +
+            (sheet.improvements[ability] ?? 0) +
+            sheet.feats
+                .where((one) => one.ability == ability && !_isBoon(one.feat))
+                .length,
+      ),
     ),
 };
+
+bool _isBoon(String feat) => feat.startsWith('boon-of-');
+
+/// [score] with the Epic Boons that raise [ability], which may pass 20, up
+/// to 30 (#1364).
+int _boons(CharacterSheet sheet, String ability, int score) => math.min(
+  30,
+  score +
+      sheet.feats
+          .where((one) => one.ability == ability && _isBoon(one.feat))
+          .length,
+);
 
 int _capped(int base, int added) {
   final total = base + added;

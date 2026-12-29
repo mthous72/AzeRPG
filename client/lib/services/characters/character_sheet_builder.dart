@@ -10,6 +10,7 @@ import '../../engine/engine.dart'
         EngineRules,
         cutText,
         pickableStyles,
+        boonSlots,
         weaponMasteries,
         weaponMasteryAllowance,
         MechanicalState,
@@ -408,7 +409,8 @@ class CharacterSheetBuilder extends ChangeNotifier {
   List<SheetFeat> get feats => sheet.feats;
 
   /// The feats that may be taken now.
-  List<String> get featChoices => improvementPointsLeft < 2
+  List<String> get featChoices =>
+      improvementPointsLeft < 2 && sheet.feats.length >= boonSlots(sheet, rules)
       ? const []
       : [
           for (final key in pickableFeats)

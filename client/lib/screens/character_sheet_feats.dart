@@ -55,11 +55,11 @@ class FeatPicker extends StatelessWidget {
         ),
       ],
     ),
-    if (one.feat == grapplerFeat)
+    if (featAbilities(one.feat).isNotEmpty)
       Wrap(
         spacing: StorybookSpacing.small,
         children: [
-          for (final ability in grapplerAbilities)
+          for (final ability in featAbilities(one.feat))
             ChoiceChip(
               key: Key('feat-$index-$ability'),
               label: Text('${_title(ability)} +1'),

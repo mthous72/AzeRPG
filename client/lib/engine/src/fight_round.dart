@@ -13,6 +13,7 @@ library;
 
 import 'dart:math' as math;
 
+import 'ability_generation.dart' show finalScores;
 import 'character_sheet.dart';
 import 'check_advantage.dart' show CheckPenalty;
 import 'class_resources.dart';
@@ -44,6 +45,7 @@ import 'py_json.dart';
 import 'py_random.dart';
 import 'py_text.dart';
 import 'rests.dart' show resourceKey, spendResource;
+import 'scene_danger.dart' show DamageDefenses;
 import 'schema.dart';
 import 'sheet_derivation.dart'
     show listedItem, pactSlotResourcePrefix, spellSlotResourcePrefix;
@@ -827,6 +829,8 @@ FightRound rollRound(
   final sneaked = <String>{};
   // Savage Attacker is once a turn too (#1136).
   final savaged = <String>{};
+  // Peerless Aim is once a turn (#1364).
+  final aimedTrue = <String>{};
   final spent = <String, bool>{};
   final aimed = <String, String>{};
   final allies = {...?fight?.allies};
@@ -906,8 +910,22 @@ FightRound rollRound(
 
   // What the foe or raging character [to] takes of [amount], and the words
   // that say why.
-  (int, String) taken(String to, int amount, String type) {
-    if (amount > 0 &&
+  (int, String) taken(
+    String to,
+    int amount,
+    String type, {
+    // Irresistible Offense (#1364).
+    bool unresisted = false,
+  }) {
+    final through =
+        unresisted &&
+        const {
+          'bludgeoning',
+          'piercing',
+          'slashing',
+        }.contains(type.toLowerCase());
+    if (!through &&
+        amount > 0 &&
         !foes.containsKey(to) &&
         isRaging(now[to]!.state) &&
         const {
@@ -920,7 +938,14 @@ FightRound rollRound(
         ' ${now[to]!.name} is raging: ${amount ~/ 2} damage taken.',
       );
     }
-    final met = foes[to]?.defenses.meet(amount, type);
+    var defenses = foes[to]?.defenses;
+    if (through && defenses != null) {
+      defenses = DamageDefenses(
+        immune: defenses.immune,
+        vulnerable: defenses.vulnerable,
+      );
+    }
+    final met = defenses?.meet(amount, type);
     if (met?.why case final why?) {
       final left = met!.amount;
       return (
@@ -1220,7 +1245,15 @@ FightRound rollRound(
           ? null
           : help(from, armor - die - bonus);
       final total = die + bonus + (helped?.amount ?? 0);
-      final hit = natural || (die != 1 && total >= armor);
+      var hit = natural || (die != 1 && total >= armor);
+      var peerless = '';
+      if (!hit &&
+          !aimedTrue.contains(from) &&
+          hasFeat(sheets[from]?.sheet, combatProwessBoon, rules)) {
+        aimedTrue.add(from);
+        hit = true;
+        peerless = ', Peerless Aim';
+      }
       // Any hit from within reach on one who is paralyzed or unconscious is
       // a critical hit (#1123); a melee attack is taken to be within it.
       final critical =
@@ -1231,7 +1264,7 @@ FightRound rollRound(
               (_has(target, 'paralyzed') || _has(target, 'unconscious'));
       final roll =
           '${using(target.name)}${opportunity ? ' as it flees' : ''}${far ? ' at long range' : ''}: $die ${_plus(bonus)}${_helped(helped)} = $total against armor class $armor${covered(cover)}'
-          '${form.untrained ? ', not proficient' : ''}${form.style}'
+          '${form.untrained ? ', not proficient' : ''}${form.style}$peerless'
           '${edge == 0
               ? ''
               : edge > 0
@@ -1314,16 +1347,29 @@ FightRound rollRound(
           smite = ', Divine Smite';
         }
       }
+      // Overwhelming Strike: a 20 adds the score the boon raised.
+      final irresistible = sheets[from]?.sheet?.feats
+          .where((one) => one.feat == irresistibleBoon)
+          .firstOrNull;
+      var overwhelming = '';
+      if (natural && irresistible?.ability != null) {
+        final more = finalScores(sheets[from]!.sheet!)[irresistible!.ability]!;
+        amount += more;
+        overwhelming = ', Overwhelming Strike +$more included';
+      }
       final dealt = added > 0
           ? '$amount ${form.type} and $added $addedType damage'
           : '$amount ${form.type} damage';
       // What each kind of damage meets: a foe's defenses, or a Rage.
-      final (left, why) = taken(to, amount, form.type);
-      final (more, also) = added > 0 ? taken(to, added, addedType) : (0, '');
+      final unresisted = irresistible != null;
+      final (left, why) = taken(to, amount, form.type, unresisted: unresisted);
+      final (more, also) = added > 0
+          ? taken(to, added, addedType, unresisted: unresisted)
+          : (0, '');
       harm(
         to,
         left + more,
-        '$roll, ${critical ? 'a critical hit' : 'a hit'} for $dealt$savage$sneak$rage$smite.$why$also',
+        '$roll, ${critical ? 'a critical hit' : 'a hit'} for $dealt$savage$sneak$rage$smite$overwhelming.$why$also',
       );
       mastered(from, to, form, hurt: left + more > 0);
     }
