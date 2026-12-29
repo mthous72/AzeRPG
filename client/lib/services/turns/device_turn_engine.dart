@@ -769,6 +769,7 @@ class DeviceTurnEngine {
         : newPlayerInstruction(
             jsonText(context.card(switched.from)?['name']),
             user?.name ?? '',
+            joined: switched.joined,
           );
     final prompt = loaded.turnPrompt(
       opening ? openingAction : playerInput,
@@ -4068,6 +4069,7 @@ class DeviceTurnEngine {
         successors: dead && !context.relationship
             ? await _successors(context)
             : const [],
+        canBringNew: dead && !context.relationship,
         self: player.name,
         others: [
           ?context.npc?.name,
@@ -4946,14 +4948,20 @@ class TurnCheck {
 
 /// A turn's prompt, and the active beat it asked the model about.
 /// What the narrator is told on the first turn after the player of [dead]
-/// carried on as [name] (#1330).
-String newPlayerInstruction(String dead, String name) =>
-    '[new player character]\n'
-    '$dead has died and stays dead. From this turn the player plays $name, '
-    'who was with them. Write $name as the player\'s character, as you wrote '
-    '$dead until now: do not decide what $name says or does beyond the '
-    'player\'s action. Do not bring $dead back, and do not have $dead speak '
-    'or act.';
+/// carried on as [name] (#1330), who [joined] the story only now or was with
+/// them.
+String newPlayerInstruction(String dead, String name, {bool joined = false}) {
+  final arrival = joined
+      ? 'who was not with them until now. Bring $name into the scene in a way '
+            'that fits the story.'
+      : 'who was with them.';
+  return '[new player character]\n'
+      '$dead has died and stays dead. $dead is dead even if the story so far '
+      'did not say so outright. From this turn the player plays $name, '
+      '$arrival Write $name as the player\'s character, as you wrote $dead '
+      'until now: do not decide what $name says or does beyond the player\'s '
+      'action. Do not bring $dead back, and do not have $dead speak or act.';
+}
 
 class DeviceTurnPrompt extends TurnPrompt {
   const DeviceTurnPrompt(

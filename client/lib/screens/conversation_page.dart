@@ -8,6 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/engine.dart'
     show EngineRules, Location, gameMasterContinueDirection;
 import '../engine/engine.dart' show ItemUse;
+import '../services/campaigns/campaign_store.dart';
+import '../services/characters/character_card.dart';
+import 'character_setup_page.dart';
 import '../services/campaigns/campaign_cast_service.dart';
 import '../services/campaigns/campaign_characters_service.dart';
 import '../services/campaigns/campaign_model_settings_service.dart';
@@ -101,6 +104,7 @@ class ConversationPage extends StatefulWidget {
     this.characters,
     this.playStyle,
     this.levelUps,
+    this.campaignStore,
     this.arcs,
     this.contentLimits,
     this.houseRules,
@@ -152,6 +156,10 @@ class ConversationPage extends StatefulWidget {
   /// Offers the player's character a level when the story finishes an act
   /// (#572). Needs [cast] to open the editor. Null offers none.
   final LevelUpService? levelUps;
+
+  /// Saves a character made to take over after a death (#1330). Null offers
+  /// only the saved ones.
+  final CampaignStore? campaignStore;
 
   /// Offers what comes next when a relationship's arc is finished (#1156).
   final ArcService? arcs;
@@ -1173,36 +1181,82 @@ class _ConversationPageState extends State<ConversationPage>
   Future<void> _playAs() async {
     final menu = _controller.uses;
     if (menu == null) return;
-    final chosen = await showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Play as someone else'),
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: StorybookSpacing.large,
-            ),
-            child: Text(
-              'They become your character, with ${menu.self}\'s experience. '
-              '${menu.self}\'s gear and coin stay with the body. Undo takes '
-              'you back to ${menu.self}.',
-            ),
-          ),
-          for (final one in menu.successors)
-            SimpleDialogOption(
-              key: Key('play-as-${one.id}'),
-              onPressed: () => Navigator.of(context).pop(one.id),
-              child: Text(one.name),
-            ),
-        ],
-      ),
+    var chosen = await _choosePlayer(
+      title: 'Play as someone else',
+      note:
+          'They become your character, with ${menu.self}\'s experience. '
+          '${menu.self}\'s gear and coin stay with the body. Undo takes you '
+          'back to ${menu.self}.',
+      characters: menu.successors,
+      lastLabel: menu.canBringNew ? 'Bring in a new character' : null,
     );
+    if (chosen == '' && mounted) chosen = await _newPlayer(menu.self);
     if (chosen == null || !mounted) return;
     final problem = await _controller.playAs(chosen);
     if (problem != null && mounted) {
       context.showMessage(problem);
     }
   }
+
+  /// The ID of a saved player character, or of one made now, to join the
+  /// story in place of [dead]; null when the player backs out.
+  Future<String?> _newPlayer(String dead) async {
+    final saved = await _controller.newcomers();
+    if (!mounted) return null;
+    final store = widget.campaignStore;
+    final chosen = await _choosePlayer(
+      title: 'Bring in a new character',
+      note:
+          'They join the story as your character, at $dead\'s level and with '
+          '$dead\'s experience. They bring the gear on their own card.',
+      characters: saved,
+      lastLabel: store == null ? null : 'Create a new character',
+    );
+    if (chosen != '' || store == null || !mounted) return chosen;
+    final created = await Navigator.of(context).push<SavedCharacter>(
+      MaterialPageRoute(
+        builder: (_) => CharacterSetupPage(
+          campaignStore: store,
+          role: CharacterRole.user,
+          advancedFeatures: widget.advancedFeatures,
+        ),
+      ),
+    );
+    return created?.id;
+  }
+
+  /// One of [characters]' IDs, `''` for the last row [lastLabel], or null.
+  Future<String?> _choosePlayer({
+    required String title,
+    required String note,
+    required List<({String id, String name})> characters,
+    String? lastLabel,
+  }) => showDialog<String>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(title),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: StorybookSpacing.large,
+          ),
+          child: Text(note),
+        ),
+        for (final one in characters)
+          SimpleDialogOption(
+            key: Key('play-as-${one.id}'),
+            onPressed: () => Navigator.of(context).pop(one.id),
+            child: Text(one.name),
+          ),
+        if (lastLabel != null)
+          SimpleDialogOption(
+            key: const Key('play-as-new'),
+            onPressed: () => Navigator.of(context).pop(''),
+            child: Text(lastLabel),
+          ),
+      ],
+    ),
+  );
 
   void _openShop() => unawaited(
     showDialog<void>(
@@ -1692,7 +1746,9 @@ class _ConversationPageState extends State<ConversationPage>
           onUndo: controller.canUndo ? _undo : null,
           onRevive: _readiness.connected == false ? null : _revive,
           onCarryOn: () => setState(() => _carriedOn = true),
-          onPlayAs: menu.successors.isEmpty ? null : () => unawaited(_playAs()),
+          onPlayAs: menu.successors.isEmpty && !menu.canBringNew
+              ? null
+              : () => unawaited(_playAs()),
         ),
       if (widget.advancedFeatures) ...[
         for (final outcome in controller.stateOutcomes)

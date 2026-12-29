@@ -43,6 +43,10 @@ class LocalTurnStore {
   /// The campaigns' engine state in the same database.
   EngineStateStore get engineState => EngineStateStore(_database);
 
+  /// The saved player characters who could take over (#1330).
+  Future<List<({String id, String name})>> newcomers(String campaignId) =>
+      PlayerSwitches(_database).newcomers(campaignId);
+
   /// Carries on as [characterId] after the player's character died (#1330).
   Future<void> playAs(String campaignId, String characterId) =>
       PlayerSwitches(_database).playAs(campaignId, characterId);

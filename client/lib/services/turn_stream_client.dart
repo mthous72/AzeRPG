@@ -357,6 +357,13 @@ class TurnStreamClient {
     _ => null,
   };
 
+  /// The saved player characters who could take over (#1330).
+  Future<List<({String id, String name})>> newcomers(String campaignId) async =>
+      switch (_provider) {
+        final UsesProvider provider => provider.newcomers(campaignId),
+        _ => const [],
+      };
+
   /// Carries on as [characterId] after a death (#1330).
   Future<void> playAs(String campaignId, String characterId) async {
     if (_provider case final UsesProvider provider) {
