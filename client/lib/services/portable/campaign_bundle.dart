@@ -11,6 +11,7 @@ import '../../engine/engine.dart'
 import '../engine_campaign.dart'
     show
         additionalNpcIdsKey,
+        followedNpcIdsKey,
         campaignTypeKey,
         contentLimitsKey,
         relationshipPaceKey,
@@ -914,6 +915,11 @@ class BundledCampaign {
     // Within them, an unknown key or value is ignored when they are read.
     if (campaign[engineRulesKey] case final rules? when rules is! Map) {
       problem('its engine rules are not readable.');
+    }
+    // The characters followed besides the main NPC (#1158).
+    if (campaign[followedNpcIdsKey] case final followed?
+        when followed is! List || followed.any((item) => item is! String)) {
+      problem('its followed characters are not readable.');
     }
     // Each of the campaign's other NPCs is one of its characters, an NPC,
     // and neither of the two above.

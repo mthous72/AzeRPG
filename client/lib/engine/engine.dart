@@ -91,6 +91,7 @@ export 'src/py_text.dart' show cutText, cutTextStart, pyPromptLine;
 export 'src/relationship_pace.dart';
 export 'src/relationship_status.dart';
 export 'src/pair_feeling.dart';
+export 'src/followed.dart';
 export 'src/reply_json.dart';
 export 'src/rules.dart';
 export 'src/scene_presence.dart';
