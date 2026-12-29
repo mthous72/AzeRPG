@@ -85,7 +85,9 @@ List<String> powersOf(
     if (classLevel(sheet, 'barbarian') > 0 &&
         !raging &&
         !_heavilyArmored(sheet, rules) &&
-        _has(state, rageResource))
+        // Initiative gives one with Persistent Rage a use again (#1376).
+        (_has(state, rageResource) ||
+            (state.remainingResources[persistentRageResource] ?? 0) > 0))
       ragePower,
     if (classLevel(sheet, 'fighter') >= 2 && _has(state, actionSurgeResource))
       actionSurgePower,

@@ -27,6 +27,9 @@ const magicalCunningResource = 'magical_cunning';
 const sorcerousRestorationResource = 'sorcerous_restoration';
 const uncannyMetabolismResource = 'uncanny_metabolism';
 
+/// The Rage uses initiative gives back, once until a long rest (#1376).
+const persistentRageResource = 'persistent_rage';
+
 /// Those counters: the engine's own, so the model is not told of them.
 const restoreCounterResources = {
   arcaneRecoveryResource,
@@ -34,6 +37,7 @@ const restoreCounterResources = {
   magicalCunningResource,
   sorcerousRestorationResource,
   uncannyMetabolismResource,
+  persistentRageResource,
 };
 
 /// The resource keys a sheet derives here.
@@ -88,6 +92,7 @@ Map<String, int> classResourcesOf(CharacterSheet sheet) {
           rageResource,
           at(level, const [(1, 2), (3, 3), (6, 4), (12, 5), (17, 6)]),
         );
+        give(persistentRageResource, level >= 15 ? 1 : 0);
       case 'cleric':
         give(
           channelDivinityResource,
