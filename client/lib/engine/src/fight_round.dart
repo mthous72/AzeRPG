@@ -29,6 +29,7 @@ import 'engine_rules.dart';
 import 'feats.dart';
 import 'fight.dart';
 import 'held_bonuses.dart';
+import 'spell_armor.dart';
 import 'spell_dice.dart';
 import 'magic_uses.dart';
 import 'inventory.dart'
@@ -2568,8 +2569,10 @@ const _unarmedName = 'an unarmed strike';
 
 int _armorClass(MechanicalCharacter who, Foe? foe, FighterSheet? sheet) =>
     foe?.armorClass ??
-    who.state.armorClass ??
-    10 + (sheet?.stats.modifier('dexterity') ?? 0);
+    armorClassWith(
+      who.state,
+      who.state.armorClass ?? 10 + (sheet?.stats.modifier('dexterity') ?? 0),
+    );
 
 int _levelIn(CharacterSheet? sheet, String key) {
   for (final one in sheet?.classes ?? const []) {

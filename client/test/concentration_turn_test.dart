@@ -144,6 +144,43 @@ void main() {
 
   setUp(() => database = MemoryDatabase());
 
+  test(
+    'Mage Armor raises the armor class, shows on the sheet and is kept',
+    () async {
+      await seed(spells: const ['Mage Armor']);
+      final base = deriveSheet(
+        CharacterSheet.validate(
+          (await database.get(
+            'characters',
+            userId,
+          ))!['extensions'][characterSheetKey],
+        ),
+        loadSrdRules(),
+      ).derived['armor_class']!;
+      final shown = await play([
+        plan([
+          {'by': 'Ari', 'spell': 'Mage Armor'},
+        ]),
+        reply(),
+      ], 'turn-1');
+      expect(
+        shown,
+        contains('Ari casts Mage Armor with a level 1 spell slot.'),
+      );
+      expect(sent(0), contains('Mage Armor is the exception'));
+      expect(await held(), isNull);
+      expect((await state(userId))!.conditions, [mageArmoredCondition]);
+      final loaded = await CampaignCharactersService(
+        database,
+        rules: () async => loadSrdRules(),
+      ).load(campaignId);
+      expect(
+        playSheetOf(loaded.characters.first).section('vitals')!.lines,
+        contains('Armor class ${base + 3}'),
+      );
+    },
+  );
+
   test('cast, hurt until it breaks, and undone', () async {
     await seed();
     final shown = await play([

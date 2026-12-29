@@ -686,12 +686,10 @@ void main() {
 
     test('each spell and condition is one the rules know', () {
       for (final MapEntry(:key, :value) in holdingSpells.entries) {
-        expect(concentrationSpell(key), isNotNull, reason: key);
+        expect(trackedSpell(key), isNotNull, reason: key);
         for (final condition in value.conditions) {
-          // Bless and Bane mark their own.
-          if (condition == blessedCondition || condition == banedCondition) {
-            continue;
-          }
+          // A spell that helps marks its own, as Bane does.
+          if (value.helps || condition == banedCondition) continue;
           expect(parseCondition(condition)?.key, condition);
         }
       }

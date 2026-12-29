@@ -70,7 +70,10 @@ class CharacterLookup {
     final change =
         armorClassChange(sheet, worn, rules) +
         itemArmorBonus(state, worn, rules);
-    return state.copyWith({'armor_class': max(0, armorClass + change)});
+    final armored = deriveSheet(worn, rules).armorClassSource == 'armor';
+    return (armored ? withoutMageArmor(state) : state).copyWith({
+      'armor_class': max(0, armorClass + change),
+    });
   }
 
   /// [characterId]'s sheet with what they wear and hold in [state], or null
@@ -335,6 +338,12 @@ class CharacterLookup {
       bonus: (target, ability) =>
           saveBonus(target, ability, fighters, foeSaves),
       kind: (target) => kinds[target],
+      mageArmor: (target) => switch (fighters[target]?.sheet) {
+        final sheet? when rules != null => mageArmorBonus(
+          deriveSheet(sheet, rules),
+        ),
+        _ => null,
+      },
       rules: context.engineRules,
     );
   }

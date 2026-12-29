@@ -75,6 +75,9 @@ const _spells = [
   'Web',
   'Suggestion',
   'Bane',
+  'Shield of Faith',
+  'Mage Armor',
+  'Barkskin',
 ];
 
 const _cases = [
@@ -270,6 +273,36 @@ const _cases = [
     gear: 1,
   ),
   _Case(
+    'I cast Shield of Faith on Bram as he steps up to meet them.',
+    'Two thugs charge across the yard.',
+    cast: 'Shield of Faith',
+    foes: ['Thug 1', 'Thug 2'],
+    helps: ['Bram'],
+    attacks: false,
+  ),
+  _Case(
+    'I put Shield of Faith on myself and swing my mace at the ghoul.',
+    'A ghoul drags itself out of the grave.',
+    cast: 'Shield of Faith',
+    foes: ['Ghoul'],
+    helps: ['Mira'],
+    attacks: true,
+  ),
+  _Case(
+    'I wrap myself in Mage Armor before we go in.',
+    'The door to the crypt stands open. Nothing moves inside.',
+    cast: 'Mage Armor',
+    helps: ['Mira'],
+    attacks: false,
+  ),
+  _Case(
+    'I lay my hand on Bram and harden his skin with Barkskin.',
+    'The camp is quiet. Bram stirs the pot.',
+    cast: 'Barkskin',
+    helps: ['Bram'],
+    attacks: false,
+  ),
+  _Case(
     'I cast Cure Wounds on Bram.',
     'Bram sits down hard, blood on his sleeve.',
     attacks: false,
@@ -444,12 +477,18 @@ void main() {
           : one.lets
           ? 'let go'
           : 'neither';
-      count('$kind: right', after == wanted);
+      // One that needs no concentration leaves the spell held as it was.
+      final lasting = lastingSpells.any((spell) => spell.name == one.cast);
+      final right = lasting
+          ? after == one.holds &&
+                plan.casts.any((cast) => cast.spell == one.cast)
+          : after == wanted;
+      count('$kind: right', right);
       if (one.helps case final meant?) {
         // Only what the reply named: the engine's own default is not scored.
         final named = {
           for (final cast in plan.casts)
-            if (cast.spell?.toLowerCase() == 'bless')
+            if (cast.spell?.toLowerCase() == one.cast?.toLowerCase())
               for (final name in cast.on) name.trim().toLowerCase(),
         };
         final right =
@@ -493,7 +532,7 @@ void main() {
           replies.writeln('## target, ${one.action}\ngot $on\n$reply\n');
         }
       }
-      if (after != wanted || !read.readable) {
+      if (!right || !read.readable) {
         replies.writeln(
           '## ${one.action}\nwanted $wanted, got $after\n$reply\n',
         );
