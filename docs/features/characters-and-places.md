@@ -309,6 +309,16 @@ campaign has one. A character without one, or whose file is missing, shows their
 Changing it in a campaign changes only that campaign. It is never sent to a story model. **Export as
 PNG card** puts it in the card's picture, and exports and full backups hold it.
 
+**Create portrait** (#1395, [ADR-030](../decisions/ADR-030-created-portraits.md)) makes one with an image
+model, using the player's own OpenRouter key. The app writes the prompt from the card, and the player can
+change it. In a campaign, **Show what is happening now** has the story model pick the pose and place from the
+last two turns; it is on to begin with, and a character those turns do not name gets a plain portrait. The
+price is shown first, about one cent, and each tap makes one picture. **Use the current
+portrait as a guide** sends that portrait too, so the character keeps its looks; it is off to begin with.
+The picture can be zoomed and moved to choose the part to keep, made again, or reported. No build sends a
+sexual prompt for a character under 18 or of unknown age; the Google Play build sends none at all. The
+button is hidden in offline mode.
+
 The Google Play build checks each new picture on the device and does not use one that looks sexual or
 cannot be checked (#1372, [ADR-029](../decisions/ADR-029-portrait-check.md)). The card, campaign or
 backup it came with is still imported, and a message says so. The check can be wrong.

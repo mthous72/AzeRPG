@@ -76,6 +76,10 @@ Future<bool> editCampaignCharacter(
         advancedFeatures: advancedFeatures,
         levelUp: levelUp,
         engineRules: engineRules,
+        currentScene: switch (cast.scenes) {
+          final scenes? => (character) => scenes.write(campaignId, character),
+          null => null,
+        },
       ),
     ),
   );

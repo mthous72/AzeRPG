@@ -11,19 +11,27 @@ typedef ReportForm = ({ReportReason reason, String note, bool includeReply});
 ///
 /// [hasReply] offers to include the reply's text, off to begin with: it may
 /// be private story text. [sends] is whether this build can send reports.
+/// With [picture], it is about a created picture (#1395), and the text
+/// offered is its prompt: the picture itself is never sent.
 Future<ReportForm?> showReportDialog(
   BuildContext context, {
   required bool hasReply,
   required bool sends,
+  bool picture = false,
 }) => showDialog<ReportForm>(
   context: context,
-  builder: (_) => _ReportDialog(hasReply: hasReply, sends: sends),
+  builder: (_) =>
+      _ReportDialog(hasReply: hasReply, sends: sends, picture: picture),
 );
 
 class _ReportDialog extends StatefulWidget {
-  const _ReportDialog({required this.hasReply, required this.sends})
-    : super(key: const ValueKey('report-dialog'));
+  const _ReportDialog({
+    required this.hasReply,
+    required this.sends,
+    required this.picture,
+  }) : super(key: const ValueKey('report-dialog'));
 
+  final bool picture;
   final bool hasReply;
   final bool sends;
 
@@ -47,7 +55,13 @@ class _ReportDialogState extends State<_ReportDialog> {
     final reason = _reason;
     return AlertDialog(
       scrollable: true,
-      title: Text(widget.hasReply ? 'Report this reply' : 'Report a problem'),
+      title: Text(
+        widget.picture
+            ? 'Report this picture'
+            : widget.hasReply
+            ? 'Report this reply'
+            : 'Report a problem',
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,10 +98,17 @@ class _ReportDialogState extends State<_ReportDialog> {
               value: _includeReply,
               onChanged: (value) =>
                   setState(() => _includeReply = value ?? false),
-              title: const Text('Include the reply text'),
-              subtitle: const Text(
-                'It helps to see what went wrong. It may hold private story '
-                'text.',
+              title: Text(
+                widget.picture
+                    ? 'Include the prompt'
+                    : 'Include the reply text',
+              ),
+              subtitle: Text(
+                widget.picture
+                    ? 'It helps to see what went wrong. It describes your '
+                          'character. The picture itself is not sent.'
+                    : 'It helps to see what went wrong. It may hold private '
+                          'story text.',
               ),
             ),
           const SizedBox(height: StorybookSpacing.small),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' show max;
 
+import 'package:flutter/foundation.dart' show protected;
 import 'package:http/http.dart' as http;
 
 import '../engine/engine.dart' show ChatMessage;
@@ -1088,6 +1089,10 @@ class InferenceClient extends ChatClient {
 
   /// No `Authorization` header without a key: a provider saved without
   /// one (#447) is sent none, never an empty one.
+  /// The headers of a request with [key], for a subclass's own requests.
+  @protected
+  Map<String, String> requestHeaders(String? key) => _headers(key);
+
   Map<String, String> _headers(String? key) => {
     if (key != null && key.isNotEmpty) 'Authorization': 'Bearer $key',
     'Content-Type': 'application/json',
