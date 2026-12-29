@@ -228,6 +228,42 @@ void main() {
     expect(values[CardField.speechStyle], 'She speaks softly and quickly.');
   });
 
+  test('takes pronouns from prose only when they are clear', () {
+    String? pronouns(String description, {String name = 'Charles Penske'}) =>
+        cardFactSuggestions({
+          'name': name,
+          'description': description,
+        }, {}).where((s) => s.field == CardField.pronouns).firstOrNull?.value;
+
+    expect(
+      pronouns(
+        'Charles Penske is a senior student. He has dirty blonde hair. '
+        'His hands are often rough. Charles carries himself well.',
+      ),
+      'he/him',
+    );
+    expect(
+      pronouns('Mia keeps maps. She hides one from her brother.', name: 'Mia'),
+      'she/her',
+    );
+    for (final unclear in [
+      'Charles Penske is a senior engineering student.',
+      // Someone else is written of too.
+      'Charles lives with Ana. She is a guard. He is her brother.',
+      'Charles is quiet around his mother. She and her sister raised him.',
+      'He is a guard on the wall.',
+      'Charles leads a crew. They work at night. They keep their word.',
+      // What the card states goes first.
+      'Gender: nonbinary\nHe is a tall guard. He keeps his word.',
+    ]) {
+      expect(pronouns(unclear), isNull, reason: unclear);
+    }
+    expect(
+      pronouns('Pronouns: they/them\nHe is a tall guard. He keeps his word.'),
+      'they/them',
+    );
+  });
+
   test('takes speech habits from example messages, and invents nothing', () {
     final values = _values({
       ..._card('A baker.'),

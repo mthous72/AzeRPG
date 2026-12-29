@@ -1,7 +1,7 @@
 // The request that sorts a card's lorebook into places (#356), lore (#474)
 // and entries to skip. No
 // real model is asked: the client and the model router are fakes.
-import 'package:azerpg_client/engine/engine.dart' show withAdultsOnlyRule;
+import 'package:azerpg_client/engine/engine.dart' show withFillRules;
 import 'package:azerpg_client/services/card_import/lorebook_reader.dart';
 import 'package:azerpg_client/services/characters/lorebook_review.dart';
 import 'package:azerpg_client/services/characters/lorebook_suggester.dart';
@@ -89,7 +89,7 @@ void main() {
     expect(client.requests.single.model, 'test/default');
     expect(
       client.requests.single.system,
-      withAdultsOnlyRule(lorebookSuggestInstructions),
+      withFillRules(lorebookSuggestInstructions),
     );
     expect(choices, {
       0: LorebookChoice.place,
@@ -131,7 +131,7 @@ void main() {
 
       expect(
         client.requests.single.system,
-        withAdultsOnlyRule(lorebookSuggestInstructionsWithCharacters),
+        withFillRules(lorebookSuggestInstructionsWithCharacters),
       );
       expect(choices, {
         0: LorebookChoice.place,
@@ -149,7 +149,7 @@ void main() {
 
       expect(
         client.requests.single.system,
-        withAdultsOnlyRule(lorebookSuggestInstructions),
+        withFillRules(lorebookSuggestInstructions),
       );
       expect(choices[1], LorebookChoice.lore);
       expect(

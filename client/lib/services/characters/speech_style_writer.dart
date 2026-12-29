@@ -8,7 +8,7 @@ import '../../engine/engine.dart'
         hasSexualContent,
         isMinor,
         maxStoryDetailLength,
-        withAdultsOnlyRule;
+        withFillRules;
 import '../inference_client.dart';
 import '../model_router.dart';
 import 'card_greetings.dart';
@@ -86,12 +86,15 @@ Future<String> requestSpeechStyle(
   Map<String, dynamic> character,
 ) async {
   final String reply;
+  final message = speechStyleMessage(character);
   try {
+    task.client.checkFillText(message);
     reply = await task.client.generate(
       model: task.modelOrDefault,
-      systemPrompt: withAdultsOnlyRule(speechStyleInstructions),
-      userMessage: speechStyleMessage(character),
+      systemPrompt: withFillRules(speechStyleInstructions),
+      userMessage: message,
     );
+    task.client.allowedFill(reply);
   } on InferenceException catch (error) {
     // A free limit's message names the provider's limits (#448).
     throw await task.explain(error);

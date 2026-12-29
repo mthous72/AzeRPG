@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../engine/engine.dart' show withAdultsOnlyRule;
+import '../engine/engine.dart' show withFillRules;
 import 'characters/character_import_service.dart';
 import 'inference_client.dart';
 import 'model_router.dart';
@@ -73,15 +73,17 @@ class OpenRouterCharacterGenerator implements CharacterGenerator {
         : await _models.forCampaign(id, ModelTask.characters);
     final String raw;
     try {
+      task.client.checkFillText(concept);
       raw = await task.client.generateStructured(
         schema: _schema,
         model: task.modelOrDefault,
-        systemPrompt: withAdultsOnlyRule(
+        systemPrompt: withFillRules(
           'Return only valid JSON with name, description, aliases, goals, personality, and role. Role must be user or npc.',
         ),
         userMessage:
             'Create a $role character from this concept: ${concept.trim()}',
       );
+      task.client.allowedFill(raw);
     } on InferenceException catch (error) {
       // A free limit's message names the provider's limits (#448).
       throw await task.explain(error);

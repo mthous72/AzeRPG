@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/portable/campaign_bundle.dart';
 import '../../services/portable/campaign_porter.dart';
 import '../../services/portable/safety_copies.dart';
+import '../../services/user_messages.dart' show describeFailure;
 import '../resume_campaign_page.dart' show ImportConflictDialog;
 import '../safety_copies_page.dart' show confirmWithoutSafetyCopy;
 import 'messages.dart';
@@ -38,6 +39,7 @@ String backedUpMessage(CampaignExport export) => [
       '${export.characters > 0 ? ' and ${_count(export.characters, 'library character')}' : ''}.',
   'Keys are not in the file.',
   if (export.restorePointsLeftOut) CampaignExport.leftOutMessage,
+  if (export.portraitsLeftOut) CampaignExport.portraitsLeftOutMessage,
 ].join(' ');
 
 /// The message after a restore that did [result] (#560). It always ends by
@@ -48,6 +50,7 @@ String restoredMessage(ImportResult result) => [
   if (result.customProvidersAdded.isNotEmpty)
     'Custom providers added: ${result.customProvidersAdded.join(', ')}.',
   ?result.explicitModeMessage,
+  ?result.portraitsRefusedMessage,
   addKeysMessage,
 ].join(' ');
 
@@ -159,10 +162,10 @@ Future<bool> restoreFromBackup(
       );
     }
     return true;
-  } catch (_) {
+  } catch (error) {
     if (context.mounted) {
       context.showMessage(
-        'The restore failed and nothing was changed. Try again.',
+        describeFailure('The restore failed and nothing was changed', error),
       );
     }
     return false;

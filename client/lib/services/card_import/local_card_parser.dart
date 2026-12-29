@@ -1,10 +1,17 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import '../../engine/engine.dart' show unsafeCard;
+import '../../engine/engine.dart'
+    show
+        explicitModeBuild,
+        hasSexualizedContent,
+        sexualImportMessage,
+        unsafeCard;
+import '../content_guard.dart' show sexualField;
 import '../characters/character_card.dart';
 import '../ids.dart';
 import '../json_coerce.dart';
+import '../portraits/portrait_ref.dart' show portraitKey;
 import 'lorebook_reader.dart';
 import 'png_card_reader.dart';
 
@@ -20,9 +27,14 @@ class LocalCardParser {
   LocalCardParser({
     this._pngReader = const PngCardReader(),
     DateTime Function()? clock,
+    this.refusesSexualContent = !explicitModeBuild,
   }) : _clock = clock ?? DateTime.now;
 
   final PngCardReader _pngReader;
+
+  /// Whether a card that is sexual in content or tone is refused, whoever is
+  /// in it: in a build without Explicit mode (Google Play, #251).
+  final bool refusesSexualContent;
   final DateTime Function() _clock;
 
   static const _nameKeys = ['name', 'character_name', 'char_name'];
@@ -154,6 +166,10 @@ class LocalCardParser {
     final nested = payload['data'] is Map<String, dynamic>;
     final source = nested ? payload['data'] as Map<String, dynamic> : payload;
     refuseUnsafeCard(source, lorebookOf({'extensions': source}));
+    // The whole file: a v2 or v3 card repeats fields outside `data`.
+    if (refusesSexualContent && sexualField(payload) != null) {
+      throw const UnsafeImportException(sexualImportMessage);
+    }
     final diagnostics = <Map<String, dynamic>>[];
     _reportConflicts(source, _nameKeys, 'character.name', diagnostics);
     _reportConflicts(source, _roleKeys, 'character.role', diagnostics);
@@ -174,6 +190,9 @@ class LocalCardParser {
         }
       }
     }
+    // A card's portrait is the picture of its PNG file (#1365): a name for
+    // one of this device's pictures is not the card's to give.
+    extensions.remove(portraitKey);
     diagnostics.addAll(
       lorebookDiagnostics(lorebookOf({'extensions': extensions})),
     );
@@ -208,6 +227,11 @@ class LocalCardParser {
     String content, {
     required String sourceName,
   }) {
+    // Read as one text, so no section is missed.
+    refuseUnsafeCard({'description': content}, null);
+    if (refusesSexualContent && hasSexualizedContent(content)) {
+      throw const UnsafeImportException(sexualImportMessage);
+    }
     final values = <String, String>{};
     final lists = <String, List<String>>{};
     final unknown = <String, String>{};

@@ -1,24 +1,8 @@
-// Runs a BERT-style embedding model (bge) on the ONNX Runtime that
-// sherpa_onnx already ships, so the app needs no second copy of the runtime
-// (#1085, #1088).
-//
-// The function positions in the API table are those of onnxruntime_c_api.h.
-// The table only ever grows at its end, so they hold for later versions.
-import 'dart:ffi';
-import 'dart:io';
+// Runs a BERT-style embedding model (bge) on the ONNX Runtime (#1085, #1088).
 import 'dart:math' show sqrt;
+import 'dart:typed_data';
 
-import 'package:ffi/ffi.dart';
-
-typedef _Ptr = Pointer<Void>;
-typedef _Out = Pointer<Pointer<Void>>;
-typedef _ReleaseC = Void Function(_Ptr);
-typedef _Release = void Function(_Ptr);
-
-final class _ApiBase extends Struct {
-  external Pointer<NativeFunction<_Ptr Function(Uint32)>> getApi;
-  external Pointer<NativeFunction<Pointer<Utf8> Function()>> getVersion;
-}
+import '../onnx/onnx_session.dart';
 
 /// The words of a text as the model's vocabulary holds them (BERT WordPiece,
 /// lower case). Accents are stripped for Latin letters only.
@@ -92,217 +76,41 @@ class OnnxEmbedder implements TextEmbedder {
     int threads = 4,
     // The runtime's arena keeps freed memory for the next run.
     bool arena = true,
-  }) {
-    final lib = DynamicLibrary.open(
-      library ?? (Platform.isWindows ? 'onnxruntime.dll' : 'libonnxruntime.so'),
-    );
-    final base = lib
-        .lookupFunction<
-          Pointer<_ApiBase> Function(),
-          Pointer<_ApiBase> Function()
-        >('OrtGetApiBase')();
-    version = base.ref.getVersion
-        .asFunction<Pointer<Utf8> Function()>()()
-        .toDartString();
-    // API version 17 has all that is used here.
-    _api = base.ref.getApi.asFunction<_Ptr Function(int)>()(17).cast();
-    if (_api == nullptr) throw StateError('ONNX Runtime $version is too old');
-
-    final keepArena = arena;
-    using((arena) {
-      final out = arena<_Ptr>();
-      _check(
-        _fn<NativeFunction<_Ptr Function(Int32, Pointer<Utf8>, _Out)>>(3)
-            .asFunction<_Ptr Function(int, Pointer<Utf8>, _Out)>()(
-          3, // errors only
-          'embed'.toNativeUtf8(allocator: arena),
-          out,
-        ),
-      );
-      _env = out.value;
-      _check(
-        _fn<NativeFunction<_Ptr Function(_Out)>>(10)
-            .asFunction<_Ptr Function(_Out)>()(out),
-      );
-      final options = out.value;
-      _check(
-        _fn<NativeFunction<_Ptr Function(_Ptr, Int32)>>(24)
-            .asFunction<_Ptr Function(_Ptr, int)>()(options, threads),
-      );
-      if (!keepArena) {
-        final off = _fn<NativeFunction<_Ptr Function(_Ptr)>>(19)
-            .asFunction<_Ptr Function(_Ptr)>();
-        _check(off(options));
-      }
-      // ORTCHAR_T is UTF-16 on Windows and UTF-8 elsewhere.
-      final _Ptr path = Platform.isWindows
-          ? modelPath.toNativeUtf16(allocator: arena).cast()
-          : modelPath.toNativeUtf8(allocator: arena).cast();
-      _check(
-        _fn<NativeFunction<_Ptr Function(_Ptr, _Ptr, _Ptr, _Out)>>(7)
-            .asFunction<_Ptr Function(_Ptr, _Ptr, _Ptr, _Out)>()(
-          _env,
-          path,
-          options,
-          out,
-        ),
-      );
-      _session = out.value;
-      _release(100, options);
-      _check(
-        _fn<NativeFunction<_Ptr Function(Int32, Int32, _Out)>>(69)
-            .asFunction<_Ptr Function(int, int, _Out)>()(1, 0, out),
-      );
-      _memory = out.value;
-    });
-  }
+  }) : _session = OnnxSession.file(
+         modelPath,
+         library: library,
+         threads: threads,
+         arena: arena,
+       );
 
   final BertTokenizer tokenizer;
-  late final String version;
-  late final Pointer<_Ptr> _api;
-  late final _Ptr _env;
-  late final _Ptr _session;
-  late final _Ptr _memory;
+  final OnnxSession _session;
 
-  Pointer<T> _fn<T extends NativeType>(int index) =>
-      (_api + index).value.cast<T>();
+  String get version => _session.version;
 
-  void _release(int index, _Ptr value) =>
-      _fn<NativeFunction<_ReleaseC>>(index).asFunction<_Release>()(value);
-
-  void _check(_Ptr status) {
-    if (status == nullptr) return;
-    final message = _fn<NativeFunction<Pointer<Utf8> Function(_Ptr)>>(2)
-        .asFunction<Pointer<Utf8> Function(_Ptr)>()(status)
-        .toDartString();
-    _release(93, status);
-    throw StateError('ONNX Runtime: $message');
-  }
-
-  @override
   /// The unit vector of [text]: the model's first token, as bge is pooled.
+  @override
   List<double> embed(String text) {
-    final ids = tokenizer.encode(text);
-    return using((arena) {
-      final shape = arena<Int64>(2)
-        ..[0] = 1
-        ..[1] = ids.length;
-      final createTensor =
-          _fn<
-                NativeFunction<
-                  _Ptr Function(
-                    _Ptr,
-                    _Ptr,
-                    Size,
-                    Pointer<Int64>,
-                    Size,
-                    Int32,
-                    _Out,
-                  )
-                >
-              >(49)
-              .asFunction<
-                _Ptr Function(_Ptr, _Ptr, int, Pointer<Int64>, int, int, _Out)
-              >();
-      const names = ['input_ids', 'attention_mask', 'token_type_ids'];
-      final inputNames = arena<Pointer<Utf8>>(names.length);
-      final inputs = arena<_Ptr>(names.length);
-      final out = arena<_Ptr>();
-      for (var i = 0; i < names.length; i++) {
-        final data = arena<Int64>(ids.length);
-        for (var j = 0; j < ids.length; j++) {
-          data[j] = switch (i) {
-            0 => ids[j],
-            1 => 1,
-            _ => 0,
-          };
-        }
-        _check(
-          createTensor(
-            _memory,
-            data.cast(),
-            ids.length * sizeOf<Int64>(),
-            shape,
-            2,
-            7, // int64
-            out,
-          ),
-        );
-        inputs[i] = out.value;
-        inputNames[i] = names[i].toNativeUtf8(allocator: arena);
-      }
-      final outputName = arena<Pointer<Utf8>>()
-        ..value = 'last_hidden_state'.toNativeUtf8(allocator: arena);
-      final output = arena<_Ptr>()..value = nullptr;
-      _check(
-        _fn<
-              NativeFunction<
-                _Ptr Function(
-                  _Ptr,
-                  _Ptr,
-                  Pointer<Pointer<Utf8>>,
-                  _Out,
-                  Size,
-                  Pointer<Pointer<Utf8>>,
-                  Size,
-                  _Out,
-                )
-              >
-            >(9)
-            .asFunction<
-              _Ptr Function(
-                _Ptr,
-                _Ptr,
-                Pointer<Pointer<Utf8>>,
-                _Out,
-                int,
-                Pointer<Pointer<Utf8>>,
-                int,
-                _Out,
-              )
-            >()(
-          _session,
-          nullptr,
-          inputNames,
-          inputs,
-          names.length,
-          outputName,
-          1,
-          output,
+    final ids = Int64List.fromList(tokenizer.encode(text));
+    final shape = [1, ids.length];
+    final (numbers, sizes) = _session.run(
+      [
+        (name: 'input_ids', values: ids, shape: shape),
+        (
+          name: 'attention_mask',
+          values: Int64List(ids.length)..fillRange(0, ids.length, 1),
+          shape: shape,
         ),
-      );
-      _check(
-        _fn<NativeFunction<_Ptr Function(_Ptr, _Out)>>(65)
-            .asFunction<_Ptr Function(_Ptr, _Out)>()(output.value, out),
-      );
-      final info = out.value;
-      final dims = arena<Int64>(3);
-      _check(
-        _fn<NativeFunction<_Ptr Function(_Ptr, Pointer<Int64>, Size)>>(
-          62,
-        ).asFunction<_Ptr Function(_Ptr, Pointer<Int64>, int)>()(info, dims, 3),
-      );
-      final width = dims[2];
-      _release(99, info);
-      _check(
-        _fn<NativeFunction<_Ptr Function(_Ptr, _Out)>>(51)
-            .asFunction<_Ptr Function(_Ptr, _Out)>()(output.value, out),
-      );
-      final first = out.value.cast<Float>();
-      final vector = [for (var i = 0; i < width; i++) first[i]];
-      _release(96, output.value);
-      for (var i = 0; i < names.length; i++) {
-        _release(96, inputs[i]);
-      }
-      final norm = sqrt(vector.fold<double>(0, (s, x) => s + x * x));
-      return [for (final x in vector) x / norm];
-    });
+        (name: 'token_type_ids', values: Int64List(ids.length), shape: shape),
+      ],
+      output: 'last_hidden_state',
+      rank: 3,
+    );
+    final vector = Float32List.sublistView(numbers, 0, sizes[2]);
+    final norm = sqrt(vector.fold<double>(0, (s, x) => s + x * x));
+    return [for (final x in vector) x / norm];
   }
 
   @override
-  void close() {
-    _release(94, _memory);
-    _release(95, _session);
-    _release(92, _env);
-  }
+  void close() => _session.close();
 }

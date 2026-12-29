@@ -84,6 +84,14 @@ class CampaignCards {
         await _database.get('characters', characterId);
   }
 
+  /// The cards [campaign] plays its characters with; one missing from this
+  /// device is left out.
+  Future<List<Map<String, dynamic>>> memberCards(
+    Map<String, dynamic> campaign,
+  ) async => [
+    for (final id in _memberIds(campaign)) ?await cardIn(campaign, id),
+  ];
+
   /// [campaign]'s characters under 18 or of unknown age (#1049), from the
   /// cards the campaign plays with.
   Future<CastAges> ages(Map<String, dynamic>? campaign) async => castAges([

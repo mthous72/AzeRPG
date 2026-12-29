@@ -10,6 +10,9 @@ import '../../engine/engine.dart'
         ImportedPlace,
         Location,
         LocationSource,
+        explicitModeBuild,
+        hasSexualizedContent,
+        sexualImportMessage,
         unsafeImportMessage,
         unsafePassage,
         LoreSource,
@@ -132,7 +135,13 @@ class LorebookImporter {
   /// [maxLorebookFileEntries] entries. Throws a [LorebookImportException]
   /// when the file is over [maxLorebookFileBytes], is not a JSON object with
   /// `entries`, or has no enabled entry with a name.
-  static LorebookFile read(Uint8List bytes, {required String fileName}) {
+  /// With [refusesSexualContent] (a build without Explicit mode, #251), also
+  /// when any entry is sexual.
+  static LorebookFile read(
+    Uint8List bytes, {
+    required String fileName,
+    bool refusesSexualContent = !explicitModeBuild,
+  }) {
     if (bytes.length > maxLorebookFileBytes) throw tooLarge;
     Object? json;
     try {
@@ -148,6 +157,12 @@ class LorebookImporter {
     if (lorebookTexts(read).any(unsafePassage)) {
       throw const LorebookImportException(
         unsafeImportMessage,
+        code: LorebookImportException.unsafe,
+      );
+    }
+    if (refusesSexualContent && lorebookTexts(read).any(hasSexualizedContent)) {
+      throw const LorebookImportException(
+        sexualImportMessage,
         code: LorebookImportException.unsafe,
       );
     }
