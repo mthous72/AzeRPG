@@ -32,6 +32,45 @@ SPELLS = [
 # Marked in the source as both an attack and a save; the SRD's first roll for it.
 ATTACK_FIRST = {"Ice Knife"}
 
+# Extra dice, of the spell's own size, for each slot level above its own (SRD 5.2.1
+# spells.md, Using a Higher-Level Spell Slot). Ice Knife's cold damage and Chain Lightning's
+# extra targets are not modelled.
+UPCAST = {
+    "Acid Arrow": 1,
+    "Blight": 1,
+    "Burning Hands": 1,
+    "Call Lightning": 1,
+    "Chromatic Orb": 1,
+    "Circle of Death": 2,
+    "Cloudkill": 1,
+    "Cone of Cold": 1,
+    "Disintegrate": 3,
+    "Dissonant Whispers": 1,
+    "Fireball": 1,
+    "Flame Strike": 1,
+    "Flaming Sphere": 1,
+    "Freezing Sphere": 1,
+    "Guiding Bolt": 1,
+    "Hellish Rebuke": 1,
+    "Ice Storm": 1,
+    "Inflict Wounds": 1,
+    "Insect Plague": 1,
+    "Lightning Bolt": 1,
+    "Mind Spike": 1,
+    "Moonbeam": 1,
+    "Ray of Sickness": 1,
+    "Shatter": 1,
+    "Spirit Guardians": 1,
+    "Thunderwave": 1,
+    "Vampiric Touch": 1,
+    "Vitriolic Sphere": 2,
+}
+# Extra darts or rays for each slot level above.
+MORE = {
+    "Magic Missile": 1,
+    "Scorching Ray": 1,
+}
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -67,6 +106,10 @@ def main():
                 row["beams"] = [step["target_count"] for step in steps]
         elif name in ("Magic Missile", "Scorching Ray"):
             row["count"] = spell["target_count"]
+        if name in UPCAST:
+            row["upcast"] = UPCAST[name]
+        if name in MORE:
+            row["more"] = MORE[name]
         rows.append(row)
     meta = {"format": 1, "license": "cc-by-40", "spells": "SRD 5.2.1"}
     lines = ",\n".join("  " + json.dumps(row, separators=(",", ":")) for row in rows)
