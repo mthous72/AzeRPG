@@ -79,6 +79,7 @@ const _deviceOnly = {
   'MechanicalState.long_rest_ended',
   'MechanicalState.died_at',
   'MechanicalState.dead_turns',
+  'MechanicalState.revival_penalty',
   'NPCState.current_activity',
   'NPCState.pursuit',
   'NPCStateUpdates.current_activity',

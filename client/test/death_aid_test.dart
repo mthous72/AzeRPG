@@ -189,6 +189,7 @@ void main() {
       );
       expect(_player(result).conditions, isEmpty);
       expect(_player(result).hitPointsCurrent, 1);
+      expect(result.characters['player']!.state.revivalPenalty, 4);
     });
 
     test('is refused too late, or without the spell, slot or diamond', () {

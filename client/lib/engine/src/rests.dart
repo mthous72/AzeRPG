@@ -337,6 +337,10 @@ MechanicalState longRest(
     'resources_spent': null,
     'hit_dice_spent': null,
     'temporary_hit_points': null,
+    // Raise Dead's penalty lessens by 1 (#1331).
+    'revival_penalty': state.revivalPenalty > 1
+        ? state.revivalPenalty - 1
+        : null,
   });
   return exhaustionRecovery
       ? lowerExhaustion(after, source: source, reason: reason, env: env)

@@ -370,6 +370,8 @@ PlaySheet playSheetOf(
     // Dice others have given them (#1086).
     if (!narrative) ...heldBonusesOf(character),
     if (!narrative) ...concentrationOf(character),
+    if (!narrative && (state?.revivalPenalty ?? 0) > 0)
+      'Raise Dead: -${state!.revivalPenalty} to d20 rolls',
   ];
 
   // The card's text.

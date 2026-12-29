@@ -103,6 +103,7 @@ class CheckStats {
     required this.conditions,
     required this.stealthArmor,
     this.overrides = const {},
+    this.revivalPenalty = 0,
   });
 
   /// No numbers: every score is [defaultAbilityScore] and nothing adds.
@@ -143,6 +144,7 @@ class CheckStats {
     conditions: state.conditions,
     stealthArmor: _stealthArmor(sheet),
     overrides: {...?sheet?.overrides.keys},
+    revivalPenalty: state.revivalPenalty,
   );
 
   /// The stats the sheet's player overrides (#879), by the sheet's own
@@ -150,6 +152,9 @@ class CheckStats {
   /// skill or save total that holds one is the player's number, not the
   /// derived one.
   final Set<String> overrides;
+
+  /// What Raise Dead still takes from each d20 roll (#1331).
+  final int revivalPenalty;
 
   /// The character's scores, or null when none are recorded.
   final AbilityScores? abilityScores;

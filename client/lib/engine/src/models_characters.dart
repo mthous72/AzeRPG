@@ -196,6 +196,9 @@ class MechanicalState extends EngineModel {
       // since (#1126), device only: null while they live.
       _nullable('died_at', _count),
       _nullable('dead_turns', _count),
+      // What Raise Dead still takes from each d20 roll (#1331), device
+      // only: null when nothing.
+      _nullable('revival_penalty', _count),
     ],
     omittedWhenNull: const {
       'death_save_successes',
@@ -215,6 +218,7 @@ class MechanicalState extends EngineModel {
       'long_rest_ended',
       'died_at',
       'dead_turns',
+      'revival_penalty',
     },
     checks: const ['validate_hit_points'],
     after: (value) {
@@ -292,6 +296,9 @@ class MechanicalState extends EngineModel {
 
   Concentration? get concentration =>
       _maybe('concentration', Concentration.raw);
+
+  /// What Raise Dead still takes from each d20 roll (#1331).
+  int get revivalPenalty => json['revival_penalty'] as int? ?? 0;
 
   /// When the last long rest ended, in minutes of the story (#1125).
   int? get longRestEnded => json['long_rest_ended'] as int?;
