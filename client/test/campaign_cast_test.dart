@@ -238,6 +238,22 @@ void main() {
       expect(line, endsWith('...'));
     });
 
+    test('a trait of a named NPC is cut only past 240 characters', () {
+      String traitOf(int length) {
+        final text = castText([
+          CastMember(
+            characterId: 'd',
+            name: 'Dov',
+            personality: ['x' * length],
+          ),
+        ], scene: scene('Dov waits'));
+        return RegExp(r'Personality: (.*)\.\n').firstMatch(text)!.group(1)!;
+      }
+
+      expect(traitOf(240), 'x' * 240);
+      expect(traitOf(241), allOf(hasLength(240), endsWith('...')));
+    });
+
     test('the prompt lists at most a few', () {
       final text = castText([
         for (var i = 0; i < maxCampaignNpcs + 2; i++)

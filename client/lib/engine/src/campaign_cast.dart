@@ -23,7 +23,7 @@ const castDescriptionLength = 160;
 /// How many personality traits, goals and aliases the prompt gives for an
 /// NPC the scene names, and how long each may be.
 const _listItems = 5;
-const _itemLength = 120;
+const _itemLength = 240;
 
 /// One of a campaign's other NPCs, as the prompt describes them.
 class CastMember {
