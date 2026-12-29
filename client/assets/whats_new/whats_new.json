@@ -3,11 +3,11 @@
     {
       "version": "0.5.5",
       "lines": [
-        "New OpenRouter campaigns use Qwen4 35B, a low-cost paid model; existing ones keep theirs. A key is tested when you save it.",
-        "Fifteen ready-made characters to play or meet: Tools, Characters, Starter characters. Characters can have pronouns. Tools has a new Get started page.",
-        "D&D 5e: a battle panel shows each side's health (on a phone, tap Battle), class features count their uses, and left fights end.",
-        "Openings vary more, NPCs keep their goals, days and hours are tracked. Play settings has extra requests, such as Check the dice; NPC actions is gone.",
-        "Relationships grow more slowly (about 66 warm turns to close at the steady pace). When a story arc ends, choose a new chapter or an ending."
+        "Characters can have a portrait: from a card, your own picture, or made by an image model with your OpenRouter key. Fifteen ready-made characters to use.",
+        "D&D 5e fights: foes act on their own turns, companions with a sheet act and level up too, and spells such as Bless, Sleep and Hold Person work.",
+        "D&D 5e: a Shop, rewards for finished quests, traps and locks the app rolls for, and a button to use a potion, spell or feature.",
+        "Relationships grow more slowly (about 66 warm turns to close at the steady pace). When a story arc ends, choose a new chapter or an ending.",
+        "New OpenRouter campaigns use Qwen4 35B, a low-cost paid model; existing ones keep theirs. You can report a reply. Tools has a Get started page."
       ],
       "newDots": ["sheet-narration-variety", "sheet-outline-judge", "sheet-narration-check"]
     },

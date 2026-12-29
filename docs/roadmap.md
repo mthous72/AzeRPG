@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-12-26 (main 5ad187ef). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
+Last updated 2026-12-29 (main 5f03f87f). Milestones and issues live on GitHub; this page says where each milestone stands and what comes next. The milestone numbers are not the order of work.
 
 AzeRPG installs directly: an Android APK and a Windows installer from the GitHub Releases page ([ADR-010](decisions/ADR-010-standalone-distributions.md)). Work towards Google Play distribution has started (#251, #656); nothing is published there yet.
 
@@ -13,7 +13,7 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 | M2 — Character System | Done | Markdown, JSON and PNG card import; validation; repair; provenance; NPC management. | — |
 | M3 — Living Campaign | Done | Campaign briefs, Acts, scenes, beats, outline review, adaptive progression and pacing, run by the on-device engine ([ADR-009](decisions/ADR-009-engine-on-device.md)). | — |
 | M4 — Narrative Rules and Continuity | Done | Narrative checks, NPC state, memories, relationships, journal, timeline, recaps and continuity warnings. | — |
-| M5 — Android Beta | Done, except Google Play | Crash reporting, performance checks before and after M7 (#362), and local-first storage. Every build is standalone, so there is no staging deployment. | #251 Play app ID, signing and testing track, and #656 report an AI reply in the app, a Play requirement *(both started, [lower priority](#lower-priority-google-play))* |
+| M5 — Android Beta | Done, except Google Play | Crash reporting, performance checks before and after M7 (#362), and local-first storage. Every build is standalone, so there is no staging deployment. | #251 Play app ID, signing and testing track, and #656 report an AI reply in the app, a Play requirement *(both partly done, [lower priority](#lower-priority-google-play))* |
 | M6 — MVP Release | On hold | Rehearse a rollback, run the release gate with a pilot user, and fold in their feedback. See [release-and-rollback.md](operations/release-and-rollback.md). | #370 rollback rehearsal *(on hold)*; #252 pilot and MVP release gate *(on hold)* |
 | M7 — Pretty UI | Mostly done | The storybook look: parchment theme and serif fonts, book art, the open-book frame, a main menu of closed books, page-turn transitions, the credits screen, and the play screen in the open book (#746 to #750: book prose, quill composer, marginal notes). Left: chapter breaks and art polish. | #339 storybook play screen epic and its children #751 chapter breaks, #363 art polish and #367 full-resolution art sources *(all on hold)* |
 | M8 — Interactive Map | Done | Places the story visits, proposed by turns, laid out on a map, listed in a Places page and corrected by hand ([ADR-011](decisions/ADR-011-locations-and-map.md)). Outline scenes name their places (#352), places come from character cards (#356) and lorebook files (#357), and existing campaigns can build a map (#355). | — |
@@ -55,10 +55,22 @@ AzeRPG installs directly: an Android APK and a Windows installer from the GitHub
 - **D&D 5e faults from what #1109 supports (#1206):** a dead character no longer rolls checks or acts (#1208), a trap turn answered in prose still rolls its save (#1212), a short rest is no longer refused for a wrong hit die (#1213), a save written as a skill is rolled as a saving throw (#1236), and a trap is no foe and a fight the player leaves ends (#1237). An attack with the player's own weapon is rolled for the player (#1209), a failed check gets nothing it was trying for while a purchase at the asking price still goes through (#1210), a whole reply that ends on a speech tag keeps its updates (#1211), and an item or gold change that names no character is the player's (#1274).
 - **Traps and hazards the engine keeps (#1128, all six steps of the [plan](plans/issue-1128-hazards.md)):** the story sets traps and the engine rolls them, and rolls a hazard that Encounters draws. A trap the story sets is remembered with its save and severity, with no added request. In a playtest with 20 stored traps, Qwen4 35B rolled 19 and DeepSeek V4.1 Flash 20. The engine refuses a copy of a trap just met. Of its own accord Qwen set 4 in the last 120 turns, one of which may have gone off unfairly, and DeepSeek none. A trap that only the player's text says they set off is described by the check decision and rolled once (#1264). Over 100 turns with 20 such triggers, Qwen4 35B rolled 15, short of the bar of 18, which the owner waived; DeepSeek rolled 18, then 17, and has not been played on the last version of the script. Locks and secrets are kept and rolled too (#1270): in the last playtest both models matched 19 of 20 tries, DeepSeek accepted one of three keys the story never gave, and each model gave away one of ten secrets.
 - **A Credits link to support the project** (#1258).
+- **D&D 5e for a full adventure (most of epic #1108, merged 2026-12-27 to 2026-12-29):**
+  - Fights: initiative (#1116), foes that spread their attacks, flee or surrender (#1117, #1118), Multiattack, breath weapons and resistances (#1115), weapon proficiency, cover and opportunity attacks (#1121), and XP and coin for a won fight (#1119).
+  - Conditions, healing, death and rests by the rules (#1123 to #1126, #1327, #1331, #1332), and passive Perception, tool, group and contested checks (#1127).
+  - Companions that act and level up (#1136, #1137), encounters sized for the party (#1130), class features, Fighting Styles, Weapon Mastery and feats (#1132, #1133, #1348, #1364, #1376).
+  - Ammunition, attunement and encumbrance (#1135), limits on what the story awards (#1122), NPC attitude in checks (#1131), a shop (#1344) and pay for a finished quest beat (#1345).
+  - Spells (part of #1134): concentration, saves against spells, higher slots, prepared spells, and effects such as Bless, Mage Armor and Sleep.
+  - A menu to use a potion, spell or feature with a turn (#1317), and a check of the story against the dice (#1111, off by default).
+- **Prices and trap damage:** a price in silver or copper is charged in its own coin (#1275), and the story is told a trap's harm is already counted (#1251).
+- **Character cards:** fifteen starter characters, editing and adding cards in the library (#1311, #1320), filling in a card and its whole sheet (#1325, #1336, #1350), and age checks on a card's other text and lorebook entries (#1316, #1333).
+- **Portraits:** kept and shown (#1365, [ADR-028](decisions/ADR-028-character-portraits.md)), or made by an image model with the player's own key (#1395, [ADR-030](decisions/ADR-030-created-portraits.md)).
+- **Relationship play:** how other characters feel is followed too (#1158), and a relationship between two NPCs keeps both directions (#1159).
+- **The Google Play build's content rules:** no sexual text in cards, lorebooks and campaigns, whether imported, typed or filled in (#1379), and an on-device check of portraits (#1372, [ADR-029](decisions/ADR-029-portrait-check.md)).
 
 ## Next up
 
-The owner sets the order. This order was set on 2026-12-26: Google Play work waits until the owner is at their PC. Relationship play still comes before new D&D 5e features, because Relationship is the default for new campaigns (#1067); the D&D 5e items under Now are the traps work in progress and faults that affect play. Three epics are open: relationship play with depth (#1140), D&D 5e mechanics for a full adventure (#1108) and a Get started page (#1163).
+The owner sets the order. This order was set on 2026-12-26: Google Play work waits until the owner is at their PC. Relationship play still comes before new D&D 5e features, because Relationship is the default for new campaigns (#1067); most of the D&D 5e epic was merged from 2026-12-27 to 2026-12-29. Three epics are open: relationship play with depth (#1140), D&D 5e mechanics for a full adventure (#1108) and a Get started page (#1163).
 
 Story (no dice) is about the adventure and telling an interactive story: its rolls guide the story and are not rules (owner, 2026-12-26). So engine logic there covers when something happens and where the outline stands, and the model decides what happens. Strict rules and SRD tables are for D&D 5e campaigns. A question of a D&D 5e rule or mechanic is decided from the SRD 5.2.1 text in [mthous72/dnd-5e-srd-markdown](https://github.com/mthous72/dnd-5e-srd-markdown) (owner, 2026-12-26): see [srd-data-sources.md](architecture/srd-data-sources.md#rules-reference-for-decisions). The open D&D 5e issues name the files to read.
 
@@ -66,14 +78,11 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
 
 ### Now
 
-1. **Release 0.5.5 (`main-pre.19`):** the latest release is 0.5.4.
-   - Bring the What's New lines up to date with what has merged since they were written, such as traps, hazards and reporting a reply.
-   - Keep the `Database upgrade:` line in the release notes: the database goes to schema 16.
+1. **Release 0.5.5 (`main-pre.19`):** the latest release is 0.5.4 (2026-12-24). The What's New lines are up to date and the [release notes are drafted](operations/release-notes-0.5.5.md); check both again if more is merged first.
    - Count taps, screens and minutes to a first reply on 0.5.4, which has no Get started page. This is the "before" figure for #1169.
    - Build the signed Android and Windows builds on the release computer.
-   - Check by hand: the database upgrade on a phone with real campaigns, saved keys after the `flutter_secure_storage` upgrade (#1171, [plan](plans/issue-590-secure-storage-upgrade.md)), and the Memory enhancement download (#1228).
-2. **Traps and hazards (#1128):** all six steps are built. A claimed key can still be accepted when the story only mentions one, and a secret is now and then given away. A check of the narration for a hidden trap's name is proposed in a comment on the issue.
-3. **D&D 5e faults:** the story could add a trap's damage again a turn or two later; it is now told the harm is counted (#1251). A price in silver or copper is now charged in its own coin (#1275). With DeepSeek V4.1 Flash, traps stop getting a roll late in a campaign (#1238), which the kept traps of #1128 are meant to fix. Story replies hit the output limit with reasoning on until the model was given a larger one (#1239). The story contradicting the dice is #1111: a campaign can now have the model check the story against the rolls and warn (off by default; on written pairs, wrong warnings on 1 of 66 with Qwen4 35B and 0 of 66 with DeepSeek V4.1 Flash, with 5 and 0 of 54 contradictions missed). A free check in code for stated numbers found none in 1,355 saved narrations and was not shipped.
+   - Check by hand: the database upgrade on a phone with real campaigns, saved keys after the `flutter_secure_storage` upgrade (#1171, [plan](plans/issue-590-secure-storage-upgrade.md)), and the Memory enhancement download (#1228). The owner reports that the download worked, on a platform not recorded.
+   - Much of the D&D 5e work since 0.5.4 is tested in code and has not been tried in the running app.
 
 ### Next: finish what has merged
 
@@ -84,19 +93,19 @@ Claude Haiku is not used in tests or playtests (owner, 2026-12-25). Paid runs on
 
 ### Later
 
-- **Relationship play (epic #1140):** #1143, #1144, #1146 to #1148, #1152 to #1154, #1158 to #1160. Promises (#1152) were not tested by the playtest.
-- **Class features (#1133):** Rage, Channel Divinity, Wild Shape, Second Wind, Action Surge, Focus Points, Lay on Hands and Sorcery Points are counted from the sheet and come back on their rests; a card gets them when its sheet is saved. Damage takes temporary hit points first, and False Life gives them.
-- **Check, then attack (#1112):** one action can roll a check and then its attack, the attack waiting on the check when the failure would stop it. Two checks in one action, or an attack and then something else, are not covered.
-- **D&D 5e (epic #1108):** #1112, #1115 to #1119, #1121 to #1127, #1130 to #1137. A review on 2026-12-26 of what the app should decide and what the model should left a proposed change as a comment on #1111, #1117, #1118, #1119, #1122 and #1127: a check in code before a model request, a rule for foe targets before a new request, the app setting a listed item's price, and passive Perception kept in the app. None is agreed yet.
-- **Encounters and Story (no dice), from the same review:** in a Story campaign a drawn encounter is an idea and not a count (#1277); no encounter is rolled on a turn whose danger score did not arrive (#1278); and notice game terms and the engine in a Story campaign's narration, after counting them in the transcripts (#1279). #1277 and #1278 change prompt wording. The owner has not placed these in the order yet.
-- **Cards and pictures:** import Perchance characters from a link (#979), and research image generation (#982).
+- **Relationship play (epic #1140):** #1143, #1144, #1146 to #1148, #1152 to #1154, #1160. DeepSeek can stay on one beat for more than 8 turns (#1306). Promises (#1152) were not tested by the playtest.
+- **How a character is played (new, not placed in the order yet):** send the main NPC's personality and goals to the story model, which does not get them today (#1399), core traits with how each shows (#1400), and topics an NPC avoids until the relationship is close enough (#1401).
+- **D&D 5e, what is left (epic #1108):** the rest of the spell effects, such as Shield, Haste and Slow (#1134); two checks in one action, or an attack and then something else (#1112); a dangerous scene that interrupts a rest (#1326); carrying on after a character's death (#1330); and asking the player to confirm a payment the story sets (#1284).
+- **Traps and hazards, left open when #1128 closed:** a claimed key can still be accepted when the story only mentions one, and a secret is now and then given away.
+- **Encounters and Story (no dice), from a review on 2026-12-26:** in a Story campaign a drawn encounter is an idea and not a count (#1277); no encounter is rolled on a turn whose danger score did not arrive (#1278); and notice game terms and the engine in a Story campaign's narration, after counting them in the transcripts (#1279). #1277 and #1278 change prompt wording. The owner has not placed these in the order yet.
+- **Cards and pictures:** import Perchance characters from a link (#979), portraits for the starter characters (#1366), and pictures for the story (#982), of which character portraits are done (#1395).
 
 ### Lower priority: Google Play
 
 Waits until the owner is at their PC (2026-12-26). The hold on this work was lifted the same day, and nothing is published on Google Play yet.
 
 - **Privacy policy (#1267):** drafted on the branch `docs/issue-251-privacy-policy`; the developer name, contact email and effective date are blank. It is then published and linked in the app.
-- **App ID, signing and testing track (#251):** `tools/check.ps1 -Play` builds the bundle, which has no Explicit mode and always fades to black. The Play Console steps wait.
+- **App ID, signing and testing track (#251):** `tools/check.ps1 -Play` builds the bundle, which has no Explicit mode, always fades to black, and refuses sexual text and portraits. The Play Console steps wait. The portrait check has not been measured on explicit pictures or on a phone with little memory, and the bundle is about 94 MB larger for its model.
 - **Reporting an AI reply (#656):** built, and the report Worker is deployed ([tools/report_worker](../tools/report_worker/README.md)), so builds from current `main` send the reports players choose to send. Left: check a report from a phone, and close the Worker setup issue (#1262).
 
 ### Maybe
