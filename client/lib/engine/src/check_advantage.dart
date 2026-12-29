@@ -202,6 +202,16 @@ class CheckAdvantage {
     adjustments,
   );
 
+  /// This with [penalty] too, such as Bless's die (#1134).
+  CheckAdvantage withPenalty(CheckPenalty penalty) => CheckAdvantage(
+    sources,
+    [...penalties, penalty],
+    houseRules,
+    autoFail,
+    effects,
+    adjustments,
+  );
+
   /// This with [adjustment] too, such as a die the character held (#1086).
   CheckAdvantage withAdjustment(CheckPenalty adjustment) => CheckAdvantage(
     sources,

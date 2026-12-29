@@ -148,12 +148,14 @@ void main() {
         [(by: 'Ari', spell: 'Bless', on: const <String>[])],
       );
       expect(done.characters['player']!.state.concentration!.spell, 'Bless');
-      expect(done.characters['Bandit']!.state.conditions, isEmpty);
-      expect(done.characters['Bandit']!.state.conditionTimers, isEmpty);
+      // The bandit is no foe here, so Bless, naming nobody, is on them too.
+      expect(done.characters['Bandit']!.state.conditions, ['blessed']);
       expect(texts(done), [
         'Ari lets Hold Person end.',
         'Bandit is no longer paralyzed.',
         'Ari casts Bless with a level 1 spell slot and concentrates on it.',
+        'Ari is blessed.',
+        'Bandit is blessed.',
       ]);
     });
 
@@ -686,6 +688,10 @@ void main() {
       for (final MapEntry(:key, :value) in holdingSpells.entries) {
         expect(concentrationSpell(key), isNotNull, reason: key);
         for (final condition in value.conditions) {
+          // Bless and Bane mark their own.
+          if (condition == blessedCondition || condition == banedCondition) {
+            continue;
+          }
           expect(parseCondition(condition)?.key, condition);
         }
       }

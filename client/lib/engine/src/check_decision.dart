@@ -7,6 +7,7 @@
 /// `NarrativeCheckEngine`'s.
 library;
 
+import 'spell_dice.dart';
 import 'check_advantage.dart';
 import 'check_stats.dart';
 import 'context.dart';
@@ -516,7 +517,12 @@ NarrativeCheckRequest checkRequest(
   EngineEnv env = const EngineEnv(),
 }) {
   final basis = _checkBasis(decision, stats);
-  final effects = checkAdvantageOf(decision, stats: stats, rules: rules);
+  final effects = checkAdvantageOf(
+    decision,
+    stats: stats,
+    rules: rules,
+    seed: seed,
+  );
   final other = (basis.rest + effects.penaltyTotal).clamp(-100, 100);
   return NarrativeCheckRequest.validate({
     'check_kind': decision.kind,
@@ -625,9 +631,11 @@ CheckAdvantage checkAdvantageOf(
   CheckDecision decision, {
   CheckStats stats = CheckStats.none,
   EngineRules rules = EngineRules.standard,
+  // The check's seed, for the dice of Bless and Bane (#1134).
+  int? seed,
 }) {
   final basis = _checkBasis(decision, stats);
-  final own = checkAdvantage(
+  var own = checkAdvantage(
     kind: decision.kind,
     ability: decision.ability,
     skill: decision.skill,
@@ -639,6 +647,15 @@ CheckAdvantage checkAdvantageOf(
       null => null,
     },
   );
+  if (seed != null && decision.kind == CheckKind.savingThrow) {
+    for (final die in spellDice(
+      blessed: stats.blessed,
+      baned: stats.baned,
+      seed: seed,
+    )) {
+      own = own.withPenalty(die);
+    }
+  }
   final effects = switch (decision.attitude) {
     final attitude? => own.withSource(attitude),
     null => own,

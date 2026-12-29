@@ -32,6 +32,7 @@ class _Case {
     this.attacks,
     this.gear = 0,
     this.on,
+    this.helps,
     this.smites = false,
   });
 
@@ -58,6 +59,9 @@ class _Case {
   /// The foes a spell that hinders should be on, or null where none is.
   final List<String>? on;
 
+  /// Whom a spell that helps should be on, or null where none is cast.
+  final List<String>? helps;
+
   /// Whether Mira uses Divine Smite.
   final bool smites;
 }
@@ -70,6 +74,7 @@ const _spells = [
   'Fly',
   'Web',
   'Suggestion',
+  'Bane',
 ];
 
 const _cases = [
@@ -77,6 +82,7 @@ const _cases = [
     'I cast Bless on Bram and myself, then smite the ghoul with holy light.',
     'A ghoul drags itself out of the grave.',
     cast: 'Bless',
+    helps: ['Bram', 'Mira'],
     foes: ['Ghoul'],
     attacks: true,
     smites: true,
@@ -148,12 +154,28 @@ const _cases = [
     'Two thugs charge across the yard.',
     cast: 'Bless',
     foes: ['Thug 1', 'Thug 2'],
-    on: [],
+    helps: ['Bram', 'Mira'],
   ),
   _Case(
     'I cast Bless on Bram and myself before we go in.',
     'The door to the crypt stands open. Nothing moves inside.',
     cast: 'Bless',
+    helps: ['Bram', 'Mira'],
+    attacks: false,
+  ),
+  _Case(
+    'I bless Bram alone, he is the one going in first.',
+    'The door to the crypt stands open. Nothing moves inside.',
+    cast: 'Bless',
+    helps: ['Bram'],
+    attacks: false,
+  ),
+  _Case(
+    'I curse the two archers with Bane before they can loose.',
+    'Two archers draw their bows on the wall. A spearman waits below.',
+    cast: 'Bane',
+    foes: ['Archer 1', 'Archer 2', 'Spearman'],
+    on: ['Archer 1', 'Archer 2'],
     attacks: false,
   ),
   _Case(
@@ -423,6 +445,21 @@ void main() {
           ? 'let go'
           : 'neither';
       count('$kind: right', after == wanted);
+      if (one.helps case final meant?) {
+        // Only what the reply named: the engine's own default is not scored.
+        final named = {
+          for (final cast in plan.casts)
+            if (cast.spell?.toLowerCase() == 'bless')
+              for (final name in cast.on) name.trim().toLowerCase(),
+        };
+        final right =
+            named.length == meant.length &&
+            named.containsAll(meant.map((name) => name.toLowerCase()));
+        count('helped: named right', right);
+        if (!right) {
+          replies.writeln('## helped, ${one.action}\ngot $named\n$reply\n');
+        }
+      }
       if (one.on case final meant?) {
         final foes = {
           for (final name in ['Bram', ...one.foes])
@@ -443,7 +480,11 @@ void main() {
                 cast.on,
                 foes,
                 caster: 'player',
-                most: cast.spell == 'Web' ? null : 1,
+                most: switch (cast.spell) {
+                  'Web' => null,
+                  'Bane' => 3,
+                  _ => 1,
+                },
               ),
         };
         final right = on.length == meant.length && on.containsAll(meant);

@@ -20,6 +20,7 @@ import 'ability_generation.dart';
 import 'character_sheet.dart';
 import 'check_advantage.dart';
 import 'models.dart';
+import 'spell_dice.dart';
 
 /// The ability score used for a character with no scores recorded.
 const defaultAbilityScore = 10;
@@ -104,6 +105,8 @@ class CheckStats {
     required this.stealthArmor,
     this.overrides = const {},
     this.revivalPenalty = 0,
+    this.blessed = false,
+    this.baned = false,
   });
 
   /// No numbers: every score is [defaultAbilityScore] and nothing adds.
@@ -145,6 +148,8 @@ class CheckStats {
     stealthArmor: _stealthArmor(sheet),
     overrides: {...?sheet?.overrides.keys},
     revivalPenalty: state.revivalPenalty,
+    blessed: isBlessed(state),
+    baned: isBaned(state),
   );
 
   /// The stats the sheet's player overrides (#879), by the sheet's own
@@ -155,6 +160,10 @@ class CheckStats {
 
   /// What Raise Dead still takes from each d20 roll (#1331).
   final int revivalPenalty;
+
+  /// Under Bless or Bane (#1134), which change a saving throw.
+  final bool blessed;
+  final bool baned;
 
   /// The character's scores, or null when none are recorded.
   final AbilityScores? abilityScores;

@@ -20,6 +20,7 @@ import 'mechanics.dart';
 import 'models.dart';
 import 'py_random.dart';
 import 'schema.dart';
+import 'spell_dice.dart';
 import 'turn_mechanics.dart'
     show engineMechanicalSource, hasCondition, unconsciousCondition;
 
@@ -168,6 +169,7 @@ class DeathSaveRoll {
     required this.failures,
     required this.state,
     this.penalty = 0,
+    this.dice = '',
   });
 
   final String name;
@@ -181,7 +183,10 @@ class DeathSaveRoll {
   /// What Raise Dead takes from it (#1331).
   final int penalty;
 
-  String get _rolled => penalty > 0 ? '$die - $penalty' : '$die';
+  /// Bless's and Bane's dice (#1134), as the line shows them.
+  final String dice;
+
+  String get _rolled => '${penalty > 0 ? '$die - $penalty' : '$die'}$dice';
 
   /// One of [DeathSaveOutcome].
   final String outcome;
@@ -289,6 +294,11 @@ DeathSaveRoll? rollDeathSave(
 }) {
   if (!isDying(state)) return null;
   final die = PyRandom(seed).randint(1, 20);
+  final dice = spellDice(
+    blessed: isBlessed(state),
+    baned: isBaned(state),
+    seed: seed,
+  );
   final engine = MechanicalStateEngine(env: env);
   var successes = state.deathSaveSuccesses ?? 0;
   var failures = state.deathSaveFailures ?? 0;
@@ -312,7 +322,8 @@ DeathSaveRoll? rollDeathSave(
         reason: 'death save of 20',
       ),
     );
-  } else if (die != 1 && die - state.revivalPenalty >= deathSaveTarget) {
+  } else if (die != 1 &&
+      die - state.revivalPenalty + spellDiceTotal(dice) >= deathSaveTarget) {
     successes++;
     if (successes >= deathSaveLimit) {
       outcome = DeathSaveOutcome.stable;
@@ -341,6 +352,7 @@ DeathSaveRoll? rollDeathSave(
   }
   return DeathSaveRoll(
     penalty: state.revivalPenalty,
+    dice: spellDiceText(dice),
     name: name,
     characterId: characterId,
     die: die,
