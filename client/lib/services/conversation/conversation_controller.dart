@@ -398,6 +398,28 @@ class ConversationController extends ChangeNotifier {
   UseMenu? get uses => _uses;
   UseMenu? _uses;
 
+  /// Carries on as [characterId] after the player's character died
+  /// (#1330). Returns why it was not done, or null when it was.
+  Future<String?> playAs(String characterId) async {
+    if (!canSend) return 'Wait for the turn to finish.';
+    try {
+      await _client.playAs(campaignId, characterId);
+    } catch (error) {
+      return describeFailure('The character could not be changed', error);
+    }
+    // The character view, the Use menu and the shop are the new one's.
+    _picked = null;
+    try {
+      _characterStatus = await _client.loadStatus(campaignId);
+      _uses = await _client.loadUses(campaignId);
+      _shop = await _client.loadShop(campaignId);
+    } catch (_) {
+      // They are loaded again with the next turn.
+    }
+    if (!_disposed) _notify();
+    return null;
+  }
+
   /// The campaign's shop (#1344), or null when there is none now.
   ShopView? get shop => _shop;
   ShopView? _shop;

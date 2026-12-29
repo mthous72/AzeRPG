@@ -3,6 +3,7 @@ import '../campaign_setting_keys.dart';
 
 import 'dart:typed_data';
 
+import '../campaigns/player_switch.dart';
 import '../../engine/engine.dart' show maxCampaignNpcs;
 import '../campaign_prompt_settings.dart';
 import '../campaigns/campaign_cards.dart' show characterCopiesKey;
@@ -374,7 +375,12 @@ class CampaignPorter {
       // the import does not refuse the file for it.
       final others = [
         for (final characterId in additionalNpcIds(stored))
-          if (characters[characterId]?['role'] == 'npc' &&
+          if (isNpcOfCampaign(
+                stored,
+                characterId,
+                characters[characterId]?['role'],
+              ) &&
+              characters.containsKey(characterId) &&
               characterId != stored['primary_npc_id'] &&
               characterId != stored['user_character_id'])
             characterId,
@@ -800,10 +806,21 @@ class CampaignPorter {
                 ? await _database.get('campaigns', campaignId)
                 : null
             case final device?) {
-          final merged = _mergedCampaign(device, [
-            for (final id in additionalNpcIds(source.campaign))
-              characterIds[id] ?? id,
-          ], importedCopies);
+          final merged = _mergedCampaign(
+            device,
+            [
+              for (final id in additionalNpcIds(source.campaign))
+                characterIds[id] ?? id,
+            ],
+            importedCopies,
+            // A switch of the player's character (#1330) is part of the
+            // later story's cast.
+            switched:
+                playerSwitches(source.campaign).isEmpty &&
+                    playerSwitches(device).isEmpty
+                ? null
+                : _renamedCast(source.campaign, characterIds),
+          );
           rows.add((table: 'campaigns', id: campaignId, payload: merged));
         }
       } else {
@@ -823,6 +840,8 @@ class CampaignPorter {
             followedNpcIdsKey: [
               for (final id in followed) characterIds[id] ?? id,
             ],
+          if (playerSwitches(source.campaign).isNotEmpty)
+            playerSwitchesKey: _renamedSwitches(source.campaign, characterIds),
           if (copy) 'title': title,
           if (source.campaign[characterCopiesKey] is Map)
             characterCopiesKey: importedCopies,
@@ -1037,8 +1056,16 @@ class CampaignPorter {
   static Map<String, dynamic> _mergedCampaign(
     Map<String, dynamic> device,
     List<String> fileNpcs,
-    Map<String, Map<String, dynamic>> fileCopies,
-  ) {
+    Map<String, Map<String, dynamic>> fileCopies, {
+    Map<String, dynamic>? switched,
+  }) {
+    if (switched != null) {
+      device = {...device}
+        ..remove('primary_npc_id')
+        ..remove(followedNpcIdsKey)
+        ..remove(playerSwitchesKey)
+        ..addAll(switched);
+    }
     final main = {device['user_character_id'], device['primary_npc_id']};
     final npcs = <String>[];
     for (final id in [...fileNpcs, ...additionalNpcIds(device)]) {
@@ -1058,6 +1085,35 @@ class CampaignPorter {
       if (copies.isNotEmpty) characterCopiesKey: copies,
     };
   }
+
+  /// [campaign]'s switches of the player's character (#1330), with the IDs
+  /// its characters import as.
+  static List<Map<String, dynamic>> _renamedSwitches(
+    Map<String, dynamic> campaign,
+    Map<String, String> ids,
+  ) => [
+    for (final made in playerSwitches(campaign))
+      {
+        ...made.toJson(),
+        'from': ids[made.from] ?? made.from,
+        'to': ids[made.to] ?? made.to,
+      },
+  ];
+
+  /// Who [campaign] plays and follows, with the IDs they import as.
+  static Map<String, dynamic> _renamedCast(
+    Map<String, dynamic> campaign,
+    Map<String, String> ids,
+  ) => {
+    if (campaign['user_character_id'] case final String id)
+      'user_character_id': ids[id] ?? id,
+    if (campaign['primary_npc_id'] case final String id)
+      'primary_npc_id': ids[id] ?? id,
+    if (campaign[followedNpcIdsKey] case final List followed)
+      followedNpcIdsKey: [for (final id in followed) ids[id] ?? id],
+    if (playerSwitches(campaign).isNotEmpty)
+      playerSwitchesKey: _renamedSwitches(campaign, ids),
+  };
 
   /// The device's custom providers (#447).
   Future<List<CustomProvider>> _customProviders() async =>

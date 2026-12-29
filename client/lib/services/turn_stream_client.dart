@@ -357,6 +357,13 @@ class TurnStreamClient {
     _ => null,
   };
 
+  /// Carries on as [characterId] after a death (#1330).
+  Future<void> playAs(String campaignId, String characterId) async {
+    if (_provider case final UsesProvider provider) {
+      await provider.playAs(campaignId, characterId);
+    }
+  }
+
   /// The campaign's shop (#1344), or null when there is none now.
   Future<ShopView?> loadShop(String campaignId) async => switch (_provider) {
     final ShopProvider provider => provider.loadShop(campaignId),

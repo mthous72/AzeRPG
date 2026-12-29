@@ -147,6 +147,10 @@ class DirectTurnProvider implements TurnProvider, UsesProvider, ShopProvider {
   }
 
   @override
+  Future<void> playAs(String campaignId, String characterId) async =>
+      _store?.playAs(campaignId, characterId);
+
+  @override
   Future<ShopView?> loadShop(String campaignId) => shopTrade(campaignId);
 
   @override

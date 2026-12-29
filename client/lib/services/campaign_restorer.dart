@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'campaign_setting_keys.dart';
+import 'campaigns/player_switch.dart';
 import '../engine/engine.dart' show LocationSource;
 import 'engine_state_store.dart' show EngineStateStore;
 import 'local_database_api.dart';
@@ -39,7 +40,34 @@ abstract final class CampaignRestorer {
       );
       // The house rules and engine rules put back (#670), read before the
       // latest snapshot is removed.
-      final campaign = await _restoredCampaign(txn, campaignId, state);
+      var campaign = await _restoredCampaign(txn, campaignId, state);
+      // A switch of the player's character made after this turn is taken
+      // back (#1330).
+      var mechanicalStates = state.mechanicalStates;
+      final saved =
+          campaign ??
+          await txn
+              .query(
+                'campaigns',
+                columns: ['payload'],
+                where: 'id = ?',
+                whereArgs: [campaignId],
+              )
+              .then(
+                (rows) => rows.isEmpty
+                    ? null
+                    : jsonDecode(rows.single['payload']! as String)
+                          as Map<String, dynamic>,
+              );
+      if (saved != null && playerSwitches(saved).isNotEmpty) {
+        final switched = restoredPlayerSwitches(
+          saved,
+          sequence,
+          mechanicalStates,
+        );
+        campaign = switched.campaign;
+        mechanicalStates = switched.mechanicalStates;
+      }
       for (final table in ['turns', 'snapshots']) {
         await txn.delete(
           table,
@@ -131,7 +159,7 @@ abstract final class CampaignRestorer {
       for (final (table, rows) in [
         (EngineTables.outlines, state.outlines),
         (EngineTables.npcStates, state.npcStates),
-        (EngineTables.mechanicalStates, state.mechanicalStates),
+        (EngineTables.mechanicalStates, mechanicalStates),
         (
           EngineTables.campaignFacts,
           CampaignFactRows.restored(state.campaignFacts, liveFacts),

@@ -6,6 +6,7 @@ import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../engine_campaign.dart' as engine_campaign show engineCampaignOf;
 import '../engine_state_store.dart';
+import '../campaigns/player_switch.dart';
 import '../local_database.dart';
 import '../settings/advanced_features_store.dart';
 import '../settings/encounters_store.dart';
@@ -41,6 +42,10 @@ class LocalTurnStore {
 
   /// The campaigns' engine state in the same database.
   EngineStateStore get engineState => EngineStateStore(_database);
+
+  /// Carries on as [characterId] after the player's character died (#1330).
+  Future<void> playAs(String campaignId, String characterId) =>
+      PlayerSwitches(_database).playAs(campaignId, characterId);
 
   /// Whether this device shows the advanced features (#430). Without them
   /// the map is hidden, so a turn adds new places without asking (#804).

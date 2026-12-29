@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:azerpg_client/services/campaign_setting_keys.dart';
+import 'package:azerpg_client/services/campaigns/player_switch.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
 import 'package:azerpg_client/services/local_database_api.dart';
 import 'package:azerpg_client/services/snapshot_chain.dart';
@@ -200,7 +201,20 @@ class MemoryDatabase implements LocalDatabaseApi {
       await get('campaigns', campaignId),
       latestState: latest?['state'],
     );
-    if (campaign != null) await put('campaigns', campaignId, campaign);
+    // A switch of the player's character made after this turn is taken back
+    // (#1330).
+    var mechanicalStates = state.mechanicalStates;
+    var saved = campaign ?? await get('campaigns', campaignId);
+    if (saved != null && playerSwitches(saved).isNotEmpty) {
+      final switched = restoredPlayerSwitches(
+        saved,
+        sequence,
+        mechanicalStates,
+      );
+      saved = switched.campaign;
+      mechanicalStates = switched.mechanicalStates;
+    }
+    if (saved != null) await put('campaigns', campaignId, saved);
     for (final table in ['turns', 'snapshots']) {
       tables[table]?.removeWhere(
         (_, row) => inCampaign(row) && (row['sequence'] as int) > sequence,
@@ -250,7 +264,7 @@ class MemoryDatabase implements LocalDatabaseApi {
     for (final (table, rows) in [
       (EngineTables.outlines, state.outlines),
       (EngineTables.npcStates, state.npcStates),
-      (EngineTables.mechanicalStates, state.mechanicalStates),
+      (EngineTables.mechanicalStates, mechanicalStates),
       (
         EngineTables.campaignFacts,
         CampaignFactRows.restored(state.campaignFacts, liveFacts),

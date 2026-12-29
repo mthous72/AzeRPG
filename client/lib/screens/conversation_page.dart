@@ -1169,6 +1169,42 @@ class _ConversationPageState extends State<ConversationPage>
     _input.value = draft;
   }
 
+  /// Asks who the player carries on as after their character died (#1330).
+  Future<void> _playAs() async {
+    final menu = _controller.uses;
+    if (menu == null) return;
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Play as someone else'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: StorybookSpacing.large,
+            ),
+            child: Text(
+              'They become your character, with ${menu.self}\'s experience. '
+              '${menu.self}\'s gear and coin stay with the body. Undo takes '
+              'you back to ${menu.self}.',
+            ),
+          ),
+          for (final one in menu.successors)
+            SimpleDialogOption(
+              key: Key('play-as-${one.id}'),
+              onPressed: () => Navigator.of(context).pop(one.id),
+              child: Text(one.name),
+            ),
+        ],
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    final problem = await _controller.playAs(chosen);
+    if (problem != null && mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(problem)));
+    }
+  }
+
   void _openShop() => unawaited(
     showDialog<void>(
       context: context,
@@ -1657,6 +1693,7 @@ class _ConversationPageState extends State<ConversationPage>
           onUndo: controller.canUndo ? _undo : null,
           onRevive: _readiness.connected == false ? null : _revive,
           onCarryOn: () => setState(() => _carriedOn = true),
+          onPlayAs: menu.successors.isEmpty ? null : () => unawaited(_playAs()),
         ),
       if (widget.advancedFeatures) ...[
         for (final outcome in controller.stateOutcomes)
