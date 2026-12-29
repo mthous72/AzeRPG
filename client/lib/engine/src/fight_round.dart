@@ -494,7 +494,8 @@ class FighterSheet {
 /// What [fighter] adds to initiative: Dexterity, and with Alert their
 /// proficiency bonus (#1136).
 int initiativeBonusOf(FighterSheet fighter, SrdRules? rules) {
-  final dexterity = fighter.stats.modifier('dexterity');
+  final dexterity =
+      fighter.stats.modifier('dexterity') - fighter.stats.revivalPenalty;
   final sheet = fighter.sheet;
   if (sheet == null || !hasFeat(sheet, alertFeat, rules)) return dexterity;
   final first = rules?.classNamed(sheet.classKey);
@@ -945,7 +946,8 @@ FightRound rollRound(
     if (save == 'strength' && isRaging(target.state)) {
       die = math.max(die, random.randint(1, 20));
     }
-    final bonus = bonusOf(save) - 2 * _exhaustion(target);
+    final bonus =
+        bonusOf(save) - 2 * _exhaustion(target) - target.state.revivalPenalty;
     final saved = !fails && die + bonus >= form.dc;
     rolls.add(
       '${who.name} tries to $does ${target.name}: '
@@ -1054,7 +1056,7 @@ FightRound rollRound(
         final tired = engineRules.exhaustionPenalty
             ? 2 * _exhaustion(target)
             : 0;
-        final added = bonus + cover - tired;
+        final added = bonus + cover - tired - target.state.revivalPenalty;
         final helped = fails.isEmpty ? help(to, form.dc - die - added) : null;
         final total = die + added + (helped?.amount ?? 0);
         final saved = fails.isEmpty && total >= form.dc;
@@ -1122,7 +1124,8 @@ FightRound rollRound(
       final first = random.randint(1, 20);
       final second = edge == 0 ? first : random.randint(1, 20);
       final die = edge > 0 ? math.max(first, second) : math.min(first, second);
-      final bonus = form.toHit! - 2 * _exhaustion(who);
+      final bonus =
+          form.toHit! - 2 * _exhaustion(who) - who.state.revivalPenalty;
       final cover = coverOf(to);
       final armor = _armorClass(now[to]!, foes[to], sheets[to]) + cover;
       final natural = die == 20;

@@ -436,6 +436,8 @@ CheckAdvantage checkAdvantage({
           'exhaustion $exhaustion',
           -exhaustionPenaltyPerLevel * exhaustion,
         ),
+      if (stats.revivalPenalty > 0)
+        CheckPenalty('raised from the dead', -stats.revivalPenalty),
     ],
     List.unmodifiable(changed),
     autoFail,
