@@ -1122,6 +1122,7 @@ class DeviceTurnEngine {
       clock: clock,
       stopped: plan == null ? null : _stoppedAttacker(plan, check, people),
       foes: fight?.standing ?? const [],
+      action: action,
       env: env,
     );
     for (final key in cast.changed) {
@@ -1133,7 +1134,7 @@ class DeviceTurnEngine {
     Future<ConcentrationResult> hold(
       Map<String, MechanicalCharacter> now,
     ) async {
-      if (now.values.every((one) => one.state.concentration == null)) {
+      if (!now.values.any((one) => underSpell(one.state))) {
         return ConcentrationResult(now);
       }
       final fighters = await _look(context).fightersOf(now);
@@ -3645,8 +3646,7 @@ class DeviceTurnEngine {
     };
     final after = {...before, ...?mechanics?.characters};
     final ended = fight?.spellsEnded ?? const <String>[];
-    if (ended.isEmpty &&
-        after.values.every((one) => one.state.concentration == null)) {
+    if (ended.isEmpty && !after.values.any((one) => underSpell(one.state))) {
       return mechanics;
     }
     final fighters = await _look(context).fightersOf(after);
@@ -4288,6 +4288,14 @@ class DeviceTurnEngine {
     ];
     final attitudes = <String, AdvantageSource>{};
     for (final npc in npcs) {
+      // The charmer has advantage (SRD 5.2.1, Charmed).
+      if (isCharmedBy(await _look(context).stateOf(npc.id), user.name)) {
+        attitudes[npc.name] = AdvantageSource(
+          AdvantageState.advantage,
+          '${npc.name} is charmed by you',
+        );
+        continue;
+      }
       final kept = npc.id == context.npc?.id
           ? playerScore(
               context.campaign.primaryNpcState?.relationships ?? const {},
