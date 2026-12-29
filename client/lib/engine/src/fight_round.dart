@@ -28,6 +28,7 @@ import 'engine_rules.dart';
 import 'feats.dart';
 import 'fight.dart';
 import 'held_bonuses.dart';
+import 'magic_uses.dart';
 import 'inventory.dart'
     show
         ammunitionLeft,
@@ -1319,10 +1320,12 @@ FightRound rollRound(
         ].firstOrNull;
     if (fallen == null) return false;
     final by = sheets[key]!;
-    final options = useOptions(
-      now[key]!,
-      by,
-    ).where((one) => one.enabled && one.name.toLowerCase() != 'second wind');
+    final options = useOptions(now[key]!, by).where(
+      (one) =>
+          one.enabled &&
+          one.group != UseGroup.magic &&
+          one.name.toLowerCase() != 'second wind',
+    );
     // What was asked for, else a spell before what is carried or counted.
     final asked = using?.toLowerCase();
     bool isAsked(UseOption one) =>
@@ -1915,7 +1918,7 @@ class ItemUse {
 }
 
 /// The sections of what can be used.
-enum UseGroup { potion, spell, feature }
+enum UseGroup { potion, spell, feature, magic }
 
 /// One thing a character can use, as their menu lists it (#1317).
 typedef UseOption = ({
@@ -2026,6 +2029,8 @@ List<UseOption> useOptions(MechanicalCharacter who, FighterSheet by) {
       enabled: usable.contains(power),
     ));
   }
+  // Slots and points turned into each other (#1376).
+  options.addAll(magicOptions(who.state, sheet));
   return options;
 }
 

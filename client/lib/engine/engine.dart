@@ -22,6 +22,7 @@ export 'src/age_screen.dart';
 export 'src/encumbrance.dart';
 export 'src/feats.dart';
 export 'src/magic_items.dart';
+export 'src/magic_uses.dart';
 export 'src/sexual_content.dart';
 export 'src/character_age.dart';
 export 'src/refusal_check.dart';
