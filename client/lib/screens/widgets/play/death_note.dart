@@ -14,6 +14,7 @@ class DeathNote extends StatelessWidget {
     required this.onUndo,
     required this.onRevive,
     required this.onCarryOn,
+    this.onPlayAs,
   });
 
   final String name;
@@ -26,6 +27,10 @@ class DeathNote extends StatelessWidget {
   /// Null while nothing can be sent.
   final ValueChanged<ItemUse>? onRevive;
   final VoidCallback onCarryOn;
+
+  /// Null when nobody with them can take over, or nothing can be changed
+  /// (#1330).
+  final VoidCallback? onPlayAs;
 
   @override
   Widget build(BuildContext context) => PlayNote(
@@ -46,6 +51,12 @@ class DeathNote extends StatelessWidget {
           key: Key('death-revive-${revival.by}-${revival.source}'),
           onPressed: busy || onRevive == null ? null : () => onRevive!(revival),
           child: Text('${revival.by}: ${revival.source}'),
+        ),
+      if (onPlayAs != null)
+        TextButton(
+          key: const Key('death-play-as'),
+          onPressed: busy ? null : onPlayAs,
+          child: const Text('Play as someone else'),
         ),
       TextButton(
         key: const Key('death-carry-on'),

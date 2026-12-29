@@ -774,7 +774,11 @@ class UseMenu {
     this.others = const [],
     this.dead = false,
     this.revivals = const [],
+    this.successors = const [],
   });
+
+  /// The characters the player of a dead character can carry on as (#1330).
+  final List<({String id, String name})> successors;
 
   /// Whether the player character is dead, and who could revive them
   /// (#1126).

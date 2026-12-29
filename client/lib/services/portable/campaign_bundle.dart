@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import '../campaigns/player_switch.dart';
 import '../../engine/engine.dart' as engine;
 import '../campaign_prompt_settings.dart';
 import '../custom_providers.dart' show CustomProviderStore;
@@ -995,7 +996,11 @@ class BundledCampaign {
           final character = byId[characterId];
           if (character == null) {
             problem('is missing one of its other NPCs.');
-          } else if (character['role'] != 'npc') {
+          } else if (!isNpcOfCampaign(
+            campaign,
+            characterId,
+            character['role'],
+          )) {
             problem('character ${character['name']} has the wrong role.');
           } else if (characterId == campaign['primary_npc_id'] ||
               characterId == campaign['user_character_id']) {

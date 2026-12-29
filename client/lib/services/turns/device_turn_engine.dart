@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import '../../explicit_feature.dart';
+import '../campaigns/player_switch.dart';
 import '../campaigns/arc_service.dart' show arcEndingDue, latestSequence;
 import '../../engine/engine.dart';
 import '../../engine/src/proposal_applier.dart' show ProposalRejection;
@@ -760,6 +761,15 @@ class DeviceTurnEngine {
     }
     final model = effectiveModelSettings(campaign, defaults: defaults);
     trace.model = model.model;
+    // The first turn after the player took over another character (#1330).
+    final switched = opening ? null : playerSwitches(context.row).lastOrNull;
+    final switchNote =
+        switched == null || switched.after != latestSequence(existing)
+        ? null
+        : newPlayerInstruction(
+            jsonText(context.card(switched.from)?['name']),
+            user?.name ?? '',
+          );
     final prompt = loaded.turnPrompt(
       opening ? openingAction : playerInput,
       model: model,
@@ -807,9 +817,11 @@ class DeviceTurnEngine {
               noticed == null &&
               inspired.isEmpty &&
               gear.isEmpty &&
-              spells.isEmpty
+              spells.isEmpty &&
+              switchNote == null
           ? null
           : [
+              ?switchNote,
               for (final roll in saves) '[death save]\n${roll.instruction}',
               if (used case final done?)
                 usedInstruction(
@@ -4049,6 +4061,9 @@ class DeviceTurnEngine {
         revivals: dead
             ? await _revivals(context, player, _minutes(clock))
             : const [],
+        successors: dead && !context.relationship
+            ? await _successors(context)
+            : const [],
         self: player.name,
         others: [
           ?context.npc?.name,
@@ -4056,6 +4071,21 @@ class DeviceTurnEngine {
         ],
       );
     });
+  }
+
+  /// The living characters of [context] the player could carry on as.
+  Future<List<({String id, String name})>> _successors(
+    TurnContext context,
+  ) async {
+    final found = <({String id, String name})>[];
+    for (final other in [
+      ?context.npc,
+      for (final one in context.cast) one.character,
+    ]) {
+      final state = (await _look(context).characterOf(other)).state;
+      if (!isDead(state)) found.add((id: other.id, name: other.name));
+    }
+    return found;
   }
 
   /// The revival spells someone with the player could cast on them now.
@@ -4911,6 +4941,16 @@ class TurnCheck {
 }
 
 /// A turn's prompt, and the active beat it asked the model about.
+/// What the narrator is told on the first turn after the player of [dead]
+/// carried on as [name] (#1330).
+String newPlayerInstruction(String dead, String name) =>
+    '[new player character]\n'
+    '$dead has died and stays dead. From this turn the player plays $name, '
+    'who was with them. Write $name as the player\'s character, as you wrote '
+    '$dead until now: do not decide what $name says or does beyond the '
+    'player\'s action. Do not bring $dead back, and do not have $dead speak '
+    'or act.';
+
 class DeviceTurnPrompt extends TurnPrompt {
   const DeviceTurnPrompt(
     super.messages,

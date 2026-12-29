@@ -576,6 +576,9 @@ abstract interface class UsesProvider {
 
   /// What the turn [turnId] uses, or nothing with null.
   void chooseUse(String turnId, ItemUse? use);
+
+  /// Carries on as [characterId] after the player's character died (#1330).
+  Future<void> playAs(String campaignId, String characterId);
 }
 
 /// A provider whose campaigns have a shop (#1344).

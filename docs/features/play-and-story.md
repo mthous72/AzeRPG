@@ -335,6 +335,24 @@ carries no proposals, so it leaves the engine state as it is, and the outline wh
 A turn needs its campaign to be stored on the device (`campaign_not_found` otherwise), and a
 direct turn needs both of its characters (`context_character_missing`).
 
+### After the player character dies
+
+The note that says they died offers to undo the last turn, to have someone
+who can revive them do it (#1126), to carry on without them, or to **play as
+someone else** (#1330): any living main or other NPC of the campaign.
+
+- The chosen NPC becomes the player character. The dead one stays in the
+  campaign as one of its other NPCs. Choosing the main NPC leaves the
+  campaign without one.
+- The new character has the dead one's XP. Gear and coin stay with the body.
+- The next turn tells the narrator who died and who the player now plays.
+- The age limits read whoever is the player, so they apply to the new one.
+- Each switch is kept on the campaign with the turn it was made after.
+  Undoing, or restoring, to before that turn takes it back.
+
+Relationship campaigns and game master stories do not offer it, and Story (no
+dice) has no dice deaths.
+
 ## Play styles
 
 Each campaign on the device is played in one of two styles (`client/lib/engine/src/play_style.dart`),
