@@ -439,6 +439,8 @@ class SpellDamage {
       save = json['save'] as String?,
       half = json['half'] == true,
       count = json['count'] as int? ?? 1,
+      upcast = json['upcast'] as int? ?? 0,
+      more = json['more'] as int? ?? 0,
       grows = [
         for (final step in json['grows'] as List? ?? const [])
           Dice.parse(step as String)!,
@@ -462,6 +464,10 @@ class SpellDamage {
   /// How many rays or darts it has.
   final int count;
 
+  /// The dice, and the rays or darts, each slot level above its own adds.
+  final int upcast;
+  final int more;
+
   /// A cantrip's dice, or its number of beams, at levels 5, 11 and 17.
   final List<Dice> grows;
   final List<int> beams;
@@ -474,15 +480,21 @@ class SpellDamage {
       ? 1
       : 0;
 
-  Dice damageAt(int level) => switch (_step(level)) {
-    0 => damage,
-    final step => grows.isEmpty ? damage : grows[step - 1],
-  };
+  /// The dice at character level [level], from a slot [above] levels higher
+  /// than the spell.
+  Dice damageAt(int level, {int above = 0}) {
+    final step = _step(level);
+    final dice = step == 0 || grows.isEmpty ? damage : grows[step - 1];
+    return above <= 0 || upcast == 0
+        ? dice
+        : Dice(dice.count + upcast * above, dice.size, dice.bonus);
+  }
 
-  int countAt(int level) => switch (_step(level)) {
-    0 => count,
-    final step => beams.isEmpty ? count : beams[step - 1],
-  };
+  int countAt(int level, {int above = 0}) {
+    final step = _step(level);
+    final shots = step == 0 || beams.isEmpty ? count : beams[step - 1];
+    return shots + more * math.max(above, 0);
+  }
 }
 
 /// What the engine knows of a character's attacks besides their state.
@@ -1568,6 +1580,7 @@ FightRound rollRound(
       wanted.first.using,
       rules: rules,
       spells: spells,
+      asked: from == MechanicalTarget.player ? askedSlotLevel(action) : 0,
     );
     final targets = {for (final one in wanted) one.to}
         .where(up)
@@ -2611,6 +2624,8 @@ _Form _formOf(
   String? using, {
   required SrdRules? rules,
   required List<SpellDamage> spells,
+  // The slot level the player asked to cast from, or 0.
+  int asked = 0,
 }) {
   final stats = fighter.stats;
   final proficiency = stats.proficiencyBonus ?? 2;
@@ -2650,7 +2665,7 @@ _Form _formOf(
   // One who rages casts no spell.
   final spell = isRaging(who.state)
       ? null
-      : _spellForm(who, fighter, wanted, rules, spells, proficiency);
+      : _spellForm(who, fighter, wanted, rules, spells, proficiency, asked);
   if (spell != null) return spell;
 
   final weapons = <(String, SrdWeapon)>[];
@@ -2927,6 +2942,7 @@ _Form? _spellForm(
   SrdRules? rules,
   List<SpellDamage> spells,
   int proficiency,
+  int asked,
 ) {
   final sheet = fighter.sheet;
   if (wanted.isEmpty || sheet == null) return null;
@@ -2941,20 +2957,26 @@ _Form? _spellForm(
   String? slot;
   // One that is held strikes again with the slot it was cast with (#1134).
   if (spell.level > 0 && !strikesFree(who.state, spell.name)) {
-    slot = slotFor(who.state, spell.level, spell.name);
+    // A higher slot the player asked for, where one is left (#1134).
+    slot =
+        (asked > spell.level ? lowestSlot(who.state, asked) : null) ??
+        slotFor(who.state, spell.level, spell.name);
     if (slot == null) return null;
   }
+  final above = slot == null
+      ? 0
+      : int.parse(slot.substring(slot.lastIndexOf('_') + 1)) - spell.level;
   final modifier = _castingModifier(fighter, spell.name, rules);
   final level = who.state.level ?? 1;
   return _Form(
     name: spell.name,
-    damage: spell.damageAt(level),
+    damage: spell.damageAt(level, above: above),
     type: spell.type,
     toHit: spell.attack ? proficiency + modifier : null,
     save: spell.save,
     dc: 8 + proficiency + modifier,
     half: spell.half,
-    count: spell.countAt(level),
+    count: spell.countAt(level, above: above),
     ranged: !const {
       'Shocking Grasp',
       'Vampiric Touch',
@@ -3006,6 +3028,20 @@ int _castingModifier(FighterSheet fighter, String spell, SrdRules? rules) {
       ) ??
       0;
 }
+
+/// The spell slot level [action] asks to cast from, as in "with a 4th-level
+/// slot" or "at level 4", or 0.
+int askedSlotLevel(String action) {
+  final found = _askedSlot.firstMatch(action.toLowerCase());
+  if (found == null) return 0;
+  return int.parse(found[1] ?? found[2] ?? found[3]!);
+}
+
+final _askedSlot = RegExp(
+  r'\b(?:([1-9])(?:st|nd|rd|th)[ -]level (?:spell )?slot'
+  r'|level[ -]([1-9]) (?:spell )?slot'
+  r'|at (?:level |(?=[1-9](?:st|nd|rd|th)[ -]level))([1-9])(?:st|nd|rd|th)?)\b',
+);
 
 /// What a cast of [spell], of [level], is paid with: the free one of Magic
 /// Initiate first, or else the lowest slot.
