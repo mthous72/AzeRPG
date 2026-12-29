@@ -243,8 +243,10 @@ void main() {
     });
 
     test('has as many tags as its graph divides them into', () {
+      // A Windows checkout ends its lines another way.
       final script = File('tool/play_build/make_portrait_graph.py')
-          .readAsStringSync();
+          .readAsStringSync()
+          .replaceAll('\r\n', '\n');
       expect(script, contains('EXPOSED = ${exposedTags.length} '));
       expect(
         script,

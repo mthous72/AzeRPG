@@ -17,7 +17,8 @@ import 'condition_timers.dart';
 import 'conditions.dart';
 import 'death_saves.dart' show isDead, isDown;
 import 'engine_rules.dart';
-import 'fight_round.dart' show PlannedAttack, slotFor;
+import 'fight_round.dart'
+    show PlannedAttack, askedSlotLevel, lowestSlot, slotFor;
 import 'mechanics.dart';
 import 'models.dart';
 import 'rests.dart' show spendResource;
@@ -868,6 +869,8 @@ ConcentrationResult castSpells(
             false)) {
       continue;
     }
+    // A higher slot the player's words ask for (#1134).
+    final asked = key == MechanicalTarget.player ? askedSlotLevel(action) : 0;
     if (_lasting.containsKey(_spellKey(casting.name))) {
       // One of these takes nothing from the spell held.
       if (done.add('$key:${_spellKey(casting.name)}')) {
@@ -880,6 +883,7 @@ ConcentrationResult castSpells(
           turnId,
           clock,
           deafen: _deaf.hasMatch(action),
+          asked: asked,
         );
       }
       continue;
@@ -910,8 +914,9 @@ ConcentrationResult castSpells(
     var state = caster.state;
     var paid = '';
     var above = 0;
+    int? paidLevel;
     if (casting.level > 0) {
-      final slot = slotFor(state, casting.level, casting.name);
+      final slot = _slot(state, casting, asked);
       work.casters.add(key);
       if (slot == null) {
         work.say(
@@ -924,7 +929,7 @@ ConcentrationResult castSpells(
       }
       // An attack with a spell that strikes once spends its own.
       if (!again) state = spendResource(state, slot, 1);
-      final paidLevel = int.parse(slot.split('_').last);
+      paidLevel = int.parse(slot.split('_').last);
       above = paidLevel - casting.level;
       paid = ' with a level $paidLevel spell slot';
     }
@@ -947,6 +952,7 @@ ConcentrationResult castSpells(
           'concentration': Concentration.raw({
             'spell': casting.name,
             'since': turnId,
+            'level': ?paidLevel,
             if (casting.minutes > 1)
               'until': clock + casting.minutes
             else
@@ -1002,6 +1008,12 @@ ConcentrationResult castSpells(
   return work.result;
 }
 
+/// What [casting] is paid with: a slot of the level [asked] for, when that is
+/// above the spell's and one is left, or else the lowest that will do.
+String? _slot(MechanicalState state, ConcentrationSpell casting, int asked) =>
+    (asked > casting.level ? lowestSlot(state, asked) : null) ??
+    slotFor(state, casting.level, casting.name);
+
 /// [caster] casts one of [lastingSpells] on whom [on] names; one that helps,
 /// naming none, on themself. Not again on someone it is on already, and no
 /// slot goes on Mage Armor for one it cannot help.
@@ -1014,12 +1026,13 @@ void _castLasting(
   String turnId,
   int clock, {
   required bool deafen,
+  required int asked,
 }) {
   final holding = deafen && casting.name == 'Blindness/Deafness'
       ? _deafening
       : _holding(casting.name)!;
   final by = work.now[caster]!;
-  final slot = slotFor(by.state, casting.level, casting.name);
+  final slot = _slot(by.state, casting, asked);
   final paidLevel = slot == null ? null : int.parse(slot.split('_').last);
   final most =
       holding.count +
