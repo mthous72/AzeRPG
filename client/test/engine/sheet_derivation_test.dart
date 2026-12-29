@@ -256,6 +256,7 @@ void main() {
         'gold': 5,
         'inspiration': 1,
         'spell_slots_1': 2,
+        'arcane_recovery': 1,
       });
       // Current HP above the new maximum is clamped.
       expect(mechanical['hit_points_maximum'], 8);

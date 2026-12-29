@@ -452,7 +452,8 @@
       "resources": {
         "spell_slots_1": 4,
         "spell_slots_2": 3,
-        "spell_slots_3": 2
+        "spell_slots_3": 2,
+        "arcane_recovery": 1
       }
     }
   }
