@@ -46,6 +46,7 @@ library;
 
 import 'ability_generation.dart';
 import 'character_sheet.dart';
+import 'feats.dart';
 import 'class_resources.dart';
 import 'errors.dart';
 import 'held_bonuses.dart';
@@ -244,7 +245,7 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
         mods[ability]! + (saveProficient.contains(ability) ? prof : 0),
       ),
   };
-  final skillProficient = sheet.skillProficiencies.toSet();
+  final skillProficient = sheet.allSkills.toSet();
   final skills = {
     for (final skill in rules.skills)
       skill.key: pick(
@@ -400,7 +401,9 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
     hitPointsMaximum: hitPointsMaximum,
     hitDice: hitDice,
     speed: speed,
-    initiative: mods['dexterity']!,
+    // Alert adds the proficiency bonus (#1136).
+    initiative:
+        mods['dexterity']! + (hasFeat(sheet, alertFeat, rules) ? prof : 0),
     spellSaveDc: spellSaveDc,
     spellAttackBonus: spellAttackBonus,
     spellSlots: List.unmodifiable(spellSlots),
@@ -419,7 +422,11 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
     classResources: classResourcesOf(sheet),
     proficiencies: proficiencies,
     inventory: inventory,
-    features: [...species.traits, 'Origin feat: ${background.feat}'],
+    features: [
+      ...species.traits,
+      'Origin feat: ${background.feat}',
+      for (final one in sheet.feats) 'Feat: ${featName(one.feat, rules)}',
+    ],
     levelFeatures: levelFeatures,
     derived: derived,
   );

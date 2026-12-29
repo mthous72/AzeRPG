@@ -13,6 +13,7 @@ library;
 
 import 'encumbrance.dart';
 import 'character_sheet.dart';
+import 'feats.dart';
 import 'check_stats.dart';
 import 'context.dart' show charsPerToken, estimateTokens;
 import 'inventory.dart' show copperOf, itemsOf, moneyEntries, parseItem;
@@ -208,7 +209,11 @@ String _featureText(CharacterSheet sheet, SrdRules? rules) {
   }
   if (found.isEmpty) return '';
   final feat = rules.backgroundNamed(sheet.background)?.feat;
-  for (final name in [...?rules.speciesNamed(sheet.species)?.traits, ?feat]) {
+  for (final name in [
+    ...?rules.speciesNamed(sheet.species)?.traits,
+    ?feat,
+    for (final one in sheet.feats) featName(one.feat, rules),
+  ]) {
     found.add((rank: 0, name: name));
   }
   // In order of rank, those of one rank as listed.

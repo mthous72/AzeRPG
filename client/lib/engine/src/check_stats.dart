@@ -122,28 +122,28 @@ class CheckStats {
   /// sheet. Skill and saving throw names are matched as [skillKey] and
   /// [abilityKey] make them. Its conditions and the sheet's worn armor
   /// give a check advantage or disadvantage (see `checkAdvantage`, #571).
-  factory CheckStats.of(MechanicalState state, {CharacterSheet? sheet}) =>
-      CheckStats._(
-        abilityScores: state.abilityScores,
-        proficiencyBonus: state.proficiencyBonus,
-        skills: {
-          for (final MapEntry(:key, :value) in state.skills.entries)
-            skillKey(key): value,
-        },
-        savingThrows: _saves(state),
-        skillProficiencies: {
-          for (final skill in sheet?.skillProficiencies ?? const <String>[])
-            skillKey(skill),
-        },
-        savingThrowProficiencies: {
-          for (final ability
-              in sheet?.savingThrowProficiencies ?? const <String>[])
-            abilityKey(ability),
-        },
-        conditions: state.conditions,
-        stealthArmor: _stealthArmor(sheet),
-        overrides: {...?sheet?.overrides.keys},
-      );
+  factory CheckStats.of(
+    MechanicalState state, {
+    CharacterSheet? sheet,
+  }) => CheckStats._(
+    abilityScores: state.abilityScores,
+    proficiencyBonus: state.proficiencyBonus,
+    skills: {
+      for (final MapEntry(:key, :value) in state.skills.entries)
+        skillKey(key): value,
+    },
+    savingThrows: _saves(state),
+    skillProficiencies: {
+      for (final skill in sheet?.allSkills ?? const <String>[]) skillKey(skill),
+    },
+    savingThrowProficiencies: {
+      for (final ability in sheet?.savingThrowProficiencies ?? const <String>[])
+        abilityKey(ability),
+    },
+    conditions: state.conditions,
+    stealthArmor: _stealthArmor(sheet),
+    overrides: {...?sheet?.overrides.keys},
+  );
 
   /// The stats the sheet's player overrides (#879), by the sheet's own
   /// names, such as `skills.stealth` and `saving_throws.dexterity`: a
