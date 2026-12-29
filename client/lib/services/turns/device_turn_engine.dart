@@ -248,9 +248,9 @@ class DeviceTurnEngine {
         );
       });
 
-  /// [text], a card's greeting or example lines, or null when it is sexual
-  /// and not every character is a known adult (#1049), or is explicit in a
-  /// build without Explicit mode (#251).
+  /// [text], a card's greeting, example lines, personality or goals, or null
+  /// when it is sexual and not every character is a known adult (#1049), or
+  /// is explicit in a build without Explicit mode (#251).
   static String? _allowedCardText(TurnContext context, String? text) =>
       text == null ||
           (!context.ages.allAdults && hasSexualContent(text)) ||
@@ -453,23 +453,35 @@ class DeviceTurnEngine {
       sticky: sticky,
       sentPinned: sentPinned,
     );
-    // Only the primary NPC's card is read for examples (#1031). A game
-    // master story has no player, so `{{user}}` there is another NPC, as in
-    // its greetings.
+    // Only the primary NPC's card is read for examples (#1031), and for a
+    // personality and goals here (#1399): the cast section has the others'.
+    // A game master story has no player, so `{{user}}` there is another NPC,
+    // as in its greetings.
+    final npcCard = npc == null ? null : context.card(campaign.primaryNpcId);
+    String cardText(String text) => npc == null
+        ? ''
+        : fillCardMacros(
+            _allowedCardText(context, text) ?? '',
+            npcName: npc.name,
+            userName:
+                user?.name ?? cast.firstOrNull?.character.name ?? 'someone',
+          );
     final examples = !exampleDialogue || npc == null
         ? ''
-        : exampleDialogueText(
+        : exampleDialogueText(npc.name, cardText(cardExampleDialogue(npcCard)));
+    final npcState = campaign.primaryNpcState;
+    final nature = npc == null
+        ? ''
+        : cardNatureText(
             npc.name,
-            fillCardMacros(
-              _allowedCardText(
-                    context,
-                    cardExampleDialogue(context.card(campaign.primaryNpcId)),
-                  ) ??
-                  '',
-              npcName: npc.name,
-              userName:
-                  user?.name ?? cast.firstOrNull?.character.name ?? 'someone',
-            ),
+            // Each field is refused whole, so no part of it is sent.
+            personality: [
+              cardText(jsonStrings(npcCard?['personality']).join('; ')),
+            ],
+            goals: [cardText(jsonStrings(npcCard?['goals']).join('; '))],
+            liveGoals:
+                (npcState?.goals.isNotEmpty ?? false) ||
+                (npcState?.pursuit?.isNotEmpty ?? false),
           );
     final overused = variety && !opening
         ? overusedWording(
@@ -652,6 +664,7 @@ class DeviceTurnEngine {
         ),
         storyDetails: [
           storyDetailsText(cards.map(storyDetailsOf)),
+          nature,
           pronounsText(cards),
         ].where((section) => section.isNotEmpty).join('\n'),
         exampleDialogue: examples,

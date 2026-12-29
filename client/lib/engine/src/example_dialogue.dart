@@ -41,9 +41,9 @@ final _lineBreak = RegExp(
 /// Whole exchanges (split at `<START>`) are kept in order while they fit in
 /// [maxExampleDialogueLength]; a first exchange that does not fit is cut.
 String exampleDialogueText(String name, String examples) {
-  final speaker = pyPromptLine(_withoutMacros(name), name.length);
+  final speaker = pyPromptLine(withoutMacros(name), name.length);
   final body = _capped([
-    for (final part in _withoutMacros(examples).split(_start))
+    for (final part in withoutMacros(examples).split(_start))
       if ([
             for (final line in part.split(_lineBreak))
               if (line.trim().isNotEmpty) '$_quote ${line.trimRight()}',
@@ -61,7 +61,8 @@ String exampleDialogueText(String name, String examples) {
       'End of $speaker\'s example lines.';
 }
 
-String _withoutMacros(String text) {
+/// [text] with every `{{…}}`, and what is left of an unbalanced one, removed.
+String withoutMacros(String text) {
   var result = text;
   // Innermost first, so a macro holding macros goes too.
   while (_macro.hasMatch(result)) {

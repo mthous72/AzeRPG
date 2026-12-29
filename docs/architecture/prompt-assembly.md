@@ -73,8 +73,9 @@ In order, each only when there is something to say:
 
 1. The active scene and its objective, then the active beat and its objective.
 2. The campaign's other NPCs.
-3. Character details: background and speech style. Then pronouns, with a rule not to guess for each
-   character whose card gives none (#1177).
+3. Character details: background and speech style. Then the primary NPC's personality and goals from
+   the campaign's copy of the card, at most 500 characters each (`cardNatureText`, #1399). Then
+   pronouns, with a rule not to guess for each character whose card gives none (#1177).
 4. The primary NPC's example messages (#1031).
 5. Pinned facts the player may know.
 6. Known facts: memories, relationships and world facts, at most 8 of each.
@@ -144,7 +145,7 @@ in the scene (`sexual_content.dart`). Other builds do not make this check.
 - **A turn's narration** is also checked sentence by sentence, and a sentence is shown only once it
   has passed. The whole reply, its updates included, is checked before anything is saved. A stopped
   turn saves nothing and is not sent to the backup model.
-- **A card's greeting and example lines** are left out when they are explicit.
+- **A card's greeting, example lines, and main NPC's personality or goals** are left out when they are explicit.
 - **Imports.** A character card (JSON, PNG or Markdown, from a file or a link) or a lorebook with
   sexual content anywhere in it is refused whole: text, tags, lorebook entries, instructions and
   extensions. Being a file already on the phone, or having only adults in it, makes no difference. A
