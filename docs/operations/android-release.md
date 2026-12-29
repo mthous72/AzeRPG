@@ -84,8 +84,8 @@ the direct downloads:
   typed in or filled in by a model before it is saved: see
   [the sexual content check](../architecture/prompt-assembly.md#the-sexual-content-check).
 - **Portraits are checked on the device** (#1372, [ADR-029](../decisions/ADR-029-portrait-check.md)).
-  `prepare_assets.dart` downloads the model's weights (22 MB) from Hugging Face, so this build needs
-  the network, and the bundle is about 22 MB larger. To run the check on a folder of pictures, see
+  `prepare_assets.dart` downloads the model's weights (366 MB) from Hugging Face and makes them
+  smaller, so this build needs the network, and the bundle is about 94 MB larger. To run the check on a folder of pictures, see
   `client/tool/measure/portrait_check_test.dart`.
 
 The suite runs as that build, without the tests tagged `explicit-mode`. Then
