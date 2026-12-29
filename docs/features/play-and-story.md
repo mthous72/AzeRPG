@@ -262,6 +262,12 @@ Sleep takes two saving throws. A creature that fails the first can do nothing, a
 falls asleep for the rest of the minute. Damage wakes it, as does someone shaking it awake in the story, or the caster losing
 concentration. Elves, and creatures immune to Exhaustion, are not affected.
 
+Completing a quest beat of the outline pays the player character, in a player's story played with dice (#1345): 10 gp at
+levels 1 to 4, 100 gp at 5 to 10, 1,000 gp at 11 to 16 and 10,000 gp above, and in a campaign that levels by XP a quarter of
+what the level takes. The amounts are AzeRPG's own. The story's own gift of coin or XP to the player that turn is passed over,
+though what a sale brings is not, and items it gives still count. A skipped or invalidated beat pays nothing, and Undo takes the
+reward back.
+
 For twelve of them, such as Hold Person, Web and Suggestion, the engine also rolls the target's saving throw, before the story and
 before anyone attacks. The player sees the roll and who is held. The spell ends when it holds nobody any more. With no foe on
 record, and for every other spell, the story still tells what the spell does.

@@ -161,7 +161,11 @@ void main() {
 
       final played = await play(provider, 'open the gate');
 
-      expect(played.outcomes, ['Beat completed: Beat 1.1.1. Next: Beat 1.1.2']);
+      // A completed beat also pays (#1345).
+      expect(played.outcomes, [
+        'Ari gains 10 GP (10 GP).',
+        'Beat completed: Beat 1.1.1. Next: Beat 1.1.2',
+      ]);
       expect(played.trace.beatAdvanced, isTrue);
       expect(played.trace.beatProposalsRejected, 0);
       final now = (await state.approvedOutline(campaignId))!;
@@ -232,7 +236,7 @@ void main() {
         last = await play(provider, 'go on $turn');
       }
 
-      expect(last!.outcomes.single, endsWith('The outline is finished.'));
+      expect(last!.outcomes.last, endsWith('The outline is finished.'));
       expect(await position(), isNull);
       expect(await provider.loadScene(campaignId), isNull);
 

@@ -2576,6 +2576,7 @@ class DeviceTurnEngine {
             foes: started?.fight?.standing ?? const [],
             fight: played,
             clock: savedWorldClock(existing),
+            quest: _questPays(context, advance),
           );
     // Time in the story (#1110): what the reply says passed, or a rest took.
     final time = timePassed(
@@ -2678,6 +2679,10 @@ class DeviceTurnEngine {
       deathSaves: saves,
       turnId: turn.id,
     );
+    // What finishing a quest beat gives (#1345).
+    if (_questPays(context, advance)) {
+      mechanics = await _withReward(mechanics, context, deathSaves: saves);
+    }
     final past = StoryLookup(existing);
     // The traps the story set (#1128), at the place the turn ended at. The
     // player is told of none.
@@ -3382,6 +3387,8 @@ class DeviceTurnEngine {
     List<Foe> foes = const [],
     FightTurn? fight,
     WorldClock clock = const WorldClock(),
+    // A finished beat pays this turn (#1345).
+    bool quest = false,
   }) async {
     final round = fight?.round;
     // The app keeps the money the player's action states (#1275).
@@ -3438,7 +3445,9 @@ class DeviceTurnEngine {
       env: env,
       experience: !gameMaster && context.engineRules.usesExperience,
       fightPaysExperience:
-          fight?.fight?.foes.any((foe) => foe.challenge != null) ?? false,
+          quest ||
+          (fight?.fight?.foes.any((foe) => foe.challenge != null) ?? false),
+      questPaysCoin: quest,
       fightPaysCoin:
           fight?.fight != null &&
           _coinOf(context, fight!.fight!, turn.id) != null,
@@ -3819,6 +3828,63 @@ class DeviceTurnEngine {
         if (amount > 0)
           {'change': goldChangedChange, 'amount': amount, 'coin': coin},
     ];
+    return _paid(
+      mechanics,
+      context,
+      changes,
+      reason: 'a fight won',
+      deathSaves: deathSaves,
+    );
+  }
+
+  /// Whether what [advance] did to the outline pays: a beat completed, in a
+  /// player's story played with dice.
+  static bool _questPays(TurnContext context, OutlineAdvance? advance) =>
+      !context.narrative &&
+      !context.campaign.isGameMaster &&
+      context.user != null &&
+      advance?.finished?.status == BeatStatus.completed;
+
+  /// [mechanics] with what a finished beat pays the player character (#1345).
+  Future<MechanicalResult?> _withReward(
+    MechanicalResult? mechanics,
+    TurnContext context, {
+    required List<DeathSaveRoll> deathSaves,
+  }) async {
+    final player =
+        mechanics?.characters[MechanicalTarget.player] ??
+        (await _targets(
+          context,
+          deathSaves,
+        ))?.characters[MechanicalTarget.player];
+    if (player == null || isDead(player.state)) return mechanics;
+    final level = await _look(context).playerLevel() ?? 1;
+    return _paid(
+      mechanics,
+      context,
+      [
+        if (context.engineRules.usesExperience)
+          {'change': experienceGainedChange, 'amount': questExperience(level)},
+        {
+          'change': goldChangedChange,
+          'amount': questGold(level),
+          'coin': 'gold',
+        },
+      ],
+      reason: 'a quest beat finished',
+      deathSaves: deathSaves,
+    );
+  }
+
+  /// [mechanics] with [changes] to the player character that the engine
+  /// itself pays.
+  Future<MechanicalResult?> _paid(
+    MechanicalResult? mechanics,
+    TurnContext context,
+    List<Map<String, Object>> changes, {
+    required String reason,
+    required List<DeathSaveRoll> deathSaves,
+  }) async {
     if (changes.isEmpty) return mechanics;
     final characters =
         mechanics?.characters ??
@@ -3829,7 +3895,7 @@ class DeviceTurnEngine {
     }
     final paid = applyMechanicalProposals(
       Turn.validate({
-        'campaign_id': 'fight',
+        'campaign_id': 'engine',
         'player_input': '-',
         'narration': '-',
         'proposed_updates': [
@@ -3838,7 +3904,7 @@ class DeviceTurnEngine {
               'type': mechanicalChangeProposal,
               'payload': {'character': MechanicalTarget.player, ...change},
               'source': engineMechanicalSource,
-              'reason': 'a fight won',
+              'reason': reason,
             },
         ],
       }, env),
