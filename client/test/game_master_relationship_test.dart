@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:azerpg_client/engine/engine.dart';
 import 'package:azerpg_client/services/engine_state_store.dart';
+import 'package:azerpg_client/services/local_database_api.dart';
 import 'package:azerpg_client/services/campaigns/campaign_store.dart'
     show CampaignApiException;
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
@@ -297,7 +298,7 @@ void main() {
       await play(provider, id, 't1');
       expect(await provider.loadStatus(id), [
         'Edrin is warming to Mara (closer this turn)',
-        'Mara is wary of Edrin',
+        'Mara is wary of Edrin (more distant this turn)',
       ]);
 
       await play(provider, id, 't2');
@@ -314,8 +315,69 @@ void main() {
       );
       expect(await provider.loadStatus(id), [
         'Edrin is warming to Mara',
-        'Mara is wary of Edrin',
+        'Mara is wary of Edrin (more distant this turn)',
       ]);
+    });
+
+    test('the second feeling is limited and explained as the first is '
+        '(#1159)', () async {
+      final id = await create();
+      final provider = direct([
+        _reply('Mara turns away.', [_maraAboutEdrin(-0.5)]),
+        _reply('They sit.'),
+      ]);
+      await play(provider, id, 't1');
+      final state = (await EngineStateStore(database).npcState(id, 'b'))!;
+      expect(state.relationships, {'Edrin': -0.15});
+      expect(state.updateHistory.single.reason, 'The scene.');
+
+      await play(provider, id, 't2');
+      expect(
+        systemOf(requests.last),
+        contains(
+          'Recent changes in how Mara feels about Edrin, oldest first:\n'
+          '- More distant: The scene.',
+        ),
+      );
+    });
+
+    test('a story from before keeps the fact\'s score as the start '
+        '(#1159)', () async {
+      final id = await create();
+      final provider = direct([
+        _reply('They talk.', [_maraAboutEdrin(-0.1)]),
+        _reply('Mara turns away.', [_maraAboutEdrin(-0.9)]),
+      ]);
+      await play(provider, id, 't1');
+      // As a story saved before the history was kept: the fact alone.
+      await database.applyChanges(
+        LocalChanges(
+          deletedRows: [(table: EngineTables.npcStates, id: '$id:b')],
+        ),
+      );
+      await play(provider, id, 't2');
+      final state = (await EngineStateStore(database).npcState(id, 'b'))!;
+      expect(state.relationships['Edrin'], closeTo(-0.25, 1e-9));
+      expect(state.updateHistory, hasLength(2));
+    });
+
+    test('a warmer band of the second feeling is journaled (#1159)', () async {
+      final id = await create();
+      await EngineStateStore(database).saveNpcState(
+        id,
+        NpcState.validate({
+          'character_id': 'b',
+          'relationships': {'Edrin': 0.145},
+        }),
+      );
+      final provider = direct([
+        _reply('Mara smiles.', [_maraAboutEdrin(0.3)]),
+      ]);
+      await play(provider, id, 't1');
+      expect(
+        jsonEncode(await database.list(EngineTables.journalEntries)),
+        contains(JournalEventType.relationshipMilestone),
+      );
     });
 
     test('an adventure story shows no relationship lines', () async {

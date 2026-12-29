@@ -520,6 +520,7 @@ LoadedCampaignContext loadCampaignContext({
   bool relationship = false,
   String relationshipStart = RelationshipBand.uncertain,
   double? partnerScore,
+  NpcState? partnerState,
   String relationshipPace = RelationshipPace.steady,
   bool arcEnding = false,
   bool raisePursuit = false,
@@ -660,6 +661,14 @@ LoadedCampaignContext loadCampaignContext({
           playerScore(campaign.primaryNpcState?.relationships, partner.name),
         ),
         relationshipNowInstructions(partner.name, primary.name, partnerScore),
+        // Why the second stands there too (#1159).
+        if (relationshipRecentInstructions(
+              partnerState,
+              partner.name,
+              primary.name,
+            )
+            case final recent when recent.isNotEmpty)
+          recent,
       ],
       if (mechanics.isNotEmpty) mechanics,
       if (deadPlayer.isNotEmpty) deadPlayer,
