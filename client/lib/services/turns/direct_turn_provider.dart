@@ -817,8 +817,11 @@ class DirectTurnProvider implements TurnProvider, UsesProvider, ShopProvider {
     final explicit = context.contentLimits?.explicitMode ?? false;
     final raw = StringBuffer();
     // Hides a short lead-in before the reply's JSON (#407), and JSON on a
-    // line after longer text (#653).
-    var narration = TurnReplyStream();
+    // line after longer text (#653). Puts back a name a speaker tag stands
+    // in place of (#1406), as the save does.
+    final speakers = context.speakerCast;
+    TurnReplyStream replyStream() => TurnReplyStream(speakers: speakers);
+    var narration = replyStream();
     // With a minor in the campaign, Explicit mode chosen, or a build that
     // plays no sexual content, a sentence is shown only once it has passed
     // the checks; other campaigns are checked as a whole below.
@@ -923,7 +926,7 @@ class DirectTurnProvider implements TurnProvider, UsesProvider, ShopProvider {
           cutResends++;
           if (narration.emitted.isNotEmpty) yield const TurnEvent.restart();
           raw.clear();
-          narration = TurnReplyStream();
+          narration = replyStream();
           held = '';
           continue;
         }
@@ -991,7 +994,7 @@ class DirectTurnProvider implements TurnProvider, UsesProvider, ShopProvider {
         );
         if (resend == _Resend.afterWait) {
           raw.clear();
-          narration = TurnReplyStream();
+          narration = replyStream();
           held = '';
           continue;
         }
@@ -1002,7 +1005,7 @@ class DirectTurnProvider implements TurnProvider, UsesProvider, ShopProvider {
           yield const TurnEvent.restart();
         }
         raw.clear();
-        narration = TurnReplyStream();
+        narration = replyStream();
         held = '';
         trace.model = route.model;
         yield TurnEvent.stateOutcome(route.notice);

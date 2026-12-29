@@ -226,3 +226,18 @@ DeepSeek V4.1 Flash got wrong in the #1141 playtest, the same way for the text s
 - `}}` right after the closing mark is hidden.
 
 The stored text is unchanged, so turns saved before this are mended too when they are shown.
+
+## Update (#1406, 2026-12-29): a tag in place of a name
+
+Qwen4 35B sometimes writes the tag where the speaker's name belongs: `{{c2}}"A month," {{c2}} said`.
+With the tag hidden, the player read `"A month,"  said`. It happened in 12 of 256 Qwen replies and none
+of 256 from DeepSeek V4.1 Flash in the playtest of #1403.
+
+`nameTaggedSubjects` (`client/lib/engine/src/speaker_tag_names.dart`) puts the name back as the reply
+streams, and the save does the same, so every reader of the turn has it. The name goes in after the
+tag and the tag stays, so who speaks each line is unchanged. It leans to leaving the text alone: only a
+tag of an NPC in the cast, outside speech, where a subject is wanted, straight before `'s` or a verb on
+a short list. The first name is used once the story has used it alone, else the whole name.
+
+A verb that is not on the list is still left without its name, and replies saved before this are not
+mended.

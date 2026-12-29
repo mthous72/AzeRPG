@@ -24,6 +24,7 @@ library;
 import 'py_json.dart';
 import 'py_text.dart';
 import 'reply_json.dart';
+import 'speaker_tag_names.dart';
 import 'speaker_tags.dart';
 import 'turn_output.dart';
 
@@ -849,7 +850,16 @@ Map<String, dynamic> _envelope(
 ///
 /// In every case the text stops where [runOnProposalsCut] ends it (#1174),
 /// so a quote mark at the end of the text so far waits for what follows it.
+///
+/// With [speakers], a name the model wrote a speaker tag in place of is put
+/// back (#1406, see [nameTaggedSubjects]): the few words after such a tag
+/// wait until they can be told.
 class TurnReplyStream {
+  TurnReplyStream({SpeakerCast? speakers})
+    : _speakers = speakers ?? SpeakerCast.empty;
+
+  final SpeakerCast _speakers;
+
   final _first = NarrationStream();
   NarrationStream? _object;
   var _held = '';
@@ -864,7 +874,7 @@ class TurnReplyStream {
   /// Whether the reply is plain: given out up to any turn-reply JSON.
   var _plain = false;
 
-  /// The story so far, before [runOnProposalsCut].
+  /// The story so far, before [runOnProposalsCut] and [nameTaggedSubjects].
   var _story = '';
 
   /// Everything given out so far.
@@ -963,8 +973,13 @@ class TurnReplyStream {
       _story,
       complete: last || narrationClosed,
     );
-    if (end <= _emitted.length) return '';
-    final shown = _story.substring(_emitted.length, end);
+    final story = nameTaggedSubjects(
+      _story.substring(0, end),
+      _speakers,
+      complete: last || narrationClosed,
+    );
+    if (story.length <= _emitted.length) return '';
+    final shown = story.substring(_emitted.length);
     _emitted += shown;
     return shown;
   }

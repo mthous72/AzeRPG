@@ -49,6 +49,8 @@ const _safeCuts = {
   'lib/engine/src/example_dialogue.dart: lineEnd',
   'lib/engine/src/outline_reply.dart: key.length - 1',
   'lib/engine/src/py_text.dart: end',
+  'lib/engine/src/speaker_tag_names.dart: tag.end',
+  'lib/engine/src/speaker_tag_names.dart: tag.start',
   'lib/services/turns/direct_turn_provider.dart: cut',
   'lib/engine/src/py_text.dart: point',
   'lib/engine/src/schema.dart: 8',
