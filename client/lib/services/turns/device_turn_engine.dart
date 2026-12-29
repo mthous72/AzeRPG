@@ -479,9 +479,8 @@ class DeviceTurnEngine {
               cardText(jsonStrings(npcCard?['personality']).join('; ')),
             ],
             goals: [cardText(jsonStrings(npcCard?['goals']).join('; '))],
-            liveGoals:
-                (npcState?.goals.isNotEmpty ?? false) ||
-                (npcState?.pursuit?.isNotEmpty ?? false),
+            liveGoals: npcState?.goals.isNotEmpty ?? false,
+            livePursuit: npcState?.pursuit?.isNotEmpty ?? false,
           );
     final overused = variety && !opening
         ? overusedWording(

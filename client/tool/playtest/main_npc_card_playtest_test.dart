@@ -10,7 +10,8 @@
 // Then six ordinary turns in one campaign, to see whether the card is recited.
 //
 // _KINDS picks others: `live`, where play has settled the card's first goal and
-// set new ones, asks whether the NPC follows those; `dice` is six turns of a
+// set new ones, asks whether the NPC follows those (`told`: were the card's
+// goals sent); `dice` is six turns of a
 // D&D campaign with checks and a fight, then a trait and the goals.
 //
 // The traits and questions are those of cast_trait_length_judge.py, which
@@ -257,7 +258,8 @@ void main() {
               if (event is TurnUsage) cost += event.cost ?? 0;
               if (event is TurnPromptSent) {
                 told = event.prompt.messages.any(
-                  (message) => message.content.contains('are newer and win'),
+                  (message) =>
+                      message.content.contains('wanted when the story began:'),
                 );
                 sent = event.prompt.messages.any(
                   (message) => message.content.contains("$name's personality:"),

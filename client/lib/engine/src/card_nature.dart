@@ -19,25 +19,27 @@ const maxCardNatureLength = 500;
 /// and [goals], or '' when they hold no text. The caller has filled the card
 /// macros; any other `{{…}}` is removed, as in the example lines.
 ///
-/// With [liveGoals], play has given the NPC goals or a pursuit of their own,
-/// and the section says that those win.
+/// With [liveGoals], play has given the NPC goals of their own, and [goals] is
+/// left out: sent beside those, it drew the model away from them. With
+/// [livePursuit] only, the section says that the pursuit wins.
 String cardNatureText(
   String name, {
   List<String> personality = const [],
   List<String> goals = const [],
   bool liveGoals = false,
+  bool livePursuit = false,
 }) {
   final npc = pyPromptLine(withoutMacros(name), name.length);
   final traits = _line(personality);
-  final wants = _line(goals);
+  final wants = liveGoals ? '' : _line(goals);
   if (npc.isEmpty || (traits.isEmpty && wants.isEmpty)) return '';
   return [
     if (traits.isNotEmpty) "$npc's personality: $traits",
     if (wants.isNotEmpty) ...[
       'What $npc wanted when the story began: $wants',
-      if (liveGoals)
-        "Where these differ from $npc's public goals or current pursuit, "
-            'those are newer and win.',
+      if (livePursuit)
+        "Where these differ from $npc's current pursuit, that is newer and "
+            'wins.',
     ],
     "Let these show in what $npc does and says, where the moment calls for "
         'it. Do not list, explain or repeat them.',

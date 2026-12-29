@@ -20,7 +20,7 @@ import 'support/sse.dart';
 
 const _traits = "Edrin's personality: ";
 const _wants = 'What Edrin wanted when the story began: ';
-const _win = 'those are newer and win';
+const _win = 'that is newer and wins';
 
 var _turns = 0;
 
@@ -100,7 +100,7 @@ void main() {
     test('leaves out a blank field, and is empty with none', () {
       expect(cardNatureText('Edrin', goals: ['Go']), startsWith(_wants));
       expect(
-        cardNatureText('Edrin', personality: ['Gruff'], liveGoals: true),
+        cardNatureText('Edrin', personality: ['Gruff'], livePursuit: true),
         allOf(isNot(contains(_wants)), isNot(contains(_win))),
       );
       for (final blank in ['', ' \n ', '{{original}}']) {
@@ -111,10 +111,24 @@ void main() {
       }
     });
 
-    test('says live goals win only when there are some', () {
+    test('leaves the goals out once play has set some', () {
+      expect(
+        cardNatureText(
+          'Edrin',
+          personality: ['Gruff'],
+          goals: ['Go'],
+          liveGoals: true,
+          livePursuit: true,
+        ),
+        cardNatureText('Edrin', personality: ['Gruff']),
+      );
+      expect(cardNatureText('Edrin', goals: ['Go'], liveGoals: true), '');
+    });
+
+    test('says a pursuit wins only when there is one', () {
       expect(cardNatureText('Edrin', goals: ['Go']), isNot(contains(_win)));
       expect(
-        cardNatureText('Edrin', goals: ['Go'], liveGoals: true),
+        cardNatureText('Edrin', goals: ['Go'], livePursuit: true),
         contains(_win),
       );
     });
@@ -174,21 +188,37 @@ void main() {
       expect(all, isNot(contains('Find the crown')));
     });
 
-    test('says the goals and the pursuit of play win', () async {
+    test("sends the card's goals only until play sets some", () async {
       final database = await _campaign(npc: _card);
-      expect((await _play(database)).user, isNot(contains(_win)));
-      for (final live in [
-        {
-          'goals': ['Leave the harbor'],
-        },
-        {'pursuit': 'wants Ari to carry the letter'},
-      ]) {
+      Future<String> after(Map<String, dynamic> live) async {
         await EngineStateStore(database).saveNpcState(
           'c',
           NpcState.validate({'character_id': 'npc-c', ...live}),
         );
-        expect((await _play(database)).user, contains(_win));
+        return (await _play(database)).user;
       }
+
+      expect((await _play(database)).user, isNot(contains(_win)));
+
+      const pursuit = {'pursuit': 'wants Ari to carry the letter'};
+      final pursued = await after(pursuit);
+      expect(pursued, contains('${_wants}Mend the nets\n'));
+      expect(pursued, contains(_win));
+
+      final moved = await after({
+        ...pursuit,
+        'goals': ['Leave the harbor'],
+      });
+      expect(moved, contains('${_traits}Gruff; Loyal\n'));
+      expect(moved, contains('Leave the harbor'));
+      expect(moved, isNot(contains(_wants)));
+      expect(moved, isNot(contains('Mend the nets')));
+      expect(moved, isNot(contains(_win)));
+
+      expect(
+        await after({'goals': <String>[]}),
+        contains('${_wants}Mend the nets\n'),
+      );
     });
 
     test("reads the campaign's copy, and its edits the next turn", () async {
