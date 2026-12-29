@@ -8,6 +8,7 @@ import 'package:azerpg_client/screens/character_library_page.dart';
 import 'package:azerpg_client/services/card_import/lorebook_reader.dart';
 import 'package:azerpg_client/services/characters/card_greetings.dart';
 import 'package:azerpg_client/services/characters/character_card.dart';
+import 'package:azerpg_client/services/characters/character_kind.dart';
 import 'package:azerpg_client/services/characters/character_library_service.dart';
 import 'package:azerpg_client/services/characters/lorebook_review.dart';
 import 'package:azerpg_client/services/srd_rules_loader.dart';
@@ -63,6 +64,18 @@ void main() {
         .where((name) => name != 'index.json')
         .toSet();
     expect(files, {for (final c in all) '${c.slug}.json'});
+  });
+
+  test('each shows its type and whether it has a sheet (#1367)', () async {
+    for (final c in all) {
+      await library.add(c, CharacterRole.npc);
+      final row = c.rowFor(CharacterRole.npc, rules);
+      expect(
+        characterKindLine(row),
+        c.isAdventure ? 'Adventure · D&D sheet' : 'Relationship · No D&D stats',
+        reason: c.slug,
+      );
+    }
   });
 
   test('each file is a complete Character Card V3', () {
