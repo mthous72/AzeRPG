@@ -59,14 +59,30 @@ int boonSlots(CharacterSheet sheet, SrdRules rules) => [
       one,
 ].length;
 
+const magicInitiateFeat = 'magic-initiate';
+
+/// The class lists Magic Initiate draws from, and the abilities it casts
+/// with.
+const initiateLists = ['cleric', 'druid', 'wizard'];
+const initiateAbilities = ['intelligence', 'wisdom', 'charisma'];
+
+/// The list [sheet]'s background fixes for Magic Initiate, such as
+/// `Magic Initiate (Cleric)`, or null.
+String? backgroundInitiateList(CharacterSheet sheet, SrdRules rules) {
+  if (backgroundFeatKey(sheet, rules) != magicInitiateFeat) return null;
+  final name = rules.backgroundNamed(sheet.background)?.feat ?? '';
+  final list = RegExp(r'\((\w+)\)').firstMatch(name)?.group(1)?.toLowerCase();
+  return initiateLists.contains(list) ? list : null;
+}
+
 /// The feats that can be picked in place of an Ability Score Improvement.
-/// Those whose effects are not modelled are left out: Magic Initiate and the
-/// Fighting Styles.
+/// The Fighting Styles are chosen apart.
 const pickableFeats = [
   alertFeat,
   savageAttackerFeat,
   skilledFeat,
   grapplerFeat,
+  magicInitiateFeat,
   ...epicBoons,
 ];
 

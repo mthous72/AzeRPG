@@ -23,6 +23,7 @@ bool ruledResource(String key) =>
     key.startsWith(spellSlotResourcePrefix) ||
     key.startsWith(pactSlotResourcePrefix) ||
     classResourceKeys.contains(key) ||
+    key.startsWith(initiateResourcePrefix) ||
     key == bardicInspirationResource;
 
 /// A feature that gives [key] back to one with [sheet].

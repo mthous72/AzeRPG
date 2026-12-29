@@ -158,3 +158,69 @@ class MasteryPicker extends StatelessWidget {
     );
   }
 }
+
+/// Magic Initiate's list, ability and spells (#1364).
+class InitiatePicker extends StatelessWidget {
+  const InitiatePicker({super.key, required this.builder});
+
+  final CharacterSheetBuilder builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = builder.initiate!;
+    final fixed = backgroundInitiateList(builder.sheet, builder.rules) != null;
+    final spells = builder.rules.spellsFor(now.list, maxLevel: 1);
+    Widget chips(List<Widget> children) =>
+        Wrap(spacing: StorybookSpacing.small, children: children);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Magic Initiate: ${_title(now.list)} spells.'),
+        if (!fixed)
+          chips([
+            for (final list in initiateLists)
+              ChoiceChip(
+                key: Key('initiate-list-$list'),
+                label: Text(_title(list)),
+                selected: now.list == list,
+                onSelected: (_) => builder.setInitiate(list: list),
+              ),
+          ]),
+        chips([
+          for (final ability in initiateAbilities)
+            ChoiceChip(
+              key: Key('initiate-ability-$ability'),
+              label: Text('Cast with ${_title(ability)}'),
+              selected: now.ability == ability,
+              onSelected: (_) => builder.setInitiate(ability: ability),
+            ),
+        ]),
+        Text('Cantrips: ${now.cantrips.length} of 2 chosen.'),
+        chips([
+          for (final spell in spells)
+            if (spell.level == 0)
+              FilterChip(
+                key: Key('initiate-cantrip-${spell.key}'),
+                label: Text(spell.name),
+                selected: now.cantrips.contains(spell.key),
+                onSelected:
+                    now.cantrips.contains(spell.key) || now.cantrips.length < 2
+                    ? (_) => builder.setInitiate(cantrip: spell.key)
+                    : null,
+              ),
+        ]),
+        const Text('Level 1 spell, cast free once a day:'),
+        chips([
+          for (final spell in spells)
+            if (spell.level == 1)
+              ChoiceChip(
+                key: Key('initiate-spell-${spell.key}'),
+                label: Text(spell.name),
+                selected: now.spell == spell.key,
+                onSelected: (_) => builder.setInitiate(spell: spell.key),
+              ),
+        ]),
+      ],
+    );
+  }
+}

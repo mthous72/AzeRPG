@@ -17,7 +17,7 @@ import 'condition_timers.dart';
 import 'conditions.dart';
 import 'death_saves.dart' show isDown;
 import 'engine_rules.dart';
-import 'fight_round.dart' show PlannedAttack, lowestSlot;
+import 'fight_round.dart' show PlannedAttack, slotFor;
 import 'mechanics.dart';
 import 'models.dart';
 import 'rests.dart' show spendResource;
@@ -750,7 +750,7 @@ ConcentrationResult castSpells(
     var paid = '';
     var above = 0;
     if (casting.level > 0) {
-      final slot = lowestSlot(state, casting.level);
+      final slot = slotFor(state, casting.level, casting.name);
       work.casters.add(key);
       if (slot == null) {
         work.say(

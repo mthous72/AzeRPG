@@ -40,6 +40,13 @@ const restoreCounterResources = {
   persistentRageResource,
 };
 
+/// The free cast of Magic Initiate's spell (#1364). The `_1` it ends in
+/// is the spell's level, as a slot's key has.
+const initiateResourcePrefix = 'initiate_';
+
+String initiateResource(String spell) =>
+    '$initiateResourcePrefix${spell.toLowerCase().replaceAll(RegExp(r'[\s-]+'), '_')}_1';
+
 /// The resource keys a sheet derives here.
 const classResourceKeys = {
   rageResource,
@@ -121,6 +128,9 @@ Map<String, int> classResourcesOf(CharacterSheet sheet) {
         give(sorceryPointsResource, level >= 2 ? level : 0);
         give(sorcerousRestorationResource, level >= 5 ? 1 : 0);
     }
+  }
+  if (sheet.magicInitiate case final one? when one.spell.isNotEmpty) {
+    give(initiateResource(one.spell), 1);
   }
   return counts;
 }
