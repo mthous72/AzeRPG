@@ -208,8 +208,9 @@ class SheetFeat extends EngineModel {
       Field('feat', _key),
       _nullable('ability', _key),
       _nullable('skills', const ListType(_key)),
+      _nullable('tools', const ListType(_key)),
     ],
-    omittedWhenNull: const {'ability', 'skills'},
+    omittedWhenNull: const {'ability', 'skills', 'tools'},
   );
 
   String get feat => json['feat'] as String;
@@ -220,6 +221,10 @@ class SheetFeat extends EngineModel {
   /// The skills it gives, if it gives any.
   List<String> get skills =>
       ((json['skills'] as List?) ?? const []).cast<String>();
+
+  /// The tools it gives in place of skills (#1364), by their item keys.
+  List<String> get tools =>
+      ((json['tools'] as List?) ?? const []).cast<String>();
 }
 
 /// Where [CharacterSheet.hitRolls] keeps the roll for [level] of [classKey].

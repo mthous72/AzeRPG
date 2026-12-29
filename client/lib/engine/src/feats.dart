@@ -76,7 +76,9 @@ String? backgroundInitiateList(CharacterSheet sheet, SrdRules rules) {
 }
 
 /// The feats that can be picked in place of an Ability Score Improvement.
-/// The Fighting Styles are chosen apart.
+/// The Fighting Styles are chosen apart. Alert's initiative swap is not
+/// modelled (#1364): initiative is rolled as the fight starts, with no
+/// point at which to ask for a swap.
 const pickableFeats = [
   alertFeat,
   savageAttackerFeat,
@@ -263,9 +265,10 @@ List<String> featProblems(CharacterSheet sheet, SrdRules rules) {
       }
     }
     if (one.feat == skilledFeat &&
-        (one.skills.length > skilledSkillCount ||
-            one.skills.any((k) => rules.skill(k) == null))) {
-      problems.add('Skilled gives $skilledSkillCount skills.');
+        (one.skills.length + one.tools.length > skilledSkillCount ||
+            one.skills.any((k) => rules.skill(k) == null) ||
+            one.tools.any((k) => rules.item(k)?.category != 'tools'))) {
+      problems.add('Skilled gives $skilledSkillCount skills or tools.');
     }
   }
   return problems;
@@ -291,10 +294,12 @@ List<String> unspentChoices(CharacterSheet sheet, SrdRules rules) {
     if (epicBoons.contains(one.feat) && one.ability == null) {
       left.add('${featName(one.feat, rules)}: choose the score it raises.');
     }
-    if (one.feat == skilledFeat && one.skills.length < skilledSkillCount) {
+    final picked = one.skills.length + one.tools.length;
+    if (one.feat == skilledFeat && picked < skilledSkillCount) {
       left.add(
-        'Skilled: choose ${skilledSkillCount - one.skills.length} more '
-        'skill${one.skills.length == skilledSkillCount - 1 ? '' : 's'}.',
+        'Skilled: choose ${skilledSkillCount - picked} more '
+        'skill${picked == skilledSkillCount - 1 ? '' : 's'} or '
+        'tool${picked == skilledSkillCount - 1 ? '' : 's'}.',
       );
     }
   }

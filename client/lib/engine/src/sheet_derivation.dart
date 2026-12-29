@@ -378,6 +378,12 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
     gain.tools.forEach(addProficiency);
   }
   addProficiency(background.tool);
+  // Tools taken with the Skilled feat (#1364).
+  for (final one in sheet.feats) {
+    for (final key in one.tools) {
+      addProficiency(rules.item(key)?.name);
+    }
+  }
   sheet.otherProficiencies.forEach(addProficiency);
 
   final items = sheet.equipment;
