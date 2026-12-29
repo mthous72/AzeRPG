@@ -20,6 +20,7 @@ import 'card_greetings.dart';
 import 'card_repair.dart';
 import 'card_text.dart';
 import 'character_card.dart';
+import 'character_kind.dart';
 import 'lorebook_review.dart';
 
 /// Which kind of value a [CardField] holds.
@@ -283,6 +284,16 @@ class CharacterCardEditor extends ChangeNotifier {
   SrdRules? _rules;
   final DateTime Function() _clock;
   CharacterSheet? _sheetDraft;
+
+  /// The story type the player chose (#1367), or null to work it out.
+  String? _kind;
+  String? get kind => _kind;
+  set kind(String? value) {
+    if (_kind == value) return;
+    _kind = value;
+    notifyListeners();
+  }
+
   StoredLorebookReview? _reviewDraft;
 
   late CardTextDraft _text;
@@ -571,6 +582,7 @@ class CharacterCardEditor extends ChangeNotifier {
     final saved = _draftOf(_saved);
     return CardField.values.any((f) => text(f) != (saved.fields[f] ?? '')) ||
         _sheetChangedFrom(_saved) ||
+        _kind != chosenKind(_saved.character) ||
         _reviewChangedFrom(_saved) ||
         _textChangedFrom(_saved);
   }
@@ -583,6 +595,7 @@ class CharacterCardEditor extends ChangeNotifier {
           (f) => !except.contains(f) && text(f) != (original[f] ?? ''),
         ) ||
         _sheetChangedFrom(_original) ||
+        _kind != chosenKind(_original.character) ||
         _reviewChangedFrom(_original) ||
         _textChangedFrom(_original);
   }
@@ -749,6 +762,7 @@ class CharacterCardEditor extends ChangeNotifier {
       ..clear()
       ..addAll(draft.fields);
     _sheetDraft = narrative ? null : characterSheetOf(card.character);
+    _kind = chosenKind(card.character);
     _reviewDraft = StoredLorebookReview.of(card.character);
     _text = CardTextDraft(card.character);
     _revision++;
@@ -807,6 +821,7 @@ class CharacterCardEditor extends ChangeNotifier {
       if (write(field)) character[field.key] = _list(text(field), field);
     }
     _writeReview(character);
+    _writeKind(character);
     _text.applyTo(character);
     // A rules campaign writes only the extra story fields the player
     // changed, so what the card holds in the others stays as it is.
@@ -912,6 +927,27 @@ class CharacterCardEditor extends ChangeNotifier {
     } else {
       character['extensions'] = extensions;
     }
+  }
+
+  /// Puts the chosen story type in [character]'s `extensions.story`, when
+  /// the player changed it.
+  void _writeKind(Map<String, dynamic> character) {
+    if (_kind == chosenKind(character)) return;
+    final extensions = Map<String, dynamic>.from(
+      jsonMap(character['extensions']),
+    );
+    final story = Map<String, dynamic>.from(jsonMap(extensions['story']));
+    if (_kind case final kind?) {
+      story[characterKindKey] = kind;
+    } else {
+      story.remove(characterKindKey);
+    }
+    if (story.isEmpty) {
+      extensions.remove('story');
+    } else {
+      extensions['story'] = story;
+    }
+    character['extensions'] = extensions;
   }
 
   /// Puts the extra story fields in [character]'s `extensions.story`,

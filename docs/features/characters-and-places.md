@@ -305,6 +305,15 @@ the library and the pickers, and the campaign keeps playing as before; the confi
 removed from the device once no campaign uses it. Restoring a deleted campaign from its safety copy, or a backup, can bring the
 character back to the library.
 
+## Story type and D&D stats
+
+The Characters page says of each character whether it is for adventure or relationship stories,
+and whether it has a D&D sheet, D&D stats or neither (#1367,
+`client/lib/services/characters/character_kind.dart`). The type is the player's choice under
+**Story type** on the card page; on **Automatic**, the types of the campaigns that use the
+character; and for one in no campaign, a guess from the card: adventure when it has D&D numbers
+or speaks of adventuring more than once, else relationship.
+
 ## Filling in from the card
 
 **Fill in from card** fills a card's empty fields from the card itself (#1325, #1350,

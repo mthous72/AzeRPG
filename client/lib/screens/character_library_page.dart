@@ -10,6 +10,7 @@ import '../services/characters/card_character_service.dart';
 import '../services/characters/card_repair.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_card_png.dart';
+import '../services/characters/character_kind.dart';
 import '../services/characters/character_library_service.dart';
 import '../services/characters/library_edit_store.dart';
 import '../services/characters/lorebook_suggester.dart';
@@ -512,6 +513,10 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(lines, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(
+            characterKindLine(character.character.json, character.usedInKinds),
+            key: Key('library-kind-${character.id}'),
+          ),
           if (character.sourceName case final source?)
             Text(
               'From $source',
