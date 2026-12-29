@@ -42,6 +42,7 @@ import 'models.dart';
 import 'money_text.dart';
 import 'proposal_applier.dart';
 import 'py_text.dart';
+import 'restores.dart';
 import 'rests.dart';
 import 'schema.dart';
 import 'srd_rules.dart';
@@ -160,6 +161,7 @@ class MechanicalCharacter {
     final shown = [
       for (final MapEntry(:key, :value) in state.resources.entries)
         if (!key.startsWith(hitDiceResourcePrefix) &&
+            !restoreCounterResources.contains(key) &&
             (!_hasSheet || !key.startsWith(spellSlotResourcePrefix)) &&
             (!_hasSheet || !key.startsWith(pactSlotResourcePrefix)))
           '${key.replaceAll('_', ' ')} ${remaining[key]} of $value',
@@ -847,6 +849,8 @@ MechanicalResult applyMechanicalProposals(
 }) {
   final dying = dyingTargets(characters, npcsDie: npcsDie);
   final current = Map.of(characters);
+  // What each feature has given back this turn (#1327).
+  final restored = <String, int>{};
   final changed = <String>{};
   final outcomes = <MechanicalOutcome>[];
   final rejected = <RejectedMechanicalProposal>[];
@@ -1284,6 +1288,40 @@ MechanicalResult applyMechanicalProposals(
         if (inFight &&
             (rest.change == shortRestChange || rest.change == longRestChange)) {
           throw const RestRejection('nobody can rest during a fight');
+        }
+        // Nothing comes back without a feature that gives it (#1327).
+        if (rest.change == resourceRestoredChange &&
+            ruledResource(rest.resource!)) {
+          if (isDead(before.state)) {
+            throw const RestRejection('the character is dead');
+          }
+          final back = featureRestore(
+            before,
+            rest.resource!,
+            rest.amount,
+            sheet: aid?.sheets[rest.target]?.sheet,
+            action: turn.playerInput,
+            shortRest:
+                !inFight &&
+                turn.proposedUpdates.any(
+                  (one) => one.payload['change'] == shortRestChange,
+                ),
+            used: restored,
+          );
+          if (back == null) return false;
+          final left = back.state.remainingResources[rest.resource!];
+          final most = back.state.resources[rest.resource!];
+          current[rest.target] = before.withState(back.state);
+          changed.add(rest.target);
+          outcomes.add(
+            MechanicalOutcome(
+              rest.target,
+              '${before.name} regains '
+              '${resourceWords(rest.resource!, back.regained)} '
+              '($left of $most).',
+            ),
+          );
+          return true;
         }
         final result = _applyRest(
           before,

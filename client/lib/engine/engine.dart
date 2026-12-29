@@ -43,6 +43,7 @@ export 'src/worn_gear.dart';
 export 'src/attitude.dart';
 export 'src/class_powers.dart';
 export 'src/class_resources.dart';
+export 'src/restores.dart';
 export 'src/rests.dart';
 export 'src/continuity_warnings.dart';
 export 'src/award_limits.dart';
