@@ -34,6 +34,7 @@ class MagicItem {
     this.unarmoredOnly = false,
     this.charges,
     this.regains = 0,
+    this.crumbles = true,
   });
 
   final String name;
@@ -50,6 +51,9 @@ class MagicItem {
 
   /// It gets back 1d6 and this many charges.
   final int regains;
+
+  /// Whether it may be destroyed with its last charge.
+  final bool crumbles;
 }
 
 const wandOfMagicMissiles = MagicItem(
@@ -66,6 +70,24 @@ const staffOfHealing = MagicItem(
   regains: 4,
 );
 
+/// Its one charge is its use until the next dawn (#1376).
+const pearlOfPower = MagicItem(
+  'Pearl of Power',
+  attunement: true,
+  classes: {
+    'bard',
+    'cleric',
+    'druid',
+    'paladin',
+    'ranger',
+    'sorcerer',
+    'warlock',
+    'wizard',
+  },
+  charges: 1,
+  crumbles: false,
+);
+
 const magicItems = [
   MagicItem('Cloak of Protection', attunement: true, armorClass: 1, saves: 1),
   MagicItem('Ring of Protection', attunement: true, armorClass: 1, saves: 1),
@@ -77,6 +99,7 @@ const magicItems = [
   ),
   wandOfMagicMissiles,
   staffOfHealing,
+  pearlOfPower,
 ];
 
 MagicItem? magicItem(String name) =>
@@ -148,7 +171,8 @@ int chargesLeft(MechanicalState state, MagicItem item) =>
       key: (item.charges ?? 0) - left + 1,
     },
   });
-  if (left > 1 ||
+  if (!item.crumbles ||
+      left > 1 ||
       PyRandom(checkSeed('$seed:charge:$key')).randint(1, 20) != 1) {
     return (state: after, destroyed: false);
   }
