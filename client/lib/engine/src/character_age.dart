@@ -40,18 +40,42 @@ const _describing =
     r'(?!(?:of|to|with|for|and|a|an|the|who|whose|her|his|their|my|your|like|'
     r'than|as|by|from)\b)[A-Za-z][A-Za-z-]*,?\s+';
 
-/// The words that name the stored [character] in its own text.
+/// The words that name the stored [character] in its own text: a pronoun, or
+/// their first name, alone or with the rest of their name after it. The rest
+/// is what the card records, and any capitalized words the text puts between
+/// the first name and what it says of them, as in "Mia Tanaka is".
 String _subject(Map<String, dynamic> character) {
   final stored = character['name'];
-  final name = stored is String
-      ? stored.trim().split(RegExp(r'\s+')).first
-      : '';
+  final [name, ...rest] = (stored is String ? stored.trim() : '').split(
+    RegExp(r'\s+'),
+  );
+  final others = {...rest};
+  if (name.isNotEmpty) {
+    final followed = RegExp(
+      '(?<![\\p{L}\\d])${RegExp.escape(name)}'
+      '((?:\\s+["\'“‘(]?\\p{Lu}[\\p{L}\\d.\'’-]*["\'”’)]?){1,3})'
+      '(?=\\s+(?:is|are)(?!\\p{L})|\\s*,)',
+      unicode: true,
+    );
+    for (final text in _texts(character)) {
+      for (final match in followed.allMatches(text)) {
+        others.addAll(match.group(1)!.trim().split(RegExp(r'\s+')));
+      }
+    }
+  }
+  // "Mia and Tom" names two people.
+  others.removeWhere(
+    (word) => const {'', 'and', 'or', 'with', '&'}.contains(word.toLowerCase()),
+  );
+  final after = others.isEmpty
+      ? ''
+      : '(?:\\s+(?:${others.map(RegExp.escape).join('|')})){0,5}';
   return [
     r'\{\{char\}\}',
     'he',
     'she',
     'they',
-    if (name.isNotEmpty) RegExp.escape(name),
+    if (name.isNotEmpty) '${RegExp.escape(name)}$after',
   ].join('|');
 }
 

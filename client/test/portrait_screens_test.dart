@@ -542,6 +542,39 @@ void main() {
       expect(portraitIdOf(await save(tester, saves)), isNull);
     });
 
+    testWidgets('Fill in from card works after a card whose picture is '
+        'refused (#1372)', (tester) async {
+      await seed(tester);
+      (store, _) = tempPortraits(check: FakePortraitCheck(_refused));
+      final file = await picked(tester, picturePng, name: 'charles.png');
+      await pump(
+        tester,
+        CharacterSetupPage(
+          campaignStore: FakeCharacterStore(
+            card: CharacterCard(
+              character: {
+                ...character(),
+                'name': 'Charles Penske',
+                'description': 'Charles Penske is a 21-year-old senior.',
+              },
+            ).toJson(),
+          ),
+          role: CharacterRole.npc,
+          narrative: true,
+          attachLabel: 'Attach character',
+          pickFile: () async => file,
+        ),
+        size: const Size(400, 3000),
+      );
+      await tester.tap(find.text('Import character card'));
+      await waitForFinder(tester, find.textContaining('looks sexual'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, '21'), findsNothing);
+      await tester.tap(find.byKey(const Key('fill-from-card')));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, '21'), findsOneWidget);
+    });
+
     testWidgets('a card whose picture is refused is imported without it '
         '(#1372)', (tester) async {
       await seed(tester);
