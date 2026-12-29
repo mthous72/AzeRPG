@@ -1,12 +1,16 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import '../campaigns/campaign_cards.dart';
 import '../campaigns/campaign_row_repository.dart';
 import '../card_import/local_card_parser.dart';
 import '../engine_campaign.dart' show additionalNpcIds, campaignTypeOf;
 import '../json_coerce.dart';
 import '../local_database_api.dart';
+import '../portraits/portrait_cleaner.dart';
+import '../portraits/portrait_ref.dart';
 import '../settings/favorite_characters_store.dart';
 import '../starter_characters/starter_character_ids.dart';
 import 'card_characters.dart';
@@ -53,7 +57,11 @@ class LibraryCharacter {
 /// Lists, edits, deletes and exports the characters saved on this device
 /// (#561, #1311).
 class CharacterLibraryService {
-  const CharacterLibraryService(this._database, {this.favorites});
+  const CharacterLibraryService(
+    this._database, {
+    this.favorites,
+    this.portraits,
+  });
 
   final LocalDatabaseApi _database;
 
@@ -62,6 +70,10 @@ class CharacterLibraryService {
   /// The characters the player starred (#787), which the pickers list first.
   /// A deleted character leaves it. Null keeps no favorites.
   final FavoriteCharactersStore? favorites;
+
+  /// Deletes a deleted character's portrait when nothing else uses it
+  /// (#1365). Null deletes none.
+  final PortraitCleaner? portraits;
 
   /// Every saved character the player has not deleted, by lower-case name
   /// then ID, with the starter characters after the player's own.
@@ -171,8 +183,20 @@ class CharacterLibraryService {
   Future<List<String>> deleteAll(Iterable<String> ids) async {
     final wanted = ids.toSet();
     if (wanted.isEmpty) return const [];
+    final cleaner = portraits;
+    final pictures = {
+      if (cleaner != null)
+        for (final id in wanted)
+          ?portraitIdOf(await _database.get('characters', id)),
+    };
     final keptBy = await _hidden.delete(wanted);
     await favorites?.removeAll(wanted);
+    try {
+      await cleaner?.removeIfUnused(pictures);
+    } catch (error) {
+      // The characters are gone; the next start tries the pictures again.
+      debugPrint('portraits not removed: ${error.runtimeType}');
+    }
     return keptBy;
   }
 
@@ -279,6 +303,7 @@ class CharacterLibraryService {
           if (entry.key is String &&
               !LocalCardParser.knownKeys.contains(entry.key) &&
               entry.key != 'id' &&
+              entry.key != portraitKey &&
               entry.key != 'provenance')
             entry.key as String: entry.value,
     };

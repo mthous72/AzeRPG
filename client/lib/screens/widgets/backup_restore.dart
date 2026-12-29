@@ -38,6 +38,7 @@ String backedUpMessage(CampaignExport export) => [
       '${export.characters > 0 ? ' and ${_count(export.characters, 'library character')}' : ''}.',
   'Keys are not in the file.',
   if (export.restorePointsLeftOut) CampaignExport.leftOutMessage,
+  if (export.portraitsLeftOut) CampaignExport.portraitsLeftOutMessage,
 ].join(' ');
 
 /// The message after a restore that did [result] (#560). It always ends by

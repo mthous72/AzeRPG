@@ -5,8 +5,9 @@ import 'package:archive/archive.dart';
 
 /// A PNG card for [cardJson] (#561): a flat parchment-coloured image with
 /// the card as Base64 JSON in a `chara` text chunk, where card tools and
-/// `PngCardReader` look for it.
-Uint8List cardPng(Map<String, dynamic> cardJson) {
+/// `PngCardReader` look for it. With [picture], a PNG file made here from the
+/// character's portrait (#1365), the card goes into that image instead.
+Uint8List cardPng(Map<String, dynamic> cardJson, {Uint8List? picture}) {
   const width = 320;
   const height = 480;
   // Each row: filter byte 0, then RGB pixels.
@@ -37,8 +38,19 @@ Uint8List cardPng(Map<String, dynamic> cardJson) {
       ..add(crc.buffer.asUint8List());
   }
 
+  final textChunk = [...latin1.encode('chara'), 0, ...latin1.encode(text)];
+  if (picture != null) {
+    // After the signature (8 bytes) and the header chunk (25).
+    const headerEnd = 33;
+    out
+      ..clear()
+      ..add(Uint8List.sublistView(picture, 0, headerEnd));
+    chunk('tEXt', textChunk);
+    out.add(Uint8List.sublistView(picture, headerEnd));
+    return out.toBytes();
+  }
   chunk('IHDR', header.buffer.asUint8List());
-  chunk('tEXt', [...latin1.encode('chara'), 0, ...latin1.encode(text)]);
+  chunk('tEXt', textChunk);
   chunk('IDAT', const ZLibEncoder().encodeBytes(raw));
   chunk('IEND', const []);
   return out.toBytes();

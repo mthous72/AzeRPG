@@ -21,9 +21,13 @@ import '../engine_campaign.dart'
 import '../engine_state_store.dart';
 import '../json_coerce.dart';
 import '../local_database_api.dart';
+import '../portraits/portrait_ref.dart' show portraitIdOf;
 import '../srd_rules_loader.dart';
 import 'campaign_cards.dart';
 import 'campaign_cast_service.dart' show CastException;
+
+/// One of a campaign's characters in its row of portraits (#1365).
+typedef CastPortrait = ({String id, String name, String? portrait});
 
 /// Where a character stands in the campaign (#514).
 enum PlayCharacterRole { player, primaryNpc, npc }
@@ -219,6 +223,30 @@ class CampaignCharactersService {
       experience: campaignEngineRules(campaign).usesExperience,
       encumbrance: campaignEngineRules(campaign).encumbrance,
     );
+  }
+
+  /// The campaign's characters for the row of portraits that opens the story
+  /// (#1365), in play order: only their names and cards. Empty when none of
+  /// them has a portrait.
+  Future<List<CastPortrait>> portraits(String campaignId) async {
+    final campaign = await _database.get('campaigns', campaignId);
+    if (campaign == null) return const [];
+    final cast = <CastPortrait>[];
+    for (final id in {
+      campaign['user_character_id'],
+      campaign['primary_npc_id'],
+      ...additionalNpcIds(campaign),
+    }) {
+      if (id is! String || id.isEmpty) continue;
+      final card = await cardOf(campaignId, id);
+      if (card == null) continue;
+      cast.add((
+        id: id,
+        name: jsonText(card['name']),
+        portrait: portraitIdOf(card),
+      ));
+    }
+    return cast.any((one) => one.portrait != null) ? cast : const [];
   }
 
   /// The fight under way in [campaignId] (#1089), or null when there is

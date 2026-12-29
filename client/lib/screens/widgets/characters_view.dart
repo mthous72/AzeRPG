@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/campaigns/campaign_characters_service.dart';
 import '../../services/campaigns/play_sheet.dart';
 import '../../theme/storybook_theme.dart';
+import 'character_portrait.dart';
 
 /// Loads and holds a campaign's characters for the Characters view (#514).
 class CharactersController extends ChangeNotifier {
@@ -125,6 +126,15 @@ class CharacterSheetCard extends StatelessWidget {
               key: Key('character-header-$id'),
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (PortraitScope.maybeOf(context) != null) ...[
+                  CharacterPortrait.of(
+                    character.card,
+                    key: Key('sheet-portrait-$id'),
+                    name: name,
+                    size: 64,
+                  ),
+                  const SizedBox(width: StorybookSpacing.medium),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

@@ -21,3 +21,5 @@ says "Add your provider keys on the Providers page." The format is in
   backup. Back up everything works on every platform and has no 25 MB limit; its limit is the
   64 MB a file can have to be imported, and it keeps each campaign's latest 25 restore points,
   as an export does.
+- **Portraits** (#1365) are in a full backup, unless they would take it over 64 MB; the message then
+  says so. Android's automatic backup leaves them out, and characters show their initials after it.

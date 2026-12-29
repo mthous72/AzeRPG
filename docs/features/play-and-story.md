@@ -890,8 +890,8 @@ import your cards and play. On, it is the full app.
 
   **Randomize**, **Generate with LLM**, **Suggest fixes**, the sheet builder, the card form and
   the diagnostics, provenance and preserved-data panels are hidden. **Use this character** saves
-  the card exactly as the full app does, with its provenance and preserved data; the portrait is
-  shown for the review only and is not saved. Editing a saved character keeps the full editor.
+  the card exactly as the full app does, with its provenance and preserved data, and a PNG
+  card's picture as the character's portrait (#1365). Editing a saved character keeps the full editor.
 - **Campaign NPCs.** Off, the screen lists the campaign's other NPCs, each with its name, status
   line, **Edit** (#515) and **Remove** (#551, which asks `Remove <name>?` first), and one **Add NPC
   card** button (#436). It opens the import-only
