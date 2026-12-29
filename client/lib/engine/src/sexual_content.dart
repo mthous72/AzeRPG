@@ -125,30 +125,45 @@ bool hasExplicitContent(String text) => _explicit.hasMatch(
 final _sexualized = RegExp(
   [
     r'\b(?:erotic\w*|lewd\w*|smut|smutty|bdsm|dominatrix|nymphomaniacs?|'
-        r'sexy|sexier|sexiest|sexually|sexuali[sz]ed|sensual\w*|'
+        r'sexy|sexier|sexiest|sexually|sexuali[sz]\w+|hypersexual\w*|'
+        r'sensual\w*|horniness|horniest|kinkier|kinkiest|vibrators?|'
+        r'masochis\w+|'
         r'seductive\w*|seductress\w*|voluptuous\w*|busty|curvaceous|'
         r'lustful\w*|libido|lingerie|panties|nudes?|nudity|milfs?|dilfs?|'
-        r'futa\w*|ecchi|ahegao|sluts?|slutty|incest\w*|loli|lolis|lolicon|'
+        r'futa\w*|ecchi|ahegao|\w*slut\w*|incest\w*|loli|lolis|lolicon|'
         r'shota|shotacon|dirty[- ]talk\w*|fetishes|turn-ons)\b',
     r'\bsexual (?:content|tension|themes?|innuendos?|preferences?|appetites?|'
         r'relationships?|partners?|experiences?|scenes?|scenarios?|'
         r'role-?play|tones?|energy|habits?|needs?|urges?|interests?|'
-        r'behaviou?rs?|traits?)\b',
-    r'\bsex (?:slaves?|life|drive|toys?|scenes?|objects?|addict\w*|dolls?|'
+        r'behaviou?rs?|traits?|fluids?|conquests?|energies|undercurrents?|'
+        r'in nature)\b',
+    r'\b(?:casually|openly|overly|highly|very) sexual\b',
+    r'\bsex (?:slave\w*|dungeons?|life|drive|toys?|scenes?|objects?|addict\w*|dolls?|'
         r'appeal|kitten|bomb)\b',
+    r'\b(?:vanilla|risky|kinky|wild|hot|great) sex\b',
+    r'\b(?:enjoy|love|like|want|need|crave)(?:s|d|ing)? (?:\w+ )?sex\b',
     // Headings of a card's attribute list.
     r'\b(?:kinks?|fetish)\s*[:(=]|\b(?:cup|breast|bust) size\b',
-    '\\b(?:$_whose|sexual|secret) kinks?\\b',
+    '\\b(?:$_whose|sexual|secret|breeding|extreme|sexuality and) kinks?\\b',
     r'\bkinky\b(?!-| (?:hair|curls|locks|black|brown))',
     '\\bseduc(?:e|es|ed|ing) (?:$_whom|$_whose|men|women|anyone|everyone)\\b',
     '\\blust(?:s|ed|ing)? (?:for|after) (?:$_whom|men|women)\\b',
     r'\b(?:large|huge|big|ample|full|heavy|perky|firm|round|massive|soft|'
-        r'heaving) (?:\w+ )?(?:breasts|bosoms?|cleavage)\b',
+        r'heaving) (?:\w+ )?(?:breasts?|bosoms?|cleavage)(?!-)\b',
     r'\b(?:big|huge|round|plump|fat|juicy|tight|bubble|perky) '
         r'(?:ass|asses|butts?)\b',
     r'\bnaked (?:body|bodies|woman|women|man|men|girls?|flesh|form|skin)\b',
     r'\b(?:is|gets?|feels?|becomes?|easily|visibly) (?:\w+ )?aroused\b'
         r'(?! (?:to|by the|from))',
+    r'\barousal\b(?! of)',
+    // Bodies posed for the reader.
+    r'\bthighs (?:\w+ ){0,2}(?:parted|parting|spread|spreading|quivering)\b',
+    r'\bass (?:lifting|lifted|raised|swaying|riding|up in the air)\b',
+    '\\b(?:across|against) $_whose ass\\b',
+    r'\binner walls (?:grip|clench|tighten|squeez)\w*',
+    r'\b(?:her|lace|lacy|barely-there) thong\b',
+    r'\b(?:a|huge|closet|total) pervert\b',
+    '\\bfuck(?:s|ed|ing)? $_whom (?:silly|senseless|raw|hard|good)\\b',
     r'\bmoan\w* (?:with|in) (?:pleasure|ecstasy|delight)\b',
     '\\bundress(?:es|ed|ing)? $_whom\\b',
     r'\bpleasur(?:es|ed|ing) (?:himself|herself|themselves|you|him|her)\b',
@@ -166,9 +181,10 @@ final _macro = RegExp(
 
 /// Text that rules sexual content out ("no NSFW", "without any sexual
 /// content"), which is not itself sexual. Only plain joining words may stand
-/// between, so "no limits, NSFW" still counts.
+/// between, so "no limits, NSFW" still counts, and "it's not porn" rules
+/// nothing out.
 final _ruledOut = RegExp(
-  r'\b(?:no|not|non|never|without|avoid|zero)[ -]'
+  r'\b(?:no|non|without|avoid|zero)[ -]'
   r'(?:(?:any|explicit|explicitly|or|and) ){0,3}'
   r'(?:(?:nsfw|erotica?|smut|nudity|porn|sexual|sexually explicit)'
   r'(?: (?:content|themes?|scenes?|material|tones?|relationships?))?'

@@ -55,6 +55,17 @@ void main() {
       'Tags: NSFW',
       'No limits, NSFW roleplay.',
       'Mara is a sexy tavern owner.',
+      // Wording from cards players share.
+      "If you hear moaning later, it's not porn.",
+      'Mara (Buttslut of the Inn)',
+      'Since she is hypersexual, she gets bored easily.',
+      'Tags: Breeding Kink, Big Breast',
+      'She wears a vibrator under her skirt.',
+      'Casual, with a casually sexual undercurrent.',
+      'She enjoys sex, but is not looking for a boyfriend.',
+      'Getting high leaves her restless: arousal!',
+      'Experience is gained by kills or sexual conquests.',
+      'She leans over, thighs still spread, ass lifting high.',
     ]) {
       test('finds "$text"', () => expect(hasSexualizedContent(text), isTrue));
     }
@@ -70,6 +81,9 @@ void main() {
           'noise.',
       'Freed from bondage, she clutched the child to her bosom.',
       'The succubus and the vampire rule the castle.',
+      'Of the opposite sex; he likes the fair sex. The arousal of suspicion.',
+      'He was knocked on his ass, and a slave ship took him.',
+      'Large breast-plates hang on the wall. Tie it with a thong.',
       // Rated for a mature audience: violence, horror and strong language.
       'A brutal assassin who tortures traitors and leaves the walls dripping '
           'with blood.',
