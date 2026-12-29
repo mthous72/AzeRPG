@@ -359,7 +359,8 @@ class DirectTurnProvider implements TurnProvider, UsesProvider {
     // What the reply is written from, too: a card saved before the app
     // checked it is not sent.
     if (playsNone) {
-      if (await store.sexualProblem(campaignId) case final problem?) {
+      if (await store.sexualProblem(campaignId, context.row)
+          case final problem?) {
         throw sexual(problem);
       }
     }

@@ -5,7 +5,7 @@ import 'dart:convert';
 
 import 'package:azerpg_client/services/campaign_prompt_settings.dart'
     show previousDefaultModel;
-import 'package:azerpg_client/engine/engine.dart' show withAdultsOnlyRule;
+import 'package:azerpg_client/engine/engine.dart' show withFillRules;
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/services/characters/card_repair.dart';
 import 'package:azerpg_client/services/characters/character_card.dart';
@@ -252,7 +252,7 @@ void main() {
       final messages = sent['messages'] as List;
       expect(
         (messages.first as Map)['content'],
-        withAdultsOnlyRule(cardRepairInstructions),
+        withFillRules(cardRepairInstructions),
       );
       expect((messages.last as Map)['content'], contains('"name":"Mara"'));
     });

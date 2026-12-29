@@ -1,5 +1,5 @@
 import '../../engine/engine.dart'
-    show withAdultsOnlyRule, cutText, pyPromptLine, readReplyObject;
+    show withFillRules, cutText, pyPromptLine, readReplyObject;
 import '../diagnostic_logger.dart';
 import '../inference_client.dart';
 import '../json_coerce.dart';
@@ -63,7 +63,7 @@ class ModelCardCharacterSuggester implements CardCharacterSuggester {
         task.client.checkFillText(message);
         reply = await task.client.generate(
           model: task.modelOrDefault,
-          systemPrompt: withAdultsOnlyRule(cardCharactersInstructions),
+          systemPrompt: withFillRules(cardCharactersInstructions),
           userMessage: message,
         );
         task.client.allowedFill(reply);

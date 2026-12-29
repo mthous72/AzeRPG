@@ -97,14 +97,16 @@ String? sexualField(Object? json) {
 
 /// Why the campaign [campaignId] may not be played or planned in this build,
 /// or null: its setup or a character it plays with is sexual. This catches
-/// what was saved before the app checked it.
+/// what was saved before the app checked it. [row] is the campaign's row when
+/// it is already read (#575).
 Future<String?> sexualCampaignProblem(
   LocalDatabaseApi database,
   String campaignId, {
+  Map<String, dynamic>? row,
   bool explicitModeAllowed = explicitModeBuild,
 }) async {
   if (explicitModeAllowed) return null;
-  final row = await database.get('campaigns', campaignId);
+  row ??= await database.get('campaigns', campaignId);
   if (row == null) return null;
   for (final card in await CampaignCards(database).memberCards(row)) {
     if (sexualField(card) case final field?) {

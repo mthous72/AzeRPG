@@ -4,7 +4,7 @@ import 'dart:convert';
 
 import 'package:azerpg_client/services/campaign_prompt_settings.dart'
     show previousDefaultModel;
-import 'package:azerpg_client/engine/engine.dart' show withAdultsOnlyRule;
+import 'package:azerpg_client/engine/engine.dart' show withFillRules;
 import 'package:azerpg_client/screens/character_setup_page.dart';
 import 'package:azerpg_client/services/characters/card_repair.dart';
 import 'package:azerpg_client/services/characters/character_card.dart';
@@ -79,7 +79,7 @@ void main() {
     final messages = sent['messages'] as List;
     expect(
       (messages.first as Map)['content'],
-      withAdultsOnlyRule(speechStyleInstructions),
+      withFillRules(speechStyleInstructions),
     );
     final message = jsonDecode((messages.last as Map)['content'] as String);
     expect(message['name'], 'Edrin');

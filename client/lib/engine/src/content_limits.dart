@@ -236,13 +236,17 @@ const heatPlayerCharacterRule =
 
 /// [instructions] followed by [adultsOnlyRule] (#1049), for the model
 /// requests other than a turn or an outline that write character or story
-/// text. A build without Explicit mode (#251) adds [nonSexualRule].
-String withAdultsOnlyRule(
+/// text.
+String withAdultsOnlyRule(String instructions) =>
+    '$instructions\n\n$adultsOnlyRule';
+
+/// [withAdultsOnlyRule] for the tools that fill in cards and campaigns. A
+/// build without Explicit mode (#251) adds [nonSexualRule].
+String withFillRules(
   String instructions, {
   bool explicitModeAllowed = explicitModeBuild,
 }) => [
-  instructions,
-  adultsOnlyRule,
+  withAdultsOnlyRule(instructions),
   if (!explicitModeAllowed) nonSexualRule,
 ].join('\n\n');
 

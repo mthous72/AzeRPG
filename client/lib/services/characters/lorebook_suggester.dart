@@ -1,5 +1,5 @@
 import '../../engine/engine.dart'
-    show withAdultsOnlyRule, pyPromptLine, readReplyObject;
+    show withFillRules, pyPromptLine, readReplyObject;
 import '../card_import/lorebook_reader.dart';
 import '../diagnostic_logger.dart';
 import '../inference_client.dart';
@@ -55,7 +55,7 @@ class ModelLorebookSuggester implements LorebookSuggester {
       try {
         reply = await task.client.generate(
           model: task.modelOrDefault,
-          systemPrompt: withAdultsOnlyRule(
+          systemPrompt: withFillRules(
             characters
                 ? lorebookSuggestInstructionsWithCharacters
                 : lorebookSuggestInstructions,

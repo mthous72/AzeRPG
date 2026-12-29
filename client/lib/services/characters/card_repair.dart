@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../../engine/engine.dart' show withAdultsOnlyRule, cutText;
+import '../../engine/engine.dart' show withFillRules, cutText;
 import '../inference_client.dart';
 import '../model_router.dart';
 import 'character_card.dart';
@@ -258,7 +258,7 @@ class OpenRouterCardRepairer implements CardRepairer, SpeechStyleWriter {
       task.client.checkFillText(message);
       reply = await task.client.generate(
         model: task.modelOrDefault,
-        systemPrompt: withAdultsOnlyRule(
+        systemPrompt: withFillRules(
           cardRepairInstructionsFor(CardField.repairable(narrative: narrative)),
         ),
         userMessage: message,

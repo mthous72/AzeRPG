@@ -457,11 +457,11 @@ void main() {
 
     test('the instructions ask for none', () {
       expect(
-        withAdultsOnlyRule('Write.', explicitModeAllowed: false),
+        withFillRules('Write.', explicitModeAllowed: false),
         'Write.\n\n$adultsOnlyRule\n\n$nonSexualRule',
       );
       expect(
-        withAdultsOnlyRule('Write.', explicitModeAllowed: true),
+        withFillRules('Write.', explicitModeAllowed: true),
         'Write.\n\n$adultsOnlyRule',
       );
     });

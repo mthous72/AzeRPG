@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../engine/engine.dart' show withAdultsOnlyRule;
+import '../engine/engine.dart' show withFillRules;
 import 'characters/character_import_service.dart';
 import 'inference_client.dart';
 import 'model_router.dart';
@@ -77,7 +77,7 @@ class OpenRouterCharacterGenerator implements CharacterGenerator {
       raw = await task.client.generateStructured(
         schema: _schema,
         model: task.modelOrDefault,
-        systemPrompt: withAdultsOnlyRule(
+        systemPrompt: withFillRules(
           'Return only valid JSON with name, description, aliases, goals, personality, and role. Role must be user or npc.',
         ),
         userMessage:

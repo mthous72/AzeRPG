@@ -8,7 +8,7 @@ import '../../engine/engine.dart'
         hasSexualContent,
         isMinor,
         maxStoryDetailLength,
-        withAdultsOnlyRule;
+        withFillRules;
 import '../inference_client.dart';
 import '../model_router.dart';
 import 'card_greetings.dart';
@@ -91,7 +91,7 @@ Future<String> requestSpeechStyle(
     task.client.checkFillText(message);
     reply = await task.client.generate(
       model: task.modelOrDefault,
-      systemPrompt: withAdultsOnlyRule(speechStyleInstructions),
+      systemPrompt: withFillRules(speechStyleInstructions),
       userMessage: message,
     );
     task.client.allowedFill(reply);
