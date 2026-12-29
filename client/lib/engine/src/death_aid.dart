@@ -59,7 +59,9 @@ String? revivalSpell(Object? using) {
 }
 
 bool _hasSpell(FighterSheet by, String spell) =>
-    by.sheet?.spells.any((one) => skillKey(one.spell) == skillKey(spell)) ??
+    by.sheet?.castableSpells.any(
+      (one) => skillKey(one.spell) == skillKey(spell),
+    ) ??
     false;
 
 /// Whether [helper] stabilises the dying [name] with [using], and the line
@@ -201,6 +203,11 @@ bool _hasSpell(FighterSheet by, String spell) =>
           source: engineMechanicalSource,
           reason: spell,
         );
-  back = clearDeathSaves(back).copyWith({'died_at': null, 'dead_turns': null});
+  back = clearDeathSaves(back).copyWith({
+    'died_at': null,
+    'dead_turns': null,
+    // Raise Dead leaves them weak (SRD 5.2.1, `spells.md`).
+    'revival_penalty': spell == 'raise dead' ? 4 : null,
+  });
   return (caster: spent, dead: back);
 }

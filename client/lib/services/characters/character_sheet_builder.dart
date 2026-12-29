@@ -6,8 +6,18 @@ import '../../engine/engine.dart'
     show
         AbilityMethod,
         CharacterSheet,
+        fightingStyleAllowance,
         EngineRules,
         cutText,
+        pickableStyles,
+        hasFeat,
+        magicInitiateFeat,
+        backgroundInitiateList,
+        initiateLists,
+        initiateAbilities,
+        boonSlots,
+        weaponMasteries,
+        weaponMasteryAllowance,
         MechanicalState,
         PyRandom,
         SheetFeat,
@@ -354,11 +364,100 @@ class CharacterSheetBuilder extends ChangeNotifier {
       2 * sheet.feats.length -
       improvements.values.fold(0, (a, b) => a + b);
 
+  /// The Fighting Styles chosen, as many as the classes give (#1348).
+  List<String> get fightingStyles =>
+      sheet.fightingStyles.take(fightingStyleAllowance(sheet)).toList();
+
+  /// Takes or gives back the Fighting Style [key]. Nothing changes when no
+  /// more may be taken.
+  void toggleStyle(String key) {
+    final list = fightingStyles;
+    if (!list.remove(key)) {
+      if (list.length >= fightingStyleAllowance(sheet) ||
+          !pickableStyles.contains(key)) {
+        return;
+      }
+      list.add(key);
+    }
+    if (list.isEmpty) {
+      _json.remove('fighting_styles');
+    } else {
+      _json['fighting_styles'] = list;
+    }
+    notifyListeners();
+  }
+
+  /// The weapons whose mastery is used, as many as the classes allow
+  /// (#1348).
+  List<String> get masteries =>
+      sheet.weaponMasteries.take(weaponMasteryAllowance(sheet)).toList();
+
+  /// Takes or gives back the mastery of the weapon [key].
+  void toggleMastery(String key) {
+    final list = masteries;
+    if (!list.remove(key)) {
+      if (list.length >= weaponMasteryAllowance(sheet) ||
+          !weaponMasteries.containsKey(key)) {
+        return;
+      }
+      list.add(key);
+    }
+    if (list.isEmpty) {
+      _json.remove('weapon_masteries');
+    } else {
+      _json['weapon_masteries'] = list;
+    }
+    notifyListeners();
+  }
+
+  /// Magic Initiate's choices (#1364): the list, as the background fixes it
+  /// or as chosen, and the rest. Null without the feat.
+  ({String list, String ability, List<String> cantrips, String spell})?
+  get initiate {
+    if (!hasFeat(sheet, magicInitiateFeat, rules)) return null;
+    final fixed = backgroundInitiateList(sheet, rules);
+    final chosen = sheet.magicInitiate;
+    final list = fixed ?? chosen?.list ?? initiateLists.first;
+    // Spells of another list are not this one's.
+    final kept = chosen?.list == list ? chosen : null;
+    return (
+      list: list,
+      ability: chosen?.ability ?? initiateAbilities.first,
+      cantrips: kept?.cantrips ?? const [],
+      spell: kept?.spell ?? '',
+    );
+  }
+
+  /// Changes Magic Initiate's choices. A third cantrip is not taken.
+  void setInitiate({
+    String? list,
+    String? ability,
+    String? cantrip,
+    String? spell,
+  }) {
+    final now = initiate;
+    if (now == null) return;
+    final fresh = list != null && list != now.list;
+    final cantrips = fresh ? <String>[] : [...now.cantrips];
+    if (cantrip != null && !cantrips.remove(cantrip)) {
+      if (cantrips.length >= 2) return;
+      cantrips.add(cantrip);
+    }
+    _json['magic_initiate'] = {
+      'list': list ?? now.list,
+      'ability': ability ?? now.ability,
+      'cantrips': cantrips,
+      'spell': fresh ? '' : spell ?? now.spell,
+    };
+    notifyListeners();
+  }
+
   /// The feats taken in place of an Ability Score Improvement (#1136).
   List<SheetFeat> get feats => sheet.feats;
 
   /// The feats that may be taken now.
-  List<String> get featChoices => improvementPointsLeft < 2
+  List<String> get featChoices =>
+      improvementPointsLeft < 2 && sheet.feats.length >= boonSlots(sheet, rules)
       ? const []
       : [
           for (final key in pickableFeats)
@@ -390,7 +489,8 @@ class CharacterSheetBuilder extends ChangeNotifier {
     final list = [..._featJson];
     final skills = [...feats[index].skills];
     if (!skills.remove(key)) {
-      if (skills.length >= skilledSkillCount || sheet.allSkills.contains(key)) {
+      if (skills.length + feats[index].tools.length >= skilledSkillCount ||
+          sheet.allSkills.contains(key)) {
         return;
       }
       skills.add(key);
@@ -399,10 +499,36 @@ class CharacterSheetBuilder extends ChangeNotifier {
     _setFeats(list);
   }
 
+  /// Gives or takes back a tool of the Skilled feat at [index] (#1364).
+  void toggleFeatTool(int index, String key) {
+    final list = [..._featJson];
+    final tools = [...feats[index].tools];
+    if (!tools.remove(key)) {
+      if (tools.length + feats[index].skills.length >= skilledSkillCount) {
+        return;
+      }
+      tools.add(key);
+    }
+    list[index] = {...list[index], 'tools': tools};
+    _setFeats(list);
+  }
+
   List<Map<String, dynamic>> get _featJson => [
     for (final one in (_json['feats'] as List?) ?? const [])
       Map<String, dynamic>.of(one as Map<String, dynamic>),
   ];
+
+  /// Drops Magic Initiate's choices once the feat is gone, or its list is
+  /// no longer the background's, so their spells are not kept (#1364).
+  void _syncInitiate() {
+    final chosen = sheet.magicInitiate;
+    if (chosen == null) return;
+    final fixed = backgroundInitiateList(sheet, rules);
+    if (!hasFeat(sheet, magicInitiateFeat, rules) ||
+        (fixed != null && fixed != chosen.list)) {
+      _json.remove('magic_initiate');
+    }
+  }
 
   void _setFeats(List<Map<String, dynamic>> list) {
     if (list.isEmpty) {
@@ -410,6 +536,7 @@ class CharacterSheetBuilder extends ChangeNotifier {
     } else {
       _json['feats'] = list;
     }
+    _syncInitiate();
     notifyListeners();
   }
 
@@ -1257,6 +1384,7 @@ class CharacterSheetBuilder extends ChangeNotifier {
     final background = rules.backgroundNamed(key);
     if (background == null || key == _json['background']) return;
     _json['background'] = key;
+    _syncInitiate();
     _json['background_bonuses'] = <String, dynamic>{};
     _replaceOption(classOption: false, option: null);
     _json['background_equipment'] = null;

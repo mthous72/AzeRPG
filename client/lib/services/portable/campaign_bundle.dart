@@ -23,6 +23,9 @@ import '../engine_campaign.dart'
         storyKindProblem;
 import '../campaigns/campaign_cards.dart' show characterCopiesKey;
 import '../local_database_api.dart' show LocationRows;
+import '../portraits/portrait_ref.dart' show portraitIdsIn;
+import '../portraits/portrait_image.dart' show isStoredPortrait;
+import '../portraits/portrait_store.dart' show PortraitStore;
 import '../speech/campaign_voices.dart';
 import '../settings/default_engine_rules_store.dart';
 import '../settings/default_new_places_store.dart';
@@ -48,6 +51,7 @@ class CampaignBundle {
     this.exportedAt,
     this.backup = false,
     this.characters = const [],
+    this.portraits = const {},
   });
 
   /// Identifies the file as an AzeRPG bundle.
@@ -64,8 +68,14 @@ class CampaignBundle {
   /// snapshots kept as changes (#757), as the device keeps them (#564);
   /// version 12 game master stories (#779): a campaign with a `story_kind`
   /// and no player character; version 13 the read-aloud voices chosen for a
-  /// campaign's narrator and NPCs (#772): a campaign with `read_aloud_voices`.
-  static const formatVersion = 13;
+  /// campaign's narrator and NPCs (#772): a campaign with `read_aloud_voices`;
+  /// version 14 the characters' [portraits] (#1365).
+  static const formatVersion = 14;
+
+  /// The version a bundle with [portraits] (#1365) is written as, so an app
+  /// from before them refuses it instead of dropping them without a word. A
+  /// bundle whose characters have none keeps its older version.
+  static const portraitsFormatVersion = 14;
 
   /// The version a bundle with a campaign that has chosen read-aloud voices
   /// (#772) is written as. An app from before #772 refuses it with the
@@ -143,14 +153,38 @@ class CampaignBundle {
   /// sorted by ID. Empty in any other bundle.
   final List<Map<String, dynamic>> characters;
 
+  /// The pictures of its characters (#1365), by the ID their cards name.
+  /// One that is not on the exporting device is left out.
+  final Map<String, Uint8List> portraits;
+
+  /// The portraits its characters and character copies name.
+  Set<String> get portraitIds => portraitIdsIn(
+    characters: [
+      ...characters,
+      for (final campaign in campaigns) ...campaign.characters,
+    ],
+    campaigns: [for (final campaign in campaigns) campaign.campaign],
+  );
+
+  /// This bundle without its [portraits].
+  CampaignBundle withoutPortraits() => CampaignBundle(
+    campaigns: campaigns,
+    settings: settings,
+    exportedAt: exportedAt,
+    backup: backup,
+    characters: characters,
+  );
+
   /// The format version this bundle is written as: the oldest that holds
-  /// what it has. [readAloudVoicesFormatVersion] when a campaign has chosen
+  /// what it has. [portraitsFormatVersion] when it has portraits (#1365),
+  /// else [readAloudVoicesFormatVersion] when a campaign has chosen
   /// voices (#772), else [gameMasterFormatVersion] when a campaign is a game master
   /// story (#779), else [snapshotChangesFormatVersion] when a snapshot keeps
   /// only its changes (#757), else [backupFormatVersion] for a [backup],
   /// else [campaignsFormatVersion].
-  int get version =>
-      campaigns.any((campaign) => hasReadAloudVoices(campaign.campaign))
+  int get version => portraits.isNotEmpty
+      ? portraitsFormatVersion
+      : campaigns.any((campaign) => hasReadAloudVoices(campaign.campaign))
       ? readAloudVoicesFormatVersion
       : campaigns.any((campaign) => isGameMasterStory(campaign.campaign))
       ? gameMasterFormatVersion
@@ -169,6 +203,11 @@ class CampaignBundle {
     if (backup) 'backup': true,
     'campaigns': [for (final c in campaigns) c.toJson()],
     if (backup) 'characters': characters,
+    if (portraits.isNotEmpty)
+      'portraits': {
+        for (final MapEntry(:key, :value) in portraits.entries)
+          key: base64Encode(value),
+      },
     'settings': settings,
   };
 
@@ -253,7 +292,28 @@ class CampaignBundle {
       exportedAt: exportedAt is String ? DateTime.tryParse(exportedAt) : null,
       backup: bundle.backup,
       characters: bundle.characters,
+      portraits: _readPortraits(upgraded['portraits']),
     );
+  }
+
+  /// The readable portraits of [raw] (#1365). One that is not a small JPEG
+  /// under its own ID is dropped, and its character shows initials: a
+  /// picture never stops a campaign from being imported.
+  static Map<String, Uint8List> _readPortraits(Object? raw) {
+    final portraits = <String, Uint8List>{};
+    if (raw is! Map) return portraits;
+    for (final MapEntry(:key, :value) in raw.entries) {
+      if (value is! String) continue;
+      try {
+        final bytes = base64Decode(value);
+        if (isStoredPortrait(bytes) && PortraitStore.idOf(bytes) == key) {
+          portraits['$key'] = bytes;
+        }
+      } on FormatException {
+        continue;
+      }
+    }
+    return portraits;
   }
 
   /// [content] written in bundle format [from], brought up to
@@ -279,8 +339,10 @@ class CampaignBundle {
   /// `story_kind` is a player story, and nothing is added. Version 12 and
   /// older have no read-aloud voices (#772): a campaign with no
   /// `read_aloud_voices` reads in the automatic voices, and nothing is added.
+  /// Version 13 and older have no portraits (#1365): its characters show
+  /// their initials.
   ///
-  /// Every version up to 13 may keep a primary NPC's memories in its NPC
+  /// Every version may keep a primary NPC's memories in its NPC
   /// state, in the campaign and in each snapshot (#600). The format number
   /// does not change (a file written now is read by every earlier version):
   /// the memories are moved into the campaign facts when the campaign is
@@ -305,6 +367,7 @@ class CampaignBundle {
         ..remove('backup')
         ..remove('characters');
     }
+    if (from < portraitsFormatVersion) upgraded.remove('portraits');
     final settings = upgraded['settings'];
     if (settings is Map<String, dynamic> &&
         !settings.containsKey(defaultCampaignPromptSettingsKey) &&

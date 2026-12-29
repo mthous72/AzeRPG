@@ -169,6 +169,24 @@ void main() {
       expect(at('Ari').join(), contains('with advantage'));
       expect(at('Bo').join(), isNot(contains('with advantage')));
     });
+
+    test('Grappler punches and grabs, once a turn', () {
+      List<String> punch(List<Map<String, dynamic>> feats) => roll(
+        const [(attacker: 'Ari', target: 'Wolf', using: 'punch')],
+        foes: [wolf('Wolf', armorClass: 1)],
+        sheets: {
+          'player': CharacterSheet.validate({
+            ...built('criminal').json,
+            'feats': feats,
+          }),
+        },
+      ).rolls;
+      final grabs = punch([
+        {'feat': 'grappler', 'ability': 'strength'},
+      ]).where((line) => line.contains('tries to grapple'));
+      expect(grabs, hasLength(1));
+      expect(punch(const []).join(), isNot(contains('tries to grapple')));
+    });
   });
 
   test('every listed attack and spell can be rolled', () {
@@ -1033,6 +1051,40 @@ void main() {
       line(['Poisoned'], ['Prone'], 'Shortsword'),
       isNot(contains('advantage')),
     );
+  });
+
+  test('weapon masteries graze, sap, vex and topple (#1348)', () {
+    CharacterSheet masters(List<String> weapons) => CharacterSheet.validate({
+      ...sheet([('fighter', 5)]).toJson(),
+      'weapon_masteries': weapons,
+    });
+    List<String> lines(String weapon, String key, int ac, int i) => roll(
+      [on('Ari', 'Wolf', weapon)],
+      heroes: {
+        'player': hero('Ari', strength: 16, items: [weapon]),
+      },
+      sheets: {
+        'player': masters([key]),
+      },
+      foes: [wolf('Wolf', armorClass: ac)],
+      holding: {'wolf'},
+      turnId: '$i',
+    ).rolls;
+    // Against armor nothing beats, only Graze does damage.
+    expect(
+      lines('Greatsword', 'greatsword', 40, 1).join(' '),
+      contains('Graze: 3 slashing'),
+    );
+    expect(lines('Mace', 'mace', 1, 2).join(' '), contains('Sap:'));
+    expect(lines('Rapier', 'rapier', 1, 3).join(' '), contains('Vex:'));
+    expect(lines('Maul', 'maul', 1, 4).join(' '), contains('Topple:'));
+    // The second attack of the turn has the advantage the first earned.
+    expect(
+      lines('Rapier', 'rapier', 1, 5).join(' '),
+      contains('with advantage'),
+    );
+    // A weapon not chosen does nothing more.
+    expect(lines('Mace', 'rapier', 1, 6).join(' '), isNot(contains('Sap:')));
   });
 
   test('Sneak Attack needs help or advantage, once a turn', () {

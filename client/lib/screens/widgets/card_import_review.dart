@@ -19,8 +19,8 @@ class CardImportReview extends StatelessWidget {
   final String name;
   final String description;
 
-  /// The picked PNG file's bytes, or null for a card that is not a PNG. It
-  /// is shown for the review only; the card does not keep it.
+  /// The picked PNG file's bytes, or null for a card that is not a PNG. A
+  /// smaller copy is kept as the character's portrait (#1365).
   final Uint8List? portrait;
 
   /// What was kept from the card's lorebook (#356, #474), such as "2 places

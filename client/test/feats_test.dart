@@ -82,6 +82,16 @@ void main() {
     expect(builder.unspent, isEmpty);
   });
 
+  test('Skilled takes a tool in place of a skill', () {
+    final builder = undecided()..addFeat('skilled');
+    final tool = rules.items.firstWhere((item) => item.key == 'disguise-kit');
+    builder.toggleFeatTool(0, tool.key);
+    expect(builder.feats.single.tools, [tool.key]);
+    expect(toolProficiencies(builder.sheet, rules), contains(tool.name));
+    expect(builder.unspent.single, contains('2 more skills or tools'));
+    expect(builder.problems, isEmpty);
+  });
+
   test('more feats than the levels give is a problem', () {
     final builder = undecided()..addFeat('alert');
     builder.setLevel(3);

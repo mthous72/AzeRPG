@@ -28,6 +28,8 @@ import '../services/characters/lorebook_suggester.dart';
 import '../services/characters/speech_style_writer.dart';
 import '../services/json_coerce.dart';
 import '../services/local_randomizer.dart';
+import '../services/portraits/portrait_image.dart';
+import '../services/portraits/portrait_ref.dart';
 import '../services/srd_rules_loader.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
@@ -38,6 +40,7 @@ import 'widgets/cost_notices.dart';
 import 'widgets/card_characters_review_dialog.dart';
 import 'widgets/card_import_review.dart';
 import 'widgets/card_link_dialog.dart';
+import 'widgets/character_portrait.dart';
 import 'widgets/discard_changes_dialog.dart';
 import 'widgets/lorebook_review_dialog.dart';
 import 'widgets/messages.dart';
@@ -86,8 +89,13 @@ class CharacterSetupPage extends StatefulWidget {
     this.cardCharacters,
     this.levelUp = false,
     this.engineRules = EngineRules.standard,
+    this.pickPicture,
     super.key,
   });
+
+  /// Picks a picture for the portrait (#1365); the platform's picker when
+  /// null.
+  final Future<PickedFile?> Function()? pickPicture;
   final CampaignStore campaignStore;
   final CharacterRole role;
   final Future<PickedFile?> Function()? pickFile;
@@ -183,9 +191,24 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
   /// Why the last picked card cannot be used, in import-only mode.
   ImportProblem? _problem;
 
-  /// The last picked file's bytes when it is a usable PNG card, shown as
-  /// its portrait in the review.
+  /// The picture of the last picked file when it is a usable PNG card, shown
+  /// as its portrait in the review.
   Uint8List? _portrait;
+
+  /// The new portrait (#1365), ready to keep: the picture of an imported PNG
+  /// card, or one the player chose.
+  Uint8List? _newPicture;
+
+  /// Whether the saved character's portrait is taken away.
+  bool _pictureRemoved = false;
+
+  /// Whether the player chose or removed the portrait by hand, which a new
+  /// draft without a picture keeps.
+  bool _pictureByHand = false;
+
+  /// The portrait the saved character keeps, or null.
+  String? get _keptPortrait =>
+      _pictureRemoved ? null : portraitIdOf(widget.initial);
 
   /// Whether a usable card is shown for review, in import-only mode.
   bool _reviewing = false;
@@ -290,6 +313,144 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     if (sheet != null && mounted) _editor.applySheet(sheet);
   }
 
+  /// Takes the picture of the card just imported (#1365) as the portrait: the
+  /// PNG file's, or none, [png] null, when only one chosen by hand or the
+  /// saved character's stays. A picture that cannot be used is left out; the
+  /// card is imported all the same.
+  Future<void> _takeCardPicture(Uint8List? png) async {
+    if (PortraitScope.maybeOf(context) == null) return;
+    Uint8List? picture;
+    if (png != null) {
+      try {
+        picture = await preparePortrait(png);
+      } on PortraitException catch (error) {
+        if (mounted) {
+          context.showMessage(
+            'The card has no usable picture. ${error.message}',
+          );
+        }
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      if (picture != null) {
+        _newPicture = picture;
+        _pictureRemoved = false;
+        _pictureByHand = false;
+      } else {
+        _dropCardPicture();
+      }
+    });
+  }
+
+  /// Forgets the picture of a card the draft no longer comes from.
+  void _dropCardPicture() {
+    if (!_pictureByHand) _newPicture = null;
+  }
+
+  /// Lets the player choose the portrait from a file (#1365).
+  Future<void> _choosePicture() async {
+    setState(() {
+      _busy = true;
+      _busyLabel = 'Reading the picture';
+      _error = null;
+    });
+    try {
+      final file =
+          await (widget.pickPicture?.call() ??
+              pickFileWithData(
+                allowedExtensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'],
+              ));
+      if (file == null) return;
+      if (file.size > PortraitLimits.maxFileBytes) {
+        throw const PortraitException(
+          'This picture is too large (limit 20 MB).',
+        );
+      }
+      final bytes = file.bytes;
+      final picture = bytes == null ? null : await preparePortrait(bytes);
+      if (picture == null) {
+        throw const PortraitException('This picture is blank.');
+      }
+      if (!mounted) return;
+      setState(() {
+        _newPicture = picture;
+        _pictureRemoved = false;
+        _pictureByHand = true;
+      });
+    } on PortraitException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'This picture cannot be read.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _busyLabel = null;
+        });
+      }
+    }
+  }
+
+  void _removePicture() => setState(() {
+    _newPicture = null;
+    _pictureRemoved = true;
+    _pictureByHand = true;
+  });
+
+  /// [character] with the portrait shown, kept on the device first (#1365).
+  Future<Map<String, dynamic>> _withPicture(
+    Map<String, dynamic> character,
+  ) async {
+    final picture = _newPicture;
+    final store = PortraitScope.maybeOf(context);
+    return withPortrait(
+      character,
+      picture == null || store == null
+          ? _keptPortrait
+          : await store.save(picture),
+    );
+  }
+
+  /// The portrait and its buttons (#1365), or null where portraits are not
+  /// kept.
+  Widget? _portraitRow() {
+    if (PortraitScope.maybeOf(context) == null) return null;
+    final has = _newPicture != null || _keptPortrait != null;
+    final name = _editor.text(CardField.name).trim();
+    return Row(
+      children: [
+        CharacterPortrait(
+          key: const Key('setup-portrait'),
+          name: name.isEmpty ? widget.role.label : name,
+          id: _keptPortrait,
+          picture: _newPicture,
+          size: 96,
+        ),
+        const SizedBox(width: StorybookSpacing.medium),
+        Expanded(
+          child: Wrap(
+            spacing: StorybookSpacing.small,
+            runSpacing: StorybookSpacing.small,
+            children: [
+              OutlinedButton(
+                key: const Key('choose-portrait'),
+                onPressed: _busy ? null : _choosePicture,
+                child: Text(has ? 'Change portrait' : 'Choose portrait'),
+              ),
+              if (has)
+                TextButton(
+                  key: const Key('remove-portrait'),
+                  onPressed: _busy ? null : _removePicture,
+                  child: const Text('Remove portrait'),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   /// Starts editing [character]; a generated or randomized character has
   /// the requested role already.
   void _showDraft(Map<String, dynamic> character) {
@@ -302,6 +463,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       ),
     );
     _error = null;
+    _dropCardPicture();
     // A generated character is not a card to find characters in.
     _imported = false;
   }
@@ -541,6 +703,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     const failure = 'Could not import this file. Check the file and try again.';
     final CardUpload upload;
     final String sourceName;
+    final Uint8List bytes;
     try {
       final source = fromLink ? await _linkSource() : await _pickSource();
       if (source == null || !mounted) return;
@@ -549,8 +712,8 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         setState(() => _error = ImportProblem.tooLarge.message);
         return;
       }
-      final bytes = file.bytes;
-      if (bytes == null) throw const FormatException('Unable to read file');
+      bytes =
+          file.bytes ?? (throw const FormatException('Unable to read file'));
       upload = CharacterImportService.encode(bytes, extension: file.extension);
       sourceName = source.sourceName;
     } on CardLinkException catch (error) {
@@ -572,6 +735,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
           _editor.replace(card);
           imported = true;
           _imported = true;
+          await _takeCardPicture(upload.format == 'png' ? bytes : null);
         }
       },
       'Could not import this file',
@@ -804,11 +968,21 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
       narrative: widget.narrative,
       valid: _editor.isValid,
     );
-    final png = CharacterImportService.formatFor(file.extension) == 'png';
+    final png = upload.format == 'png';
+    final keeps = PortraitScope.maybeOf(context) != null;
+    setState(() => _busy = true);
+    await _takeCardPicture(problem == null && png ? bytes : null);
+    if (!mounted) return;
     setState(() {
       _problem = problem;
       _reviewing = problem == null;
-      _portrait = problem == null && png ? bytes : null;
+      _busy = false;
+      // The kept copy, whose size was checked before it was decoded.
+      _portrait = keeps
+          ? _newPicture
+          : problem == null && png
+          ? bytes
+          : null;
     });
     if (problem == null) await _reviewLorebook(compact: true, suggest: true);
   }
@@ -847,7 +1021,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
         }
         await _busyWhile(() async {
           final saved = await widget.campaignStore.saveCharacter(
-            character: toSave,
+            character: await _withPicture(toSave),
             expectedRole: widget.role.wire,
           );
           if (mounted) Navigator.of(context).pop(saved);
@@ -980,7 +1154,7 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
     return ListenableBuilder(
       listenable: _editor,
       builder: (context, _) => PopScope(
-        canPop: !_editor.isDirty,
+        canPop: !_editor.isDirty && !_pictureByHand,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) unawaited(_confirmLeave());
         },
@@ -1051,6 +1225,10 @@ class _CharacterSetupPageState extends State<CharacterSetupPage> {
                 padding: const EdgeInsets.only(top: StorybookSpacing.small),
                 child: ErrorText(message),
               ),
+            if (_portraitRow() case final portrait?) ...[
+              const SizedBox(height: StorybookSpacing.medium),
+              portrait,
+            ],
             CharacterCardEditorView.form(
               editor: _editor,
               enabled: !_busy,

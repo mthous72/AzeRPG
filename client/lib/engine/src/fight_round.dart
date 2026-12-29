@@ -13,6 +13,7 @@ library;
 
 import 'dart:math' as math;
 
+import 'ability_generation.dart' show finalScores;
 import 'character_sheet.dart';
 import 'check_advantage.dart' show CheckPenalty;
 import 'class_resources.dart';
@@ -28,6 +29,7 @@ import 'engine_rules.dart';
 import 'feats.dart';
 import 'fight.dart';
 import 'held_bonuses.dart';
+import 'magic_uses.dart';
 import 'inventory.dart'
     show
         ammunitionLeft,
@@ -43,6 +45,7 @@ import 'py_json.dart';
 import 'py_random.dart';
 import 'py_text.dart';
 import 'rests.dart' show resourceKey, spendResource;
+import 'scene_danger.dart' show DamageDefenses;
 import 'schema.dart';
 import 'sheet_derivation.dart'
     show listedItem, pactSlotResourcePrefix, spellSlotResourcePrefix;
@@ -416,10 +419,10 @@ class Dice {
   Dice plus(int more) => Dice(count, size, bonus + more);
 
   /// A roll, never below 0. A [critical] hit rolls the dice twice.
-  int roll(PyRandom random, {bool critical = false}) {
+  int roll(PyRandom random, {bool critical = false, int least = 1}) {
     var total = bonus;
     for (var die = 0; die < (critical ? 2 * count : count); die++) {
-      total += random.randint(1, size);
+      total += math.max(random.randint(1, size), least);
     }
     return math.max(total, 0);
   }
@@ -436,6 +439,8 @@ class SpellDamage {
       save = json['save'] as String?,
       half = json['half'] == true,
       count = json['count'] as int? ?? 1,
+      upcast = json['upcast'] as int? ?? 0,
+      more = json['more'] as int? ?? 0,
       grows = [
         for (final step in json['grows'] as List? ?? const [])
           Dice.parse(step as String)!,
@@ -459,6 +464,10 @@ class SpellDamage {
   /// How many rays or darts it has.
   final int count;
 
+  /// The dice, and the rays or darts, each slot level above its own adds.
+  final int upcast;
+  final int more;
+
   /// A cantrip's dice, or its number of beams, at levels 5, 11 and 17.
   final List<Dice> grows;
   final List<int> beams;
@@ -471,15 +480,21 @@ class SpellDamage {
       ? 1
       : 0;
 
-  Dice damageAt(int level) => switch (_step(level)) {
-    0 => damage,
-    final step => grows.isEmpty ? damage : grows[step - 1],
-  };
+  /// The dice at character level [level], from a slot [above] levels higher
+  /// than the spell.
+  Dice damageAt(int level, {int above = 0}) {
+    final step = _step(level);
+    final dice = step == 0 || grows.isEmpty ? damage : grows[step - 1];
+    return above <= 0 || upcast == 0
+        ? dice
+        : Dice(dice.count + upcast * above, dice.size, dice.bonus);
+  }
 
-  int countAt(int level) => switch (_step(level)) {
-    0 => count,
-    final step => beams.isEmpty ? count : beams[step - 1],
-  };
+  int countAt(int level, {int above = 0}) {
+    final step = _step(level);
+    final shots = step == 0 || beams.isEmpty ? count : beams[step - 1];
+    return shots + more * math.max(above, 0);
+  }
 }
 
 /// What the engine knows of a character's attacks besides their state.
@@ -493,12 +508,16 @@ class FighterSheet {
 /// What [fighter] adds to initiative: Dexterity, and with Alert their
 /// proficiency bonus (#1136).
 int initiativeBonusOf(FighterSheet fighter, SrdRules? rules) {
-  final dexterity = fighter.stats.modifier('dexterity');
+  final dexterity =
+      fighter.stats.modifier('dexterity') - fighter.stats.revivalPenalty;
   final sheet = fighter.sheet;
   if (sheet == null || !hasFeat(sheet, alertFeat, rules)) return dexterity;
   final first = rules?.classNamed(sheet.classKey);
   return dexterity + (first?.level(sheet.level).proficiencyBonus ?? 0);
 }
+
+/// The mark of one whose next attack a mastery hinders (#1348).
+const _sapped = 'sapped';
 
 /// How one attack is made.
 class _Form {
@@ -524,7 +543,25 @@ class _Form {
     this.ammunition,
     this.note,
     this.charge,
+    this.least = 1,
+    this.style = '',
+    this.mastery,
+    this.ability = 0,
+    this.masteryDc = 0,
   });
+
+  /// The weapon's mastery property in use (#1348).
+  final String? mastery;
+
+  /// The ability modifier of the attack, and the save its mastery asks.
+  final int ability;
+  final int masteryDc;
+
+  /// What a lower damage die counts as (Great Weapon Fighting, #1348).
+  final int least;
+
+  /// What the roll's line says of a Fighting Style.
+  final String style;
 
   /// The item a charge of which pays for it, if one does.
   final MagicItem? charge;
@@ -558,6 +595,11 @@ class _Form {
     ammunition: ammunition,
     note: note,
     charge: charge,
+    least: least,
+    style: style,
+    mastery: mastery,
+    ability: ability,
+    masteryDc: masteryDc,
   );
 
   /// Whether it is an attack using Strength, which a Rage adds to (#1132).
@@ -577,6 +619,11 @@ class _Form {
     ammunition: ammunition,
     note: note,
     charge: charge,
+    least: least,
+    style: style,
+    mastery: mastery,
+    ability: ability,
+    masteryDc: masteryDc,
     ranged: ranged,
     precise: precise,
     slot: slot,
@@ -794,6 +841,10 @@ FightRound rollRound(
   final sneaked = <String>{};
   // Savage Attacker is once a turn too (#1136).
   final savaged = <String>{};
+  // Those whose Grappler has punched and grabbed this turn (#1364).
+  final grabbed = <String>{};
+  // Peerless Aim is once a turn (#1364).
+  final aimedTrue = <String>{};
   final spent = <String, bool>{};
   final aimed = <String, String>{};
   final allies = {...?fight?.allies};
@@ -873,8 +924,22 @@ FightRound rollRound(
 
   // What the foe or raging character [to] takes of [amount], and the words
   // that say why.
-  (int, String) taken(String to, int amount, String type) {
-    if (amount > 0 &&
+  (int, String) taken(
+    String to,
+    int amount,
+    String type, {
+    // Irresistible Offense (#1364).
+    bool unresisted = false,
+  }) {
+    final through =
+        unresisted &&
+        const {
+          'bludgeoning',
+          'piercing',
+          'slashing',
+        }.contains(type.toLowerCase());
+    if (!through &&
+        amount > 0 &&
         !foes.containsKey(to) &&
         isRaging(now[to]!.state) &&
         const {
@@ -887,7 +952,14 @@ FightRound rollRound(
         ' ${now[to]!.name} is raging: ${amount ~/ 2} damage taken.',
       );
     }
-    final met = foes[to]?.defenses.meet(amount, type);
+    var defenses = foes[to]?.defenses;
+    if (through && defenses != null) {
+      defenses = DamageDefenses(
+        immune: defenses.immune,
+        vulnerable: defenses.vulnerable,
+      );
+    }
+    final met = defenses?.meet(amount, type);
     if (met?.why case final why?) {
       final left = met!.amount;
       return (
@@ -944,7 +1016,8 @@ FightRound rollRound(
     if (save == 'strength' && isRaging(target.state)) {
       die = math.max(die, random.randint(1, 20));
     }
-    final bonus = bonusOf(save) - 2 * _exhaustion(target);
+    final bonus =
+        bonusOf(save) - 2 * _exhaustion(target) - target.state.revivalPenalty;
     final saved = !fails && die + bonus >= form.dc;
     rolls.add(
       '${who.name} tries to $does ${target.name}: '
@@ -991,6 +1064,53 @@ FightRound rollRound(
       ),
     );
     changed.add(key);
+  }
+
+  void mark(String key, String condition) {
+    final one = now[key]!;
+    if (one.state.conditions.contains(condition)) return;
+    now[key] = one.withState(
+      one.state.copyWith({
+        'conditions': [...one.state.conditions, condition],
+      }),
+    );
+    changed.add(key);
+  }
+
+  // What a hit does with the weapon's mastery (#1348).
+  void mastered(String from, String to, _Form form, {required bool hurt}) {
+    if (form.mastery == null || !up(to)) return;
+    final who = now[from]!;
+    final target = now[to]!;
+    switch (form.mastery) {
+      case 'sap':
+        mark(to, _sapped);
+        rolls.add('Sap: ${target.name} attacks next with disadvantage.');
+      case 'vex' when hurt:
+        mark(to, 'vexed by ${who.name}');
+        rolls.add(
+          'Vex: ${who.name} attacks ${target.name} next with advantage.',
+        );
+      case 'topple' when !_has(target, 'prone'):
+        final save = switch (foes[to]) {
+          final foe? =>
+            foe.saves.elementAtOrNull(checkAbilities.indexOf('constitution')) ??
+                0,
+          null => switch (sheets[to]?.stats) {
+            final stats? =>
+              stats.save('constitution') ?? stats.modifier('constitution'),
+            null => 0,
+          },
+        };
+        final die = random.randint(1, 20);
+        final saved = die + save >= form.masteryDc;
+        rolls.add(
+          'Topple: ${target.name} rolls $die ${_plus(save)} = ${die + save} '
+          'against ${form.masteryDc} and '
+          '${saved ? 'stays up' : 'falls prone'}.',
+        );
+        if (!saved) mark(to, 'prone');
+    }
   }
 
   void attack(
@@ -1053,7 +1173,7 @@ FightRound rollRound(
         final tired = engineRules.exhaustionPenalty
             ? 2 * _exhaustion(target)
             : 0;
-        final added = bonus + cover - tired;
+        final added = bonus + cover - tired - target.state.revivalPenalty;
         final helped = fails.isEmpty ? help(to, form.dc - die - added) : null;
         final total = die + added + (helped?.amount ?? 0);
         final saved = fails.isEmpty && total >= form.dc;
@@ -1108,9 +1228,15 @@ FightRound rollRound(
         continue;
       }
       final far = form.thrownOrShot && named(plan.longRange, from);
+      // What a mastery left on the attacker or the target (#1348).
+      final vexed = 'vexed by ${who.name}';
+      final sapped = now[from]!.state.conditions.contains(_sapped);
+      final opened = target.state.conditions.contains(vexed);
       final edge = _edge(
         who,
         target,
+        helped: opened,
+        hindered: sapped,
         ranged: form.ranged || far,
         far: far,
         grappler: hasFeat(sheets[from]?.sheet, grapplerFeat, rules),
@@ -1118,10 +1244,13 @@ FightRound rollRound(
       if (form.weapon && !form.ranged && !far && target.creature) {
         (swung[to] ??= {})[from] = form;
       }
+      if (sapped) shed(from, _sapped);
+      if (opened) shed(to, vexed.toLowerCase());
       final first = random.randint(1, 20);
       final second = edge == 0 ? first : random.randint(1, 20);
       final die = edge > 0 ? math.max(first, second) : math.min(first, second);
-      final bonus = form.toHit! - 2 * _exhaustion(who);
+      final bonus =
+          form.toHit! - 2 * _exhaustion(who) - who.state.revivalPenalty;
       final cover = coverOf(to);
       final armor = _armorClass(now[to]!, foes[to], sheets[to]) + cover;
       final natural = die == 20;
@@ -1130,7 +1259,15 @@ FightRound rollRound(
           ? null
           : help(from, armor - die - bonus);
       final total = die + bonus + (helped?.amount ?? 0);
-      final hit = natural || (die != 1 && total >= armor);
+      var hit = natural || (die != 1 && total >= armor);
+      var peerless = '';
+      if (!hit &&
+          !aimedTrue.contains(from) &&
+          hasFeat(sheets[from]?.sheet, combatProwessBoon, rules)) {
+        aimedTrue.add(from);
+        hit = true;
+        peerless = ', Peerless Aim';
+      }
       // Any hit from within reach on one who is paralyzed or unconscious is
       // a critical hit (#1123); a melee attack is taken to be within it.
       final critical =
@@ -1141,7 +1278,7 @@ FightRound rollRound(
               (_has(target, 'paralyzed') || _has(target, 'unconscious'));
       final roll =
           '${using(target.name)}${opportunity ? ' as it flees' : ''}${far ? ' at long range' : ''}: $die ${_plus(bonus)}${_helped(helped)} = $total against armor class $armor${covered(cover)}'
-          '${form.untrained ? ', not proficient' : ''}'
+          '${form.untrained ? ', not proficient' : ''}${form.style}$peerless'
           '${edge == 0
               ? ''
               : edge > 0
@@ -1149,9 +1286,18 @@ FightRound rollRound(
               : ', with disadvantage'}';
       if (!hit) {
         harm(to, 0, '$roll, a miss.');
+        // Graze: the ability modifier all the same.
+        if (form.mastery == 'graze' && form.ability > 0) {
+          final (grazed, why) = taken(to, form.ability, form.type);
+          harm(to, grazed, 'Graze: $grazed ${form.type} damage.$why');
+        }
         continue;
       }
-      var amount = form.damage.roll(random, critical: critical);
+      var amount = form.damage.roll(
+        random,
+        critical: critical,
+        least: form.least,
+      );
       // Savage Attacker: a weapon's dice rolled twice, the better kept
       // (SRD 5.2.1, `feats.md`). An unarmed strike is no weapon.
       var savage = '';
@@ -1160,7 +1306,10 @@ FightRound rollRound(
           !savaged.contains(from) &&
           hasFeat(sheets[from]?.sheet, savageAttackerFeat, rules)) {
         savaged.add(from);
-        amount = math.max(amount, form.damage.roll(random, critical: critical));
+        amount = math.max(
+          amount,
+          form.damage.roll(random, critical: critical, least: form.least),
+        );
         savage = ', Savage Attacker';
       }
       var added = form.extra?.roll(random, critical: critical) ?? 0;
@@ -1212,17 +1361,50 @@ FightRound rollRound(
           smite = ', Divine Smite';
         }
       }
+      // Overwhelming Strike: a 20 adds the score the boon raised.
+      final irresistible = sheets[from]?.sheet?.feats
+          .where((one) => one.feat == irresistibleBoon)
+          .firstOrNull;
+      var overwhelming = '';
+      if (natural && irresistible?.ability != null) {
+        final more = finalScores(sheets[from]!.sheet!)[irresistible!.ability]!;
+        amount += more;
+        overwhelming = ', Overwhelming Strike +$more included';
+      }
       final dealt = added > 0
           ? '$amount ${form.type} and $added $addedType damage'
           : '$amount ${form.type} damage';
       // What each kind of damage meets: a foe's defenses, or a Rage.
-      final (left, why) = taken(to, amount, form.type);
-      final (more, also) = added > 0 ? taken(to, added, addedType) : (0, '');
+      final unresisted = irresistible != null;
+      final (left, why) = taken(to, amount, form.type, unresisted: unresisted);
+      final (more, also) = added > 0
+          ? taken(to, added, addedType, unresisted: unresisted)
+          : (0, '');
       harm(
         to,
         left + more,
-        '$roll, ${critical ? 'a critical hit' : 'a hit'} for $dealt$savage$sneak$rage$smite.$why$also',
+        '$roll, ${critical ? 'a critical hit' : 'a hit'} for $dealt$savage$sneak$rage$smite$overwhelming.$why$also',
       );
+      mastered(from, to, form, hurt: left + more > 0);
+      // Punch and Grab: the damage and the grapple on one Unarmed Strike,
+      // once a turn (SRD 5.2.1, `feats.md`).
+      if (form.name == _unarmedName &&
+          up(to) &&
+          !_has(now[to]!, 'grappled') &&
+          hasFeat(sheets[from]?.sheet, grapplerFeat, rules) &&
+          grabbed.add(from)) {
+        contest(
+          from,
+          to,
+          _Form(
+            name: 'grapple',
+            damage: const Dice(0, 1),
+            type: '',
+            contest: 'grappled',
+            dc: 8 + form.toHit!,
+          ),
+        );
+      }
     }
   }
 
@@ -1243,7 +1425,7 @@ FightRound rollRound(
     // With nothing recorded for the companion, the story may have armed them.
     final recorded =
         now[from]!.state.inventory.isNotEmpty ||
-        (sheets[from]?.sheet?.spells.isNotEmpty ?? false);
+        (sheets[from]?.sheet?.knownSpells.isNotEmpty ?? false);
     return !now[from]!.creature && recorded && !has(from) && has(player);
   }
 
@@ -1319,10 +1501,12 @@ FightRound rollRound(
         ].firstOrNull;
     if (fallen == null) return false;
     final by = sheets[key]!;
-    final options = useOptions(
-      now[key]!,
-      by,
-    ).where((one) => one.enabled && one.name.toLowerCase() != 'second wind');
+    final options = useOptions(now[key]!, by).where(
+      (one) =>
+          one.enabled &&
+          one.group != UseGroup.magic &&
+          one.name.toLowerCase() != 'second wind',
+    );
     // What was asked for, else a spell before what is carried or counted.
     final asked = using?.toLowerCase();
     bool isAsked(UseOption one) =>
@@ -1396,6 +1580,7 @@ FightRound rollRound(
       wanted.first.using,
       rules: rules,
       spells: spells,
+      asked: from == MechanicalTarget.player ? askedSlotLevel(action) : 0,
     );
     final targets = {for (final one in wanted) one.to}
         .where(up)
@@ -1779,7 +1964,7 @@ String? _bestCantrip(
 
   String? best;
   var most = average(null);
-  for (final one in fighter.sheet?.spells ?? const <SheetSpell>[]) {
+  for (final one in fighter.sheet?.castableSpells ?? const <SheetSpell>[]) {
     if (rules?.spell(one.spell)?.level != 0) continue;
     final name = one.spell.replaceAll('-', ' ');
     final form = _formOf(who, fighter, name, rules: rules, spells: spells);
@@ -1915,7 +2100,7 @@ class ItemUse {
 }
 
 /// The sections of what can be used.
-enum UseGroup { potion, spell, feature }
+enum UseGroup { potion, spell, feature, magic }
 
 /// One thing a character can use, as their menu lists it (#1317).
 typedef UseOption = ({
@@ -1958,11 +2143,11 @@ List<UseOption> useOptions(MechanicalCharacter who, FighterSheet by) {
       ));
     }
   }
-  for (final one in sheet.spells) {
+  for (final one in sheet.castableSpells) {
     final name = _healingName(one.spell.replaceAll('-', ' '));
     final level = _healingSpells[name];
     if (level == null || grantsTemporaryHitPoints(name)) continue;
-    final slot = lowestSlot(who.state, level);
+    final slot = slotFor(who.state, level, name);
     final at = slot == null
         ? level
         : int.parse(slot.substring(slot.lastIndexOf('_') + 1));
@@ -2026,6 +2211,8 @@ List<UseOption> useOptions(MechanicalCharacter who, FighterSheet by) {
       enabled: usable.contains(power),
     ));
   }
+  // Slots and points turned into each other (#1376).
+  options.addAll(magicOptions(who.state, sheet));
   return options;
 }
 
@@ -2211,10 +2398,12 @@ HealingCost healingCost(
   }
   if (_healingSpells[name] case final level?) {
     if (sheet == null) return HealingCost.none;
-    if (!sheet.spells.any((one) => skillKey(one.spell) == skillKey(name))) {
+    if (!sheet.castableSpells.any(
+      (one) => skillKey(one.spell) == skillKey(name),
+    )) {
       throw const ProposalRejection('the caster does not have that spell');
     }
-    final slot = lowestSlot(who.state, level);
+    final slot = slotFor(who.state, level, name);
     if (slot == null) {
       throw const ProposalRejection('no spell slot is left for it');
     }
@@ -2314,11 +2503,14 @@ int _edge(
   required bool ranged,
   bool far = false,
   bool grappler = false,
+  bool helped = false,
+  bool hindered = false,
 }) {
   bool any(MechanicalCharacter one, List<String> keys) =>
       keys.any((key) => _has(one, key));
   final prone = _has(target, 'prone');
   final better =
+      helped ||
       any(who, const ['invisible']) ||
       // Grappler: advantage against the one they hold (#1136).
       (grappler && isGrappledBy(target.state, who.name)) ||
@@ -2332,6 +2524,7 @@ int _edge(
       ]) ||
       (prone && !ranged);
   final worse =
+      hindered ||
       far ||
       isGrappledAwayFrom(who.state, target.name) ||
       any(who, const [
@@ -2431,6 +2624,8 @@ _Form _formOf(
   String? using, {
   required SrdRules? rules,
   required List<SpellDamage> spells,
+  // The slot level the player asked to cast from, or 0.
+  int asked = 0,
 }) {
   final stats = fighter.stats;
   final proficiency = stats.proficiencyBonus ?? 2;
@@ -2470,7 +2665,7 @@ _Form _formOf(
   // One who rages casts no spell.
   final spell = isRaging(who.state)
       ? null
-      : _spellForm(who, fighter, wanted, rules, spells, proficiency);
+      : _spellForm(who, fighter, wanted, rules, spells, proficiency, asked);
   if (spell != null) return spell;
 
   final weapons = <(String, SrdWeapon)>[];
@@ -2530,11 +2725,26 @@ _Form _formOf(
       RegExp(r'\+([1-3])\b').firstMatch(name)?.group(1) ?? '0',
     );
     final trained = _proficient(fighter.sheet, rules, name, weapon);
+    // Fighting Styles (#1348, SRD 5.2.1 `feats.md`).
+    final archery = weapon.ranged && hasStyle(fighter.sheet, archeryStyle);
+    final great =
+        !weapon.ranged &&
+        weapon.properties.contains('Two-Handed') &&
+        hasStyle(fighter.sheet, greatWeaponStyle);
+    final key = _weaponItem(name, rules)?.key;
     return _Form(
+      mastery: key == null ? null : masteryOf(fighter.sheet, key),
+      ability: modifier,
+      masteryDc: 8 + modifier + proficiency,
+      least: great ? 3 : 1,
+      style: [
+        if (archery) ', Archery +2 included',
+        if (great) ', Great Weapon Fighting',
+      ].join(),
       name: name,
       damage: damage.plus(modifier + magic),
       type: weapon.damageType,
-      toHit: modifier + (trained ? proficiency : 0) + magic,
+      toHit: modifier + (trained ? proficiency : 0) + magic + (archery ? 2 : 0),
       weapon: true,
       thrownOrShot: weapon.properties.any(
         (one) => one.startsWith('Ammunition') || one.startsWith('Thrown'),
@@ -2565,7 +2775,8 @@ _Form _formOf(
     // A monk's own strikes are a choice beside the weapons they carry.
     if (martial != null) unarmed,
   ];
-  if (martial != null && _unarmedWords.hasMatch(wanted)) return unarmed;
+  // Anyone may punch or kick, whatever they carry (#1364).
+  if (_unarmedWords.hasMatch(wanted)) return unarmed;
   // The weapon they would have used has nothing to fire.
   final dry = empty.where((one) {
     final name = one.$1.toLowerCase();
@@ -2698,25 +2909,30 @@ bool _isNamed(String carried, String wanted) {
 
 /// Whether [sheet] has the spell [wanted] names.
 bool _hasSpell(CharacterSheet? sheet, String wanted) =>
-    sheet?.spells.any((one) => skillKey(one.spell) == skillKey(wanted)) ??
+    sheet?.castableSpells.any(
+      (one) => skillKey(one.spell) == skillKey(wanted),
+    ) ??
     false;
 
 /// The listed weapon that [name] is, or is a kind of (`+1 Longsword`).
-SrdWeapon? _weapon(String name, SrdRules? rules) {
+SrdWeapon? _weapon(String name, SrdRules? rules) =>
+    _weaponItem(name, rules)?.weapon;
+
+SrdItem? _weaponItem(String name, SrdRules? rules) {
   final plain = name.toLowerCase();
   if (plain.isEmpty) return null;
   SrdItem? best;
   for (final item in rules?.items ?? const <SrdItem>[]) {
     if (item.weapon == null) continue;
     final listed = item.name.toLowerCase();
-    if (listed == plain) return item.weapon;
+    if (listed == plain) return item;
     // The longest name wins: a longbow is no bow of another kind.
     if (' $plain '.contains(' $listed ') &&
         (best == null || listed.length > best.name.length)) {
       best = item;
     }
   }
-  return best?.weapon;
+  return best;
 }
 
 /// How [who] casts the spell [wanted] names, or null when it is no spell of
@@ -2728,6 +2944,7 @@ _Form? _spellForm(
   SrdRules? rules,
   List<SpellDamage> spells,
   int proficiency,
+  int asked,
 ) {
   final sheet = fighter.sheet;
   if (wanted.isEmpty || sheet == null) return null;
@@ -2735,27 +2952,33 @@ _Form? _spellForm(
       .where((spell) => spell.name.toLowerCase() == wanted)
       .firstOrNull;
   if (spell == null) return null;
-  final known = sheet.spells.any(
+  final known = sheet.castableSpells.any(
     (one) => skillKey(one.spell) == skillKey(spell.name),
   );
   if (!known) return null;
   String? slot;
   // One that is held strikes again with the slot it was cast with (#1134).
   if (spell.level > 0 && !strikesFree(who.state, spell.name)) {
-    slot = lowestSlot(who.state, spell.level);
+    // A higher slot the player asked for, where one is left (#1134).
+    slot =
+        (asked > spell.level ? lowestSlot(who.state, asked) : null) ??
+        slotFor(who.state, spell.level, spell.name);
     if (slot == null) return null;
   }
+  final above = slot == null
+      ? 0
+      : int.parse(slot.substring(slot.lastIndexOf('_') + 1)) - spell.level;
   final modifier = _castingModifier(fighter, spell.name, rules);
   final level = who.state.level ?? 1;
   return _Form(
     name: spell.name,
-    damage: spell.damageAt(level),
+    damage: spell.damageAt(level, above: above),
     type: spell.type,
     toHit: spell.attack ? proficiency + modifier : null,
     save: spell.save,
     dc: 8 + proficiency + modifier,
     half: spell.half,
-    count: spell.countAt(level),
+    count: spell.countAt(level, above: above),
     ranged: !const {
       'Shocking Grasp',
       'Vampiric Touch',
@@ -2776,6 +2999,16 @@ int? spellSaveDc(FighterSheet fighter, String name, SrdRules? rules) =>
     : null;
 
 int _castingModifier(FighterSheet fighter, String spell, SrdRules? rules) {
+  // Magic Initiate's spells use the ability chosen for them (#1364).
+  final sheet = fighter.sheet;
+  if (sheet?.magicInitiate case final one?
+      when [
+            ...one.cantrips,
+            one.spell,
+          ].any((key) => skillKey(key) == skillKey(spell)) &&
+          !sheet!.spells.any((s) => skillKey(s.spell) == skillKey(spell))) {
+    return fighter.stats.modifier(one.ability);
+  }
   // The best casting ability of their classes, those with the spell first.
   final listed = rules?.spells
       .where((one) => skillKey(one.name) == skillKey(spell))
@@ -2796,6 +3029,30 @@ int _castingModifier(FighterSheet fighter, String spell, SrdRules? rules) {
             best == null ? one.modifier : math.max(best, one.modifier),
       ) ??
       0;
+}
+
+/// The spell slot level [action] asks to cast from, as in "with a 4th-level
+/// slot" or "at level 4", or 0.
+int askedSlotLevel(String action) {
+  final found = _askedSlot.firstMatch(action.toLowerCase());
+  if (found == null) return 0;
+  return int.parse(found[1] ?? found[2] ?? found[3]!);
+}
+
+final _askedSlot = RegExp(
+  r'\b(?:([1-9])(?:st|nd|rd|th)[ -]level (?:spell )?slot'
+  r'|level[ -]([1-9]) (?:spell )?slot'
+  r'|at (?:level |(?=[1-9](?:st|nd|rd|th)[ -]level))([1-9])(?:st|nd|rd|th)?)\b',
+);
+
+/// What a cast of [spell], of [level], is paid with: the free one of Magic
+/// Initiate first, or else the lowest slot.
+String? slotFor(MechanicalState state, int level, String spell) {
+  final free = resourceKey(state, initiateResource(spell));
+  if (level == 1 && free != null && (state.remainingResources[free] ?? 0) > 0) {
+    return free;
+  }
+  return lowestSlot(state, level);
 }
 
 /// The lowest slot [state] has left for a spell of [level], or null.

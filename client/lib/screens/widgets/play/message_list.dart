@@ -43,8 +43,13 @@ class PlayMessageList extends StatefulWidget {
     this.onRegenerate,
     this.reports,
     this.onReport,
+    this.header,
     super.key,
   });
+
+  /// Shown above the first passage and scrolled with it, such as the cast's
+  /// portraits (#1365).
+  final Widget? header;
 
   final ConversationController controller;
 
@@ -637,9 +642,20 @@ class PlayMessageListState extends State<PlayMessageList> {
         controller: _scroll,
         padding: const EdgeInsets.all(16),
         itemCount: messages.length + acting + welcome + (card ? 1 : 0),
-        itemBuilder: (context, index) => index == revealAt
-            ? KeyedSubtree(key: _revealKey, child: item(index))
-            : item(index),
+        itemBuilder: (context, index) {
+          final passage = index == revealAt
+              ? KeyedSubtree(key: _revealKey, child: item(index))
+              : item(index);
+          final header = widget.header;
+          if (index > 0 || header == null) return passage;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SelectionContainer.disabled(child: header),
+              passage,
+            ],
+          );
+        },
       ),
     );
     return _withAnnouncement(

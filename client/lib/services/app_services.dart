@@ -48,6 +48,8 @@ import 'openrouter_model_catalog.dart';
 import 'npc_state/npc_state_service.dart';
 import 'outlines/outline_service.dart';
 import 'places/places_service.dart';
+import 'portraits/portrait_cleaner.dart';
+import 'portraits/portrait_store.dart';
 import 'places/story_map_builder.dart';
 import 'portable/campaign_porter.dart';
 import 'portable/safety_copies.dart';
@@ -115,7 +117,9 @@ class AppServices {
     this._updateChecker,
     this._usageLogFile,
     this._reportAddress = reportAddress,
+    PortraitStore? portraits,
   }) : database = explicitModeAvailable ? database : GuardedDatabase(database),
+       portraits = portraits ?? PortraitStore.forDevice(),
        keyStore = keyStore ?? FlutterSecureKeyStore(),
        _ownsHttpClient = httpClient == null,
        httpClient = httpClient ?? http.Client();
@@ -137,6 +141,15 @@ class AppServices {
 
   /// Where each provider's key is kept (#444).
   final SecureKeyStore keyStore;
+
+  /// The characters' portraits (#1365), kept as files outside [database].
+  final PortraitStore portraits;
+
+  /// Deletes the portraits nothing uses any more.
+  late final PortraitCleaner portraitCleaner = PortraitCleaner(
+    database,
+    portraits,
+  );
 
   bool _keyLossNoticeDue = false;
 
@@ -735,12 +748,16 @@ class AppServices {
   );
 
   /// Exports and imports campaigns.
-  late final CampaignPorter campaignPorter = CampaignPorter(database);
+  late final CampaignPorter campaignPorter = CampaignPorter(
+    database,
+    portraits: portraits,
+  );
 
   /// The characters saved on this device: list, delete, export (#561).
   late final CharacterLibraryService characterLibrary = CharacterLibraryService(
     database,
     favorites: favoriteCharacters,
+    portraits: portraitCleaner,
   );
 
   /// The saved characters the player starred, listed first in the pickers

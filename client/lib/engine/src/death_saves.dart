@@ -167,6 +167,7 @@ class DeathSaveRoll {
     required this.successes,
     required this.failures,
     required this.state,
+    this.penalty = 0,
   });
 
   final String name;
@@ -176,6 +177,11 @@ class DeathSaveRoll {
 
   /// The d20, 1 to 20.
   final int die;
+
+  /// What Raise Dead takes from it (#1331).
+  final int penalty;
+
+  String get _rolled => penalty > 0 ? '$die - $penalty' : '$die';
 
   /// One of [DeathSaveOutcome].
   final String outcome;
@@ -195,13 +201,13 @@ class DeathSaveRoll {
   /// The result as the player is shown it, such as "Death save: 7, a
   /// failure (1 success, 2 failures)."
   String get summary => switch (outcome) {
-    DeathSaveOutcome.success => 'Death save: $die, a success ($_tally).',
-    DeathSaveOutcome.failure => 'Death save: $die, a failure ($_tally).',
+    DeathSaveOutcome.success => 'Death save: $_rolled, a success ($_tally).',
+    DeathSaveOutcome.failure => 'Death save: $_rolled, a failure ($_tally).',
     DeathSaveOutcome.twoFailures => 'Death save: 1, two failures ($_tally).',
     DeathSaveOutcome.stable =>
-      'Death save: $die, a third success: $name is stable.',
+      'Death save: $_rolled, a third success: $name is stable.',
     DeathSaveOutcome.dead =>
-      'Death save: $die, a third failure: $name has died.',
+      'Death save: $_rolled, a third failure: $name has died.',
     _ => 'Death save: 20! $name regains 1 hit point and wakes.',
   };
 
@@ -306,7 +312,7 @@ DeathSaveRoll? rollDeathSave(
         reason: 'death save of 20',
       ),
     );
-  } else if (die >= deathSaveTarget) {
+  } else if (die != 1 && die - state.revivalPenalty >= deathSaveTarget) {
     successes++;
     if (successes >= deathSaveLimit) {
       outcome = DeathSaveOutcome.stable;
@@ -334,6 +340,7 @@ DeathSaveRoll? rollDeathSave(
     }
   }
   return DeathSaveRoll(
+    penalty: state.revivalPenalty,
     name: name,
     characterId: characterId,
     die: die,

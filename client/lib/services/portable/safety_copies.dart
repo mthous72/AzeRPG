@@ -56,6 +56,7 @@ class SafetyCopy {
     required this.titles,
     required this.turns,
     required this.bytes,
+    this.portraits = const [],
   });
 
   final String id;
@@ -76,6 +77,10 @@ class SafetyCopy {
   /// The size of the copy, in bytes.
   final int bytes;
 
+  /// The portraits its characters have (#1365). The copy names them and does
+  /// not hold them, so they stay on this device while it is kept.
+  final List<String> portraits;
+
   /// Its titles, quoted: `"Marsh Lights"`, or several with commas.
   String get title => titles.map((title) => '"$title"').join(', ');
 
@@ -87,6 +92,7 @@ class SafetyCopy {
     'titles': titles,
     'turns': turns,
     'bytes': bytes,
+    if (portraits.isNotEmpty) 'portraits': portraits,
   };
 
   /// The copy [json] names, or null when it cannot be read.
@@ -107,6 +113,10 @@ class SafetyCopy {
       titles: [for (final title in titles) '$title'],
       turns: json['turns'] is int ? json['turns'] as int : 0,
       bytes: json['bytes'] is int ? json['bytes'] as int : 0,
+      portraits: [
+        if (json['portraits'] case final List ids)
+          for (final id in ids) '$id',
+      ],
     );
   }
 }
@@ -192,9 +202,14 @@ class SafetyCopies {
           campaignIds,
           allSnapshots: true,
           compactSnapshots: true,
+          portraits: false,
         );
       } on BundleException {
-        file = await _porter.exportFile(campaignIds, compactSnapshots: true);
+        file = await _porter.exportFile(
+          campaignIds,
+          compactSnapshots: true,
+          portraits: false,
+        );
       }
       export = file;
       // A copy that could not be brought back is never kept.
@@ -221,6 +236,7 @@ class SafetyCopies {
         (turns, campaign) => turns + campaign.turns.length,
       ),
       bytes: export.bytes.length,
+      portraits: bundle.portraitIds.toList()..sort(),
     );
     final (kept, dropped) = _pruned([copy, ...await _index()]);
     return _indexChanges(

@@ -6,6 +6,8 @@ import '../engine/engine.dart'
     show
         AbilityMethod,
         CharacterSheet,
+        fightingStyleAllowance,
+        weaponMasteryAllowance,
         EngineRules,
         MechanicalState,
         SheetStats,
@@ -580,6 +582,10 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
             ],
           ),
         ),
+      if (fightingStyleAllowance(sheet) > 0)
+        StylePicker(builder: _builder, rules: _builder.rules),
+      if (weaponMasteryAllowance(sheet) > 0) MasteryPicker(builder: _builder),
+      if (_builder.initiate != null) InitiatePicker(builder: _builder),
       if (asiPoints > 0 || _builder.feats.isNotEmpty) ...[
         Text(
           'Ability Score Improvements: '

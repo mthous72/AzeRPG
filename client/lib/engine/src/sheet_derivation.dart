@@ -37,7 +37,7 @@
 ///
 /// Not modelled (the player overrides the values these change):
 /// feats beyond the background's origin feat by name; Epic
-/// Boons, Fighting Styles, Metamagic, Eldritch Invocations, Weapon Mastery
+/// Boons, Two-Weapon Fighting, Metamagic, Eldritch Invocations, Weapon Mastery
 /// and Expertise; Jack of All Trades; speed bonuses (Fast Movement,
 /// Unarmored Movement, Wood Elf); species lineages; weapon attacks and
 /// damage; encumbrance; spell text, slot spending and always-prepared
@@ -378,6 +378,12 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
     gain.tools.forEach(addProficiency);
   }
   addProficiency(background.tool);
+  // Tools taken with the Skilled feat (#1364).
+  for (final one in sheet.feats) {
+    for (final key in one.tools) {
+      addProficiency(rules.item(key)?.name);
+    }
+  }
   sheet.otherProficiencies.forEach(addProficiency);
 
   final items = sheet.equipment;
@@ -506,7 +512,9 @@ SrdItem? enchantedBase(String name, SrdRules rules) {
           armor.base +
           (armor.addDex ? (cap != null && dex > cap ? cap : dex) : 0) +
           armorMagic +
-          shieldBonus,
+          shieldBonus +
+          // Defense, while wearing armor (#1348).
+          (hasStyle(sheet, defenseStyle) ? 1 : 0),
       source: 'armor',
     );
   }
@@ -566,6 +574,7 @@ Map<String, dynamic> sheetMechanical(
       key.startsWith(hitDiceResourcePrefix) ||
       key == bardicInspirationResource ||
       classResourceKeys.contains(key) ||
+      key.startsWith(initiateResourcePrefix) ||
       // One typed by hand under another spelling.
       stats.classResources.containsKey(
         key.trim().toLowerCase().replaceAll(RegExp(r'[\s-]+'), '_'),

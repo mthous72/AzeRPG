@@ -15,6 +15,7 @@ import 'screens/providers_page.dart';
 import 'screens/reports_page.dart';
 import 'screens/resume_campaign_page.dart';
 import 'screens/settings_page.dart';
+import 'screens/widgets/character_portrait.dart';
 import 'screens/widgets/new_campaign_model.dart';
 import 'screens/starter_quests_page.dart';
 import 'screens/widgets/new_dot.dart';
@@ -140,6 +141,12 @@ Future<void> startApp() async {
     await services.characterLibrary.purgeHidden();
   } catch (error) {
     debugPrint('deleted characters not purged: ${error.runtimeType}');
+  }
+  // Pictures no character, campaign or safety copy uses any more (#1365).
+  try {
+    await services.portraitCleaner.removeUnused();
+  } catch (error) {
+    debugPrint('unused portraits not removed: ${error.runtimeType}');
   }
   runApp(AzeRpgApp(services: services, showFirstRun: firstRun));
   // Reports made offline (#656).
@@ -292,21 +299,24 @@ class _AzeRpgAppState extends State<AzeRpgApp> {
     // it (#1059).
     builder: (context, _) => NoticeScope(
       store: _services.notices,
-      child: MaterialApp(
-        title: appTitle,
-        theme: storybookTheme(),
-        darkTheme: candlelightTheme(),
-        // Follow system, storybook or candlelight, from Tools › Theme (#466).
-        themeMode: _services.themeChoice.mode,
-        home: _home(),
-        navigatorObservers: [_bookRoutes, _usage.observer],
-        routes: {
-          '/campaigns': (_) => _home(),
-          // The one place for providers and keys (#449). The old OpenRouter
-          // page and its '/settings' route are gone: OpenRouter is a card
-          // here.
-          '/providers': (_) => _ProvidersRoute(services: _services),
-        },
+      child: PortraitScope(
+        store: _services.portraits,
+        child: MaterialApp(
+          title: appTitle,
+          theme: storybookTheme(),
+          darkTheme: candlelightTheme(),
+          // Follow system, storybook or candlelight, from Tools › Theme (#466).
+          themeMode: _services.themeChoice.mode,
+          home: _home(),
+          navigatorObservers: [_bookRoutes, _usage.observer],
+          routes: {
+            '/campaigns': (_) => _home(),
+            // The one place for providers and keys (#449). The old OpenRouter
+            // page and its '/settings' route are gone: OpenRouter is a card
+            // here.
+            '/providers': (_) => _ProvidersRoute(services: _services),
+          },
+        ),
       ),
     ),
   );

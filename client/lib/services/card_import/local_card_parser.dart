@@ -11,6 +11,7 @@ import '../content_guard.dart' show sexualField;
 import '../characters/character_card.dart';
 import '../ids.dart';
 import '../json_coerce.dart';
+import '../portraits/portrait_ref.dart' show portraitKey;
 import 'lorebook_reader.dart';
 import 'png_card_reader.dart';
 
@@ -189,6 +190,9 @@ class LocalCardParser {
         }
       }
     }
+    // A card's portrait is the picture of its PNG file (#1365): a name for
+    // one of this device's pictures is not the card's to give.
+    extensions.remove(portraitKey);
     diagnostics.addAll(
       lorebookDiagnostics(lorebookOf({'extensions': extensions})),
     );

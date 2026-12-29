@@ -15,6 +15,7 @@ import '../ids.dart';
 import '../engine_state_store.dart';
 import '../local_database_api.dart';
 import '../local_database_io.dart' show LocalDatabase;
+import '../portraits/portrait_store.dart';
 import '../snapshot_chain.dart';
 import '../settings/explicit_mode_store.dart';
 import 'campaign_bundle.dart';
@@ -147,7 +148,16 @@ class CampaignExport {
     this.snapshotsLeftOut = 0,
     this.campaigns = 0,
     this.characters = 0,
+    this.portraitsLeftOut = false,
   });
+
+  /// Whether the characters' portraits (#1365) stayed on this device because
+  /// the file would have been too large with them.
+  final bool portraitsLeftOut;
+
+  /// What an export message adds when [portraitsLeftOut].
+  static const portraitsLeftOutMessage =
+      'The portraits did not fit in the file, so they stay on this device.';
 
   /// How many campaigns the file holds.
   final int campaigns;
@@ -182,11 +192,16 @@ class CampaignPorter {
     DateTime Function()? clock,
     String Function()? newId,
     int? maxBytes,
+    this._portraits,
   }) : _clock = clock ?? DateTime.now,
        _newId = newId ?? newUuid,
        _maxBytes = maxBytes ?? CampaignBundle.maxBytes;
 
   final LocalDatabaseApi _database;
+
+  /// The device's portraits (#1365), exported and imported with their
+  /// characters. Null leaves them out.
+  final PortraitStore? _portraits;
   final DateTime Function() _clock;
   final String Function() _newId;
   final int _maxBytes;
@@ -221,6 +236,10 @@ class CampaignPorter {
   /// only on this device, uses it; an export, which may go to an older
   /// app, does not.
   ///
+  /// The characters' portraits go in too, unless [portraits] is false: a
+  /// safety copy leaves them on this device, where it stays itself. When only
+  /// they make the file too large, it is made without them.
+  ///
   /// Throws a [BundleException] when one is not on this device, or when the
   /// file would be larger than the import accepts (#552): a file the import
   /// would refuse is never returned, so it is never saved.
@@ -228,13 +247,15 @@ class CampaignPorter {
     List<String> campaignIds, {
     bool allSnapshots = false,
     bool compactSnapshots = false,
+    bool portraits = true,
   }) async {
     final (bundle, leftOut) = await _bundle(
       campaignIds,
       allSnapshots: allSnapshots,
       compactSnapshots: compactSnapshots,
+      portraits: portraits,
     );
-    final bytes = bundle.encode(databaseSchema: databaseSchema);
+    final (bytes, portraitsLeftOut) = _encode(bundle);
     if (bytes.length > _maxBytes) {
       final one = campaignIds.length == 1;
       final which = one ? 'This campaign is' : 'These campaigns are';
@@ -248,6 +269,7 @@ class CampaignPorter {
       bytes,
       snapshotsLeftOut: leftOut,
       campaigns: bundle.campaigns.length,
+      portraitsLeftOut: portraitsLeftOut,
     );
   }
 
@@ -268,7 +290,7 @@ class CampaignPorter {
         '${campaign['id']}',
     ]..sort();
     final (bundle, leftOut) = await _bundle(ids, backup: true);
-    final bytes = bundle.encode(databaseSchema: databaseSchema);
+    final (bytes, portraitsLeftOut) = _encode(bundle);
     if (bytes.length > _maxBytes) {
       throw BundleException(
         'Everything on this device is too large to back '
@@ -282,6 +304,20 @@ class CampaignPorter {
       snapshotsLeftOut: leftOut,
       campaigns: bundle.campaigns.length,
       characters: bundle.characters.length,
+      portraitsLeftOut: portraitsLeftOut,
+    );
+  }
+
+  /// [bundle] as file bytes, and whether its portraits were left out because
+  /// it was too large with them.
+  (Uint8List, bool) _encode(CampaignBundle bundle) {
+    final bytes = bundle.encode(databaseSchema: databaseSchema);
+    if (bytes.length <= _maxBytes || bundle.portraits.isEmpty) {
+      return (bytes, false);
+    }
+    return (
+      bundle.withoutPortraits().encode(databaseSchema: databaseSchema),
+      true,
     );
   }
 
@@ -309,6 +345,7 @@ class CampaignPorter {
     bool backup = false,
     bool allSnapshots = false,
     bool compactSnapshots = false,
+    bool portraits = true,
   }) async {
     var leftOut = 0;
     final campaigns = _byId(await _database.list('campaigns'));
@@ -412,6 +449,7 @@ class CampaignPorter {
         for (final character in await _database.list('characters'))
           if (!used.contains(character['id'])) character,
     ]..sort(_compareIds);
+    final pictures = <String, Uint8List>{};
     final bundle = CampaignBundle(
       campaigns: bundled,
       settings: {
@@ -433,7 +471,14 @@ class CampaignPorter {
       exportedAt: _clock(),
       backup: backup,
       characters: library,
+      portraits: pictures,
     );
+    // The bundle names the portraits; those on this device go in (#1365).
+    if (_portraits case final store? when portraits) {
+      for (final id in bundle.portraitIds.toList()..sort()) {
+        if (await store.read(id) case final picture?) pictures[id] = picture;
+      }
+    }
     return (bundle, leftOut);
   }
 
@@ -564,7 +609,11 @@ class CampaignPorter {
   /// each campaign keeps its own copies of them (#515). Nothing of the
   /// original changes. One transaction: all of it is saved, or none.
   Future<String> duplicate(String campaignId, {required String title}) async {
-    final (bundle, _) = await _bundle([campaignId], allSnapshots: true);
+    final (bundle, _) = await _bundle(
+      [campaignId],
+      allSnapshots: true,
+      portraits: false,
+    );
     final result = await _apply(
       await plan(bundle),
       choices: {campaignId: ImportChoice.newCopy},
@@ -923,6 +972,14 @@ class CampaignPorter {
         ...onDevice,
         ...added,
       ]);
+    }
+    // The portraits first (#1365): should the write below fail, they are
+    // unused files, removed at the next start.
+    if (_portraits case final store?) {
+      final named = plan.bundle.portraitIds;
+      for (final MapEntry(:key, :value) in plan.bundle.portraits.entries) {
+        if (named.contains(key)) await store.save(value);
+      }
     }
     await _database.applyChanges(
       LocalChanges(

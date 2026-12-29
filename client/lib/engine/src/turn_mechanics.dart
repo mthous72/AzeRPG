@@ -37,6 +37,7 @@ import 'fight_round.dart'
 import 'held_bonuses.dart';
 import 'inventory.dart';
 import 'magic_items.dart';
+import 'magic_uses.dart';
 import 'mechanics.dart';
 import 'models.dart';
 import 'money_text.dart';
@@ -640,6 +641,32 @@ MechanicalResult applyItemUse(
       ],
     );
   }
+  // Slots and points turned into each other heal nothing (#1376).
+  if (isMagicUse(use.source)) {
+    try {
+      final magic = useMagic(use.source, player.state, by.sheet);
+      return MechanicalResult(
+        characters: {...characters, from: player.withState(magic.state)},
+        changed: {from},
+        outcomes: [
+          MechanicalOutcome(
+            from,
+            '${player.name} uses ${use.source} and ${magic.done}.',
+          ),
+        ],
+      );
+    } on ProposalRejection catch (refused) {
+      return MechanicalResult(
+        characters: characters,
+        rejected: [
+          RejectedMechanicalProposal(
+            turn.proposedUpdates.single,
+            refused.problem,
+          ),
+        ],
+      );
+    }
+  }
   return applyMechanicalProposals(
     turn,
     characters,
@@ -675,6 +702,12 @@ bool repeatsUse(
   final named = updates['character'];
   final who = named is String ? _target(characters, named) : null;
   final source = plain(use.source);
+  if (isMagicUse(use.source)) {
+    return repeatsMagic(updates, use.source) ||
+        (updates['change'] == itemUsedChange ||
+                updates['change'] == itemLostChange) &&
+            plain(updates['item']) == source;
+  }
   return switch (updates['change']) {
     MechanicalChangeType.healing =>
       who == _target(characters, use.target) &&

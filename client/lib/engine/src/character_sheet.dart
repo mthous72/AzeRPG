@@ -110,6 +110,26 @@ class SheetSpell extends EngineModel {
   bool get prepared => json['prepared'] as bool;
 }
 
+/// What was chosen for Magic Initiate (#1364, SRD 5.2.1 `feats.md`): the
+/// class list, the casting ability, two cantrips and a level 1 spell.
+class SheetInitiate extends EngineModel {
+  const SheetInitiate.raw(super.json);
+
+  static final schema = Schema('SheetInitiate', [
+    Field('list', const StrType(max: 20)),
+    Field('ability', const StrType(max: 20)),
+    Field('cantrips', const ListType(StrType())),
+    Field('spell', const StrType(max: 100)),
+  ]);
+
+  String get list => json['list'] as String;
+  String get ability => json['ability'] as String;
+  List<String> get cantrips => (json['cantrips'] as List).cast<String>();
+
+  /// The level 1 spell, or empty before one is chosen.
+  String get spell => json['spell'] as String;
+}
+
 /// A record of one override: the derived value, the value set (null when
 /// the override was removed), who set it, why and when.
 class SheetOverride extends EngineModel {
@@ -188,8 +208,9 @@ class SheetFeat extends EngineModel {
       Field('feat', _key),
       _nullable('ability', _key),
       _nullable('skills', const ListType(_key)),
+      _nullable('tools', const ListType(_key)),
     ],
-    omittedWhenNull: const {'ability', 'skills'},
+    omittedWhenNull: const {'ability', 'skills', 'tools'},
   );
 
   String get feat => json['feat'] as String;
@@ -200,6 +221,10 @@ class SheetFeat extends EngineModel {
   /// The skills it gives, if it gives any.
   List<String> get skills =>
       ((json['skills'] as List?) ?? const []).cast<String>();
+
+  /// The tools it gives in place of skills (#1364), by their item keys.
+  List<String> get tools =>
+      ((json['tools'] as List?) ?? const []).cast<String>();
 }
 
 /// Where [CharacterSheet.hitRolls] keeps the roll for [level] of [classKey].
@@ -244,6 +269,12 @@ class CharacterSheet extends EngineModel {
       // Hit die rolls taken in place of the average, by `class:level`
       // (#1136). Absent with none.
       _nullable('hit_rolls', const MapType(IntType(ge: 1, le: 12))),
+      // The Fighting Style feats chosen (#1348). Absent with none.
+      _nullable('fighting_styles', const ListType(StrType())),
+      // The weapons whose mastery is used (#1348). Absent with none.
+      _nullable('weapon_masteries', const ListType(StrType())),
+      // Magic Initiate's choices (#1364). Absent with none.
+      _nullable('magic_initiate', ModelType(() => SheetInitiate.schema)),
       _list('skill_proficiencies', _key),
       _list('saving_throw_proficiencies', _key),
       _nullable('class_equipment', const StrType(max: 5)),
@@ -263,6 +294,9 @@ class CharacterSheet extends EngineModel {
       'species_bonuses',
       'feats',
       'hit_rolls',
+      'fighting_styles',
+      'weapon_masteries',
+      'magic_initiate',
     },
     after: (value) {
       final classes = value['classes'] as List?;
@@ -427,6 +461,35 @@ class CharacterSheet extends EngineModel {
     for (final one in (json['feats'] as List?) ?? const [])
       SheetFeat.raw(one as Map<String, dynamic>),
   ];
+
+  /// The Fighting Style feats chosen (#1348).
+  List<String> get fightingStyles =>
+      ((json['fighting_styles'] as List?) ?? const []).cast<String>();
+
+  SheetInitiate? get magicInitiate => switch (json['magic_initiate']) {
+    final Map<String, dynamic> chosen => SheetInitiate.raw(chosen),
+    _ => null,
+  };
+
+  /// The spells that can be cast: the classes' and Magic Initiate's.
+  List<SheetSpell> get knownSpells => [
+    ...spells,
+    if (magicInitiate case final one?)
+      for (final key in [...one.cantrips, one.spell])
+        if (key.isNotEmpty && !spells.any((s) => s.spell == key))
+          SheetSpell.raw({'spell': key, 'prepared': true}),
+  ];
+
+  /// The spells that can be cast now: the known ones that are prepared
+  /// (#1134).
+  List<SheetSpell> get castableSpells => [
+    for (final spell in knownSpells)
+      if (spell.prepared) spell,
+  ];
+
+  /// The keys of the weapons whose mastery is used (#1348).
+  List<String> get weaponMasteries =>
+      ((json['weapon_masteries'] as List?) ?? const []).cast<String>();
 
   /// The hit die rolled for a level, by [hitRollKey]; a level without one
   /// takes the average (#1136).

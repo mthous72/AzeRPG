@@ -1,12 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../engine/engine.dart'
-    show ItemUse, UseGroup, UseMenu, UseOption, classPowers;
+    show ItemUse, UseGroup, UseMenu, UseOption, classPowers, isMagicUse;
 
 const _sections = {
   UseGroup.potion: 'Potions',
   UseGroup.spell: 'Spells',
   UseGroup.feature: 'Features',
+  UseGroup.magic: 'Slots',
 };
 
 /// The button beside the action field that lists what the player can use
@@ -76,8 +77,11 @@ class UseTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final target = use.target == ItemUse.self ? menu.self : use.target;
-    // A class power is the player's own, with nobody to choose (#1132).
-    final own = classPowers.contains(use.source.toLowerCase());
+    // A class power is the player's own, with nobody to choose (#1132), and
+    // so is a slot turned into points (#1376).
+    final own =
+        classPowers.contains(use.source.toLowerCase()) ||
+        isMagicUse(use.source);
     final label = own ? use.source : '${use.source} → $target';
     return MenuAnchor(
       menuChildren: [

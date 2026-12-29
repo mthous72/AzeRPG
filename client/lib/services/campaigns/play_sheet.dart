@@ -261,10 +261,10 @@ PlaySheet playSheetOf(
     final slots = spellSlotsOf(character);
     if (slots.isNotEmpty) spells.add('Slots: ${slots.join(', ')}');
   }
-  if (sheet != null && sheet.spells.isNotEmpty) {
+  if (sheet != null && sheet.knownSpells.isNotEmpty) {
     final byLevel = <int, List<String>>{};
     final unknown = <String>[];
-    for (final chosen in sheet.spells) {
+    for (final chosen in sheet.knownSpells) {
       final known = rules?.spell(chosen.spell);
       final name = known?.name ?? _words(chosen.spell);
       if (known == null) {
@@ -370,6 +370,8 @@ PlaySheet playSheetOf(
     // Dice others have given them (#1086).
     if (!narrative) ...heldBonusesOf(character),
     if (!narrative) ...concentrationOf(character),
+    if (!narrative && (state?.revivalPenalty ?? 0) > 0)
+      'Raise Dead: -${state!.revivalPenalty} to d20 rolls',
   ];
 
   // The card's text.
