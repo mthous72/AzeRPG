@@ -723,6 +723,7 @@ class DeviceTurnEngine {
           (final partner?, final npc?) => _factScore(facts, partner.id, npc.id),
           _ => null,
         },
+        partnerState: await _partnerState(context, facts),
         // The device's own settings: house rules (#670), content limits.
         houseRules: houseRulesText(context.houseRules),
         whosThere: sceneText(
@@ -2418,7 +2419,47 @@ class DeviceTurnEngine {
     final turn = applied.turn;
     final npcIds = turn.appliedUpdateIds;
     final advance = await _advance(turn, beatId);
-    final (facts, names) = await _facts(context, turn);
+    // A game master pair's second feeling is limited and kept as the first
+    // is (#783, #1046, #1159); the fact then records the limited score.
+    final partner = context.partner;
+    final primary = context.npc;
+    var factTurn = turn;
+    NpcState? partnerBefore;
+    NpcState partnerFrom() =>
+        partnerBefore ?? NpcState.validate({'character_id': partner!.id}, env);
+    NpcState partnerAfter(Set<String>? only) => partnerFeelingAfter(
+      turn,
+      partnerFrom(),
+      partner: partner!,
+      primary: primary!,
+      step: RelationshipPace.step(context.relationshipPace),
+      rise: RelationshipPace.rise(context.relationshipPace),
+      only: only,
+      env: env,
+    );
+    final pair =
+        context.relationship &&
+        context.user == null &&
+        partner != null &&
+        primary != null;
+    if (pair) {
+      partnerBefore = await _partnerState(
+        context,
+        await _store.engineState.campaignFacts(context.id, env: env),
+      );
+      factTurn = withPartnerFeeling(
+        turn,
+        partnerAfter(null),
+        partner: partner,
+        primary: primary,
+      );
+    }
+    final (facts, names) = await _facts(context, factTurn);
+    final partnerKept = pair ? partnerAfter({...facts.appliedIds}) : null;
+    final partnerMoved =
+        partnerKept != null &&
+        partnerKept.updateHistory.length >
+            (partnerBefore?.updateHistory.length ?? 0);
     // New places ask the player first only when the campaign says so and
     // the device shows the map (#804).
     final ask =
@@ -2511,9 +2552,11 @@ class DeviceTurnEngine {
     // (#479): the story shows them, and the NPC state page has them.
     final relationship = context.relationship;
     final milestone =
-        npcIds.isNotEmpty &&
-        relationship &&
-        _milestone(context, applied.campaign.primaryNpcState);
+        (npcIds.isNotEmpty &&
+            relationship &&
+            _milestone(context, applied.campaign.primaryNpcState)) ||
+        (partnerMoved &&
+            isRelationshipMilestone(partnerBefore, partnerKept, primary!.name));
     final danger = encounter == null ? null : sceneDangerAfter(encounter);
     final fought = played == null
         ? null
@@ -2740,6 +2783,7 @@ class DeviceTurnEngine {
           campaign.id,
           applied.campaign.primaryNpcState!,
         ),
+      if (partnerMoved) EngineStateStore.npcStateRow(campaign.id, partnerKept),
       if (advance != null && advance.changed)
         EngineStateStore.outlineRow(advance.outline),
       for (final target in mechanics?.changed ?? const <String>{})
@@ -2997,6 +3041,30 @@ class DeviceTurnEngine {
   /// proposal is; so is every one when the campaign's characters cannot be
   /// read. A stored fact that cannot be read is left out (see
   /// `EngineStateStore.campaignFacts`).
+  /// How the second NPC of a game master relationship story feels about the
+  /// first, with its history (#1159), agreeing with their relationship fact;
+  /// null for any other campaign, or before either has said anything.
+  Future<NpcState?> _partnerState(
+    TurnContext context,
+    Iterable<CampaignFact> facts,
+  ) async {
+    final npc = context.npc;
+    final partner = context.partner;
+    if (!context.relationship ||
+        context.user != null ||
+        npc == null ||
+        partner == null) {
+      return null;
+    }
+    return syncedFeeling(
+      await _store.engineState.npcState(context.id, partner.id),
+      partner.id,
+      npc.name,
+      _factScore(facts, partner.id, npc.id),
+      env: env,
+    );
+  }
+
   Future<(FactChanges, Map<String, String>)> _facts(
     TurnContext context,
     Turn turn,
@@ -3019,15 +3087,6 @@ class DeviceTurnEngine {
       characters: characters,
       primaryNpcId: context.campaign.primaryNpcId,
       existing: await _store.engineState.campaignFacts(context.id, env: env),
-      // A game master pair's second feeling is a fact (#783, #1046).
-      limited: switch ((context.partner, context.npc)) {
-        (final partner?, final npc?)
-            when context.relationship && context.user == null =>
-          (from: partner.id, to: npc.id),
-        _ => null,
-      },
-      step: RelationshipPace.step(context.relationshipPace),
-      rise: RelationshipPace.rise(context.relationshipPace),
       env: env,
     );
     return (changes, _names(characters));
@@ -3089,7 +3148,7 @@ class DeviceTurnEngine {
   /// [after] is a milestone; false when the campaign's characters cannot be
   /// read.
   bool _milestone(TurnContext context, NpcState? after) {
-    final user = context.user;
+    final user = context.user ?? context.partner;
     if (user == null || context.npc == null) return false;
     return isRelationshipMilestone(
       context.campaign.primaryNpcState,
@@ -4064,9 +4123,9 @@ class DeviceTurnEngine {
   }
 
   /// The lines of a game master relationship story (#783): how [npc] feels
-  /// about [partner] and how the last turn moved it, then how [partner]
-  /// feels about [npc]. The first is the primary NPC's state, the second the
-  /// relationship fact between them, so it has no move.
+  /// about [partner], then how [partner] feels about [npc], each with how
+  /// the last turn moved it. The first is the primary NPC's state, the
+  /// second the state kept of the partner (#1159).
   Future<List<String>> _pairStatus(TurnContext context) async {
     final npc = context.npc;
     final partner = context.partner;
@@ -4104,9 +4163,12 @@ class DeviceTurnEngine {
             ),
             about: partner.name,
           );
+          final kept = await _partnerState(context, facts);
           final reverse = relationshipStatusLine(
             partner.name,
-            RelationshipMove(back, back),
+            kept == null
+                ? RelationshipMove(back, back)
+                : lastRelationshipMove(kept, npc.name, lastIds),
             about: npc.name,
           );
           return [forward, reverse];
