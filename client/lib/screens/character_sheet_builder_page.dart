@@ -26,6 +26,7 @@ import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'character_sheet_classes.dart';
 import 'character_sheet_feats.dart';
+import 'character_sheet_level_up.dart';
 import 'widgets/discard_changes_dialog.dart';
 import 'widgets/messages.dart';
 
@@ -261,6 +262,7 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
       const _Heading('Class and level'),
       if (_builder.levelUpTarget != null)
         LevelUpClassChooser(builder: _builder, rules: _rules),
+      if (_builder.levelUpTarget != null) LevelUpPanel(builder: _builder),
       _labelled(
         _builder.isMulticlass ? 'Starting class' : 'Class',
         _dropdown(

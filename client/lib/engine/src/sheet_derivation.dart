@@ -184,12 +184,20 @@ int hitPointsFor(int hitDie, int level, int con) {
 /// Hit points for [classes] (hit die and level, the starting class first)
 /// with Constitution modifier [con]: the starting class's level 1 takes the
 /// die's maximum, every other level of every class die / 2 + 1, each level
-/// plus [con] and at least 1 (ADR-021 point 2).
-int hitPointsForClasses(List<({int hitDie, int level})> classes, int con) {
+/// plus [con] and at least 1 (ADR-021 point 2). [rolled] gives the die
+/// rolled for a level in place of the average (#1136, SRD 5.2.1,
+/// `character-creation.md`, Gaining a Level).
+int hitPointsForClasses(
+  List<({int hitDie, int level})> classes,
+  int con, {
+  int? Function(int index, int level)? rolled,
+}) {
   var total = 0;
   for (final (index, c) in classes.indexed) {
     for (var n = 1; n <= c.level; n++) {
-      final roll = index == 0 && n == 1 ? c.hitDie : c.hitDie ~/ 2 + 1;
+      final roll = index == 0 && n == 1
+          ? c.hitDie
+          : rolled?.call(index, n) ?? c.hitDie ~/ 2 + 1;
       total += roll + con < 1 ? 1 : roll + con;
     }
   }
@@ -254,9 +262,12 @@ SheetStats deriveSheet(CharacterSheet sheet, SrdRules rules) {
       ),
   };
 
-  var hp = hitPointsForClasses([
-    for (final c in taken) (hitDie: c.cls.hitDie, level: c.level),
-  ], mods['constitution']!);
+  final rolls = sheet.hitRolls;
+  var hp = hitPointsForClasses(
+    [for (final c in taken) (hitDie: c.cls.hitDie, level: c.level)],
+    mods['constitution']!,
+    rolled: (index, level) => rolls[hitRollKey(taken[index].cls.key, level)],
+  );
   // Dwarven Toughness: the SRD 5.2.1 Dwarf, and the SRD 5.1 Hill Dwarf.
   if (species.key == 'dwarf' || species.key == 'hill-dwarf') hp += totalLevel;
   for (final c in taken) {
