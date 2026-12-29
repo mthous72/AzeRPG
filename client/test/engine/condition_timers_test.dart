@@ -123,6 +123,27 @@ void main() {
     expect(tick(removed, clock: 999999, moved: true), isNull);
   });
 
+  test('a stable character comes round after 1d4 hours (#1332)', () {
+    final down = MechanicalState.validate({
+      'hit_points_current': 0,
+      'hit_points_maximum': 10,
+      'conditions': ['unconscious', 'stable'],
+    }, const EngineEnv());
+    final lying = timeStable(down, target: 'player', turnId: 't1', clock: 100)!;
+    final until = lying.conditionTimers.single.until!;
+    expect(until - 100, isIn([60, 120, 180, 240]));
+    expect(
+      timeStable(lying, target: 'player', turnId: 't2', clock: 100),
+      isNull,
+    );
+    expect(tick(lying, clock: until - 1), isNull);
+    final up = tick(lying, clock: until)!;
+    expect(up.state.hitPointsCurrent, 1);
+    expect(up.state.conditions, isEmpty);
+    expect(up.state.conditionTimers, isEmpty);
+    expect(up.ended, ['Ari comes round with 1 hit point.']);
+  });
+
   test('a repeat save ends it', () {
     final held = after(apply({...poison, 'repeats': true}, bonus: -30));
     expect(tick(held, bonus: -30), isNull);

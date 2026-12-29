@@ -3541,7 +3541,10 @@ class DeviceTurnEngine {
       ...?mechanics?.characters,
     };
     if (characters.values.every(
-      (one) => one.state.conditionTimers.isEmpty && !isDead(one.state),
+      (one) =>
+          one.state.conditionTimers.isEmpty &&
+          !isDead(one.state) &&
+          !one.state.conditions.contains(stableCondition),
     )) {
       return mechanics;
     }
@@ -3565,6 +3568,20 @@ class DeviceTurnEngine {
           );
           changed.add(key);
         }
+        continue;
+      }
+      // The stable have their hours counted from now (#1332).
+      final lying = value.creature
+          ? null
+          : timeStable(
+              value.state,
+              target: key,
+              turnId: turnId,
+              clock: _minutes(clock),
+            );
+      if (lying != null) {
+        characters[key] = value.withState(lying);
+        changed.add(key);
         continue;
       }
       final ticked = tickConditions(
