@@ -332,6 +332,9 @@ values as suggestions.
   (from a stated gender), personality, speech style, background, goals and nicknames. A bulleted
   list under a label counts. The youngest stated age counts. No adult age is offered when an age
   label also says something else, or the text calls the character a child.
+- With no pronouns or gender stated, it reads he/him or she/her from the prose, when every sentence
+  that opens with a pronoun agrees and the text uses it at least twice and three times as often as
+  the other. Otherwise the field stays empty.
 - Then, for story fields still empty, it picks from the card's prose: trait words from sentences
   about the character, sentences about their past and what they want, and sentences about how
   they talk, else habits seen in the example messages. A field the card says nothing about stays
