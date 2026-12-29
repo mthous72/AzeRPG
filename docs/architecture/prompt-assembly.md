@@ -170,8 +170,9 @@ It matches English words and phrases. It misses euphemism, misspelling and other
 backs up the content limits in the prompt. Words with an everyday meaning count only in a phrase
 that settles it. On 2026-12-26 it stopped nothing in the repository's playtests, fixtures and
 bundled assets (9.5 million characters). On 2026-12-29 the broader list did the same on 14 million,
-apart from the prompt's and these documents' own sentences about sexual content. Pictures are not
-checked: a PNG card's text is read, its image is not.
+apart from the prompt's and these documents' own sentences about sexual content. This check
+reads text only: a PNG card's picture has a check of its own
+([ADR-029](../decisions/ADR-029-portrait-check.md)).
 
 ## The age gate
 
