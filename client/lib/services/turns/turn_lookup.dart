@@ -349,6 +349,11 @@ class CharacterLookup {
         ),
         _ => null,
       },
+      sleepless: (target) =>
+          sleeplessSpecies.contains(fighters[target]?.sheet?.species) ||
+          neverSleeps.contains(
+            foes.where((foe) => foe.name == target).firstOrNull?.like,
+          ),
       rules: context.engineRules,
     );
   }

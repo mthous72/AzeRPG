@@ -258,6 +258,10 @@ on anyone end with it.
 A spell cast from a higher slot, as in "with a 4th-level slot" or "at level 4", keeps that level while it is held: it does that
 level's damage each time, and holds as many targets as that level allows.
 
+Sleep takes two saving throws. A creature that fails the first can do nothing, and at the end of the next turn saves again or
+falls asleep for the rest of the minute. Damage wakes it, as does someone shaking it awake in the story, or the caster losing
+concentration. Elves, and creatures immune to Exhaustion, are not affected.
+
 For twelve of them, such as Hold Person, Web and Suggestion, the engine also rolls the target's saving throw, before the story and
 before anyone attacks. The player sees the roll and who is held. The spell ends when it holds nobody any more. With no foe on
 record, and for every other spell, the story still tells what the spell does.

@@ -215,6 +215,47 @@ MechanicalState _comeRound(
     var how = '$name is no longer $condition';
     final ability = timer.save;
     final dc = timer.dc;
+    final then = timer.then;
+    if (!over && then != null && ability != null && dc != null) {
+      // Sleep's second save: failed, the target sleeps and saves no more.
+      final rolled = rollConditionSave(
+        after,
+        ability: ability,
+        dc: dc,
+        bonus: bonus(ability),
+        seed: '$turnId:repeat:$target:$index',
+        rules: rules,
+      );
+      final engine = MechanicalStateEngine(env: env);
+      after = engine.removeCondition(
+        after,
+        condition,
+        source: engineMechanicalSource,
+        reason: rolled.saved ? 'it ended' : 'a second failed save',
+      );
+      changed = true;
+      if (rolled.saved) {
+        ended.add('$how (${rolled.roll}).');
+        continue;
+      }
+      after = engine.addCondition(
+        after,
+        then,
+        source: engineMechanicalSource,
+        reason: 'a second failed save',
+      );
+      ended.add('$name: ${rolled.roll}, failed: $then.');
+      kept.add(
+        ConditionTimer.raw({
+          for (final MapEntry(:key, :value) in timer.json.entries)
+            if (!const {'then', 'repeats', 'save', 'dc'}.contains(key))
+              key: value,
+          'condition': then,
+          if (turns != null) 'turns': turns - 1,
+        }),
+      );
+      continue;
+    }
     if (!over && timer.repeats && ability != null && dc != null) {
       final rolled = rollConditionSave(
         after,

@@ -257,6 +257,7 @@ class HoldingSpell {
     this.warier = false,
     this.count = 1,
     this.helps = false,
+    this.then,
   });
 
   /// The ability of the saving throw; empty for one that [helps].
@@ -288,7 +289,57 @@ class HoldingSpell {
 
   /// Whether it is cast to help the caster's own side, with no save.
   final bool helps;
+
+  /// The condition a second failed save puts in place of the first, at the
+  /// end of the target's next turn, as Sleep's does.
+  final String? then;
 }
+
+/// The SRD 5.2.1 creatures immune to Exhaustion, whom Sleep cannot touch
+/// (`monsters-A-Z.md`). Names only, those of the bundled monsters.
+const neverSleeps = <String>{
+  'Air Elemental',
+  'Animated Armor',
+  'Black Pudding',
+  'Clay Golem',
+  'Earth Elemental',
+  'Flesh Golem',
+  'Gargoyle',
+  'Gelatinous Cube',
+  'Ghast',
+  'Ghost',
+  'Ghoul',
+  'Gorgon',
+  'Gray Ooze',
+  'Invisible Stalker',
+  'Iron Golem',
+  'Lich',
+  'Dust Mephit',
+  'Ice Mephit',
+  'Magma Mephit',
+  'Steam Mephit',
+  'Mummy',
+  'Mummy Lord',
+  'Ochre Jelly',
+  'Shadow',
+  'Shambling Mound',
+  'Shield Guardian',
+  'Skeleton',
+  'Warhorse Skeleton',
+  'Minotaur Skeleton',
+  'Specter',
+  'Stone Golem',
+  'Water Elemental',
+  'Wight',
+  "Will-o'-Wisp",
+  'Wraith',
+  'Zombie',
+  'Ogre Zombie',
+};
+
+/// The species that magic cannot put to sleep: the elves, and the half-elf of
+/// the SRD 5.1.
+const sleeplessSpecies = {'elf', 'high-elf', 'half-elf'};
 
 /// What damage to the target does to a spell on it.
 enum SpellHarm { nothing, saves, savesWithAdvantage, ends }
@@ -371,6 +422,13 @@ const holdingSpells = <String, HoldingSpell>{
     area: true,
     harm: SpellHarm.ends,
   ),
+  'sleep': HoldingSpell(
+    'wisdom',
+    ['incapacitated'],
+    area: true,
+    harm: SpellHarm.ends,
+    then: 'unconscious',
+  ),
   'suggestion': HoldingSpell('wisdom', ['charmed'], harm: SpellHarm.ends),
   'web': HoldingSpell('dexterity', ['restrained'], area: true, stays: true),
 };
@@ -398,6 +456,7 @@ class SpellSaves {
     required this.bonus,
     this.kind,
     this.mageArmor,
+    this.sleepless,
     this.rules = EngineRules.standard,
   });
 
@@ -414,6 +473,9 @@ class SpellSaves {
   /// What Mage Armor adds to a target's armor class; null for one who wears
   /// armor or has no sheet.
   final int? Function(String target)? mageArmor;
+
+  /// Whether a target is one Sleep cannot touch.
+  final bool Function(String target)? sleepless;
   final EngineRules rules;
 }
 
@@ -654,6 +716,10 @@ class _Work {
         lines.add((key: target, text: '$spell has no effect on ${one.name}.'));
         continue;
       }
+      if (holding.then != null && (saves?.sleepless?.call(target) ?? false)) {
+        lines.add((key: target, text: '$spell has no effect on ${one.name}.'));
+        continue;
+      }
       final save = holding.helps
           ? null
           : rollConditionSave(
@@ -704,7 +770,9 @@ class _Work {
             'from': condition == 'charmed' ? now[caster]!.name : spell,
             if (!holding.helps) 'save': holding.save,
             if (!holding.helps) 'dc': dc,
-            if (index == 0 && holding.repeats) 'repeats': true,
+            if (index == 0 && (holding.repeats || holding.then != null))
+              'repeats': true,
+            if (index == 0) 'then': ?holding.then,
             'until': ?until,
             if (until == null) 'turns': minuteTurns,
             'since': turnId,
@@ -743,11 +811,18 @@ class _Work {
         if (timers.isEmpty) continue;
         if (timers.any(
           (timer) =>
-              timer.condition == holding.conditions.first &&
+              (timer.condition == holding.conditions.first ||
+                  timer.condition == holding.then) &&
               one.state.conditions.any((text) => timesCondition(timer, text)),
         )) {
-          // Bless stays on the fallen, whose death saves it helps.
-          holds = holds || holding.helps || !isDown(one.state);
+          // Bless stays on the fallen, whose death saves it helps, and one
+          // asleep is down and still under Sleep.
+          holds =
+              holds ||
+              holding.helps ||
+              (holding.then != null
+                  ? one.state.hitPointsCurrent != 0
+                  : !isDown(one.state));
         } else {
           lift(of, on: on);
         }
