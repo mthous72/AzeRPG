@@ -860,6 +860,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
           (advanced) => CharacterLibraryPage(
             library: services.characterLibrary,
             cardCharacters: services.cardCharacters,
+            starters: services.starterCharacters,
             saveFile: widget.saveBundle,
             campaignStore: services.campaignStore,
             generator: services.characterGenerator,

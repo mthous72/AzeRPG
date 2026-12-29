@@ -56,6 +56,8 @@ flutter:
     - assets/srd/monsters.json
     - assets/srd/spell_damage.json
     - assets/starter_quests/starter_quests.json
+    # Character Card V3 files written for AzeRPG, and their index.
+    - assets/starter_characters/
     # Hand-written release lines for the what's-new card (#937).
     - assets/whats_new/whats_new.json
     # Free inference providers and models (#443), CC BY 4.0, from Awesome

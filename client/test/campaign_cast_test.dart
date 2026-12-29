@@ -1128,6 +1128,21 @@ void main() {
       );
     });
 
+    testWidgets('Add NPC lists the starter characters last', (tester) async {
+      final database = (await tester.runAsync(seeded))!;
+      const starter = 'starter-character-npc-amara-okafor';
+      await database.put('characters', starter, npc(starter, 'Amara'));
+      await database.put('characters', 'zed', npc('zed', 'Zed'));
+      await open(tester, database);
+
+      await tester.tap(find.byKey(const Key('cast-add')));
+      await tester.pumpAndSettle();
+      double top(String key) => tester.getTopLeft(find.byKey(Key(key))).dy;
+      final heading = top('picker-heading-Starter characters');
+      expect(top('cast-candidate-zed'), lessThan(heading));
+      expect(top('cast-candidate-$starter'), greaterThan(heading));
+    });
+
     testWidgets('Add NPC searches the saved NPCs (#561)', (tester) async {
       final database = (await tester.runAsync(seeded))!;
       await database.put('characters', 'cora', npc('cora', 'Cora'));

@@ -9,6 +9,7 @@ import '../services/campaigns/campaign_cast_service.dart';
 import '../services/characters/character_card.dart';
 import '../services/characters/character_import_service.dart';
 import '../services/user_messages.dart';
+import '../services/starter_characters/starter_character_ids.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'campaign_character_editing.dart';
@@ -121,7 +122,14 @@ class _CampaignCastPageState extends State<CampaignCastPage>
         },
         rebuildOn: favorites,
         sectionOf: (candidate) =>
-            favoriteSection(candidate, view.candidates, isFavorite, 'All NPCs'),
+            isStarterCharacterId(candidate.id) && !isFavorite(candidate)
+            ? starterCharactersHeading
+            : favoriteSection(
+                candidate,
+                view.candidates,
+                isFavorite,
+                'All NPCs',
+              ),
         leadingRow: (context) => ListTile(
           key: const Key('cast-new'),
           title: const Text('Create a new NPC'),

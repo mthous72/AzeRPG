@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "characters": [
+    {
+      "slug": "brunna-ashkettle",
+      "kind": "adventure",
+      "summary": "A dwarf battle-cook and cleric who believes no war was ever won on an empty stomach."
+    },
+    {
+      "slug": "pip-underbough",
+      "kind": "adventure",
+      "summary": "A first-level halfling thief who stole one thing too important to give back."
+    },
+    {
+      "slug": "ozren-vask",
+      "kind": "adventure",
+      "summary": "A soft-spoken orc paladin who deserted a cruel war and swore to protect whoever is left."
+    },
+    {
+      "slug": "ilvaris-quill",
+      "kind": "adventure",
+      "summary": "An elven archivist-mage with a perfect memory and one missing year."
+    },
+    {
+      "slug": "sable-marrowick",
+      "kind": "adventure",
+      "summary": "A tiefling bard thrown out of a temple choir, now singing the secrets it wanted kept."
+    },
+    {
+      "slug": "hesper-gale",
+      "kind": "adventure",
+      "summary": "A retired human berserker who would much rather be knitting, and is about to be interrupted."
+    },
+    {
+      "slug": "amara-okafor",
+      "kind": "relationship",
+      "summary": "A Nigerian-British clock restorer who can fix anything except her own schedule. Strangers to start."
+    },
+    {
+      "slug": "mateo-quispe",
+      "kind": "relationship",
+      "summary": "A Peruvian mountain guide with a carbon-fibre leg and no patience for tourists. A wary start."
+    },
+    {
+      "slug": "linh-dao",
+      "kind": "relationship",
+      "summary": "A Vietnamese-American baker, hard of hearing and highly competitive. Your rival across the street."
+    },
+    {
+      "slug": "callum-reid",
+      "kind": "relationship",
+      "summary": "A Scottish firefighter turned guitar-maker, widowed and slowly finding the music again. Friendly neighbours."
+    },
+    {
+      "slug": "noor-haddad",
+      "kind": "relationship",
+      "summary": "A Lebanese astronomer with vitiligo and a telescope, and the pen pal you are finally meeting."
+    },
+    {
+      "slug": "wren-yazzie",
+      "kind": "relationship",
+      "summary": "A Diné game designer and synth tinkerer who uses a wheelchair, and your oldest friend."
+    },
+    {
+      "slug": "dev-raghunathan",
+      "kind": "relationship",
+      "summary": "An Indian night-shift vet with a stammer, a soft heart and a kitten that needs a home. Strangers."
+    },
+    {
+      "slug": "tavita-leota",
+      "kind": "relationship",
+      "summary": "A Samoan ex-rugby prop turned florist who needs a pretend date for his cousin's wedding."
+    },
+    {
+      "slug": "ottilie-mensah",
+      "kind": "relationship",
+      "summary": "A German-Ghanaian costume designer and trans woman, and the old friend you fell out with ten years ago."
+    }
+  ]
+}
