@@ -59,6 +59,7 @@ import 'characters_hub_page.dart';
 import 'places_page.dart';
 import 'widgets/characters_view.dart';
 import 'widgets/messages.dart';
+import 'widgets/play/shop.dart';
 import 'widgets/play/campaign_settings_sheet.dart';
 import 'widgets/play/composer.dart';
 import 'widgets/play/death_note.dart';
@@ -1147,6 +1148,14 @@ class _ConversationPageState extends State<ConversationPage>
     _input.value = draft;
   }
 
+  void _openShop() => unawaited(
+    showDialog<void>(
+      context: context,
+      builder: (_) =>
+          ShopDialog(shop: () => _controller.shop, onTrade: _controller.trade),
+    ),
+  );
+
   void _send() {
     if (_readiness.connected == false) return;
     if (_controller.send(_input.text)) {
@@ -1734,6 +1743,14 @@ class _ConversationPageState extends State<ConversationPage>
       ),
       _ => null,
     },
+    shopButton: controller.shop == null
+        ? null
+        : IconButton(
+            key: const Key('shop-button'),
+            tooltip: 'Buy and sell',
+            icon: const Icon(Icons.storefront_outlined),
+            onPressed: controller.canSend ? _openShop : null,
+          ),
     useTag: switch ((controller.uses, controller.picked)) {
       (final menu?, final use?) => UseTag(
         menu: menu,

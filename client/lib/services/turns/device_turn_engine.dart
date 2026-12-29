@@ -3905,6 +3905,43 @@ class DeviceTurnEngine {
     return result;
   }
 
+  /// The shop as the player of [context] finds it (#1344), or null when
+  /// there is none: in a story without their mechanics, in a fight, and for
+  /// the dead. With [buy], an item's key, or [sell], a carried item's name,
+  /// that is done first and saved.
+  Future<ShopView?> shop(
+    TurnContext context, {
+    bool fighting = false,
+    String? buy,
+    String? sell,
+  }) async {
+    final user = context.user;
+    if (fighting ||
+        context.narrative ||
+        context.campaign.isGameMaster ||
+        user == null) {
+      return null;
+    }
+    final rules = await orNull(() => _look(context).srdRules());
+    if (rules == null) return null;
+    final player = await _look(context).characterOf(user);
+    if (isDead(player.state)) return null;
+    var state = player.state;
+    if (buy != null) {
+      final item = rules.item(buy);
+      if (item != null && item.costGp > 0) state = buyItem(state, item);
+    }
+    if (sell != null) state = sellItem(state, rules.items, sell);
+    if (!identical(state, player.state)) {
+      await _store.engineState.saveMechanicalState(
+        context.campaign.id,
+        user.id,
+        state,
+      );
+    }
+    return shopView(state, rules.items);
+  }
+
   /// What the player of [context] can use before a turn, and who else it can
   /// be for, or null when there is nothing to pick from (#1317).
   Future<UseMenu?> useMenu(

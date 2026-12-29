@@ -3,6 +3,7 @@ import '../../engine/engine.dart'
         TurnPrompt,
         TurnReply,
         ItemUse,
+        ShopView,
         UseMenu,
         knownTurnProposalTypes,
         locationProposal,
@@ -575,6 +576,16 @@ abstract interface class UsesProvider {
 
   /// What the turn [turnId] uses, or nothing with null.
   void chooseUse(String turnId, ItemUse? use);
+}
+
+/// A provider whose campaigns have a shop (#1344).
+abstract interface class ShopProvider {
+  /// The campaign's shop, or null when there is none now.
+  Future<ShopView?> loadShop(String campaignId);
+
+  /// Buys [buy], an item's key, or sells one [sell], a carried item's name,
+  /// and gives the shop as it then is. Throws when it cannot be done.
+  Future<ShopView?> shopTrade(String campaignId, {String? buy, String? sell});
 }
 
 /// Where one provider mode's turns are generated and kept.
