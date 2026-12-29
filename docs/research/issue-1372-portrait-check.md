@@ -76,6 +76,9 @@ Also compared: deepghs/anime_rating (17 MB) together with Marqo's refused 5% of 
 the swimwear; AdamCodd's vit-base-nsfw-detector scored a low-cut dress at 87%; NudeNet's 12 MB detector missed most of the
 last two groups.
 
+On small catalogue photos (ashraq/fashion-product-images-small), JoyTag refused 64 of 80 of underwear and
+1 of 80 of shirts and tops. Marqo's refused 32% and none of 120 each.
+
 Of eight character portraits, JoyTag allowed the six that should be, of which Marqo's refused three, and
 refused one in lingerie. The eighth, a very low neckline with the nipples covered, is allowed.
 
