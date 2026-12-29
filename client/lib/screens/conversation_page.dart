@@ -1200,8 +1200,7 @@ class _ConversationPageState extends State<ConversationPage>
     if (chosen == null || !mounted) return;
     final problem = await _controller.playAs(chosen);
     if (problem != null && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(problem)));
+      context.showMessage(problem);
     }
   }
 
