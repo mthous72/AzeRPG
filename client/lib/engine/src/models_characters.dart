@@ -63,10 +63,13 @@ class ConditionTimer extends EngineModel {
       _nullable('ac', IntType(ge: 0)),
       // Whether damage ends it, as it does Charm Person's (#1134).
       _nullable('ends_on_harm', const BoolType()),
+      // What a failed repeat save puts in the condition's place (#1134).
+      _nullable('then', _someText),
     ],
     omittedWhenNull: const {
       'ac',
       'ends_on_harm',
+      'then',
       'from',
       'save',
       'dc',
@@ -82,6 +85,8 @@ class ConditionTimer extends EngineModel {
   int? get armorBonus => json['ac'] as int?;
 
   bool get endsOnHarm => json['ends_on_harm'] == true;
+
+  String? get then => json['then'] as String?;
 
   /// Who or what caused it, by name.
   String? get from => json['from'] as String?;
