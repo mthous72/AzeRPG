@@ -861,6 +861,9 @@ MechanicalResult applyMechanicalProposals(
   // (#1119).
   bool fightPaysExperience = false,
   bool fightPaysCoin = false,
+  // A finished beat pays coin, so the story's gift of it is passed over, and
+  // what a sale brings is not (#1345).
+  bool questPaysCoin = false,
   // Limit what the story awards, and hold a purchase or sale of one of
   // [priced] to its price (#1122). Off for what the engine itself pays.
   bool limits = false,
@@ -1225,6 +1228,13 @@ MechanicalResult applyMechanicalProposals(
             item.change == goldChangedChange &&
             item.target == MechanicalTarget.player &&
             item.amount > 0) {
+          return false;
+        }
+        if (questPaysCoin &&
+            item.change == goldChangedChange &&
+            item.target == MechanicalTarget.player &&
+            item.amount > 0 &&
+            !trade.sale) {
           return false;
         }
         if (item.change == goldChangedChange &&
