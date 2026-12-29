@@ -404,6 +404,54 @@ void main() {
     },
   );
 
+  test('initiative gives a barbarian their Rage back (#1376)', () async {
+    await start();
+    await EncountersStore(database).request(campaignId, on: false);
+    final card = (await database.get('characters', 'user-$campaignId'))!;
+    await database.put('characters', 'user-$campaignId', {
+      ...card,
+      'extensions': {
+        ...card['extensions'] as Map,
+        characterSheetKey: srd
+            .sheet(
+              cls: 'barbarian',
+              subclass: 'path-of-the-berserker',
+              level: 15,
+            )
+            .toJson(),
+      },
+    });
+    final states = EngineStateStore(database);
+    await states.saveMechanicalState(
+      campaignId,
+      'user-$campaignId',
+      MechanicalState.validate({
+        'hit_points_current': 100,
+        'hit_points_maximum': 100,
+        'resources': {'rage': 5, 'persistent_rage': 1},
+        'resources_spent': {'rage': 5},
+      }, const EngineEnv()),
+    );
+    await play([reply()]);
+    final trace = await play([
+      plan(
+        const [],
+        foes: [
+          {'name': 'Bandit', 'like': 'Bandit'},
+        ],
+      ),
+      reply(),
+    ], checks: true);
+    expect(trace.foes, 1);
+    final after = (await states.mechanicalState(
+      campaignId,
+      'user-$campaignId',
+    ))!;
+    expect(after.remainingResources['rage'], 5);
+    expect(after.remainingResources['persistent_rage'], 0);
+    expect(sent(1), contains('Persistent Rage'));
+  });
+
   test('arrows are spent once, and half come back after (#1135)', () async {
     await start();
     await EncountersStore(database).request(campaignId, on: false);

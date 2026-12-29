@@ -1203,14 +1203,28 @@ class DeviceTurnEngine {
           key,
     };
     // Each takes their place in the order as they come into the fight (#1116).
+    // What initiative gives back, as told (#1376).
+    final refilled = <String>[];
+    final refills = <String, CharacterSheet?>{};
     Future<Fight?> inOrder(Fight? now) async {
       if (now == null || now.standing.isEmpty || loaded == null) return now;
       final fighters = await _look(context).fightersOf(people);
       final rules = await _look(context).srdRules();
-      return rollInitiative(now, {
+      final ordered = rollInitiative(now, {
         for (final MapEntry(:key, :value) in people.entries)
           value.name: initiativeBonusOf(fighters[key]!, rules),
       }, turnId: turnId);
+      for (final key in people.keys.toList()) {
+        final name = people[key]!.name;
+        if (now.initiative.containsKey(name)) continue;
+        final back = restoredOnInitiative(people[key]!, fighters[key]?.sheet);
+        if (back.lines.isEmpty) continue;
+        people[key] = people[key]!.withState(back.state);
+        touched.add(key);
+        refilled.addAll(back.lines);
+        refills[key] = fighters[key]?.sheet;
+      }
+      return ordered;
     }
 
     fight = await inOrder(fight);
@@ -1321,13 +1335,24 @@ class DeviceTurnEngine {
       );
     }
     if (encounter?.encounter case final met?) {
+      final told = {...refills.keys};
       fight = await inOrder(fightJoinedBy(fight, met, taken: taken));
+      // The round is made up already, so it takes the encounter's too.
+      for (final MapEntry(:key, value: sheet) in refills.entries) {
+        if (told.contains(key)) continue;
+        if (round.characters[key] case final one?) {
+          round.characters[key] = one.withState(
+            restoredOnInitiative(one, sheet).state,
+          );
+          round.changed.add(key);
+        }
+      }
     }
     return FightTurn(
       before: before,
       fight: fight,
       round: round,
-      gear: dressed.lines,
+      gear: [...dressed.lines, ...refilled],
       inspired: gifts.lines,
       inspirationGiven: gifts.given,
       inspiredBy: {

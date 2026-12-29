@@ -9,7 +9,8 @@ import 'dart:math' as math;
 
 import 'character_sheet.dart';
 import 'class_resources.dart';
-import 'held_bonuses.dart' show bardicInspirationResource;
+import 'held_bonuses.dart' show bardLevelOf, bardicInspirationResource;
+import 'death_saves.dart' show isDead;
 import 'models.dart';
 import 'rests.dart';
 import 'sheet_derivation.dart'
@@ -38,6 +39,48 @@ typedef _Feature = ({
   /// Whether a short rest brings it, with nothing more said.
   bool onShortRest,
 });
+
+/// The level a bard's uses are topped up at on initiative.
+const _superiorInspirationLevel = 18;
+
+/// [who] as rolling initiative leaves them (#1376, SRD 5.2.1
+/// `classes.md`), and what to tell of it. Superior Inspiration tops Bardic
+/// Inspiration up to two uses. Persistent Rage gives every Rage back, once
+/// until a long rest; it may be passed up, so it waits until none is left.
+({MechanicalState state, List<String> lines}) restoredOnInitiative(
+  MechanicalCharacter who,
+  CharacterSheet? sheet,
+) {
+  var state = who.state;
+  final lines = <String>[];
+  if (sheet == null || isDead(state)) return (state: state, lines: lines);
+  if (bardLevelOf(sheet) >= _superiorInspirationLevel) {
+    final most = state.resources[bardicInspirationResource] ?? 0;
+    final left = state.remainingResources[bardicInspirationResource] ?? 0;
+    final short = math.min(2, most) - left;
+    if (short > 0) {
+      state = restoreResource(state, bardicInspirationResource, short);
+      lines.add(
+        '${who.name} regains '
+        '${resourceWords(bardicInspirationResource, short)} '
+        '(Superior Inspiration).',
+      );
+    }
+  }
+  // The counter is only there for a barbarian of level 15.
+  final rages = state.resourcesSpent[rageResource] ?? 0;
+  if (rages > 0 &&
+      (state.remainingResources[rageResource] ?? 0) == 0 &&
+      (state.remainingResources[persistentRageResource] ?? 0) > 0) {
+    state = spendResource(
+      restoreResource(state, rageResource, rages),
+      persistentRageResource,
+      1,
+    );
+    lines.add('${who.name} regains every use of Rage (Persistent Rage).');
+  }
+  return (state: state, lines: lines);
+}
 
 /// The features of [sheet] that give [key] back.
 List<_Feature> _features(

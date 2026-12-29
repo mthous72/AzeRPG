@@ -158,6 +158,30 @@ void main() {
     expect(spent(result, 'luck_stones'), 1);
   });
 
+  test('initiative tops up Superior Inspiration to two', () {
+    final bard = one({'bardic_inspiration': 4}, {'bardic_inspiration': 4});
+    final back = restoredOnInitiative(bard, sheet('bard', 18));
+    expect(back.state.remainingResources['bardic_inspiration'], 2);
+    expect(back.lines.single, contains('Superior Inspiration'));
+    expect(restoredOnInitiative(bard, sheet('bard', 17)).lines, isEmpty);
+  });
+
+  test('Persistent Rage waits for the last Rage, and works once', () {
+    final barbarian = sheet('barbarian', 15);
+    final some = one({'rage': 5, 'persistent_rage': 1}, {'rage': 4});
+    expect(restoredOnInitiative(some, barbarian).lines, isEmpty);
+    final none = one({'rage': 5, 'persistent_rage': 1}, {'rage': 5});
+    final back = restoredOnInitiative(none, barbarian);
+    expect(back.state.remainingResources['rage'], 5);
+    expect(back.state.remainingResources['persistent_rage'], 0);
+    final used = one(
+      {'rage': 5, 'persistent_rage': 1},
+      {'rage': 5, 'persistent_rage': 1},
+    );
+    expect(restoredOnInitiative(used, barbarian).lines, isEmpty);
+    expect(classResourcesOf(barbarian)['persistent_rage'], 1);
+  });
+
   test('a sheet counts the features', () {
     expect(classResourcesOf(wizard)['arcane_recovery'], 1);
     expect(classResourcesOf(sheet('warlock', 2))['magical_cunning'], 1);
