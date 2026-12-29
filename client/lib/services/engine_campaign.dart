@@ -125,6 +125,28 @@ String? campaignRelationshipPartner(Map<String, dynamic>? campaign) {
       : null;
 }
 
+/// The key of a player relationship campaign's row that names the other
+/// NPCs followed besides the primary one (#1158), by character ID. The
+/// device's own, like [playStyleKey].
+const followedNpcIdsKey = 'followed_npc_ids';
+
+/// The NPCs [campaign] follows besides its primary NPC (#1158): those of its
+/// cast it names, at most [maxFollowedNpcs], in a player's relationship
+/// campaign. Empty for any other.
+List<String> followedNpcIds(Map<String, dynamic>? campaign) {
+  final stored = campaign?[followedNpcIdsKey];
+  if (stored is! List ||
+      isGameMasterStory(campaign) ||
+      campaignTypeOf(campaign) != CampaignType.relationship) {
+    return const [];
+  }
+  final others = additionalNpcIds(campaign);
+  return [
+    for (final id in {...stored.whereType<String>()})
+      if (id != campaign?['primary_npc_id'] && others.contains(id)) id,
+  ].take(maxFollowedNpcs).toList();
+}
+
 /// The key of a campaign row that lists its other NPCs, by character ID.
 /// The row is the device's own shape: the engine's campaign has only its
 /// two characters, and reads this list through [additionalNpcIds].

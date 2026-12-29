@@ -4,7 +4,10 @@ import '../../engine/engine.dart'
         MechanicalState,
         PlayStyle,
         campaignMechanicalState,
-        maxCampaignNpcs;
+        CampaignType,
+        isMinor,
+        maxCampaignNpcs,
+        maxFollowedNpcs;
 import '../character_generator.dart';
 import '../characters/card_character_service.dart';
 import '../characters/card_repair.dart';
@@ -85,7 +88,16 @@ class CampaignCast {
     this.candidates = const [],
     this.narrative = false,
     this.hasPrimaryNpc = true,
+    this.canFollow = false,
+    this.followed = const [],
   });
+
+  /// Whether this campaign can follow how other NPCs feel (#1158): a
+  /// player's relationship campaign with a main NPC.
+  final bool canFollow;
+
+  /// The other NPCs it follows, by character ID.
+  final List<String> followed;
 
   /// Whether the campaign has a primary NPC. A simple-mode campaign may
   /// have none (#432).
@@ -249,10 +261,47 @@ class CampaignCastService {
       members: members,
       candidates: candidates,
       narrative: narrative,
+      canFollow:
+          !isGameMasterStory(campaign) &&
+          campaignTypeOf(campaign) == CampaignType.relationship,
+      followed: followedNpcIds(campaign),
       hasPrimaryNpc:
           campaign['primary_npc_id'] != null &&
           campaign['primary_npc_id'] != '',
     );
+  }
+
+  /// Follows how [characterId], one of the campaign's other NPCs, feels
+  /// about the player character, or stops (#1158). A child is not followed,
+  /// and at most [maxFollowedNpcs] are.
+  Future<void> follow(
+    String campaignId,
+    String characterId, {
+    required bool following,
+  }) async {
+    if (following) {
+      final campaign = await _campaign(campaignId);
+      final card = await cards.cardIn(campaign, characterId);
+      if (card != null && isMinor(card)) {
+        throw const CastException('A child cannot be followed.');
+      }
+    }
+    await _rows.update(campaignId, (campaign) {
+      final ids = [
+        for (final id in followedNpcIds(campaign))
+          if (id != characterId) id,
+        if (following && additionalNpcIds(campaign).contains(characterId))
+          characterId,
+      ];
+      if (ids.length > maxFollowedNpcs) {
+        throw const CastException(
+          'A campaign can follow two characters besides the main NPC.',
+        );
+      }
+      final changed = {...campaign}..remove(followedNpcIdsKey);
+      if (ids.isNotEmpty) changed[followedNpcIdsKey] = ids;
+      return changed;
+    }, notFound: _notFound);
   }
 
   /// Adds the saved NPC [characterId] to [campaignId]'s other NPCs; one

@@ -724,6 +724,14 @@ class DeviceTurnEngine {
           _ => null,
         },
         partnerState: await _partnerState(context, facts),
+        followed: [
+          for (final other in _followed(context))
+            (
+              name: other.name,
+              score: _factScore(facts, other.id, context.user!.id),
+              state: await _feelingState(context, other, context.user!, facts),
+            ),
+        ],
         // The device's own settings: house rules (#670), content limits.
         houseRules: houseRulesText(context.houseRules),
         whosThere: sceneText(
@@ -2430,47 +2438,70 @@ class DeviceTurnEngine {
     final turn = applied.turn;
     final npcIds = turn.appliedUpdateIds;
     final advance = await _advance(turn, beatId);
-    // A game master pair's second feeling is limited and kept as the first
-    // is (#783, #1046, #1159); the fact then records the limited score.
-    final partner = context.partner;
-    final primary = context.npc;
-    var factTurn = turn;
-    NpcState? partnerBefore;
-    NpcState partnerFrom() =>
-        partnerBefore ?? NpcState.validate({'character_id': partner!.id}, env);
-    NpcState partnerAfter(Set<String>? only) => partnerFeelingAfter(
-      turn,
-      partnerFrom(),
-      partner: partner!,
-      primary: primary!,
-      step: RelationshipPace.step(context.relationshipPace),
-      rise: RelationshipPace.rise(context.relationshipPace),
-      only: only,
-      env: env,
-    );
+    // The feelings kept with a history besides the primary NPC's: a game
+    // master pair's second (#783, #1159) and each followed character's
+    // (#1158). Each is limited as the first is; the fact then records the
+    // limited score.
+    final step = RelationshipPace.step(context.relationshipPace);
+    final rise = RelationshipPace.rise(context.relationshipPace);
+    final followed = _followed(context);
     final pair =
         context.relationship &&
         context.user == null &&
-        partner != null &&
-        primary != null;
-    if (pair) {
-      partnerBefore = await _partnerState(
-        context,
-        await _store.engineState.campaignFacts(context.id, env: env),
+        context.partner != null &&
+        context.npc != null;
+    final feelings = <(Character, Character)>[
+      if (pair) (context.partner!, context.npc!),
+      for (final other in followed) (other, context.user!),
+    ];
+    var factTurn = turn;
+    final before = <String, NpcState>{};
+    NpcState after(Character from, Character to, Set<String>? only) =>
+        partnerFeelingAfter(
+          turn,
+          before[from.id]!,
+          partner: from,
+          primary: to,
+          step: step,
+          rise: rise,
+          only: only,
+          env: env,
+        );
+    if (feelings.isNotEmpty) {
+      final known = await _store.engineState.campaignFacts(
+        context.id,
+        env: env,
       );
-      factTurn = withPartnerFeeling(
-        turn,
-        partnerAfter(null),
-        partner: partner,
-        primary: primary,
-      );
+      // What the followed and the primary NPC feel about each other.
+      if (followed.isNotEmpty) {
+        factTurn = withCappedFeelings(
+          factTurn,
+          [context.npc!, ...followed],
+          known,
+          step: step,
+          rise: rise,
+        );
+      }
+      for (final (from, to) in feelings) {
+        before[from.id] =
+            await _feelingState(context, from, to, known) ??
+            NpcState.validate({'character_id': from.id}, env);
+        factTurn = withPartnerFeeling(
+          factTurn,
+          after(from, to, null),
+          partner: from,
+          primary: to,
+        );
+      }
     }
     final (facts, names) = await _facts(context, factTurn);
-    final partnerKept = pair ? partnerAfter({...facts.appliedIds}) : null;
-    final partnerMoved =
-        partnerKept != null &&
-        partnerKept.updateHistory.length >
-            (partnerBefore?.updateHistory.length ?? 0);
+    final moved = <({Character from, Character to, NpcState state})>[];
+    for (final (from, to) in feelings) {
+      final state = after(from, to, {...facts.appliedIds});
+      if (state.updateHistory.length > before[from.id]!.updateHistory.length) {
+        moved.add((from: from, to: to, state: state));
+      }
+    }
     // New places ask the player first only when the campaign says so and
     // the device shows the map (#804).
     final ask =
@@ -2566,8 +2597,9 @@ class DeviceTurnEngine {
         (npcIds.isNotEmpty &&
             relationship &&
             _milestone(context, applied.campaign.primaryNpcState)) ||
-        (partnerMoved &&
-            isRelationshipMilestone(partnerBefore, partnerKept, primary!.name));
+        moved.any(
+          (m) => isRelationshipMilestone(before[m.from.id], m.state, m.to.name),
+        );
     final danger = encounter == null ? null : sceneDangerAfter(encounter);
     final fought = played == null
         ? null
@@ -2794,7 +2826,7 @@ class DeviceTurnEngine {
           campaign.id,
           applied.campaign.primaryNpcState!,
         ),
-      if (partnerMoved) EngineStateStore.npcStateRow(campaign.id, partnerKept),
+      for (final m in moved) EngineStateStore.npcStateRow(campaign.id, m.state),
       if (advance != null && advance.changed)
         EngineStateStore.outlineRow(advance.outline),
       for (final target in mechanics?.changed ?? const <String>{})
@@ -3055,6 +3087,35 @@ class DeviceTurnEngine {
   /// How the second NPC of a game master relationship story feels about the
   /// first, with its history (#1159), agreeing with their relationship fact;
   /// null for any other campaign, or before either has said anything.
+  Future<NpcState?> _feelingState(
+    TurnContext context,
+    Character from,
+    Character to,
+    Iterable<CampaignFact> facts,
+  ) async => syncedFeeling(
+    await _store.engineState.npcState(context.id, from.id),
+    from.id,
+    to.name,
+    _factScore(facts, from.id, to.id),
+    env: env,
+  );
+
+  /// The characters [context]'s campaign follows besides its primary NPC
+  /// (#1158). A child is never followed.
+  List<Character> _followed(TurnContext context) {
+    if (!context.relationship || context.user == null || context.npc == null) {
+      return const [];
+    }
+    final ids = followedNpcIds(context.row);
+    final children = {for (final child in context.ages.minors) child.id};
+    return [
+      for (final other in context.cast)
+        if (ids.contains(other.character.id) &&
+            !children.contains(other.character.id))
+          other.character,
+    ];
+  }
+
   Future<NpcState?> _partnerState(
     TurnContext context,
     Iterable<CampaignFact> facts,
@@ -3067,13 +3128,7 @@ class DeviceTurnEngine {
         partner == null) {
       return null;
     }
-    return syncedFeeling(
-      await _store.engineState.npcState(context.id, partner.id),
-      partner.id,
-      npc.name,
-      _factScore(facts, partner.id, npc.id),
-      env: env,
-    );
+    return _feelingState(context, partner, npc, facts);
   }
 
   Future<(FactChanges, Map<String, String>)> _facts(
@@ -4045,6 +4100,7 @@ class DeviceTurnEngine {
     final relationship = [
       ?await _relationshipStatus(context),
       ...await _pairStatus(context),
+      ...await _followedStatus(context),
     ];
     if (context.narrative) return relationship;
     final mechanics = await _mechanicsStatus(context);
@@ -4080,6 +4136,44 @@ class DeviceTurnEngine {
         ),
       );
     });
+  }
+
+  /// A line for each followed character (#1158): how they feel about the
+  /// player character, and how the last turn moved it.
+  Future<List<String>> _followedStatus(TurnContext context) async {
+    final followed = _followed(context);
+    if (followed.isEmpty) return const [];
+    return await orNull(() async {
+          final turns = await _store.listTurns(context.id);
+          int sequence(Map<String, dynamic> row) =>
+              row['sequence'] is num ? (row['sequence'] as num).toInt() : 0;
+          turns.sort((a, b) => sequence(a).compareTo(sequence(b)));
+          final lastIds = turns.isEmpty
+              ? const <String>[]
+              : [
+                  for (final id
+                      in turns.last['applied_update_ids'] is List
+                          ? turns.last['applied_update_ids'] as List
+                          : const [])
+                    if (id is String) id,
+                ];
+          final facts = await _store.engineState.campaignFacts(
+            context.id,
+            env: env,
+          );
+          return [
+            for (final other in followed)
+              relationshipStatusLine(
+                other.name,
+                lastRelationshipMove(
+                  await _feelingState(context, other, context.user!, facts),
+                  context.user!.name,
+                  lastIds,
+                ),
+              ),
+          ];
+        }) ??
+        const [];
   }
 
   /// What each of [npcs] gives a check to sway them, by name; those who are

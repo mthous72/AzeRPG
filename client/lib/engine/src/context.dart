@@ -6,6 +6,7 @@ import 'campaign_facts.dart';
 import 'content_limits.dart';
 import 'continuity_warnings.dart';
 import 'errors.dart';
+import 'followed.dart';
 import 'house_rules.dart';
 import 'location_proposals.dart';
 import 'models.dart';
@@ -521,6 +522,7 @@ LoadedCampaignContext loadCampaignContext({
   String relationshipStart = RelationshipBand.uncertain,
   double? partnerScore,
   NpcState? partnerState,
+  List<FollowedFeeling> followed = const [],
   String relationshipPace = RelationshipPace.steady,
   bool arcEnding = false,
   bool raisePursuit = false,
@@ -608,6 +610,21 @@ LoadedCampaignContext loadCampaignContext({
           primary != null &&
           RelationshipPace.instructions(relationshipPace).isNotEmpty)
         RelationshipPace.instructions(relationshipPace),
+      // More characters the player follows (#1158).
+      if (relationship &&
+          primary != null &&
+          user != null &&
+          followed.isNotEmpty) ...[
+        followedInstructions([
+          for (final other in followed) other.name,
+        ], user.name),
+        for (final other in followed)
+          followedScoreContract(other.name, user.name),
+        followedBetweenContract([
+          primary.name,
+          for (final other in followed) other.name,
+        ]),
+      ],
       if (npcActivity && primary != null) npcActivityContract,
       if (campaignFacts) campaignFactsContract,
       if (locations) locationContract,
@@ -654,6 +671,8 @@ LoadedCampaignContext loadCampaignContext({
             )
             case final recent when recent.isNotEmpty)
           recent,
+      if (relationship && primary != null && user != null)
+        ...followedNowInstructions(followed, user.name),
       if (pair) ...[
         relationshipNowInstructions(
           primary.name,
