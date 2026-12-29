@@ -229,6 +229,41 @@ void main() {
       expect(await service.offer(_id), isNull);
     });
 
+    Future<CharacterSheet> companion() async {
+      final cast = await CampaignCharactersService(
+        database,
+        rules: () async => loadSrdRules(),
+      ).load(_id);
+      return cast.characters.singleWhere((c) => c.id == 'npc-$_id').sheet!;
+    }
+
+    test('the main NPC with a sheet levels with the player', () async {
+      final row = (await database.get('characters', 'npc-$_id'))!;
+      await database.put('characters', 'npc-$_id', {
+        ...row,
+        'extensions': {
+          ...row['extensions'] as Map,
+          characterSheetKey: sheetJson(
+            level: 3,
+            subclass: 'champion',
+            improvements: const {},
+          ),
+        },
+      });
+
+      final raised = await service.levelCompanions(_id);
+
+      expect(raised.single.level, 4);
+      final sheet = await companion();
+      expect(sheet.level, 4);
+      // The two new points are spent.
+      expect(sheet.improvements.values.fold(0, (a, b) => a + b), 2);
+    });
+
+    test('a companion without a sheet is left alone', () async {
+      expect(await service.levelCompanions(_id), isEmpty);
+    });
+
     test('offers nothing at level 20', () async {
       await givePlayerSheet(20);
       await finishActs({0});
