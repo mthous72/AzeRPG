@@ -8,9 +8,13 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:azerpg_client/services/model_names.dart';
+import 'package:crypto/crypto.dart';
+
+import 'portrait_model.dart' show portraitModelSha256;
 
 const providersAsset = 'assets/providers/free-providers.json';
 const whatsNewAsset = 'assets/whats_new/whats_new.json';
+const portraitModelAsset = 'assets/portrait_check/model.onnx';
 
 final _explicitFeature = RegExp(
   'explicit mode|heat level|nsfw',
@@ -90,15 +94,24 @@ final reportAddressPattern = RegExp(
 );
 
 /// What is wrong with the app bundle or APK [bytes]; empty when it may go to
-/// Google Play.
-List<String> bundleProblems(Uint8List bytes) {
+/// Google Play. [modelSha256] is the portrait check's model (#1372), without
+/// which the app would keep no portraits.
+List<String> bundleProblems(
+  Uint8List bytes, {
+  String modelSha256 = portraitModelSha256,
+}) {
   final problems = <String>[];
   var code = 0;
+  var model = false;
   for (final file in ZipDecoder().decodeBytes(bytes)) {
     if (!file.isFile) continue;
     final content = file.readBytes();
     if (content == null) {
       problems.add('${file.name}: could not be read');
+      continue;
+    }
+    if (file.name.endsWith('/$portraitModelAsset')) {
+      model = '${sha256.convert(content)}' == modelSha256;
       continue;
     }
     final text = _searchable(content);
@@ -119,6 +132,7 @@ List<String> bundleProblems(Uint8List bytes) {
       }
     }
   }
+  if (!model) problems.add('The model that checks portraits is not in it');
   if (code == 0) problems.add('No compiled app code (libapp.so) was found');
   return problems;
 }

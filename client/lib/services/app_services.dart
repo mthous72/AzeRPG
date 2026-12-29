@@ -48,6 +48,8 @@ import 'openrouter_model_catalog.dart';
 import 'npc_state/npc_state_service.dart';
 import 'outlines/outline_service.dart';
 import 'places/places_service.dart';
+import 'portraits/portrait_cleaner.dart';
+import 'portraits/portrait_store.dart';
 import 'places/story_map_builder.dart';
 import 'portable/campaign_porter.dart';
 import 'portable/safety_copies.dart';
@@ -93,6 +95,7 @@ import 'speech/speech_server_clip_source.dart';
 import 'speech/speech_service.dart';
 import 'speech/story_voices_service.dart';
 import 'settings/story_text_size_store.dart';
+import 'content_guard.dart';
 import 'whats_new/whats_new.dart';
 import 'settings/theme_choice_store.dart';
 import 'usage/usage_log.dart';
@@ -106,7 +109,7 @@ import 'turn_stream_client.dart';
 class AppServices {
   AppServices({
     required this.mode,
-    required this.database,
+    required LocalDatabaseApi database,
     SecureKeyStore? keyStore,
     http.Client? httpClient,
     this.timeouts = NetworkTimeouts.standard,
@@ -114,7 +117,10 @@ class AppServices {
     this._updateChecker,
     this._usageLogFile,
     this._reportAddress = reportAddress,
-  }) : keyStore = keyStore ?? FlutterSecureKeyStore(),
+    PortraitStore? portraits,
+  }) : database = explicitModeAvailable ? database : GuardedDatabase(database),
+       portraits = portraits ?? PortraitStore.forDevice(),
+       keyStore = keyStore ?? FlutterSecureKeyStore(),
        _ownsHttpClient = httpClient == null,
        httpClient = httpClient ?? http.Client();
 
@@ -129,11 +135,21 @@ class AppServices {
 
   final ProviderMode mode;
 
-  /// The app's database: campaigns, characters, turns and settings.
+  /// The app's database: campaigns, characters, turns and settings. A build
+  /// without Explicit mode saves no sexual content in it ([GuardedDatabase]).
   final LocalDatabaseApi database;
 
   /// Where each provider's key is kept (#444).
   final SecureKeyStore keyStore;
+
+  /// The characters' portraits (#1365), kept as files outside [database].
+  final PortraitStore portraits;
+
+  /// Deletes the portraits nothing uses any more.
+  late final PortraitCleaner portraitCleaner = PortraitCleaner(
+    database,
+    portraits,
+  );
 
   bool _keyLossNoticeDue = false;
 
@@ -732,12 +748,16 @@ class AppServices {
   );
 
   /// Exports and imports campaigns.
-  late final CampaignPorter campaignPorter = CampaignPorter(database);
+  late final CampaignPorter campaignPorter = CampaignPorter(
+    database,
+    portraits: portraits,
+  );
 
   /// The characters saved on this device: list, delete, export (#561).
   late final CharacterLibraryService characterLibrary = CharacterLibraryService(
     database,
     favorites: favoriteCharacters,
+    portraits: portraitCleaner,
   );
 
   /// The saved characters the player starred, listed first in the pickers

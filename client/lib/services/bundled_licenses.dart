@@ -50,6 +50,11 @@ const bundledLicenses = <BundledLicense>[
     packages: ['Memory enhancement (bge-base-en-v1.5)'],
     asset: 'assets/memory/NOTICE.txt',
   ),
+  // The portrait check's model (#1372), in the Google Play build only.
+  (
+    packages: ['Portrait check (Marqo nsfw-image-detection-384)'],
+    asset: 'assets/portrait_check/NOTICE.txt',
+  ),
 ];
 
 /// The name AzeRPG's own license (AGPL-3.0, #662) is listed under.

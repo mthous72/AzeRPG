@@ -38,6 +38,7 @@ export 'src/continuity.dart';
 export 'src/death_saves.dart';
 export 'src/inventory.dart';
 export 'src/spell_dice.dart';
+export 'src/shop.dart';
 export 'src/standing.dart';
 export 'src/kept_difficulty.dart';
 export 'src/moved_locks.dart';

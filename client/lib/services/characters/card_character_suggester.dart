@@ -1,5 +1,5 @@
 import '../../engine/engine.dart'
-    show withAdultsOnlyRule, cutText, pyPromptLine, readReplyObject;
+    show withFillRules, cutText, pyPromptLine, readReplyObject;
 import '../diagnostic_logger.dart';
 import '../inference_client.dart';
 import '../json_coerce.dart';
@@ -58,12 +58,15 @@ class ModelCardCharacterSuggester implements CardCharacterSuggester {
     try {
       final task = await _models.forDefaults(ModelTask.characters);
       final String reply;
+      final message = cardCharactersMessage(card);
       try {
+        task.client.checkFillText(message);
         reply = await task.client.generate(
           model: task.modelOrDefault,
-          systemPrompt: withAdultsOnlyRule(cardCharactersInstructions),
-          userMessage: cardCharactersMessage(card),
+          systemPrompt: withFillRules(cardCharactersInstructions),
+          userMessage: message,
         );
+        task.client.allowedFill(reply);
       } on InferenceException catch (error) {
         // A free limit's message names the provider's limits (#448).
         throw await task.explain(error);

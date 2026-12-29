@@ -19,6 +19,7 @@ import 'journal_page.dart';
 import 'outline_review_page.dart';
 import 'play_services.dart';
 import 'safety_copies_page.dart';
+import '../services/user_messages.dart' show describeFailure;
 import 'snapshot_restore_page.dart';
 import 'widgets/backup_restore.dart' show restoredMessage;
 import 'widgets/messages.dart';
@@ -191,6 +192,8 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                   ? 'Exported "${campaigns.single.title}".'
                   : 'Exported ${campaigns.length} campaigns.',
               if (export.restorePointsLeftOut) CampaignExport.leftOutMessage,
+              if (export.portraitsLeftOut)
+                CampaignExport.portraitsLeftOutMessage,
             ].join(' '),
           );
         }
@@ -282,14 +285,17 @@ class _ResumeCampaignPageState extends State<ResumeCampaignPage> {
                     '${result.customProvidersAdded.join(', ')}. Keys are not '
                     'exported: add any key on the Providers page.',
               ?result.explicitModeMessage,
+              ?result.portraitsRefusedMessage,
               if (copied) SafetyCopies.whereMessage,
             ].join(' '),
           );
         }
         return true;
-      } catch (_) {
+      } catch (error) {
         if (mounted) {
-          _show('The import failed and nothing was changed. Try again.');
+          _show(
+            describeFailure('The import failed and nothing was changed', error),
+          );
         }
         return false;
       }

@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import '../../engine/engine.dart';
 import '../crash/turn_events.dart';
 import '../campaigns/campaign_cards.dart';
 import '../characters/card_greetings.dart';
+import '../content_guard.dart' show sexualCampaignProblem;
 import '../diagnostic_logger.dart';
 import '../engine_campaign.dart';
 import '../engine_state_store.dart';
@@ -222,6 +225,19 @@ class OutlineService {
         'Check the outline brief and sizes, then try again.',
         code: OutlineException.requestInvalid,
       );
+    }
+    // The brief and what the outline is made from (#251).
+    if (await sexualCampaignProblem(
+              _database,
+              campaignId,
+              explicitModeAllowed: explicitModeAllowed,
+            ) ??
+            (!explicitModeAllowed &&
+                    hasSexualizedContent(jsonEncode(parameters))
+                ? sexualFillMessage
+                : null)
+        case final problem?) {
+      throw OutlineException(problem, code: sexualContentCode);
     }
     fields['act_count'] = request.actCount;
     fields['scenes_per_act'] = request.scenesPerAct;

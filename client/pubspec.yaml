@@ -29,6 +29,7 @@ dependencies:
   # espeak-ng (docs/research/issue-897-espeak-license.md). Pinned exactly.
   sherpa_onnx: 2.0.4
   ffi: ^2.1.0
+  image: ^4.5.0
 
 dev_dependencies:
   fake_async: ^1.3.3
@@ -71,6 +72,10 @@ flutter:
     - assets/kokoro/NOTICE.txt
     # The memory model's notice (#1088): a downloaded file.
     - assets/memory/NOTICE.txt
+    # The portrait check (#1372). model.onnx is a line of text: only a Google
+    # Play build gets the model, from tool/play_build/prepare_assets.dart.
+    - assets/portrait_check/NOTICE.txt
+    - assets/portrait_check/model.onnx
     # The open-book frame (#335). 2.0x/ and 3.0x/ variants are picked up
     # automatically. Placement: docs/art/README.md. Covers are declared by
     # the screens that draw them (#337, #338).

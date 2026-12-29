@@ -145,12 +145,34 @@ in the scene (`sexual_content.dart`). Other builds do not make this check.
   has passed. The whole reply, its updates included, is checked before anything is saved. A stopped
   turn saves nothing and is not sent to the backup model.
 - **A card's greeting and example lines** are left out when they are explicit.
+- **Imports.** A character card (JSON, PNG or Markdown, from a file or a link) or a lorebook with
+  sexual content anywhere in it is refused whole: text, tags, lorebook entries, instructions and
+  extensions. Being a file already on the phone, or having only adults in it, makes no difference. A
+  campaign file or backup with any is refused too, and nothing of it is saved.
+- **Everything saved.** `GuardedDatabase` (`content_guard.dart`) is the app's database in this build,
+  so text the player types into a character, a campaign, its settings, house rules, places or
+  anything else that is stored is checked when it is saved, on every screen. The message names the
+  field. The content boundaries and themes to avoid are not checked: they name what to leave out.
+- **The tools that fill in cards and campaigns** (generate a character, suggest fixes, speech style,
+  find characters, fill in the rest) send nothing when what they would work from is sexual, are told
+  to keep everything non-sexual (`nonSexualRule`), and their reply is not used when it is sexual in
+  content or tone.
+- **What is already saved.** A campaign whose setup or cards are sexual, saved before these checks,
+  is not played, outlined or mapped until the text is changed. The message says which character and
+  field.
+
+Cards and campaign setup set the tone of every reply, so they are read with a broader list
+(`hasSexualizedContent`) than the story (`hasExplicitContent`): it also refuses a sexualized tone,
+such as "seductive", "lewd" or a list of kinks. Romance passes, and so does text that rules sexual
+content out ("no NSFW").
 
 It matches English words and phrases. It misses euphemism, misspelling and other languages, so it
 backs up the content limits in the prompt. Words with an everyday meaning count only in a phrase
 that settles it. On 2026-12-26 it stopped nothing in the repository's playtests, fixtures and
-bundled assets (9.5 million characters). Text the player already has, such as an imported
-campaign's earlier turns, is not checked.
+bundled assets (9.5 million characters). On 2026-12-29 the broader list did the same on 14 million,
+apart from the prompt's and these documents' own sentences about sexual content. This check
+reads text only: a PNG card's picture has a check of its own
+([ADR-029](../decisions/ADR-029-portrait-check.md)).
 
 ## The age gate
 

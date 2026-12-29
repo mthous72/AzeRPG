@@ -58,6 +58,42 @@ void main() {
       }
     });
 
+    test('is read after a full name', () {
+      for (final (name, description, age) in [
+        ('Mia Vale', 'Mia Vale is a 16-year-old student.', 16),
+        ('Charles Penske', 'Charles Penske is a 21-year-old senior.', 21),
+        ('Mia', 'Mia Vale is a 16-year-old student.', 16),
+        ('Mia', 'Mia "Vix" O\u2019Neil-Vale, 15, runs.', 15),
+        ('Mia Ann Vale', 'Mia Vale is sixteen.', 16),
+        ('Zoë', 'Zoë Žižek is 17 years old.', 17),
+        ('Mia Vale', 'A 14-year-old Mia Vale.', 14),
+      ]) {
+        final row = card(name: name, description: description);
+        expect(characterAge(row), age, reason: description);
+        expect(isMinor(row), age < adultAge, reason: description);
+      }
+      expect(
+        isMinor(card(description: 'Mia Vale is a high school student.')),
+        isTrue,
+      );
+    });
+
+    test('is not someone else\'s after a full name', () {
+      for (final description in [
+        'Mia Vale is a mother of a 7-year-old.',
+        'Mia raised Tom Vale. Tom is a 9-year-old.',
+        'Mia Vale met Ana, 12, at the docks.',
+        'Mia and Tom, 12, are friends.',
+        'Mia And Tom, 12, are friends.',
+      ]) {
+        expect(
+          characterAge(card(name: 'Mia', description: description)),
+          isNull,
+          reason: description,
+        );
+      }
+    });
+
     test('takes the youngest of what is recorded and stated', () {
       expect(characterAge(card(age: '30', description: 'Age: 16')), 16);
     });

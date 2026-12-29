@@ -57,8 +57,10 @@ import 'diagnostics_page.dart';
 import 'map_page.dart';
 import 'characters_hub_page.dart';
 import 'places_page.dart';
+import 'widgets/character_portrait.dart';
 import 'widgets/characters_view.dart';
 import 'widgets/messages.dart';
+import 'widgets/play/shop.dart';
 import 'widgets/play/campaign_settings_sheet.dart';
 import 'widgets/play/composer.dart';
 import 'widgets/play/death_note.dart';
@@ -348,6 +350,10 @@ class _ConversationPageState extends State<ConversationPage>
   /// The fight under way (#1089), or null when there is none.
   final _battle = ValueNotifier<Battle?>(null);
 
+  /// The cast's portraits above the start of the story (#1365); empty when
+  /// no one has one.
+  List<CastPortrait> _portraits = const [];
+
   /// Counts the reads of [_battle], so an older one never replaces a newer.
   int _battleReads = 0;
 
@@ -574,6 +580,7 @@ class _ConversationPageState extends State<ConversationPage>
   Future<void> _checkBattle() async {
     final service = widget.characters;
     if (service == null) return;
+    unawaited(_loadPortraits(service));
     final read = ++_battleReads;
     Battle? battle;
     try {
@@ -582,6 +589,21 @@ class _ConversationPageState extends State<ConversationPage>
       battle = null;
     }
     if (mounted && read == _battleReads) _battle.value = battle;
+  }
+
+  /// Reads the cast's portraits (#1365), at the same times as the fight. Ones
+  /// that cannot be read leave those shown.
+  Future<void> _loadPortraits(CampaignCharactersService service) async {
+    if (!mounted || PortraitScope.maybeOf(context) == null) return;
+    final List<CastPortrait> cast;
+    try {
+      cast = await service.portraits(widget.campaignId);
+    } catch (_) {
+      return;
+    }
+    if (mounted && !listEquals(cast, _portraits)) {
+      setState(() => _portraits = cast);
+    }
   }
 
   /// Reads the places the latest turn suggested and nobody has decided on
@@ -1147,6 +1169,14 @@ class _ConversationPageState extends State<ConversationPage>
     _input.value = draft;
   }
 
+  void _openShop() => unawaited(
+    showDialog<void>(
+      context: context,
+      builder: (_) =>
+          ShopDialog(shop: () => _controller.shop, onTrade: _controller.trade),
+    ),
+  );
+
   void _send() {
     if (_readiness.connected == false) return;
     if (_controller.send(_input.text)) {
@@ -1698,6 +1728,7 @@ class _ConversationPageState extends State<ConversationPage>
     percent: _textPercent,
     child: PlayMessageList(
       key: _messageList,
+      header: _portraits.isEmpty ? null : CastPortraits(_portraits),
       reports: widget.replyReports,
       onReport: widget.replyReports == null ? null : _report,
       controller: controller,
@@ -1734,6 +1765,14 @@ class _ConversationPageState extends State<ConversationPage>
       ),
       _ => null,
     },
+    shopButton: controller.shop == null
+        ? null
+        : IconButton(
+            key: const Key('shop-button'),
+            tooltip: 'Buy and sell',
+            icon: const Icon(Icons.storefront_outlined),
+            onPressed: controller.canSend ? _openShop : null,
+          ),
     useTag: switch ((controller.uses, controller.picked)) {
       (final menu?, final use?) => UseTag(
         menu: menu,
