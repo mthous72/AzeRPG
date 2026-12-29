@@ -15,10 +15,13 @@ import '../services/characters/library_edit_store.dart';
 import '../services/characters/lorebook_suggester.dart';
 import '../services/picked_file.dart';
 import '../services/settings/favorite_characters_store.dart';
+import '../services/starter_characters/starter_character_ids.dart';
+import '../services/starter_characters/starter_characters.dart';
 import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'character_setup_page.dart';
+import 'starter_characters_page.dart';
 import 'widgets/card_characters_review_dialog.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/favorite_star.dart';
@@ -35,6 +38,7 @@ class CharacterLibraryPage extends StatefulWidget {
   const CharacterLibraryPage({
     required this.library,
     this.cardCharacters,
+    this.starters,
     this.saveFile,
     this.campaignStore,
     this.generator,
@@ -66,6 +70,10 @@ class CharacterLibraryPage extends StatefulWidget {
   /// Pulls the characters a card describes into the library (#785); null
   /// hides the find button.
   final CardCharacterService? cardCharacters;
+
+  /// The ready-made characters that ship with the app; null hides their
+  /// button.
+  final StarterCharacterLibrary? starters;
 
   /// Saves an exported card; null uses the platform's save dialog. Tests
   /// pass their own.
@@ -243,6 +251,15 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
     if (saved != null && mounted) await _load();
   }
 
+  Future<void> _openStarters(StarterCharacterLibrary starters) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StarterCharactersPage(starters: starters),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
   /// Edits [character]'s card (#1311). No campaign changes: one that reads
   /// this card keeps it as it was, as its own copy.
   Future<void> _edit(CampaignStore store, LibraryCharacter character) async {
@@ -409,6 +426,15 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
             value: _favoritesOnly,
             onChanged: (on) => setState(() => _favoritesOnly = on),
           ),
+        if (widget.starters case final starters? when !_selection.active) ...[
+          const SizedBox(height: StorybookSpacing.medium),
+          OutlinedButton.icon(
+            key: const Key('library-starters'),
+            onPressed: () => _openStarters(starters),
+            icon: const Icon(Icons.auto_stories_outlined),
+            label: const Text('Starter characters'),
+          ),
+        ],
         const SizedBox(height: StorybookSpacing.page),
       ],
       right: characters == null
@@ -435,7 +461,21 @@ class _CharacterLibraryPageState extends State<CharacterLibraryPage> {
                       : 'No characters match the search.',
                   key: const Key('library-no-match'),
                 ),
-              for (final character in shown) _tile(character),
+              for (final (index, character) in shown.indexed) ...[
+                if (isStarterCharacterId(character.id) &&
+                    (index == 0 || !isStarterCharacterId(shown[index - 1].id)))
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      top: StorybookSpacing.medium,
+                    ),
+                    child: Text(
+                      starterCharactersHeading,
+                      key: const Key('library-starters-heading'),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                _tile(character),
+              ],
             ],
     );
   }

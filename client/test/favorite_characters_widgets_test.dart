@@ -2,6 +2,7 @@
 // pickers, and the library's star and filter.
 import 'package:azerpg_client/screens/campaign_creation_page.dart';
 import 'package:azerpg_client/screens/character_library_page.dart';
+import 'package:azerpg_client/screens/game_master_creation_page.dart';
 import 'package:azerpg_client/services/campaigns/local_campaign_store.dart';
 import 'package:azerpg_client/services/characters/character_library_service.dart';
 import 'package:azerpg_client/services/local_repositories.dart';
@@ -169,6 +170,63 @@ void main() {
         lessThan(top(tester, 'saved-character-brann')),
       );
       expect(find.byKey(const Key('favorite-brann')), findsOneWidget);
+    });
+  });
+
+  group('starter characters in a picker', () {
+    const starter = 'starter-character-npc-amara-okafor';
+    const heading = Key('picker-heading-Starter characters');
+
+    Future<void> addStarter(WidgetTester tester) => tester.runAsync(
+      () => database.put(
+        'characters',
+        starter,
+        _character(starter, 'Amara', 'npc'),
+      ),
+    );
+
+    void expectLast(WidgetTester tester, String prefix) {
+      final headingTop = tester.getTopLeft(find.byKey(heading)).dy;
+      expect(top(tester, '$prefix-brann'), lessThan(headingTop));
+      expect(top(tester, '$prefix-cora'), lessThan(headingTop));
+      expect(top(tester, '$prefix-$starter'), greaterThan(headingTop));
+    }
+
+    testWidgets('come last on the new campaign page', (tester) async {
+      await seed(tester);
+      await addStarter(tester);
+      await openCreation(tester);
+      await openPicker(tester, 'simple-add-npc');
+      expectLast(tester, 'saved-character');
+
+      // A starred one is a favorite like any other.
+      await tester.tap(find.byKey(const Key('favorite-$starter')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(heading), findsNothing);
+      expect(
+        top(tester, 'saved-character-$starter'),
+        lessThan(top(tester, 'saved-character-brann')),
+      );
+    });
+
+    testWidgets('come last when directing a story', (tester) async {
+      await seed(tester);
+      await addStarter(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GameMasterCreationPage(
+            campaignStore: LocalCampaignStore(
+              campaigns: LocalCampaignRepository(database),
+              characters: LocalCharacterRepository(database),
+            ),
+            onCreated: (_) {},
+            library: library,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openPicker(tester, 'gm-add-npc');
+      expectLast(tester, 'saved-character');
     });
   });
 

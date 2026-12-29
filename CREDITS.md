@@ -44,6 +44,10 @@ The rules-campaign character sheet builder (#406, [ADR-012](docs/decisions/ADR-0
 
 The two starter quests, *The Lantern Road* and *Harbour Lights*, with their four characters (Rurik Vance, Sister Odalys Thorne, Jonah Reyes and Elena Marsh), are original text written for AzeRPG and licensed with its code under the GNU AGPL v3.0. They are in `client/assets/starter_quests/starter_quests.json`. The fifth edition numbers on Rurik Vance's sheet come from the SRD 5.2.1 data above (CC BY 4.0). Nothing else is bundled with them.
 
+## Starter characters
+
+The fifteen starter characters (Brunna Ashkettle, Pip Underbough, Ozren Vask, Ilvaris Quill, Sable Marrowick, Hesper Gale, Amara Okafor, Mateo Quispe, Linh Dao, Callum Reid, Noor Haddad, Wren Yazzie, Dev Raghunathan, Tavita Leota and Ottilie Brandt-Mensah) are original text written for AzeRPG and licensed with its code under the GNU AGPL v3.0. They are Character Card V3 files in `client/assets/starter_characters/`. The fifth edition numbers on the six adventurers' sheets come from the SRD 5.2.1 data above (CC BY 4.0). Nothing else is bundled with them.
+
 ## Free inference provider catalog
 
 Awesome Free AI APIs by @RitOnchain, CC BY 4.0: https://github.com/RitOnchain/awesome-free-ai-apis. The data (`data/providers.json` and `data/models.json`) is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.

@@ -81,6 +81,7 @@ What doesn't carry over:
 - Editing a character from a campaign changes only that campaign's copy, not your saved card ([ADR-016](docs/decisions/ADR-016-campaign-character-copies.md)).
 - **Tools › Characters:** tap a saved character to edit the whole card, including greetings and alternates, scenario, example messages, instructions and lorebook entries. Campaigns already using it keep it as it was (#1311).
 - Card checks with suggested repairs, a full card editor and a random character generator (Advanced).
+- Fifteen ready-made characters ship with the app: six D&D adventurers with full sheets and nine for relationship stories. Add them from **Tools › Characters › Starter characters**.
 - Star a saved character to list it first under **Favorites** when you pick one (#787). On the Characters page and in the **Continue** list you can select several and delete them with one confirmation (#809, #810); the Places page does the same for places (#811).
 
 **Starting a campaign**

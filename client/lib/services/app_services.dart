@@ -59,6 +59,7 @@ import 'secure_key_store.dart';
 import 'settings/advanced_features_store.dart';
 import 'settings/starter_quests_store.dart';
 import 'settings/startup_mode_store.dart';
+import 'starter_characters/starter_characters.dart';
 import 'starter_quests/starter_quests.dart';
 import 'campaigns/arc_service.dart';
 import 'campaigns/relationship_pace_service.dart';
@@ -389,6 +390,10 @@ class AppServices {
   late final StarterQuestStarter starterQuestStarter = StarterQuestStarter(
     store: campaignStore,
   );
+
+  /// The bundled starter characters, added from the Characters page.
+  late final StarterCharacterLibrary starterCharacters =
+      StarterCharacterLibrary(database);
 
   /// The app's theme, one setting of this device (#466). The app listens
   /// to it.
