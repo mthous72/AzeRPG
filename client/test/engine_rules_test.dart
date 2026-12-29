@@ -755,11 +755,13 @@ void main() {
         'engine-rule-conditions',
         'engine-rule-armor',
         'engine-rule-exhaustion',
+        'engine-rule-encumbrance',
         'engine-rule-situation',
       ]) {
         await tester.tap(find.byKey(Key(key)));
         await tester.pump();
       }
+      await tester.ensureVisible(find.byKey(const Key('engine-rule-dc')));
       await tester.tap(find.byKey(const Key('engine-rule-dc')));
       await tester.pumpAndSettle();
       await tester.tap(find.text(EngineRulesEditor.dcLabel(2)).last);
@@ -778,6 +780,7 @@ void main() {
           situationalAdvantage: false,
           dcAdjustment: 2,
           levelUpBy: LevelUpBy.experience,
+          encumbrance: true,
         ),
       );
 

@@ -298,6 +298,7 @@ class CharactersView extends StatelessWidget {
                 rules: data.rules,
                 narrative: data.narrative,
                 experience: data.experience,
+                encumbered: data.encumbrance,
               ),
               action: actionFor?.call(character),
             ),
