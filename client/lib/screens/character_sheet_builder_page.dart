@@ -25,6 +25,7 @@ import '../services/user_messages.dart';
 import '../theme/open_book.dart';
 import '../theme/storybook_theme.dart';
 import 'character_sheet_classes.dart';
+import 'character_sheet_feats.dart';
 import 'widgets/discard_changes_dialog.dart';
 import 'widgets/messages.dart';
 
@@ -577,7 +578,7 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
             ],
           ),
         ),
-      if (asiPoints > 0) ...[
+      if (asiPoints > 0 || _builder.feats.isNotEmpty) ...[
         Text(
           'Ability Score Improvements: '
           '${_builder.improvementPointsLeft} of $asiPoints points left.',
@@ -614,6 +615,7 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
               ],
             ),
           ),
+        FeatPicker(builder: _builder, rules: _rules),
       ],
     ];
   }
@@ -950,7 +952,7 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
         _stat(
           sheet,
           'skills.${skill.key}',
-          '${skill.name}${sheet.skillProficiencies.contains(skill.key) ? ' (proficient)' : ''}',
+          '${skill.name}${sheet.allSkills.contains(skill.key) ? ' (proficient)' : ''}',
           stats.skills[skill.key]!,
           signed: true,
         ),
@@ -973,8 +975,13 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
       ),
       const _Heading('Inventory'),
       Text(stats.inventory.isEmpty ? 'Nothing.' : stats.inventory.join(', ')),
-      if (problems.isNotEmpty) ...[
+      if (problems.isNotEmpty || _builder.unspent.isNotEmpty) ...[
         const _Heading('Still to do'),
+        for (final choice in _builder.unspent)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(choice),
+          ),
         for (final problem in problems)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
@@ -1028,7 +1035,10 @@ class _CharacterSheetBuilderPageState extends State<CharacterSheetBuilderPage> {
             children: [
               FilledButton(
                 key: const Key('use-sheet'),
-                onPressed: _builder.isComplete
+                // A level-up is not done with choices left (#1136).
+                onPressed:
+                    _builder.isComplete &&
+                        (!widget.raiseLevel || _builder.unspent.isEmpty)
                     ? () =>
                           Navigator.of(context)
                               .pop(CharacterSheet.validate(sheet.json))

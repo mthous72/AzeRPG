@@ -1,0 +1,90 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../engine/engine.dart';
+import '../services/characters/character_sheet_builder.dart';
+import '../theme/storybook_theme.dart';
+
+String _title(String key) =>
+    key.isEmpty ? key : '${key[0].toUpperCase()}${key.substring(1)}';
+
+/// The feats taken in place of an Ability Score Improvement, and the button
+/// that takes one (#1136).
+class FeatPicker extends StatelessWidget {
+  const FeatPicker({super.key, required this.builder, required this.rules});
+
+  final CharacterSheetBuilder builder;
+  final SrdRules rules;
+
+  @override
+  Widget build(BuildContext context) {
+    final choices = builder.featChoices;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (i, one) in builder.feats.indexed) ..._feat(i, one),
+        if (choices.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: StorybookSpacing.small),
+            child: PopupMenuButton<String>(
+              key: const Key('add-feat'),
+              tooltip: 'Take a feat in place of two points',
+              onSelected: builder.addFeat,
+              itemBuilder: (context) => [
+                for (final key in choices)
+                  PopupMenuItem(value: key, child: Text(featName(key, rules))),
+              ],
+              child: const Padding(
+                padding: EdgeInsets.all(StorybookSpacing.small),
+                child: Text('Take a feat instead'),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _feat(int index, SheetFeat one) => [
+    Row(
+      children: [
+        Expanded(child: Text('Feat: ${featName(one.feat, rules)}')),
+        IconButton(
+          key: Key('remove-feat-$index'),
+          tooltip: 'Remove this feat',
+          icon: const Icon(Icons.close),
+          onPressed: () => builder.removeFeat(index),
+        ),
+      ],
+    ),
+    if (one.feat == grapplerFeat)
+      Wrap(
+        spacing: StorybookSpacing.small,
+        children: [
+          for (final ability in grapplerAbilities)
+            ChoiceChip(
+              key: Key('feat-$index-$ability'),
+              label: Text('${_title(ability)} +1'),
+              selected: one.ability == ability,
+              onSelected: (_) => builder.setFeatAbility(index, ability),
+            ),
+        ],
+      ),
+    if (one.feat == skilledFeat)
+      Wrap(
+        spacing: StorybookSpacing.small,
+        children: [
+          for (final skill in rules.skills)
+            FilterChip(
+              key: Key('feat-$index-${skill.key}'),
+              label: Text(skill.name),
+              selected: one.skills.contains(skill.key),
+              onSelected:
+                  one.skills.contains(skill.key) ||
+                      (one.skills.length < skilledSkillCount &&
+                          !builder.sheet.allSkills.contains(skill.key))
+                  ? (_) => builder.toggleFeatSkill(index, skill.key)
+                  : null,
+            ),
+        ],
+      ),
+  ];
+}

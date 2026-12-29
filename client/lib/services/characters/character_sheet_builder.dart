@@ -10,6 +10,7 @@ import '../../engine/engine.dart'
         cutText,
         MechanicalState,
         PyRandom,
+        SheetFeat,
         SheetItem,
         SheetStats,
         SrdClass,
@@ -20,7 +21,11 @@ import '../../engine/engine.dart'
         characterSheetRuleset,
         checkSheet,
         deriveSheet,
+        featBar,
         finalScores,
+        pickableFeats,
+        skilledSkillCount,
+        unspentChoices,
         formatTimestamp,
         improvementPoints,
         keenSensesSkills,
@@ -341,9 +346,79 @@ class CharacterSheetBuilder extends ChangeNotifier {
     }
   }
 
-  /// Ability Score Improvement points not yet spent.
+  /// Ability Score Improvement points not yet spent; each feat uses two.
   int get improvementPointsLeft =>
-      _improvementAllowance - improvements.values.fold(0, (a, b) => a + b);
+      _improvementAllowance -
+      2 * sheet.feats.length -
+      improvements.values.fold(0, (a, b) => a + b);
+
+  /// The feats taken in place of an Ability Score Improvement (#1136).
+  List<SheetFeat> get feats => sheet.feats;
+
+  /// The feats that may be taken now.
+  List<String> get featChoices => improvementPointsLeft < 2
+      ? const []
+      : [
+          for (final key in pickableFeats)
+            if (featBar(sheet, key, rules) == null) key,
+        ];
+
+  /// Takes the feat [key] in place of two points. Returns false, changing
+  /// nothing, when it may not be taken.
+  bool addFeat(String key) {
+    if (!featChoices.contains(key)) return false;
+    _setFeats([
+      ..._featJson,
+      {'feat': key},
+    ]);
+    return true;
+  }
+
+  void removeFeat(int index) => _setFeats([..._featJson]..removeAt(index));
+
+  /// Picks the ability the feat at [index] raises.
+  void setFeatAbility(int index, String ability) {
+    final list = [..._featJson];
+    list[index] = {...list[index], 'ability': ability};
+    _setFeats(list);
+  }
+
+  /// Gives or takes back a skill of the Skilled feat at [index].
+  void toggleFeatSkill(int index, String key) {
+    final list = [..._featJson];
+    final skills = [...feats[index].skills];
+    if (!skills.remove(key)) {
+      if (skills.length >= skilledSkillCount || sheet.allSkills.contains(key)) {
+        return;
+      }
+      skills.add(key);
+    }
+    list[index] = {...list[index], 'skills': skills};
+    _setFeats(list);
+  }
+
+  List<Map<String, dynamic>> get _featJson => [
+    for (final one in (_json['feats'] as List?) ?? const [])
+      Map<String, dynamic>.of(one as Map<String, dynamic>),
+  ];
+
+  void _setFeats(List<Map<String, dynamic>> list) {
+    if (list.isEmpty) {
+      _json.remove('feats');
+    } else {
+      _json['feats'] = list;
+    }
+    notifyListeners();
+  }
+
+  /// What is still to choose (#1136). It stops a level-up, not a sheet.
+  List<String> get unspent {
+    try {
+      return unspentChoices(CharacterSheet.validate(_json), rules);
+    } on Object {
+      return const [];
+    }
+  }
 
   /// The Ability Score Improvement points all the classes give.
   int get _improvementAllowance => [
@@ -797,7 +872,7 @@ class CharacterSheetBuilder extends ChangeNotifier {
 
     // Improvements go to the best ability up to 20, then the next.
     _json['improvements'] = <String, dynamic>{};
-    var points = _improvementAllowance;
+    var points = _improvementAllowance - 2 * sheet.feats.length;
     if (points > 0) {
       final scores = finalScores(sheet);
       final spent = <String, int>{};

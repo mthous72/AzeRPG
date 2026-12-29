@@ -20,6 +20,7 @@ export 'src/content_limits.dart';
 export 'src/age_gate.dart';
 export 'src/age_screen.dart';
 export 'src/encumbrance.dart';
+export 'src/feats.dart';
 export 'src/magic_items.dart';
 export 'src/sexual_content.dart';
 export 'src/character_age.dart';

@@ -27,6 +27,7 @@ import '../../engine/engine.dart'
         moneyEntries,
         parseItem,
         spellSlotResourcePrefix,
+        unspentChoices,
         wornSheet;
 import '../json_coerce.dart';
 import 'campaign_characters_service.dart';
@@ -232,7 +233,7 @@ PlaySheet playSheetOf(
   // Skills.
   final skills = <String>[];
   if (stats != null) {
-    final proficient = sheet!.skillProficiencies.toSet();
+    final proficient = sheet!.allSkills.toSet();
     final ordered = rules == null
         ? [for (final key in stats.skills.keys) (key, _words(key))]
         : [for (final skill in rules.skills) (skill.key, skill.name)];
@@ -290,6 +291,10 @@ PlaySheet playSheetOf(
         'Level ${feature.level}: ${feature.name}',
       ...stats.features,
     ],
+    // What the sheet has still to choose (#1136).
+    if (sheet != null && rules != null)
+      for (final choice in unspentChoices(sheet, rules))
+        'Still to choose: $choice',
   ];
 
   // Equipment. Once the story has picked up, used or lost items or gold

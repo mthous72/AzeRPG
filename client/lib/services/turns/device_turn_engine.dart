@@ -1196,9 +1196,10 @@ class DeviceTurnEngine {
     Future<Fight?> inOrder(Fight? now) async {
       if (now == null || now.standing.isEmpty || loaded == null) return now;
       final fighters = await _look(context).fightersOf(people);
+      final rules = await _look(context).srdRules();
       return rollInitiative(now, {
         for (final MapEntry(:key, :value) in people.entries)
-          value.name: fighters[key]!.stats.modifier('dexterity'),
+          value.name: initiativeBonusOf(fighters[key]!, rules),
       }, turnId: turnId);
     }
 

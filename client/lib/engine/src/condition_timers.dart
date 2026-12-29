@@ -243,6 +243,10 @@ Set<String> conditionSources(MechanicalState state, String key) => {
 bool isCharmedBy(MechanicalState state, String name) =>
     conditionSources(state, 'charmed').contains(_kind(name));
 
+/// Whether [state] is grappled by the one named [name].
+bool isGrappledBy(MechanicalState state, String name) =>
+    conditionSources(state, 'grappled').contains(_kind(name));
+
 /// Whether [state] is grappled by someone other than [name], which gives its
 /// attack on them disadvantage.
 bool isGrappledAwayFrom(MechanicalState state, String name) {

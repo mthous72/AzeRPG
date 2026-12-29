@@ -25,6 +25,7 @@ import 'conditions.dart';
 import 'death_aid.dart' show revivalSpells;
 import 'death_saves.dart' show isDead;
 import 'engine_rules.dart';
+import 'feats.dart';
 import 'fight.dart';
 import 'held_bonuses.dart';
 import 'inventory.dart'
@@ -439,6 +440,16 @@ class FighterSheet {
   final CheckStats stats;
 }
 
+/// What [fighter] adds to initiative: Dexterity, and with Alert their
+/// proficiency bonus (#1136).
+int initiativeBonusOf(FighterSheet fighter, SrdRules? rules) {
+  final dexterity = fighter.stats.modifier('dexterity');
+  final sheet = fighter.sheet;
+  if (sheet == null || !hasFeat(sheet, alertFeat, rules)) return dexterity;
+  final first = rules?.classNamed(sheet.classKey);
+  return dexterity + (first?.level(sheet.level).proficiencyBonus ?? 0);
+}
+
 /// How one attack is made.
 class _Form {
   const _Form({
@@ -722,6 +733,8 @@ FightRound rollRound(
   // Sneak Attack is once a turn, and a spell's damage is rolled once for all
   // it catches.
   final sneaked = <String>{};
+  // Savage Attacker is once a turn too (#1136).
+  final savaged = <String>{};
   final spent = <String, bool>{};
   final aimed = <String, String>{};
   final allies = {...?fight?.allies};
@@ -1036,7 +1049,13 @@ FightRound rollRound(
         continue;
       }
       final far = form.thrownOrShot && named(plan.longRange, from);
-      final edge = _edge(who, target, ranged: form.ranged || far, far: far);
+      final edge = _edge(
+        who,
+        target,
+        ranged: form.ranged || far,
+        far: far,
+        grappler: hasFeat(sheets[from]?.sheet, grapplerFeat, rules),
+      );
       if (form.weapon && !form.ranged && !far && target.creature) {
         (swung[to] ??= {})[from] = form;
       }
@@ -1074,6 +1093,17 @@ FightRound rollRound(
         continue;
       }
       var amount = form.damage.roll(random, critical: critical);
+      // Savage Attacker: a weapon's dice rolled twice, the better kept
+      // (SRD 5.2.1, `feats.md`). An unarmed strike is no weapon.
+      var savage = '';
+      if (form.weapon &&
+          form.name != _unarmedName &&
+          !savaged.contains(from) &&
+          hasFeat(sheets[from]?.sheet, savageAttackerFeat, rules)) {
+        savaged.add(from);
+        amount = math.max(amount, form.damage.roll(random, critical: critical));
+        savage = ', Savage Attacker';
+      }
       var added = form.extra?.roll(random, critical: critical) ?? 0;
       var addedType = form.extraType;
       var rage = '';
@@ -1132,7 +1162,7 @@ FightRound rollRound(
       harm(
         to,
         left + more,
-        '$roll, ${critical ? 'a critical hit' : 'a hit'} for $dealt$sneak$rage$smite.$why$also',
+        '$roll, ${critical ? 'a critical hit' : 'a hit'} for $dealt$savage$sneak$rage$smite.$why$also',
       );
     }
   }
@@ -1243,6 +1273,7 @@ FightRound rollRound(
       if (!up(foe.name) || !acts(from) || !reacted.add(from)) continue;
       // Its turn, not theirs, so Sneak Attack can come again.
       sneaked.remove(from);
+      savaged.remove(from);
       attack(from, [foe.name], form, opportunity: true);
     }
     // One cut down as it ran did not get away.
@@ -2029,12 +2060,15 @@ int _edge(
   MechanicalCharacter target, {
   required bool ranged,
   bool far = false,
+  bool grappler = false,
 }) {
   bool any(MechanicalCharacter one, List<String> keys) =>
       keys.any((key) => _has(one, key));
   final prone = _has(target, 'prone');
   final better =
       any(who, const ['invisible']) ||
+      // Grappler: advantage against the one they hold (#1136).
+      (grappler && isGrappledBy(target.state, who.name)) ||
       any(target, const [
         'blinded',
         'paralyzed',
@@ -2058,6 +2092,8 @@ int _edge(
       (prone && ranged);
   return (better ? 1 : 0) - (worse ? 1 : 0);
 }
+
+const _unarmedName = 'an unarmed strike';
 
 int _armorClass(MechanicalCharacter who, Foe? foe, FighterSheet? sheet) =>
     foe?.armorClass ??
@@ -2261,7 +2297,7 @@ _Form _formOf(
   }
 
   final unarmed = _Form(
-    name: 'an unarmed strike',
+    name: _unarmedName,
     damage: martial == null
         ? Dice(0, 1, math.max(1 + body, 1))
         : Dice(1, martial, body),

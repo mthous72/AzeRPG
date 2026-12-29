@@ -14,6 +14,7 @@ library;
 
 import 'ability_generation.dart';
 import 'engine_rules.dart';
+import 'feats.dart';
 import 'history_cap.dart';
 import 'models.dart';
 import 'schema.dart';
@@ -177,6 +178,30 @@ String? _subclassProblem(int level, String? subclass) {
 /// The most levels a character has in all classes together.
 const maxSheetLevel = 20;
 
+/// One feat taken: its key, and what was picked for it (#1136).
+class SheetFeat extends EngineModel {
+  const SheetFeat.raw(super.json);
+
+  static final schema = Schema(
+    'SheetFeat',
+    [
+      Field('feat', _key),
+      _nullable('ability', _key),
+      _nullable('skills', const ListType(_key)),
+    ],
+    omittedWhenNull: const {'ability', 'skills'},
+  );
+
+  String get feat => json['feat'] as String;
+
+  /// The ability the feat raises by 1, if it raises one.
+  String? get ability => json['ability'] as String?;
+
+  /// The skills it gives, if it gives any.
+  List<String> get skills =>
+      ((json['skills'] as List?) ?? const []).cast<String>();
+}
+
 class CharacterSheet extends EngineModel {
   const CharacterSheet.raw(super.json);
   factory CharacterSheet.validate(
@@ -210,6 +235,9 @@ class CharacterSheet extends EngineModel {
       // species, so such a sheet is stored as before.
       _nullable('species_bonuses', const MapType(IntType(ge: 0, le: 2))),
       _map('improvements', const IntType(ge: 0, le: 20)),
+      // Feats taken in place of an Ability Score Improvement (#1136). Absent
+      // with none, so such a sheet is stored as before.
+      _nullable('feats', ListType(ModelType(() => SheetFeat.schema))),
       _list('skill_proficiencies', _key),
       _list('saving_throw_proficiencies', _key),
       _nullable('class_equipment', const StrType(max: 5)),
@@ -227,6 +255,7 @@ class CharacterSheet extends EngineModel {
       'classes',
       'last_levelled_class',
       'species_bonuses',
+      'feats',
     },
     after: (value) {
       final classes = value['classes'] as List?;
@@ -385,6 +414,17 @@ class CharacterSheet extends EngineModel {
       (json['improvements'] as Map).cast<String, int>();
   List<String> get skillProficiencies =>
       (json['skill_proficiencies'] as List).cast<String>();
+
+  /// The feats taken in place of an Ability Score Improvement (#1136).
+  List<SheetFeat> get feats => [
+    for (final one in (json['feats'] as List?) ?? const [])
+      SheetFeat.raw(one as Map<String, dynamic>),
+  ];
+
+  /// Every skill the sheet is proficient in: those chosen, and those a
+  /// Skilled feat gives.
+  List<String> get allSkills =>
+      {...skillProficiencies, for (final one in feats) ...one.skills}.toList();
   List<String> get savingThrowProficiencies =>
       (json['saving_throw_proficiencies'] as List).cast<String>();
   String? get classEquipment => json['class_equipment'] as String?;
@@ -660,6 +700,8 @@ List<String> checkSheet(
       );
     }
   }
+
+  problems.addAll(featProblems(sheet, rules));
 
   // Skills.
   if (cls != null && background != null) {
