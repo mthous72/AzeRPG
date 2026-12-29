@@ -12,6 +12,7 @@ import '../../engine/engine.dart'
         abilityModifier,
         bardLevelOf,
         bardicInspirationDie,
+        armorClassWith,
         bardicInspirationResource,
         experienceForLevel,
         experienceOf,
@@ -153,7 +154,13 @@ PlaySheet playSheetOf(
                     wornSheet(sheet, story, rules: rules),
                     rules,
                   ));
-  if (armorClass != null) vitals.add('Armor class $armorClass');
+  if (armorClass != null) {
+    // Shield of Faith and its like raise it while they last (#1134).
+    final spelled = state == null
+        ? armorClass
+        : armorClassWith(state, armorClass);
+    vitals.add('Armor class $spelled');
+  }
   // Encumbrance, where the campaign plays with it (#1135).
   final load = !encumbered || story == null || sheet == null || rules == null
       ? null

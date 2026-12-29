@@ -257,7 +257,12 @@ on anyone end with it.
 
 For twelve of them, such as Hold Person, Web and Suggestion, the engine also rolls the target's saving throw, before the story and
 before anyone attacks. The player sees the roll and who is held. The spell ends when it holds nobody any more. With no foe on
-record, and for every other spell, the story still tells what the spell does: Bless adds no die yet.
+record, and for every other spell, the story still tells what the spell does.
+
+Some spells change numbers for those they are on. Bless adds 1d4 to the attack rolls and saving throws of the caster's side, and
+Bane takes it from foes who fail their save. Shield of Faith adds 2 to an ally's armor class while it is held. Mage Armor, for 8
+hours, gives one without armor a base armor class of 13 plus Dexterity, and putting armor on ends it. Barkskin, for 1 hour, keeps
+an armor class at 17 or more. Neither of the last two needs concentration.
 
 - A character's state starts as the `mechanical` section of the card the campaign plays them
   with (its own copy, or the saved character, #515), read when it is first needed. The campaign

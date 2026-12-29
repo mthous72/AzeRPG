@@ -11,6 +11,7 @@
 /// which the state has no field for.
 library;
 
+import 'spell_armor.dart';
 import 'encumbrance.dart';
 import 'character_sheet.dart';
 import 'feats.dart';
@@ -62,7 +63,10 @@ String sheetSummary(
   bool encumbered = false,
 }) {
   final stats = CheckStats.of(state, sheet: sheet);
-  final armorClass = state.armorClass;
+  final armorClass = switch (state.armorClass) {
+    final base? => armorClassWith(state, base),
+    null => null,
+  };
 
   // Key skills: those the sheet marks proficient or the player overrode,
   // with their current totals, highest first.
