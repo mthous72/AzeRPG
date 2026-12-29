@@ -76,6 +76,21 @@ void main() {
       expect(check.calls, hasLength(1));
     });
 
+    test('checks a picture whose file is from before the check', () async {
+      final (before, dir) = tempPortraits();
+      final jpeg = await portraitJpeg();
+      await before.save(jpeg);
+      final store = PortraitStore(
+        rootFor: () async => dir.path,
+        check: FakePortraitCheck(_refused),
+      );
+      await expectLater(
+        store.ensureAllowed(jpeg),
+        throwsA(isA<PortraitException>()),
+      );
+      expect(await store.saveAll([jpeg]), 1);
+    });
+
     for (final verdict in [_refused, _unchecked]) {
       test('does not keep what is ${verdict.name}, and says why', () async {
         final (store, dir) = tempPortraits(check: FakePortraitCheck(verdict));

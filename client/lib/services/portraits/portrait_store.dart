@@ -50,7 +50,8 @@ class PortraitStore {
   /// The ID [jpeg] is kept under.
   static String idOf(Uint8List jpeg) => sha256.convert(jpeg).toString();
 
-  /// The verdict on each of [jpegs]. A picture kept before was allowed then.
+  /// The verdict on each of [jpegs]. A file already kept proves nothing: it
+  /// may be from before the check, or from another version of it.
   Future<List<PortraitVerdict>> _verdicts(List<Uint8List> jpegs) async {
     final check = _check;
     final verdicts = List.filled(jpegs.length, PortraitVerdict.allowed);
@@ -58,7 +59,7 @@ class PortraitStore {
     final ids = [for (final jpeg in jpegs) idOf(jpeg)];
     final asked = [
       for (final (i, id) in ids.indexed)
-        if (!_allowed.contains(id) && await read(id) == null) i,
+        if (!_allowed.contains(id)) i,
     ];
     if (asked.isEmpty) return verdicts;
     final found = await check.check([for (final i in asked) jpegs[i]]);
