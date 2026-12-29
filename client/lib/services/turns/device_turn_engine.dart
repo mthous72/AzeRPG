@@ -4952,7 +4952,8 @@ String newPlayerInstruction(String dead, String name, {bool joined = false}) {
             'that fits the story.'
       : 'who was with them.';
   return '[new player character]\n'
-      '$dead has died and stays dead. From this turn the player plays $name, '
+      '$dead has died and stays dead. $dead is dead even if the story so far '
+      'did not say so outright. From this turn the player plays $name, '
       '$arrival Write $name as the player\'s character, as you wrote $dead '
       'until now: do not decide what $name says or does beyond the player\'s '
       'action. Do not bring $dead back, and do not have $dead speak or act.';
