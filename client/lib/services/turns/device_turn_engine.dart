@@ -2645,17 +2645,22 @@ class DeviceTurnEngine {
       player: continuity,
       mechanics: mechanics,
     );
-    // A relationship campaign journals the turns that warm the relationship
-    // more than ever. It does not list the NPC's changes below the story
+    // A relationship campaign journals the turning points of the
+    // relationship, up and down (#1148). It does not list the NPC's changes below the story
     // (#479): the story shows them, and the NPC state page has them.
     final relationship = context.relationship;
-    final milestone =
-        (npcIds.isNotEmpty &&
-            relationship &&
-            _milestone(context, applied.campaign.primaryNpcState)) ||
-        moved.any(
-          (m) => isRelationshipMilestone(before[m.from.id], m.state, m.to.name),
-        );
+    final turningPoints = {
+      if (npcIds.isNotEmpty && relationship)
+        ?_turningPoint(context, applied.campaign.primaryNpcState),
+      for (final m in moved)
+        ?relationshipTurningPoint(before[m.from.id], m.state, m.to.name),
+    };
+    // An entry has one: the most notable of the turn's.
+    final turningPoint = const [
+      JournalEventType.relationshipMilestone,
+      JournalEventType.relationshipSetback,
+      JournalEventType.relationshipRecovery,
+    ].where(turningPoints.contains).firstOrNull;
     final danger = encounter == null ? null : sceneDangerAfter(encounter);
     final fought = played == null
         ? null
@@ -2911,7 +2916,7 @@ class DeviceTurnEngine {
       ?await _journalRow(
         turn.copyWith({'applied_update_ids': appliedIds}),
         advance,
-        milestone: milestone,
+        relationshipEvent: turningPoint,
       ),
       for (final fact in facts.recorded) EngineStateStore.campaignFactRow(fact),
       for (final place in placeRows.values)
@@ -3270,13 +3275,13 @@ class DeviceTurnEngine {
       if (character != null) character.id: character.name,
   };
 
-  /// Whether a relationship campaign's turn that left the primary NPC in
-  /// [after] is a milestone; false when the campaign's characters cannot be
-  /// read.
-  bool _milestone(TurnContext context, NpcState? after) {
+  /// The turning point a relationship campaign's turn that left the primary
+  /// NPC in [after] was, or null when it was none or the campaign's characters
+  /// cannot be read.
+  String? _turningPoint(TurnContext context, NpcState? after) {
     final user = context.user ?? context.partner;
-    if (user == null || context.npc == null) return false;
-    return isRelationshipMilestone(
+    if (user == null || context.npc == null) return null;
+    return relationshipTurningPoint(
       context.campaign.primaryNpcState,
       after,
       user.name,
@@ -3293,7 +3298,7 @@ class DeviceTurnEngine {
   Future<LocalRow?> _journalRow(
     Turn turn,
     OutlineAdvance? advance, {
-    bool milestone = false,
+    String? relationshipEvent,
   }) async {
     final position = await orNull(
       () async => outlinePosition(
@@ -3306,7 +3311,7 @@ class DeviceTurnEngine {
           turn,
           position: position,
           beatFinished: advance?.changed ?? false,
-          relationshipMilestone: milestone,
+          relationshipEvent: relationshipEvent,
           env: env,
         ),
       );

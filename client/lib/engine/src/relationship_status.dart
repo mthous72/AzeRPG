@@ -8,6 +8,7 @@
 library;
 
 import 'campaign_facts.dart' show CampaignFact;
+import 'journal.dart' show JournalEventType;
 import 'models.dart';
 import 'npc_state.dart';
 import 'py_text.dart';
@@ -615,6 +616,104 @@ bool isRelationshipMilestone(
         RelationshipBand.rank(warmestBand(before, playerName)),
         RelationshipBand.rank(current),
       ].reduce((a, b) => a > b ? a : b);
+}
+
+/// How far past the edge of a band the score has to be before the journal says
+/// the relationship left it (#1148). The score moves in small steps, so
+/// without this a relationship at an edge would be a turning point every few
+/// turns.
+const relationshipEdge = 0.05;
+
+/// The band the journal counts a relationship as being in, and the warmest it
+/// has been in, both as [RelationshipBand.rank]s.
+typedef _Standing = ({int band, int warmest});
+
+/// [from] after the score became [score]. A band warmer than any before
+/// counts at once, as [isRelationshipMilestone] has it; any other only
+/// [relationshipEdge] past its edge.
+_Standing _standingAfter(_Standing from, double score) {
+  int rank(double score) => RelationshipBand.rank(RelationshipBand.of(score));
+  final reached = rank(score);
+  if (reached > from.warmest) return (band: reached, warmest: reached);
+  final up = rank(score - relationshipEdge);
+  final down = rank(score + relationshipEdge);
+  return (
+    band: up > from.band
+        ? up
+        : down < from.band
+        ? down
+        : from.band,
+    warmest: from.warmest,
+  );
+}
+
+/// Where the relationship in [state] stands, from its update history. Where
+/// the player set it, or a story started it, counts at once.
+_Standing _standing(NpcState? state, String playerName) {
+  final uncertain = RelationshipBand.rank(RelationshipBand.uncertain);
+  _Standing at(double? score) {
+    final band = RelationshipBand.rank(RelationshipBand.of(score));
+    return (band: band, warmest: band > uncertain ? band : uncertain);
+  }
+
+  _Standing? standing;
+  for (final proposal in state?.updateHistory ?? const []) {
+    final score = _scoreIn(proposal, playerName);
+    if (score == null) continue;
+    final before = standing ?? at(null);
+    if (proposal.source == 'player') {
+      final set = at(score);
+      standing = (
+        band: set.band,
+        warmest: set.warmest > before.warmest ? set.warmest : before.warmest,
+      );
+    } else {
+      standing = _standingAfter(before, score);
+    }
+  }
+  return standing ?? at(playerScore(state?.relationships, playerName));
+}
+
+/// The score about [playerName] that [proposal] recorded, or null.
+double? _scoreIn(NpcStateUpdateProposal proposal, String playerName) {
+  final relationships = proposal.updates['relationships'];
+  return relationships is Map
+      ? playerScore(relationships.cast<String, Object?>(), playerName)
+      : null;
+}
+
+/// What a turn that moved the relationship from [before] to [after] was for
+/// the journal (#1148), or null when it was no turning point:
+///
+/// - [JournalEventType.relationshipMilestone]: see [isRelationshipMilestone];
+/// - [JournalEventType.relationshipSetback]: it fell to a colder band;
+/// - [JournalEventType.relationshipRecovery]: it climbed to a warmer band
+///   that is no milestone, such as one it had fallen from.
+///
+/// The last two need the score to be [relationshipEdge] past the band's edge.
+String? relationshipTurningPoint(
+  NpcState? before,
+  NpcState? after,
+  String playerName,
+) {
+  if (after == null) return null;
+  if (isRelationshipMilestone(before, after, playerName)) {
+    return JournalEventType.relationshipMilestone;
+  }
+  final from = _standing(before, playerName);
+  final known = {
+    for (final proposal in before?.updateHistory ?? const []) proposal.id,
+  };
+  // Only what the turn added: the older history may have been cut.
+  var to = from;
+  for (final proposal in after.updateHistory) {
+    if (known.contains(proposal.id)) continue;
+    final score = _scoreIn(proposal, playerName);
+    if (score != null) to = _standingAfter(to, score);
+  }
+  if (to.band < from.band) return JournalEventType.relationshipSetback;
+  if (to.band > from.band) return JournalEventType.relationshipRecovery;
+  return null;
 }
 
 /// The status line of a relationship campaign: how [npcName] feels about

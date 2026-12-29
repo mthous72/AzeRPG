@@ -457,7 +457,12 @@ In a relationship campaign the player can follow the relationship while playing
   the narration should show. The NPC state page still shows the NPC's emotions and memories.
 - **In the journal.** A turn that first brings the relationship to *warming* or *close* (a band it
   never reached before) has the `event_type` `relationship_milestone`, shown as "A milestone in
-  the relationship". A turn that finishes a beat of the arc stays `beat_finished`.
+  the relationship". A fall to a colder band is `relationship_setback` ("A setback in the
+  relationship"), and a climb to a warmer band that is no milestone, such as one it had fallen
+  from, is `relationship_recovery` ("The relationship is mending", #1148). Those two need the score
+  to be 0.05 past the band's edge, so a relationship at an edge is not marked every few turns.
+  The player setting the relationship marks nothing. A turn that finishes a beat of the arc stays
+  `beat_finished`.
 
 A player's relationship campaign can follow up to two more of its NPCs (#1158), chosen on the
 campaign's NPCs page with **Follow**. Each has their own feeling about the player character, kept
@@ -955,7 +960,8 @@ journal entry allows. It needs no model request. It names the act, scene and bea
 was at when the turn was played (`act_id`, `scene_id`, `beat_id`): for a turn that finishes a
 beat, that is the beat it finished. A campaign with no approved outline, or one whose outline
 is finished, has entries with no place. An entry's `event_type` is `beat_finished`,
-`relationship_milestone` (a relationship campaign only), `state_update`, `rule_resolution` or
+`relationship_milestone`, `relationship_setback` or `relationship_recovery` (a relationship
+campaign only), `state_update`, `rule_resolution` or
 `narrative`, the first that applies. A restore removes
 the entries of the turns it removes, and the portable bundle carries the journal.
 

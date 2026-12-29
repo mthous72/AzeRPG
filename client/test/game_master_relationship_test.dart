@@ -380,6 +380,25 @@ void main() {
       );
     });
 
+    test('a colder band of the second feeling is journaled (#1148)', () async {
+      final id = await create();
+      await EngineStateStore(database).saveNpcState(
+        id,
+        NpcState.validate({
+          'character_id': 'b',
+          'relationships': {'Edrin': -0.1},
+        }),
+      );
+      final provider = direct([
+        _reply('Mara turns away.', [_maraAboutEdrin(-0.25)]),
+      ]);
+      await play(provider, id, 't1');
+      expect(
+        jsonEncode(await database.list(EngineTables.journalEntries)),
+        contains(JournalEventType.relationshipSetback),
+      );
+    });
+
     test('an adventure story shows no relationship lines', () async {
       final id = await create(partner: null);
       final provider = direct([_reply('Edrin looks up.')]);
